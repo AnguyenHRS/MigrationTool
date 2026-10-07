@@ -1,0 +1,21 @@
+# secrets and local state
+.env
+.env.*
+!.env.example
+*.db
+*.db-journal
+runs/
+logs/
+
+# build output
+go/bin/
+go/build/bin/
+go/frontend/node_modules/
+go/frontend/dist/
+python/.venv/
+__pycache__/
+*.exe
+
+# editor
+.vscode/
+.idea/

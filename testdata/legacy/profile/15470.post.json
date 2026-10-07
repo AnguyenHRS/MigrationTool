@@ -1,0 +1,79 @@
+{
+  "companyDetails": {
+    "addresses": {
+      "addressInfo": [
+        {
+          "address": {
+            "addressLine": [
+              "2 Soi Sukhumvit 5  (Lertsin 1) Sukhumvit Road",
+              "Kwang Klongtoey Nua, Khet Wattana",
+              null,
+              null
+            ],
+            "cityName": "Bangkok",
+            "country": {
+              "code": "TH",
+              "value": "TH"
+            },
+            "language": "E",
+            "postalCode": "10110",
+            "primaryInd": true,
+            "type": "BILLING"
+          }
+        }
+      ]
+    },
+    "comments": {
+      "commentInfo": []
+    },
+    "company": {
+      "companyName": "onyx corporat"
+    },
+    "emails": {
+      "emailInfo": []
+    },
+    "keywords": {
+      "keyword": []
+    },
+    "negotiatedRates": {
+      "negotiatedRate": []
+    },
+    "profileType": "Company",
+    "registeredProperty": "AJM",
+    "statusCode": "Active",
+    "telephones": {
+      "telephoneInfo": [
+        {
+          "telephone": {
+            "phoneNumber": "66 2 255 2930",
+            "phoneTechType": "PHONE",
+            "phoneUseType": "BUSINESS",
+            "primaryInd": true
+          }
+        },
+        {
+          "telephone": {
+            "phoneNumber": "66 2 255 2950",
+            "phoneTechType": "FAX",
+            "phoneUseType": "FAX",
+            "primaryInd": true
+          }
+        },
+        {
+          "telephone": {
+            "phoneNumber": "66 2 55 2940",
+            "phoneTechType": "PHONE",
+            "phoneUseType": "BUSINESS",
+            "primaryInd": false
+          }
+        }
+      ]
+    },
+    "uRLs": {
+      "uRLInfo": []
+    }
+  },
+  "externalReferences": [],
+  "links": [],
+  "warnings": []
+}

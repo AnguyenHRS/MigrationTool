@@ -1,0 +1,71 @@
+{
+  "companyDetails": {
+    "addresses": {
+      "addressInfo": [
+        {
+          "address": {
+            "addressLine": [
+              "333 Chert Wudthakas Road, Moo 10",
+              "Kwang Srikan, Khet Don Muang,",
+              null,
+              null
+            ],
+            "cityName": "Bangkok",
+            "country": {
+              "code": "TH",
+              "value": "TH"
+            },
+            "language": "E",
+            "postalCode": "10210",
+            "primaryInd": true,
+            "type": "BILLING"
+          }
+        }
+      ]
+    },
+    "comments": {
+      "commentInfo": []
+    },
+    "company": {
+      "companyName": "Amari Don Muang Bangkok"
+    },
+    "emails": {
+      "emailInfo": []
+    },
+    "keywords": {
+      "keyword": []
+    },
+    "negotiatedRates": {
+      "negotiatedRate": []
+    },
+    "profileType": "Company",
+    "registeredProperty": "AJM",
+    "statusCode": "Active",
+    "telephones": {
+      "telephoneInfo": [
+        {
+          "telephone": {
+            "phoneNumber": "66 2 566 1941",
+            "phoneTechType": "FAX",
+            "phoneUseType": "FAX",
+            "primaryInd": true
+          }
+        },
+        {
+          "telephone": {
+            "phoneNumber": "66 2 566 1020",
+            "phoneTechType": "PHONE",
+            "phoneUseType": "BUSINESS",
+            "primaryInd": true
+          }
+        }
+      ]
+    },
+    "uRLs": {
+      "uRLInfo": []
+    }
+  },
+  "externalReferences": [],
+  "links": [],
+  "warnings": []
+}

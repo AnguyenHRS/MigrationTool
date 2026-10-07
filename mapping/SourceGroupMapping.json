@@ -1,0 +1,27 @@
+{
+  "defaultValue": "DEFAULT",
+  "migrateAsIs": false,
+  "collection": {
+    "CRS": [
+      "CRS"
+    ],
+    "GDS": [
+      "GDS"
+    ],
+    "GRP": [
+      "GRP"
+    ],
+    "INT": [
+      "INT"
+    ],
+    "ONL": [
+      "ONL"
+    ],
+    "PDI": [
+      "PDI"
+    ],
+    "WIN": [
+      "WIN"
+    ]
+  }
+}

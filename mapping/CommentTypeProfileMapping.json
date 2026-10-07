@@ -1,0 +1,30 @@
+{
+  "defaultValue": "GEN",
+  "migrateAsIs": false,
+  "collection": {
+    "RES": [
+      "RES"
+    ],
+    "GEN": [
+      "CCOMMENT",
+      "GEN"
+    ],
+    "FIN": [
+      "FIN"
+    ],
+    "BKG": [
+      "BKG"
+    ],
+    "COM": [
+      "COM"
+    ],
+    "IATA-INACTIVE": [
+      "IATA-INACTIVE"
+    ],
+    "ALL": [
+      "MTG",
+      "OWS",
+      "PROPERTY"
+    ]
+  }
+}

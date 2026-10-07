@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="UTF-8"?><?Label AJM|PROFILE|43747593|SUCCESS?><Profile xmlns="profile.fidelio.5.0" profileType="GUEST" gender="F" multiProperty="0" miniProfile="0" pseudoProfile="0" anonymizationStatus="UNDEFINED" replaceAddress="0">
+   <creatorCode>MUHAMMAD.RAF</creatorCode>
+   <createdDate>2017-05-05T17:29:34.000</createdDate>
+   <lastUpdaterCode>SHIRLEY.KIM</lastUpdaterCode>
+   <lastUpdated>2026-05-01T09:08:17.000</lastUpdated>
+   <genericName>Phua</genericName>
+   <IndividualName>
+      <namePrefix>Ms</namePrefix>
+      <nameFirst>Yvonne</nameFirst>
+      <nameSur>Phua</nameSur>
+      <nameOrdered>Dear Ms  Phua</nameOrdered>
+   </IndividualName>
+   <dateOfBirth>1988-07-16</dateOfBirth>
+<primaryLanguageID>E</primaryLanguageID>
+   <Documents>
+      <Document>
+         <docNumber>K0436337D</docNumber>
+<nationality>SG</nationality>
+         <documentCode>PASS</documentCode>
+         <mfPrimaryYN>N</mfPrimaryYN>
+         </Document>
+      <Document>
+         <docNumber>E3655331D</docNumber>
+<nationality>SG</nationality>
+         <documentCode>PASS</documentCode>
+         <mfPrimaryYN>Y</mfPrimaryYN>
+         </Document>
+   </Documents>
+   <ElectronicAddresses>
+      <ElectronicAddress electronicAddressType="EMAIL">
+         <eAddress>von_88@hotmail.com</eAddress>
+         <mfPrimaryYN>Y</mfPrimaryYN>
+         <confirmation>0</confirmation>
+      </ElectronicAddress>
+      <ElectronicAddress electronicAddressType="EMAIL">
+         <eAddress>von_882@hotmail.com</eAddress>
+         <mfPrimaryYN>N</mfPrimaryYN>
+      </ElectronicAddress>
+   </ElectronicAddresses>
+   <Memberships>
+      <Membership>
+         <programCode>ONYXREWARDS</programCode>
+         <accountID>88010221702037</accountID>
+         <levelCode>SILVER</levelCode>
+         <startDate>2017-10-14</startDate>
+         <nameOnCard>YVONNE PHUA</nameOnCard>
+         <displaySequence>1</displaySequence>
+         <pointIndicator>0</pointIndicator>
+         <enrollmentSource>N</enrollmentSource>
+         <enrolledAt>N</enrolledAt>
+      </Membership>
+   </Memberships>
+   <PostalAddresses>
+      <PostalAddress addressType="HOME">
+         <address1>08-299</address1>
+         <address2>Blk 128</address2>
+         <address3>St 11</address3>
+         <city>Yishun</city>
+         <postalCode>760128</postalCode>
+         <countryCode>SG</countryCode>
+         <mfPrimaryYN>Y</mfPrimaryYN>
+         <mfAddressLanguage>E</mfAddressLanguage>
+         <cleansed>0</cleansed>
+      </PostalAddress>
+      <PostalAddress addressType="HOME">
+         <city>Singapore</city>
+         <countryCode>SG</countryCode>
+         <mfPrimaryYN>N</mfPrimaryYN>
+         <mfAddressLanguage>E</mfAddressLanguage>
+         <cleansed>0</cleansed>
+      </PostalAddress>
+   </PostalAddresses>
+   <PhoneNumbers>
+      <PhoneNumber phoneNumberType="MOBILE">
+         <phoneNumber>65 91784232</phoneNumber>
+         <mfPrimaryYN>Y</mfPrimaryYN>
+         <confirmation>0</confirmation>
+      </PhoneNumber>
+   </PhoneNumbers>
+   <mfResort>AJM</mfResort>
+   <mfResortProfileID>49463</mfResortProfileID>
+   <mfAllowMail>YES</mfAllowMail>
+   <mfAllowEMail>NO</mfAllowEMail>
+   <mfGuestPriv>NO</mfGuestPriv>
+   <Udfs>
+      <Udf xmlns="udf.fidelio.2.0">
+         <UdfDefinition xmlns="udfdefinition.fidelio.2.0">
+            <pmsTableName>NAME</pmsTableName>
+            <pmsColumnName>UDFC10</pmsColumnName>
+         </UdfDefinition>
+         <udfValue>49463</udfValue>
+      </Udf>
+   </Udfs>
+   <mfAllowPhone>0</mfAllowPhone>
+   <mfAllowSMS>0</mfAllowSMS>
+   <SalesExtention/>
+   <PrivacyOption>
+      <mfAllowMail>Y</mfAllowMail>
+      <mfAllowEMail>N</mfAllowEMail>
+      <mfAllowPhone>0</mfAllowPhone>
+      <mfAllowSMS>0</mfAllowSMS>
+      <mfAllowHistory>1</mfAllowHistory>
+      <mfAllowMarketResearch>1</mfAllowMarketResearch>
+      <mfAllowThirdParty>1</mfAllowThirdParty>
+   </PrivacyOption>
+   <ResortData>
+      <ResortDatum>
+         <mfResort>AJM</mfResort>
+         <sfaAttachments>1</sfaAttachments>
+      </ResortDatum>
+   </ResortData>
+   <sfaAttachments>1</sfaAttachments>
+   <ResortList>AJM</ResortList>
+   <MultiResortEntities>
+      <MultiResortEntity included="1">
+         <entity>ROUTING_INSTRUCTIONS</entity>
+      </MultiResortEntity>
+      <MultiResortEntity included="1">
+         <entity>CREDIT_CARDS</entity>
+      </MultiResortEntity>
+      <MultiResortEntity included="1">
+         <entity>RESORT_ARS</entity>
+      </MultiResortEntity>
+      <MultiResortEntity included="1">
+         <entity>COMMENTS</entity>
+      </MultiResortEntity>
+      <MultiResortEntity included="1">
+         <entity>PREFERENCES</entity>
+      </MultiResortEntity>
+      <MultiResortEntity included="1">
+         <entity>NEGOTIATED_RATES</entity>
+      </MultiResortEntity>
+      <MultiResortEntity included="1">
+         <entity>RESORT_NEG_RATES</entity>
+      </MultiResortEntity>
+      <MultiResortEntity included="1">
+         <entity>RESORT_COMMISSIONS</entity>
+      </MultiResortEntity>
+      <MultiResortEntity included="1">
+         <entity>CHANNEL_ACCESS_CODES</entity>
+      </MultiResortEntity>
+      <MultiResortEntity included="1">
+         <entity>YIELD_ADJUSTMENTS</entity>
+      </MultiResortEntity>
+      <MultiResortEntity included="1">
+         <entity>PSEUDO_CITY_CODES</entity>
+      </MultiResortEntity>
+      <MultiResortEntity included="0">
+         <entity>RELATIONSHIPS</entity>
+      </MultiResortEntity>
+   </MultiResortEntities>
+   <AllDocuments>
+      <Document>
+         <docNumber>K0436337D</docNumber>
+<documentCode>PASS</documentCode>
+         </Document>
+      <Document>
+         <docNumber>E3655331D</docNumber>
+<documentCode>PASS</documentCode>
+         </Document>
+   </AllDocuments>
+   <nationality>SG</nationality>
+   </Profile>

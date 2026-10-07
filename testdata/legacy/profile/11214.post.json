@@ -1,0 +1,56 @@
+{
+  "companyDetails": {
+    "addresses": {
+      "addressInfo": [
+        {
+          "address": {
+            "addressLine": [
+              "*Do Not Delete*",
+              "Update City & Country of Hotel Location",
+              null,
+              null
+            ],
+            "country": {
+              "code": "TH",
+              "value": "TH"
+            },
+            "language": "E",
+            "primaryInd": true,
+            "type": "BUSINESS"
+          }
+        }
+      ]
+    },
+    "comments": {
+      "commentInfo": []
+    },
+    "company": {
+      "companyName": "AMEX"
+    },
+    "emails": {
+      "emailInfo": []
+    },
+    "keywords": {
+      "keyword": []
+    },
+    "negotiatedRates": {
+      "negotiatedRate": []
+    },
+    "profileRestrictions": {
+      "reason": "",
+      "restricted": true
+    },
+    "profileType": "Company",
+    "registeredProperty": "AJM",
+    "statusCode": "Active",
+    "telephones": {
+      "telephoneInfo": []
+    },
+    "uRLs": {
+      "uRLInfo": []
+    }
+  },
+  "externalReferences": [],
+  "links": [],
+  "warnings": []
+}

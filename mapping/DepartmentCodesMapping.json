@@ -1,0 +1,23 @@
+{
+  "defaultValue": "DEFAULT",
+  "migrateAsIs": false,
+  "collection": {
+    "EXE": [],
+    "FIN": [],
+    "RV": [],
+    "FO": [],
+    "GR": [],
+    "CG": [],
+    "SM": [],
+    "FB": [],
+    "HK": [],
+    "KI": [],
+    "HR": [],
+    "IT": [],
+    "EN": [],
+    "RR": [],
+    "OHG": [],
+    "PMS": [],
+    "REM": []
+  }
+}

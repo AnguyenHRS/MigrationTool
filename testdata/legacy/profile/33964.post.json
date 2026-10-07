@@ -1,0 +1,52 @@
+{
+  "companyDetails": {
+    "addresses": {
+      "addressInfo": [
+        {
+          "address": {
+            "addressLine": [
+              null,
+              null,
+              null,
+              null
+            ],
+            "country": {
+              "code": "ZZ",
+              "value": "ZZ"
+            },
+            "language": "E",
+            "primaryInd": true,
+            "type": "BUSINESS"
+          }
+        }
+      ]
+    },
+    "comments": {
+      "commentInfo": []
+    },
+    "company": {
+      "companyName": "SMIP05EX-0527"
+    },
+    "emails": {
+      "emailInfo": []
+    },
+    "keywords": {
+      "keyword": []
+    },
+    "negotiatedRates": {
+      "negotiatedRate": []
+    },
+    "profileType": "Group",
+    "registeredProperty": "AJM",
+    "statusCode": "Active",
+    "telephones": {
+      "telephoneInfo": []
+    },
+    "uRLs": {
+      "uRLInfo": []
+    }
+  },
+  "externalReferences": [],
+  "links": [],
+  "warnings": []
+}

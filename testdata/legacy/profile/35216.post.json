@@ -1,0 +1,71 @@
+{
+  "companyDetails": {
+    "addresses": {
+      "addressInfo": [
+        {
+          "address": {
+            "addressLine": [
+              "No.9, Mezzanine Floor",
+              "Jalan Syed Abdul Kadir,",
+              "Off Jalan Salim,Susur 1,",
+              null
+            ],
+            "cityName": "Segamat",
+            "country": {
+              "code": "MY",
+              "value": "MY"
+            },
+            "language": "E",
+            "postalCode": "85000",
+            "primaryInd": true,
+            "type": "BUSINESS"
+          }
+        }
+      ]
+    },
+    "comments": {
+      "commentInfo": []
+    },
+    "company": {
+      "companyName": "Orchid Dynasty Travel & Tour Sdn Bhd"
+    },
+    "emails": {
+      "emailInfo": [
+        {
+          "email": {
+            "emailAddress": "lai@orchid-dynasty.com",
+            "primaryInd": true,
+            "type": "EMAIL"
+          }
+        }
+      ]
+    },
+    "keywords": {
+      "keyword": []
+    },
+    "negotiatedRates": {
+      "negotiatedRate": []
+    },
+    "profileType": "Agent",
+    "registeredProperty": "AJM",
+    "statusCode": "Active",
+    "telephones": {
+      "telephoneInfo": [
+        {
+          "telephone": {
+            "phoneNumber": "6079316998",
+            "phoneTechType": "PHONE",
+            "phoneUseType": "BUSINESS",
+            "primaryInd": true
+          }
+        }
+      ]
+    },
+    "uRLs": {
+      "uRLInfo": []
+    }
+  },
+  "externalReferences": [],
+  "links": [],
+  "warnings": []
+}

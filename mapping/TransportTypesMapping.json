@@ -1,0 +1,10 @@
+{
+  "defaultValue": "DEFAULT",
+  "migrateAsIs": false,
+  "collection": {
+    "STA": [],
+    "CAR": [],
+    "AIR": [],
+    "ALP": []
+  }
+}

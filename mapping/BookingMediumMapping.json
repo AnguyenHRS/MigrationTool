@@ -1,0 +1,55 @@
+{
+  "defaultValue": "PMS",
+  "migrateAsIs": false,
+  "collection": {
+    "EM": [
+      "EM"
+    ],
+    "TEL": [
+      "TEL"
+    ],
+    "FAX": [
+      "FAX"
+    ],
+    "WLK": [
+      "WLK"
+    ],
+    "IND": [
+      "IND"
+    ],
+    "GDS": [
+      "GDS"
+    ],
+    "SM": [
+      "SM"
+    ],
+    "IDS": [
+      "IDS"
+    ],
+    "WEB": [
+      "WEB"
+    ],
+    "MOB": [
+      "MOB"
+    ],
+    "CRS": [
+      "CRS"
+    ],
+    "CHT": [
+      "CHT"
+    ],
+    "FIX_ME": [
+      "FIX_ME"
+    ],
+    "PMS": [
+      "PMS"
+    ],
+    "DIR": [],
+    "CRO": [
+      "*ORS*"
+    ],
+    "SYN": [
+      "*SYNXIS2*"
+    ]
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "defaultValue": "DEFAULT",
+  "migrateAsIs": false,
+  "collection": {
+    "CA": [
+      "CA",
+      "DC",
+      "EC",
+      "EC3"
+    ],
+    "CQ": [
+      "CQ"
+    ],
+    "BT": [
+      "BT"
+    ],
+    "CL": [
+      "CL"
+    ],
+    "AX": [
+      "AX"
+    ],
+    "VA": [
+      "VA"
+    ],
+    "MC": [
+      "MC"
+    ],
+    "JC": [
+      "JC"
+    ],
+    "CU": [
+      "CU"
+    ],
+    "AP": [
+      "AP"
+    ],
+    "WC": [
+      "WC"
+    ],
+    "EMAIL": [],
+    "HOME": [],
+    "BUSINESS": [],
+    "WEB": [],
+    "FAX": [],
+    "HOME FAX": [],
+    "MOBILE": [],
+    "OTHER": [],
+    "OTHER FAX": []
+  }
+}

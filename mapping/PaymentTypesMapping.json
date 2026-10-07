@@ -1,0 +1,67 @@
+{
+  "defaultValue": "DEFAULT",
+  "migrateAsIs": false,
+  "collection": {
+    "CA": [
+      "CA",
+      "DC",
+      "EC",
+      "EC3"
+    ],
+    "CQ": [
+      "CQ"
+    ],
+    "BT": [
+      "BT"
+    ],
+    "CL": [
+      "CL"
+    ],
+    "AX": [
+      "AX"
+    ],
+    "VA": [
+      "VA"
+    ],
+    "MC": [
+      "MC"
+    ],
+    "JC": [
+      "JC"
+    ],
+    "CU": [
+      "CU"
+    ],
+    "AP": [
+      "AP"
+    ],
+    "WC": [
+      "WC"
+    ],
+    "ARAL": [],
+    "ARAX": [],
+    "ARBC": [],
+    "ARBT": [],
+    "ARCA": [],
+    "ARCL": [],
+    "ARCOM": [],
+    "ARCQ": [],
+    "ARCU": [],
+    "ARJC": [],
+    "ARLP": [],
+    "ARMC": [],
+    "ARQR": [],
+    "ARRCOM": [],
+    "ARST": [],
+    "ARVA": [],
+    "ARWC": [],
+    "COMAG": [],
+    "COMCT": [],
+    "COMEP": [],
+    "COMHB": [],
+    "COMMT": [],
+    "COMOT": [],
+    "DEP": [],
+    "QR": []
+  }
+}

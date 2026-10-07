@@ -1,0 +1,79 @@
+{
+  "companyDetails": {
+    "addresses": {
+      "addressInfo": [
+        {
+          "address": {
+            "addressLine": [
+              "No 1-2A, 1-2B, 1-3A, Jalan Pandan 2/2,",
+              "Pandan Jaya",
+              null,
+              null
+            ],
+            "cityName": "Kuala Lumpur",
+            "country": {
+              "code": "MY",
+              "value": "MY"
+            },
+            "language": "E",
+            "postalCode": "55100",
+            "primaryInd": true,
+            "type": "BUSINESS"
+          }
+        }
+      ]
+    },
+    "comments": {
+      "commentInfo": []
+    },
+    "company": {
+      "companyName": "Summerland Tours & Travel Sdn Bhd"
+    },
+    "emails": {
+      "emailInfo": [
+        {
+          "email": {
+            "emailAddress": "roslan@summerland.com.my",
+            "primaryInd": true,
+            "type": "EMAIL"
+          }
+        }
+      ]
+    },
+    "keywords": {
+      "keyword": []
+    },
+    "negotiatedRates": {
+      "negotiatedRate": []
+    },
+    "profileType": "Agent",
+    "registeredProperty": "AJM",
+    "statusCode": "Active",
+    "telephones": {
+      "telephoneInfo": [
+        {
+          "telephone": {
+            "phoneNumber": "03 9283 1270",
+            "phoneTechType": "PHONE",
+            "phoneUseType": "BUSINESS",
+            "primaryInd": true
+          }
+        },
+        {
+          "telephone": {
+            "phoneNumber": "03 9283 1023",
+            "phoneTechType": "FAX",
+            "phoneUseType": "FAX",
+            "primaryInd": true
+          }
+        }
+      ]
+    },
+    "uRLs": {
+      "uRLInfo": []
+    }
+  },
+  "externalReferences": [],
+  "links": [],
+  "warnings": []
+}

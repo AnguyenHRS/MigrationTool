@@ -1,0 +1,77 @@
+{
+  "companyDetails": {
+    "addresses": {
+      "addressInfo": [
+        {
+          "address": {
+            "addressLine": [
+              null,
+              null,
+              null,
+              null
+            ],
+            "country": {
+              "code": "CN",
+              "value": "CN"
+            },
+            "language": "E",
+            "primaryInd": true,
+            "type": "BUSINESS"
+          }
+        },
+        {
+          "address": {
+            "addressLine": [
+              null,
+              null,
+              null,
+              null
+            ],
+            "country": {
+              "code": "ZZ",
+              "value": "ZZ"
+            },
+            "language": "E",
+            "primaryInd": false,
+            "type": "BUSINESS"
+          }
+        }
+      ]
+    },
+    "comments": {
+      "commentInfo": []
+    },
+    "company": {
+      "companyName": "HTC Travel Services (M) Sdn Bhd"
+    },
+    "emails": {
+      "emailInfo": [
+        {
+          "email": {
+            "emailAddress": "twn_ops1@htctravel.com.my",
+            "primaryInd": true,
+            "type": "EMAIL"
+          }
+        }
+      ]
+    },
+    "keywords": {
+      "keyword": []
+    },
+    "negotiatedRates": {
+      "negotiatedRate": []
+    },
+    "profileType": "Group",
+    "registeredProperty": "AJM",
+    "statusCode": "Active",
+    "telephones": {
+      "telephoneInfo": []
+    },
+    "uRLs": {
+      "uRLInfo": []
+    }
+  },
+  "externalReferences": [],
+  "links": [],
+  "warnings": []
+}

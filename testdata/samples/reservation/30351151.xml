@@ -1,0 +1,880 @@
+<?xml version="1.0" encoding="UTF-8"?><?Label AJM|RESERVATION|43749630|SUCCESS?><Reservation xmlns="reservation.fidelio.5.0" mfShareAction="NA" mfReservationAction="SYNCH">
+   <HotelReference>
+      <hotelCode>AJM</hotelCode>
+   </HotelReference>
+   <reservationID>30351151</reservationID>
+   <reservationOriginatorCode>*SYNXIS2*</reservationOriginatorCode>
+   <mfLegNumbers>1</mfLegNumbers>
+   <originalBookingDate>2026-04-10T15:01:41.000</originalBookingDate>
+   <StayDateRange timeUnitType="DAY">
+      <startTime>2026-05-24T15:00:00.000</startTime>
+      <numberOfTimeUnits>1</numberOfTimeUnits>
+   </StayDateRange>
+   <GuestCounts>
+      <GuestCount>
+         <ageQualifyingCode>ADULT</ageQualifyingCode>
+         <mfCount>2</mfCount>
+      </GuestCount>
+      <GuestCount>
+         <ageQualifyingCode>CHILD</ageQualifyingCode>
+         <mfCount>0</mfCount>
+      </GuestCount>
+      <GuestCount>
+         <ageQualifyingCode>CHILDREN1</ageQualifyingCode>
+         <mfCount>0</mfCount>
+      </GuestCount>
+      <GuestCount>
+         <ageQualifyingCode>CHILDREN2</ageQualifyingCode>
+         <mfCount>0</mfCount>
+      </GuestCount>
+      <GuestCount>
+         <ageQualifyingCode>CHILDREN3</ageQualifyingCode>
+         <mfCount>0</mfCount>
+      </GuestCount>
+      <GuestCount>
+         <ageQualifyingCode>CHILDREN4</ageQualifyingCode>
+         <mfCount>0</mfCount>
+      </GuestCount>
+      <GuestCount>
+         <ageQualifyingCode>CHILDREN5</ageQualifyingCode>
+         <mfCount>0</mfCount>
+      </GuestCount>
+   </GuestCounts>
+   <ResComments>
+      <ResComment reservationActionType="SYNC">
+         <resCommentRPH>0</resCommentRPH>
+         <commentOriginatorCode>SYSTEM</commentOriginatorCode>
+         <guestViewable>1</guestViewable>
+         <comment>RATE_FIXED=YES</comment>
+         <mfcommentType>SYSTEM</mfcommentType>
+         <mfcommentDate>2026-05-15T12:41:38.000</mfcommentDate>
+      </ResComment>
+      <ResComment reservationActionType="SYNC">
+         <resCommentRPH>1</resCommentRPH>
+         <commentOriginatorCode>SYSTEM</commentOriginatorCode>
+         <guestViewable>1</guestViewable>
+         <comment>DISCOUNT_PERCENTAGE=0</comment>
+         <mfcommentType>SYSTEM</mfcommentType>
+         <mfcommentDate>2026-05-15T12:41:38.000</mfcommentDate>
+      </ResComment>
+      <ResComment reservationActionType="SYNC">
+         <resCommentRPH>2</resCommentRPH>
+         <commentOriginatorCode>SYSTEM</commentOriginatorCode>
+         <guestViewable>1</guestViewable>
+         <comment>PARTY=</comment>
+         <mfcommentType>SYSTEM</mfcommentType>
+         <mfcommentDate>2026-05-15T12:41:38.000</mfcommentDate>
+      </ResComment>
+      <ResComment reservationActionType="SYNC">
+         <resCommentRPH>3</resCommentRPH>
+         <commentOriginatorCode>SYSTEM</commentOriginatorCode>
+         <guestViewable>1</guestViewable>
+         <comment>HOTEL_DATE=2026-05-15</comment>
+         <mfcommentType>SYSTEM</mfcommentType>
+         <mfcommentDate>2026-05-15T12:41:38.000</mfcommentDate>
+      </ResComment>
+   </ResComments>
+   <ResCreditCards>
+      <ResCreditCard reservationActionType="SYNC">
+         <CreditCard xmlns="profile.fidelio.5.0">
+<creditCardCode>MC</creditCardCode>
+<creditCardHolderName>Agoda Services</creditCardHolderName>
+<creditCardNumber>XXXXXXXXXXXX2889</creditCardNumber>
+<creditCardExpire>2026-10-31</creditCardExpire>
+<mfPrimaryYN>Y</mfPrimaryYN>
+</CreditCard>
+         <resCreditCardRPH>0</resCreditCardRPH>
+      </ResCreditCard>
+   </ResCreditCards>
+   <ResGuests>
+      <ResGuest reservationActionType="SYNC">
+         <resGuestRPH>0</resGuestRPH>
+         <profileRPHs>0, 1</profileRPHs>
+         <InHouseTimeSpan timeUnitType="DAY">
+            <startTime>2026-05-24T15:00:00.000</startTime>
+            <numberOfTimeUnits>1</numberOfTimeUnits>
+         </InHouseTimeSpan>
+         <arrivalTime>2026-05-24T15:00:00.000</arrivalTime>
+         <departureTime>2026-05-25T00:00:00.000</departureTime>
+         <reservationID>30351151</reservationID>
+         <mfConfirmationLegNo>1</mfConfirmationLegNo>
+         <ReservationReferences>
+            <ReservationReference type="GUESTID" referenceNumber="77251SG386748" legNumber="1"/>
+            <ReservationReference type="PMSID" referenceNumber="30351151" legNumber="1"/>
+            <ReservationReference type="SYNXIS2" referenceNumber="77251SG386748" legNumber="1"/>
+         </ReservationReferences>
+         <preRegistered>0</preRegistered>
+         <commissionPaidTo>T</commissionPaidTo>
+      </ResGuest>
+   </ResGuests>
+   <ResProfiles>
+      <ResProfile>
+         <Profile xmlns="profile.fidelio.5.0" profileType="GUEST" gender="M" multiProperty="0" miniProfile="0" pseudoProfile="0" anonymizationStatus="UNDEFINED" replaceAddress="0">
+            <creatorCode>*SYNXIS2*</creatorCode>
+            <createdDate>2026-04-10T15:01:40.000</createdDate>
+            <lastUpdaterCode>SHIRLEY.KIM</lastUpdaterCode>
+            <lastUpdated>2026-04-10T16:17:33.000</lastUpdated>
+            <genericName>Yao</genericName>
+            <IndividualName>
+               <namePrefix>Mr</namePrefix>
+               <nameFirst>Xinru</nameFirst>
+               <nameSur>Yao</nameSur>
+               <nameOrdered>Dear Mr  Yao</nameOrdered>
+            </IndividualName>
+            <primaryLanguageID>E</primaryLanguageID>
+            <Documents>
+               <Document>
+                  <nationality>MY</nationality>
+                  <documentCode>PERSONAL</documentCode>
+               </Document>
+            </Documents>
+            <PostalAddresses>
+               <PostalAddress addressType="HOME">
+                  <countryCode>MY</countryCode>
+                  <mfPrimaryYN>Y</mfPrimaryYN>
+                  <mfAddressLanguage>E</mfAddressLanguage>
+                  <cleansed>0</cleansed>
+               </PostalAddress>
+            </PostalAddresses>
+            <SpecialRequests>
+               <SpecialRequest mfSpecialRequestType="SPE">
+                  <requestCode>B1</requestCode>
+                  <mfResort>AJM</mfResort>
+               </SpecialRequest>
+               <SpecialRequest mfSpecialRequestType="SPE">
+                  <requestCode>NS</requestCode>
+                  <mfResort>AJM</mfResort>
+               </SpecialRequest>
+               <SpecialRequest mfSpecialRequestType="SPE">
+                  <requestCode>F3</requestCode>
+                  <mfResort>AJM</mfResort>
+               </SpecialRequest>
+            </SpecialRequests>
+            <mfResort>AJM</mfResort>
+            <mfResortProfileID>27878967</mfResortProfileID>
+            <mfAllowMail>YES</mfAllowMail>
+            <mfAllowEMail>NO</mfAllowEMail>
+            <mfGuestPriv>NO</mfGuestPriv>
+            <Udfs>
+               <Udf xmlns="udf.fidelio.2.0">
+                  <UdfDefinition xmlns="udfdefinition.fidelio.2.0">
+                     <pmsTableName>NAME</pmsTableName>
+                     <pmsColumnName>UDFC10</pmsColumnName>
+                  </UdfDefinition>
+                  <udfValue>27878967</udfValue>
+               </Udf>
+            </Udfs>
+            <mfAllowPhone>0</mfAllowPhone>
+            <mfAllowSMS>0</mfAllowSMS>
+            <SalesExtention/>
+            <PrivacyOption>
+               <mfAllowMail>Y</mfAllowMail>
+               <mfAllowEMail>N</mfAllowEMail>
+               <mfAllowPhone>0</mfAllowPhone>
+               <mfAllowSMS>0</mfAllowSMS>
+               <mfAllowHistory>0</mfAllowHistory>
+               <mfAllowMarketResearch>1</mfAllowMarketResearch>
+               <mfAllowThirdParty>1</mfAllowThirdParty>
+            </PrivacyOption>
+            <ResortData>
+               <ResortDatum>
+                  <mfResort>AJM</mfResort>
+                  <sfaAttachments>0</sfaAttachments>
+               </ResortDatum>
+            </ResortData>
+            <sfaAttachments>0</sfaAttachments>
+            <ResortList>AJM</ResortList>
+            <MultiResortEntities>
+               <MultiResortEntity included="1">
+                  <entity>CREDIT_CARDS</entity>
+               </MultiResortEntity>
+               <MultiResortEntity included="1">
+                  <entity>RESORT_ARS</entity>
+               </MultiResortEntity>
+               <MultiResortEntity included="1">
+                  <entity>COMMENTS</entity>
+               </MultiResortEntity>
+               <MultiResortEntity included="1">
+                  <entity>PREFERENCES</entity>
+               </MultiResortEntity>
+               <MultiResortEntity included="1">
+                  <entity>NEGOTIATED_RATES</entity>
+               </MultiResortEntity>
+               <MultiResortEntity included="1">
+                  <entity>RESORT_NEG_RATES</entity>
+               </MultiResortEntity>
+               <MultiResortEntity included="1">
+                  <entity>RESORT_COMMISSIONS</entity>
+               </MultiResortEntity>
+               <MultiResortEntity included="1">
+                  <entity>CHANNEL_ACCESS_CODES</entity>
+               </MultiResortEntity>
+               <MultiResortEntity included="1">
+                  <entity>YIELD_ADJUSTMENTS</entity>
+               </MultiResortEntity>
+               <MultiResortEntity included="1">
+                  <entity>PSEUDO_CITY_CODES</entity>
+               </MultiResortEntity>
+               <MultiResortEntity included="0">
+                  <entity>RELATIONSHIPS</entity>
+               </MultiResortEntity>
+            </MultiResortEntities>
+            <ResortSpecialRequests>
+               <SpecialRequest mfSpecialRequestType="SPE">
+                  <requestCode>B1</requestCode>
+                  <mfResort>AJM</mfResort>
+               </SpecialRequest>
+               <SpecialRequest mfSpecialRequestType="SPE">
+                  <requestCode>NS</requestCode>
+                  <mfResort>AJM</mfResort>
+               </SpecialRequest>
+               <SpecialRequest mfSpecialRequestType="SPE">
+                  <requestCode>F3</requestCode>
+                  <mfResort>AJM</mfResort>
+               </SpecialRequest>
+            </ResortSpecialRequests>
+            <nationality>MY</nationality>
+         </Profile>
+         <resProfileRPH>0</resProfileRPH>
+      </ResProfile>
+      <ResProfile>
+         <Profile xmlns="profile.fidelio.5.0" profileType="TRAVEL" gender="UNKNOWN" multiProperty="0" miniProfile="0" pseudoProfile="0" anonymizationStatus="UNDEFINED" replaceAddress="0">
+            <creatorCode>ELLENI.CHA</creatorCode>
+            <createdDate>2012-05-18T18:04:50.000</createdDate>
+            <lastUpdaterCode>*SYNXIS2*</lastUpdaterCode>
+            <lastUpdated>2026-05-15T12:35:25.000</lastUpdated>
+            <commissionPlanCode>18%</commissionPlanCode>
+            <mfCommissionCurrencyCode>THB</mfCommissionCurrencyCode>
+            <genericName>Agoda</genericName>
+            <IndividualName>
+               <nameSur>Agoda</nameSur>
+            </IndividualName>
+            <primaryLanguageID>E</primaryLanguageID>
+            <CreditCards>
+               <CreditCard>
+<creditCardCode>MC</creditCardCode>
+<creditCardNumber>XXXXXXXXXXXX8830</creditCardNumber>
+<creditCardExpire>2022-05-31</creditCardExpire>
+<mfPrimaryYN>Y</mfPrimaryYN>
+</CreditCard>
+               <CreditCard>
+<creditCardCode>MC</creditCardCode>
+<creditCardNumber>XXXXXXXXXXXX1915</creditCardNumber>
+<creditCardExpire>2022-05-31</creditCardExpire>
+<mfPrimaryYN>N</mfPrimaryYN>
+</CreditCard>
+               <CreditCard>
+<creditCardCode>MC</creditCardCode>
+<creditCardNumber>XXXXXXXXXXXX4370</creditCardNumber>
+<creditCardExpire>2022-06-30</creditCardExpire>
+<mfPrimaryYN>N</mfPrimaryYN>
+</CreditCard>
+               <CreditCard>
+<creditCardCode>MC</creditCardCode>
+<creditCardNumber>XXXXXXXXXXXX3339</creditCardNumber>
+<creditCardExpire>2022-06-30</creditCardExpire>
+<mfPrimaryYN>N</mfPrimaryYN>
+</CreditCard>
+               <CreditCard>
+<creditCardCode>MC</creditCardCode>
+<creditCardNumber>XXXXXXXXXXXX8428</creditCardNumber>
+<creditCardExpire>2022-06-30</creditCardExpire>
+<mfPrimaryYN>N</mfPrimaryYN>
+</CreditCard>
+               <CreditCard>
+<creditCardCode>MC</creditCardCode>
+<creditCardNumber>XXXXXXXXXXXX8421</creditCardNumber>
+<creditCardExpire>2022-06-30</creditCardExpire>
+<mfPrimaryYN>N</mfPrimaryYN>
+</CreditCard>
+               <CreditCard>
+<creditCardCode>MC</creditCardCode>
+<creditCardNumber>XXXXXXXXXXXX9090</creditCardNumber>
+<creditCardExpire>2022-06-30</creditCardExpire>
+<mfPrimaryYN>N</mfPrimaryYN>
+</CreditCard>
+               <CreditCard>
+<creditCardCode>MC</creditCardCode>
+<creditCardNumber>XXXXXXXXXXXX8325</creditCardNumber>
+<creditCardExpire>2022-07-31</creditCardExpire>
+<mfPrimaryYN>N</mfPrimaryYN>
+</CreditCard>
+               <CreditCard>
+<creditCardCode>MC</creditCardCode>
+<creditCardNumber>XXXXXXXXXXXX1842</creditCardNumber>
+<creditCardExpire>2022-07-31</creditCardExpire>
+<mfPrimaryYN>N</mfPrimaryYN>
+</CreditCard>
+               <CreditCard>
+<creditCardCode>MC</creditCardCode>
+<creditCardNumber>XXXXXXXXXXXX3663</creditCardNumber>
+<creditCardExpire>2022-07-31</creditCardExpire>
+<mfPrimaryYN>N</mfPrimaryYN>
+</CreditCard>
+               <CreditCard>
+<creditCardCode>MC</creditCardCode>
+<creditCardNumber>XXXXXXXXXXXX4561</creditCardNumber>
+<creditCardExpire>2022-07-31</creditCardExpire>
+<mfPrimaryYN>N</mfPrimaryYN>
+</CreditCard>
+               <CreditCard>
+<creditCardCode>MC</creditCardCode>
+<creditCardNumber>XXXXXXXXXXXX7711</creditCardNumber>
+<creditCardExpire>2022-07-31</creditCardExpire>
+<mfPrimaryYN>N</mfPrimaryYN>
+</CreditCard>
+               <CreditCard>
+<creditCardCode>MC</creditCardCode>
+<creditCardNumber>XXXXXXXXXXXX1218</creditCardNumber>
+<creditCardExpire>2022-08-31</creditCardExpire>
+<mfPrimaryYN>N</mfPrimaryYN>
+</CreditCard>
+               <CreditCard>
+<creditCardCode>MC</creditCardCode>
+<creditCardNumber>XXXXXXXXXXXX2122</creditCardNumber>
+<creditCardExpire>2022-10-31</creditCardExpire>
+<mfPrimaryYN>N</mfPrimaryYN>
+</CreditCard>
+               <CreditCard>
+<creditCardCode>MC</creditCardCode>
+<creditCardNumber>XXXXXXXXXXXX7211</creditCardNumber>
+<creditCardExpire>2022-11-30</creditCardExpire>
+<mfPrimaryYN>N</mfPrimaryYN>
+</CreditCard>
+               <CreditCard>
+<creditCardCode>MC</creditCardCode>
+<creditCardHolderName>Agoda Services</creditCardHolderName>
+<creditCardNumber>XXXXXXXXXXXX2771</creditCardNumber>
+<creditCardExpire>2022-10-31</creditCardExpire>
+<mfPrimaryYN>N</mfPrimaryYN>
+</CreditCard>
+               <CreditCard>
+<creditCardCode>MC</creditCardCode>
+<creditCardNumber>XXXXXXXXXXXX7100</creditCardNumber>
+<creditCardExpire>2022-11-30</creditCardExpire>
+<mfPrimaryYN>N</mfPrimaryYN>
+</CreditCard>
+               <CreditCard>
+<creditCardCode>MC</creditCardCode>
+<creditCardNumber>XXXXXXXXXXXX5453</creditCardNumber>
+<creditCardExpire>2022-11-30</creditCardExpire>
+<mfPrimaryYN>N</mfPrimaryYN>
+</CreditCard>
+               <CreditCard>
+<creditCardCode>MC</creditCardCode>
+<creditCardNumber>XXXXXXXXXXXX7841</creditCardNumber>
+<creditCardExpire>2022-12-31</creditCardExpire>
+<mfPrimaryYN>N</mfPrimaryYN>
+</CreditCard>
+               <CreditCard>
+<creditCardCode>MC</creditCardCode>
+<creditCardNumber>XXXXXXXXXXXX5198</creditCardNumber>
+<creditCardExpire>2022-12-31</creditCardExpire>
+<mfPrimaryYN>N</mfPrimaryYN>
+</CreditCard>
+               <CreditCard>
+<creditCardCode>MC</creditCardCode>
+<creditCardNumber>XXXXXXXXXXXX1966</creditCardNumber>
+<creditCardExpire>2023-01-31</creditCardExpire>
+<mfPrimaryYN>N</mfPrimaryYN>
+</CreditCard>
+               <CreditCard>
+<creditCardCode>MC</creditCardCode>
+<creditCardNumber>XXXXXXXXXXXX8456</creditCardNumber>
+<creditCardExpire>2023-01-31</creditCardExpire>
+<mfPrimaryYN>N</mfPrimaryYN>
+</CreditCard>
+               <CreditCard>
+<creditCardCode>MC</creditCardCode>
+<creditCardNumber>XXXXXXXXXXXX8565</creditCardNumber>
+<creditCardExpire>2023-01-31</creditCardExpire>
+<mfPrimaryYN>N</mfPrimaryYN>
+</CreditCard>
+               <CreditCard>
+<creditCardCode>MC</creditCardCode>
+<creditCardNumber>XXXXXXXXXXXX9280</creditCardNumber>
+<creditCardExpire>2023-01-31</creditCardExpire>
+<mfPrimaryYN>N</mfPrimaryYN>
+</CreditCard>
+               <CreditCard>
+<creditCardCode>MC</creditCardCode>
+<creditCardNumber>XXXXXXXXXXXX6961</creditCardNumber>
+<creditCardExpire>2023-01-31</creditCardExpire>
+<mfPrimaryYN>N</mfPrimaryYN>
+</CreditCard>
+               <CreditCard>
+<creditCardCode>MC</creditCardCode>
+<creditCardNumber>XXXXXXXXXXXX1371</creditCardNumber>
+<creditCardExpire>2023-02-28</creditCardExpire>
+<mfPrimaryYN>N</mfPrimaryYN>
+</CreditCard>
+               <CreditCard>
+<creditCardCode>MC</creditCardCode>
+<creditCardNumber>XXXXXXXXXXXX9859</creditCardNumber>
+<creditCardExpire>2023-02-28</creditCardExpire>
+<mfPrimaryYN>N</mfPrimaryYN>
+</CreditCard>
+               <CreditCard>
+<creditCardCode>MC</creditCardCode>
+<creditCardNumber>XXXXXXXXXXXX2646</creditCardNumber>
+<creditCardExpire>2023-03-31</creditCardExpire>
+<mfPrimaryYN>N</mfPrimaryYN>
+</CreditCard>
+               <CreditCard>
+<creditCardCode>MC</creditCardCode>
+<creditCardNumber>XXXXXXXXXXXX8923</creditCardNumber>
+<creditCardExpire>2023-03-31</creditCardExpire>
+<mfPrimaryYN>N</mfPrimaryYN>
+</CreditCard>
+               <CreditCard>
+<creditCardCode>MC</creditCardCode>
+<creditCardNumber>XXXXXXXXXXXX2915</creditCardNumber>
+<creditCardExpire>2023-03-31</creditCardExpire>
+<mfPrimaryYN>N</mfPrimaryYN>
+</CreditCard>
+               <CreditCard>
+<creditCardCode>MC</creditCardCode>
+<creditCardNumber>XXXXXXXXXXXX4213</creditCardNumber>
+<creditCardExpire>2029-11-30</creditCardExpire>
+<mfPrimaryYN>N</mfPrimaryYN>
+</CreditCard>
+               <CreditCard>
+<creditCardCode>MC</creditCardCode>
+<creditCardNumber>XXXXXXXXXXXX4778</creditCardNumber>
+<creditCardExpire>2030-06-30</creditCardExpire>
+<mfPrimaryYN>N</mfPrimaryYN>
+</CreditCard>
+               <CreditCard>
+<creditCardCode>MC</creditCardCode>
+<creditCardNumber>XXXXXXXXXXXX9736</creditCardNumber>
+<creditCardExpire>2030-01-31</creditCardExpire>
+<mfPrimaryYN>N</mfPrimaryYN>
+</CreditCard>
+               <CreditCard>
+<creditCardCode>VA</creditCardCode>
+<creditCardNumber>XXXXXXXXXXXX9298</creditCardNumber>
+<creditCardExpire>2030-05-31</creditCardExpire>
+<mfPrimaryYN>N</mfPrimaryYN>
+</CreditCard>
+               <CreditCard>
+<creditCardCode>MC</creditCardCode>
+<creditCardNumber>XXXXXXXXXXXX3783</creditCardNumber>
+<creditCardExpire>2030-02-28</creditCardExpire>
+<mfPrimaryYN>N</mfPrimaryYN>
+</CreditCard>
+               <CreditCard>
+<creditCardCode>VA</creditCardCode>
+<creditCardNumber>XXXXXXXXXXXX0759</creditCardNumber>
+<creditCardExpire>2028-12-31</creditCardExpire>
+<mfPrimaryYN>N</mfPrimaryYN>
+</CreditCard>
+               <CreditCard>
+<creditCardCode>MC</creditCardCode>
+<creditCardNumber>XXXXXXXXXXXX1588</creditCardNumber>
+<creditCardExpire>2030-01-31</creditCardExpire>
+<mfPrimaryYN>N</mfPrimaryYN>
+</CreditCard>
+               <CreditCard>
+<creditCardCode>MC</creditCardCode>
+<creditCardNumber>XXXXXXXXXXXX4523</creditCardNumber>
+<creditCardExpire>2026-09-30</creditCardExpire>
+<mfPrimaryYN>N</mfPrimaryYN>
+</CreditCard>
+               <CreditCard>
+<creditCardCode>VA</creditCardCode>
+<creditCardNumber>XXXXXXXXXXXX1344</creditCardNumber>
+<creditCardExpire>2031-05-31</creditCardExpire>
+<mfPrimaryYN>N</mfPrimaryYN>
+</CreditCard>
+               <CreditCard>
+<creditCardCode>VA</creditCardCode>
+<creditCardNumber>XXXXXXXXXXXX9840</creditCardNumber>
+<creditCardExpire>2029-09-30</creditCardExpire>
+<mfPrimaryYN>N</mfPrimaryYN>
+</CreditCard>
+            </CreditCards>
+            <ElectronicAddresses>
+               <ElectronicAddress electronicAddressType="EMAIL">
+                  <eAddress>biz@agoda.com</eAddress>
+                  <mfPrimaryYN>Y</mfPrimaryYN>
+                  <confirmation>0</confirmation>
+               </ElectronicAddress>
+            </ElectronicAddresses>
+            <PostalAddresses>
+               <PostalAddress addressType="BUSINESS">
+                  <address1>999/9 Rama I Road</address1>
+                  <address2>The Offices at Central World</address2>
+                  <address3>27th floor, Patumwan</address3>
+                  <city>Bangkok</city>
+                  <postalCode>10330</postalCode>
+                  <countryCode>TH</countryCode>
+                  <mfPrimaryYN>Y</mfPrimaryYN>
+                  <cleansed>0</cleansed>
+               </PostalAddress>
+               <PostalAddress addressType="BUSINESS">
+                  <address1>30 Cecil Street, #19-08</address1>
+                  <address2>Prudential Tower</address2>
+                  <city>Singapore</city>
+                  <postalCode>049712</postalCode>
+                  <countryCode>SG</countryCode>
+                  <mfPrimaryYN>N</mfPrimaryYN>
+                  <mfAddressLanguage>E</mfAddressLanguage>
+                  <cleansed>0</cleansed>
+               </PostalAddress>
+            </PostalAddresses>
+            <PhoneNumbers>
+               <PhoneNumber phoneNumberType="FAX">
+                  <phoneNumber>66 26461225-6</phoneNumber>
+                  <mfPrimaryYN>Y</mfPrimaryYN>
+                  <confirmation>0</confirmation>
+               </PhoneNumber>
+               <PhoneNumber phoneNumberType="BUSINESS">
+                  <phoneNumber>66 26259216</phoneNumber>
+                  <mfPrimaryYN>Y</mfPrimaryYN>
+                  <confirmation>0</confirmation>
+               </PhoneNumber>
+               <PhoneNumber phoneNumberType="WEB">
+                  <phoneNumber>www.agoda.com</phoneNumber>
+                  <mfPrimaryYN>Y</mfPrimaryYN>
+                  <confirmation>0</confirmation>
+               </PhoneNumber>
+               <PhoneNumber phoneNumberType="BUSINESS">
+                  <phoneNumber>65-63297539</phoneNumber>
+                  <mfPrimaryYN>N</mfPrimaryYN>
+                  <confirmation>0</confirmation>
+               </PhoneNumber>
+               <PhoneNumber phoneNumberType="FAX">
+                  <phoneNumber>65-62484501</phoneNumber>
+                  <mfPrimaryYN>N</mfPrimaryYN>
+                  <confirmation>0</confirmation>
+               </PhoneNumber>
+               <PhoneNumber phoneNumberType="BUSINESS">
+                  <phoneNumber>6620164101</phoneNumber>
+                  <mfPrimaryYN>N</mfPrimaryYN>
+                  <confirmation>0</confirmation>
+               </PhoneNumber>
+               <PhoneNumber phoneNumberType="BUSINESS">
+                  <phoneNumber>65-62484615</phoneNumber>
+                  <mfPrimaryYN>N</mfPrimaryYN>
+                  <confirmation>0</confirmation>
+               </PhoneNumber>
+            </PhoneNumbers>
+            <mfResort>AJM</mfResort>
+            <mfResortProfileID>12963</mfResortProfileID>
+            <mfNameCode>96627090</mfNameCode>
+            <mfAllowMail>YES</mfAllowMail>
+            <mfAllowEMail>NO</mfAllowEMail>
+            <mfGuestPriv>NO</mfGuestPriv>
+            <Udfs>
+               <Udf xmlns="udf.fidelio.2.0">
+                  <UdfDefinition xmlns="udfdefinition.fidelio.2.0">
+                     <pmsTableName>NAME</pmsTableName>
+                     <pmsColumnName>UDFC10</pmsColumnName>
+                  </UdfDefinition>
+                  <udfValue>12963</udfValue>
+               </Udf>
+            </Udfs>
+            <mfAllowPhone>0</mfAllowPhone>
+            <mfAllowSMS>0</mfAllowSMS>
+            <Keywords>
+               <Keyword type="KEY" value="AGO" action="UPDATE"/>
+            </Keywords>
+            <SalesExtention/>
+            <PrivacyOption>
+               <mfAllowMail>Y</mfAllowMail>
+               <mfAllowEMail>N</mfAllowEMail>
+               <mfAllowPhone>0</mfAllowPhone>
+               <mfAllowSMS>0</mfAllowSMS>
+               <mfAllowHistory>1</mfAllowHistory>
+               <mfAllowMarketResearch>1</mfAllowMarketResearch>
+               <mfAllowThirdParty>1</mfAllowThirdParty>
+            </PrivacyOption>
+            <ResortData>
+               <ResortDatum>
+                  <mfResort>AJM</mfResort>
+               </ResortDatum>
+            </ResortData>
+            <ResortList>AJM</ResortList>
+            <MultiResortEntities>
+               <MultiResortEntity included="1">
+                  <entity>CREDIT_CARDS</entity>
+               </MultiResortEntity>
+               <MultiResortEntity included="1">
+                  <entity>RESORT_ARS</entity>
+               </MultiResortEntity>
+               <MultiResortEntity included="1">
+                  <entity>COMMENTS</entity>
+               </MultiResortEntity>
+               <MultiResortEntity included="1">
+                  <entity>PREFERENCES</entity>
+               </MultiResortEntity>
+               <MultiResortEntity included="1">
+                  <entity>NEGOTIATED_RATES</entity>
+               </MultiResortEntity>
+               <MultiResortEntity included="1">
+                  <entity>RESORT_NEG_RATES</entity>
+               </MultiResortEntity>
+               <MultiResortEntity included="1">
+                  <entity>RESORT_COMMISSIONS</entity>
+               </MultiResortEntity>
+               <MultiResortEntity included="1">
+                  <entity>CHANNEL_ACCESS_CODES</entity>
+               </MultiResortEntity>
+               <MultiResortEntity included="1">
+                  <entity>YIELD_ADJUSTMENTS</entity>
+               </MultiResortEntity>
+               <MultiResortEntity included="1">
+                  <entity>PSEUDO_CITY_CODES</entity>
+               </MultiResortEntity>
+               <MultiResortEntity included="0">
+                  <entity>RELATIONSHIPS</entity>
+               </MultiResortEntity>
+            </MultiResortEntities>
+            <ResortCommissions>
+               <ResortCommission>
+                  <mfResort>AJM</mfResort>
+                  <commissionPlanCode>18%</commissionPlanCode>
+                  <mfCommissionCurrencyCode>THB</mfCommissionCurrencyCode>
+               </ResortCommission>
+            </ResortCommissions>
+         </Profile>
+         <resProfileRPH>1</resProfileRPH>
+      </ResProfile>
+   </ResProfiles>
+   <RoomStays>
+      <RoomStay mfShareAction="NA" mfReservationAction="SYNCH" reservationActionType="SYNC" reservationStatusType="RESERVED">
+         <roomStayRPH>0</roomStayRPH>
+         <roomInventoryCode>SUAK</roomInventoryCode>
+         <TimeSpan timeUnitType="DAY">
+            <startTime>2026-05-24T15:00:00.000</startTime>
+            <numberOfTimeUnits>1</numberOfTimeUnits>
+         </TimeSpan>
+         <GuestCounts>
+            <GuestCount>
+               <ageQualifyingCode>ADULT</ageQualifyingCode>
+               <mfCount>2</mfCount>
+            </GuestCount>
+            <GuestCount>
+               <ageQualifyingCode>CHILD</ageQualifyingCode>
+               <mfCount>0</mfCount>
+            </GuestCount>
+            <GuestCount>
+               <ageQualifyingCode>CHILDREN1</ageQualifyingCode>
+               <mfCount>0</mfCount>
+            </GuestCount>
+            <GuestCount>
+               <ageQualifyingCode>CHILDREN2</ageQualifyingCode>
+               <mfCount>0</mfCount>
+            </GuestCount>
+            <GuestCount>
+               <ageQualifyingCode>CHILDREN3</ageQualifyingCode>
+               <mfCount>0</mfCount>
+            </GuestCount>
+            <GuestCount>
+               <ageQualifyingCode>CHILDREN4</ageQualifyingCode>
+               <mfCount>0</mfCount>
+            </GuestCount>
+            <GuestCount>
+               <ageQualifyingCode>CHILDREN5</ageQualifyingCode>
+               <mfCount>0</mfCount>
+            </GuestCount>
+         </GuestCounts>
+         <RatePlans>
+            <RatePlan reservationActionType="SYNC">
+               <ratePlanRPH>0</ratePlanRPH>
+               <ratePlanCode>OPRO15B</ratePlanCode>
+               <TimeSpan timeUnitType="DAY">
+                  <startTime>2026-05-24T00:00:00.000</startTime>
+                  <numberOfTimeUnits>1</numberOfTimeUnits>
+               </TimeSpan>
+               <mfMarketCode>OPRO</mfMarketCode>
+               <Rates>
+                  <Rate reservationActionType="SYNC" rateBasisTimeUnitType="DAY">
+                     <rateRPH>0</rateRPH>
+                     <Amount currencyCode="MYR">
+                        <valueNum>313.6</valueNum>
+                     </Amount>
+                     <rateBasisUnits>1</rateBasisUnits>
+                     <TimeSpan timeUnitType="DAY">
+                        <startTime>2026-05-24T00:00:00.000</startTime>
+                        <numberOfTimeUnits>1</numberOfTimeUnits>
+                     </TimeSpan>
+                     <mfAdults>2</mfAdults>
+                     <mfChildren>0</mfChildren>
+                     <mfCribs>0</mfCribs>
+                     <mfExtraBeds>0</mfExtraBeds>
+                     <mfsourceCode>OTA</mfsourceCode>
+                     <mfMarketCode>OPRO</mfMarketCode>
+                     <Discount type="AMOUNT">
+                        <valueNum>0</valueNum>
+                     </Discount>
+                     <rateRoomType>SUAK</rateRoomType>
+                     <mfChildren1>0</mfChildren1>
+                     <mfChildren2>0</mfChildren2>
+                     <mfChildren3>0</mfChildren3>
+                     <mfChildren4>0</mfChildren4>
+                     <mfChildren5>0</mfChildren5>
+                  </Rate>
+               </Rates>
+               <mfsourceCode>OTA</mfsourceCode>
+            </RatePlan>
+         </RatePlans>
+         <marketSegmentCode>OPRO</marketSegmentCode>
+         <resGuestRPHs>0</resGuestRPHs>
+         <resCommentRPHs>0, 1, 2, 3</resCommentRPHs>
+         <specialRequestRPHs>0, 1, 2</specialRequestRPHs>
+         <GuaranteeInfo guaranteeType="NA">
+            <mfGuaranteeType>DCCG</mfGuaranteeType>
+         </GuaranteeInfo>
+         <PaymentInstructions>
+            <PaymentInstruction paymentMethodType="CREDITCARD">
+               <mfPaymentMethod>MC</mfPaymentMethod>
+               <resCreditCardRPH>0</resCreditCardRPH>
+               <PaymentDue>
+                  <Amount currencyCode="MYR">
+                     <valueNum>0</valueNum>
+                  </Amount>
+                  <cancelIfNotReceived>0</cancelIfNotReceived>
+               </PaymentDue>
+            </PaymentInstruction>
+         </PaymentInstructions>
+         <mfcomplementaryCode>SUAK</mfcomplementaryCode>
+         <mfsourceCode>OTA</mfsourceCode>
+         <mfchannelCode>SM</mfchannelCode>
+         <mfconfidentialRate>1</mfconfidentialRate>
+         <RouteToProfiles>
+            <RouteToProfile code="RO" folio="2">
+               <beginDate>2026-05-24</beginDate>
+               <endDate>2026-05-24</endDate>
+               <mfResortProfileID>12963</mfResortProfileID>
+               <creditLimit>0</creditLimit>
+               <compCovers>0</compCovers>
+               <routingPercent>0</routingPercent>
+               <day1>1</day1>
+               <day2>1</day2>
+               <day3>1</day3>
+               <day4>1</day4>
+               <day5>1</day5>
+               <day6>1</day6>
+               <day7>1</day7>
+            </RouteToProfile>
+            <RouteToProfile code="RO" folio="2">
+               <beginDate>2026-05-25</beginDate>
+               <endDate>2026-05-25</endDate>
+               <mfResortProfileID>12963</mfResortProfileID>
+               <creditLimit>0</creditLimit>
+               <compCovers>0</compCovers>
+               <routingPercent>0</routingPercent>
+               <day1>1</day1>
+               <day2>1</day2>
+               <day3>1</day3>
+               <day4>1</day4>
+               <day5>1</day5>
+               <day6>1</day6>
+               <day7>1</day7>
+            </RouteToProfile>
+            <RouteToProfile code="RB" folio="2">
+               <mfResortProfileID>12963</mfResortProfileID>
+               <creditLimit>0</creditLimit>
+               <compCovers>0</compCovers>
+               <routingPercent>0</routingPercent>
+               <day1>1</day1>
+               <day2>1</day2>
+               <day3>1</day3>
+               <day4>1</day4>
+               <day5>1</day5>
+               <day6>1</day6>
+               <day7>1</day7>
+            </RouteToProfile>
+         </RouteToProfiles>
+         <mfAsbProrated>0</mfAsbProrated>
+      </RoomStay>
+   </RoomStays>
+   <SpecialRequests>
+      <SpecialRequest reservationActionType="SYNC" mfSpecialRequestType="SPE">
+         <specialRequestRPH>0</specialRequestRPH>
+         <requestCode>B1</requestCode>
+         <requestComments>Bed - King</requestComments>
+      </SpecialRequest>
+      <SpecialRequest reservationActionType="SYNC" mfSpecialRequestType="SPE">
+         <specialRequestRPH>1</specialRequestRPH>
+         <requestCode>F3</requestCode>
+         <requestComments>Floor - High</requestComments>
+      </SpecialRequest>
+      <SpecialRequest reservationActionType="SYNC" mfSpecialRequestType="SPE">
+         <specialRequestRPH>2</specialRequestRPH>
+         <requestCode>NS</requestCode>
+         <requestComments>Non Smoking</requestComments>
+      </SpecialRequest>
+   </SpecialRequests>
+   <resCommentRPHs>0, 1, 2, 3</resCommentRPHs>
+   <resProfileRPHs>0, 1</resProfileRPHs>
+   <specialRequestRPHs>0, 1, 2</specialRequestRPHs>
+   <mfupdateDate>2026-04-10T16:16:51.000</mfupdateDate>
+   <mfcomplementary>0</mfcomplementary>
+   <mfImage>
+      <numRooms>1</numRooms>
+      <Describe>
+         <insertUser>*SYNXIS2*</insertUser>
+         <updateUser>RAUDHAH.HIS</updateUser>
+      </Describe>
+   </mfImage>
+   <RateServices>
+      <RateService>
+         <Service reservationActionType="SYNC" servicePricingType="NA" reservationStatusType="NA">
+            <serviceRPH>0</serviceRPH>
+            <serviceInventoryCode>BFA-IA2++</serviceInventoryCode>
+            <ratePlanCode>OPRO15B</ratePlanCode>
+            <TimeSpan timeUnitType="DAY">
+               <startTime>2026-05-24T00:00:00.000</startTime>
+               <numberOfTimeUnits>1</numberOfTimeUnits>
+            </TimeSpan>
+            <Price currencyCode="MYR">
+               <valueNum>47.44</valueNum>
+            </Price>
+            <quantity>1</quantity>
+            <ServicePrices>
+               <ServicePrice>
+                  <beginDate>2026-05-24</beginDate>
+                  <endDate>2026-05-24</endDate>
+                  <unitPrice>23.72</unitPrice>
+               </ServicePrice>
+            </ServicePrices>
+            <addToRate>0</addToRate>
+            <printSeparate>0</printSeparate>
+         </Service>
+      </RateService>
+      <RateService>
+         <Service reservationActionType="SYNC" servicePricingType="NA" reservationStatusType="NA">
+            <serviceRPH>0</serviceRPH>
+            <serviceInventoryCode>BFC-IA3++</serviceInventoryCode>
+            <ratePlanCode>OPRO15B</ratePlanCode>
+            <TimeSpan timeUnitType="DAY">
+               <startTime>2026-05-24T00:00:00.000</startTime>
+               <numberOfTimeUnits>1</numberOfTimeUnits>
+            </TimeSpan>
+            <Price currencyCode="MYR">
+               <valueNum>0</valueNum>
+            </Price>
+            <quantity>1</quantity>
+            <ServicePrices>
+               <ServicePrice>
+                  <beginDate>2026-05-24</beginDate>
+                  <endDate>2026-05-24</endDate>
+                  <unitPrice>0</unitPrice>
+               </ServicePrice>
+            </ServicePrices>
+            <addToRate>0</addToRate>
+            <printSeparate>0</printSeparate>
+         </Service>
+      </RateService>
+   </RateServices>
+   <RoomRevenues>
+      <RoomRevenue>
+         <stayDate>2026-05-24</stayDate>
+         <NetRoomRate currencyCode="MYR">
+            <valueNum>266.16</valueNum>
+         </NetRoomRate>
+      </RoomRevenue>
+   </RoomRevenues>
+</Reservation>

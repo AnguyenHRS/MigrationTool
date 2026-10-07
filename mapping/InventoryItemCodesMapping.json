@@ -1,0 +1,49 @@
+{
+  "defaultValue": "DEFAULT",
+  "migrateAsIs": false,
+  "collection": {
+    "EXB": [
+      "EXB3021"
+    ],
+    "BBC": [
+      "BBC"
+    ],
+    "BBT": [
+      "PST",
+      "ADP",
+      "BBT",
+      "DHF",
+      "DBC",
+      "EXC",
+      "KBD",
+      "KBS",
+      "LRK",
+      "RBM",
+      "TBD",
+      "TBS",
+      "LAN",
+      "SPB"
+    ],
+    "PCT": [
+      "PCT"
+    ],
+    "PFM": [
+      "PFM"
+    ],
+    "PCV": [
+      "Pillow - Cervicalopedic"
+    ],
+    "PNA": [
+      "Pillow - Non Allergenic"
+    ],
+    "PPL": [
+      "Pillow - Polyster Soft Pillow"
+    ],
+    "QBK": [
+      "Queen Blanket-Synthetic"
+    ],
+    "PBW": [
+      "Pillow - Buckwheat"
+    ]
+  }
+}

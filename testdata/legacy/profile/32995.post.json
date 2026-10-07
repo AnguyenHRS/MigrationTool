@@ -1,0 +1,88 @@
+{
+  "companyDetails": {
+    "addresses": {
+      "addressInfo": [
+        {
+          "address": {
+            "addressLine": [
+              "Unit 16.05-16.07, Level 16",
+              "Amoda Building 22 Jalan Imbi",
+              null,
+              null
+            ],
+            "cityName": "kuala lumpur",
+            "country": {
+              "code": "MY",
+              "value": "MY"
+            },
+            "language": "E",
+            "postalCode": "55100",
+            "primaryInd": true,
+            "type": "BUSINESS"
+          }
+        },
+        {
+          "address": {
+            "addressLine": [
+              null,
+              null,
+              null,
+              null
+            ],
+            "country": {
+              "code": "MY",
+              "value": "MY"
+            },
+            "language": "E",
+            "primaryInd": false,
+            "type": "BUSINESS"
+          }
+        }
+      ]
+    },
+    "comments": {
+      "commentInfo": []
+    },
+    "company": {
+      "companyName": "Japan Travel Bureau (M) Sdn Bhd"
+    },
+    "emails": {
+      "emailInfo": [
+        {
+          "email": {
+            "emailAddress": "ardani_m.my@jtbap.com",
+            "primaryInd": true,
+            "type": "EMAIL"
+          }
+        }
+      ]
+    },
+    "keywords": {
+      "keyword": []
+    },
+    "negotiatedRates": {
+      "negotiatedRate": []
+    },
+    "profileType": "Agent",
+    "registeredProperty": "AJM",
+    "statusCode": "Active",
+    "telephones": {
+      "telephoneInfo": [
+        {
+          "telephone": {
+            "phoneNumber": "603 2330 3334",
+            "phoneTechType": "PHONE",
+            "phoneUseType": "BUSINESS",
+            "primaryInd": true
+          }
+        }
+      ]
+    },
+    "uRLs": {
+      "uRLInfo": []
+    }
+  },
+  "externalReferences": [],
+  "links": [],
+  "warnings": []
+}

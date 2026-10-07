@@ -1,0 +1,20 @@
+{
+  "defaultValue": "DEFAULT",
+  "migrateAsIs": false,
+  "collection": {
+    "AAB": [],
+    "AAP": [],
+    "KF": [],
+    "SAPPHIRE": [],
+    "SILVER": [],
+    "CLUB03": [],
+    "AAG": [],
+    "GOLD": [],
+    "KFS": [],
+    "CLUB02": [],
+    "AAR": [],
+    "KFG": [],
+    "PLATINUM": [],
+    "CLUB01": []
+  }
+}

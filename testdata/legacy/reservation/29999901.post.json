@@ -1,0 +1,149 @@
+{
+  "reservations": {
+    "reservation": [
+      {
+        "alerts": [
+          {
+            "area": "Reservation",
+            "code": "OTH",
+            "description": "Comm - RM211.46\n",
+            "global": false,
+            "printerNotification": false,
+            "screenNotification": true
+          }
+        ],
+        "comments": [],
+        "computedReservationStatus": "Reserved",
+        "externalReferences": [
+          {
+            "id": "77251SG383470",
+            "idContext": "GUESTID",
+            "idExtension": 1
+          },
+          {
+            "id": "29999901",
+            "idContext": "PMSID",
+            "idExtension": 1
+          },
+          {
+            "id": "77251SG383470",
+            "idContext": "SYNXIS2",
+            "idExtension": 1
+          }
+        ],
+        "hotelId": "AJM",
+        "overrideRoomOwnership": true,
+        "overrideRotationRoom": true,
+        "preRegistered": false,
+        "reservationGuests": [
+          {
+            "profileInfo": {
+              "profileIdList": [
+                {
+                  "id": "50329279",
+                  "type": "Profile"
+                }
+              ]
+            }
+          }
+        ],
+        "reservationPaymentMethods": [
+          {
+            "folioView": 1,
+            "paymentCard": {
+              "cardHolderName": "Agoda Services",
+              "cardNumber": "XXXXXXXXXXXX8084",
+              "expirationDate": "2026-10-31"
+            },
+            "paymentMethod": "MC"
+          }
+        ],
+        "reservationStatus": "Reserved",
+        "roomStay": {
+          "arrivalDate": "2026-05-26",
+          "bookingMedium": "SM",
+          "departureDate": "2026-05-28",
+          "expectedTimes": {
+            "reservationExpectedArrivalTime": "2026-05-26T07:00:00+07:00",
+            "reservationExpectedDepartureTime": "2026-05-28T07:00:00+07:00"
+          },
+          "guarantee": {
+            "guaranteeCode": "DPPD"
+          },
+          "roomRates": [
+            {
+              "commissionable": false,
+              "end": "2026-05-27",
+              "fixedRate": true,
+              "guestCounts": {
+                "adults": 2,
+                "children": 0
+              },
+              "marketCode": "OPRO",
+              "numberOfUnits": 1,
+              "pseudoRoom": false,
+              "ratePlanCode": "OPRO15B",
+              "rates": {
+                "rate": [
+                  {
+                    "base": {
+                      "amountBeforeTax": 448.0,
+                      "currencyCode": "MYR"
+                    },
+                    "discount": {
+                      "amount": 0.0
+                    },
+                    "end": "2026-05-27",
+                    "start": "2026-05-26"
+                  }
+                ]
+              },
+              "roomType": "DXAK",
+              "roomTypeCharged": "DXAK",
+              "sourceCode": "OTA",
+              "start": "2026-05-26",
+              "stayProfiles": [
+                {
+                  "profile": {
+                    "company": {
+                      "companyName": "Agoda"
+                    },
+                    "createDateTime": "2012-05-18T18:04:50+07:00"
+                  },
+                  "profileIdList": [
+                    {
+                      "id": "9020422",
+                      "type": "Profile"
+                    }
+                  ],
+                  "reservationProfileType": "TravelAgent"
+                }
+              ],
+              "suppressRate": true
+            }
+          ]
+        },
+        "roomStayReservation": false,
+        "sourceOfSale": {
+          "sourceCode": "AJM",
+          "sourceType": "PMS"
+        },
+        "traces": [],
+        "userDefinedFields": {
+          "characterUDFs": [
+            {
+              "name": "UDFC14",
+              "value": "AJM-29999901"
+            },
+            {
+              "name": "UDFC15",
+              "value": "AJM-27576967"
+            }
+          ],
+          "dateUDFs": [],
+          "numericUDFs": []
+        }
+      }
+    ]
+  }
+}

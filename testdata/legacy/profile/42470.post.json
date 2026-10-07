@@ -1,0 +1,85 @@
+{
+  "profileDetails": {
+    "addresses": {
+      "addressInfo": [
+        {
+          "address": {
+            "addressLine": [
+              null,
+              null,
+              null,
+              null
+            ],
+            "country": {
+              "code": "MY",
+              "value": "MY"
+            },
+            "language": "E",
+            "primaryInd": true,
+            "type": "HOME"
+          }
+        }
+      ]
+    },
+    "comments": {
+      "commentInfo": []
+    },
+    "createDateTime": "2017-04-26T12:18:32+07:00",
+    "creatorId": "SUPERVISOR",
+    "customer": {
+      "gender": "Unknown",
+      "language": "E",
+      "personName": [
+        {
+          "nameType": "Primary",
+          "surname": "ZZ - POS Visa Card"
+        }
+      ],
+      "vipStatus": ""
+    },
+    "emails": {
+      "emailInfo": []
+    },
+    "keywords": {
+      "keyword": []
+    },
+    "mailingActions": {
+      "active": true
+    },
+    "markAsRecentlyAccessed": true,
+    "markForHistory": true,
+    "negotiatedRates": {
+      "negotiatedRate": []
+    },
+    "preferenceCollection": {
+      "preferenceType": []
+    },
+    "privacyInfo": {
+      "allowEmail": false,
+      "allowPhone": false,
+      "allowSMS": false,
+      "autoEnrollLoyaltyProgram": false,
+      "infoFromThirdParty": true
+    },
+    "profileType": "Guest",
+    "requestForHotel": "AJM",
+    "statusCode": "Active",
+    "telephones": {
+      "telephoneInfo": []
+    },
+    "uRLs": {
+      "uRLInfo": []
+    },
+    "userDefinedFields": {
+      "characterUDFs": [
+        {
+          "name": "UDFC10",
+          "value": "42470"
+        }
+      ],
+      "dateUDFs": [],
+      "numericUDFs": []
+    }
+  },
+  "profileIdList": []
+}

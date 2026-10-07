@@ -1,0 +1,163 @@
+{
+  "profileDetails": {
+    "addresses": {
+      "addressInfo": [
+        {
+          "address": {
+            "addressLine": [
+              "08-299",
+              "Blk 128",
+              "St 11",
+              null
+            ],
+            "cityName": "Yishun",
+            "country": {
+              "code": "SG",
+              "value": "SG"
+            },
+            "language": "E",
+            "postalCode": "760128",
+            "primaryInd": true,
+            "type": "HOME"
+          }
+        },
+        {
+          "address": {
+            "addressLine": [
+              null,
+              null,
+              null,
+              null
+            ],
+            "cityName": "Singapore",
+            "country": {
+              "code": "SG",
+              "value": "SG"
+            },
+            "language": "E",
+            "primaryInd": false,
+            "type": "HOME"
+          }
+        }
+      ]
+    },
+    "comments": {
+      "commentInfo": []
+    },
+    "createDateTime": "2017-05-05T17:29:34+07:00",
+    "creatorId": "MUHAMMAD.RAF",
+    "customer": {
+      "birthDate": "1988-07-16",
+      "gender": "Female",
+      "identifications": {
+        "identificationInfo": [
+          {
+            "identification": {
+              "idNumber": "K0436337D",
+              "idType": "PASSPORT"
+            }
+          },
+          {
+            "identification": {
+              "idNumber": "E3655331D",
+              "idType": "PASSPORT"
+            }
+          }
+        ]
+      },
+      "language": "E",
+      "nationality": "SG",
+      "personName": [
+        {
+          "givenName": "Yvonne",
+          "namePrefix": "Ms",
+          "nameTitle": "Ms",
+          "nameType": "Primary",
+          "surname": "Phua"
+        }
+      ],
+      "vipStatus": ""
+    },
+    "emails": {
+      "emailInfo": [
+        {
+          "email": {
+            "emailAddress": "von_88@hotmail.com",
+            "primaryInd": true,
+            "type": "EMAIL"
+          }
+        },
+        {
+          "email": {
+            "emailAddress": "von_882@hotmail.com",
+            "primaryInd": false,
+            "type": "EMAIL"
+          }
+        }
+      ]
+    },
+    "keywords": {
+      "keyword": []
+    },
+    "mailingActions": {
+      "active": true
+    },
+    "markAsRecentlyAccessed": true,
+    "markForHistory": true,
+    "negotiatedRates": {
+      "negotiatedRate": []
+    },
+    "preferenceCollection": {
+      "preferenceType": []
+    },
+    "privacyInfo": {
+      "allowEmail": false,
+      "allowPhone": false,
+      "allowSMS": false,
+      "autoEnrollLoyaltyProgram": false,
+      "infoFromThirdParty": true
+    },
+    "profileMemberships": {
+      "profileMembership": [
+        {
+          "centralSetup": false,
+          "inactive": false,
+          "membershipId": "88010221702037",
+          "membershipLevel": "SILVER",
+          "membershipType": "ONYXRWD",
+          "nameOnCard": "YVONNE PHUA",
+          "signupDate": "2025-05-15"
+        }
+      ]
+    },
+    "profileType": "Guest",
+    "requestForHotel": "AJM",
+    "statusCode": "Active",
+    "telephones": {
+      "telephoneInfo": [
+        {
+          "telephone": {
+            "phoneNumber": "65 91784232",
+            "phoneTechType": "PHONE",
+            "phoneUseType": "MOBILE",
+            "primaryInd": true
+          }
+        }
+      ]
+    },
+    "uRLs": {
+      "uRLInfo": []
+    },
+    "userDefinedFields": {
+      "characterUDFs": [
+        {
+          "name": "UDFC10",
+          "value": "49463"
+        }
+      ],
+      "dateUDFs": [],
+      "numericUDFs": []
+    }
+  },
+  "profileIdList": []
+}

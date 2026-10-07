@@ -1,0 +1,143 @@
+{
+  "reservations": [
+    {
+      "computedReservationStatus": "Reserved",
+      "externalReferences": [
+        {
+          "id": "77251SG386947",
+          "idContext": "GUESTID",
+          "idExtension": 1
+        },
+        {
+          "id": "30376151",
+          "idContext": "PMSID",
+          "idExtension": 1
+        },
+        {
+          "id": "77251SG386947",
+          "idContext": "SYNXIS2",
+          "idExtension": 1
+        }
+      ],
+      "hotelId": "AJM",
+      "overrideRoomOwnership": true,
+      "overrideRotationRoom": true,
+      "preRegistered": false,
+      "reservationGuests": [
+        {
+          "primary": true,
+          "profileInfo": {
+            "profileIdList": [
+              {
+                "id": "50328827",
+                "type": "Profile"
+              }
+            ]
+          }
+        }
+      ],
+      "reservationIdList": [
+        {
+          "id": "36608895",
+          "type": "Reservation"
+        }
+      ],
+      "reservationPackages": [],
+      "reservationPaymentMethods": [
+        {
+          "folioView": 1,
+          "paymentCard": {
+            "cardHolderName": "Agoda Services",
+            "cardNumber": "XXXXXXXXXXXX8175",
+            "expirationDate": "2026-11-30"
+          },
+          "paymentMethod": "MC"
+        }
+      ],
+      "reservationStatus": "Reserved",
+      "roomStay": {
+        "arrivalDate": "2026-06-01",
+        "bookingMedium": "SM",
+        "departureDate": "2026-06-04",
+        "expectedTimes": {
+          "reservationExpectedArrivalTime": "2026-06-01T07:00:00+07:00",
+          "reservationExpectedDepartureTime": "2026-06-04T07:00:00+07:00"
+        },
+        "guarantee": {
+          "guaranteeCode": "DCCG"
+        },
+        "roomRates": [
+          {
+            "commissionable": false,
+            "end": "2026-06-03",
+            "fixedRate": true,
+            "guestCounts": {
+              "adults": 1,
+              "children": 0
+            },
+            "marketCode": "OPRO",
+            "numberOfUnits": 1,
+            "pseudoRoom": false,
+            "ratePlanCode": "OPRO15B",
+            "rates": {
+              "rate": [
+                {
+                  "base": {
+                    "amountBeforeTax": 357.12,
+                    "currencyCode": "MYR"
+                  },
+                  "discount": {
+                    "amount": 0.0
+                  },
+                  "end": "2026-06-03",
+                  "start": "2026-06-01"
+                }
+              ]
+            },
+            "roomType": "GDAK",
+            "roomTypeCharged": "GDAK",
+            "sourceCode": "OTA",
+            "start": "2026-06-01",
+            "stayProfiles": [
+              {
+                "profile": {
+                  "company": {
+                    "companyName": "Agoda"
+                  },
+                  "createDateTime": "2012-05-18T18:04:50+07:00"
+                },
+                "profileIdList": [
+                  {
+                    "id": "9020422",
+                    "type": "Profile"
+                  }
+                ],
+                "reservationProfileType": "TravelAgent"
+              }
+            ],
+            "suppressRate": true
+          }
+        ]
+      },
+      "roomStayReservation": false,
+      "sourceOfSale": {
+        "sourceCode": "AJM",
+        "sourceType": "PMS"
+      },
+      "userDefinedFields": {
+        "characterUDFs": [
+          {
+            "name": "UDFC14",
+            "value": "AJM-30376151"
+          },
+          {
+            "name": "UDFC15",
+            "value": "AJM-3563464"
+          }
+        ],
+        "dateUDFs": [],
+        "numericUDFs": []
+      }
+    }
+  ]
+}

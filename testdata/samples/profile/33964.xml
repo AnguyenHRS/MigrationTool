@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?><?Label AJM|PROFILE|43756149|SUCCESS?><Profile xmlns="profile.fidelio.5.0" profileType="GROUP" gender="UNKNOWN" multiProperty="0" miniProfile="0" pseudoProfile="0" anonymizationStatus="UNDEFINED" replaceAddress="0">
+   <creatorCode>NURLYDIA.SHU</creatorCode>
+   <createdDate>2017-04-11T16:27:33.000</createdDate>
+   <lastUpdaterCode>NURLYDIA.SHU</lastUpdaterCode>
+   <lastUpdated>2017-04-11T16:27:33.000</lastUpdated>
+   <genericName>SMIP05EX-0527</genericName>
+   <IndividualName>
+      <nameSur>SMIP05EX-0527</nameSur>
+   </IndividualName>
+   <primaryLanguageID>E</primaryLanguageID>
+   <PostalAddresses>
+      <PostalAddress addressType="BUSINESS">
+         <countryCode>ZZ</countryCode>
+         <mfPrimaryYN>Y</mfPrimaryYN>
+         <mfAddressLanguage>E</mfAddressLanguage>
+         <cleansed>0</cleansed>
+      </PostalAddress>
+   </PostalAddresses>
+   <mfResort>AJM</mfResort>
+   <mfResortProfileID>33964</mfResortProfileID>
+   <mfAllowMail>YES</mfAllowMail>
+   <mfAllowEMail>NO</mfAllowEMail>
+   <mfGuestPriv>NO</mfGuestPriv>
+   <Udfs>
+      <Udf xmlns="udf.fidelio.2.0">
+         <UdfDefinition xmlns="udfdefinition.fidelio.2.0">
+            <pmsTableName>NAME</pmsTableName>
+            <pmsColumnName>UDFC10</pmsColumnName>
+         </UdfDefinition>
+         <udfValue>33964</udfValue>
+      </Udf>
+   </Udfs>
+   <mfAllowPhone>0</mfAllowPhone>
+   <mfAllowSMS>0</mfAllowSMS>
+   <SalesExtention/>
+   <PrivacyOption>
+      <mfAllowMail>Y</mfAllowMail>
+      <mfAllowEMail>N</mfAllowEMail>
+      <mfAllowPhone>0</mfAllowPhone>
+      <mfAllowSMS>0</mfAllowSMS>
+      <mfAllowHistory>1</mfAllowHistory>
+      <mfAllowMarketResearch>1</mfAllowMarketResearch>
+      <mfAllowThirdParty>1</mfAllowThirdParty>
+   </PrivacyOption>
+   <ResortData>
+      <ResortDatum>
+         <mfResort>AJM</mfResort>
+         <sfaAttachments>0</sfaAttachments>
+      </ResortDatum>
+   </ResortData>
+   <sfaAttachments>0</sfaAttachments>
+   <ResortList>AJM</ResortList>
+   <MultiResortEntities>
+      <MultiResortEntity included="1">
+         <entity>ROUTING_INSTRUCTIONS</entity>
+      </MultiResortEntity>
+      <MultiResortEntity included="1">
+         <entity>CREDIT_CARDS</entity>
+      </MultiResortEntity>
+      <MultiResortEntity included="1">
+         <entity>RESORT_ARS</entity>
+      </MultiResortEntity>
+      <MultiResortEntity included="1">
+         <entity>COMMENTS</entity>
+      </MultiResortEntity>
+      <MultiResortEntity included="1">
+         <entity>PREFERENCES</entity>
+      </MultiResortEntity>
+      <MultiResortEntity included="1">
+         <entity>NEGOTIATED_RATES</entity>
+      </MultiResortEntity>
+      <MultiResortEntity included="1">
+         <entity>RESORT_NEG_RATES</entity>
+      </MultiResortEntity>
+      <MultiResortEntity included="1">
+         <entity>RESORT_COMMISSIONS</entity>
+      </MultiResortEntity>
+      <MultiResortEntity included="1">
+         <entity>CHANNEL_ACCESS_CODES</entity>
+      </MultiResortEntity>
+      <MultiResortEntity included="1">
+         <entity>YIELD_ADJUSTMENTS</entity>
+      </MultiResortEntity>
+      <MultiResortEntity included="1">
+         <entity>PSEUDO_CITY_CODES</entity>
+      </MultiResortEntity>
+      <MultiResortEntity included="0">
+         <entity>RELATIONSHIPS</entity>
+      </MultiResortEntity>
+   </MultiResortEntities>
+</Profile>

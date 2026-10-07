@@ -1,0 +1,13 @@
+{
+  "defaultValue": "DEFAULT",
+  "migrateAsIs": false,
+  "collection": {
+    "CASH": [],
+    "BL_HOT": [],
+    "LIMCRED": [],
+    "BADCRED": [],
+    "CALL": [],
+    "BL_ALL": [],
+    "GUEST": []
+  }
+}

@@ -1,0 +1,45 @@
+# oxi2ohip — OPERA V5 (OXI XML) → OPERA Cloud (OHIP) migration tool
+
+Clean-room rebuild of the HRS PMS Migration Tool. It reads OPERA V5 OXI XML exports
+(profiles, reservations), maps V5 codes to OPERA Cloud codes, and posts them through
+OHIP REST APIs, keeping all state in a local SQLite job store.
+
+## Read before working
+- docs/reverse-engineering-report.md — how the original tool works, field mappings,
+  API sequence, and the bugs we must NOT repeat (section "Error and troubleshooting analysis").
+- docs/build-plan.md — the phases, their acceptance criteria, and what is in scope now.
+- docs/cli-contract.md — the CLI every implementation must expose.
+- docs/ohip-operations.md — the only OHIP operations we call.
+- docs/decisions.md — decisions already taken; add new ones there.
+
+## Repository layout
+- go/        Go implementation (primary). Has its own CLAUDE.md.
+- python/    Optional second implementation. Has its own CLAUDE.md.
+- mapping/   The 44 code-mapping JSON files (copied from the original tool). Shared.
+- testdata/  Masked OXI samples, legacy outputs and curated expected JSON. Shared.
+- tools/     Helper scripts (golden export, cross-implementation compare). Shared.
+
+## Hard rules (apply to every implementation)
+1. Never send an empty string or null for a code field. Unmapped code = validation
+   error reported before posting, never a silent "".
+2. Mask card numbers at load: keep the last 4 digits only. Never write a full PAN to
+   disk, logs, SQLite or test files. Never log request bodies that contain card data.
+3. Secrets come from `.env` only (see `.env.example`). Never print config with secrets.
+   Never read `.env` yourself; ask the user if a value is needed.
+4. Mapping files keep the original format:
+   `{ "defaultValue": "...", "migrateAsIs": false, "collection": { "<cloudCode>": ["<v5Code>", ...] } }`
+   Resolution order: explicit mapping → same code if it exists in the cloud catalogue →
+   defaultValue (only if enabled) → error. A V5 code under two cloud keys is an error.
+5. Transformers are pure functions (XML struct in → OHIP JSON out). No HTTP inside them.
+6. Every transformer change must pass the golden tests in testdata/.
+7. Talk to UAT only. Production URLs are refused unless `ALLOW_PRODUCTION=true` is set.
+8. Shared folders (mapping/, testdata/, docs/, tools/) are read-only during an
+   implementation phase. If one looks wrong, say so and stop; the user decides.
+
+## Working style
+- Plan first for anything larger than one file; wait for approval before coding.
+- Work one phase of docs/build-plan.md at a time. A phase is done only when its
+  acceptance checks pass. Then summarise what changed and suggest the commit message.
+- Prefer small, readable code over clever abstractions. Comment the "why", not the "what".
+- When unsure about OHIP behaviour, check the OpenAPI spec in docs/ohip-specs/ (if present)
+  and say what you verified; do not guess field names.

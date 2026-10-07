@@ -1,0 +1,8 @@
+{
+  "defaultValue": "DEFAULT",
+  "migrateAsIs": false,
+  "collection": {
+    "ALL": [],
+    "HADI": []
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "defaultValue": "DEFAULT",
+  "migrateAsIs": false,
+  "collection": {
+    "AR": [
+      "AR"
+    ],
+    "E": [
+      "CS",
+      "CT",
+      "E",
+      "KR",
+      "RU"
+    ],
+    "TH": [
+      "TH"
+    ],
+    "EN": [
+      "CS",
+      "CT",
+      "E",
+      "KR",
+      "RU",
+      "e"
+    ],
+    "FA": [],
+    "ZH-S": [],
+    "ZH-T": []
+  }
+}
