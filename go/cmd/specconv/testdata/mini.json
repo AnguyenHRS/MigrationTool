@@ -1,0 +1,53 @@
+{
+  "swagger": "2.0",
+  "info": { "title": "mini", "version": "1" },
+  "host": "example.invalid",
+  "basePath": "/tst/v1",
+  "schemes": ["https"],
+  "tags": [{ "name": "Things" }],
+  "paths": {
+    "/hotels/{hotelId}/things": {
+      "get": {
+        "operationId": "getThings",
+        "parameters": [
+          { "name": "hotelId", "in": "path", "required": true, "type": "string" },
+          { "name": "limit", "in": "query", "type": "integer" },
+          { "$ref": "#/parameters/authKey" },
+          { "$ref": "#/parameters/x-app-key" },
+          { "$ref": "#/parameters/x-hotelid" },
+          { "name": "x-request-id", "in": "header", "type": "string" }
+        ],
+        "responses": { "200": { "description": "ok", "schema": { "$ref": "#/definitions/things" } } }
+      },
+      "post": {
+        "operationId": "postThing",
+        "parameters": [
+          { "name": "hotelId", "in": "path", "required": true, "type": "string" },
+          { "name": "thing", "in": "body", "schema": { "$ref": "#/definitions/unusedThing" } },
+          { "$ref": "#/parameters/x-app-key" }
+        ],
+        "responses": { "201": { "description": "created" } }
+      }
+    },
+    "/includeInactive/{includeInactive}/groups": {
+      "get": {
+        "operationId": "getGroups",
+        "parameters": [
+          { "name": "includeInactive", "in": "path", "required": true, "type": "string", "enum": ["Y", "N"] },
+          { "$ref": "#/parameters/x-hotelid" }
+        ],
+        "responses": { "200": { "description": "ok" } }
+      }
+    }
+  },
+  "parameters": {
+    "authKey": { "name": "authorization", "in": "header", "required": true, "type": "string" },
+    "x-app-key": { "name": "x-app-key", "in": "header", "required": true, "type": "string" },
+    "x-hotelid": { "name": "x-hotelid", "in": "header", "required": true, "type": "string" }
+  },
+  "definitions": {
+    "things": { "type": "object", "properties": { "items": { "type": "array", "items": { "$ref": "#/definitions/thing" } } } },
+    "thing": { "type": "object", "properties": { "code": { "type": "string" } } },
+    "unusedThing": { "type": "object", "properties": { "secret": { "type": "string" } } }
+  }
+}

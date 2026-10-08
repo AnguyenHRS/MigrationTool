@@ -1,12 +1,14 @@
 # Go implementation (go/)
 
 ## Stack
-- Go 1.23 or newer. Module name: `oxi2ohip`. Build with `CGO_ENABLED=0`.
+- Go 1.27 or newer (as in go.mod). Module name: `oxi2ohip`. Build with `CGO_ENABLED=0`.
 - XML: `encoding/xml` with struct tags (namespaces `profile.fidelio.5.0`, `reservation.fidelio.5.0`).
 - SQLite: `modernc.org/sqlite` only (pure Go). Never `mattn/go-sqlite3` or anything needing cgo.
 - HTTP: `net/http` with a shared client, context timeouts, retry with backoff on 409/429/5xx/timeouts.
-- OHIP models/clients: generated with `oapi-codegen`, ONLY for operations in ../docs/ohip-operations.md.
-  Generated code lives in `internal/ohip/gen/` and is never edited by hand.
+- OHIP models/clients: the specs are Swagger 2.0, so `cmd/specconv` (kin-openapi `openapi2conv`)
+  first writes OpenAPI 3 copies to `internal/ohip/spec/`; then `oapi-codegen` generates ONLY the
+  operation IDs in ../docs/ohip-operations.md. Both `internal/ohip/spec/` and `internal/ohip/gen/`
+  are generated and never edited by hand.
 - CLI: standard library `flag` or `spf13/cobra` (decide once, record in ../docs/decisions.md).
 - Tests: `go test ./...`, golden files read from `../testdata/`. Use `-update` flag only when the
   user explicitly asks to refresh golden files.

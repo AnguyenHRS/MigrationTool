@@ -1,0 +1,112 @@
+// Package ohip wraps the generated OHIP clients in internal/ohip/gen. The wrappers add the
+// standard headers, turn non-2xx answers into short errors and return plain values.
+package ohip
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+
+	"oxi2ohip/internal/config"
+	"oxi2ohip/internal/ohip/gen/bof"
+)
+
+// TokenProvider is satisfied by *auth.TokenSource; tests can pass a stub.
+type TokenProvider interface {
+	Token(ctx context.Context) (string, error)
+}
+
+// Client sends the standard OHIP headers on every call.
+type Client struct {
+	cfg    config.Config
+	tokens TokenProvider
+	bof    *bof.Client
+}
+
+// New returns a Client. hc should be the run's shared http.Client.
+func New(cfg config.Config, tokens TokenProvider, hc *http.Client) (*Client, error) {
+	c := &Client{cfg: cfg, tokens: tokens}
+	var err error
+	// The generated paths already include each spec's basePath (cmd/specconv folds it in),
+	// so the server is the bare OHIP host.
+	if c.bof, err = bof.NewClient(cfg.OHIPURL, bof.WithHTTPClient(hc), bof.WithRequestEditorFn(c.addHeaders)); err != nil {
+		return nil, fmt.Errorf("bof client: %w", err)
+	}
+	return c, nil
+}
+
+// addHeaders sets the headers cmd/specconv removed from every generated operation.
+func (c *Client) addHeaders(ctx context.Context, req *http.Request) error {
+	token, err := c.tokens.Token(ctx)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("x-app-key", c.cfg.AppKey.Reveal())
+	req.Header.Set("x-hotelid", c.cfg.HotelID)
+	if req.Header.Get("Content-Type") == "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	req.Header.Set("Accept", "application/json")
+	return nil
+}
+
+// GetBusinessDate returns the open business date (YYYY-MM-DD) of the configured hotel.
+// Operation getBusinessDate in docs/ohip-specs/property/v1/bof.json.
+func (c *Client) GetBusinessDate(ctx context.Context) (string, error) {
+	const op = "getBusinessDate"
+	var body bof.BusinessDate
+	if err := decode(op, &body)(c.bof.GetBusinessDate(ctx, c.cfg.HotelID)); err != nil {
+		return "", err
+	}
+	if body.Hotels != nil {
+		for _, h := range *body.Hotels {
+			if h.HotelId != nil && *h.HotelId == c.cfg.HotelID && h.BusinessDate != nil {
+				return h.BusinessDate.String(), nil
+			}
+		}
+	}
+	return "", fmt.Errorf("%s: no business date for hotel %s in the response", op, c.cfg.HotelID)
+}
+
+// decode reads a generated client's raw response into out. It works from the status code and
+// body, not the Content-Type, because the generated Parse functions skip bodies whose
+// Content-Type lacks "json". Usage: decode(op, &out)(c.x.Op(ctx, ...)).
+func decode(op string, out any) func(*http.Response, error) error {
+	return func(resp *http.Response, err error) error {
+		if err != nil {
+			return fmt.Errorf("%s: %w", op, err)
+		}
+		defer resp.Body.Close()
+		body, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
+		if err != nil {
+			return fmt.Errorf("%s: read response: %w", op, err)
+		}
+		if resp.StatusCode == http.StatusNoContent {
+			return fmt.Errorf("%s: HTTP 204, no content", op)
+		}
+		if resp.StatusCode < 200 || resp.StatusCode > 299 {
+			return fmt.Errorf("%s: HTTP %d%s", op, resp.StatusCode, problemTitle(body))
+		}
+		if err := json.Unmarshal(body, out); err != nil {
+			return fmt.Errorf("%s: decode response: %w", op, err)
+		}
+		return nil
+	}
+}
+
+// problemTitle extracts the short title of an OHIP exceptionDetailType error.
+func problemTitle(body []byte) string {
+	var p struct {
+		Title string `json:"title"`
+	}
+	if json.Unmarshal(body, &p) != nil || p.Title == "" {
+		return ""
+	}
+	if len(p.Title) > 200 {
+		p.Title = p.Title[:200]
+	}
+	return " (" + p.Title + ")"
+}

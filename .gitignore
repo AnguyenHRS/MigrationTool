@@ -6,6 +6,7 @@
 *.db-journal
 runs/
 logs/
+tokens*.csv
 
 # build output
 go/bin/

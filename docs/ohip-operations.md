@@ -1,9 +1,11 @@
 # OHIP operations in scope
 
 Generate clients only for these operations. Paths and methods come from the original tool's
-traffic. Operation IDs marked (verify) must be confirmed against the OHIP OpenAPI spec files
-before code generation. Put the spec files in docs/ohip-specs/ (CRM, RSV, BLK, INV, ARS, LOV,
-config modules for your OPERA Cloud version).
+traffic; operation IDs were checked on 2026-10-08 against the Swagger 2.0 files in
+docs/ohip-specs/property/v1/ (paths below include each file's `basePath`). `go/cmd/specconv`
+reads the Spec and Operation ID columns of this file (comma-separated IDs allowed), keeps only
+those operations and converts them to OpenAPI 3 before `oapi-codegen` runs (see
+docs/decisions.md). It refuses to run if an ID is not found or a row is marked (verify).
 
 ## Auth
 | Method | Path | Notes |
@@ -11,40 +13,66 @@ config modules for your OPERA Cloud version).
 | POST | /oauth/v1/tokens | grant_type=client_credentials, scope `urn:opc:hgbu:ws:__myscopes__`, enterpriseId required; headers x-app-key |
 
 ## Core (posting)
-| Module | Method | Path | Operation ID | Used for |
+| Spec | Method | Path | Operation ID | Used for |
 | --- | --- | --- | --- | --- |
-| CRM | GET | /crm/v1/profiles | getProfiles (verify) | Duplicate search: profileName, givenName, communication, profileType, hotelId, limit=1. URL-encode values |
-| CRM | POST | /crm/v1/profiles | postProfile (verify) | Create profile (guest, company, agent, group) with memberships, preferences, UDFs in one body |
-| CRM | GET | /crm/v1/profiles/{profileId} | getProfile (verify) | Read before update (fetchInstructions) |
-| CRM | PUT | /crm/v1/profiles/{profileId} | putProfile (verify) | Update existing profile |
-| CRM | POST/PUT | /crm/v1/profiles/{profileId}/preferences | getPreferenceForProfile (seen) | Only when preferences were not sent on create |
-| CRM | PUT | /crm/v1/profiles/{profileId}/cashieringDetails | changeProfileCashieringDetails (seen) | Profile routing codes |
-| CRM | POST | /crm/v1/profiles/{profileId}/commissionAccount | (verify) | Travel-agent commission account |
-| ARS | GET | /ars/v1/accounts?accountNo=&hotelId= | (verify) | AR account exists? |
-| ARS | POST | /ars/v1/hotels/{hotelId}/accounts | (verify) | Create AR account (type DFT) |
-| RSV | POST | /rsv/v1/hotels/{hotelId}/reservations | postReservation (verify) | Create reservation |
-| RSV | GET | /rsv/v1/hotels/{hotelId}/reservations/{reservationId} | getReservation (verify) | Confirmation number, read before update |
-| RSV | PUT | /rsv/v1/hotels/{hotelId}/reservations/{reservationId} | putReservation (verify) | Update: packages, block link, routing |
-| BLK | GET | /blk/v1/blocks?blockCode= | (verify) | Find block by code (pre-flight) |
-| BLK | GET | /blk/v1/hotels/{hotelId}/blocks/{blockId}/availability | (verify) | Block inventory |
-| BLK | PUT | /blk/v1/hotels/{hotelId}/blocks/{blockId}/allocationRange | (verify) | Add rooms to a block |
-| INV | GET | /inv/v1/hotels/{hotelId}/inventoryStatistics?reportCode=RoomsAvailabilitySummary | (verify) | Availability per room type and date |
-| INV | PUT | /inv/v1/hotels/{hotelId}/sellLimits | changeSellLimitByDateRange (seen) | Raise sell limits before posting |
+| crm | GET | /crm/v1/profiles | getProfiles | Duplicate search: profileName, givenName, communication, profileType, hotelId, limit=1. URL-encode values |
+| crm | POST | /crm/v1/profiles | postProfile | Create profile (guest, company, agent, group) with memberships, preferences, UDFs in one body |
+| crm | GET | /crm/v1/profiles/{profileId} | getProfile | Read before update (fetchInstructions) |
+| crm | PUT | /crm/v1/profiles/{profileId} | putProfile | Update existing profile |
+| crm | POST | /crm/v1/profiles/{profileId}/preferences | postPreference | Only when preferences were not sent on create |
+| crm | PUT | /crm/v1/profiles/{profileId}/cashieringDetails | changeProfileCashieringDetails | Profile routing codes |
+| crm | POST | /crm/v1/profiles/{profileId}/commissionAccount | postProfileCommissionAccount | Travel-agent commission account |
+| ars | GET | /ars/v1/accounts?accountNo=&hotelId= | getAccounts | AR account exists? |
+| ars | POST | /ars/v1/hotels/{hotelId}/accounts | postAccount | Create AR account (type DFT) |
+| rsv | POST | /rsv/v1/hotels/{hotelId}/reservations | postReservation | Create reservation (cards as tokens) |
+| rsv | GET | /rsv/v1/hotels/{hotelId}/reservations/{reservationId} | getReservation | Confirmation number, read before update |
+| rsv | PUT | /rsv/v1/hotels/{hotelId}/reservations/{reservationId} | putReservation | Update: packages, block link, routing |
+
+## Pre-flight (read only)
+| Spec | Method | Path | Operation ID | Used for |
+| --- | --- | --- | --- | --- |
+| blk | GET | /blk/v1/blocks?blockCode= | getBlocks | Find block by code; also the block link in posting |
+| blk | GET | /blk/v1/hotels/{hotelId}/blocks/{blockId}/availability | getBlockAvailability | Block inventory |
+| inv | GET | /inv/v1/hotels/{hotelId}/inventoryStatistics?reportCode=RoomsAvailabilitySummary | getInventoryStatistics | Availability per room type and date |
+
+Not called (decided out of scope): `PUT /inv/v1/hotels/{hotelId}/sellLimits` and
+`PUT /blk/v1/hotels/{hotelId}/blocks/{blockId}/allocationRange`.
+
+## Optional post-phases (each behind a settings flag, default off)
+| Spec | Method | Path | Operation ID | Flag |
+| --- | --- | --- | --- | --- |
+| fof | POST | /fof/v1/hotels/{hotelId}/reservations/{reservationId}/roomAssignments | postRoomAssignment | `checkIn` |
+| fof | POST | /fof/v1/hotels/{hotelId}/reservations/{reservationId}/checkIns | postCheckIn | `checkIn` |
+| rsv | POST | /rsv/v1/hotels/{hotelId}/reservations/{reservationId}/shares | postCombineShareReservations | `combineShares` |
+| rsv | POST | /rsv/v1/hotels/{hotelId}/reservations/{reservationId}/cancellations | postCancelReservation | `cancellationSync` |
 
 ## Reference data (loaded once per run)
-| Path |
-| --- |
-| GET /bof/v1/hotels/{hotelId}/businessDate |
-| GET /crm/config/v1/hotels/{hotelId}/preferences |
-| GET /crm/config/v1/profileRestrictionReasons |
-| GET /rsv/config/v1/hotels/{hotelId}/alertCodes?fetchInactive= |
-| GET /rsv/config/v1/depositpolicies, /rsv/config/v1/cancelpolicies |
-| GET /rtp/v1/packages?hotelId=&limit= |
-| GET /fof/config/v1/revenueBucketTypes?hotelIds= |
-| GET /blk/config/v1/blockRateOverrideReasons, /blk/config/v1/blockStatusCodes/nextStatusCodes |
-| GET /lov/v1/listOfValues/hotels/{hotelId}/ transactionCodes, resortRateClasses, rateCategories, ratePlans, reservationStatusesHotel, paymentTypes, paymentMethods, rooms?includeInactiveFlag=, roomTypes, invItemsClasses, itemCodes, transportTypesHotel, commissionCode |
-| GET /lov/v1/listOfValues/hotels/{hotelId}/includeInactive/N/sourceGroups (use `N`, not `False`) |
-| GET /lov/v1/listOfValues/ MarketCodes, SourceCodes, PhoneTypes, LanguageCodes, IdentificationTypes, MembershipTypes, MembershipLevels, Origins, BlockOwners, Departments, departments/Reservation/noteTypes |
+| Spec | Path | Operation ID |
+| --- | --- | --- |
+| bof | GET /bof/v1/hotels/{hotelId}/businessDate | getBusinessDate |
+| crmcfg | GET /crm/config/v1/hotels/{hotelId}/preferences | getPreferences |
+| crmcfg | GET /crm/config/v1/profileRestrictionReasons | getProfileRestrictionReasons |
+| rsvcfg | GET /rsv/config/v1/hotels/{hotelId}/alertCodes?fetchInactive= | getAlertCodes |
+| rsvcfg | GET /rsv/config/v1/depositpolicies, /rsv/config/v1/cancelpolicies | getDepositPolicy, getCancellationPolicy |
+| rtp | GET /rtp/v1/packages?hotelId=&limit= | getPackages |
+| fofcfg | GET /fof/config/v1/revenueBucketTypes?hotelIds= | getRevenueBucketTypes |
+| blkcfg | GET /blk/config/v1/blockRateOverrideReasons, /blk/config/v1/blockStatusCodes/nextStatusCodes | getBlockRateOverrideReasons, getNextBlockStatusCodes |
+| lov | GET /lov/v1/listOfValues/hotels/{hotelId}/transactionCodes | getTransactionCodesLOV |
+| lov | GET /lov/v1/listOfValues/hotels/{hotelId}/resortRateClasses | getResortRateClassesLOV |
+| lov | GET /lov/v1/listOfValues/hotels/{hotelId}/rateCategories | getRateCategoriesLOV |
+| lov | GET /lov/v1/listOfValues/hotels/{hotelId}/ratePlans | getRatePlansLOV |
+| lov | GET /lov/v1/listOfValues/hotels/{hotelId}/reservationStatusesHotel | getReservationStatusesHotelLOV |
+| lov | GET /lov/v1/listOfValues/hotels/{hotelId}/paymentTypes | getPaymentTypesLOV |
+| lov | GET /lov/v1/listOfValues/hotels/{hotelId}/paymentMethods | getPaymentMethodsLOV |
+| lov | GET /lov/v1/listOfValues/hotels/{hotelId}/rooms?includeInactiveFlag= | getRoomsLOV |
+| lov | GET /lov/v1/listOfValues/hotels/{hotelId}/roomTypes | getRoomTypesLOV |
+| lov | GET /lov/v1/listOfValues/hotels/{hotelId}/invItemsClasses | getInvItemsClassesLOV |
+| lov | GET /lov/v1/listOfValues/hotels/{hotelId}/itemCodes | getItemCodesLOV |
+| lov | GET /lov/v1/listOfValues/hotels/{hotelId}/transportTypesHotel | getTransportTypesHotelLOV |
+| lov | GET /lov/v1/listOfValues/hotels/{hotelId}/commissionCode | getCommissionCodeLOV |
+| lov | GET /lov/v1/listOfValues/hotels/{hotelId}/includeInactive/N/sourceGroups (spec allows `Y`/`N` only; use `N`, not `False`) | getSourceGroupsLOV |
+| lov | GET /lov/v1/listOfValues/{name} with name = MarketCodes, SourceCodes, PhoneTypes, LanguageCodes, IdentificationTypes, MembershipTypes, MembershipLevels, Origins, BlockOwners, Departments (all in the spec's `name` enum) | getListOfValues |
+| lov | GET /lov/v1/listOfValues/departments/Reservation/noteTypes | getNoteTypesLOV |
 
 ## Request headers on every call
 `Authorization: Bearer <token>`, `x-app-key: <app key>`, `x-hotelid: <hotel id>`, `Content-Type: application/json`.

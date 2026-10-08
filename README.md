@@ -29,13 +29,14 @@ D:\HRSMigration\oxi2ohip\
 │  ├─ cli-contract.md        ← the commands the tool must expose
 │  ├─ ohip-operations.md     ← the only OHIP endpoints we call
 │  ├─ decisions.md           ← decision log
-│  └─ ohip-specs\            ← (you add) Oracle OHIP OpenAPI spec files
+│  └─ ohip-specs\            ← Oracle OHIP spec files (Swagger 2.0, property\v1\)
 ├─ mapping\                  ← 44 mapping JSON files (copied by setup.ps1)
 ├─ testdata\
 │  ├─ README.md
 │  ├─ samples\               ← masked OXI XML (created by setup.ps1)
 │  ├─ legacy\                ← what the original tool posted (created by setup.ps1)
-│  └─ expected\              ← curated expected output (created in phase 4/5)
+│  ├─ catalogue\             ← cloud catalogue snapshot (created in phase 3b)
+│  └─ expected\              ← curated expected output (created in phases 4a/5a)
 ├─ tools\
 │  ├─ export_golden.py       ← exports masked test cases from the old data.db
 │  └─ compare.py             ← diffs Go vs Python vs expected
@@ -107,9 +108,12 @@ You do **not** need a C compiler: the project uses pure-Go SQLite.
    OHIP_HOTEL_ID=...
    ```
 
-6. Download the OHIP OpenAPI spec files for your OPERA Cloud version (CRM, RSV, BLK, INV, ARS,
-   LOV and the config modules) from Oracle's OHIP documentation / GitHub, and put them in
-   `docs\ohip-specs\`. Claude Code generates the API clients from them in phase 1.
+6. The OHIP spec files (Swagger 2.0) are already in `docs\ohip-specs\property\v1\`. When Oracle
+   publishes a newer version, replace that folder. Claude Code converts them to OpenAPI 3 and
+   generates the API clients in phase 1b.
+7. For card payments, ask the payment provider for a token file (`tokens.csv`, format in
+   `docs\cli-contract.md`) and put it next to `.env`. It is gitignored. Without it, cards are
+   not posted.
 
 <details>
 <summary>Manual install, if you prefer not to run the script</summary>
@@ -188,11 +192,13 @@ Phase-specific notes:
 
 | Phase | What you do |
 | --- | --- |
-| 1 | Make sure `.env` is filled and `docs\ohip-specs\` has the spec files. Run `go run ./cmd/oxi2ohip ping` yourself from `go\` to confirm UAT access |
-| 3 | Run `/check-mapping` first. Fix the mapping gaps it reports (commission code `18%`, duplicate language codes) in `mapping\` yourself or tell Claude to, explicitly |
-| 4 | Before coding, run `/curate-expected profile` and review every change it proposes. These files define "correct" |
-| 5 | Same with `/curate-expected reservation`. Check the routing shape carefully |
-| 8 | Post to UAT in small batches (10, then 100). Re-run once to prove no duplicates |
+| 1a | Make sure `.env` is filled. Run `go run ./cmd/oxi2ohip ping` yourself from `go\` to confirm UAT access |
+| 1b | Review and approve the operation-ID updates to `docs\ohip-operations.md` |
+| 3a | Run `/check-mapping` first. After 3a passes (it tests a frozen fixture copy), fix the mapping gaps it reports (commission code `18%`, duplicate language codes) in `mapping\` yourself or tell Claude to, explicitly |
+| 3b | Review the catalogue snapshot before it is written to `testdata\catalogue\` |
+| 4a | Run `/curate-expected profile` and review every change it proposes. These files define "correct" |
+| 5a | Same with `/curate-expected reservation`. Check the routing shape and token placeholders carefully |
+| 8a–8c | Post to UAT in small batches (10, then 100). Re-run once to prove no duplicates. Turn on the optional post-phases (`checkIn`, `combineShares`, `cancellationSync` in `settings.json`) only when you test them |
 | 9 | Install Node LTS (`winget install OpenJS.NodeJS.LTS`) and Wails (`go install github.com/wailsapp/wails/v2/cmd/wails@latest`, then `wails doctor`) |
 
 ---

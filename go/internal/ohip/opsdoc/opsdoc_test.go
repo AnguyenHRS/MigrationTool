@@ -1,0 +1,91 @@
+package opsdoc
+
+import (
+	"os"
+	"strings"
+	"testing"
+)
+
+const sample = `# Ops
+
+## Auth
+| Method | Path | Notes |
+| --- | --- | --- |
+| POST | /oauth/v1/tokens | not read: no Spec column |
+
+## Core
+| Spec | Method | Path | Operation ID | Used for |
+| --- | --- | --- | --- | --- |
+| crm | GET | /crm/v1/profiles | getProfiles | search |
+| crm | POST | /crm/v1/profiles | postProfile | create |
+
+Text between tables.
+
+| Spec | Path | Operation ID |
+| --- | --- | --- |
+| rsvcfg | GET /a, /b | getDepositPolicy, getCancellationPolicy |
+`
+
+func TestParse(t *testing.T) {
+	ops, err := Parse(strings.NewReader(sample))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, op := range ops {
+		got = append(got, op.Spec+"/"+op.ID)
+	}
+	want := "crm/getProfiles crm/postProfile rsvcfg/getDepositPolicy rsvcfg/getCancellationPolicy"
+	if strings.Join(got, " ") != want {
+		t.Errorf("got %v, want %s", got, want)
+	}
+	if !strings.Contains(ops[0].Row, "/crm/v1/profiles") || ops[0].Line != 11 {
+		t.Errorf("row/line not kept: %+v", ops[0])
+	}
+}
+
+func TestParseErrors(t *testing.T) {
+	header := "| Spec | Path | Operation ID |\n| --- | --- | --- |\n"
+	tests := []struct{ name, doc, wantErr string }{
+		{"verify left", header + "| lov | GET /x | (verify) |\n", "(verify)"},
+		{"verify after id", header + "| lov | GET /x | getX (verify) |\n", "(verify)"},
+		{"empty id", header + "| lov | GET /x | getX, |\n", "invalid operation ID"},
+		{"short row", header + "| lov |\n", "cells"},
+		{"no tables", "# nothing\n", "no operation IDs"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := Parse(strings.NewReader(tt.doc))
+			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+				t.Errorf("err = %v, want %q", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestBySpecRejectsDuplicates(t *testing.T) {
+	ops := []Op{{Spec: "crm", ID: "getProfile", Line: 3}, {Spec: "crm", ID: "getProfile", Line: 9}}
+	if _, err := BySpec(ops); err == nil || !strings.Contains(err.Error(), "already listed on line 3") {
+		t.Errorf("err = %v", err)
+	}
+}
+
+// TestRealDoc pins the size of the operation list so an accidental table break is noticed.
+func TestRealDoc(t *testing.T) {
+	f, err := os.Open("../../../../docs/ohip-operations.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	ops, err := Parse(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	specs, err := BySpec(ops)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ops) != 45 || len(specs) != 13 {
+		t.Errorf("got %d operations in %d specs, want 45 in 13", len(ops), len(specs))
+	}
+}

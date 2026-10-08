@@ -1,0 +1,1574 @@
+{
+  "components": {
+    "responses": {
+      "400": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/exceptionDetailType"
+            }
+          }
+        },
+        "description": "Bad Request"
+      },
+      "401": {
+        "description": "Unauthorized"
+      },
+      "403": {
+        "description": "Forbidden"
+      },
+      "404": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/exceptionDetailType"
+            }
+          }
+        },
+        "description": "Resource not found"
+      },
+      "405": {
+        "description": "Method not allowed"
+      },
+      "406": {
+        "description": "Not acceptable."
+      },
+      "413": {
+        "description": "Request Entity Too Large"
+      },
+      "414": {
+        "description": "Request URI Too Large"
+      },
+      "415": {
+        "description": "Unsupported Media Type"
+      },
+      "500": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/exceptionDetailType"
+            }
+          }
+        },
+        "description": "System Error"
+      },
+      "502": {
+        "description": "Bad Gateway"
+      },
+      "503": {
+        "description": "Service Unavailable"
+      }
+    },
+    "schemas": {
+      "addtionalCodeInfoType": {
+        "description": "Holds name of additional code information",
+        "items": {
+          "properties": {
+            "name": {
+              "$ref": "#/components/schemas/masterInfoCodeDetailType"
+            },
+            "value": {
+              "description": "Holds value of additional code information",
+              "maxLength": 2000,
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "amountDeterminationType": {
+        "description": "Used to indicate if an amount is inclusive or exclusive of other charges, such as taxes.",
+        "enum": [
+          "Inclusive",
+          "Exclusive"
+        ],
+        "type": "string"
+      },
+      "codeInfoType": {
+        "properties": {
+          "addtionalCodeInfo": {
+            "$ref": "#/components/schemas/addtionalCodeInfoType"
+          },
+          "code": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "hotelId": {
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "configPackagePrimaryDetailsType": {
+        "description": "A Config Package Info type.",
+        "properties": {
+          "arrangementCode": {
+            "description": "Arrangement Code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "beginSellDate": {
+            "description": "Indicates the begin sell date of the package.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "description": {
+            "description": "The description of the package.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "endSellDate": {
+            "description": "Indicates the end sell date of the package.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "externallyExcluded": {
+            "description": "Flag to indicate if a package is configured as Externally Excluded.",
+            "type": "boolean"
+          },
+          "forecastGroup": {
+            "description": "The Forecast group package belongs to.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "packageCategory": {
+            "description": "Package Category.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "shortDescription": {
+            "description": "The short description of the package.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "translatedDescription": {
+            "$ref": "#/components/schemas/translationTextType2000"
+          },
+          "translatedShortDescription": {
+            "$ref": "#/components/schemas/translationTextType40"
+          }
+        },
+        "type": "object"
+      },
+      "configPackageScheduleType": {
+        "description": "A Hotel Package Schedule. 'new' prefixed properties hold updated values for create or update operations; non-prefixed properties hold original values for update or delete operations.",
+        "properties": {
+          "daysOfWeek": {
+            "$ref": "#/components/schemas/daysOfWeekControlsType"
+          },
+          "end": {
+            "description": "The ending value of the date range. Required when updating or deleting a pricing schedule.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "maxNights": {
+            "description": "Maximum number of nights that are required on a reservation to avail the package.",
+            "type": "integer"
+          },
+          "maxPersons": {
+            "description": "Maximum number of persons that are required on a reservation to avail the package.",
+            "type": "integer"
+          },
+          "minNights": {
+            "description": "Minimum number of nights that are required on a reservation to avail the package.",
+            "type": "integer"
+          },
+          "minPersons": {
+            "description": "Minimum number of persons that are required on a reservation to avail the package.",
+            "type": "integer"
+          },
+          "newDaysOfWeek": {
+            "$ref": "#/components/schemas/daysOfWeekControlsType"
+          },
+          "newMaxNights": {
+            "description": "New maximum number of nights that are required on a reservation to avail the package.",
+            "type": "integer"
+          },
+          "newMaxPersons": {
+            "description": "New maximum number of persons that are required on a reservation to avail the package.",
+            "type": "integer"
+          },
+          "newMinNights": {
+            "description": "New minimum number of nights that are required on a reservation to avail the package.",
+            "type": "integer"
+          },
+          "newMinPersons": {
+            "description": "New minimum number of persons that are required on a reservation to avail the package.",
+            "type": "integer"
+          },
+          "newTimeSpan": {
+            "$ref": "#/components/schemas/timeSpanType"
+          },
+          "ratePlanCode": {
+            "description": "The rate plan code specific prices for the package (if any).",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "schedulePrices": {
+            "description": "Collection of price schedule for the package. Omit this field when attempting to delete a pricing schedule.",
+            "items": {
+              "$ref": "#/components/schemas/hotelPackageSchedulePriceType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "start": {
+            "description": "The starting value of the date range. Required when updating or deleting a pricing schedule.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "configPackageTransactionType": {
+        "description": "A HotelPackageTransaction type.",
+        "properties": {
+          "allowance": {
+            "description": "Package is marked as an allowance, in case charge is expected back to the guest account from external interface eg. POS. which need to be offset against a consumption allowance.",
+            "type": "boolean"
+          },
+          "calculationRule": {
+            "description": "The price calculation rule for this package.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "currency": {
+            "description": "The currency code for this package.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "packageAllowanceValidUntilEOD": {
+            "description": "For the Packages with allowance, the allowance will remain available past check out for a reservation until End of Day; else the Package Profit / Loss will be posted upon Check Out.",
+            "type": "boolean"
+          },
+          "packagePostingRules": {
+            "$ref": "#/components/schemas/packagePostingRulesType"
+          },
+          "postingType": {
+            "description": "The posting frequency for this package, e.g., daily, arrival, departure, etc.",
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "configPackageUsageDetailType": {
+        "description": "A Config Package Usage Detail type.",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/productSourceType"
+          },
+          "usedInHouseReservations": {
+            "description": "Indicates if any checked in reservations are using this product.",
+            "type": "boolean"
+          },
+          "usedInRates": {
+            "description": "Indicates if the package is used in any rate code.",
+            "type": "boolean"
+          },
+          "usedInReservations": {
+            "description": "Indicates if the package is used in, reserved or prospect reservations.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "configPostingAttributesType": {
+        "description": "A config Package posting attributes type.",
+        "properties": {
+          "addToRate": {
+            "description": "The package price is added to the room rate.",
+            "type": "boolean"
+          },
+          "ageBucketPricing": {
+            "description": "Unit Pricing on the Package Start Date Per Child Bucket / Guest Age Category. Applicable when Child Bucket or Guest Age Categories functionality is active and package's price calculation rule is Per Child.",
+            "items": {
+              "$ref": "#/components/schemas/hotelPackageSchedulePriceType"
+            },
+            "maxItems": 3,
+            "type": "array"
+          },
+          "calculatedAllowance": {
+            "description": "Calculated Allowance based on the posting rhythm of the package on the package start date. Note, if the posting rhythm is set to Child, and either 'Child Rates by Defined Bucket' or 'Guest Age Categories' is active, the calculated allowance is the weighted average based on the ages children on the reservation.",
+            "type": "number"
+          },
+          "calculatedPrice": {
+            "description": "Calculated Price based on the posting rhythm of the package on the package start date. Note, if the posting rhythm is set to Child, and either 'Child Rates by Defined Bucket' or 'Guest Age Categories' is active, the calculated price is the weighted average based on the ages of children on the reservation.",
+            "type": "number"
+          },
+          "catering": {
+            "description": "Is package used for catering?",
+            "type": "boolean"
+          },
+          "deliveryTimeRequired": {
+            "description": "Indicates whether a delivery time is required for the package.",
+            "type": "boolean"
+          },
+          "endTime": {
+            "description": "End time the package is valid.",
+            "type": "string"
+          },
+          "forecastNextDay": {
+            "description": "Package will be forecasted for consumption the next business day.",
+            "type": "boolean"
+          },
+          "formula": {
+            "description": "The custom formula used for this package, if any.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "formulaFunctionArguments": {
+            "$ref": "#/components/schemas/functionArgumentsType"
+          },
+          "formulaFunctionName": {
+            "description": "The custom formula function name used for this package, if any.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "inventoryItems": {
+            "description": "Package Code Inventory Items type.",
+            "items": {
+              "$ref": "#/components/schemas/pkgInventoryItemType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "minAdvanceBookingDays": {
+            "description": "Minimum number of days in advance a reservation must be made to attach this package.",
+            "type": "integer"
+          },
+          "postNextDay": {
+            "description": "package charges will be posted next business day.",
+            "type": "boolean"
+          },
+          "postingRhythm": {
+            "$ref": "#/components/schemas/packagePostingRhythmType"
+          },
+          "priceCalculationRule": {
+            "$ref": "#/components/schemas/packageCalculationRuleType"
+          },
+          "printSeparateLine": {
+            "description": "The package price is printed on separate line of the folio.",
+            "type": "boolean"
+          },
+          "sellSeparate": {
+            "description": "Can the package be sold separate from rate plan code?",
+            "type": "boolean"
+          },
+          "startTime": {
+            "description": "Start time the package is valid.",
+            "type": "string"
+          },
+          "ticket": {
+            "description": "Indicates whether a package is configured as a ticket or not.",
+            "type": "boolean"
+          },
+          "webBookable": {
+            "description": "Can package be sold via Web channel.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "daysOfWeekControlsType": {
+        "description": "Populated when Package Availability Control is set to 'Days of the Week'. Atleast one of the properties must be provided. ",
+        "properties": {
+          "friday": {
+            "type": "boolean"
+          },
+          "monday": {
+            "type": "boolean"
+          },
+          "saturday": {
+            "type": "boolean"
+          },
+          "sunday": {
+            "type": "boolean"
+          },
+          "thursday": {
+            "type": "boolean"
+          },
+          "tuesday": {
+            "type": "boolean"
+          },
+          "wednesday": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "errorInstance": {
+        "description": "Complex type that contains error instance details for a REST call.",
+        "properties": {
+          "detail": {
+            "description": "Human-readable description specific to this occurrence of the problem.",
+            "type": "string"
+          },
+          "instance": {
+            "description": "Absolute URI that identifies the specific occurrence of the problem.  It may or may not provide additional information if dereferenced.",
+            "type": "string"
+          },
+          "o:errorCode": {
+            "description": "Application error code, which is different from HTTP error code.",
+            "type": "string"
+          },
+          "o:errorPath": {
+            "description": "Path to the problem at the resource or property level.",
+            "type": "string"
+          },
+          "status": {
+            "description": "HTTP status code for this occurrence of the problem, set by the origin server.",
+            "type": "integer"
+          },
+          "title": {
+            "description": "Short, human-readable summary of the problem.  The summary SHOULD NOT change for subsequent occurrences of the problem, except for purposes of localization.",
+            "type": "string"
+          },
+          "type": {
+            "description": "Absolute URI [RFC3986] that identifies the problem type.  When dereferenced, it SHOULD provide a human-readable summary of the problem (for example, using HTML).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title"
+        ],
+        "title": "Error Instance Details",
+        "type": "object"
+      },
+      "exceptionDetailType": {
+        "description": "Complex type that contains error details for a REST call.",
+        "properties": {
+          "detail": {
+            "description": "Human-readable description specific to this occurrence of the problem.",
+            "type": "string"
+          },
+          "instance": {
+            "description": "Absolute URI that identifies the specific occurrence of the problem.  It may or may not provide additional information if dereferenced.",
+            "type": "string"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "o:errorCode": {
+            "description": "Application error code, which is different from HTTP error code.",
+            "type": "string"
+          },
+          "o:errorDetails": {
+            "description": "Details of the error message, consisting of a hierarchical tree structure.",
+            "items": {
+              "$ref": "#/components/schemas/errorInstance"
+            },
+            "type": "array"
+          },
+          "o:errorPath": {
+            "description": "Path to the problem at the resource or property level.",
+            "type": "string"
+          },
+          "status": {
+            "description": "HTTP status code for this occurrence of the problem, set by the origin server.",
+            "type": "integer"
+          },
+          "title": {
+            "description": "Short, human-readable summary of the problem.  The summary SHOULD NOT change for subsequent occurrences of the problem, except for purposes of localization.",
+            "type": "string"
+          },
+          "type": {
+            "description": "Absolute URI [RFC3986] that identifies the problem type.  When dereferenced, it SHOULD provide a human-readable summary of the problem (for example, using HTML).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title"
+        ],
+        "title": "Error Detail",
+        "type": "object"
+      },
+      "functionArgumentType": {
+        "description": "This type provided details of a function argument and the value it holds.",
+        "properties": {
+          "dataType": {
+            "description": "Specifies the datatype of the function argument.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "lovAllowMultiSelectYn": {
+            "description": "Specifies if the function argument lov is single select or multi select lov.",
+            "type": "boolean"
+          },
+          "lovName": {
+            "description": "Specifies the lov name of the function argument.",
+            "maxLength": 100,
+            "type": "string"
+          },
+          "name": {
+            "description": "Specifies the name of the function argument.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "position": {
+            "description": "Specifies the position of the function argument in the argument list.",
+            "type": "integer"
+          },
+          "required": {
+            "description": "Argument of the function mandatory or not.",
+            "type": "boolean"
+          },
+          "useLovYn": {
+            "description": "Specifies if the function argument is an lov or not.",
+            "type": "boolean"
+          },
+          "value": {
+            "description": "Specifies the value held by the function argument.",
+            "maxLength": 800,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "functionArgumentsType": {
+        "description": "Collection of function arguments and their corresponding values.",
+        "items": {
+          "$ref": "#/components/schemas/functionArgumentType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "hotelPackageCodesType": {
+        "description": "Depending on the fetch instructions either full details or basic details will be fetched",
+        "properties": {
+          "hotelId": {
+            "description": "Hotel code for the packages.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "packageCodeInfo": {
+            "description": "Full Details about each package code",
+            "items": {
+              "$ref": "#/components/schemas/packageCodeType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "packageCodeShortInfo": {
+            "description": "Basic information about the each package code.",
+            "items": {
+              "$ref": "#/components/schemas/packageCodeShortInfoType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "hotelPackageSchedulePriceType": {
+        "description": "A Hotel Package Schedule Pricing.",
+        "properties": {
+          "bucket": {
+            "$ref": "#/components/schemas/packageChildBuckets"
+          },
+          "bucketLabel": {
+            "description": "Guest age label configured for the bucket when Guest Age Categories OPERA Control is active.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "unitAllowance": {
+            "description": "The allowance per unit of the package.",
+            "type": "number"
+          },
+          "unitPoints": {
+            "description": "Number of points per unit of the package",
+            "type": "number"
+          },
+          "unitPrice": {
+            "description": "The price per unit of the package.",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "instanceLink": {
+        "description": "Metadata describing link description objects that MAY appear in the JSON instance representation.",
+        "properties": {
+          "href": {
+            "description": "URI [RFC3986] or URI Template [RFC6570]. If the value is set to URI Template, then the \"templated\" property must be set to true.",
+            "type": "string"
+          },
+          "method": {
+            "description": "HTTP method for requesting the target of the link.",
+            "enum": [
+              "GET",
+              "POST",
+              "PUT",
+              "DELETE",
+              "PATCH",
+              "OPTIONS",
+              "HEAD"
+            ],
+            "type": "string"
+          },
+          "operationId": {
+            "description": "The operationId of the path you can call to follow this link.  This allows you to look up not only the path and method, but the description of that path and any parameters you need to supply.",
+            "type": "string"
+          },
+          "rel": {
+            "description": "Name of the link relation that, in addition to the type property, can be used to retrieve link details. For example, href or profile.",
+            "type": "string"
+          },
+          "targetSchema": {
+            "description": "Link to the metadata of the resource, such as JSON-schema, that describes the resource expected when dereferencing the target resource..",
+            "type": "string"
+          },
+          "templated": {
+            "default": false,
+            "description": "Boolean flag that specifies that \"href\" property is a URI or URI Template. If the property is a URI template, set this value to true. By default, this value is false.",
+            "type": "boolean"
+          },
+          "title": {
+            "description": "Exact copy of the \"summary\" field on the linked operation.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "links": {
+        "items": {
+          "$ref": "#/components/schemas/instanceLink"
+        },
+        "type": "array"
+      },
+      "managedByOptions": {
+        "description": "Describes of the Configuration is Managed by Enterprise or Property.",
+        "enum": [
+          "EnterpriseManaged",
+          "PropertyManaged",
+          "EnterpriseEnforced",
+          "PropertyOverridden"
+        ],
+        "type": "string"
+      },
+      "masterInfoCodeDetailType": {
+        "enum": [
+          "LongDescription",
+          "ShortDescription"
+        ],
+        "type": "string"
+      },
+      "masterInfoType": {
+        "properties": {
+          "codeInfo": {
+            "items": {
+              "$ref": "#/components/schemas/codeInfoType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "codeType": {
+            "$ref": "#/components/schemas/masterType"
+          }
+        },
+        "type": "object"
+      },
+      "masterType": {
+        "enum": [
+          "Country",
+          "State",
+          "AddressType",
+          "PhoneType",
+          "RateCategory",
+          "CalculationRule",
+          "PostingRythym",
+          "BillingInstruction",
+          "TransactionCode",
+          "DisplaySet",
+          "MailingActions",
+          "DistanceType",
+          "District",
+          "Territory",
+          "FiscalRegion",
+          "InventoryItem",
+          "Package",
+          "RoomFeaturePreference",
+          "SpecialPreference",
+          "Promotion",
+          "Department",
+          "ReservationPreference",
+          "FacilityTask",
+          "RoomType",
+          "RateCode",
+          "OutOfOrderReason",
+          "Block"
+        ],
+        "type": "string"
+      },
+      "packageCalculationRuleType": {
+        "description": "Simple type for package caluculation rules.",
+        "enum": [
+          "FlatRate",
+          "PerPerson",
+          "PerAdult",
+          "PerChild",
+          "PerRoom"
+        ],
+        "type": "string"
+      },
+      "packageChildBuckets": {
+        "description": "Simple type for package child buckets.",
+        "enum": [
+          "Bucket1",
+          "Bucket2",
+          "Bucket3"
+        ],
+        "type": "string"
+      },
+      "packageCodeHeaderType": {
+        "properties": {
+          "postingAttributes": {
+            "$ref": "#/components/schemas/configPostingAttributesType"
+          },
+          "primaryDetails": {
+            "$ref": "#/components/schemas/configPackagePrimaryDetailsType"
+          },
+          "transactionDetails": {
+            "$ref": "#/components/schemas/configPackageTransactionType"
+          },
+          "usageDetails": {
+            "$ref": "#/components/schemas/configPackageUsageDetailType"
+          }
+        },
+        "type": "object"
+      },
+      "packageCodeShortInfoType": {
+        "properties": {
+          "code": {
+            "description": "Package Code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "group": {
+            "description": "Indicates if it is a Package Group or not.",
+            "type": "boolean"
+          },
+          "managedBy": {
+            "$ref": "#/components/schemas/managedByOptions"
+          },
+          "postingAttributes": {
+            "$ref": "#/components/schemas/configPostingAttributesType"
+          },
+          "primaryDetails": {
+            "$ref": "#/components/schemas/configPackagePrimaryDetailsType"
+          },
+          "redemptionProductYn": {
+            "description": "Indicates if package is a redemption package.",
+            "maxLength": 1,
+            "type": "string"
+          },
+          "transactionDetails": {
+            "$ref": "#/components/schemas/configPackageTransactionType"
+          },
+          "usedInAppSetting": {
+            "description": "Flag to check the package code is used in application setting.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "packageCodeType": {
+        "properties": {
+          "adjustOverlappingRange": {
+            "description": "Flag to adjust the overlapping dates automatically. True will allow the system to adjust the overlapping dates automatically . False will not allow overlapping dates and throws error messages if overlapping dates are found",
+            "type": "boolean"
+          },
+          "code": {
+            "description": "Package Code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "count": {
+            "description": "Total number of rows returned",
+            "type": "integer"
+          },
+          "description": {
+            "description": "Package Code Description.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "group": {
+            "description": "Indicates if it is a Package Group or not.",
+            "type": "boolean"
+          },
+          "hasMore": {
+            "description": "Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.",
+            "type": "boolean"
+          },
+          "header": {
+            "$ref": "#/components/schemas/packageCodeHeaderType"
+          },
+          "hotelId": {
+            "description": "Hotel code for the packages.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "managedBy": {
+            "$ref": "#/components/schemas/managedByOptions"
+          },
+          "ratePlanCode": {
+            "description": "Package Code specific to a rate plan code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "redemption": {
+            "description": "Flag to configure the package as Award Package so they can be redeemed for points on a reservation",
+            "type": "boolean"
+          },
+          "schedules": {
+            "description": "Package code price schedule details.",
+            "items": {
+              "$ref": "#/components/schemas/configPackageScheduleType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "totalResults": {
+            "description": "Total number of rows queried",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "packagePostingRhythmType": {
+        "description": "Package Posting rhythm type.",
+        "properties": {
+          "certainNightsOfTheWeek": {
+            "description": "Post the package on certain nights of the week.",
+            "properties": {
+              "friday": {
+                "type": "boolean"
+              },
+              "monday": {
+                "type": "boolean"
+              },
+              "saturday": {
+                "type": "boolean"
+              },
+              "sunday": {
+                "type": "boolean"
+              },
+              "thursday": {
+                "type": "boolean"
+              },
+              "tuesday": {
+                "type": "boolean"
+              },
+              "wednesday": {
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "customNightSchedule": {
+            "description": "The start and end of the posting period is determined as follows: If the package is attached to a rate code: The period starts with the date when the rate code to which the package is attached becomes effective for the stay. The period ends with the date of the last night for that rate code (or the last night of the stay if the rate code remains in effect until the departure date). If the package is attached separately to the reservation: The Begin Date specified on the reservation when the package was attached is the start date for the period. The End Date specified on the reservation when the package was attached is the end date for the period. If no Begin Date and/or End Date are specified when the package is attached to the reservation, the Begin Date is assumed to be the arrival date and the End Date is assumed to be the departure date of the reservation, irrespective of when the package is attached to the reservation.",
+            "properties": {
+              "night1": {
+                "description": "Night 1 indicator.",
+                "type": "boolean"
+              },
+              "night10": {
+                "description": "Night 10 indicator.",
+                "type": "boolean"
+              },
+              "night11": {
+                "description": "Night 11 indicator.",
+                "type": "boolean"
+              },
+              "night12": {
+                "description": "Night 12 indicator.",
+                "type": "boolean"
+              },
+              "night13": {
+                "description": "Night 13 indicator.",
+                "type": "boolean"
+              },
+              "night14": {
+                "description": "Night 14 indicator.",
+                "type": "boolean"
+              },
+              "night2": {
+                "description": "Night 2 indicator.",
+                "type": "boolean"
+              },
+              "night3": {
+                "description": "Night 3 indicator.",
+                "type": "boolean"
+              },
+              "night4": {
+                "description": "Night 4 indicator.",
+                "type": "boolean"
+              },
+              "night5": {
+                "description": "Night 5 indicator.",
+                "type": "boolean"
+              },
+              "night6": {
+                "description": "Night 6 indicator.",
+                "type": "boolean"
+              },
+              "night7": {
+                "description": "Night 7 indicator.",
+                "type": "boolean"
+              },
+              "night8": {
+                "description": "Night 8 indicator.",
+                "type": "boolean"
+              },
+              "night9": {
+                "description": "Night 9 indicator.",
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "customStaySchedule": {
+            "description": "This user defined schedule lets you enter a posting rhythm over a 14-day period, starting with the arrival date, by assigning the day (number) within a guest stay for posting this package price.",
+            "properties": {
+              "night1": {
+                "description": "Night 1 indicator.",
+                "type": "boolean"
+              },
+              "night10": {
+                "description": "Night 10 indicator.",
+                "type": "boolean"
+              },
+              "night11": {
+                "description": "Night 11 indicator.",
+                "type": "boolean"
+              },
+              "night12": {
+                "description": "Night 12 indicator.",
+                "type": "boolean"
+              },
+              "night13": {
+                "description": "Night 13 indicator.",
+                "type": "boolean"
+              },
+              "night14": {
+                "description": "Night 14 indicator.",
+                "type": "boolean"
+              },
+              "night2": {
+                "description": "Night 2 indicator.",
+                "type": "boolean"
+              },
+              "night3": {
+                "description": "Night 3 indicator.",
+                "type": "boolean"
+              },
+              "night4": {
+                "description": "Night 4 indicator.",
+                "type": "boolean"
+              },
+              "night5": {
+                "description": "Night 5 indicator.",
+                "type": "boolean"
+              },
+              "night6": {
+                "description": "Night 6 indicator.",
+                "type": "boolean"
+              },
+              "night7": {
+                "description": "Night 7 indicator.",
+                "type": "boolean"
+              },
+              "night8": {
+                "description": "Night 8 indicator.",
+                "type": "boolean"
+              },
+              "night9": {
+                "description": "Night 9 indicator.",
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "everyXNightsStartingNightY": {
+            "description": "Post the package every X nights Staring from Night Y.",
+            "properties": {
+              "postEveryXNights": {
+                "description": "Occurance of nights when the package needs to be posted and consumed.",
+                "type": "integer"
+              },
+              "startOnNightY": {
+                "description": "Starting night for consumption and posting prices.",
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "type": {
+            "$ref": "#/components/schemas/postingRhythmType"
+          }
+        },
+        "type": "object"
+      },
+      "packagePostingRulesType": {
+        "properties": {
+          "alternateCodesList": {
+            "description": "The alternate transaction code that can be consumed by the guest in place of the transaction code.",
+            "items": {
+              "$ref": "#/components/schemas/packageTransactionCodeType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "lossCode": {
+            "$ref": "#/components/schemas/packageTransactionCodeType"
+          },
+          "overageCode": {
+            "$ref": "#/components/schemas/packageTransactionCodeType"
+          },
+          "profitCode": {
+            "$ref": "#/components/schemas/packageTransactionCodeType"
+          },
+          "transactionCode": {
+            "$ref": "#/components/schemas/packageTransactionCodeType"
+          }
+        },
+        "type": "object"
+      },
+      "packageTransactionCodeType": {
+        "properties": {
+          "code": {
+            "description": "Posting / transaction code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "description": {
+            "description": "The description of the code.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/amountDeterminationType"
+          }
+        },
+        "type": "object"
+      },
+      "packagesInfo": {
+        "description": "Response object to fetch list of packages.",
+        "properties": {
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "masterInfoList": {
+            "description": "Refer to Generic common types document.",
+            "items": {
+              "$ref": "#/components/schemas/masterInfoType"
+            },
+            "type": "array"
+          },
+          "packageCodesList": {
+            "description": "List of package codes.",
+            "properties": {
+              "count": {
+                "description": "Total number of rows returned",
+                "type": "integer"
+              },
+              "hasMore": {
+                "description": "Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.",
+                "type": "boolean"
+              },
+              "packageCodes": {
+                "description": "Package Codes of each hotel.",
+                "items": {
+                  "$ref": "#/components/schemas/hotelPackageCodesType"
+                },
+                "type": "array"
+              },
+              "totalResults": {
+                "description": "Total number of rows queried",
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "pkgInventoryItemType": {
+        "properties": {
+          "articleNumber": {
+            "description": "Article Number of the inventory item.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "description": {
+            "description": "Description of the inventory item.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "itemId": {
+            "description": "Identifier for the inventory item.",
+            "type": "integer"
+          },
+          "quantity": {
+            "description": "Quantity of the inventory item allocated to the package.",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "postingRhythmType": {
+        "description": "Simple type for posting Rhythm types. Note: for redemption packages, EveryNight is the only valid value.",
+        "enum": [
+          "EveryNight",
+          "ArrivalNight",
+          "EveryXNightsStartingNightY",
+          "CertainNightsOfTheWeek",
+          "LastNight",
+          "EveryNightExceptArrivalNight",
+          "EveryNightExceptLast",
+          "EveryNightExceptFirstAndLast",
+          "CustomStaySchedule",
+          "CustomNightSchedule",
+          "FloatingAllowancePerStay",
+          "TicketPosting"
+        ],
+        "type": "string"
+      },
+      "productSourceType": {
+        "description": "Sources of Products",
+        "enum": [
+          "Reservation",
+          "RateHeader",
+          "RateDetail"
+        ],
+        "type": "string"
+      },
+      "timeSpanType": {
+        "description": "Allows for a choice in description of the amount of time spanned by this type. EndDate specifies a specific date, while Duration provides a measure of time to add to the StartDate to yield end date.",
+        "properties": {
+          "duration": {
+            "type": "string"
+          },
+          "endDate": {
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "startDate": {
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "translationTextType2000": {
+        "description": "Contains Multiple translated texts and language codes.",
+        "properties": {
+          "defaultText": {
+            "description": "Default text with Character length from 0 to 2000.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "translatedTexts": {
+            "$ref": "#/components/schemas/translationsTextType"
+          }
+        },
+        "type": "object"
+      },
+      "translationTextType40": {
+        "description": "Contains Multiple translated texts and language codes.",
+        "properties": {
+          "defaultText": {
+            "description": "Default text with Character length from 0 to 2000.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "translatedTexts": {
+            "$ref": "#/components/schemas/translationsTextType"
+          }
+        },
+        "type": "object"
+      },
+      "translationsTextType": {
+        "description": "Language code for the translation.",
+        "items": {
+          "description": "Language code for the translation.",
+          "properties": {
+            "language": {
+              "description": "Language identification.",
+              "maxLength": 20,
+              "type": "string"
+            },
+            "value": {
+              "description": "Used for Character Strings, length 0 to 2000.",
+              "maxLength": 2000,
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "warningType": {
+        "description": "Used when a message has been successfully processed to report any warnings or business errors that occurred.",
+        "properties": {
+          "code": {
+            "description": "If present, this refers to a table of coded values exchanged between applications to identify errors or warnings.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "docURL": {
+            "description": "If present, this URL refers to an online description of the error that occurred.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "language": {
+            "description": "Language identification.",
+            "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+            "type": "string"
+          },
+          "recordId": {
+            "description": "If present, this attribute allows for batch processing and the identification of the record that failed amongst a group of records. This value may contain a concatenation of a unique failed transaction ID with specific record(s) associated with that transaction.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "rph": {
+            "description": "Reference Place Holder used as an index for this warning.",
+            "maxLength": 8,
+            "minLength": 1,
+            "type": "string"
+          },
+          "shortText": {
+            "description": "An abbreviated version of the error in textual format.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "status": {
+            "description": "If present, recommended values are those enumerated in the ErrorRS, (NotProcessed Incomplete Complete Unknown) however, the data type is designated as string data, recognizing that trading partners may identify additional status conditions not included in the enumeration.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "tag": {
+            "description": "If present, this attribute may identify an unknown or misspelled tag that caused an error in processing. It is recommended that the Tag attribute use XPath notation to identify the location of a tag in the event that more than one tag of the same name is present in the document. Alternatively, the tag name alone can be used to identify missing data [Type=ReqFieldMissing].",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "type": {
+            "description": "The Warning element MUST contain the Type attribute that uses a recommended set of values to indicate the warning type. The validating XSD can expect to accept values that it has NOT been explicitly coded for and process them by using Type =\"Unknown\".",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "value": {
+            "description": "Property Value",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "warningsType": {
+        "description": "Used in conjunction with the Success element to define a business error.",
+        "items": {
+          "$ref": "#/components/schemas/warningType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      }
+    }
+  },
+  "externalDocs": {
+    "description": "Find out more about Oracle Hospitality",
+    "url": "https://docs.oracle.com/en/industries/hospitality/integration_platforms.html"
+  },
+  "info": {
+    "contact": {
+      "email": "hospitality-integrations_ww@oracle.com"
+    },
+    "description": "APIs to cater for Rate Availability functionality in OPERA Cloud. \u003cbr /\u003e\u003cbr /\u003e Rate Management provides all the tools you need to effectively define and manage the rate structures for a property in OPERA Cloud. Some of the things you can do include creating and managing rate codes, rate classes, rate categories, display sets, rate strategies, as well as managing promotion groups and codes.\u003cbr /\u003e\u003cbr /\u003e Compatible with OPERA Cloud release 26.3.0.0.\u003cbr /\u003e\u003cbr /\u003e\u003cp\u003e This document and all content within is available under the Universal Permissive License v 1.0 (https://oss.oracle.com/licenses/upl). Copyright (c) 2020, 2026 Oracle and/or its affiliates.\u003c/p\u003e",
+    "license": {
+      "name": "UPL",
+      "url": "https://opensource.org/licenses/upl"
+    },
+    "termsOfService": "https://www.oracle.com/legal/terms.html",
+    "title": "OPERA Cloud Rate API",
+    "version": "26.3.0.0"
+  },
+  "openapi": "3.0.3",
+  "paths": {
+    "/rtp/v1/packages": {
+      "get": {
+        "description": "This API allows you to fetch packages for a hotel id. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetPackages\u003c/p\u003e \u003cp\u003eThis API allows a time span of \u003cstrong\u003e365\u003c/strong\u003e days.\u003c/p\u003e",
+        "operationId": "getPackages",
+        "parameters": [
+          {
+            "description": "Indicates maximum number of records a Web Service should return.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Hotel code.",
+            "in": "query",
+            "name": "hotelId",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "packageCode",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Package Category based on which results should be filtered.",
+            "in": "query",
+            "name": "packageCategory",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "The description or a part of the description based on which results should be filtered.",
+            "in": "query",
+            "name": "descriptionWildCard",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Start Date for pricing schedule.",
+            "in": "query",
+            "name": "startDate",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "End Date for pricing schedule.",
+            "in": "query",
+            "name": "endDate",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Number of adults for pricing schedule calculation.",
+            "in": "query",
+            "name": "adults",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Number of children for pricing schedule calculation.",
+            "in": "query",
+            "name": "children",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Number of children classified under the first Age Qualifying Group(Child Bucket#1).",
+            "in": "query",
+            "name": "bucket1Count",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Number of children classified under the second Age Qualifying Group(Child Bucket#2).",
+            "in": "query",
+            "name": "bucket2Count",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Number of children classified under the third Age Qualifying Group(Child Bucket#3).",
+            "in": "query",
+            "name": "bucket3Count",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Number of children classified under the fourth Age Qualifying Group(Child Bucket#4).",
+            "in": "query",
+            "name": "bucket4Count",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Number of children classified under the fifth Age Qualifying Group(Child Bucket#5).",
+            "in": "query",
+            "name": "bucket5Count",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Indicates if Group Packages will be fetched.",
+            "in": "query",
+            "name": "includeGroup",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Indicates if Only Sell Separate Packages will be fetched, if not specified, it will ignore the criteria.",
+            "in": "query",
+            "name": "sellSeparate",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Indicates if Only Ticket Posting Rhythm will be fetched, if not specified, it will ignore the criteria.",
+            "in": "query",
+            "name": "ticketPostingRhythm",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Indicates if redemption packages must be excluded from the list.",
+            "in": "query",
+            "name": "excludeRedemptionPackages",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Indicates if Only Add to Rate - Separate line will be fetched, if not specified, it will ignore the criteria.",
+            "in": "query",
+            "name": "includeOnlySeparateLinePackages",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Simple type for package instructions that can be used in requests for partial operations.",
+            "in": "query",
+            "name": "fetchInstructions",
+            "schema": {
+              "items": {
+                "enum": [
+                  "Header",
+                  "PostingRules",
+                  "CalculatedPrice",
+                  "Items",
+                  "Details",
+                  "UsageDetails"
+                ],
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/packagesInfo"
+                }
+              }
+            },
+            "description": "Response object to fetch list of packages.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "Packages not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Get packages",
+        "tags": [
+          "RatePlan"
+        ]
+      }
+    }
+  }
+}

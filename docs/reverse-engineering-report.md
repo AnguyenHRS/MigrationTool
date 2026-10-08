@@ -2,6 +2,10 @@
 
 Oct 6, 2026
 
+> This is an evidence record of the original tool. Where it differs from docs/decisions.md
+> (stack, secrets in the OS keychain, sell limits, card handling), decisions.md wins. In this
+> repo the mapping files live in `mapping/` (flat), not `mapping/fidelio.5.0/`.
+
 The tool is a .NET/WPF desktop app that parses OPERA V5 OXI XML exports, maps codes through JSON mapping files, stages everything in SQLite, and pushes it to OPERA Cloud through about 50 OHIP REST endpoints. This report rebuilds its design from the AmariPRD (hotel AJM) folder: config, 108 log files, 44 mapping files, the 1.6 GB SQLite DB (128,500 logged HTTP calls) and the OXI XML files.
 
 ## At a glance

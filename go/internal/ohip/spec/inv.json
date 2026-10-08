@@ -1,0 +1,624 @@
+{
+  "components": {
+    "responses": {
+      "400": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/exceptionDetailType"
+            }
+          }
+        },
+        "description": "Bad Request"
+      },
+      "401": {
+        "description": "Unauthorized"
+      },
+      "403": {
+        "description": "Forbidden"
+      },
+      "404": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/exceptionDetailType"
+            }
+          }
+        },
+        "description": "Resource not found"
+      },
+      "405": {
+        "description": "Method not allowed"
+      },
+      "406": {
+        "description": "Not acceptable."
+      },
+      "413": {
+        "description": "Request Entity Too Large"
+      },
+      "414": {
+        "description": "Request URI Too Large"
+      },
+      "415": {
+        "description": "Unsupported Media Type"
+      },
+      "500": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/exceptionDetailType"
+            }
+          }
+        },
+        "description": "System Error"
+      },
+      "502": {
+        "description": "Bad Gateway"
+      },
+      "503": {
+        "description": "Service Unavailable"
+      }
+    },
+    "schemas": {
+      "errorInstance": {
+        "description": "Complex type that contains error instance details for a REST call.",
+        "properties": {
+          "detail": {
+            "description": "Human-readable description specific to this occurrence of the problem.",
+            "type": "string"
+          },
+          "instance": {
+            "description": "Absolute URI that identifies the specific occurrence of the problem.  It may or may not provide additional information if dereferenced.",
+            "type": "string"
+          },
+          "o:errorCode": {
+            "description": "Application error code, which is different from HTTP error code.",
+            "type": "string"
+          },
+          "o:errorPath": {
+            "description": "Path to the problem at the resource or property level.",
+            "type": "string"
+          },
+          "status": {
+            "description": "HTTP status code for this occurrence of the problem, set by the origin server.",
+            "type": "integer"
+          },
+          "title": {
+            "description": "Short, human-readable summary of the problem.  The summary SHOULD NOT change for subsequent occurrences of the problem, except for purposes of localization.",
+            "type": "string"
+          },
+          "type": {
+            "description": "Absolute URI [RFC3986] that identifies the problem type.  When dereferenced, it SHOULD provide a human-readable summary of the problem (for example, using HTML).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title"
+        ],
+        "title": "Error Instance Details",
+        "type": "object"
+      },
+      "exceptionDetailType": {
+        "description": "Complex type that contains error details for a REST call.",
+        "properties": {
+          "detail": {
+            "description": "Human-readable description specific to this occurrence of the problem.",
+            "type": "string"
+          },
+          "instance": {
+            "description": "Absolute URI that identifies the specific occurrence of the problem.  It may or may not provide additional information if dereferenced.",
+            "type": "string"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "o:errorCode": {
+            "description": "Application error code, which is different from HTTP error code.",
+            "type": "string"
+          },
+          "o:errorDetails": {
+            "description": "Details of the error message, consisting of a hierarchical tree structure.",
+            "items": {
+              "$ref": "#/components/schemas/errorInstance"
+            },
+            "type": "array"
+          },
+          "o:errorPath": {
+            "description": "Path to the problem at the resource or property level.",
+            "type": "string"
+          },
+          "status": {
+            "description": "HTTP status code for this occurrence of the problem, set by the origin server.",
+            "type": "integer"
+          },
+          "title": {
+            "description": "Short, human-readable summary of the problem.  The summary SHOULD NOT change for subsequent occurrences of the problem, except for purposes of localization.",
+            "type": "string"
+          },
+          "type": {
+            "description": "Absolute URI [RFC3986] that identifies the problem type.  When dereferenced, it SHOULD provide a human-readable summary of the problem (for example, using HTML).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title"
+        ],
+        "title": "Error Detail",
+        "type": "object"
+      },
+      "instanceLink": {
+        "description": "Metadata describing link description objects that MAY appear in the JSON instance representation.",
+        "properties": {
+          "href": {
+            "description": "URI [RFC3986] or URI Template [RFC6570]. If the value is set to URI Template, then the \"templated\" property must be set to true.",
+            "type": "string"
+          },
+          "method": {
+            "description": "HTTP method for requesting the target of the link.",
+            "enum": [
+              "GET",
+              "POST",
+              "PUT",
+              "DELETE",
+              "PATCH",
+              "OPTIONS",
+              "HEAD"
+            ],
+            "type": "string"
+          },
+          "operationId": {
+            "description": "The operationId of the path you can call to follow this link.  This allows you to look up not only the path and method, but the description of that path and any parameters you need to supply.",
+            "type": "string"
+          },
+          "rel": {
+            "description": "Name of the link relation that, in addition to the type property, can be used to retrieve link details. For example, href or profile.",
+            "type": "string"
+          },
+          "targetSchema": {
+            "description": "Link to the metadata of the resource, such as JSON-schema, that describes the resource expected when dereferencing the target resource..",
+            "type": "string"
+          },
+          "templated": {
+            "default": false,
+            "description": "Boolean flag that specifies that \"href\" property is a URI or URI Template. If the property is a URI template, set this value to true. By default, this value is false.",
+            "type": "boolean"
+          },
+          "title": {
+            "description": "Exact copy of the \"summary\" field on the linked operation.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "inventoryStatistics": {
+        "description": "List of inventory statistics that is grouped by statistic date.",
+        "items": {
+          "$ref": "#/components/schemas/statisticType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "links": {
+        "items": {
+          "$ref": "#/components/schemas/instanceLink"
+        },
+        "type": "array"
+      },
+      "numericCategorySummaryType": {
+        "description": "This element has count data for each count category such as number of guests, rooms occupied, etc.",
+        "properties": {
+          "code": {
+            "description": "The representation of a numeric category such as Guests : Number of guests, RoomsOcc : Rooms occupied.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "value": {
+            "description": "The total count for the category in NumericCategoryCode.",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "revenueCategorySummaryType": {
+        "description": "This element has revenue amount data for its revenue category such as Room Revenue, Food and Beverage Revenue.",
+        "properties": {
+          "amount": {
+            "description": "A monetary amount.",
+            "type": "number"
+          },
+          "code": {
+            "description": "The representation of a revenue category.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "currencyCode": {
+            "description": "Provides a currency code to reflect the currency in which an amount may be expressed.",
+            "maxLength": 3,
+            "minLength": 3,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "statisticCodeType": {
+        "description": "Defines the codes and corresponding categories for which the data in the other elements has been gathered.",
+        "properties": {
+          "description": {
+            "description": "Statistic code description.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "statCategoryCode": {
+            "description": "Category Code category of StatCode attribute (e.g. Market Segment).",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "statCode": {
+            "description": "Actual code used by the system to collect the statistics (e.g. CORP, RACK if category is Market Segment).",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "statCodeClass": {
+            "description": "Class grouping of StatCode attribute.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "statisticDate": {
+            "description": "Collection of statistic summary data.",
+            "items": {
+              "$ref": "#/components/schemas/statisticSetType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "statisticSetType": {
+        "description": "An instance of a statistic, which is a set containing revenue category and number category summaries.",
+        "properties": {
+          "inventory": {
+            "description": "Collection of CountCategorySummary elements. Used if count values reported.",
+            "items": {
+              "$ref": "#/components/schemas/numericCategorySummaryType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "revenue": {
+            "description": "Collection of RevenueCategorySummary elements. Used if revenue values reported.",
+            "items": {
+              "$ref": "#/components/schemas/revenueCategorySummaryType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "statisticDate": {
+            "description": "Date of the statistic.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "weekendDate": {
+            "description": "Determines whether statistic date is a weekend date.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "statisticType": {
+        "description": "Defines all details needed to create a statistical report.",
+        "properties": {
+          "description": {
+            "description": "This element has revenue amount data for its revenue category such as Room Revenue, Food and Beverage Revenue.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "hotelName": {
+            "description": "A text field used to communicate the proper name of the hotel.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "reportCode": {
+            "description": "Identifies the type of statistics collected. Each ReportCode corresponds to a set of category summaries based upon a predetermined agreement.",
+            "maxLength": 100,
+            "type": "string"
+          },
+          "statistics": {
+            "description": "Statistic Codes.",
+            "items": {
+              "$ref": "#/components/schemas/statisticCodeType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      }
+    }
+  },
+  "externalDocs": {
+    "description": "Find out more about Oracle Hospitality",
+    "url": "https://docs.oracle.com/en/industries/hospitality/integration_platforms.html"
+  },
+  "info": {
+    "contact": {
+      "email": "hospitality-integrations_ww@oracle.com"
+    },
+    "description": "APIs to cater for Inventory functionality in OPERA Cloud.  This includes sell limits for date ranges, viewing and updating the properties inventory, as well as item inventory (such as rollaways, microwaves etc.).\u003cbr /\u003e\u003cbr /\u003e Compatible with OPERA Cloud release 26.3.0.0.\u003cbr /\u003e\u003cbr /\u003e\u003cp\u003e This document and all content within is available under the Universal Permissive License v 1.0 (https://oss.oracle.com/licenses/upl). Copyright (c) 2020, 2026 Oracle and/or its affiliates.\u003c/p\u003e",
+    "license": {
+      "name": "UPL",
+      "url": "https://opensource.org/licenses/upl"
+    },
+    "termsOfService": "https://www.oracle.com/legal/terms.html",
+    "title": "OPERA Cloud Inventory API",
+    "version": "26.3.0.0"
+  },
+  "openapi": "3.0.3",
+  "paths": {
+    "/inv/v1/hotels/{hotelId}/inventoryStatistics": {
+      "get": {
+        "description": "This will fetch a hotel's inventory statistics for a specified date range that you provided in the request.\u003cp\u003e \u003cStrong\u003eNote:\u003c/strong\u003e This operation does not contain or return revenue data.\u003c/p\u003e \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003e getInventoryStatistics\u003c/p\u003e \u003cp\u003eThis API allows a time span of \u003cstrong\u003e62\u003c/strong\u003e days.\u003c/p\u003e",
+        "operationId": "getInventoryStatistics",
+        "parameters": [
+          {
+            "description": "Unique ID of the hotel where inventory statistics are searched.",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ending value of the date range.",
+            "in": "query",
+            "name": "dateRangeEnd",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Identifies the type of statistics collected. Each ReportCode corresponds to a set of category summaries based upon a predetermined agreement.",
+            "in": "query",
+            "name": "reportCode",
+            "required": true,
+            "schema": {
+              "enum": [
+                "DetailedAvailabiltySummary",
+                "RoomCalendarStatistics",
+                "SellLimitSummary",
+                "RoomsAvailabilitySummary"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "The starting value of the date range.",
+            "in": "query",
+            "name": "dateRangeStart",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Name of the parameter.",
+            "in": "query",
+            "name": "parameterName",
+            "schema": {
+              "items": {
+                "enum": [
+                  "HouseScheduledRoomMovesYN",
+                  "RoomScheduledRoomMoveInsYN",
+                  "RoomScheduledRoomMoveOutsYN",
+                  "CancelledYN",
+                  "Channel",
+                  "DeductRoomsYN",
+                  "ExcludeRoomTypeCalculationYN",
+                  "GroupBy",
+                  "HouseArrPersonsYN",
+                  "HouseArrRoomsYN",
+                  "HouseExpectedArrRoomsYN",
+                  "HouseAvailPercYN",
+                  "HouseAvailRoomsExcludingOverbookingYN",
+                  "HouseAvailRoomsYN",
+                  "HouseAvailTenPercYN",
+                  "HouseBlkDeductNpuYN",
+                  "HouseBlkDeductPuYN",
+                  "HouseBlkTentNpuYN",
+                  "HouseBlkTentPuYN",
+                  "HouseCompRoomsYN",
+                  "HouseDayUsePersonYN",
+                  "HouseDayUseRoomYN",
+                  "HouseDepPersonsYN",
+                  "HouseDepRoomsYN",
+                  "HouseInventoryRoomsYN",
+                  "HouseMaxAvailabilityExcludingOverbookingYN",
+                  "HouseMaxAvailabilityYN",
+                  "HouseMaxOccupancyYN",
+                  "HouseMinAvailabilityExcludingOverbookingYN",
+                  "HouseMinAvailabilityYN",
+                  "HouseOccPercYN",
+                  "HouseOccTenPercYN",
+                  "HouseOccupancyYN",
+                  "HouseOOOYN",
+                  "HouseOOSRoomsYN",
+                  "HouseOverBookingYN",
+                  "HousePeopleInHouseYN",
+                  "HousePhysicalRoomsYN",
+                  "HouseRoomsSoldYN",
+                  "HouseHouseUseRoomsYN",
+                  "HouseSellLimitYN",
+                  "HouseTentRoomsExcludingOverbookingYN",
+                  "HouseTentRoomsSoldYN",
+                  "HouseTentRoomsYN",
+                  "HouseWaitlistRoomsYN",
+                  "HouseAverageDailyRateYN",
+                  "HouseRevPARYN",
+                  "NonOwnerExclusiveYN",
+                  "OutOfOrderRoomsYN",
+                  "OwnerExclusiveYN",
+                  "RestrictionsYN",
+                  "RoomArrPersonsYN",
+                  "RoomArrRoomsYN",
+                  "RoomExpectedArrRoomsYN",
+                  "RoomAvailRoomsExcludingOverbookingYN",
+                  "RoomAvailRoomsYN",
+                  "RoomBlkDeductNpuYN",
+                  "RoomBlkDeductPuYN",
+                  "RoomBlkTentNpuYN",
+                  "RoomBlkTentPuYN",
+                  "RoomCancelledYN",
+                  "RoomClassList",
+                  "RoomCompRoomsYN",
+                  "RoomDayUsePersonYN",
+                  "RoomDayUseRoomYN",
+                  "RoomDepPersonsYN",
+                  "RoomDepRoomsYN",
+                  "RoomHouseUseRoomsYN",
+                  "RoomInventoryRoomsYN",
+                  "RoomMaxAvailabilityExcludingOverbookingYN",
+                  "RoomMaxAvailabilityYN",
+                  "RoomMaxOccupancyYN",
+                  "RoomMinAvailabilityExcludingOverbookingYN",
+                  "RoomMinAvailabilityYN",
+                  "RoomOccupancyYN",
+                  "RoomOOOYN",
+                  "RoomOOSRoomsYN",
+                  "RoomOverBookingYN",
+                  "RoomPeopleInHouseYN",
+                  "RoomPhysicalRoomsYN",
+                  "RoomRestrictionsYN",
+                  "RoomRoomsSoldYN",
+                  "RoomSellLimitYN",
+                  "RoomTentRoomsExcludingOverbookingYN",
+                  "RoomTentRoomsYN",
+                  "RoomTentYN",
+                  "RoomTypeWildCardList",
+                  "RoomWaitlistRoomsYN",
+                  "HouseAdultsInHouseYN",
+                  "HouseChildrenInHouseYN",
+                  "HouseChildren1InHouseYN",
+                  "HouseChildren2InHouseYN",
+                  "HouseChildren3InHouseYN",
+                  "HouseChildren4InHouseYN",
+                  "HouseChildren5InHouseYN",
+                  "HouseArrAdultsYN",
+                  "HouseArrChildrenYN",
+                  "HouseArr1ChildrenYN",
+                  "HouseArr2ChildrenYN",
+                  "HouseArr3ChildrenYN",
+                  "HouseArr4ChildrenYN",
+                  "HouseArr5ChildrenYN",
+                  "RoomAdultsInHouseYN",
+                  "RoomChildrenInHouseYN",
+                  "RoomChildren1InHouseYN",
+                  "RoomChildren2InHouseYN",
+                  "RoomChildren3InHouseYN",
+                  "RoomChildren4InHouseYN",
+                  "RoomChildren5InHouseYN",
+                  "RoomArrAdultsYN",
+                  "RoomArrChildrenYN",
+                  "RoomArr1ChildrenYN",
+                  "RoomArr2ChildrenYN",
+                  "RoomArr3ChildrenYN",
+                  "RoomArr4ChildrenYN",
+                  "RoomArr5ChildrenYN",
+                  "CalendarEventsYN",
+                  "RoomAverageDailyRateYN",
+                  "RoomRevPARYN"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "Value of the parameter.",
+            "in": "query",
+            "name": "parameterValue",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/inventoryStatistics"
+                }
+              }
+            },
+            "description": "Object that holds the details of inventory Statistics.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "InventoryStatistics not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Get a hotels Inventory Statistics",
+        "tags": [
+          "INVStats"
+        ]
+      }
+    }
+  }
+}

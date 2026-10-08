@@ -9,15 +9,40 @@ indent, trailing newline. Exit code 0 = success, 1 = validation problems found, 
 | `version` | — | `oxi2ohip <version> (<language>)` |
 | `ping` | `.env` | JSON: `{ "tokenOk": true, "businessDate": "YYYY-MM-DD", "hotelId": "..." }` |
 | `transform profile <file.xml>` | one OXI profile XML | OHIP CRM profile JSON (the create body) |
-| `transform reservation <file.xml>` | one OXI reservation XML | OHIP RSV create body JSON (`reservations.reservation[0]`), with cloud profile IDs replaced by `"{{profile:<v5 id>}}"` placeholders when no job store is given |
+| `transform reservation <file.xml> [--update]` | one OXI reservation XML | OHIP RSV create body JSON (`reservations.reservation[0]`); with `--update`, the update body (packages, block, routing). Cloud profile IDs become `"{{profile:<v5 id>}}"` when no job store is given; card tokens become `"{{token:<reservationId>:<last4>}}"` when no token file is given |
 | `mapping check` | mapping/ + cloud catalogue (or `--offline`) | JSON list: `{ "file", "code", "problem" }` (unmapped, duplicate, target missing in cloud) |
-| `validate <folder>` | OXI folder | JSON list: `{ "file", "entity", "field", "problem", "severity" }` |
+| `validate <folder> [--offline]` | OXI folder | JSON list: `{ "file", "entity", "field", "problem", "severity" }`. `--offline` skips the block and availability checks |
 | `post --dry-run <folder>` | OXI folder | Writes `runs/<timestamp>/requests/*.json`; prints a summary JSON |
 | `post <folder>` | OXI folder | Posts in order (profiles, then reservations, then post-phases); prints a summary JSON |
 | `report [--run <id>]` | job store | JSON summary + `runs/<id>/report.csv` |
 
 Global flags: `--env <path>` (default `.env`), `--mapping <dir>` (default `mapping`),
-`--store <path>` (default `runs/store.db`), `--verbose`.
+`--store <path>` (default `runs/store.db`), `--settings <path>` (default `settings.json`),
+`--tokens <path>` (default `tokens.csv`), `--catalogue <dir>` (catalogue snapshot used when
+offline; goldens use `testdata/catalogue`), `--verbose`.
 
 Placeholders let `transform` work offline and keep golden files independent of the cloud IDs
 issued in a particular environment.
+
+## Token file
+CSV from the payment provider, UTF-8, header row:
+`reservationId,last4,expiry,token` (reservationId = V5 reservation id, expiry = `YYYY-MM`).
+The card is matched on reservationId + last4. A card with no match is not posted and
+`validate` reports it (severity `warning`). The file is gitignored and never logged.
+
+## Settings file
+Non-secret JSON (secrets stay in `.env`). Unknown keys are an error.
+
+| Key | Type | Default | Effect |
+| --- | --- | --- | --- |
+| `checkIn` | bool | false | Post-phase: assign room and check in in-house reservations |
+| `combineShares` | bool | false | Post-phase: combine share reservations once both legs exist |
+| `cancellationSync` | bool | false | Post-phase: cancel cloud reservations cancelled in V5 |
+| `useDefaultMappingValue` | bool | false | Allow a mapping file's `defaultValue` (rule 4) |
+| `childBuckets` | list of `[min,max]` | `[[0,9],[10,12],[13,15]]` | Child-age buckets |
+| `pseudoRoomTypes` | list of string | `[]` | Room types flagged `pseudoRoom` |
+| `defaultRatePlanCode` | string | none | Used when the XML rate code is empty; must exist in the cloud |
+| `udfStampPrefix` | string | hotel ID | Prefix of the UDFC14/UDFC15 stamps (`<prefix>-<id>`) |
+| `lastNameAllCapitals` | bool | false | Upper-case surnames |
+| `skipSystemComments` | bool | true | Drop SYSTEM comments |
+| `arrivalDepartureToLocalTime` | bool | false | Convert arrival/departure times to hotel local time |

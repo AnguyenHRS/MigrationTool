@@ -7,20 +7,32 @@ Status legend: [ ] not started, [~] in progress, [x] done. Update this file as y
 
 | Phase | Scope | Acceptance checks | Status |
 | --- | --- | --- | --- |
-| 0 | Bootstrap: go.mod, folder skeleton, CLI stub with `version`, CI-like `make`/script | `go build ./...` and `go test ./...` pass; `oxi2ohip version` prints a version | [ ] |
-| 1 | Config + auth + OHIP client generation (only docs/ohip-operations.md) | Unit tests for config validation and token caching (with an httptest server); `oxi2ohip ping` gets a token from UAT and calls `GET businessDate` | [ ] |
-| 2 | OXI parsers + PAN masking | All files in testdata/samples parse; a test proves no 13–19 digit card number survives parsing; struct round-trip tests | [ ] |
-| 3 | Mapping engine + cloud catalogue cache | Loads all mapping/*.json; `oxi2ohip mapping check` lists unmapped and duplicate codes (it must flag the LanguageMappings duplicates and the empty commission mapping); unit tests for each resolution rule | [ ] |
-| 4 | Profile transformer | `oxi2ohip transform profile <xml>` matches testdata/expected/profile/*.json for every sample; no empty-string codes anywhere in output | [ ] |
-| 5 | Reservation transformer (incl. packages, routing, block link) | Same golden check for reservations; routing = one instruction per payee + folio window, no empty transactionCode | [ ] |
-| 6 | Job store + orchestrator + dry run | `oxi2ohip post --dry-run <folder>` writes the planned requests to a run folder; resume after kill works; profiles always before reservations | [ ] |
-| 7 | Pre-flight checks | `oxi2ohip validate <folder>` reports: unmapped codes, missing blocks, preference codes in several groups, child ages outside buckets, availability shortfalls, invalid names/emails | [ ] |
-| 8 | Live posting to UAT + reconciliation | 10 profiles + 10 reservations posted to UAT; re-run creates no duplicates; `oxi2ohip report` shows counts per status and the error classes | [ ] |
-| 9 | Desktop UI (Wails) + packaging | Five screens: Connection, Validate XML, Mapping, Validate with mapping, Post. `wails build` produces one exe | [ ] |
+| 0 | Bootstrap: finish the existing skeleton, CLI stub with `version`, `build.ps1` (build, vet, gofmt, test) | `go build ./...` and `go test ./...` pass; `gofmt -l .` prints nothing; `oxi2ohip version` prints a version | [x] |
+| 1a | Config (`.env` + settings file), UAT guard, auth with token cache, hand-written token + `GET businessDate` calls | Unit tests for config validation, the UAT host rule and token caching (httptest server); `oxi2ohip ping` gets a token from UAT and prints the business date | [x] |
+| 1b | `cmd/specconv` (Swagger 2 → OpenAPI 3) + `oapi-codegen` for the operations in docs/ohip-operations.md only; `ping` moves onto the generated client | `go build ./...`; generated code only for listed operation IDs; every ID in ohip-operations.md resolved against the specs (no "(verify)" left, user approves the doc edit) | [x] |
+| 2 | OXI parsers + PAN masking + token-file loader | All files in testdata/samples parse; a test with in-code test PANs proves no 13–19 digit card number survives parsing; token file joins on reservationId + last4; struct round-trip tests | [ ] |
+| 3a | Mapping engine (offline) | Loads all mapping/*.json; `oxi2ohip mapping check --offline` on a frozen fixture copy (`go/internal/mapping/testdata/`) flags the LanguageMappings duplicates and the empty commission mapping; unit tests for each resolution rule | [ ] |
+| 3b | Cloud catalogue: load the reference lists once per run; write/read a snapshot file | `mapping check` (online) lists targets missing in the cloud; snapshot written to `testdata/catalogue/` after user review; offline resolution uses it | [ ] |
+| 4a | `/curate-expected profile` (user-reviewed, own commit) | User signs off every file in testdata/expected/profile/ | [ ] |
+| 4b | Profile transformer (memberships, preferences, UDFs in the create body) | `oxi2ohip transform profile <xml> --catalogue testdata/catalogue` matches testdata/expected/profile/*.json for every sample; no empty-string codes anywhere | [ ] |
+| 5a | Reservation core: stay, rates, guest counts, guests and stay profiles, payment methods with tokens, comments, alerts, traces, fixed charges, inventory items, transport, UDFs | `/curate-expected reservation` signed off; create-body golden check passes; card placeholder `{{token:<resvId>:<last4>}}` without a token file; no empty codes | [ ] |
+| 5b | Packages, block link, routing (on create or update, as verified in rsv.json) | Golden check of `expected/reservation/<id>.put.json` where present; routing = one instruction per payee + folio window, no empty transactionCode | [ ] |
+| 6a | Job store: schema, statuses incl. `inflight`, resume | Unit tests: state transitions, resume after kill, no blind create retry | [ ] |
+| 6b | Orchestrator + dry run | `oxi2ohip post --dry-run <folder>` writes the planned requests to a run folder; profiles always before reservations; bounded worker pool | [ ] |
+| 7a | Offline validation | `oxi2ohip validate <folder> --offline` reports unmapped codes, preference codes in several groups, child ages outside buckets, invalid names/emails/alternate names, cards without a token | [ ] |
+| 7b | Online pre-flight (report only) | `validate <folder>` also reports missing blocks and availability shortfalls (house + room type, per night); nothing is changed in the cloud | [ ] |
+| 8a | Live profile posting to UAT (+ AR account, commission account, cashiering details) | 10 profiles posted; re-run creates no duplicates | [ ] |
+| 8b | Live reservation posting to UAT (incl. packages, block link, routing) | 10 reservations posted; re-run creates no duplicates; routing accepted | [ ] |
+| 8c | Optional post-phases behind settings flags: room assignment + check-in, combine shares, cancellation sync; `report` | Each flag off = no call made; each flag on = works on UAT samples; `oxi2ohip report` shows counts per status and the error classes | [ ] |
+| 9 | Desktop UI (Wails) + packaging | Five screens: Connection, Validate XML, Mapping, Validate with mapping, Post (with the three option checkboxes). `wails build` produces one exe | [ ] |
 
 ## Out of scope until phase 8 is done
 Rates, packages, blocks, AR ledger, events/catering as source entities. The original tool
 supports them, but they were not used at the reference property.
+
+## Out of scope (decided)
+Raising sell limits and adding rooms to cloud blocks (allocationRange). Pre-flight reports
+them; the hotel fixes them in OPERA Cloud. See docs/decisions.md.
 
 ## Known bugs of the original tool that tests must prevent
 1. Empty commission code (`18%` unmapped) and empty language codes sent as "".
@@ -30,3 +42,13 @@ supports them, but they were not used at the reference property.
 5. Preference codes resolved to the wrong group when a code exists in several groups.
 6. Profile search not URL-encoded (names with `*` and `/` gave HTTP 413).
 7. Preference catalogue re-read for every profile; empty preference POSTs.
+8. Full card numbers stored and posted (we post tokens only), and blind retries of a create
+   (risk of duplicates).
+
+## Open questions (user decides before the phase named)
+- Attached-guest profile updates from reservations (read-modify-write PUT): in or out? (before 8b)
+- Duplicate-match policy for profiles: name + email + type, or stricter? (before 8a)
+- Meaning of `migrateAsIs` in mapping files. (before 3a)
+- Are the 119 `FIX_ME` rate codes and the 136 packages folded into `TAX-IAN` intended? (before 5a)
+- Cancellation-sync input. Proposal: XMLs with cancelled status for reservations already in
+  the job store. (before 8c)

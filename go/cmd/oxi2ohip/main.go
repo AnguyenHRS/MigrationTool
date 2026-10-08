@@ -1,0 +1,82 @@
+// Command oxi2ohip migrates OPERA V5 OXI XML exports to OPERA Cloud through OHIP.
+// The command set and output format follow ../docs/cli-contract.md.
+package main
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"os/signal"
+)
+
+// Exit codes from docs/cli-contract.md.
+const (
+	exitOK    = 0
+	exitError = 2
+)
+
+// globals are the flags every command accepts (docs/cli-contract.md). The rest of the
+// global flags are added in the phase that first uses them.
+type globals struct {
+	env      string
+	settings string
+	verbose  bool
+}
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	code := run(ctx, os.Args[1:], os.Stdout, os.Stderr)
+	stop()
+	os.Exit(code)
+}
+
+// run is main without the process exit, so tests can drive the CLI in-process.
+// Global flags are accepted before or after the command name.
+func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	g := globals{env: ".env", settings: "settings.json"}
+	top := newFlagSet("oxi2ohip", &g, stderr)
+	if err := top.Parse(args); err != nil {
+		return exitError
+	}
+	rest := top.Args()
+	if len(rest) == 0 {
+		usage(stderr)
+		return exitError
+	}
+	cmd, cmdArgs := rest[0], rest[1:]
+	switch cmd {
+	case "version":
+		fmt.Fprintf(stdout, "oxi2ohip %s (go)\n", version)
+		return exitOK
+	case "ping":
+		fs := newFlagSet("ping", &g, stderr)
+		if err := fs.Parse(cmdArgs); err != nil {
+			return exitError
+		}
+		return runPing(ctx, g, stdout, stderr)
+	default:
+		fmt.Fprintf(stderr, "unknown command %q\n", cmd)
+		usage(stderr)
+		return exitError
+	}
+}
+
+// newFlagSet registers the global flags with the current values of g as defaults,
+// so flags given before the command survive parsing the command's own flags.
+func newFlagSet(name string, g *globals, stderr io.Writer) *flag.FlagSet {
+	fs := flag.NewFlagSet(name, flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	fs.StringVar(&g.env, "env", g.env, "path of the .env file")
+	fs.StringVar(&g.settings, "settings", g.settings, "path of the settings JSON file")
+	fs.BoolVar(&g.verbose, "verbose", g.verbose, "more output on stderr")
+	return fs
+}
+
+func usage(w io.Writer) {
+	fmt.Fprintln(w, "usage: oxi2ohip [--env path] [--settings path] [--verbose] <command> [flags]")
+	fmt.Fprintln(w, "commands:")
+	fmt.Fprintln(w, "  version   print the version")
+	fmt.Fprintln(w, "  ping      get a token and print the hotel's business date")
+}

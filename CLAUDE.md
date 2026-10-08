@@ -24,6 +24,8 @@ OHIP REST APIs, keeping all state in a local SQLite job store.
    error reported before posting, never a silent "".
 2. Mask card numbers at load: keep the last 4 digits only. Never write a full PAN to
    disk, logs, SQLite or test files. Never log request bodies that contain card data.
+   Cards are posted only as tokens from the provider token file (`--tokens`); never log or
+   commit tokens or the token file.
 3. Secrets come from `.env` only (see `.env.example`). Never print config with secrets.
    Never read `.env` yourself; ask the user if a value is needed.
 4. Mapping files keep the original format:
@@ -32,9 +34,13 @@ OHIP REST APIs, keeping all state in a local SQLite job store.
    defaultValue (only if enabled) → error. A V5 code under two cloud keys is an error.
 5. Transformers are pure functions (XML struct in → OHIP JSON out). No HTTP inside them.
 6. Every transformer change must pass the golden tests in testdata/.
-7. Talk to UAT only. Production URLs are refused unless `ALLOW_PRODUCTION=true` is set.
+7. Talk to UAT only (host ends in `oc-test.com`, see docs/decisions.md). Other hosts are
+   refused unless `ALLOW_PRODUCTION=true` is set.
 8. Shared folders (mapping/, testdata/, docs/, tools/) are read-only during an
    implementation phase. If one looks wrong, say so and stop; the user decides.
+   Exceptions, each only after the user reviews the result: `/curate-expected` writes
+   `testdata/expected/`; phase 3b writes the catalogue snapshot in `testdata/catalogue/`.
+9. docs/decisions.md overrides docs/reverse-engineering-report.md where they differ.
 
 ## Working style
 - Plan first for anything larger than one file; wait for approval before coding.

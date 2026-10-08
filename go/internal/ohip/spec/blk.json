@@ -1,0 +1,3570 @@
+{
+  "components": {
+    "responses": {
+      "400": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/exceptionDetailType"
+            }
+          }
+        },
+        "description": "Bad Request"
+      },
+      "401": {
+        "description": "Unauthorized"
+      },
+      "403": {
+        "description": "Forbidden"
+      },
+      "404": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/exceptionDetailType"
+            }
+          }
+        },
+        "description": "Resource not found"
+      },
+      "405": {
+        "description": "Method not allowed"
+      },
+      "406": {
+        "description": "Not acceptable."
+      },
+      "413": {
+        "description": "Request Entity Too Large"
+      },
+      "414": {
+        "description": "Request URI Too Large"
+      },
+      "415": {
+        "description": "Unsupported Media Type"
+      },
+      "500": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/exceptionDetailType"
+            }
+          }
+        },
+        "description": "System Error"
+      },
+      "502": {
+        "description": "Bad Gateway"
+      },
+      "503": {
+        "description": "Service Unavailable"
+      }
+    },
+    "schemas": {
+      "accessRestrictionsType": {
+        "description": "Block access exclusion/restriction type.",
+        "items": {
+          "$ref": "#/components/schemas/blockAccessRestrictionType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "addtionalCodeInfoType": {
+        "description": "Holds name of additional code information",
+        "items": {
+          "properties": {
+            "name": {
+              "$ref": "#/components/schemas/masterInfoCodeDetailType"
+            },
+            "value": {
+              "description": "Holds value of additional code information",
+              "maxLength": 2000,
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "amountDeterminationType": {
+        "description": "Used to indicate if an amount is inclusive or exclusive of other charges, such as taxes.",
+        "enum": [
+          "Inclusive",
+          "Exclusive"
+        ],
+        "type": "string"
+      },
+      "blockAccessRestrictionType": {
+        "description": "Simple type for block access exclusion/restriction types.",
+        "enum": [
+          "Availability",
+          "Create",
+          "Modify",
+          "Cancel"
+        ],
+        "type": "string"
+      },
+      "blockAvailability": {
+        "description": "Response for FetchBlockAvailability operation.",
+        "properties": {
+          "blockAvailability": {
+            "$ref": "#/components/schemas/blockAvailabilityType"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "blockAvailabilityInfoType": {
+        "description": "Captures room availability information for the block.",
+        "properties": {
+          "extendedStay": {
+            "type": "boolean"
+          },
+          "roomInfo": {
+            "items": {
+              "$ref": "#/components/schemas/blockAvailabilityRoomInfoType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "stayDate": {
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "blockAvailabilityMasterInfoType": {
+        "description": "Holds master information for block availability.",
+        "properties": {
+          "currencyExchangeRates": {
+            "description": "Currency exchange rate information.",
+            "items": {
+              "$ref": "#/components/schemas/currencyExchangeRateType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "fetchedRoomTypes": {
+            "description": "Details pertaining to a room type.",
+            "items": {
+              "$ref": "#/components/schemas/blockAvailabilityRoomTypeInfo"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "masterRoomTypes": {
+            "$ref": "#/components/schemas/codeListType"
+          },
+          "ratePlans": {
+            "description": "Rate plan code details for the block.",
+            "items": {
+              "$ref": "#/components/schemas/blockAvailabilityRatePlanInfo"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "blockAvailabilityRatePlanInfo": {
+        "description": "Rate plan information including package details.",
+        "properties": {
+          "ratePlanInfo": {
+            "description": "Rate Plan details.",
+            "properties": {
+              "bookingChannelMappings": {
+                "description": "Booking Channel mapping for the Rate Plan Code.",
+                "items": {
+                  "$ref": "#/components/schemas/bookingChannelMappingType"
+                },
+                "maxItems": 4000,
+                "type": "array"
+              },
+              "cancelPenalty": {
+                "$ref": "#/components/schemas/cancelPenaltyType"
+              },
+              "currencyCode": {
+                "description": "Currency Code of the rate code.",
+                "maxLength": 20,
+                "type": "string"
+              },
+              "description": {
+                "description": "Description of the Rate Code.",
+                "maxLength": 2000,
+                "type": "string"
+              },
+              "guarantee": {
+                "$ref": "#/components/schemas/guaranteeType"
+              },
+              "hotelId": {
+                "maxLength": 20,
+                "type": "string"
+              },
+              "longInfo": {
+                "description": "Detail Information of the Rate Code.",
+                "maxLength": 2000,
+                "type": "string"
+              },
+              "mealPlans": {
+                "$ref": "#/components/schemas/mealPlansType"
+              },
+              "negotiatedBy": {
+                "$ref": "#/components/schemas/profileTypeType"
+              },
+              "rateCommission": {
+                "$ref": "#/components/schemas/ratePlanCommissionType"
+              },
+              "ratePlanCategory": {
+                "maxLength": 20,
+                "type": "string"
+              },
+              "ratePlanChannelInfo": {
+                "$ref": "#/components/schemas/ratePlanChannelInfoType"
+              },
+              "ratePlanCode": {
+                "maxLength": 20,
+                "type": "string"
+              },
+              "ratePlanLevel": {
+                "description": "All rate codes are associated with rate plan level ( or rate category )for Channels. So if rate plans are given in the request, get all rate codes associated with the rate plan level.",
+                "maxLength": 20,
+                "type": "string"
+              },
+              "serviceFeeInclusive": {
+                "description": "Indicates if service fee is included in the rate code amount.",
+                "type": "boolean"
+              },
+              "shortInfo": {
+                "description": "Brief Information of the Rate Code.",
+                "maxLength": 2000,
+                "type": "string"
+              },
+              "taxInclusive": {
+                "description": "Indicates if tax is included in the rate code amount.",
+                "type": "boolean"
+              },
+              "webPage": {
+                "description": "URL providing more information about the Rate Code.",
+                "maxLength": 2000,
+                "type": "string"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "blockAvailabilityRoomInfoType": {
+        "description": "Captures occupancy and rate information for a room type.",
+        "properties": {
+          "availableSellLimit": {
+            "description": "Available Sell Limit rooms for a Sell Limit block.",
+            "type": "integer"
+          },
+          "cancelPenalty": {
+            "$ref": "#/components/schemas/cancelPenaltyType"
+          },
+          "depositPolicy": {
+            "$ref": "#/components/schemas/depositPolicyType"
+          },
+          "gross": {
+            "description": "Amount of revenue and package excluding tax.",
+            "type": "number"
+          },
+          "inventory": {
+            "description": "Total occupancy allotted for the room type and stay date.",
+            "type": "integer"
+          },
+          "net": {
+            "description": "Amount of revenue and package including tax.",
+            "type": "number"
+          },
+          "package": {
+            "description": "Amount of an additional product or service that is sold as part of the rate or in addition to the rate.",
+            "type": "number"
+          },
+          "rate": {
+            "description": "The derived rate amount for the room type, stay date and number of adults.",
+            "type": "number"
+          },
+          "roomType": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "roomTypeAttributes": {
+            "$ref": "#/components/schemas/roomTypeAttributesType"
+          },
+          "sellLimit": {
+            "description": "Sell Limit rooms for a Sell Limit block.",
+            "type": "integer"
+          },
+          "tax": {
+            "description": "Amount of tax generated separately on the revenue and package.",
+            "type": "number"
+          },
+          "taxBreakdown": {
+            "$ref": "#/components/schemas/taxesType"
+          }
+        },
+        "type": "object"
+      },
+      "blockAvailabilityRoomTypeInfo": {
+        "description": "Room type information including packages and basic room type details.",
+        "properties": {
+          "available": {
+            "description": "Indicates whether the room type is defined in the rate code for which availability is fetched.",
+            "type": "boolean"
+          },
+          "packages": {
+            "description": "Package information.",
+            "items": {
+              "$ref": "#/components/schemas/packageElementType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "roomType": {
+            "description": "Room type for which the details can be found in this node.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "roomTypeInfo": {
+            "$ref": "#/components/schemas/roomTypeInfoType"
+          }
+        },
+        "type": "object"
+      },
+      "blockAvailabilityType": {
+        "description": "Holds block availability information.",
+        "properties": {
+          "blockAvailability": {
+            "description": "Provides room allocation/availability information for a stay date.",
+            "items": {
+              "$ref": "#/components/schemas/blockAvailabilityInfoType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "blockAvailabilityMasterInfo": {
+            "$ref": "#/components/schemas/blockAvailabilityMasterInfoType"
+          },
+          "blockHeaderInfo": {
+            "$ref": "#/components/schemas/blockHeaderInfoType"
+          },
+          "blockTotalAvailability": {
+            "$ref": "#/components/schemas/blockTotalAvailabilityInfoType"
+          },
+          "blockTotalAvailabilityRooms": {
+            "$ref": "#/components/schemas/blockTotalAvailabilityInfoType"
+          }
+        },
+        "type": "object"
+      },
+      "blockClassificationType": {
+        "description": "Simple type for block instructions to be used in requests for fetching blocks. Valid status values are MASTER_BLOCK, MASTER_TOUR, FIT_MASTER, MASTER_ALLOCATION, MASTER_ITINERARY, LEAD_MASTER, REGULAR_BOOKING, SUB_BLOCK, SUB_TOUR, FIT_CONTRACT, SUB_ALLOCATION, SUB_ITINERARY, LEAD.",
+        "enum": [
+          "MasterBlock",
+          "MasterTour",
+          "MasterAllocation",
+          "MasterItinerary",
+          "LeadMaster",
+          "RegularBooking",
+          "SubBlock",
+          "SubTour",
+          "FitContract",
+          "SubAllocation",
+          "SubItinerary",
+          "Lead",
+          "FitMaster",
+          "Opportunity"
+        ],
+        "type": "string"
+      },
+      "blockHeaderInfoType": {
+        "description": "Holds block header details.",
+        "properties": {
+          "blockCode": {
+            "description": "Unique code for the block.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "blockId": {
+            "$ref": "#/components/schemas/blockId"
+          },
+          "blockName": {
+            "description": "Block description.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "blockStatus": {
+            "$ref": "#/components/schemas/codeDescriptionType"
+          },
+          "currencyCode": {
+            "description": "Default currency code of the block.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "endDate": {
+            "description": "End date of the block.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "guaranteeCode": {
+            "description": "Guarantee Code for the block.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "hotelId": {
+            "description": "Hotel code to which the block belongs to.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "hotelName": {
+            "description": "Name of the hotel.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "inventoryControl": {
+            "$ref": "#/components/schemas/blockInventoryControlType"
+          },
+          "marketCode": {
+            "description": "Market code for the block.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "rateCode": {
+            "description": "Primary rate code of the block.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "shoulderEndDate": {
+            "description": "Shoulder end date of the block, applicable if the block is elastic.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "shoulderStartDate": {
+            "description": "Shoulder start date of the block, applicable if the block is elastic.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "sourceOfSale": {
+            "$ref": "#/components/schemas/blockSourceOfSaleType"
+          },
+          "startDate": {
+            "description": "Start date of the block.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "suppressRate": {
+            "description": "Indicates whether rates are suppressed.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "blockId": {
+        "description": "An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).",
+        "properties": {
+          "id": {
+            "description": "A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "idContext": {
+            "description": "Used to identify the source of the identifier (e.g., IATA, ABTA).",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "idExtension": {
+            "description": "Additional identifying value assigned by the creating system.",
+            "type": "integer"
+          },
+          "instance": {
+            "description": "The identification of a record as it exists at a point in time. An instance is used in update messages where the sender must assure the server that the update sent refers to the most recent modification level of the object being updated.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "type": {
+            "description": "A reference to the type of object defined by the UniqueID element.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "url": {
+            "description": "URL that identifies the location associated with the record identified by the UniqueID.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "blockIdList": {
+        "description": "Unique Id that references an object uniquely in the system.",
+        "items": {
+          "$ref": "#/components/schemas/uniqueID_Type"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "blockInventoryControlType": {
+        "description": "Simple type for block inventory control values. This determines if it is a Non Elastic, Elastic or Sell Limits block.",
+        "enum": [
+          "NonElastic",
+          "Elastic",
+          "SellLimit"
+        ],
+        "type": "string"
+      },
+      "blockOwnerType": {
+        "description": "Generic type for information about an owner.",
+        "properties": {
+          "department": {
+            "$ref": "#/components/schemas/codeDescriptionType"
+          },
+          "email": {
+            "$ref": "#/components/schemas/emailInfoType"
+          },
+          "hotel": {
+            "$ref": "#/components/schemas/codeDescriptionType"
+          },
+          "name": {
+            "$ref": "#/components/schemas/personNameType"
+          },
+          "ownerCode": {
+            "description": "Unique Code to identify the owner.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "ownership": {
+            "$ref": "#/components/schemas/blockOwnershipType"
+          },
+          "phone": {
+            "$ref": "#/components/schemas/telephoneInfoType"
+          },
+          "primary": {
+            "description": "When true, this is a primary owner.",
+            "type": "boolean"
+          },
+          "profileId": {
+            "$ref": "#/components/schemas/profileId"
+          },
+          "relationship": {
+            "$ref": "#/components/schemas/codeDescriptionType"
+          },
+          "userId": {
+            "$ref": "#/components/schemas/uniqueID_Type"
+          },
+          "userName": {
+            "description": "Unique application user name of the owner.",
+            "maxLength": 40,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "blockOwnersType": {
+        "description": "Contains a list of block owners.",
+        "properties": {
+          "lockBlockOwners": {
+            "description": "When this flag is true, the logged in user cannot modify the existing block owners for the current block.",
+            "type": "boolean"
+          },
+          "lockCateringOwners": {
+            "description": "When this flag is true, the logged in user cannot modify the existing catering owners for the current block.",
+            "type": "boolean"
+          },
+          "lockRoomsOwners": {
+            "description": "When this flag is true, the logged in user cannot modify the existing room owners for the current block.",
+            "type": "boolean"
+          },
+          "owner": {
+            "items": {
+              "$ref": "#/components/schemas/blockOwnerType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "blockOwnershipType": {
+        "description": "Specifies the type of the owner associated with the business block(Block/Rooms/Catering).",
+        "enum": [
+          "Block",
+          "Rooms",
+          "Catering"
+        ],
+        "type": "string"
+      },
+      "blockSourceOfSaleType": {
+        "description": "Point of Sale of Block. Identifies the entity/channel who made the block reservation.",
+        "properties": {
+          "sourceCode": {
+            "$ref": "#/components/schemas/sourceCodeInfoType"
+          },
+          "sourceType": {
+            "description": "The of entity/channel where this business block originated.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "sourceTypeDescription": {
+            "description": "The of entity/channel where this business block originated.",
+            "maxLength": 2000,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "blockSummaries": {
+        "description": "It also contains Success,Warnings and Errors related to this operation.",
+        "properties": {
+          "blockSummaries": {
+            "$ref": "#/components/schemas/blockSummariesType"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "masterInfoList": {
+            "description": "Refer to Generic common types document.",
+            "items": {
+              "$ref": "#/components/schemas/masterInfoType"
+            },
+            "type": "array"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "blockSummariesType": {
+        "description": "Summary information returned during block search.",
+        "properties": {
+          "blockInfo": {
+            "description": "A collection of Blocks or Unique IDs of Blocks.",
+            "items": {
+              "properties": {
+                "block": {
+                  "$ref": "#/components/schemas/blockSummaryType"
+                },
+                "blockIdList": {
+                  "$ref": "#/components/schemas/blockIdList"
+                }
+              },
+              "type": "object"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "count": {
+            "description": "Total number of rows returned",
+            "type": "integer"
+          },
+          "hasMore": {
+            "description": "Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.",
+            "type": "boolean"
+          },
+          "limit": {
+            "description": "Indicates maximum number of records a Web Service should return.",
+            "type": "integer"
+          },
+          "offset": {
+            "description": "Index or initial index of the set(page) being requested. If the index goes out of the bounds of the total set count then no data will be returned.",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "Evaluated total page count based on the requested max fetch count.",
+            "type": "integer"
+          },
+          "totalResults": {
+            "description": "Total number of rows queried",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "blockSummaryType": {
+        "properties": {
+          "actualRooms": {
+            "description": "Inventory held for the block's reservations.",
+            "type": "integer"
+          },
+          "blockClassification": {
+            "$ref": "#/components/schemas/blockClassificationType"
+          },
+          "blockCode": {
+            "description": "Block code for this block.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "blockIndicators": {
+            "$ref": "#/components/schemas/indicatorsType"
+          },
+          "blockName": {
+            "description": "Block name for this block.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "blockStatus": {
+            "$ref": "#/components/schemas/bookingStatusType"
+          },
+          "cateringAttendees": {
+            "description": "Number of Attendees for Catering Event",
+            "type": "integer"
+          },
+          "cateringDeductInventory": {
+            "description": "Indicates if blocked catering events are deducted from inventory.",
+            "type": "boolean"
+          },
+          "cateringOnlyBlock": {
+            "description": "Indicates if this is a catering only block.",
+            "type": "boolean"
+          },
+          "cateringStatus": {
+            "$ref": "#/components/schemas/bookingStatusType"
+          },
+          "centralSalesLeadId": {
+            "description": "Central sales lead id of the central sales lead for this property lead.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "centralSalesLeadResort": {
+            "description": "Resort name of central sales lead for this property lead.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "createDateTime": {
+            "description": "Time stamp of the creation.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "creatorId": {
+            "description": "ID of creator. The creator could be a software system identifier or an identifier of an employee responsible for the creation.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "customFields": {
+            "$ref": "#/components/schemas/customFieldsType"
+          },
+          "cutoffDate": {
+            "description": "Date after which unused block rooms should be returned to house.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "decisionDate": {
+            "description": "Contains information about the date by which the group must make a decision on the block.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "deductInventory": {
+            "description": "Indicates if blocked rooms are deducted from inventory.",
+            "type": "boolean"
+          },
+          "endDate": {
+            "description": "End date for this block.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "flexibleDates": {
+            "description": "Indicates if alternate dates are allowed for the booking.",
+            "type": "boolean"
+          },
+          "followupDate": {
+            "description": "Contains information to follow up on the block.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "groupName": {
+            "description": "Group name for this block.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "hotelId": {
+            "description": "Hotel code for this block.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "hotelUse": {
+            "$ref": "#/components/schemas/hotelUseType"
+          },
+          "inventoryControl": {
+            "$ref": "#/components/schemas/blockInventoryControlType"
+          },
+          "isCentralSalesLead": {
+            "description": "Flag to determine if the given block is central lead or not.",
+            "type": "boolean"
+          },
+          "lastModifierId": {
+            "description": "Identifies the last software system or person to modify a record.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "lastModifyDateTime": {
+            "description": "Time stamp of last modification.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "primaryOwners": {
+            "$ref": "#/components/schemas/blockOwnersType"
+          },
+          "rateCode": {
+            "description": "Rate code assigned to block.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "reservationMethod": {
+            "description": "Reservation method of the business block.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "reservationType": {
+            "description": "Reservation type of the business block.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "rooms": {
+            "description": "Inventory held for the business block.",
+            "type": "integer"
+          },
+          "searchMatches": {
+            "$ref": "#/components/schemas/searchMatchesType"
+          },
+          "shoulderEndDate": {
+            "description": "Shoulder end date for this block.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "shoulderStartDate": {
+            "description": "Shoulder begin date for this block.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "startDate": {
+            "description": "Start date for this block.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "status": {
+            "description": "Internal status for the block.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "synchronized": {
+            "description": "Indicate if Master/Sub Blocks are Synchronized.",
+            "type": "boolean"
+          },
+          "tentativeBlock": {
+            "description": "If tentative block, block inventory is not deducted from hotel inventory else block inventory is deducted.",
+            "type": "boolean"
+          },
+          "tourCode": {
+            "description": "The tour code that this block belongs to, if the block is a part of a tour series.",
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "blockTotalAvailabilityInfoType": {
+        "description": "Captures total room availability information for the block by room type for the entire stay.",
+        "properties": {
+          "roomInfo": {
+            "description": "Total Block Availability per room type.",
+            "items": {
+              "$ref": "#/components/schemas/blockAvailabilityRoomInfoType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "rooms": {
+            "description": "Total number of rooms.",
+            "type": "number"
+          },
+          "stayEndDate": {
+            "description": "Stay End Date.",
+            "format": "date",
+            "type": "string"
+          },
+          "stayStartDate": {
+            "description": "Stay Start Date.",
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "bookingChannelMappingType": {
+        "properties": {
+          "bookingChannelCode": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "code": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 40,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "bookingStatusType": {
+        "description": "Booking status code, description and configured color of the status. This will be used for block and event statuses.",
+        "properties": {
+          "color": {
+            "$ref": "#/components/schemas/statusColorType"
+          },
+          "returnToInventory": {
+            "description": "Flag that indicates if there are return to inventory status blocks, sub-blocks or reservations.",
+            "type": "boolean"
+          },
+          "status": {
+            "$ref": "#/components/schemas/codeDescriptionType"
+          }
+        },
+        "type": "object"
+      },
+      "cancelPenaltyType": {
+        "description": "The CancelPenalty class defines the cancellation policy of the hotel facility.",
+        "properties": {
+          "amountPercent": {
+            "$ref": "#/components/schemas/policyAmountPercentType"
+          },
+          "deadline": {
+            "$ref": "#/components/schemas/policyDeadlineType"
+          },
+          "effective": {
+            "description": "Indicator if Cancellation Penalty is currently applicable or not.",
+            "type": "boolean"
+          },
+          "estimatedAmount": {
+            "description": "Estimated Amount for the cancellation penalty.",
+            "type": "number"
+          },
+          "formattedRule": {
+            "description": "Formatted Text Rule of the Cancellation Penalty.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "manual": {
+            "description": "Flag to indicate if the cancellation policy is manual.",
+            "type": "boolean"
+          },
+          "nonRefundable": {
+            "description": "Indicates if the amount is refundable if booking is canceled.",
+            "type": "boolean"
+          },
+          "offsetUnit": {
+            "$ref": "#/components/schemas/offsetUnitType"
+          },
+          "penaltyDescription": {
+            "description": "Text description of the Penalty in a given language.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "policyCode": {
+            "description": "Policy Code.",
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "characterUDFType": {
+        "description": "Used to hold user defined field of Character/String Type.",
+        "properties": {
+          "alternateName": {
+            "description": "Label of user defined field used by vendors or customers.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "name": {
+            "description": "Used to hold user defined field of Character Type. It is highly recommended to use UDFC01, UDFC02,...UDFC40 (Total 40) as Character/String UDF names(commonly used on Reservation, Profile etc.). Name is not restricted using enumeration, to provide flexibility of different name usage if required.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "value": {
+            "description": "Value of user defined field.",
+            "maxLength": 2000,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "codeDescriptionType": {
+        "description": "This contains a generic code and description information.",
+        "properties": {
+          "code": {
+            "description": "Code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "description": {
+            "description": "description.",
+            "maxLength": 2000,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "codeInfoType": {
+        "properties": {
+          "addtionalCodeInfo": {
+            "$ref": "#/components/schemas/addtionalCodeInfoType"
+          },
+          "code": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "hotelId": {
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "codeListType": {
+        "items": {
+          "maxLength": 20,
+          "type": "string"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "currencyAmountType": {
+        "description": "A monetary value expressed with a currency code.",
+        "properties": {
+          "amount": {
+            "description": "A monetary amount.",
+            "type": "number"
+          },
+          "currencyCode": {
+            "description": "Provides a currency code to reflect the currency in which an amount may be expressed.",
+            "maxLength": 3,
+            "minLength": 3,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "currencyExchangeRateType": {
+        "description": "Currency code configuration.",
+        "properties": {
+          "currencyCode": {
+            "description": "The code specifying a monetary unit. Use ISO 4217, three alpha code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "currencySymbol": {
+            "description": "The symbol for the currency, e.g, for currencyCode USD the symbol is $.",
+            "maxLength": 10,
+            "type": "string"
+          },
+          "decimalPlaces": {
+            "description": "Indicates the number of decimal places for a particular currency. This is equivalent to the ISO 4217 standard \"minor unit\". Typically used when the amount provided includes the minor unit of currency without a decimal point (e.g., USD 8500 needs DecimalPlaces=\"2\" to represent $85).",
+            "type": "integer"
+          },
+          "description": {
+            "description": "Description of the currency code.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "exchangeRate": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          }
+        },
+        "type": "object"
+      },
+      "customCharUDFsType": {
+        "description": "Used to hold collection of custom user defined fields of Character/String Type.",
+        "items": {
+          "$ref": "#/components/schemas/characterUDFType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "customDateUDFsType": {
+        "description": "Used to hold collection of custom user defined fields of Date Type.",
+        "items": {
+          "$ref": "#/components/schemas/dateUDFType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "customFieldsType": {
+        "description": "A common type used to hold custom user defined fields(UDFs). This type should be used to handle custom UDFs on RReservation, Profiles, tc.",
+        "properties": {
+          "customCharUDFs": {
+            "$ref": "#/components/schemas/customCharUDFsType"
+          },
+          "customDateUDFs": {
+            "$ref": "#/components/schemas/customDateUDFsType"
+          },
+          "customNumericUDFs": {
+            "$ref": "#/components/schemas/customNumericUDFsType"
+          }
+        },
+        "type": "object"
+      },
+      "customNumericUDFsType": {
+        "description": "Used to hold collection of custom user defined fields of Numeric Type.",
+        "items": {
+          "$ref": "#/components/schemas/numericUDFType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "dateUDFType": {
+        "description": "Used to hold user defined field of Date Type.",
+        "properties": {
+          "alternateName": {
+            "description": "Label of user defined field used by vendors or customers.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "name": {
+            "description": "Used to hold user defined field of Date Type. It is highly recommended to use UDFD01, UDFD02,...UDFN20 (Total 20) as Date UDF names(commonly used on Reservation, Profile etc.). Name is not restricted using enumeration, to provide flexibility of different name usage if required.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "value": {
+            "description": "Value of user defined field.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "depositCancelRevenueType": {
+        "description": "The type to indicate what revenue is to be used for calculating deposit/cancellation amounts.",
+        "enum": [
+          "Rooms",
+          "Catering",
+          "All"
+        ],
+        "type": "string"
+      },
+      "depositPolicyType": {
+        "description": "Used to define the deposit policy, guarantees policy, and/or accepted forms of payment.",
+        "properties": {
+          "amountPercent": {
+            "$ref": "#/components/schemas/policyAmountPercentType"
+          },
+          "deadline": {
+            "$ref": "#/components/schemas/policyDeadlineType"
+          },
+          "depositReceiptNo": {
+            "description": "Receipt number associated with the deposit policy",
+            "type": "integer"
+          },
+          "depositReqReversed": {
+            "description": "Flag to indicate if deposit policy is reversed",
+            "type": "boolean"
+          },
+          "description": {
+            "description": "Text description of the Payment in a given language.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "effective": {
+            "description": "Indicator if deposit policy is currently applicable or not.",
+            "type": "boolean"
+          },
+          "estimatedAmount": {
+            "description": "Estimated Amount for the deposit policy.",
+            "type": "number"
+          },
+          "formattedRule": {
+            "description": "Formatted Text Rule of the deposit policy.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "manual": {
+            "description": "Flag to indicate if the deposit policy is manual.",
+            "type": "boolean"
+          },
+          "policyCode": {
+            "description": "Deposit Policy Code",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "transactionDate": {
+            "description": "Transaction Date associated with the deposit policy",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "typeOfCharges": {
+            "$ref": "#/components/schemas/depositCancelRevenueType"
+          }
+        },
+        "type": "object"
+      },
+      "emailInfoType": {
+        "description": "Information on an email for the customer.",
+        "properties": {
+          "email": {
+            "$ref": "#/components/schemas/emailType"
+          },
+          "id": {
+            "description": "A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "idContext": {
+            "description": "Used to identify the source of the identifier (e.g., IATA, ABTA).",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "type": {
+            "description": "A reference to the type of object defined by the UniqueID element.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "emailType": {
+        "description": "Information on an email for the customer.",
+        "properties": {
+          "createDateTime": {
+            "description": "Time stamp of the creation.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "creatorId": {
+            "description": "ID of creator. The creator could be a software system identifier or an identifier of an employee responsible for the creation.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "emailAddress": {
+            "description": "Defines the e-mail address.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "emailFormat": {
+            "description": "Supported Email format.",
+            "enum": [
+              "Html",
+              "Text"
+            ],
+            "type": "string"
+          },
+          "lastModifierId": {
+            "description": "Identifies the last software system or person to modify a record.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "lastModifyDateTime": {
+            "description": "Time stamp of last modification.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "orderSequence": {
+            "description": "Display Order sequence.",
+            "type": "number"
+          },
+          "primaryInd": {
+            "description": "When true, indicates a primary information.",
+            "type": "boolean"
+          },
+          "type": {
+            "description": "Defines the purpose of the e-mail address (e.g. personal, business, listserve).",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "typeDescription": {
+            "description": "Describes the Type code",
+            "maxLength": 2000,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "errorInstance": {
+        "description": "Complex type that contains error instance details for a REST call.",
+        "properties": {
+          "detail": {
+            "description": "Human-readable description specific to this occurrence of the problem.",
+            "type": "string"
+          },
+          "instance": {
+            "description": "Absolute URI that identifies the specific occurrence of the problem.  It may or may not provide additional information if dereferenced.",
+            "type": "string"
+          },
+          "o:errorCode": {
+            "description": "Application error code, which is different from HTTP error code.",
+            "type": "string"
+          },
+          "o:errorPath": {
+            "description": "Path to the problem at the resource or property level.",
+            "type": "string"
+          },
+          "status": {
+            "description": "HTTP status code for this occurrence of the problem, set by the origin server.",
+            "type": "integer"
+          },
+          "title": {
+            "description": "Short, human-readable summary of the problem.  The summary SHOULD NOT change for subsequent occurrences of the problem, except for purposes of localization.",
+            "type": "string"
+          },
+          "type": {
+            "description": "Absolute URI [RFC3986] that identifies the problem type.  When dereferenced, it SHOULD provide a human-readable summary of the problem (for example, using HTML).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title"
+        ],
+        "title": "Error Instance Details",
+        "type": "object"
+      },
+      "exceptionDetailType": {
+        "description": "Complex type that contains error details for a REST call.",
+        "properties": {
+          "detail": {
+            "description": "Human-readable description specific to this occurrence of the problem.",
+            "type": "string"
+          },
+          "instance": {
+            "description": "Absolute URI that identifies the specific occurrence of the problem.  It may or may not provide additional information if dereferenced.",
+            "type": "string"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "o:errorCode": {
+            "description": "Application error code, which is different from HTTP error code.",
+            "type": "string"
+          },
+          "o:errorDetails": {
+            "description": "Details of the error message, consisting of a hierarchical tree structure.",
+            "items": {
+              "$ref": "#/components/schemas/errorInstance"
+            },
+            "type": "array"
+          },
+          "o:errorPath": {
+            "description": "Path to the problem at the resource or property level.",
+            "type": "string"
+          },
+          "status": {
+            "description": "HTTP status code for this occurrence of the problem, set by the origin server.",
+            "type": "integer"
+          },
+          "title": {
+            "description": "Short, human-readable summary of the problem.  The summary SHOULD NOT change for subsequent occurrences of the problem, except for purposes of localization.",
+            "type": "string"
+          },
+          "type": {
+            "description": "Absolute URI [RFC3986] that identifies the problem type.  When dereferenced, it SHOULD provide a human-readable summary of the problem (for example, using HTML).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title"
+        ],
+        "title": "Error Detail",
+        "type": "object"
+      },
+      "guaranteeRequirementsType": {
+        "description": "Specifies various requirement for the guarantee code.",
+        "properties": {
+          "address": {
+            "description": "When true indicates address on the reservation is required for this guarantee code.",
+            "type": "boolean"
+          },
+          "arrivalTime": {
+            "description": "When true indicates arrival Time on the reservation is required for this guarantee code.",
+            "type": "boolean"
+          },
+          "cancellation": {
+            "description": "When true indicates cancellation on the reservation is required for this guarantee code.",
+            "type": "boolean"
+          },
+          "creditCard": {
+            "description": "When true indicates Credit Card on the reservation is required for this guarantee code.",
+            "type": "boolean"
+          },
+          "deposit": {
+            "description": "When true indicates deposit is required for this guarantee code.",
+            "type": "boolean"
+          },
+          "phoneNumber": {
+            "description": "When true indicates phone number on the reservation is required for this guarantee code.",
+            "type": "boolean"
+          },
+          "requirementCode": {
+            "description": "Requirement Code.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "guaranteeType": {
+        "description": "Specifies Guarantee Code attributes.",
+        "properties": {
+          "description": {
+            "description": "Description of the Guarantee Code.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "guaranteeCode": {
+            "description": "Code assigned to the Guarantee.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "lateArrival": {
+            "description": "Represents the late arrival time.",
+            "type": "string"
+          },
+          "onHold": {
+            "description": "If true indicates this Guarantee Code is used only to hold the inventory during reservation process.",
+            "type": "boolean"
+          },
+          "orderSequence": {
+            "description": "Display Order sequence.",
+            "type": "number"
+          },
+          "paymentTypes": {
+            "$ref": "#/components/schemas/paymentTypesType"
+          },
+          "requirements": {
+            "$ref": "#/components/schemas/guaranteeRequirementsType"
+          },
+          "reserveInventory": {
+            "description": "If true indicates inventory will be reserved/deducted when reservation uses this Guarantee Code.",
+            "type": "boolean"
+          },
+          "shortDescription": {
+            "$ref": "#/components/schemas/translationTextType80"
+          }
+        },
+        "type": "object"
+      },
+      "hotelUseType": {
+        "properties": {
+          "accessRestrictions": {
+            "$ref": "#/components/schemas/accessRestrictionsType"
+          },
+          "hotelUseOnly": {
+            "description": "Indicates whether this business block can be updated only by the Hotel to which it belongs. This is used to communicate to CRO that the business block can be only updated by the Hotel.",
+            "type": "boolean"
+          },
+          "hotelUseReason": {
+            "description": "Explains the reason why the business block can be updated only by the Hotel.",
+            "maxLength": 4000,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "indicatorType": {
+        "description": "Lamp indicator Type.",
+        "properties": {
+          "count": {
+            "description": "Indicates number of occurrences of the indicator.",
+            "type": "integer"
+          },
+          "indicatorName": {
+            "description": "Name of the indicator.",
+            "maxLength": 80,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "indicatorsType": {
+        "description": "Collection of lamp indicators.",
+        "items": {
+          "$ref": "#/components/schemas/indicatorType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "instanceLink": {
+        "description": "Metadata describing link description objects that MAY appear in the JSON instance representation.",
+        "properties": {
+          "href": {
+            "description": "URI [RFC3986] or URI Template [RFC6570]. If the value is set to URI Template, then the \"templated\" property must be set to true.",
+            "type": "string"
+          },
+          "method": {
+            "description": "HTTP method for requesting the target of the link.",
+            "enum": [
+              "GET",
+              "POST",
+              "PUT",
+              "DELETE",
+              "PATCH",
+              "OPTIONS",
+              "HEAD"
+            ],
+            "type": "string"
+          },
+          "operationId": {
+            "description": "The operationId of the path you can call to follow this link.  This allows you to look up not only the path and method, but the description of that path and any parameters you need to supply.",
+            "type": "string"
+          },
+          "rel": {
+            "description": "Name of the link relation that, in addition to the type property, can be used to retrieve link details. For example, href or profile.",
+            "type": "string"
+          },
+          "targetSchema": {
+            "description": "Link to the metadata of the resource, such as JSON-schema, that describes the resource expected when dereferencing the target resource..",
+            "type": "string"
+          },
+          "templated": {
+            "default": false,
+            "description": "Boolean flag that specifies that \"href\" property is a URI or URI Template. If the property is a URI template, set this value to true. By default, this value is false.",
+            "type": "boolean"
+          },
+          "title": {
+            "description": "Exact copy of the \"summary\" field on the linked operation.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "links": {
+        "items": {
+          "$ref": "#/components/schemas/instanceLink"
+        },
+        "type": "array"
+      },
+      "masterInfoCodeDetailType": {
+        "enum": [
+          "LongDescription",
+          "ShortDescription"
+        ],
+        "type": "string"
+      },
+      "masterInfoType": {
+        "properties": {
+          "codeInfo": {
+            "items": {
+              "$ref": "#/components/schemas/codeInfoType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "codeType": {
+            "$ref": "#/components/schemas/masterType"
+          }
+        },
+        "type": "object"
+      },
+      "masterType": {
+        "enum": [
+          "Country",
+          "State",
+          "AddressType",
+          "PhoneType",
+          "RateCategory",
+          "CalculationRule",
+          "PostingRythym",
+          "BillingInstruction",
+          "TransactionCode",
+          "DisplaySet",
+          "MailingActions",
+          "DistanceType",
+          "District",
+          "Territory",
+          "FiscalRegion",
+          "InventoryItem",
+          "Package",
+          "RoomFeaturePreference",
+          "SpecialPreference",
+          "Promotion",
+          "Department",
+          "ReservationPreference",
+          "FacilityTask",
+          "RoomType",
+          "RateCode",
+          "OutOfOrderReason",
+          "Block"
+        ],
+        "type": "string"
+      },
+      "mealPlanCodeType": {
+        "description": "Meal plan codes associated with the rate codes.",
+        "properties": {
+          "breakfastIncluded": {
+            "description": "Represents if the meal plan code is available for breakfast or not.",
+            "type": "boolean"
+          },
+          "code": {
+            "description": "Meal plan code.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "dinnerIncluded": {
+            "description": "Represents if the meal plan code is available for dinner or not.",
+            "type": "boolean"
+          },
+          "included": {
+            "description": "Represents if the meal plan code is included in rate code or not.",
+            "type": "boolean"
+          },
+          "lunchIncluded": {
+            "description": "Represents if the meal plan code is available for lunch or not.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "mealPlansType": {
+        "description": "Meal plan codes associated with the rate codes.",
+        "items": {
+          "$ref": "#/components/schemas/mealPlanCodeType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "numericUDFType": {
+        "description": "Used to hold user defined field of Numeric Type. It is highly recommended to use UDFN01, UDFN02,...UDFN40 (Total 40) as Numeric UDF names(commonly used on Reservation, Profile etc.). Name is not restricted using enumeration, to provide flexibility of different name usage if required.",
+        "properties": {
+          "alternateName": {
+            "description": "Label of user defined field used by vendors or customers.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "name": {
+            "description": "Name of user defined field.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "value": {
+            "description": "Value of user defined field.",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "offsetUnitType": {
+        "description": "Indicates deadline offset unit type.",
+        "enum": [
+          "Year",
+          "Month",
+          "Day",
+          "Hour"
+        ],
+        "type": "string"
+      },
+      "packageElementType": {
+        "properties": {
+          "addRateCombinedLine": {
+            "type": "boolean"
+          },
+          "addRateSeprateLine": {
+            "type": "boolean"
+          },
+          "allowance": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "calculationRule": {
+            "type": "string"
+          },
+          "description": {
+            "items": {
+              "maxLength": 2000,
+              "type": "string"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "endDate": {
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "endTime": {
+            "type": "string"
+          },
+          "includedInRate": {
+            "type": "boolean"
+          },
+          "packageCode": {
+            "type": "string"
+          },
+          "postingRhythm": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer"
+          },
+          "sellSeparate": {
+            "type": "boolean"
+          },
+          "startDate": {
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "startTime": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "paymentTypesType": {
+        "description": "Payment card code like AX,VI etc.",
+        "items": {
+          "maxLength": 20,
+          "type": "string"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "personNameType": {
+        "description": "This provides name information for a person.",
+        "properties": {
+          "envelopeGreeting": {
+            "description": "Envelope Greeting of the profile",
+            "type": "string"
+          },
+          "externalSystem": {
+            "description": "When name type is external, indicates the external system the name belongs to.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "givenName": {
+            "description": "Given name, first name or names.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "language": {
+            "description": "Language identification.",
+            "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+            "type": "string"
+          },
+          "middleName": {
+            "description": "The middle name of the person name.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "namePrefix": {
+            "description": "Salutation of honorific (e.g. Mr., Mrs., Ms., Miss, Dr.)",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "nameSuffix": {
+            "description": "Hold various name suffixes and letters (e.g. Jr., Sr., III, Ret., Esq.)",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "nameTitle": {
+            "description": "Degree or honors (e.g., Ph.D., M.D.)",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "nameTitleSuffix": {
+            "description": "Title Suffix. Must be populated if ADVANCED_TITLE is on.",
+            "type": "integer"
+          },
+          "nameType": {
+            "$ref": "#/components/schemas/personNameTypeType"
+          },
+          "salutation": {
+            "description": "Salutation of the profile",
+            "type": "string"
+          },
+          "surname": {
+            "description": "Family name, last name. May also be used for full name if the sending system does not have the ability to separate a full name into its parts, e.g. the surname element may be used to pass the full name.",
+            "maxLength": 40,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "personNameTypeType": {
+        "description": "Person's name in an external system.",
+        "enum": [
+          "Primary",
+          "Alternate",
+          "Incognito",
+          "External",
+          "Phonetic"
+        ],
+        "type": "string"
+      },
+      "policyAmountPercentType": {
+        "description": "Defines the percentage basis for calculating the fee amount or the amount.",
+        "properties": {
+          "amount": {
+            "description": "A monetary amount.",
+            "type": "number"
+          },
+          "basisType": {
+            "$ref": "#/components/schemas/policyBasisTypeType"
+          },
+          "currencyCode": {
+            "description": "Provides a currency code to reflect the currency in which an amount may be expressed.",
+            "maxLength": 3,
+            "minLength": 3,
+            "type": "string"
+          },
+          "nights": {
+            "description": "The number of nights of the hotel stay that are used to calculate the fee amount.",
+            "type": "integer"
+          },
+          "percent": {
+            "description": "The percentage used to calculate the amount.",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "policyBasisTypeType": {
+        "description": "Full Amount.",
+        "enum": [
+          "FlatAmount",
+          "Percentage",
+          "Nights",
+          "NightPercentage",
+          "FullAmount"
+        ],
+        "type": "string"
+      },
+      "policyDeadlineType": {
+        "description": "Cancellation deadline, absolute or relative.",
+        "properties": {
+          "absoluteDeadline": {
+            "description": "Defines the absolute deadline. Either this or the offset attributes may be used.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "offsetDropTime": {
+            "description": "Time on offset day the cancellation penalties applies.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "offsetFromArrival": {
+            "description": "The number of days before arrival that allows cancellation without penalties.",
+            "type": "integer"
+          },
+          "offsetFromBookingDate": {
+            "description": "The number of days after booking deposit must be paid.",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "profileId": {
+        "description": "An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).",
+        "properties": {
+          "id": {
+            "description": "A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "idContext": {
+            "description": "Used to identify the source of the identifier (e.g., IATA, ABTA).",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "idExtension": {
+            "description": "Additional identifying value assigned by the creating system.",
+            "type": "integer"
+          },
+          "instance": {
+            "description": "The identification of a record as it exists at a point in time. An instance is used in update messages where the sender must assure the server that the update sent refers to the most recent modification level of the object being updated.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "type": {
+            "description": "A reference to the type of object defined by the UniqueID element.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "url": {
+            "description": "URL that identifies the location associated with the record identified by the UniqueID.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "profileTypeType": {
+        "description": "The types of Profile handled by the web service.",
+        "enum": [
+          "Guest",
+          "Agent",
+          "Company",
+          "Group",
+          "Source",
+          "Employee",
+          "Hotel",
+          "Vendor",
+          "Contact",
+          "Purge",
+          "BusinessHeader",
+          "BillingAccount",
+          "Activity",
+          "Potential",
+          "Account"
+        ],
+        "type": "string"
+      },
+      "ratePlanChannelInfoType": {
+        "properties": {
+          "ratePlanId": {
+            "description": "An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).",
+            "properties": {
+              "id": {
+                "description": "A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.",
+                "maxLength": 80,
+                "type": "string"
+              },
+              "idContext": {
+                "description": "Used to identify the source of the identifier (e.g., IATA, ABTA).",
+                "maxLength": 80,
+                "type": "string"
+              },
+              "idExtension": {
+                "description": "Additional identifying value assigned by the creating system.",
+                "type": "integer"
+              },
+              "instance": {
+                "description": "The identification of a record as it exists at a point in time. An instance is used in update messages where the sender must assure the server that the update sent refers to the most recent modification level of the object being updated.",
+                "maxLength": 80,
+                "type": "string"
+              },
+              "type": {
+                "description": "A reference to the type of object defined by the UniqueID element.",
+                "maxLength": 20,
+                "type": "string"
+              },
+              "url": {
+                "description": "URL that identifies the location associated with the record identified by the UniqueID.",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "ratePlanLevel": {
+            "description": "All rate codes are associated with rate plan level ( or rate category )for Channels. So if rate plans are given in the request, get all rate codes associated with the rate plan level.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "ratePlanWebName": {
+            "description": "To populate the RatePlanName, setup for the channel.",
+            "maxLength": 80,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ratePlanCommissionType": {
+        "properties": {
+          "commissionAmount": {
+            "description": "commission amount used by the rate plan.",
+            "type": "number"
+          },
+          "commissionCode": {
+            "description": "commission code used by the rate plan.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "commissionPercentage": {
+            "description": "commission percentage used by the rate plan.",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "roomFeatureType": {
+        "description": "Room Feature Information.",
+        "properties": {
+          "code": {
+            "description": "A code representing a room feature.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "description": {
+            "description": "A code representing a room feature.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "orderSequence": {
+            "description": "Display Order sequence.",
+            "type": "number"
+          },
+          "quantity": {
+            "description": "Indicates quantity.",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "roomFeaturesType": {
+        "description": "A recurring element that identifies the room features.",
+        "items": {
+          "$ref": "#/components/schemas/roomFeatureType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "roomTypeAttributesType": {
+        "description": "Attributes of property room type.",
+        "properties": {
+          "defaultOccupancy": {
+            "description": "Default occupancy of property room type.",
+            "type": "integer"
+          },
+          "maximumAdults": {
+            "description": "Maximum adult occupancy of property room type.",
+            "type": "integer"
+          },
+          "maximumChildren": {
+            "description": "Maximum children occupancy of property room type.",
+            "type": "integer"
+          },
+          "maximumOccupancy": {
+            "description": "Max occupancy of property room type.",
+            "type": "integer"
+          },
+          "minimumOccupancy": {
+            "description": "Minimum occupancy of property room type.",
+            "type": "integer"
+          },
+          "noOfPhysicalRooms": {
+            "description": "Number of physical rooms of property room type.",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "roomTypeInfoType": {
+        "properties": {
+          "bedTypeCodes": {
+            "description": "Bed type code associated with room.",
+            "items": {
+              "maxLength": 20,
+              "type": "string"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "bookingChannelMappings": {
+            "description": "Booking Channels mapping for the Room Type.",
+            "items": {
+              "$ref": "#/components/schemas/bookingChannelMappingType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "component": {
+            "description": "Indicates room type is a Component Room.",
+            "type": "boolean"
+          },
+          "description": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "hotelId": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "invBlockCode": {
+            "description": "Block code.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "longDescription": {
+            "description": "Detail description of the Room Type.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "promotionCode": {
+            "description": "Represents the promotional code.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "roomClass": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "roomFeatures": {
+            "$ref": "#/components/schemas/roomFeaturesType"
+          },
+          "roomQualifierCode": {
+            "description": "Represents the room qualifier code like Deluxe,Economy,Suite etc.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "roomQualifierMatchIndicator": {
+            "description": "Represents the match indicator of room qualifier code returned in the response with the requested room qualifier code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "roomType": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "roomTypeAttributes": {
+            "$ref": "#/components/schemas/roomTypeAttributesType"
+          },
+          "roomViewCode": {
+            "description": "Represents the room view code like City view, River view, Ocean view etc.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "suite": {
+            "description": "Indicates room type is a suite.",
+            "type": "boolean"
+          },
+          "webName": {
+            "description": "Name corresponding to a RoomType.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "webPage": {
+            "description": "URL providing more information about the Room Type.",
+            "maxLength": 2000,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "searchMatchType": {
+        "description": "Search match indicating attribute and the matching value.",
+        "properties": {
+          "attribute": {
+            "description": "Search match attribute.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "value": {
+            "description": "Search match value.",
+            "maxLength": 2000,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "searchMatchesType": {
+        "description": "List of Generic Name-Value-Pair Parameters used for super search matches.",
+        "items": {
+          "$ref": "#/components/schemas/searchMatchType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "sourceCodeInfoType": {
+        "properties": {
+          "description": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "hotelId": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "sourceCode": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "sourceGroup": {
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "statusColorType": {
+        "description": "Status code color configuration type.",
+        "enum": [
+          "White",
+          "Red",
+          "Blue",
+          "Cyan",
+          "Magenta",
+          "Green",
+          "Brown",
+          "Black",
+          "Yellow",
+          "Gray"
+        ],
+        "type": "string"
+      },
+      "taxType": {
+        "description": "Applicable tax element. This element allows for both percentages and flat amounts. If one field is used, the other should be zero since logically, taxes should be calculated in only one of the two ways.",
+        "properties": {
+          "amount": {
+            "description": "A monetary amount.",
+            "type": "number"
+          },
+          "code": {
+            "description": "Code identifying the fee (e.g.,agency fee, municipality fee).",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "currencyCode": {
+            "description": "Provides a currency code to reflect the currency in which an amount may be expressed.",
+            "maxLength": 3,
+            "minLength": 3,
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/amountDeterminationType"
+          }
+        },
+        "type": "object"
+      },
+      "taxesType": {
+        "description": "A collection of taxes.",
+        "properties": {
+          "amount": {
+            "description": "A monetary amount.",
+            "type": "number"
+          },
+          "currencyCode": {
+            "description": "Provides a currency code to reflect the currency in which an amount may be expressed.",
+            "maxLength": 3,
+            "minLength": 3,
+            "type": "string"
+          },
+          "tax": {
+            "description": "An individual tax.",
+            "items": {
+              "$ref": "#/components/schemas/taxType"
+            },
+            "maxItems": 99,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "telephoneInfoType": {
+        "description": "Information on a telephone number for the customer.",
+        "properties": {
+          "id": {
+            "description": "A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "idContext": {
+            "description": "Used to identify the source of the identifier (e.g., IATA, ABTA).",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "telephone": {
+            "$ref": "#/components/schemas/telephoneType"
+          },
+          "type": {
+            "description": "A reference to the type of object defined by the UniqueID element.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "telephoneType": {
+        "description": "Information on a telephone number for the customer.",
+        "properties": {
+          "createDateTime": {
+            "description": "Time stamp of the creation.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "creatorId": {
+            "description": "ID of creator. The creator could be a software system identifier or an identifier of an employee responsible for the creation.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "extension": {
+            "description": "Extension to reach a specific party at the phone number.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "lastModifierId": {
+            "description": "Identifies the last software system or person to modify a record.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "lastModifyDateTime": {
+            "description": "Time stamp of last modification.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "orderSequence": {
+            "description": "Display Order sequence.",
+            "type": "number"
+          },
+          "phoneNumber": {
+            "description": "Telephone number assigned to a single location.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "phoneTechType": {
+            "description": "Indicates type of technology associated with this telephone number, such as Voice, Data, Fax, Pager, Mobile, TTY, etc.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "phoneUseType": {
+            "description": "Describes the type of telephone number, in the context of its general use (e.g. Home, Business, Emergency Contact, Travel Arranger, Day, Evening).",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "phoneUseTypeDescription": {
+            "description": "Description of the PhoneUseType code",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "primaryInd": {
+            "description": "When true, indicates a primary information.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "translationTextType80": {
+        "description": "Contains Multiple translated texts and language codes.",
+        "properties": {
+          "defaultText": {
+            "description": "Default text with Character length from 0 to 80.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "translatedTexts": {
+            "$ref": "#/components/schemas/translationsTextType"
+          }
+        },
+        "type": "object"
+      },
+      "translationsTextType": {
+        "description": "Language code for the translation.",
+        "items": {
+          "description": "Language code for the translation.",
+          "properties": {
+            "language": {
+              "description": "Language identification.",
+              "maxLength": 20,
+              "type": "string"
+            },
+            "value": {
+              "description": "Used for Character Strings, length 0 to 2000.",
+              "maxLength": 2000,
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "uniqueID_Type": {
+        "description": "An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).",
+        "properties": {
+          "id": {
+            "description": "A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "idContext": {
+            "description": "Used to identify the source of the identifier (e.g., IATA, ABTA).",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "type": {
+            "description": "A reference to the type of object defined by the UniqueID element.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "warningType": {
+        "description": "Used when a message has been successfully processed to report any warnings or business errors that occurred.",
+        "properties": {
+          "code": {
+            "description": "If present, this refers to a table of coded values exchanged between applications to identify errors or warnings.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "docURL": {
+            "description": "If present, this URL refers to an online description of the error that occurred.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "language": {
+            "description": "Language identification.",
+            "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+            "type": "string"
+          },
+          "recordId": {
+            "description": "If present, this attribute allows for batch processing and the identification of the record that failed amongst a group of records. This value may contain a concatenation of a unique failed transaction ID with specific record(s) associated with that transaction.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "rph": {
+            "description": "Reference Place Holder used as an index for this warning.",
+            "maxLength": 8,
+            "minLength": 1,
+            "type": "string"
+          },
+          "shortText": {
+            "description": "An abbreviated version of the error in textual format.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "status": {
+            "description": "If present, recommended values are those enumerated in the ErrorRS, (NotProcessed Incomplete Complete Unknown) however, the data type is designated as string data, recognizing that trading partners may identify additional status conditions not included in the enumeration.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "tag": {
+            "description": "If present, this attribute may identify an unknown or misspelled tag that caused an error in processing. It is recommended that the Tag attribute use XPath notation to identify the location of a tag in the event that more than one tag of the same name is present in the document. Alternatively, the tag name alone can be used to identify missing data [Type=ReqFieldMissing].",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "type": {
+            "description": "The Warning element MUST contain the Type attribute that uses a recommended set of values to indicate the warning type. The validating XSD can expect to accept values that it has NOT been explicitly coded for and process them by using Type =\"Unknown\".",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "value": {
+            "description": "Property Value",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "warningsType": {
+        "description": "Used in conjunction with the Success element to define a business error.",
+        "items": {
+          "$ref": "#/components/schemas/warningType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      }
+    }
+  },
+  "externalDocs": {
+    "description": "Find out more about Oracle Hospitality",
+    "url": "https://docs.oracle.com/en/industries/hospitality/integration_platforms.html"
+  },
+  "info": {
+    "contact": {
+      "email": "hospitality-integrations_ww@oracle.com"
+    },
+    "description": "APIs to cater for Business Block functionality in OPERA Cloud. \u003cbr /\u003e\u003cbr /\u003e A block is a group of rooms held for guests who are attending an event, meeting, or function. You can create blocks for family reunions, business conferences, weddings, and so on. You can also set aside rooms for the event (block).\u003cbr /\u003e\u003cbr /\u003e Compatible with OPERA Cloud release 26.3.0.0.\u003cbr /\u003e\u003cbr /\u003e\u003cp\u003e This document and all content within is available under the Universal Permissive License v 1.0 (https://oss.oracle.com/licenses/upl). Copyright (c) 2020, 2026 Oracle and/or its affiliates.\u003c/p\u003e",
+    "license": {
+      "name": "UPL",
+      "url": "https://opensource.org/licenses/upl"
+    },
+    "termsOfService": "https://www.oracle.com/legal/terms.html",
+    "title": "OPERA Cloud Block API",
+    "version": "26.3.0.0"
+  },
+  "openapi": "3.0.3",
+  "paths": {
+    "/blk/v1/blocks": {
+      "get": {
+        "deprecated": true,
+        "description": "Use this API to retrieve a list of blocks for requested query parameters. A wide range of query parameters is available to support various persona requirements, so it is recommended to include, at least, the hotel block date range, stay date range, and/or number of days as query parameters. You can use more query parameters to narrow your results. This API is not designed to support sync between two systems or initial upload of data. If x-hubid is used as a header, it returns matching data from multiple hotels within the same chain. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetBlocks\u003c/p\u003e \u003cp\u003eThe maximum allowable limit for this API is \u003cstrong\u003e200\u003c/strong\u003e.\u003c/p\u003e",
+        "operationId": "getBlocks",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "hotelId",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Mark this block as recently accessed.",
+            "in": "query",
+            "name": "markAsRecentlyAccessed",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Indicates maximum number of records a Web Service should return.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "maximum": 200,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Index or initial index of the set(page) being requested. If the index goes out of the bounds of the total set count then no data will be returned.",
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Hotel code.",
+            "in": "query",
+            "name": "multipleHotelsSearchHotelIds",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Free form text field for searching block fields",
+            "in": "query",
+            "name": "superSearch",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.",
+            "in": "query",
+            "name": "blockIdList",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "A reference to the type of object defined by the UniqueID element.",
+            "in": "query",
+            "name": "blockIdType",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.",
+            "in": "query",
+            "name": "externalReferenceIds",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "Used to identify the source of the identifier (e.g., IATA, ABTA).",
+            "in": "query",
+            "name": "externalSystemCodes",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "Block code",
+            "in": "query",
+            "name": "blockCode",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Block Name",
+            "in": "query",
+            "name": "blockName",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Block Owner.",
+            "in": "query",
+            "name": "blockOwner",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Block Status.",
+            "in": "query",
+            "name": "blockStatus",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Catering Status.",
+            "in": "query",
+            "name": "cateringStatus",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Mode of reservation (e.g. EML, TEL, FRTDSK ).",
+            "in": "query",
+            "name": "reservationMethod",
+            "schema": {
+              "items": {
+                "maxLength": 20,
+                "type": "string"
+              },
+              "maxItems": 50,
+              "type": "array"
+            }
+          },
+          {
+            "description": "user who created the Block(s).",
+            "in": "query",
+            "name": "createdByUser",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ending value of the date range.",
+            "in": "query",
+            "name": "blockStartEndDate",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The starting value of the date range.",
+            "in": "query",
+            "name": "blockStartStartDate",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ending value of the date range.",
+            "in": "query",
+            "name": "blockEndEndDate",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The starting value of the date range.",
+            "in": "query",
+            "name": "blockEndStartDate",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Date when guests plan to arrive(first night stay date).",
+            "in": "query",
+            "name": "reservationArrival",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Date when guests plan to leave(last stay day date).",
+            "in": "query",
+            "name": "reservationDeparture",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Whether to include shoulder dates when considering stay date.",
+            "in": "query",
+            "name": "includeShoulderDates",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "stayDate",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ending value of the date range.",
+            "in": "query",
+            "name": "blockCreatedOnEndDate",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The starting value of the date range.",
+            "in": "query",
+            "name": "blockCreatedOnStartDate",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ending value of the date range.",
+            "in": "query",
+            "name": "decisionEndDate",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The starting value of the date range.",
+            "in": "query",
+            "name": "decisionStartDate",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ending value of the date range.",
+            "in": "query",
+            "name": "cutOffEndDate",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The starting value of the date range.",
+            "in": "query",
+            "name": "cutOffStartDate",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Simple type for block instructions to be used in requests for fetching blocks. Valid status values are Group, Source, TravelAgent, Contact, Company.",
+            "in": "query",
+            "name": "category",
+            "schema": {
+              "items": {
+                "enum": [
+                  "Group",
+                  "Source",
+                  "Agent",
+                  "Contact",
+                  "Company",
+                  "Account"
+                ],
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
+            }
+          },
+          {
+            "description": "Attached profile name",
+            "in": "query",
+            "name": "name",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.",
+            "in": "query",
+            "name": "attachedProfileId",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A reference to the type of object defined by the UniqueID element.",
+            "in": "query",
+            "name": "attachedProfileIdType",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Show Leads in the search result.",
+            "in": "query",
+            "name": "leads",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Show tour series in the search result.",
+            "in": "query",
+            "name": "tourSeries",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Fetch only blocks which are open for pickup, if true. If the value is false, fetch all block statuses.",
+            "in": "query",
+            "name": "onlyPickupBlocks",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Indicates that only Opportunity blocks will be fetched.",
+            "in": "query",
+            "name": "onlyOpportunities",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Indicates that all master blocks will be excluded from the results. (Master Blocks, Master Allocations, Master Tours, and Master Itineraries).",
+            "in": "query",
+            "name": "excludeMasterBlocks",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Rate Plan Code.",
+            "in": "query",
+            "name": "ratePlanCode",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Tour code for the block.",
+            "in": "query",
+            "name": "tourCode",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "attributeName",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "orderType",
+            "schema": {
+              "items": {
+                "enum": [
+                  "Asc",
+                  "Desc"
+                ],
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
+            }
+          },
+          {
+            "description": "Return only master allocations that are eligible to be the master for the business block to be converted to sub allocation specified in `targetSubAllocationBlockId`.",
+            "in": "query",
+            "name": "returnEligibleMasterAllocations",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "The ID of the regular business block that is being converted to sub allocation.",
+            "in": "query",
+            "name": "targetSubAllocationBlockId",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Return only master tours or master itineraries that are eligible to be the master for the business block being converted to either a sub tour or a sub itinerary.",
+            "in": "query",
+            "name": "returnEligibleMasterTours",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Type for block instructions that can be used in requests for partial operations.",
+            "in": "query",
+            "name": "fetchInstructions",
+            "schema": {
+              "items": {
+                "enum": [
+                  "AccessExclusions",
+                  "Aliases",
+                  "AlternateDates",
+                  "Attachments",
+                  "Block",
+                  "BlockNextStatuses",
+                  "BlockStatusHistory",
+                  "CatNextStatuses",
+                  "CatStatusHistory",
+                  "CentralSalesLeads",
+                  "Comments",
+                  "DateProtect",
+                  "ExternalReferences",
+                  "GenericRateGrid",
+                  "Header",
+                  "Indicators",
+                  "InventoryItems",
+                  "Owners",
+                  "Packages",
+                  "Policies",
+                  "PrimaryOwners",
+                  "PrimaryProfiles",
+                  "PrimaryRates",
+                  "Profiles",
+                  "RateGrid",
+                  "RateProgram",
+                  "Rates",
+                  "Restrictions",
+                  "SellMessages",
+                  "Statistics",
+                  "SummaryStatistics",
+                  "Traces",
+                  "WashSchedules",
+                  "IncludeSubBlocks"
+                ],
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
+            }
+          },
+          {
+            "description": "Indicates whether to fetch only those room types that have rooms allocated. If this flag is true then only those room types with rooms allocated for the block are fetched. Only applicable to fetch instruction RateGrid.",
+            "in": "query",
+            "name": "fetchAllocatedRoomTypes",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Start Date for the rate grid data. Only applicable to fetch instruction RateGrid.",
+            "in": "query",
+            "name": "additionalCriteriaStartDate",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Number of days to fetch for the rate grid data. Only applicable to fetch instruction RateGrid.",
+            "in": "query",
+            "name": "numberOfDays",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "description": "Defines the number of Adults.",
+            "in": "query",
+            "name": "adults",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Defines the number of Children.",
+            "in": "query",
+            "name": "children",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Age of a child in years.",
+            "in": "query",
+            "name": "childAge",
+            "schema": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "Number of children classified under the first Age Qualifying Group(Child Bucket#1).",
+            "in": "query",
+            "name": "bucket1Count",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Number of children classified under the second Age Qualifying Group(Child Bucket#2).",
+            "in": "query",
+            "name": "bucket2Count",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Number of children classified under the third Age Qualifying Group(Child Bucket#3).",
+            "in": "query",
+            "name": "bucket3Count",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Number of children classified under the fourth Age Qualifying Group(Child Bucket#4).",
+            "in": "query",
+            "name": "bucket4Count",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Number of children classified under the fifth Age Qualifying Group(Child Bucket#5).",
+            "in": "query",
+            "name": "bucket5Count",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.",
+            "in": "query",
+            "name": "existingReservationId",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A reference to the type of object defined by the UniqueID element.",
+            "in": "query",
+            "name": "existingReservationIdType",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Simple type for block allocation used in room rate grid.",
+            "in": "query",
+            "name": "roomAllocationCriteria",
+            "schema": {
+              "items": {
+                "enum": [
+                  "Initial",
+                  "Actual",
+                  "Rates",
+                  "Pickup",
+                  "Contract",
+                  "Available",
+                  "Pickupperc",
+                  "Changes",
+                  "Released",
+                  "Houseavailability",
+                  "SellLimit",
+                  "AvailableSellLimit",
+                  "MasterAllocInitial",
+                  "Allocated",
+                  "SubAllocResv",
+                  "CutoffDate"
+                ],
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
+            }
+          },
+          {
+            "description": "The Room Types that need to be fetched for the rate room grid data. If these values are not provided, all room types for the block will be fetched.",
+            "in": "query",
+            "name": "roomType",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Rate Plan to use for fetching rates.",
+            "in": "query",
+            "name": "additionalCriteriaRatePlanCode",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Curency in which the grid rates should be fetched.",
+            "in": "query",
+            "name": "currencyCode",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Simple type for block access exclusion/restriction types.",
+            "in": "query",
+            "name": "accessRestriction",
+            "schema": {
+              "items": {
+                "enum": [
+                  "Availability",
+                  "Create",
+                  "Modify",
+                  "Cancel"
+                ],
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
+            }
+          },
+          {
+            "description": "Filter blocks which are marked as Catering only. Only Catering only blocks are returned when true.",
+            "in": "query",
+            "name": "cateringOnly",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Filter blocks based on market code, If not provided all the blocks will be returned.",
+            "in": "query",
+            "name": "marketCode",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 40,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Filter blocks based on source code, If not provided all the blocks will be returned.",
+            "in": "query",
+            "name": "sourceCode",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 40,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Filter blocks with room inventory. Only blocks with room inventory are returned when true.",
+            "in": "query",
+            "name": "blocksWithRoomInventory",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/blockSummaries"
+                }
+              }
+            },
+            "description": "It also contains Success,Warnings and Errors related to this operation.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "Blocks not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Get Blocks",
+        "tags": [
+          "Block"
+        ]
+      }
+    },
+    "/blk/v1/hotels/{hotelId}/blocks/{blockId}/availability": {
+      "get": {
+        "description": "Use this API to search for availability on an OPERA block.  You will need to know the block ID.  Once you know what rooms and rates are available you can proceed to post a block reservation. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetBlockAvailability\u003c/p\u003e",
+        "operationId": "getBlockAvailability",
+        "parameters": [
+          {
+            "description": "Block Id",
+            "in": "path",
+            "name": "blockId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Hotel Id",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "overrideRateCode",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Arrival date.",
+            "in": "query",
+            "name": "arrivalDate",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Number of nights of stay.",
+            "in": "query",
+            "name": "nights",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Number of Adults.",
+            "in": "query",
+            "name": "adults",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Number of Children.",
+            "in": "query",
+            "name": "children",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Age of a child in years.",
+            "in": "query",
+            "name": "childAge",
+            "schema": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "Number of children classified under the first Age Qualifying Group (Child Bucket #1).",
+            "in": "query",
+            "name": "bucket1Count",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Number of children classified under the second Age Qualifying Group (Child Bucket #2).",
+            "in": "query",
+            "name": "bucket2Count",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Number of children classified under the third Age Qualifying Group (Child Bucket #3).",
+            "in": "query",
+            "name": "bucket3Count",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Number of children classified under the fourth Age Qualifying Group (Child Bucket #4).",
+            "in": "query",
+            "name": "bucket4Count",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Number of children classified under the fifth Age Qualifying Group (Child Bucket #5).",
+            "in": "query",
+            "name": "bucket5Count",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Number of Rooms",
+            "in": "query",
+            "name": "rooms",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Rate Plan Code",
+            "in": "query",
+            "name": "ratePlanCode",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.",
+            "in": "query",
+            "name": "existingReservationId",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A reference to the type of object defined by the UniqueID element.",
+            "in": "query",
+            "name": "existingReservationIdType",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Room type.",
+            "in": "query",
+            "name": "roomType",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Instruction to determine room types to fetch.",
+            "in": "query",
+            "name": "fetchAllocatedRoomType",
+            "schema": {
+              "items": {
+                "enum": [
+                  "Allocated",
+                  "Available",
+                  "GenericAllocated",
+                  "GenericAvailable"
+                ],
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
+            }
+          },
+          {
+            "description": "Criteria to fetch number of room type(s).",
+            "in": "query",
+            "name": "roomTypeCount",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Indicates if Detailed Availability will be returned.",
+            "in": "query",
+            "name": "detailedAvailability",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/blockAvailability"
+                }
+              }
+            },
+            "description": "Response for FetchBlockAvailability operation.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "BlockAvailability not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Get Block AvailaBility",
+        "tags": [
+          "Block"
+        ]
+      }
+    }
+  }
+}

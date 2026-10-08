@@ -1,0 +1,3136 @@
+{
+  "components": {
+    "responses": {
+      "400": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/exceptionDetailType"
+            }
+          }
+        },
+        "description": "Bad Request"
+      },
+      "401": {
+        "description": "Unauthorized"
+      },
+      "403": {
+        "description": "Forbidden"
+      },
+      "404": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/exceptionDetailType"
+            }
+          }
+        },
+        "description": "Resource not found"
+      },
+      "405": {
+        "description": "Method not allowed"
+      },
+      "406": {
+        "description": "Not acceptable."
+      },
+      "413": {
+        "description": "Request Entity Too Large"
+      },
+      "414": {
+        "description": "Request URI Too Large"
+      },
+      "415": {
+        "description": "Unsupported Media Type"
+      },
+      "500": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/exceptionDetailType"
+            }
+          }
+        },
+        "description": "System Error"
+      },
+      "502": {
+        "description": "Bad Gateway"
+      },
+      "503": {
+        "description": "Service Unavailable"
+      }
+    },
+    "schemas": {
+      "errorInstance": {
+        "description": "Complex type that contains error instance details for a REST call.",
+        "properties": {
+          "detail": {
+            "description": "Human-readable description specific to this occurrence of the problem.",
+            "type": "string"
+          },
+          "instance": {
+            "description": "Absolute URI that identifies the specific occurrence of the problem.  It may or may not provide additional information if dereferenced.",
+            "type": "string"
+          },
+          "o:errorCode": {
+            "description": "Application error code, which is different from HTTP error code.",
+            "type": "string"
+          },
+          "o:errorPath": {
+            "description": "Path to the problem at the resource or property level.",
+            "type": "string"
+          },
+          "status": {
+            "description": "HTTP status code for this occurrence of the problem, set by the origin server.",
+            "type": "integer"
+          },
+          "title": {
+            "description": "Short, human-readable summary of the problem.  The summary SHOULD NOT change for subsequent occurrences of the problem, except for purposes of localization.",
+            "type": "string"
+          },
+          "type": {
+            "description": "Absolute URI [RFC3986] that identifies the problem type.  When dereferenced, it SHOULD provide a human-readable summary of the problem (for example, using HTML).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title"
+        ],
+        "title": "Error Instance Details",
+        "type": "object"
+      },
+      "exceptionDetailType": {
+        "description": "Complex type that contains error details for a REST call.",
+        "properties": {
+          "detail": {
+            "description": "Human-readable description specific to this occurrence of the problem.",
+            "type": "string"
+          },
+          "instance": {
+            "description": "Absolute URI that identifies the specific occurrence of the problem.  It may or may not provide additional information if dereferenced.",
+            "type": "string"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "o:errorCode": {
+            "description": "Application error code, which is different from HTTP error code.",
+            "type": "string"
+          },
+          "o:errorDetails": {
+            "description": "Details of the error message, consisting of a hierarchical tree structure.",
+            "items": {
+              "$ref": "#/components/schemas/errorInstance"
+            },
+            "type": "array"
+          },
+          "o:errorPath": {
+            "description": "Path to the problem at the resource or property level.",
+            "type": "string"
+          },
+          "status": {
+            "description": "HTTP status code for this occurrence of the problem, set by the origin server.",
+            "type": "integer"
+          },
+          "title": {
+            "description": "Short, human-readable summary of the problem.  The summary SHOULD NOT change for subsequent occurrences of the problem, except for purposes of localization.",
+            "type": "string"
+          },
+          "type": {
+            "description": "Absolute URI [RFC3986] that identifies the problem type.  When dereferenced, it SHOULD provide a human-readable summary of the problem (for example, using HTML).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title"
+        ],
+        "title": "Error Detail",
+        "type": "object"
+      },
+      "instanceLink": {
+        "description": "Metadata describing link description objects that MAY appear in the JSON instance representation.",
+        "properties": {
+          "href": {
+            "description": "URI [RFC3986] or URI Template [RFC6570]. If the value is set to URI Template, then the \"templated\" property must be set to true.",
+            "type": "string"
+          },
+          "method": {
+            "description": "HTTP method for requesting the target of the link.",
+            "enum": [
+              "GET",
+              "POST",
+              "PUT",
+              "DELETE",
+              "PATCH",
+              "OPTIONS",
+              "HEAD"
+            ],
+            "type": "string"
+          },
+          "operationId": {
+            "description": "The operationId of the path you can call to follow this link.  This allows you to look up not only the path and method, but the description of that path and any parameters you need to supply.",
+            "type": "string"
+          },
+          "rel": {
+            "description": "Name of the link relation that, in addition to the type property, can be used to retrieve link details. For example, href or profile.",
+            "type": "string"
+          },
+          "targetSchema": {
+            "description": "Link to the metadata of the resource, such as JSON-schema, that describes the resource expected when dereferencing the target resource..",
+            "type": "string"
+          },
+          "templated": {
+            "default": false,
+            "description": "Boolean flag that specifies that \"href\" property is a URI or URI Template. If the property is a URI template, set this value to true. By default, this value is false.",
+            "type": "boolean"
+          },
+          "title": {
+            "description": "Exact copy of the \"summary\" field on the linked operation.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "itemType": {
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "code": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "flexfields": {
+            "$ref": "#/components/schemas/parametersType"
+          },
+          "name": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "shortDescription": {
+            "maxLength": 2000,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "links": {
+        "items": {
+          "$ref": "#/components/schemas/instanceLink"
+        },
+        "type": "array"
+      },
+      "listOfValues": {
+        "properties": {
+          "listOfValues": {
+            "$ref": "#/components/schemas/listOfValuesType"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "listOfValuesType": {
+        "properties": {
+          "description": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "itemCount": {
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/itemType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "lovName": {
+            "description": "List of Values name.",
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "parameterType": {
+        "description": "Name value pair type that will hold generic parameter information. Only use this type when the parameters being passed are too dynamic to be defined.",
+        "properties": {
+          "parameterName": {
+            "description": "Name of the parameter.",
+            "type": "string"
+          },
+          "parameterValue": {
+            "description": "Value of the parameter.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "parametersType": {
+        "description": "Collection of generic Name-Value-Pair parameters.",
+        "items": {
+          "$ref": "#/components/schemas/parameterType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "warningType": {
+        "description": "Used when a message has been successfully processed to report any warnings or business errors that occurred.",
+        "properties": {
+          "code": {
+            "description": "If present, this refers to a table of coded values exchanged between applications to identify errors or warnings.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "docURL": {
+            "description": "If present, this URL refers to an online description of the error that occurred.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "language": {
+            "description": "Language identification.",
+            "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+            "type": "string"
+          },
+          "recordId": {
+            "description": "If present, this attribute allows for batch processing and the identification of the record that failed amongst a group of records. This value may contain a concatenation of a unique failed transaction ID with specific record(s) associated with that transaction.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "rph": {
+            "description": "Reference Place Holder used as an index for this warning.",
+            "maxLength": 8,
+            "minLength": 1,
+            "type": "string"
+          },
+          "shortText": {
+            "description": "An abbreviated version of the error in textual format.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "status": {
+            "description": "If present, recommended values are those enumerated in the ErrorRS, (NotProcessed Incomplete Complete Unknown) however, the data type is designated as string data, recognizing that trading partners may identify additional status conditions not included in the enumeration.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "tag": {
+            "description": "If present, this attribute may identify an unknown or misspelled tag that caused an error in processing. It is recommended that the Tag attribute use XPath notation to identify the location of a tag in the event that more than one tag of the same name is present in the document. Alternatively, the tag name alone can be used to identify missing data [Type=ReqFieldMissing].",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "type": {
+            "description": "The Warning element MUST contain the Type attribute that uses a recommended set of values to indicate the warning type. The validating XSD can expect to accept values that it has NOT been explicitly coded for and process them by using Type =\"Unknown\".",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "value": {
+            "description": "Property Value",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "warningsType": {
+        "description": "Used in conjunction with the Success element to define a business error.",
+        "items": {
+          "$ref": "#/components/schemas/warningType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      }
+    }
+  },
+  "externalDocs": {
+    "description": "Find out more about Oracle Hospitality",
+    "url": "https://docs.oracle.com/en/industries/hospitality/integration_platforms.html"
+  },
+  "info": {
+    "contact": {
+      "email": "hospitality-integrations_ww@oracle.com"
+    },
+    "description": "APIs to cater for List of Value functionality in OPERA Cloud. A List of Values in the OPERA Application can be configured by a property.  Then by using these APIs you can retrieve all configured codes.  As an example, Titles is a configurable ListOfValues.  A hotel can specify what titles they wish to use, and thus fetching the LOV for title, you can view the codes that are configured for a property.\u003cbr /\u003e\u003cbr /\u003e Compatible with OPERA Cloud release 26.3.0.0.\u003cbr /\u003e\u003cbr /\u003e\u003cp\u003e This document and all content within is available under the Universal Permissive License v 1.0 (https://oss.oracle.com/licenses/upl). Copyright (c) 2020, 2026 Oracle and/or its affiliates.\u003c/p\u003e",
+    "license": {
+      "name": "UPL",
+      "url": "https://opensource.org/licenses/upl"
+    },
+    "termsOfService": "https://www.oracle.com/legal/terms.html",
+    "title": "OPERA Cloud List of Values Management API",
+    "version": "26.3.0.0"
+  },
+  "openapi": "3.0.3",
+  "paths": {
+    "/lov/v1/listOfValues/departments/{departmentType}/noteTypes": {
+      "get": {
+        "description": "Use this API to return the list of values for note types based on search criteria such as departmentType, includeInactiveFlag, parameterName, parameterValue. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetNoteTypesLOV\u003c/p\u003e",
+        "operationId": "getNoteTypesLOV",
+        "parameters": [
+          {
+            "description": "Value of the parameter 'departmentType' which is required to fetch NoteTypes LOV",
+            "in": "path",
+            "name": "departmentType",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only useful for LOVs that support toggle of inactive records inclusion. When set to true, inactive records will be included.",
+            "in": "query",
+            "name": "includeInactiveFlag",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Name of the parameter.",
+            "in": "query",
+            "name": "parameterName",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "Value of the parameter.",
+            "in": "query",
+            "name": "parameterValue",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "excludeCodes",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/listOfValues"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "NoteTypesLOV not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Return list of values for note types",
+        "tags": [
+          "LOV"
+        ]
+      }
+    },
+    "/lov/v1/listOfValues/hotels/{hotelId}/commissionCode": {
+      "get": {
+        "description": "Use this API to return the list of values for commission codes for a specific property based on search criteria such as hotelId, includeInactiveFlag, parameterName, parameterValue. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetCommissionCodeLOV\u003c/p\u003e",
+        "operationId": "getCommissionCodeLOV",
+        "parameters": [
+          {
+            "description": "Value of the parameter 'hotelId' which is required to fetch CommissionCode LOV",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only useful for LOVs that support toggle of inactive records inclusion. When set to true, inactive records will be included.",
+            "in": "query",
+            "name": "includeInactiveFlag",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Name of the parameter.",
+            "in": "query",
+            "name": "parameterName",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "Value of the parameter.",
+            "in": "query",
+            "name": "parameterValue",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "excludeCodes",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/listOfValues"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "CommissionCodeLOV not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Return list of values for hotel commission codes",
+        "tags": [
+          "LOV"
+        ]
+      }
+    },
+    "/lov/v1/listOfValues/hotels/{hotelId}/includeInactive/{includeInactive}/sourceGroups": {
+      "get": {
+        "description": "Use this API to return the list of values for source groups for a specific property based on search criteria such as includeInactive, hotelId, includeInactiveFlag, parameterName, parameterValue. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetSourceGroupsLOV\u003c/p\u003e",
+        "operationId": "getSourceGroupsLOV",
+        "parameters": [
+          {
+            "description": "Value of the parameter 'includeInactive' which is required to fetch SourceGroups LOV",
+            "in": "path",
+            "name": "includeInactive",
+            "required": true,
+            "schema": {
+              "enum": [
+                "Y",
+                "N"
+              ],
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Value of the parameter 'hotelId' which is required to fetch SourceGroups LOV",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only useful for LOVs that support toggle of inactive records inclusion. When set to true, inactive records will be included.",
+            "in": "query",
+            "name": "includeInactiveFlag",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Name of the parameter.",
+            "in": "query",
+            "name": "parameterName",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "Value of the parameter.",
+            "in": "query",
+            "name": "parameterValue",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "excludeCodes",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/listOfValues"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "SourceGroupsLOV not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Return list of values for hotel source groups",
+        "tags": [
+          "LOV"
+        ]
+      }
+    },
+    "/lov/v1/listOfValues/hotels/{hotelId}/invItemsClasses": {
+      "get": {
+        "description": "Use this API to return the list of values for inventory item classes for a specific property based on search criteria such as hotelId, includeInactiveFlag, parameterName, parameterValue. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetInvItemsClassesLOV\u003c/p\u003e",
+        "operationId": "getInvItemsClassesLOV",
+        "parameters": [
+          {
+            "description": "Value of the parameter 'hotelId' which is required to fetch InvItemsClasses LOV",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only useful for LOVs that support toggle of inactive records inclusion. When set to true, inactive records will be included.",
+            "in": "query",
+            "name": "includeInactiveFlag",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Name of the parameter.",
+            "in": "query",
+            "name": "parameterName",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "Value of the parameter.",
+            "in": "query",
+            "name": "parameterValue",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "excludeCodes",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/listOfValues"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "InvItemsClassesLOV not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Return list of values for hotel inventory item classes",
+        "tags": [
+          "LOV"
+        ]
+      }
+    },
+    "/lov/v1/listOfValues/hotels/{hotelId}/itemCodes": {
+      "get": {
+        "description": "Use this API to return the list of values for inventory item codes for a specific property based on search criteria such as hotelId, includeInactiveFlag, parameterName, parameterValue. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetItemCodesLOV\u003c/p\u003e",
+        "operationId": "getItemCodesLOV",
+        "parameters": [
+          {
+            "description": "Value of the parameter 'hotelId' which is required to fetch ItemCodes LOV",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only useful for LOVs that support toggle of inactive records inclusion. When set to true, inactive records will be included.",
+            "in": "query",
+            "name": "includeInactiveFlag",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Name of the parameter.",
+            "in": "query",
+            "name": "parameterName",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "Value of the parameter.",
+            "in": "query",
+            "name": "parameterValue",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "excludeCodes",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/listOfValues"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "ItemCodesLOV not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Return list of values for hotel inventory item codes",
+        "tags": [
+          "LOV"
+        ]
+      }
+    },
+    "/lov/v1/listOfValues/hotels/{hotelId}/paymentMethods": {
+      "get": {
+        "description": "Use this API to return the list of values for payment methods for a specific property based on search criteria such as hotelId, includeInactiveFlag, parameterName, parameterValue. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetPaymentMethodsLOV\u003c/p\u003e",
+        "operationId": "getPaymentMethodsLOV",
+        "parameters": [
+          {
+            "description": "Value of the parameter 'hotelId' which is required to fetch PaymentMethods LOV",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only useful for LOVs that support toggle of inactive records inclusion. When set to true, inactive records will be included.",
+            "in": "query",
+            "name": "includeInactiveFlag",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Name of the parameter.",
+            "in": "query",
+            "name": "parameterName",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "Value of the parameter.",
+            "in": "query",
+            "name": "parameterValue",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "excludeCodes",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/listOfValues"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "PaymentMethodsLOV not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Return list of values for hotel payment methods",
+        "tags": [
+          "LOV"
+        ]
+      }
+    },
+    "/lov/v1/listOfValues/hotels/{hotelId}/paymentTypes": {
+      "get": {
+        "description": "Use this API to return the list of values for payment types for a specific property based on search criteria such as hotelId, includeInactiveFlag, parameterName, parameterValue. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetPaymentTypesLOV\u003c/p\u003e",
+        "operationId": "getPaymentTypesLOV",
+        "parameters": [
+          {
+            "description": "Value of the parameter 'hotelId' which is required to fetch PaymentTypes LOV",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only useful for LOVs that support toggle of inactive records inclusion. When set to true, inactive records will be included.",
+            "in": "query",
+            "name": "includeInactiveFlag",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Name of the parameter.",
+            "in": "query",
+            "name": "parameterName",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "Value of the parameter.",
+            "in": "query",
+            "name": "parameterValue",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "excludeCodes",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/listOfValues"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "PaymentTypesLOV not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Return list of values for hotel payment types",
+        "tags": [
+          "LOV"
+        ]
+      }
+    },
+    "/lov/v1/listOfValues/hotels/{hotelId}/rateCategories": {
+      "get": {
+        "description": "Use this API to return the list of values for rate categories for a specific property based on search criteria such as hotelId, includeInactiveFlag, parameterName, parameterValue. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetRateCategoriesLOV\u003c/p\u003e",
+        "operationId": "getRateCategoriesLOV",
+        "parameters": [
+          {
+            "description": "Value of the parameter 'hotelId' which is required to fetch RateCategories LOV",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only useful for LOVs that support toggle of inactive records inclusion. When set to true, inactive records will be included.",
+            "in": "query",
+            "name": "includeInactiveFlag",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Name of the parameter.",
+            "in": "query",
+            "name": "parameterName",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "Value of the parameter.",
+            "in": "query",
+            "name": "parameterValue",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "excludeCodes",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/listOfValues"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "RateCategoriesLOV not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Return list of values for hotel rate categories",
+        "tags": [
+          "LOV"
+        ]
+      }
+    },
+    "/lov/v1/listOfValues/hotels/{hotelId}/ratePlans": {
+      "get": {
+        "description": "Use this API to return the list of values for rate plans for a specific property based on search criteria such as hotelId, includeInactiveFlag, parameterName, parameterValue. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetRatePlansLOV\u003c/p\u003e",
+        "operationId": "getRatePlansLOV",
+        "parameters": [
+          {
+            "description": "Value of the parameter 'hotelId' which is required to fetch RatePlans LOV",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only useful for LOVs that support toggle of inactive records inclusion. When set to true, inactive records will be included.",
+            "in": "query",
+            "name": "includeInactiveFlag",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Name of the parameter.",
+            "in": "query",
+            "name": "parameterName",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "Value of the parameter.",
+            "in": "query",
+            "name": "parameterValue",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "excludeCodes",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/listOfValues"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "RatePlansLOV not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Return list of values for hotel rate plans",
+        "tags": [
+          "LOV"
+        ]
+      }
+    },
+    "/lov/v1/listOfValues/hotels/{hotelId}/reservationStatusesHotel": {
+      "get": {
+        "description": "Use this API to return the list of values for reservation statuses for a specific property based on search criteria such as hotelId, includeInactiveFlag, parameterName, parameterValue. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetReservationStatusesHotelLOV\u003c/p\u003e",
+        "operationId": "getReservationStatusesHotelLOV",
+        "parameters": [
+          {
+            "description": "Value of the parameter 'hotelId' which is required to fetch ReservationStatusesHotel LOV",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only useful for LOVs that support toggle of inactive records inclusion. When set to true, inactive records will be included.",
+            "in": "query",
+            "name": "includeInactiveFlag",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Name of the parameter.",
+            "in": "query",
+            "name": "parameterName",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "Value of the parameter.",
+            "in": "query",
+            "name": "parameterValue",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "excludeCodes",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/listOfValues"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "ReservationStatusesHotelLOV not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Return list of values for hotel reservation statuses",
+        "tags": [
+          "LOV"
+        ]
+      }
+    },
+    "/lov/v1/listOfValues/hotels/{hotelId}/resortRateClasses": {
+      "get": {
+        "description": "Use this API to return the list of values for resort rate classes for a specific property based on search criteria such as hotelId, includeInactiveFlag, parameterName, parameterValue. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetResortRateClassesLOV\u003c/p\u003e",
+        "operationId": "getResortRateClassesLOV",
+        "parameters": [
+          {
+            "description": "Value of the parameter 'hotelId' which is required to fetch ResortRateClasses LOV",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only useful for LOVs that support toggle of inactive records inclusion. When set to true, inactive records will be included.",
+            "in": "query",
+            "name": "includeInactiveFlag",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Name of the parameter.",
+            "in": "query",
+            "name": "parameterName",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "Value of the parameter.",
+            "in": "query",
+            "name": "parameterValue",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "excludeCodes",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/listOfValues"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "ResortRateClassesLOV not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Return list of values for hotel resort rate classes",
+        "tags": [
+          "LOV"
+        ]
+      }
+    },
+    "/lov/v1/listOfValues/hotels/{hotelId}/roomTypes": {
+      "get": {
+        "description": "Use this API to return the list of values for room types for a specific property based on search criteria such as hotelId, includeInactiveFlag, parameterName, parameterValue. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetRoomTypesLOV\u003c/p\u003e",
+        "operationId": "getRoomTypesLOV",
+        "parameters": [
+          {
+            "description": "Value of the parameter 'hotelId' which is required to fetch RoomTypes LOV",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only useful for LOVs that support toggle of inactive records inclusion. When set to true, inactive records will be included.",
+            "in": "query",
+            "name": "includeInactiveFlag",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Name of the parameter.",
+            "in": "query",
+            "name": "parameterName",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "Value of the parameter.",
+            "in": "query",
+            "name": "parameterValue",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "excludeCodes",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/listOfValues"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "RoomTypesLOV not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Return list of values for hotel room types",
+        "tags": [
+          "LOV"
+        ]
+      }
+    },
+    "/lov/v1/listOfValues/hotels/{hotelId}/rooms": {
+      "get": {
+        "description": "Use this API to return the list of values for rooms for a specific property based on search criteria such as hotelId, includeInactiveFlag, parameterName, parameterValue. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetRoomsLOV\u003c/p\u003e",
+        "operationId": "getRoomsLOV",
+        "parameters": [
+          {
+            "description": "Value of the parameter 'hotelId' which is required to fetch Rooms LOV",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only useful for LOVs that support toggle of inactive records inclusion. When set to true, inactive records will be included.",
+            "in": "query",
+            "name": "includeInactiveFlag",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Name of the parameter.",
+            "in": "query",
+            "name": "parameterName",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "Value of the parameter.",
+            "in": "query",
+            "name": "parameterValue",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "excludeCodes",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/listOfValues"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "RoomsLOV not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Return list of values for hotel rooms",
+        "tags": [
+          "LOV"
+        ]
+      }
+    },
+    "/lov/v1/listOfValues/hotels/{hotelId}/transactionCodes": {
+      "get": {
+        "description": "Use this API to return the list of values for transaction codes for a specific property based on search criteria such as hotelId, includeInactiveFlag, parameterName, parameterValue. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetTransactionCodesLOV\u003c/p\u003e",
+        "operationId": "getTransactionCodesLOV",
+        "parameters": [
+          {
+            "description": "Value of the parameter 'hotelId' which is required to fetch TransactionCodes LOV",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only useful for LOVs that support toggle of inactive records inclusion. When set to true, inactive records will be included.",
+            "in": "query",
+            "name": "includeInactiveFlag",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Name of the parameter.",
+            "in": "query",
+            "name": "parameterName",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "Value of the parameter.",
+            "in": "query",
+            "name": "parameterValue",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "excludeCodes",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/listOfValues"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "TransactionCodesLOV not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Return list of values for hotel transaction codes",
+        "tags": [
+          "LOV"
+        ]
+      }
+    },
+    "/lov/v1/listOfValues/hotels/{hotelId}/transportTypesHotel": {
+      "get": {
+        "description": "Use this API to return the list of values for transport types for a specific property based on search criteria such as hotelId, includeInactiveFlag, parameterName, parameterValue. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetTransportTypesLOV\u003c/p\u003e",
+        "operationId": "getTransportTypesHotelLOV",
+        "parameters": [
+          {
+            "description": "Value of the parameter 'hotelId' which is required to fetch TransportTypesHotel LOV",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only useful for LOVs that support toggle of inactive records inclusion. When set to true, inactive records will be included.",
+            "in": "query",
+            "name": "includeInactiveFlag",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Name of the parameter.",
+            "in": "query",
+            "name": "parameterName",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "Value of the parameter.",
+            "in": "query",
+            "name": "parameterValue",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "excludeCodes",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/listOfValues"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "TransportTypesHotelLOV not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Return list of values for hotel transport types",
+        "tags": [
+          "LOV"
+        ]
+      }
+    },
+    "/lov/v1/listOfValues/{name}": {
+      "get": {
+        "description": "Use this API to return the list of values for the given name of the LOV based on search criteria such as name, includeInactiveFlag, parameterName, parameterValue. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetListOfValues\u003c/p\u003e",
+        "operationId": "getListOfValues",
+        "parameters": [
+          {
+            "description": "LOV Name which is required to fetch the values",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "enum": [
+                "ADSErrorType",
+                "ApplicationLanguages",
+                "ARNoteTypes",
+                "ARReminderCycleType",
+                "ARStatementModeType",
+                "AccountPriorities",
+                "AccountRelationshipTypes",
+                "AccountTypes",
+                "AccumulatedBusinessEvtModuleType",
+                "AccumulatedBusinessEvtStatusType",
+                "ActivityClasses",
+                "ActivityResults",
+                "AddOnLicenses",
+                "AddressDoctorModes",
+                "AddressFormats",
+                "AddressTypes",
+                "AdjustmentCodeCalculationType",
+                "AdjustmentCodes",
+                "AirportTemplates",
+                "AirportsMultiHotels",
+                "AlertAreas",
+                "AlertCodesMultiHotel",
+                "AllCashiers",
+                "AllNoteTypes",
+                "AllProfileTypes",
+                "AllotmentOrigins",
+                "AlternateHotelDirections",
+                "AlternateLanguageTitles",
+                "AmenitiesMultiHotel",
+                "AmenityTypes",
+                "AmountType",
+                "AppUsers",
+                "ArticleCodesMultiHotel",
+                "AssociatedCreditFoioType",
+                "AttractionClasses",
+                "AttractionsConfigMultiHotels",
+                "AttractionsMultiHotel",
+                "AuthorizerGroupsMultiHotel",
+                "AutoFolioSettlementPreferences",
+                "AutoFolioSettlementTypes",
+                "AutoSettleRulesPaymentType",
+                "AutomaticTranSchedulesFrequencyType",
+                "AutomaticTranSchedulesModuleType",
+                "AvailabilityType",
+                "AvailableColumnsForExport",
+                "AvailableExportSources",
+                "AwardRateCodesMultiSel",
+                "AwardTypes",
+                "BankMaster",
+                "BanquetForeignCurrency",
+                "BanquetRevenueSummary",
+                "BaseRounding",
+                "BedTypeRequests",
+                "BedTypes",
+                "Beverages",
+                "BillingAccountContractChannel",
+                "BillingAccountContractChannelType",
+                "BillingAccountContractFeeType",
+                "BillingAccountContractFrequency",
+                "BillingAccountContractPriceType",
+                "BillingAccountContractTransactionType",
+                "BillingAccountTypes",
+                "BirGuestTypes",
+                "BirthCountry",
+                "BlockAllotmentCodes",
+                "BlockCancellationCodes",
+                "BlockCatNewStatuses",
+                "BlockCodeStatusType",
+                "BlockConversions",
+                "BlockCurrentStatus",
+                "BlockDestinations",
+                "BlockLostBookingCodes",
+                "BlockNewStatuses",
+                "BlockOrigins",
+                "BlockOwners",
+                "BlockRankings",
+                "BlockRefusedBookingCodes",
+                "BlockRefusedReasons",
+                "BlockReservationMethods",
+                "BlockStatusColor",
+                "BlockStatuses",
+                "BlockTraceCodes",
+                "BookingChannelErrorCodes",
+                "BookingChannels",
+                "BookingNoteTypes",
+                "BookingResponses",
+                "BookingStatusCodes",
+                "BookingTypes",
+                "BrandCode",
+                "BudgetYear",
+                "BuildingGroups",
+                "Buildings",
+                "BusinessEventDataElement",
+                "BusinessEventModule",
+                "BusinessProfileTypes",
+                "BusinessSegments",
+                "CalculationRules",
+                "CancelStatus",
+                "CancellationPolicyTypes",
+                "CancellationReasons",
+                "CardNumberBasedOn",
+                "CardTypes",
+                "CardTypesIfc",
+                "CashierShiftDropLocations",
+                "CashieringTransactionTypes",
+                "Cashiers",
+                "CashiersConfig",
+                "CateringEventTypes",
+                "CateringRevenueCodes",
+                "CateringRevenueGroups",
+                "CateringStatuses",
+                "CentralSalesHotels",
+                "CertificateActivities",
+                "CertificateStatus",
+                "ChainInventoryItems",
+                "ChainMaintenanceCodes",
+                "ChainPackageCodes",
+                "ChainRoomConditions",
+                "ChainRoomStatusReasons",
+                "ChainRoomTypes",
+                "ChainTrackItTypes",
+                "Chains",
+                "ChannelBillingAccounts",
+                "ChannelCardTypeMappingResort",
+                "ChannelRateCode",
+                "ChannelResortMappingGdsHost",
+                "ChannelResortMappingResort",
+                "Channels",
+                "CityTaxRanges",
+                "ClaimAdjustmentLimitCodes",
+                "CollectingAgentTaxCodeSeq",
+                "Colors",
+                "CommissionCalculatedOnType",
+                "CommissionCodesMultiHotel",
+                "CommissionPaidType",
+                "CommissionPaymentActivityStatus",
+                "CommissionPaymentMethods",
+                "CommissionTaxType",
+                "CommunicationMethods",
+                "CommunicationMethodsEntDetail",
+                "CommunicationMethodsSystemType",
+                "CommunicationRoles",
+                "CommunicationTypeEmail",
+                "CommunicationTypePhone",
+                "CommunicationTypeWeb",
+                "CommunicationsLocale",
+                "CompInHouse",
+                "CompanyTypes",
+                "CompetitionCodes",
+                "CompositeResvStatuses",
+                "ConfigModes",
+                "ConfigTitles",
+                "ContactMethod",
+                "Container",
+                "ContractBillingInstructions",
+                "ConversionCodes",
+                "CorporateBusinessUnits",
+                "CorporateDepartmentCodes",
+                "CorporateDivisions",
+                "CorporateOperatingUnits",
+                "Countries",
+                "CountryMainGroup",
+                "CountryModes",
+                "CreditCardProcessingType",
+                "CreditRatings",
+                "CroChains",
+                "CroViews",
+                "Currencies",
+                "CurrencyExchangeRateType",
+                "CurrencyFormat",
+                "CustomBudgetCodes",
+                "CustomChargePackageCodes",
+                "CustomChargePostingRhythm",
+                "Databases",
+                "DatabaseInterfaceType",
+                "DatamartSynchType",
+                "DayTypeCodesMultiHotels",
+                "DayTypeColors",
+                "DaysOfWeek",
+                "DbInstance",
+                "DefaultFolioStyle",
+                "DefaultReservationType",
+                "DefiniteStatus",
+                "DeleteCharacterIndicator",
+                "DeleteDateIndicator",
+                "DeleteNumberIndicator",
+                "DeliveryStatus",
+                "DeltaMode",
+                "DepartmentHotel",
+                "DepartmentMenuItem",
+                "Departments",
+                "DepositMaturityPreferenceType",
+                "DepositPolicyTypes",
+                "DepositType",
+                "DirectionCodes",
+                "DiscountReasons",
+                "DistanceTypes",
+                "Districts",
+                "DiversionEntityTypes",
+                "DiversionScopeTypes",
+                "Domains",
+                "DummyHotels",
+                "ECertificateIssue",
+                "ECertificateStatus",
+                "ECertificateTypes",
+                "EcertMembershipTypes",
+                "EmailDeliveryFormats",
+                "EmailFormats",
+                "EmployeeEmails",
+                "EndOfDayReportDestinations",
+                "EnrollmentCodes",
+                "EnrollmentMatchCommunicationName",
+                "EntityDetails",
+                "EntityHeaderDataTypes",
+                "EntityHeaders",
+                "EntryPoint",
+                "EventActions",
+                "EventChangeSources",
+                "EventDisplays",
+                "EventSpaceTypes",
+                "EventTypes",
+                "ExchangeServiceTaxCode",
+                "ExportBucketCodes",
+                "ExportColumnXMLTypes",
+                "ExportCommonFields",
+                "ExportEndPoints",
+                "ExportMappingTypes",
+                "ExternalDatabases",
+                "ExternalSystemSubTypes",
+                "ExternalSystems",
+                "FITContractStatus",
+                "FITContractTypes",
+                "FeatureTypes",
+                "FetchCount30rPlusValues",
+                "FileTypes",
+                "FiscalBEActionType",
+                "FiscalBEModule",
+                "FiscalBEStatus",
+                "FiscalFolioParameters",
+                "FiscalFolioProfileHandling",
+                "FiscalGuestTypes",
+                "FiscalOperations",
+                "FiscalPartners",
+                "OfisDeliveries",
+                "OfisLogLevel",
+                "FiscalPayloadTypes",
+                "FiscalRegionCodes",
+                "FiscalServiceType",
+                "FiscalSupportingDocTypes",
+                "FixedChargeFrequencyTypes",
+                "FlaggedReasons",
+                "FlexiDynamicFieldCode",
+                "FlexiDynamicFieldModule",
+                "FloorRequests",
+                "FolioLegends",
+                "FolioMessageMergeCodes",
+                "FolioTypeReports",
+                "FolioWindows",
+                "ForeignCurrency",
+                "ForeignCurrencyPosting",
+                "Formula",
+                "FullPurgeNoOfDays",
+                "FunctionSpaceCodes",
+                "FunctionSpaceLocations",
+                "FunctionSpaceSetupStyles",
+                "GRSCodes",
+                "GdsAmenities",
+                "GdsCardTypes",
+                "GdsConvAvailRateCodes",
+                "GdsHostAndResortCombinedGuaranteeCodes",
+                "GdsMarketingPolicyDetails",
+                "GdsMarketingPolicyTypes",
+                "GdsMarketingTransactionTypes",
+                "GdsRateTypes",
+                "GemItemClass",
+                "GenderTypes",
+                "GenerateRoundingMethod",
+                "GenericRevenueTypes",
+                "GlobalActionCodes",
+                "GuaranteeCodes",
+                "GuaranteeCodesMultiHotels",
+                "GuestSecretQuestions",
+                "GuestTypes",
+                "HKStatus",
+                "HkCreditRuleTravelTypes",
+                "HoldReasons",
+                "HotelCategories",
+                "HotelContactRoleType",
+                "HotelInterfaceIds",
+                "HotelInterfaceMachine",
+                "HotelInterfaceMenuType",
+                "HotelInterfaceTypes",
+                "HotelTypes",
+                "Hotels",
+                "HouseKeepingGroups",
+                "HousekeepingCreditRuleTypes",
+                "Hubs",
+                "IdentificationCountry",
+                "IdentificationRoleType",
+                "IdentificationTypes",
+                "ImageTypes",
+                "ImportPostalCodesCountry",
+                "InactiveHotels",
+                "Industries",
+                "InfluenceCodes",
+                "IntegrationMessageErrorType",
+                "Interests",
+                "InterfaceCalcTrxCodes",
+                "InterfaceCashCreditPosting",
+                "InterfaceChargeScaling",
+                "InterfaceDataRequestConfigLevel",
+                "InterfaceDataRequestConfigType",
+                "InterfaceDataRequestExchangeRate",
+                "InterfaceDialedDigits",
+                "InterfaceDifferencePosting",
+                "InterfaceOriginCodes",
+                "InterfacePostType",
+                "InterfacePostingCodeSetup",
+                "InterfacePostings",
+                "InterfacePostingsAddInfo",
+                "InterfacePrograms",
+                "InterfaceReferenceField",
+                "InterfaceResyncDatamartType",
+                "InterfaceResyncOwnerContractStatus",
+                "InterfaceSplitCode",
+                "InterfaceSubtotalPosting",
+                "InterfaceSystemType",
+                "InterfaceType",
+                "InterfaceWorkstationTerminals",
+                "InterfaceWorkstationType",
+                "InterfaceZeroPostings",
+                "ItemPoolsClassCode",
+                "ItemPoolsCode",
+                "ItemRates",
+                "JobTitlesMultiHotels",
+                "KeepingCharacterIndicator",
+                "KeepingDateIndicator",
+                "KeepingNumberIndicator",
+                "KeyPacketsReport",
+                "KeywordTypes",
+                "LanguageCodes",
+                "Languages",
+                "LatitudeDirections",
+                "LetterNames",
+                "LetterTypes",
+                "LocationTypes",
+                "LogicalOperator",
+                "LogoType",
+                "LongDateFormats",
+                "LongitudeDirections",
+                "LookupExternalDatabases",
+                "MDSCustomValidators",
+                "MailingActions",
+                "MaintenanceCodes",
+                "MaintenanceCodesMultiHotel",
+                "ManagerReportUDFFields",
+                "MarketCodePrintGroupType",
+                "MarketCodes",
+                "MarketCodesMultiHotels",
+                "MarketGroupsMultiHotels",
+                "MarketSegments",
+                "MarketSelection",
+                "MarketingCities",
+                "MarketingCitiesMultiHotels",
+                "MarketingCityTemplates",
+                "MarketingRegions",
+                "MarriottModeArrivalAlerts",
+                "MealTypes",
+                "MemberLetterList",
+                "MembershipActions",
+                "MembershipAwardDisplaySet",
+                "MembershipAwardPointsValidityDuration",
+                "MembershipAwards",
+                "MembershipBasedOn",
+                "MembershipBillingGroups",
+                "MembershipCalculationPeriod",
+                "MembershipCalendarGracePeriod",
+                "MembershipCardValidationRules",
+                "MembershipClaimActivity",
+                "MembershipClaimApprovalStatus",
+                "MembershipClaimApprovalStatusSearch",
+                "MembershipClaimOrigins",
+                "MembershipClaimRecordTypes",
+                "MembershipClaimStatus",
+                "MembershipClaimTypes",
+                "MembershipClasses",
+                "MembershipDowngrade",
+                "MembershipEnrollmentCodes",
+                "MembershipEnrollmentGroups",
+                "MembershipExtractTypes",
+                "MembershipLevelRuleType",
+                "MembershipLevels",
+                "MembershipMarketGroups",
+                "MembershipMultipleRooms",
+                "MembershipNumberOfYears",
+                "MembershipPointsCalcAwards",
+                "MembershipPointsCalculationCurrency",
+                "MembershipPointsSchedule",
+                "MembershipRateCodes",
+                "MembershipRateGroupRateCodes",
+                "MembershipRateGroups",
+                "MembershipResortGroupCodes",
+                "MembershipResortGroups",
+                "MembershipRevenueGroups",
+                "MembershipRevenueTypes",
+                "MembershipRoomGrps",
+                "MembershipStatementUDFSet",
+                "MembershipStatuses",
+                "MembershipTierAdministration",
+                "MembershipTransactionCodes",
+                "MembershipTransactionGroupCode",
+                "MembershipTscHeader",
+                "MembershipTypeRuleAppliesOn",
+                "MembershipTypeRuleBasedOn",
+                "MembershipTypeRulePointsRoundingFlags",
+                "MembershipTypeRulePointsType",
+                "MembershipTypeRuleTransactionCode",
+                "MembershipTypeRuleTypes",
+                "MembershipTypes",
+                "MembershipTypesAndLevels",
+                "MembershipUpgradeDowngradeCalendarPeriod",
+                "MembrshipMarketGroupCodes",
+                "MergeCodes",
+                "Messages",
+                "Modules",
+                "MonthNames",
+                "MonthNumber",
+                "MoveReasons",
+                "MrwTitle",
+                "MunicipalityCodes",
+                "NameType",
+                "Nationalities",
+                "Newspapers",
+                "NextBlockStatus",
+                "NoShowPostingRuleValues",
+                "NoShowPostingRules",
+                "NoShowReservationTypes",
+                "NoShowSourceCodes",
+                "NoteActionTypes",
+                "NoteGroups",
+                "NotificationAreas",
+                "NumberDescriptions",
+                "NumberOfChains",
+                "OCATemplates",
+                "OOSReasonConfigMultiHotels",
+                "OOSReasonsConfig",
+                "OXIActiveInterfaces",
+                "OXIInterfaceSetup",
+                "OXIInterfacesSetup",
+                "OXIMessageFormats",
+                "OXIMessageTypes",
+                "OXIMesssgeStatuses",
+                "OXIProcessorLogsErrorType",
+                "TransactionDiscountsMultiHotels",
+                "TransactionCoversTrxCode",
+                "OXIProcessorLogsReviewType",
+                "OperatorType",
+                "Origins",
+                "OutboundAuthenticationTypes",
+                "OutboundCodes",
+                "OutboundTypes",
+                "OwnerCodes",
+                "OwnerRelationTypes",
+                "OwnerTeams",
+                "PackCodes",
+                "PackageCodes",
+                "PackageCodesMultiHotel",
+                "PackageForecastGroupMultiHotel",
+                "PackageForecastGroupTemplates",
+                "PaperSize",
+                "PartnerFiscalStatus",
+                "PastYears",
+                "PayDays",
+                "PaymentAuthorizationRules",
+                "PaymentMethodValidationRules",
+                "PaymentMethodsMultiHotel",
+                "PaymentTaxTypes",
+                "PaymentTransactionCodeType",
+                "PercentageBaseCode",
+                "PhoneTypes",
+                "PillowTypes",
+                "PostedTransactionTypes",
+                "PostingRhythms",
+                "PotentialForecastTypes",
+                "PotentialFrequency",
+                "PreRegistrationRuleTypes",
+                "PreferenceTypes",
+                "Preferences",
+                "PreferencesView",
+                "PrintTask",
+                "PriorStatuses",
+                "ProductFeatures",
+                "ProfileAccountTypes",
+                "ProfileDistributionCountry",
+                "ProfileDistributionDatabase",
+                "ProfileDistributionFilter",
+                "ProfileDistributionKeywordType",
+                "ProfileDistributionRegion",
+                "ProfileDistributionRoomLabel",
+                "ProfileEnrollmentMatchRules",
+                "ProfileIdCountries",
+                "ProfileIdTypes",
+                "ProfileInactiveReasons",
+                "ProfileKeywordTypes",
+                "ProfileLinkNameTypes",
+                "ProfileMemberships",
+                "ProfileRegions",
+                "ProfileRelationships",
+                "ProfileResortRegions",
+                "ProfileRestrictionReasons",
+                "ProfileViewBy",
+                "PromoGroupTemplates",
+                "PromotionCodeRegistration",
+                "Promotions",
+                "PropertyDayTypes",
+                "PropertyDetailCategroy",
+                "PropertyEventCodes",
+                "PurgeableOEDSTables",
+                "PurposeOfStay",
+                "RankingCodes",
+                "RateCategoryMultiHotels",
+                "RateCategoryTemplates",
+                "RateClassTemplates",
+                "RateClassesMultiHotels",
+                "RateCodePostingRhythm",
+                "RateCodes",
+                "RateCodesGlobalDesc",
+                "RateConfigExchangeTypes",
+                "RateDisplaySets",
+                "RateDisplaySetsConfiguration",
+                "RateOverrideReasons",
+                "RateOwnership",
+                "RatePkgTrxCodes",
+                "RatePlanSets",
+                "RatePlansMultiHotel",
+                "RateRoomCategory",
+                "RateSeasonCodeTemplates",
+                "RateSeasonCodes",
+                "RateSeasonCodesMultiHotel",
+                "RateStrategyConditionTypes",
+                "RateTiers",
+                "ReasonType",
+                "ReceiptHistoryTypes",
+                "ReferenceCurrency",
+                "RefreshProperty",
+                "RegCards",
+                "Regions",
+                "RelationshipTypes",
+                "RepAppUsers",
+                "RepDayOfWeek",
+                "RepEmployeeUsers",
+                "RepHorizontalValues",
+                "RepNoteTypes",
+                "RepProfileTypes",
+                "RepRateCategories",
+                "RepResvTypeCodeList",
+                "RepServiceRequestStatuses",
+                "RepStates",
+                "ReportDateLanguage",
+                "ReportDestinations",
+                "ReportDetails",
+                "ReportFileNames",
+                "ReportFormats",
+                "ReportGroups",
+                "ReportParameterDataTypes",
+                "ReportParameterForms",
+                "ReportPrinters",
+                "ReportServersList",
+                "Reports",
+                "ReportsToAttach",
+                "RequirementCodes",
+                "ResStatusWithGuaranteeCodes",
+                "ReservationAgents",
+                "ReservationChannels",
+                "ReservationContactType",
+                "ReservationGuestStatus",
+                "ReservationImmigrationStatus",
+                "ReservationNoteTypes",
+                "ReservationStatuses",
+                "ReservationTypes",
+                "ReservationUDFs",
+                "ResortCardTypes",
+                "ResortChains",
+                "ResortFeatures",
+                "ResortNoteTypes",
+                "ResortReservationTypes",
+                "ResponseType",
+                "RestApiGroups",
+                "RestApiModules",
+                "RestApiOperations",
+                "ResvAutoAttachRulesBasedOn",
+                "ResyncBlockCodes",
+                "RevenueBucketTypes",
+                "RevenueGroups",
+                "RevenueTypes",
+                "RoomAmenities",
+                "RoomAssignmentRating",
+                "RoomClassMultiHotels",
+                "RoomClassesTemplate",
+                "RoomConditions",
+                "RoomConditionsMultiHotels",
+                "RoomFeatureRating",
+                "RoomFeatures",
+                "RoomFeaturesAll",
+                "RoomMaintenanceTemplates",
+                "RoomMoveReasons",
+                "RoomPool",
+                "RoomPotential",
+                "RoomPriorityRequests",
+                "RoomRateAssignment",
+                "RoomReadyStatus",
+                "RoomRotationAdjustmentReasons",
+                "RoomRotationOverrideReasons",
+                "RoomSpecialRatings",
+                "RoomStatus",
+                "RoomStatusReasons",
+                "RoomTypeRequests",
+                "RoomTypeTemplates",
+                "RoomTypeTypes",
+                "RoomTypeYieldStatus",
+                "RoomTypesGlobalDesc",
+                "RoomTypesMultiHotel",
+                "RoundingRule",
+                "RoutingProfileTypes",
+                "RoutingTypes",
+                "SCMailingActions",
+                "SCPeriods",
+                "SalesCateringEventStatus",
+                "SalesScopeCities",
+                "SalesScopes",
+                "SampleDynamic",
+                "ScannerDevice",
+                "ScheduledActivitiesLocationCodes",
+                "ScheduledActivitiesStatusCodes",
+                "SellBy",
+                "ServiceOrderPriorities",
+                "ServiceOrderSkills",
+                "ServiceOrderSpecialties",
+                "ServiceOrderTasks",
+                "ServiceOrderTypes",
+                "ServiceRequestPriority",
+                "ServiceRequestStatus",
+                "ShortDateFormats",
+                "SitePlanTypes",
+                "Snacks",
+                "SourceCodes",
+                "SourceCodesMultiHotels",
+                "SourceGroupsMultiHotels",
+                "Sources",
+                "StagedProfileMembership",
+                "StagedProfileMembershipTypes",
+                "StartDayOfWeek",
+                "States",
+                "StationeryType",
+                "StatisticsContactProfileRoles",
+                "StatisticsCurrencyCodes",
+                "StoredValueTransaction",
+                "SynchronizeEventType",
+                "SynchronizeExternalSystems",
+                "SynchronizeReservationStatus",
+                "TaxCategoryCodes",
+                "TaxOffice",
+                "TaxRangesType",
+                "TaxTypesConfiguration",
+                "TempExclusivePreferences",
+                "TemplateAlertCodes",
+                "TemplateAmenityCodes",
+                "TemplateAttractionCodes",
+                "TemplateDayTypeCodes",
+                "TemplateDeviceLocations",
+                "TemplateEventCodes",
+                "TemplateGuestMessages",
+                "TemplateHousekeepingTasks",
+                "TemplateJobTitles",
+                "TemplateLocatorCodes",
+                "TemplatePreferenceTypes",
+                "TemplatePromotionCodes",
+                "TemplatePromotionGroups",
+                "TemplateRoomConditions",
+                "TemplateServiceOrderSkills",
+                "TemplateServiceOrderSpecialties",
+                "TemplateServiceOrderPriorities",
+                "TemplateServiceOrderTasks",
+                "TemplateTransactionCodes",
+                "TemplateTransactionGroups",
+                "TemplateTransportCodes",
+                "TemplateTransportationLabels",
+                "TemplateType",
+                "Territories",
+                "TimeFormats",
+                "TimezoneRegions",
+                "Titles",
+                "TmplCashierShiftDropLocations",
+                "TopBasedOn",
+                "TraceCodes",
+                "TraceGroups",
+                "TraceStatuses",
+                "TraceTexts",
+                "TrackItActions",
+                "TrackItGroups",
+                "TrackItLocations",
+                "TrackItTypes",
+                "TransactionCodeTypes",
+                "TransactionCodesMultiHotel",
+                "TransactionDiversionCodesMultiHotel",
+                "TransactionDiversionLevels",
+                "TransactionDiversionRuleTypes",
+                "TransactionGroupsMultiHotel",
+                "TransactionSubgroupsMultiHotel",
+                "TransactionUsages",
+                "TransactionUserGroupHotels",
+                "TranslatedLanguages",
+                "TranslationLanguageCode",
+                "TransportTypesMultiHotels",
+                "TravelAgentTypes",
+                "TrxCodeConsumptionMultiHotel",
+                "TrxServiceTypes",
+                "TurnawayCodesMultiHotels",
+                "TurnawayTemplateCode",
+                "TurnawaysInterfaceResync",
+                "UDFAttributesMultiHotels",
+                "UdfTypes",
+                "UpdateContactActivityStatus",
+                "UpsellMarketCodes",
+                "UpsellMembershipTypesEdit",
+                "UpsellMembershipTypesOnly",
+                "UpsellMembershipTypesView",
+                "UserDefinedFieldGroups",
+                "UserRoleGroups",
+                "VIPStatuses",
+                "VouchersConfig",
+                "WaitlistCodes",
+                "WaitlistPriorities",
+                "WakeupCallStatuses",
+                "WashScheduleMultiHotel",
+                "YieldAdjustmentCodes",
+                "YieldAdjustmentTypeValues",
+                "YieldCategories",
+                "YieldMarketsMultiHotel",
+                "YieldableCodes",
+                "QrCodeName",
+                "ChannelNegotiatedRateCode",
+                "FiscalTerminals",
+                "ChainJobProcedures",
+                "OtaTaxType",
+                "AdditionalChargeCondition",
+                "AdditionalChargeCodes",
+                "TemplateServiceOrderTypes"
+              ],
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only useful for LOVs that support toggle of inactive records inclusion. When set to true, inactive records will be included.",
+            "in": "query",
+            "name": "includeInactiveFlag",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Name of the parameter.",
+            "in": "query",
+            "name": "parameterName",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "Value of the parameter.",
+            "in": "query",
+            "name": "parameterValue",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "excludeCodes",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/listOfValues"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "ListOfValues not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Return list of values for the given name of the LOV",
+        "tags": [
+          "LOV"
+        ]
+      }
+    }
+  }
+}

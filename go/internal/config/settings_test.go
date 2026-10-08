@@ -1,0 +1,66 @@
+package config
+
+import (
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+func writeSettings(t *testing.T, content string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "settings.json")
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestLoadSettingsMissingFileGivesDefaults(t *testing.T) {
+	s, err := LoadSettings(filepath.Join(t.TempDir(), "nope.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(s, DefaultSettings()) {
+		t.Errorf("got %+v, want defaults", s)
+	}
+	if !s.SkipSystemComments || s.CheckIn || len(s.ChildBuckets) != 3 {
+		t.Errorf("defaults differ from cli-contract.md: %+v", s)
+	}
+}
+
+func TestLoadSettingsOverridesOnlyGivenKeys(t *testing.T) {
+	s, err := LoadSettings(writeSettings(t, `{"checkIn": true, "defaultRatePlanCode": "NORATE"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !s.CheckIn || s.DefaultRatePlanCode == nil || *s.DefaultRatePlanCode != "NORATE" {
+		t.Errorf("override not applied: %+v", s)
+	}
+	if !s.SkipSystemComments || len(s.ChildBuckets) != 3 {
+		t.Errorf("defaults lost: %+v", s)
+	}
+}
+
+func TestLoadSettingsErrors(t *testing.T) {
+	tests := []struct{ name, content, wantErr string }{
+		{"unknown key", `{"chekIn": true}`, `unknown field "chekIn"`},
+		{"sell limits removed", `{"raiseSellLimits": true}`, "unknown field"},
+		{"wrong type", `{"checkIn": "yes"}`, "cannot unmarshal"},
+		{"trailing data", `{} {}`, "unexpected data"},
+		{"bucket size", `{"childBuckets": [[0,9,12]]}`, "must be [min,max]"},
+		{"bucket min>max", `{"childBuckets": [[9,0]]}`, "min <= max"},
+		{"bucket overlap", `{"childBuckets": [[0,9],[9,12]]}`, "overlaps"},
+		{"empty rate code", `{"defaultRatePlanCode": ""}`, "must not be empty"},
+		{"empty pseudo room", `{"pseudoRoomTypes": ["PF",""]}`, "pseudoRoomTypes[1] is empty"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := LoadSettings(writeSettings(t, tt.content))
+			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+				t.Errorf("err = %v, want %q", err, tt.wantErr)
+			}
+		})
+	}
+}
