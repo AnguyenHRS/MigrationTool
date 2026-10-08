@@ -1,0 +1,11 @@
+{
+  "defaultValue": "DEFAULT",
+  "migrateAsIs": false,
+  "collection": {
+    "VIP5": [],
+    "VIP4": [],
+    "VIP3": [],
+    "VIP2": [],
+    "VIP1": []
+  }
+}

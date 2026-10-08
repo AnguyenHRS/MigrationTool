@@ -1,0 +1,118 @@
+{
+  "defaultValue": "DEFAULT",
+  "migrateAsIs": false,
+  "collection": {
+    "2ND": [
+      "2ND"
+    ],
+    "ADP": [
+      "ADP"
+    ],
+    "AIRASIA": [
+      "AIRASIA"
+    ],
+    "ALLARR": [
+      "ALLARR"
+    ],
+    "ALLDEP": [
+      "ALLDEP"
+    ],
+    "BTD": [
+      "BTD"
+    ],
+    "C24": [
+      "C24"
+    ],
+    "CCS": [
+      "CCS"
+    ],
+    "CDGA": [
+      "CDGA"
+    ],
+    "CDGD": [
+      "CDGD"
+    ],
+    "CEAA": [
+      "CEAA"
+    ],
+    "CEAD": [
+      "CEAD"
+    ],
+    "CEMA": [
+      "CEMA"
+    ],
+    "CEMD": [
+      "CEMD"
+    ],
+    "CGD": [
+      "CGD"
+    ],
+    "CGMA": [
+      "CGMA"
+    ],
+    "CGMD": [
+      "CGMD"
+    ],
+    "CNY": [
+      "CNY"
+    ],
+    "CRMA": [
+      "CRMA"
+    ],
+    "CRMD": [
+      "CRMD"
+    ],
+    "DNM": [
+      "DNM"
+    ],
+    "DOC": [
+      "DOC"
+    ],
+    "OTH": [
+      "FEEDBACK",
+      "OTH",
+      "WIFI"
+    ],
+    "GIF": [
+      "GIF"
+    ],
+    "HWC": [
+      "HWC"
+    ],
+    "ID": [
+      "ID"
+    ],
+    "KRIS": [
+      "KRIS"
+    ],
+    "LUG": [
+      "LUG"
+    ],
+    "ONYXREW": [
+      "ONYXREW"
+    ],
+    "PARK": [
+      "PARK"
+    ],
+    "PAY": [
+      "PAY"
+    ],
+    "POT": [
+      "POT"
+    ],
+    "PRIV": [
+      "PRIV"
+    ],
+    "TOP": [
+      "TOP"
+    ],
+    "UPS": [
+      "UPS"
+    ],
+    "VCH": [
+      "VCH"
+    ],
+    "HYM": [],
+    "VCS": []
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "defaultValue": "Initial",
+  "migrateAsIs": false,
+  "collection": {
+    "Initial": [],
+    "Actual": [],
+    "Rates": [],
+    "Pickup": [],
+    "Contract": [],
+    "Available": [],
+    "Pickupperc": [],
+    "Changes": [],
+    "Released": [],
+    "Houseavailability": [],
+    "SellLimit": [],
+    "AvailableSellLimit": [],
+    "MasterAllocInitial": [],
+    "Allocated": [],
+    "SubAllocResv": [],
+    "CutoffDate": [],
+    "ForecastRooms": [],
+    "ForecastRates": []
+  }
+}

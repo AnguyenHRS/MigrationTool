@@ -1,0 +1,16 @@
+{
+  "defaultValue": "DEFAULT",
+  "migrateAsIs": false,
+  "collection": {
+    "TBLK": [
+      "TEN",
+      "INQ"
+    ],
+    "DBLK": [
+      "DEF"
+    ],
+    "TALL": [
+      "ALT"
+    ]
+  }
+}

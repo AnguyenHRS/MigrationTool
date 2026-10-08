@@ -1,0 +1,43 @@
+{
+  "defaultValue": "DEFAULT",
+  "migrateAsIs": false,
+  "collection": {
+    "ACCOUNT": [
+      "ACCOUNT"
+    ],
+    "AR": [
+      "AR"
+    ],
+    "CONTRACT": [
+      "CONTRACT"
+    ],
+    "EVENT": [
+      "EVENT"
+    ],
+    "BOOKING": [
+      "BOOKING"
+    ],
+    "RESERVATION": [
+      "RESERVATION"
+    ],
+    "EMPLOYEE": [
+      "EMPLOYEE"
+    ],
+    "AGENDA": [
+      "FB_AGENDA",
+      "AGENDA"
+    ],
+    "LEAD": [
+      "LEAD"
+    ],
+    "CONTACT": [
+      "CONTACT"
+    ],
+    "PROPERTY": [
+      "PROPERTY"
+    ],
+    "POTENTIAL": [
+      "POTENTIAL"
+    ]
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "defaultValue": "DEFAULT",
+  "migrateAsIs": false,
+  "collection": {
+    "VOI": [
+      "VOI"
+    ],
+    "FIX_ME": [
+      "FIX_ME"
+    ],
+    "AMD": [
+      "AMD"
+    ],
+    "GAL": [
+      "GAL"
+    ],
+    "SAB": [
+      "SAB"
+    ],
+    "WOS": [
+      "WOS"
+    ],
+    "GRPS": [
+      "GRPS"
+    ],
+    "INU": [
+      "INU"
+    ],
+    "WEB": [
+      "WEB"
+    ],
+    "OTA": [
+      "OTA"
+    ],
+    "IDS": [
+      "IDS"
+    ],
+    "WHD": [
+      "WHD"
+    ],
+    "MOB": [
+      "MOB"
+    ],
+    "SLH": [
+      "SLH"
+    ],
+    "DIR": [
+      "DIR"
+    ],
+    "GSA-UI": [
+      "GSA-UI"
+    ],
+    "GSA-IN": [
+      "GSA-IN"
+    ],
+    "GSA-CN": [
+      "GSA-CN"
+    ],
+    "GSA-KR": [
+      "GSA-KR"
+    ],
+    "GSA-JP": [
+      "GSA-JP"
+    ],
+    "GSA-SG": [
+      "GSA-SG"
+    ],
+    "GSA-DA": [
+      "GSA-DA"
+    ],
+    "GSA-AU": [
+      "GSA-AU"
+    ],
+    "GSA-IN-M": [
+      "GSA-IN-M"
+    ],
+    "GSA-TW": [
+      "GSA-TW"
+    ],
+    "REA": [
+      "REA"
+    ],
+    "WLK": [
+      "WLK"
+    ]
+  }
+}

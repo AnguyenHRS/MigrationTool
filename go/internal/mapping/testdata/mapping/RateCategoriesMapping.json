@@ -1,0 +1,21 @@
+{
+  "defaultValue": "DEFAULT",
+  "migrateAsIs": false,
+  "collection": {
+    "FIT": [
+      "FIT"
+    ],
+    "GRP": [
+      "GRP"
+    ],
+    "AIR": [
+      "AIR"
+    ],
+    "HU_COMP": [
+      "HU_COMP"
+    ],
+    "INT": [
+      "INT"
+    ]
+  }
+}

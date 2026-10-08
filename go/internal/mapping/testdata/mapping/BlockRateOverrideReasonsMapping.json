@@ -1,0 +1,9 @@
+{
+  "defaultValue": "DEFAULT",
+  "migrateAsIs": false,
+  "collection": {
+    "DSA": [],
+    "GMA": [],
+    "RMA": []
+  }
+}

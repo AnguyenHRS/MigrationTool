@@ -1,0 +1,12 @@
+{
+  "defaultValue": "DEFAULT",
+  "migrateAsIs": false,
+  "collection": {
+    "HK": [
+      "HK"
+    ],
+    "IT": [
+      "IT"
+    ]
+  }
+}

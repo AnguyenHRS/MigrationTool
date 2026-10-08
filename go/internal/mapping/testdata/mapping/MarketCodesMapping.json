@@ -1,0 +1,84 @@
+{
+  "defaultValue": "DEFAULT",
+  "migrateAsIs": false,
+  "collection": {
+    "BARF": [
+      "BARF"
+    ],
+    "OAPR": [
+      "OAPR"
+    ],
+    "OBAR": [
+      "OBAR"
+    ],
+    "OPKG": [
+      "OPKG"
+    ],
+    "OPRO": [
+      "OPRO"
+    ],
+    "PKGE": [
+      "PKGE"
+    ],
+    "DAPR": [
+      "DAPR"
+    ],
+    "DPRO": [
+      "DPRO"
+    ],
+    "DISC": [
+      "DISC"
+    ],
+    "LONR": [
+      "LONR"
+    ],
+    "LONC": [
+      "LONC"
+    ],
+    "LONW": [
+      "LONW"
+    ],
+    "CONS": [
+      "CONS"
+    ],
+    "CSTD": [
+      "CSTD"
+    ],
+    "CGDM": [
+      "CGDM"
+    ],
+    "WSTA": [
+      "WSTA"
+    ],
+    "WDYN": [
+      "WDYN"
+    ],
+    "GCOR": [
+      "GCOR"
+    ],
+    "GGOV": [
+      "GGOV"
+    ],
+    "GINE": [
+      "GINE"
+    ],
+    "GOTH": [
+      "GOTH"
+    ],
+    "GTOS": [
+      "GTOS"
+    ],
+    "ACRW": [
+      "ACRW"
+    ],
+    "HOUS": [
+      "HOUS"
+    ],
+    "COMP": [
+      "COMP"
+    ],
+    "PFI": [
+      "PFI"
+    ]
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "defaultValue": "DEFAULT",
+  "migrateAsIs": false,
+  "collection": {
+    "EMAIL": [
+      "EMAIL",
+      "PAGER",
+      "WEBPAGE"
+    ]
+  }
+}

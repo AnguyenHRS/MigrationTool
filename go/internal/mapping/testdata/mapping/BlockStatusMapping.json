@@ -1,0 +1,15 @@
+{
+  "defaultValue": "DEFAULT",
+  "migrateAsIs": false,
+  "collection": {
+    "INQ": [],
+    "TEN": [],
+    "WAIT": [],
+    "DEF": [],
+    "ALT": [],
+    "ACT": [],
+    "LOST": [],
+    "REG": [],
+    "CXL": []
+  }
+}

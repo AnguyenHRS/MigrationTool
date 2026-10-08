@@ -1,0 +1,52 @@
+{
+  "defaultValue": "DEFAULT",
+  "migrateAsIs": false,
+  "collection": {
+    "CHECKDIN": [
+      "CHECKED IN"
+    ],
+    "HOLD": [
+      "HOLD"
+    ],
+    "DCCG": [
+      "DCCG"
+    ],
+    "DAGT": [
+      "DAGT"
+    ],
+    "DCOR": [
+      "DCOR",
+      "FLEXGTD"
+    ],
+    "RDEP": [
+      "RDEP"
+    ],
+    "DPPD": [
+      "DPPD"
+    ],
+    "DPPR": [
+      "DPPR"
+    ],
+    "DALL": [
+      "DALL"
+    ],
+    "DBLK": [
+      "DBLK"
+    ],
+    "14D100": [
+      "14D100"
+    ],
+    "72HFULL": [
+      "72HFULL"
+    ],
+    "TBLK": [
+      "TBLK"
+    ],
+    "TALL": [
+      "TALL"
+    ],
+    "CXL": [
+      "CXL"
+    ]
+  }
+}

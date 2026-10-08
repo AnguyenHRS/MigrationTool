@@ -1,0 +1,171 @@
+package oxi
+
+import (
+	"bytes"
+	"encoding/xml"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+)
+
+// maxFileSize guards against reading a wrong (huge) file into memory; the largest sample is
+// under 100 KB.
+const maxFileSize = 64 << 20
+
+// Kind is the type of an OXI file, taken from its root element.
+type Kind string
+
+const (
+	KindProfile     Kind = "profile"
+	KindReservation Kind = "reservation"
+)
+
+// File is a parsed OXI file: exactly one of Profile and Reservation is set.
+type File struct {
+	Kind        Kind
+	Profile     *Profile
+	Reservation *Reservation
+}
+
+// ParseFile reads one OXI file and detects its kind from the root element. Errors name the
+// file and a line number, never a value from it.
+func ParseFile(path string) (*File, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	data, err := readAll(f)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	out, err := parseBytes(data)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return out, nil
+}
+
+// ParseProfile reads a profile file (root Profile in namespace profile.fidelio.5.0).
+func ParseProfile(r io.Reader) (*Profile, error) {
+	f, err := parseReader(r)
+	if err != nil {
+		return nil, err
+	}
+	if f.Kind != KindProfile {
+		return nil, fmt.Errorf("expected a profile, got a %s", f.Kind)
+	}
+	return f.Profile, nil
+}
+
+// ParseReservation reads a reservation file (root Reservation in reservation.fidelio.5.0).
+func ParseReservation(r io.Reader) (*Reservation, error) {
+	f, err := parseReader(r)
+	if err != nil {
+		return nil, err
+	}
+	if f.Kind != KindReservation {
+		return nil, fmt.Errorf("expected a reservation, got a %s", f.Kind)
+	}
+	return f.Reservation, nil
+}
+
+func parseReader(r io.Reader) (*File, error) {
+	data, err := readAll(r)
+	if err != nil {
+		return nil, err
+	}
+	return parseBytes(data)
+}
+
+func readAll(r io.Reader) ([]byte, error) {
+	data, err := io.ReadAll(io.LimitReader(r, maxFileSize+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > maxFileSize {
+		return nil, fmt.Errorf("file larger than %d MB", maxFileSize>>20)
+	}
+	return data, nil
+}
+
+func parseBytes(data []byte) (*File, error) {
+	// A BOM made the original tool fail with "Data at the root level is invalid" (report,
+	// error 12); encoding/xml rejects it too.
+	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
+	if len(bytes.TrimSpace(data)) == 0 {
+		return nil, errors.New("empty file")
+	}
+
+	root, err := rootElement(data)
+	if err != nil {
+		return nil, err
+	}
+	switch {
+	case root.Local == "Profile" && root.Space == ProfileNS:
+		var p Profile
+		if err := decode(data, &p); err != nil {
+			return nil, err
+		}
+		maskStruct(&p)
+		return &File{Kind: KindProfile, Profile: &p}, nil
+	case root.Local == "Reservation" && root.Space == ReservationNS:
+		var r Reservation
+		if err := decode(data, &r); err != nil {
+			return nil, err
+		}
+		maskStruct(&r)
+		return &File{Kind: KindReservation, Reservation: &r}, nil
+	default:
+		return nil, fmt.Errorf("root element {%s}%s is not an OXI profile or reservation", root.Space, root.Local)
+	}
+}
+
+func newDecoder(data []byte) *xml.Decoder {
+	d := xml.NewDecoder(bytes.NewReader(data))
+	// encoding/xml reads UTF-8 only and calls CharsetReader for any other declared encoding.
+	// All exports seen so far are UTF-8; refuse others instead of guessing (decided in phase 2).
+	d.CharsetReader = func(label string, _ io.Reader) (io.Reader, error) {
+		return nil, fmt.Errorf("encoding %q is not supported, only UTF-8", label)
+	}
+	return d
+}
+
+func rootElement(data []byte) (xml.Name, error) {
+	d := newDecoder(data)
+	for {
+		tok, err := d.Token()
+		if err != nil {
+			return xml.Name{}, fmt.Errorf("no root element: %w", cleanXMLError(err))
+		}
+		if se, ok := tok.(xml.StartElement); ok {
+			return se.Name, nil
+		}
+	}
+}
+
+func decode(data []byte, v any) error {
+	if err := newDecoder(data).Decode(v); err != nil {
+		return cleanXMLError(err)
+	}
+	return nil
+}
+
+// cleanXMLError keeps the line number and drops anything quoting the document, so an error
+// message can never carry a card number or other content.
+func cleanXMLError(err error) error {
+	var se *xml.SyntaxError
+	if errors.As(err, &se) {
+		msg := se.Msg
+		if i := strings.IndexAny(msg, "\"'<&"); i >= 0 {
+			msg = strings.TrimSpace(msg[:i])
+		}
+		return fmt.Errorf("XML syntax error on line %d: %s", se.Line, msg)
+	}
+	if errors.Is(err, io.EOF) {
+		return errors.New("unexpected end of file")
+	}
+	return err
+}

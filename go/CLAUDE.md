@@ -21,7 +21,9 @@
 | internal/config | Load `.env` + settings file, validate, refuse production unless allowed |
 | internal/auth | OAuth client_credentials token (enterpriseId), cache + refresh with mutex |
 | internal/ohip | Thin wrappers over generated clients; headers x-app-key, x-hotelid |
+| internal/ohip/opsdoc | Reads the operation list in ../docs/ohip-operations.md (used by cmd/specconv and tests) |
 | internal/oxi | OXI XML structs + parser; PAN masking at load |
+| internal/tokens | Payment-provider token file (`--tokens`), join on reservationId + last4; tokens print as [redacted] |
 | internal/mapping | Load mapping/*.json, resolve codes, report conflicts |
 | internal/catalogue | Load OHIP lists of values once per run, in-memory lookups |
 | internal/transform | Pure OXI → OHIP JSON functions (profile, reservation) |

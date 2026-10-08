@@ -1,0 +1,14 @@
+{
+  "defaultValue": "DEFAULT",
+  "migrateAsIs": false,
+  "collection": {
+    "HOME": [],
+    "BUSINESS": [],
+    "BILLING": [],
+    "AR ADDRESS": [],
+    "SHIPPING": [],
+    "CONTRACT": [],
+    "OTHER": [],
+    "PROTECTED": []
+  }
+}

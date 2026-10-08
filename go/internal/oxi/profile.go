@@ -1,0 +1,198 @@
+// Package oxi holds the OPERA V5 OXI XML structs and their parser.
+//
+// Values are kept as the raw strings of the export: converting dates, numbers and flags is
+// the transformers' job (and validation reports what does not convert), so parsing never
+// loses data. Tags use local names only; the parser checks the root namespace. Elements
+// marked "not in samples" come from docs/reverse-engineering-report.md and have no sample in
+// testdata/ yet.
+//
+// Field tags `mask:"card"` and `mask:"id"` drive masking (see mask.go).
+package oxi
+
+import "encoding/xml"
+
+// Namespaces of the two root elements.
+const (
+	ProfileNS     = "profile.fidelio.5.0"
+	ReservationNS = "reservation.fidelio.5.0"
+)
+
+// Profile is a V5 profile: the root of a profile file, and also embedded in reservations.
+type Profile struct {
+	XMLName             xml.Name `xml:"Profile"`
+	ProfileType         string   `xml:"profileType,attr,omitempty"`
+	Gender              string   `xml:"gender,attr,omitempty"`
+	MultiProperty       string   `xml:"multiProperty,attr,omitempty"`
+	MiniProfile         string   `xml:"miniProfile,attr,omitempty"`
+	PseudoProfile       string   `xml:"pseudoProfile,attr,omitempty"`
+	AnonymizationStatus string   `xml:"anonymizationStatus,attr,omitempty"`
+	ReplaceAddress      string   `xml:"replaceAddress,attr,omitempty"`
+
+	CreatorCode            string           `xml:"creatorCode,omitempty"`
+	CreatedDate            string           `xml:"createdDate,omitempty"`
+	LastUpdaterCode        string           `xml:"lastUpdaterCode,omitempty"`
+	LastUpdated            string           `xml:"lastUpdated,omitempty"`
+	GenericName            string           `xml:"genericName,omitempty"`
+	IndividualName         *IndividualName  `xml:"IndividualName"`
+	DateOfBirth            string           `xml:"dateOfBirth,omitempty"`
+	Nationality            string           `xml:"nationality,omitempty"`
+	PrimaryLanguageID      string           `xml:"primaryLanguageID,omitempty"`
+	VipStatus              string           `xml:"mfVipStatus,omitempty"`
+	NameCode               string           `xml:"mfNameCode,omitempty"`
+	CommissionPlanCode     string           `xml:"commissionPlanCode,omitempty"`
+	CommissionCurrencyCode string           `xml:"mfCommissionCurrencyCode,omitempty"`
+	PostalAddresses        []PostalAddress  `xml:"PostalAddresses>PostalAddress"`
+	PhoneNumbers           []PhoneNumber    `xml:"PhoneNumbers>PhoneNumber"`
+	ElectronicAddresses    []EAddress       `xml:"ElectronicAddresses>ElectronicAddress"`
+	Documents              []Document       `xml:"Documents>Document"`
+	AllDocuments           []Document       `xml:"AllDocuments>Document"`
+	Memberships            []Membership     `xml:"Memberships>Membership"`
+	CreditCards            []CreditCard     `xml:"CreditCards>CreditCard"`
+	SpecialRequests        []ProfileRequest `xml:"SpecialRequests>SpecialRequest"`
+	ResortSpecialRequests  []ProfileRequest `xml:"ResortSpecialRequests>SpecialRequest"`
+	ResortCommissions      []Commission     `xml:"ResortCommissions>ResortCommission"`
+	Keywords               []Keyword        `xml:"Keywords>Keyword"`
+	Udfs                   []Udf            `xml:"Udfs>Udf"`
+	Resort                 string           `xml:"mfResort,omitempty"`
+	ResortProfileID        string           `xml:"mfResortProfileID,omitempty" mask:"id"`
+	ARNumber               string           `xml:"mfARNumber,omitempty"`
+	Blacklist              string           `xml:"mfBlacklist,omitempty"`
+	AllowMail              string           `xml:"mfAllowMail,omitempty"`
+	AllowEMail             string           `xml:"mfAllowEMail,omitempty"`
+	GuestPriv              string           `xml:"mfGuestPriv,omitempty"`
+	AllowPhone             string           `xml:"mfAllowPhone,omitempty"`
+	AllowSMS               string           `xml:"mfAllowSMS,omitempty"`
+	PrivacyOption          *PrivacyOption   `xml:"PrivacyOption"`
+	ResortData             []ResortDatum    `xml:"ResortData>ResortDatum"`
+	SfaAttachments         string           `xml:"sfaAttachments,omitempty"`
+	ResortList             string           `xml:"ResortList,omitempty"`
+	MultiResortEntities    []MultiResortEnt `xml:"MultiResortEntities>MultiResortEntity"`
+	ResortARs              []ResortAR       `xml:"ResortARs>ResortAR"`
+}
+
+// IndividualName holds the person or company name. nameSur is the company name for
+// CORPORATE, TRAVEL and GROUP profiles.
+type IndividualName struct {
+	NameSur     string `xml:"nameSur,omitempty"`
+	NameFirst   string `xml:"nameFirst,omitempty"`
+	NameMiddle  string `xml:"nameMiddle,omitempty"` // not in samples
+	NamePrefix  string `xml:"namePrefix,omitempty"`
+	NameTitle   string `xml:"nameTitle,omitempty"` // not in samples
+	Name2       string `xml:"name2,omitempty"`
+	NameOrdered string `xml:"nameOrdered,omitempty"`
+}
+
+type PostalAddress struct {
+	AddressType     string `xml:"addressType,attr,omitempty"`
+	Address1        string `xml:"address1,omitempty"`
+	Address2        string `xml:"address2,omitempty"`
+	Address3        string `xml:"address3,omitempty"`
+	Address4        string `xml:"address4,omitempty"` // not in samples
+	City            string `xml:"city,omitempty"`
+	PostalCode      string `xml:"postalCode,omitempty"`
+	StateCode       string `xml:"stateCode,omitempty"` // not in samples
+	CountryCode     string `xml:"countryCode,omitempty"`
+	PrimaryYN       string `xml:"mfPrimaryYN,omitempty"`
+	AddressLanguage string `xml:"mfAddressLanguage,omitempty"`
+	Cleansed        string `xml:"cleansed,omitempty"`
+}
+
+type PhoneNumber struct {
+	PhoneNumberType string `xml:"phoneNumberType,attr,omitempty"`
+	PhoneNumber     string `xml:"phoneNumber,omitempty" mask:"id"`
+	PrimaryYN       string `xml:"mfPrimaryYN,omitempty"`
+	Confirmation    string `xml:"confirmation,omitempty"`
+}
+
+type EAddress struct {
+	ElectronicAddressType string `xml:"electronicAddressType,attr,omitempty"`
+	EAddress              string `xml:"eAddress,omitempty"`
+	PrimaryYN             string `xml:"mfPrimaryYN,omitempty"`
+	Confirmation          string `xml:"confirmation,omitempty"`
+}
+
+type Document struct {
+	DocNumber    string `xml:"docNumber,omitempty" mask:"id"`
+	DocumentCode string `xml:"documentCode,omitempty"`
+	PrimaryYN    string `xml:"mfPrimaryYN,omitempty"`
+	Nationality  string `xml:"nationality,omitempty"`
+}
+
+type Membership struct {
+	ProgramCode      string `xml:"programCode,omitempty"`
+	AccountID        string `xml:"accountID,omitempty" mask:"id"`
+	LevelCode        string `xml:"levelCode,omitempty"`
+	NameOnCard       string `xml:"nameOnCard,omitempty"`
+	StartDate        string `xml:"startDate,omitempty"`
+	ExpireDate       string `xml:"expireDate,omitempty"` // not in samples
+	DisplaySequence  string `xml:"displaySequence,omitempty"`
+	EnrolledAt       string `xml:"enrolledAt,omitempty"`
+	EnrollmentSource string `xml:"enrollmentSource,omitempty"`
+	PointIndicator   string `xml:"pointIndicator,omitempty"`
+}
+
+// CreditCard appears on profiles (CreditCards) and reservations (ResCreditCard).
+// Number is always masked by the parser: X for every digit but the last 4.
+type CreditCard struct {
+	Code       string `xml:"creditCardCode,omitempty"`
+	Number     string `xml:"creditCardNumber,omitempty" mask:"card"`
+	Expire     string `xml:"creditCardExpire,omitempty"`
+	HolderName string `xml:"creditCardHolderName,omitempty"`
+	PrimaryYN  string `xml:"mfPrimaryYN,omitempty"`
+}
+
+// Last4 returns the last four digits of the (masked) number, or "" if it has fewer.
+func (c CreditCard) Last4() string { return last4(c.Number) }
+
+// ProfileRequest is a profile preference (SpecialRequests or ResortSpecialRequests).
+type ProfileRequest struct {
+	Type        string `xml:"mfSpecialRequestType,attr,omitempty"`
+	Resort      string `xml:"mfResort,omitempty"`
+	RequestCode string `xml:"requestCode,omitempty"`
+}
+
+type Commission struct {
+	Resort       string `xml:"mfResort,omitempty"`
+	PlanCode     string `xml:"commissionPlanCode,omitempty"`
+	CurrencyCode string `xml:"mfCommissionCurrencyCode,omitempty"`
+}
+
+type Keyword struct {
+	Type   string `xml:"type,attr,omitempty"`
+	Value  string `xml:"value,attr,omitempty"`
+	Action string `xml:"action,attr,omitempty"`
+}
+
+// Udf is a user-defined field; its elements live in the udf.fidelio.2.0 and
+// udfdefinition.fidelio.2.0 namespaces.
+type Udf struct {
+	PmsTableName  string `xml:"UdfDefinition>pmsTableName,omitempty"`
+	PmsColumnName string `xml:"UdfDefinition>pmsColumnName,omitempty"`
+	Value         string `xml:"udfValue,omitempty"`
+}
+
+type PrivacyOption struct {
+	AllowMail           string `xml:"mfAllowMail,omitempty"`
+	AllowEMail          string `xml:"mfAllowEMail,omitempty"`
+	AllowPhone          string `xml:"mfAllowPhone,omitempty"`
+	AllowSMS            string `xml:"mfAllowSMS,omitempty"`
+	AllowHistory        string `xml:"mfAllowHistory,omitempty"`
+	AllowMarketResearch string `xml:"mfAllowMarketResearch,omitempty"`
+	AllowThirdParty     string `xml:"mfAllowThirdParty,omitempty"`
+}
+
+type ResortDatum struct {
+	Resort         string `xml:"mfResort,omitempty"`
+	ARNumber       string `xml:"mfARNumber,omitempty"`
+	SfaAttachments string `xml:"sfaAttachments,omitempty"`
+}
+
+type MultiResortEnt struct {
+	Included string `xml:"included,attr,omitempty"`
+	Entity   string `xml:"entity,omitempty"`
+}
+
+type ResortAR struct {
+	Resort   string `xml:"mfResort,omitempty"`
+	ARNumber string `xml:"mfARNumber,omitempty"`
+}

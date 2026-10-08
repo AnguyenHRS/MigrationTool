@@ -1,0 +1,45 @@
+{
+  "defaultValue": "DEFAULT",
+  "migrateAsIs": false,
+  "collection": {
+    "Closed": [
+      "CLOSED"
+    ],
+    "ClosedForArrival": [
+      "A_CLOSE"
+    ],
+    "ClosedForDeparture": [
+      "D_CLOSE"
+    ],
+    "MinimumStayThrough": [
+      "S_MINLOS"
+    ],
+    "MaximumStayThrough": [
+      "S_MAXLOS"
+    ],
+    "MinimumLengthOfStay": [
+      "A_MINLOS"
+    ],
+    "MaximumLengthOfStay": [
+      "A_MAXLOS"
+    ],
+    "LOSNotAvailable": [
+      "LOS_RESTRICTION"
+    ],
+    "MinimumAdvanceBooking": [
+      "ADVBOOK_MIN"
+    ],
+    "MaximumAdvanceBooking": [
+      "ADVBOOK_MAX"
+    ],
+    "Open": [
+      "OPEN"
+    ],
+    "OpenForArrival": [
+      "A_OPEN"
+    ],
+    "OpenForDeparture": [
+      "D_OPEN"
+    ]
+  }
+}

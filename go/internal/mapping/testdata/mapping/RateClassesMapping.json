@@ -1,0 +1,10 @@
+{
+  "defaultValue": "DEFAULT",
+  "migrateAsIs": false,
+  "collection": {
+    "NA_RATE_CLASS": [],
+    "RCALL": [
+      "RCALL"
+    ]
+  }
+}

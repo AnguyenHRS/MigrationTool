@@ -1,0 +1,44 @@
+{
+  "defaultValue": "DEFAULT",
+  "migrateAsIs": false,
+  "collection": {
+    "SUAK": [
+      "SUAK"
+    ],
+    "SUAT": [
+      "SUAT"
+    ],
+    "DXAK": [
+      "DXAK"
+    ],
+    "DXAT": [
+      "DXAT"
+    ],
+    "GDAK": [
+      "GDAK"
+    ],
+    "GDAT": [
+      "GDAT"
+    ],
+    "DXPK": [
+      "DXPK"
+    ],
+    "DXPT": [
+      "DXPT"
+    ],
+    "ESAK": [
+      "ESAK"
+    ],
+    "ESAT": [
+      "ESAT"
+    ],
+    "JSAK": [
+      "JSAK"
+    ],
+    "S1AK": [
+      "S1AK"
+    ],
+    "PI": [],
+    "PM": []
+  }
+}

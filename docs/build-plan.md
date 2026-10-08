@@ -10,8 +10,8 @@ Status legend: [ ] not started, [~] in progress, [x] done. Update this file as y
 | 0 | Bootstrap: finish the existing skeleton, CLI stub with `version`, `build.ps1` (build, vet, gofmt, test) | `go build ./...` and `go test ./...` pass; `gofmt -l .` prints nothing; `oxi2ohip version` prints a version | [x] |
 | 1a | Config (`.env` + settings file), UAT guard, auth with token cache, hand-written token + `GET businessDate` calls | Unit tests for config validation, the UAT host rule and token caching (httptest server); `oxi2ohip ping` gets a token from UAT and prints the business date | [x] |
 | 1b | `cmd/specconv` (Swagger 2 → OpenAPI 3) + `oapi-codegen` for the operations in docs/ohip-operations.md only; `ping` moves onto the generated client | `go build ./...`; generated code only for listed operation IDs; every ID in ohip-operations.md resolved against the specs (no "(verify)" left, user approves the doc edit) | [x] |
-| 2 | OXI parsers + PAN masking + token-file loader | All files in testdata/samples parse; a test with in-code test PANs proves no 13–19 digit card number survives parsing; token file joins on reservationId + last4; struct round-trip tests | [ ] |
-| 3a | Mapping engine (offline) | Loads all mapping/*.json; `oxi2ohip mapping check --offline` on a frozen fixture copy (`go/internal/mapping/testdata/`) flags the LanguageMappings duplicates and the empty commission mapping; unit tests for each resolution rule | [ ] |
+| 2 | OXI parsers + PAN masking + token-file loader | All files in testdata/samples parse; a test with in-code test PANs proves no 13–19 digit card number survives parsing; token file joins on reservationId + last4; struct round-trip tests | [x] |
+| 3a | Mapping engine (offline) | Loads all mapping/*.json; `oxi2ohip mapping check --offline` on a frozen fixture copy (`go/internal/mapping/testdata/`) flags the LanguageMappings duplicates and the empty commission mapping; unit tests for each resolution rule | [x] |
 | 3b | Cloud catalogue: load the reference lists once per run; write/read a snapshot file | `mapping check` (online) lists targets missing in the cloud; snapshot written to `testdata/catalogue/` after user review; offline resolution uses it | [ ] |
 | 4a | `/curate-expected profile` (user-reviewed, own commit) | User signs off every file in testdata/expected/profile/ | [ ] |
 | 4b | Profile transformer (memberships, preferences, UDFs in the create body) | `oxi2ohip transform profile <xml> --catalogue testdata/catalogue` matches testdata/expected/profile/*.json for every sample; no empty-string codes anywhere | [ ] |
@@ -48,7 +48,12 @@ them; the hotel fixes them in OPERA Cloud. See docs/decisions.md.
 ## Open questions (user decides before the phase named)
 - Attached-guest profile updates from reservations (read-modify-write PUT): in or out? (before 8b)
 - Duplicate-match policy for profiles: name + email + type, or stricter? (before 8a)
-- Meaning of `migrateAsIs` in mapping files. (before 3a)
 - Are the 119 `FIX_ME` rate codes and the 136 packages folded into `TAX-IAN` intended? (before 5a)
+- OXI elements named in the reverse-engineering report but absent from testdata/samples, so their
+  position or children are unknown and the Go structs leave them out: reservation fixed charges
+  (`ReservationFixedCharges`), `Services`, `PaymentWindows`, arrival/departure transport,
+  `RouteToReservations`, child ages (`ReservationChildAges/@childAge`), reservation-level `Udfs`,
+  profile `ProfRoutingInstructions`, `mfContact*`, `corporatePosition`. Need an export containing
+  them. (before 4a for the profile fields, before 5a for the reservation fields)
 - Cancellation-sync input. Proposal: XMLs with cancelled status for reservations already in
   the job store. (before 8c)

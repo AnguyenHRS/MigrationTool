@@ -1,0 +1,48 @@
+{
+  "defaultValue": "DEFAULT",
+  "migrateAsIs": false,
+  "collection": {
+    "FLOOR": [
+      "FLOOR"
+    ],
+    "INTERESTS": [
+      "INT"
+    ],
+    "SPECIALS": [
+      "SPE"
+    ],
+    "ROOM FEATURES": [
+      "FEA"
+    ],
+    "NEWSPAPR": [
+      "NEW"
+    ],
+    "SMOKING": [
+      "PRS"
+    ],
+    "UNASSIGNED": [
+      "UNASSIGNED"
+    ],
+    "MINIBAR OPTIONS": [
+      "MINIBAR OPTIONS"
+    ],
+    "TV OPTIONS": [
+      "TV OPTIONS"
+    ],
+    "VIDEO OPTIONS": [
+      "VIDEO OPTIONS"
+    ],
+    "KEY OPTIONS": [
+      "KEY OPTIONS"
+    ],
+    "EVENTS": [
+      "EVENTS"
+    ],
+    "DIETARY": [
+      "DIETARY"
+    ],
+    "PHONE OPTIONS": [
+      "PHONE OPTIONS"
+    ]
+  }
+}

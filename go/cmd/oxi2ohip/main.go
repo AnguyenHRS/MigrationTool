@@ -13,8 +13,9 @@ import (
 
 // Exit codes from docs/cli-contract.md.
 const (
-	exitOK    = 0
-	exitError = 2
+	exitOK       = 0
+	exitProblems = 1 // validation problems found
+	exitError    = 2
 )
 
 // globals are the flags every command accepts (docs/cli-contract.md). The rest of the
@@ -22,6 +23,7 @@ const (
 type globals struct {
 	env      string
 	settings string
+	mapping  string
 	verbose  bool
 }
 
@@ -35,7 +37,7 @@ func main() {
 // run is main without the process exit, so tests can drive the CLI in-process.
 // Global flags are accepted before or after the command name.
 func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	g := globals{env: ".env", settings: "settings.json"}
+	g := globals{env: ".env", settings: "settings.json", mapping: "mapping"}
 	top := newFlagSet("oxi2ohip", &g, stderr)
 	if err := top.Parse(args); err != nil {
 		return exitError
@@ -56,6 +58,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 			return exitError
 		}
 		return runPing(ctx, g, stdout, stderr)
+	case "mapping":
+		return runMapping(cmdArgs, &g, stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "unknown command %q\n", cmd)
 		usage(stderr)
@@ -70,13 +74,15 @@ func newFlagSet(name string, g *globals, stderr io.Writer) *flag.FlagSet {
 	fs.SetOutput(stderr)
 	fs.StringVar(&g.env, "env", g.env, "path of the .env file")
 	fs.StringVar(&g.settings, "settings", g.settings, "path of the settings JSON file")
+	fs.StringVar(&g.mapping, "mapping", g.mapping, "folder of the mapping JSON files")
 	fs.BoolVar(&g.verbose, "verbose", g.verbose, "more output on stderr")
 	return fs
 }
 
 func usage(w io.Writer) {
-	fmt.Fprintln(w, "usage: oxi2ohip [--env path] [--settings path] [--verbose] <command> [flags]")
+	fmt.Fprintln(w, "usage: oxi2ohip [--env path] [--settings path] [--mapping dir] [--verbose] <command> [flags]")
 	fmt.Fprintln(w, "commands:")
 	fmt.Fprintln(w, "  version   print the version")
 	fmt.Fprintln(w, "  ping      get a token and print the hotel's business date")
+	fmt.Fprintln(w, "  mapping check --offline   list problems in the mapping files")
 }

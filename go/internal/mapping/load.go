@@ -1,0 +1,158 @@
+// Package mapping loads the V5 → OPERA Cloud code-mapping files and resolves codes
+// (hard rule 4). File format, kept from the original tool:
+//
+//	{ "defaultValue": "...", "migrateAsIs": false, "collection": { "<cloudCode>": ["<v5Code>", ...] } }
+//
+// Loading never stops at the first problem: `mapping check` must list them all. A file with
+// conflicts still loads, and Resolve refuses the codes it cannot resolve safely.
+package mapping
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+)
+
+// Problem is one finding of `mapping check` (docs/cli-contract.md). Fields are in sorted
+// order so the CLI's JSON output has sorted keys.
+type Problem struct {
+	Code    string `json:"code"`
+	File    string `json:"file"`
+	Problem string `json:"problem"`
+}
+
+// File is one loaded mapping file.
+type File struct {
+	Name         string // file name, e.g. "LanguageMappings.json"
+	DefaultValue string
+	MigrateAsIs  bool
+	Collection   map[string][]string // cloud code -> V5 codes
+
+	byV5 map[string][]string // V5 code -> cloud codes (sorted, unique)
+}
+
+// Set is every mapping file of a folder, by name without ".json".
+type Set struct {
+	Files    map[string]*File
+	Problems []Problem // files that could not be loaded
+}
+
+// File returns the mapping file with this name ("LanguageMappings"), or nil.
+func (s *Set) File(name string) *File { return s.Files[strings.TrimSuffix(name, ".json")] }
+
+// Load reads every *.json file of dir. An error is returned only when dir cannot be read;
+// problems with single files are in Set.Problems.
+func Load(dir string) (*Set, error) {
+	paths, err := filepath.Glob(filepath.Join(dir, "*.json"))
+	if err != nil {
+		return nil, err
+	}
+	if _, err := os.Stat(dir); err != nil {
+		return nil, fmt.Errorf("mapping folder: %w", err)
+	}
+	set := &Set{Files: map[string]*File{}}
+	for _, path := range paths {
+		name := filepath.Base(path)
+		data, err := os.ReadFile(path)
+		if err != nil {
+			set.Problems = append(set.Problems, Problem{File: name, Problem: err.Error()})
+			continue
+		}
+		f, err := parseFile(name, data)
+		if err != nil {
+			set.Problems = append(set.Problems, Problem{File: name, Problem: err.Error()})
+			continue
+		}
+		set.Files[strings.TrimSuffix(name, ".json")] = f
+	}
+	return set, nil
+}
+
+type rawFile struct {
+	DefaultValue string          `json:"defaultValue"`
+	MigrateAsIs  bool            `json:"migrateAsIs"` // missing = false (docs/decisions.md)
+	Collection   json.RawMessage `json:"collection"`
+}
+
+func parseFile(name string, data []byte) (*File, error) {
+	// PackageGroupsMapping.json ships with a BOM; the original tool failed on such files.
+	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	var raw rawFile
+	if err := dec.Decode(&raw); err != nil {
+		return nil, fmt.Errorf("invalid mapping file: %w", err)
+	}
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
+		return nil, errors.New("invalid mapping file: data after the JSON object")
+	}
+	if len(raw.Collection) == 0 || string(raw.Collection) == "null" {
+		return nil, errors.New("invalid mapping file: collection missing")
+	}
+	// Go's map decoding keeps the last of two equal keys silently; a hand-edited file with
+	// a cloud code twice would lose mappings, so look for that first.
+	if dup, err := duplicateKey(raw.Collection); err != nil {
+		return nil, fmt.Errorf("invalid mapping file: collection: %w", err)
+	} else if dup != "" {
+		return nil, fmt.Errorf("invalid mapping file: cloud code %q appears twice in collection", dup)
+	}
+	var coll map[string][]string
+	if err := json.Unmarshal(raw.Collection, &coll); err != nil {
+		return nil, fmt.Errorf("invalid mapping file: collection must map cloud codes to lists of V5 codes: %w", err)
+	}
+
+	f := &File{Name: name, DefaultValue: raw.DefaultValue, MigrateAsIs: raw.MigrateAsIs, Collection: coll, byV5: map[string][]string{}}
+	for cloud, v5s := range coll {
+		for _, v5 := range v5s {
+			v5 = strings.TrimSpace(v5)
+			if v5 == "" || cloud == "" || contains(f.byV5[v5], cloud) {
+				continue // reported by CheckOffline
+			}
+			f.byV5[v5] = append(f.byV5[v5], cloud)
+		}
+	}
+	for _, clouds := range f.byV5 {
+		sort.Strings(clouds)
+	}
+	return f, nil
+}
+
+// duplicateKey returns the first object key that appears twice at the top of obj.
+func duplicateKey(obj json.RawMessage) (string, error) {
+	dec := json.NewDecoder(bytes.NewReader(obj))
+	if tok, err := dec.Token(); err != nil || tok != json.Delim('{') {
+		return "", errors.New("must be a JSON object")
+	}
+	seen := map[string]bool{}
+	for dec.More() {
+		tok, err := dec.Token()
+		if err != nil {
+			return "", err
+		}
+		key, _ := tok.(string)
+		if seen[key] {
+			return key, nil
+		}
+		seen[key] = true
+		var skip json.RawMessage
+		if err := dec.Decode(&skip); err != nil {
+			return "", err
+		}
+	}
+	return "", nil
+}
+
+func contains(list []string, s string) bool {
+	for _, x := range list {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
