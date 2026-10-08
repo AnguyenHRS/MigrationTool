@@ -1,0 +1,141 @@
+{
+  "reservations": {
+    "reservation": [
+      {
+        "comments": [
+          {
+            "comment": {
+              "commentTitle": "Reservation Notes",
+              "createDateTime": "2026-04-11T21:58:32+07:00",
+              "creatorId": "*SYNXIS2*",
+              "notificationLocation": "RESERVATION",
+              "text": {
+                "value": "~VCC AuthorizationAmount=1238.91 CurrencyCode=MYR CardActivation=2026-05-31T08:00:00 VCCExpirationDate=2026-11-01 VCC~"
+              },
+              "type": "GEN"
+            }
+          }
+        ],
+        "computedReservationStatus": "Reserved",
+        "externalReferences": [
+          {
+            "id": "77251SG386947",
+            "idContext": "GUESTID",
+            "idExtension": 1
+          },
+          {
+            "id": "30376151",
+            "idContext": "PMSID",
+            "idExtension": 1
+          },
+          {
+            "id": "77251SG386947",
+            "idContext": "SYNXIS2",
+            "idExtension": 1
+          }
+        ],
+        "hotelId": "AJM",
+        "overrideRoomOwnership": true,
+        "overrideRotationRoom": true,
+        "preRegistered": false,
+        "reservationGuests": [
+          {
+            "profileInfo": {
+              "profileIdList": [
+                {
+                  "id": "{{profile:3563464}}",
+                  "type": "Profile"
+                }
+              ]
+            }
+          }
+        ],
+        "reservationPaymentMethods": [
+          {
+            "folioView": 1,
+            "paymentCard": {
+              "cardHolderName": "Agoda Services",
+              "cardNumber": "{{token:30376151:8175}}",
+              "cardNumberLast4Digits": "8175",
+              "cardOrToken": "Token",
+              "expirationDate": "2026-11-30"
+            },
+            "paymentMethod": "MC"
+          }
+        ],
+        "reservationStatus": "Reserved",
+        "roomStay": {
+          "arrivalDate": "2026-06-01",
+          "bookingMedium": "SM",
+          "departureDate": "2026-06-04",
+          "guarantee": {
+            "guaranteeCode": "DCCG"
+          },
+          "roomRates": [
+            {
+              "commissionable": false,
+              "end": "2026-06-03",
+              "fixedRate": true,
+              "guestCounts": {
+                "adults": 1,
+                "children": 0
+              },
+              "marketCode": "OPRO",
+              "numberOfUnits": 1,
+              "pseudoRoom": false,
+              "ratePlanCode": "OPRO15B",
+              "rates": {
+                "rate": [
+                  {
+                    "base": {
+                      "amountBeforeTax": 357.12,
+                      "currencyCode": "MYR"
+                    },
+                    "discount": {
+                      "amount": 0.0
+                    },
+                    "end": "2026-06-03",
+                    "start": "2026-06-01"
+                  }
+                ]
+              },
+              "roomType": "GDAK",
+              "roomTypeCharged": "GDAK",
+              "sourceCode": "OTA",
+              "start": "2026-06-01",
+              "stayProfiles": [
+                {
+                  "profileIdList": [
+                    {
+                      "id": "{{profile:12963}}",
+                      "type": "Profile"
+                    }
+                  ],
+                  "reservationProfileType": "TravelAgent"
+                }
+              ],
+              "suppressRate": true
+            }
+          ]
+        },
+        "roomStayReservation": false,
+        "sourceOfSale": {
+          "sourceCode": "AJM",
+          "sourceType": "PMS"
+        },
+        "userDefinedFields": {
+          "characterUDFs": [
+            {
+              "name": "UDFC14",
+              "value": "AJM-30376151"
+            },
+            {
+              "name": "UDFC15",
+              "value": "AJM-3563464"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

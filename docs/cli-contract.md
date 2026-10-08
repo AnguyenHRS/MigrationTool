@@ -42,6 +42,7 @@ Non-secret JSON (secrets stay in `.env`). Unknown keys are an error.
 | `cancellationSync` | bool | false | Post-phase: cancel cloud reservations cancelled in V5 |
 | `useDefaultMappingValue` | bool | false | Allow a mapping file's `defaultValue` (rule 4) |
 | `childBuckets` | list of `[min,max]` | `[[0,9],[10,12],[13,15]]` | Child-age buckets |
+| `childBucketAges` | list of int | each bucket's max (`[9,12,15]`) | Age sent in `childAges` for each child counted in V5 `mfChildren<n>` (bucket n). One age per bucket; each must lie inside its bucket |
 | `pseudoRoomTypes` | list of string | `[]` | Room types flagged `pseudoRoom` |
 | `defaultRatePlanCode` | string | none | Used when the XML rate code is empty; must exist in the cloud |
 | `udfStampPrefix` | string | hotel ID | Prefix of the UDFC14/UDFC15 stamps (`<prefix>-<id>`) |

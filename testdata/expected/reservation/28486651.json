@@ -1,0 +1,139 @@
+{
+  "reservations": {
+    "reservation": [
+      {
+        "computedReservationStatus": "Reserved",
+        "externalReferences": [
+          {
+            "id": "77251SF368681",
+            "idContext": "GUESTID",
+            "idExtension": 1
+          },
+          {
+            "id": "28486651",
+            "idContext": "PMSID",
+            "idExtension": 1
+          },
+          {
+            "id": "77251SF368681",
+            "idContext": "SYNXIS2",
+            "idExtension": 1
+          }
+        ],
+        "hotelId": "AJM",
+        "overrideRoomOwnership": true,
+        "overrideRotationRoom": true,
+        "preRegistered": false,
+        "preferenceCollection": [
+          {
+            "preference": [
+              {
+                "description": "Non Smoking",
+                "preferenceValue": "NS"
+              }
+            ],
+            "preferenceType": "SPECIALS"
+          }
+        ],
+        "reservationGuests": [
+          {
+            "profileInfo": {
+              "profileIdList": [
+                {
+                  "id": "{{profile:26197467}}",
+                  "type": "Profile"
+                }
+              ]
+            }
+          }
+        ],
+        "reservationPaymentMethods": [
+          {
+            "folioView": 1,
+            "paymentCard": {
+              "cardHolderName": "Agoda Services",
+              "cardNumber": "{{token:28486651:2087}}",
+              "cardNumberLast4Digits": "2087",
+              "cardOrToken": "Token",
+              "expirationDate": "2026-08-31"
+            },
+            "paymentMethod": "MC"
+          }
+        ],
+        "reservationStatus": "Reserved",
+        "roomStay": {
+          "arrivalDate": "2026-06-30",
+          "bookingMedium": "SM",
+          "departureDate": "2026-07-02",
+          "guarantee": {
+            "guaranteeCode": "DPPD"
+          },
+          "roomRates": [
+            {
+              "commissionable": false,
+              "end": "2026-07-01",
+              "fixedRate": true,
+              "guestCounts": {
+                "adults": 2,
+                "children": 0
+              },
+              "marketCode": "OAPR",
+              "numberOfUnits": 1,
+              "pseudoRoom": false,
+              "ratePlanCode": "O15A4",
+              "rates": {
+                "rate": [
+                  {
+                    "base": {
+                      "amountBeforeTax": 382.5,
+                      "currencyCode": "MYR"
+                    },
+                    "discount": {
+                      "amount": 0.0
+                    },
+                    "end": "2026-07-01",
+                    "start": "2026-06-30"
+                  }
+                ]
+              },
+              "roomId": "1215",
+              "roomType": "SUAT",
+              "roomTypeCharged": "SUAT",
+              "sourceCode": "OTA",
+              "start": "2026-06-30",
+              "stayProfiles": [
+                {
+                  "profileIdList": [
+                    {
+                      "id": "{{profile:12963}}",
+                      "type": "Profile"
+                    }
+                  ],
+                  "reservationProfileType": "TravelAgent"
+                }
+              ],
+              "suppressRate": true
+            }
+          ]
+        },
+        "roomStayReservation": false,
+        "sourceOfSale": {
+          "sourceCode": "AJM",
+          "sourceType": "PMS"
+        },
+        "userDefinedFields": {
+          "characterUDFs": [
+            {
+              "name": "UDFC14",
+              "value": "AJM-28486651"
+            },
+            {
+              "name": "UDFC15",
+              "value": "AJM-26197467"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

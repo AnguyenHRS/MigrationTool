@@ -1,0 +1,153 @@
+{
+  "reservations": {
+    "reservation": [
+      {
+        "comments": [
+          {
+            "comment": {
+              "commentTitle": "Reservation Notes",
+              "createDateTime": "2026-03-24T21:49:29+07:00",
+              "creatorId": "*SYNXIS2*",
+              "notificationLocation": "RESERVATION",
+              "text": {
+                "value": "NonSmoke, TwinBeds"
+              },
+              "type": "GEN"
+            }
+          },
+          {
+            "comment": {
+              "commentTitle": "Reservation Notes",
+              "createDateTime": "2026-03-24T21:49:29+07:00",
+              "creatorId": "*SYNXIS2*",
+              "notificationLocation": "RESERVATION",
+              "text": {
+                "value": "~VCC AuthorizationAmount=398.17 CurrencyCode=MYR CardActivation=2026-06-24T08:00:00 VCCExpirationDate=2026-11-23 VCC~"
+              },
+              "type": "GEN"
+            }
+          }
+        ],
+        "computedReservationStatus": "Reserved",
+        "externalReferences": [
+          {
+            "id": "77251SG383953",
+            "idContext": "GUESTID",
+            "idExtension": 1
+          },
+          {
+            "id": "30058402",
+            "idContext": "PMSID",
+            "idExtension": 1
+          },
+          {
+            "id": "77251SG383953",
+            "idContext": "SYNXIS2",
+            "idExtension": 1
+          }
+        ],
+        "hotelId": "AJM",
+        "overrideRoomOwnership": true,
+        "overrideRotationRoom": true,
+        "preRegistered": false,
+        "reservationGuests": [
+          {
+            "profileInfo": {
+              "profileIdList": [
+                {
+                  "id": "{{profile:27628968}}",
+                  "type": "Profile"
+                }
+              ]
+            }
+          }
+        ],
+        "reservationPaymentMethods": [
+          {
+            "folioView": 1,
+            "paymentCard": {
+              "cardHolderName": "Agoda Services",
+              "cardNumber": "{{token:30058402:9577}}",
+              "cardNumberLast4Digits": "9577",
+              "cardOrToken": "Token",
+              "expirationDate": "2026-11-30"
+            },
+            "paymentMethod": "MC"
+          }
+        ],
+        "reservationStatus": "Reserved",
+        "roomStay": {
+          "arrivalDate": "2026-06-25",
+          "bookingMedium": "SM",
+          "departureDate": "2026-06-26",
+          "guarantee": {
+            "guaranteeCode": "DPPD"
+          },
+          "roomRates": [
+            {
+              "commissionable": false,
+              "end": "2026-06-25",
+              "fixedRate": true,
+              "guestCounts": {
+                "adults": 2,
+                "children": 0
+              },
+              "marketCode": "OPRO",
+              "numberOfUnits": 1,
+              "pseudoRoom": false,
+              "ratePlanCode": "OPRO15B",
+              "rates": {
+                "rate": [
+                  {
+                    "base": {
+                      "amountBeforeTax": 344.32,
+                      "currencyCode": "MYR"
+                    },
+                    "discount": {
+                      "amount": 0.0
+                    },
+                    "end": "2026-06-25",
+                    "start": "2026-06-25"
+                  }
+                ]
+              },
+              "roomType": "SUAT",
+              "roomTypeCharged": "SUAT",
+              "sourceCode": "OTA",
+              "start": "2026-06-25",
+              "stayProfiles": [
+                {
+                  "profileIdList": [
+                    {
+                      "id": "{{profile:12963}}",
+                      "type": "Profile"
+                    }
+                  ],
+                  "reservationProfileType": "TravelAgent"
+                }
+              ],
+              "suppressRate": true
+            }
+          ]
+        },
+        "roomStayReservation": false,
+        "sourceOfSale": {
+          "sourceCode": "AJM",
+          "sourceType": "PMS"
+        },
+        "userDefinedFields": {
+          "characterUDFs": [
+            {
+              "name": "UDFC14",
+              "value": "AJM-30058402"
+            },
+            {
+              "name": "UDFC15",
+              "value": "AJM-27628968"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

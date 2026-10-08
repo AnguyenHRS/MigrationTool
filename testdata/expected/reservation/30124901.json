@@ -1,0 +1,164 @@
+{
+  "reservations": {
+    "reservation": [
+      {
+        "comments": [
+          {
+            "comment": {
+              "commentTitle": "Reservation Notes",
+              "createDateTime": "2026-03-29T13:17:17+07:00",
+              "creatorId": "*SYNXIS2*",
+              "notificationLocation": "RESERVATION",
+              "text": {
+                "value": "NonSmoke, HighFloor, LargeBed, AdditionalNotes:Near elevator."
+              },
+              "type": "GEN"
+            }
+          },
+          {
+            "comment": {
+              "commentTitle": "Reservation Notes",
+              "createDateTime": "2026-03-29T13:17:17+07:00",
+              "creatorId": "*SYNXIS2*",
+              "notificationLocation": "RESERVATION",
+              "text": {
+                "value": "~VCC AuthorizationAmount=927.33 CurrencyCode=MYR CardActivation=2026-06-06T08:00:00 VCCExpirationDate=2026-11-06 VCC~"
+              },
+              "type": "GEN"
+            }
+          }
+        ],
+        "computedReservationStatus": "Reserved",
+        "externalReferences": [
+          {
+            "id": "77251SG384670",
+            "idContext": "GUESTID",
+            "idExtension": 1
+          },
+          {
+            "id": "30124901",
+            "idContext": "PMSID",
+            "idExtension": 1
+          },
+          {
+            "id": "77251SG384670",
+            "idContext": "SYNXIS2",
+            "idExtension": 1
+          }
+        ],
+        "hotelId": "AJM",
+        "overrideRoomOwnership": true,
+        "overrideRotationRoom": true,
+        "preRegistered": false,
+        "reservationGuests": [
+          {
+            "profileInfo": {
+              "profileIdList": [
+                {
+                  "id": "{{profile:27686467}}",
+                  "type": "Profile"
+                }
+              ]
+            }
+          }
+        ],
+        "reservationPaymentMethods": [
+          {
+            "folioView": 1,
+            "paymentCard": {
+              "cardHolderName": "Agoda Services",
+              "cardNumber": "{{token:30124901:8250}}",
+              "cardNumberLast4Digits": "8250",
+              "cardOrToken": "Token",
+              "expirationDate": "2026-11-30"
+            },
+            "paymentMethod": "MC"
+          }
+        ],
+        "reservationStatus": "Reserved",
+        "roomStay": {
+          "arrivalDate": "2026-06-07",
+          "bookingMedium": "SM",
+          "departureDate": "2026-06-09",
+          "guarantee": {
+            "guaranteeCode": "DPPD"
+          },
+          "roomRates": [
+            {
+              "commissionable": false,
+              "end": "2026-06-08",
+              "fixedRate": true,
+              "guestCounts": {
+                "adults": 3,
+                "children": 0
+              },
+              "marketCode": "OPRO",
+              "numberOfUnits": 1,
+              "pseudoRoom": false,
+              "ratePlanCode": "OPRO15B",
+              "rates": {
+                "rate": [
+                  {
+                    "base": {
+                      "amountBeforeTax": 400.0,
+                      "currencyCode": "MYR"
+                    },
+                    "discount": {
+                      "amount": 0.0
+                    },
+                    "end": "2026-06-07",
+                    "start": "2026-06-07"
+                  },
+                  {
+                    "base": {
+                      "amountBeforeTax": 401.92,
+                      "currencyCode": "MYR"
+                    },
+                    "discount": {
+                      "amount": 0.0
+                    },
+                    "end": "2026-06-08",
+                    "start": "2026-06-08"
+                  }
+                ]
+              },
+              "roomType": "SUAK",
+              "roomTypeCharged": "SUAK",
+              "sourceCode": "OTA",
+              "start": "2026-06-07",
+              "stayProfiles": [
+                {
+                  "profileIdList": [
+                    {
+                      "id": "{{profile:12963}}",
+                      "type": "Profile"
+                    }
+                  ],
+                  "reservationProfileType": "TravelAgent"
+                }
+              ],
+              "suppressRate": true
+            }
+          ]
+        },
+        "roomStayReservation": false,
+        "sourceOfSale": {
+          "sourceCode": "AJM",
+          "sourceType": "PMS"
+        },
+        "userDefinedFields": {
+          "characterUDFs": [
+            {
+              "name": "UDFC14",
+              "value": "AJM-30124901"
+            },
+            {
+              "name": "UDFC15",
+              "value": "AJM-27686467"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
