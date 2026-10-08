@@ -1,0 +1,54 @@
+{
+  "profileDetails": {
+    "addresses": {
+      "addressInfo": [
+        {
+          "address": {
+            "country": {
+              "code": "ZZ",
+              "value": "ZZ"
+            },
+            "language": "E",
+            "primaryInd": true,
+            "type": "HOME"
+          }
+        }
+      ]
+    },
+    "createDateTime": "2017-04-26T12:22:30+07:00",
+    "creatorId": "SUPERVISOR",
+    "customer": {
+      "gender": "Unknown",
+      "language": "E",
+      "personName": [
+        {
+          "nameType": "Primary",
+          "surname": "ZZ - POS CUP"
+        }
+      ]
+    },
+    "mailingActions": {
+      "active": true
+    },
+    "markAsRecentlyAccessed": true,
+    "markForHistory": true,
+    "privacyInfo": {
+      "allowEmail": false,
+      "allowPhone": false,
+      "allowSMS": false,
+      "autoEnrollLoyaltyProgram": false,
+      "infoFromThirdParty": true
+    },
+    "profileType": "Guest",
+    "requestForHotel": "AJM",
+    "statusCode": "Active",
+    "userDefinedFields": {
+      "characterUDFs": [
+        {
+          "name": "UDFC10",
+          "value": "42475"
+        }
+      ]
+    }
+  }
+}

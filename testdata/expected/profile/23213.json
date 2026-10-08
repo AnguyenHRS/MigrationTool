@@ -1,0 +1,70 @@
+{
+  "companyDetails": {
+    "addresses": {
+      "addressInfo": [
+        {
+          "address": {
+            "addressLine": [
+              "17/fl, One Hysan Avenue, Causeway Bay"
+            ],
+            "cityName": "Hong Kong",
+            "country": {
+              "code": "HK",
+              "value": "HK"
+            },
+            "language": "E",
+            "primaryInd": true,
+            "type": "BUSINESS"
+          }
+        }
+      ]
+    },
+    "company": {
+      "companyName": "ONYX North Asia"
+    },
+    "createDateTime": "2015-06-18T09:43:02+07:00",
+    "creatorId": "SUPAWADEE.NUA",
+    "profileType": "Company",
+    "registeredProperty": "AJM",
+    "statusCode": "Active",
+    "telephones": {
+      "telephoneInfo": [
+        {
+          "telephone": {
+            "phoneNumber": "852 3100 8522",
+            "phoneTechType": "PHONE",
+            "phoneUseType": "BUSINESS",
+            "primaryInd": true
+          }
+        },
+        {
+          "telephone": {
+            "phoneNumber": "852 2522 2762",
+            "phoneTechType": "FAX",
+            "phoneUseType": "FAX",
+            "primaryInd": true
+          }
+        }
+      ]
+    },
+    "uRLs": {
+      "uRLInfo": [
+        {
+          "url": {
+            "type": "WEB",
+            "typeDescription": "Web Page",
+            "value": "www.onyx-hospitality.com"
+          }
+        }
+      ]
+    },
+    "userDefinedFields": {
+      "characterUDFs": [
+        {
+          "name": "UDFC10",
+          "value": "23213"
+        }
+      ]
+    }
+  }
+}

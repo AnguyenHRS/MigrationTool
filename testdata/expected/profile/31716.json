@@ -1,0 +1,73 @@
+{
+  "companyDetails": {
+    "addresses": {
+      "addressInfo": [
+        {
+          "address": {
+            "addressLine": [
+              "No. 110, 112 & 114, Jalan Bakawal 52,",
+              "Taman Johor Jaya ,",
+              "81100 Johor Bahru."
+            ],
+            "cityName": "Johor Bahru",
+            "country": {
+              "code": "MY",
+              "value": "MY"
+            },
+            "language": "E",
+            "postalCode": "81100",
+            "primaryInd": true,
+            "type": "BUSINESS"
+          }
+        }
+      ]
+    },
+    "company": {
+      "companyName": "Lions Club Convention"
+    },
+    "createDateTime": "2017-03-24T10:23:12+07:00",
+    "creatorId": "NURLYDIA.SHU",
+    "emails": {
+      "emailInfo": [
+        {
+          "email": {
+            "emailAddress": "lionongkahyeow@gmail.com",
+            "primaryInd": true,
+            "type": "EMAIL"
+          }
+        }
+      ]
+    },
+    "profileType": "Agent",
+    "registeredProperty": "AJM",
+    "statusCode": "Active",
+    "telephones": {
+      "telephoneInfo": [
+        {
+          "telephone": {
+            "phoneNumber": "60 73576233",
+            "phoneTechType": "PHONE",
+            "phoneUseType": "BUSINESS",
+            "primaryInd": true
+          }
+        },
+        {
+          "telephone": {
+            "phoneNumber": "07 3575233",
+            "phoneTechType": "FAX",
+            "phoneUseType": "FAX",
+            "primaryInd": true
+          }
+        }
+      ]
+    },
+    "userDefinedFields": {
+      "characterUDFs": [
+        {
+          "name": "UDFC10",
+          "value": "31716"
+        }
+      ]
+    }
+  }
+}

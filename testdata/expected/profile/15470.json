@@ -1,0 +1,69 @@
+{
+  "companyDetails": {
+    "addresses": {
+      "addressInfo": [
+        {
+          "address": {
+            "addressLine": [
+              "2 Soi Sukhumvit 5  (Lertsin 1) Sukhumvit Road",
+              "Kwang Klongtoey Nua, Khet Wattana"
+            ],
+            "cityName": "Bangkok",
+            "country": {
+              "code": "TH",
+              "value": "TH"
+            },
+            "language": "E",
+            "postalCode": "10110",
+            "primaryInd": true,
+            "type": "BILLING"
+          }
+        }
+      ]
+    },
+    "company": {
+      "companyName": "onyx corporat"
+    },
+    "createDateTime": "2013-03-18T10:47:54+07:00",
+    "creatorId": "ELLENI.CHA",
+    "profileType": "Company",
+    "registeredProperty": "AJM",
+    "statusCode": "Active",
+    "telephones": {
+      "telephoneInfo": [
+        {
+          "telephone": {
+            "phoneNumber": "66 2 255 2930",
+            "phoneTechType": "PHONE",
+            "phoneUseType": "BUSINESS",
+            "primaryInd": true
+          }
+        },
+        {
+          "telephone": {
+            "phoneNumber": "66 2 255 2950",
+            "phoneTechType": "FAX",
+            "phoneUseType": "FAX",
+            "primaryInd": true
+          }
+        },
+        {
+          "telephone": {
+            "phoneNumber": "66 2 55 2940",
+            "phoneTechType": "PHONE",
+            "phoneUseType": "BUSINESS",
+            "primaryInd": false
+          }
+        }
+      ]
+    },
+    "userDefinedFields": {
+      "characterUDFs": [
+        {
+          "name": "UDFC10",
+          "value": "15470"
+        }
+      ]
+    }
+  }
+}

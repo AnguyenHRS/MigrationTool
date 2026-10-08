@@ -1,0 +1,40 @@
+{
+  "companyDetails": {
+    "addresses": {
+      "addressInfo": [
+        {
+          "address": {
+            "addressLine": [
+              "*Do Not Delete*",
+              "*Do Not Delete*"
+            ],
+            "country": {
+              "code": "MY",
+              "value": "MY"
+            },
+            "language": "E",
+            "primaryInd": true,
+            "type": "BUSINESS"
+          }
+        }
+      ]
+    },
+    "company": {
+      "alternateName": "*Do Not Delete*",
+      "companyName": "POS CUP (China Union Pay )"
+    },
+    "createDateTime": "2013-04-02T17:09:16+07:00",
+    "creatorId": "ELLENI.CHA",
+    "profileType": "Company",
+    "registeredProperty": "AJM",
+    "statusCode": "Active",
+    "userDefinedFields": {
+      "characterUDFs": [
+        {
+          "name": "UDFC10",
+          "value": "15718"
+        }
+      ]
+    }
+  }
+}

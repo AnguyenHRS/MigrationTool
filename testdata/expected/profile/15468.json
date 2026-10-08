@@ -1,0 +1,60 @@
+{
+  "companyDetails": {
+    "addresses": {
+      "addressInfo": [
+        {
+          "address": {
+            "addressLine": [
+              "2601-2603, Liulin Tower",
+              "No 1 Middle Huaihai Road"
+            ],
+            "cityName": "Shanghai",
+            "country": {
+              "code": "CN",
+              "value": "CN"
+            },
+            "language": "E",
+            "postalCode": "200021",
+            "primaryInd": true,
+            "type": "BUSINESS"
+          }
+        }
+      ]
+    },
+    "company": {
+      "alternateName": "Company Limited",
+      "companyName": "Shama Property Management Shan"
+    },
+    "createDateTime": "2013-03-18T10:44:26+07:00",
+    "creatorId": "ELLENI.CHA",
+    "emails": {
+      "emailInfo": [
+        {
+          "email": {
+            "emailAddress": "tracyxi@shama.com",
+            "primaryInd": true,
+            "type": "EMAIL"
+          }
+        },
+        {
+          "email": {
+            "emailAddress": "carolwang@shama.com",
+            "primaryInd": false,
+            "type": "EMAIL"
+          }
+        }
+      ]
+    },
+    "profileType": "Company",
+    "registeredProperty": "AJM",
+    "statusCode": "Active",
+    "userDefinedFields": {
+      "characterUDFs": [
+        {
+          "name": "UDFC10",
+          "value": "15468"
+        }
+      ]
+    }
+  }
+}

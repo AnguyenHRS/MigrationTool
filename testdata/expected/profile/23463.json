@@ -1,0 +1,38 @@
+{
+  "companyDetails": {
+    "addresses": {
+      "addressInfo": [
+        {
+          "address": {
+            "addressLine": [
+              "Update address info"
+            ],
+            "country": {
+              "code": "TH",
+              "value": "TH"
+            },
+            "language": "E",
+            "primaryInd": true,
+            "type": "BUSINESS"
+          }
+        }
+      ]
+    },
+    "company": {
+      "companyName": "Alipay"
+    },
+    "createDateTime": "2015-06-29T16:25:29+07:00",
+    "creatorId": "ELLENI.CHA",
+    "profileType": "Company",
+    "registeredProperty": "AJM",
+    "statusCode": "Active",
+    "userDefinedFields": {
+      "characterUDFs": [
+        {
+          "name": "UDFC10",
+          "value": "23463"
+        }
+      ]
+    }
+  }
+}

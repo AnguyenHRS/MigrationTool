@@ -1,0 +1,73 @@
+{
+  "companyDetails": {
+    "addresses": {
+      "addressInfo": [
+        {
+          "address": {
+            "addressLine": [
+              "N0.66, Jalan Metro Pudu 2,",
+              "Fraser Business Park,",
+              "Off Jalan Yew"
+            ],
+            "cityName": "Kuala Lumpur",
+            "country": {
+              "code": "MY",
+              "value": "MY"
+            },
+            "language": "E",
+            "postalCode": "55100",
+            "primaryInd": true,
+            "type": "BUSINESS"
+          }
+        }
+      ]
+    },
+    "company": {
+      "companyName": "Discovery Overland Holidays Sdn Bhd"
+    },
+    "createDateTime": "2017-03-24T10:37:42+07:00",
+    "creatorId": "SUHAINI.SAR",
+    "emails": {
+      "emailInfo": [
+        {
+          "email": {
+            "emailAddress": "doh_ap@discoveryoverland.com",
+            "primaryInd": true,
+            "type": "EMAIL"
+          }
+        }
+      ]
+    },
+    "profileType": "Agent",
+    "registeredProperty": "AJM",
+    "statusCode": "Active",
+    "telephones": {
+      "telephoneInfo": [
+        {
+          "telephone": {
+            "phoneNumber": "+603 9222 8113  Ext: 112",
+            "phoneTechType": "PHONE",
+            "phoneUseType": "BUSINESS",
+            "primaryInd": true
+          }
+        },
+        {
+          "telephone": {
+            "phoneNumber": "+ (6) 03 9222 8248",
+            "phoneTechType": "FAX",
+            "phoneUseType": "FAX",
+            "primaryInd": true
+          }
+        }
+      ]
+    },
+    "userDefinedFields": {
+      "characterUDFs": [
+        {
+          "name": "UDFC10",
+          "value": "31717"
+        }
+      ]
+    }
+  }
+}

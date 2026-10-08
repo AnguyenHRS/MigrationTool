@@ -1,0 +1,62 @@
+{
+  "companyDetails": {
+    "addresses": {
+      "addressInfo": [
+        {
+          "address": {
+            "addressLine": [
+              "333 Chert Wudthakas Road, Moo 10",
+              "Kwang Srikan, Khet Don Muang,"
+            ],
+            "cityName": "Bangkok",
+            "country": {
+              "code": "TH",
+              "value": "TH"
+            },
+            "language": "E",
+            "postalCode": "10210",
+            "primaryInd": true,
+            "type": "BILLING"
+          }
+        }
+      ]
+    },
+    "company": {
+      "alternateName": "ADB  Don Muang International A",
+      "companyName": "Amari Don Muang Bangkok"
+    },
+    "createDateTime": "2013-03-18T11:16:32+07:00",
+    "creatorId": "ELLENI.CHA",
+    "profileType": "Company",
+    "registeredProperty": "AJM",
+    "statusCode": "Active",
+    "telephones": {
+      "telephoneInfo": [
+        {
+          "telephone": {
+            "phoneNumber": "66 2 566 1941",
+            "phoneTechType": "FAX",
+            "phoneUseType": "FAX",
+            "primaryInd": true
+          }
+        },
+        {
+          "telephone": {
+            "phoneNumber": "66 2 566 1020",
+            "phoneTechType": "PHONE",
+            "phoneUseType": "BUSINESS",
+            "primaryInd": true
+          }
+        }
+      ]
+    },
+    "userDefinedFields": {
+      "characterUDFs": [
+        {
+          "name": "UDFC10",
+          "value": "15472"
+        }
+      ]
+    }
+  }
+}

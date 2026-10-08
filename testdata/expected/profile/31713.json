@@ -1,0 +1,54 @@
+{
+  "companyDetails": {
+    "addresses": {
+      "addressInfo": [
+        {
+          "address": {
+            "addressLine": [
+              "No.89 Mazzanice Floor,",
+              " Jalan Pudu Lama,",
+              "50200 Kuala Lumpur"
+            ],
+            "cityName": "Kuala Lumpur",
+            "country": {
+              "code": "MY",
+              "value": "MY"
+            },
+            "language": "E",
+            "postalCode": "50200",
+            "primaryInd": true,
+            "type": "BUSINESS"
+          }
+        }
+      ]
+    },
+    "company": {
+      "companyName": "Eramaz Travel Services Sdn Bhd"
+    },
+    "createDateTime": "2017-03-24T10:05:34+07:00",
+    "creatorId": "NURLYDIA.SHU",
+    "profileType": "Agent",
+    "registeredProperty": "AJM",
+    "statusCode": "Active",
+    "telephones": {
+      "telephoneInfo": [
+        {
+          "telephone": {
+            "phoneNumber": "03 2020 2226",
+            "phoneTechType": "PHONE",
+            "phoneUseType": "BUSINESS",
+            "primaryInd": true
+          }
+        }
+      ]
+    },
+    "userDefinedFields": {
+      "characterUDFs": [
+        {
+          "name": "UDFC10",
+          "value": "31713"
+        }
+      ]
+    }
+  }
+}

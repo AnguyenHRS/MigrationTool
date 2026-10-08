@@ -1,0 +1,52 @@
+{
+  "companyDetails": {
+    "addresses": {
+      "addressInfo": [
+        {
+          "address": {
+            "addressLine": [
+              "80 Robinson Road, #02-00"
+            ],
+            "cityName": "Singapore",
+            "country": {
+              "code": "SG",
+              "value": "SG"
+            },
+            "language": "E",
+            "postalCode": "068898",
+            "primaryInd": true,
+            "type": "BILLING"
+          }
+        }
+      ]
+    },
+    "company": {
+      "alternateName": "Billing",
+      "companyName": "ONYX Hospitality Singapore Limited"
+    },
+    "createDateTime": "2013-03-18T10:36:02+07:00",
+    "creatorId": "ELLENI.CHA",
+    "emails": {
+      "emailInfo": [
+        {
+          "email": {
+            "emailAddress": "narut.t@onyx-hospitality.com",
+            "primaryInd": true,
+            "type": "EMAIL"
+          }
+        }
+      ]
+    },
+    "profileType": "Company",
+    "registeredProperty": "AJM",
+    "statusCode": "Active",
+    "userDefinedFields": {
+      "characterUDFs": [
+        {
+          "name": "UDFC10",
+          "value": "15464"
+        }
+      ]
+    }
+  }
+}

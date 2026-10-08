@@ -1,0 +1,35 @@
+{
+  "companyDetails": {
+    "addresses": {
+      "addressInfo": [
+        {
+          "address": {
+            "country": {
+              "code": "MY",
+              "value": "MY"
+            },
+            "language": "E",
+            "primaryInd": true,
+            "type": "BUSINESS"
+          }
+        }
+      ]
+    },
+    "company": {
+      "companyName": "Asia Adventure & Holiday Sdb Bhd"
+    },
+    "createDateTime": "2017-04-21T15:56:06+07:00",
+    "creatorId": "SUHAINI.SAR",
+    "profileType": "Agent",
+    "registeredProperty": "AJM",
+    "statusCode": "Active",
+    "userDefinedFields": {
+      "characterUDFs": [
+        {
+          "name": "UDFC10",
+          "value": "37963"
+        }
+      ]
+    }
+  }
+}

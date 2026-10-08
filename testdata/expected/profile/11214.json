@@ -1,0 +1,40 @@
+{
+  "companyDetails": {
+    "addresses": {
+      "addressInfo": [
+        {
+          "address": {
+            "addressLine": [
+              "*Do Not Delete*",
+              "Update City & Country of Hotel Location"
+            ],
+            "country": {
+              "code": "TH",
+              "value": "TH"
+            },
+            "language": "E",
+            "primaryInd": true,
+            "type": "BUSINESS"
+          }
+        }
+      ]
+    },
+    "company": {
+      "alternateName": "*Do Not Delete*",
+      "companyName": "AMEX"
+    },
+    "createDateTime": "2012-03-23T13:43:10+07:00",
+    "creatorId": "ELLENI.CHA",
+    "profileType": "Company",
+    "registeredProperty": "AJM",
+    "statusCode": "Active",
+    "userDefinedFields": {
+      "characterUDFs": [
+        {
+          "name": "UDFC10",
+          "value": "11214"
+        }
+      ]
+    }
+  }
+}

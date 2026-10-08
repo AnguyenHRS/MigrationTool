@@ -1,0 +1,71 @@
+{
+  "companyDetails": {
+    "addresses": {
+      "addressInfo": [
+        {
+          "address": {
+            "addressLine": [
+              "133 New Bridge Road #19-03/04/05",
+              "Chinatown Point"
+            ],
+            "cityName": "Singapore",
+            "country": {
+              "code": "SG",
+              "value": "SG"
+            },
+            "language": "E",
+            "postalCode": "059413",
+            "primaryInd": true,
+            "type": "BUSINESS"
+          }
+        }
+      ]
+    },
+    "company": {
+      "companyName": "Ace Tours & Travel Pte Ltd"
+    },
+    "createDateTime": "2017-05-02T16:55:56+07:00",
+    "creatorId": "SUHAINI.SAR",
+    "emails": {
+      "emailInfo": [
+        {
+          "email": {
+            "emailAddress": "ib@acetours.com.sg",
+            "primaryInd": true,
+            "type": "EMAIL"
+          }
+        },
+        {
+          "email": {
+            "emailAddress": "summer@acetours.sg",
+            "primaryInd": false,
+            "type": "EMAIL"
+          }
+        }
+      ]
+    },
+    "profileType": "Agent",
+    "registeredProperty": "AJM",
+    "statusCode": "Active",
+    "telephones": {
+      "telephoneInfo": [
+        {
+          "telephone": {
+            "phoneNumber": "65 6438 2811",
+            "phoneTechType": "PHONE",
+            "phoneUseType": "BUSINESS",
+            "primaryInd": true
+          }
+        }
+      ]
+    },
+    "userDefinedFields": {
+      "characterUDFs": [
+        {
+          "name": "UDFC10",
+          "value": "46213"
+        }
+      ]
+    }
+  }
+}

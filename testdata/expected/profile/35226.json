@@ -1,0 +1,53 @@
+{
+  "companyDetails": {
+    "addresses": {
+      "addressInfo": [
+        {
+          "address": {
+            "addressLine": [
+              "28, Jalan Permas 10,",
+              "Bandar Baru Permas Jaya"
+            ],
+            "cityName": "Masai",
+            "country": {
+              "code": "MY",
+              "value": "MY"
+            },
+            "language": "E",
+            "postalCode": "81750",
+            "primaryInd": true,
+            "type": "BUSINESS"
+          }
+        }
+      ]
+    },
+    "company": {
+      "companyName": "KH Travel (M) Sdn Bhd"
+    },
+    "createDateTime": "2017-04-14T17:04:38+07:00",
+    "creatorId": "SUHAINI.SAR",
+    "profileType": "Agent",
+    "registeredProperty": "AJM",
+    "statusCode": "Active",
+    "telephones": {
+      "telephoneInfo": [
+        {
+          "telephone": {
+            "phoneNumber": "07 3883333",
+            "phoneTechType": "PHONE",
+            "phoneUseType": "BUSINESS",
+            "primaryInd": true
+          }
+        }
+      ]
+    },
+    "userDefinedFields": {
+      "characterUDFs": [
+        {
+          "name": "UDFC10",
+          "value": "35226"
+        }
+      ]
+    }
+  }
+}

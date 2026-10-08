@@ -1,0 +1,35 @@
+{
+  "companyDetails": {
+    "addresses": {
+      "addressInfo": [
+        {
+          "address": {
+            "country": {
+              "code": "ZZ",
+              "value": "ZZ"
+            },
+            "language": "E",
+            "primaryInd": true,
+            "type": "BUSINESS"
+          }
+        }
+      ]
+    },
+    "company": {
+      "companyName": "SMIP05EX-0527X"
+    },
+    "createDateTime": "2017-04-14T17:23:49+07:00",
+    "creatorId": "SUHAINI.SAR",
+    "profileType": "Group",
+    "registeredProperty": "AJM",
+    "statusCode": "Active",
+    "userDefinedFields": {
+      "characterUDFs": [
+        {
+          "name": "UDFC10",
+          "value": "35227"
+        }
+      ]
+    }
+  }
+}
