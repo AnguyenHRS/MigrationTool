@@ -28,7 +28,7 @@
       ]
     },
     "mailingActions": {
-      "active": true
+      "active": false
     },
     "markAsRecentlyAccessed": true,
     "markForHistory": true,

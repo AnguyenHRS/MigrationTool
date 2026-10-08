@@ -63,6 +63,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return runMapping(ctx, cmdArgs, &g, stdout, stderr)
 	case "catalogue":
 		return runCatalogue(ctx, cmdArgs, &g, stdout, stderr)
+	case "transform":
+		return runTransform(cmdArgs, &g, stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "unknown command %q\n", cmd)
 		usage(stderr)
@@ -90,4 +92,5 @@ func usage(w io.Writer) {
 	fmt.Fprintln(w, "  ping      get a token and print the hotel's business date")
 	fmt.Fprintln(w, "  mapping check [--offline]          list problems in the mapping files")
 	fmt.Fprintln(w, "  catalogue snapshot --out <dir>     save the cloud reference lists (read-only)")
+	fmt.Fprintln(w, "  transform profile <file.xml>       print the OHIP create body (offline)")
 }

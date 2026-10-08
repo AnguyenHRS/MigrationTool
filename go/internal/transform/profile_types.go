@@ -1,0 +1,216 @@
+package transform
+
+// OHIP CRM profile bodies. Only the fields we send are declared; their names were checked
+// against docs/ohip-specs/property/v1/crm.json (profileType, companyProfileType) and
+// TestProfileKeysInSpec keeps them honest.
+//
+// Fields are declared in sorted JSON-key order so encoding/json prints sorted keys
+// (docs/cli-contract.md). Code and text fields use omitempty, so an unresolved code is left
+// out rather than sent as "" (hard rule 1). Booleans that may legitimately be false have no
+// omitempty.
+
+// ProfileBody is the create body. Exactly one field is set: CompanyDetails for
+// postCompanyProfile (company, agent, group), ProfileDetails for postProfile (guest).
+type ProfileBody struct {
+	CompanyDetails *ProfileDetails `json:"companyDetails,omitempty"`
+	ProfileDetails *ProfileDetails `json:"profileDetails,omitempty"`
+}
+
+// Operation names the OHIP operation that takes this body.
+func (b ProfileBody) Operation() string {
+	if b.CompanyDetails != nil {
+		return "postCompanyProfile"
+	}
+	return "postProfile"
+}
+
+// ProfileDetails serves both profileType (guest) and companyProfileType (company); the
+// transformer fills only the fields the type allows.
+type ProfileDetails struct {
+	Addresses              *Addresses            `json:"addresses,omitempty"`
+	CommissionInfoList     []CommissionInfo      `json:"commissionInfoList,omitempty"`
+	Company                *Company              `json:"company,omitempty"`
+	CreateDateTime         string                `json:"createDateTime,omitempty"`
+	CreatorID              string                `json:"creatorId,omitempty"`
+	Customer               *Customer             `json:"customer,omitempty"`
+	Emails                 *Emails               `json:"emails,omitempty"`
+	MailingActions         *MailingActions       `json:"mailingActions,omitempty"`
+	MarkAsRecentlyAccessed *bool                 `json:"markAsRecentlyAccessed,omitempty"`
+	MarkForHistory         *bool                 `json:"markForHistory,omitempty"`
+	PreferenceCollection   *PreferenceCollection `json:"preferenceCollection,omitempty"`
+	PrivacyInfo            *PrivacyInfo          `json:"privacyInfo,omitempty"`
+	ProfileMemberships     *ProfileMemberships   `json:"profileMemberships,omitempty"`
+	ProfileRestrictions    *ProfileRestrictions  `json:"profileRestrictions,omitempty"`
+	ProfileType            string                `json:"profileType"`
+	RegisteredProperty     string                `json:"registeredProperty,omitempty"`
+	RequestForHotel        string                `json:"requestForHotel,omitempty"`
+	StatusCode             string                `json:"statusCode"`
+	Telephones             *Telephones           `json:"telephones,omitempty"`
+	URLs                   *URLs                 `json:"uRLs,omitempty"`
+	UserDefinedFields      *UserDefinedFields    `json:"userDefinedFields,omitempty"`
+}
+
+type Addresses struct {
+	AddressInfo []AddressInfo `json:"addressInfo"`
+}
+
+type AddressInfo struct {
+	Address Address `json:"address"`
+}
+
+type Address struct {
+	AddressLine []string `json:"addressLine,omitempty"`
+	CityName    string   `json:"cityName,omitempty"`
+	Country     *Country `json:"country,omitempty"`
+	Language    string   `json:"language,omitempty"`
+	PostalCode  string   `json:"postalCode,omitempty"`
+	PrimaryInd  bool     `json:"primaryInd"`
+	State       string   `json:"state,omitempty"`
+	Type        string   `json:"type,omitempty"`
+}
+
+type Country struct {
+	Code  string `json:"code"`
+	Value string `json:"value"`
+}
+
+type CommissionInfo struct {
+	CommissionCode string `json:"commissionCode"`
+	CurrencyCode   string `json:"currencyCode,omitempty"`
+}
+
+type Company struct {
+	CompanyName  string `json:"companyName,omitempty"`
+	CompanyName2 string `json:"companyName2,omitempty"`
+	CompanyName3 string `json:"companyName3,omitempty"`
+}
+
+type Customer struct {
+	BirthDate       string           `json:"birthDate,omitempty"`
+	Gender          string           `json:"gender,omitempty"`
+	Identifications *Identifications `json:"identifications,omitempty"`
+	Language        string           `json:"language,omitempty"`
+	Nationality     string           `json:"nationality,omitempty"`
+	PersonName      []PersonName     `json:"personName"`
+	VipStatus       string           `json:"vipStatus,omitempty"`
+}
+
+type Identifications struct {
+	IdentificationInfo []IdentificationInfo `json:"identificationInfo"`
+}
+
+type IdentificationInfo struct {
+	Identification Identification `json:"identification"`
+}
+
+type Identification struct {
+	IDNumber string `json:"idNumber"`
+	IDType   string `json:"idType,omitempty"`
+}
+
+type PersonName struct {
+	GivenName  string `json:"givenName,omitempty"`
+	MiddleName string `json:"middleName,omitempty"`
+	NamePrefix string `json:"namePrefix,omitempty"`
+	NameTitle  string `json:"nameTitle,omitempty"`
+	NameType   string `json:"nameType"`
+	Surname    string `json:"surname,omitempty"`
+}
+
+type Emails struct {
+	EmailInfo []EmailInfo `json:"emailInfo"`
+}
+
+type EmailInfo struct {
+	Email Email `json:"email"`
+}
+
+type Email struct {
+	EmailAddress string `json:"emailAddress"`
+	PrimaryInd   bool   `json:"primaryInd"`
+	Type         string `json:"type,omitempty"`
+}
+
+type MailingActions struct {
+	Active bool `json:"active"`
+}
+
+type PreferenceCollection struct {
+	PreferenceType []PreferenceGroup `json:"preferenceType"`
+}
+
+// PreferenceGroup is one preferenceType entry: a cloud group and its preferences.
+type PreferenceGroup struct {
+	Preference     []Preference `json:"preference"`
+	PreferenceType string       `json:"preferenceType"`
+}
+
+type Preference struct {
+	PreferenceValue string `json:"preferenceValue"`
+}
+
+type PrivacyInfo struct {
+	AllowEmail               bool `json:"allowEmail"`
+	AllowPhone               bool `json:"allowPhone"`
+	AllowSMS                 bool `json:"allowSMS"`
+	AutoEnrollLoyaltyProgram bool `json:"autoEnrollLoyaltyProgram"`
+	InfoFromThirdParty       bool `json:"infoFromThirdParty"`
+}
+
+type ProfileMemberships struct {
+	ProfileMembership []Membership `json:"profileMembership"`
+}
+
+type Membership struct {
+	CentralSetup    bool   `json:"centralSetup"`
+	ExpireDate      string `json:"expireDate,omitempty"`
+	Inactive        bool   `json:"inactive"`
+	MembershipID    string `json:"membershipId,omitempty"`
+	MembershipLevel string `json:"membershipLevel,omitempty"`
+	MembershipType  string `json:"membershipType"`
+	NameOnCard      string `json:"nameOnCard,omitempty"`
+	SignupDate      string `json:"signupDate,omitempty"`
+}
+
+type ProfileRestrictions struct {
+	Reason     string `json:"reason,omitempty"`
+	Restricted bool   `json:"restricted"`
+}
+
+type Telephones struct {
+	TelephoneInfo []TelephoneInfo `json:"telephoneInfo"`
+}
+
+type TelephoneInfo struct {
+	Telephone Telephone `json:"telephone"`
+}
+
+type Telephone struct {
+	PhoneNumber   string `json:"phoneNumber"`
+	PhoneTechType string `json:"phoneTechType"`
+	PhoneUseType  string `json:"phoneUseType,omitempty"`
+	PrimaryInd    bool   `json:"primaryInd"`
+}
+
+type URLs struct {
+	URLInfo []URLInfo `json:"uRLInfo"`
+}
+
+type URLInfo struct {
+	URL URL `json:"url"`
+}
+
+type URL struct {
+	Type            string `json:"type"`
+	TypeDescription string `json:"typeDescription,omitempty"`
+	Value           string `json:"value"`
+}
+
+type UserDefinedFields struct {
+	CharacterUDFs []UDF `json:"characterUDFs"`
+}
+
+type UDF struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}

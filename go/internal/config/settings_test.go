@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 func writeSettings(t *testing.T, content string) string {
@@ -54,6 +55,8 @@ func TestLoadSettingsErrors(t *testing.T) {
 		{"bucket overlap", `{"childBuckets": [[0,9],[9,12]]}`, "overlaps"},
 		{"empty rate code", `{"defaultRatePlanCode": ""}`, "must not be empty"},
 		{"empty pseudo room", `{"pseudoRoomTypes": ["PF",""]}`, "pseudoRoomTypes[1] is empty"},
+		{"empty time zone", `{"hotelTimeZone": ""}`, "hotelTimeZone must not be empty"},
+		{"bad time zone", `{"hotelTimeZone": "Mars/Base"}`, "not a time zone name"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -62,5 +65,19 @@ func TestLoadSettingsErrors(t *testing.T) {
 				t.Errorf("err = %v, want %q", err, tt.wantErr)
 			}
 		})
+	}
+}
+
+func TestHotelTimeZone(t *testing.T) {
+	s, err := LoadSettings(writeSettings(t, `{"hotelTimeZone": "Asia/Bangkok"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	loc, err := s.Location()
+	if err != nil || loc.String() != "Asia/Bangkok" {
+		t.Errorf("location = %v, %v", loc, err)
+	}
+	if loc, _ := DefaultSettings().Location(); loc != time.Local {
+		t.Errorf("default location = %v, want the machine's zone", loc)
 	}
 }

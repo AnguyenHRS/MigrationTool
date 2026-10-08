@@ -1,0 +1,517 @@
+package transform
+
+import (
+	"fmt"
+	"net/mail"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"oxi2ohip/internal/oxi"
+)
+
+// ProfileOptions are the inputs of Profile besides the XML.
+type ProfileOptions struct {
+	Resolver            Resolver
+	HotelID             string         // target hotel: requestForHotel / registeredProperty
+	Location            *time.Location // hotel time zone for createDateTime; nil = UTC
+	LastNameAllCapitals bool
+}
+
+// Mapping file names (without .json) used by the profile transformer.
+const (
+	mapLanguage      = "LanguageMappings"
+	mapVIP           = "VipStatusesMapping"
+	mapAddressType   = "AddressTypesMapping"
+	mapPhone         = "PhoneMappings"
+	mapEmail         = "EmailTypesMapping"
+	mapIDType        = "IdentificationTypesMapping"
+	mapMemberType    = "MembershipTypesMapping"
+	mapMemberLevel   = "MembershipLevelsMapping"
+	mapPreference    = "HotelPreferencesMapping"
+	mapPrefGroup     = "HotelPreferencesToGroupMapping"
+	mapCommission    = "ComissionCodesMapping" // sic: the original file name
+	mapRestrictionRs = "ProfileRestrictionReasonsMapping"
+)
+
+// companyNameMax is the maxLength of companyName, companyName2 and companyName3 in crm.json.
+const companyNameMax = 40
+
+var profileTypes = map[string]string{
+	"GUEST": "Guest", "CORPORATE": "Company", "TRAVEL": "Agent", "GROUP": "Group",
+}
+
+// Profile builds the create body for one V5 profile. Guests become a postProfile body,
+// companies, agents and groups a postCompanyProfile body (companyDetails), as the original
+// tool posted them. Problems list every value that could not be converted; such values are
+// left out of the body, never sent empty. The body is nil only when the profile type is
+// unknown.
+func Profile(p *oxi.Profile, opt ProfileOptions) (*ProfileBody, []Problem) {
+	b := &builder{opt: opt}
+	pt, ok := profileTypes[strings.ToUpper(trim(p.ProfileType))]
+	if !ok {
+		b.ps.add(SeverityError, "Profile/@profileType", trim(p.ProfileType), "unknown profile type")
+		return nil, b.ps
+	}
+	d := &ProfileDetails{ProfileType: pt, StatusCode: "Active"}
+	guest := pt == "Guest"
+
+	name := p.IndividualName
+	if name == nil {
+		name = &oxi.IndividualName{} // known bug 3: a missing section is reported, not a crash
+	}
+	if guest {
+		d.Customer = b.customer(p, name)
+		d.RequestForHotel = opt.HotelID
+		d.MarkAsRecentlyAccessed = ptr(true)
+		b.privacy(p, d)
+	} else {
+		d.Company = b.company(name)
+		d.RegisteredProperty = opt.HotelID
+		d.CommissionInfoList = b.commissions(p)
+	}
+
+	d.CreatorID = trim(p.CreatorCode)
+	d.CreateDateTime = b.dateTime("createdDate", p.CreatedDate)
+	d.Addresses = b.addresses(p.PostalAddresses)
+	d.Telephones, d.URLs = b.phones(p.PhoneNumbers)
+	d.Emails = b.emails(p.ElectronicAddresses)
+	d.ProfileMemberships = b.memberships(p.Memberships)
+	d.PreferenceCollection = b.preferences(p)
+	d.ProfileRestrictions = b.restriction(p.Blacklist)
+	d.UserDefinedFields = b.udfs(p.Udfs)
+
+	if guest {
+		return &ProfileBody{ProfileDetails: d}, b.ps
+	}
+	return &ProfileBody{CompanyDetails: d}, b.ps
+}
+
+// builder carries the options and collects problems while one body is built.
+type builder struct {
+	opt ProfileOptions
+	ps  problems
+}
+
+// code resolves a V5 code; an empty V5 value gives "" without a problem (nothing to send),
+// any other failure gives "" and a problem of the given severity.
+func (b *builder) code(file, field, v5, severity string) string {
+	v5 = trim(v5)
+	if v5 == "" {
+		return ""
+	}
+	c, err := b.opt.Resolver.Code(file, v5)
+	if err != nil {
+		b.ps.add(severity, field, v5, err.Error())
+		return ""
+	}
+	return c
+}
+
+func (b *builder) customer(p *oxi.Profile, n *oxi.IndividualName) *Customer {
+	surname := trim(n.NameSur)
+	if surname == "" {
+		b.ps.add(SeverityError, "IndividualName/nameSur", "", "guest has no surname")
+	}
+	if b.opt.LastNameAllCapitals {
+		surname = strings.ToUpper(surname)
+	}
+	prefix := trim(n.NamePrefix)
+	title := trim(n.NameTitle)
+	if title == "" {
+		title = prefix // the original tool sent the prefix as title too
+	}
+	if trim(n.Name2) != "" || trim(n.Name3) != "" {
+		// NAME2/NAME3 belong to sales accounts; a guest profile has no such field.
+		b.ps.add(SeverityWarning, "IndividualName/name2", "", "name2/name3 on a guest profile are not migrated")
+	}
+	c := &Customer{
+		BirthDate: b.date("dateOfBirth", p.DateOfBirth),
+		Gender:    b.gender(p.Gender),
+		Language:  b.code(mapLanguage, "primaryLanguageID", p.PrimaryLanguageID, SeverityError),
+		// Nationality is an ISO country code in both systems; no mapping file exists for it.
+		Nationality: trim(p.Nationality),
+		PersonName: []PersonName{{
+			GivenName:  trim(n.NameFirst),
+			MiddleName: trim(n.NameMiddle),
+			NamePrefix: prefix,
+			NameTitle:  title,
+			NameType:   "Primary",
+			Surname:    surname,
+		}},
+		VipStatus: b.code(mapVIP, "mfVipStatus", p.VipStatus, SeverityError),
+	}
+	c.Identifications = b.identifications(p)
+	return c
+}
+
+func (b *builder) gender(v string) string {
+	switch strings.ToUpper(trim(v)) {
+	case "":
+		return ""
+	case "M":
+		return "Male"
+	case "F":
+		return "Female"
+	case "U", "UNKNOWN":
+		return "Unknown"
+	}
+	b.ps.add(SeverityWarning, "Profile/@gender", trim(v), "unknown gender, left out")
+	return ""
+}
+
+// company maps the V5 account name lines NAME, NAME2, NAME3 straight to companyName,
+// companyName2, companyName3 (Name1-3 of a sales account in OPERA Cloud). They are overflow
+// lines in the same character set, not alternateName, which is for non-western scripts.
+func (b *builder) company(n *oxi.IndividualName) *Company {
+	c := &Company{
+		CompanyName:  b.nameLine("IndividualName/nameSur", n.NameSur, SeverityError),
+		CompanyName2: b.nameLine("IndividualName/name2", n.Name2, SeverityWarning),
+		CompanyName3: b.nameLine("IndividualName/name3", n.Name3, SeverityWarning),
+	}
+	if trim(n.NameSur) == "" {
+		b.ps.add(SeverityError, "IndividualName/nameSur", "", "company has no name")
+	}
+	return c
+}
+
+// nameLine returns one account name line, or "" with a problem when OHIP would reject it.
+func (b *builder) nameLine(field, v, severity string) string {
+	v = trim(v)
+	if utf8.RuneCountInString(v) > companyNameMax {
+		b.ps.add(severity, field, "", fmt.Sprintf("over %d characters, left out", companyNameMax))
+		return ""
+	}
+	return v
+}
+
+// identifications takes Documents, or AllDocuments when the export has only those.
+func (b *builder) identifications(p *oxi.Profile) *Identifications {
+	docs, path := p.Documents, "Documents/Document"
+	if len(docs) == 0 {
+		docs, path = p.AllDocuments, "AllDocuments/Document"
+	}
+	var out []IdentificationInfo
+	for i, d := range docs {
+		num := trim(d.DocNumber)
+		if num == "" {
+			continue
+		}
+		out = append(out, IdentificationInfo{Identification{
+			IDNumber: num,
+			IDType:   b.code(mapIDType, fmt.Sprintf("%s[%d]/documentCode", path, i+1), d.DocumentCode, SeverityError),
+		}})
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return &Identifications{IdentificationInfo: out}
+}
+
+// privacy fills privacyInfo, mailingActions and markForHistory from PrivacyOption, falling
+// back to the top-level mfAllow* flags when the export has no PrivacyOption.
+func (b *builder) privacy(p *oxi.Profile, d *ProfileDetails) {
+	po := p.PrivacyOption
+	if po == nil {
+		po = &oxi.PrivacyOption{AllowMail: p.AllowMail, AllowEMail: p.AllowEMail, AllowPhone: p.AllowPhone, AllowSMS: p.AllowSMS}
+	}
+	d.PrivacyInfo = &PrivacyInfo{
+		AllowEmail:         b.flag("PrivacyOption/mfAllowEMail", po.AllowEMail),
+		AllowPhone:         b.flag("PrivacyOption/mfAllowPhone", po.AllowPhone),
+		AllowSMS:           b.flag("PrivacyOption/mfAllowSMS", po.AllowSMS),
+		InfoFromThirdParty: b.flag("PrivacyOption/mfAllowThirdParty", po.AllowThirdParty),
+	}
+	d.MailingActions = &MailingActions{Active: b.flag("PrivacyOption/mfAllowMail", po.AllowMail)}
+	d.MarkForHistory = ptr(b.flag("PrivacyOption/mfAllowHistory", po.AllowHistory))
+}
+
+func (b *builder) addresses(in []oxi.PostalAddress) *Addresses {
+	var out []AddressInfo
+	for i, a := range in {
+		f := fmt.Sprintf("PostalAddresses/PostalAddress[%d]", i+1)
+		addr := Address{
+			CityName:   trim(a.City),
+			Language:   b.code(mapLanguage, f+"/mfAddressLanguage", a.AddressLanguage, SeverityError),
+			PostalCode: trim(a.PostalCode),
+			PrimaryInd: yes(a.PrimaryYN),
+			State:      trim(a.StateCode),
+			Type:       b.code(mapAddressType, f+"/@addressType", a.AddressType, SeverityError),
+		}
+		// Empty lines are dropped, never sent as null (the original kept nulls in the array).
+		for _, l := range []string{a.Address1, a.Address2, a.Address3, a.Address4} {
+			if l = trim(l); l != "" {
+				addr.AddressLine = append(addr.AddressLine, l)
+			}
+		}
+		if cc := trim(a.CountryCode); cc != "" {
+			addr.Country = &Country{Code: cc, Value: cc}
+		}
+		out = append(out, AddressInfo{addr})
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return &Addresses{AddressInfo: out}
+}
+
+// phones splits PhoneNumbers into telephones and, for the WEB type, web addresses: V5 keeps
+// the home page among the phone numbers, OPERA Cloud has a URL list for it.
+func (b *builder) phones(in []oxi.PhoneNumber) (*Telephones, *URLs) {
+	var tel []TelephoneInfo
+	var urls []URLInfo
+	for i, ph := range in {
+		num := trim(ph.PhoneNumber)
+		if num == "" {
+			continue
+		}
+		use := b.code(mapPhone, fmt.Sprintf("PhoneNumbers/PhoneNumber[%d]/@phoneNumberType", i+1), ph.PhoneNumberType, SeverityError)
+		if use == "WEB" {
+			urls = append(urls, URLInfo{URL{Type: "WEB", TypeDescription: "Web Page", Value: num}})
+			continue
+		}
+		tech := "PHONE"
+		if strings.Contains(use, "FAX") {
+			tech = "FAX"
+		}
+		tel = append(tel, TelephoneInfo{Telephone{PhoneNumber: num, PhoneTechType: tech, PhoneUseType: use, PrimaryInd: yes(ph.PrimaryYN)}})
+	}
+	var t *Telephones
+	var u *URLs
+	if len(tel) > 0 {
+		t = &Telephones{TelephoneInfo: tel}
+	}
+	if len(urls) > 0 {
+		u = &URLs{URLInfo: urls}
+	}
+	return t, u
+}
+
+func (b *builder) emails(in []oxi.EAddress) *Emails {
+	var out []EmailInfo
+	for i, e := range in {
+		f := fmt.Sprintf("ElectronicAddresses/ElectronicAddress[%d]", i+1)
+		addr := trim(e.EAddress)
+		if addr == "" {
+			continue
+		}
+		if _, err := mail.ParseAddress(addr); err != nil {
+			// OHIP rejects it (report, error 9); the address itself is PII, so not in Code.
+			b.ps.add(SeverityWarning, f+"/eAddress", "", "invalid email address, left out")
+			continue
+		}
+		out = append(out, EmailInfo{Email{
+			EmailAddress: addr,
+			PrimaryInd:   yes(e.PrimaryYN),
+			Type:         b.code(mapEmail, f+"/@electronicAddressType", e.ElectronicAddressType, SeverityError),
+		}})
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return &Emails{EmailInfo: out}
+}
+
+// memberships go into the create body, so nothing is re-posted later (known bug 4).
+func (b *builder) memberships(in []oxi.Membership) *ProfileMemberships {
+	var out []Membership
+	for i, m := range in {
+		f := fmt.Sprintf("Memberships/Membership[%d]", i+1)
+		if trim(m.ProgramCode) == "" {
+			b.ps.add(SeverityError, f+"/programCode", "", "membership has no program code, left out")
+			continue
+		}
+		typ := b.code(mapMemberType, f+"/programCode", m.ProgramCode, SeverityError)
+		if typ == "" {
+			continue
+		}
+		level := b.code(mapMemberLevel, f+"/levelCode", m.LevelCode, SeverityError)
+		if trim(m.LevelCode) == "" {
+			// OHIP answers "Membership Level must be specified" (report, error 6).
+			b.ps.add(SeverityError, f+"/levelCode", "", "membership has no level")
+		}
+		out = append(out, Membership{
+			ExpireDate:      b.date(f+"/expireDate", m.ExpireDate),
+			MembershipID:    trim(m.AccountID),
+			MembershipLevel: level,
+			MembershipType:  typ,
+			NameOnCard:      trim(m.NameOnCard),
+			SignupDate:      b.date(f+"/startDate", m.StartDate),
+		})
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return &ProfileMemberships{ProfileMembership: out}
+}
+
+// preferences resolves the group from the V5 request type and the code from the request
+// code. A code the catalogue lists in other groups only is an error: picking a group by the
+// code alone is how the original sent preferences to the wrong group (known bug 5).
+func (b *builder) preferences(p *oxi.Profile) *PreferenceCollection {
+	type src struct {
+		path string
+		reqs []oxi.ProfileRequest
+	}
+	var groups []PreferenceGroup
+	index := map[string]int{}    // group -> position in groups
+	seen := map[[2]string]bool{} // group+code, to drop requests listed twice
+	for _, s := range []src{{"SpecialRequests", p.SpecialRequests}, {"ResortSpecialRequests", p.ResortSpecialRequests}} {
+		for i, r := range s.reqs {
+			f := fmt.Sprintf("%s/SpecialRequest[%d]", s.path, i+1)
+			if trim(r.RequestCode) == "" {
+				continue
+			}
+			if trim(r.Type) == "" {
+				b.ps.add(SeverityError, f+"/@mfSpecialRequestType", trim(r.RequestCode), "preference has no type, so no group")
+				continue
+			}
+			group := b.code(mapPrefGroup, f+"/@mfSpecialRequestType", r.Type, SeverityError)
+			code := b.code(mapPreference, f+"/requestCode", r.RequestCode, SeverityError)
+			if group == "" || code == "" {
+				continue
+			}
+			if known := b.opt.Resolver.PreferenceGroups(code); len(known) > 0 && !contains(known, group) {
+				b.ps.add(SeverityError, f+"/requestCode", trim(r.RequestCode),
+					fmt.Sprintf("preference %s is not in group %s (cloud groups: %s)", code, group, strings.Join(known, ", ")))
+				continue
+			}
+			if seen[[2]string{group, code}] {
+				continue
+			}
+			seen[[2]string{group, code}] = true
+			at, ok := index[group]
+			if !ok {
+				at = len(groups)
+				index[group] = at
+				groups = append(groups, PreferenceGroup{PreferenceType: group})
+			}
+			groups[at].Preference = append(groups[at].Preference, Preference{PreferenceValue: code})
+		}
+	}
+	if len(groups) == 0 {
+		return nil // never an empty preference list (known bug 7)
+	}
+	return &PreferenceCollection{PreferenceType: groups}
+}
+
+// commissions reads ResortCommissions, or the top-level commission plan when there are none.
+// An unmapped code (V5 "18%" with the empty ComissionCodesMapping) is an error, never ""
+// (known bug 1).
+func (b *builder) commissions(p *oxi.Profile) []CommissionInfo {
+	type comm struct{ field, plan, currency string }
+	var in []comm
+	for i, c := range p.ResortCommissions {
+		in = append(in, comm{fmt.Sprintf("ResortCommissions/ResortCommission[%d]/commissionPlanCode", i+1), c.PlanCode, c.CurrencyCode})
+	}
+	if len(in) == 0 && trim(p.CommissionPlanCode) != "" {
+		in = append(in, comm{"commissionPlanCode", p.CommissionPlanCode, p.CommissionCurrencyCode})
+	}
+	var out []CommissionInfo
+	for _, c := range in {
+		if code := b.code(mapCommission, c.field, c.plan, SeverityError); code != "" {
+			out = append(out, CommissionInfo{CommissionCode: code, CurrencyCode: trim(c.currency)})
+		}
+	}
+	return out
+}
+
+// restriction maps mfBlacklist to a restriction reason. An unmapped reason leaves the whole
+// restriction out with a warning (user decision, phase 4a).
+func (b *builder) restriction(v string) *ProfileRestrictions {
+	if trim(v) == "" {
+		return nil
+	}
+	reason, err := b.opt.Resolver.Code(mapRestrictionRs, trim(v))
+	if err != nil {
+		b.ps.add(SeverityWarning, "mfBlacklist", trim(v), "restriction not migrated: "+err.Error())
+		return nil
+	}
+	return &ProfileRestrictions{Reason: reason, Restricted: true}
+}
+
+// udfs sends the character UDFs (UDFCnn). Numeric and date UDFs have not been seen in an
+// export yet; they are reported instead of guessed.
+func (b *builder) udfs(in []oxi.Udf) *UserDefinedFields {
+	var out []UDF
+	for i, u := range in {
+		col, val := trim(u.PmsColumnName), trim(u.Value)
+		if col == "" || val == "" {
+			continue
+		}
+		if !strings.HasPrefix(strings.ToUpper(col), "UDFC") {
+			b.ps.add(SeverityWarning, fmt.Sprintf("Udfs/Udf[%d]", i+1), col, "only character UDFs (UDFC) are migrated")
+			continue
+		}
+		out = append(out, UDF{Name: col, Value: val})
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return &UserDefinedFields{CharacterUDFs: out}
+}
+
+// V5 timestamps have no offset ("2017-05-05T17:29:34.000"); they are hotel local time.
+var v5DateTimeLayouts = []string{"2006-01-02T15:04:05.000", "2006-01-02T15:04:05"}
+
+func (b *builder) dateTime(field, v string) string {
+	v = trim(v)
+	if v == "" {
+		return ""
+	}
+	loc := b.opt.Location
+	if loc == nil {
+		loc = time.UTC
+	}
+	for _, layout := range v5DateTimeLayouts {
+		if t, err := time.ParseInLocation(layout, v, loc); err == nil {
+			return t.Format(time.RFC3339)
+		}
+	}
+	b.ps.add(SeverityWarning, field, v, "not a date-time, left out")
+	return ""
+}
+
+func (b *builder) date(field, v string) string {
+	v = trim(v)
+	if v == "" {
+		return ""
+	}
+	if _, err := time.Parse(time.DateOnly, v); err != nil {
+		b.ps.add(SeverityWarning, field, v, "not a date (YYYY-MM-DD), left out")
+		return ""
+	}
+	return v
+}
+
+// flag reads a V5 yes/no value; anything else is reported and taken as false.
+func (b *builder) flag(field, v string) bool {
+	switch strings.ToUpper(trim(v)) {
+	case "Y", "YES", "1", "TRUE":
+		return true
+	case "", "N", "NO", "0", "FALSE":
+		return false
+	}
+	b.ps.add(SeverityWarning, field, trim(v), "not a yes/no value, taken as no")
+	return false
+}
+
+func yes(v string) bool {
+	switch strings.ToUpper(trim(v)) {
+	case "Y", "YES", "1", "TRUE":
+		return true
+	}
+	return false
+}
+
+func trim(s string) string { return strings.TrimSpace(s) }
+
+func ptr[T any](v T) *T { return &v }
+
+func contains(list []string, s string) bool {
+	for _, x := range list {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}

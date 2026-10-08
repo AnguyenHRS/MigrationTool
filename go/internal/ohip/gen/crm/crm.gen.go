@@ -348,6 +348,30 @@ func (e CommunicationStatusType) Valid() bool {
 	}
 }
 
+// Defines values for CompanyProfileTypeType.
+const (
+	CompanyProfileTypeTypeAgent   CompanyProfileTypeType = "Agent"
+	CompanyProfileTypeTypeCompany CompanyProfileTypeType = "Company"
+	CompanyProfileTypeTypeGroup   CompanyProfileTypeType = "Group"
+	CompanyProfileTypeTypeSource  CompanyProfileTypeType = "Source"
+)
+
+// Valid indicates whether the value is a known member of the CompanyProfileTypeType enum.
+func (e CompanyProfileTypeType) Valid() bool {
+	switch e {
+	case CompanyProfileTypeTypeAgent:
+		return true
+	case CompanyProfileTypeTypeCompany:
+		return true
+	case CompanyProfileTypeTypeGroup:
+		return true
+	case CompanyProfileTypeTypeSource:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CopyInstructionType.
 const (
 	CopyInstructionTypeKeyword CopyInstructionType = "Keyword"
@@ -2563,6 +2587,22 @@ type CommissionPayoutToType string
 // CommunicationStatusType Enum to denote the Status of Readiness messages sent to Guest Devices.
 type CommunicationStatusType string
 
+// Company Request object for creation of company/agent/group/source profile. This object contains profile details with unique identifiers of a profile. The standard optional Opera Context element is also included.
+type Company struct {
+	// CompanyDetails Type provides the detailed information about the profile and its children.
+	CompanyDetails *CompanyProfileType `json:"companyDetails,omitempty"`
+
+	// CompanyIdList Unique Id that references an object uniquely in the system.
+	CompanyIdList *ProfileIdList `json:"companyIdList,omitempty"`
+
+	// ExternalReferences This type contains unique information of external reference.
+	ExternalReferences *ExternalReferencesType `json:"externalReferences,omitempty"`
+	Links              *Links                  `json:"links,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
 // CompanyInfoType Company Information of the Profile.
 type CompanyInfoType struct {
 	// Department Department of the Profile.
@@ -2574,6 +2614,265 @@ type CompanyInfoType struct {
 	// Position Business Title or Position of the profile.
 	Position *string `json:"position,omitempty"`
 }
+
+// CompanyProfileType Type provides the detailed information about the profile and its children.
+type CompanyProfileType struct {
+	// Addresses List of customer addresses.
+	Addresses *struct {
+		// AddressInfo Collection of Detailed information on an address for the customer.
+		AddressInfo *[]AddressInfoType `json:"addressInfo,omitempty"`
+
+		// Count Total number of rows returned
+		Count *int `json:"count,omitempty"`
+
+		// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+		HasMore *bool `json:"hasMore,omitempty"`
+
+		// TotalResults Total number of rows queried
+		TotalResults *int `json:"totalResults,omitempty"`
+	} `json:"addresses,omitempty"`
+
+	// BusinessSegments Business/Market Segment associated to the profile.
+	BusinessSegments *[]string `json:"businessSegments,omitempty"`
+
+	// Cashiering Contains cashiering related details for the profile
+	Cashiering *ProfileCashieringType `json:"cashiering,omitempty"`
+
+	// Comments List of Notes for the customer.
+	Comments *struct {
+		// CommentInfo Collection of Detailed information on comments for the customer.
+		CommentInfo *[]CommentInfoType `json:"commentInfo,omitempty"`
+
+		// Count Total number of rows returned
+		Count *int `json:"count,omitempty"`
+
+		// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+		HasMore *bool `json:"hasMore,omitempty"`
+
+		// TotalResults Total number of rows queried
+		TotalResults *int `json:"totalResults,omitempty"`
+	} `json:"comments,omitempty"`
+
+	// CommissionInfoList Contains commission related details for the profile.
+	CommissionInfoList *[]ProfileCommissionType `json:"commissionInfoList,omitempty"`
+	Company            *CompanyType             `json:"company,omitempty"`
+
+	// CreateDateTime Time stamp of the creation.
+	CreateDateTime *time.Time `json:"createDateTime,omitempty"`
+
+	// CreatorId ID of creator. The creator could be a software system identifier or an identifier of an employee resposible for the creation.
+	CreatorId *string `json:"creatorId,omitempty"`
+
+	// ECertificates List of e-certificates for the profile.
+	ECertificates *ECertificatesType `json:"eCertificates,omitempty"`
+
+	// EligibleForFiscalFolio Eligible for Fiscal Folio/Payload generation.
+	EligibleForFiscalFolio *string `json:"eligibleForFiscalFolio,omitempty"`
+
+	// Emails List of email address for the customer.
+	Emails *struct {
+		// Count Total number of rows returned
+		Count *int `json:"count,omitempty"`
+
+		// EmailInfo Collection of Detailed information on an eMail address for the customer.
+		EmailInfo *[]EmailInfoType `json:"emailInfo,omitempty"`
+
+		// TotalResults Total number of rows queried
+		TotalResults *int `json:"totalResults,omitempty"`
+	} `json:"emails,omitempty"`
+
+	// GdsNegotiatedRates List of channel negotiated rates that this profile has been assigned to.
+	GdsNegotiatedRates *struct {
+		// Count Total number of rows returned
+		Count *int `json:"count,omitempty"`
+
+		// GdsNegotiatedRate Collection of Detailed information on channel negotiated rates for the profile.
+		GdsNegotiatedRate *[]GdsNegotiatedType `json:"gdsNegotiatedRate,omitempty"`
+
+		// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+		HasMore *bool `json:"hasMore,omitempty"`
+
+		// TotalResults Total number of rows queried
+		TotalResults *int `json:"totalResults,omitempty"`
+	} `json:"gdsNegotiatedRates,omitempty"`
+
+	// HasCommission Populates true if the profile has commission configured false otherwise.
+	HasCommission *bool `json:"hasCommission,omitempty"`
+
+	// InfluenceCode Influence Code associated to the profile.
+	InfluenceCode *string `json:"influenceCode,omitempty"`
+
+	// InheritedNegRates Flag to indicate if the negotiated rates are inherited from master profile. Flag is available only when the profile is linked to master profile and master profile has negotiated rate codes attached.
+	InheritedNegRates *bool `json:"inheritedNegRates,omitempty"`
+
+	// Keywords List of customer keywords.
+	Keywords *struct {
+		// Count Total number of rows returned
+		Count *int `json:"count,omitempty"`
+
+		// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+		HasMore *bool `json:"hasMore,omitempty"`
+
+		// Keyword Collection of keywords attached to the profile.
+		Keyword *[]KeywordType `json:"keyword,omitempty"`
+
+		// TotalResults Total number of rows queried
+		TotalResults *int `json:"totalResults,omitempty"`
+	} `json:"keywords,omitempty"`
+
+	// LastModifierId Identifies the last software system or person to modify a record.
+	LastModifierId *string `json:"lastModifierId,omitempty"`
+
+	// LastModifyDateTime Time stamp of last modification.
+	LastModifyDateTime *time.Time `json:"lastModifyDateTime,omitempty"`
+
+	// LastStayInfo Contains last stay related details for the profile
+	LastStayInfo *LastStayInfoType `json:"lastStayInfo,omitempty"`
+
+	// LocalizationGuestType Localization Guest Type associated to the profile.
+	LocalizationGuestType *string `json:"localizationGuestType,omitempty"`
+
+	// MailingActions Defines mailing action list for the profile.
+	MailingActions *MailingActionsType `json:"mailingActions,omitempty"`
+
+	// MarkAsRecentlyAccessed Mark this profile as recently accessed.
+	MarkAsRecentlyAccessed *bool `json:"markAsRecentlyAccessed,omitempty"`
+
+	// MarkForHistory "true" setting marks the profile to be kept from being purged, once the profile is marked inactive.
+	MarkForHistory *bool `json:"markForHistory,omitempty"`
+
+	// NegotiatedRates List of profile negotiated rates.
+	NegotiatedRates *struct {
+		// Count Total number of rows returned
+		Count *int `json:"count,omitempty"`
+
+		// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+		HasMore *bool `json:"hasMore,omitempty"`
+
+		// NegotiatedRate Collection of Detailed information on profile negotiated rates.
+		NegotiatedRate *[]NegotiatedType `json:"negotiatedRate,omitempty"`
+
+		// TotalResults Total number of rows queried
+		TotalResults *int `json:"totalResults,omitempty"`
+	} `json:"negotiatedRates,omitempty"`
+
+	// OwnerCode Owner Code associated to the profile.
+	OwnerCode *string `json:"ownerCode,omitempty"`
+
+	// PreferenceCollection List of customer preferences.
+	PreferenceCollection *struct {
+		// Count Total number of rows returned
+		Count *int `json:"count,omitempty"`
+
+		// PreferenceType Collection of Detailed information on preferences of the customer.
+		PreferenceType *[]PreferenceTypeType `json:"preferenceType,omitempty"`
+
+		// TotalResults Total number of rows queried
+		TotalResults *int `json:"totalResults,omitempty"`
+	} `json:"preferenceCollection,omitempty"`
+
+	// PrivacyInfo Defines Privacy related information for the profile.
+	PrivacyInfo       *PrivacyInfoType   `json:"privacyInfo,omitempty"`
+	ProfileAccessType *ProfileAccessType `json:"profileAccessType,omitempty"`
+
+	// ProfileImage Represents on image set record.
+	ProfileImage *ImageSetType `json:"profileImage,omitempty"`
+
+	// ProfileIndicators Collection of lamp indicators.
+	ProfileIndicators *IndicatorsType `json:"profileIndicators,omitempty"`
+
+	// ProfileMemberships List of loyalty program(s) the profile is subscribed to.
+	ProfileMemberships *struct {
+		// Count Total number of rows returned
+		Count *int `json:"count,omitempty"`
+
+		// ProfileMembership Collection of Detailed information on memberships for the customer.
+		ProfileMembership *[]ProfileMembershipType `json:"profileMembership,omitempty"`
+
+		// TotalResults Total number of rows queried
+		TotalResults *int `json:"totalResults,omitempty"`
+	} `json:"profileMemberships,omitempty"`
+	ProfileRestrictions *ProfileRestrictions `json:"profileRestrictions,omitempty"`
+
+	// ProfileType The types of Profile handled by the web service.
+	ProfileType *CompanyProfileTypeType `json:"profileType,omitempty"`
+
+	// ProtectedBy What level this profile is protected.
+	ProtectedBy *string `json:"protectedBy,omitempty"`
+
+	// RegisteredProperty Hotel which this profile is registered with. This attribute is not used for configuration.
+	RegisteredProperty *string `json:"registeredProperty,omitempty"`
+
+	// Relationships Contains a collection of profiles that have a relationship with this profile.
+	Relationships *struct {
+		// Count Total number of rows returned
+		Count *int `json:"count,omitempty"`
+
+		// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+		HasMore *bool `json:"hasMore,omitempty"`
+
+		// Relationship A collection of the profiles that have a relationship with this profile.
+		Relationship *[]RelationshipInfoType `json:"relationship,omitempty"`
+
+		// TotalResults Total number of rows queried
+		TotalResults *int `json:"totalResults,omitempty"`
+	} `json:"relationships,omitempty"`
+
+	// RequestForHotel Hotel which this profile is to be registered. This attribute is only used during creation of profile.
+	RequestForHotel *string `json:"requestForHotel,omitempty"`
+
+	// SalesInfo Provides sales information about the profiles of type company, travel agent, source and contact.
+	SalesInfo  *SalesInfoType     `json:"salesInfo,omitempty"`
+	StatusCode *ProfileStatusType `json:"statusCode,omitempty"`
+
+	// Subscriptions Details of the OPERA Profile subscription to external system
+	Subscriptions *ProfileSubscriptionListType `json:"subscriptions,omitempty"`
+
+	// TaxInfo Profile information related to tax.
+	TaxInfo *ProfileTaxInfoType `json:"taxInfo,omitempty"`
+
+	// Telephones List of Telephone Number Information
+	Telephones *struct {
+		// Count Total number of rows returned
+		Count *int `json:"count,omitempty"`
+
+		// TelephoneInfo Collection of Detailed information on telephone/fax for the customer.
+		TelephoneInfo *[]TelephoneInfoType `json:"telephoneInfo,omitempty"`
+
+		// TotalResults Total number of rows queried
+		TotalResults *int `json:"totalResults,omitempty"`
+	} `json:"telephones,omitempty"`
+
+	// Territory Territory associated to the profile.
+	Territory *string `json:"territory,omitempty"`
+
+	// TraceCode Trace Code associated to the profile.
+	TraceCode *string `json:"traceCode,omitempty"`
+
+	// URLs List of Information on a URL for the customer.
+	URLs *struct {
+		// Count Total number of rows returned
+		Count *int `json:"count,omitempty"`
+
+		// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+		HasMore *bool `json:"hasMore,omitempty"`
+
+		// TotalResults Total number of rows queried
+		TotalResults *int `json:"totalResults,omitempty"`
+
+		// URLInfo Collection of Detailed information on web url/address for the customer.
+		URLInfo *[]URLInfoType `json:"uRLInfo,omitempty"`
+	} `json:"uRLs,omitempty"`
+
+	// UserDefinedFields A common type used to hold user defined fields(UDFs). This type should be used to handle UDFs on RReservation, Profiles, etc.
+	UserDefinedFields *UserDefinedFieldsType `json:"userDefinedFields,omitempty"`
+
+	// WebUserAccounts Web User Accounts List.
+	WebUserAccounts *WebUserAccountsType `json:"webUserAccounts,omitempty"`
+}
+
+// CompanyProfileTypeType The types of Profile handled by the web service.
+type CompanyProfileTypeType string
 
 // CompanyType defines model for companyType.
 type CompanyType struct {
@@ -6620,6 +6919,9 @@ type N404 = ExceptionDetailType
 // N500 Complex type that contains error details for a REST call.
 type N500 = ExceptionDetailType
 
+// PostCompanyProfileApplicationJSONCharsetUTF8Body defines parameters for PostCompanyProfile.
+type PostCompanyProfileApplicationJSONCharsetUTF8Body = Company
+
 // GetProfilesParams defines parameters for GetProfiles.
 type GetProfilesParams struct {
 	// ExcludeInactive Indicates whether to exclude Inactive Profiles, when true indicates that only profiles with active status will be displayed.
@@ -6895,6 +7197,9 @@ type PostProfileCommissionAccountApplicationJSONCharsetUTF8Body = ProfileCommiss
 // PostPreferenceApplicationJSONCharsetUTF8Body defines parameters for PostPreference.
 type PostPreferenceApplicationJSONCharsetUTF8Body = Preference
 
+// PostCompanyProfileApplicationJSONCharsetUTF8RequestBody defines body for PostCompanyProfile for application/json;charset=UTF-8 ContentType.
+type PostCompanyProfileApplicationJSONCharsetUTF8RequestBody = PostCompanyProfileApplicationJSONCharsetUTF8Body
+
 // PostProfileApplicationJSONCharsetUTF8RequestBody defines body for PostProfile for application/json;charset=UTF-8 ContentType.
 type PostProfileApplicationJSONCharsetUTF8RequestBody PostProfileApplicationJSONCharsetUTF8Body
 
@@ -6983,6 +7288,24 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 
 // The interface specification for the client above.
 type ClientInterface interface {
+
+	// PostCompanyProfileWithBody This API facilitates creation of a company/agent/group/source profile in OPERA.
+	//
+	// When a profile doesn't already exist for a guest, use this to create a new profile.  The response will provide the newly created profile's OPERA ID. There are many fields in postProfile defined by ListOfValues; ensure you have reviewed ListOfValues APIs in order successfully to use postProfile. <p><strong>OperationId:</strong>postCompanyProfile</p>
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /crm/v1/companies (the `PostCompanyProfile` operationId).
+	PostCompanyProfileWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostCompanyProfileWithApplicationJSONCharsetUTF8Body This API facilitates creation of a company/agent/group/source profile in OPERA.
+	//
+	// When a profile doesn't already exist for a guest, use this to create a new profile.  The response will provide the newly created profile's OPERA ID. There are many fields in postProfile defined by ListOfValues; ensure you have reviewed ListOfValues APIs in order successfully to use postProfile. <p><strong>OperationId:</strong>postCompanyProfile</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type.
+	//
+	// Corresponds with POST /crm/v1/companies (the `PostCompanyProfile` operationId).
+	PostCompanyProfileWithApplicationJSONCharsetUTF8Body(ctx context.Context, body PostCompanyProfileApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetProfiles Search for profile(s)
 	//
@@ -7089,6 +7412,44 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /crm/v1/profiles/{profileId}/preferences (the `PostPreference` operationId).
 	PostPreferenceWithApplicationJSONCharsetUTF8Body(ctx context.Context, profileId string, body PostPreferenceApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+// PostCompanyProfileWithBody This API facilitates creation of a company/agent/group/source profile in OPERA.
+//
+// When a profile doesn't already exist for a guest, use this to create a new profile.  The response will provide the newly created profile's OPERA ID. There are many fields in postProfile defined by ListOfValues; ensure you have reviewed ListOfValues APIs in order successfully to use postProfile. <p><strong>OperationId:</strong>postCompanyProfile</p>
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /crm/v1/companies (the `PostCompanyProfile` operationId).
+func (c *Client) PostCompanyProfileWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostCompanyProfileRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostCompanyProfileWithApplicationJSONCharsetUTF8Body This API facilitates creation of a company/agent/group/source profile in OPERA.
+//
+// When a profile doesn't already exist for a guest, use this to create a new profile.  The response will provide the newly created profile's OPERA ID. There are many fields in postProfile defined by ListOfValues; ensure you have reviewed ListOfValues APIs in order successfully to use postProfile. <p><strong>OperationId:</strong>postCompanyProfile</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type.
+//
+// Corresponds with POST /crm/v1/companies (the `PostCompanyProfile` operationId).
+func (c *Client) PostCompanyProfileWithApplicationJSONCharsetUTF8Body(ctx context.Context, body PostCompanyProfileApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostCompanyProfileRequestWithApplicationJSONCharsetUTF8Body(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 // GetProfiles Search for profile(s)
@@ -7314,6 +7675,46 @@ func (c *Client) PostPreferenceWithApplicationJSONCharsetUTF8Body(ctx context.Co
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// NewPostCompanyProfileRequestWithApplicationJSONCharsetUTF8Body calls the generic PostCompanyProfile builder with application/json;charset=UTF-8 body
+func NewPostCompanyProfileRequestWithApplicationJSONCharsetUTF8Body(server string, body PostCompanyProfileApplicationJSONCharsetUTF8RequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostCompanyProfileRequestWithBody(server, "application/json;charset=UTF-8", bodyReader)
+}
+
+// NewPostCompanyProfileRequestWithBody constructs an http.Request for the PostCompanyProfile method, with any body, and a specified content type
+func NewPostCompanyProfileRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/crm/v1/companies")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
 }
 
 // NewGetProfilesRequest constructs an http.Request for the GetProfiles method
@@ -8471,6 +8872,24 @@ func WithBaseURL(baseURL string) ClientOption {
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
 
+	// PostCompanyProfileWithBodyWithResponse This API facilitates creation of a company/agent/group/source profile in OPERA.
+	//
+	// When a profile doesn't already exist for a guest, use this to create a new profile.  The response will provide the newly created profile's OPERA ID. There are many fields in postProfile defined by ListOfValues; ensure you have reviewed ListOfValues APIs in order successfully to use postProfile. <p><strong>OperationId:</strong>postCompanyProfile</p>
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /crm/v1/companies (the `PostCompanyProfile` operationId).
+	PostCompanyProfileWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostCompanyProfileResponse, error)
+
+	// PostCompanyProfileWithApplicationJSONCharsetUTF8BodyWithResponse This API facilitates creation of a company/agent/group/source profile in OPERA.
+	//
+	// When a profile doesn't already exist for a guest, use this to create a new profile.  The response will provide the newly created profile's OPERA ID. There are many fields in postProfile defined by ListOfValues; ensure you have reviewed ListOfValues APIs in order successfully to use postProfile. <p><strong>OperationId:</strong>postCompanyProfile</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /crm/v1/companies (the `PostCompanyProfile` operationId).
+	PostCompanyProfileWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, body PostCompanyProfileApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostCompanyProfileResponse, error)
+
 	// GetProfilesWithResponse Search for profile(s)
 	//
 	// Use this API when you want to search for a profile. The response will include a list of profiles that exist in OPERA, based on your search criteria.  For example, you want to see if  a profile for Mr David Smith exists - you can search by various criteria, such as first, last name, email.  The response will include a list of any profiles that exist for Mr Davis Smith.  If a profile matches the criteria, and you want to get more details of that profile, proceed to use getProfile with the profileID in the request. In the response TotalResults=1000 means, it returns maximum 1000 matching records even matching records can be equal to or greater than 1000. To get more accurate results, provide more search criteria. <p><strong>OperationId:</strong>getProfiles</p> <p>The maximum allowable limit for this API is <strong>200</strong>.</p>
@@ -8580,6 +8999,76 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /crm/v1/profiles/{profileId}/preferences (the `PostPreference` operationId).
 	PostPreferenceWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, profileId string, body PostPreferenceApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostPreferenceResponse, error)
+}
+
+// PostCompanyProfileResponse201Headers the declared response headers of an HTTP 201 response for PostCompanyProfile
+type PostCompanyProfileResponse201Headers struct {
+	ContentLanguage *string
+	Location        *string
+}
+
+type PostCompanyProfileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8201 the response for an HTTP 201 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8201 *Status
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers201 the parsed response headers for an HTTP 201 response
+	Headers201 *PostCompanyProfileResponse201Headers
+}
+
+// GetApplicationjsonCharsetUTF8201 returns the response for an HTTP 201 `application/json;charset=UTF-8` response
+func (r PostCompanyProfileResponse) GetApplicationjsonCharsetUTF8201() *Status {
+	return r.ApplicationjsonCharsetUTF8201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostCompanyProfileResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostCompanyProfileResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r PostCompanyProfileResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r PostCompanyProfileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostCompanyProfileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostCompanyProfileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostCompanyProfileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 // GetProfilesResponse200Headers the declared response headers of an HTTP 200 response for GetProfiles
@@ -9070,6 +9559,36 @@ func (r PostPreferenceResponse) ContentType() string {
 	return ""
 }
 
+// PostCompanyProfileWithBodyWithResponse This API facilitates creation of a company/agent/group/source profile in OPERA.
+//
+// When a profile doesn't already exist for a guest, use this to create a new profile.  The response will provide the newly created profile's OPERA ID. There are many fields in postProfile defined by ListOfValues; ensure you have reviewed ListOfValues APIs in order successfully to use postProfile. <p><strong>OperationId:</strong>postCompanyProfile</p>
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /crm/v1/companies (the `PostCompanyProfile` operationId).
+func (c *ClientWithResponses) PostCompanyProfileWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostCompanyProfileResponse, error) {
+	rsp, err := c.PostCompanyProfileWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostCompanyProfileResponse(rsp)
+}
+
+// PostCompanyProfileWithApplicationJSONCharsetUTF8BodyWithResponse This API facilitates creation of a company/agent/group/source profile in OPERA.
+//
+// When a profile doesn't already exist for a guest, use this to create a new profile.  The response will provide the newly created profile's OPERA ID. There are many fields in postProfile defined by ListOfValues; ensure you have reviewed ListOfValues APIs in order successfully to use postProfile. <p><strong>OperationId:</strong>postCompanyProfile</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /crm/v1/companies (the `PostCompanyProfile` operationId).
+func (c *ClientWithResponses) PostCompanyProfileWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, body PostCompanyProfileApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostCompanyProfileResponse, error) {
+	rsp, err := c.PostCompanyProfileWithApplicationJSONCharsetUTF8Body(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostCompanyProfileResponse(rsp)
+}
+
 // GetProfilesWithResponse Search for profile(s)
 //
 // Use this API when you want to search for a profile. The response will include a list of profiles that exist in OPERA, based on your search criteria.  For example, you want to see if  a profile for Mr David Smith exists - you can search by various criteria, such as first, last name, email.  The response will include a list of any profiles that exist for Mr Davis Smith.  If a profile matches the criteria, and you want to get more details of that profile, proceed to use getProfile with the profileID in the request. In the response TotalResults=1000 means, it returns maximum 1000 matching records even matching records can be equal to or greater than 1000. To get more accurate results, provide more search criteria. <p><strong>OperationId:</strong>getProfiles</p> <p>The maximum allowable limit for this API is <strong>200</strong>.</p>
@@ -9250,6 +9769,100 @@ func (c *ClientWithResponses) PostPreferenceWithApplicationJSONCharsetUTF8BodyWi
 		return nil, err
 	}
 	return ParsePostPreferenceResponse(rsp)
+}
+
+// ParsePostCompanyProfileResponse parses an HTTP response from a PostCompanyProfileWithResponse call
+func ParsePostCompanyProfileResponse(rsp *http.Response) (*PostCompanyProfileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostCompanyProfileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 201:
+		var headers PostCompanyProfileResponse201Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		response.Headers201 = &headers
+	}
+
+	return response, nil
 }
 
 // ParseGetProfilesResponse parses an HTTP response from a GetProfilesWithResponse call

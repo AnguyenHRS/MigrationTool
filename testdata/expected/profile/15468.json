@@ -22,8 +22,8 @@
       ]
     },
     "company": {
-      "alternateName": "Company Limited",
-      "companyName": "Shama Property Management Shan"
+      "companyName": "Shama Property Management Shan",
+      "companyName2": "Company Limited"
     },
     "createDateTime": "2013-03-18T10:44:26+07:00",
     "creatorId": "ELLENI.CHA",

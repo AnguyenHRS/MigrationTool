@@ -85,7 +85,8 @@ func TestRealDoc(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(ops) != 45 || len(specs) != 13 {
-		t.Errorf("got %d operations in %d specs, want 45 in 13", len(ops), len(specs))
+	// 46 since phase 4b added postCompanyProfile.
+	if len(ops) != 46 || len(specs) != 13 {
+		t.Errorf("got %d operations in %d specs, want 46 in 13", len(ops), len(specs))
 	}
 }

@@ -16,7 +16,8 @@ docs/decisions.md). It refuses to run if an ID is not found or a row is marked (
 | Spec | Method | Path | Operation ID | Used for |
 | --- | --- | --- | --- | --- |
 | crm | GET | /crm/v1/profiles | getProfiles | Duplicate search: profileName, givenName, communication, profileType, hotelId, limit=1. URL-encode values |
-| crm | POST | /crm/v1/profiles | postProfile | Create profile (guest, company, agent, group) with memberships, preferences, UDFs in one body |
+| crm | POST | /crm/v1/profiles | postProfile | Create guest profile with memberships, preferences, UDFs in one body |
+| crm | POST | /crm/v1/companies | postCompanyProfile | Create company, agent or group profile (`companyDetails` body, as the original tool posted) |
 | crm | GET | /crm/v1/profiles/{profileId} | getProfile | Read before update (fetchInstructions) |
 | crm | PUT | /crm/v1/profiles/{profileId} | putProfile | Update existing profile |
 | crm | POST | /crm/v1/profiles/{profileId}/preferences | postPreference | Only when preferences were not sent on create |

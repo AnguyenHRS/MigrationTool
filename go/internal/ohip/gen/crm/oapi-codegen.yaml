@@ -9,6 +9,7 @@ output-options:
     - changeProfileCashieringDetails
     - getProfile
     - getProfiles
+    - postCompanyProfile
     - postPreference
     - postProfile
     - postProfileCommissionAccount

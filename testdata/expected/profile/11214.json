@@ -20,8 +20,8 @@
       ]
     },
     "company": {
-      "alternateName": "*Do Not Delete*",
-      "companyName": "AMEX"
+      "companyName": "AMEX",
+      "companyName2": "*Do Not Delete*"
     },
     "createDateTime": "2012-03-23T13:43:10+07:00",
     "creatorId": "ELLENI.CHA",

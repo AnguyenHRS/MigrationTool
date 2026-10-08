@@ -20,8 +20,8 @@
       ]
     },
     "company": {
-      "alternateName": "*DO Not Delete*",
-      "companyName": "CUP Credit Card"
+      "companyName": "CUP Credit Card",
+      "companyName2": "*DO Not Delete*"
     },
     "createDateTime": "2012-03-23T13:46:55+07:00",
     "creatorId": "ELLENI.CHA",

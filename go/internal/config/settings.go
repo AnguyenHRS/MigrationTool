@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"time"
+	_ "time/tzdata" // zone names must load on Windows, which has no zoneinfo database
 )
 
 // Settings are the non-secret behaviour options from docs/cli-contract.md.
@@ -23,6 +25,7 @@ type Settings struct {
 	LastNameAllCapitals         bool     `json:"lastNameAllCapitals"`
 	SkipSystemComments          bool     `json:"skipSystemComments"`
 	ArrivalDepartureToLocalTime bool     `json:"arrivalDepartureToLocalTime"`
+	HotelTimeZone               *string  `json:"hotelTimeZone"` // IANA name; nil = this machine's zone
 }
 
 // DefaultSettings returns the defaults from docs/cli-contract.md.
@@ -88,5 +91,27 @@ func (s Settings) Validate() error {
 	if s.UDFStampPrefix != nil && *s.UDFStampPrefix == "" {
 		errs = append(errs, errors.New("udfStampPrefix must not be empty; remove the key instead"))
 	}
+	if s.HotelTimeZone != nil {
+		if _, err := s.Location(); err != nil {
+			errs = append(errs, err)
+		}
+	}
 	return errors.Join(errs...)
+}
+
+// Location is the hotel time zone that V5 timestamps (which carry no offset) are read in:
+// hotelTimeZone when set, else the zone of the machine running the tool, as the original
+// tool did. The binary embeds the zone database (time/tzdata), so names load on Windows.
+func (s Settings) Location() (*time.Location, error) {
+	if s.HotelTimeZone == nil {
+		return time.Local, nil
+	}
+	if *s.HotelTimeZone == "" {
+		return nil, errors.New("hotelTimeZone must not be empty; remove the key instead")
+	}
+	loc, err := time.LoadLocation(*s.HotelTimeZone)
+	if err != nil {
+		return nil, fmt.Errorf("hotelTimeZone %q is not a time zone name such as Asia/Bangkok", *s.HotelTimeZone)
+	}
+	return loc, nil
 }

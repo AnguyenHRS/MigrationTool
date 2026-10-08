@@ -1568,6 +1568,27 @@
         ],
         "type": "string"
       },
+      "company": {
+        "description": "Request object for creation of company/agent/group/source profile. This object contains profile details with unique identifiers of a profile. The standard optional Opera Context element is also included.",
+        "properties": {
+          "companyDetails": {
+            "$ref": "#/components/schemas/companyProfileType"
+          },
+          "companyIdList": {
+            "$ref": "#/components/schemas/profileIdList"
+          },
+          "externalReferences": {
+            "$ref": "#/components/schemas/externalReferencesType"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
       "companyInfoType": {
         "description": "Company Information of the Profile.",
         "properties": {
@@ -1588,6 +1609,441 @@
           }
         },
         "type": "object"
+      },
+      "companyProfileType": {
+        "description": "Type provides the detailed information about the profile and its children.",
+        "properties": {
+          "addresses": {
+            "description": "List of customer addresses.",
+            "properties": {
+              "addressInfo": {
+                "description": "Collection of Detailed information on an address for the customer.",
+                "items": {
+                  "$ref": "#/components/schemas/addressInfoType"
+                },
+                "maxItems": 4000,
+                "type": "array"
+              },
+              "count": {
+                "description": "Total number of rows returned",
+                "type": "integer"
+              },
+              "hasMore": {
+                "description": "Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.",
+                "type": "boolean"
+              },
+              "totalResults": {
+                "description": "Total number of rows queried",
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "businessSegments": {
+            "description": "Business/Market Segment associated to the profile.",
+            "items": {
+              "maxLength": 20,
+              "type": "string"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "cashiering": {
+            "$ref": "#/components/schemas/profileCashieringType"
+          },
+          "comments": {
+            "description": "List of Notes for the customer.",
+            "properties": {
+              "commentInfo": {
+                "description": "Collection of Detailed information on comments for the customer.",
+                "items": {
+                  "$ref": "#/components/schemas/commentInfoType"
+                },
+                "maxItems": 4000,
+                "type": "array"
+              },
+              "count": {
+                "description": "Total number of rows returned",
+                "type": "integer"
+              },
+              "hasMore": {
+                "description": "Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.",
+                "type": "boolean"
+              },
+              "totalResults": {
+                "description": "Total number of rows queried",
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "commissionInfoList": {
+            "description": "Contains commission related details for the profile.",
+            "items": {
+              "$ref": "#/components/schemas/profileCommissionType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "company": {
+            "$ref": "#/components/schemas/companyType"
+          },
+          "createDateTime": {
+            "description": "Time stamp of the creation.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "creatorId": {
+            "description": "ID of creator. The creator could be a software system identifier or an identifier of an employee resposible for the creation.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "eCertificates": {
+            "$ref": "#/components/schemas/eCertificatesType"
+          },
+          "eligibleForFiscalFolio": {
+            "description": "Eligible for Fiscal Folio/Payload generation.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "emails": {
+            "description": "List of email address for the customer.",
+            "properties": {
+              "count": {
+                "description": "Total number of rows returned",
+                "type": "integer"
+              },
+              "emailInfo": {
+                "description": "Collection of Detailed information on an eMail address for the customer.",
+                "items": {
+                  "$ref": "#/components/schemas/emailInfoType"
+                },
+                "maxItems": 4000,
+                "type": "array"
+              },
+              "totalResults": {
+                "description": "Total number of rows queried",
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "gdsNegotiatedRates": {
+            "description": "List of channel negotiated rates that this profile has been assigned to.",
+            "properties": {
+              "count": {
+                "description": "Total number of rows returned",
+                "type": "integer"
+              },
+              "gdsNegotiatedRate": {
+                "description": "Collection of Detailed information on channel negotiated rates for the profile.",
+                "items": {
+                  "$ref": "#/components/schemas/gdsNegotiatedType"
+                },
+                "maxItems": 4000,
+                "type": "array"
+              },
+              "hasMore": {
+                "description": "Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.",
+                "type": "boolean"
+              },
+              "totalResults": {
+                "description": "Total number of rows queried",
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "hasCommission": {
+            "description": "Populates true if the profile has commission configured false otherwise.",
+            "type": "boolean"
+          },
+          "influenceCode": {
+            "description": "Influence Code associated to the profile.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "inheritedNegRates": {
+            "description": "Flag to indicate if the negotiated rates are inherited from master profile. Flag is available only when the profile is linked to master profile and master profile has negotiated rate codes attached.",
+            "type": "boolean"
+          },
+          "keywords": {
+            "description": "List of customer keywords.",
+            "properties": {
+              "count": {
+                "description": "Total number of rows returned",
+                "type": "integer"
+              },
+              "hasMore": {
+                "description": "Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.",
+                "type": "boolean"
+              },
+              "keyword": {
+                "description": "Collection of keywords attached to the profile.",
+                "items": {
+                  "$ref": "#/components/schemas/keywordType"
+                },
+                "maxItems": 4000,
+                "type": "array"
+              },
+              "totalResults": {
+                "description": "Total number of rows queried",
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "lastModifierId": {
+            "description": "Identifies the last software system or person to modify a record.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "lastModifyDateTime": {
+            "description": "Time stamp of last modification.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "lastStayInfo": {
+            "$ref": "#/components/schemas/lastStayInfoType"
+          },
+          "localizationGuestType": {
+            "description": "Localization Guest Type associated to the profile.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "mailingActions": {
+            "$ref": "#/components/schemas/mailingActionsType"
+          },
+          "markAsRecentlyAccessed": {
+            "description": "Mark this profile as recently accessed.",
+            "type": "boolean"
+          },
+          "markForHistory": {
+            "description": "\"true\" setting marks the profile to be kept from being purged, once the profile is marked inactive.",
+            "type": "boolean"
+          },
+          "negotiatedRates": {
+            "description": "List of profile negotiated rates.",
+            "properties": {
+              "count": {
+                "description": "Total number of rows returned",
+                "type": "integer"
+              },
+              "hasMore": {
+                "description": "Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.",
+                "type": "boolean"
+              },
+              "negotiatedRate": {
+                "description": "Collection of Detailed information on profile negotiated rates.",
+                "items": {
+                  "$ref": "#/components/schemas/negotiatedType"
+                },
+                "maxItems": 4000,
+                "type": "array"
+              },
+              "totalResults": {
+                "description": "Total number of rows queried",
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "ownerCode": {
+            "description": "Owner Code associated to the profile.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "preferenceCollection": {
+            "description": "List of customer preferences.",
+            "properties": {
+              "count": {
+                "description": "Total number of rows returned",
+                "type": "integer"
+              },
+              "preferenceType": {
+                "description": "Collection of Detailed information on preferences of the customer.",
+                "items": {
+                  "$ref": "#/components/schemas/preferenceTypeType"
+                },
+                "maxItems": 4000,
+                "type": "array"
+              },
+              "totalResults": {
+                "description": "Total number of rows queried",
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "privacyInfo": {
+            "$ref": "#/components/schemas/privacyInfoType"
+          },
+          "profileAccessType": {
+            "$ref": "#/components/schemas/profileAccessType"
+          },
+          "profileImage": {
+            "$ref": "#/components/schemas/imageSetType"
+          },
+          "profileIndicators": {
+            "$ref": "#/components/schemas/indicatorsType"
+          },
+          "profileMemberships": {
+            "description": "List of loyalty program(s) the profile is subscribed to.",
+            "properties": {
+              "count": {
+                "description": "Total number of rows returned",
+                "type": "integer"
+              },
+              "profileMembership": {
+                "description": "Collection of Detailed information on memberships for the customer.",
+                "items": {
+                  "$ref": "#/components/schemas/profileMembershipType"
+                },
+                "maxItems": 4000,
+                "type": "array"
+              },
+              "totalResults": {
+                "description": "Total number of rows queried",
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "profileRestrictions": {
+            "$ref": "#/components/schemas/profileRestrictions"
+          },
+          "profileType": {
+            "$ref": "#/components/schemas/companyProfileTypeType"
+          },
+          "protectedBy": {
+            "description": "What level this profile is protected.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "registeredProperty": {
+            "description": "Hotel which this profile is registered with. This attribute is not used for configuration.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "relationships": {
+            "description": "Contains a collection of profiles that have a relationship with this profile.",
+            "properties": {
+              "count": {
+                "description": "Total number of rows returned",
+                "type": "integer"
+              },
+              "hasMore": {
+                "description": "Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.",
+                "type": "boolean"
+              },
+              "relationship": {
+                "description": "A collection of the profiles that have a relationship with this profile.",
+                "items": {
+                  "$ref": "#/components/schemas/relationshipInfoType"
+                },
+                "maxItems": 4000,
+                "type": "array"
+              },
+              "totalResults": {
+                "description": "Total number of rows queried",
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "requestForHotel": {
+            "description": "Hotel which this profile is to be registered. This attribute is only used during creation of profile.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "salesInfo": {
+            "$ref": "#/components/schemas/salesInfoType"
+          },
+          "statusCode": {
+            "$ref": "#/components/schemas/profileStatusType"
+          },
+          "subscriptions": {
+            "$ref": "#/components/schemas/profileSubscriptionListType"
+          },
+          "taxInfo": {
+            "$ref": "#/components/schemas/profileTaxInfoType"
+          },
+          "telephones": {
+            "description": "List of Telephone Number Information",
+            "properties": {
+              "count": {
+                "description": "Total number of rows returned",
+                "type": "integer"
+              },
+              "telephoneInfo": {
+                "description": "Collection of Detailed information on telephone/fax for the customer.",
+                "items": {
+                  "$ref": "#/components/schemas/telephoneInfoType"
+                },
+                "maxItems": 4000,
+                "type": "array"
+              },
+              "totalResults": {
+                "description": "Total number of rows queried",
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "territory": {
+            "description": "Territory associated to the profile.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "traceCode": {
+            "description": "Trace Code associated to the profile.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "uRLs": {
+            "description": "List of Information on a URL for the customer.",
+            "properties": {
+              "count": {
+                "description": "Total number of rows returned",
+                "type": "integer"
+              },
+              "hasMore": {
+                "description": "Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.",
+                "type": "boolean"
+              },
+              "totalResults": {
+                "description": "Total number of rows queried",
+                "type": "integer"
+              },
+              "uRLInfo": {
+                "description": "Collection of Detailed information on web url/address for the customer.",
+                "items": {
+                  "$ref": "#/components/schemas/uRLInfoType"
+                },
+                "maxItems": 4000,
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
+          "userDefinedFields": {
+            "$ref": "#/components/schemas/userDefinedFieldsType"
+          },
+          "webUserAccounts": {
+            "$ref": "#/components/schemas/webUserAccountsType"
+          }
+        },
+        "type": "object"
+      },
+      "companyProfileTypeType": {
+        "description": "The types of Profile handled by the web service.",
+        "enum": [
+          "Agent",
+          "Company",
+          "Group",
+          "Source"
+        ],
+        "type": "string"
       },
       "companyType": {
         "properties": {
@@ -8256,6 +8712,96 @@
   },
   "openapi": "3.0.3",
   "paths": {
+    "/crm/v1/companies": {
+      "post": {
+        "description": "When a profile doesn't already exist for a guest, use this to create a new profile.  The response will provide the newly created profile's OPERA ID. There are many fields in postProfile defined by ListOfValues; ensure you have reviewed ListOfValues APIs in order successfully to use postProfile. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003epostCompanyProfile\u003c/p\u003e",
+        "operationId": "postCompanyProfile",
+        "requestBody": {
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/company"
+                  }
+                ]
+              }
+            }
+          },
+          "description": "Request object for creation of company profile. This object contains profile details with unique identifiers of a profile. The standard optional Opera Context element is also included.",
+          "required": true,
+          "x-originalParamName": "company"
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/status"
+                }
+              }
+            },
+            "description": "HATEOAS links which help the consumer to navigate to resources",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              },
+              "Location": {
+                "description": "Location of newly created resource",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "This API facilitates creation of a company/agent/group/source profile in OPERA.",
+        "tags": [
+          "Profile"
+        ]
+      }
+    },
     "/crm/v1/profiles": {
       "get": {
         "deprecated": true,

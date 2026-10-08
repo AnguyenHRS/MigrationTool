@@ -79,6 +79,7 @@ type IndividualName struct {
 	NamePrefix  string `xml:"namePrefix,omitempty"`
 	NameTitle   string `xml:"nameTitle,omitempty"` // not in samples
 	Name2       string `xml:"name2,omitempty"`
+	Name3       string `xml:"name3,omitempty"` // not in samples; V5 NAME3, the third account name line
 	NameOrdered string `xml:"nameOrdered,omitempty"`
 }
 

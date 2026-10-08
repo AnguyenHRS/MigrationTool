@@ -1,17 +1,17 @@
 package main
 
 import (
-	"encoding/json"
 	"io"
+
+	"oxi2ohip/internal/jsonout"
 )
 
-// writeJSON prints v as the contract requires: sorted keys (encoding/json sorts map keys),
-// 2-space indent, trailing newline. Structs must declare fields in sorted order.
+// writeJSON prints v as the contract requires (see package jsonout).
 func writeJSON(w io.Writer, v any) error {
-	b, err := json.MarshalIndent(v, "", "  ")
+	b, err := jsonout.Marshal(v)
 	if err != nil {
 		return err
 	}
-	_, err = w.Write(append(b, '\n'))
+	_, err = w.Write(b)
 	return err
 }

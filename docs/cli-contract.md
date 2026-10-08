@@ -48,3 +48,4 @@ Non-secret JSON (secrets stay in `.env`). Unknown keys are an error.
 | `lastNameAllCapitals` | bool | false | Upper-case surnames |
 | `skipSystemComments` | bool | true | Drop SYSTEM comments |
 | `arrivalDepartureToLocalTime` | bool | false | Convert arrival/departure times to hotel local time |
+| `hotelTimeZone` | string | none (the machine's time zone) | Hotel time zone (IANA name, e.g. `Asia/Bangkok`) used to read V5 timestamps, which carry no offset (e.g. `createDateTime`) |

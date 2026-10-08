@@ -21,8 +21,8 @@
       ]
     },
     "company": {
-      "alternateName": "Billing",
-      "companyName": "ONYX Hospitality Singapore Limited"
+      "companyName": "ONYX Hospitality Singapore Limited",
+      "companyName2": "Billing"
     },
     "createDateTime": "2013-03-18T10:36:02+07:00",
     "creatorId": "ELLENI.CHA",

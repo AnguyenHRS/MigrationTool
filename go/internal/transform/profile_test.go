@@ -1,0 +1,350 @@
+package transform
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"oxi2ohip/internal/catalogue"
+	"oxi2ohip/internal/mapping"
+	"oxi2ohip/internal/oxi"
+)
+
+func guest() *oxi.Profile {
+	return &oxi.Profile{
+		ProfileType:       "GUEST",
+		IndividualName:    &oxi.IndividualName{NameSur: "Phua", NameFirst: "Yvonne"},
+		PrimaryLanguageID: "E",
+	}
+}
+
+func company(typ string) *oxi.Profile {
+	return &oxi.Profile{ProfileType: typ, IndividualName: &oxi.IndividualName{NameSur: "ACME"}}
+}
+
+// findProblem returns the first problem on field, or nil.
+func findProblem(ps []Problem, field string) *Problem {
+	for i := range ps {
+		if ps[i].Field == field {
+			return &ps[i]
+		}
+	}
+	return nil
+}
+
+func TestProfileTypes(t *testing.T) {
+	opt := goldenOptions(t)
+	for v5, want := range map[string]string{"GUEST": "Guest", "CORPORATE": "Company", "TRAVEL": "Agent", "GROUP": "Group"} {
+		p := company(v5)
+		b, ps := Profile(p, opt)
+		if HasErrors(ps) {
+			t.Fatalf("%s: %+v", v5, ps)
+		}
+		d, op := b.ProfileDetails, "postProfile"
+		if v5 != "GUEST" {
+			d, op = b.CompanyDetails, "postCompanyProfile"
+		}
+		if d == nil || d.ProfileType != want || b.Operation() != op {
+			t.Errorf("%s: got %+v op %s, want %s via %s", v5, d, b.Operation(), want, op)
+		}
+	}
+	b, ps := Profile(company("SOURCE"), opt)
+	if b != nil || findProblem(ps, "Profile/@profileType") == nil {
+		t.Errorf("unknown type: body %v, problems %+v", b, ps)
+	}
+}
+
+func TestGenderAndFlags(t *testing.T) {
+	opt := goldenOptions(t)
+	for v5, want := range map[string]string{"M": "Male", "F": "Female", "U": "Unknown", "UNKNOWN": "Unknown", "": "", "X": ""} {
+		p := guest()
+		p.Gender = v5
+		b, ps := Profile(p, opt)
+		if got := b.ProfileDetails.Customer.Gender; got != want {
+			t.Errorf("gender %q: got %q, want %q", v5, got, want)
+		}
+		if (v5 == "X") != (findProblem(ps, "Profile/@gender") != nil) {
+			t.Errorf("gender %q: problems %+v", v5, ps)
+		}
+	}
+	p := guest()
+	p.PrivacyOption = &oxi.PrivacyOption{AllowMail: "Y", AllowEMail: "YES", AllowPhone: "1", AllowSMS: "N", AllowHistory: "0", AllowThirdParty: "maybe"}
+	b, ps := Profile(p, opt)
+	d := b.ProfileDetails
+	pi := *d.PrivacyInfo
+	if !d.MailingActions.Active || !pi.AllowEmail || !pi.AllowPhone || pi.AllowSMS || *d.MarkForHistory || pi.InfoFromThirdParty {
+		t.Errorf("flags: %+v %+v history %v", pi, d.MailingActions, *d.MarkForHistory)
+	}
+	if findProblem(ps, "PrivacyOption/mfAllowThirdParty") == nil {
+		t.Errorf("odd flag value not reported: %+v", ps)
+	}
+	// No PrivacyOption: the top-level mfAllow* flags are used.
+	p = guest()
+	p.AllowMail, p.AllowEMail = "YES", "NO"
+	b, _ = Profile(p, opt)
+	if !b.ProfileDetails.MailingActions.Active || b.ProfileDetails.PrivacyInfo.AllowEmail {
+		t.Errorf("top-level flags: %+v", b.ProfileDetails)
+	}
+}
+
+// Known bug 3: a profile with missing sections is reported, not a crash.
+func TestMissingSectionsDoNotPanic(t *testing.T) {
+	opt := goldenOptions(t)
+	for _, typ := range []string{"GUEST", "CORPORATE"} {
+		b, ps := Profile(&oxi.Profile{ProfileType: typ}, opt)
+		if b == nil || !HasErrors(ps) || findProblem(ps, "IndividualName/nameSur") == nil {
+			t.Errorf("%s: body %v problems %+v", typ, b, ps)
+		}
+	}
+}
+
+func TestNames(t *testing.T) {
+	opt := goldenOptions(t)
+	opt.LastNameAllCapitals = true
+	p := guest()
+	p.IndividualName.NamePrefix = "Ms"
+	p.IndividualName.Name2 = "x"
+	b, ps := Profile(p, opt)
+	n := b.ProfileDetails.Customer.PersonName[0]
+	if n.Surname != "PHUA" || n.NameTitle != "Ms" || n.NamePrefix != "Ms" || n.NameType != "Primary" {
+		t.Errorf("person name: %+v", n)
+	}
+	if pr := findProblem(ps, "IndividualName/name2"); pr == nil || pr.Severity != SeverityWarning {
+		t.Errorf("guest name2 not reported: %+v", ps)
+	}
+}
+
+// V5 NAME2/NAME3 are the account name overflow lines: companyName2/3, not alternateName.
+func TestCompanyNameLines(t *testing.T) {
+	opt := goldenOptions(t)
+	max := strings.Repeat("x", companyNameMax)
+	tests := []struct {
+		name              string
+		in                oxi.IndividualName
+		want              Company
+		problemField      string
+		problemIsBlocking bool
+	}{
+		{"three lines", oxi.IndividualName{NameSur: "Shama Property Management Shan", Name2: "Company Limited", Name3: "Shanghai"},
+			Company{CompanyName: "Shama Property Management Shan", CompanyName2: "Company Limited", CompanyName3: "Shanghai"}, "", false},
+		{"40 characters fit", oxi.IndividualName{NameSur: max, Name2: max, Name3: max},
+			Company{CompanyName: max, CompanyName2: max, CompanyName3: max}, "", false},
+		{"long name2", oxi.IndividualName{NameSur: "A", Name2: max + "y"}, Company{CompanyName: "A"}, "IndividualName/name2", false},
+		{"long name3", oxi.IndividualName{NameSur: "A", Name3: max + "y"}, Company{CompanyName: "A"}, "IndividualName/name3", false},
+		{"long name", oxi.IndividualName{NameSur: max + "y"}, Company{}, "IndividualName/nameSur", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := company("TRAVEL")
+			c.IndividualName = &tt.in
+			b, ps := Profile(c, opt)
+			if *b.CompanyDetails.Company != tt.want {
+				t.Errorf("company = %+v, want %+v", *b.CompanyDetails.Company, tt.want)
+			}
+			if tt.problemField == "" {
+				if len(ps) > 0 {
+					t.Errorf("unexpected problems %+v", ps)
+				}
+				return
+			}
+			if pr := findProblem(ps, tt.problemField); pr == nil || (pr.Severity == SeverityError) != tt.problemIsBlocking {
+				t.Errorf("problem on %s: %+v", tt.problemField, ps)
+			}
+		})
+	}
+}
+
+// Known bug 1: unmapped codes are problems and never sent as "".
+func TestUnmappedCodesAreReported(t *testing.T) {
+	opt := goldenOptions(t)
+	p := guest()
+	p.PrimaryLanguageID = "XX"
+	p.VipStatus = "NOPE"
+	b, ps := Profile(p, opt)
+	c := b.ProfileDetails.Customer
+	if c.Language != "" || c.VipStatus != "" {
+		t.Errorf("unmapped codes sent: %+v", c)
+	}
+	for _, f := range []string{"primaryLanguageID", "mfVipStatus"} {
+		if pr := findProblem(ps, f); pr == nil || pr.Severity != SeverityError {
+			t.Errorf("%s not reported as error: %+v", f, ps)
+		}
+	}
+
+	// The original posted commissionCode "" for V5 "18%" (ComissionCodesMapping is empty).
+	ta := company("TRAVEL")
+	ta.CommissionPlanCode, ta.CommissionCurrencyCode = "18%", "THB"
+	b, ps = Profile(ta, opt)
+	if len(b.CompanyDetails.CommissionInfoList) != 0 {
+		t.Errorf("unmapped commission sent: %+v", b.CompanyDetails.CommissionInfoList)
+	}
+	if pr := findProblem(ps, "commissionPlanCode"); pr == nil || pr.Code != "18%" || !strings.Contains(pr.Problem, mapping.ErrUnmapped.Error()) {
+		t.Errorf("commission problem: %+v", ps)
+	}
+}
+
+func TestRestriction(t *testing.T) {
+	opt := goldenOptions(t)
+	c := company("CORPORATE")
+	c.Blacklist = "BL_HOT" // same code exists in the cloud
+	b, _ := Profile(c, opt)
+	if r := b.CompanyDetails.ProfileRestrictions; r == nil || r.Reason != "BL_HOT" || !r.Restricted {
+		t.Errorf("mapped restriction: %+v", r)
+	}
+	c.Blacklist = "R" // sample 11214: unmapped, so left out with a warning (user decision)
+	b, ps := Profile(c, opt)
+	pr := findProblem(ps, "mfBlacklist")
+	if b.CompanyDetails.ProfileRestrictions != nil || pr == nil || pr.Severity != SeverityWarning {
+		t.Errorf("unmapped restriction: %+v %+v", b.CompanyDetails.ProfileRestrictions, ps)
+	}
+}
+
+// Known bug 6: a membership without level is an error, and memberships are in the create body.
+func TestMemberships(t *testing.T) {
+	opt := goldenOptions(t)
+	p := guest()
+	p.Memberships = []oxi.Membership{
+		{ProgramCode: "ONYXREWARDS", AccountID: "1", LevelCode: "SILVER", StartDate: "2017-10-14", ExpireDate: "2030-01-01"},
+		{ProgramCode: "ONYXREWARDS", AccountID: "2"},
+		{ProgramCode: "NOPE", AccountID: "3", LevelCode: "SILVER"},
+	}
+	b, ps := Profile(p, opt)
+	ms := b.ProfileDetails.ProfileMemberships.ProfileMembership
+	if len(ms) != 2 || ms[0].MembershipType != "ONYXRWD" || ms[0].MembershipLevel != "SILVER" || ms[0].SignupDate != "2017-10-14" || ms[0].ExpireDate != "2030-01-01" {
+		t.Errorf("memberships: %+v", ms)
+	}
+	if findProblem(ps, "Memberships/Membership[2]/levelCode") == nil || findProblem(ps, "Memberships/Membership[3]/programCode") == nil {
+		t.Errorf("membership problems: %+v", ps)
+	}
+}
+
+// preferenceOptions: the reference catalogue with a cloud-style preference list, where NS
+// is in SMOKING only and EXB in both ROOM FEATURES and SPECIALS.
+func preferenceOptions(t *testing.T) ProfileOptions {
+	t.Helper()
+	dir := t.TempDir()
+	src := filepath.Join(testdataDir, "catalogue")
+	files, err := filepath.Glob(filepath.Join(src, "*.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, filepath.Base(f)), data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	prefs := `{"items": [
+	  {"code": "EXB", "description": "", "group": "ROOM FEATURES"},
+	  {"code": "EXB", "description": "", "group": "SPECIALS"},
+	  {"code": "NS", "description": "", "group": "SMOKING"}
+	], "list": "preferences", "source": "cloud"}`
+	if err := os.WriteFile(filepath.Join(dir, "preferences.json"), []byte(prefs), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cat, err := catalogue.Read(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opt := goldenOptions(t)
+	opt.Resolver.Catalogue = cat
+	return opt
+}
+
+// Known bugs 5 and 7: the group comes from the V5 type and must hold the code; no empty list.
+func TestPreferences(t *testing.T) {
+	opt := preferenceOptions(t)
+	p := guest()
+	p.SpecialRequests = []oxi.ProfileRequest{
+		{Type: "PRS", RequestCode: "NS"},  // SMOKING/NS: fine
+		{Type: "SPE", RequestCode: "EXB"}, // EXB is in two groups; SPE picks SPECIALS
+		{Type: "SPE", RequestCode: "NS"},  // NS is not in SPECIALS: error, not guessed
+		{RequestCode: "EXB"},              // no type: no group
+	}
+	p.ResortSpecialRequests = []oxi.ProfileRequest{{Type: "PRS", RequestCode: "NS"}} // duplicate
+	b, ps := Profile(p, opt)
+	got := b.ProfileDetails.PreferenceCollection.PreferenceType
+	want := []PreferenceGroup{
+		{PreferenceType: "SMOKING", Preference: []Preference{{PreferenceValue: "NS"}}},
+		{PreferenceType: "SPECIALS", Preference: []Preference{{PreferenceValue: "EXB"}}},
+	}
+	if string(encode(t, got)) != string(encode(t, want)) {
+		t.Errorf("preferences: %s", encode(t, got))
+	}
+	if findProblem(ps, "SpecialRequests/SpecialRequest[3]/requestCode") == nil || findProblem(ps, "SpecialRequests/SpecialRequest[4]/@mfSpecialRequestType") == nil {
+		t.Errorf("preference problems: %+v", ps)
+	}
+
+	if b, _ := Profile(guest(), opt); b.ProfileDetails.PreferenceCollection != nil {
+		t.Error("empty preference collection sent")
+	}
+}
+
+func TestContactDetails(t *testing.T) {
+	opt := goldenOptions(t)
+	c := company("CORPORATE")
+	c.PhoneNumbers = []oxi.PhoneNumber{
+		{PhoneNumberType: "WEB", PhoneNumber: "www.example.com", PrimaryYN: "Y"},
+		{PhoneNumberType: "FAX", PhoneNumber: "1"},
+		{PhoneNumberType: "BUSINESS", PhoneNumber: "2", PrimaryYN: "Y"},
+		{PhoneNumberType: "MOBILE"}, // no number: skipped
+	}
+	c.ElectronicAddresses = []oxi.EAddress{
+		{ElectronicAddressType: "EMAIL", EAddress: "a@example.com", PrimaryYN: "Y"},
+		{ElectronicAddressType: "EMAIL", EAddress: "not an email"},
+	}
+	c.PostalAddresses = []oxi.PostalAddress{{AddressType: "BUSINESS", Address2: " line 2 ", CountryCode: "TH", AddressLanguage: "E"}}
+	b, ps := Profile(c, opt)
+	d := b.CompanyDetails
+	if u := d.URLs.URLInfo; len(u) != 1 || u[0].URL.Value != "www.example.com" {
+		t.Errorf("urls: %+v", d.URLs)
+	}
+	tel := d.Telephones.TelephoneInfo
+	if len(tel) != 2 || tel[0].Telephone.PhoneTechType != "FAX" || tel[1].Telephone.PhoneTechType != "PHONE" || !tel[1].Telephone.PrimaryInd {
+		t.Errorf("telephones: %+v", tel)
+	}
+	if e := d.Emails.EmailInfo; len(e) != 1 || e[0].Email.Type != "EMAIL" {
+		t.Errorf("emails: %+v", d.Emails)
+	}
+	if pr := findProblem(ps, "ElectronicAddresses/ElectronicAddress[2]/eAddress"); pr == nil || pr.Code != "" {
+		t.Errorf("invalid email must be reported without the address: %+v", ps)
+	}
+	if a := d.Addresses.AddressInfo[0].Address; len(a.AddressLine) != 1 || a.AddressLine[0] != "line 2" || a.Country.Code != "TH" {
+		t.Errorf("address: %+v", a)
+	}
+}
+
+func TestCreateDateTime(t *testing.T) {
+	opt := goldenOptions(t)
+	p := guest()
+	p.CreatedDate = "2017-05-05T17:29:34.000"
+	b, _ := Profile(p, opt)
+	if got := b.ProfileDetails.CreateDateTime; got != "2017-05-05T17:29:34+07:00" {
+		t.Errorf("Bangkok: %s", got)
+	}
+	opt.Location = nil
+	b, _ = Profile(p, opt)
+	if got := b.ProfileDetails.CreateDateTime; got != "2017-05-05T17:29:34Z" {
+		t.Errorf("no location: %s", got)
+	}
+	p.CreatedDate = "yesterday"
+	b, ps := Profile(p, opt)
+	if b.ProfileDetails.CreateDateTime != "" || findProblem(ps, "createdDate") == nil {
+		t.Errorf("bad date: %+v", ps)
+	}
+}
+
+// The spec walker must catch a key the schema does not declare, or TestProfileKeysInSpec
+// proves nothing.
+func TestSpecWalkerCatchesUnknownKey(t *testing.T) {
+	spec := loadCRMSpec(t)
+	v := map[string]any{"customer": map[string]any{"personName": []any{map[string]any{"surName": "x"}}}}
+	bad := spec.unknownKeys("profileType", v, &schema{Ref: "#/definitions/profileType"})
+	if len(bad) != 1 || bad[0] != "profileType.customer.personName[0].surName" {
+		t.Errorf("got %v", bad)
+	}
+}
