@@ -1,0 +1,14 @@
+{
+  "items": [
+    {
+      "code": "ALL",
+      "description": ""
+    },
+    {
+      "code": "HADI",
+      "description": ""
+    }
+  ],
+  "list": "blockOwners",
+  "source": "mapping"
+}

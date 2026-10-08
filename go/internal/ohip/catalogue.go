@@ -1,0 +1,361 @@
+package ohip
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+
+	"oxi2ohip/internal/ohip/gen/blkcfg"
+	"oxi2ohip/internal/ohip/gen/crmcfg"
+	"oxi2ohip/internal/ohip/gen/fofcfg"
+	"oxi2ohip/internal/ohip/gen/lov"
+	"oxi2ohip/internal/ohip/gen/rsvcfg"
+	"oxi2ohip/internal/ohip/gen/rtp"
+)
+
+// Reference lists (docs/ohip-operations.md, "Reference data"). Every call here is a GET.
+// Note types: the department must be upper case (RESERVATION); UAT answers "Reservation",
+// as the original tool sent it, with an empty list (checked on UAT 2026-10-08).
+// Only active codes are returned: the generated defaults leave includeInactive unset, and
+// a mapping to an inactive code would be rejected when posting anyway.
+
+// ListItem is one code of a cloud reference list. Group is set for preferences only.
+type ListItem struct {
+	Code        string
+	Description string
+	Group       string
+}
+
+// packagesLimit is the page size for getPackages, which has no paging parameter. A full
+// page is treated as an error so a list is never cut short silently.
+const packagesLimit = 5000
+
+// policyPageSize is the page size for the paged deposit and cancellation policy lists.
+const policyPageSize = 200
+
+// GetListOfValues returns a generic list by name (MarketCodes, SourceCodes, ...).
+func (c *Client) GetListOfValues(ctx context.Context, name string) ([]ListItem, error) {
+	var body lov.ListOfValues
+	if err := decode("getListOfValues "+name, &body)(c.lov.GetListOfValues(ctx, lov.GetListOfValuesParamsName(name), nil)); err != nil {
+		return nil, err
+	}
+	return lovItems(body), nil
+}
+
+// GetHotelLOV returns one of the hotel-level lists by its operation ID.
+func (c *Client) GetHotelLOV(ctx context.Context, operationID string) ([]ListItem, error) {
+	h := c.cfg.HotelID
+	l := c.lov
+	var call func() error
+	var body lov.ListOfValues
+	d := decode(operationID, &body)
+	switch operationID {
+	case "getCommissionCodeLOV":
+		call = func() error { return d(l.GetCommissionCodeLOV(ctx, h, nil)) }
+	case "getInvItemsClassesLOV":
+		call = func() error { return d(l.GetInvItemsClassesLOV(ctx, h, nil)) }
+	case "getItemCodesLOV":
+		call = func() error { return d(l.GetItemCodesLOV(ctx, h, nil)) }
+	case "getPaymentMethodsLOV":
+		call = func() error { return d(l.GetPaymentMethodsLOV(ctx, h, nil)) }
+	case "getPaymentTypesLOV":
+		call = func() error { return d(l.GetPaymentTypesLOV(ctx, h, nil)) }
+	case "getRateCategoriesLOV":
+		call = func() error { return d(l.GetRateCategoriesLOV(ctx, h, nil)) }
+	case "getRatePlansLOV":
+		call = func() error { return d(l.GetRatePlansLOV(ctx, h, nil)) }
+	case "getReservationStatusesHotelLOV":
+		call = func() error { return d(l.GetReservationStatusesHotelLOV(ctx, h, nil)) }
+	case "getResortRateClassesLOV":
+		call = func() error { return d(l.GetResortRateClassesLOV(ctx, h, nil)) }
+	case "getRoomTypesLOV":
+		call = func() error { return d(l.GetRoomTypesLOV(ctx, h, nil)) }
+	case "getRoomsLOV":
+		call = func() error { return d(l.GetRoomsLOV(ctx, h, nil)) }
+	case "getTransactionCodesLOV":
+		call = func() error { return d(l.GetTransactionCodesLOV(ctx, h, nil)) }
+	case "getTransportTypesHotelLOV":
+		call = func() error { return d(l.GetTransportTypesHotelLOV(ctx, h, nil)) }
+	case "getSourceGroupsLOV":
+		// The path segment must be N; the original tool sent False and got a 400 every run.
+		call = func() error { return d(l.GetSourceGroupsLOV(ctx, h, lov.N, nil)) }
+	default:
+		return nil, fmt.Errorf("unknown hotel list operation %q", operationID)
+	}
+	if err := call(); err != nil {
+		return nil, err
+	}
+	return lovItems(body), nil
+}
+
+// GetNoteTypes returns the note (comment) types of a department, e.g. Reservation, Profile.
+func (c *Client) GetNoteTypes(ctx context.Context, department string) ([]ListItem, error) {
+	var body lov.ListOfValues
+	if err := decode("getNoteTypesLOV "+department, &body)(c.lov.GetNoteTypesLOV(ctx, department, nil)); err != nil {
+		return nil, err
+	}
+	return lovItems(body), nil
+}
+
+func lovItems(body lov.ListOfValues) []ListItem {
+	var out []ListItem
+	if body.ListOfValues == nil || body.ListOfValues.Items == nil {
+		return out
+	}
+	for _, it := range *body.ListOfValues.Items {
+		if it.Active != nil && !*it.Active {
+			continue
+		}
+		out = appendItem(out, it.Code, it.Description, "")
+	}
+	return out
+}
+
+// GetPreferences returns every preference code with its group (crmcfg getPreferences).
+func (c *Client) GetPreferences(ctx context.Context) ([]ListItem, error) {
+	var body crmcfg.HotelPreferences
+	if err := decode("getPreferences", &body)(c.crmcfg.GetPreferences(ctx, c.cfg.HotelID, nil)); err != nil {
+		return nil, err
+	}
+	var out []ListItem
+	if body.HotelPreferences != nil {
+		for _, p := range *body.HotelPreferences {
+			out = appendItem(out, p.Code, p.Description, deref(p.PreferenceGroup))
+		}
+	}
+	return out, nil
+}
+
+// GetProfileRestrictionReasons returns the profile restriction reason codes.
+func (c *Client) GetProfileRestrictionReasons(ctx context.Context) ([]ListItem, error) {
+	var body crmcfg.ProfileRestrictionReasonsDetails
+	if err := decode("getProfileRestrictionReasons", &body)(c.crmcfg.GetProfileRestrictionReasons(ctx, nil)); err != nil {
+		return nil, err
+	}
+	var out []ListItem
+	if body.ProfileRestrictionReasons != nil {
+		for _, r := range *body.ProfileRestrictionReasons {
+			var desc *string
+			if r.Description != nil {
+				desc = r.Description.DefaultText
+			}
+			out = appendItem(out, r.Code, desc, "")
+		}
+	}
+	return out, nil
+}
+
+// GetAlertCodes returns the hotel's alert codes.
+func (c *Client) GetAlertCodes(ctx context.Context) ([]ListItem, error) {
+	var body rsvcfg.AlertCodes
+	if err := decode("getAlertCodes", &body)(c.rsvcfg.GetAlertCodes(ctx, c.cfg.HotelID, nil)); err != nil {
+		return nil, err
+	}
+	var out []ListItem
+	if body.Alerts != nil {
+		for _, a := range *body.Alerts {
+			out = appendItem(out, a.Code, a.Description, "")
+		}
+	}
+	return out, nil
+}
+
+// policyPage is the part of a getDepositPolicy / getCancellationPolicy page we read. The
+// generated types cannot be used: UAT sends deadline dates as "2023-02-17 16:00:00.0", not
+// the RFC 3339 the spec declares, so decoding the full type fails. Field names are the
+// spec's (DepositPolicyDetails, CancellationPolicyDetails in rsvcfg.json).
+type policyPage struct {
+	HasMore  *bool `json:"hasMore"`
+	Policies []struct {
+		Deposit []policyCode `json:"depositPolicy"`
+		Cancel  []policyCode `json:"cancelPenaltyConfig"`
+	}
+}
+
+type policyCode struct {
+	PolicyCode         *string `json:"policyCode"`
+	Description        *string `json:"description"`
+	PenaltyDescription *string `json:"penaltyDescription"`
+	Inactive           *bool   `json:"inactive"`
+}
+
+// GetDepositPolicies returns the hotel's deposit policy codes, all pages.
+func (c *Client) GetDepositPolicies(ctx context.Context) ([]ListItem, error) {
+	return c.policies(ctx, "getDepositPolicy", func(page int) (*http.Response, error) {
+		return c.rsvcfg.GetDepositPolicy(ctx, &rsvcfg.GetDepositPolicyParams{Limit: ptr(policyPageSize), PageNumber: ptr(page), HotelIds: &[]string{c.cfg.HotelID}})
+	}, func(raw json.RawMessage) (policyPage, error) {
+		var body struct {
+			DepositPolicies struct {
+				HasMore  *bool             `json:"hasMore"`
+				Policies []json.RawMessage `json:"depositPolicies"`
+			} `json:"depositPolicies"`
+		}
+		return toPage(raw, &body, &body.DepositPolicies.HasMore, &body.DepositPolicies.Policies)
+	})
+}
+
+// GetCancellationPolicies returns the hotel's cancellation policy codes, all pages.
+func (c *Client) GetCancellationPolicies(ctx context.Context) ([]ListItem, error) {
+	return c.policies(ctx, "getCancellationPolicy", func(page int) (*http.Response, error) {
+		return c.rsvcfg.GetCancellationPolicy(ctx, &rsvcfg.GetCancellationPolicyParams{Limit: ptr(policyPageSize), PageNumber: ptr(page), HotelIds: &[]string{c.cfg.HotelID}})
+	}, func(raw json.RawMessage) (policyPage, error) {
+		var body struct {
+			CancelPenalties struct {
+				HasMore  *bool             `json:"hasMore"`
+				Policies []json.RawMessage `json:"cancelPenalties"`
+			} `json:"cancelPenalties"`
+		}
+		return toPage(raw, &body, &body.CancelPenalties.HasMore, &body.CancelPenalties.Policies)
+	})
+}
+
+// toPage decodes raw into body, then each hotel entry into the policy lists.
+func toPage(raw json.RawMessage, body any, hasMore **bool, hotels *[]json.RawMessage) (policyPage, error) {
+	var p policyPage
+	if err := json.Unmarshal(raw, body); err != nil {
+		return p, err
+	}
+	p.HasMore = *hasMore
+	for _, h := range *hotels {
+		var entry struct {
+			Deposit []policyCode `json:"depositPolicy"`
+			Cancel  []policyCode `json:"cancelPenaltyConfig"`
+		}
+		if err := json.Unmarshal(h, &entry); err != nil {
+			return p, err
+		}
+		p.Policies = append(p.Policies, entry)
+	}
+	return p, nil
+}
+
+// policies reads every page of a policy list; inactive policies are skipped.
+func (c *Client) policies(ctx context.Context, op string, get func(page int) (*http.Response, error), parse func(json.RawMessage) (policyPage, error)) ([]ListItem, error) {
+	var out []ListItem
+	for page := 1; page <= 1000; page++ {
+		var raw json.RawMessage
+		if err := decode(op, &raw)(get(page)); err != nil {
+			return nil, err
+		}
+		p, err := parse(raw)
+		if err != nil {
+			return nil, fmt.Errorf("%s: decode response: %w", op, err)
+		}
+		for _, h := range p.Policies {
+			for _, pc := range append(h.Deposit, h.Cancel...) {
+				if pc.Inactive != nil && *pc.Inactive {
+					continue
+				}
+				desc := pc.Description
+				if desc == nil {
+					desc = pc.PenaltyDescription
+				}
+				out = appendItem(out, pc.PolicyCode, desc, "")
+			}
+		}
+		if p.HasMore == nil || !*p.HasMore {
+			return out, nil
+		}
+	}
+	return nil, fmt.Errorf("%s: more than 1000 pages", op)
+}
+
+// GetPackages returns the hotel's package codes.
+func (c *Client) GetPackages(ctx context.Context) ([]ListItem, error) {
+	params := &rtp.GetPackagesParams{Limit: ptr(packagesLimit), HotelId: &[]string{c.cfg.HotelID}}
+	var body rtp.PackagesInfo
+	if err := decode("getPackages", &body)(c.rtp.GetPackages(ctx, params)); err != nil {
+		return nil, err
+	}
+	var out []ListItem
+	pl := body.PackageCodesList
+	if pl == nil || pl.PackageCodes == nil {
+		return out, nil
+	}
+	if pl.HasMore != nil && *pl.HasMore {
+		return nil, fmt.Errorf("getPackages: more than %d packages; the list would be incomplete", packagesLimit)
+	}
+	for _, h := range *pl.PackageCodes {
+		if h.PackageCodeInfo != nil {
+			for _, p := range *h.PackageCodeInfo {
+				out = appendItem(out, p.Code, p.Description, "")
+			}
+		}
+		if h.PackageCodeShortInfo != nil {
+			for _, p := range *h.PackageCodeShortInfo {
+				out = appendItem(out, p.Code, nil, "")
+			}
+		}
+	}
+	return out, nil
+}
+
+// GetRevenueBucketTypes returns the hotel's revenue bucket type codes.
+func (c *Client) GetRevenueBucketTypes(ctx context.Context) ([]ListItem, error) {
+	params := &fofcfg.GetRevenueBucketTypesParams{HotelIds: []string{c.cfg.HotelID}}
+	var body fofcfg.RevenueBucketTypes
+	if err := decode("getRevenueBucketTypes", &body)(c.fofcfg.GetRevenueBucketTypes(ctx, params)); err != nil {
+		return nil, err
+	}
+	var out []ListItem
+	if body.RevenueBucketTypes != nil {
+		for _, b := range *body.RevenueBucketTypes {
+			out = appendItem(out, b.Code, b.Description, "")
+		}
+	}
+	return out, nil
+}
+
+// GetBlockRateOverrideReasons returns the block rate override reason codes.
+func (c *Client) GetBlockRateOverrideReasons(ctx context.Context) ([]ListItem, error) {
+	var body blkcfg.BlockRateOverrideReasonsDetails
+	if err := decode("getBlockRateOverrideReasons", &body)(c.blkcfg.GetBlockRateOverrideReasons(ctx, nil)); err != nil {
+		return nil, err
+	}
+	var out []ListItem
+	if body.BlockRateOverrideReasons != nil {
+		for _, r := range *body.BlockRateOverrideReasons {
+			var desc *string
+			if r.Description != nil {
+				desc = r.Description.DefaultText
+			}
+			out = appendItem(out, r.Code, desc, "")
+		}
+	}
+	return out, nil
+}
+
+// GetBlockStatusCodes returns the block status codes (master list of getNextBlockStatusCodes).
+func (c *Client) GetBlockStatusCodes(ctx context.Context) ([]ListItem, error) {
+	var body blkcfg.NextBlockStatusCodeDetails
+	if err := decode("getNextBlockStatusCodes", &body)(c.blkcfg.GetNextBlockStatusCodes(ctx, nil)); err != nil {
+		return nil, err
+	}
+	var out []ListItem
+	if body.BlockStatusCodeMasterList != nil {
+		for _, s := range *body.BlockStatusCodeMasterList {
+			if s.Status != nil {
+				out = appendItem(out, s.Status.Code, s.Status.Description, "")
+			}
+		}
+	}
+	return out, nil
+}
+
+// appendItem skips entries without a code; an empty code can never be a mapping target.
+func appendItem(out []ListItem, code, desc *string, group string) []ListItem {
+	if code == nil || *code == "" {
+		return out
+	}
+	return append(out, ListItem{Code: *code, Description: deref(desc), Group: group})
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+func ptr[T any](v T) *T { return &v }

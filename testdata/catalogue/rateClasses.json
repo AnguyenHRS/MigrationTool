@@ -1,0 +1,14 @@
+{
+  "items": [
+    {
+      "code": "NA_RATE_CLASS",
+      "description": ""
+    },
+    {
+      "code": "RCALL",
+      "description": ""
+    }
+  ],
+  "list": "rateClasses",
+  "source": "mapping"
+}

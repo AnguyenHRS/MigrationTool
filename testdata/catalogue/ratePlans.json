@@ -1,0 +1,3102 @@
+{
+  "items": [
+    {
+      "code": "AAC",
+      "description": ""
+    },
+    {
+      "code": "AACAP1",
+      "description": ""
+    },
+    {
+      "code": "AACAP2",
+      "description": ""
+    },
+    {
+      "code": "AACAP3",
+      "description": ""
+    },
+    {
+      "code": "AACAP4",
+      "description": ""
+    },
+    {
+      "code": "AACB",
+      "description": ""
+    },
+    {
+      "code": "AACLS1",
+      "description": ""
+    },
+    {
+      "code": "AACLS3",
+      "description": ""
+    },
+    {
+      "code": "AACPA",
+      "description": ""
+    },
+    {
+      "code": "AACPA1",
+      "description": ""
+    },
+    {
+      "code": "AACPA2",
+      "description": ""
+    },
+    {
+      "code": "AACPA3",
+      "description": ""
+    },
+    {
+      "code": "AACPA4",
+      "description": ""
+    },
+    {
+      "code": "AACPAB",
+      "description": ""
+    },
+    {
+      "code": "AACPB",
+      "description": ""
+    },
+    {
+      "code": "AACPL1",
+      "description": ""
+    },
+    {
+      "code": "AACPL3",
+      "description": ""
+    },
+    {
+      "code": "AACPO",
+      "description": ""
+    },
+    {
+      "code": "AACPP",
+      "description": ""
+    },
+    {
+      "code": "AACPPB",
+      "description": ""
+    },
+    {
+      "code": "BARB",
+      "description": ""
+    },
+    {
+      "code": "BARD",
+      "description": ""
+    },
+    {
+      "code": "BDC",
+      "description": ""
+    },
+    {
+      "code": "BDCAP1",
+      "description": ""
+    },
+    {
+      "code": "BDCAP2",
+      "description": ""
+    },
+    {
+      "code": "BDCAP3",
+      "description": ""
+    },
+    {
+      "code": "BDCAP4",
+      "description": ""
+    },
+    {
+      "code": "BDCB",
+      "description": ""
+    },
+    {
+      "code": "BDCLS1",
+      "description": ""
+    },
+    {
+      "code": "BDCLS3",
+      "description": ""
+    },
+    {
+      "code": "BDCPB",
+      "description": ""
+    },
+    {
+      "code": "BDCPO",
+      "description": ""
+    },
+    {
+      "code": "CGDMA",
+      "description": ""
+    },
+    {
+      "code": "CGDMTB",
+      "description": ""
+    },
+    {
+      "code": "CNT",
+      "description": ""
+    },
+    {
+      "code": "CNT1",
+      "description": ""
+    },
+    {
+      "code": "CNT2",
+      "description": ""
+    },
+    {
+      "code": "CNT3",
+      "description": ""
+    },
+    {
+      "code": "CNT4",
+      "description": ""
+    },
+    {
+      "code": "CNTB",
+      "description": ""
+    },
+    {
+      "code": "CNTL1",
+      "description": ""
+    },
+    {
+      "code": "CNTL3",
+      "description": ""
+    },
+    {
+      "code": "CNTPB",
+      "description": ""
+    },
+    {
+      "code": "CNTPO",
+      "description": ""
+    },
+    {
+      "code": "COMP",
+      "description": ""
+    },
+    {
+      "code": "CONACCM",
+      "description": ""
+    },
+    {
+      "code": "CONATPI",
+      "description": ""
+    },
+    {
+      "code": "CONFCA",
+      "description": ""
+    },
+    {
+      "code": "CONHIC",
+      "description": ""
+    },
+    {
+      "code": "CONRED",
+      "description": ""
+    },
+    {
+      "code": "CONSBSI",
+      "description": ""
+    },
+    {
+      "code": "CONSCWT",
+      "description": ""
+    },
+    {
+      "code": "CONSCWV",
+      "description": ""
+    },
+    {
+      "code": "CONSDER",
+      "description": ""
+    },
+    {
+      "code": "CONSEH",
+      "description": ""
+    },
+    {
+      "code": "CONSFC",
+      "description": ""
+    },
+    {
+      "code": "CONSHX",
+      "description": ""
+    },
+    {
+      "code": "CONSOWT",
+      "description": ""
+    },
+    {
+      "code": "CONUOB",
+      "description": ""
+    },
+    {
+      "code": "CONYIH",
+      "description": ""
+    },
+    {
+      "code": "CONZT",
+      "description": ""
+    },
+    {
+      "code": "COSBTM",
+      "description": ""
+    },
+    {
+      "code": "CSPCBB",
+      "description": ""
+    },
+    {
+      "code": "CSPCCB",
+      "description": ""
+    },
+    {
+      "code": "CSPCEB",
+      "description": ""
+    },
+    {
+      "code": "CSTDA",
+      "description": ""
+    },
+    {
+      "code": "CSTDAB",
+      "description": ""
+    },
+    {
+      "code": "CSTDB",
+      "description": ""
+    },
+    {
+      "code": "CSTDBB",
+      "description": ""
+    },
+    {
+      "code": "CSTDC",
+      "description": ""
+    },
+    {
+      "code": "CSTDCB",
+      "description": ""
+    },
+    {
+      "code": "CSTDD",
+      "description": ""
+    },
+    {
+      "code": "CSTDDB",
+      "description": ""
+    },
+    {
+      "code": "CSTDEB",
+      "description": ""
+    },
+    {
+      "code": "CTBAP1",
+      "description": ""
+    },
+    {
+      "code": "CTBAP2",
+      "description": ""
+    },
+    {
+      "code": "CTBAP3",
+      "description": ""
+    },
+    {
+      "code": "CTBAP4",
+      "description": ""
+    },
+    {
+      "code": "CTBB",
+      "description": ""
+    },
+    {
+      "code": "CTBLS1",
+      "description": ""
+    },
+    {
+      "code": "CTBLS3",
+      "description": ""
+    },
+    {
+      "code": "CTBO",
+      "description": ""
+    },
+    {
+      "code": "CTBPRO",
+      "description": ""
+    },
+    {
+      "code": "CTBPROB",
+      "description": ""
+    },
+    {
+      "code": "CTR",
+      "description": ""
+    },
+    {
+      "code": "CTR1",
+      "description": ""
+    },
+    {
+      "code": "CTR2",
+      "description": ""
+    },
+    {
+      "code": "CTR3",
+      "description": ""
+    },
+    {
+      "code": "CTR4",
+      "description": ""
+    },
+    {
+      "code": "CTRAP1",
+      "description": ""
+    },
+    {
+      "code": "CTRAP2",
+      "description": ""
+    },
+    {
+      "code": "CTRAP3",
+      "description": ""
+    },
+    {
+      "code": "CTRAP4",
+      "description": ""
+    },
+    {
+      "code": "CTRB",
+      "description": ""
+    },
+    {
+      "code": "CTRLS1",
+      "description": ""
+    },
+    {
+      "code": "CTRLS3",
+      "description": ""
+    },
+    {
+      "code": "CTRPK",
+      "description": ""
+    },
+    {
+      "code": "CTRPKB",
+      "description": ""
+    },
+    {
+      "code": "CTRPLS1",
+      "description": ""
+    },
+    {
+      "code": "CTRPLS3",
+      "description": ""
+    },
+    {
+      "code": "CTRPPB",
+      "description": ""
+    },
+    {
+      "code": "CTRPRB",
+      "description": ""
+    },
+    {
+      "code": "CTRPRO",
+      "description": ""
+    },
+    {
+      "code": "CUTOVER",
+      "description": ""
+    },
+    {
+      "code": "DAPR1",
+      "description": ""
+    },
+    {
+      "code": "DAPR2",
+      "description": ""
+    },
+    {
+      "code": "DAPR3",
+      "description": ""
+    },
+    {
+      "code": "DAPR4",
+      "description": ""
+    },
+    {
+      "code": "DDT",
+      "description": ""
+    },
+    {
+      "code": "DDTAP1",
+      "description": ""
+    },
+    {
+      "code": "DDTAP2",
+      "description": ""
+    },
+    {
+      "code": "DDTAP3",
+      "description": ""
+    },
+    {
+      "code": "DDTAP4",
+      "description": ""
+    },
+    {
+      "code": "DDTB",
+      "description": ""
+    },
+    {
+      "code": "DDTLS1",
+      "description": ""
+    },
+    {
+      "code": "DDTLS3",
+      "description": ""
+    },
+    {
+      "code": "DDTPA1",
+      "description": ""
+    },
+    {
+      "code": "DDTPA2",
+      "description": ""
+    },
+    {
+      "code": "DDTPA3",
+      "description": ""
+    },
+    {
+      "code": "DDTPA4",
+      "description": ""
+    },
+    {
+      "code": "DDTPB",
+      "description": ""
+    },
+    {
+      "code": "DDTPKB",
+      "description": ""
+    },
+    {
+      "code": "DDTPKO",
+      "description": ""
+    },
+    {
+      "code": "DDTPL1",
+      "description": ""
+    },
+    {
+      "code": "DDTPL3",
+      "description": ""
+    },
+    {
+      "code": "DDTPO",
+      "description": ""
+    },
+    {
+      "code": "DDTPPB",
+      "description": ""
+    },
+    {
+      "code": "DDTPPO",
+      "description": ""
+    },
+    {
+      "code": "DISCFAMILY",
+      "description": ""
+    },
+    {
+      "code": "DISCINDUST",
+      "description": ""
+    },
+    {
+      "code": "DISCITL",
+      "description": ""
+    },
+    {
+      "code": "DISCONYXB",
+      "description": ""
+    },
+    {
+      "code": "DISCSTAFF",
+      "description": ""
+    },
+    {
+      "code": "DLT",
+      "description": ""
+    },
+    {
+      "code": "DLT1",
+      "description": ""
+    },
+    {
+      "code": "DLT2",
+      "description": ""
+    },
+    {
+      "code": "DLT3",
+      "description": ""
+    },
+    {
+      "code": "DLT4",
+      "description": ""
+    },
+    {
+      "code": "DLTB",
+      "description": ""
+    },
+    {
+      "code": "DLTL1",
+      "description": ""
+    },
+    {
+      "code": "DLTL3",
+      "description": ""
+    },
+    {
+      "code": "DLTPB",
+      "description": ""
+    },
+    {
+      "code": "DLTPO",
+      "description": ""
+    },
+    {
+      "code": "DN2MRO",
+      "description": ""
+    },
+    {
+      "code": "DN3MBB",
+      "description": ""
+    },
+    {
+      "code": "DN4MBB",
+      "description": ""
+    },
+    {
+      "code": "DNK1RO",
+      "description": ""
+    },
+    {
+      "code": "DNK2RO",
+      "description": ""
+    },
+    {
+      "code": "DNK3RB",
+      "description": ""
+    },
+    {
+      "code": "DNK4RB",
+      "description": ""
+    },
+    {
+      "code": "DNKLRB",
+      "description": ""
+    },
+    {
+      "code": "DNKLRO",
+      "description": ""
+    },
+    {
+      "code": "DNKMRB",
+      "description": ""
+    },
+    {
+      "code": "DNKMRO",
+      "description": ""
+    },
+    {
+      "code": "DNLMRB",
+      "description": ""
+    },
+    {
+      "code": "DNLMRO",
+      "description": ""
+    },
+    {
+      "code": "DNMBB",
+      "description": ""
+    },
+    {
+      "code": "DNMRO",
+      "description": ""
+    },
+    {
+      "code": "DNPMBB",
+      "description": ""
+    },
+    {
+      "code": "DNPMRO",
+      "description": ""
+    },
+    {
+      "code": "DNPPRB",
+      "description": ""
+    },
+    {
+      "code": "DNPPRO",
+      "description": ""
+    },
+    {
+      "code": "DORA1",
+      "description": ""
+    },
+    {
+      "code": "DORA2",
+      "description": ""
+    },
+    {
+      "code": "DORRB",
+      "description": ""
+    },
+    {
+      "code": "DORRO",
+      "description": ""
+    },
+    {
+      "code": "DWAP1RO",
+      "description": ""
+    },
+    {
+      "code": "DWAP2RO",
+      "description": ""
+    },
+    {
+      "code": "DWAP3RB",
+      "description": ""
+    },
+    {
+      "code": "DWAP4RB",
+      "description": ""
+    },
+    {
+      "code": "DWLS1",
+      "description": ""
+    },
+    {
+      "code": "DWLS3",
+      "description": ""
+    },
+    {
+      "code": "DWNR1BB",
+      "description": ""
+    },
+    {
+      "code": "DWNR1RO",
+      "description": ""
+    },
+    {
+      "code": "DWPKA1",
+      "description": ""
+    },
+    {
+      "code": "DWPKA2",
+      "description": ""
+    },
+    {
+      "code": "DWPKA3",
+      "description": ""
+    },
+    {
+      "code": "DWPKA4",
+      "description": ""
+    },
+    {
+      "code": "DWPKG",
+      "description": ""
+    },
+    {
+      "code": "DWPKG1",
+      "description": ""
+    },
+    {
+      "code": "DWPKPB",
+      "description": ""
+    },
+    {
+      "code": "DWPKPO",
+      "description": ""
+    },
+    {
+      "code": "DWPLS1",
+      "description": ""
+    },
+    {
+      "code": "DWPLS3",
+      "description": ""
+    },
+    {
+      "code": "DWPRO",
+      "description": ""
+    },
+    {
+      "code": "DWPROB",
+      "description": ""
+    },
+    {
+      "code": "EXCPP",
+      "description": ""
+    },
+    {
+      "code": "EXCPPB",
+      "description": ""
+    },
+    {
+      "code": "EXHBL1",
+      "description": ""
+    },
+    {
+      "code": "EXHBL3",
+      "description": ""
+    },
+    {
+      "code": "EXHBPB",
+      "description": ""
+    },
+    {
+      "code": "EXHBPO",
+      "description": ""
+    },
+    {
+      "code": "EXHC",
+      "description": ""
+    },
+    {
+      "code": "EXHC-B",
+      "description": ""
+    },
+    {
+      "code": "EXHC1",
+      "description": ""
+    },
+    {
+      "code": "EXHC2",
+      "description": ""
+    },
+    {
+      "code": "EXHC3",
+      "description": ""
+    },
+    {
+      "code": "EXHC4",
+      "description": ""
+    },
+    {
+      "code": "EXHCE1",
+      "description": ""
+    },
+    {
+      "code": "EXHCE2",
+      "description": ""
+    },
+    {
+      "code": "EXHCE3",
+      "description": ""
+    },
+    {
+      "code": "EXHCE4",
+      "description": ""
+    },
+    {
+      "code": "EXHCEO",
+      "description": ""
+    },
+    {
+      "code": "EXHCEU",
+      "description": ""
+    },
+    {
+      "code": "EXHCLS1",
+      "description": ""
+    },
+    {
+      "code": "EXHCLS3",
+      "description": ""
+    },
+    {
+      "code": "EXHCPRB",
+      "description": ""
+    },
+    {
+      "code": "EXHCPRO",
+      "description": ""
+    },
+    {
+      "code": "EXPAP1",
+      "description": ""
+    },
+    {
+      "code": "EXPAP2",
+      "description": ""
+    },
+    {
+      "code": "EXPAP3",
+      "description": ""
+    },
+    {
+      "code": "EXPAP4",
+      "description": ""
+    },
+    {
+      "code": "EXPBL1",
+      "description": ""
+    },
+    {
+      "code": "EXPBL3",
+      "description": ""
+    },
+    {
+      "code": "EXPBPB",
+      "description": ""
+    },
+    {
+      "code": "EXPBPO",
+      "description": ""
+    },
+    {
+      "code": "EXPC",
+      "description": ""
+    },
+    {
+      "code": "EXPC-B",
+      "description": ""
+    },
+    {
+      "code": "EXPC1",
+      "description": ""
+    },
+    {
+      "code": "EXPC2",
+      "description": ""
+    },
+    {
+      "code": "EXPC3",
+      "description": ""
+    },
+    {
+      "code": "EXPC4",
+      "description": ""
+    },
+    {
+      "code": "EXPCE1",
+      "description": ""
+    },
+    {
+      "code": "EXPCE2",
+      "description": ""
+    },
+    {
+      "code": "EXPCE3",
+      "description": ""
+    },
+    {
+      "code": "EXPCE4",
+      "description": ""
+    },
+    {
+      "code": "EXPCEO",
+      "description": ""
+    },
+    {
+      "code": "EXPCEU",
+      "description": ""
+    },
+    {
+      "code": "EXPCLS1",
+      "description": ""
+    },
+    {
+      "code": "EXPCLS3",
+      "description": ""
+    },
+    {
+      "code": "EXPCP",
+      "description": ""
+    },
+    {
+      "code": "EXPCP-B",
+      "description": ""
+    },
+    {
+      "code": "EXPK",
+      "description": ""
+    },
+    {
+      "code": "EXPK-B",
+      "description": ""
+    },
+    {
+      "code": "EXPPLS1",
+      "description": ""
+    },
+    {
+      "code": "EXPPLS3",
+      "description": ""
+    },
+    {
+      "code": "FAPRB",
+      "description": ""
+    },
+    {
+      "code": "FAPRO",
+      "description": ""
+    },
+    {
+      "code": "FCAP1",
+      "description": ""
+    },
+    {
+      "code": "FCAP2",
+      "description": ""
+    },
+    {
+      "code": "FCAP3",
+      "description": ""
+    },
+    {
+      "code": "FCAP4",
+      "description": ""
+    },
+    {
+      "code": "FCLS1",
+      "description": ""
+    },
+    {
+      "code": "FCLS3",
+      "description": ""
+    },
+    {
+      "code": "FCPK1",
+      "description": ""
+    },
+    {
+      "code": "FCPK2",
+      "description": ""
+    },
+    {
+      "code": "FCPK3",
+      "description": ""
+    },
+    {
+      "code": "FCPK4",
+      "description": ""
+    },
+    {
+      "code": "FCPKB",
+      "description": ""
+    },
+    {
+      "code": "FCPKL1",
+      "description": ""
+    },
+    {
+      "code": "FCPKL3",
+      "description": ""
+    },
+    {
+      "code": "FCPKO",
+      "description": ""
+    },
+    {
+      "code": "FCPKPB",
+      "description": ""
+    },
+    {
+      "code": "FCPKPO",
+      "description": ""
+    },
+    {
+      "code": "FCPRB",
+      "description": ""
+    },
+    {
+      "code": "FCPRO",
+      "description": ""
+    },
+    {
+      "code": "FCRB",
+      "description": ""
+    },
+    {
+      "code": "FCRO",
+      "description": ""
+    },
+    {
+      "code": "FGY",
+      "description": ""
+    },
+    {
+      "code": "FGYAP1",
+      "description": ""
+    },
+    {
+      "code": "FGYAP2",
+      "description": ""
+    },
+    {
+      "code": "FGYAP3",
+      "description": ""
+    },
+    {
+      "code": "FGYAP4",
+      "description": ""
+    },
+    {
+      "code": "FGYB",
+      "description": ""
+    },
+    {
+      "code": "FGYPB",
+      "description": ""
+    },
+    {
+      "code": "FGYPO",
+      "description": ""
+    },
+    {
+      "code": "FIX_ME",
+      "description": ""
+    },
+    {
+      "code": "GCOR260",
+      "description": ""
+    },
+    {
+      "code": "GCOR270",
+      "description": ""
+    },
+    {
+      "code": "GCOR300",
+      "description": ""
+    },
+    {
+      "code": "GCOR310",
+      "description": ""
+    },
+    {
+      "code": "GCOR330",
+      "description": ""
+    },
+    {
+      "code": "GCOR350",
+      "description": ""
+    },
+    {
+      "code": "GCOR360",
+      "description": ""
+    },
+    {
+      "code": "GCOR400",
+      "description": ""
+    },
+    {
+      "code": "GCOR415",
+      "description": ""
+    },
+    {
+      "code": "GCOR500",
+      "description": ""
+    },
+    {
+      "code": "GCORA",
+      "description": ""
+    },
+    {
+      "code": "GCORB",
+      "description": ""
+    },
+    {
+      "code": "GGOV200",
+      "description": ""
+    },
+    {
+      "code": "GGOV280",
+      "description": ""
+    },
+    {
+      "code": "GGOV290",
+      "description": ""
+    },
+    {
+      "code": "GGOV300",
+      "description": ""
+    },
+    {
+      "code": "GGOV344",
+      "description": ""
+    },
+    {
+      "code": "GSOWA",
+      "description": ""
+    },
+    {
+      "code": "GSOWB",
+      "description": ""
+    },
+    {
+      "code": "GTOS180",
+      "description": ""
+    },
+    {
+      "code": "GTOS225",
+      "description": ""
+    },
+    {
+      "code": "GTOS240",
+      "description": ""
+    },
+    {
+      "code": "GTOS255",
+      "description": ""
+    },
+    {
+      "code": "GTOS280",
+      "description": ""
+    },
+    {
+      "code": "HBBAR",
+      "description": ""
+    },
+    {
+      "code": "HBBARB",
+      "description": ""
+    },
+    {
+      "code": "HBLS1",
+      "description": ""
+    },
+    {
+      "code": "HBLS3",
+      "description": ""
+    },
+    {
+      "code": "HBPAP1",
+      "description": ""
+    },
+    {
+      "code": "HBPAP2",
+      "description": ""
+    },
+    {
+      "code": "HBPAP3",
+      "description": ""
+    },
+    {
+      "code": "HBPAP4",
+      "description": ""
+    },
+    {
+      "code": "HBPARB",
+      "description": ""
+    },
+    {
+      "code": "HBPBAR",
+      "description": ""
+    },
+    {
+      "code": "HBPLS1",
+      "description": ""
+    },
+    {
+      "code": "HBPLS3",
+      "description": ""
+    },
+    {
+      "code": "HBPPRB",
+      "description": ""
+    },
+    {
+      "code": "HBPPRO",
+      "description": ""
+    },
+    {
+      "code": "HBPRB",
+      "description": ""
+    },
+    {
+      "code": "HBPRO",
+      "description": ""
+    },
+    {
+      "code": "HBWAP1",
+      "description": ""
+    },
+    {
+      "code": "HBWAP2",
+      "description": ""
+    },
+    {
+      "code": "HBWAP3",
+      "description": ""
+    },
+    {
+      "code": "HBWAP4",
+      "description": ""
+    },
+    {
+      "code": "HOUSE",
+      "description": ""
+    },
+    {
+      "code": "HRS",
+      "description": ""
+    },
+    {
+      "code": "HRSA1",
+      "description": ""
+    },
+    {
+      "code": "HRSA2",
+      "description": ""
+    },
+    {
+      "code": "HRSA3",
+      "description": ""
+    },
+    {
+      "code": "HRSA4",
+      "description": ""
+    },
+    {
+      "code": "HRSB",
+      "description": ""
+    },
+    {
+      "code": "HRSPB",
+      "description": ""
+    },
+    {
+      "code": "HRSPO",
+      "description": ""
+    },
+    {
+      "code": "IVVY",
+      "description": ""
+    },
+    {
+      "code": "KLK",
+      "description": ""
+    },
+    {
+      "code": "KLK1",
+      "description": ""
+    },
+    {
+      "code": "KLK2",
+      "description": ""
+    },
+    {
+      "code": "KLK3",
+      "description": ""
+    },
+    {
+      "code": "KLK4",
+      "description": ""
+    },
+    {
+      "code": "KLKB",
+      "description": ""
+    },
+    {
+      "code": "KLKLS1",
+      "description": ""
+    },
+    {
+      "code": "KLKLS3",
+      "description": ""
+    },
+    {
+      "code": "KLKP1",
+      "description": ""
+    },
+    {
+      "code": "KLKP2",
+      "description": ""
+    },
+    {
+      "code": "KLKP3",
+      "description": ""
+    },
+    {
+      "code": "KLKP4",
+      "description": ""
+    },
+    {
+      "code": "KLKPB",
+      "description": ""
+    },
+    {
+      "code": "KLKPL1",
+      "description": ""
+    },
+    {
+      "code": "KLKPL3",
+      "description": ""
+    },
+    {
+      "code": "KLKPO",
+      "description": ""
+    },
+    {
+      "code": "KLPKB",
+      "description": ""
+    },
+    {
+      "code": "KLPKO",
+      "description": ""
+    },
+    {
+      "code": "KLPKPB",
+      "description": ""
+    },
+    {
+      "code": "KLPKPO",
+      "description": ""
+    },
+    {
+      "code": "LC03",
+      "description": ""
+    },
+    {
+      "code": "LC03B",
+      "description": ""
+    },
+    {
+      "code": "LCMTH",
+      "description": ""
+    },
+    {
+      "code": "LONC14",
+      "description": ""
+    },
+    {
+      "code": "LONCRB14",
+      "description": ""
+    },
+    {
+      "code": "LONCRO14",
+      "description": ""
+    },
+    {
+      "code": "LST",
+      "description": ""
+    },
+    {
+      "code": "LST1",
+      "description": ""
+    },
+    {
+      "code": "LST2",
+      "description": ""
+    },
+    {
+      "code": "LST3",
+      "description": ""
+    },
+    {
+      "code": "LST4",
+      "description": ""
+    },
+    {
+      "code": "LSTB",
+      "description": ""
+    },
+    {
+      "code": "LSTL1",
+      "description": ""
+    },
+    {
+      "code": "LSTL3",
+      "description": ""
+    },
+    {
+      "code": "LSTPB",
+      "description": ""
+    },
+    {
+      "code": "LSTPO",
+      "description": ""
+    },
+    {
+      "code": "MGH",
+      "description": ""
+    },
+    {
+      "code": "MGHAP1",
+      "description": ""
+    },
+    {
+      "code": "MGHAP2",
+      "description": ""
+    },
+    {
+      "code": "MGHAP3",
+      "description": ""
+    },
+    {
+      "code": "MGHAP4",
+      "description": ""
+    },
+    {
+      "code": "MGHB",
+      "description": ""
+    },
+    {
+      "code": "MGHLS1",
+      "description": ""
+    },
+    {
+      "code": "MGHLS3",
+      "description": ""
+    },
+    {
+      "code": "MGHPA1",
+      "description": ""
+    },
+    {
+      "code": "MGHPA2",
+      "description": ""
+    },
+    {
+      "code": "MGHPA3",
+      "description": ""
+    },
+    {
+      "code": "MGHPA4",
+      "description": ""
+    },
+    {
+      "code": "MGHPB",
+      "description": ""
+    },
+    {
+      "code": "MGHPK",
+      "description": ""
+    },
+    {
+      "code": "MGHPKB",
+      "description": ""
+    },
+    {
+      "code": "MGHPL1",
+      "description": ""
+    },
+    {
+      "code": "MGHPL3",
+      "description": ""
+    },
+    {
+      "code": "MGHPO",
+      "description": ""
+    },
+    {
+      "code": "MGHPPB",
+      "description": ""
+    },
+    {
+      "code": "MGHPPO",
+      "description": ""
+    },
+    {
+      "code": "MMT",
+      "description": ""
+    },
+    {
+      "code": "MMTAP1",
+      "description": ""
+    },
+    {
+      "code": "MMTAP2",
+      "description": ""
+    },
+    {
+      "code": "MMTAP3",
+      "description": ""
+    },
+    {
+      "code": "MMTAP4",
+      "description": ""
+    },
+    {
+      "code": "MMTB",
+      "description": ""
+    },
+    {
+      "code": "MMTB1",
+      "description": ""
+    },
+    {
+      "code": "MMTB2",
+      "description": ""
+    },
+    {
+      "code": "MMTB3",
+      "description": ""
+    },
+    {
+      "code": "MMTB4",
+      "description": ""
+    },
+    {
+      "code": "MMTBB",
+      "description": ""
+    },
+    {
+      "code": "MMTBL1",
+      "description": ""
+    },
+    {
+      "code": "MMTBL3",
+      "description": ""
+    },
+    {
+      "code": "MMTBO",
+      "description": ""
+    },
+    {
+      "code": "MMTBPB",
+      "description": ""
+    },
+    {
+      "code": "MMTBPO",
+      "description": ""
+    },
+    {
+      "code": "MMTLS1",
+      "description": ""
+    },
+    {
+      "code": "MMTLS3",
+      "description": ""
+    },
+    {
+      "code": "MMTP1",
+      "description": ""
+    },
+    {
+      "code": "MMTP2",
+      "description": ""
+    },
+    {
+      "code": "MMTP3",
+      "description": ""
+    },
+    {
+      "code": "MMTP4",
+      "description": ""
+    },
+    {
+      "code": "MMTPB",
+      "description": ""
+    },
+    {
+      "code": "MMTPKB",
+      "description": ""
+    },
+    {
+      "code": "MMTPKO",
+      "description": ""
+    },
+    {
+      "code": "MMTPLS1",
+      "description": ""
+    },
+    {
+      "code": "MMTPLS3",
+      "description": ""
+    },
+    {
+      "code": "MMTPO",
+      "description": ""
+    },
+    {
+      "code": "MMTPPB",
+      "description": ""
+    },
+    {
+      "code": "MMTPPO",
+      "description": ""
+    },
+    {
+      "code": "NORATE",
+      "description": ""
+    },
+    {
+      "code": "NUV",
+      "description": ""
+    },
+    {
+      "code": "NUV1",
+      "description": ""
+    },
+    {
+      "code": "NUV2",
+      "description": ""
+    },
+    {
+      "code": "NUV3",
+      "description": ""
+    },
+    {
+      "code": "NUV4",
+      "description": ""
+    },
+    {
+      "code": "NUVB",
+      "description": ""
+    },
+    {
+      "code": "NUVL1",
+      "description": ""
+    },
+    {
+      "code": "NUVL3",
+      "description": ""
+    },
+    {
+      "code": "NUVPA1",
+      "description": ""
+    },
+    {
+      "code": "NUVPA2",
+      "description": ""
+    },
+    {
+      "code": "NUVPA3",
+      "description": ""
+    },
+    {
+      "code": "NUVPA4",
+      "description": ""
+    },
+    {
+      "code": "NUVPB",
+      "description": ""
+    },
+    {
+      "code": "NUVPK",
+      "description": ""
+    },
+    {
+      "code": "NUVPKB",
+      "description": ""
+    },
+    {
+      "code": "NUVPL1",
+      "description": ""
+    },
+    {
+      "code": "NUVPL3",
+      "description": ""
+    },
+    {
+      "code": "NUVPO",
+      "description": ""
+    },
+    {
+      "code": "NUVPPB",
+      "description": ""
+    },
+    {
+      "code": "NUVPPO",
+      "description": ""
+    },
+    {
+      "code": "NVAP1",
+      "description": ""
+    },
+    {
+      "code": "NVAP2",
+      "description": ""
+    },
+    {
+      "code": "NVAP3",
+      "description": ""
+    },
+    {
+      "code": "NVAP4",
+      "description": ""
+    },
+    {
+      "code": "NVLS1",
+      "description": ""
+    },
+    {
+      "code": "NVLS3",
+      "description": ""
+    },
+    {
+      "code": "NVN",
+      "description": ""
+    },
+    {
+      "code": "NVNB",
+      "description": ""
+    },
+    {
+      "code": "NVPKA1",
+      "description": ""
+    },
+    {
+      "code": "NVPKA2",
+      "description": ""
+    },
+    {
+      "code": "NVPKA3",
+      "description": ""
+    },
+    {
+      "code": "NVPKB",
+      "description": ""
+    },
+    {
+      "code": "NVPRB",
+      "description": ""
+    },
+    {
+      "code": "NVPRO",
+      "description": ""
+    },
+    {
+      "code": "O15A1",
+      "description": ""
+    },
+    {
+      "code": "O15A2",
+      "description": ""
+    },
+    {
+      "code": "O15A3",
+      "description": ""
+    },
+    {
+      "code": "O15A4",
+      "description": ""
+    },
+    {
+      "code": "O15LS1",
+      "description": ""
+    },
+    {
+      "code": "O15LS3",
+      "description": ""
+    },
+    {
+      "code": "OPKGA",
+      "description": ""
+    },
+    {
+      "code": "OPRO15",
+      "description": ""
+    },
+    {
+      "code": "OPRO15B",
+      "description": ""
+    },
+    {
+      "code": "OTA15",
+      "description": ""
+    },
+    {
+      "code": "OTA15B",
+      "description": ""
+    },
+    {
+      "code": "OWNER",
+      "description": ""
+    },
+    {
+      "code": "PAA",
+      "description": ""
+    },
+    {
+      "code": "PAAB",
+      "description": ""
+    },
+    {
+      "code": "PAMEX",
+      "description": ""
+    },
+    {
+      "code": "PAMEXB",
+      "description": ""
+    },
+    {
+      "code": "PARI",
+      "description": ""
+    },
+    {
+      "code": "PARIB",
+      "description": ""
+    },
+    {
+      "code": "PCITI",
+      "description": ""
+    },
+    {
+      "code": "PCITIB",
+      "description": ""
+    },
+    {
+      "code": "PFIINT",
+      "description": ""
+    },
+    {
+      "code": "PFMEMB",
+      "description": ""
+    },
+    {
+      "code": "PFMEMO",
+      "description": ""
+    },
+    {
+      "code": "PKGFAMILY",
+      "description": ""
+    },
+    {
+      "code": "PKGFEST",
+      "description": ""
+    },
+    {
+      "code": "PKGROM",
+      "description": ""
+    },
+    {
+      "code": "PKGSPA",
+      "description": ""
+    },
+    {
+      "code": "PKRIS",
+      "description": ""
+    },
+    {
+      "code": "PKRISB",
+      "description": ""
+    },
+    {
+      "code": "PKTC",
+      "description": ""
+    },
+    {
+      "code": "PKTCB",
+      "description": ""
+    },
+    {
+      "code": "PM1THN",
+      "description": ""
+    },
+    {
+      "code": "PM2THN",
+      "description": ""
+    },
+    {
+      "code": "PM3THN",
+      "description": ""
+    },
+    {
+      "code": "PM4THN",
+      "description": ""
+    },
+    {
+      "code": "PMAY",
+      "description": ""
+    },
+    {
+      "code": "PMAYB",
+      "description": ""
+    },
+    {
+      "code": "PMC",
+      "description": ""
+    },
+    {
+      "code": "PMCB",
+      "description": ""
+    },
+    {
+      "code": "PMCD",
+      "description": ""
+    },
+    {
+      "code": "PMCDB",
+      "description": ""
+    },
+    {
+      "code": "PMEM",
+      "description": ""
+    },
+    {
+      "code": "PMEM1",
+      "description": ""
+    },
+    {
+      "code": "PMEM2",
+      "description": ""
+    },
+    {
+      "code": "PMEM3",
+      "description": ""
+    },
+    {
+      "code": "PMEM4",
+      "description": ""
+    },
+    {
+      "code": "PMEMB",
+      "description": ""
+    },
+    {
+      "code": "PMEMLOS1",
+      "description": ""
+    },
+    {
+      "code": "PMEMLOS3",
+      "description": ""
+    },
+    {
+      "code": "PMEMPRO",
+      "description": ""
+    },
+    {
+      "code": "PMEMPROB",
+      "description": ""
+    },
+    {
+      "code": "PML1TN",
+      "description": ""
+    },
+    {
+      "code": "PML3TN",
+      "description": ""
+    },
+    {
+      "code": "PRLOS1",
+      "description": ""
+    },
+    {
+      "code": "PRLOS3",
+      "description": ""
+    },
+    {
+      "code": "PROPR",
+      "description": ""
+    },
+    {
+      "code": "PROSO",
+      "description": ""
+    },
+    {
+      "code": "PROSOB",
+      "description": ""
+    },
+    {
+      "code": "PROWEB",
+      "description": ""
+    },
+    {
+      "code": "PROWEB-B",
+      "description": ""
+    },
+    {
+      "code": "PSCB",
+      "description": ""
+    },
+    {
+      "code": "PSCBB",
+      "description": ""
+    },
+    {
+      "code": "PST",
+      "description": ""
+    },
+    {
+      "code": "PSTA1",
+      "description": ""
+    },
+    {
+      "code": "PSTA2",
+      "description": ""
+    },
+    {
+      "code": "PSTA3",
+      "description": ""
+    },
+    {
+      "code": "PSTA4",
+      "description": ""
+    },
+    {
+      "code": "PSTB",
+      "description": ""
+    },
+    {
+      "code": "PSTDCB",
+      "description": ""
+    },
+    {
+      "code": "PSTDCO",
+      "description": ""
+    },
+    {
+      "code": "PSTL1",
+      "description": ""
+    },
+    {
+      "code": "PSTL3",
+      "description": ""
+    },
+    {
+      "code": "PSTPB",
+      "description": ""
+    },
+    {
+      "code": "PSTPO",
+      "description": ""
+    },
+    {
+      "code": "PTLA",
+      "description": ""
+    },
+    {
+      "code": "PTLAB",
+      "description": ""
+    },
+    {
+      "code": "PTTB",
+      "description": ""
+    },
+    {
+      "code": "PTTBB",
+      "description": ""
+    },
+    {
+      "code": "PVA",
+      "description": ""
+    },
+    {
+      "code": "PVAB",
+      "description": ""
+    },
+    {
+      "code": "REZ",
+      "description": ""
+    },
+    {
+      "code": "REZ1",
+      "description": ""
+    },
+    {
+      "code": "REZ2",
+      "description": ""
+    },
+    {
+      "code": "REZ3",
+      "description": ""
+    },
+    {
+      "code": "REZ4",
+      "description": ""
+    },
+    {
+      "code": "REZB",
+      "description": ""
+    },
+    {
+      "code": "REZPRB",
+      "description": ""
+    },
+    {
+      "code": "REZPRO",
+      "description": ""
+    },
+    {
+      "code": "SST",
+      "description": ""
+    },
+    {
+      "code": "SST1",
+      "description": ""
+    },
+    {
+      "code": "SST2",
+      "description": ""
+    },
+    {
+      "code": "SST3",
+      "description": ""
+    },
+    {
+      "code": "SST4",
+      "description": ""
+    },
+    {
+      "code": "SSTB",
+      "description": ""
+    },
+    {
+      "code": "SSTL1",
+      "description": ""
+    },
+    {
+      "code": "SSTL3",
+      "description": ""
+    },
+    {
+      "code": "SSTPK",
+      "description": ""
+    },
+    {
+      "code": "SSTPK1",
+      "description": ""
+    },
+    {
+      "code": "SSTPK2",
+      "description": ""
+    },
+    {
+      "code": "SSTPK3",
+      "description": ""
+    },
+    {
+      "code": "SSTPK4",
+      "description": ""
+    },
+    {
+      "code": "SSTPKB",
+      "description": ""
+    },
+    {
+      "code": "SSTPL1",
+      "description": ""
+    },
+    {
+      "code": "SSTPL3",
+      "description": ""
+    },
+    {
+      "code": "SSTPPB",
+      "description": ""
+    },
+    {
+      "code": "SSTPPO",
+      "description": ""
+    },
+    {
+      "code": "SSTPRB",
+      "description": ""
+    },
+    {
+      "code": "SSTPRO",
+      "description": ""
+    },
+    {
+      "code": "STH",
+      "description": ""
+    },
+    {
+      "code": "STH1",
+      "description": ""
+    },
+    {
+      "code": "STH2",
+      "description": ""
+    },
+    {
+      "code": "STH3",
+      "description": ""
+    },
+    {
+      "code": "STH4",
+      "description": ""
+    },
+    {
+      "code": "STHB",
+      "description": ""
+    },
+    {
+      "code": "STHL1",
+      "description": ""
+    },
+    {
+      "code": "STHL3",
+      "description": ""
+    },
+    {
+      "code": "STHPK",
+      "description": ""
+    },
+    {
+      "code": "STHPK1",
+      "description": ""
+    },
+    {
+      "code": "STHPK2",
+      "description": ""
+    },
+    {
+      "code": "STHPK3",
+      "description": ""
+    },
+    {
+      "code": "STHPK4",
+      "description": ""
+    },
+    {
+      "code": "STHPKB",
+      "description": ""
+    },
+    {
+      "code": "STHPL1",
+      "description": ""
+    },
+    {
+      "code": "STHPL3",
+      "description": ""
+    },
+    {
+      "code": "STHPPB",
+      "description": ""
+    },
+    {
+      "code": "STHPPO",
+      "description": ""
+    },
+    {
+      "code": "STHPRB",
+      "description": ""
+    },
+    {
+      "code": "STHPRO",
+      "description": ""
+    },
+    {
+      "code": "T-AEC",
+      "description": ""
+    },
+    {
+      "code": "T-AIAG",
+      "description": ""
+    },
+    {
+      "code": "T-ANDIZC",
+      "description": ""
+    },
+    {
+      "code": "T-BA1",
+      "description": ""
+    },
+    {
+      "code": "T-BA2",
+      "description": ""
+    },
+    {
+      "code": "T-BA3",
+      "description": ""
+    },
+    {
+      "code": "T-BA4",
+      "description": ""
+    },
+    {
+      "code": "T-BAL1",
+      "description": ""
+    },
+    {
+      "code": "T-BAL3",
+      "description": ""
+    },
+    {
+      "code": "T-BAPRB",
+      "description": ""
+    },
+    {
+      "code": "T-BAPRO",
+      "description": ""
+    },
+    {
+      "code": "T-BARB",
+      "description": ""
+    },
+    {
+      "code": "T-BARO",
+      "description": ""
+    },
+    {
+      "code": "T-BAXTER",
+      "description": ""
+    },
+    {
+      "code": "T-BMW",
+      "description": ""
+    },
+    {
+      "code": "T-BMWG",
+      "description": ""
+    },
+    {
+      "code": "T-BOEHRING",
+      "description": ""
+    },
+    {
+      "code": "T-BOSCH",
+      "description": ""
+    },
+    {
+      "code": "T-BYTE",
+      "description": ""
+    },
+    {
+      "code": "T-BYTEG",
+      "description": ""
+    },
+    {
+      "code": "T-CBRE",
+      "description": ""
+    },
+    {
+      "code": "T-CCSEA",
+      "description": ""
+    },
+    {
+      "code": "T-CIMB",
+      "description": ""
+    },
+    {
+      "code": "T-CLSA",
+      "description": ""
+    },
+    {
+      "code": "T-CNRS",
+      "description": ""
+    },
+    {
+      "code": "T-COTT",
+      "description": ""
+    },
+    {
+      "code": "T-CRNE",
+      "description": ""
+    },
+    {
+      "code": "T-CUMN",
+      "description": ""
+    },
+    {
+      "code": "T-DASSC",
+      "description": ""
+    },
+    {
+      "code": "T-DBS",
+      "description": ""
+    },
+    {
+      "code": "T-DELOIN",
+      "description": ""
+    },
+    {
+      "code": "T-DELSG",
+      "description": ""
+    },
+    {
+      "code": "T-DHL",
+      "description": ""
+    },
+    {
+      "code": "T-EXXON",
+      "description": ""
+    },
+    {
+      "code": "T-EY",
+      "description": ""
+    },
+    {
+      "code": "T-FEDX",
+      "description": ""
+    },
+    {
+      "code": "T-FOSUNC1",
+      "description": ""
+    },
+    {
+      "code": "T-FOSUNC2",
+      "description": ""
+    },
+    {
+      "code": "T-FOSUNC3",
+      "description": ""
+    },
+    {
+      "code": "T-FOSUNC4",
+      "description": ""
+    },
+    {
+      "code": "T-FOSUNCLS1",
+      "description": ""
+    },
+    {
+      "code": "T-FOSUNCLS3",
+      "description": ""
+    },
+    {
+      "code": "T-FOSUNCPB",
+      "description": ""
+    },
+    {
+      "code": "T-FOSUNCPO",
+      "description": ""
+    },
+    {
+      "code": "T-FOSUNCRB",
+      "description": ""
+    },
+    {
+      "code": "T-FOSUNCRO",
+      "description": ""
+    },
+    {
+      "code": "T-FWDG",
+      "description": ""
+    },
+    {
+      "code": "T-GRBM",
+      "description": ""
+    },
+    {
+      "code": "T-GRDF",
+      "description": ""
+    },
+    {
+      "code": "T-HEIN",
+      "description": ""
+    },
+    {
+      "code": "T-HENKEL",
+      "description": ""
+    },
+    {
+      "code": "T-HW",
+      "description": ""
+    },
+    {
+      "code": "T-IKEA",
+      "description": ""
+    },
+    {
+      "code": "T-KERG",
+      "description": ""
+    },
+    {
+      "code": "T-KHNG",
+      "description": ""
+    },
+    {
+      "code": "T-KONECRC",
+      "description": ""
+    },
+    {
+      "code": "T-LOREAL",
+      "description": ""
+    },
+    {
+      "code": "T-MANU",
+      "description": ""
+    },
+    {
+      "code": "T-MOET",
+      "description": ""
+    },
+    {
+      "code": "T-MYA",
+      "description": ""
+    },
+    {
+      "code": "T-MYAB",
+      "description": ""
+    },
+    {
+      "code": "T-NOVO",
+      "description": ""
+    },
+    {
+      "code": "T-OCBC",
+      "description": ""
+    },
+    {
+      "code": "T-PHILIPS",
+      "description": ""
+    },
+    {
+      "code": "T-PTNS",
+      "description": ""
+    },
+    {
+      "code": "T-ROCH",
+      "description": ""
+    },
+    {
+      "code": "T-SAMSUNG",
+      "description": ""
+    },
+    {
+      "code": "T-SANAV",
+      "description": ""
+    },
+    {
+      "code": "T-SCHE",
+      "description": ""
+    },
+    {
+      "code": "T-SEAG",
+      "description": ""
+    },
+    {
+      "code": "T-SLBC",
+      "description": ""
+    },
+    {
+      "code": "T-STDC1",
+      "description": ""
+    },
+    {
+      "code": "T-STDC2",
+      "description": ""
+    },
+    {
+      "code": "T-STDC3",
+      "description": ""
+    },
+    {
+      "code": "T-STDC4",
+      "description": ""
+    },
+    {
+      "code": "T-STDCL1",
+      "description": ""
+    },
+    {
+      "code": "T-STDCL3",
+      "description": ""
+    },
+    {
+      "code": "T-STDCPRB",
+      "description": ""
+    },
+    {
+      "code": "T-STDCPRO",
+      "description": ""
+    },
+    {
+      "code": "T-STDCRB",
+      "description": ""
+    },
+    {
+      "code": "T-STDCRO",
+      "description": ""
+    },
+    {
+      "code": "T-TECHNIP",
+      "description": ""
+    },
+    {
+      "code": "T-UNIQ",
+      "description": ""
+    },
+    {
+      "code": "T-UPS",
+      "description": ""
+    },
+    {
+      "code": "T-VTIV",
+      "description": ""
+    },
+    {
+      "code": "T-XIAM",
+      "description": ""
+    },
+    {
+      "code": "T-ZEIS",
+      "description": ""
+    },
+    {
+      "code": "TBO",
+      "description": ""
+    },
+    {
+      "code": "TBOAP1",
+      "description": ""
+    },
+    {
+      "code": "TBOAP2",
+      "description": ""
+    },
+    {
+      "code": "TBOAP3",
+      "description": ""
+    },
+    {
+      "code": "TBOAP4",
+      "description": ""
+    },
+    {
+      "code": "TBOB",
+      "description": ""
+    },
+    {
+      "code": "TBOLS1",
+      "description": ""
+    },
+    {
+      "code": "TBOLS3",
+      "description": ""
+    },
+    {
+      "code": "TBOPA2",
+      "description": ""
+    },
+    {
+      "code": "TBOPA4",
+      "description": ""
+    },
+    {
+      "code": "TBOPAB",
+      "description": ""
+    },
+    {
+      "code": "TBOPAO",
+      "description": ""
+    },
+    {
+      "code": "TBOPB",
+      "description": ""
+    },
+    {
+      "code": "TBOPK",
+      "description": ""
+    },
+    {
+      "code": "TBOPKB",
+      "description": ""
+    },
+    {
+      "code": "TBOPLS1",
+      "description": ""
+    },
+    {
+      "code": "TBOPLS3",
+      "description": ""
+    },
+    {
+      "code": "TBOPO",
+      "description": ""
+    },
+    {
+      "code": "TBOPPB",
+      "description": ""
+    },
+    {
+      "code": "TBOPPO",
+      "description": ""
+    },
+    {
+      "code": "TIK",
+      "description": ""
+    },
+    {
+      "code": "TIKA1",
+      "description": ""
+    },
+    {
+      "code": "TIKA2",
+      "description": ""
+    },
+    {
+      "code": "TIKA3",
+      "description": ""
+    },
+    {
+      "code": "TIKA4",
+      "description": ""
+    },
+    {
+      "code": "TIKB",
+      "description": ""
+    },
+    {
+      "code": "TIKLS1",
+      "description": ""
+    },
+    {
+      "code": "TIKLS3",
+      "description": ""
+    },
+    {
+      "code": "TIKPB",
+      "description": ""
+    },
+    {
+      "code": "TIKPO",
+      "description": ""
+    },
+    {
+      "code": "TLK",
+      "description": ""
+    },
+    {
+      "code": "TLKA1",
+      "description": ""
+    },
+    {
+      "code": "TLKA2",
+      "description": ""
+    },
+    {
+      "code": "TLKA3",
+      "description": ""
+    },
+    {
+      "code": "TLKA4",
+      "description": ""
+    },
+    {
+      "code": "TLKB",
+      "description": ""
+    },
+    {
+      "code": "TLKPA1",
+      "description": ""
+    },
+    {
+      "code": "TLKPA2",
+      "description": ""
+    },
+    {
+      "code": "TLKPA3",
+      "description": ""
+    },
+    {
+      "code": "TLKPA4",
+      "description": ""
+    },
+    {
+      "code": "TLKPB",
+      "description": ""
+    },
+    {
+      "code": "TLKPO",
+      "description": ""
+    },
+    {
+      "code": "TRIALBAR",
+      "description": ""
+    },
+    {
+      "code": "TRISTA",
+      "description": ""
+    },
+    {
+      "code": "TVB",
+      "description": ""
+    },
+    {
+      "code": "TVBAP1",
+      "description": ""
+    },
+    {
+      "code": "TVBAP2",
+      "description": ""
+    },
+    {
+      "code": "TVBAP3",
+      "description": ""
+    },
+    {
+      "code": "TVBAP4",
+      "description": ""
+    },
+    {
+      "code": "TVBB",
+      "description": ""
+    },
+    {
+      "code": "TVBLS1",
+      "description": ""
+    },
+    {
+      "code": "TVBLS3",
+      "description": ""
+    },
+    {
+      "code": "TVBPB",
+      "description": ""
+    },
+    {
+      "code": "TVBPK1",
+      "description": ""
+    },
+    {
+      "code": "TVBPK2",
+      "description": ""
+    },
+    {
+      "code": "TVBPK3",
+      "description": ""
+    },
+    {
+      "code": "TVBPK4",
+      "description": ""
+    },
+    {
+      "code": "TVBPKB",
+      "description": ""
+    },
+    {
+      "code": "TVBPKO",
+      "description": ""
+    },
+    {
+      "code": "TVBPL1",
+      "description": ""
+    },
+    {
+      "code": "TVBPL3",
+      "description": ""
+    },
+    {
+      "code": "TVBPO",
+      "description": ""
+    },
+    {
+      "code": "TVBPPB",
+      "description": ""
+    },
+    {
+      "code": "TVBPPO",
+      "description": ""
+    },
+    {
+      "code": "WDBAR",
+      "description": ""
+    },
+    {
+      "code": "WDBARB",
+      "description": ""
+    },
+    {
+      "code": "WEB",
+      "description": ""
+    },
+    {
+      "code": "WEB1",
+      "description": ""
+    },
+    {
+      "code": "WEB2",
+      "description": ""
+    },
+    {
+      "code": "WEB3",
+      "description": ""
+    },
+    {
+      "code": "WEB4",
+      "description": ""
+    },
+    {
+      "code": "WEBB",
+      "description": ""
+    },
+    {
+      "code": "WEBPKB",
+      "description": ""
+    },
+    {
+      "code": "WEBPKO",
+      "description": ""
+    },
+    {
+      "code": "WEBPRB",
+      "description": ""
+    },
+    {
+      "code": "WEBPRO",
+      "description": ""
+    },
+    {
+      "code": "WIE",
+      "description": ""
+    },
+    {
+      "code": "WIE1",
+      "description": ""
+    },
+    {
+      "code": "WIE2",
+      "description": ""
+    },
+    {
+      "code": "WIE3",
+      "description": ""
+    },
+    {
+      "code": "WIE4",
+      "description": ""
+    },
+    {
+      "code": "WIEB",
+      "description": ""
+    },
+    {
+      "code": "WIELS1",
+      "description": ""
+    },
+    {
+      "code": "WIELS3",
+      "description": ""
+    },
+    {
+      "code": "WIEPB",
+      "description": ""
+    },
+    {
+      "code": "WIEPK",
+      "description": ""
+    },
+    {
+      "code": "WIEPO",
+      "description": ""
+    },
+    {
+      "code": "WS10",
+      "description": ""
+    },
+    {
+      "code": "WS10B",
+      "description": ""
+    },
+    {
+      "code": "WS18",
+      "description": ""
+    },
+    {
+      "code": "WS18B",
+      "description": ""
+    },
+    {
+      "code": "WS1A1",
+      "description": ""
+    },
+    {
+      "code": "WS1A2",
+      "description": ""
+    },
+    {
+      "code": "WS2A1",
+      "description": ""
+    },
+    {
+      "code": "WS2A2",
+      "description": ""
+    },
+    {
+      "code": "WSWS",
+      "description": ""
+    },
+    {
+      "code": "WSWSB",
+      "description": ""
+    },
+    {
+      "code": "WTXAP1",
+      "description": ""
+    },
+    {
+      "code": "WTXAP2",
+      "description": ""
+    },
+    {
+      "code": "WTXAP3",
+      "description": ""
+    },
+    {
+      "code": "WTXAP4",
+      "description": ""
+    },
+    {
+      "code": "WTXLS1",
+      "description": ""
+    },
+    {
+      "code": "WTXLS3",
+      "description": ""
+    },
+    {
+      "code": "WTXPA1",
+      "description": ""
+    },
+    {
+      "code": "WTXPA2",
+      "description": ""
+    },
+    {
+      "code": "WTXPA3",
+      "description": ""
+    },
+    {
+      "code": "WTXPA4",
+      "description": ""
+    },
+    {
+      "code": "WTXPB",
+      "description": ""
+    },
+    {
+      "code": "WTXPL1",
+      "description": ""
+    },
+    {
+      "code": "WTXPL3",
+      "description": ""
+    },
+    {
+      "code": "WTXPO",
+      "description": ""
+    },
+    {
+      "code": "WTXPPB",
+      "description": ""
+    },
+    {
+      "code": "WTXPPO",
+      "description": ""
+    },
+    {
+      "code": "WTXPRB",
+      "description": ""
+    },
+    {
+      "code": "WTXPRO",
+      "description": ""
+    },
+    {
+      "code": "WTXRB",
+      "description": ""
+    },
+    {
+      "code": "WTXRO",
+      "description": ""
+    }
+  ],
+  "list": "ratePlans",
+  "source": "mapping"
+}

@@ -1,0 +1,251 @@
+package catalogue
+
+import (
+	"bytes"
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"oxi2ohip/internal/catalogue/catalogtest"
+	"oxi2ohip/internal/config"
+	"oxi2ohip/internal/mapping"
+	"oxi2ohip/internal/ohip"
+)
+
+type stubTokens struct{}
+
+func (stubTokens) Token(context.Context) (string, error) { return "tok", nil }
+
+func fetchFake(t *testing.T, fake *catalogtest.Server) (*Catalogue, error) {
+	t.Helper()
+	srv := httptest.NewServer(fake.Handler())
+	t.Cleanup(srv.Close)
+	hc := &http.Client{Transport: ohip.ReadOnly(nil)}
+	c, err := ohip.New(config.Config{OHIPURL: srv.URL, AppKey: "k", HotelID: catalogtest.HotelID}, stubTokens{}, hc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return Fetch(context.Background(), c)
+}
+
+func TestFetch(t *testing.T) {
+	fake := &catalogtest.Server{}
+	cat, err := fetchFake(t, fake)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		list, code string
+		want       bool
+	}{
+		{ListMarketCodes, "LEI", true},
+		{ListMarketCodes, catalogtest.InactiveMarketCode, false}, // inactive dropped
+		{ListRooms, "101", true},
+		{ListSourceGroups, "DIR", true},
+		{ListNoteTypesReservation, "RES", true},
+		{ListDepositPolicies, "DEP1", true},
+		{ListDepositPolicies, "DEP2", true},    // second page
+		{ListDepositPolicies, "DEPOLD", false}, // inactive dropped
+		{ListCancellationPolicies, "CXL24", true},
+		{ListPackages, "BRKF", true},
+		{ListPreferences, "NS", true},
+		{ListPreferenceGroups, "SMOKING", true},
+		{ListPreferenceGroups, "NS", false},
+		{ListBlockStatuses, "DEF", true},
+		{ListProfileRestrictionReasons, "FRAUD", true},
+		{ListBlockRateOverrideReasons, "NEG", true},
+		{ListRevenueBucketTypes, "ROOM", true},
+		{ListAlertCodes, "VIP", true},
+		{ListVIPStatuses, "VIP1", true},
+	}
+	for _, tt := range tests {
+		if got := cat.Has(tt.list, tt.code); got != tt.want {
+			t.Errorf("Has(%s, %s) = %v, want %v", tt.list, tt.code, got, tt.want)
+		}
+	}
+	if g := cat.PreferenceGroups("NS"); strings.Join(g, ",") != "SMOKING,SPECIALS" {
+		t.Errorf("NS groups = %v", g)
+	}
+
+	// Every list path is called exactly once per run (known bug 7); only the deposit
+	// policies path twice, for its two pages.
+	for path, n := range fake.Hits() {
+		want := 1
+		if strings.HasSuffix(path, "/depositpolicies") {
+			want = 2
+		}
+		if n != want {
+			t.Errorf("%s called %d times, want %d", path, n, want)
+		}
+	}
+	// One call per fetcher, plus the second deposit page, minus nothing.
+	if got, want := len(fake.Hits()), len(fetchers); got != want {
+		t.Errorf("%d paths called, want %d: %v", got, want, fake.Paths())
+	}
+}
+
+func TestFetchFailsOnAnyList(t *testing.T) {
+	fake := &catalogtest.Server{FailPath: "/lov/v1/listOfValues/hotels/AJM/rooms"}
+	_, err := fetchFake(t, fake)
+	if err == nil || !strings.Contains(err.Error(), "catalogue rooms") || !strings.Contains(err.Error(), "HTTP 500") {
+		t.Errorf("err = %v", err)
+	}
+}
+
+func TestSnapshotRoundTrip(t *testing.T) {
+	cat, err := fetchFake(t, &catalogtest.Server{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir1, dir2 := t.TempDir(), t.TempDir()
+	if err := cat.Write(dir1); err != nil {
+		t.Fatal(err)
+	}
+	back, err := Read(dir1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := back.Write(dir2); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range ListNames() {
+		a, _ := os.ReadFile(filepath.Join(dir1, name+".json"))
+		b, _ := os.ReadFile(filepath.Join(dir2, name+".json"))
+		if !bytes.Equal(a, b) || len(a) == 0 {
+			t.Errorf("%s.json differs after read/write", name)
+		}
+	}
+	if !back.Has(ListPreferenceGroups, "FLOOR") || len(back.PreferenceGroups("NS")) != 2 {
+		t.Error("preference groups not rebuilt from the snapshot")
+	}
+}
+
+func TestReadRefusesIncompleteSnapshot(t *testing.T) {
+	cat, err := fetchFake(t, &catalogtest.Server{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	if err := cat.Write(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(dir, "rooms.json")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Read(dir); err == nil || !strings.Contains(err.Error(), "rooms.json") {
+		t.Errorf("err = %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "rooms.json"), []byte(`{"list":"roomTypes","items":[]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Read(dir); err == nil || !strings.Contains(err.Error(), `want "rooms"`) {
+		t.Errorf("err = %v", err)
+	}
+}
+
+// TestBindingsCoverAllMappingFiles: each of the 44 mapping files has a binding (possibly "no
+// cloud list") and every bound list is one the catalogue loads.
+func TestBindingsCoverAllMappingFiles(t *testing.T) {
+	set, err := mapping.Load("../mapping/testdata/mapping")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(set.Files) != 44 {
+		t.Fatalf("fixture has %d files", len(set.Files))
+	}
+	known := map[string]bool{ListPreferenceGroups: true}
+	for _, n := range ListNames() {
+		known[n] = true
+	}
+	for name := range set.Files {
+		list, ok := Bindings[name]
+		if !ok {
+			t.Errorf("%s has no binding", name)
+		} else if list != "" && !known[list] {
+			t.Errorf("%s bound to unknown list %q", name, list)
+		}
+	}
+	if len(Bindings) != len(set.Files) {
+		t.Errorf("%d bindings for %d files", len(Bindings), len(set.Files))
+	}
+}
+
+// TestOfflineResolutionUsesSnapshot: acceptance check "offline resolution uses it".
+func TestOfflineResolutionUsesSnapshot(t *testing.T) {
+	cat, err := fetchFake(t, &catalogtest.Server{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	if err := cat.Write(dir); err != nil {
+		t.Fatal(err)
+	}
+	snap, err := Read(dir) // from here on, no server is involved
+	if err != nil {
+		t.Fatal(err)
+	}
+	set, err := mapping.Load("../mapping/testdata/mapping")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rooms := set.File("RoomsMapping")
+	got, err := rooms.Resolve("101", snap.InCloud("RoomsMapping.json"), false)
+	if err != nil || got != (mapping.Result{Code: "101", Rule: mapping.RuleSameCode}) {
+		t.Errorf("room 101: %+v, %v; want same code from the snapshot", got, err)
+	}
+	if _, err := rooms.Resolve("999", snap.InCloud("RoomsMapping"), false); err == nil {
+		t.Error("room 999 is in no list and must not resolve")
+	}
+	if snap.InCloud("BookingMediumMapping") != nil {
+		t.Error("an unbound file must have no same-code lookup")
+	}
+}
+
+func TestCheckMapping(t *testing.T) {
+	cat, err := fetchFake(t, &catalogtest.Server{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	write := func(name, content string) {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("MarketCodesMapping.json", `{"defaultValue":"DFLT","migrateAsIs":false,"collection":{"LEI":["LEISURE"],"GONE":["OLD"],"CORP":[],"ALSOGONE":[]}}`)
+	write("HotelPreferencesMapping.json", `{"defaultValue":"","migrateAsIs":false,"collection":{"NS":["NS"]}}`)
+	write("BookingMediumMapping.json", `{"defaultValue":"","migrateAsIs":false,"collection":{"XX":["YY"]}}`)
+	set, err := mapping.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	problems, unchecked := CheckMapping(set, cat, true)
+	want := []mapping.Problem{
+		{Code: "", File: "BookingMediumMapping.json", Problem: "defaultValue is empty but useDefaultMappingValue is on"},
+		{Code: "", File: "HotelPreferencesMapping.json", Problem: "defaultValue is empty but useDefaultMappingValue is on"},
+		{Code: "DFLT", File: "MarketCodesMapping.json", Problem: "defaultValue is not a cloud code of this file"},
+		{Code: "DFLT", File: "MarketCodesMapping.json", Problem: "defaultValue not in the cloud list marketCodes"},
+		{Code: "GONE", File: "MarketCodesMapping.json", Problem: "cloud code not in the cloud list marketCodes"},
+	}
+	if len(problems) != len(want) {
+		t.Fatalf("problems = %+v", problems)
+	}
+	for i := range want {
+		if problems[i] != want[i] {
+			t.Errorf("problem %d = %+v, want %+v", i, problems[i], want[i])
+		}
+	}
+	if strings.Join(unchecked, ",") != "BookingMediumMapping.json" {
+		t.Errorf("unchecked = %v", unchecked)
+	}
+
+	cov := MappingCoverage(set, cat)
+	if len(cov) != 2 || cov[1] != (Coverage{File: "MarketCodesMapping.json", List: ListMarketCodes, Keys: 4, Found: 2}) {
+		t.Errorf("coverage = %+v", cov)
+	}
+}

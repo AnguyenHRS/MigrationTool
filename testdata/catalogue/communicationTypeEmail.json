@@ -1,0 +1,10 @@
+{
+  "items": [
+    {
+      "code": "EMAIL",
+      "description": ""
+    }
+  ],
+  "list": "communicationTypeEmail",
+  "source": "mapping"
+}

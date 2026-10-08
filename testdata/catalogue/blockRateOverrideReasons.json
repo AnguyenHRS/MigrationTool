@@ -1,0 +1,18 @@
+{
+  "items": [
+    {
+      "code": "DSA",
+      "description": ""
+    },
+    {
+      "code": "GMA",
+      "description": ""
+    },
+    {
+      "code": "RMA",
+      "description": ""
+    }
+  ],
+  "list": "blockRateOverrideReasons",
+  "source": "mapping"
+}

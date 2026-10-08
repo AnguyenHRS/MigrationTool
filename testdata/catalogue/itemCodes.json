@@ -1,0 +1,46 @@
+{
+  "items": [
+    {
+      "code": "BBC",
+      "description": ""
+    },
+    {
+      "code": "BBT",
+      "description": ""
+    },
+    {
+      "code": "EXB",
+      "description": ""
+    },
+    {
+      "code": "PBW",
+      "description": ""
+    },
+    {
+      "code": "PCT",
+      "description": ""
+    },
+    {
+      "code": "PCV",
+      "description": ""
+    },
+    {
+      "code": "PFM",
+      "description": ""
+    },
+    {
+      "code": "PNA",
+      "description": ""
+    },
+    {
+      "code": "PPL",
+      "description": ""
+    },
+    {
+      "code": "QBK",
+      "description": ""
+    }
+  ],
+  "list": "itemCodes",
+  "source": "mapping"
+}

@@ -1,0 +1,158 @@
+{
+  "items": [
+    {
+      "code": "2ND",
+      "description": ""
+    },
+    {
+      "code": "ADP",
+      "description": ""
+    },
+    {
+      "code": "AIRASIA",
+      "description": ""
+    },
+    {
+      "code": "ALLARR",
+      "description": ""
+    },
+    {
+      "code": "ALLDEP",
+      "description": ""
+    },
+    {
+      "code": "BTD",
+      "description": ""
+    },
+    {
+      "code": "C24",
+      "description": ""
+    },
+    {
+      "code": "CCS",
+      "description": ""
+    },
+    {
+      "code": "CDGA",
+      "description": ""
+    },
+    {
+      "code": "CDGD",
+      "description": ""
+    },
+    {
+      "code": "CEAA",
+      "description": ""
+    },
+    {
+      "code": "CEAD",
+      "description": ""
+    },
+    {
+      "code": "CEMA",
+      "description": ""
+    },
+    {
+      "code": "CEMD",
+      "description": ""
+    },
+    {
+      "code": "CGD",
+      "description": ""
+    },
+    {
+      "code": "CGMA",
+      "description": ""
+    },
+    {
+      "code": "CGMD",
+      "description": ""
+    },
+    {
+      "code": "CNY",
+      "description": ""
+    },
+    {
+      "code": "CRMA",
+      "description": ""
+    },
+    {
+      "code": "CRMD",
+      "description": ""
+    },
+    {
+      "code": "DNM",
+      "description": ""
+    },
+    {
+      "code": "DOC",
+      "description": ""
+    },
+    {
+      "code": "GIF",
+      "description": ""
+    },
+    {
+      "code": "HWC",
+      "description": ""
+    },
+    {
+      "code": "HYM",
+      "description": ""
+    },
+    {
+      "code": "ID",
+      "description": ""
+    },
+    {
+      "code": "KRIS",
+      "description": ""
+    },
+    {
+      "code": "LUG",
+      "description": ""
+    },
+    {
+      "code": "ONYXREW",
+      "description": ""
+    },
+    {
+      "code": "OTH",
+      "description": ""
+    },
+    {
+      "code": "PARK",
+      "description": ""
+    },
+    {
+      "code": "PAY",
+      "description": ""
+    },
+    {
+      "code": "POT",
+      "description": ""
+    },
+    {
+      "code": "PRIV",
+      "description": ""
+    },
+    {
+      "code": "TOP",
+      "description": ""
+    },
+    {
+      "code": "UPS",
+      "description": ""
+    },
+    {
+      "code": "VCH",
+      "description": ""
+    },
+    {
+      "code": "VCS",
+      "description": ""
+    }
+  ],
+  "list": "alertCodes",
+  "source": "mapping"
+}

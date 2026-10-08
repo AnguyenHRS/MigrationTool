@@ -1,0 +1,46 @@
+{
+  "items": [
+    {
+      "code": "ALN",
+      "description": "Alipay - Non CC"
+    },
+    {
+      "code": "ARC",
+      "description": "AR Cash"
+    },
+    {
+      "code": "BK",
+      "description": "Bank Transfer"
+    },
+    {
+      "code": "CA",
+      "description": "Cash"
+    },
+    {
+      "code": "CASH1",
+      "description": "-TESTING"
+    },
+    {
+      "code": "CC",
+      "description": "Credit Card - Comm"
+    },
+    {
+      "code": "CL",
+      "description": "City Ledger"
+    },
+    {
+      "code": "DB1",
+      "description": "Direct Bill testing"
+    },
+    {
+      "code": "OWD",
+      "description": "Ownership - Distribution to Owner"
+    },
+    {
+      "code": "OWP",
+      "description": "Ownership - Payments from Owner"
+    }
+  ],
+  "list": "paymentTypes",
+  "source": "cloud"
+}

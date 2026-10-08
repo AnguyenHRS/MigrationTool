@@ -71,8 +71,8 @@ Not called (decided out of scope): `PUT /inv/v1/hotels/{hotelId}/sellLimits` and
 | lov | GET /lov/v1/listOfValues/hotels/{hotelId}/transportTypesHotel | getTransportTypesHotelLOV |
 | lov | GET /lov/v1/listOfValues/hotels/{hotelId}/commissionCode | getCommissionCodeLOV |
 | lov | GET /lov/v1/listOfValues/hotels/{hotelId}/includeInactive/N/sourceGroups (spec allows `Y`/`N` only; use `N`, not `False`) | getSourceGroupsLOV |
-| lov | GET /lov/v1/listOfValues/{name} with name = MarketCodes, SourceCodes, PhoneTypes, LanguageCodes, IdentificationTypes, MembershipTypes, MembershipLevels, Origins, BlockOwners, Departments (all in the spec's `name` enum) | getListOfValues |
-| lov | GET /lov/v1/listOfValues/departments/Reservation/noteTypes | getNoteTypesLOV |
+| lov | GET /lov/v1/listOfValues/{name} with name = MarketCodes, SourceCodes, PhoneTypes, LanguageCodes, IdentificationTypes, MembershipTypes, MembershipLevels, Origins, BlockOwners, Departments, AddressTypes, GuaranteeCodes, VIPStatuses, CommunicationTypeEmail (all in the spec's `name` enum) | getListOfValues |
+| lov | GET /lov/v1/listOfValues/departments/RESERVATION/noteTypes (upper case: `Reservation`, as the original tool sent it, returns an empty list on UAT) | getNoteTypesLOV |
 
 ## Request headers on every call
 `Authorization: Bearer <token>`, `x-app-key: <app key>`, `x-hotelid: <hotel id>`, `Content-Type: application/json`.

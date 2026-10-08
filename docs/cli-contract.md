@@ -10,7 +10,9 @@ indent, trailing newline. Exit code 0 = success, 1 = validation problems found, 
 | `ping` | `.env` | JSON: `{ "tokenOk": true, "businessDate": "YYYY-MM-DD", "hotelId": "..." }` |
 | `transform profile <file.xml>` | one OXI profile XML | OHIP CRM profile JSON (the create body) |
 | `transform reservation <file.xml> [--update]` | one OXI reservation XML | OHIP RSV create body JSON (`reservations.reservation[0]`); with `--update`, the update body (packages, block, routing). Cloud profile IDs become `"{{profile:<v5 id>}}"` when no job store is given; card tokens become `"{{token:<reservationId>:<last4>}}"` when no token file is given |
-| `mapping check` | mapping/ + cloud catalogue (or `--offline`) | JSON list: `{ "file", "code", "problem" }` (unmapped, duplicate, target missing in cloud) |
+| `mapping check [--offline]` | mapping/ + cloud catalogue; `--offline` uses the `--catalogue` snapshot, or only the checks that need no catalogue when none is given | JSON list: `{ "file", "code", "problem" }` (duplicate, empty, target missing in cloud). Mapping files without a cloud list are named on stderr |
+| `catalogue snapshot --out <dir>` | `.env` (read-only: GET and the token request only) | Writes one `<list>.json` per cloud list; prints `{ "coverage", "lists", "out" }` |
+| `catalogue from-mapping --base <dir> --out <dir>` | mapping/ + a snapshot | Reference catalogue built from the mapping files' cloud codes (lists marked `"source": "mapping"`), other lists copied from the base snapshot; same summary as `snapshot` |
 | `validate <folder> [--offline]` | OXI folder | JSON list: `{ "file", "entity", "field", "problem", "severity" }`. `--offline` skips the block and availability checks |
 | `post --dry-run <folder>` | OXI folder | Writes `runs/<timestamp>/requests/*.json`; prints a summary JSON |
 | `post <folder>` | OXI folder | Posts in order (profiles, then reservations, then post-phases); prints a summary JSON |

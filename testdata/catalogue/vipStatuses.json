@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "code": "VIP1",
+      "description": ""
+    },
+    {
+      "code": "VIP2",
+      "description": ""
+    },
+    {
+      "code": "VIP3",
+      "description": ""
+    },
+    {
+      "code": "VIP4",
+      "description": ""
+    },
+    {
+      "code": "VIP5",
+      "description": ""
+    }
+  ],
+  "list": "vipStatuses",
+  "source": "mapping"
+}

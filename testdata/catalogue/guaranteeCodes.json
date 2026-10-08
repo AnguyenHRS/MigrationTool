@@ -1,0 +1,66 @@
+{
+  "items": [
+    {
+      "code": "14D100",
+      "description": ""
+    },
+    {
+      "code": "72HFULL",
+      "description": ""
+    },
+    {
+      "code": "CHECKDIN",
+      "description": ""
+    },
+    {
+      "code": "CXL",
+      "description": ""
+    },
+    {
+      "code": "DAGT",
+      "description": ""
+    },
+    {
+      "code": "DALL",
+      "description": ""
+    },
+    {
+      "code": "DBLK",
+      "description": ""
+    },
+    {
+      "code": "DCCG",
+      "description": ""
+    },
+    {
+      "code": "DCOR",
+      "description": ""
+    },
+    {
+      "code": "DPPD",
+      "description": ""
+    },
+    {
+      "code": "DPPR",
+      "description": ""
+    },
+    {
+      "code": "HOLD",
+      "description": ""
+    },
+    {
+      "code": "RDEP",
+      "description": ""
+    },
+    {
+      "code": "TALL",
+      "description": ""
+    },
+    {
+      "code": "TBLK",
+      "description": ""
+    }
+  ],
+  "list": "guaranteeCodes",
+  "source": "mapping"
+}

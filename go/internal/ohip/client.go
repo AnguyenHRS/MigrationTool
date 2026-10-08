@@ -10,7 +10,13 @@ import (
 	"net/http"
 
 	"oxi2ohip/internal/config"
+	"oxi2ohip/internal/ohip/gen/blkcfg"
 	"oxi2ohip/internal/ohip/gen/bof"
+	"oxi2ohip/internal/ohip/gen/crmcfg"
+	"oxi2ohip/internal/ohip/gen/fofcfg"
+	"oxi2ohip/internal/ohip/gen/lov"
+	"oxi2ohip/internal/ohip/gen/rsvcfg"
+	"oxi2ohip/internal/ohip/gen/rtp"
 )
 
 // TokenProvider is satisfied by *auth.TokenSource; tests can pass a stub.
@@ -23,6 +29,12 @@ type Client struct {
 	cfg    config.Config
 	tokens TokenProvider
 	bof    *bof.Client
+	lov    *lov.Client
+	crmcfg *crmcfg.Client
+	rsvcfg *rsvcfg.Client
+	rtp    *rtp.Client
+	fofcfg *fofcfg.Client
+	blkcfg *blkcfg.Client
 }
 
 // New returns a Client. hc should be the run's shared http.Client.
@@ -31,8 +43,27 @@ func New(cfg config.Config, tokens TokenProvider, hc *http.Client) (*Client, err
 	var err error
 	// The generated paths already include each spec's basePath (cmd/specconv folds it in),
 	// so the server is the bare OHIP host.
+	// Each generated package has its own option types, hence one line per spec.
 	if c.bof, err = bof.NewClient(cfg.OHIPURL, bof.WithHTTPClient(hc), bof.WithRequestEditorFn(c.addHeaders)); err != nil {
 		return nil, fmt.Errorf("bof client: %w", err)
+	}
+	if c.lov, err = lov.NewClient(cfg.OHIPURL, lov.WithHTTPClient(hc), lov.WithRequestEditorFn(c.addHeaders)); err != nil {
+		return nil, fmt.Errorf("lov client: %w", err)
+	}
+	if c.crmcfg, err = crmcfg.NewClient(cfg.OHIPURL, crmcfg.WithHTTPClient(hc), crmcfg.WithRequestEditorFn(c.addHeaders)); err != nil {
+		return nil, fmt.Errorf("crmcfg client: %w", err)
+	}
+	if c.rsvcfg, err = rsvcfg.NewClient(cfg.OHIPURL, rsvcfg.WithHTTPClient(hc), rsvcfg.WithRequestEditorFn(c.addHeaders)); err != nil {
+		return nil, fmt.Errorf("rsvcfg client: %w", err)
+	}
+	if c.rtp, err = rtp.NewClient(cfg.OHIPURL, rtp.WithHTTPClient(hc), rtp.WithRequestEditorFn(c.addHeaders)); err != nil {
+		return nil, fmt.Errorf("rtp client: %w", err)
+	}
+	if c.fofcfg, err = fofcfg.NewClient(cfg.OHIPURL, fofcfg.WithHTTPClient(hc), fofcfg.WithRequestEditorFn(c.addHeaders)); err != nil {
+		return nil, fmt.Errorf("fofcfg client: %w", err)
+	}
+	if c.blkcfg, err = blkcfg.NewClient(cfg.OHIPURL, blkcfg.WithHTTPClient(hc), blkcfg.WithRequestEditorFn(c.addHeaders)); err != nil {
+		return nil, fmt.Errorf("blkcfg client: %w", err)
 	}
 	return c, nil
 }

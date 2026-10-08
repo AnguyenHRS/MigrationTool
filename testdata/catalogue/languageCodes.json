@@ -1,0 +1,34 @@
+{
+  "items": [
+    {
+      "code": "AR",
+      "description": ""
+    },
+    {
+      "code": "E",
+      "description": ""
+    },
+    {
+      "code": "EN",
+      "description": ""
+    },
+    {
+      "code": "FA",
+      "description": ""
+    },
+    {
+      "code": "TH",
+      "description": ""
+    },
+    {
+      "code": "ZH-S",
+      "description": ""
+    },
+    {
+      "code": "ZH-T",
+      "description": ""
+    }
+  ],
+  "list": "languageCodes",
+  "source": "mapping"
+}

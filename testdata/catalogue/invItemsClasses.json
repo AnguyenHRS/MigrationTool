@@ -1,0 +1,14 @@
+{
+  "items": [
+    {
+      "code": "HK",
+      "description": ""
+    },
+    {
+      "code": "IT",
+      "description": ""
+    }
+  ],
+  "list": "invItemsClasses",
+  "source": "mapping"
+}

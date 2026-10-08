@@ -1,0 +1,106 @@
+{
+  "items": [
+    {
+      "code": "CANCELLED",
+      "description": "Cancelled"
+    },
+    {
+      "code": "CC",
+      "description": "Credit Card Guaranteed"
+    },
+    {
+      "code": "CHECKED IN",
+      "description": "CHECKED IN"
+    },
+    {
+      "code": "CHECKED OUT",
+      "description": "CHECKED OUT"
+    },
+    {
+      "code": "CO",
+      "description": "Company Guarnteed"
+    },
+    {
+      "code": "DB",
+      "description": "Direct Bill Guarnteed"
+    },
+    {
+      "code": "DEP",
+      "description": "Deposit received"
+    },
+    {
+      "code": "DRQ",
+      "description": "Deposit Requested"
+    },
+    {
+      "code": "DRV",
+      "description": "Deposit Received"
+    },
+    {
+      "code": "DUE IN",
+      "description": "DUE IN"
+    },
+    {
+      "code": "DUE OUT",
+      "description": "Due Out"
+    },
+    {
+      "code": "GDEF",
+      "description": "Group Definite"
+    },
+    {
+      "code": "GGTD",
+      "description": "Group Guarnteed"
+    },
+    {
+      "code": "GPRO",
+      "description": "Group Prospect"
+    },
+    {
+      "code": "GTEN",
+      "description": "Group Tentative"
+    },
+    {
+      "code": "NO RESERVATION",
+      "description": "Guests without Reservation"
+    },
+    {
+      "code": "NO SHOW",
+      "description": "NO SHOW"
+    },
+    {
+      "code": "NON",
+      "description": "Non Guranteed"
+    },
+    {
+      "code": "PM",
+      "description": "Posting Master Use"
+    },
+    {
+      "code": "PROP",
+      "description": "Property Guarnteed"
+    },
+    {
+      "code": "PROSPECT",
+      "description": "PROSPECT"
+    },
+    {
+      "code": "RESERVED",
+      "description": "RESERVED"
+    },
+    {
+      "code": "WAITLIST",
+      "description": "WAITLIST"
+    },
+    {
+      "code": "WALK",
+      "description": "Walkin"
+    },
+    {
+      "code": "WALKIN",
+      "description": "WALKIN"
+    }
+  ],
+  "list": "reservationStatuses",
+  "source": "cloud"
+}

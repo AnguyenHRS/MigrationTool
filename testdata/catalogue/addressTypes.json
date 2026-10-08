@@ -1,0 +1,38 @@
+{
+  "items": [
+    {
+      "code": "AR ADDRESS",
+      "description": ""
+    },
+    {
+      "code": "BILLING",
+      "description": ""
+    },
+    {
+      "code": "BUSINESS",
+      "description": ""
+    },
+    {
+      "code": "CONTRACT",
+      "description": ""
+    },
+    {
+      "code": "HOME",
+      "description": ""
+    },
+    {
+      "code": "OTHER",
+      "description": ""
+    },
+    {
+      "code": "PROTECTED",
+      "description": ""
+    },
+    {
+      "code": "SHIPPING",
+      "description": ""
+    }
+  ],
+  "list": "addressTypes",
+  "source": "mapping"
+}

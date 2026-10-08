@@ -1,0 +1,110 @@
+{
+  "items": [
+    {
+      "code": "ACRW",
+      "description": ""
+    },
+    {
+      "code": "BARF",
+      "description": ""
+    },
+    {
+      "code": "CGDM",
+      "description": ""
+    },
+    {
+      "code": "COMP",
+      "description": ""
+    },
+    {
+      "code": "CONS",
+      "description": ""
+    },
+    {
+      "code": "CSTD",
+      "description": ""
+    },
+    {
+      "code": "DAPR",
+      "description": ""
+    },
+    {
+      "code": "DISC",
+      "description": ""
+    },
+    {
+      "code": "DPRO",
+      "description": ""
+    },
+    {
+      "code": "GCOR",
+      "description": ""
+    },
+    {
+      "code": "GGOV",
+      "description": ""
+    },
+    {
+      "code": "GINE",
+      "description": ""
+    },
+    {
+      "code": "GOTH",
+      "description": ""
+    },
+    {
+      "code": "GTOS",
+      "description": ""
+    },
+    {
+      "code": "HOUS",
+      "description": ""
+    },
+    {
+      "code": "LONC",
+      "description": ""
+    },
+    {
+      "code": "LONR",
+      "description": ""
+    },
+    {
+      "code": "LONW",
+      "description": ""
+    },
+    {
+      "code": "OAPR",
+      "description": ""
+    },
+    {
+      "code": "OBAR",
+      "description": ""
+    },
+    {
+      "code": "OPKG",
+      "description": ""
+    },
+    {
+      "code": "OPRO",
+      "description": ""
+    },
+    {
+      "code": "PFI",
+      "description": ""
+    },
+    {
+      "code": "PKGE",
+      "description": ""
+    },
+    {
+      "code": "WDYN",
+      "description": ""
+    },
+    {
+      "code": "WSTA",
+      "description": ""
+    }
+  ],
+  "list": "marketCodes",
+  "source": "mapping"
+}

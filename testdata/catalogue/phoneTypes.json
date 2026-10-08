@@ -1,0 +1,86 @@
+{
+  "items": [
+    {
+      "code": "AP",
+      "description": ""
+    },
+    {
+      "code": "AX",
+      "description": ""
+    },
+    {
+      "code": "BT",
+      "description": ""
+    },
+    {
+      "code": "BUSINESS",
+      "description": ""
+    },
+    {
+      "code": "CA",
+      "description": ""
+    },
+    {
+      "code": "CL",
+      "description": ""
+    },
+    {
+      "code": "CQ",
+      "description": ""
+    },
+    {
+      "code": "CU",
+      "description": ""
+    },
+    {
+      "code": "EMAIL",
+      "description": ""
+    },
+    {
+      "code": "FAX",
+      "description": ""
+    },
+    {
+      "code": "HOME",
+      "description": ""
+    },
+    {
+      "code": "HOME FAX",
+      "description": ""
+    },
+    {
+      "code": "JC",
+      "description": ""
+    },
+    {
+      "code": "MC",
+      "description": ""
+    },
+    {
+      "code": "MOBILE",
+      "description": ""
+    },
+    {
+      "code": "OTHER",
+      "description": ""
+    },
+    {
+      "code": "OTHER FAX",
+      "description": ""
+    },
+    {
+      "code": "VA",
+      "description": ""
+    },
+    {
+      "code": "WC",
+      "description": ""
+    },
+    {
+      "code": "WEB",
+      "description": ""
+    }
+  ],
+  "list": "phoneTypes",
+  "source": "mapping"
+}

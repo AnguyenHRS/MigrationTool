@@ -1,0 +1,114 @@
+{
+  "items": [
+    {
+      "code": "AMD",
+      "description": ""
+    },
+    {
+      "code": "DIR",
+      "description": ""
+    },
+    {
+      "code": "FIX_ME",
+      "description": ""
+    },
+    {
+      "code": "GAL",
+      "description": ""
+    },
+    {
+      "code": "GRPS",
+      "description": ""
+    },
+    {
+      "code": "GSA-AU",
+      "description": ""
+    },
+    {
+      "code": "GSA-CN",
+      "description": ""
+    },
+    {
+      "code": "GSA-DA",
+      "description": ""
+    },
+    {
+      "code": "GSA-IN",
+      "description": ""
+    },
+    {
+      "code": "GSA-IN-M",
+      "description": ""
+    },
+    {
+      "code": "GSA-JP",
+      "description": ""
+    },
+    {
+      "code": "GSA-KR",
+      "description": ""
+    },
+    {
+      "code": "GSA-SG",
+      "description": ""
+    },
+    {
+      "code": "GSA-TW",
+      "description": ""
+    },
+    {
+      "code": "GSA-UI",
+      "description": ""
+    },
+    {
+      "code": "IDS",
+      "description": ""
+    },
+    {
+      "code": "INU",
+      "description": ""
+    },
+    {
+      "code": "MOB",
+      "description": ""
+    },
+    {
+      "code": "OTA",
+      "description": ""
+    },
+    {
+      "code": "REA",
+      "description": ""
+    },
+    {
+      "code": "SAB",
+      "description": ""
+    },
+    {
+      "code": "SLH",
+      "description": ""
+    },
+    {
+      "code": "VOI",
+      "description": ""
+    },
+    {
+      "code": "WEB",
+      "description": ""
+    },
+    {
+      "code": "WHD",
+      "description": ""
+    },
+    {
+      "code": "WLK",
+      "description": ""
+    },
+    {
+      "code": "WOS",
+      "description": ""
+    }
+  ],
+  "list": "sourceCodes",
+  "source": "mapping"
+}

@@ -1,0 +1,42 @@
+{
+  "items": [
+    {
+      "code": "ACT",
+      "description": ""
+    },
+    {
+      "code": "ALT",
+      "description": ""
+    },
+    {
+      "code": "CXL",
+      "description": ""
+    },
+    {
+      "code": "DEF",
+      "description": ""
+    },
+    {
+      "code": "INQ",
+      "description": ""
+    },
+    {
+      "code": "LOST",
+      "description": ""
+    },
+    {
+      "code": "REG",
+      "description": ""
+    },
+    {
+      "code": "TEN",
+      "description": ""
+    },
+    {
+      "code": "WAIT",
+      "description": ""
+    }
+  ],
+  "list": "blockStatuses",
+  "source": "mapping"
+}

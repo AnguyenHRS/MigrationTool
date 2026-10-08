@@ -1,0 +1,150 @@
+{
+  "items": [
+    {
+      "code": "AP",
+      "description": ""
+    },
+    {
+      "code": "ARAL",
+      "description": ""
+    },
+    {
+      "code": "ARAX",
+      "description": ""
+    },
+    {
+      "code": "ARBC",
+      "description": ""
+    },
+    {
+      "code": "ARBT",
+      "description": ""
+    },
+    {
+      "code": "ARCA",
+      "description": ""
+    },
+    {
+      "code": "ARCL",
+      "description": ""
+    },
+    {
+      "code": "ARCOM",
+      "description": ""
+    },
+    {
+      "code": "ARCQ",
+      "description": ""
+    },
+    {
+      "code": "ARCU",
+      "description": ""
+    },
+    {
+      "code": "ARJC",
+      "description": ""
+    },
+    {
+      "code": "ARLP",
+      "description": ""
+    },
+    {
+      "code": "ARMC",
+      "description": ""
+    },
+    {
+      "code": "ARQR",
+      "description": ""
+    },
+    {
+      "code": "ARRCOM",
+      "description": ""
+    },
+    {
+      "code": "ARST",
+      "description": ""
+    },
+    {
+      "code": "ARVA",
+      "description": ""
+    },
+    {
+      "code": "ARWC",
+      "description": ""
+    },
+    {
+      "code": "AX",
+      "description": ""
+    },
+    {
+      "code": "BT",
+      "description": ""
+    },
+    {
+      "code": "CA",
+      "description": ""
+    },
+    {
+      "code": "CL",
+      "description": ""
+    },
+    {
+      "code": "COMAG",
+      "description": ""
+    },
+    {
+      "code": "COMCT",
+      "description": ""
+    },
+    {
+      "code": "COMEP",
+      "description": ""
+    },
+    {
+      "code": "COMHB",
+      "description": ""
+    },
+    {
+      "code": "COMMT",
+      "description": ""
+    },
+    {
+      "code": "COMOT",
+      "description": ""
+    },
+    {
+      "code": "CQ",
+      "description": ""
+    },
+    {
+      "code": "CU",
+      "description": ""
+    },
+    {
+      "code": "DEP",
+      "description": ""
+    },
+    {
+      "code": "JC",
+      "description": ""
+    },
+    {
+      "code": "MC",
+      "description": ""
+    },
+    {
+      "code": "QR",
+      "description": ""
+    },
+    {
+      "code": "VA",
+      "description": ""
+    },
+    {
+      "code": "WC",
+      "description": ""
+    }
+  ],
+  "list": "paymentMethods",
+  "source": "mapping"
+}

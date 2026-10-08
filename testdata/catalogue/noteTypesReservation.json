@@ -1,0 +1,34 @@
+{
+  "items": [
+    {
+      "code": "ALL",
+      "description": ""
+    },
+    {
+      "code": "BKG",
+      "description": ""
+    },
+    {
+      "code": "COM",
+      "description": ""
+    },
+    {
+      "code": "FIN",
+      "description": ""
+    },
+    {
+      "code": "GEN",
+      "description": ""
+    },
+    {
+      "code": "IATA-INACTIVE",
+      "description": ""
+    },
+    {
+      "code": "RES",
+      "description": ""
+    }
+  ],
+  "list": "noteTypesReservation",
+  "source": "mapping"
+}

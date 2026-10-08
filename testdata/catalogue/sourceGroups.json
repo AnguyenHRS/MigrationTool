@@ -1,0 +1,34 @@
+{
+  "items": [
+    {
+      "code": "CRS",
+      "description": ""
+    },
+    {
+      "code": "GDS",
+      "description": ""
+    },
+    {
+      "code": "GRP",
+      "description": ""
+    },
+    {
+      "code": "INT",
+      "description": ""
+    },
+    {
+      "code": "ONL",
+      "description": ""
+    },
+    {
+      "code": "PDI",
+      "description": ""
+    },
+    {
+      "code": "WIN",
+      "description": ""
+    }
+  ],
+  "list": "sourceGroups",
+  "source": "mapping"
+}

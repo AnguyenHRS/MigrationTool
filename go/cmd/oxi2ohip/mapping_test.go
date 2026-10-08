@@ -75,7 +75,8 @@ func TestMappingCheckErrors(t *testing.T) {
 		wantStderr string
 	}{
 		{"no subcommand", []string{"mapping"}, "usage: oxi2ohip mapping check"},
-		{"online not yet", []string{"mapping", "check", "--mapping", mappingFixture}, "phase 3b"},
+		{"online without .env", []string{"mapping", "check", "--env", "no-such.env", "--mapping", mappingFixture}, "no-such.env"},
+		{"bad snapshot folder", []string{"mapping", "check", "--offline", "--catalogue", "no-such-dir", "--mapping", mappingFixture}, "catalogue snapshot no-such-dir"},
 		{"missing folder", []string{"mapping", "check", "--offline", "--mapping", "does-not-exist"}, "mapping folder"},
 	}
 	for _, tt := range tests {

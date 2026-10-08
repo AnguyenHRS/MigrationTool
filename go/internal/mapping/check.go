@@ -15,8 +15,14 @@ func CheckOffline(set *Set, useDefault bool) []Problem {
 	for _, f := range set.Files {
 		out = append(out, checkFile(f, useDefault)...)
 	}
-	sort.Slice(out, func(i, j int) bool {
-		a, b := out[i], out[j]
+	SortProblems(out)
+	return out
+}
+
+// SortProblems orders problems by file, code, problem (the CLI's stable output order).
+func SortProblems(ps []Problem) {
+	sort.Slice(ps, func(i, j int) bool {
+		a, b := ps[i], ps[j]
 		if a.File != b.File {
 			return a.File < b.File
 		}
@@ -25,7 +31,6 @@ func CheckOffline(set *Set, useDefault bool) []Problem {
 		}
 		return a.Problem < b.Problem
 	})
-	return out
 }
 
 func checkFile(f *File, useDefault bool) []Problem {

@@ -1,0 +1,62 @@
+{
+  "items": [
+    {
+      "code": "AAB",
+      "description": ""
+    },
+    {
+      "code": "AAG",
+      "description": ""
+    },
+    {
+      "code": "AAP",
+      "description": ""
+    },
+    {
+      "code": "AAR",
+      "description": ""
+    },
+    {
+      "code": "CLUB01",
+      "description": ""
+    },
+    {
+      "code": "CLUB02",
+      "description": ""
+    },
+    {
+      "code": "CLUB03",
+      "description": ""
+    },
+    {
+      "code": "GOLD",
+      "description": ""
+    },
+    {
+      "code": "KF",
+      "description": ""
+    },
+    {
+      "code": "KFG",
+      "description": ""
+    },
+    {
+      "code": "KFS",
+      "description": ""
+    },
+    {
+      "code": "PLATINUM",
+      "description": ""
+    },
+    {
+      "code": "SAPPHIRE",
+      "description": ""
+    },
+    {
+      "code": "SILVER",
+      "description": ""
+    }
+  ],
+  "list": "membershipLevels",
+  "source": "mapping"
+}

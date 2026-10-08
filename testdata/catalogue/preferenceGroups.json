@@ -1,0 +1,62 @@
+{
+  "items": [
+    {
+      "code": "DIETARY",
+      "description": ""
+    },
+    {
+      "code": "EVENTS",
+      "description": ""
+    },
+    {
+      "code": "FLOOR",
+      "description": ""
+    },
+    {
+      "code": "INTERESTS",
+      "description": ""
+    },
+    {
+      "code": "KEY OPTIONS",
+      "description": ""
+    },
+    {
+      "code": "MINIBAR OPTIONS",
+      "description": ""
+    },
+    {
+      "code": "NEWSPAPR",
+      "description": ""
+    },
+    {
+      "code": "PHONE OPTIONS",
+      "description": ""
+    },
+    {
+      "code": "ROOM FEATURES",
+      "description": ""
+    },
+    {
+      "code": "SMOKING",
+      "description": ""
+    },
+    {
+      "code": "SPECIALS",
+      "description": ""
+    },
+    {
+      "code": "TV OPTIONS",
+      "description": ""
+    },
+    {
+      "code": "UNASSIGNED",
+      "description": ""
+    },
+    {
+      "code": "VIDEO OPTIONS",
+      "description": ""
+    }
+  ],
+  "list": "preferenceGroups",
+  "source": "mapping"
+}

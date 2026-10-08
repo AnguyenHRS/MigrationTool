@@ -1,0 +1,270 @@
+{
+  "items": [
+    {
+      "code": "6Y",
+      "description": ""
+    },
+    {
+      "code": "AA",
+      "description": ""
+    },
+    {
+      "code": "AC",
+      "description": ""
+    },
+    {
+      "code": "AF",
+      "description": ""
+    },
+    {
+      "code": "AI",
+      "description": ""
+    },
+    {
+      "code": "AK",
+      "description": ""
+    },
+    {
+      "code": "AM",
+      "description": ""
+    },
+    {
+      "code": "AN",
+      "description": ""
+    },
+    {
+      "code": "AS",
+      "description": ""
+    },
+    {
+      "code": "AV",
+      "description": ""
+    },
+    {
+      "code": "AZ",
+      "description": ""
+    },
+    {
+      "code": "BA",
+      "description": ""
+    },
+    {
+      "code": "C7",
+      "description": ""
+    },
+    {
+      "code": "CA",
+      "description": ""
+    },
+    {
+      "code": "CF",
+      "description": ""
+    },
+    {
+      "code": "CI",
+      "description": ""
+    },
+    {
+      "code": "CM",
+      "description": ""
+    },
+    {
+      "code": "CO",
+      "description": ""
+    },
+    {
+      "code": "CX",
+      "description": ""
+    },
+    {
+      "code": "DL",
+      "description": ""
+    },
+    {
+      "code": "EH",
+      "description": ""
+    },
+    {
+      "code": "EK",
+      "description": ""
+    },
+    {
+      "code": "EY",
+      "description": ""
+    },
+    {
+      "code": "GU",
+      "description": ""
+    },
+    {
+      "code": "HP",
+      "description": ""
+    },
+    {
+      "code": "IB",
+      "description": ""
+    },
+    {
+      "code": "IT",
+      "description": ""
+    },
+    {
+      "code": "JB",
+      "description": ""
+    },
+    {
+      "code": "KL",
+      "description": ""
+    },
+    {
+      "code": "LA",
+      "description": ""
+    },
+    {
+      "code": "LB",
+      "description": ""
+    },
+    {
+      "code": "LH",
+      "description": ""
+    },
+    {
+      "code": "LP",
+      "description": ""
+    },
+    {
+      "code": "LR",
+      "description": ""
+    },
+    {
+      "code": "LX",
+      "description": ""
+    },
+    {
+      "code": "LY",
+      "description": ""
+    },
+    {
+      "code": "MH",
+      "description": ""
+    },
+    {
+      "code": "MU",
+      "description": ""
+    },
+    {
+      "code": "MX",
+      "description": ""
+    },
+    {
+      "code": "NH",
+      "description": ""
+    },
+    {
+      "code": "NW",
+      "description": ""
+    },
+    {
+      "code": "ONYXRWD",
+      "description": ""
+    },
+    {
+      "code": "OZ",
+      "description": ""
+    },
+    {
+      "code": "QF",
+      "description": ""
+    },
+    {
+      "code": "QG",
+      "description": ""
+    },
+    {
+      "code": "QR",
+      "description": ""
+    },
+    {
+      "code": "RG",
+      "description": ""
+    },
+    {
+      "code": "SG",
+      "description": ""
+    },
+    {
+      "code": "SK",
+      "description": ""
+    },
+    {
+      "code": "SLH",
+      "description": ""
+    },
+    {
+      "code": "SN",
+      "description": ""
+    },
+    {
+      "code": "SQ",
+      "description": ""
+    },
+    {
+      "code": "SR",
+      "description": ""
+    },
+    {
+      "code": "SU",
+      "description": ""
+    },
+    {
+      "code": "SV",
+      "description": ""
+    },
+    {
+      "code": "TA",
+      "description": ""
+    },
+    {
+      "code": "TK",
+      "description": ""
+    },
+    {
+      "code": "TP",
+      "description": ""
+    },
+    {
+      "code": "TW",
+      "description": ""
+    },
+    {
+      "code": "TX",
+      "description": ""
+    },
+    {
+      "code": "UA",
+      "description": ""
+    },
+    {
+      "code": "UC",
+      "description": ""
+    },
+    {
+      "code": "US",
+      "description": ""
+    },
+    {
+      "code": "VIPPRTNR",
+      "description": ""
+    },
+    {
+      "code": "VX",
+      "description": ""
+    },
+    {
+      "code": "WN",
+      "description": ""
+    }
+  ],
+  "list": "membershipTypes",
+  "source": "mapping"
+}

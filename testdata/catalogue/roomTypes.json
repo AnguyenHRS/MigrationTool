@@ -1,0 +1,62 @@
+{
+  "items": [
+    {
+      "code": "DXAK",
+      "description": ""
+    },
+    {
+      "code": "DXAT",
+      "description": ""
+    },
+    {
+      "code": "DXPK",
+      "description": ""
+    },
+    {
+      "code": "DXPT",
+      "description": ""
+    },
+    {
+      "code": "ESAK",
+      "description": ""
+    },
+    {
+      "code": "ESAT",
+      "description": ""
+    },
+    {
+      "code": "GDAK",
+      "description": ""
+    },
+    {
+      "code": "GDAT",
+      "description": ""
+    },
+    {
+      "code": "JSAK",
+      "description": ""
+    },
+    {
+      "code": "PI",
+      "description": ""
+    },
+    {
+      "code": "PM",
+      "description": ""
+    },
+    {
+      "code": "S1AK",
+      "description": ""
+    },
+    {
+      "code": "SUAK",
+      "description": ""
+    },
+    {
+      "code": "SUAT",
+      "description": ""
+    }
+  ],
+  "list": "roomTypes",
+  "source": "mapping"
+}

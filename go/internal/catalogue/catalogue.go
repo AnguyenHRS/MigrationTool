@@ -1,0 +1,196 @@
+package catalogue
+
+import (
+	"context"
+	"fmt"
+	"sort"
+
+	"oxi2ohip/internal/ohip"
+)
+
+// Item is one code of a cloud list. Group is set for preferences only.
+type Item struct {
+	Code        string `json:"code"`
+	Description string `json:"description"`
+	Group       string `json:"group,omitempty"`
+}
+
+// Catalogue holds the cloud lists of one run. It is never changed after Fetch or Read, so
+// it is safe to share between workers.
+type Catalogue struct {
+	lists   map[string][]Item          // sorted by group, code
+	index   map[string]map[string]bool // list -> code -> present
+	prefs   map[string][]string        // preference code -> groups
+	sources map[string]string          // list -> SourceCloud or SourceMapping
+}
+
+// Where a list came from. A snapshot built by FromMapping is marked so nobody mistakes it
+// for what a cloud returned.
+const (
+	SourceCloud   = "cloud"
+	SourceMapping = "mapping"
+)
+
+// fetchers lists every cloud list and the call that loads it.
+var fetchers = []struct {
+	list  string
+	fetch func(*ohip.Client, context.Context) ([]ohip.ListItem, error)
+}{
+	{ListAddressTypes, generic("AddressTypes")},
+	{ListAlertCodes, (*ohip.Client).GetAlertCodes},
+	{ListBlockOwners, generic("BlockOwners")},
+	{ListBlockRateOverrideReasons, (*ohip.Client).GetBlockRateOverrideReasons},
+	{ListBlockStatuses, (*ohip.Client).GetBlockStatusCodes},
+	{ListCancellationPolicies, (*ohip.Client).GetCancellationPolicies},
+	{ListCommissionCodes, hotelLOV("getCommissionCodeLOV")},
+	{ListCommunicationTypeEmail, generic("CommunicationTypeEmail")},
+	{ListDepartments, generic("Departments")},
+	{ListDepositPolicies, (*ohip.Client).GetDepositPolicies},
+	{ListGuaranteeCodes, generic("GuaranteeCodes")},
+	{ListIdentificationTypes, generic("IdentificationTypes")},
+	{ListInvItemsClasses, hotelLOV("getInvItemsClassesLOV")},
+	{ListItemCodes, hotelLOV("getItemCodesLOV")},
+	{ListLanguageCodes, generic("LanguageCodes")},
+	{ListMarketCodes, generic("MarketCodes")},
+	{ListMembershipLevels, generic("MembershipLevels")},
+	{ListMembershipTypes, generic("MembershipTypes")},
+	{ListNoteTypesReservation, noteTypes("RESERVATION")},
+	{ListPackages, (*ohip.Client).GetPackages},
+	{ListPaymentMethods, hotelLOV("getPaymentMethodsLOV")},
+	{ListPaymentTypes, hotelLOV("getPaymentTypesLOV")},
+	{ListPhoneTypes, generic("PhoneTypes")},
+	{ListPreferences, (*ohip.Client).GetPreferences},
+	{ListProfileRestrictionReasons, (*ohip.Client).GetProfileRestrictionReasons},
+	{ListRateCategories, hotelLOV("getRateCategoriesLOV")},
+	{ListRateClasses, hotelLOV("getResortRateClassesLOV")},
+	{ListRatePlans, hotelLOV("getRatePlansLOV")},
+	{ListReservationStatuses, hotelLOV("getReservationStatusesHotelLOV")},
+	{ListRevenueBucketTypes, (*ohip.Client).GetRevenueBucketTypes},
+	{ListRooms, hotelLOV("getRoomsLOV")},
+	{ListRoomTypes, hotelLOV("getRoomTypesLOV")},
+	{ListSourceCodes, generic("SourceCodes")},
+	{ListSourceGroups, hotelLOV("getSourceGroupsLOV")},
+	{ListTransactionCodes, hotelLOV("getTransactionCodesLOV")},
+	{ListTransportTypes, hotelLOV("getTransportTypesHotelLOV")},
+	{ListVIPStatuses, generic("VIPStatuses")},
+}
+
+func generic(name string) func(*ohip.Client, context.Context) ([]ohip.ListItem, error) {
+	return func(c *ohip.Client, ctx context.Context) ([]ohip.ListItem, error) {
+		return c.GetListOfValues(ctx, name)
+	}
+}
+
+func hotelLOV(op string) func(*ohip.Client, context.Context) ([]ohip.ListItem, error) {
+	return func(c *ohip.Client, ctx context.Context) ([]ohip.ListItem, error) { return c.GetHotelLOV(ctx, op) }
+}
+
+func noteTypes(dept string) func(*ohip.Client, context.Context) ([]ohip.ListItem, error) {
+	return func(c *ohip.Client, ctx context.Context) ([]ohip.ListItem, error) { return c.GetNoteTypes(ctx, dept) }
+}
+
+// ListNames returns the names of all stored lists (one snapshot file each), sorted.
+// preferenceGroups has no fetcher: Fetch derives it from the preferences' groups.
+func ListNames() []string {
+	out := []string{ListPreferenceGroups}
+	for _, f := range fetchers {
+		out = append(out, f.list)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// Fetch loads every list once. One failing list fails the whole fetch: a catalogue with a
+// gap would turn valid codes into "missing in the cloud".
+func Fetch(ctx context.Context, c *ohip.Client) (*Catalogue, error) {
+	lists := map[string][]Item{}
+	for _, f := range fetchers {
+		items, err := f.fetch(c, ctx)
+		if err != nil {
+			return nil, fmt.Errorf("catalogue %s: %w", f.list, err)
+		}
+		conv := make([]Item, 0, len(items))
+		for _, it := range items {
+			conv = append(conv, Item{Code: it.Code, Description: it.Description, Group: it.Group})
+		}
+		lists[f.list] = conv
+	}
+	seen := map[string]bool{}
+	for _, it := range lists[ListPreferences] {
+		if it.Group != "" && !seen[it.Group] {
+			seen[it.Group] = true
+			lists[ListPreferenceGroups] = append(lists[ListPreferenceGroups], Item{Code: it.Group})
+		}
+	}
+	sources := map[string]string{}
+	for _, name := range ListNames() {
+		sources[name] = SourceCloud
+	}
+	return build(lists, sources), nil
+}
+
+// build sorts and indexes the lists and records each preference code's groups.
+func build(lists map[string][]Item, sources map[string]string) *Catalogue {
+	c := &Catalogue{lists: map[string][]Item{}, index: map[string]map[string]bool{}, prefs: map[string][]string{}, sources: sources}
+	for name, items := range lists {
+		c.lists[name] = dedupe(items)
+		idx := map[string]bool{}
+		for _, it := range c.lists[name] {
+			idx[it.Code] = true
+		}
+		c.index[name] = idx
+	}
+	for _, it := range c.lists[ListPreferences] {
+		if it.Group != "" {
+			c.prefs[it.Code] = append(c.prefs[it.Code], it.Group)
+		}
+	}
+	return c
+}
+
+// Source tells where a list came from (SourceCloud or SourceMapping).
+func (c *Catalogue) Source(list string) string { return c.sources[list] }
+
+func dedupe(items []Item) []Item {
+	sort.SliceStable(items, func(i, j int) bool {
+		if items[i].Group != items[j].Group {
+			return items[i].Group < items[j].Group
+		}
+		return items[i].Code < items[j].Code
+	})
+	out := items[:0:0]
+	for i, it := range items {
+		if i > 0 && it.Group == items[i-1].Group && it.Code == items[i-1].Code {
+			continue
+		}
+		out = append(out, it)
+	}
+	return out
+}
+
+// Has reports whether code is in the named list.
+func (c *Catalogue) Has(list, code string) bool { return c.index[list][code] }
+
+// Len is the number of codes in a list.
+func (c *Catalogue) Len(list string) int { return len(c.index[list]) }
+
+// PreferenceGroups returns the groups a preference code belongs to (sorted). More than one
+// group means the code alone cannot pick the group (known bug 5).
+func (c *Catalogue) PreferenceGroups(code string) []string { return c.prefs[code] }
+
+// InCloud returns the same-code lookup for a mapping file (name with or without .json), for
+// mapping.File.Resolve. It is nil when the file has no cloud list.
+func (c *Catalogue) InCloud(mappingFile string) func(string) bool {
+	list := Bindings[trimJSON(mappingFile)]
+	if list == "" {
+		return nil
+	}
+	return func(code string) bool { return c.Has(list, code) }
+}
+
+func trimJSON(name string) string {
+	if len(name) > 5 && name[len(name)-5:] == ".json" {
+		return name[:len(name)-5]
+	}
+	return name
+}

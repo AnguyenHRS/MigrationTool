@@ -1,0 +1,1190 @@
+{
+  "items": [
+    {
+      "code": "1",
+      "description": ""
+    },
+    {
+      "code": "10",
+      "description": ""
+    },
+    {
+      "code": "11",
+      "description": ""
+    },
+    {
+      "code": "12",
+      "description": ""
+    },
+    {
+      "code": "12A",
+      "description": ""
+    },
+    {
+      "code": "13",
+      "description": ""
+    },
+    {
+      "code": "14",
+      "description": ""
+    },
+    {
+      "code": "15",
+      "description": ""
+    },
+    {
+      "code": "16",
+      "description": ""
+    },
+    {
+      "code": "17",
+      "description": ""
+    },
+    {
+      "code": "18",
+      "description": ""
+    },
+    {
+      "code": "19",
+      "description": ""
+    },
+    {
+      "code": "2",
+      "description": ""
+    },
+    {
+      "code": "20",
+      "description": ""
+    },
+    {
+      "code": "21",
+      "description": ""
+    },
+    {
+      "code": "22",
+      "description": ""
+    },
+    {
+      "code": "23",
+      "description": ""
+    },
+    {
+      "code": "24",
+      "description": ""
+    },
+    {
+      "code": "25",
+      "description": ""
+    },
+    {
+      "code": "26",
+      "description": ""
+    },
+    {
+      "code": "27",
+      "description": ""
+    },
+    {
+      "code": "28",
+      "description": ""
+    },
+    {
+      "code": "29",
+      "description": ""
+    },
+    {
+      "code": "3",
+      "description": ""
+    },
+    {
+      "code": "30",
+      "description": ""
+    },
+    {
+      "code": "31",
+      "description": ""
+    },
+    {
+      "code": "32",
+      "description": ""
+    },
+    {
+      "code": "33",
+      "description": ""
+    },
+    {
+      "code": "34",
+      "description": ""
+    },
+    {
+      "code": "35",
+      "description": ""
+    },
+    {
+      "code": "36",
+      "description": ""
+    },
+    {
+      "code": "37",
+      "description": ""
+    },
+    {
+      "code": "4",
+      "description": ""
+    },
+    {
+      "code": "5",
+      "description": ""
+    },
+    {
+      "code": "6",
+      "description": ""
+    },
+    {
+      "code": "7",
+      "description": ""
+    },
+    {
+      "code": "8",
+      "description": ""
+    },
+    {
+      "code": "9",
+      "description": ""
+    },
+    {
+      "code": "AA",
+      "description": ""
+    },
+    {
+      "code": "AB",
+      "description": ""
+    },
+    {
+      "code": "AD",
+      "description": ""
+    },
+    {
+      "code": "ADJ",
+      "description": ""
+    },
+    {
+      "code": "ADV",
+      "description": ""
+    },
+    {
+      "code": "AEL",
+      "description": ""
+    },
+    {
+      "code": "AF",
+      "description": ""
+    },
+    {
+      "code": "AH",
+      "description": ""
+    },
+    {
+      "code": "AK",
+      "description": ""
+    },
+    {
+      "code": "AN",
+      "description": ""
+    },
+    {
+      "code": "ANI",
+      "description": ""
+    },
+    {
+      "code": "ART",
+      "description": ""
+    },
+    {
+      "code": "AS",
+      "description": ""
+    },
+    {
+      "code": "AW",
+      "description": ""
+    },
+    {
+      "code": "B1",
+      "description": ""
+    },
+    {
+      "code": "B2",
+      "description": ""
+    },
+    {
+      "code": "B3",
+      "description": ""
+    },
+    {
+      "code": "B4",
+      "description": ""
+    },
+    {
+      "code": "B5",
+      "description": ""
+    },
+    {
+      "code": "BA1",
+      "description": ""
+    },
+    {
+      "code": "BA2",
+      "description": ""
+    },
+    {
+      "code": "BA3",
+      "description": ""
+    },
+    {
+      "code": "BAH",
+      "description": ""
+    },
+    {
+      "code": "BAL",
+      "description": ""
+    },
+    {
+      "code": "BB",
+      "description": ""
+    },
+    {
+      "code": "BBD",
+      "description": ""
+    },
+    {
+      "code": "BC",
+      "description": ""
+    },
+    {
+      "code": "BD",
+      "description": ""
+    },
+    {
+      "code": "BH",
+      "description": ""
+    },
+    {
+      "code": "BP",
+      "description": ""
+    },
+    {
+      "code": "BQT",
+      "description": ""
+    },
+    {
+      "code": "BS",
+      "description": ""
+    },
+    {
+      "code": "BST",
+      "description": ""
+    },
+    {
+      "code": "BTS",
+      "description": ""
+    },
+    {
+      "code": "BVW",
+      "description": ""
+    },
+    {
+      "code": "C1",
+      "description": ""
+    },
+    {
+      "code": "C2",
+      "description": ""
+    },
+    {
+      "code": "C24",
+      "description": ""
+    },
+    {
+      "code": "C3",
+      "description": ""
+    },
+    {
+      "code": "CA",
+      "description": ""
+    },
+    {
+      "code": "CDP",
+      "description": ""
+    },
+    {
+      "code": "CFM",
+      "description": ""
+    },
+    {
+      "code": "CLUB",
+      "description": ""
+    },
+    {
+      "code": "CN",
+      "description": ""
+    },
+    {
+      "code": "CNP",
+      "description": ""
+    },
+    {
+      "code": "CNR",
+      "description": ""
+    },
+    {
+      "code": "CON",
+      "description": ""
+    },
+    {
+      "code": "COO",
+      "description": ""
+    },
+    {
+      "code": "COS",
+      "description": ""
+    },
+    {
+      "code": "CP",
+      "description": ""
+    },
+    {
+      "code": "CR",
+      "description": ""
+    },
+    {
+      "code": "CRL",
+      "description": ""
+    },
+    {
+      "code": "CRU",
+      "description": ""
+    },
+    {
+      "code": "CRW",
+      "description": ""
+    },
+    {
+      "code": "CSR",
+      "description": ""
+    },
+    {
+      "code": "CT",
+      "description": ""
+    },
+    {
+      "code": "CTV",
+      "description": ""
+    },
+    {
+      "code": "CVT",
+      "description": ""
+    },
+    {
+      "code": "DAY",
+      "description": ""
+    },
+    {
+      "code": "DDB",
+      "description": ""
+    },
+    {
+      "code": "DG",
+      "description": ""
+    },
+    {
+      "code": "DH",
+      "description": ""
+    },
+    {
+      "code": "DI",
+      "description": ""
+    },
+    {
+      "code": "DIS",
+      "description": ""
+    },
+    {
+      "code": "DK",
+      "description": ""
+    },
+    {
+      "code": "DM",
+      "description": ""
+    },
+    {
+      "code": "DN",
+      "description": ""
+    },
+    {
+      "code": "DNT",
+      "description": ""
+    },
+    {
+      "code": "DV",
+      "description": ""
+    },
+    {
+      "code": "DV1",
+      "description": ""
+    },
+    {
+      "code": "DVD",
+      "description": ""
+    },
+    {
+      "code": "ECI",
+      "description": ""
+    },
+    {
+      "code": "ECO",
+      "description": ""
+    },
+    {
+      "code": "ECX",
+      "description": ""
+    },
+    {
+      "code": "EFP",
+      "description": ""
+    },
+    {
+      "code": "EXB",
+      "description": ""
+    },
+    {
+      "code": "EXC",
+      "description": ""
+    },
+    {
+      "code": "F1",
+      "description": ""
+    },
+    {
+      "code": "F2",
+      "description": ""
+    },
+    {
+      "code": "F3",
+      "description": ""
+    },
+    {
+      "code": "F4",
+      "description": ""
+    },
+    {
+      "code": "F5",
+      "description": ""
+    },
+    {
+      "code": "FAB",
+      "description": ""
+    },
+    {
+      "code": "FAM",
+      "description": ""
+    },
+    {
+      "code": "FAX",
+      "description": ""
+    },
+    {
+      "code": "FB1",
+      "description": ""
+    },
+    {
+      "code": "FB2",
+      "description": ""
+    },
+    {
+      "code": "FB3",
+      "description": ""
+    },
+    {
+      "code": "FB4",
+      "description": ""
+    },
+    {
+      "code": "FIN",
+      "description": ""
+    },
+    {
+      "code": "FIR",
+      "description": ""
+    },
+    {
+      "code": "FJ",
+      "description": ""
+    },
+    {
+      "code": "FL1",
+      "description": ""
+    },
+    {
+      "code": "FL2",
+      "description": ""
+    },
+    {
+      "code": "FL3",
+      "description": ""
+    },
+    {
+      "code": "FL4",
+      "description": ""
+    },
+    {
+      "code": "FLB",
+      "description": ""
+    },
+    {
+      "code": "FR1",
+      "description": ""
+    },
+    {
+      "code": "FR2",
+      "description": ""
+    },
+    {
+      "code": "FR3",
+      "description": ""
+    },
+    {
+      "code": "FR4",
+      "description": ""
+    },
+    {
+      "code": "FT",
+      "description": ""
+    },
+    {
+      "code": "G1",
+      "description": ""
+    },
+    {
+      "code": "G2",
+      "description": ""
+    },
+    {
+      "code": "G3",
+      "description": ""
+    },
+    {
+      "code": "GAP",
+      "description": ""
+    },
+    {
+      "code": "GDV",
+      "description": ""
+    },
+    {
+      "code": "GL",
+      "description": ""
+    },
+    {
+      "code": "GL1",
+      "description": ""
+    },
+    {
+      "code": "GL2",
+      "description": ""
+    },
+    {
+      "code": "GL3",
+      "description": ""
+    },
+    {
+      "code": "GL4",
+      "description": ""
+    },
+    {
+      "code": "GN",
+      "description": ""
+    },
+    {
+      "code": "GOF",
+      "description": ""
+    },
+    {
+      "code": "GOLF",
+      "description": ""
+    },
+    {
+      "code": "GOU",
+      "description": ""
+    },
+    {
+      "code": "GT",
+      "description": ""
+    },
+    {
+      "code": "GU",
+      "description": ""
+    },
+    {
+      "code": "GYM",
+      "description": ""
+    },
+    {
+      "code": "HC",
+      "description": ""
+    },
+    {
+      "code": "HCP",
+      "description": ""
+    },
+    {
+      "code": "HDR",
+      "description": ""
+    },
+    {
+      "code": "HF",
+      "description": ""
+    },
+    {
+      "code": "HIL",
+      "description": ""
+    },
+    {
+      "code": "HM",
+      "description": ""
+    },
+    {
+      "code": "HOL",
+      "description": ""
+    },
+    {
+      "code": "HT",
+      "description": ""
+    },
+    {
+      "code": "IB",
+      "description": ""
+    },
+    {
+      "code": "INT",
+      "description": ""
+    },
+    {
+      "code": "IPO",
+      "description": ""
+    },
+    {
+      "code": "IRB",
+      "description": ""
+    },
+    {
+      "code": "JAC",
+      "description": ""
+    },
+    {
+      "code": "JUN",
+      "description": ""
+    },
+    {
+      "code": "KI1",
+      "description": ""
+    },
+    {
+      "code": "KI2",
+      "description": ""
+    },
+    {
+      "code": "KNG",
+      "description": ""
+    },
+    {
+      "code": "KT",
+      "description": ""
+    },
+    {
+      "code": "LAF",
+      "description": ""
+    },
+    {
+      "code": "LCI",
+      "description": ""
+    },
+    {
+      "code": "LCO",
+      "description": ""
+    },
+    {
+      "code": "LED",
+      "description": ""
+    },
+    {
+      "code": "LF",
+      "description": ""
+    },
+    {
+      "code": "LG",
+      "description": ""
+    },
+    {
+      "code": "LT",
+      "description": ""
+    },
+    {
+      "code": "LVW",
+      "description": ""
+    },
+    {
+      "code": "MA",
+      "description": ""
+    },
+    {
+      "code": "MAB",
+      "description": ""
+    },
+    {
+      "code": "MAR",
+      "description": ""
+    },
+    {
+      "code": "MED",
+      "description": ""
+    },
+    {
+      "code": "MI",
+      "description": ""
+    },
+    {
+      "code": "MIC",
+      "description": ""
+    },
+    {
+      "code": "MIN",
+      "description": ""
+    },
+    {
+      "code": "MS",
+      "description": ""
+    },
+    {
+      "code": "MTN",
+      "description": ""
+    },
+    {
+      "code": "MW",
+      "description": ""
+    },
+    {
+      "code": "NA",
+      "description": ""
+    },
+    {
+      "code": "NBA",
+      "description": ""
+    },
+    {
+      "code": "NEL",
+      "description": ""
+    },
+    {
+      "code": "NET",
+      "description": ""
+    },
+    {
+      "code": "NEX",
+      "description": ""
+    },
+    {
+      "code": "NI",
+      "description": ""
+    },
+    {
+      "code": "NON",
+      "description": ""
+    },
+    {
+      "code": "NPV",
+      "description": ""
+    },
+    {
+      "code": "NS",
+      "description": ""
+    },
+    {
+      "code": "NST",
+      "description": ""
+    },
+    {
+      "code": "NV",
+      "description": ""
+    },
+    {
+      "code": "NY",
+      "description": ""
+    },
+    {
+      "code": "OCV",
+      "description": ""
+    },
+    {
+      "code": "OVN",
+      "description": ""
+    },
+    {
+      "code": "PB",
+      "description": ""
+    },
+    {
+      "code": "PBR",
+      "description": ""
+    },
+    {
+      "code": "PET",
+      "description": ""
+    },
+    {
+      "code": "PI1",
+      "description": ""
+    },
+    {
+      "code": "PI2",
+      "description": ""
+    },
+    {
+      "code": "PI3",
+      "description": ""
+    },
+    {
+      "code": "PI4",
+      "description": ""
+    },
+    {
+      "code": "PKV",
+      "description": ""
+    },
+    {
+      "code": "PL1",
+      "description": ""
+    },
+    {
+      "code": "PL2",
+      "description": ""
+    },
+    {
+      "code": "PL3",
+      "description": ""
+    },
+    {
+      "code": "PL4",
+      "description": ""
+    },
+    {
+      "code": "PM",
+      "description": ""
+    },
+    {
+      "code": "POO",
+      "description": ""
+    },
+    {
+      "code": "PP",
+      "description": ""
+    },
+    {
+      "code": "PPO",
+      "description": ""
+    },
+    {
+      "code": "PRO",
+      "description": ""
+    },
+    {
+      "code": "PS",
+      "description": ""
+    },
+    {
+      "code": "PT",
+      "description": ""
+    },
+    {
+      "code": "PTV",
+      "description": ""
+    },
+    {
+      "code": "PV1",
+      "description": ""
+    },
+    {
+      "code": "PV2",
+      "description": ""
+    },
+    {
+      "code": "PVT",
+      "description": ""
+    },
+    {
+      "code": "QUE",
+      "description": ""
+    },
+    {
+      "code": "R1",
+      "description": ""
+    },
+    {
+      "code": "R2",
+      "description": ""
+    },
+    {
+      "code": "R3",
+      "description": ""
+    },
+    {
+      "code": "R4",
+      "description": ""
+    },
+    {
+      "code": "R5",
+      "description": ""
+    },
+    {
+      "code": "RCV",
+      "description": ""
+    },
+    {
+      "code": "RDD",
+      "description": ""
+    },
+    {
+      "code": "RED",
+      "description": ""
+    },
+    {
+      "code": "REF",
+      "description": ""
+    },
+    {
+      "code": "RIV",
+      "description": ""
+    },
+    {
+      "code": "RLA",
+      "description": ""
+    },
+    {
+      "code": "ROF",
+      "description": ""
+    },
+    {
+      "code": "S",
+      "description": ""
+    },
+    {
+      "code": "SAF",
+      "description": ""
+    },
+    {
+      "code": "SEA",
+      "description": ""
+    },
+    {
+      "code": "SGL",
+      "description": ""
+    },
+    {
+      "code": "SHO",
+      "description": ""
+    },
+    {
+      "code": "SNA",
+      "description": ""
+    },
+    {
+      "code": "SNB",
+      "description": ""
+    },
+    {
+      "code": "SPA",
+      "description": ""
+    },
+    {
+      "code": "SPM",
+      "description": ""
+    },
+    {
+      "code": "SRM",
+      "description": ""
+    },
+    {
+      "code": "SST",
+      "description": ""
+    },
+    {
+      "code": "ST",
+      "description": ""
+    },
+    {
+      "code": "STE",
+      "description": ""
+    },
+    {
+      "code": "STV",
+      "description": ""
+    },
+    {
+      "code": "SU",
+      "description": ""
+    },
+    {
+      "code": "SUN",
+      "description": ""
+    },
+    {
+      "code": "SUP",
+      "description": ""
+    },
+    {
+      "code": "T1",
+      "description": ""
+    },
+    {
+      "code": "T2",
+      "description": ""
+    },
+    {
+      "code": "T3",
+      "description": ""
+    },
+    {
+      "code": "T4",
+      "description": ""
+    },
+    {
+      "code": "T5",
+      "description": ""
+    },
+    {
+      "code": "TBR",
+      "description": ""
+    },
+    {
+      "code": "TDG",
+      "description": ""
+    },
+    {
+      "code": "TDK",
+      "description": ""
+    },
+    {
+      "code": "TEA",
+      "description": ""
+    },
+    {
+      "code": "TER",
+      "description": ""
+    },
+    {
+      "code": "TPL",
+      "description": ""
+    },
+    {
+      "code": "TR",
+      "description": ""
+    },
+    {
+      "code": "TRR",
+      "description": ""
+    },
+    {
+      "code": "TST",
+      "description": ""
+    },
+    {
+      "code": "TUB",
+      "description": ""
+    },
+    {
+      "code": "TVB",
+      "description": ""
+    },
+    {
+      "code": "TWIN",
+      "description": ""
+    },
+    {
+      "code": "UG",
+      "description": ""
+    },
+    {
+      "code": "UP",
+      "description": ""
+    },
+    {
+      "code": "US",
+      "description": ""
+    },
+    {
+      "code": "UT",
+      "description": ""
+    },
+    {
+      "code": "V1",
+      "description": ""
+    },
+    {
+      "code": "V2",
+      "description": ""
+    },
+    {
+      "code": "VLA",
+      "description": ""
+    },
+    {
+      "code": "W\u0026D",
+      "description": ""
+    },
+    {
+      "code": "W1",
+      "description": ""
+    },
+    {
+      "code": "W2",
+      "description": ""
+    },
+    {
+      "code": "W3",
+      "description": ""
+    },
+    {
+      "code": "W4",
+      "description": ""
+    },
+    {
+      "code": "WC",
+      "description": ""
+    },
+    {
+      "code": "WCA",
+      "description": ""
+    },
+    {
+      "code": "WDK",
+      "description": ""
+    },
+    {
+      "code": "WMD",
+      "description": ""
+    },
+    {
+      "code": "WS",
+      "description": ""
+    },
+    {
+      "code": "WSP",
+      "description": ""
+    },
+    {
+      "code": "YU",
+      "description": ""
+    }
+  ],
+  "list": "preferences",
+  "source": "mapping"
+}

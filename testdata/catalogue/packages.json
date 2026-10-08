@@ -1,0 +1,42 @@
+{
+  "items": [
+    {
+      "code": "BFA-IA2P",
+      "description": ""
+    },
+    {
+      "code": "BFA-IB1N",
+      "description": ""
+    },
+    {
+      "code": "BFA-IBN",
+      "description": ""
+    },
+    {
+      "code": "BFC-IA3P",
+      "description": ""
+    },
+    {
+      "code": "BFC-IAP",
+      "description": ""
+    },
+    {
+      "code": "BFC-IB1N",
+      "description": ""
+    },
+    {
+      "code": "BRKEXTRA",
+      "description": ""
+    },
+    {
+      "code": "TAX-AAN",
+      "description": ""
+    },
+    {
+      "code": "TAX-IAN",
+      "description": ""
+    }
+  ],
+  "list": "packages",
+  "source": "mapping"
+}

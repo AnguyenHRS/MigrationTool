@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "code": "AIR",
+      "description": ""
+    },
+    {
+      "code": "FIT",
+      "description": ""
+    },
+    {
+      "code": "GRP",
+      "description": ""
+    },
+    {
+      "code": "HU_COMP",
+      "description": ""
+    },
+    {
+      "code": "INT",
+      "description": ""
+    }
+  ],
+  "list": "rateCategories",
+  "source": "mapping"
+}

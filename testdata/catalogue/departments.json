@@ -1,0 +1,74 @@
+{
+  "items": [
+    {
+      "code": "CG",
+      "description": ""
+    },
+    {
+      "code": "EN",
+      "description": ""
+    },
+    {
+      "code": "EXE",
+      "description": ""
+    },
+    {
+      "code": "FB",
+      "description": ""
+    },
+    {
+      "code": "FIN",
+      "description": ""
+    },
+    {
+      "code": "FO",
+      "description": ""
+    },
+    {
+      "code": "GR",
+      "description": ""
+    },
+    {
+      "code": "HK",
+      "description": ""
+    },
+    {
+      "code": "HR",
+      "description": ""
+    },
+    {
+      "code": "IT",
+      "description": ""
+    },
+    {
+      "code": "KI",
+      "description": ""
+    },
+    {
+      "code": "OHG",
+      "description": ""
+    },
+    {
+      "code": "PMS",
+      "description": ""
+    },
+    {
+      "code": "REM",
+      "description": ""
+    },
+    {
+      "code": "RR",
+      "description": ""
+    },
+    {
+      "code": "RV",
+      "description": ""
+    },
+    {
+      "code": "SM",
+      "description": ""
+    }
+  ],
+  "list": "departments",
+  "source": "mapping"
+}

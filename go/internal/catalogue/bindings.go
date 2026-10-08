@@ -1,0 +1,98 @@
+// Package catalogue loads the OPERA Cloud reference lists once per run (known bug 7: the
+// original re-read the preference list for every profile), keeps them in memory, and writes
+// or reads a snapshot so `transform` and the golden tests work offline.
+package catalogue
+
+// Bindings tie each mapping file (name without .json) to the cloud list its cloud codes
+// come from. An empty list means the file has no cloud list: fixed OHIP values or nothing
+// to compare with; those files are resolved through their explicit mappings only.
+// The original tool filled each file's keys from the cloud lists, so a correct binding
+// covers nearly all of a file's keys; `catalogue snapshot` prints that coverage.
+var Bindings = map[string]string{
+	"AddressTypesMapping":              ListAddressTypes,
+	"AlertsMapping":                    ListAlertCodes,
+	"AllocationToBlockStatusMapping":   "", // fixed OHIP values (Initial, Actual, Pickup, ...)
+	"BlockOwnerCodesMapping":           ListBlockOwners,
+	"BlockRateOverrideReasonsMapping":  ListBlockRateOverrideReasons,
+	"BlockStatusMapping":               ListBlockStatuses,
+	"BookingMediumMapping":             "", // no matching cloud list
+	"CancellationPolicyCodesMapping":   ListCancellationPolicies,
+	"ComissionCodesMapping":            ListCommissionCodes,
+	"CommentLocationTypesMapping":      "", // fixed OHIP values (RESERVATION, ACCOUNT, ...)
+	"CommentTypeProfileMapping":        "", // no profile note-type list found on UAT (PROFILE and Profile are empty)
+	"CommentTypesMapping":              ListNoteTypesReservation,
+	"DepartmentCodesMapping":           ListDepartments,
+	"DepositPolicyCodesMapping":        ListDepositPolicies,
+	"EmailTypesMapping":                ListCommunicationTypeEmail,
+	"GuaranteeCodesMapping":            ListGuaranteeCodes,
+	"HotelPreferencesGroupMapping":     ListPreferenceGroups,
+	"HotelPreferencesMapping":          ListPreferences,
+	"HotelPreferencesToGroupMapping":   ListPreferenceGroups,
+	"IdentificationTypesMapping":       ListIdentificationTypes,
+	"InventoryItemCodesMapping":        ListItemCodes,
+	"InventoryItemTypesMapping":        ListInvItemsClasses,
+	"LanguageMappings":                 ListLanguageCodes,
+	"MarketCodesMapping":               ListMarketCodes,
+	"MembershipLevelsMapping":          ListMembershipLevels,
+	"MembershipTypesMapping":           ListMembershipTypes,
+	"PackageGroupsMapping":             "", // no matching cloud list
+	"PackageProductMapping":            ListPackages,
+	"PaymentTypesMapping":              ListPaymentMethods,
+	"PhoneMappings":                    ListPhoneTypes,
+	"ProfileRestrictionReasonsMapping": ListProfileRestrictionReasons,
+	"RateCategoriesMapping":            ListRateCategories,
+	"RateClassesMapping":               ListRateClasses,
+	"RatePlanMapping":                  ListRatePlans,
+	"ReservationTypeToBlockStatus":     ListGuaranteeCodes, // V5 reservation types are guarantee codes (TBLK, DBLK, TALL)
+	"RestrictionCodesMapping":          "",                 // fixed OHIP values (Closed, ClosedForArrival, ...)
+	"RevenueBucketCodesMapping":        ListRevenueBucketTypes,
+	"RoomTypesMapping":                 ListRoomTypes,
+	"RoomsMapping":                     ListRooms,
+	"SourceCodesMapping":               ListSourceCodes,
+	"SourceGroupMapping":               ListSourceGroups,
+	"TransactionCodesMapping":          ListTransactionCodes,
+	"TransportTypesMapping":            ListTransportTypes,
+	"VipStatusesMapping":               ListVIPStatuses,
+}
+
+// List names; each is one snapshot file <name>.json.
+const (
+	ListAddressTypes              = "addressTypes"
+	ListAlertCodes                = "alertCodes"
+	ListBlockOwners               = "blockOwners"
+	ListBlockRateOverrideReasons  = "blockRateOverrideReasons"
+	ListBlockStatuses             = "blockStatuses"
+	ListCancellationPolicies      = "cancellationPolicies"
+	ListCommissionCodes           = "commissionCodes"
+	ListCommunicationTypeEmail    = "communicationTypeEmail"
+	ListDepartments               = "departments"
+	ListDepositPolicies           = "depositPolicies"
+	ListGuaranteeCodes            = "guaranteeCodes"
+	ListIdentificationTypes       = "identificationTypes"
+	ListInvItemsClasses           = "invItemsClasses"
+	ListItemCodes                 = "itemCodes"
+	ListLanguageCodes             = "languageCodes"
+	ListMarketCodes               = "marketCodes"
+	ListMembershipLevels          = "membershipLevels"
+	ListMembershipTypes           = "membershipTypes"
+	ListNoteTypesReservation      = "noteTypesReservation"
+	ListPackages                  = "packages"
+	ListPaymentMethods            = "paymentMethods"
+	ListPaymentTypes              = "paymentTypes"
+	ListPhoneTypes                = "phoneTypes"
+	ListPreferences               = "preferences"
+	ListPreferenceGroups          = "preferenceGroups"
+	ListProfileRestrictionReasons = "profileRestrictionReasons"
+	ListRateCategories            = "rateCategories"
+	ListRateClasses               = "rateClasses"
+	ListRatePlans                 = "ratePlans"
+	ListReservationStatuses       = "reservationStatuses"
+	ListRevenueBucketTypes        = "revenueBucketTypes"
+	ListRooms                     = "rooms"
+	ListRoomTypes                 = "roomTypes"
+	ListSourceCodes               = "sourceCodes"
+	ListSourceGroups              = "sourceGroups"
+	ListTransactionCodes          = "transactionCodes"
+	ListTransportTypes            = "transportTypes"
+	ListVIPStatuses               = "vipStatuses"
+)

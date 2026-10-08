@@ -1,0 +1,18 @@
+{
+  "items": [
+    {
+      "code": "IDC",
+      "description": ""
+    },
+    {
+      "code": "PASSPORT",
+      "description": ""
+    },
+    {
+      "code": "UNKNOWN",
+      "description": ""
+    }
+  ],
+  "list": "identificationTypes",
+  "source": "mapping"
+}

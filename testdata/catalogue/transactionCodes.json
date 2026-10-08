@@ -1,0 +1,3062 @@
+{
+  "items": [
+    {
+      "code": "1000",
+      "description": ""
+    },
+    {
+      "code": "1001",
+      "description": ""
+    },
+    {
+      "code": "1002",
+      "description": ""
+    },
+    {
+      "code": "1003",
+      "description": ""
+    },
+    {
+      "code": "1004",
+      "description": ""
+    },
+    {
+      "code": "1005",
+      "description": ""
+    },
+    {
+      "code": "1006",
+      "description": ""
+    },
+    {
+      "code": "1007",
+      "description": ""
+    },
+    {
+      "code": "1008",
+      "description": ""
+    },
+    {
+      "code": "1018",
+      "description": ""
+    },
+    {
+      "code": "1019",
+      "description": ""
+    },
+    {
+      "code": "1020",
+      "description": ""
+    },
+    {
+      "code": "1030",
+      "description": ""
+    },
+    {
+      "code": "1031",
+      "description": ""
+    },
+    {
+      "code": "1032",
+      "description": ""
+    },
+    {
+      "code": "1033",
+      "description": ""
+    },
+    {
+      "code": "1034",
+      "description": ""
+    },
+    {
+      "code": "1035",
+      "description": ""
+    },
+    {
+      "code": "1036",
+      "description": ""
+    },
+    {
+      "code": "1037",
+      "description": ""
+    },
+    {
+      "code": "1038",
+      "description": ""
+    },
+    {
+      "code": "1048",
+      "description": ""
+    },
+    {
+      "code": "1049",
+      "description": ""
+    },
+    {
+      "code": "1050",
+      "description": ""
+    },
+    {
+      "code": "1060",
+      "description": ""
+    },
+    {
+      "code": "1061",
+      "description": ""
+    },
+    {
+      "code": "1062",
+      "description": ""
+    },
+    {
+      "code": "1063",
+      "description": ""
+    },
+    {
+      "code": "1064",
+      "description": ""
+    },
+    {
+      "code": "1065",
+      "description": ""
+    },
+    {
+      "code": "1066",
+      "description": ""
+    },
+    {
+      "code": "1067",
+      "description": ""
+    },
+    {
+      "code": "1068",
+      "description": ""
+    },
+    {
+      "code": "1078",
+      "description": ""
+    },
+    {
+      "code": "1079",
+      "description": ""
+    },
+    {
+      "code": "1080",
+      "description": ""
+    },
+    {
+      "code": "1900",
+      "description": ""
+    },
+    {
+      "code": "2000",
+      "description": ""
+    },
+    {
+      "code": "2001",
+      "description": ""
+    },
+    {
+      "code": "2002",
+      "description": ""
+    },
+    {
+      "code": "2003",
+      "description": ""
+    },
+    {
+      "code": "2004",
+      "description": ""
+    },
+    {
+      "code": "2005",
+      "description": ""
+    },
+    {
+      "code": "2008",
+      "description": ""
+    },
+    {
+      "code": "2009",
+      "description": ""
+    },
+    {
+      "code": "2010",
+      "description": ""
+    },
+    {
+      "code": "2011",
+      "description": ""
+    },
+    {
+      "code": "2012",
+      "description": ""
+    },
+    {
+      "code": "2013",
+      "description": ""
+    },
+    {
+      "code": "2014",
+      "description": ""
+    },
+    {
+      "code": "2015",
+      "description": ""
+    },
+    {
+      "code": "2018",
+      "description": ""
+    },
+    {
+      "code": "2019",
+      "description": ""
+    },
+    {
+      "code": "2020",
+      "description": ""
+    },
+    {
+      "code": "2021",
+      "description": ""
+    },
+    {
+      "code": "2022",
+      "description": ""
+    },
+    {
+      "code": "2023",
+      "description": ""
+    },
+    {
+      "code": "2024",
+      "description": ""
+    },
+    {
+      "code": "2025",
+      "description": ""
+    },
+    {
+      "code": "2028",
+      "description": ""
+    },
+    {
+      "code": "2029",
+      "description": ""
+    },
+    {
+      "code": "2030",
+      "description": ""
+    },
+    {
+      "code": "2031",
+      "description": ""
+    },
+    {
+      "code": "2032",
+      "description": ""
+    },
+    {
+      "code": "2033",
+      "description": ""
+    },
+    {
+      "code": "2034",
+      "description": ""
+    },
+    {
+      "code": "2035",
+      "description": ""
+    },
+    {
+      "code": "2038",
+      "description": ""
+    },
+    {
+      "code": "2039",
+      "description": ""
+    },
+    {
+      "code": "2040",
+      "description": ""
+    },
+    {
+      "code": "2100",
+      "description": ""
+    },
+    {
+      "code": "2101",
+      "description": ""
+    },
+    {
+      "code": "2102",
+      "description": ""
+    },
+    {
+      "code": "2103",
+      "description": ""
+    },
+    {
+      "code": "2104",
+      "description": ""
+    },
+    {
+      "code": "2105",
+      "description": ""
+    },
+    {
+      "code": "2107",
+      "description": ""
+    },
+    {
+      "code": "2108",
+      "description": ""
+    },
+    {
+      "code": "2109",
+      "description": ""
+    },
+    {
+      "code": "2110",
+      "description": ""
+    },
+    {
+      "code": "2111",
+      "description": ""
+    },
+    {
+      "code": "2112",
+      "description": ""
+    },
+    {
+      "code": "2113",
+      "description": ""
+    },
+    {
+      "code": "2114",
+      "description": ""
+    },
+    {
+      "code": "2115",
+      "description": ""
+    },
+    {
+      "code": "2117",
+      "description": ""
+    },
+    {
+      "code": "2118",
+      "description": ""
+    },
+    {
+      "code": "2119",
+      "description": ""
+    },
+    {
+      "code": "2120",
+      "description": ""
+    },
+    {
+      "code": "2121",
+      "description": ""
+    },
+    {
+      "code": "2122",
+      "description": ""
+    },
+    {
+      "code": "2123",
+      "description": ""
+    },
+    {
+      "code": "2124",
+      "description": ""
+    },
+    {
+      "code": "2125",
+      "description": ""
+    },
+    {
+      "code": "2127",
+      "description": ""
+    },
+    {
+      "code": "2128",
+      "description": ""
+    },
+    {
+      "code": "2129",
+      "description": ""
+    },
+    {
+      "code": "2140",
+      "description": ""
+    },
+    {
+      "code": "2800",
+      "description": ""
+    },
+    {
+      "code": "2801",
+      "description": ""
+    },
+    {
+      "code": "2802",
+      "description": ""
+    },
+    {
+      "code": "2803",
+      "description": ""
+    },
+    {
+      "code": "2804",
+      "description": ""
+    },
+    {
+      "code": "2805",
+      "description": ""
+    },
+    {
+      "code": "2807",
+      "description": ""
+    },
+    {
+      "code": "2808",
+      "description": ""
+    },
+    {
+      "code": "2809",
+      "description": ""
+    },
+    {
+      "code": "2810",
+      "description": ""
+    },
+    {
+      "code": "2811",
+      "description": ""
+    },
+    {
+      "code": "2812",
+      "description": ""
+    },
+    {
+      "code": "2813",
+      "description": ""
+    },
+    {
+      "code": "2814",
+      "description": ""
+    },
+    {
+      "code": "2815",
+      "description": ""
+    },
+    {
+      "code": "2817",
+      "description": ""
+    },
+    {
+      "code": "2818",
+      "description": ""
+    },
+    {
+      "code": "2819",
+      "description": ""
+    },
+    {
+      "code": "2820",
+      "description": ""
+    },
+    {
+      "code": "2821",
+      "description": ""
+    },
+    {
+      "code": "2822",
+      "description": ""
+    },
+    {
+      "code": "2823",
+      "description": ""
+    },
+    {
+      "code": "2824",
+      "description": ""
+    },
+    {
+      "code": "2825",
+      "description": ""
+    },
+    {
+      "code": "2827",
+      "description": ""
+    },
+    {
+      "code": "2828",
+      "description": ""
+    },
+    {
+      "code": "2829",
+      "description": ""
+    },
+    {
+      "code": "2840",
+      "description": ""
+    },
+    {
+      "code": "3200",
+      "description": ""
+    },
+    {
+      "code": "3201",
+      "description": ""
+    },
+    {
+      "code": "3202",
+      "description": ""
+    },
+    {
+      "code": "3203",
+      "description": ""
+    },
+    {
+      "code": "3204",
+      "description": ""
+    },
+    {
+      "code": "3205",
+      "description": ""
+    },
+    {
+      "code": "3207",
+      "description": ""
+    },
+    {
+      "code": "3208",
+      "description": ""
+    },
+    {
+      "code": "3209",
+      "description": ""
+    },
+    {
+      "code": "3210",
+      "description": ""
+    },
+    {
+      "code": "3211",
+      "description": ""
+    },
+    {
+      "code": "3212",
+      "description": ""
+    },
+    {
+      "code": "3213",
+      "description": ""
+    },
+    {
+      "code": "3214",
+      "description": ""
+    },
+    {
+      "code": "3215",
+      "description": ""
+    },
+    {
+      "code": "3217",
+      "description": ""
+    },
+    {
+      "code": "3218",
+      "description": ""
+    },
+    {
+      "code": "3219",
+      "description": ""
+    },
+    {
+      "code": "3220",
+      "description": ""
+    },
+    {
+      "code": "3221",
+      "description": ""
+    },
+    {
+      "code": "3222",
+      "description": ""
+    },
+    {
+      "code": "3223",
+      "description": ""
+    },
+    {
+      "code": "3224",
+      "description": ""
+    },
+    {
+      "code": "3225",
+      "description": ""
+    },
+    {
+      "code": "3227",
+      "description": ""
+    },
+    {
+      "code": "3228",
+      "description": ""
+    },
+    {
+      "code": "3229",
+      "description": ""
+    },
+    {
+      "code": "3240",
+      "description": ""
+    },
+    {
+      "code": "3510",
+      "description": ""
+    },
+    {
+      "code": "3511",
+      "description": ""
+    },
+    {
+      "code": "3512",
+      "description": ""
+    },
+    {
+      "code": "3513",
+      "description": ""
+    },
+    {
+      "code": "3514",
+      "description": ""
+    },
+    {
+      "code": "3515",
+      "description": ""
+    },
+    {
+      "code": "3517",
+      "description": ""
+    },
+    {
+      "code": "3518",
+      "description": ""
+    },
+    {
+      "code": "3519",
+      "description": ""
+    },
+    {
+      "code": "3520",
+      "description": ""
+    },
+    {
+      "code": "3521",
+      "description": ""
+    },
+    {
+      "code": "3522",
+      "description": ""
+    },
+    {
+      "code": "3523",
+      "description": ""
+    },
+    {
+      "code": "3524",
+      "description": ""
+    },
+    {
+      "code": "3525",
+      "description": ""
+    },
+    {
+      "code": "3527",
+      "description": ""
+    },
+    {
+      "code": "3528",
+      "description": ""
+    },
+    {
+      "code": "3529",
+      "description": ""
+    },
+    {
+      "code": "3540",
+      "description": ""
+    },
+    {
+      "code": "3900",
+      "description": ""
+    },
+    {
+      "code": "3901",
+      "description": ""
+    },
+    {
+      "code": "3902",
+      "description": ""
+    },
+    {
+      "code": "3903",
+      "description": ""
+    },
+    {
+      "code": "3904",
+      "description": ""
+    },
+    {
+      "code": "3905",
+      "description": ""
+    },
+    {
+      "code": "3907",
+      "description": ""
+    },
+    {
+      "code": "3908",
+      "description": ""
+    },
+    {
+      "code": "3909",
+      "description": ""
+    },
+    {
+      "code": "3910",
+      "description": ""
+    },
+    {
+      "code": "3911",
+      "description": ""
+    },
+    {
+      "code": "3912",
+      "description": ""
+    },
+    {
+      "code": "3913",
+      "description": ""
+    },
+    {
+      "code": "3914",
+      "description": ""
+    },
+    {
+      "code": "3915",
+      "description": ""
+    },
+    {
+      "code": "3917",
+      "description": ""
+    },
+    {
+      "code": "3918",
+      "description": ""
+    },
+    {
+      "code": "3919",
+      "description": ""
+    },
+    {
+      "code": "3920",
+      "description": ""
+    },
+    {
+      "code": "3921",
+      "description": ""
+    },
+    {
+      "code": "3922",
+      "description": ""
+    },
+    {
+      "code": "3923",
+      "description": ""
+    },
+    {
+      "code": "3924",
+      "description": ""
+    },
+    {
+      "code": "3925",
+      "description": ""
+    },
+    {
+      "code": "3927",
+      "description": ""
+    },
+    {
+      "code": "3928",
+      "description": ""
+    },
+    {
+      "code": "3929",
+      "description": ""
+    },
+    {
+      "code": "3940",
+      "description": ""
+    },
+    {
+      "code": "3941",
+      "description": ""
+    },
+    {
+      "code": "3942",
+      "description": ""
+    },
+    {
+      "code": "3943",
+      "description": ""
+    },
+    {
+      "code": "3944",
+      "description": ""
+    },
+    {
+      "code": "3945",
+      "description": ""
+    },
+    {
+      "code": "3947",
+      "description": ""
+    },
+    {
+      "code": "3948",
+      "description": ""
+    },
+    {
+      "code": "3949",
+      "description": ""
+    },
+    {
+      "code": "3950",
+      "description": ""
+    },
+    {
+      "code": "3951",
+      "description": ""
+    },
+    {
+      "code": "3952",
+      "description": ""
+    },
+    {
+      "code": "3953",
+      "description": ""
+    },
+    {
+      "code": "3954",
+      "description": ""
+    },
+    {
+      "code": "3955",
+      "description": ""
+    },
+    {
+      "code": "3957",
+      "description": ""
+    },
+    {
+      "code": "3958",
+      "description": ""
+    },
+    {
+      "code": "3959",
+      "description": ""
+    },
+    {
+      "code": "3960",
+      "description": ""
+    },
+    {
+      "code": "4000",
+      "description": ""
+    },
+    {
+      "code": "4001",
+      "description": ""
+    },
+    {
+      "code": "4002",
+      "description": ""
+    },
+    {
+      "code": "4003",
+      "description": ""
+    },
+    {
+      "code": "4004",
+      "description": ""
+    },
+    {
+      "code": "4005",
+      "description": ""
+    },
+    {
+      "code": "4006",
+      "description": ""
+    },
+    {
+      "code": "4009",
+      "description": ""
+    },
+    {
+      "code": "4300",
+      "description": ""
+    },
+    {
+      "code": "4301",
+      "description": ""
+    },
+    {
+      "code": "4302",
+      "description": ""
+    },
+    {
+      "code": "4303",
+      "description": ""
+    },
+    {
+      "code": "4304",
+      "description": ""
+    },
+    {
+      "code": "4305",
+      "description": ""
+    },
+    {
+      "code": "4306",
+      "description": ""
+    },
+    {
+      "code": "4307",
+      "description": ""
+    },
+    {
+      "code": "4308",
+      "description": ""
+    },
+    {
+      "code": "4309",
+      "description": ""
+    },
+    {
+      "code": "4310",
+      "description": ""
+    },
+    {
+      "code": "52000",
+      "description": ""
+    },
+    {
+      "code": "52001",
+      "description": ""
+    },
+    {
+      "code": "52002",
+      "description": ""
+    },
+    {
+      "code": "52003",
+      "description": ""
+    },
+    {
+      "code": "52004",
+      "description": ""
+    },
+    {
+      "code": "52005",
+      "description": ""
+    },
+    {
+      "code": "52008",
+      "description": ""
+    },
+    {
+      "code": "52009",
+      "description": ""
+    },
+    {
+      "code": "52010",
+      "description": ""
+    },
+    {
+      "code": "52011",
+      "description": ""
+    },
+    {
+      "code": "52012",
+      "description": ""
+    },
+    {
+      "code": "52013",
+      "description": ""
+    },
+    {
+      "code": "52014",
+      "description": ""
+    },
+    {
+      "code": "52015",
+      "description": ""
+    },
+    {
+      "code": "52018",
+      "description": ""
+    },
+    {
+      "code": "52019",
+      "description": ""
+    },
+    {
+      "code": "52020",
+      "description": ""
+    },
+    {
+      "code": "52021",
+      "description": ""
+    },
+    {
+      "code": "52022",
+      "description": ""
+    },
+    {
+      "code": "52023",
+      "description": ""
+    },
+    {
+      "code": "52024",
+      "description": ""
+    },
+    {
+      "code": "52025",
+      "description": ""
+    },
+    {
+      "code": "52028",
+      "description": ""
+    },
+    {
+      "code": "52029",
+      "description": ""
+    },
+    {
+      "code": "52030",
+      "description": ""
+    },
+    {
+      "code": "52031",
+      "description": ""
+    },
+    {
+      "code": "52032",
+      "description": ""
+    },
+    {
+      "code": "52033",
+      "description": ""
+    },
+    {
+      "code": "52034",
+      "description": ""
+    },
+    {
+      "code": "52035",
+      "description": ""
+    },
+    {
+      "code": "52038",
+      "description": ""
+    },
+    {
+      "code": "52039",
+      "description": ""
+    },
+    {
+      "code": "52100",
+      "description": ""
+    },
+    {
+      "code": "52101",
+      "description": ""
+    },
+    {
+      "code": "52102",
+      "description": ""
+    },
+    {
+      "code": "52103",
+      "description": ""
+    },
+    {
+      "code": "52104",
+      "description": ""
+    },
+    {
+      "code": "52105",
+      "description": ""
+    },
+    {
+      "code": "52107",
+      "description": ""
+    },
+    {
+      "code": "52108",
+      "description": ""
+    },
+    {
+      "code": "52109",
+      "description": ""
+    },
+    {
+      "code": "52110",
+      "description": ""
+    },
+    {
+      "code": "52111",
+      "description": ""
+    },
+    {
+      "code": "52112",
+      "description": ""
+    },
+    {
+      "code": "52113",
+      "description": ""
+    },
+    {
+      "code": "52114",
+      "description": ""
+    },
+    {
+      "code": "52115",
+      "description": ""
+    },
+    {
+      "code": "52117",
+      "description": ""
+    },
+    {
+      "code": "52118",
+      "description": ""
+    },
+    {
+      "code": "52119",
+      "description": ""
+    },
+    {
+      "code": "52120",
+      "description": ""
+    },
+    {
+      "code": "52121",
+      "description": ""
+    },
+    {
+      "code": "52122",
+      "description": ""
+    },
+    {
+      "code": "52123",
+      "description": ""
+    },
+    {
+      "code": "52124",
+      "description": ""
+    },
+    {
+      "code": "52125",
+      "description": ""
+    },
+    {
+      "code": "52127",
+      "description": ""
+    },
+    {
+      "code": "52128",
+      "description": ""
+    },
+    {
+      "code": "52129",
+      "description": ""
+    },
+    {
+      "code": "52800",
+      "description": ""
+    },
+    {
+      "code": "52801",
+      "description": ""
+    },
+    {
+      "code": "52802",
+      "description": ""
+    },
+    {
+      "code": "52803",
+      "description": ""
+    },
+    {
+      "code": "52804",
+      "description": ""
+    },
+    {
+      "code": "52805",
+      "description": ""
+    },
+    {
+      "code": "52807",
+      "description": ""
+    },
+    {
+      "code": "52808",
+      "description": ""
+    },
+    {
+      "code": "52809",
+      "description": ""
+    },
+    {
+      "code": "52810",
+      "description": ""
+    },
+    {
+      "code": "52811",
+      "description": ""
+    },
+    {
+      "code": "52812",
+      "description": ""
+    },
+    {
+      "code": "52813",
+      "description": ""
+    },
+    {
+      "code": "52814",
+      "description": ""
+    },
+    {
+      "code": "52815",
+      "description": ""
+    },
+    {
+      "code": "52817",
+      "description": ""
+    },
+    {
+      "code": "52818",
+      "description": ""
+    },
+    {
+      "code": "52819",
+      "description": ""
+    },
+    {
+      "code": "52820",
+      "description": ""
+    },
+    {
+      "code": "52821",
+      "description": ""
+    },
+    {
+      "code": "52822",
+      "description": ""
+    },
+    {
+      "code": "52823",
+      "description": ""
+    },
+    {
+      "code": "52824",
+      "description": ""
+    },
+    {
+      "code": "52825",
+      "description": ""
+    },
+    {
+      "code": "52827",
+      "description": ""
+    },
+    {
+      "code": "52828",
+      "description": ""
+    },
+    {
+      "code": "52829",
+      "description": ""
+    },
+    {
+      "code": "53200",
+      "description": ""
+    },
+    {
+      "code": "53201",
+      "description": ""
+    },
+    {
+      "code": "53202",
+      "description": ""
+    },
+    {
+      "code": "53203",
+      "description": ""
+    },
+    {
+      "code": "53204",
+      "description": ""
+    },
+    {
+      "code": "53205",
+      "description": ""
+    },
+    {
+      "code": "53207",
+      "description": ""
+    },
+    {
+      "code": "53208",
+      "description": ""
+    },
+    {
+      "code": "53209",
+      "description": ""
+    },
+    {
+      "code": "53210",
+      "description": ""
+    },
+    {
+      "code": "53211",
+      "description": ""
+    },
+    {
+      "code": "53212",
+      "description": ""
+    },
+    {
+      "code": "53213",
+      "description": ""
+    },
+    {
+      "code": "53214",
+      "description": ""
+    },
+    {
+      "code": "53215",
+      "description": ""
+    },
+    {
+      "code": "53217",
+      "description": ""
+    },
+    {
+      "code": "53218",
+      "description": ""
+    },
+    {
+      "code": "53219",
+      "description": ""
+    },
+    {
+      "code": "53220",
+      "description": ""
+    },
+    {
+      "code": "53221",
+      "description": ""
+    },
+    {
+      "code": "53222",
+      "description": ""
+    },
+    {
+      "code": "53223",
+      "description": ""
+    },
+    {
+      "code": "53224",
+      "description": ""
+    },
+    {
+      "code": "53225",
+      "description": ""
+    },
+    {
+      "code": "53227",
+      "description": ""
+    },
+    {
+      "code": "53228",
+      "description": ""
+    },
+    {
+      "code": "53229",
+      "description": ""
+    },
+    {
+      "code": "53510",
+      "description": ""
+    },
+    {
+      "code": "53511",
+      "description": ""
+    },
+    {
+      "code": "53512",
+      "description": ""
+    },
+    {
+      "code": "53513",
+      "description": ""
+    },
+    {
+      "code": "53514",
+      "description": ""
+    },
+    {
+      "code": "53515",
+      "description": ""
+    },
+    {
+      "code": "53517",
+      "description": ""
+    },
+    {
+      "code": "53518",
+      "description": ""
+    },
+    {
+      "code": "53519",
+      "description": ""
+    },
+    {
+      "code": "53520",
+      "description": ""
+    },
+    {
+      "code": "53521",
+      "description": ""
+    },
+    {
+      "code": "53522",
+      "description": ""
+    },
+    {
+      "code": "53523",
+      "description": ""
+    },
+    {
+      "code": "53524",
+      "description": ""
+    },
+    {
+      "code": "53525",
+      "description": ""
+    },
+    {
+      "code": "53527",
+      "description": ""
+    },
+    {
+      "code": "53528",
+      "description": ""
+    },
+    {
+      "code": "53529",
+      "description": ""
+    },
+    {
+      "code": "53851",
+      "description": ""
+    },
+    {
+      "code": "53857",
+      "description": ""
+    },
+    {
+      "code": "53858",
+      "description": ""
+    },
+    {
+      "code": "53859",
+      "description": ""
+    },
+    {
+      "code": "53900",
+      "description": ""
+    },
+    {
+      "code": "53901",
+      "description": ""
+    },
+    {
+      "code": "53902",
+      "description": ""
+    },
+    {
+      "code": "53903",
+      "description": ""
+    },
+    {
+      "code": "53904",
+      "description": ""
+    },
+    {
+      "code": "53905",
+      "description": ""
+    },
+    {
+      "code": "53907",
+      "description": ""
+    },
+    {
+      "code": "53908",
+      "description": ""
+    },
+    {
+      "code": "53909",
+      "description": ""
+    },
+    {
+      "code": "53910",
+      "description": ""
+    },
+    {
+      "code": "53911",
+      "description": ""
+    },
+    {
+      "code": "53912",
+      "description": ""
+    },
+    {
+      "code": "53913",
+      "description": ""
+    },
+    {
+      "code": "53914",
+      "description": ""
+    },
+    {
+      "code": "53915",
+      "description": ""
+    },
+    {
+      "code": "53917",
+      "description": ""
+    },
+    {
+      "code": "53918",
+      "description": ""
+    },
+    {
+      "code": "53919",
+      "description": ""
+    },
+    {
+      "code": "53920",
+      "description": ""
+    },
+    {
+      "code": "53921",
+      "description": ""
+    },
+    {
+      "code": "53922",
+      "description": ""
+    },
+    {
+      "code": "53923",
+      "description": ""
+    },
+    {
+      "code": "53924",
+      "description": ""
+    },
+    {
+      "code": "53925",
+      "description": ""
+    },
+    {
+      "code": "53927",
+      "description": ""
+    },
+    {
+      "code": "53928",
+      "description": ""
+    },
+    {
+      "code": "53929",
+      "description": ""
+    },
+    {
+      "code": "53940",
+      "description": ""
+    },
+    {
+      "code": "53941",
+      "description": ""
+    },
+    {
+      "code": "53942",
+      "description": ""
+    },
+    {
+      "code": "53943",
+      "description": ""
+    },
+    {
+      "code": "53944",
+      "description": ""
+    },
+    {
+      "code": "53945",
+      "description": ""
+    },
+    {
+      "code": "53947",
+      "description": ""
+    },
+    {
+      "code": "53948",
+      "description": ""
+    },
+    {
+      "code": "53949",
+      "description": ""
+    },
+    {
+      "code": "53950",
+      "description": ""
+    },
+    {
+      "code": "53951",
+      "description": ""
+    },
+    {
+      "code": "53952",
+      "description": ""
+    },
+    {
+      "code": "53953",
+      "description": ""
+    },
+    {
+      "code": "53954",
+      "description": ""
+    },
+    {
+      "code": "53955",
+      "description": ""
+    },
+    {
+      "code": "53957",
+      "description": ""
+    },
+    {
+      "code": "53958",
+      "description": ""
+    },
+    {
+      "code": "53959",
+      "description": ""
+    },
+    {
+      "code": "54000",
+      "description": ""
+    },
+    {
+      "code": "54001",
+      "description": ""
+    },
+    {
+      "code": "54002",
+      "description": ""
+    },
+    {
+      "code": "54003",
+      "description": ""
+    },
+    {
+      "code": "54004",
+      "description": ""
+    },
+    {
+      "code": "54005",
+      "description": ""
+    },
+    {
+      "code": "54006",
+      "description": ""
+    },
+    {
+      "code": "54009",
+      "description": ""
+    },
+    {
+      "code": "54100",
+      "description": ""
+    },
+    {
+      "code": "54101",
+      "description": ""
+    },
+    {
+      "code": "54102",
+      "description": ""
+    },
+    {
+      "code": "54103",
+      "description": ""
+    },
+    {
+      "code": "54104",
+      "description": ""
+    },
+    {
+      "code": "54105",
+      "description": ""
+    },
+    {
+      "code": "54107",
+      "description": ""
+    },
+    {
+      "code": "54108",
+      "description": ""
+    },
+    {
+      "code": "54109",
+      "description": ""
+    },
+    {
+      "code": "54300",
+      "description": ""
+    },
+    {
+      "code": "54301",
+      "description": ""
+    },
+    {
+      "code": "54302",
+      "description": ""
+    },
+    {
+      "code": "54303",
+      "description": ""
+    },
+    {
+      "code": "54304",
+      "description": ""
+    },
+    {
+      "code": "54305",
+      "description": ""
+    },
+    {
+      "code": "54306",
+      "description": ""
+    },
+    {
+      "code": "54307",
+      "description": ""
+    },
+    {
+      "code": "54308",
+      "description": ""
+    },
+    {
+      "code": "54309",
+      "description": ""
+    },
+    {
+      "code": "54700",
+      "description": ""
+    },
+    {
+      "code": "54701",
+      "description": ""
+    },
+    {
+      "code": "54702",
+      "description": ""
+    },
+    {
+      "code": "54703",
+      "description": ""
+    },
+    {
+      "code": "54707",
+      "description": ""
+    },
+    {
+      "code": "54709",
+      "description": ""
+    },
+    {
+      "code": "55001",
+      "description": ""
+    },
+    {
+      "code": "55002",
+      "description": ""
+    },
+    {
+      "code": "55003",
+      "description": ""
+    },
+    {
+      "code": "55009",
+      "description": ""
+    },
+    {
+      "code": "55100",
+      "description": ""
+    },
+    {
+      "code": "55101",
+      "description": ""
+    },
+    {
+      "code": "55111",
+      "description": ""
+    },
+    {
+      "code": "55208",
+      "description": ""
+    },
+    {
+      "code": "55209",
+      "description": ""
+    },
+    {
+      "code": "82000",
+      "description": ""
+    },
+    {
+      "code": "82001",
+      "description": ""
+    },
+    {
+      "code": "82002",
+      "description": ""
+    },
+    {
+      "code": "82003",
+      "description": ""
+    },
+    {
+      "code": "82004",
+      "description": ""
+    },
+    {
+      "code": "82005",
+      "description": ""
+    },
+    {
+      "code": "82008",
+      "description": ""
+    },
+    {
+      "code": "82009",
+      "description": ""
+    },
+    {
+      "code": "82010",
+      "description": ""
+    },
+    {
+      "code": "82011",
+      "description": ""
+    },
+    {
+      "code": "82012",
+      "description": ""
+    },
+    {
+      "code": "82013",
+      "description": ""
+    },
+    {
+      "code": "82014",
+      "description": ""
+    },
+    {
+      "code": "82015",
+      "description": ""
+    },
+    {
+      "code": "82018",
+      "description": ""
+    },
+    {
+      "code": "82019",
+      "description": ""
+    },
+    {
+      "code": "82020",
+      "description": ""
+    },
+    {
+      "code": "82021",
+      "description": ""
+    },
+    {
+      "code": "82022",
+      "description": ""
+    },
+    {
+      "code": "82023",
+      "description": ""
+    },
+    {
+      "code": "82024",
+      "description": ""
+    },
+    {
+      "code": "82025",
+      "description": ""
+    },
+    {
+      "code": "82028",
+      "description": ""
+    },
+    {
+      "code": "82029",
+      "description": ""
+    },
+    {
+      "code": "82030",
+      "description": ""
+    },
+    {
+      "code": "82031",
+      "description": ""
+    },
+    {
+      "code": "82032",
+      "description": ""
+    },
+    {
+      "code": "82033",
+      "description": ""
+    },
+    {
+      "code": "82034",
+      "description": ""
+    },
+    {
+      "code": "82035",
+      "description": ""
+    },
+    {
+      "code": "82038",
+      "description": ""
+    },
+    {
+      "code": "82039",
+      "description": ""
+    },
+    {
+      "code": "82100",
+      "description": ""
+    },
+    {
+      "code": "82101",
+      "description": ""
+    },
+    {
+      "code": "82102",
+      "description": ""
+    },
+    {
+      "code": "82103",
+      "description": ""
+    },
+    {
+      "code": "82104",
+      "description": ""
+    },
+    {
+      "code": "82105",
+      "description": ""
+    },
+    {
+      "code": "82107",
+      "description": ""
+    },
+    {
+      "code": "82108",
+      "description": ""
+    },
+    {
+      "code": "82109",
+      "description": ""
+    },
+    {
+      "code": "82110",
+      "description": ""
+    },
+    {
+      "code": "82111",
+      "description": ""
+    },
+    {
+      "code": "82112",
+      "description": ""
+    },
+    {
+      "code": "82113",
+      "description": ""
+    },
+    {
+      "code": "82114",
+      "description": ""
+    },
+    {
+      "code": "82115",
+      "description": ""
+    },
+    {
+      "code": "82117",
+      "description": ""
+    },
+    {
+      "code": "82118",
+      "description": ""
+    },
+    {
+      "code": "82119",
+      "description": ""
+    },
+    {
+      "code": "82120",
+      "description": ""
+    },
+    {
+      "code": "82121",
+      "description": ""
+    },
+    {
+      "code": "82122",
+      "description": ""
+    },
+    {
+      "code": "82123",
+      "description": ""
+    },
+    {
+      "code": "82124",
+      "description": ""
+    },
+    {
+      "code": "82125",
+      "description": ""
+    },
+    {
+      "code": "82127",
+      "description": ""
+    },
+    {
+      "code": "82128",
+      "description": ""
+    },
+    {
+      "code": "82129",
+      "description": ""
+    },
+    {
+      "code": "82800",
+      "description": ""
+    },
+    {
+      "code": "82801",
+      "description": ""
+    },
+    {
+      "code": "82802",
+      "description": ""
+    },
+    {
+      "code": "82803",
+      "description": ""
+    },
+    {
+      "code": "82804",
+      "description": ""
+    },
+    {
+      "code": "82805",
+      "description": ""
+    },
+    {
+      "code": "82807",
+      "description": ""
+    },
+    {
+      "code": "82808",
+      "description": ""
+    },
+    {
+      "code": "82809",
+      "description": ""
+    },
+    {
+      "code": "82810",
+      "description": ""
+    },
+    {
+      "code": "82811",
+      "description": ""
+    },
+    {
+      "code": "82812",
+      "description": ""
+    },
+    {
+      "code": "82813",
+      "description": ""
+    },
+    {
+      "code": "82814",
+      "description": ""
+    },
+    {
+      "code": "82815",
+      "description": ""
+    },
+    {
+      "code": "82817",
+      "description": ""
+    },
+    {
+      "code": "82818",
+      "description": ""
+    },
+    {
+      "code": "82819",
+      "description": ""
+    },
+    {
+      "code": "82820",
+      "description": ""
+    },
+    {
+      "code": "82821",
+      "description": ""
+    },
+    {
+      "code": "82822",
+      "description": ""
+    },
+    {
+      "code": "82823",
+      "description": ""
+    },
+    {
+      "code": "82824",
+      "description": ""
+    },
+    {
+      "code": "82825",
+      "description": ""
+    },
+    {
+      "code": "82827",
+      "description": ""
+    },
+    {
+      "code": "82828",
+      "description": ""
+    },
+    {
+      "code": "82829",
+      "description": ""
+    },
+    {
+      "code": "83200",
+      "description": ""
+    },
+    {
+      "code": "83201",
+      "description": ""
+    },
+    {
+      "code": "83202",
+      "description": ""
+    },
+    {
+      "code": "83203",
+      "description": ""
+    },
+    {
+      "code": "83204",
+      "description": ""
+    },
+    {
+      "code": "83205",
+      "description": ""
+    },
+    {
+      "code": "83207",
+      "description": ""
+    },
+    {
+      "code": "83208",
+      "description": ""
+    },
+    {
+      "code": "83209",
+      "description": ""
+    },
+    {
+      "code": "83210",
+      "description": ""
+    },
+    {
+      "code": "83211",
+      "description": ""
+    },
+    {
+      "code": "83212",
+      "description": ""
+    },
+    {
+      "code": "83213",
+      "description": ""
+    },
+    {
+      "code": "83214",
+      "description": ""
+    },
+    {
+      "code": "83215",
+      "description": ""
+    },
+    {
+      "code": "83217",
+      "description": ""
+    },
+    {
+      "code": "83218",
+      "description": ""
+    },
+    {
+      "code": "83219",
+      "description": ""
+    },
+    {
+      "code": "83220",
+      "description": ""
+    },
+    {
+      "code": "83221",
+      "description": ""
+    },
+    {
+      "code": "83222",
+      "description": ""
+    },
+    {
+      "code": "83223",
+      "description": ""
+    },
+    {
+      "code": "83224",
+      "description": ""
+    },
+    {
+      "code": "83225",
+      "description": ""
+    },
+    {
+      "code": "83227",
+      "description": ""
+    },
+    {
+      "code": "83228",
+      "description": ""
+    },
+    {
+      "code": "83229",
+      "description": ""
+    },
+    {
+      "code": "83510",
+      "description": ""
+    },
+    {
+      "code": "83511",
+      "description": ""
+    },
+    {
+      "code": "83512",
+      "description": ""
+    },
+    {
+      "code": "83513",
+      "description": ""
+    },
+    {
+      "code": "83514",
+      "description": ""
+    },
+    {
+      "code": "83515",
+      "description": ""
+    },
+    {
+      "code": "83517",
+      "description": ""
+    },
+    {
+      "code": "83518",
+      "description": ""
+    },
+    {
+      "code": "83519",
+      "description": ""
+    },
+    {
+      "code": "83520",
+      "description": ""
+    },
+    {
+      "code": "83521",
+      "description": ""
+    },
+    {
+      "code": "83522",
+      "description": ""
+    },
+    {
+      "code": "83523",
+      "description": ""
+    },
+    {
+      "code": "83524",
+      "description": ""
+    },
+    {
+      "code": "83525",
+      "description": ""
+    },
+    {
+      "code": "83527",
+      "description": ""
+    },
+    {
+      "code": "83528",
+      "description": ""
+    },
+    {
+      "code": "83529",
+      "description": ""
+    },
+    {
+      "code": "83851",
+      "description": ""
+    },
+    {
+      "code": "83857",
+      "description": ""
+    },
+    {
+      "code": "83858",
+      "description": ""
+    },
+    {
+      "code": "83859",
+      "description": ""
+    },
+    {
+      "code": "83900",
+      "description": ""
+    },
+    {
+      "code": "83901",
+      "description": ""
+    },
+    {
+      "code": "83902",
+      "description": ""
+    },
+    {
+      "code": "83903",
+      "description": ""
+    },
+    {
+      "code": "83904",
+      "description": ""
+    },
+    {
+      "code": "83905",
+      "description": ""
+    },
+    {
+      "code": "83907",
+      "description": ""
+    },
+    {
+      "code": "83908",
+      "description": ""
+    },
+    {
+      "code": "83909",
+      "description": ""
+    },
+    {
+      "code": "83910",
+      "description": ""
+    },
+    {
+      "code": "83911",
+      "description": ""
+    },
+    {
+      "code": "83912",
+      "description": ""
+    },
+    {
+      "code": "83913",
+      "description": ""
+    },
+    {
+      "code": "83914",
+      "description": ""
+    },
+    {
+      "code": "83915",
+      "description": ""
+    },
+    {
+      "code": "83917",
+      "description": ""
+    },
+    {
+      "code": "83918",
+      "description": ""
+    },
+    {
+      "code": "83919",
+      "description": ""
+    },
+    {
+      "code": "83920",
+      "description": ""
+    },
+    {
+      "code": "83921",
+      "description": ""
+    },
+    {
+      "code": "83922",
+      "description": ""
+    },
+    {
+      "code": "83923",
+      "description": ""
+    },
+    {
+      "code": "83924",
+      "description": ""
+    },
+    {
+      "code": "83925",
+      "description": ""
+    },
+    {
+      "code": "83927",
+      "description": ""
+    },
+    {
+      "code": "83928",
+      "description": ""
+    },
+    {
+      "code": "83929",
+      "description": ""
+    },
+    {
+      "code": "83940",
+      "description": ""
+    },
+    {
+      "code": "83941",
+      "description": ""
+    },
+    {
+      "code": "83942",
+      "description": ""
+    },
+    {
+      "code": "83943",
+      "description": ""
+    },
+    {
+      "code": "83944",
+      "description": ""
+    },
+    {
+      "code": "83945",
+      "description": ""
+    },
+    {
+      "code": "83947",
+      "description": ""
+    },
+    {
+      "code": "83948",
+      "description": ""
+    },
+    {
+      "code": "83949",
+      "description": ""
+    },
+    {
+      "code": "83950",
+      "description": ""
+    },
+    {
+      "code": "83951",
+      "description": ""
+    },
+    {
+      "code": "83952",
+      "description": ""
+    },
+    {
+      "code": "83953",
+      "description": ""
+    },
+    {
+      "code": "83954",
+      "description": ""
+    },
+    {
+      "code": "83955",
+      "description": ""
+    },
+    {
+      "code": "83957",
+      "description": ""
+    },
+    {
+      "code": "83958",
+      "description": ""
+    },
+    {
+      "code": "83959",
+      "description": ""
+    },
+    {
+      "code": "84000",
+      "description": ""
+    },
+    {
+      "code": "84001",
+      "description": ""
+    },
+    {
+      "code": "84002",
+      "description": ""
+    },
+    {
+      "code": "84003",
+      "description": ""
+    },
+    {
+      "code": "84004",
+      "description": ""
+    },
+    {
+      "code": "84005",
+      "description": ""
+    },
+    {
+      "code": "84006",
+      "description": ""
+    },
+    {
+      "code": "84009",
+      "description": ""
+    },
+    {
+      "code": "84100",
+      "description": ""
+    },
+    {
+      "code": "84101",
+      "description": ""
+    },
+    {
+      "code": "84102",
+      "description": ""
+    },
+    {
+      "code": "84103",
+      "description": ""
+    },
+    {
+      "code": "84104",
+      "description": ""
+    },
+    {
+      "code": "84105",
+      "description": ""
+    },
+    {
+      "code": "84107",
+      "description": ""
+    },
+    {
+      "code": "84108",
+      "description": ""
+    },
+    {
+      "code": "84109",
+      "description": ""
+    },
+    {
+      "code": "84300",
+      "description": ""
+    },
+    {
+      "code": "84301",
+      "description": ""
+    },
+    {
+      "code": "84302",
+      "description": ""
+    },
+    {
+      "code": "84303",
+      "description": ""
+    },
+    {
+      "code": "84304",
+      "description": ""
+    },
+    {
+      "code": "84305",
+      "description": ""
+    },
+    {
+      "code": "84306",
+      "description": ""
+    },
+    {
+      "code": "84307",
+      "description": ""
+    },
+    {
+      "code": "84308",
+      "description": ""
+    },
+    {
+      "code": "84309",
+      "description": ""
+    },
+    {
+      "code": "84700",
+      "description": ""
+    },
+    {
+      "code": "84701",
+      "description": ""
+    },
+    {
+      "code": "84702",
+      "description": ""
+    },
+    {
+      "code": "84703",
+      "description": ""
+    },
+    {
+      "code": "84707",
+      "description": ""
+    },
+    {
+      "code": "84709",
+      "description": ""
+    },
+    {
+      "code": "85001",
+      "description": ""
+    },
+    {
+      "code": "85002",
+      "description": ""
+    },
+    {
+      "code": "85003",
+      "description": ""
+    },
+    {
+      "code": "85009",
+      "description": ""
+    },
+    {
+      "code": "85100",
+      "description": ""
+    },
+    {
+      "code": "85101",
+      "description": ""
+    },
+    {
+      "code": "85111",
+      "description": ""
+    },
+    {
+      "code": "85208",
+      "description": ""
+    },
+    {
+      "code": "85209",
+      "description": ""
+    },
+    {
+      "code": "8700",
+      "description": ""
+    },
+    {
+      "code": "8702",
+      "description": ""
+    },
+    {
+      "code": "8703",
+      "description": ""
+    },
+    {
+      "code": "8704",
+      "description": ""
+    },
+    {
+      "code": "8900",
+      "description": ""
+    },
+    {
+      "code": "8901",
+      "description": ""
+    },
+    {
+      "code": "8902",
+      "description": ""
+    },
+    {
+      "code": "8903",
+      "description": ""
+    },
+    {
+      "code": "8905",
+      "description": ""
+    },
+    {
+      "code": "8906",
+      "description": ""
+    },
+    {
+      "code": "8907",
+      "description": ""
+    },
+    {
+      "code": "8908",
+      "description": ""
+    },
+    {
+      "code": "8909",
+      "description": ""
+    },
+    {
+      "code": "8912",
+      "description": ""
+    },
+    {
+      "code": "8913",
+      "description": ""
+    },
+    {
+      "code": "8914",
+      "description": ""
+    },
+    {
+      "code": "8918",
+      "description": ""
+    },
+    {
+      "code": "8919",
+      "description": ""
+    },
+    {
+      "code": "8950",
+      "description": ""
+    },
+    {
+      "code": "8951",
+      "description": ""
+    },
+    {
+      "code": "9000",
+      "description": ""
+    },
+    {
+      "code": "9001",
+      "description": ""
+    },
+    {
+      "code": "9002",
+      "description": ""
+    },
+    {
+      "code": "9003",
+      "description": ""
+    },
+    {
+      "code": "9004",
+      "description": ""
+    },
+    {
+      "code": "9005",
+      "description": ""
+    },
+    {
+      "code": "9006",
+      "description": ""
+    },
+    {
+      "code": "9007",
+      "description": ""
+    },
+    {
+      "code": "9008",
+      "description": ""
+    },
+    {
+      "code": "9009",
+      "description": ""
+    },
+    {
+      "code": "9011",
+      "description": ""
+    },
+    {
+      "code": "9013",
+      "description": ""
+    },
+    {
+      "code": "9015",
+      "description": ""
+    },
+    {
+      "code": "9017",
+      "description": ""
+    },
+    {
+      "code": "9100",
+      "description": ""
+    },
+    {
+      "code": "9101",
+      "description": ""
+    },
+    {
+      "code": "9102",
+      "description": ""
+    },
+    {
+      "code": "9103",
+      "description": ""
+    },
+    {
+      "code": "9104",
+      "description": ""
+    },
+    {
+      "code": "9105",
+      "description": ""
+    },
+    {
+      "code": "9106",
+      "description": ""
+    },
+    {
+      "code": "9107",
+      "description": ""
+    },
+    {
+      "code": "9108",
+      "description": ""
+    },
+    {
+      "code": "9109",
+      "description": ""
+    },
+    {
+      "code": "9111",
+      "description": ""
+    },
+    {
+      "code": "9113",
+      "description": ""
+    },
+    {
+      "code": "9115",
+      "description": ""
+    },
+    {
+      "code": "9117",
+      "description": ""
+    },
+    {
+      "code": "9500",
+      "description": ""
+    },
+    {
+      "code": "9501",
+      "description": ""
+    },
+    {
+      "code": "9502",
+      "description": ""
+    },
+    {
+      "code": "9503",
+      "description": ""
+    },
+    {
+      "code": "9504",
+      "description": ""
+    },
+    {
+      "code": "9505",
+      "description": ""
+    },
+    {
+      "code": "9506",
+      "description": ""
+    },
+    {
+      "code": "9507",
+      "description": ""
+    },
+    {
+      "code": "9508",
+      "description": ""
+    },
+    {
+      "code": "9509",
+      "description": ""
+    },
+    {
+      "code": "9510",
+      "description": ""
+    },
+    {
+      "code": "9511",
+      "description": ""
+    },
+    {
+      "code": "9513",
+      "description": ""
+    },
+    {
+      "code": "9514",
+      "description": ""
+    },
+    {
+      "code": "9515",
+      "description": ""
+    },
+    {
+      "code": "9518",
+      "description": ""
+    },
+    {
+      "code": "9521",
+      "description": ""
+    },
+    {
+      "code": "9522",
+      "description": ""
+    },
+    {
+      "code": "9523",
+      "description": ""
+    },
+    {
+      "code": "9600",
+      "description": ""
+    },
+    {
+      "code": "9700",
+      "description": ""
+    },
+    {
+      "code": "9800",
+      "description": ""
+    },
+    {
+      "code": "9801",
+      "description": ""
+    },
+    {
+      "code": "9802",
+      "description": ""
+    },
+    {
+      "code": "9803",
+      "description": ""
+    },
+    {
+      "code": "9804",
+      "description": ""
+    },
+    {
+      "code": "9805",
+      "description": ""
+    },
+    {
+      "code": "9980",
+      "description": ""
+    },
+    {
+      "code": "9981",
+      "description": ""
+    },
+    {
+      "code": "9982",
+      "description": ""
+    },
+    {
+      "code": "9983",
+      "description": ""
+    },
+    {
+      "code": "9985",
+      "description": ""
+    },
+    {
+      "code": "9986",
+      "description": ""
+    },
+    {
+      "code": "9987",
+      "description": ""
+    }
+  ],
+  "list": "transactionCodes",
+  "source": "mapping"
+}

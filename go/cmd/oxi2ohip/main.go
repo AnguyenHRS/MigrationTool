@@ -21,10 +21,11 @@ const (
 // globals are the flags every command accepts (docs/cli-contract.md). The rest of the
 // global flags are added in the phase that first uses them.
 type globals struct {
-	env      string
-	settings string
-	mapping  string
-	verbose  bool
+	env       string
+	settings  string
+	mapping   string
+	catalogue string
+	verbose   bool
 }
 
 func main() {
@@ -59,7 +60,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		}
 		return runPing(ctx, g, stdout, stderr)
 	case "mapping":
-		return runMapping(cmdArgs, &g, stdout, stderr)
+		return runMapping(ctx, cmdArgs, &g, stdout, stderr)
+	case "catalogue":
+		return runCatalogue(ctx, cmdArgs, &g, stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "unknown command %q\n", cmd)
 		usage(stderr)
@@ -75,14 +78,16 @@ func newFlagSet(name string, g *globals, stderr io.Writer) *flag.FlagSet {
 	fs.StringVar(&g.env, "env", g.env, "path of the .env file")
 	fs.StringVar(&g.settings, "settings", g.settings, "path of the settings JSON file")
 	fs.StringVar(&g.mapping, "mapping", g.mapping, "folder of the mapping JSON files")
+	fs.StringVar(&g.catalogue, "catalogue", g.catalogue, "catalogue snapshot folder, used with --offline")
 	fs.BoolVar(&g.verbose, "verbose", g.verbose, "more output on stderr")
 	return fs
 }
 
 func usage(w io.Writer) {
-	fmt.Fprintln(w, "usage: oxi2ohip [--env path] [--settings path] [--mapping dir] [--verbose] <command> [flags]")
+	fmt.Fprintln(w, "usage: oxi2ohip [--env path] [--settings path] [--mapping dir] [--catalogue dir] [--verbose] <command> [flags]")
 	fmt.Fprintln(w, "commands:")
 	fmt.Fprintln(w, "  version   print the version")
 	fmt.Fprintln(w, "  ping      get a token and print the hotel's business date")
-	fmt.Fprintln(w, "  mapping check --offline   list problems in the mapping files")
+	fmt.Fprintln(w, "  mapping check [--offline]          list problems in the mapping files")
+	fmt.Fprintln(w, "  catalogue snapshot --out <dir>     save the cloud reference lists (read-only)")
 }

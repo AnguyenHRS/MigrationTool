@@ -1,0 +1,34 @@
+{
+  "items": [
+    {
+      "code": "BADCRED",
+      "description": ""
+    },
+    {
+      "code": "BL_ALL",
+      "description": ""
+    },
+    {
+      "code": "BL_HOT",
+      "description": ""
+    },
+    {
+      "code": "CALL",
+      "description": ""
+    },
+    {
+      "code": "CASH",
+      "description": ""
+    },
+    {
+      "code": "GUEST",
+      "description": ""
+    },
+    {
+      "code": "LIMCRED",
+      "description": ""
+    }
+  ],
+  "list": "profileRestrictionReasons",
+  "source": "mapping"
+}

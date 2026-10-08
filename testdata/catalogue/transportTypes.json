@@ -1,0 +1,22 @@
+{
+  "items": [
+    {
+      "code": "AIR",
+      "description": ""
+    },
+    {
+      "code": "ALP",
+      "description": ""
+    },
+    {
+      "code": "CAR",
+      "description": ""
+    },
+    {
+      "code": "STA",
+      "description": ""
+    }
+  ],
+  "list": "transportTypes",
+  "source": "mapping"
+}
