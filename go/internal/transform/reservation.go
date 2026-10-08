@@ -1,0 +1,616 @@
+package transform
+
+import (
+	"fmt"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"oxi2ohip/internal/oxi"
+)
+
+// ReservationOptions are the inputs of Reservation besides the XML.
+type ReservationOptions struct {
+	Resolver            Resolver
+	HotelID             string
+	Location            *time.Location // hotel time zone; nil = UTC
+	UDFStampPrefix      string         // prefix of UDFC14/UDFC15; "" = HotelID
+	BucketAges          []int          // age sent per child bucket (settings.BucketAges)
+	PseudoRoomTypes     []string       // cloud room types flagged pseudoRoom
+	DefaultRatePlanCode string         // used when the XML has no rate code; "" = none
+	SkipSystemComments  bool
+	// ProfileID gives the cloud profile ID for a V5 profile ID. Nil: the placeholder
+	// {{profile:<v5 id>}}, so transform works without a job store.
+	ProfileID func(v5 string) string
+	// HasToken reports whether the token file has a token for the card. Nil: no token file,
+	// the card keeps its placeholder. A card without a token is not posted (decisions.md).
+	HasToken func(reservationID, last4 string) bool
+}
+
+// Mapping files used by the reservation transformer (profile.go has the shared ones).
+const (
+	mapRoomType      = "RoomTypesMapping"
+	mapRatePlan      = "RatePlanMapping"
+	mapMarket        = "MarketCodesMapping"
+	mapSource        = "SourceCodesMapping"
+	mapBookingMedium = "BookingMediumMapping"
+	mapGuarantee     = "GuaranteeCodesMapping"
+	mapPaymentType   = "PaymentTypesMapping"
+	mapCommentType   = "CommentTypesMapping"
+	mapCommentLoc    = "CommentLocationTypesMapping"
+	mapAlert         = "AlertsMapping"
+	mapDepartment    = "DepartmentCodesMapping"
+	mapInvItem       = "InventoryItemCodesMapping"
+	mapRoom          = "RoomsMapping"
+)
+
+// commentTitle is what the original tool sent for every reservation note; OXI has no title.
+const commentTitle = "Reservation Notes"
+
+var stayProfileTypes = map[string]string{
+	"CORPORATE": "Company", "TRAVEL": "TravelAgent", "GROUP": "Group", "SOURCE": "Source",
+}
+
+var reservationStatuses = map[string]string{
+	"RESERVED": "Reserved", "INHOUSE": "Reserved", // in-house is checked in by the post-phase
+}
+
+// Reservation builds the create body for one V5 reservation (one room stay). Values that
+// cannot be converted are problems and are left out, never sent empty. The body is nil only
+// when the reservation has no room stay to post.
+func Reservation(x *oxi.Reservation, opt ReservationOptions) (*ReservationBody, []Problem) {
+	b := &builder{res: opt.Resolver, loc: opt.Location}
+	rid := trim(x.ReservationID)
+	if rid == "" {
+		b.ps.add(SeverityError, "reservationID", "", "reservation has no ID")
+	}
+	if len(x.RoomStays) == 0 {
+		b.ps.add(SeverityError, "RoomStays/RoomStay", "", "reservation has no room stay")
+		return nil, b.ps
+	}
+	if len(x.RoomStays) > 1 {
+		b.ps.add(SeverityError, "RoomStays/RoomStay", "", "more than one room stay; only one per reservation is supported")
+	}
+	rs := &x.RoomStays[0]
+	guest, guestID, stay := b.resProfiles(x.ResProfiles, opt)
+
+	r := ReservationItem{
+		HotelID:               opt.HotelID,
+		OverrideRoomOwnership: true, // as the original: the migration owns the room assignment
+		OverrideRotationRoom:  true,
+		RoomStayReservation:   false,
+		SourceOfSale:          &SourceOfSale{SourceCode: opt.HotelID, SourceType: "PMS"},
+	}
+	if st, ok := reservationStatuses[strings.ToUpper(trim(rs.ReservationStatusType))]; ok {
+		r.ReservationStatus, r.ComputedReservationStatus = st, st
+	} else {
+		b.ps.add(SeverityError, "RoomStay/@reservationStatusType", trim(rs.ReservationStatusType), "reservation status not supported")
+	}
+	if guest != nil {
+		r.ReservationGuests = []ResGuestInfo{*guest}
+	}
+	var resGuest *oxi.ResGuest
+	if len(x.ResGuests) > 0 {
+		resGuest = &x.ResGuests[0]
+		r.ExternalReferences = b.externalRefs(resGuest.References)
+		r.PreRegistered = yes(resGuest.PreRegistered)
+	}
+	r.RoomStay = b.roomStay(x, rs, resGuest, stay, opt)
+	r.ReservationPaymentMethods = b.paymentMethods(x, rs, rid, opt)
+	r.Comments = b.resComments(x.ResComments, opt.SkipSystemComments)
+	r.PreferenceCollection = b.resPreferences(x.SpecialRequests)
+	r.Alerts = b.alerts(rs.Alerts)
+	r.Traces = b.traces(rs.Traces)
+	r.InventoryItems = b.inventoryItems(rs.InventoryItems)
+	r.UserDefinedFields = udfStamps(opt, rid, guestID)
+
+	return &ReservationBody{Reservations: ReservationList{Reservation: []ReservationItem{r}}}, b.ps
+}
+
+// resProfiles splits the attached profiles: the guest goes to reservationGuests, companies,
+// agents, groups and sources to stayProfiles. A missing profile section is reported, not a
+// crash (known bug 3: the original failed on attached CORPORATE and GROUP profiles).
+func (b *builder) resProfiles(in []oxi.ResProfile, opt ReservationOptions) (*ResGuestInfo, string, []StayProfile) {
+	var guest *ResGuestInfo
+	guestID := ""
+	var stay []StayProfile
+	for i, rp := range in {
+		f := fmt.Sprintf("ResProfiles/ResProfile[%d]/Profile", i+1)
+		if rp.Profile == nil {
+			b.ps.add(SeverityError, f, "", "attached profile has no Profile element")
+			continue
+		}
+		v5 := trim(rp.Profile.ResortProfileID)
+		if v5 == "" {
+			b.ps.add(SeverityError, f+"/mfResortProfileID", "", "attached profile has no V5 profile ID")
+			continue
+		}
+		ref := []IDRef{{ID: profileRef(opt, v5), Type: "Profile"}}
+		typ := strings.ToUpper(trim(rp.Profile.ProfileType))
+		if typ == "GUEST" {
+			if guest != nil {
+				b.ps.add(SeverityWarning, f, v5, "second guest profile not attached (one guest per reservation)")
+				continue
+			}
+			guest, guestID = &ResGuestInfo{ProfileInfo: ProfileInfo{ProfileIDList: ref}}, v5
+			continue
+		}
+		st, ok := stayProfileTypes[typ]
+		if !ok {
+			b.ps.add(SeverityError, f+"/@profileType", typ, "unknown profile type")
+			continue
+		}
+		stay = append(stay, StayProfile{ProfileIDList: ref, ReservationProfileType: st})
+	}
+	if guest == nil {
+		b.ps.add(SeverityError, "ResProfiles", "", "reservation has no guest profile")
+	}
+	return guest, guestID, stay
+}
+
+func profileRef(opt ReservationOptions, v5 string) string {
+	if opt.ProfileID != nil {
+		return opt.ProfileID(v5)
+	}
+	return "{{profile:" + v5 + "}}"
+}
+
+func (b *builder) externalRefs(in []oxi.Reference) []ExternalReference {
+	var out []ExternalReference
+	for i, ref := range in {
+		id, ctx := trim(ref.ReferenceNumber), trim(ref.Type)
+		if id == "" || ctx == "" {
+			continue
+		}
+		e := ExternalReference{ID: id, IDContext: ctx}
+		if leg := trim(ref.LegNumber); leg != "" {
+			if n, err := strconv.Atoi(leg); err == nil {
+				e.IDExtension = &n
+			} else {
+				b.ps.add(SeverityWarning, fmt.Sprintf("ReservationReferences/ReservationReference[%d]/@legNumber", i+1), leg, "not a number, left out")
+			}
+		}
+		out = append(out, e)
+	}
+	return out
+}
+
+func (b *builder) roomStay(x *oxi.Reservation, rs *oxi.RoomStay, g *oxi.ResGuest, stay []StayProfile, opt ReservationOptions) *ResRoomStay {
+	arrival, departure := b.stayDates(x, rs)
+	out := &ResRoomStay{
+		ArrivalDate:   arrival,
+		BookingMedium: b.code(mapBookingMedium, "RoomStay/mfchannelCode", rs.ChannelCode, SeverityError),
+		DepartureDate: departure,
+	}
+	if g != nil {
+		et := ResExpectedTimes{ArrivalTime: b.clockTime("ResGuest/arrivalTime", g.ArrivalTime), DepartureTime: b.clockTime("ResGuest/departureTime", g.DepartureTime)}
+		if et != (ResExpectedTimes{}) {
+			out.ExpectedTimes = &et
+		}
+	}
+	if rs.GuaranteeInfo != nil {
+		if gc := b.code(mapGuarantee, "RoomStay/GuaranteeInfo/mfGuaranteeType", rs.GuaranteeInfo.MfGuaranteeType, SeverityError); gc != "" {
+			out.Guarantee = &ResGuarantee{GuaranteeCode: gc}
+		}
+	}
+	out.RoomRates = []ResRoomRate{b.roomRate(x, rs, arrival, departure, stay, opt)}
+	return out
+}
+
+// stayDates: arrival is the room stay start, departure start + number of nights.
+func (b *builder) stayDates(x *oxi.Reservation, rs *oxi.RoomStay) (string, string) {
+	ts := rs.TimeSpan
+	if ts == nil {
+		ts = x.StayDateRange
+	}
+	if ts == nil {
+		b.ps.add(SeverityError, "RoomStay/TimeSpan", "", "room stay has no dates")
+		return "", ""
+	}
+	start, nights, ok := b.span("RoomStay/TimeSpan", ts)
+	if !ok {
+		return "", ""
+	}
+	return start.Format(time.DateOnly), start.AddDate(0, 0, nights).Format(time.DateOnly)
+}
+
+// span reads a V5 TimeSpan: start date and number of days.
+func (b *builder) span(field string, ts *oxi.TimeSpan) (time.Time, int, bool) {
+	start, err := time.Parse(time.DateOnly, firstN(trim(ts.StartTime), 10))
+	if err != nil {
+		b.ps.add(SeverityError, field+"/startTime", trim(ts.StartTime), "not a date")
+		return time.Time{}, 0, false
+	}
+	n, err := strconv.Atoi(trim(ts.NumberOfTimeUnits))
+	if err != nil || n < 1 {
+		b.ps.add(SeverityError, field+"/numberOfTimeUnits", trim(ts.NumberOfTimeUnits), "not a positive number of days")
+		return time.Time{}, 0, false
+	}
+	return start, n, true
+}
+
+func (b *builder) roomRate(x *oxi.Reservation, rs *oxi.RoomStay, arrival, departure string, stay []StayProfile, opt ReservationOptions) ResRoomRate {
+	rr := ResRoomRate{
+		Commissionable: false, // as the original; commission is handled on the agent profile
+		FixedRate:      true,
+		Start:          arrival,
+		StayProfiles:   stay,
+		SuppressRate:   true,
+		NumberOfUnits:  1,
+	}
+	if d, err := time.Parse(time.DateOnly, departure); err == nil {
+		rr.End = d.AddDate(0, 0, -1).Format(time.DateOnly) // the last night
+	}
+	if x.Image != nil && trim(x.Image.NumRooms) != "" {
+		if n, err := strconv.Atoi(trim(x.Image.NumRooms)); err == nil && n > 0 {
+			rr.NumberOfUnits = n
+		} else {
+			b.ps.add(SeverityError, "mfImage/numRooms", trim(x.Image.NumRooms), "not a positive number")
+		}
+	}
+	rr.RoomType = b.code(mapRoomType, "RoomStay/roomInventoryCode", rs.RoomInventoryCode, SeverityError)
+	if rr.RoomType == "" && trim(rs.RoomInventoryCode) == "" {
+		b.ps.add(SeverityError, "RoomStay/roomInventoryCode", "", "room stay has no room type")
+	}
+	rr.PseudoRoom = contains(opt.PseudoRoomTypes, rr.RoomType)
+	rr.RoomID = b.code(mapRoom, "RoomStay/roomID", rs.RoomID, SeverityError)
+
+	var plan *oxi.RatePlan
+	if len(rs.RatePlans) > 0 {
+		plan = &rs.RatePlans[0]
+		if len(rs.RatePlans) > 1 {
+			b.ps.add(SeverityError, "RoomStay/RatePlans", "", "more than one rate plan per room stay is not supported")
+		}
+	}
+	rr.RatePlanCode = b.ratePlan(plan, opt)
+	rr.MarketCode = b.code(mapMarket, "RoomStay/marketSegmentCode", firstSet(rs.MarketSegmentCode, planField(plan, func(p *oxi.RatePlan) string { return p.MarketCode })), SeverityError)
+	rr.SourceCode = b.code(mapSource, "RoomStay/mfsourceCode", firstSet(rs.SourceCode, planField(plan, func(p *oxi.RatePlan) string { return p.SourceCode })), SeverityError)
+	if plan != nil {
+		rr.Rates.Rate = b.rates(plan.Rates)
+		if len(plan.Rates) > 0 {
+			first := &plan.Rates[0]
+			rr.RoomTypeCharged = b.code(mapRoomType, "Rate/rateRoomType", firstSet(first.RateRoomType, rs.RoomInventoryCode), SeverityError)
+			rr.GuestCounts = b.guestCounts(first, opt.BucketAges)
+		}
+	}
+	if len(rr.Rates.Rate) == 0 {
+		b.ps.add(SeverityError, "RatePlan/Rates", "", "room stay has no rate")
+	}
+	return rr
+}
+
+// ratePlan resolves the rate code; an empty code takes defaultRatePlanCode (NORATE at the
+// reference property), which must itself exist.
+func (b *builder) ratePlan(plan *oxi.RatePlan, opt ReservationOptions) string {
+	v5 := ""
+	if plan != nil {
+		v5 = trim(plan.RatePlanCode)
+	}
+	if v5 != "" {
+		return b.code(mapRatePlan, "RatePlan/ratePlanCode", v5, SeverityError)
+	}
+	if opt.DefaultRatePlanCode == "" {
+		b.ps.add(SeverityError, "RatePlan/ratePlanCode", "", "no rate code and no defaultRatePlanCode setting")
+		return ""
+	}
+	b.ps.add(SeverityWarning, "RatePlan/ratePlanCode", "", "no rate code: using defaultRatePlanCode "+opt.DefaultRatePlanCode)
+	return opt.DefaultRatePlanCode
+}
+
+// rates: one row per V5 rate period; a row ends on its last night.
+func (b *builder) rates(in []oxi.Rate) []ResRate {
+	var out []ResRate
+	for i, r := range in {
+		f := fmt.Sprintf("RatePlan/Rates/Rate[%d]", i+1)
+		if r.TimeSpan == nil || r.Amount == nil {
+			b.ps.add(SeverityError, f, "", "rate without period or amount")
+			continue
+		}
+		start, n, ok := b.span(f+"/TimeSpan", r.TimeSpan)
+		if !ok {
+			continue
+		}
+		amount, ok := b.money(f+"/Amount/valueNum", r.Amount.ValueNum)
+		if !ok {
+			continue
+		}
+		row := ResRate{
+			Base:  RateBase{AmountBeforeTax: amount, CurrencyCode: trim(r.Amount.CurrencyCode)},
+			End:   start.AddDate(0, 0, n-1).Format(time.DateOnly),
+			Start: start.Format(time.DateOnly),
+		}
+		if r.Discount != nil && trim(r.Discount.ValueNum) != "" {
+			if d, ok := b.money(f+"/Discount/valueNum", r.Discount.ValueNum); ok {
+				row.Discount.Amount = d
+			}
+		}
+		out = append(out, row)
+	}
+	return out
+}
+
+func (b *builder) money(field, v string) (Money, bool) {
+	f, err := strconv.ParseFloat(trim(v), 64)
+	if err != nil {
+		b.ps.add(SeverityError, field, trim(v), "not an amount")
+		return 0, false
+	}
+	return Money(f), true
+}
+
+// guestCounts: adults and children from the rate; each child counted in mfChildren<n> gets
+// the age of bucket n (setting childBucketAges), since V5 exports counts, not ages.
+func (b *builder) guestCounts(r *oxi.Rate, bucketAges []int) ResGuestCounts {
+	gc := ResGuestCounts{Adults: b.count("Rate/mfAdults", r.Adults), Children: b.count("Rate/mfChildren", r.Children)}
+	perBucket := []string{r.Children1, r.Children2, r.Children3, r.Children4, r.Children5}
+	for i, v := range perBucket {
+		n := b.count(fmt.Sprintf("Rate/mfChildren%d", i+1), v)
+		if n == 0 {
+			continue
+		}
+		if i >= len(bucketAges) {
+			// OHIP rejects ages outside the buckets (report, error 9).
+			b.ps.add(SeverityError, fmt.Sprintf("Rate/mfChildren%d", i+1), trim(v),
+				fmt.Sprintf("children in V5 bucket %d, but only %d child buckets are set up", i+1, len(bucketAges)))
+			continue
+		}
+		for range n {
+			gc.ChildAges = append(gc.ChildAges, ChildAge{Age: bucketAges[i]})
+		}
+	}
+	if len(gc.ChildAges) > 0 && len(gc.ChildAges) != gc.Children {
+		b.ps.add(SeverityWarning, "Rate/mfChildren", strconv.Itoa(gc.Children),
+			fmt.Sprintf("children per bucket add up to %d", len(gc.ChildAges)))
+	}
+	return gc
+}
+
+func (b *builder) count(field, v string) int {
+	v = trim(v)
+	if v == "" {
+		return 0
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 0 {
+		b.ps.add(SeverityError, field, v, "not a count")
+		return 0
+	}
+	return n
+}
+
+// clockTime: a V5 time is hotel local time; 00:00 means "no time" and is left out. The
+// original shifted these by +7 hours (decisions.md).
+func (b *builder) clockTime(field, v string) string {
+	v = trim(v)
+	if v == "" || (len(v) >= 19 && v[11:19] == "00:00:00") {
+		return ""
+	}
+	return b.dateTime(field, v)
+}
+
+// paymentMethods: the payment method of the room stay, with the reservation's card as a
+// token placeholder. Cards are never sent as numbers (hard rule 2).
+func (b *builder) paymentMethods(x *oxi.Reservation, rs *oxi.RoomStay, rid string, opt ReservationOptions) []ResPaymentMethod {
+	if len(rs.PaymentInstructions) == 0 {
+		return nil
+	}
+	pi := rs.PaymentInstructions[0]
+	method := b.code(mapPaymentType, "PaymentInstruction/mfPaymentMethod", pi.PaymentMethod, SeverityError)
+	if method == "" {
+		return nil
+	}
+	pm := ResPaymentMethod{FolioView: 1, PaymentMethod: method}
+	if card := linkedCard(x.ResCreditCards, pi.ResCreditCardRPH); card != nil {
+		pm.PaymentCard = b.card(card, rid, opt)
+	}
+	return []ResPaymentMethod{pm}
+}
+
+// linkedCard finds the card the payment instruction points to, or the first card.
+func linkedCard(cards []oxi.ResCreditCard, rph string) *oxi.CreditCard {
+	for i := range cards {
+		if cards[i].CreditCard != nil && trim(cards[i].ResCreditCardRPH) == trim(rph) && trim(rph) != "" {
+			return cards[i].CreditCard
+		}
+	}
+	for i := range cards {
+		if cards[i].CreditCard != nil {
+			return cards[i].CreditCard
+		}
+	}
+	return nil
+}
+
+func (b *builder) card(c *oxi.CreditCard, rid string, opt ReservationOptions) *ResPaymentCard {
+	last4 := c.Last4()
+	if last4 == "" {
+		b.ps.add(SeverityWarning, "ResCreditCard/CreditCard/creditCardNumber", "", "card has no last 4 digits; not posted")
+		return nil
+	}
+	if opt.HasToken != nil && !opt.HasToken(rid, last4) {
+		b.ps.add(SeverityWarning, "ResCreditCard/CreditCard", "*"+last4, "no token in the token file; card not posted")
+		return nil
+	}
+	return &ResPaymentCard{
+		CardHolderName:        trim(c.HolderName),
+		CardNumber:            TokenPlaceholder(rid, last4),
+		CardNumberLast4Digits: last4,
+		CardOrToken:           "Token",
+		ExpirationDate:        b.date("ResCreditCard/CreditCard/creditCardExpire", c.Expire),
+	}
+}
+
+// TokenPlaceholder is the card number sent in every body; phase 8 replaces it with the
+// provider token only inside the HTTP request, so no token reaches output files or logs.
+func TokenPlaceholder(reservationID, last4 string) string {
+	return "{{token:" + reservationID + ":" + last4 + "}}"
+}
+
+// TokenPlaceholderPattern matches TokenPlaceholder output.
+var TokenPlaceholderPattern = regexp.MustCompile(`\{\{token:([^:}]+):(\d{4})\}\}`)
+
+func (b *builder) resComments(in []oxi.ResComment, skipSystem bool) []ResCommentInfo {
+	var out []ResCommentInfo
+	for i, c := range in {
+		f := fmt.Sprintf("ResComments/ResComment[%d]", i+1)
+		typ := trim(c.CommentType)
+		if skipSystem && strings.EqualFold(typ, "SYSTEM") {
+			continue // PARTY=, RATE_FIXED=, HOTEL_DATE=: V5 bookkeeping, not guest notes
+		}
+		text := trim(c.Comment)
+		if text == "" {
+			continue
+		}
+		out = append(out, ResCommentInfo{Comment: ResComment{
+			CommentTitle:         commentTitle,
+			CreateDateTime:       b.dateTime(f+"/mfcommentDate", c.CommentDate),
+			CreatorID:            trim(c.OriginatorCode),
+			NotificationLocation: b.code(mapCommentLoc, f+"/mfcommentType", typ, SeverityError),
+			Text:                 CommentText{Value: text},
+			Type:                 b.code(mapCommentType, f+"/mfcommentType", typ, SeverityError),
+		}})
+	}
+	return out
+}
+
+// resPreferences: group from the V5 request type, code from the request code (known bug 5);
+// the request comment becomes the description.
+func (b *builder) resPreferences(in []oxi.SpecialRequest) []ResPreferenceGroup {
+	var groups []ResPreferenceGroup
+	index := map[string]int{}
+	for i, r := range in {
+		f := fmt.Sprintf("SpecialRequests/SpecialRequest[%d]", i+1)
+		if trim(r.RequestCode) == "" {
+			continue
+		}
+		if trim(r.Type) == "" {
+			b.ps.add(SeverityError, f+"/@mfSpecialRequestType", trim(r.RequestCode), "preference has no type, so no group")
+			continue
+		}
+		group := b.code(mapPrefGroup, f+"/@mfSpecialRequestType", r.Type, SeverityError)
+		code := b.code(mapPreference, f+"/requestCode", r.RequestCode, SeverityError)
+		if group == "" || code == "" {
+			continue
+		}
+		if known := b.res.PreferenceGroups(code); len(known) > 0 && !contains(known, group) {
+			b.ps.add(SeverityError, f+"/requestCode", trim(r.RequestCode),
+				fmt.Sprintf("preference %s is not in group %s (cloud groups: %s)", code, group, strings.Join(known, ", ")))
+			continue
+		}
+		at, ok := index[group]
+		if !ok {
+			at = len(groups)
+			index[group] = at
+			groups = append(groups, ResPreferenceGroup{PreferenceType: group})
+		}
+		groups[at].Preference = append(groups[at].Preference, ResPreference{Description: trim(r.RequestComments), PreferenceValue: code})
+	}
+	return groups
+}
+
+// alertAreas: V5 area names to OHIP alert areas.
+var alertAreas = map[string]string{"RESERVATION": "Reservation", "CHECK-IN": "CheckIn", "CHECKIN": "CheckIn", "CHECK-OUT": "CheckOut", "CHECKOUT": "CheckOut"}
+
+func (b *builder) alerts(in []oxi.Alert) []ResAlert {
+	var out []ResAlert
+	for i, a := range in {
+		f := fmt.Sprintf("ReservationAlerts/ReservationAlert[%d]", i+1)
+		code := b.code(mapAlert, f+"/alertCode", a.AlertCode, SeverityError)
+		if code == "" {
+			continue
+		}
+		area, ok := alertAreas[strings.ToUpper(trim(a.AlertArea))]
+		if !ok && trim(a.AlertArea) != "" {
+			b.ps.add(SeverityWarning, f+"/alertArea", trim(a.AlertArea), "unknown alert area, left out")
+		}
+		// Screen alert only, as the original sent it.
+		out = append(out, ResAlert{Area: area, Code: code, Description: trim(a.AlertDescription), ScreenNotification: true})
+	}
+	return out
+}
+
+func (b *builder) traces(in []oxi.Trace) []ResTrace {
+	var out []ResTrace
+	for i, t := range in {
+		f := fmt.Sprintf("ReservationTraces/ReservationTrace[%d]", i+1)
+		dept := b.code(mapDepartment, f+"/traceDepartment", t.TraceDepartment, SeverityError)
+		on := b.dateTime(f+"/traceDate", t.TraceDate)
+		if dept == "" || on == "" {
+			if trim(t.TraceDepartment) == "" {
+				b.ps.add(SeverityError, f+"/traceDepartment", "", "trace has no department")
+			}
+			continue
+		}
+		out = append(out, ResTrace{DepartmentID: dept, TimeInfo: TraceTimeInfo{TraceOn: on}, TraceText: trim(t.TraceText)})
+	}
+	return out
+}
+
+func (b *builder) inventoryItems(in []oxi.InventoryItem) *ResInventoryItems {
+	var out []ResInventoryItem
+	for i, it := range in {
+		f := fmt.Sprintf("InventoryItems/InventoryItem[%d]", i+1)
+		code := b.code(mapInvItem, f+"/item", it.Item, SeverityError)
+		if code == "" {
+			continue
+		}
+		q := b.count(f+"/quantity", it.Quantity)
+		if q == 0 {
+			q = 1
+		}
+		item := ResInventoryItem{Item: InventoryItemCode{Code: code}, Quantity: q}
+		span := DateRange{Start: b.date(f+"/beginDate", firstN(trim(it.BeginDate), 10)), End: b.date(f+"/endDate", firstN(trim(it.EndDate), 10))}
+		if span != (DateRange{}) {
+			item.TimeSpan = &span
+		}
+		out = append(out, item)
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return &ResInventoryItems{Item: out}
+}
+
+// udfStamps: UDFC14 = <prefix>-<V5 reservation ID>, UDFC15 = <prefix>-<V5 guest profile ID>,
+// as the original stamped them, so cloud reservations can be traced back to V5.
+func udfStamps(opt ReservationOptions, rid, guestID string) *UserDefinedFields {
+	prefix := opt.UDFStampPrefix
+	if prefix == "" {
+		prefix = opt.HotelID
+	}
+	var u []UDF
+	if rid != "" {
+		u = append(u, UDF{Name: "UDFC14", Value: prefix + "-" + rid})
+	}
+	if guestID != "" {
+		u = append(u, UDF{Name: "UDFC15", Value: prefix + "-" + guestID})
+	}
+	if len(u) == 0 {
+		return nil
+	}
+	return &UserDefinedFields{CharacterUDFs: u}
+}
+
+func firstSet(vs ...string) string {
+	for _, v := range vs {
+		if trim(v) != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+func planField(p *oxi.RatePlan, get func(*oxi.RatePlan) string) string {
+	if p == nil {
+		return ""
+	}
+	return get(p)
+}
+
+func firstN(s string, n int) string {
+	if len(s) > n {
+		return s[:n]
+	}
+	return s
+}

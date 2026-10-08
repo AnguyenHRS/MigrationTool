@@ -47,7 +47,7 @@ var profileTypes = map[string]string{
 // left out of the body, never sent empty. The body is nil only when the profile type is
 // unknown.
 func Profile(p *oxi.Profile, opt ProfileOptions) (*ProfileBody, []Problem) {
-	b := &builder{opt: opt}
+	b := &builder{res: opt.Resolver, loc: opt.Location, lastNameCaps: opt.LastNameAllCapitals}
 	pt, ok := profileTypes[strings.ToUpper(trim(p.ProfileType))]
 	if !ok {
 		b.ps.add(SeverityError, "Profile/@profileType", trim(p.ProfileType), "unknown profile type")
@@ -87,10 +87,13 @@ func Profile(p *oxi.Profile, opt ProfileOptions) (*ProfileBody, []Problem) {
 	return &ProfileBody{CompanyDetails: d}, b.ps
 }
 
-// builder carries the options and collects problems while one body is built.
+// builder holds what the conversion helpers need and collects problems while one body is
+// built. The profile and reservation transformers share it.
 type builder struct {
-	opt ProfileOptions
-	ps  problems
+	res          Resolver
+	loc          *time.Location // hotel time zone; nil = UTC
+	lastNameCaps bool
+	ps           problems
 }
 
 // code resolves a V5 code; an empty V5 value gives "" without a problem (nothing to send),
@@ -100,7 +103,7 @@ func (b *builder) code(file, field, v5, severity string) string {
 	if v5 == "" {
 		return ""
 	}
-	c, err := b.opt.Resolver.Code(file, v5)
+	c, err := b.res.Code(file, v5)
 	if err != nil {
 		b.ps.add(severity, field, v5, err.Error())
 		return ""
@@ -113,7 +116,7 @@ func (b *builder) customer(p *oxi.Profile, n *oxi.IndividualName) *Customer {
 	if surname == "" {
 		b.ps.add(SeverityError, "IndividualName/nameSur", "", "guest has no surname")
 	}
-	if b.opt.LastNameAllCapitals {
+	if b.lastNameCaps {
 		surname = strings.ToUpper(surname)
 	}
 	prefix := trim(n.NamePrefix)
@@ -370,7 +373,7 @@ func (b *builder) preferences(p *oxi.Profile) *PreferenceCollection {
 			if group == "" || code == "" {
 				continue
 			}
-			if known := b.opt.Resolver.PreferenceGroups(code); len(known) > 0 && !contains(known, group) {
+			if known := b.res.PreferenceGroups(code); len(known) > 0 && !contains(known, group) {
 				b.ps.add(SeverityError, f+"/requestCode", trim(r.RequestCode),
 					fmt.Sprintf("preference %s is not in group %s (cloud groups: %s)", code, group, strings.Join(known, ", ")))
 				continue
@@ -421,7 +424,7 @@ func (b *builder) restriction(v string) *ProfileRestrictions {
 	if trim(v) == "" {
 		return nil
 	}
-	reason, err := b.opt.Resolver.Code(mapRestrictionRs, trim(v))
+	reason, err := b.res.Code(mapRestrictionRs, trim(v))
 	if err != nil {
 		b.ps.add(SeverityWarning, "mfBlacklist", trim(v), "restriction not migrated: "+err.Error())
 		return nil
@@ -458,7 +461,7 @@ func (b *builder) dateTime(field, v string) string {
 	if v == "" {
 		return ""
 	}
-	loc := b.opt.Location
+	loc := b.loc
 	if loc == nil {
 		loc = time.UTC
 	}

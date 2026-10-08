@@ -25,8 +25,12 @@ type globals struct {
 	settings  string
 	mapping   string
 	catalogue string
+	tokens    string
 	verbose   bool
 }
+
+// defaultTokens is the token file read when --tokens is not given; it may be absent.
+const defaultTokens = "tokens.csv"
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
@@ -38,7 +42,7 @@ func main() {
 // run is main without the process exit, so tests can drive the CLI in-process.
 // Global flags are accepted before or after the command name.
 func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	g := globals{env: ".env", settings: "settings.json", mapping: "mapping"}
+	g := globals{env: ".env", settings: "settings.json", mapping: "mapping", tokens: defaultTokens}
 	top := newFlagSet("oxi2ohip", &g, stderr)
 	if err := top.Parse(args); err != nil {
 		return exitError
@@ -81,16 +85,18 @@ func newFlagSet(name string, g *globals, stderr io.Writer) *flag.FlagSet {
 	fs.StringVar(&g.settings, "settings", g.settings, "path of the settings JSON file")
 	fs.StringVar(&g.mapping, "mapping", g.mapping, "folder of the mapping JSON files")
 	fs.StringVar(&g.catalogue, "catalogue", g.catalogue, "catalogue snapshot folder, used with --offline")
+	fs.StringVar(&g.tokens, "tokens", g.tokens, "payment-provider token file (CSV); never printed")
 	fs.BoolVar(&g.verbose, "verbose", g.verbose, "more output on stderr")
 	return fs
 }
 
 func usage(w io.Writer) {
-	fmt.Fprintln(w, "usage: oxi2ohip [--env path] [--settings path] [--mapping dir] [--catalogue dir] [--verbose] <command> [flags]")
+	fmt.Fprintln(w, "usage: oxi2ohip [--env path] [--settings path] [--mapping dir] [--catalogue dir] [--tokens file] [--verbose] <command> [flags]")
 	fmt.Fprintln(w, "commands:")
 	fmt.Fprintln(w, "  version   print the version")
 	fmt.Fprintln(w, "  ping      get a token and print the hotel's business date")
 	fmt.Fprintln(w, "  mapping check [--offline]          list problems in the mapping files")
 	fmt.Fprintln(w, "  catalogue snapshot --out <dir>     save the cloud reference lists (read-only)")
-	fmt.Fprintln(w, "  transform profile <file.xml>       print the OHIP create body (offline)")
+	fmt.Fprintln(w, "  transform profile <file.xml>       print the OHIP profile create body (offline)")
+	fmt.Fprintln(w, "  transform reservation <file.xml>   print the OHIP reservation create body (offline)")
 }

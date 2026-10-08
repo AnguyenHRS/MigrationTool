@@ -1,0 +1,230 @@
+package transform
+
+import (
+	"regexp"
+	"strings"
+	"testing"
+
+	"oxi2ohip/internal/oxi"
+)
+
+// minimalReservation is a valid one-night booking with a guest, an agent and a card.
+func minimalReservation() *oxi.Reservation {
+	return &oxi.Reservation{
+		ReservationID: "100",
+		RoomStays: []oxi.RoomStay{{
+			ReservationStatusType: "RESERVED",
+			TimeSpan:              &oxi.TimeSpan{StartTime: "2026-06-30T00:00:00.000", NumberOfTimeUnits: "2"},
+			RoomInventoryCode:     "SUAT",
+			ChannelCode:           "SM",
+			MarketSegmentCode:     "OAPR",
+			SourceCode:            "OTA",
+			GuaranteeInfo:         &oxi.GuaranteeInfo{MfGuaranteeType: "DPPD"},
+			PaymentInstructions:   []oxi.PaymentInstr{{PaymentMethod: "MC", ResCreditCardRPH: "0"}},
+			RatePlans: []oxi.RatePlan{{
+				RatePlanCode: "O15A4",
+				Rates: []oxi.Rate{{
+					Amount:   &oxi.Amount{CurrencyCode: "MYR", ValueNum: "382.5"},
+					Discount: &oxi.Discount{ValueNum: "0"},
+					TimeSpan: &oxi.TimeSpan{StartTime: "2026-06-30T00:00:00.000", NumberOfTimeUnits: "2"},
+					Adults:   "2", Children: "0", RateRoomType: "SUAT",
+				}},
+			}},
+		}},
+		ResGuests: []oxi.ResGuest{{ArrivalTime: "2026-06-30T00:00:00.000", DepartureTime: "2026-07-02T00:00:00.000"}},
+		ResProfiles: []oxi.ResProfile{
+			{Profile: &oxi.Profile{ProfileType: "GUEST", ResortProfileID: "500"}},
+			{Profile: &oxi.Profile{ProfileType: "TRAVEL", ResortProfileID: "600"}},
+		},
+		ResCreditCards: []oxi.ResCreditCard{{ResCreditCardRPH: "0", CreditCard: &oxi.CreditCard{
+			Number: "XXXXXXXXXXXX2087", Expire: "2026-08-31", HolderName: "Agoda Services",
+		}}},
+	}
+}
+
+func resItem(t *testing.T, b *ReservationBody) ReservationItem {
+	t.Helper()
+	if b == nil || len(b.Reservations.Reservation) != 1 {
+		t.Fatalf("body = %+v", b)
+	}
+	return b.Reservations.Reservation[0]
+}
+
+func TestReservationMinimal(t *testing.T) {
+	b, ps := Reservation(minimalReservation(), goldenReservationOptions(t))
+	if len(ps) > 0 {
+		t.Fatalf("problems: %+v", ps)
+	}
+	r := resItem(t, b)
+	rs := r.RoomStay
+	rr := rs.RoomRates[0]
+	if rs.ArrivalDate != "2026-06-30" || rs.DepartureDate != "2026-07-02" || rr.Start != "2026-06-30" || rr.End != "2026-07-01" {
+		t.Errorf("dates: %+v / %s..%s", rs, rr.Start, rr.End)
+	}
+	if rate := rr.Rates.Rate[0]; rate.End != "2026-07-01" || rate.Base.AmountBeforeTax != 382.5 {
+		t.Errorf("rate: %+v", rate)
+	}
+	if rs.ExpectedTimes != nil {
+		t.Errorf("00:00 times must be left out: %+v", rs.ExpectedTimes)
+	}
+	if r.ReservationGuests[0].ProfileInfo.ProfileIDList[0].ID != "{{profile:500}}" || rr.StayProfiles[0].ProfileIDList[0].ID != "{{profile:600}}" || rr.StayProfiles[0].ReservationProfileType != "TravelAgent" {
+		t.Errorf("profiles: %+v %+v", r.ReservationGuests, rr.StayProfiles)
+	}
+	u := r.UserDefinedFields.CharacterUDFs
+	if len(u) != 2 || u[0].Value != "AJM-100" || u[1].Value != "AJM-500" {
+		t.Errorf("UDF stamps: %+v", u)
+	}
+}
+
+// Hard rule 2: the body carries the placeholder only, with or without a token file.
+func TestReservationCardIsPlaceholderOnly(t *testing.T) {
+	opt := goldenReservationOptions(t)
+	for _, tc := range []struct {
+		name     string
+		hasToken func(string, string) bool
+		wantCard bool
+	}{
+		{"no token file", nil, true},
+		{"token found", func(r, l string) bool { return r == "100" && l == "2087" }, true},
+		{"no token for the card", func(string, string) bool { return false }, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			opt.HasToken = tc.hasToken
+			b, ps := Reservation(minimalReservation(), opt)
+			pm := resItem(t, b).ReservationPaymentMethods[0]
+			if !tc.wantCard {
+				if pm.PaymentCard != nil || findProblem(ps, "ResCreditCard/CreditCard") == nil {
+					t.Errorf("card without token must be dropped with a warning: %+v %+v", pm, ps)
+				}
+				return
+			}
+			c := pm.PaymentCard
+			if c == nil || c.CardNumber != "{{token:100:2087}}" || c.CardOrToken != "Token" || c.CardNumberLast4Digits != "2087" || c.ExpirationDate != "2026-08-31" {
+				t.Errorf("card: %+v", c)
+			}
+			out := string(encode(t, b))
+			if regexp.MustCompile(`\d{13,19}`).MatchString(out) || strings.Contains(out, "XXXX") {
+				t.Errorf("card number in output:\n%s", out)
+			}
+			if !TokenPlaceholderPattern.MatchString(out) {
+				t.Error("placeholder pattern does not match the output")
+			}
+		})
+	}
+}
+
+func TestChildAges(t *testing.T) {
+	opt := goldenReservationOptions(t)
+	x := minimalReservation()
+	rate := &x.RoomStays[0].RatePlans[0].Rates[0]
+	rate.Children, rate.Children1, rate.Children2 = "3", "2", "1"
+	b, ps := Reservation(x, opt)
+	gc := resItem(t, b).RoomStay.RoomRates[0].GuestCounts
+	if gc.Children != 3 || len(gc.ChildAges) != 3 || gc.ChildAges[0].Age != 9 || gc.ChildAges[2].Age != 12 || len(ps) > 0 {
+		t.Errorf("default bucket ages: %+v %+v", gc, ps)
+	}
+
+	opt.BucketAges = []int{5, 11, 14} // setting childBucketAges
+	b, _ = Reservation(x, opt)
+	if gc := resItem(t, b).RoomStay.RoomRates[0].GuestCounts; gc.ChildAges[0].Age != 5 || gc.ChildAges[2].Age != 11 {
+		t.Errorf("configured ages: %+v", gc)
+	}
+
+	rate.Children, rate.Children1, rate.Children2, rate.Children4 = "1", "0", "0", "1"
+	_, ps = Reservation(x, opt)
+	if pr := findProblem(ps, "Rate/mfChildren4"); pr == nil || pr.Severity != SeverityError {
+		t.Errorf("child outside the buckets must be an error: %+v", ps)
+	}
+}
+
+func TestDefaultRatePlan(t *testing.T) {
+	opt := goldenReservationOptions(t)
+	x := minimalReservation()
+	x.RoomStays[0].RatePlans[0].RatePlanCode = ""
+	_, ps := Reservation(x, opt)
+	if pr := findProblem(ps, "RatePlan/ratePlanCode"); pr == nil || pr.Severity != SeverityError {
+		t.Errorf("no rate and no default must be an error: %+v", ps)
+	}
+	opt.DefaultRatePlanCode = "NORATE"
+	b, ps := Reservation(x, opt)
+	if resItem(t, b).RoomStay.RoomRates[0].RatePlanCode != "NORATE" || HasErrors(ps) {
+		t.Errorf("default rate: %+v", ps)
+	}
+}
+
+// Known bug 1: unmapped codes are errors and never sent as "".
+func TestReservationUnmappedCodes(t *testing.T) {
+	x := minimalReservation()
+	x.RoomStays[0].MarketSegmentCode = "NOPE"
+	x.RoomStays[0].GuaranteeInfo.MfGuaranteeType = "NOPE"
+	b, ps := Reservation(x, goldenReservationOptions(t))
+	r := resItem(t, b)
+	if r.RoomStay.RoomRates[0].MarketCode != "" || r.RoomStay.Guarantee != nil {
+		t.Errorf("unmapped codes sent: %+v", r.RoomStay)
+	}
+	for _, f := range []string{"RoomStay/marketSegmentCode", "RoomStay/GuaranteeInfo/mfGuaranteeType"} {
+		if pr := findProblem(ps, f); pr == nil || pr.Severity != SeverityError || pr.Code != "NOPE" {
+			t.Errorf("%s: %+v", f, ps)
+		}
+	}
+}
+
+// Known bug 3: missing sections are reported, not a crash.
+func TestReservationMissingSections(t *testing.T) {
+	opt := goldenReservationOptions(t)
+	if b, ps := Reservation(&oxi.Reservation{}, opt); b != nil || !HasErrors(ps) {
+		t.Errorf("empty reservation: %v %+v", b, ps)
+	}
+	x := minimalReservation()
+	x.ResProfiles = []oxi.ResProfile{{}, {Profile: &oxi.Profile{ProfileType: "CORPORATE"}}}
+	x.ResGuests = nil
+	x.RoomStays[0].GuaranteeInfo = nil
+	x.RoomStays[0].RatePlans[0].Rates[0].Amount = nil
+	b, ps := Reservation(x, opt)
+	if b == nil || findProblem(ps, "ResProfiles") == nil || findProblem(ps, "ResProfiles/ResProfile[1]/Profile") == nil ||
+		findProblem(ps, "ResProfiles/ResProfile[2]/Profile/mfResortProfileID") == nil || findProblem(ps, "RatePlan/Rates/Rate[1]") == nil {
+		t.Errorf("problems: %+v", ps)
+	}
+}
+
+func TestExpectedTimesAndComments(t *testing.T) {
+	opt := goldenReservationOptions(t)
+	x := minimalReservation()
+	x.ResGuests[0].ArrivalTime = "2026-06-30T15:00:00.000"
+	x.ResComments = []oxi.ResComment{
+		{Comment: "RATE_FIXED=YES", CommentType: "SYSTEM"},
+		{Comment: "Late arrival", CommentType: "RESERVATION", OriginatorCode: "*SYNXIS2*", CommentDate: "2026-03-26T10:16:30.000"},
+	}
+	opt.SkipSystemComments = true
+	b, ps := Reservation(x, opt)
+	r := resItem(t, b)
+	if et := r.RoomStay.ExpectedTimes; et == nil || et.ArrivalTime != "2026-06-30T15:00:00+07:00" || et.DepartureTime != "" {
+		t.Errorf("times: %+v", et)
+	}
+	if len(r.Comments) != 1 {
+		t.Fatalf("SYSTEM comment not skipped: %+v", r.Comments)
+	}
+	c := r.Comments[0].Comment
+	if c.Type != "GEN" || c.NotificationLocation != "RESERVATION" || c.CreateDateTime != "2026-03-26T10:16:30+07:00" || c.CreatorID != "*SYNXIS2*" || len(ps) > 0 {
+		t.Errorf("comment: %+v %+v", c, ps)
+	}
+}
+
+func TestProfileIDLookupAndStampPrefix(t *testing.T) {
+	opt := goldenReservationOptions(t)
+	opt.ProfileID = func(v5 string) string { return "cloud-" + v5 }
+	opt.UDFStampPrefix = "OLD"
+	b, _ := Reservation(minimalReservation(), opt)
+	r := resItem(t, b)
+	if r.ReservationGuests[0].ProfileInfo.ProfileIDList[0].ID != "cloud-500" || r.UserDefinedFields.CharacterUDFs[0].Value != "OLD-100" {
+		t.Errorf("lookup/prefix: %+v %+v", r.ReservationGuests, r.UserDefinedFields)
+	}
+}
+
+func TestMoneyJSON(t *testing.T) {
+	for v, want := range map[Money]string{0: "0.0", 474.3: "474.3", 440.32: "440.32", 1000: "1000.0"} {
+		if got, _ := v.MarshalJSON(); string(got) != want {
+			t.Errorf("%v: got %s, want %s", float64(v), got, want)
+		}
+	}
+}

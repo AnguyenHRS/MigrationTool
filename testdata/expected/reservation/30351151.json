@@ -32,12 +32,12 @@
                 "preferenceValue": "B1"
               },
               {
-                "description": "Non Smoking",
-                "preferenceValue": "NS"
-              },
-              {
                 "description": "Floor - High",
                 "preferenceValue": "F3"
+              },
+              {
+                "description": "Non Smoking",
+                "preferenceValue": "NS"
               }
             ],
             "preferenceType": "SPECIALS"

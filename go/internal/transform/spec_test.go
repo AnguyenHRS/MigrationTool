@@ -22,11 +22,12 @@ type schema struct {
 	AllOf      []*schema          `json:"allOf"`
 }
 
-func loadCRMSpec(t *testing.T) *swagger {
+// loadSpec reads docs/ohip-specs/property/v1/<name>.json ("crm", "rsv").
+func loadSpec(t *testing.T, name string) *swagger {
 	t.Helper()
-	data, err := os.ReadFile("../../../docs/ohip-specs/property/v1/crm.json")
+	data, err := os.ReadFile("../../../docs/ohip-specs/property/v1/" + name + ".json")
 	if err != nil {
-		t.Skipf("CRM spec not available: %v", err)
+		t.Skipf("%s spec not available: %v", name, err)
 	}
 	var s swagger
 	if err := json.Unmarshal(data, &s); err != nil {
@@ -84,7 +85,7 @@ func (s *swagger) unknownKeys(path string, v any, sc *schema) []string {
 // profileType for guests (postProfile) and companyProfileType for companies
 // (postCompanyProfile). Uses the full fixture so fields absent from the samples are covered.
 func TestProfileKeysInSpec(t *testing.T) {
-	spec := loadCRMSpec(t)
+	spec := loadSpec(t, "crm")
 	bodies := map[string]*ProfileBody{}
 	opt := goldenOptions(t)
 	samples, _ := filepath.Glob(filepath.Join(testdataDir, "samples", "profile", "*.xml"))
@@ -167,4 +168,71 @@ func fullBody(company bool) *ProfileBody {
 	d.PrivacyInfo = &PrivacyInfo{AllowEmail: true}
 	d.RequestForHotel = "AJM"
 	return &ProfileBody{ProfileDetails: d}
+}
+
+// TestReservationKeysInSpec: every key of every reservation body exists in rsv.json's
+// postReservation body (createReservation), including fields the samples lack.
+func TestReservationKeysInSpec(t *testing.T) {
+	spec := loadSpec(t, "rsv")
+	opt := goldenReservationOptions(t)
+	bodies := map[string]*ReservationBody{"full": fullReservationBody()}
+	samples, _ := filepath.Glob(filepath.Join(testdataDir, "samples", "reservation", "*.xml"))
+	for _, path := range samples {
+		bodies[filepath.Base(path)], _ = transformReservationFile(t, path, opt)
+	}
+	for name, b := range bodies {
+		var v any
+		if err := json.Unmarshal(encode(t, b), &v); err != nil {
+			t.Fatal(err)
+		}
+		if bad := spec.unknownKeys("createReservation", v, &schema{Ref: "#/definitions/createReservation"}); len(bad) > 0 {
+			t.Errorf("%s: keys not in the spec: %v", name, bad)
+		}
+	}
+}
+
+func TestReservationStructKeysSorted(t *testing.T) {
+	got := encode(t, fullReservationBody())
+	var v any
+	if err := json.Unmarshal(got, &v); err != nil {
+		t.Fatal(err)
+	}
+	if sorted := encode(t, v); string(sorted) != string(got) {
+		t.Errorf("struct field order is not sorted:\n%s", got)
+	}
+}
+
+// fullReservationBody sets every field the reservation transformer can emit. Amounts are
+// not whole numbers: Money prints 1 as 1.0, a plain map re-encode would print 1.
+func fullReservationBody() *ReservationBody {
+	one := 1
+	ref := []IDRef{{ID: "{{profile:1}}", Type: "Profile"}}
+	r := ReservationItem{
+		Alerts:                    []ResAlert{{Area: "Reservation", Code: "OTH", Description: "d", ScreenNotification: true}},
+		Comments:                  []ResCommentInfo{{Comment: ResComment{CommentTitle: "t", CreateDateTime: "2026-01-01T00:00:00+07:00", CreatorID: "u", NotificationLocation: "RESERVATION", Text: CommentText{Value: "v"}, Type: "GEN"}}},
+		ComputedReservationStatus: "Reserved",
+		ExternalReferences:        []ExternalReference{{ID: "1", IDContext: "PMSID", IDExtension: &one}},
+		HotelID:                   "AJM",
+		InventoryItems:            &ResInventoryItems{Item: []ResInventoryItem{{Item: InventoryItemCode{Code: "BBC"}, Quantity: 1, TimeSpan: &DateRange{End: "2026-01-02", Start: "2026-01-01"}}}},
+		PreferenceCollection:      []ResPreferenceGroup{{Preference: []ResPreference{{Description: "d", PreferenceValue: "NS"}}, PreferenceType: "SPECIALS"}},
+		ReservationGuests:         []ResGuestInfo{{ProfileInfo: ProfileInfo{ProfileIDList: ref}}},
+		ReservationPaymentMethods: []ResPaymentMethod{{FolioView: 1, PaymentCard: &ResPaymentCard{CardHolderName: "h", CardNumber: TokenPlaceholder("1", "1111"), CardNumberLast4Digits: "1111", CardOrToken: "Token", ExpirationDate: "2030-01-31"}, PaymentMethod: "MC"}},
+		ReservationStatus:         "Reserved",
+		RoomStay: &ResRoomStay{
+			ArrivalDate: "2026-01-01", BookingMedium: "SM", DepartureDate: "2026-01-02",
+			ExpectedTimes: &ResExpectedTimes{ArrivalTime: "2026-01-01T15:00:00+07:00", DepartureTime: "2026-01-02T11:00:00+07:00"},
+			Guarantee:     &ResGuarantee{GuaranteeCode: "DPPD"},
+			RoomRates: []ResRoomRate{{
+				End: "2026-01-01", GuestCounts: ResGuestCounts{Adults: 2, ChildAges: []ChildAge{{Age: 9}}, Children: 1},
+				MarketCode: "M", NumberOfUnits: 1, RatePlanCode: "R",
+				Rates:  ResRates{Rate: []ResRate{{Base: RateBase{AmountBeforeTax: 1.5, CurrencyCode: "MYR"}, Discount: RateDiscount{Amount: 0.5}, End: "2026-01-01", Start: "2026-01-01"}}},
+				RoomID: "101", RoomType: "SUAT", RoomTypeCharged: "SUAT", SourceCode: "OTA", Start: "2026-01-01",
+				StayProfiles: []StayProfile{{ProfileIDList: ref, ReservationProfileType: "TravelAgent"}},
+			}},
+		},
+		SourceOfSale:      &SourceOfSale{SourceCode: "AJM", SourceType: "PMS"},
+		Traces:            []ResTrace{{DepartmentID: "FO", TimeInfo: TraceTimeInfo{TraceOn: "2026-01-01T10:00:00+07:00"}, TraceText: "t"}},
+		UserDefinedFields: &UserDefinedFields{CharacterUDFs: []UDF{{Name: "UDFC14", Value: "AJM-1"}}},
+	}
+	return &ReservationBody{Reservations: ReservationList{Reservation: []ReservationItem{r}}}
 }

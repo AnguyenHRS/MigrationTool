@@ -1,0 +1,232 @@
+package transform
+
+import (
+	"strconv"
+	"strings"
+)
+
+// OHIP RSV reservation create body (postReservation). Only the fields we send are declared;
+// names were checked against docs/ohip-specs/property/v1/rsv.json and TestReservationKeysInSpec
+// keeps them honest. Fields are in sorted JSON-key order (see profile_types.go).
+
+// ReservationBody is the create body: {"reservations": {"reservation": [ ... ]}}.
+type ReservationBody struct {
+	Reservations ReservationList `json:"reservations"`
+}
+
+type ReservationList struct {
+	Reservation []ReservationItem `json:"reservation"`
+}
+
+// ReservationItem is one entry of reservations.reservation.
+type ReservationItem struct {
+	Alerts                    []ResAlert           `json:"alerts,omitempty"`
+	Comments                  []ResCommentInfo     `json:"comments,omitempty"`
+	ComputedReservationStatus string               `json:"computedReservationStatus,omitempty"`
+	ExternalReferences        []ExternalReference  `json:"externalReferences,omitempty"`
+	HotelID                   string               `json:"hotelId"`
+	InventoryItems            *ResInventoryItems   `json:"inventoryItems,omitempty"`
+	OverrideRoomOwnership     bool                 `json:"overrideRoomOwnership"`
+	OverrideRotationRoom      bool                 `json:"overrideRotationRoom"`
+	PreRegistered             bool                 `json:"preRegistered"`
+	PreferenceCollection      []ResPreferenceGroup `json:"preferenceCollection,omitempty"`
+	ReservationGuests         []ResGuestInfo       `json:"reservationGuests,omitempty"`
+	ReservationPaymentMethods []ResPaymentMethod   `json:"reservationPaymentMethods,omitempty"`
+	ReservationStatus         string               `json:"reservationStatus,omitempty"`
+	RoomStay                  *ResRoomStay         `json:"roomStay,omitempty"`
+	RoomStayReservation       bool                 `json:"roomStayReservation"`
+	SourceOfSale              *SourceOfSale        `json:"sourceOfSale,omitempty"`
+	Traces                    []ResTrace           `json:"traces,omitempty"`
+	UserDefinedFields         *UserDefinedFields   `json:"userDefinedFields,omitempty"`
+}
+
+type ResAlert struct {
+	Area                string `json:"area,omitempty"`
+	Code                string `json:"code"`
+	Description         string `json:"description,omitempty"`
+	Global              bool   `json:"global"`
+	PrinterNotification bool   `json:"printerNotification"`
+	ScreenNotification  bool   `json:"screenNotification"`
+}
+
+type ResCommentInfo struct {
+	Comment ResComment `json:"comment"`
+}
+
+type ResComment struct {
+	CommentTitle         string      `json:"commentTitle,omitempty"`
+	CreateDateTime       string      `json:"createDateTime,omitempty"`
+	CreatorID            string      `json:"creatorId,omitempty"`
+	NotificationLocation string      `json:"notificationLocation,omitempty"`
+	Text                 CommentText `json:"text"`
+	Type                 string      `json:"type,omitempty"`
+}
+
+type CommentText struct {
+	Value string `json:"value"`
+}
+
+type ExternalReference struct {
+	ID          string `json:"id"`
+	IDContext   string `json:"idContext"`
+	IDExtension *int   `json:"idExtension,omitempty"`
+}
+
+type ResInventoryItems struct {
+	Item []ResInventoryItem `json:"item"`
+}
+
+type ResInventoryItem struct {
+	Item     InventoryItemCode `json:"item"`
+	Quantity int               `json:"quantity"`
+	TimeSpan *DateRange        `json:"timeSpan,omitempty"`
+}
+
+type InventoryItemCode struct {
+	Code string `json:"code"`
+}
+
+// DateRange is rsv.json dateRangeType.
+type DateRange struct {
+	End   string `json:"end,omitempty"`
+	Start string `json:"start,omitempty"`
+}
+
+type ResPreferenceGroup struct {
+	Preference     []ResPreference `json:"preference"`
+	PreferenceType string          `json:"preferenceType"`
+}
+
+type ResPreference struct {
+	Description     string `json:"description,omitempty"`
+	PreferenceValue string `json:"preferenceValue"`
+}
+
+type ResGuestInfo struct {
+	ProfileInfo ProfileInfo `json:"profileInfo"`
+}
+
+type ProfileInfo struct {
+	ProfileIDList []IDRef `json:"profileIdList"`
+}
+
+type IDRef struct {
+	ID   string `json:"id"`
+	Type string `json:"type"`
+}
+
+type ResPaymentMethod struct {
+	FolioView     int             `json:"folioView"`
+	PaymentCard   *ResPaymentCard `json:"paymentCard,omitempty"`
+	PaymentMethod string          `json:"paymentMethod"`
+}
+
+// ResPaymentCard carries the token placeholder only, never a card number or a token
+// (hard rule 2); phase 8 swaps the placeholder for the token in the HTTP request.
+type ResPaymentCard struct {
+	CardHolderName        string `json:"cardHolderName,omitempty"`
+	CardNumber            string `json:"cardNumber"`
+	CardNumberLast4Digits string `json:"cardNumberLast4Digits"`
+	CardOrToken           string `json:"cardOrToken"`
+	ExpirationDate        string `json:"expirationDate,omitempty"`
+}
+
+type ResRoomStay struct {
+	ArrivalDate   string            `json:"arrivalDate"`
+	BookingMedium string            `json:"bookingMedium,omitempty"`
+	DepartureDate string            `json:"departureDate"`
+	ExpectedTimes *ResExpectedTimes `json:"expectedTimes,omitempty"`
+	Guarantee     *ResGuarantee     `json:"guarantee,omitempty"`
+	RoomRates     []ResRoomRate     `json:"roomRates"`
+}
+
+type ResExpectedTimes struct {
+	ArrivalTime   string `json:"reservationExpectedArrivalTime,omitempty"`
+	DepartureTime string `json:"reservationExpectedDepartureTime,omitempty"`
+}
+
+type ResGuarantee struct {
+	GuaranteeCode string `json:"guaranteeCode"`
+}
+
+type ResRoomRate struct {
+	Commissionable  bool           `json:"commissionable"`
+	End             string         `json:"end"`
+	FixedRate       bool           `json:"fixedRate"`
+	GuestCounts     ResGuestCounts `json:"guestCounts"`
+	MarketCode      string         `json:"marketCode,omitempty"`
+	NumberOfUnits   int            `json:"numberOfUnits"`
+	PseudoRoom      bool           `json:"pseudoRoom"`
+	RatePlanCode    string         `json:"ratePlanCode,omitempty"`
+	Rates           ResRates       `json:"rates"`
+	RoomID          string         `json:"roomId,omitempty"`
+	RoomType        string         `json:"roomType,omitempty"`
+	RoomTypeCharged string         `json:"roomTypeCharged,omitempty"`
+	SourceCode      string         `json:"sourceCode,omitempty"`
+	Start           string         `json:"start"`
+	StayProfiles    []StayProfile  `json:"stayProfiles,omitempty"`
+	SuppressRate    bool           `json:"suppressRate"`
+}
+
+type ResGuestCounts struct {
+	Adults    int        `json:"adults"`
+	ChildAges []ChildAge `json:"childAges,omitempty"`
+	Children  int        `json:"children"`
+}
+
+type ChildAge struct {
+	Age int `json:"age"`
+}
+
+type ResRates struct {
+	Rate []ResRate `json:"rate"`
+}
+
+type ResRate struct {
+	Base     RateBase     `json:"base"`
+	Discount RateDiscount `json:"discount"`
+	End      string       `json:"end"`
+	Start    string       `json:"start"`
+}
+
+type RateBase struct {
+	AmountBeforeTax Money  `json:"amountBeforeTax"`
+	CurrencyCode    string `json:"currencyCode,omitempty"`
+}
+
+type RateDiscount struct {
+	Amount Money `json:"amount"`
+}
+
+type StayProfile struct {
+	ProfileIDList          []IDRef `json:"profileIdList"`
+	ReservationProfileType string  `json:"reservationProfileType"`
+}
+
+type SourceOfSale struct {
+	SourceCode string `json:"sourceCode"`
+	SourceType string `json:"sourceType"`
+}
+
+type ResTrace struct {
+	DepartmentID string        `json:"departmentId"`
+	TimeInfo     TraceTimeInfo `json:"timeInfo"`
+	TraceText    string        `json:"traceText,omitempty"`
+}
+
+type TraceTimeInfo struct {
+	TraceOn string `json:"traceOn"`
+}
+
+// Money is an amount from the V5 export. It always prints with a decimal point (0 as 0.0,
+// 474.3 as 474.3), as Python's json module prints floats; the golden files were written that
+// way, and the golden test compares bytes. OHIP reads both forms as the same number.
+type Money float64
+
+func (m Money) MarshalJSON() ([]byte, error) {
+	s := strconv.FormatFloat(float64(m), 'f', -1, 64)
+	if !strings.Contains(s, ".") {
+		s += ".0"
+	}
+	return []byte(s), nil
+}

@@ -341,7 +341,7 @@ func TestCreateDateTime(t *testing.T) {
 // The spec walker must catch a key the schema does not declare, or TestProfileKeysInSpec
 // proves nothing.
 func TestSpecWalkerCatchesUnknownKey(t *testing.T) {
-	spec := loadCRMSpec(t)
+	spec := loadSpec(t, "crm")
 	v := map[string]any{"customer": map[string]any{"personName": []any{map[string]any{"surName": "x"}}}}
 	bad := spec.unknownKeys("profileType", v, &schema{Ref: "#/definitions/profileType"})
 	if len(bad) != 1 || bad[0] != "profileType.customer.personName[0].surName" {

@@ -6,7 +6,7 @@
           {
             "area": "Reservation",
             "code": "OTH",
-            "description": "Comm - RM211.46\n",
+            "description": "Comm - RM211.46",
             "global": false,
             "printerNotification": false,
             "screenNotification": true

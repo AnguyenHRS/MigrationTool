@@ -4,6 +4,7 @@ Record each decision once: date, decision, reason. Newest first.
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-10-08 | Request bodies always carry the card placeholder `{{token:<resvId>:<last4>}}`. The token file is only checked for a match by `transform`/`validate`; the posting phase swaps in the token inside the HTTP request | Hard rule 2: transform output, dry-run request files and logs can never contain a token |
 | 2026-10-08 | Reservation comments: V5 `mfcommentType` `RESERVATION` maps to note type `GEN` (explicit entry in CommentTypesMapping); `notificationLocation` comes from CommentLocationTypesMapping. SYSTEM comments are dropped (`skipSystemComments`) | The OXI export has no note-type code, only the location; the original sent GEN through `defaultValue`. User decision before phase 5a |
 | 2026-10-08 | Child ages: each child counted in V5 `mfChildren<n>` is sent with the age of bucket n from setting `childBucketAges` (default: each bucket's max, so 9 / 12 / 15) | V5 exports counts per bucket, not ages. The original picked the bucket by the number of children (two children of bucket 1 became age 12). User asked for the age to be configurable |
 | 2026-10-08 | Reservation expected times: V5 arrival/departure times are hotel local time; `00:00` means no time and is left out; other times are sent unchanged with the hotel offset (`hotelTimeZone`) | The original shifted the times by +7 hours (00:00 became 07:00, 15:00 became 22:00) |

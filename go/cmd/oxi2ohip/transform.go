@@ -6,37 +6,73 @@ import (
 	"io"
 	"os"
 	"strings"
+	"time"
 
 	"oxi2ohip/internal/catalogue"
 	"oxi2ohip/internal/config"
 	"oxi2ohip/internal/mapping"
 	"oxi2ohip/internal/oxi"
+	"oxi2ohip/internal/tokens"
 	"oxi2ohip/internal/transform"
 )
 
-// runTransform handles `transform profile <file.xml>`: it prints the create body on stdout
-// and the problems on stderr. It never calls the cloud; codes resolve against --catalogue.
-// Exit 1 when a problem blocks posting.
+const transformUsage = "usage: oxi2ohip transform profile|reservation <file.xml>"
+
+// runTransform handles `transform profile|reservation <file.xml>`: it prints the create body
+// on stdout and the problems on stderr. It never calls the cloud; codes resolve against
+// --catalogue. Exit 1 when a problem blocks posting.
 func runTransform(args []string, g *globals, stdout, stderr io.Writer) int {
-	if len(args) == 0 || args[0] != "profile" {
-		fmt.Fprintln(stderr, "usage: oxi2ohip transform profile <file.xml>  (reservation comes in phase 5)")
+	if len(args) == 0 || (args[0] != "profile" && args[0] != "reservation") {
+		fmt.Fprintln(stderr, transformUsage)
 		return exitError
 	}
-	fs := newFlagSet("transform profile", g, stderr)
+	kind := args[0]
+	fs := newFlagSet("transform "+kind, g, stderr)
+	update := fs.Bool("update", false, "reservation: print the update body (phase 5b)")
 	if err := fs.Parse(args[1:]); err != nil {
 		return exitError
 	}
 	if fs.NArg() != 1 {
-		fmt.Fprintln(stderr, "usage: oxi2ohip transform profile <file.xml>")
+		fmt.Fprintln(stderr, transformUsage)
+		return exitError
+	}
+	if *update {
+		fmt.Fprintln(stderr, "transform: --update comes in phase 5b")
 		return exitError
 	}
 
-	opt, profile, err := loadProfileInput(fs.Arg(0), g, stderr)
+	f, in, err := loadTransformInput(fs.Arg(0), g, stderr)
 	if err != nil {
 		fmt.Fprintln(stderr, "transform:", err)
 		return exitError
 	}
-	body, problems := transform.Profile(profile, opt)
+	var body any
+	var problems []transform.Problem
+	switch {
+	case kind == "profile" && f.Kind == oxi.KindProfile:
+		var b *transform.ProfileBody
+		b, problems = transform.Profile(f.Profile, transform.ProfileOptions{
+			Resolver: in.resolver, HotelID: in.hotel, Location: in.loc, LastNameAllCapitals: in.settings.LastNameAllCapitals,
+		})
+		if b != nil {
+			body = b
+		}
+	case kind == "reservation" && f.Kind == oxi.KindReservation:
+		opt, err := reservationOptions(in, g, stderr)
+		if err != nil {
+			fmt.Fprintln(stderr, "transform:", err)
+			return exitError
+		}
+		var b *transform.ReservationBody
+		b, problems = transform.Reservation(f.Reservation, opt)
+		if b != nil {
+			body = b
+		}
+	default:
+		fmt.Fprintf(stderr, "transform: %s is a %s file, not a %s\n", fs.Arg(0), f.Kind, kind)
+		return exitError
+	}
+
 	for _, p := range problems {
 		code := ""
 		if p.Code != "" {
@@ -57,24 +93,26 @@ func runTransform(args []string, g *globals, stdout, stderr io.Writer) int {
 	return exitOK
 }
 
-// loadProfileInput gathers what the pure transformer needs: the parsed XML, mapping files,
-// catalogue snapshot (optional), settings, hotel ID and time zone.
-func loadProfileInput(path string, g *globals, stderr io.Writer) (transform.ProfileOptions, *oxi.Profile, error) {
-	var opt transform.ProfileOptions
+// transformInput is what both transformers need besides the XML.
+type transformInput struct {
+	settings config.Settings
+	resolver transform.Resolver
+	hotel    string
+	loc      *time.Location
+}
+
+func loadTransformInput(path string, g *globals, stderr io.Writer) (*oxi.File, transformInput, error) {
+	var in transformInput
 	f, err := oxi.ParseFile(path)
 	if err != nil {
-		return opt, nil, err
+		return nil, in, err
 	}
-	if f.Kind != oxi.KindProfile {
-		return opt, nil, fmt.Errorf("%s is a %s file, not a profile", path, f.Kind)
-	}
-	settings, err := config.LoadSettings(g.settings)
-	if err != nil {
-		return opt, nil, err
+	if in.settings, err = config.LoadSettings(g.settings); err != nil {
+		return nil, in, err
 	}
 	set, err := mapping.Load(g.mapping)
 	if err != nil {
-		return opt, nil, err
+		return nil, in, err
 	}
 	for _, p := range set.Problems {
 		fmt.Fprintf(stderr, "warning: mapping %s not loaded: %s\n", p.File, p.Problem)
@@ -82,31 +120,72 @@ func loadProfileInput(path string, g *globals, stderr io.Writer) (transform.Prof
 	var cat *catalogue.Catalogue
 	if g.catalogue != "" {
 		if cat, err = catalogue.Read(g.catalogue); err != nil {
-			return opt, nil, err
+			return nil, in, err
 		}
 	} else {
 		fmt.Fprintln(stderr, "warning: no --catalogue: codes resolve through explicit mappings only")
 	}
-	loc, err := settings.Location()
+	in.resolver = transform.Resolver{Mapping: set, Catalogue: cat, UseDefault: in.settings.UseDefaultMappingValue}
+	if in.loc, err = in.settings.Location(); err != nil {
+		return nil, in, err
+	}
+	resort := ""
+	if f.Profile != nil {
+		resort = f.Profile.Resort
+	} else if f.Reservation != nil {
+		resort = f.Reservation.HotelCode
+	}
+	if in.hotel, err = hotelID(g.env, resort, stderr); err != nil {
+		return nil, in, err
+	}
+	return f, in, nil
+}
+
+func reservationOptions(in transformInput, g *globals, stderr io.Writer) (transform.ReservationOptions, error) {
+	s := in.settings
+	opt := transform.ReservationOptions{
+		Resolver:           in.resolver,
+		HotelID:            in.hotel,
+		Location:           in.loc,
+		BucketAges:         s.BucketAges(),
+		PseudoRoomTypes:    s.PseudoRoomTypes,
+		SkipSystemComments: s.SkipSystemComments,
+	}
+	if s.UDFStampPrefix != nil {
+		opt.UDFStampPrefix = *s.UDFStampPrefix
+	}
+	if s.DefaultRatePlanCode != nil {
+		opt.DefaultRatePlanCode = *s.DefaultRatePlanCode
+	}
+	tf, err := loadTokens(g.tokens, stderr)
 	if err != nil {
-		return opt, nil, err
+		return opt, err
 	}
-	hotel, err := hotelID(g.env, f.Profile, stderr)
-	if err != nil {
-		return opt, nil, err
+	if tf != nil {
+		// Only the presence of a token is checked here; the body keeps the placeholder, and
+		// the token itself is inserted into the HTTP request in phase 8 (hard rule 2).
+		opt.HasToken = func(rid, last4 string) bool { _, ok := tf.Lookup(rid, last4); return ok }
 	}
-	opt = transform.ProfileOptions{
-		Resolver:            transform.Resolver{Mapping: set, Catalogue: cat, UseDefault: settings.UseDefaultMappingValue},
-		HotelID:             hotel,
-		Location:            loc,
-		LastNameAllCapitals: settings.LastNameAllCapitals,
+	return opt, nil
+}
+
+// loadTokens reads the token file. The default file may be absent (cards then keep their
+// placeholder); a file named explicitly with --tokens must exist.
+func loadTokens(path string, stderr io.Writer) (*tokens.File, error) {
+	tf, err := tokens.Load(path)
+	if err == nil {
+		return tf, nil
 	}
-	return opt, f.Profile, nil
+	if errors.Is(err, os.ErrNotExist) && path == defaultTokens {
+		fmt.Fprintf(stderr, "warning: no %s: cards keep the {{token:...}} placeholder\n", path)
+		return nil, nil
+	}
+	return nil, err
 }
 
 // hotelID is the target hotel from .env. Without a .env file (transform is an offline
-// command) it falls back to the V5 resort code of the profile and says so.
-func hotelID(envPath string, p *oxi.Profile, stderr io.Writer) (string, error) {
+// command) it falls back to the V5 resort code of the file and says so.
+func hotelID(envPath, resort string, stderr io.Writer) (string, error) {
 	cfg, _, err := config.Load(envPath)
 	if err == nil {
 		return cfg.HotelID, nil
@@ -114,9 +193,9 @@ func hotelID(envPath string, p *oxi.Profile, stderr io.Writer) (string, error) {
 	if !errors.Is(err, os.ErrNotExist) {
 		return "", err
 	}
-	resort := strings.TrimSpace(p.Resort)
+	resort = strings.TrimSpace(resort)
 	if resort == "" {
-		return "", fmt.Errorf("no %s file and no mfResort in the profile: hotel ID unknown", envPath)
+		return "", fmt.Errorf("no %s file and no V5 resort code in the file: hotel ID unknown", envPath)
 	}
 	fmt.Fprintf(stderr, "warning: no %s file: using the V5 resort %s as hotel ID\n", envPath, resort)
 	return resort, nil

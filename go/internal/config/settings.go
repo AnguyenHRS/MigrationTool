@@ -19,6 +19,7 @@ type Settings struct {
 	CancellationSync            bool     `json:"cancellationSync"`
 	UseDefaultMappingValue      bool     `json:"useDefaultMappingValue"`
 	ChildBuckets                [][]int  `json:"childBuckets"`
+	ChildBucketAges             []int    `json:"childBucketAges"` // nil = each bucket's max
 	PseudoRoomTypes             []string `json:"pseudoRoomTypes"`
 	DefaultRatePlanCode         *string  `json:"defaultRatePlanCode"`
 	UDFStampPrefix              *string  `json:"udfStampPrefix"` // nil = hotel ID
@@ -79,6 +80,17 @@ func (s Settings) Validate() error {
 		}
 		prevMax = b[1]
 	}
+	if s.ChildBucketAges != nil {
+		if len(s.ChildBucketAges) != len(s.ChildBuckets) {
+			errs = append(errs, fmt.Errorf("childBucketAges needs one age per child bucket (%d), got %d", len(s.ChildBuckets), len(s.ChildBucketAges)))
+		} else {
+			for i, age := range s.ChildBucketAges {
+				if b := s.ChildBuckets[i]; len(b) == 2 && (age < b[0] || age > b[1]) {
+					errs = append(errs, fmt.Errorf("childBucketAges[%d] = %d is outside bucket [%d,%d]", i, age, b[0], b[1]))
+				}
+			}
+		}
+	}
 	for i, rt := range s.PseudoRoomTypes {
 		if rt == "" {
 			errs = append(errs, fmt.Errorf("pseudoRoomTypes[%d] is empty", i))
@@ -97,6 +109,21 @@ func (s Settings) Validate() error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// BucketAges returns the age sent for a child of each bucket: childBucketAges, or each
+// bucket's max when it is not set (docs/cli-contract.md).
+func (s Settings) BucketAges() []int {
+	if s.ChildBucketAges != nil {
+		return s.ChildBucketAges
+	}
+	ages := make([]int, len(s.ChildBuckets))
+	for i, b := range s.ChildBuckets {
+		if len(b) == 2 {
+			ages[i] = b[1]
+		}
+	}
+	return ages
 }
 
 // Location is the hotel time zone that V5 timestamps (which carry no offset) are read in:

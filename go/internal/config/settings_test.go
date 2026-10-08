@@ -55,6 +55,8 @@ func TestLoadSettingsErrors(t *testing.T) {
 		{"bucket overlap", `{"childBuckets": [[0,9],[9,12]]}`, "overlaps"},
 		{"empty rate code", `{"defaultRatePlanCode": ""}`, "must not be empty"},
 		{"empty pseudo room", `{"pseudoRoomTypes": ["PF",""]}`, "pseudoRoomTypes[1] is empty"},
+		{"ages count", `{"childBucketAges": [9]}`, "one age per child bucket"},
+		{"age outside bucket", `{"childBucketAges": [9, 13, 15]}`, "childBucketAges[1] = 13 is outside bucket [10,12]"},
 		{"empty time zone", `{"hotelTimeZone": ""}`, "hotelTimeZone must not be empty"},
 		{"bad time zone", `{"hotelTimeZone": "Mars/Base"}`, "not a time zone name"},
 	}
@@ -79,5 +81,18 @@ func TestHotelTimeZone(t *testing.T) {
 	}
 	if loc, _ := DefaultSettings().Location(); loc != time.Local {
 		t.Errorf("default location = %v, want the machine's zone", loc)
+	}
+}
+
+func TestBucketAges(t *testing.T) {
+	if got := DefaultSettings().BucketAges(); !reflect.DeepEqual(got, []int{9, 12, 15}) {
+		t.Errorf("default ages = %v, want each bucket's max", got)
+	}
+	s, err := LoadSettings(writeSettings(t, `{"childBucketAges": [5, 11, 14]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := s.BucketAges(); !reflect.DeepEqual(got, []int{5, 11, 14}) {
+		t.Errorf("ages = %v", got)
 	}
 }
