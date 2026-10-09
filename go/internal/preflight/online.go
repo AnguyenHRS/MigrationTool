@@ -1,0 +1,215 @@
+package preflight
+
+import (
+	"context"
+	"fmt"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+
+	"oxi2ohip/internal/ohip"
+	"oxi2ohip/internal/oxi"
+	"oxi2ohip/internal/store"
+	"oxi2ohip/internal/transform"
+)
+
+// Cloud is the read-only part of OPERA Cloud the online checks need; *ohip.Client has it.
+type Cloud interface {
+	GetBusinessDate(ctx context.Context) (string, error)
+	BlockExists(ctx context.Context, code string) (bool, error)
+	GetAvailability(ctx context.Context, from, to time.Time) (ohip.Availability, error)
+}
+
+// Entity of the availability findings: they belong to a night, not to one file.
+const EntityAvailability = "availability"
+
+// maxListed caps the reservation IDs named in one availability finding.
+const maxListed = 10
+
+// demand is what the run would book on one night.
+type demand struct {
+	house     map[string]int                 // night -> rooms
+	roomTypes map[string]map[string]int      // room type -> night -> rooms
+	who       map[string]map[string][]string // "house" or room type -> night -> reservation IDs
+}
+
+// Online checks the cloud for what posting needs and the hotel must fix itself (decisions.md:
+// sell limits and block rooms are out of scope): every block code must exist, and every
+// night from the business date on must have enough rooms for the reservations of the run,
+// for the house and for each room type. Reservations already done in the job store, with a
+// block (the block holds their rooms), with pseudo room types, or with errors (reported
+// offline) are not counted. Only GETs are made.
+func Online(ctx context.Context, files []string, opt Options, st *store.Store, cloud Cloud) ([]Issue, error) {
+	bd, err := cloud.GetBusinessDate(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ropt := opt.Reservation
+	ropt.ProfileID = func(v5 string) string { return "{{profile:" + v5 + "}}" }
+
+	blocks := map[string][]Issue{} // block code -> one finding per reservation using it
+	d := demand{house: map[string]int{}, roomTypes: map[string]map[string]int{}, who: map[string]map[string][]string{}}
+	for _, f := range files {
+		f = filepath.ToSlash(f)
+		parsed, err := oxi.ParseFile(f)
+		if err != nil || parsed.Kind != oxi.KindReservation {
+			continue // parse errors are reported offline
+		}
+		r := parsed.Reservation
+		rid := strings.TrimSpace(r.ReservationID)
+		if st != nil && rid != "" {
+			if _, done, err := st.DstID(ctx, store.EntityReservation, rid); err != nil {
+				return nil, err
+			} else if done {
+				continue // already in the cloud: its rooms are already counted there
+			}
+		}
+		hasBlock := false
+		for _, rs := range r.RoomStays {
+			if code := strings.TrimSpace(rs.InventoryBlockCode); code != "" {
+				hasBlock = true
+				blocks[code] = append(blocks[code], Issue{
+					Code: code, Entity: store.EntityReservation, Field: "RoomStay/inventoryBlockCode", File: f, SrcID: rid,
+					Severity: transform.SeverityError,
+					Problem:  "block not found in the cloud: create it (block migration) before posting this reservation",
+				})
+			}
+		}
+		if hasBlock {
+			continue
+		}
+		body, ps := transform.Reservation(r, ropt)
+		if body == nil || transform.HasErrors(ps) {
+			continue
+		}
+		for _, item := range body.Reservations.Reservation {
+			for _, rr := range item.RoomStay.RoomRates {
+				d.add(rid, rr, bd)
+			}
+		}
+	}
+
+	var out []Issue
+	codes := make([]string, 0, len(blocks))
+	for c := range blocks {
+		codes = append(codes, c)
+	}
+	sort.Strings(codes)
+	for _, c := range codes {
+		ok, err := cloud.BlockExists(ctx, c)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			out = append(out, blocks[c]...)
+		}
+	}
+
+	if len(d.house) > 0 {
+		short, err := d.shortfalls(ctx, cloud, bd)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, short...)
+	}
+	Sort(out)
+	return out, nil
+}
+
+// add counts one room rate's rooms on each of its nights (start..end, end = last night)
+// from the business date on.
+func (d demand) add(rid string, rr transform.ResRoomRate, businessDate string) {
+	if rr.PseudoRoom || rr.RoomType == "" {
+		return // pseudo rooms hold no inventory
+	}
+	start, err1 := time.Parse(time.DateOnly, rr.Start)
+	end, err2 := time.Parse(time.DateOnly, rr.End)
+	if err1 != nil || err2 != nil {
+		return
+	}
+	units := max(rr.NumberOfUnits, 1)
+	for n := start; !n.After(end); n = n.AddDate(0, 0, 1) {
+		night := n.Format(time.DateOnly)
+		if night < businessDate {
+			continue // past nights are history, not inventory
+		}
+		d.house[night] += units
+		if d.roomTypes[rr.RoomType] == nil {
+			d.roomTypes[rr.RoomType] = map[string]int{}
+		}
+		d.roomTypes[rr.RoomType][night] += units
+		d.note("house", night, rid)
+		d.note(rr.RoomType, night, rid)
+	}
+}
+
+func (d demand) note(key, night, rid string) {
+	if d.who[key] == nil {
+		d.who[key] = map[string][]string{}
+	}
+	d.who[key][night] = append(d.who[key][night], rid)
+}
+
+// shortfalls reads the availability for the nights with demand and reports each night where
+// the run needs more rooms than the cloud can sell.
+func (d demand) shortfalls(ctx context.Context, cloud Cloud, businessDate string) ([]Issue, error) {
+	nights := make([]string, 0, len(d.house))
+	for n := range d.house {
+		nights = append(nights, n)
+	}
+	sort.Strings(nights)
+	from, _ := time.Parse(time.DateOnly, nights[0])
+	to, _ := time.Parse(time.DateOnly, nights[len(nights)-1])
+	avail, err := cloud.GetAvailability(ctx, from, to)
+	if err != nil {
+		return nil, err
+	}
+
+	var out []Issue
+	for _, n := range nights {
+		if is, ok := d.check("house", "", n, d.house[n], avail.House); ok {
+			out = append(out, is)
+		}
+	}
+	types := make([]string, 0, len(d.roomTypes))
+	for rt := range d.roomTypes {
+		types = append(types, rt)
+	}
+	sort.Strings(types)
+	for _, rt := range types {
+		for _, n := range nights {
+			if need := d.roomTypes[rt][n]; need > 0 {
+				if is, ok := d.check("roomType", rt, n, need, avail.RoomTypes[rt]); ok {
+					out = append(out, is)
+				}
+			}
+		}
+	}
+	return out, nil
+}
+
+// check returns a finding when need exceeds what is available on night. A night or room
+// type the cloud does not report counts as 0 available, with its own wording.
+func (d demand) check(field, roomType, night string, need int, avail map[string]int) (Issue, bool) {
+	have, known := avail[night]
+	if known && need <= have {
+		return Issue{}, false
+	}
+	key, what := "house", "the house"
+	if roomType != "" {
+		key, what = roomType, "room type "+roomType
+	}
+	ids := d.who[key][night]
+	sort.Strings(ids)
+	listed := strings.Join(ids[:min(len(ids), maxListed)], ", ")
+	if len(ids) > maxListed {
+		listed += fmt.Sprintf(" and %d more", len(ids)-maxListed)
+	}
+	msg := fmt.Sprintf("%s: the run needs %d room(s) of %s, the cloud has %d available (reservations %s); raise the sell limit or free rooms in OPERA Cloud",
+		night, need, what, have, listed)
+	if !known {
+		msg = fmt.Sprintf("%s: the run needs %d room(s) of %s, the cloud reports no availability for it (reservations %s)", night, need, what, listed)
+	}
+	return Issue{Code: roomType, Entity: EntityAvailability, Field: field, Problem: msg, Severity: transform.SeverityError}, true
+}

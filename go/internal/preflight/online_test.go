@@ -1,0 +1,181 @@
+package preflight
+
+import (
+	"context"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"oxi2ohip/internal/ohip"
+	"oxi2ohip/internal/store"
+	"oxi2ohip/internal/transform"
+)
+
+// fakeCloud answers the three read-only calls and records what was asked.
+type fakeCloud struct {
+	businessDate string
+	blocks       map[string]bool
+	avail        ohip.Availability
+	blockCalls   []string
+	availCalls   [][2]string
+}
+
+func (f *fakeCloud) GetBusinessDate(context.Context) (string, error) { return f.businessDate, nil }
+
+func (f *fakeCloud) BlockExists(_ context.Context, code string) (bool, error) {
+	f.blockCalls = append(f.blockCalls, code)
+	return f.blocks[code], nil
+}
+
+func (f *fakeCloud) GetAvailability(_ context.Context, from, to time.Time) (ohip.Availability, error) {
+	f.availCalls = append(f.availCalls, [2]string{from.Format(time.DateOnly), to.Format(time.DateOnly)})
+	return f.avail, nil
+}
+
+// booking writes reservation id (nights 2026-06-30 and 2026-07-01, room type SUAT) with an
+// optional block code, and returns its path.
+func booking(t *testing.T, dir, id, block string) string {
+	t.Helper()
+	x := strings.Replace(reservationXML("", "SUAT"), "<reservationID>100<", "<reservationID>"+id+"<", 1)
+	if block != "" {
+		x = strings.Replace(x, "</RoomStay>", "<inventoryBlockCode>"+block+"</inventoryBlockCode></RoomStay>", 1)
+	}
+	p := filepath.Join(dir, id+".xml")
+	writeFile(t, p, x)
+	return p
+}
+
+func TestOnlineBlocks(t *testing.T) {
+	dir := t.TempDir()
+	files := []string{booking(t, dir, "1", "MISSING"), booking(t, dir, "2", "THERE"), booking(t, dir, "3", "MISSING")}
+	cloud := &fakeCloud{businessDate: "2026-06-01", blocks: map[string]bool{"THERE": true}}
+	is, err := Online(context.Background(), files, testOptions(t), nil, cloud)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cloud.blockCalls) != 2 {
+		t.Errorf("each block code is looked up once: %v", cloud.blockCalls)
+	}
+	if len(is) != 2 || is[0].SrcID != "1" || is[1].SrcID != "3" || is[0].Code != "MISSING" || is[0].Severity != transform.SeverityError {
+		t.Errorf("want the two reservations of the missing block: %+v", is)
+	}
+	// Block reservations take their rooms from the block, so no availability is asked.
+	if len(cloud.availCalls) != 0 {
+		t.Errorf("availability asked for block reservations only: %v", cloud.availCalls)
+	}
+}
+
+func TestOnlineAvailability(t *testing.T) {
+	dir := t.TempDir()
+	files := []string{booking(t, dir, "1", ""), booking(t, dir, "2", ""), booking(t, dir, "3", "")}
+	cloud := &fakeCloud{
+		businessDate: "2026-06-01",
+		avail: ohip.Availability{
+			House:     map[string]int{"2026-06-30": 2, "2026-07-01": 50},
+			RoomTypes: map[string]map[string]int{"SUAT": {"2026-06-30": 10, "2026-07-01": 1}},
+		},
+	}
+	is, err := Online(context.Background(), files, testOptions(t), nil, cloud)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cloud.availCalls) != 1 || cloud.availCalls[0] != [2]string{"2026-06-30", "2026-07-01"} {
+		t.Errorf("availability asked for %v, want the nights with demand", cloud.availCalls)
+	}
+	if len(is) != 2 {
+		t.Fatalf("want a house and a room-type shortfall, got %+v", is)
+	}
+	house, room := is[0], is[1]
+	if house.Entity != EntityAvailability || house.Field != "house" || house.Code != "" ||
+		!strings.HasPrefix(house.Problem, "2026-06-30: the run needs 3 room(s) of the house, the cloud has 2 available (reservations 1, 2, 3)") {
+		t.Errorf("house: %+v", house)
+	}
+	if room.Field != "roomType" || room.Code != "SUAT" || !strings.HasPrefix(room.Problem, "2026-07-01: the run needs 3 room(s) of room type SUAT, the cloud has 1 available") {
+		t.Errorf("room type: %+v", room)
+	}
+}
+
+func TestOnlineSkipsPastNightsPseudoRoomsAndDoneReservations(t *testing.T) {
+	dir := t.TempDir()
+	files := []string{booking(t, dir, "1", ""), booking(t, dir, "2", "")}
+	zero := ohip.Availability{House: map[string]int{"2026-06-30": 0, "2026-07-01": 0},
+		RoomTypes: map[string]map[string]int{"SUAT": {"2026-06-30": 0, "2026-07-01": 0}}}
+
+	t.Run("past nights", func(t *testing.T) {
+		cloud := &fakeCloud{businessDate: "2026-07-01", avail: zero}
+		is, err := Online(context.Background(), files, testOptions(t), nil, cloud)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(cloud.availCalls) != 1 || cloud.availCalls[0][0] != "2026-07-01" {
+			t.Errorf("asked %v, want from the business date", cloud.availCalls)
+		}
+		for _, i := range is {
+			if strings.HasPrefix(i.Problem, "2026-06-30") {
+				t.Errorf("night before the business date reported: %+v", i)
+			}
+		}
+	})
+
+	t.Run("pseudo room types", func(t *testing.T) {
+		opt := testOptions(t)
+		opt.Reservation.PseudoRoomTypes = []string{"SUAT"}
+		cloud := &fakeCloud{businessDate: "2026-06-01", avail: zero}
+		is, err := Online(context.Background(), files, opt, nil, cloud)
+		if err != nil || len(is) != 0 || len(cloud.availCalls) != 0 {
+			t.Errorf("pseudo rooms hold no inventory: %v %+v %v", err, is, cloud.availCalls)
+		}
+	})
+
+	t.Run("done in the job store", func(t *testing.T) {
+		ctx := context.Background()
+		s, err := store.Open(filepath.Join(t.TempDir(), "store.db"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer s.Close()
+		for _, id := range []string{"1", "2"} {
+			j, _ := s.Enqueue(ctx, store.EntityReservation, id, store.StepCreate, id+".xml", "h")
+			j, _ = s.Begin(ctx, j)
+			if _, err := s.Done(ctx, j, "CLOUD-"+id); err != nil {
+				t.Fatal(err)
+			}
+		}
+		cloud := &fakeCloud{businessDate: "2026-06-01", avail: zero}
+		is, err := Online(ctx, files, testOptions(t), s, cloud)
+		if err != nil || len(is) != 0 || len(cloud.availCalls) != 0 {
+			t.Errorf("posted reservations already hold their rooms: %v %+v %v", err, is, cloud.availCalls)
+		}
+	})
+}
+
+func TestOnlineRoomTypeMissingInCloud(t *testing.T) {
+	files := []string{booking(t, t.TempDir(), "1", "")}
+	cloud := &fakeCloud{businessDate: "2026-06-01", avail: ohip.Availability{
+		House: map[string]int{"2026-06-30": 9, "2026-07-01": 9}, RoomTypes: map[string]map[string]int{}}}
+	is, err := Online(context.Background(), files, testOptions(t), nil, cloud)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(is) != 2 || !strings.Contains(is[0].Problem, "reports no availability") {
+		t.Errorf("want one finding per night for a room type the cloud does not report: %+v", is)
+	}
+}
+
+func TestOnlineListsAtMostTenReservations(t *testing.T) {
+	dir := t.TempDir()
+	var files []string
+	for _, id := range []string{"10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21"} {
+		files = append(files, booking(t, dir, id, ""))
+	}
+	cloud := &fakeCloud{businessDate: "2026-06-01", avail: ohip.Availability{
+		House: map[string]int{"2026-06-30": 0, "2026-07-01": 99}, RoomTypes: map[string]map[string]int{"SUAT": {"2026-06-30": 99, "2026-07-01": 99}}}}
+	is, err := Online(context.Background(), files, testOptions(t), nil, cloud)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(is) != 1 || !strings.Contains(is[0].Problem, "(reservations 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 and 2 more)") {
+		t.Errorf("%+v", is)
+	}
+}

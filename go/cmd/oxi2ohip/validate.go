@@ -2,17 +2,25 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"os"
+	"time"
 
+	"oxi2ohip/internal/catalogue"
+	"oxi2ohip/internal/ohip"
 	"oxi2ohip/internal/preflight"
+	"oxi2ohip/internal/store"
 )
 
 const validateUsage = "usage: oxi2ohip validate <folder> [--offline]"
 
 // runValidate handles `validate <folder> [--offline]`: it prints every problem of the folder
-// as a JSON list and changes nothing. Exit 1 when a problem blocks posting; warnings alone
-// exit 0, as with `post --dry-run`.
+// as a JSON list and changes nothing. Online it also checks the blocks and the availability
+// in the cloud, read-only, with codes resolved against the live catalogue unless
+// --catalogue names a snapshot. Exit 1 when a problem blocks posting; warnings alone exit 0,
+// as with `post --dry-run`.
 func runValidate(ctx context.Context, args []string, g *globals, stdout, stderr io.Writer) int {
 	fset := newFlagSet("validate", g, stderr)
 	offline := fset.Bool("offline", false, "skip the cloud checks (blocks, availability)")
@@ -31,36 +39,11 @@ func runValidate(ctx context.Context, args []string, g *globals, stdout, stderr 
 		fmt.Fprintln(stderr, validateUsage)
 		return exitError
 	}
-	if !*offline {
-		fmt.Fprintln(stderr, "validate: the cloud checks come in phase 7b; use --offline")
-		return exitError
-	}
-
-	files, err := xmlFiles(folder)
+	issues, err := validate(ctx, folder, *offline, g, stderr)
 	if err != nil {
 		fmt.Fprintln(stderr, "validate:", err)
 		return exitError
 	}
-	if len(files) == 0 {
-		fmt.Fprintf(stderr, "validate: no .xml files in %s\n", folder)
-		return exitError
-	}
-	in, err := loadCommonInput(g, firstResort(files), stderr)
-	if err != nil {
-		fmt.Fprintln(stderr, "validate:", err)
-		return exitError
-	}
-	ropt, err := reservationOptions(in, g, stderr)
-	if err != nil {
-		fmt.Fprintln(stderr, "validate:", err)
-		return exitError
-	}
-	if ropt.HasToken == nil {
-		// No token file: no card can be posted, so each one is reported (cli-contract.md).
-		ropt.HasToken = func(string, string) bool { return false }
-	}
-
-	issues := preflight.Offline(files, preflight.Options{Profile: profileOptions(in), Reservation: ropt})
 	if issues == nil {
 		issues = []preflight.Issue{} // print [] rather than null
 	}
@@ -72,4 +55,77 @@ func runValidate(ctx context.Context, args []string, g *globals, stdout, stderr 
 		return exitProblems
 	}
 	return exitOK
+}
+
+func validate(ctx context.Context, folder string, offline bool, g *globals, stderr io.Writer) ([]preflight.Issue, error) {
+	files, err := xmlFiles(folder)
+	if err != nil {
+		return nil, err
+	}
+	if len(files) == 0 {
+		return nil, fmt.Errorf("no .xml files in %s", folder)
+	}
+
+	var client *ohip.Client
+	var in transformInput
+	if offline {
+		in, err = loadCommonInput(g, firstResort(files), stderr)
+	} else {
+		if client, err = connectReadOnly(g, stderr); err != nil {
+			return nil, err
+		}
+		in, err = onlineInput(ctx, client, g, files, stderr)
+	}
+	if err != nil {
+		return nil, err
+	}
+	ropt, err := reservationOptions(in, g, stderr)
+	if err != nil {
+		return nil, err
+	}
+	if ropt.HasToken == nil {
+		// No token file: no card can be posted, so each one is reported (cli-contract.md).
+		ropt.HasToken = func(string, string) bool { return false }
+	}
+	opt := preflight.Options{Profile: profileOptions(in), Reservation: ropt}
+	issues := preflight.Offline(files, opt)
+	if offline {
+		return issues, nil
+	}
+
+	// Reservations already posted hold their rooms in the cloud already. Read-only: validate
+	// never creates or changes the job store.
+	st, err := store.OpenReadOnly(g.store)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		st = nil
+	case err != nil:
+		return nil, err
+	default:
+		defer st.Close()
+	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
+	defer cancel()
+	online, err := preflight.Online(ctx, files, opt, st, client)
+	if err != nil {
+		return nil, err
+	}
+	issues = append(issues, online...)
+	preflight.Sort(issues)
+	return issues, nil
+}
+
+// onlineInput resolves codes against the live catalogue, as posting will, unless
+// --catalogue names a snapshot.
+func onlineInput(ctx context.Context, client *ohip.Client, g *globals, files []string, stderr io.Writer) (transformInput, error) {
+	if g.catalogue != "" {
+		return loadCommonInput(g, firstResort(files), stderr)
+	}
+	cctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
+	defer cancel()
+	cat, err := catalogue.Fetch(cctx, client)
+	if err != nil {
+		return transformInput{}, err
+	}
+	return loadCommonInputWith(g, firstResort(files), cat, stderr)
 }

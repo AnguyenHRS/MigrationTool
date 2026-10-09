@@ -128,6 +128,21 @@ func loadTransformInput(path string, g *globals, stderr io.Writer) (*oxi.File, t
 // loadCommonInput loads what every transform needs: settings, mapping files, the catalogue
 // snapshot, the hotel time zone and the hotel ID (resort is the fallback without .env).
 func loadCommonInput(g *globals, resort string, stderr io.Writer) (transformInput, error) {
+	var cat *catalogue.Catalogue
+	if g.catalogue != "" {
+		var err error
+		if cat, err = catalogue.Read(g.catalogue); err != nil {
+			return transformInput{}, err
+		}
+	} else {
+		fmt.Fprintln(stderr, "warning: no --catalogue: codes resolve through explicit mappings only")
+	}
+	return loadCommonInputWith(g, resort, cat, stderr)
+}
+
+// loadCommonInputWith is loadCommonInput with the catalogue already loaded (the live one,
+// for online commands).
+func loadCommonInputWith(g *globals, resort string, cat *catalogue.Catalogue, stderr io.Writer) (transformInput, error) {
 	var in transformInput
 	var err error
 	if in.settings, err = config.LoadSettings(g.settings); err != nil {
@@ -139,14 +154,6 @@ func loadCommonInput(g *globals, resort string, stderr io.Writer) (transformInpu
 	}
 	for _, p := range set.Problems {
 		fmt.Fprintf(stderr, "warning: mapping %s not loaded: %s\n", p.File, p.Problem)
-	}
-	var cat *catalogue.Catalogue
-	if g.catalogue != "" {
-		if cat, err = catalogue.Read(g.catalogue); err != nil {
-			return in, err
-		}
-	} else {
-		fmt.Fprintln(stderr, "warning: no --catalogue: codes resolve through explicit mappings only")
 	}
 	in.resolver = transform.Resolver{Mapping: set, Catalogue: cat, UseDefault: in.settings.UseDefaultMappingValue}
 	if in.loc, err = in.settings.Location(); err != nil {

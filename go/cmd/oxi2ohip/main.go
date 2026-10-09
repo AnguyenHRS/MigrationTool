@@ -105,6 +105,6 @@ func usage(w io.Writer) {
 	fmt.Fprintln(w, "  catalogue snapshot --out <dir>     save the cloud reference lists (read-only)")
 	fmt.Fprintln(w, "  transform profile <file.xml>       print the OHIP profile create body (offline)")
 	fmt.Fprintln(w, "  transform reservation <file.xml>   print the OHIP reservation create body (offline)")
-	fmt.Fprintln(w, "  validate <folder> --offline        list the problems of a folder (no cloud calls)")
+	fmt.Fprintln(w, "  validate <folder> [--offline]      list the problems of a folder; online also blocks and availability (read-only)")
 	fmt.Fprintln(w, "  post --dry-run <folder>            plan all requests into a run folder (no cloud calls)")
 }

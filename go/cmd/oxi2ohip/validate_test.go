@@ -4,10 +4,17 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
+	"time"
+
+	"oxi2ohip/internal/catalogue/catalogtest"
 )
 
 // TestValidateOffline: `validate <folder> --offline` on the samples prints a sorted JSON
@@ -61,11 +68,6 @@ func TestValidateOffline(t *testing.T) {
 		t.Errorf("want sorted keys and 2-space indent:\n%.80s", stdout.String())
 	}
 
-	// The cloud checks are phase 7b.
-	stderr.Reset()
-	if code := run(context.Background(), args[:len(args)-1], &stdout, &stderr); code != exitError || !strings.Contains(stderr.String(), "7b") {
-		t.Errorf("validate without --offline: exit %d, %s", code, stderr.String())
-	}
 }
 
 // An error-severity issue gives exit 1.
@@ -80,4 +82,144 @@ func TestValidateExitOnError(t *testing.T) {
 	if code := run(context.Background(), args, &stdout, &stderr); code != exitProblems || !strings.Contains(stdout.String(), `"entity": "file"`) {
 		t.Errorf("exit %d, out %s, err %s", code, stdout.String(), stderr.String())
 	}
+}
+
+// fakePreflightOHIP serves the token, the business date, getBlocks and inventoryStatistics
+// over TLS, with every other path going to the fake catalogue. Every room type has
+// availableRooms rooms on every night. It records the method and path of each call.
+func fakePreflightOHIP(t *testing.T, availableRooms int) (string, *[]string) {
+	t.Helper()
+	var calls []string
+	var mu sync.Mutex
+	record := func(r *http.Request) {
+		mu.Lock()
+		calls = append(calls, r.Method+" "+r.URL.Path)
+		mu.Unlock()
+	}
+	// Every cloud room type the samples map to.
+	var rtMap struct{ Collection map[string][]string }
+	if err := json.Unmarshal(mustReadFile(t, "../../../mapping/RoomTypesMapping.json"), &rtMap); err != nil {
+		t.Fatal(err)
+	}
+	var roomTypes []string
+	for rt := range rtMap.Collection {
+		roomTypes = append(roomTypes, rt)
+	}
+	fake := &catalogtest.Server{}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { record(r); fake.Handler().ServeHTTP(w, r) })
+	mux.HandleFunc("POST /oauth/v1/tokens", func(w http.ResponseWriter, r *http.Request) {
+		record(r)
+		fmt.Fprint(w, `{"access_token":"tok","expires_in":3600}`)
+	})
+	mux.HandleFunc("GET /bof/v1/hotels/AJM/businessDate", func(w http.ResponseWriter, r *http.Request) {
+		record(r)
+		fmt.Fprint(w, `{"hotels":[{"hotelId":"AJM","businessDate":"2026-01-01"}]}`)
+	})
+	mux.HandleFunc("GET /blk/v1/blocks", func(w http.ResponseWriter, r *http.Request) {
+		record(r)
+		fmt.Fprint(w, `{"blockSummaries":{"blockInfo":[]}}`)
+	})
+	mux.HandleFunc("GET /inv/v1/hotels/AJM/inventoryStatistics", func(w http.ResponseWriter, r *http.Request) {
+		record(r)
+		q := r.URL.Query()
+		start, _ := time.Parse(time.DateOnly, q.Get("dateRangeStart"))
+		end, _ := time.Parse(time.DateOnly, q.Get("dateRangeEnd"))
+		var days []string
+		for d := start; !d.After(end); d = d.AddDate(0, 0, 1) {
+			days = append(days, fmt.Sprintf(`{"statisticDate":%q,"inventory":[{"code":"AvailableRooms","value":%d}]}`, d.Format(time.DateOnly), availableRooms))
+		}
+		all := strings.Join(days, ",")
+		rows := []string{fmt.Sprintf(`{"statCategoryCode":"HotelCode","statCode":"AJM","statisticDate":[%s]}`, all)}
+		for _, rt := range roomTypes {
+			rows = append(rows, fmt.Sprintf(`{"statCategoryCode":"HotelRoomCode","statCode":%q,"statisticDate":[%s]}`, rt, all))
+		}
+		fmt.Fprintf(w, `[{"reportCode":"RoomsAvailabilitySummary","statistics":[%s]}]`, strings.Join(rows, ","))
+	})
+	srv := httptest.NewTLSServer(mux)
+	t.Cleanup(srv.Close)
+	old := newHTTPClient
+	newHTTPClient = srv.Client
+	t.Cleanup(func() { newHTTPClient = old })
+	// httptest listens on 127.0.0.1, which is not a UAT host.
+	return writeEnv(t, srv.URL, "ALLOW_PRODUCTION=true\n"), &calls
+}
+
+// TestValidateOnline: phase 7b acceptance. `validate <folder>` adds the availability
+// shortfalls of the run, per night, for the house and per room type, and only reads.
+func TestValidateOnline(t *testing.T) {
+	dir := t.TempDir()
+	settings := filepath.Join(dir, "settings.json")
+	os.WriteFile(settings, []byte(`{"hotelTimeZone": "Asia/Bangkok"}`), 0o644)
+	base := []string{"--settings", settings, "--store", filepath.Join(dir, "runs", "store.db"), "--mapping", "../../../mapping"}
+
+	t.Run("shortfalls with the snapshot catalogue", func(t *testing.T) {
+		env, calls := fakePreflightOHIP(t, 0)
+		args := append(append([]string{"--env", env}, base...), "--catalogue", "../../../testdata/catalogue", "validate", "../../../testdata/samples")
+		var stdout, stderr bytes.Buffer
+		if code := run(context.Background(), args, &stdout, &stderr); code != exitProblems {
+			t.Fatalf("exit %d; stderr %s", code, stderr.String())
+		}
+		var issues []map[string]any
+		if err := json.Unmarshal(stdout.Bytes(), &issues); err != nil {
+			t.Fatal(err)
+		}
+		fields := map[string]int{}
+		for _, i := range issues {
+			if i["entity"] == "availability" {
+				fields[i["field"].(string)]++
+				if i["severity"] != "error" || !strings.HasPrefix(i["problem"].(string), "2026-") {
+					t.Errorf("availability finding: %v", i)
+				}
+			}
+		}
+		if fields["house"] == 0 || fields["roomType"] == 0 {
+			t.Errorf("want house and room-type shortfalls, got %v", fields)
+		}
+		inv := 0
+		for _, c := range *calls {
+			if !strings.HasPrefix(c, "GET ") && c != "POST /oauth/v1/tokens" {
+				t.Errorf("validate changed the cloud: %s", c)
+			}
+			if strings.HasPrefix(c, "GET /blk/") {
+				t.Errorf("no sample has a block, yet %s", c)
+			}
+			if strings.Contains(c, "inventoryStatistics") {
+				inv++
+			}
+		}
+		if inv == 0 {
+			t.Error("availability not read")
+		}
+		if _, err := os.Stat(filepath.Join(dir, "runs", "store.db")); !os.IsNotExist(err) {
+			t.Error("validate created the job store")
+		}
+	})
+
+	t.Run("enough rooms", func(t *testing.T) {
+		env, _ := fakePreflightOHIP(t, 999)
+		args := append(append([]string{"--env", env}, base...), "--catalogue", "../../../testdata/catalogue", "validate", "../../../testdata/samples")
+		var stdout, stderr bytes.Buffer
+		if code := run(context.Background(), args, &stdout, &stderr); code != exitOK || strings.Contains(stdout.String(), `"availability"`) {
+			t.Errorf("exit %d; %s", code, stderr.String())
+		}
+	})
+
+	t.Run("live catalogue without --catalogue", func(t *testing.T) {
+		env, calls := fakePreflightOHIP(t, 999)
+		args := append(append([]string{"--env", env}, base...), "validate", "../../../testdata/samples")
+		var stdout, stderr bytes.Buffer
+		// The fake cloud's lists differ from the snapshot, so some sample codes fail to
+		// resolve (exit 1); the GETs on /lov/ show the live lists were used.
+		if code := run(context.Background(), args, &stdout, &stderr); code != exitProblems || strings.Contains(stderr.String(), "no --catalogue") {
+			t.Errorf("exit %d; %s", code, stderr.String())
+		}
+		lov := false
+		for _, c := range *calls {
+			lov = lov || strings.HasPrefix(c, "GET /lov/")
+		}
+		if !lov {
+			t.Error("live catalogue not fetched")
+		}
+	})
 }

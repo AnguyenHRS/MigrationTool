@@ -10,10 +10,12 @@ import (
 	"net/http"
 
 	"oxi2ohip/internal/config"
+	"oxi2ohip/internal/ohip/gen/blk"
 	"oxi2ohip/internal/ohip/gen/blkcfg"
 	"oxi2ohip/internal/ohip/gen/bof"
 	"oxi2ohip/internal/ohip/gen/crmcfg"
 	"oxi2ohip/internal/ohip/gen/fofcfg"
+	"oxi2ohip/internal/ohip/gen/inv"
 	"oxi2ohip/internal/ohip/gen/lov"
 	"oxi2ohip/internal/ohip/gen/rsvcfg"
 	"oxi2ohip/internal/ohip/gen/rtp"
@@ -35,6 +37,8 @@ type Client struct {
 	rtp    *rtp.Client
 	fofcfg *fofcfg.Client
 	blkcfg *blkcfg.Client
+	blk    *blk.Client
+	inv    *inv.Client
 }
 
 // New returns a Client. hc should be the run's shared http.Client.
@@ -64,6 +68,12 @@ func New(cfg config.Config, tokens TokenProvider, hc *http.Client) (*Client, err
 	}
 	if c.blkcfg, err = blkcfg.NewClient(cfg.OHIPURL, blkcfg.WithHTTPClient(hc), blkcfg.WithRequestEditorFn(c.addHeaders)); err != nil {
 		return nil, fmt.Errorf("blkcfg client: %w", err)
+	}
+	if c.blk, err = blk.NewClient(cfg.OHIPURL, blk.WithHTTPClient(hc), blk.WithRequestEditorFn(c.addHeaders)); err != nil {
+		return nil, fmt.Errorf("blk client: %w", err)
+	}
+	if c.inv, err = inv.NewClient(cfg.OHIPURL, inv.WithHTTPClient(hc), inv.WithRequestEditorFn(c.addHeaders)); err != nil {
+		return nil, fmt.Errorf("inv client: %w", err)
 	}
 	return c, nil
 }
