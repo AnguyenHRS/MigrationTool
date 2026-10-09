@@ -68,9 +68,7 @@ func runTransform(args []string, g *globals, stdout, stderr io.Writer) int {
 	switch {
 	case kind == "profile" && f.Kind == oxi.KindProfile:
 		var b *transform.ProfileBody
-		b, problems = transform.Profile(f.Profile, transform.ProfileOptions{
-			Resolver: in.resolver, HotelID: in.hotel, Location: in.loc, LastNameAllCapitals: in.settings.LastNameAllCapitals,
-		})
+		b, problems = transform.Profile(f.Profile, profileOptions(in))
 		if b != nil {
 			body = b
 		}
@@ -119,17 +117,25 @@ type transformInput struct {
 }
 
 func loadTransformInput(path string, g *globals, stderr io.Writer) (*oxi.File, transformInput, error) {
-	var in transformInput
 	f, err := oxi.ParseFile(path)
 	if err != nil {
-		return nil, in, err
+		return nil, transformInput{}, err
 	}
+	in, err := loadCommonInput(g, fileResort(f), stderr)
+	return f, in, err
+}
+
+// loadCommonInput loads what every transform needs: settings, mapping files, the catalogue
+// snapshot, the hotel time zone and the hotel ID (resort is the fallback without .env).
+func loadCommonInput(g *globals, resort string, stderr io.Writer) (transformInput, error) {
+	var in transformInput
+	var err error
 	if in.settings, err = config.LoadSettings(g.settings); err != nil {
-		return nil, in, err
+		return in, err
 	}
 	set, err := mapping.Load(g.mapping)
 	if err != nil {
-		return nil, in, err
+		return in, err
 	}
 	for _, p := range set.Problems {
 		fmt.Fprintf(stderr, "warning: mapping %s not loaded: %s\n", p.File, p.Problem)
@@ -137,25 +143,36 @@ func loadTransformInput(path string, g *globals, stderr io.Writer) (*oxi.File, t
 	var cat *catalogue.Catalogue
 	if g.catalogue != "" {
 		if cat, err = catalogue.Read(g.catalogue); err != nil {
-			return nil, in, err
+			return in, err
 		}
 	} else {
 		fmt.Fprintln(stderr, "warning: no --catalogue: codes resolve through explicit mappings only")
 	}
 	in.resolver = transform.Resolver{Mapping: set, Catalogue: cat, UseDefault: in.settings.UseDefaultMappingValue}
 	if in.loc, err = in.settings.Location(); err != nil {
-		return nil, in, err
-	}
-	resort := ""
-	if f.Profile != nil {
-		resort = f.Profile.Resort
-	} else if f.Reservation != nil {
-		resort = f.Reservation.HotelCode
+		return in, err
 	}
 	if in.hotel, err = hotelID(g.env, resort, stderr); err != nil {
-		return nil, in, err
+		return in, err
 	}
-	return f, in, nil
+	return in, nil
+}
+
+func profileOptions(in transformInput) transform.ProfileOptions {
+	return transform.ProfileOptions{
+		Resolver: in.resolver, HotelID: in.hotel, Location: in.loc, LastNameAllCapitals: in.settings.LastNameAllCapitals,
+	}
+}
+
+// fileResort is the V5 resort code of a parsed file, the hotel ID fallback without .env.
+func fileResort(f *oxi.File) string {
+	switch {
+	case f.Profile != nil:
+		return f.Profile.Resort
+	case f.Reservation != nil:
+		return f.Reservation.HotelCode
+	}
+	return ""
 }
 
 func reservationOptions(in transformInput, g *globals, stderr io.Writer) (transform.ReservationOptions, error) {

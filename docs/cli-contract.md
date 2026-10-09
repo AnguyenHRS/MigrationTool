@@ -14,7 +14,7 @@ indent, trailing newline. Exit code 0 = success, 1 = validation problems found, 
 | `catalogue snapshot --out <dir>` | `.env` (read-only: GET and the token request only) | Writes one `<list>.json` per cloud list; prints `{ "coverage", "lists", "out" }` |
 | `catalogue from-mapping --base <dir> --out <dir>` | mapping/ + a snapshot | Reference catalogue built from the mapping files' cloud codes (lists marked `"source": "mapping"`), other lists copied from the base snapshot; same summary as `snapshot` |
 | `validate <folder> [--offline]` | OXI folder | JSON list: `{ "file", "entity", "field", "problem", "severity" }`. `--offline` skips the block and availability checks |
-| `post --dry-run <folder>` | OXI folder | Writes `runs/<timestamp>/requests/*.json`; prints a summary JSON |
+| `post --dry-run <folder>` | OXI folder (searched recursively for `*.xml`) | Writes `<runs>/<yyyyMMdd-HHmmss>/requests/<seq>-<entity>-<v5 id>.json` (`{operation, method, path, body}`), `problems.json` and `summary.json`, where `<runs>` is the folder of `--store` (default `runs`); prints the summary JSON. Profiles are numbered before reservations; reservations whose profiles have no cloud ID and are not in the run are listed as waiting. Reads the job store if it exists, never changes it. Exit 1 when problems or waiting reservations were found |
 | `post <folder>` | OXI folder | Posts in order (profiles, then reservations, then post-phases); prints a summary JSON |
 | `report [--run <id>]` | job store | JSON summary + `runs/<id>/report.csv` |
 
@@ -50,3 +50,4 @@ Non-secret JSON (secrets stay in `.env`). Unknown keys are an error.
 | `skipSystemComments` | bool | true | Drop SYSTEM comments |
 | `arrivalDepartureToLocalTime` | bool | false | Convert arrival/departure times to hotel local time |
 | `hotelTimeZone` | string | none (the machine's time zone) | Hotel time zone (IANA name, e.g. `Asia/Bangkok`) used to read V5 timestamps, which carry no offset (e.g. `createDateTime`) |
+| `workers` | int, 1–16 | 4 | Files processed at the same time in `post` (profiles, then reservations). Use 1 for careful first runs; the output does not depend on it |

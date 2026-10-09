@@ -27,7 +27,15 @@ type Settings struct {
 	SkipSystemComments          bool     `json:"skipSystemComments"`
 	ArrivalDepartureToLocalTime bool     `json:"arrivalDepartureToLocalTime"`
 	HotelTimeZone               *string  `json:"hotelTimeZone"` // IANA name; nil = this machine's zone
+	Workers                     int      `json:"workers"`       // files processed at once
 }
+
+// Worker limits: OHIP throttles busy clients (429) and the hotel's system is live during
+// cut-over, so the pool stays small (docs/decisions.md).
+const (
+	DefaultWorkers = 4
+	MaxWorkers     = 16
+)
 
 // DefaultSettings returns the defaults from docs/cli-contract.md.
 func DefaultSettings() Settings {
@@ -35,6 +43,7 @@ func DefaultSettings() Settings {
 		ChildBuckets:       [][]int{{0, 9}, {10, 12}, {13, 15}},
 		PseudoRoomTypes:    []string{},
 		SkipSystemComments: true,
+		Workers:            DefaultWorkers,
 	}
 }
 
@@ -79,6 +88,9 @@ func (s Settings) Validate() error {
 			errs = append(errs, fmt.Errorf("childBuckets[%d] overlaps or is out of order", i))
 		}
 		prevMax = b[1]
+	}
+	if s.Workers < 1 || s.Workers > MaxWorkers {
+		errs = append(errs, fmt.Errorf("workers must be between 1 and %d", MaxWorkers))
 	}
 	if s.ChildBucketAges != nil {
 		if len(s.ChildBucketAges) != len(s.ChildBuckets) {

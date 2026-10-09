@@ -55,6 +55,8 @@ func TestLoadSettingsErrors(t *testing.T) {
 		{"bucket overlap", `{"childBuckets": [[0,9],[9,12]]}`, "overlaps"},
 		{"empty rate code", `{"defaultRatePlanCode": ""}`, "must not be empty"},
 		{"empty pseudo room", `{"pseudoRoomTypes": ["PF",""]}`, "pseudoRoomTypes[1] is empty"},
+		{"no workers", `{"workers": 0}`, "workers must be between 1 and 16"},
+		{"too many workers", `{"workers": 17}`, "workers must be between 1 and 16"},
 		{"ages count", `{"childBucketAges": [9]}`, "one age per child bucket"},
 		{"age outside bucket", `{"childBucketAges": [9, 13, 15]}`, "childBucketAges[1] = 13 is outside bucket [10,12]"},
 		{"empty time zone", `{"hotelTimeZone": ""}`, "hotelTimeZone must not be empty"},
@@ -94,5 +96,15 @@ func TestBucketAges(t *testing.T) {
 	}
 	if got := s.BucketAges(); !reflect.DeepEqual(got, []int{5, 11, 14}) {
 		t.Errorf("ages = %v", got)
+	}
+}
+
+func TestWorkersDefault(t *testing.T) {
+	if DefaultSettings().Workers != 4 {
+		t.Errorf("default workers = %d", DefaultSettings().Workers)
+	}
+	s, err := LoadSettings(writeSettings(t, `{"workers": 1}`))
+	if err != nil || s.Workers != 1 {
+		t.Errorf("workers = %d, %v", s.Workers, err)
 	}
 }

@@ -173,14 +173,34 @@ func TestUnmappedCodesAreReported(t *testing.T) {
 	}
 
 	// The original posted commissionCode "" for V5 "18%" (ComissionCodesMapping is empty).
+	// Now it is left out with a warning, so the agent profile is still created.
 	ta := company("TRAVEL")
 	ta.CommissionPlanCode, ta.CommissionCurrencyCode = "18%", "THB"
 	b, ps = Profile(ta, opt)
 	if len(b.CompanyDetails.CommissionInfoList) != 0 {
 		t.Errorf("unmapped commission sent: %+v", b.CompanyDetails.CommissionInfoList)
 	}
-	if pr := findProblem(ps, "commissionPlanCode"); pr == nil || pr.Code != "18%" || !strings.Contains(pr.Problem, mapping.ErrUnmapped.Error()) {
+	pr := findProblem(ps, "commissionPlanCode")
+	if pr == nil || pr.Code != "18%" || pr.Severity != SeverityWarning || !strings.Contains(pr.Problem, mapping.ErrUnmapped.Error()) || HasErrors(ps) {
 		t.Errorf("commission problem: %+v", ps)
+	}
+}
+
+// A commission code that is mapped is still sent.
+func TestMappedCommissionIsSent(t *testing.T) {
+	opt := goldenOptions(t)
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "ComissionCodesMapping.json"), []byte(`{"defaultValue": "DEFAULT", "migrateAsIs": false, "collection": {"TA18": ["18%"]}}`), 0o644)
+	set, err := mapping.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opt.Resolver.Mapping = set
+	ta := company("TRAVEL")
+	ta.CommissionPlanCode, ta.CommissionCurrencyCode = "18%", "THB"
+	b, _ := Profile(ta, opt)
+	if c := b.CompanyDetails.CommissionInfoList; len(c) != 1 || c[0].CommissionCode != "TA18" || c[0].CurrencyCode != "THB" {
+		t.Errorf("commission = %+v", c)
 	}
 }
 

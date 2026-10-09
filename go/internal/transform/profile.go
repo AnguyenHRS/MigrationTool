@@ -398,8 +398,9 @@ func (b *builder) preferences(p *oxi.Profile) *PreferenceCollection {
 }
 
 // commissions reads ResortCommissions, or the top-level commission plan when there are none.
-// An unmapped code (V5 "18%" with the empty ComissionCodesMapping) is an error, never ""
-// (known bug 1).
+// An unmapped code (V5 "18%" with the empty ComissionCodesMapping) is left out with a
+// warning, never sent as "" (known bug 1): the user chose to migrate agent profiles without
+// commission until codes are mapped (decisions.md, 2026-10-09).
 func (b *builder) commissions(p *oxi.Profile) []CommissionInfo {
 	type comm struct{ field, plan, currency string }
 	var in []comm
@@ -411,7 +412,7 @@ func (b *builder) commissions(p *oxi.Profile) []CommissionInfo {
 	}
 	var out []CommissionInfo
 	for _, c := range in {
-		if code := b.code(mapCommission, c.field, c.plan, SeverityError); code != "" {
+		if code := b.code(mapCommission, c.field, c.plan, SeverityWarning); code != "" {
 			out = append(out, CommissionInfo{CommissionCode: code, CurrencyCode: trim(c.currency)})
 		}
 	}

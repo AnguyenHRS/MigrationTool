@@ -1,0 +1,325 @@
+package orchestrator
+
+import (
+	"context"
+	"sort"
+	"strings"
+
+	"oxi2ohip/internal/oxi"
+	"oxi2ohip/internal/store"
+	"oxi2ohip/internal/transform"
+)
+
+// Options configure a plan. Profile and Reservation hold the transformer options; the
+// orchestrator fills Reservation.ProfileID itself.
+type Options struct {
+	Profile     transform.ProfileOptions
+	Reservation transform.ReservationOptions
+	Workers     int
+	// Store gives cloud IDs and finished jobs. Nil: nothing migrated yet. A dry run passes
+	// a read-only store, so planning never changes it.
+	Store *store.Store
+}
+
+// Request is one planned OHIP call.
+type Request struct {
+	Seq       int
+	Entity    string
+	SrcID     string
+	File      string
+	Operation string
+	Method    string
+	Path      string
+	Body      any
+}
+
+// Issue is a problem of one file or record. Fields are in sorted key order (CLI output).
+type Issue struct {
+	Code     string `json:"code,omitempty"`
+	Entity   string `json:"entity"`
+	Field    string `json:"field,omitempty"`
+	File     string `json:"file"`
+	Problem  string `json:"problem"`
+	Severity string `json:"severity"`
+	SrcID    string `json:"srcId,omitempty"`
+}
+
+// WaitingItem is a reservation held back because profiles it needs have no cloud ID and are
+// not created in this run.
+type WaitingItem struct {
+	File    string   `json:"file"`
+	Missing []string `json:"missing"`
+	SrcID   string   `json:"srcId"`
+}
+
+// Counts per entity. Fields are in sorted key order.
+type Counts struct {
+	FromReservations int `json:"fromReservations,omitempty"` // profiles only: created from an embedded copy
+	Invalid          int `json:"invalid"`                    // not planned: error problems
+	Planned          int `json:"planned"`
+	Skipped          int `json:"skipped"` // already done in the job store
+	Waiting          int `json:"waiting"`
+}
+
+// Plan is the ordered list of calls of a run: every profile request comes before every
+// reservation request.
+type Plan struct {
+	Requests     []Request
+	Problems     []Issue
+	Waiting      []WaitingItem
+	Profiles     Counts
+	Reservations Counts
+}
+
+// profileSource is one profile to create: from the profile export, or the full copy
+// embedded in a reservation when the export lacks it (decisions.md, 2026-10-09).
+type profileSource struct {
+	v5       string
+	file     string
+	profile  *oxi.Profile
+	embedded bool
+}
+
+type reservationSource struct {
+	file string
+	res  *oxi.Reservation
+}
+
+// result of one transform, written by exactly one worker into its own slot.
+type result struct {
+	req      *Request
+	problems []transform.Problem
+	skipped  bool
+	err      error
+}
+
+// BuildPlan parses files (sorted), then transforms profiles and, once all of them are done,
+// reservations, each phase through a pool of opt.Workers. Request numbers are assigned after
+// both phases in file order, so the plan is the same for any worker count.
+func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) {
+	files = append([]string(nil), files...)
+	sort.Strings(files)
+	p := &Plan{}
+
+	var profiles []profileSource
+	var reservations []reservationSource
+	known := map[string]int{} // V5 profile ID -> index in profiles
+	for _, f := range files {
+		parsed, err := oxi.ParseFile(f)
+		if err != nil {
+			p.Problems = append(p.Problems, Issue{Entity: "file", File: f, Problem: err.Error(), Severity: transform.SeverityError})
+			continue
+		}
+		switch parsed.Kind {
+		case oxi.KindProfile:
+			v5 := strings.TrimSpace(parsed.Profile.ResortProfileID)
+			if v5 == "" {
+				p.Problems = append(p.Problems, Issue{Entity: store.EntityProfile, File: f, Field: "mfResortProfileID", Problem: "profile has no V5 ID", Severity: transform.SeverityError})
+				continue
+			}
+			if at, dup := known[v5]; dup {
+				p.Problems = append(p.Problems, Issue{Entity: store.EntityProfile, File: f, SrcID: v5, Problem: "same V5 profile ID as " + profiles[at].file + "; this file is ignored", Severity: transform.SeverityError})
+				continue
+			}
+			known[v5] = len(profiles)
+			profiles = append(profiles, profileSource{v5: v5, file: f, profile: parsed.Profile})
+		case oxi.KindReservation:
+			reservations = append(reservations, reservationSource{file: f, res: parsed.Reservation})
+		}
+	}
+	// Profiles a reservation carries but the export lacks; the export copy always wins.
+	for _, r := range reservations {
+		for _, rp := range r.res.ResProfiles {
+			if rp.Profile == nil {
+				continue
+			}
+			v5 := strings.TrimSpace(rp.Profile.ResortProfileID)
+			if _, ok := known[v5]; v5 == "" || ok {
+				continue
+			}
+			known[v5] = len(profiles)
+			profiles = append(profiles, profileSource{v5: v5, file: r.file, profile: rp.Profile, embedded: true})
+		}
+	}
+
+	// Phase 1: profiles. All of them finish before any reservation is looked at.
+	pres := make([]result, len(profiles))
+	runPool(ctx, opt.Workers, len(profiles), func(ctx context.Context, i int) {
+		pres[i] = planProfile(ctx, profiles[i], opt)
+	})
+	available := map[string]bool{} // created in this run or already done
+	for i, r := range pres {
+		src := profiles[i]
+		if r.err != nil {
+			return nil, r.err
+		}
+		p.addProblems(store.EntityProfile, src.v5, src.file, r.problems)
+		switch {
+		case r.skipped:
+			p.Profiles.Skipped++
+			available[src.v5] = true
+		case r.req == nil:
+			p.Profiles.Invalid++
+		default:
+			p.Profiles.Planned++
+			if src.embedded {
+				p.Profiles.FromReservations++
+			}
+			available[src.v5] = true
+			p.Requests = append(p.Requests, *r.req)
+		}
+	}
+
+	// Phase 2: reservations whose profiles all exist (in the cloud or in this run).
+	ropt := opt.Reservation
+	ropt.ProfileID = profileID(opt.Store)
+	type pending struct {
+		src  reservationSource
+		rid  string
+		wait []string
+	}
+	var todo []pending
+	for _, r := range reservations {
+		rid := strings.TrimSpace(r.res.ReservationID)
+		todo = append(todo, pending{src: r, rid: rid, wait: missingProfiles(ctx, r.res, available, opt.Store)})
+	}
+	rres := make([]result, len(todo))
+	runPool(ctx, opt.Workers, len(todo), func(ctx context.Context, i int) {
+		if len(todo[i].wait) > 0 {
+			return
+		}
+		rres[i] = planReservation(ctx, todo[i].src, todo[i].rid, ropt, opt.Store)
+	})
+	for i, t := range todo {
+		r := rres[i]
+		if r.err != nil {
+			return nil, r.err
+		}
+		if len(t.wait) > 0 {
+			p.Reservations.Waiting++
+			p.Waiting = append(p.Waiting, WaitingItem{File: t.src.file, Missing: t.wait, SrcID: t.rid})
+			continue
+		}
+		p.addProblems(store.EntityReservation, t.rid, t.src.file, r.problems)
+		switch {
+		case r.skipped:
+			p.Reservations.Skipped++
+		case r.req == nil:
+			p.Reservations.Invalid++
+		default:
+			p.Reservations.Planned++
+			p.Requests = append(p.Requests, *r.req)
+		}
+	}
+
+	for i := range p.Requests {
+		p.Requests[i].Seq = i + 1
+	}
+	return p, nil
+}
+
+func planProfile(ctx context.Context, src profileSource, opt Options) result {
+	if done, err := isDone(ctx, opt.Store, store.EntityProfile, src.v5); err != nil || done {
+		return result{skipped: done, err: err}
+	}
+	body, ps := transform.Profile(src.profile, opt.Profile)
+	if body == nil || transform.HasErrors(ps) {
+		return result{problems: ps}
+	}
+	path := "/crm/v1/profiles"
+	if body.Operation() == "postCompanyProfile" {
+		path = "/crm/v1/companies"
+	}
+	return result{problems: ps, req: &Request{
+		Entity: store.EntityProfile, SrcID: src.v5, File: src.file,
+		Operation: body.Operation(), Method: "POST", Path: path, Body: body,
+	}}
+}
+
+func planReservation(ctx context.Context, src reservationSource, rid string, opt transform.ReservationOptions, st *store.Store) result {
+	if done, err := isDone(ctx, st, store.EntityReservation, rid); err != nil || done {
+		return result{skipped: done, err: err}
+	}
+	body, ps := transform.Reservation(src.res, opt)
+	if body == nil || transform.HasErrors(ps) {
+		return result{problems: ps}
+	}
+	return result{problems: ps, req: &Request{
+		Entity: store.EntityReservation, SrcID: rid, File: src.file,
+		Operation: "postReservation", Method: "POST",
+		Path: "/rsv/v1/hotels/" + opt.HotelID + "/reservations", Body: body,
+	}}
+}
+
+// missingProfiles lists the V5 profiles a reservation needs (attached profiles and routing
+// payees) that neither exist in the cloud nor are created in this run.
+func missingProfiles(ctx context.Context, r *oxi.Reservation, available map[string]bool, st *store.Store) []string {
+	need := map[string]bool{}
+	for _, rp := range r.ResProfiles {
+		if rp.Profile != nil {
+			if v := strings.TrimSpace(rp.Profile.ResortProfileID); v != "" {
+				need[v] = true
+			}
+		}
+	}
+	for _, rs := range r.RoomStays {
+		for _, rt := range rs.RouteToProfiles {
+			if v := strings.TrimSpace(rt.ResortProfileID); v != "" {
+				need[v] = true
+			}
+		}
+	}
+	var missing []string
+	for v := range need {
+		if available[v] {
+			continue
+		}
+		if done, _ := isDone(ctx, st, store.EntityProfile, v); done {
+			continue
+		}
+		missing = append(missing, v)
+	}
+	sort.Strings(missing)
+	return missing
+}
+
+func isDone(ctx context.Context, st *store.Store, entity, v5 string) (bool, error) {
+	if st == nil || v5 == "" {
+		return false, nil
+	}
+	_, ok, err := st.DstID(ctx, entity, v5)
+	return ok, err
+}
+
+// profileID: the cloud ID when the profile is done, else the placeholder that the posting
+// phase resolves once the profile is created in this run.
+func profileID(st *store.Store) func(string) string {
+	return func(v5 string) string {
+		if st != nil {
+			if id, ok, err := st.DstID(context.Background(), store.EntityProfile, v5); err == nil && ok {
+				return id
+			}
+		}
+		return "{{profile:" + v5 + "}}"
+	}
+}
+
+func (p *Plan) addProblems(entity, srcID, file string, ps []transform.Problem) {
+	for _, pr := range ps {
+		p.Problems = append(p.Problems, Issue{
+			Code: pr.Code, Entity: entity, Field: pr.Field, File: file,
+			Problem: pr.Problem, Severity: pr.Severity, SrcID: srcID,
+		})
+	}
+}
+
+// ErrorCount counts the error problems of a plan.
+func (p *Plan) ErrorCount() int {
+	n := 0
+	for _, i := range p.Problems {
+		if i.Severity == transform.SeverityError {
+			n++
+		}
+	}
+	return n
+}

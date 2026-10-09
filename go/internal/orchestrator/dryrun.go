@@ -1,0 +1,130 @@
+package orchestrator
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"time"
+
+	"oxi2ohip/internal/jsonout"
+	"oxi2ohip/internal/transform"
+)
+
+// RunFolderLayout is the run folder name: local time, second precision.
+const RunFolderLayout = "20060102-150405"
+
+// Summary is what `post --dry-run` prints and saves. Fields are in sorted key order.
+type Summary struct {
+	Mode         string        `json:"mode"`
+	Out          string        `json:"out"`
+	Problems     ProblemCounts `json:"problems"`
+	Profiles     Counts        `json:"profiles"`
+	Requests     int           `json:"requests"`
+	Reservations Counts        `json:"reservations"`
+	Run          string        `json:"run"`
+	Waiting      []WaitingItem `json:"waiting"`
+}
+
+type ProblemCounts struct {
+	Errors   int `json:"errors"`
+	Warnings int `json:"warnings"`
+}
+
+// requestFile is the content of one requests/<seq>-<entity>-<id>.json. Bodies carry
+// placeholders only ({{profile:...}}, {{token:...}}), never a token or a card number.
+type requestFile struct {
+	Body      any    `json:"body"`
+	Method    string `json:"method"`
+	Operation string `json:"operation"`
+	Path      string `json:"path"`
+}
+
+// WriteDryRun writes the plan to a new folder <runsDir>/<yyyyMMdd-HHmmss> (with -2, -3, ...
+// when it exists): requests/, problems.json and summary.json.
+func WriteDryRun(p *Plan, runsDir string, now time.Time) (Summary, error) {
+	dir, run, err := newRunFolder(runsDir, now)
+	if err != nil {
+		return Summary{}, err
+	}
+	reqDir := filepath.Join(dir, "requests")
+	if err := os.MkdirAll(reqDir, 0o755); err != nil {
+		return Summary{}, err
+	}
+	width := max(4, len(strconv.Itoa(len(p.Requests))))
+	for _, r := range p.Requests {
+		name := fmt.Sprintf("%0*d-%s-%s.json", width, r.Seq, r.Entity, safeName(r.SrcID))
+		f := requestFile{Body: r.Body, Method: r.Method, Operation: r.Operation, Path: r.Path}
+		if err := writeJSONFile(filepath.Join(reqDir, name), f); err != nil {
+			return Summary{}, err
+		}
+	}
+	problems := p.Problems
+	if problems == nil {
+		problems = []Issue{}
+	}
+	if err := writeJSONFile(filepath.Join(dir, "problems.json"), problems); err != nil {
+		return Summary{}, err
+	}
+	s := Summary{
+		Mode: "dry-run", Out: dir, Run: run, Requests: len(p.Requests),
+		Profiles: p.Profiles, Reservations: p.Reservations, Waiting: p.Waiting,
+	}
+	if s.Waiting == nil {
+		s.Waiting = []WaitingItem{}
+	}
+	for _, i := range p.Problems {
+		if i.Severity == transform.SeverityError {
+			s.Problems.Errors++
+		} else {
+			s.Problems.Warnings++
+		}
+	}
+	if err := writeJSONFile(filepath.Join(dir, "summary.json"), s); err != nil {
+		return Summary{}, err
+	}
+	return s, nil
+}
+
+// newRunFolder creates the run folder; os.Mkdir fails on an existing one, so two runs in
+// the same second never share a folder.
+func newRunFolder(runsDir string, now time.Time) (dir, run string, err error) {
+	if err := os.MkdirAll(runsDir, 0o755); err != nil {
+		return "", "", err
+	}
+	base := now.Format(RunFolderLayout)
+	for n := 1; n < 1000; n++ {
+		run = base
+		if n > 1 {
+			run = fmt.Sprintf("%s-%d", base, n)
+		}
+		dir = filepath.Join(runsDir, run)
+		err = os.Mkdir(dir, 0o755)
+		if err == nil {
+			return dir, run, nil
+		}
+		if !errors.Is(err, os.ErrExist) {
+			return "", "", err
+		}
+	}
+	return "", "", fmt.Errorf("no free run folder for %s in %s", base, runsDir)
+}
+
+var unsafeChars = regexp.MustCompile(`[^A-Za-z0-9_-]`)
+
+func safeName(s string) string {
+	if s == "" {
+		return "noid"
+	}
+	return unsafeChars.ReplaceAllString(s, "_")
+}
+
+func writeJSONFile(path string, v any) error {
+	b, err := jsonout.Marshal(v)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(path, b, 0o644)
+}
