@@ -331,3 +331,25 @@ func TestBlockCodeBlocksPosting(t *testing.T) {
 		t.Errorf("problems: %+v", ps)
 	}
 }
+
+// Known bug 5 on reservations: same group check as on profiles.
+func TestReservationPreferenceGroups(t *testing.T) {
+	opt := goldenReservationOptions(t)
+	opt.Resolver = preferenceOptions(t).Resolver
+	r := minimalReservation()
+	r.SpecialRequests = []oxi.SpecialRequest{
+		{Type: "PRS", RequestCode: "NS"},  // one group: fine
+		{Type: "SPE", RequestCode: "EXB"}, // two groups, SPECIALS among them: warning
+		{Type: "SPE", RequestCode: "NS"},  // not in SPECIALS: error
+	}
+	_, ps := Reservation(r, opt)
+	if findProblem(ps, "SpecialRequests/SpecialRequest[1]/requestCode") != nil {
+		t.Errorf("NS in SMOKING is fine: %+v", ps)
+	}
+	if pr := findProblem(ps, "SpecialRequests/SpecialRequest[2]/requestCode"); pr == nil || pr.Severity != SeverityWarning {
+		t.Errorf("EXB in two groups: want a warning, got %+v", ps)
+	}
+	if pr := findProblem(ps, "SpecialRequests/SpecialRequest[3]/requestCode"); pr == nil || pr.Severity != SeverityError {
+		t.Errorf("NS in SPECIALS: want an error, got %+v", ps)
+	}
+}

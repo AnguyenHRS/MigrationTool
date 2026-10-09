@@ -116,6 +116,37 @@ func TestNames(t *testing.T) {
 }
 
 // V5 NAME2/NAME3 are the account name overflow lines: companyName2/3, not alternateName.
+func TestGuestNameLengths(t *testing.T) {
+	opt := goldenOptions(t)
+	long := strings.Repeat("ก", 41) // runes, not bytes, count
+	tests := []struct {
+		name     string
+		set      func(n *oxi.IndividualName)
+		field    string
+		severity string
+	}{
+		{"surname", func(n *oxi.IndividualName) { n.NameSur = long }, "IndividualName/nameSur", SeverityError},
+		{"given name", func(n *oxi.IndividualName) { n.NameFirst = long }, "IndividualName/nameFirst", SeverityError},
+		{"middle name", func(n *oxi.IndividualName) { n.NameMiddle = long }, "IndividualName/nameMiddle", SeverityError},
+		{"prefix", func(n *oxi.IndividualName) { n.NamePrefix = long }, "IndividualName/namePrefix", SeverityWarning},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p := guest()
+			tt.set(p.IndividualName)
+			_, ps := Profile(p, opt)
+			if pr := findProblem(ps, tt.field); pr == nil || pr.Severity != tt.severity || pr.Code != "" {
+				t.Errorf("want a %s on %s without the name: %+v", tt.severity, tt.field, ps)
+			}
+		})
+	}
+	p := guest()
+	p.IndividualName.NameFirst = strings.Repeat("a", 40)
+	if _, ps := Profile(p, opt); HasErrors(ps) {
+		t.Errorf("40 characters must pass: %+v", ps)
+	}
+}
+
 func TestCompanyNameLines(t *testing.T) {
 	opt := goldenOptions(t)
 	max := strings.Repeat("x", companyNameMax)
@@ -295,6 +326,12 @@ func TestPreferences(t *testing.T) {
 	if string(encode(t, got)) != string(encode(t, want)) {
 		t.Errorf("preferences: %s", encode(t, got))
 	}
+	if pr := findProblem(ps, "SpecialRequests/SpecialRequest[2]/requestCode"); pr == nil || pr.Severity != SeverityWarning || pr.Code != "EXB" {
+		t.Errorf("a code in several cloud groups must be a warning (phase 7a): %+v", ps)
+	}
+	if pr := findProblem(ps, "SpecialRequests/SpecialRequest[1]/requestCode"); pr != nil {
+		t.Errorf("a code in one group is fine: %+v", pr)
+	}
 	if findProblem(ps, "SpecialRequests/SpecialRequest[3]/requestCode") == nil || findProblem(ps, "SpecialRequests/SpecialRequest[4]/@mfSpecialRequestType") == nil {
 		t.Errorf("preference problems: %+v", ps)
 	}
@@ -316,6 +353,7 @@ func TestContactDetails(t *testing.T) {
 	c.ElectronicAddresses = []oxi.EAddress{
 		{ElectronicAddressType: "EMAIL", EAddress: "a@example.com", PrimaryYN: "Y"},
 		{ElectronicAddressType: "EMAIL", EAddress: "not an email"},
+		{ElectronicAddressType: "EMAIL", EAddress: "Ann <ann@example.com>"}, // display-name form
 	}
 	c.PostalAddresses = []oxi.PostalAddress{{AddressType: "BUSINESS", Address2: " line 2 ", CountryCode: "TH", AddressLanguage: "E"}}
 	b, ps := Profile(c, opt)
@@ -332,6 +370,9 @@ func TestContactDetails(t *testing.T) {
 	}
 	if pr := findProblem(ps, "ElectronicAddresses/ElectronicAddress[2]/eAddress"); pr == nil || pr.Code != "" {
 		t.Errorf("invalid email must be reported without the address: %+v", ps)
+	}
+	if findProblem(ps, "ElectronicAddresses/ElectronicAddress[3]/eAddress") == nil {
+		t.Errorf("an address with a display name must be reported: %+v", ps)
 	}
 	if a := d.Addresses.AddressInfo[0].Address; len(a.AddressLine) != 1 || a.AddressLine[0] != "line 2" || a.Country.Code != "TH" {
 		t.Errorf("address: %+v", a)

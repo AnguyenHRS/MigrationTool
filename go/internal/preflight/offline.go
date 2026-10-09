@@ -1,0 +1,166 @@
+// Package preflight holds the checks `validate` runs before anything is posted: offline
+// (the files, the mappings and the catalogue snapshot) and online (blocks and availability
+// in the cloud, read only). It only reports; it never changes the cloud or the job store.
+package preflight
+
+import (
+	"cmp"
+	"path/filepath"
+	"slices"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"oxi2ohip/internal/orchestrator"
+	"oxi2ohip/internal/oxi"
+	"oxi2ohip/internal/store"
+	"oxi2ohip/internal/transform"
+)
+
+// Issue is one finding, in the same shape as the problems of `post --dry-run`.
+type Issue = orchestrator.Issue
+
+// Options are the transformer options. Reservation.HasToken should always be set: validate
+// reports every card that has no token, also when there is no token file.
+type Options struct {
+	Profile     transform.ProfileOptions
+	Reservation transform.ReservationOptions
+}
+
+// exportCutLength: the OXI export seems to cut names at 30 characters (decisions.md,
+// 2026-10-08), so a name of exactly that length may be incomplete.
+const exportCutLength = 30
+
+// Offline validates every file: parse errors, elements the tool does not read, all transform
+// problems and the name checks. Unlike a dry run it transforms every reservation, also those
+// that would wait for a profile, so all their problems show up at once.
+func Offline(files []string, opt Options) []Issue {
+	var out []Issue
+	add := func(i Issue) { out = append(out, i) }
+
+	type profileSource struct {
+		v5, file string
+		p        *oxi.Profile
+	}
+	var profiles []profileSource
+	var reservations []struct {
+		file string
+		r    *oxi.Reservation
+	}
+	known := map[string]string{} // V5 profile ID -> file of the copy that is used
+
+	for _, f := range files {
+		f = filepath.ToSlash(f) // the same report on every OS (cross-implementation diffs)
+		parsed, err := oxi.ParseFile(f)
+		if err != nil {
+			add(Issue{Entity: "file", File: f, Problem: err.Error(), Severity: transform.SeverityError})
+			continue
+		}
+		entity, id := store.EntityProfile, ""
+		switch parsed.Kind {
+		case oxi.KindProfile:
+			id = strings.TrimSpace(parsed.Profile.ResortProfileID)
+			switch first, dup := known[id]; {
+			case id == "":
+				add(Issue{Entity: entity, File: f, Field: "mfResortProfileID", Problem: "profile has no V5 ID", Severity: transform.SeverityError})
+			case dup:
+				add(Issue{Entity: entity, File: f, SrcID: id, Problem: "same V5 profile ID as " + first + "; this file is ignored", Severity: transform.SeverityError})
+			default:
+				known[id] = f
+				profiles = append(profiles, profileSource{id, f, parsed.Profile})
+			}
+		case oxi.KindReservation:
+			entity, id = store.EntityReservation, strings.TrimSpace(parsed.Reservation.ReservationID)
+			reservations = append(reservations, struct {
+				file string
+				r    *oxi.Reservation
+			}{f, parsed.Reservation})
+		}
+		for _, path := range parsed.Unknown {
+			add(Issue{Entity: entity, File: f, SrcID: id, Field: path, Severity: transform.SeverityWarning,
+				Problem: "not read by the tool: this data is not migrated"})
+		}
+	}
+	// A profile only embedded in reservations is created from its first copy (decisions.md,
+	// 2026-10-09), so that copy is the one validated; the export copy always wins.
+	for _, r := range reservations {
+		for _, rp := range r.r.ResProfiles {
+			if rp.Profile == nil {
+				continue
+			}
+			v5 := strings.TrimSpace(rp.Profile.ResortProfileID)
+			if _, ok := known[v5]; v5 == "" || ok {
+				continue // no ID: the reservation transform reports it
+			}
+			known[v5] = r.file
+			profiles = append(profiles, profileSource{v5, r.file, rp.Profile})
+		}
+	}
+
+	for _, s := range profiles {
+		_, ps := transform.Profile(s.p, opt.Profile)
+		ps = append(ps, nameProblems(s.p)...)
+		out = appendProblems(out, store.EntityProfile, s.v5, s.file, ps)
+	}
+	ropt := opt.Reservation
+	ropt.ProfileID = func(v5 string) string { return "{{profile:" + v5 + "}}" }
+	for _, r := range reservations {
+		_, ps := transform.Reservation(r.r, ropt)
+		out = appendProblems(out, store.EntityReservation, strings.TrimSpace(r.r.ReservationID), r.file, ps)
+	}
+	Sort(out)
+	return out
+}
+
+// nameProblems are the name checks that do not block posting: a name of exactly the
+// export's cut length, and a name with no letter at all (OHIP rejected such given names,
+// report error 9). Names are personal data, so they never go into Code.
+func nameProblems(p *oxi.Profile) []transform.Problem {
+	n := p.IndividualName
+	if n == nil {
+		return nil
+	}
+	var out []transform.Problem
+	check := func(field, v string) {
+		v = strings.TrimSpace(v)
+		switch {
+		case v == "":
+		case !strings.ContainsFunc(v, unicode.IsLetter):
+			out = append(out, transform.Problem{Field: field, Severity: transform.SeverityWarning, Problem: "name has no letters"})
+		case utf8.RuneCountInString(v) == exportCutLength:
+			out = append(out, transform.Problem{Field: field, Severity: transform.SeverityWarning,
+				Problem: "name is exactly 30 characters: the V5 export may have cut it; check it in V5"})
+		}
+	}
+	check("IndividualName/nameSur", n.NameSur)
+	if strings.EqualFold(strings.TrimSpace(p.ProfileType), "GUEST") {
+		check("IndividualName/nameFirst", n.NameFirst)
+	} else {
+		// Account name lines 2 and 3 are migrated too (companyName2/3).
+		check("IndividualName/name2", n.Name2)
+		check("IndividualName/name3", n.Name3)
+	}
+	return out
+}
+
+func appendProblems(out []Issue, entity, srcID, file string, ps []transform.Problem) []Issue {
+	for _, p := range ps {
+		out = append(out, Issue{Code: p.Code, Entity: entity, Field: p.Field, File: file,
+			Problem: p.Problem, Severity: p.Severity, SrcID: srcID})
+	}
+	return out
+}
+
+// Sort orders issues by file, entity, record, field and text, so the report is stable.
+func Sort(is []Issue) {
+	slices.SortStableFunc(is, func(a, b Issue) int {
+		return cmp.Or(
+			cmp.Compare(a.File, b.File), cmp.Compare(a.Entity, b.Entity), cmp.Compare(a.SrcID, b.SrcID),
+			cmp.Compare(a.Field, b.Field), cmp.Compare(a.Problem, b.Problem), cmp.Compare(a.Code, b.Code))
+	})
+}
+
+// HasErrors reports whether any issue blocks posting.
+func HasErrors(is []Issue) bool {
+	return slices.ContainsFunc(is, func(i Issue) bool { return i.Severity == transform.SeverityError })
+}

@@ -499,9 +499,7 @@ func (b *builder) resPreferences(in []oxi.SpecialRequest) []ResPreferenceGroup {
 		if group == "" || code == "" {
 			continue
 		}
-		if known := b.res.PreferenceGroups(code); len(known) > 0 && !contains(known, group) {
-			b.ps.add(SeverityError, f+"/requestCode", trim(r.RequestCode),
-				fmt.Sprintf("preference %s is not in group %s (cloud groups: %s)", code, group, strings.Join(known, ", ")))
+		if !b.preferenceGroupOK(f+"/requestCode", r.RequestCode, code, group) {
 			continue
 		}
 		at, ok := index[group]

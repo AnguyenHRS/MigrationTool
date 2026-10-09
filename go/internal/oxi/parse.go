@@ -27,6 +27,9 @@ type File struct {
 	Kind        Kind
 	Profile     *Profile
 	Reservation *Reservation
+	// Unknown lists the element and attribute paths the structs do not read (values are
+	// dropped by the parser); validation reports them as warnings.
+	Unknown []string
 }
 
 // ParseFile reads one OXI file and detects its kind from the root element. Errors name the
@@ -103,6 +106,7 @@ func parseBytes(data []byte) (*File, error) {
 	if err != nil {
 		return nil, err
 	}
+	var out *File
 	switch {
 	case root.Local == "Profile" && root.Space == ProfileNS:
 		var p Profile
@@ -110,17 +114,21 @@ func parseBytes(data []byte) (*File, error) {
 			return nil, err
 		}
 		maskStruct(&p)
-		return &File{Kind: KindProfile, Profile: &p}, nil
+		out = &File{Kind: KindProfile, Profile: &p}
 	case root.Local == "Reservation" && root.Space == ReservationNS:
 		var r Reservation
 		if err := decode(data, &r); err != nil {
 			return nil, err
 		}
 		maskStruct(&r)
-		return &File{Kind: KindReservation, Reservation: &r}, nil
+		out = &File{Kind: KindReservation, Reservation: &r}
 	default:
 		return nil, fmt.Errorf("root element {%s}%s is not an OXI profile or reservation", root.Space, root.Local)
 	}
+	if out.Unknown, err = unknownElements(data, root.Local); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func newDecoder(data []byte) *xml.Decoder {

@@ -19,7 +19,7 @@ Status legend: [ ] not started, [~] in progress, [x] done. Update this file as y
 | 5b | Packages, block link, routing (on create or update, as verified in rsv.json) | Golden check of `expected/reservation/<id>.put.json` where present; routing = one instruction per payee + folio window, no empty transactionCode. Routing ships in the create body; no sample needs an update body (rate-plan packages come with the rate code). Standalone packages and the block link wait for an export that contains them | [x] |
 | 6a | Job store: schema, statuses incl. `inflight`, resume | Unit tests: state transitions, resume after kill, no blind create retry | [x] |
 | 6b | Orchestrator + dry run | `oxi2ohip post --dry-run <folder>` writes the planned requests to a run folder; profiles always before reservations; bounded worker pool | [x] |
-| 7a | Offline validation | `oxi2ohip validate <folder> --offline` reports unmapped codes, preference codes in several groups, child ages outside buckets, invalid names/emails/alternate names, cards without a token | [ ] |
+| 7a | Offline validation | `oxi2ohip validate <folder> --offline` reports unmapped codes, preference codes in several groups, child ages outside buckets, invalid names/emails/alternate names, cards without a token | [x] |
 | 7b | Online pre-flight (report only) | `validate <folder>` also reports missing blocks and availability shortfalls (house + room type, per night); nothing is changed in the cloud | [ ] |
 | 8a | Live profile posting to UAT (+ AR account, commission account, cashiering details) | 10 profiles posted; re-run creates no duplicates | [ ] |
 | 8b | Live reservation posting to UAT (incl. packages, block link, routing) | 10 reservations posted; re-run creates no duplicates; routing accepted | [ ] |

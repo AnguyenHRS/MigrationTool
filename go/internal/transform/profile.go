@@ -37,6 +37,10 @@ const (
 // companyNameMax is the maxLength of companyName, companyName2 and companyName3 in crm.json.
 const companyNameMax = 40
 
+// personNameMax is the maxLength of surname, givenName, middleName and namePrefix in
+// crm.json personNameType (nameTitle allows 80, so a prefix used as title always fits).
+const personNameMax = 40
+
 var profileTypes = map[string]string{
 	"GUEST": "Guest", "CORPORATE": "Company", "TRAVEL": "Agent", "GROUP": "Group",
 }
@@ -135,12 +139,14 @@ func (b *builder) customer(p *oxi.Profile, n *oxi.IndividualName) *Customer {
 		// Nationality is an ISO country code in both systems; no mapping file exists for it.
 		Nationality: trim(p.Nationality),
 		PersonName: []PersonName{{
-			GivenName:  trim(n.NameFirst),
-			MiddleName: trim(n.NameMiddle),
-			NamePrefix: prefix,
+			// OHIP rejects an over-long name part (report, error 9); the guest cannot be
+			// created without it, so all but the prefix are errors.
+			GivenName:  b.personName("IndividualName/nameFirst", n.NameFirst, SeverityError),
+			MiddleName: b.personName("IndividualName/nameMiddle", n.NameMiddle, SeverityError),
+			NamePrefix: b.personName("IndividualName/namePrefix", prefix, SeverityWarning),
 			NameTitle:  title,
 			NameType:   "Primary",
-			Surname:    surname,
+			Surname:    b.personName("IndividualName/nameSur", surname, SeverityError),
 		}},
 		VipStatus: b.code(mapVIP, "mfVipStatus", p.VipStatus, SeverityError),
 	}
@@ -176,6 +182,16 @@ func (b *builder) company(n *oxi.IndividualName) *Company {
 		b.ps.add(SeverityError, "IndividualName/nameSur", "", "company has no name")
 	}
 	return c
+}
+
+// personName returns one part of a guest name, or "" with a problem when it is too long.
+func (b *builder) personName(field, v, severity string) string {
+	v = trim(v)
+	if utf8.RuneCountInString(v) > personNameMax {
+		b.ps.add(severity, field, "", fmt.Sprintf("over %d characters, left out", personNameMax))
+		return ""
+	}
+	return v
 }
 
 // nameLine returns one account name line, or "" with a problem when OHIP would reject it.
@@ -297,7 +313,8 @@ func (b *builder) emails(in []oxi.EAddress) *Emails {
 		if addr == "" {
 			continue
 		}
-		if _, err := mail.ParseAddress(addr); err != nil {
+		// ParseAddress also accepts "Name <a@b>"; OHIP wants the bare address only.
+		if parsed, err := mail.ParseAddress(addr); err != nil || parsed.Address != addr {
 			// OHIP rejects it (report, error 9); the address itself is PII, so not in Code.
 			b.ps.add(SeverityWarning, f+"/eAddress", "", "invalid email address, left out")
 			continue
@@ -373,9 +390,7 @@ func (b *builder) preferences(p *oxi.Profile) *PreferenceCollection {
 			if group == "" || code == "" {
 				continue
 			}
-			if known := b.res.PreferenceGroups(code); len(known) > 0 && !contains(known, group) {
-				b.ps.add(SeverityError, f+"/requestCode", trim(r.RequestCode),
-					fmt.Sprintf("preference %s is not in group %s (cloud groups: %s)", code, group, strings.Join(known, ", ")))
+			if !b.preferenceGroupOK(f+"/requestCode", r.RequestCode, code, group) {
 				continue
 			}
 			if seen[[2]string{group, code}] {
@@ -510,6 +525,26 @@ func yes(v string) bool {
 func trim(s string) string { return strings.TrimSpace(s) }
 
 func ptr[T any](v T) *T { return &v }
+
+// preferenceGroupOK checks the group taken from the V5 request type against the cloud
+// catalogue (known bug 5: a code in several groups landed in the wrong one, CRM11012).
+// A code in another group is an error; a code in several groups, ours among them, is sent
+// in ours with a warning so the hotel can confirm it. Without group data it passes.
+func (b *builder) preferenceGroupOK(field, v5, code, group string) bool {
+	known := b.res.PreferenceGroups(code)
+	switch {
+	case len(known) == 0:
+		return true
+	case !contains(known, group):
+		b.ps.add(SeverityError, field, trim(v5),
+			fmt.Sprintf("preference %s is not in group %s (cloud groups: %s)", code, group, strings.Join(known, ", ")))
+		return false
+	case len(known) > 1:
+		b.ps.add(SeverityWarning, field, trim(v5),
+			fmt.Sprintf("preference %s is in several cloud groups (%s); sent in %s, from the V5 type", code, strings.Join(known, ", "), group))
+	}
+	return true
+}
 
 func contains(list []string, s string) bool {
 	for _, x := range list {
