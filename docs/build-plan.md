@@ -21,7 +21,7 @@ Status legend: [ ] not started, [~] in progress, [x] done. Update this file as y
 | 6b | Orchestrator + dry run | `oxi2ohip post --dry-run <folder>` writes the planned requests to a run folder; profiles always before reservations; bounded worker pool | [x] |
 | 7a | Offline validation | `oxi2ohip validate <folder> --offline` reports unmapped codes, preference codes in several groups, child ages outside buckets, invalid names/emails/alternate names, cards without a token | [x] |
 | 7b | Online pre-flight (report only) | `validate <folder>` also reports missing blocks and availability shortfalls (house + room type, per night); nothing is changed in the cloud | [x] |
-| 8a | Live profile posting to UAT (+ AR account, commission account, cashiering details) | 10 profiles posted; re-run creates no duplicates | [ ] |
+| 8a | Live profile posting to UAT (+ AR account, commission account, cashiering details) | 2 profiles posted (user limit for UAT; a third, duplicate company came from a street-search bug, since fixed); re-run creates no duplicates | [x] |
 | 8b | Live reservation posting to UAT (incl. packages, block link, routing) | 10 reservations posted; re-run creates no duplicates; routing accepted | [ ] |
 | 8c | Optional post-phases behind settings flags: room assignment + check-in, combine shares, cancellation sync; `report` | Each flag off = no call made; each flag on = works on UAT samples; `oxi2ohip report` shows counts per status and the error classes | [ ] |
 | 9 | Desktop UI (Wails) + packaging | Five screens: Connection, Validate XML, Mapping, Validate with mapping, Post (with the three option checkboxes). `wails build` produces one exe | [ ] |

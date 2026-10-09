@@ -10,7 +10,8 @@ import (
 )
 
 // transformArgs runs offline with no .env (hotel from mfResort) and Bangkok time, the
-// settings the expected files were curated with.
+// settings the expected files were curated with: they predate the AR address copy that
+// arAccounts adds to profiles with an AR number, so it is off here.
 func transformArgs(t *testing.T, xml string) []string {
 	return transformKindArgs(t, "profile", xml)
 }
@@ -19,7 +20,7 @@ func transformKindArgs(t *testing.T, kind, xml string) []string {
 	t.Helper()
 	dir := t.TempDir()
 	settings := filepath.Join(dir, "settings.json")
-	if err := os.WriteFile(settings, []byte(`{"hotelTimeZone": "Asia/Bangkok"}`), 0o644); err != nil {
+	if err := os.WriteFile(settings, []byte(`{"hotelTimeZone": "Asia/Bangkok", "arAccounts": false}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	return []string{

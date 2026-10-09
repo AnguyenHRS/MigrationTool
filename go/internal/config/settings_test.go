@@ -108,3 +108,30 @@ func TestWorkersDefault(t *testing.T) {
 		t.Errorf("workers = %d, %v", s.Workers, err)
 	}
 }
+
+func TestARAndMatchSettings(t *testing.T) {
+	d := DefaultSettings()
+	if !d.ARAccounts || d.ARAccountType != "DFT" || !reflect.DeepEqual(d.ProfileMatchFields, AllMatchFields) {
+		t.Errorf("defaults: %v %q %v", d.ARAccounts, d.ARAccountType, d.ProfileMatchFields)
+	}
+	s, err := LoadSettings(writeSettings(t, `{"arAccountType": "CITY", "profileMatchFields": ["profileType", "name", "email"]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.ARAccountType != "CITY" || !reflect.DeepEqual(s.ProfileMatchFields, []string{"profileType", "name", "email"}) {
+		t.Errorf("loaded %q %v", s.ARAccountType, s.ProfileMatchFields)
+	}
+	if _, err := LoadSettings(writeSettings(t, `{"arAccounts": false, "arAccountType": ""}`)); err != nil {
+		t.Errorf("empty type with AR accounts off: %v", err)
+	}
+	for content, want := range map[string]string{
+		`{"arAccountType": ""}`:                          "arAccountType must not be empty",
+		`{"profileMatchFields": ["profileType", "nme"]}`: `unknown field "nme"`,
+		`{"profileMatchFields": ["name", "email"]}`:      `must include "profileType"`,
+		`{"profileMatchFields": []}`:                     `must include "name"`,
+	} {
+		if _, err := LoadSettings(writeSettings(t, content)); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: err %v, want %q", content, err, want)
+		}
+	}
+}

@@ -1,0 +1,480 @@
+package orchestrator
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"oxi2ohip/internal/config"
+	"oxi2ohip/internal/ohip"
+	"oxi2ohip/internal/store"
+)
+
+// fakeCloud keeps created profiles and AR accounts in memory. Its search is loose on purpose
+// (every profile of the type, like OHIP's prefix match on the name), so only the client-side
+// comparison decides a match.
+type fakeCloud struct {
+	mu       sync.Mutex
+	profiles map[string]json.RawMessage // cloud ID -> profileDetails
+	accounts []ohip.ARAccount
+	arBodies []string
+	next     int
+	creates  int
+	arPosts  int
+	searches int
+	// createErr, when set, decides the answer of the n-th create (1-based); lost=true means
+	// the profile was stored although an error is returned (answer lost on the way back).
+	createErr func(n int) (err error, lost bool)
+	arErr     func(n int) (err error, lost bool)
+}
+
+func newFakeCloud() *fakeCloud { return &fakeCloud{profiles: map[string]json.RawMessage{}, next: 900} }
+
+func (f *fakeCloud) SearchProfileIDs(_ context.Context, q ohip.ProfileQuery) ([]string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.searches++
+	var ids []string
+	for id, raw := range f.profiles {
+		var d struct{ ProfileType string }
+		json.Unmarshal(raw, &d)
+		if d.ProfileType == q.ProfileType {
+			ids = append(ids, id)
+		}
+	}
+	return ids, nil
+}
+
+func (f *fakeCloud) GetProfileDetails(_ context.Context, id string) (json.RawMessage, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.profiles[id], nil
+}
+
+func (f *fakeCloud) CreateProfile(_ context.Context, op string, body []byte) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.creates++
+	var err error
+	lost := false
+	if f.createErr != nil {
+		err, lost = f.createErr(f.creates)
+	}
+	if err != nil && !lost {
+		return "", err
+	}
+	var b struct {
+		ProfileDetails json.RawMessage `json:"profileDetails"`
+		CompanyDetails json.RawMessage `json:"companyDetails"`
+	}
+	json.Unmarshal(body, &b)
+	d := b.ProfileDetails
+	if op == "postCompanyProfile" {
+		d = b.CompanyDetails
+	}
+	// Like OPERA, give every stored address an ID.
+	var m map[string]any
+	json.Unmarshal(d, &m)
+	if a, ok := m["addresses"].(map[string]any); ok {
+		for i, ai := range a["addressInfo"].([]any) {
+			ai.(map[string]any)["id"] = fmt.Sprint("ADDR", i+1)
+		}
+	}
+	d, _ = json.Marshal(m)
+	f.next++
+	id := fmt.Sprint(f.next)
+	f.profiles[id] = d
+	return id, err
+}
+
+func (f *fakeCloud) FindARAccounts(_ context.Context, no string) ([]ohip.ARAccount, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []ohip.ARAccount
+	for _, a := range f.accounts {
+		if a.AccountNo == no {
+			out = append(out, a)
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeCloud) CreateARAccount(_ context.Context, body []byte) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.arPosts++
+	f.arBodies = append(f.arBodies, string(body))
+	var err error
+	lost := false
+	if f.arErr != nil {
+		err, lost = f.arErr(f.arPosts)
+	}
+	if err != nil && !lost {
+		return "", err
+	}
+	var b struct {
+		Criteria struct {
+			AccountNo string
+			ProfileID struct{ ID string }
+		}
+	}
+	json.Unmarshal(body, &b)
+	f.next++
+	id := fmt.Sprint(f.next)
+	f.accounts = append(f.accounts, ohip.ARAccount{ID: id, AccountNo: b.Criteria.AccountNo, ProfileID: b.Criteria.ProfileID.ID})
+	return id, err
+}
+
+func postOptions(t *testing.T, st *store.Store, cloud Cloud) PostOptions {
+	t.Helper()
+	profile := options(t, 4, nil).Profile
+	profile.ARAddressType = "AR ADDRESS"
+	return PostOptions{
+		Profile: profile, Workers: 4, Store: st, Cloud: cloud,
+		MatchFields: config.AllMatchFields, ARAccounts: true, ARType: "DFT",
+		VerifyDelays: []time.Duration{0, 0},
+	}
+}
+
+func openStore(t *testing.T, path string) *store.Store {
+	t.Helper()
+	st, err := store.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	return st
+}
+
+func profileFiles(t *testing.T) []string {
+	t.Helper()
+	files, _ := filepath.Glob(filepath.Join(testdata, "samples", "profile", "*.xml"))
+	if len(files) != 40 {
+		t.Fatalf("%d profile samples", len(files))
+	}
+	return files
+}
+
+// TestPostNoDuplicates: acceptance check "re-run creates no duplicates". The first run
+// creates every valid profile and the five AR accounts; a re-run with the store skips them
+// without a call; a run with a fresh store finds every profile by the duplicate search.
+func TestPostNoDuplicates(t *testing.T) {
+	ctx := context.Background()
+	cloud := newFakeCloud()
+	files := profileFiles(t)
+	dir := t.TempDir()
+
+	st := openStore(t, filepath.Join(dir, "a", "store.db"))
+	first, err := Post(ctx, files, postOptions(t, st, cloud))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := first.Profiles
+	if p.Created == 0 || p.Created+p.Invalid != 40 || p.Failed+p.Unfinished+p.Matched+p.Skipped != 0 || cloud.creates != p.Created {
+		t.Fatalf("first run %+v, %d creates; problems %v", p, cloud.creates, errorsOf(first.Problems))
+	}
+	if first.ARAccounts != (ARCounts{Created: 5}) || cloud.arPosts != 5 {
+		t.Errorf("AR accounts %+v, %d posts", first.ARAccounts, cloud.arPosts)
+	}
+	for _, a := range cloud.accounts {
+		if _, ok := cloud.profiles[a.ProfileID]; !ok {
+			t.Errorf("AR account %s on unknown profile %q", a.AccountNo, a.ProfileID)
+		}
+	}
+
+	searches := cloud.searches
+	again, err := Post(ctx, files, postOptions(t, st, cloud))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.Profiles.Skipped != p.Created || again.Profiles.Created != 0 || again.ARAccounts.Existing != 5 || cloud.creates != p.Created || cloud.arPosts != 5 || cloud.searches != searches {
+		t.Errorf("re-run %+v %+v: %d creates, %d AR posts, %d new searches", again.Profiles, again.ARAccounts, cloud.creates, cloud.arPosts, cloud.searches-searches)
+	}
+
+	fresh := openStore(t, filepath.Join(dir, "b", "store.db"))
+	lost, err := Post(ctx, files, postOptions(t, fresh, cloud))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lost.Profiles.Matched != p.Created || lost.Profiles.Created != 0 || lost.ARAccounts.Existing != 5 || cloud.creates != p.Created || cloud.arPosts != 5 {
+		t.Errorf("fresh store %+v %+v: %d creates", lost.Profiles, lost.ARAccounts, cloud.creates)
+	}
+	if id, ok, _ := fresh.DstID(ctx, store.EntityProfile, "11214"); !ok || cloud.profiles[id] == nil {
+		t.Errorf("11214 matched to %q", id)
+	}
+}
+
+func errorsOf(is []Issue) []string {
+	var out []string
+	for _, i := range is {
+		if i.Severity == "error" {
+			out = append(out, i.SrcID+": "+i.Problem)
+		}
+	}
+	return out
+}
+
+// copySamples copies sample profiles to a temp folder, so a test can change one.
+func copySamples(t *testing.T, ids ...string) (string, []string) {
+	t.Helper()
+	dir := t.TempDir()
+	var files []string
+	for _, id := range ids {
+		b, err := os.ReadFile(filepath.Join(testdata, "samples", "profile", id+".xml"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		f := filepath.Join(dir, id+".xml")
+		os.WriteFile(f, b, 0o644)
+		files = append(files, f)
+	}
+	return dir, files
+}
+
+// TestPostLostAnswer: a create whose answer is lost (timeout, 5xx) is verified by the search
+// and not sent again.
+func TestPostLostAnswer(t *testing.T) {
+	cloud := newFakeCloud()
+	cloud.createErr = func(n int) (error, bool) {
+		if n == 1 {
+			return &ohip.HTTPError{Op: "postProfile", Status: 502}, true
+		}
+		return nil, false
+	}
+	_, files := copySamples(t, "42467")
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	res, err := Post(context.Background(), files, postOptions(t, st, cloud))
+	if err != nil {
+		t.Fatal(err)
+	}
+	j, _, _ := st.Get(context.Background(), store.EntityProfile, "42467", store.StepCreate)
+	if res.Profiles.Created != 1 || cloud.creates != 1 || len(cloud.profiles) != 1 || j.Status != store.Done || j.Attempt != 2 {
+		t.Errorf("profiles %+v, %d creates, job %+v", res.Profiles, cloud.creates, j)
+	}
+}
+
+// TestPostUnknownThenResume: two lost answers with nothing created leave the job inflight;
+// the next run searches first and creates once.
+func TestPostUnknownThenResume(t *testing.T) {
+	ctx := context.Background()
+	cloud := newFakeCloud()
+	cloud.createErr = func(int) (error, bool) { return errors.New("context deadline exceeded"), false }
+	_, files := copySamples(t, "42467")
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	res, _ := Post(ctx, files, postOptions(t, st, cloud))
+	j, _, _ := st.Get(ctx, store.EntityProfile, "42467", store.StepCreate)
+	if res.Profiles.Unfinished != 1 || cloud.creates != 3 || j.Status != store.Inflight || j.NextAction() != store.ActionVerifyThenCreate {
+		t.Fatalf("profiles %+v, %d creates, job %+v", res.Profiles, cloud.creates, j)
+	}
+	cloud.createErr = nil
+	searches := cloud.searches
+	res, _ = Post(ctx, files, postOptions(t, st, cloud))
+	if res.Profiles.Created != 1 || cloud.creates != 4 || cloud.searches != searches+1 || len(cloud.profiles) != 1 {
+		t.Errorf("resume %+v, %d creates", res.Profiles, cloud.creates)
+	}
+}
+
+// TestPostRejectedThenFixed: a definite rejection fails the job; re-runs do not call again
+// until the export changes.
+func TestPostRejectedThenFixed(t *testing.T) {
+	ctx := context.Background()
+	cloud := newFakeCloud()
+	cloud.createErr = func(int) (error, bool) {
+		return &ohip.HTTPError{Op: "postProfile", Status: 400, Detail: "Invalid value of: givenName card 4111111111111111"}, false
+	}
+	_, files := copySamples(t, "42467")
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	res, _ := Post(ctx, files, postOptions(t, st, cloud))
+	j, _, _ := st.Get(ctx, store.EntityProfile, "42467", store.StepCreate)
+	if res.Profiles.Failed != 1 || cloud.creates != 1 || j.Status != store.Failed || strings.Contains(j.LastError, "4111111111111111") {
+		t.Fatalf("profiles %+v, job %+v", res.Profiles, j)
+	}
+	for _, i := range res.Problems {
+		if strings.Contains(i.Problem, "4111111111111111") {
+			t.Errorf("problem keeps a card number: %s", i.Problem)
+		}
+	}
+	res, _ = Post(ctx, files, postOptions(t, st, cloud))
+	if res.Profiles.Failed != 1 || cloud.creates != 1 {
+		t.Errorf("unchanged re-run %+v, %d creates", res.Profiles, cloud.creates)
+	}
+	cloud.createErr = nil
+	os.WriteFile(files[0], append(mustRead(t, files[0]), '\n'), 0o644) // the export was fixed
+	res, _ = Post(ctx, files, postOptions(t, st, cloud))
+	if res.Profiles.Created != 1 || cloud.creates != 2 {
+		t.Errorf("after fix %+v, %d creates", res.Profiles, cloud.creates)
+	}
+	// Changed again after it was done: only a warning, no update.
+	os.WriteFile(files[0], append(mustRead(t, files[0]), '\n'), 0o644)
+	res, _ = Post(ctx, files, postOptions(t, st, cloud))
+	if res.Profiles.Skipped != 1 || cloud.creates != 2 || !hasProblem(res.Problems, "export changed since the profile was posted") {
+		t.Errorf("changed after done %+v, %v", res.Profiles, res.Problems)
+	}
+}
+
+func hasProblem(is []Issue, sub string) bool {
+	for _, i := range is {
+		if strings.Contains(i.Problem, sub) {
+			return true
+		}
+	}
+	return false
+}
+
+// TestPostMatchRules: an exact cloud copy is used; a near copy (other email) is a different
+// profile; two exact copies are an error and nothing is posted. 49463 is the guest sample
+// with an email, phone and birth date in its body.
+func TestPostMatchRules(t *testing.T) {
+	ctx := context.Background()
+	_, files := copySamples(t, "49463")
+	seed := func(t *testing.T, n int, change func(m map[string]any)) *fakeCloud {
+		// Create the profile once through a throw-away store, then copy it n times.
+		cloud := newFakeCloud()
+		Post(ctx, files, postOptions(t, openStore(t, filepath.Join(t.TempDir(), "seed.db")), cloud))
+		var raw json.RawMessage
+		for _, r := range cloud.profiles {
+			raw = r
+		}
+		cloud.profiles = map[string]json.RawMessage{}
+		for i := 0; i < n; i++ {
+			var m map[string]any
+			json.Unmarshal(raw, &m)
+			change(m)
+			b, _ := json.Marshal(m)
+			cloud.profiles[fmt.Sprint(100+i)] = b
+		}
+		cloud.creates = 0
+		return cloud
+	}
+	same := func(map[string]any) {}
+	otherEmail := func(m map[string]any) {
+		m["emails"] = map[string]any{"emailInfo": []any{map[string]any{"email": map[string]any{"emailAddress": "someone.else@example.com"}}}}
+	}
+
+	tests := []struct {
+		name    string
+		copies  int
+		change  func(map[string]any)
+		want    PostCounts
+		creates int
+	}{
+		{"exact copy", 1, same, PostCounts{Matched: 1}, 0},
+		{"other email", 1, otherEmail, PostCounts{Created: 1}, 1},
+		{"two exact copies", 2, same, PostCounts{Failed: 1}, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cloud := seed(t, tt.copies, tt.change)
+			st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+			res, _ := Post(ctx, files, postOptions(t, st, cloud))
+			if res.Profiles != tt.want || cloud.creates != tt.creates {
+				t.Errorf("profiles %+v, %d creates; %v", res.Profiles, cloud.creates, errorsOf(res.Problems))
+			}
+		})
+	}
+}
+
+// TestPostSameIdentityTwice: two V5 profiles with one identity in one run give one cloud
+// profile, whatever the worker timing.
+func TestPostSameIdentityTwice(t *testing.T) {
+	dir, files := copySamples(t, "42467")
+	b := strings.Replace(string(mustRead(t, files[0])), "<mfResortProfileID>42467<", "<mfResortProfileID>99999<", 1)
+	if !strings.Contains(b, "99999") {
+		t.Fatal("sample has no mfResortProfileID 42467")
+	}
+	twin := filepath.Join(dir, "99999.xml")
+	os.WriteFile(twin, []byte(b), 0o644)
+	cloud := newFakeCloud()
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	res, _ := Post(context.Background(), append(files, twin), postOptions(t, st, cloud))
+	if res.Profiles != (PostCounts{Created: 1, Matched: 1}) || cloud.creates != 1 {
+		t.Errorf("profiles %+v, %d creates", res.Profiles, cloud.creates)
+	}
+}
+
+func TestPostARAccountRules(t *testing.T) {
+	ctx := context.Background()
+	_, files := copySamples(t, "11214") // CORPORATE, mfARNumber CC0001
+
+	t.Run("body references profile and address", func(t *testing.T) {
+		cloud := newFakeCloud()
+		res, _ := Post(ctx, files, postOptions(t, openStore(t, filepath.Join(t.TempDir(), "s.db")), cloud))
+		if res.ARAccounts.Created != 1 || len(cloud.arBodies) != 1 {
+			t.Fatalf("%+v", res.ARAccounts)
+		}
+		b := cloud.arBodies[0]
+		for _, want := range []string{`"address":{"id":"ADDR2","type":"Address"}`, `"profileId":{"id":"901","idContext":"OPERA","type":"Profile"}`, `"accountNo":"CC0001"`, `"type":"DFT"`} {
+			if !strings.Contains(b, want) {
+				t.Errorf("AR body lacks %s:\n%s", want, b)
+			}
+		}
+	})
+	t.Run("no AR address on the cloud profile", func(t *testing.T) {
+		cloud := newFakeCloud()
+		opt := postOptions(t, openStore(t, filepath.Join(t.TempDir(), "s.db")), cloud)
+		opt.Profile.ARAddressType = "" // created without the AR address copy ...
+		res, _ := Post(ctx, files, opt)
+		if res.ARAccounts != (ARCounts{Failed: 1}) || cloud.arPosts != 0 || !hasProblem(res.Problems, "has no  address") {
+			t.Errorf("%+v, %d posts, %v", res.ARAccounts, cloud.arPosts, errorsOf(res.Problems))
+		}
+	})
+	t.Run("owned by another profile", func(t *testing.T) {
+		cloud := newFakeCloud()
+		cloud.accounts = []ohip.ARAccount{{ID: "1", AccountNo: "CC0001", ProfileID: "555"}}
+		res, _ := Post(ctx, files, postOptions(t, openStore(t, filepath.Join(t.TempDir(), "s.db")), cloud))
+		if res.Profiles.Created != 1 || res.ARAccounts != (ARCounts{Failed: 1}) || cloud.arPosts != 0 || !hasProblem(res.Problems, "belongs to cloud profile 555") {
+			t.Errorf("%+v %+v %v", res.Profiles, res.ARAccounts, res.Problems)
+		}
+	})
+	t.Run("lost answer verified", func(t *testing.T) {
+		cloud := newFakeCloud()
+		cloud.arErr = func(n int) (error, bool) { return errors.New("timeout"), n == 1 }
+		res, _ := Post(ctx, files, postOptions(t, openStore(t, filepath.Join(t.TempDir(), "s.db")), cloud))
+		if res.ARAccounts != (ARCounts{Created: 1}) || cloud.arPosts != 1 || len(cloud.accounts) != 1 {
+			t.Errorf("%+v, %d posts", res.ARAccounts, cloud.arPosts)
+		}
+	})
+	t.Run("rejected", func(t *testing.T) {
+		cloud := newFakeCloud()
+		cloud.arErr = func(int) (error, bool) {
+			return &ohip.HTTPError{Op: "postAccount", Status: 400, Detail: "Invalid account type"}, false
+		}
+		st := openStore(t, filepath.Join(t.TempDir(), "s.db"))
+		res, _ := Post(ctx, files, postOptions(t, st, cloud))
+		j, _, _ := st.Get(ctx, store.EntityProfile, "11214", store.StepARAccount)
+		if res.Profiles.Created != 1 || res.ARAccounts != (ARCounts{Failed: 1}) || j.Status != store.Failed {
+			t.Errorf("%+v %+v job %+v", res.Profiles, res.ARAccounts, j)
+		}
+	})
+	t.Run("setting off", func(t *testing.T) {
+		cloud := newFakeCloud()
+		opt := postOptions(t, openStore(t, filepath.Join(t.TempDir(), "s.db")), cloud)
+		opt.ARAccounts = false
+		res, _ := Post(ctx, files, opt)
+		if res.ARAccounts != (ARCounts{}) || cloud.arPosts != 0 {
+			t.Errorf("%+v, %d posts", res.ARAccounts, cloud.arPosts)
+		}
+	})
+}
+
+// TestPostInvalidNotSent: a profile with error problems is not sent and leaves no job.
+func TestPostInvalidNotSent(t *testing.T) {
+	dir, files := copySamples(t, "42467")
+	bad := filepath.Join(dir, "bad.xml")
+	b := strings.Replace(string(mustRead(t, files[0])), `profileType="GUEST"`, `profileType="ALIEN"`, 1)
+	b = strings.Replace(b, "<mfResortProfileID>42467<", "<mfResortProfileID>77777<", 1)
+	os.WriteFile(bad, []byte(b), 0o644)
+	cloud := newFakeCloud()
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	res, _ := Post(context.Background(), []string{bad}, postOptions(t, st, cloud))
+	if _, ok, _ := st.Get(context.Background(), store.EntityProfile, "77777", store.StepCreate); ok || res.Profiles.Invalid != 1 || cloud.creates+cloud.searches != 0 {
+		t.Errorf("invalid profile: %+v, job made %v, %d calls", res.Profiles, ok, cloud.creates+cloud.searches)
+	}
+}

@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
+	"strings"
 	"time"
 	_ "time/tzdata" // zone names must load on Windows, which has no zoneinfo database
 )
@@ -28,6 +30,31 @@ type Settings struct {
 	ArrivalDepartureToLocalTime bool     `json:"arrivalDepartureToLocalTime"`
 	HotelTimeZone               *string  `json:"hotelTimeZone"` // IANA name; nil = this machine's zone
 	Workers                     int      `json:"workers"`       // files processed at once
+	ARAccounts                  bool     `json:"arAccounts"`    // create AR accounts from mfARNumber
+	ARAccountType               string   `json:"arAccountType"` // type of those accounts
+	ARAddressType               string   `json:"arAddressType"` // address type the accounts point at
+	ProfileMatchFields          []string `json:"profileMatchFields"`
+}
+
+// Identity fields of the profile duplicate search (decisions.md 2026-10-09). The setting
+// profileMatchFields picks a subset; profileType and name are always required, so a match
+// can never rest on a phone number alone.
+const (
+	MatchProfileType = "profileType"
+	MatchName        = "name" // surname, or company name
+	MatchGivenName   = "givenName"
+	MatchEmail       = "email"
+	MatchPhone       = "phone"
+	MatchBirthDate   = "birthDate"
+	MatchAddress     = "address" // street, city, postal code, country together
+	MatchMembership  = "membership"
+	MatchIDNumber    = "idNumber"
+)
+
+// AllMatchFields is the default of profileMatchFields: every identity field.
+var AllMatchFields = []string{
+	MatchProfileType, MatchName, MatchGivenName, MatchEmail, MatchPhone,
+	MatchBirthDate, MatchAddress, MatchMembership, MatchIDNumber,
 }
 
 // Worker limits: OHIP throttles busy clients (429) and the hotel's system is live during
@@ -44,6 +71,10 @@ func DefaultSettings() Settings {
 		PseudoRoomTypes:    []string{},
 		SkipSystemComments: true,
 		Workers:            DefaultWorkers,
+		ARAccounts:         true,
+		ARAccountType:      "DFT",        // the original tool's ARDefaultType
+		ARAddressType:      "AR ADDRESS", // OPERA's AR address type on UAT
+		ProfileMatchFields: append([]string(nil), AllMatchFields...),
 	}
 }
 
@@ -115,12 +146,36 @@ func (s Settings) Validate() error {
 	if s.UDFStampPrefix != nil && *s.UDFStampPrefix == "" {
 		errs = append(errs, errors.New("udfStampPrefix must not be empty; remove the key instead"))
 	}
+	if s.ARAccounts && s.ARAccountType == "" {
+		errs = append(errs, errors.New("arAccountType must not be empty while arAccounts is on"))
+	}
+	if s.ARAccounts && s.ARAddressType == "" {
+		errs = append(errs, errors.New("arAddressType must not be empty while arAccounts is on"))
+	}
+	errs = append(errs, validateMatchFields(s.ProfileMatchFields)...)
 	if s.HotelTimeZone != nil {
 		if _, err := s.Location(); err != nil {
 			errs = append(errs, err)
 		}
 	}
 	return errors.Join(errs...)
+}
+
+func validateMatchFields(fields []string) []error {
+	var errs []error
+	seen := map[string]bool{}
+	for _, f := range fields {
+		if !slices.Contains(AllMatchFields, f) {
+			errs = append(errs, fmt.Errorf("profileMatchFields: unknown field %q (allowed: %s)", f, strings.Join(AllMatchFields, ", ")))
+		}
+		seen[f] = true
+	}
+	for _, must := range []string{MatchProfileType, MatchName} {
+		if !seen[must] {
+			errs = append(errs, fmt.Errorf("profileMatchFields must include %q", must))
+		}
+	}
+	return errs
 }
 
 // BucketAges returns the age sent for a child of each bucket: childBucketAges, or each

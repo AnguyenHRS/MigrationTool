@@ -17,6 +17,12 @@ import (
 // client whose transport refuses everything but GET and the token request: the commands
 // using it must never change the cloud.
 func connectReadOnly(g *globals, stderr io.Writer) (*ohip.Client, error) {
+	return connect(g, true, stderr)
+}
+
+// connect returns an OHIP client on the run's shared HTTP client, with back-off retries
+// (ohip.Retry) and, when readOnly, the read-only transport.
+func connect(g *globals, readOnly bool, stderr io.Writer) (*ohip.Client, error) {
 	cfg, warnings, err := config.Load(g.env)
 	for _, w := range warnings {
 		fmt.Fprintln(stderr, "warning:", w)
@@ -25,7 +31,12 @@ func connectReadOnly(g *globals, stderr io.Writer) (*ohip.Client, error) {
 		return nil, err
 	}
 	hc := newHTTPClient()
-	hc.Transport = ohip.ReadOnly(hc.Transport)
+	if readOnly {
+		hc.Transport = ohip.ReadOnly(hc.Transport)
+	}
+	// The retry transport times each try itself; a client-wide timeout would cut the retries short.
+	hc.Transport = ohip.Retry(hc.Transport, ohip.DefaultRetryPolicy)
+	hc.Timeout = 0
 	return ohip.New(cfg, auth.New(cfg, hc), hc)
 }
 

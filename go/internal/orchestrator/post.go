@@ -1,0 +1,543 @@
+package orchestrator
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"os"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"oxi2ohip/internal/config"
+	"oxi2ohip/internal/ohip"
+	"oxi2ohip/internal/store"
+	"oxi2ohip/internal/transform"
+)
+
+// Cloud is the part of ohip.Client the live post uses; tests pass a fake.
+type Cloud interface {
+	SearchProfileIDs(ctx context.Context, q ohip.ProfileQuery) ([]string, error)
+	GetProfileDetails(ctx context.Context, id string) (json.RawMessage, error)
+	CreateProfile(ctx context.Context, op string, body []byte) (string, error)
+	FindARAccounts(ctx context.Context, accountNo string) ([]ohip.ARAccount, error)
+	CreateARAccount(ctx context.Context, body []byte) (string, error)
+}
+
+// PostOptions configure a live post.
+type PostOptions struct {
+	Profile     transform.ProfileOptions
+	Workers     int
+	Store       *store.Store // read-write
+	Cloud       Cloud
+	MatchFields []string // settings profileMatchFields
+	ARAccounts  bool     // settings arAccounts
+	ARType      string   // settings arAccountType
+	// VerifyDelays are the waits before each verify after a create with an unknown outcome;
+	// their count bounds the creates per job and run. Nil: DefaultVerifyDelays.
+	VerifyDelays []time.Duration
+	// Log receives one line per finished job (V5 ID, outcome, cloud ID; never a body).
+	Log func(format string, args ...any)
+}
+
+// DefaultVerifyDelays: wait before searching for a create whose answer was lost, so the
+// cloud's search sees the new record. Two verifies, then the job stays inflight for the
+// next run.
+var DefaultVerifyDelays = []time.Duration{5 * time.Second, 20 * time.Second}
+
+// PostCounts are the profile outcomes of a run. Fields are in sorted key order.
+type PostCounts struct {
+	Created          int `json:"created"`
+	Failed           int `json:"failed"`           // this run, or earlier and the file is unchanged
+	FromReservations int `json:"fromReservations"` // of created + matched: from an embedded copy
+	Invalid          int `json:"invalid"`          // not posted: error problems
+	Matched          int `json:"matched"`          // an identical cloud profile exists; its ID is used
+	Skipped          int `json:"skipped"`          // done in an earlier run
+	Unfinished       int `json:"unfinished"`       // outcome unknown; verified on the next run
+}
+
+// ARCounts are the AR account outcomes of a run. Fields are in sorted key order.
+type ARCounts struct {
+	Created    int `json:"created"`
+	Existing   int `json:"existing"` // already on the profile (this or an earlier run)
+	Failed     int `json:"failed"`
+	Unfinished int `json:"unfinished"`
+}
+
+// PostResult is the outcome of a live post.
+type PostResult struct {
+	Profiles     PostCounts
+	ARAccounts   ARCounts
+	Reservations int // not posted yet: reservation posting is phase 8b
+	Problems     []Issue
+}
+
+type outcome int
+
+const (
+	outCreated outcome = iota
+	outMatched
+	outSkipped
+	outFailed
+	outInvalid
+	outUnfinished
+	outNone // no AR account to make
+)
+
+// jobResult is written by exactly one worker into its own slot.
+type jobResult struct {
+	profile, ar outcome
+	problems    []Issue
+}
+
+// Post creates the profiles of files in OPERA Cloud, each with its AR account when the
+// profile has an AR number, through a pool of opt.Workers. Every create is preceded by the
+// duplicate search, so a job left inflight by a crash is verified, never re-created blindly.
+func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, error) {
+	files = append([]string(nil), files...)
+	sort.Strings(files)
+	if opt.VerifyDelays == nil {
+		opt.VerifyDelays = DefaultVerifyDelays
+	}
+	if opt.Log == nil {
+		opt.Log = func(string, ...any) {}
+	}
+	profiles, reservations, problems := collectSources(files)
+	res := &PostResult{Problems: problems, Reservations: len(reservations)}
+
+	hashes := fileHashes{}
+	locks := &keyedLocks{}
+	results := make([]jobResult, len(profiles))
+	runPool(ctx, opt.Workers, len(profiles), func(ctx context.Context, i int) {
+		results[i] = postProfile(ctx, profiles[i], hashes.of(profiles[i].file), locks, opt)
+	})
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	for i, r := range results {
+		res.Problems = append(res.Problems, r.problems...)
+		res.Profiles.add(r.profile, profiles[i].embedded)
+		res.ARAccounts.add(r.ar)
+	}
+	return res, nil
+}
+
+func (c *PostCounts) add(o outcome, embedded bool) {
+	switch o {
+	case outCreated:
+		c.Created++
+	case outMatched:
+		c.Matched++
+	case outSkipped:
+		c.Skipped++
+	case outFailed:
+		c.Failed++
+	case outInvalid:
+		c.Invalid++
+	case outUnfinished:
+		c.Unfinished++
+	}
+	if embedded && (o == outCreated || o == outMatched) {
+		c.FromReservations++
+	}
+}
+
+func (c *ARCounts) add(o outcome) {
+	switch o {
+	case outCreated:
+		c.Created++
+	case outMatched, outSkipped:
+		c.Existing++
+	case outFailed, outInvalid:
+		c.Failed++
+	case outUnfinished:
+		c.Unfinished++
+	}
+}
+
+// poster carries one job's context for issue reporting.
+type poster struct {
+	opt PostOptions
+	src profileSource
+	out jobResult
+}
+
+func (p *poster) issue(severity, field, code, problem string) {
+	p.out.problems = append(p.out.problems, Issue{
+		Code: code, Entity: store.EntityProfile, Field: field, File: p.src.file,
+		Problem: problem, Severity: severity, SrcID: p.src.v5,
+	})
+}
+
+func postProfile(ctx context.Context, src profileSource, hash string, locks *keyedLocks, opt PostOptions) jobResult {
+	p := &poster{opt: opt, src: src, out: jobResult{ar: outNone}}
+	body, ps := transform.Profile(src.profile, opt.Profile)
+	for _, pr := range ps {
+		p.issue(pr.Severity, pr.Field, pr.Code, pr.Problem)
+	}
+
+	details := profileDetails(body)
+	if details == nil || transform.HasErrors(ps) {
+		// Nothing is sent and no job is made; a profile done earlier stays done.
+		if j, ok, err := opt.Store.Get(ctx, store.EntityProfile, src.v5, store.StepCreate); err == nil && ok && j.Status == store.Done {
+			p.out.profile = outSkipped
+		} else {
+			p.out.profile = outInvalid
+		}
+		return p.out
+	}
+	j, err := opt.Store.Enqueue(ctx, store.EntityProfile, src.v5, store.StepCreate, src.file, hash)
+	if err != nil {
+		p.issue(transform.SeverityError, "", "", err.Error())
+		p.out.profile = outFailed
+		return p.out
+	}
+	switch j.Status {
+	case store.Done:
+		p.out.profile = outSkipped
+		if j.FileHash != hash {
+			p.issue(transform.SeverityWarning, "", "", "export changed since the profile was posted (cloud ID "+j.DstID+"); it is not updated")
+		}
+	case store.Failed:
+		p.issue(transform.SeverityError, "", "", "failed in an earlier run: "+j.LastError+" (fix the export to try again)")
+		p.out.profile = outFailed
+	default:
+		// Two V5 profiles with one identity must not search and create at the same time, or
+		// both would find nothing and create two cloud profiles. The second one then matches.
+		unlock := locks.lock(matchKey(details))
+		var id string
+		p.out.profile, id = p.createProfile(ctx, j, body, details)
+		unlock()
+		if id != "" {
+			j.DstID, j.Status = id, store.Done
+		}
+	}
+	opt.Log("profile %s: %s %s", src.v5, outcomeName(p.out.profile), j.DstID)
+
+	if opt.ARAccounts && j.Status == store.Done {
+		if no := transform.ARNumber(src.profile); no != "" {
+			p.out.ar = p.arAccount(ctx, no, j.DstID, details, hash)
+			opt.Log("profile %s: AR account %s %s", src.v5, no, outcomeName(p.out.ar))
+		}
+	}
+	return p.out
+}
+
+func profileDetails(b *transform.ProfileBody) *transform.ProfileDetails {
+	switch {
+	case b == nil:
+		return nil
+	case b.CompanyDetails != nil:
+		return b.CompanyDetails
+	default:
+		return b.ProfileDetails
+	}
+}
+
+// createProfile runs search-then-create until the outcome is known or the verify budget is
+// spent. It returns the outcome and, when done, the cloud ID.
+func (p *poster) createProfile(ctx context.Context, j store.Job, body *transform.ProfileBody, d *transform.ProfileDetails) (outcome, string) {
+	st := p.opt.Store
+	raw, err := json.Marshal(body)
+	if err != nil {
+		p.issue(transform.SeverityError, "", "", err.Error())
+		return outFailed, ""
+	}
+	id := identityOf(d, p.opt.MatchFields)
+	for try := 0; ; try++ {
+		if j, err = st.Begin(ctx, j); err != nil {
+			p.issue(transform.SeverityError, "", "", err.Error())
+			return outFailed, ""
+		}
+		matches, err := p.findMatches(ctx, id)
+		if err != nil {
+			// Nothing was sent in this attempt; the job stays inflight and is verified next run.
+			return p.unknown(ctx, j, "duplicate search: "+err.Error()), ""
+		}
+		switch len(matches) {
+		case 0:
+		case 1:
+			if _, err := st.Done(ctx, j, matches[0]); err != nil {
+				p.issue(transform.SeverityError, "", "", err.Error())
+				return outFailed, ""
+			}
+			if try > 0 {
+				return outCreated, matches[0] // our own create, whose answer was lost
+			}
+			return outMatched, matches[0]
+		default:
+			return p.fail(ctx, j, fmt.Sprintf("%d cloud profiles match exactly (%s); not posted", len(matches), strings.Join(matches, ", "))), ""
+		}
+
+		cloudID, err := p.opt.Cloud.CreateProfile(ctx, body.Operation(), raw)
+		switch {
+		case err == nil:
+			if _, err := st.Done(ctx, j, cloudID); err != nil {
+				p.issue(transform.SeverityError, "", "", err.Error())
+				return outFailed, ""
+			}
+			return outCreated, cloudID
+		case ohip.Definite(err):
+			return p.fail(ctx, j, err.Error()), ""
+		}
+		// Timeout, 5xx or unreadable answer: the profile may exist. Verify after a pause.
+		if j, err = st.Unknown(ctx, j, store.Scrub(err.Error())); err != nil {
+			p.issue(transform.SeverityError, "", "", err.Error())
+			return outFailed, ""
+		}
+		if try >= len(p.opt.VerifyDelays) || !sleep(ctx, p.opt.VerifyDelays[try]) {
+			p.issue(transform.SeverityError, "", "", "create outcome unknown ("+j.LastError+"); verified on the next run")
+			return outUnfinished, ""
+		}
+	}
+}
+
+// findMatches searches with the identity and keeps the candidates that match exactly.
+func (p *poster) findMatches(ctx context.Context, id identity) ([]string, error) {
+	ids, err := p.opt.Cloud.SearchProfileIDs(ctx, id.query())
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, cid := range ids {
+		raw, err := p.opt.Cloud.GetProfileDetails(ctx, cid)
+		if err != nil {
+			return nil, err
+		}
+		same, err := sameProfile(id, raw)
+		if err != nil {
+			return nil, fmt.Errorf("profile %s: %w", cid, err)
+		}
+		if same {
+			out = append(out, cid)
+		}
+	}
+	return out, nil
+}
+
+// arAccount makes sure the profile's AR account exists: found on this profile = existing;
+// found on another profile = failed; else created from the profile's data.
+func (p *poster) arAccount(ctx context.Context, accountNo, profileID string, d *transform.ProfileDetails, hash string) outcome {
+	st := p.opt.Store
+	field := "mfARNumber"
+	j, err := st.Enqueue(ctx, store.EntityProfile, p.src.v5, store.StepARAccount, p.src.file, hash)
+	if err != nil {
+		p.issue(transform.SeverityError, field, accountNo, err.Error())
+		return outFailed
+	}
+	switch j.Status {
+	case store.Done:
+		return outSkipped
+	case store.Failed:
+		p.issue(transform.SeverityError, field, accountNo, "AR account failed in an earlier run: "+j.LastError+" (fix the export to try again)")
+		return outFailed
+	}
+	addrID, err := p.cloudAddressID(ctx, profileID)
+	if err != nil {
+		p.issue(transform.SeverityError, field, accountNo, "AR account: read profile "+profileID+": "+store.Scrub(err.Error())+"; tried again next run")
+		return outUnfinished
+	}
+	if addrID == "" {
+		// OPERA refuses an account without one (FOF00291); nothing is sent.
+		p.issue(transform.SeverityError, field, accountNo, "cloud profile "+profileID+" has no "+p.opt.Profile.ARAddressType+" address; AR account not created")
+		return outFailed
+	}
+	body, ps := transform.ARAccountFromProfile(accountNo, d, transform.ARAccountOptions{
+		HotelID: p.opt.Profile.HotelID, Type: p.opt.ARType, ProfileID: profileID, AddressID: addrID,
+	})
+	for _, pr := range ps {
+		p.issue(pr.Severity, pr.Field, pr.Code, pr.Problem)
+	}
+	if body == nil {
+		return outInvalid
+	}
+	raw, err := json.Marshal(body)
+	if err != nil {
+		p.issue(transform.SeverityError, field, accountNo, err.Error())
+		return outFailed
+	}
+	for try := 0; ; try++ {
+		if j, err = st.Begin(ctx, j); err != nil {
+			p.issue(transform.SeverityError, field, accountNo, err.Error())
+			return outFailed
+		}
+		found, err := p.opt.Cloud.FindARAccounts(ctx, accountNo)
+		if err != nil {
+			return p.unknownAR(ctx, j, accountNo, "AR account search: "+err.Error())
+		}
+		for _, a := range found {
+			if a.ProfileID != profileID {
+				owner := "another cloud profile"
+				if a.ProfileID != "" {
+					owner = "cloud profile " + a.ProfileID
+				}
+				return p.failAR(ctx, j, accountNo, "AR account number already belongs to "+owner)
+			}
+		}
+		if len(found) > 0 {
+			if _, err := st.Done(ctx, j, found[0].ID); err != nil {
+				p.issue(transform.SeverityError, field, accountNo, err.Error())
+				return outFailed
+			}
+			if try > 0 {
+				return outCreated
+			}
+			return outMatched
+		}
+		accID, err := p.opt.Cloud.CreateARAccount(ctx, raw)
+		switch {
+		case err == nil:
+			if _, err := st.Done(ctx, j, accID); err != nil {
+				p.issue(transform.SeverityError, field, accountNo, err.Error())
+				return outFailed
+			}
+			return outCreated
+		case ohip.Definite(err):
+			return p.failAR(ctx, j, accountNo, err.Error())
+		}
+		if j, err = st.Unknown(ctx, j, store.Scrub(err.Error())); err != nil {
+			p.issue(transform.SeverityError, field, accountNo, err.Error())
+			return outFailed
+		}
+		if try >= len(p.opt.VerifyDelays) || !sleep(ctx, p.opt.VerifyDelays[try]) {
+			p.issue(transform.SeverityError, field, accountNo, "AR account create outcome unknown ("+j.LastError+"); verified on the next run")
+			return outUnfinished
+		}
+	}
+}
+
+// cloudAddressID reads the cloud ID of the profile's address of the AR address type
+// (added to the create body by the transformer), which the AR account references.
+// "" when the profile has none.
+func (p *poster) cloudAddressID(ctx context.Context, profileID string) (string, error) {
+	raw, err := p.opt.Cloud.GetProfileDetails(ctx, profileID)
+	if err != nil {
+		return "", err
+	}
+	var d struct {
+		Addresses *struct {
+			AddressInfo []struct {
+				ID      string `json:"id"`
+				Address struct {
+					Type string `json:"type"`
+				} `json:"address"`
+			} `json:"addressInfo"`
+		} `json:"addresses"`
+	}
+	if err := json.Unmarshal(raw, &d); err != nil || d.Addresses == nil {
+		return "", err
+	}
+	for _, ai := range d.Addresses.AddressInfo {
+		if ai.ID != "" && strings.EqualFold(ai.Address.Type, p.opt.Profile.ARAddressType) {
+			return ai.ID, nil
+		}
+	}
+	return "", nil
+}
+
+func (p *poster) fail(ctx context.Context, j store.Job, cause string) outcome {
+	cause = store.Scrub(cause)
+	p.issue(transform.SeverityError, "", "", cause)
+	if _, err := p.opt.Store.Fail(ctx, j, cause); err != nil {
+		p.issue(transform.SeverityError, "", "", err.Error())
+	}
+	return outFailed
+}
+
+func (p *poster) unknown(ctx context.Context, j store.Job, cause string) outcome {
+	cause = store.Scrub(cause)
+	p.issue(transform.SeverityError, "", "", cause+"; verified on the next run")
+	if _, err := p.opt.Store.Unknown(ctx, j, cause); err != nil {
+		p.issue(transform.SeverityError, "", "", err.Error())
+	}
+	return outUnfinished
+}
+
+func (p *poster) failAR(ctx context.Context, j store.Job, accountNo, cause string) outcome {
+	cause = store.Scrub(cause)
+	p.issue(transform.SeverityError, "mfARNumber", accountNo, cause)
+	if _, err := p.opt.Store.Fail(ctx, j, cause); err != nil {
+		p.issue(transform.SeverityError, "mfARNumber", accountNo, err.Error())
+	}
+	return outFailed
+}
+
+func (p *poster) unknownAR(ctx context.Context, j store.Job, accountNo, cause string) outcome {
+	cause = store.Scrub(cause)
+	p.issue(transform.SeverityError, "mfARNumber", accountNo, cause+"; verified on the next run")
+	if _, err := p.opt.Store.Unknown(ctx, j, cause); err != nil {
+		p.issue(transform.SeverityError, "mfARNumber", accountNo, err.Error())
+	}
+	return outUnfinished
+}
+
+func outcomeName(o outcome) string {
+	return [...]string{"created", "matched", "skipped", "failed", "invalid", "unfinished", "none"}[o]
+}
+
+// sleep waits d or until ctx ends; false when ctx ended.
+func sleep(ctx context.Context, d time.Duration) bool {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return false
+	case <-t.C:
+		return true
+	}
+}
+
+// keyedLocks is a set of mutexes by key, for the duration of one run.
+type keyedLocks struct {
+	mu sync.Mutex
+	m  map[string]*sync.Mutex
+}
+
+func (k *keyedLocks) lock(key string) (unlock func()) {
+	k.mu.Lock()
+	if k.m == nil {
+		k.m = map[string]*sync.Mutex{}
+	}
+	l := k.m[key]
+	if l == nil {
+		l = &sync.Mutex{}
+		k.m[key] = l
+	}
+	k.mu.Unlock()
+	l.Lock()
+	return l.Unlock
+}
+
+// matchKey groups profiles that could match each other: same type and name.
+func matchKey(d *transform.ProfileDetails) string {
+	id := identityOf(d, []string{config.MatchProfileType, config.MatchName})
+	return strings.ToLower(id.profileType + "|" + norm(id.name))
+}
+
+// fileHashes caches the SHA-256 of each source file; an embedded profile shares its
+// reservation file's hash. Safe for the worker pool.
+type fileHashes struct {
+	mu sync.Mutex
+	m  map[string]string
+}
+
+func (h *fileHashes) of(path string) string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.m == nil {
+		h.m = map[string]string{}
+	}
+	if v, ok := h.m[path]; ok {
+		return v
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "" // the file was parsed a moment ago; an empty hash only weakens change detection
+	}
+	sum := sha256.Sum256(data)
+	h.m[path] = hex.EncodeToString(sum[:])
+	return h.m[path]
+}

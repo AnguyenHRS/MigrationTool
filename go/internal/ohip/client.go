@@ -5,14 +5,19 @@ package ohip
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
+	"strings"
 
 	"oxi2ohip/internal/config"
+	"oxi2ohip/internal/ohip/gen/ars"
 	"oxi2ohip/internal/ohip/gen/blk"
 	"oxi2ohip/internal/ohip/gen/blkcfg"
 	"oxi2ohip/internal/ohip/gen/bof"
+	"oxi2ohip/internal/ohip/gen/crm"
 	"oxi2ohip/internal/ohip/gen/crmcfg"
 	"oxi2ohip/internal/ohip/gen/fofcfg"
 	"oxi2ohip/internal/ohip/gen/inv"
@@ -39,6 +44,8 @@ type Client struct {
 	blkcfg *blkcfg.Client
 	blk    *blk.Client
 	inv    *inv.Client
+	crm    *crm.Client
+	ars    *ars.Client
 }
 
 // New returns a Client. hc should be the run's shared http.Client.
@@ -75,8 +82,17 @@ func New(cfg config.Config, tokens TokenProvider, hc *http.Client) (*Client, err
 	if c.inv, err = inv.NewClient(cfg.OHIPURL, inv.WithHTTPClient(hc), inv.WithRequestEditorFn(c.addHeaders)); err != nil {
 		return nil, fmt.Errorf("inv client: %w", err)
 	}
+	if c.crm, err = crm.NewClient(cfg.OHIPURL, crm.WithHTTPClient(hc), crm.WithRequestEditorFn(c.addHeaders)); err != nil {
+		return nil, fmt.Errorf("crm client: %w", err)
+	}
+	if c.ars, err = ars.NewClient(cfg.OHIPURL, ars.WithHTTPClient(hc), ars.WithRequestEditorFn(c.addHeaders)); err != nil {
+		return nil, fmt.Errorf("ars client: %w", err)
+	}
 	return c, nil
 }
+
+// HotelID is the configured hotel.
+func (c *Client) HotelID() string { return c.cfg.HotelID }
 
 // addHeaders sets the headers cmd/specconv removed from every generated operation.
 func (c *Client) addHeaders(ctx context.Context, req *http.Request) error {
@@ -129,7 +145,7 @@ func decode(op string, out any) func(*http.Response, error) error {
 			return fmt.Errorf("%s: HTTP 204, no content", op)
 		}
 		if resp.StatusCode < 200 || resp.StatusCode > 299 {
-			return fmt.Errorf("%s: HTTP %d%s", op, resp.StatusCode, problemTitle(body))
+			return &HTTPError{Op: op, Status: resp.StatusCode, Detail: problemText(body)}
 		}
 		if err := json.Unmarshal(body, out); err != nil {
 			return fmt.Errorf("%s: decode response: %w", op, err)
@@ -138,16 +154,49 @@ func decode(op string, out any) func(*http.Response, error) error {
 	}
 }
 
-// problemTitle extracts the short title of an OHIP exceptionDetailType error.
-func problemTitle(body []byte) string {
-	var p struct {
-		Title string `json:"title"`
+// HTTPError is a non-2xx answer. A 4xx other than 429 is a definite "no"; the caller decides
+// what a 5xx means for a create (decisions.md: verify, never retry blindly).
+type HTTPError struct {
+	Op     string
+	Status int
+	Detail string // title, error code and detail of the OHIP error body; may be empty
+}
+
+func (e *HTTPError) Error() string {
+	if e.Detail == "" {
+		return fmt.Sprintf("%s: HTTP %d", e.Op, e.Status)
 	}
-	if json.Unmarshal(body, &p) != nil || p.Title == "" {
+	return fmt.Sprintf("%s: HTTP %d (%s)", e.Op, e.Status, e.Detail)
+}
+
+// Definite reports whether the call surely did not change anything: a 4xx other than 429.
+// A 5xx, a 429 after the retries and a network error leave the outcome unknown.
+func Definite(err error) bool {
+	var he *HTTPError
+	return errors.As(err, &he) && he.Status >= 400 && he.Status < 500 && he.Status != http.StatusTooManyRequests
+}
+
+// problemText extracts the title, error code and detail of an OHIP exceptionDetailType
+// error. It never returns the request body; OHIP error texts may quote a value, so callers
+// storing it pass it through store.Scrub.
+func problemText(body []byte) string {
+	var p struct {
+		Title  string `json:"title"`
+		Detail string `json:"detail"`
+		Code   string `json:"o:errorCode"`
+	}
+	if json.Unmarshal(body, &p) != nil {
 		return ""
 	}
-	if len(p.Title) > 200 {
-		p.Title = p.Title[:200]
+	var parts []string
+	for _, v := range []string{p.Title, p.Code, p.Detail} {
+		if v = strings.TrimSpace(v); v != "" && !slices.Contains(parts, v) {
+			parts = append(parts, v)
+		}
 	}
-	return " (" + p.Title + ")"
+	out := strings.Join(parts, "; ")
+	if len(out) > 500 {
+		out = strings.ToValidUTF8(out[:500], "") + "..."
+	}
+	return out
 }

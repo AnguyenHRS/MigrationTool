@@ -7,6 +7,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"oxi2ohip/internal/catalogue"
 	"oxi2ohip/internal/oxi"
 )
 
@@ -16,6 +17,10 @@ type ProfileOptions struct {
 	HotelID             string         // target hotel: requestForHotel / registeredProperty
 	Location            *time.Location // hotel time zone for createDateTime; nil = UTC
 	LastNameAllCapitals bool
+	// ARAddressType, when set, adds a copy of the primary address with this cloud address
+	// type to profiles with an AR number: OPERA creates an AR account only on an address of
+	// its AR type (FOF00291), and V5 has none. "" = AR accounts off.
+	ARAddressType string
 }
 
 // Mapping file names (without .json) used by the profile transformer.
@@ -78,6 +83,9 @@ func Profile(p *oxi.Profile, opt ProfileOptions) (*ProfileBody, []Problem) {
 	d.CreatorID = trim(p.CreatorCode)
 	d.CreateDateTime = b.dateTime("createdDate", p.CreatedDate)
 	d.Addresses = b.addresses(p.PostalAddresses)
+	if opt.ARAddressType != "" && ARNumber(p) != "" {
+		d.Addresses = b.arAddress(d.Addresses, opt.ARAddressType, opt.Resolver)
+	}
 	d.Telephones, d.URLs = b.phones(p.PhoneNumbers)
 	d.Emails = b.emails(p.ElectronicAddresses)
 	d.ProfileMemberships = b.memberships(p.Memberships)
@@ -271,6 +279,30 @@ func (b *builder) addresses(in []oxi.PostalAddress) *Addresses {
 		return nil
 	}
 	return &Addresses{AddressInfo: out}
+}
+
+// arAddress appends a copy of the primary address with the AR address type (not primary),
+// for the AR account to point at.
+func (b *builder) arAddress(in *Addresses, arType string, r Resolver) *Addresses {
+	const field = "mfARNumber"
+	if r.Catalogue != nil && r.Catalogue.Len(catalogue.ListAddressTypes) > 0 && !r.Catalogue.Has(catalogue.ListAddressTypes, arType) {
+		b.ps.add(SeverityError, field, arType, "setting arAddressType: address type not in the cloud catalogue")
+		return in
+	}
+	if in == nil {
+		b.ps.add(SeverityWarning, field, "", "profile has an AR number but no address; its AR account cannot be created")
+		return in
+	}
+	for _, ai := range in.AddressInfo {
+		if ai.Address.Type == arType {
+			return in // V5 already has one
+		}
+	}
+	i := PrimaryIndex(len(in.AddressInfo), func(i int) bool { return in.AddressInfo[i].Address.PrimaryInd })
+	ar := in.AddressInfo[i].Address
+	ar.AddressLine = append([]string(nil), ar.AddressLine...)
+	ar.Type, ar.PrimaryInd = arType, false
+	return &Addresses{AddressInfo: append(append([]AddressInfo(nil), in.AddressInfo...), AddressInfo{ar})}
 }
 
 // phones splits PhoneNumbers into telephones and, for the WEB type, web addresses: V5 keeps

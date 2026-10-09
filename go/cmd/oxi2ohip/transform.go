@@ -166,9 +166,13 @@ func loadCommonInputWith(g *globals, resort string, cat *catalogue.Catalogue, st
 }
 
 func profileOptions(in transformInput) transform.ProfileOptions {
-	return transform.ProfileOptions{
+	opt := transform.ProfileOptions{
 		Resolver: in.resolver, HotelID: in.hotel, Location: in.loc, LastNameAllCapitals: in.settings.LastNameAllCapitals,
 	}
+	if in.settings.ARAccounts {
+		opt.ARAddressType = in.settings.ARAddressType
+	}
+	return opt
 }
 
 // fileResort is the V5 resort code of a parsed file, the hotel ID fallback without .env.

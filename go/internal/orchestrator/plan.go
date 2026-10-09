@@ -101,46 +101,8 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 	sort.Strings(files)
 	p := &Plan{}
 
-	var profiles []profileSource
-	var reservations []reservationSource
-	known := map[string]int{} // V5 profile ID -> index in profiles
-	for _, f := range files {
-		parsed, err := oxi.ParseFile(f)
-		if err != nil {
-			p.Problems = append(p.Problems, Issue{Entity: "file", File: f, Problem: err.Error(), Severity: transform.SeverityError})
-			continue
-		}
-		switch parsed.Kind {
-		case oxi.KindProfile:
-			v5 := strings.TrimSpace(parsed.Profile.ResortProfileID)
-			if v5 == "" {
-				p.Problems = append(p.Problems, Issue{Entity: store.EntityProfile, File: f, Field: "mfResortProfileID", Problem: "profile has no V5 ID", Severity: transform.SeverityError})
-				continue
-			}
-			if at, dup := known[v5]; dup {
-				p.Problems = append(p.Problems, Issue{Entity: store.EntityProfile, File: f, SrcID: v5, Problem: "same V5 profile ID as " + profiles[at].file + "; this file is ignored", Severity: transform.SeverityError})
-				continue
-			}
-			known[v5] = len(profiles)
-			profiles = append(profiles, profileSource{v5: v5, file: f, profile: parsed.Profile})
-		case oxi.KindReservation:
-			reservations = append(reservations, reservationSource{file: f, res: parsed.Reservation})
-		}
-	}
-	// Profiles a reservation carries but the export lacks; the export copy always wins.
-	for _, r := range reservations {
-		for _, rp := range r.res.ResProfiles {
-			if rp.Profile == nil {
-				continue
-			}
-			v5 := strings.TrimSpace(rp.Profile.ResortProfileID)
-			if _, ok := known[v5]; v5 == "" || ok {
-				continue
-			}
-			known[v5] = len(profiles)
-			profiles = append(profiles, profileSource{v5: v5, file: r.file, profile: rp.Profile, embedded: true})
-		}
-	}
+	profiles, reservations, problems := collectSources(files)
+	p.Problems = append(p.Problems, problems...)
 
 	// Phase 1: profiles. All of them finish before any reservation is looked at.
 	pres := make([]result, len(profiles))
@@ -216,6 +178,53 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 		p.Requests[i].Seq = i + 1
 	}
 	return p, nil
+}
+
+// collectSources parses files (already sorted) into the profiles to create and the
+// reservations. Profiles a reservation embeds but the export lacks are added after the
+// export's own profiles; the export copy always wins (decisions.md 2026-10-09).
+func collectSources(files []string) ([]profileSource, []reservationSource, []Issue) {
+	var profiles []profileSource
+	var reservations []reservationSource
+	var problems []Issue
+	known := map[string]int{} // V5 profile ID -> index in profiles
+	for _, f := range files {
+		parsed, err := oxi.ParseFile(f)
+		if err != nil {
+			problems = append(problems, Issue{Entity: "file", File: f, Problem: err.Error(), Severity: transform.SeverityError})
+			continue
+		}
+		switch parsed.Kind {
+		case oxi.KindProfile:
+			v5 := strings.TrimSpace(parsed.Profile.ResortProfileID)
+			if v5 == "" {
+				problems = append(problems, Issue{Entity: store.EntityProfile, File: f, Field: "mfResortProfileID", Problem: "profile has no V5 ID", Severity: transform.SeverityError})
+				continue
+			}
+			if at, dup := known[v5]; dup {
+				problems = append(problems, Issue{Entity: store.EntityProfile, File: f, SrcID: v5, Problem: "same V5 profile ID as " + profiles[at].file + "; this file is ignored", Severity: transform.SeverityError})
+				continue
+			}
+			known[v5] = len(profiles)
+			profiles = append(profiles, profileSource{v5: v5, file: f, profile: parsed.Profile})
+		case oxi.KindReservation:
+			reservations = append(reservations, reservationSource{file: f, res: parsed.Reservation})
+		}
+	}
+	for _, r := range reservations {
+		for _, rp := range r.res.ResProfiles {
+			if rp.Profile == nil {
+				continue
+			}
+			v5 := strings.TrimSpace(rp.Profile.ResortProfileID)
+			if _, ok := known[v5]; v5 == "" || ok {
+				continue
+			}
+			known[v5] = len(profiles)
+			profiles = append(profiles, profileSource{v5: v5, file: r.file, profile: rp.Profile, embedded: true})
+		}
+	}
+	return profiles, reservations, problems
 }
 
 func planProfile(ctx context.Context, src profileSource, opt Options) result {

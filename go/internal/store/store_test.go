@@ -125,6 +125,33 @@ func TestAttemptsDstIDAndWaiting(t *testing.T) {
 	}
 }
 
+// TestEnqueueChangedFile: a failed job whose export changed is pending again; a done job
+// keeps the hash it was posted from, so every run can tell it is older than the export.
+func TestEnqueueChangedFile(t *testing.T) {
+	s, _ := openTemp(t)
+	failed := enqueue(t, s, "f1")
+	failed, _ = s.Begin(ctx, failed)
+	failed, _ = s.Fail(ctx, failed, "bad name")
+	same, _ := s.Enqueue(ctx, EntityProfile, "f1", StepCreate, "f1.xml", "hash")
+	if same.Status != Failed || same.LastError != "bad name" {
+		t.Errorf("unchanged file: %+v", same)
+	}
+	fixed, _ := s.Enqueue(ctx, EntityProfile, "f1", StepCreate, "f1.xml", "fixed")
+	if fixed.Status != Pending || fixed.LastError != "" || fixed.FileHash != "fixed" {
+		t.Errorf("changed file: %+v", fixed)
+	}
+
+	done := enqueue(t, s, "d1")
+	done, _ = s.Begin(ctx, done)
+	done, _ = s.Done(ctx, done, "C-1")
+	for range 2 {
+		again, _ := s.Enqueue(ctx, EntityProfile, "d1", StepCreate, "d1.xml", "newer")
+		if again.Status != Done || again.FileHash != "hash" || again.DstID != "C-1" {
+			t.Errorf("done job: %+v", again)
+		}
+	}
+}
+
 // TestNoBlindCreateRetry: acceptance check. Whatever happens to a sent create, the store
 // never hands out a plain create again; only verify-then-create.
 func TestNoBlindCreateRetry(t *testing.T) {

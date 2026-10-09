@@ -37,11 +37,12 @@ const (
 	Failed   Status = "failed"
 )
 
-// Entities and steps used so far; later phases add steps (AR account, check-in, ...).
+// Entities and steps used so far; later phases add steps (check-in, ...).
 const (
 	EntityProfile     = "profile"
 	EntityReservation = "reservation"
 	StepCreate        = "create"
+	StepARAccount     = "arAccount" // profile's AR account; DstID = cloud account ID
 )
 
 // Action is what the posting layer must do next with a job.
@@ -200,8 +201,11 @@ func (s *Store) migrate() error {
 	}
 }
 
-// Enqueue adds a job as pending, or returns the existing job unchanged, so a re-run picks
-// up where the last one stopped. A changed file hash is recorded; acting on it is phase 8.
+// Enqueue adds a job as pending, or returns the existing job, so a re-run picks up where the
+// last one stopped. When the source file changed (another hash):
+//   - a failed job becomes pending again: the export was fixed, so it is worth another try;
+//   - a done job keeps the hash it was posted from, so the caller can warn on every run
+//     that the cloud record is older than the export (Job.FileHash differs from fileHash).
 func (s *Store) Enqueue(ctx context.Context, entity, srcID, step, file, fileHash string) (Job, error) {
 	if s.readOnly {
 		return Job{}, errors.New("job store is read-only")
@@ -209,7 +213,12 @@ func (s *Store) Enqueue(ctx context.Context, entity, srcID, step, file, fileHash
 	_, err := s.db.ExecContext(ctx, `
 		INSERT INTO jobs (entity, src_id, step, status, file, file_hash, updated_at)
 		VALUES (?, ?, ?, 'pending', ?, ?, ?)
-		ON CONFLICT (entity, src_id, step) DO UPDATE SET file = excluded.file, file_hash = excluded.file_hash`,
+		ON CONFLICT (entity, src_id, step) DO UPDATE SET
+			file = excluded.file,
+			status = CASE WHEN jobs.status = 'failed' AND jobs.file_hash <> excluded.file_hash THEN 'pending' ELSE jobs.status END,
+			last_error = CASE WHEN jobs.status = 'failed' AND jobs.file_hash <> excluded.file_hash THEN '' ELSE jobs.last_error END,
+			updated_at = CASE WHEN jobs.status = 'failed' AND jobs.file_hash <> excluded.file_hash THEN excluded.updated_at ELSE jobs.updated_at END,
+			file_hash = CASE WHEN jobs.status = 'done' THEN jobs.file_hash ELSE excluded.file_hash END`,
 		entity, srcID, step, file, fileHash, now())
 	if err != nil {
 		return Job{}, fmt.Errorf("enqueue %s %s: %w", entity, srcID, err)
@@ -375,7 +384,8 @@ var (
 const maxErrorLen = 2000
 
 // Scrub prepares an error text for the store: card-like numbers keep their last 4 digits
-// only, and long texts are cut. Phase 8 also removes the provider tokens it knows.
+// only, and long texts are cut. Reservation posting (8b) also removes the provider tokens
+// it knows.
 func Scrub(s string) string {
 	s = cardLike.ReplaceAllStringFunc(s, func(m string) string {
 		digits := nonDigit.ReplaceAllString(m, "")

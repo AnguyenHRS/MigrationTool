@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -17,11 +18,11 @@ import (
 	"oxi2ohip/internal/store"
 )
 
-const postUsage = "usage: oxi2ohip post --dry-run <folder>"
+const postUsage = "usage: oxi2ohip post [--dry-run] <folder>"
 
-// runPost handles `post --dry-run <folder>`: it plans every request of the folder into a run
-// folder next to the job store and prints the summary. Live posting is phase 8.
-// Exit 1 when problems or waiting reservations were found.
+// runPost handles `post [--dry-run] <folder>`. With --dry-run it plans every request of the
+// folder into a run folder next to the job store and prints the summary; exit 1 when
+// problems or waiting reservations were found. Without it, it posts (see runLivePost).
 func runPost(ctx context.Context, args []string, g *globals, stdout, stderr io.Writer) int {
 	fset := newFlagSet("post", g, stderr)
 	dryRun := fset.Bool("dry-run", false, "write the planned requests instead of posting")
@@ -40,11 +41,6 @@ func runPost(ctx context.Context, args []string, g *globals, stdout, stderr io.W
 		fmt.Fprintln(stderr, postUsage)
 		return exitError
 	}
-	if !*dryRun {
-		fmt.Fprintln(stderr, "post: live posting comes in phase 8; use --dry-run")
-		return exitError
-	}
-
 	files, err := xmlFiles(folder)
 	if err != nil {
 		fmt.Fprintln(stderr, "post:", err)
@@ -53,6 +49,9 @@ func runPost(ctx context.Context, args []string, g *globals, stdout, stderr io.W
 	if len(files) == 0 {
 		fmt.Fprintf(stderr, "post: no .xml files in %s\n", folder)
 		return exitError
+	}
+	if !*dryRun {
+		return runLivePost(ctx, files, g, stdout, stderr)
 	}
 	in, err := loadCommonInput(g, firstResort(files), stderr)
 	if err != nil {
@@ -94,6 +93,73 @@ func runPost(ctx context.Context, args []string, g *globals, stdout, stderr io.W
 		return exitError
 	}
 	if summary.Problems.Errors > 0 || len(summary.Waiting) > 0 {
+		return exitProblems
+	}
+	return exitOK
+}
+
+// runLivePost posts the folder's profiles to OPERA Cloud (UAT unless ALLOW_PRODUCTION),
+// each with its AR account, resolving codes against the live catalogue unless --catalogue
+// is given. Reservations are counted, not posted (phase 8b). It prints the summary; exit 1
+// when anything failed, was invalid or is unfinished.
+func runLivePost(ctx context.Context, files []string, g *globals, stdout, stderr io.Writer) int {
+	fail := func(err error) int {
+		fmt.Fprintln(stderr, "post:", err)
+		return exitError
+	}
+	client, err := connect(g, false, stderr)
+	if err != nil {
+		return fail(err)
+	}
+	in, err := onlineInput(ctx, client, g, files, stderr)
+	if err != nil {
+		return fail(err)
+	}
+	if in.hotel != client.HotelID() {
+		return fail(fmt.Errorf("hotel %q from the export does not match the configured hotel %q", in.hotel, client.HotelID()))
+	}
+	st, err := store.Open(g.store)
+	if err != nil {
+		return fail(err)
+	}
+	defer st.Close()
+	dir, run, err := orchestrator.NewRunFolder(filepath.Dir(g.store), time.Now())
+	if err != nil {
+		return fail(err)
+	}
+	if err := st.StartRun(ctx, run, "post"); err != nil {
+		return fail(err)
+	}
+
+	logf := func(format string, args ...any) {
+		if g.verbose {
+			fmt.Fprintf(stderr, format+"\n", args...)
+		}
+	}
+	res, err := orchestrator.Post(ctx, files, orchestrator.PostOptions{
+		Profile: profileOptions(in), Workers: in.settings.Workers, Store: st, Cloud: client,
+		MatchFields: in.settings.ProfileMatchFields,
+		ARAccounts:  in.settings.ARAccounts, ARType: in.settings.ARAccountType,
+		Log: logf,
+	})
+	if err != nil {
+		return fail(err)
+	}
+	summary, err := orchestrator.WritePost(res, dir, run)
+	if err != nil {
+		return fail(err)
+	}
+	if b, err := json.Marshal(summary); err == nil {
+		st.FinishRun(ctx, run, string(b))
+	}
+	if res.Reservations > 0 {
+		fmt.Fprintf(stderr, "post: %d reservation file(s) not posted: reservation posting comes in phase 8b\n", res.Reservations)
+	}
+	if err := writeJSON(stdout, summary); err != nil {
+		return fail(err)
+	}
+	p, a := summary.Profiles, summary.ARAccounts
+	if summary.Problems.Errors > 0 || p.Failed+p.Invalid+p.Unfinished+a.Failed+a.Unfinished > 0 {
 		return exitProblems
 	}
 	return exitOK

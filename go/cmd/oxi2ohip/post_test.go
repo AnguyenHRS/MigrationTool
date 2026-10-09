@@ -61,10 +61,14 @@ func TestPostDryRun(t *testing.T) {
 		t.Error("dry run created the job store")
 	}
 
-	// Live posting is phase 8.
+	// A live post needs the connection; without .env it stops before touching the store.
 	stderr.Reset()
-	if code := run(context.Background(), []string{"--store", storePath, "post", "../../../testdata/samples"}, &stdout, &stderr); code != exitError || !strings.Contains(stderr.String(), "phase 8") {
-		t.Errorf("post without --dry-run: exit %d, %s", code, stderr.String())
+	live := []string{"--env", filepath.Join(dir, "missing.env"), "--store", storePath, "post", "../../../testdata/samples"}
+	if code := run(context.Background(), live, &stdout, &stderr); code != exitError || !strings.Contains(stderr.String(), "env") {
+		t.Errorf("post without .env: exit %d, %s", code, stderr.String())
+	}
+	if _, err := os.Stat(storePath); !os.IsNotExist(err) {
+		t.Error("failed live post created the job store")
 	}
 }
 

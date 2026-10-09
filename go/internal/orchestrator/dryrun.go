@@ -128,3 +128,50 @@ func writeJSONFile(path string, v any) error {
 	}
 	return os.WriteFile(path, b, 0o644)
 }
+
+// PostSummary is what a live `post` prints and saves. Fields are in sorted key order.
+type PostSummary struct {
+	ARAccounts   ARCounts           `json:"arAccounts"`
+	Mode         string             `json:"mode"`
+	Out          string             `json:"out"`
+	Problems     ProblemCounts      `json:"problems"`
+	Profiles     PostCounts         `json:"profiles"`
+	Reservations ReservationsPosted `json:"reservations"`
+	Run          string             `json:"run"`
+}
+
+// ReservationsPosted: reservation posting is phase 8b, so every reservation is counted here.
+type ReservationsPosted struct {
+	NotPosted int `json:"notPosted"`
+}
+
+// NewRunFolder creates <runsDir>/<yyyyMMdd-HHmmss> (with -2, -3, ... when it exists).
+func NewRunFolder(runsDir string, now time.Time) (dir, run string, err error) {
+	return newRunFolder(runsDir, now)
+}
+
+// WritePost writes problems.json and summary.json of a live post into its run folder.
+func WritePost(r *PostResult, dir, run string) (PostSummary, error) {
+	problems := r.Problems
+	if problems == nil {
+		problems = []Issue{}
+	}
+	if err := writeJSONFile(filepath.Join(dir, "problems.json"), problems); err != nil {
+		return PostSummary{}, err
+	}
+	s := PostSummary{
+		ARAccounts: r.ARAccounts, Mode: "post", Out: dir, Profiles: r.Profiles,
+		Reservations: ReservationsPosted{NotPosted: r.Reservations}, Run: run,
+	}
+	for _, i := range r.Problems {
+		if i.Severity == transform.SeverityError {
+			s.Problems.Errors++
+		} else {
+			s.Problems.Warnings++
+		}
+	}
+	if err := writeJSONFile(filepath.Join(dir, "summary.json"), s); err != nil {
+		return PostSummary{}, err
+	}
+	return s, nil
+}
