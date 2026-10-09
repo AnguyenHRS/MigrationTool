@@ -48,6 +48,7 @@ var Bindings = map[string]string{
 	"RevenueBucketCodesMapping":        ListRevenueBucketTypes,
 	"RoomTypesMapping":                 ListRoomTypes,
 	"RoomsMapping":                     ListRooms,
+	"RoutingCodesMapping":              "", // billing instruction codes (RO, RB); no cloud list loaded yet
 	"SourceCodesMapping":               ListSourceCodes,
 	"SourceGroupMapping":               ListSourceGroups,
 	"TransactionCodesMapping":          ListTransactionCodes,

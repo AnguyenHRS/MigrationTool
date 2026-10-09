@@ -147,15 +147,16 @@ func TestReadRefusesIncompleteSnapshot(t *testing.T) {
 	}
 }
 
-// TestBindingsCoverAllMappingFiles: each of the 44 mapping files has a binding (possibly "no
-// cloud list") and every bound list is one the catalogue loads.
+// TestBindingsCoverAllMappingFiles: each file in mapping/ has a binding (possibly "no cloud
+// list") and every bound list is one the catalogue loads. Uses the real folder, not the
+// frozen phase-3a fixture, so a newly added mapping file needs its binding.
 func TestBindingsCoverAllMappingFiles(t *testing.T) {
-	set, err := mapping.Load("../mapping/testdata/mapping")
+	set, err := mapping.Load("../../../mapping")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(set.Files) != 44 {
-		t.Fatalf("fixture has %d files", len(set.Files))
+	if len(set.Files) < 44 || len(set.Problems) > 0 {
+		t.Fatalf("mapping/ has %d files, problems %v", len(set.Files), set.Problems)
 	}
 	known := map[string]bool{ListPreferenceGroups: true}
 	for _, n := range ListNames() {

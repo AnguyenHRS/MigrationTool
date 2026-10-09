@@ -17,8 +17,9 @@ func TestLoadRealMappingFolder(t *testing.T) {
 	if len(set.Problems) > 0 {
 		t.Errorf("load problems: %+v", set.Problems)
 	}
-	if len(set.Files) != 44 {
-		t.Errorf("loaded %d files, want 44", len(set.Files))
+	// 44 from the original tool, plus RoutingCodesMapping added in phase 5b.
+	if len(set.Files) != 45 {
+		t.Errorf("loaded %d files, want 45", len(set.Files))
 	}
 	if f := set.File("PackageGroupsMapping.json"); f == nil {
 		t.Error("PackageGroupsMapping (starts with a BOM) not loaded")
