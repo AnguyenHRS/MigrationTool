@@ -1,0 +1,388 @@
+// Package store is the SQLite job store: one row per (entity, V5 ID, step) with its status,
+// cloud ID and last error, so a run can stop at any point and resume without duplicates.
+//
+// It never holds request or response bodies, so no card data or token can land in it
+// (hard rule 2); error texts are scrubbed of card-like numbers before they are written.
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"time"
+
+	_ "modernc.org/sqlite" // pure Go driver, registered as "sqlite" (go/CLAUDE.md: no cgo)
+)
+
+// Status of a job. Allowed moves (anything else is ErrTransition):
+//
+//	pending  -> inflight            Begin: a call is about to be made
+//	pending  -> waiting             a referenced record has no cloud ID yet
+//	waiting  -> pending | waiting   Release once the dependency is done
+//	inflight -> inflight            Begin again (verify attempt) or Unknown (timeout, 5xx)
+//	inflight -> done | failed       the call gave a definite answer
+//	failed   -> pending             Retry, on the user's request
+type Status string
+
+const (
+	Pending  Status = "pending"
+	Waiting  Status = "waiting"
+	Inflight Status = "inflight"
+	Done     Status = "done"
+	Failed   Status = "failed"
+)
+
+// Entities and steps used so far; later phases add steps (AR account, check-in, ...).
+const (
+	EntityProfile     = "profile"
+	EntityReservation = "reservation"
+	StepCreate        = "create"
+)
+
+// Action is what the posting layer must do next with a job.
+type Action string
+
+const (
+	// ActionCreate: nothing was sent yet; create.
+	ActionCreate Action = "create"
+	// ActionVerifyThenCreate: a create was sent and its outcome is unknown (timeout, 5xx,
+	// crash). Search the cloud first (profile duplicate search, reservation by PMSID) and
+	// create only if nothing is found. A create is never retried blindly (decisions.md).
+	ActionVerifyThenCreate Action = "verifyThenCreate"
+	ActionSkip             Action = "skip" // done
+	ActionWait             Action = "wait" // waiting on another record
+	ActionNone             Action = "none" // failed: retried only on request
+)
+
+// ErrTransition: the job is not in a status the requested move starts from.
+var ErrTransition = errors.New("status transition not allowed")
+
+// Job is one row of the store.
+type Job struct {
+	Entity    string
+	SrcID     string // V5 ID
+	Step      string
+	Status    Status
+	DstID     string // cloud ID once done
+	Attempt   int    // number of Begin calls
+	LastError string // scrubbed
+	WaitingOn string // V5 IDs this job waits for, comma separated
+	File      string // source file, for reports
+	FileHash  string // SHA-256 of the source file, to notice a changed export
+	UpdatedAt time.Time
+}
+
+// NextAction tells the posting layer what to do with the job; see the Action constants.
+func (j Job) NextAction() Action {
+	switch j.Status {
+	case Pending:
+		return ActionCreate
+	case Inflight:
+		return ActionVerifyThenCreate
+	case Done:
+		return ActionSkip
+	case Waiting:
+		return ActionWait
+	default:
+		return ActionNone
+	}
+}
+
+// Store wraps one SQLite database file.
+type Store struct {
+	db       *sql.DB
+	readOnly bool
+}
+
+const schemaVersion = 1
+
+const schema = `
+CREATE TABLE jobs (
+	entity     TEXT NOT NULL,
+	src_id     TEXT NOT NULL,
+	step       TEXT NOT NULL,
+	status     TEXT NOT NULL CHECK (status IN ('pending','waiting','inflight','done','failed')),
+	dst_id     TEXT NOT NULL DEFAULT '',
+	attempt    INTEGER NOT NULL DEFAULT 0,
+	last_error TEXT NOT NULL DEFAULT '',
+	waiting_on TEXT NOT NULL DEFAULT '',
+	file       TEXT NOT NULL DEFAULT '',
+	file_hash  TEXT NOT NULL DEFAULT '',
+	updated_at TEXT NOT NULL,
+	PRIMARY KEY (entity, src_id, step),
+	CHECK (status <> 'done' OR dst_id <> '')
+);
+CREATE INDEX jobs_status ON jobs (status);
+CREATE TABLE runs (
+	id       TEXT PRIMARY KEY,
+	mode     TEXT NOT NULL,
+	started  TEXT NOT NULL,
+	finished TEXT NOT NULL DEFAULT '',
+	summary  TEXT NOT NULL DEFAULT ''
+);`
+
+// Open opens or creates the store at path. WAL with synchronous=FULL makes every committed
+// status change survive a killed process or a power cut.
+func Open(path string) (*Store, error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return nil, fmt.Errorf("job store: %w", err)
+	}
+	db, err := sql.Open("sqlite", "file:"+filepath.ToSlash(path)+
+		"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=synchronous(FULL)")
+	if err != nil {
+		return nil, fmt.Errorf("job store: %w", err)
+	}
+	// One connection: SQLite has one writer anyway, and it keeps the busy handling simple
+	// for the worker pool.
+	db.SetMaxOpenConns(1)
+	s := &Store{db: db}
+	if err := s.migrate(); err != nil {
+		db.Close()
+		return nil, err
+	}
+	return s, nil
+}
+
+// OpenReadOnly opens an existing store without changing it (post --dry-run). It returns
+// os.ErrNotExist when there is no store yet; a dry run never creates one.
+func OpenReadOnly(path string) (*Store, error) {
+	if _, err := os.Stat(path); err != nil {
+		return nil, err
+	}
+	db, err := sql.Open("sqlite", "file:"+filepath.ToSlash(path)+"?mode=ro&_pragma=busy_timeout(5000)")
+	if err != nil {
+		return nil, fmt.Errorf("job store: %w", err)
+	}
+	db.SetMaxOpenConns(1)
+	s := &Store{db: db, readOnly: true}
+	var v int
+	if err := db.QueryRow(`PRAGMA user_version`).Scan(&v); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("job store %s: %w", path, err)
+	}
+	if v != schemaVersion {
+		db.Close()
+		return nil, fmt.Errorf("job store %s: schema version %d, want %d", path, v, schemaVersion)
+	}
+	return s, nil
+}
+
+func (s *Store) Close() error { return s.db.Close() }
+
+func (s *Store) migrate() error {
+	var v int
+	if err := s.db.QueryRow(`PRAGMA user_version`).Scan(&v); err != nil {
+		return fmt.Errorf("job store: %w", err)
+	}
+	switch v {
+	case schemaVersion:
+		return nil
+	case 0:
+		tx, err := s.db.Begin()
+		if err != nil {
+			return fmt.Errorf("job store: %w", err)
+		}
+		defer tx.Rollback()
+		if _, err := tx.Exec(schema); err != nil {
+			return fmt.Errorf("job store schema: %w", err)
+		}
+		if _, err := tx.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, schemaVersion)); err != nil {
+			return fmt.Errorf("job store: %w", err)
+		}
+		return tx.Commit()
+	default:
+		return fmt.Errorf("job store: schema version %d is newer than this tool (%d)", v, schemaVersion)
+	}
+}
+
+// Enqueue adds a job as pending, or returns the existing job unchanged, so a re-run picks
+// up where the last one stopped. A changed file hash is recorded; acting on it is phase 8.
+func (s *Store) Enqueue(ctx context.Context, entity, srcID, step, file, fileHash string) (Job, error) {
+	if s.readOnly {
+		return Job{}, errors.New("job store is read-only")
+	}
+	_, err := s.db.ExecContext(ctx, `
+		INSERT INTO jobs (entity, src_id, step, status, file, file_hash, updated_at)
+		VALUES (?, ?, ?, 'pending', ?, ?, ?)
+		ON CONFLICT (entity, src_id, step) DO UPDATE SET file = excluded.file, file_hash = excluded.file_hash`,
+		entity, srcID, step, file, fileHash, now())
+	if err != nil {
+		return Job{}, fmt.Errorf("enqueue %s %s: %w", entity, srcID, err)
+	}
+	j, _, err := s.Get(ctx, entity, srcID, step)
+	return j, err
+}
+
+// Get returns a job; ok is false when it does not exist.
+func (s *Store) Get(ctx context.Context, entity, srcID, step string) (Job, bool, error) {
+	row := s.db.QueryRowContext(ctx, `
+		SELECT entity, src_id, step, status, dst_id, attempt, last_error, waiting_on, file, file_hash, updated_at
+		FROM jobs WHERE entity = ? AND src_id = ? AND step = ?`, entity, srcID, step)
+	j, err := scanJob(row)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Job{}, false, nil
+	}
+	if err != nil {
+		return Job{}, false, fmt.Errorf("get %s %s: %w", entity, srcID, err)
+	}
+	return j, true, nil
+}
+
+// DstID returns the cloud ID of a record whose create is done.
+func (s *Store) DstID(ctx context.Context, entity, srcID string) (string, bool, error) {
+	j, ok, err := s.Get(ctx, entity, srcID, StepCreate)
+	if err != nil || !ok || j.Status != Done {
+		return "", false, err
+	}
+	return j.DstID, true, nil
+}
+
+// Counts returns the number of jobs per entity and status.
+func (s *Store) Counts(ctx context.Context) (map[string]map[Status]int, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT entity, status, COUNT(*) FROM jobs GROUP BY entity, status`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]map[Status]int{}
+	for rows.Next() {
+		var e string
+		var st Status
+		var n int
+		if err := rows.Scan(&e, &st, &n); err != nil {
+			return nil, err
+		}
+		if out[e] == nil {
+			out[e] = map[Status]int{}
+		}
+		out[e][st] = n
+	}
+	return out, rows.Err()
+}
+
+// Begin marks a call as about to be sent (pending or inflight -> inflight) and counts the
+// attempt. It is committed before the request leaves, so a crash leaves the job inflight.
+func (s *Store) Begin(ctx context.Context, j Job) (Job, error) {
+	return s.move(ctx, j, []Status{Pending, Inflight}, Inflight, "attempt = attempt + 1")
+}
+
+// Done records the cloud ID (inflight -> done).
+func (s *Store) Done(ctx context.Context, j Job, dstID string) (Job, error) {
+	if strings.TrimSpace(dstID) == "" {
+		return Job{}, errors.New("done needs the cloud ID")
+	}
+	return s.move(ctx, j, []Status{Inflight}, Done, "dst_id = ?, last_error = ''", dstID)
+}
+
+// Fail records a definite failure, e.g. a validation error from OHIP (inflight -> failed).
+func (s *Store) Fail(ctx context.Context, j Job, cause string) (Job, error) {
+	return s.move(ctx, j, []Status{Inflight}, Failed, "last_error = ?", Scrub(cause))
+}
+
+// Unknown records that the outcome of a sent call is not known (timeout, 5xx). The job
+// stays inflight, so the next attempt verifies before creating.
+func (s *Store) Unknown(ctx context.Context, j Job, cause string) (Job, error) {
+	return s.move(ctx, j, []Status{Inflight}, Inflight, "last_error = ?", Scrub(cause))
+}
+
+// Wait parks a job until the listed records have cloud IDs (pending or waiting -> waiting).
+func (s *Store) Wait(ctx context.Context, j Job, on []string) (Job, error) {
+	return s.move(ctx, j, []Status{Pending, Waiting}, Waiting, "waiting_on = ?", strings.Join(on, ","))
+}
+
+// Release makes a waiting job pending again.
+func (s *Store) Release(ctx context.Context, j Job) (Job, error) {
+	return s.move(ctx, j, []Status{Waiting}, Pending, "waiting_on = ''")
+}
+
+// Retry makes a failed job pending again, on the user's request.
+func (s *Store) Retry(ctx context.Context, j Job) (Job, error) {
+	return s.move(ctx, j, []Status{Failed}, Pending, "last_error = ''")
+}
+
+// move changes the status only if the current one is in from, in one statement, so two
+// workers can never both move the same job.
+func (s *Store) move(ctx context.Context, j Job, from []Status, to Status, set string, args ...any) (Job, error) {
+	if s.readOnly {
+		return Job{}, errors.New("job store is read-only")
+	}
+	marks := strings.TrimSuffix(strings.Repeat("?,", len(from)), ",")
+	q := `UPDATE jobs SET status = ?, updated_at = ?, ` + set +
+		` WHERE entity = ? AND src_id = ? AND step = ? AND status IN (` + marks + `)`
+	params := append([]any{to, now()}, args...)
+	params = append(params, j.Entity, j.SrcID, j.Step)
+	for _, f := range from {
+		params = append(params, f)
+	}
+	res, err := s.db.ExecContext(ctx, q, params...)
+	if err != nil {
+		return Job{}, fmt.Errorf("%s %s -> %s: %w", j.Entity, j.SrcID, to, err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		cur, ok, err := s.Get(ctx, j.Entity, j.SrcID, j.Step)
+		if err != nil {
+			return Job{}, err
+		}
+		if !ok {
+			return Job{}, fmt.Errorf("%s %s: no such job", j.Entity, j.SrcID)
+		}
+		return Job{}, fmt.Errorf("%s %s: %s -> %s: %w", j.Entity, j.SrcID, cur.Status, to, ErrTransition)
+	}
+	updated, _, err := s.Get(ctx, j.Entity, j.SrcID, j.Step)
+	return updated, err
+}
+
+// StartRun records a run (mode "dry-run" or "post") and returns its ID.
+func (s *Store) StartRun(ctx context.Context, id, mode string) error {
+	_, err := s.db.ExecContext(ctx, `INSERT INTO runs (id, mode, started) VALUES (?, ?, ?)`, id, mode, now())
+	return err
+}
+
+// FinishRun stores the run summary (JSON).
+func (s *Store) FinishRun(ctx context.Context, id, summary string) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE runs SET finished = ?, summary = ? WHERE id = ?`, now(), summary, id)
+	return err
+}
+
+type scanner interface{ Scan(...any) error }
+
+func scanJob(r scanner) (Job, error) {
+	var j Job
+	var updated string
+	err := r.Scan(&j.Entity, &j.SrcID, &j.Step, &j.Status, &j.DstID, &j.Attempt, &j.LastError, &j.WaitingOn, &j.File, &j.FileHash, &updated)
+	if err != nil {
+		return Job{}, err
+	}
+	j.UpdatedAt, _ = time.Parse(time.RFC3339Nano, updated)
+	return j, nil
+}
+
+func now() string { return time.Now().UTC().Format(time.RFC3339Nano) }
+
+// cardLike matches 13-19 digits, possibly split by single spaces or dashes, as a card number
+// would be written in an error text.
+var (
+	cardLike = regexp.MustCompile(`\d(?:[ -]?\d){12,18}`)
+	nonDigit = regexp.MustCompile(`\D`)
+)
+
+// maxErrorLen keeps one error from bloating the store.
+const maxErrorLen = 2000
+
+// Scrub prepares an error text for the store: card-like numbers keep their last 4 digits
+// only, and long texts are cut. Phase 8 also removes the provider tokens it knows.
+func Scrub(s string) string {
+	s = cardLike.ReplaceAllStringFunc(s, func(m string) string {
+		digits := nonDigit.ReplaceAllString(m, "")
+		return strings.Repeat("X", len(digits)-4) + digits[len(digits)-4:]
+	})
+	if len(s) > maxErrorLen {
+		s = strings.ToValidUTF8(s[:maxErrorLen], "") + "..."
+	}
+	return s
+}
