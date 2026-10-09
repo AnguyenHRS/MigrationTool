@@ -1,7 +1,9 @@
 package transform
 
 import (
+	"reflect"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -71,6 +73,9 @@ func TestReservationMinimal(t *testing.T) {
 		t.Errorf("profiles: %+v %+v", r.ReservationGuests, rr.StayProfiles)
 	}
 	u := r.UserDefinedFields.CharacterUDFs
+	if !r.ReservationGuests[0].Primary {
+		t.Error("guest not primary")
+	}
 	if len(u) != 2 || u[0].Value != "AJM-100" || u[1].Value != "AJM-500" {
 		t.Errorf("UDF stamps: %+v", u)
 	}
@@ -226,5 +231,103 @@ func TestMoneyJSON(t *testing.T) {
 		if got, _ := v.MarshalJSON(); string(got) != want {
 			t.Errorf("%v: got %s, want %s", float64(v), got, want)
 		}
+	}
+}
+
+// routeRow is a V5 routing row for all weekdays without limits.
+func routeRow(code, folio, payee, begin, end string) oxi.RouteToProfile {
+	return oxi.RouteToProfile{Code: code, Folio: folio, ResortProfileID: payee, BeginDate: begin, EndDate: end,
+		Day1: "1", Day2: "1", Day3: "1", Day4: "1", Day5: "1", Day6: "1", Day7: "1",
+		CreditLimit: "0", CompCovers: "0", RoutingPercent: "0"}
+}
+
+// Known bug 2: one folio entry per payee + window, billing codes only, dates within the stay.
+func TestRouting(t *testing.T) {
+	opt := goldenReservationOptions(t)
+	type span struct{ code, start, end string }
+	tests := []struct {
+		name     string
+		rows     []oxi.RouteToProfile
+		want     map[string][]span // "payee/window" -> instructions
+		problems []string          // fields expected in the problems
+	}{
+		{
+			name: "daily rows merge, undated row covers the stay",
+			rows: []oxi.RouteToProfile{
+				routeRow("RO", "2", "600", "2026-06-30", "2026-06-30"),
+				routeRow("RO", "2", "600", "2026-07-01", "2026-07-01"),
+				routeRow("RO", "2", "600", "2026-07-02", "2026-07-02"),
+				routeRow("RB", "2", "600", "", ""),
+			},
+			want: map[string][]span{"{{profile:600}}/2": {{"RO", "2026-06-30", "2026-07-02"}, {"RB", "2026-06-30", "2026-07-02"}}},
+		},
+		{
+			name: "stale rows before the stay are dropped, gaps split ranges",
+			rows: []oxi.RouteToProfile{
+				routeRow("RO", "2", "600", "2026-03-18", "2026-03-18"),
+				routeRow("RO", "2", "600", "2026-06-30", "2026-06-30"),
+				routeRow("RO", "2", "600", "2026-07-02", "2026-07-02"),
+			},
+			want:     map[string][]span{"{{profile:600}}/2": {{"RO", "2026-06-30", "2026-06-30"}, {"RO", "2026-07-02", "2026-07-02"}}},
+			problems: []string{"RouteToProfiles/RouteToProfile"},
+		},
+		{
+			name: "two payees and two windows stay separate",
+			rows: []oxi.RouteToProfile{routeRow("RB", "2", "600", "", ""), routeRow("RB", "3", "600", "", ""), routeRow("RO", "2", "700", "", "")},
+			want: map[string][]span{
+				"{{profile:600}}/2": {{"RB", "2026-06-30", "2026-07-02"}},
+				"{{profile:600}}/3": {{"RB", "2026-06-30", "2026-07-02"}},
+				"{{profile:700}}/2": {{"RO", "2026-06-30", "2026-07-02"}},
+			},
+		},
+		{
+			name:     "unmapped code, weekday limits and credit limits are errors, not guessed",
+			rows:     []oxi.RouteToProfile{routeRow("XX", "2", "600", "", ""), func() oxi.RouteToProfile { r := routeRow("RB", "2", "600", "", ""); r.Day3 = "0"; return r }(), func() oxi.RouteToProfile { r := routeRow("RB", "2", "600", "", ""); r.CreditLimit = "500"; return r }()},
+			want:     map[string][]span{},
+			problems: []string{"RouteToProfiles/RouteToProfile[1]/@code", "RouteToProfiles/RouteToProfile[2]/day3", "RouteToProfiles/RouteToProfile[3]/creditLimit"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			x := minimalReservation()
+			x.RoomStays[0].RouteToProfiles = tt.rows
+			b, ps := Reservation(x, opt)
+			got := map[string][]span{}
+			for _, ri := range resItem(t, b).RoutingInstructions {
+				key := ri.Folio.PayeeInfo.PayeeID.ID + "/" + strconv.Itoa(ri.Folio.FolioWindowNo)
+				if _, dup := got[key]; dup {
+					t.Errorf("payee + window %s appears twice", key)
+				}
+				got[key] = []span{}
+				for _, in := range ri.Folio.Instructions {
+					if len(in.BillingInstructions) != 1 || !in.Duration.Daily {
+						t.Errorf("instruction %+v", in)
+					}
+					got[key] = append(got[key], span{in.BillingInstructions[0].BillingCode, in.Duration.TimeSpan.StartDate, in.Duration.TimeSpan.EndDate})
+				}
+			}
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("routing = %+v, want %+v", got, tt.want)
+			}
+			for _, f := range tt.problems {
+				if findProblem(ps, f) == nil {
+					t.Errorf("no problem on %s: %+v", f, ps)
+				}
+			}
+			if len(tt.problems) == 0 && len(ps) > 0 {
+				t.Errorf("unexpected problems: %+v", ps)
+			}
+		})
+	}
+}
+
+// A reservation in a block is an error until an export with blocks is provided, so it is
+// never posted outside its block by accident.
+func TestBlockCodeBlocksPosting(t *testing.T) {
+	x := minimalReservation()
+	x.RoomStays[0].InventoryBlockCode = "KAY060626X"
+	_, ps := Reservation(x, goldenReservationOptions(t))
+	if pr := findProblem(ps, "RoomStay/inventoryBlockCode"); pr == nil || pr.Severity != SeverityError || pr.Code != "KAY060626X" {
+		t.Errorf("problems: %+v", ps)
 	}
 }

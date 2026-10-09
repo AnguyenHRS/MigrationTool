@@ -215,7 +215,7 @@ func fullReservationBody() *ReservationBody {
 		HotelID:                   "AJM",
 		InventoryItems:            &ResInventoryItems{Item: []ResInventoryItem{{Item: InventoryItemCode{Code: "BBC"}, Quantity: 1, TimeSpan: &DateRange{End: "2026-01-02", Start: "2026-01-01"}}}},
 		PreferenceCollection:      []ResPreferenceGroup{{Preference: []ResPreference{{Description: "d", PreferenceValue: "NS"}}, PreferenceType: "SPECIALS"}},
-		ReservationGuests:         []ResGuestInfo{{ProfileInfo: ProfileInfo{ProfileIDList: ref}}},
+		ReservationGuests:         []ResGuestInfo{{Primary: true, ProfileInfo: ProfileInfo{ProfileIDList: ref}}},
 		ReservationPaymentMethods: []ResPaymentMethod{{FolioView: 1, PaymentCard: &ResPaymentCard{CardHolderName: "h", CardNumber: TokenPlaceholder("1", "1111"), CardNumberLast4Digits: "1111", CardOrToken: "Token", ExpirationDate: "2030-01-31"}, PaymentMethod: "MC"}},
 		ReservationStatus:         "Reserved",
 		RoomStay: &ResRoomStay{
@@ -230,6 +230,14 @@ func fullReservationBody() *ReservationBody {
 				StayProfiles: []StayProfile{{ProfileIDList: ref, ReservationProfileType: "TravelAgent"}},
 			}},
 		},
+		RoutingInstructions: []RoutingInstruction{{Folio: FolioRouting{
+			FolioWindowNo: 2,
+			Instructions: []RoutingRule{{
+				BillingInstructions: []BillingInstruction{{BillingCode: "RB"}},
+				Duration:            RoutingDuration{Daily: true, TimeSpan: RoutingTimeSpan{EndDate: "2026-01-02", StartDate: "2026-01-01"}},
+			}},
+			PayeeInfo: PayeeInfo{PayeeID: IDRef{ID: "{{profile:2}}", Type: "Profile"}},
+		}}},
 		SourceOfSale:      &SourceOfSale{SourceCode: "AJM", SourceType: "PMS"},
 		Traces:            []ResTrace{{DepartmentID: "FO", TimeInfo: TraceTimeInfo{TraceOn: "2026-01-01T10:00:00+07:00"}, TraceText: "t"}},
 		UserDefinedFields: &UserDefinedFields{CharacterUDFs: []UDF{{Name: "UDFC14", Value: "AJM-1"}}},

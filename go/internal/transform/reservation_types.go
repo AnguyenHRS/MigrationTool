@@ -35,6 +35,7 @@ type ReservationItem struct {
 	ReservationStatus         string               `json:"reservationStatus,omitempty"`
 	RoomStay                  *ResRoomStay         `json:"roomStay,omitempty"`
 	RoomStayReservation       bool                 `json:"roomStayReservation"`
+	RoutingInstructions       []RoutingInstruction `json:"routingInstructions,omitempty"`
 	SourceOfSale              *SourceOfSale        `json:"sourceOfSale,omitempty"`
 	Traces                    []ResTrace           `json:"traces,omitempty"`
 	UserDefinedFields         *UserDefinedFields   `json:"userDefinedFields,omitempty"`
@@ -103,6 +104,7 @@ type ResPreference struct {
 }
 
 type ResGuestInfo struct {
+	Primary     bool        `json:"primary"`
 	ProfileInfo ProfileInfo `json:"profileInfo"`
 }
 
@@ -216,6 +218,44 @@ type ResTrace struct {
 
 type TraceTimeInfo struct {
 	TraceOn string `json:"traceOn"`
+}
+
+// RoutingInstruction is rsv.json routingInfoType; only folio routing is sent.
+type RoutingInstruction struct {
+	Folio FolioRouting `json:"folio"`
+}
+
+// FolioRouting routes charges of the listed billing instructions to a payee's folio window.
+type FolioRouting struct {
+	FolioWindowNo int           `json:"folioWindowNo"`
+	Instructions  []RoutingRule `json:"instructions"`
+	PayeeInfo     PayeeInfo     `json:"payeeInfo"`
+}
+
+type PayeeInfo struct {
+	PayeeID IDRef `json:"payeeId"`
+}
+
+// RoutingRule is rsv.json routingInstructionType. It carries billing instructions only:
+// the original's empty transactionCode made every routing call fail (known bug 2).
+type RoutingRule struct {
+	BillingInstructions []BillingInstruction `json:"billingInstructions"`
+	Duration            RoutingDuration      `json:"duration"`
+}
+
+type BillingInstruction struct {
+	BillingCode string `json:"billingCode"`
+}
+
+type RoutingDuration struct {
+	Daily    bool            `json:"daily"`
+	TimeSpan RoutingTimeSpan `json:"timeSpan"`
+}
+
+// RoutingTimeSpan is rsv.json timeSpanType.
+type RoutingTimeSpan struct {
+	EndDate   string `json:"endDate"`
+	StartDate string `json:"startDate"`
 }
 
 // Money is an amount from the V5 export. It always prints with a decimal point (0 as 0.0,

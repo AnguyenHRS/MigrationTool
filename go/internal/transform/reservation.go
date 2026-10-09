@@ -97,6 +97,12 @@ func Reservation(x *oxi.Reservation, opt ReservationOptions) (*ReservationBody, 
 		r.PreRegistered = yes(resGuest.PreRegistered)
 	}
 	r.RoomStay = b.roomStay(x, rs, resGuest, stay, opt)
+	r.RoutingInstructions = b.routing(rs.RouteToProfiles, r.RoomStay.ArrivalDate, r.RoomStay.DepartureDate, opt)
+	if code := trim(rs.InventoryBlockCode); code != "" {
+		// Not guessed from the report: no export with a block has been seen yet (decisions.md).
+		// An error, so the reservation is never posted outside its block by accident.
+		b.ps.add(SeverityError, "RoomStay/inventoryBlockCode", code, "block link not supported until an export with blocks is provided")
+	}
 	r.ReservationPaymentMethods = b.paymentMethods(x, rs, rid, opt)
 	r.Comments = b.resComments(x.ResComments, opt.SkipSystemComments)
 	r.PreferenceCollection = b.resPreferences(x.SpecialRequests)
@@ -133,7 +139,7 @@ func (b *builder) resProfiles(in []oxi.ResProfile, opt ReservationOptions) (*Res
 				b.ps.add(SeverityWarning, f, v5, "second guest profile not attached (one guest per reservation)")
 				continue
 			}
-			guest, guestID = &ResGuestInfo{ProfileInfo: ProfileInfo{ProfileIDList: ref}}, v5
+			guest, guestID = &ResGuestInfo{Primary: true, ProfileInfo: ProfileInfo{ProfileIDList: ref}}, v5
 			continue
 		}
 		st, ok := stayProfileTypes[typ]

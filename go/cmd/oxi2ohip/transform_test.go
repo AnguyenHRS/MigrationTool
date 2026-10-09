@@ -104,7 +104,19 @@ func TestTransformReservation(t *testing.T) {
 	// A profile file given as a reservation is refused.
 	stdout.Reset()
 	stderr.Reset()
-	if code := run(context.Background(), transformKindArgs(t, "reservation", "../profile/49463.xml"), &stdout, &stderr); code != exitError || !strings.Contains(stderr.String(), "not a reservation") {
+	if code := run(context.Background(), transformKindArgs(t, "reservation", "../profile/49463.xml"), &stdout, &stderr); code != exitError || !strings.Contains(stderr.String(), "49463.xml is a profile file, not a reservation") {
 		t.Errorf("wrong kind: exit %d, stderr %q", code, stderr.String())
+	}
+}
+
+func TestTransformReservationUpdate(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	args := append(transformKindArgs(t, "reservation", "28486651.xml"), "--update")
+	if code := run(context.Background(), args, &stdout, &stderr); code != exitOK || stdout.Len() != 0 || !strings.Contains(stderr.String(), "nothing to update") {
+		t.Errorf("exit %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
+	}
+	stderr.Reset()
+	if code := run(context.Background(), append(transformArgs(t, "49463.xml"), "--update"), &stdout, &stderr); code != exitError {
+		t.Errorf("profile --update: exit %d", code)
 	}
 }

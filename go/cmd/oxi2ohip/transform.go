@@ -28,20 +28,37 @@ func runTransform(args []string, g *globals, stdout, stderr io.Writer) int {
 	}
 	kind := args[0]
 	fs := newFlagSet("transform "+kind, g, stderr)
-	update := fs.Bool("update", false, "reservation: print the update body (phase 5b)")
+	update := fs.Bool("update", false, "reservation: print the update body")
 	if err := fs.Parse(args[1:]); err != nil {
 		return exitError
 	}
-	if fs.NArg() != 1 {
+	// flag stops at the file name; parse once more so flags after it (`<file.xml> --update`,
+	// as docs/cli-contract.md writes it) are accepted too.
+	if fs.NArg() == 0 {
 		fmt.Fprintln(stderr, transformUsage)
 		return exitError
 	}
-	if *update {
-		fmt.Fprintln(stderr, "transform: --update comes in phase 5b")
+	file := fs.Arg(0)
+	if err := fs.Parse(fs.Args()[1:]); err != nil {
 		return exitError
 	}
+	if fs.NArg() != 0 {
+		fmt.Fprintln(stderr, transformUsage)
+		return exitError
+	}
+	if *update && kind != "reservation" {
+		fmt.Fprintln(stderr, "transform: --update applies to reservations only")
+		return exitError
+	}
+	if *update {
+		// Routing is in the create body and rate-plan packages come with the rate code, so
+		// no reservation needs an update yet; standalone packages and the block link get an
+		// update body once an export contains them (decisions.md, 2026-10-09).
+		fmt.Fprintln(stderr, "nothing to update: routing is sent with the create body; rate-plan packages come with the rate code")
+		return exitOK
+	}
 
-	f, in, err := loadTransformInput(fs.Arg(0), g, stderr)
+	f, in, err := loadTransformInput(file, g, stderr)
 	if err != nil {
 		fmt.Fprintln(stderr, "transform:", err)
 		return exitError
@@ -69,7 +86,7 @@ func runTransform(args []string, g *globals, stdout, stderr io.Writer) int {
 			body = b
 		}
 	default:
-		fmt.Fprintf(stderr, "transform: %s is a %s file, not a %s\n", fs.Arg(0), f.Kind, kind)
+		fmt.Fprintf(stderr, "transform: %s is a %s file, not a %s\n", file, f.Kind, kind)
 		return exitError
 	}
 

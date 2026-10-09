@@ -66,6 +66,10 @@ func TestReservationGolden(t *testing.T) {
 				t.Errorf("output differs from expected/reservation/%s.json\n--- got\n%s", id, got)
 			}
 			assertNoEmptyValues(t, got)
+			// Known bug 2: routing by billing instructions only, never transaction codes.
+			if bytes.Contains(got, []byte("transactionCode")) {
+				t.Error("body contains a transactionCode")
+			}
 		})
 	}
 }
