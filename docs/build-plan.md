@@ -47,7 +47,7 @@ them; the hotel fixes them in OPERA Cloud. See docs/decisions.md.
 
 ## Open questions (user decides before the phase named)
 - Attached-guest profile updates from reservations (read-modify-write PUT): in or out? (before 8b)
-- Duplicate-match policy for profiles: name + email + type, or stricter? (before 8a)
+- ~~Duplicate-match policy for profiles (before 8a)~~ Decided 2026-10-09, see decisions.md.
 - Are the 119 `FIX_ME` rate codes and the 136 packages folded into `TAX-IAN` intended? (before 5a)
 - OXI elements named in the reverse-engineering report but absent from testdata/samples, so their
   position or children are unknown and the Go structs leave them out: reservation fixed charges
