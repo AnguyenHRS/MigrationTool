@@ -12,6 +12,10 @@ import (
 // ReservationBody is the create body: {"reservations": {"reservation": [ ... ]}}.
 type ReservationBody struct {
 	Reservations ReservationList `json:"reservations"`
+	// Routing holds the reservation's routing requests (putRoutingInstructions), sent after
+	// the create: OPERA Cloud drops routing in the create body (checked on UAT 2026-10-10).
+	// Not part of the create body.
+	Routing []RoutingRequest `json:"-"`
 }
 
 type ReservationList struct {
@@ -35,7 +39,6 @@ type ReservationItem struct {
 	ReservationStatus         string               `json:"reservationStatus,omitempty"`
 	RoomStay                  *ResRoomStay         `json:"roomStay,omitempty"`
 	RoomStayReservation       bool                 `json:"roomStayReservation"`
-	RoutingInstructions       []RoutingInstruction `json:"routingInstructions,omitempty"`
 	SourceOfSale              *SourceOfSale        `json:"sourceOfSale,omitempty"`
 	Traces                    []ResTrace           `json:"traces,omitempty"`
 	UserDefinedFields         *UserDefinedFields   `json:"userDefinedFields,omitempty"`
@@ -220,39 +223,73 @@ type TraceTimeInfo struct {
 	TraceOn string `json:"traceOn"`
 }
 
-// RoutingInstruction is rsv.json routingInfoType; only folio routing is sent.
-type RoutingInstruction struct {
-	Folio FolioRouting `json:"folio"`
-}
-
 // FolioRouting routes charges of the listed billing instructions to a payee's folio window.
 type FolioRouting struct {
-	FolioWindowNo int           `json:"folioWindowNo"`
-	Instructions  []RoutingRule `json:"instructions"`
-	PayeeInfo     PayeeInfo     `json:"payeeInfo"`
+	FolioWindowNo int              `json:"folioWindowNo"`
+	GuestInfo     RoutingGuestInfo `json:"guestInfo"`
+	Instructions  []RoutingRule    `json:"instructions"`
+	PayeeInfo     PayeeInfo        `json:"payeeInfo"`
+}
+
+// RoutingGuestInfo names the reservation's guest; OPERA stores no routing without it.
+type RoutingGuestInfo struct {
+	ProfileIDList []IDRef `json:"profileIdList"`
 }
 
 type PayeeInfo struct {
 	PayeeID IDRef `json:"payeeId"`
 }
 
-// RoutingRule is rsv.json routingInstructionType. It carries billing instructions only:
+// RoutingRule is csh.json routingInstructionType. It carries billing instructions only:
 // the original's empty transactionCode made every routing call fail (known bug 2).
 type RoutingRule struct {
 	BillingInstructions []BillingInstruction `json:"billingInstructions"`
-	Duration            RoutingDuration      `json:"duration"`
+	Duration            RoutingDays          `json:"duration"`
 }
 
 type BillingInstruction struct {
 	BillingCode string `json:"billingCode"`
 }
 
-type RoutingDuration struct {
-	Daily    bool            `json:"daily"`
-	TimeSpan RoutingTimeSpan `json:"timeSpan"`
+// RoutingDays is the duration OPERA stores: every weekday set, daily false, and the dates.
+// "daily": true without the weekday flags is accepted and dropped (UAT 2026-10-10).
+type RoutingDays struct {
+	Daily     bool            `json:"daily"`
+	Friday    bool            `json:"friday"`
+	Monday    bool            `json:"monday"`
+	Saturday  bool            `json:"saturday"`
+	Sunday    bool            `json:"sunday"`
+	Thursday  bool            `json:"thursday"`
+	TimeSpan  RoutingTimeSpan `json:"timeSpan"`
+	Tuesday   bool            `json:"tuesday"`
+	Wednesday bool            `json:"wednesday"`
 }
 
-// RoutingTimeSpan is rsv.json timeSpanType.
+// allDays is the duration of a rule that applies on every day of span.
+func allDays(span RoutingTimeSpan) RoutingDays {
+	return RoutingDays{
+		Sunday: true, Monday: true, Tuesday: true, Wednesday: true, Thursday: true, Friday: true, Saturday: true,
+		TimeSpan: span,
+	}
+}
+
+// RoutingRequest is the body of putRoutingInstructions (csh.json routingInstructions): one
+// folio routing for a reservation that exists. A payment method for the window is not needed.
+type RoutingRequest struct {
+	Criteria RoutingCriteria `json:"criteria"`
+}
+
+type RoutingCriteria struct {
+	Comp                           struct{}     `json:"comp"`
+	Folio                          FolioRouting `json:"folio"`
+	HotelID                        string       `json:"hotelId"`
+	RefreshFolio                   bool         `json:"refreshFolio"`
+	Request                        struct{}     `json:"request"`
+	ReservationID                  IDRef        `json:"reservationId"`
+	RetrievePostingsForRoomRouting bool         `json:"retrievePostingsForRoomRouting"`
+}
+
+// RoutingTimeSpan is csh.json timeSpanType.
 type RoutingTimeSpan struct {
 	EndDate   string `json:"endDate"`
 	StartDate string `json:"startDate"`

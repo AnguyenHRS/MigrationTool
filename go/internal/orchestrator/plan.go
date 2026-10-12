@@ -88,6 +88,7 @@ type reservationSource struct {
 // result of one transform, written by exactly one worker into its own slot.
 type result struct {
 	req      *Request
+	after    []Request // calls that follow req for the same record (reservation routing)
 	problems []transform.Problem
 	skipped  bool
 	err      error
@@ -171,6 +172,7 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 		default:
 			p.Reservations.Planned++
 			p.Requests = append(p.Requests, *r.req)
+			p.Requests = append(p.Requests, r.after...)
 		}
 	}
 
@@ -253,11 +255,22 @@ func planReservation(ctx context.Context, src reservationSource, rid string, opt
 	if body == nil || transform.HasErrors(ps) {
 		return result{problems: ps}
 	}
-	return result{problems: ps, req: &Request{
+	res := result{problems: ps, req: &Request{
 		Entity: store.EntityReservation, SrcID: rid, File: src.file,
 		Operation: "postReservation", Method: "POST",
 		Path: "/rsv/v1/hotels/" + opt.HotelID + "/reservations", Body: body,
 	}}
+	// Routing follows the create, one call per payee + folio window; the reservation's cloud
+	// ID is known only then, hence the placeholder in the path and the body.
+	for _, rq := range body.Routing {
+		res.after = append(res.after, Request{
+			Entity: store.EntityReservation, SrcID: rid, File: src.file,
+			Operation: "putRoutingInstructions", Method: "PUT",
+			Path: "/csh/v1/hotels/" + opt.HotelID + "/reservations/" + transform.ReservationPlaceholder(rid) + "/routingInstructions/create",
+			Body: rq,
+		})
+	}
+	return res
 }
 
 // missingProfiles lists the V5 profiles a reservation needs (attached profiles and routing

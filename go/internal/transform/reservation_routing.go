@@ -11,14 +11,17 @@ import (
 
 const mapRouting = "RoutingCodesMapping"
 
-// routing builds the folio routing of a room stay (decisions.md, 2026-10-09):
+// routing builds the routing requests of a room stay, one per payee + folio window, for the
+// call after the create (decisions.md, 2026-10-09 and 2026-10-10):
 //   - one folio entry per payee + folio window, never one per V5 row (known bug 2);
 //   - inside it one instruction per billing code and date range, billing codes only;
 //   - an undated V5 row covers arrival..departure; dated rows are clipped to that window
 //     and merged into continuous ranges; rows wholly outside the stay are dropped.
 //
-// arrival and departure are the stay dates (YYYY-MM-DD); routing needs both.
-func (b *builder) routing(in []oxi.RouteToProfile, arrival, departure string, opt ReservationOptions) []RoutingInstruction {
+// arrival and departure are the stay dates (YYYY-MM-DD); routing needs both. rid and guestID
+// are the V5 reservation and guest profile IDs: the request names the reservation as
+// {{reservation:<rid>}} until it has a cloud ID, and the guest like any profile.
+func (b *builder) routing(in []oxi.RouteToProfile, arrival, departure, rid, guestID string, opt ReservationOptions) []RoutingRequest {
 	if len(in) == 0 {
 		return nil
 	}
@@ -100,7 +103,7 @@ func (b *builder) routing(in []oxi.RouteToProfile, arrival, departure string, op
 		}
 	}
 
-	var out []RoutingInstruction
+	var out []RoutingRequest
 	for _, g := range groups {
 		var rules []RoutingRule
 		for _, c := range g.codes {
@@ -118,19 +121,28 @@ func (b *builder) routing(in []oxi.RouteToProfile, arrival, departure string, op
 			for _, s := range spans {
 				rules = append(rules, RoutingRule{
 					BillingInstructions: []BillingInstruction{{BillingCode: c.code}},
-					Duration: RoutingDuration{Daily: true, TimeSpan: RoutingTimeSpan{
+					Duration: allDays(RoutingTimeSpan{
 						EndDate: s[1].Format(time.DateOnly), StartDate: s[0].Format(time.DateOnly),
-					}},
+					}),
 				})
 			}
 		}
 		if len(rules) == 0 {
 			continue
 		}
-		out = append(out, RoutingInstruction{Folio: FolioRouting{
-			FolioWindowNo: g.folio,
-			Instructions:  rules,
-			PayeeInfo:     PayeeInfo{PayeeID: IDRef{ID: profileRef(opt, g.payee), Type: "Profile"}},
+		if guestID == "" {
+			continue // "reservation has no guest profile" is already reported
+		}
+		out = append(out, RoutingRequest{Criteria: RoutingCriteria{
+			Folio: FolioRouting{
+				FolioWindowNo: g.folio,
+				GuestInfo:     RoutingGuestInfo{ProfileIDList: []IDRef{{ID: profileRef(opt, guestID), Type: "Profile"}}},
+				Instructions:  rules,
+				PayeeInfo:     PayeeInfo{PayeeID: IDRef{ID: profileRef(opt, g.payee), Type: "Profile"}},
+			},
+			HotelID:       opt.HotelID,
+			RefreshFolio:  true,
+			ReservationID: IDRef{ID: ReservationPlaceholder(rid), Type: "Reservation"},
 		}})
 	}
 	return out
@@ -196,4 +208,9 @@ func maxDate(a, b time.Time) time.Time {
 		return a
 	}
 	return b
+}
+
+// ReservationPlaceholder stands for the cloud ID of a reservation that is not created yet.
+func ReservationPlaceholder(v5 string) string {
+	return "{{reservation:" + v5 + "}}"
 }

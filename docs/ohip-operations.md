@@ -27,7 +27,9 @@ docs/decisions.md). It refuses to run if an ID is not found or a row is marked (
 | ars | POST | /ars/v1/hotels/{hotelId}/accounts | postAccount | Create AR account (type DFT) |
 | rsv | POST | /rsv/v1/hotels/{hotelId}/reservations | postReservation | Create reservation (cards as tokens) |
 | rsv | GET | /rsv/v1/hotels/{hotelId}/reservations/{reservationId} | getReservation | Confirmation number, read before update |
-| rsv | PUT | /rsv/v1/hotels/{hotelId}/reservations/{reservationId} | putReservation | Update: packages, block link, routing |
+| rsv | GET | /rsv/v1/hotels/{hotelId}/reservations | getHotelReservations | Duplicate check: externalReferenceIds=<V5 id>, externalSystemCodes=PMSID |
+| rsv | PUT | /rsv/v1/hotels/{hotelId}/reservations/{reservationId} | putReservation | Update: packages, block link (routing has its own call, below) |
+| csh | PUT | /csh/v1/hotels/{hotelId}/reservations/{reservationId}/routingInstructions/create | putRoutingInstructions | Routing after create: one call per payee + folio window, with the guest in `guestInfo` and the weekday flags (checked on UAT: routing in the create body and rsv `postRoutingInstructions` answer success but store nothing). Existing routing is read with getReservation (fetchInstructions=RoutingInstructions) |
 
 ## Pre-flight (read only)
 | Spec | Method | Path | Operation ID | Used for |

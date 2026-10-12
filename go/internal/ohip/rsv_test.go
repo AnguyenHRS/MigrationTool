@@ -1,0 +1,129 @@
+package ohip
+
+import (
+	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+// TestFindReservations: the query carries the external reference and its system, and a
+// result whose references show another PMSID is not a match. A result listing no PMSID at
+// all (UAT without resvExternalReferencesToFetch) is trusted to the server's filter.
+func TestFindReservations(t *testing.T) {
+	var got *http.Request
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r
+		io.WriteString(w, `{"reservations":{"reservationInfo":[
+			{"reservationIdList":[{"type":"Confirmation","id":"C1"},{"type":"Reservation","id":"501"}],
+			 "externalReferences":[{"id":"29525401","idContext":"PMSID"}]},
+			{"reservationIdList":[{"type":"Reservation","id":"502"}],
+			 "externalReferences":[{"id":"99999999","idContext":"PMSID"}]},
+			{"reservationIdList":[{"type":"Reservation","id":"503"}],
+			 "externalReferences":[{"id":"26685629","idContext":"OPERA"},{"id":"G1","idContext":"GUESTID"}]}]}}`)
+	}))
+	defer srv.Close()
+	ids, err := newTestClient(t, srv.URL, stubTokens{}).FindReservations(context.Background(), "PMSID", "29525401")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(ids, ",") != "501,503" {
+		t.Errorf("ids = %v", ids)
+	}
+	if got.Method != http.MethodGet || got.URL.Path != "/rsv/v1/hotels/AJM/reservations" {
+		t.Errorf("%s %s", got.Method, got.URL.Path)
+	}
+	for _, want := range []string{"externalReferenceIds=29525401", "externalSystemCodes=PMSID", "resvExternalReferencesToFetch=PMSID", "limit=20"} {
+		if !strings.Contains(got.URL.RawQuery, want) {
+			t.Errorf("query %q lacks %q", got.URL.RawQuery, want)
+		}
+	}
+}
+
+func TestFindReservationsNoContent(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) }))
+	defer srv.Close()
+	ids, err := newTestClient(t, srv.URL, stubTokens{}).FindReservations(context.Background(), "PMSID", "1")
+	if err != nil || ids != nil {
+		t.Errorf("ids %v err %v", ids, err)
+	}
+}
+
+// TestCreateReservation: ID from the Location header; 4xx definite, 5xx not.
+func TestCreateReservation(t *testing.T) {
+	tests := []struct {
+		name     string
+		status   int
+		location string
+		wantID   string
+		definite bool
+		wantErr  bool
+	}{
+		{"created", 201, "https://h/rsv/v1/hotels/AJM/reservations/777", "777", false, false},
+		{"rejected", 400, "", "", true, true},
+		{"server error", 502, "", "", false, true},
+		{"no location", 201, "", "", false, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var got *http.Request
+			var body []byte
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				got = r
+				body, _ = io.ReadAll(r.Body)
+				if tt.location != "" {
+					w.Header().Set("Location", tt.location)
+				}
+				w.WriteHeader(tt.status)
+			}))
+			defer srv.Close()
+			id, err := newTestClient(t, srv.URL, stubTokens{}).CreateReservation(context.Background(), []byte(`{"reservations":{}}`))
+			if id != tt.wantID || (err != nil) != tt.wantErr || Definite(err) != tt.definite {
+				t.Errorf("id %q err %v definite %v", id, err, Definite(err))
+			}
+			if got.Method != http.MethodPost || got.URL.Path != "/rsv/v1/hotels/AJM/reservations" || string(body) != `{"reservations":{}}` {
+				t.Errorf("%s %s %s", got.Method, got.URL.Path, body)
+			}
+		})
+	}
+}
+
+// TestRouting: existing folio routings are read with fetchInstructions=RoutingInstructions;
+// a routing is PUT to the cashiering routingInstructions/create and a 4xx is definite.
+func TestRouting(t *testing.T) {
+	var got []*http.Request
+	var posted []byte
+	status := 201
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = append(got, r)
+		if r.Method == http.MethodPut {
+			posted, _ = io.ReadAll(r.Body)
+			w.WriteHeader(status)
+			return
+		}
+		io.WriteString(w, `{"reservations":{"reservation":[{"routingInstructions":[
+			{"folio":{"folioWindowNo":2,"payeeInfo":{"payeeId":{"id":"7678974","type":"Profile"}}}},
+			{"room":{"roomId":"101"}}]}]}}`)
+	}))
+	defer srv.Close()
+	c := newTestClient(t, srv.URL, stubTokens{})
+	have, err := c.ReservationRouting(context.Background(), "870948")
+	if err != nil || len(have) != 1 || have[0] != (RoutedFolio{PayeeID: "7678974", Window: 2}) {
+		t.Errorf("have %v err %v", have, err)
+	}
+	if got[0].URL.Path != "/rsv/v1/hotels/AJM/reservations/870948" || got[0].URL.Query().Get("fetchInstructions") != "RoutingInstructions" {
+		t.Errorf("GET %s", got[0].URL)
+	}
+	if err := c.CreateRouting(context.Background(), "870948", []byte(`{"criteria":{}}`)); err != nil {
+		t.Error(err)
+	}
+	if got[1].Method != http.MethodPut || got[1].URL.Path != "/csh/v1/hotels/AJM/reservations/870948/routingInstructions/create" || string(posted) != `{"criteria":{}}` {
+		t.Errorf("%s %s %s", got[1].Method, got[1].URL.Path, posted)
+	}
+	status = 400
+	if err := c.CreateRouting(context.Background(), "870948", []byte(`{}`)); !Definite(err) {
+		t.Errorf("400: %v", err)
+	}
+}

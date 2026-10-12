@@ -29,6 +29,7 @@ func runTransform(args []string, g *globals, stdout, stderr io.Writer) int {
 	kind := args[0]
 	fs := newFlagSet("transform "+kind, g, stderr)
 	update := fs.Bool("update", false, "reservation: print the update body")
+	routing := fs.Bool("routing", false, "reservation: print the routing requests sent after the create")
 	if err := fs.Parse(args[1:]); err != nil {
 		return exitError
 	}
@@ -46,15 +47,15 @@ func runTransform(args []string, g *globals, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, transformUsage)
 		return exitError
 	}
-	if *update && kind != "reservation" {
-		fmt.Fprintln(stderr, "transform: --update applies to reservations only")
+	if (*update || *routing) && kind != "reservation" {
+		fmt.Fprintln(stderr, "transform: --update and --routing apply to reservations only")
 		return exitError
 	}
 	if *update {
-		// Routing is in the create body and rate-plan packages come with the rate code, so
-		// no reservation needs an update yet; standalone packages and the block link get an
-		// update body once an export contains them (decisions.md, 2026-10-09).
-		fmt.Fprintln(stderr, "nothing to update: routing is sent with the create body; rate-plan packages come with the rate code")
+		// Routing has its own calls (--routing) and rate-plan packages come with the rate
+		// code, so no reservation needs an update yet; standalone packages and the block link
+		// get an update body once an export contains them (decisions.md, 2026-10-09).
+		fmt.Fprintln(stderr, "nothing to update: routing has its own requests (--routing); rate-plan packages come with the rate code")
 		return exitOK
 	}
 
@@ -80,7 +81,12 @@ func runTransform(args []string, g *globals, stdout, stderr io.Writer) int {
 		}
 		var b *transform.ReservationBody
 		b, problems = transform.Reservation(f.Reservation, opt)
-		if b != nil {
+		switch {
+		case b == nil:
+		case *routing:
+			// Always a list, so a reservation without routing prints [].
+			body = append([]transform.RoutingRequest{}, b.Routing...)
+		default:
 			body = b
 		}
 	default:
@@ -187,6 +193,21 @@ func fileResort(f *oxi.File) string {
 }
 
 func reservationOptions(in transformInput, g *globals, stderr io.Writer) (transform.ReservationOptions, error) {
+	opt := baseReservationOptions(in)
+	tf, err := loadTokens(g.tokens, stderr)
+	if err != nil {
+		return opt, err
+	}
+	if tf != nil {
+		// Only the presence of a token is checked here; the body keeps the placeholder, and
+		// the token itself is inserted into the HTTP request when posting (hard rule 2).
+		opt.HasToken = func(rid, last4 string) bool { _, ok := tf.Lookup(rid, last4); return ok }
+	}
+	return opt, nil
+}
+
+// baseReservationOptions are the reservation options from the settings, without tokens.
+func baseReservationOptions(in transformInput) transform.ReservationOptions {
 	s := in.settings
 	opt := transform.ReservationOptions{
 		Resolver:           in.resolver,
@@ -202,16 +223,7 @@ func reservationOptions(in transformInput, g *globals, stderr io.Writer) (transf
 	if s.DefaultRatePlanCode != nil {
 		opt.DefaultRatePlanCode = *s.DefaultRatePlanCode
 	}
-	tf, err := loadTokens(g.tokens, stderr)
-	if err != nil {
-		return opt, err
-	}
-	if tf != nil {
-		// Only the presence of a token is checked here; the body keeps the placeholder, and
-		// the token itself is inserted into the HTTP request in phase 8 (hard rule 2).
-		opt.HasToken = func(rid, last4 string) bool { _, ok := tf.Lookup(rid, last4); return ok }
-	}
-	return opt, nil
+	return opt
 }
 
 // loadTokens reads the token file. The default file may be absent (cards then keep their

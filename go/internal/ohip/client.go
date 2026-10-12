@@ -19,9 +19,11 @@ import (
 	"oxi2ohip/internal/ohip/gen/bof"
 	"oxi2ohip/internal/ohip/gen/crm"
 	"oxi2ohip/internal/ohip/gen/crmcfg"
+	"oxi2ohip/internal/ohip/gen/csh"
 	"oxi2ohip/internal/ohip/gen/fofcfg"
 	"oxi2ohip/internal/ohip/gen/inv"
 	"oxi2ohip/internal/ohip/gen/lov"
+	"oxi2ohip/internal/ohip/gen/rsv"
 	"oxi2ohip/internal/ohip/gen/rsvcfg"
 	"oxi2ohip/internal/ohip/gen/rtp"
 )
@@ -46,6 +48,8 @@ type Client struct {
 	inv    *inv.Client
 	crm    *crm.Client
 	ars    *ars.Client
+	rsv    *rsv.Client
+	csh    *csh.Client
 }
 
 // New returns a Client. hc should be the run's shared http.Client.
@@ -87,6 +91,12 @@ func New(cfg config.Config, tokens TokenProvider, hc *http.Client) (*Client, err
 	}
 	if c.ars, err = ars.NewClient(cfg.OHIPURL, ars.WithHTTPClient(hc), ars.WithRequestEditorFn(c.addHeaders)); err != nil {
 		return nil, fmt.Errorf("ars client: %w", err)
+	}
+	if c.rsv, err = rsv.NewClient(cfg.OHIPURL, rsv.WithHTTPClient(hc), rsv.WithRequestEditorFn(c.addHeaders)); err != nil {
+		return nil, fmt.Errorf("rsv client: %w", err)
+	}
+	if c.csh, err = csh.NewClient(cfg.OHIPURL, csh.WithHTTPClient(hc), csh.WithRequestEditorFn(c.addHeaders)); err != nil {
+		return nil, fmt.Errorf("csh client: %w", err)
 	}
 	return c, nil
 }

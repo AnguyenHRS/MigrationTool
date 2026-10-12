@@ -25,11 +25,17 @@ type Cloud interface {
 	CreateProfile(ctx context.Context, op string, body []byte) (string, error)
 	FindARAccounts(ctx context.Context, accountNo string) ([]ohip.ARAccount, error)
 	CreateARAccount(ctx context.Context, body []byte) (string, error)
+	FindReservations(ctx context.Context, extSystem, id string) ([]string, error)
+	CreateReservation(ctx context.Context, body []byte) (string, error)
+	ReservationRouting(ctx context.Context, reservationID string) ([]ohip.RoutedFolio, error)
+	CreateRouting(ctx context.Context, reservationID string, body []byte) error
 }
 
 // PostOptions configure a live post.
 type PostOptions struct {
 	Profile     transform.ProfileOptions
+	Reservation transform.ReservationOptions // ProfileID is set from the store; HasToken must be set
+	Token       TokenFunc                    // nil: no token file, so no card is posted
 	Workers     int
 	Store       *store.Store // read-write
 	Cloud       Cloud
@@ -71,7 +77,8 @@ type ARCounts struct {
 type PostResult struct {
 	Profiles     PostCounts
 	ARAccounts   ARCounts
-	Reservations int // not posted yet: reservation posting is phase 8b
+	Reservations ResCounts
+	Routing      ARCounts // reservations with routing: posted, already there, failed, unfinished
 	Problems     []Issue
 }
 
@@ -84,18 +91,23 @@ const (
 	outFailed
 	outInvalid
 	outUnfinished
-	outNone // no AR account to make
+	outNone    // no AR account to make
+	outWaiting // reservation: a profile it needs has no cloud ID yet
 )
 
-// jobResult is written by exactly one worker into its own slot.
+// jobResult is written by exactly one worker into its own slot. Reservation jobs use
+// profile for their own outcome.
 type jobResult struct {
 	profile, ar outcome
+	routing     outcome // reservation jobs only
 	problems    []Issue
 }
 
 // Post creates the profiles of files in OPERA Cloud, each with its AR account when the
-// profile has an AR number, through a pool of opt.Workers. Every create is preceded by the
-// duplicate search, so a job left inflight by a crash is verified, never re-created blindly.
+// profile has an AR number, then, once all profiles are finished, the reservations, each
+// through a pool of opt.Workers. Every create is preceded by the duplicate search (profiles:
+// identity; reservations: PMSID), so a job left inflight by a crash is verified, never
+// re-created blindly.
 func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, error) {
 	files = append([]string(nil), files...)
 	sort.Strings(files)
@@ -106,7 +118,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		opt.Log = func(string, ...any) {}
 	}
 	profiles, reservations, problems := collectSources(files)
-	res := &PostResult{Problems: problems, Reservations: len(reservations)}
+	res := &PostResult{Problems: problems}
 
 	hashes := fileHashes{}
 	locks := &keyedLocks{}
@@ -121,6 +133,36 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		res.Problems = append(res.Problems, r.problems...)
 		res.Profiles.add(r.profile, profiles[i].embedded)
 		res.ARAccounts.add(r.ar)
+	}
+
+	// Reservations, after every profile: their profile IDs come from the store.
+	type resJob struct {
+		src reservationSource
+		rid string
+	}
+	var jobs []resJob
+	seen := map[string]string{} // V5 reservation ID -> first file
+	for _, r := range reservations {
+		rid := strings.TrimSpace(r.res.ReservationID)
+		if first, dup := seen[rid]; dup && rid != "" {
+			res.Problems = append(res.Problems, Issue{Entity: store.EntityReservation, File: r.file, SrcID: rid, Problem: "same V5 reservation ID as " + first + "; this file is ignored", Severity: transform.SeverityError})
+			res.Reservations.Invalid++
+			continue
+		}
+		seen[rid] = r.file
+		jobs = append(jobs, resJob{src: r, rid: rid})
+	}
+	rresults := make([]jobResult, len(jobs))
+	runPool(ctx, opt.Workers, len(jobs), func(ctx context.Context, i int) {
+		rresults[i] = postReservation(ctx, jobs[i].src, jobs[i].rid, hashes.of(jobs[i].src.file), locks, opt)
+	})
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	for _, r := range rresults {
+		res.Problems = append(res.Problems, r.problems...)
+		res.Reservations.add(r.profile)
+		res.Routing.add(r.routing)
 	}
 	return res, nil
 }
@@ -475,7 +517,7 @@ func (p *poster) unknownAR(ctx context.Context, j store.Job, accountNo, cause st
 }
 
 func outcomeName(o outcome) string {
-	return [...]string{"created", "matched", "skipped", "failed", "invalid", "unfinished", "none"}[o]
+	return [...]string{"created", "matched", "skipped", "failed", "invalid", "unfinished", "none", "waiting"}[o]
 }
 
 // sleep waits d or until ctx ends; false when ctx ended.

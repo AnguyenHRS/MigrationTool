@@ -230,14 +230,6 @@ func fullReservationBody() *ReservationBody {
 				StayProfiles: []StayProfile{{ProfileIDList: ref, ReservationProfileType: "TravelAgent"}},
 			}},
 		},
-		RoutingInstructions: []RoutingInstruction{{Folio: FolioRouting{
-			FolioWindowNo: 2,
-			Instructions: []RoutingRule{{
-				BillingInstructions: []BillingInstruction{{BillingCode: "RB"}},
-				Duration:            RoutingDuration{Daily: true, TimeSpan: RoutingTimeSpan{EndDate: "2026-01-02", StartDate: "2026-01-01"}},
-			}},
-			PayeeInfo: PayeeInfo{PayeeID: IDRef{ID: "{{profile:2}}", Type: "Profile"}},
-		}}},
 		SourceOfSale:      &SourceOfSale{SourceCode: "AJM", SourceType: "PMS"},
 		Traces:            []ResTrace{{DepartmentID: "FO", TimeInfo: TraceTimeInfo{TraceOn: "2026-01-01T10:00:00+07:00"}, TraceText: "t"}},
 		UserDefinedFields: &UserDefinedFields{CharacterUDFs: []UDF{{Name: "UDFC14", Value: "AJM-1"}}},

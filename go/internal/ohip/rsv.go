@@ -1,0 +1,132 @@
+package ohip
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+
+	"oxi2ohip/internal/ohip/gen/rsv"
+)
+
+// CreateReservation posts a create body ({"reservations": {"reservation": [...]}}) and returns
+// the new reservation ID from the Location header. The body may hold a card token; it is
+// never logged. Operation postReservation in docs/ohip-specs/property/v1/rsv.json.
+func (c *Client) CreateReservation(ctx context.Context, body []byte) (string, error) {
+	return created("postReservation")(c.rsv.PostReservationWithBody(ctx, c.cfg.HotelID, "application/json", bytes.NewReader(body)))
+}
+
+// FindReservations returns the IDs of the hotel's reservations that carry the external
+// reference id with idContext extSystem (the duplicate check uses PMSID = V5 reservation ID).
+// The references of that system are asked for (UAT lists only OPERA and GUESTID otherwise)
+// and, when a result shows them, one must equal id, so a filter the server ignored cannot
+// pass for a match; the caller treats several IDs as an error.
+// Operation getHotelReservations in rsv.json.
+func (c *Client) FindReservations(ctx context.Context, extSystem, id string) ([]string, error) {
+	const op = "getHotelReservations"
+	ids, systems, limit := []string{id}, []string{extSystem}, searchLimit
+	p := &rsv.GetHotelReservationsParams{
+		ExternalReferenceIds: &ids, ExternalSystemCodes: &systems, ResvExternalReferencesToFetch: &systems, Limit: &limit,
+	}
+	var body struct {
+		Reservations *struct {
+			ReservationInfo []struct {
+				ReservationIDList  []idEntry `json:"reservationIdList"`
+				ExternalReferences []struct {
+					ID        string `json:"id"`
+					IDContext string `json:"idContext"`
+				} `json:"externalReferences"`
+			} `json:"reservationInfo"`
+		} `json:"reservations"`
+	}
+	resp, err := c.rsv.GetHotelReservations(ctx, c.cfg.HotelID, p)
+	if resp != nil && resp.StatusCode == http.StatusNoContent {
+		resp.Body.Close()
+		return nil, nil
+	}
+	if err := decode(op, &body)(resp, err); err != nil {
+		return nil, err
+	}
+	if body.Reservations == nil {
+		return nil, nil
+	}
+	var out []string
+	for _, ri := range body.Reservations.ReservationInfo {
+		listed, found := false, false
+		for _, e := range ri.ExternalReferences {
+			if strings.EqualFold(e.IDContext, extSystem) {
+				listed = true
+				found = found || strings.TrimSpace(e.ID) == id
+			}
+		}
+		if listed && !found {
+			continue
+		}
+		for _, e := range ri.ReservationIDList {
+			if strings.EqualFold(e.Type, "Reservation") && e.ID != "" {
+				out = append(out, e.ID)
+				break
+			}
+		}
+	}
+	return out, nil
+}
+
+// RoutedFolio identifies one folio routing of a reservation: the payee and the folio window.
+type RoutedFolio struct {
+	PayeeID string
+	Window  int
+}
+
+// ReservationRouting returns the folio routings a reservation has. Operation getReservation
+// in rsv.json with fetchInstructions=RoutingInstructions.
+func (c *Client) ReservationRouting(ctx context.Context, reservationID string) ([]RoutedFolio, error) {
+	const op = "getReservation"
+	fetch := []rsv.GetReservationParamsFetchInstructions{rsv.GetReservationParamsFetchInstructionsRoutingInstructions}
+	var body struct {
+		Reservations struct {
+			Reservation []struct {
+				RoutingInstructions []struct {
+					Folio *struct {
+						FolioWindowNo int `json:"folioWindowNo"`
+						PayeeInfo     struct {
+							PayeeID idEntry `json:"payeeId"`
+						} `json:"payeeInfo"`
+					} `json:"folio"`
+				} `json:"routingInstructions"`
+			} `json:"reservation"`
+		} `json:"reservations"`
+	}
+	if err := decode(op, &body)(c.rsv.GetReservation(ctx, c.cfg.HotelID, reservationID, &rsv.GetReservationParams{FetchInstructions: &fetch})); err != nil {
+		return nil, err
+	}
+	var out []RoutedFolio
+	for _, r := range body.Reservations.Reservation {
+		for _, ri := range r.RoutingInstructions {
+			if ri.Folio != nil {
+				out = append(out, RoutedFolio{PayeeID: ri.Folio.PayeeInfo.PayeeID.ID, Window: ri.Folio.FolioWindowNo})
+			}
+		}
+	}
+	return out, nil
+}
+
+// CreateRouting adds one folio routing ({"criteria": {hotelId, reservationId, folio, ...}}) to
+// a reservation. Operation putRoutingInstructions in docs/ohip-specs/property/v1/csh.json.
+// Checked on UAT 2026-10-10: this is the call that stores routing; it answers 200 with an
+// empty body, also when it stores nothing, so the caller reads the routing back.
+func (c *Client) CreateRouting(ctx context.Context, reservationID string, body []byte) error {
+	const op = "putRoutingInstructions"
+	resp, err := c.csh.PutRoutingInstructionsWithBody(ctx, c.cfg.HotelID, reservationID, "application/json", bytes.NewReader(body))
+	if err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		return &HTTPError{Op: op, Status: resp.StatusCode, Detail: problemText(b)}
+	}
+	return nil
+}

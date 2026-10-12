@@ -1067,28 +1067,28 @@ func (e HotelInterfaceTypeType) Valid() bool {
 
 // Defines values for HousekeepingRoomStatusType.
 const (
-	Clean        HousekeepingRoomStatusType = "Clean"
-	Dirty        HousekeepingRoomStatusType = "Dirty"
-	Inspected    HousekeepingRoomStatusType = "Inspected"
-	OutOfOrder   HousekeepingRoomStatusType = "OutOfOrder"
-	OutOfService HousekeepingRoomStatusType = "OutOfService"
-	Pickup       HousekeepingRoomStatusType = "Pickup"
+	HousekeepingRoomStatusTypeClean        HousekeepingRoomStatusType = "Clean"
+	HousekeepingRoomStatusTypeDirty        HousekeepingRoomStatusType = "Dirty"
+	HousekeepingRoomStatusTypeInspected    HousekeepingRoomStatusType = "Inspected"
+	HousekeepingRoomStatusTypeOutOfOrder   HousekeepingRoomStatusType = "OutOfOrder"
+	HousekeepingRoomStatusTypeOutOfService HousekeepingRoomStatusType = "OutOfService"
+	HousekeepingRoomStatusTypePickup       HousekeepingRoomStatusType = "Pickup"
 )
 
 // Valid indicates whether the value is a known member of the HousekeepingRoomStatusType enum.
 func (e HousekeepingRoomStatusType) Valid() bool {
 	switch e {
-	case Clean:
+	case HousekeepingRoomStatusTypeClean:
 		return true
-	case Dirty:
+	case HousekeepingRoomStatusTypeDirty:
 		return true
-	case Inspected:
+	case HousekeepingRoomStatusTypeInspected:
 		return true
-	case OutOfOrder:
+	case HousekeepingRoomStatusTypeOutOfOrder:
 		return true
-	case OutOfService:
+	case HousekeepingRoomStatusTypeOutOfService:
 		return true
-	case Pickup:
+	case HousekeepingRoomStatusTypePickup:
 		return true
 	default:
 		return false
@@ -1586,25 +1586,25 @@ func (e PersonNameTypeType) Valid() bool {
 
 // Defines values for PolicyBasisTypeType.
 const (
-	FlatAmount      PolicyBasisTypeType = "FlatAmount"
-	FullAmount      PolicyBasisTypeType = "FullAmount"
-	NightPercentage PolicyBasisTypeType = "NightPercentage"
-	Nights          PolicyBasisTypeType = "Nights"
-	Percentage      PolicyBasisTypeType = "Percentage"
+	PolicyBasisTypeTypeFlatAmount      PolicyBasisTypeType = "FlatAmount"
+	PolicyBasisTypeTypeFullAmount      PolicyBasisTypeType = "FullAmount"
+	PolicyBasisTypeTypeNightPercentage PolicyBasisTypeType = "NightPercentage"
+	PolicyBasisTypeTypeNights          PolicyBasisTypeType = "Nights"
+	PolicyBasisTypeTypePercentage      PolicyBasisTypeType = "Percentage"
 )
 
 // Valid indicates whether the value is a known member of the PolicyBasisTypeType enum.
 func (e PolicyBasisTypeType) Valid() bool {
 	switch e {
-	case FlatAmount:
+	case PolicyBasisTypeTypeFlatAmount:
 		return true
-	case FullAmount:
+	case PolicyBasisTypeTypeFullAmount:
 		return true
-	case NightPercentage:
+	case PolicyBasisTypeTypeNightPercentage:
 		return true
-	case Nights:
+	case PolicyBasisTypeTypeNights:
 		return true
-	case Percentage:
+	case PolicyBasisTypeTypePercentage:
 		return true
 	default:
 		return false
@@ -1613,19 +1613,19 @@ func (e PolicyBasisTypeType) Valid() bool {
 
 // Defines values for PostingIntervalFrequency.
 const (
-	Monthly PostingIntervalFrequency = "Monthly"
-	Nightly PostingIntervalFrequency = "Nightly"
-	Weekly  PostingIntervalFrequency = "Weekly"
+	PostingIntervalFrequencyMonthly PostingIntervalFrequency = "Monthly"
+	PostingIntervalFrequencyNightly PostingIntervalFrequency = "Nightly"
+	PostingIntervalFrequencyWeekly  PostingIntervalFrequency = "Weekly"
 )
 
 // Valid indicates whether the value is a known member of the PostingIntervalFrequency enum.
 func (e PostingIntervalFrequency) Valid() bool {
 	switch e {
-	case Monthly:
+	case PostingIntervalFrequencyMonthly:
 		return true
-	case Nightly:
+	case PostingIntervalFrequencyNightly:
 		return true
-	case Weekly:
+	case PostingIntervalFrequencyWeekly:
 		return true
 	default:
 		return false
@@ -2502,6 +2502,588 @@ func (e WelcomeOfferOptionsType) Valid() bool {
 	case NotSelected:
 		return true
 	case PostIt:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetHotelReservationsParamsDiscrepancy.
+const (
+	Skip  GetHotelReservationsParamsDiscrepancy = "Skip"
+	Sleep GetHotelReservationsParamsDiscrepancy = "Sleep"
+)
+
+// Valid indicates whether the value is a known member of the GetHotelReservationsParamsDiscrepancy enum.
+func (e GetHotelReservationsParamsDiscrepancy) Valid() bool {
+	switch e {
+	case Skip:
+		return true
+	case Sleep:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetHotelReservationsParamsSearchType.
+const (
+	GetHotelReservationsParamsSearchTypeAdvanceCheckedIn       GetHotelReservationsParamsSearchType = "AdvanceCheckedIn"
+	GetHotelReservationsParamsSearchTypeAny                    GetHotelReservationsParamsSearchType = "Any"
+	GetHotelReservationsParamsSearchTypeArrival                GetHotelReservationsParamsSearchType = "Arrival"
+	GetHotelReservationsParamsSearchTypeArrived                GetHotelReservationsParamsSearchType = "Arrived"
+	GetHotelReservationsParamsSearchTypeAutoFolioSettlement    GetHotelReservationsParamsSearchType = "AutoFolioSettlement"
+	GetHotelReservationsParamsSearchTypeCancellation           GetHotelReservationsParamsSearchType = "Cancellation"
+	GetHotelReservationsParamsSearchTypeCheckedOut             GetHotelReservationsParamsSearchType = "CheckedOut"
+	GetHotelReservationsParamsSearchTypeComplimentary          GetHotelReservationsParamsSearchType = "Complimentary"
+	GetHotelReservationsParamsSearchTypeCorrectionPostings     GetHotelReservationsParamsSearchType = "CorrectionPostings"
+	GetHotelReservationsParamsSearchTypeDayUse                 GetHotelReservationsParamsSearchType = "DayUse"
+	GetHotelReservationsParamsSearchTypeDeparture              GetHotelReservationsParamsSearchType = "Departure"
+	GetHotelReservationsParamsSearchTypeFiscalInfo             GetHotelReservationsParamsSearchType = "FiscalInfo"
+	GetHotelReservationsParamsSearchTypeGuestMessages          GetHotelReservationsParamsSearchType = "GuestMessages"
+	GetHotelReservationsParamsSearchTypeInHouse                GetHotelReservationsParamsSearchType = "InHouse"
+	GetHotelReservationsParamsSearchTypeMassCancellation       GetHotelReservationsParamsSearchType = "MassCancellation"
+	GetHotelReservationsParamsSearchTypeMobileCheckout         GetHotelReservationsParamsSearchType = "MobileCheckout"
+	GetHotelReservationsParamsSearchTypeNoShow                 GetHotelReservationsParamsSearchType = "NoShow"
+	GetHotelReservationsParamsSearchTypeOpenBalance            GetHotelReservationsParamsSearchType = "OpenBalance"
+	GetHotelReservationsParamsSearchTypeOpenFolio              GetHotelReservationsParamsSearchType = "OpenFolio"
+	GetHotelReservationsParamsSearchTypeOperator               GetHotelReservationsParamsSearchType = "Operator"
+	GetHotelReservationsParamsSearchTypePayByLinks             GetHotelReservationsParamsSearchType = "PayByLinks"
+	GetHotelReservationsParamsSearchTypePlayerSnapshot         GetHotelReservationsParamsSearchType = "PlayerSnapshot"
+	GetHotelReservationsParamsSearchTypePostStayPendingBalance GetHotelReservationsParamsSearchType = "PostStayPendingBalance"
+	GetHotelReservationsParamsSearchTypePostToRoom             GetHotelReservationsParamsSearchType = "PostToRoom"
+	GetHotelReservationsParamsSearchTypePreRegistered          GetHotelReservationsParamsSearchType = "PreRegistered"
+	GetHotelReservationsParamsSearchTypeQueued                 GetHotelReservationsParamsSearchType = "Queued"
+	GetHotelReservationsParamsSearchTypeRegisteredAndInHouse   GetHotelReservationsParamsSearchType = "RegisteredAndInHouse"
+	GetHotelReservationsParamsSearchTypeResvBlockTraces        GetHotelReservationsParamsSearchType = "ResvBlockTraces"
+	GetHotelReservationsParamsSearchTypeRouting                GetHotelReservationsParamsSearchType = "Routing"
+	GetHotelReservationsParamsSearchTypeScheduledCheckOut      GetHotelReservationsParamsSearchType = "ScheduledCheckOut"
+	GetHotelReservationsParamsSearchTypeScheduledRoomMoves     GetHotelReservationsParamsSearchType = "ScheduledRoomMoves"
+	GetHotelReservationsParamsSearchTypeTurndown               GetHotelReservationsParamsSearchType = "Turndown"
+	GetHotelReservationsParamsSearchTypeVouchers               GetHotelReservationsParamsSearchType = "Vouchers"
+	GetHotelReservationsParamsSearchTypeWaitList               GetHotelReservationsParamsSearchType = "WaitList"
+	GetHotelReservationsParamsSearchTypeWalkIn                 GetHotelReservationsParamsSearchType = "WalkIn"
+)
+
+// Valid indicates whether the value is a known member of the GetHotelReservationsParamsSearchType enum.
+func (e GetHotelReservationsParamsSearchType) Valid() bool {
+	switch e {
+	case GetHotelReservationsParamsSearchTypeAdvanceCheckedIn:
+		return true
+	case GetHotelReservationsParamsSearchTypeAny:
+		return true
+	case GetHotelReservationsParamsSearchTypeArrival:
+		return true
+	case GetHotelReservationsParamsSearchTypeArrived:
+		return true
+	case GetHotelReservationsParamsSearchTypeAutoFolioSettlement:
+		return true
+	case GetHotelReservationsParamsSearchTypeCancellation:
+		return true
+	case GetHotelReservationsParamsSearchTypeCheckedOut:
+		return true
+	case GetHotelReservationsParamsSearchTypeComplimentary:
+		return true
+	case GetHotelReservationsParamsSearchTypeCorrectionPostings:
+		return true
+	case GetHotelReservationsParamsSearchTypeDayUse:
+		return true
+	case GetHotelReservationsParamsSearchTypeDeparture:
+		return true
+	case GetHotelReservationsParamsSearchTypeFiscalInfo:
+		return true
+	case GetHotelReservationsParamsSearchTypeGuestMessages:
+		return true
+	case GetHotelReservationsParamsSearchTypeInHouse:
+		return true
+	case GetHotelReservationsParamsSearchTypeMassCancellation:
+		return true
+	case GetHotelReservationsParamsSearchTypeMobileCheckout:
+		return true
+	case GetHotelReservationsParamsSearchTypeNoShow:
+		return true
+	case GetHotelReservationsParamsSearchTypeOpenBalance:
+		return true
+	case GetHotelReservationsParamsSearchTypeOpenFolio:
+		return true
+	case GetHotelReservationsParamsSearchTypeOperator:
+		return true
+	case GetHotelReservationsParamsSearchTypePayByLinks:
+		return true
+	case GetHotelReservationsParamsSearchTypePlayerSnapshot:
+		return true
+	case GetHotelReservationsParamsSearchTypePostStayPendingBalance:
+		return true
+	case GetHotelReservationsParamsSearchTypePostToRoom:
+		return true
+	case GetHotelReservationsParamsSearchTypePreRegistered:
+		return true
+	case GetHotelReservationsParamsSearchTypeQueued:
+		return true
+	case GetHotelReservationsParamsSearchTypeRegisteredAndInHouse:
+		return true
+	case GetHotelReservationsParamsSearchTypeResvBlockTraces:
+		return true
+	case GetHotelReservationsParamsSearchTypeRouting:
+		return true
+	case GetHotelReservationsParamsSearchTypeScheduledCheckOut:
+		return true
+	case GetHotelReservationsParamsSearchTypeScheduledRoomMoves:
+		return true
+	case GetHotelReservationsParamsSearchTypeTurndown:
+		return true
+	case GetHotelReservationsParamsSearchTypeVouchers:
+		return true
+	case GetHotelReservationsParamsSearchTypeWaitList:
+		return true
+	case GetHotelReservationsParamsSearchTypeWalkIn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetHotelReservationsParamsOrderBy.
+const (
+	GetHotelReservationsParamsOrderByArrivalDate       GetHotelReservationsParamsOrderBy = "ArrivalDate"
+	GetHotelReservationsParamsOrderByArrivalDateETR    GetHotelReservationsParamsOrderBy = "ArrivalDateETR"
+	GetHotelReservationsParamsOrderByConfirmationNo    GetHotelReservationsParamsOrderBy = "ConfirmationNo"
+	GetHotelReservationsParamsOrderByDepartureDate     GetHotelReservationsParamsOrderBy = "DepartureDate"
+	GetHotelReservationsParamsOrderByGuestSurname      GetHotelReservationsParamsOrderBy = "GuestSurname"
+	GetHotelReservationsParamsOrderByNights            GetHotelReservationsParamsOrderBy = "Nights"
+	GetHotelReservationsParamsOrderByQueueDurationTime GetHotelReservationsParamsOrderBy = "QueueDurationTime"
+	GetHotelReservationsParamsOrderByQueuePriority     GetHotelReservationsParamsOrderBy = "QueuePriority"
+	GetHotelReservationsParamsOrderByRateAmount        GetHotelReservationsParamsOrderBy = "RateAmount"
+	GetHotelReservationsParamsOrderByRateCode          GetHotelReservationsParamsOrderBy = "RateCode"
+	GetHotelReservationsParamsOrderByRoom              GetHotelReservationsParamsOrderBy = "Room"
+	GetHotelReservationsParamsOrderByRoomType          GetHotelReservationsParamsOrderBy = "RoomType"
+)
+
+// Valid indicates whether the value is a known member of the GetHotelReservationsParamsOrderBy enum.
+func (e GetHotelReservationsParamsOrderBy) Valid() bool {
+	switch e {
+	case GetHotelReservationsParamsOrderByArrivalDate:
+		return true
+	case GetHotelReservationsParamsOrderByArrivalDateETR:
+		return true
+	case GetHotelReservationsParamsOrderByConfirmationNo:
+		return true
+	case GetHotelReservationsParamsOrderByDepartureDate:
+		return true
+	case GetHotelReservationsParamsOrderByGuestSurname:
+		return true
+	case GetHotelReservationsParamsOrderByNights:
+		return true
+	case GetHotelReservationsParamsOrderByQueueDurationTime:
+		return true
+	case GetHotelReservationsParamsOrderByQueuePriority:
+		return true
+	case GetHotelReservationsParamsOrderByRateAmount:
+		return true
+	case GetHotelReservationsParamsOrderByRateCode:
+		return true
+	case GetHotelReservationsParamsOrderByRoom:
+		return true
+	case GetHotelReservationsParamsOrderByRoomType:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetHotelReservationsParamsSortOrder.
+const (
+	Asc  GetHotelReservationsParamsSortOrder = "Asc"
+	Desc GetHotelReservationsParamsSortOrder = "Desc"
+)
+
+// Valid indicates whether the value is a known member of the GetHotelReservationsParamsSortOrder enum.
+func (e GetHotelReservationsParamsSortOrder) Valid() bool {
+	switch e {
+	case Asc:
+		return true
+	case Desc:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetHotelReservationsParamsHousekeepingRoomStatuses.
+const (
+	GetHotelReservationsParamsHousekeepingRoomStatusesClean        GetHotelReservationsParamsHousekeepingRoomStatuses = "Clean"
+	GetHotelReservationsParamsHousekeepingRoomStatusesDirty        GetHotelReservationsParamsHousekeepingRoomStatuses = "Dirty"
+	GetHotelReservationsParamsHousekeepingRoomStatusesInspected    GetHotelReservationsParamsHousekeepingRoomStatuses = "Inspected"
+	GetHotelReservationsParamsHousekeepingRoomStatusesOutOfOrder   GetHotelReservationsParamsHousekeepingRoomStatuses = "OutOfOrder"
+	GetHotelReservationsParamsHousekeepingRoomStatusesOutOfService GetHotelReservationsParamsHousekeepingRoomStatuses = "OutOfService"
+	GetHotelReservationsParamsHousekeepingRoomStatusesPickup       GetHotelReservationsParamsHousekeepingRoomStatuses = "Pickup"
+)
+
+// Valid indicates whether the value is a known member of the GetHotelReservationsParamsHousekeepingRoomStatuses enum.
+func (e GetHotelReservationsParamsHousekeepingRoomStatuses) Valid() bool {
+	switch e {
+	case GetHotelReservationsParamsHousekeepingRoomStatusesClean:
+		return true
+	case GetHotelReservationsParamsHousekeepingRoomStatusesDirty:
+		return true
+	case GetHotelReservationsParamsHousekeepingRoomStatusesInspected:
+		return true
+	case GetHotelReservationsParamsHousekeepingRoomStatusesOutOfOrder:
+		return true
+	case GetHotelReservationsParamsHousekeepingRoomStatusesOutOfService:
+		return true
+	case GetHotelReservationsParamsHousekeepingRoomStatusesPickup:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetHotelReservationsParamsFetchInstructions.
+const (
+	GetHotelReservationsParamsFetchInstructionsBlockReservations        GetHotelReservationsParamsFetchInstructions = "BlockReservations"
+	GetHotelReservationsParamsFetchInstructionsCancellationInfo         GetHotelReservationsParamsFetchInstructions = "CancellationInfo"
+	GetHotelReservationsParamsFetchInstructionsCommissionsInfo          GetHotelReservationsParamsFetchInstructions = "CommissionsInfo"
+	GetHotelReservationsParamsFetchInstructionsDepartureReservationInfo GetHotelReservationsParamsFetchInstructions = "DepartureReservationInfo"
+	GetHotelReservationsParamsFetchInstructionsDeposits                 GetHotelReservationsParamsFetchInstructions = "Deposits"
+	GetHotelReservationsParamsFetchInstructionsFetchChildAges           GetHotelReservationsParamsFetchInstructions = "FetchChildAges"
+	GetHotelReservationsParamsFetchInstructionsFiscalInfo               GetHotelReservationsParamsFetchInstructions = "FiscalInfo"
+	GetHotelReservationsParamsFetchInstructionsGuestDeviceNotification  GetHotelReservationsParamsFetchInstructions = "GuestDeviceNotification"
+	GetHotelReservationsParamsFetchInstructionsGuestServiceStatus       GetHotelReservationsParamsFetchInstructions = "GuestServiceStatus"
+	GetHotelReservationsParamsFetchInstructionsIndicators               GetHotelReservationsParamsFetchInstructions = "Indicators"
+	GetHotelReservationsParamsFetchInstructionsMasterInfo               GetHotelReservationsParamsFetchInstructions = "MasterInfo"
+	GetHotelReservationsParamsFetchInstructionsMultipleMemberships      GetHotelReservationsParamsFetchInstructions = "MultipleMemberships"
+	GetHotelReservationsParamsFetchInstructionsOffshoreRates            GetHotelReservationsParamsFetchInstructions = "OffshoreRates"
+	GetHotelReservationsParamsFetchInstructionsPostingIntervals         GetHotelReservationsParamsFetchInstructions = "PostingIntervals"
+	GetHotelReservationsParamsFetchInstructionsPreArrivals              GetHotelReservationsParamsFetchInstructions = "PreArrivals"
+	GetHotelReservationsParamsFetchInstructionsReservation              GetHotelReservationsParamsFetchInstructions = "Reservation"
+	GetHotelReservationsParamsFetchInstructionsReservationID            GetHotelReservationsParamsFetchInstructions = "ReservationID"
+	GetHotelReservationsParamsFetchInstructionsReservationPreferences   GetHotelReservationsParamsFetchInstructions = "ReservationPreferences"
+	GetHotelReservationsParamsFetchInstructionsRevenuesAndBalances      GetHotelReservationsParamsFetchInstructions = "RevenuesAndBalances"
+	GetHotelReservationsParamsFetchInstructionsRoomAssignedByAI         GetHotelReservationsParamsFetchInstructions = "RoomAssignedByAI"
+	GetHotelReservationsParamsFetchInstructionsSwapShiftRooms           GetHotelReservationsParamsFetchInstructions = "SwapShiftRooms"
+	GetHotelReservationsParamsFetchInstructionsTaxType                  GetHotelReservationsParamsFetchInstructions = "TaxType"
+	GetHotelReservationsParamsFetchInstructionsVouchers                 GetHotelReservationsParamsFetchInstructions = "Vouchers"
+)
+
+// Valid indicates whether the value is a known member of the GetHotelReservationsParamsFetchInstructions enum.
+func (e GetHotelReservationsParamsFetchInstructions) Valid() bool {
+	switch e {
+	case GetHotelReservationsParamsFetchInstructionsBlockReservations:
+		return true
+	case GetHotelReservationsParamsFetchInstructionsCancellationInfo:
+		return true
+	case GetHotelReservationsParamsFetchInstructionsCommissionsInfo:
+		return true
+	case GetHotelReservationsParamsFetchInstructionsDepartureReservationInfo:
+		return true
+	case GetHotelReservationsParamsFetchInstructionsDeposits:
+		return true
+	case GetHotelReservationsParamsFetchInstructionsFetchChildAges:
+		return true
+	case GetHotelReservationsParamsFetchInstructionsFiscalInfo:
+		return true
+	case GetHotelReservationsParamsFetchInstructionsGuestDeviceNotification:
+		return true
+	case GetHotelReservationsParamsFetchInstructionsGuestServiceStatus:
+		return true
+	case GetHotelReservationsParamsFetchInstructionsIndicators:
+		return true
+	case GetHotelReservationsParamsFetchInstructionsMasterInfo:
+		return true
+	case GetHotelReservationsParamsFetchInstructionsMultipleMemberships:
+		return true
+	case GetHotelReservationsParamsFetchInstructionsOffshoreRates:
+		return true
+	case GetHotelReservationsParamsFetchInstructionsPostingIntervals:
+		return true
+	case GetHotelReservationsParamsFetchInstructionsPreArrivals:
+		return true
+	case GetHotelReservationsParamsFetchInstructionsReservation:
+		return true
+	case GetHotelReservationsParamsFetchInstructionsReservationID:
+		return true
+	case GetHotelReservationsParamsFetchInstructionsReservationPreferences:
+		return true
+	case GetHotelReservationsParamsFetchInstructionsRevenuesAndBalances:
+		return true
+	case GetHotelReservationsParamsFetchInstructionsRoomAssignedByAI:
+		return true
+	case GetHotelReservationsParamsFetchInstructionsSwapShiftRooms:
+		return true
+	case GetHotelReservationsParamsFetchInstructionsTaxType:
+		return true
+	case GetHotelReservationsParamsFetchInstructionsVouchers:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetHotelReservationsParamsAllowedReservationActions.
+const (
+	GetHotelReservationsParamsAllowedReservationActionsCancel                    GetHotelReservationsParamsAllowedReservationActions = "Cancel"
+	GetHotelReservationsParamsAllowedReservationActionsDiscount                  GetHotelReservationsParamsAllowedReservationActions = "Discount"
+	GetHotelReservationsParamsAllowedReservationActionsEnrollInProgress          GetHotelReservationsParamsAllowedReservationActions = "EnrollInProgress"
+	GetHotelReservationsParamsAllowedReservationActionsEnrollToPrimaryMembership GetHotelReservationsParamsAllowedReservationActions = "EnrollToPrimaryMembership"
+	GetHotelReservationsParamsAllowedReservationActionsFacilitySchedule          GetHotelReservationsParamsAllowedReservationActions = "FacilitySchedule"
+	GetHotelReservationsParamsAllowedReservationActionsHouseKeeping              GetHotelReservationsParamsAllowedReservationActions = "HouseKeeping"
+	GetHotelReservationsParamsAllowedReservationActionsMemberAwardAttached       GetHotelReservationsParamsAllowedReservationActions = "MemberAwardAttached"
+	GetHotelReservationsParamsAllowedReservationActionsMove                      GetHotelReservationsParamsAllowedReservationActions = "Move"
+	GetHotelReservationsParamsAllowedReservationActionsNameChange                GetHotelReservationsParamsAllowedReservationActions = "NameChange"
+	GetHotelReservationsParamsAllowedReservationActionsNoShow                    GetHotelReservationsParamsAllowedReservationActions = "NoShow"
+	GetHotelReservationsParamsAllowedReservationActionsPostCharge                GetHotelReservationsParamsAllowedReservationActions = "PostCharge"
+	GetHotelReservationsParamsAllowedReservationActionsPostToNoShowCancel        GetHotelReservationsParamsAllowedReservationActions = "PostToNoShowCancel"
+	GetHotelReservationsParamsAllowedReservationActionsPreCharge                 GetHotelReservationsParamsAllowedReservationActions = "PreCharge"
+	GetHotelReservationsParamsAllowedReservationActionsPreCheckIn                GetHotelReservationsParamsAllowedReservationActions = "PreCheckIn"
+	GetHotelReservationsParamsAllowedReservationActionsUpsell                    GetHotelReservationsParamsAllowedReservationActions = "Upsell"
+)
+
+// Valid indicates whether the value is a known member of the GetHotelReservationsParamsAllowedReservationActions enum.
+func (e GetHotelReservationsParamsAllowedReservationActions) Valid() bool {
+	switch e {
+	case GetHotelReservationsParamsAllowedReservationActionsCancel:
+		return true
+	case GetHotelReservationsParamsAllowedReservationActionsDiscount:
+		return true
+	case GetHotelReservationsParamsAllowedReservationActionsEnrollInProgress:
+		return true
+	case GetHotelReservationsParamsAllowedReservationActionsEnrollToPrimaryMembership:
+		return true
+	case GetHotelReservationsParamsAllowedReservationActionsFacilitySchedule:
+		return true
+	case GetHotelReservationsParamsAllowedReservationActionsHouseKeeping:
+		return true
+	case GetHotelReservationsParamsAllowedReservationActionsMemberAwardAttached:
+		return true
+	case GetHotelReservationsParamsAllowedReservationActionsMove:
+		return true
+	case GetHotelReservationsParamsAllowedReservationActionsNameChange:
+		return true
+	case GetHotelReservationsParamsAllowedReservationActionsNoShow:
+		return true
+	case GetHotelReservationsParamsAllowedReservationActionsPostCharge:
+		return true
+	case GetHotelReservationsParamsAllowedReservationActionsPostToNoShowCancel:
+		return true
+	case GetHotelReservationsParamsAllowedReservationActionsPreCharge:
+		return true
+	case GetHotelReservationsParamsAllowedReservationActionsPreCheckIn:
+		return true
+	case GetHotelReservationsParamsAllowedReservationActionsUpsell:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetHotelReservationsParamsPeriodicFolio.
+const (
+	GetHotelReservationsParamsPeriodicFolioDays    GetHotelReservationsParamsPeriodicFolio = "Days"
+	GetHotelReservationsParamsPeriodicFolioMonthly GetHotelReservationsParamsPeriodicFolio = "Monthly"
+	GetHotelReservationsParamsPeriodicFolioWeekly  GetHotelReservationsParamsPeriodicFolio = "Weekly"
+)
+
+// Valid indicates whether the value is a known member of the GetHotelReservationsParamsPeriodicFolio enum.
+func (e GetHotelReservationsParamsPeriodicFolio) Valid() bool {
+	switch e {
+	case GetHotelReservationsParamsPeriodicFolioDays:
+		return true
+	case GetHotelReservationsParamsPeriodicFolioMonthly:
+		return true
+	case GetHotelReservationsParamsPeriodicFolioWeekly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetHotelReservationsParamsSearchTypes.
+const (
+	GetHotelReservationsParamsSearchTypesAdvanceCheckedIn       GetHotelReservationsParamsSearchTypes = "AdvanceCheckedIn"
+	GetHotelReservationsParamsSearchTypesAny                    GetHotelReservationsParamsSearchTypes = "Any"
+	GetHotelReservationsParamsSearchTypesArrival                GetHotelReservationsParamsSearchTypes = "Arrival"
+	GetHotelReservationsParamsSearchTypesArrived                GetHotelReservationsParamsSearchTypes = "Arrived"
+	GetHotelReservationsParamsSearchTypesAutoFolioSettlement    GetHotelReservationsParamsSearchTypes = "AutoFolioSettlement"
+	GetHotelReservationsParamsSearchTypesCancellation           GetHotelReservationsParamsSearchTypes = "Cancellation"
+	GetHotelReservationsParamsSearchTypesCheckedOut             GetHotelReservationsParamsSearchTypes = "CheckedOut"
+	GetHotelReservationsParamsSearchTypesComplimentary          GetHotelReservationsParamsSearchTypes = "Complimentary"
+	GetHotelReservationsParamsSearchTypesDayUse                 GetHotelReservationsParamsSearchTypes = "DayUse"
+	GetHotelReservationsParamsSearchTypesDeparture              GetHotelReservationsParamsSearchTypes = "Departure"
+	GetHotelReservationsParamsSearchTypesGuestMessages          GetHotelReservationsParamsSearchTypes = "GuestMessages"
+	GetHotelReservationsParamsSearchTypesInHouse                GetHotelReservationsParamsSearchTypes = "InHouse"
+	GetHotelReservationsParamsSearchTypesIncludeDetachedGuest   GetHotelReservationsParamsSearchTypes = "IncludeDetachedGuest"
+	GetHotelReservationsParamsSearchTypesMassCancellation       GetHotelReservationsParamsSearchTypes = "MassCancellation"
+	GetHotelReservationsParamsSearchTypesMobileCheckout         GetHotelReservationsParamsSearchTypes = "MobileCheckout"
+	GetHotelReservationsParamsSearchTypesNoShow                 GetHotelReservationsParamsSearchTypes = "NoShow"
+	GetHotelReservationsParamsSearchTypesOpenBalance            GetHotelReservationsParamsSearchTypes = "OpenBalance"
+	GetHotelReservationsParamsSearchTypesOpenFolio              GetHotelReservationsParamsSearchTypes = "OpenFolio"
+	GetHotelReservationsParamsSearchTypesOperator               GetHotelReservationsParamsSearchTypes = "Operator"
+	GetHotelReservationsParamsSearchTypesPlayerSnapshot         GetHotelReservationsParamsSearchTypes = "PlayerSnapshot"
+	GetHotelReservationsParamsSearchTypesPostStayPendingBalance GetHotelReservationsParamsSearchTypes = "PostStayPendingBalance"
+	GetHotelReservationsParamsSearchTypesPostToRoom             GetHotelReservationsParamsSearchTypes = "PostToRoom"
+	GetHotelReservationsParamsSearchTypesPreRegistered          GetHotelReservationsParamsSearchTypes = "PreRegistered"
+	GetHotelReservationsParamsSearchTypesQueued                 GetHotelReservationsParamsSearchTypes = "Queued"
+	GetHotelReservationsParamsSearchTypesRegisteredAndInHouse   GetHotelReservationsParamsSearchTypes = "RegisteredAndInHouse"
+	GetHotelReservationsParamsSearchTypesResvBlockTraces        GetHotelReservationsParamsSearchTypes = "ResvBlockTraces"
+	GetHotelReservationsParamsSearchTypesRouting                GetHotelReservationsParamsSearchTypes = "Routing"
+	GetHotelReservationsParamsSearchTypesScheduledCheckOut      GetHotelReservationsParamsSearchTypes = "ScheduledCheckOut"
+	GetHotelReservationsParamsSearchTypesTurndown               GetHotelReservationsParamsSearchTypes = "Turndown"
+	GetHotelReservationsParamsSearchTypesWaitList               GetHotelReservationsParamsSearchTypes = "WaitList"
+	GetHotelReservationsParamsSearchTypesWalkIn                 GetHotelReservationsParamsSearchTypes = "WalkIn"
+)
+
+// Valid indicates whether the value is a known member of the GetHotelReservationsParamsSearchTypes enum.
+func (e GetHotelReservationsParamsSearchTypes) Valid() bool {
+	switch e {
+	case GetHotelReservationsParamsSearchTypesAdvanceCheckedIn:
+		return true
+	case GetHotelReservationsParamsSearchTypesAny:
+		return true
+	case GetHotelReservationsParamsSearchTypesArrival:
+		return true
+	case GetHotelReservationsParamsSearchTypesArrived:
+		return true
+	case GetHotelReservationsParamsSearchTypesAutoFolioSettlement:
+		return true
+	case GetHotelReservationsParamsSearchTypesCancellation:
+		return true
+	case GetHotelReservationsParamsSearchTypesCheckedOut:
+		return true
+	case GetHotelReservationsParamsSearchTypesComplimentary:
+		return true
+	case GetHotelReservationsParamsSearchTypesDayUse:
+		return true
+	case GetHotelReservationsParamsSearchTypesDeparture:
+		return true
+	case GetHotelReservationsParamsSearchTypesGuestMessages:
+		return true
+	case GetHotelReservationsParamsSearchTypesInHouse:
+		return true
+	case GetHotelReservationsParamsSearchTypesIncludeDetachedGuest:
+		return true
+	case GetHotelReservationsParamsSearchTypesMassCancellation:
+		return true
+	case GetHotelReservationsParamsSearchTypesMobileCheckout:
+		return true
+	case GetHotelReservationsParamsSearchTypesNoShow:
+		return true
+	case GetHotelReservationsParamsSearchTypesOpenBalance:
+		return true
+	case GetHotelReservationsParamsSearchTypesOpenFolio:
+		return true
+	case GetHotelReservationsParamsSearchTypesOperator:
+		return true
+	case GetHotelReservationsParamsSearchTypesPlayerSnapshot:
+		return true
+	case GetHotelReservationsParamsSearchTypesPostStayPendingBalance:
+		return true
+	case GetHotelReservationsParamsSearchTypesPostToRoom:
+		return true
+	case GetHotelReservationsParamsSearchTypesPreRegistered:
+		return true
+	case GetHotelReservationsParamsSearchTypesQueued:
+		return true
+	case GetHotelReservationsParamsSearchTypesRegisteredAndInHouse:
+		return true
+	case GetHotelReservationsParamsSearchTypesResvBlockTraces:
+		return true
+	case GetHotelReservationsParamsSearchTypesRouting:
+		return true
+	case GetHotelReservationsParamsSearchTypesScheduledCheckOut:
+		return true
+	case GetHotelReservationsParamsSearchTypesTurndown:
+		return true
+	case GetHotelReservationsParamsSearchTypesWaitList:
+		return true
+	case GetHotelReservationsParamsSearchTypesWalkIn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetHotelReservationsParamsReservationStatuses.
+const (
+	GetHotelReservationsParamsReservationStatusesCancelled  GetHotelReservationsParamsReservationStatuses = "Cancelled"
+	GetHotelReservationsParamsReservationStatusesCheckedIn  GetHotelReservationsParamsReservationStatuses = "CheckedIn"
+	GetHotelReservationsParamsReservationStatusesCheckedOut GetHotelReservationsParamsReservationStatuses = "CheckedOut"
+	GetHotelReservationsParamsReservationStatusesDueIn      GetHotelReservationsParamsReservationStatuses = "DueIn"
+	GetHotelReservationsParamsReservationStatusesDueOut     GetHotelReservationsParamsReservationStatuses = "DueOut"
+	GetHotelReservationsParamsReservationStatusesInHouse    GetHotelReservationsParamsReservationStatuses = "InHouse"
+	GetHotelReservationsParamsReservationStatusesNoShow     GetHotelReservationsParamsReservationStatuses = "NoShow"
+	GetHotelReservationsParamsReservationStatusesWaitList   GetHotelReservationsParamsReservationStatuses = "WaitList"
+)
+
+// Valid indicates whether the value is a known member of the GetHotelReservationsParamsReservationStatuses enum.
+func (e GetHotelReservationsParamsReservationStatuses) Valid() bool {
+	switch e {
+	case GetHotelReservationsParamsReservationStatusesCancelled:
+		return true
+	case GetHotelReservationsParamsReservationStatusesCheckedIn:
+		return true
+	case GetHotelReservationsParamsReservationStatusesCheckedOut:
+		return true
+	case GetHotelReservationsParamsReservationStatusesDueIn:
+		return true
+	case GetHotelReservationsParamsReservationStatusesDueOut:
+		return true
+	case GetHotelReservationsParamsReservationStatusesInHouse:
+		return true
+	case GetHotelReservationsParamsReservationStatusesNoShow:
+		return true
+	case GetHotelReservationsParamsReservationStatusesWaitList:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetHotelReservationsParamsRoomReadyStatuses.
+const (
+	GetHotelReservationsParamsRoomReadyStatusesCancelled           GetHotelReservationsParamsRoomReadyStatuses = "Cancelled"
+	GetHotelReservationsParamsRoomReadyStatusesCompleted           GetHotelReservationsParamsRoomReadyStatuses = "Completed"
+	GetHotelReservationsParamsRoomReadyStatusesFailed              GetHotelReservationsParamsRoomReadyStatuses = "Failed"
+	GetHotelReservationsParamsRoomReadyStatusesPending             GetHotelReservationsParamsRoomReadyStatuses = "Pending"
+	GetHotelReservationsParamsRoomReadyStatusesPendingAvailability GetHotelReservationsParamsRoomReadyStatuses = "PendingAvailability"
+	GetHotelReservationsParamsRoomReadyStatusesReceived            GetHotelReservationsParamsRoomReadyStatuses = "Received"
+	GetHotelReservationsParamsRoomReadyStatusesSent                GetHotelReservationsParamsRoomReadyStatuses = "Sent"
+)
+
+// Valid indicates whether the value is a known member of the GetHotelReservationsParamsRoomReadyStatuses enum.
+func (e GetHotelReservationsParamsRoomReadyStatuses) Valid() bool {
+	switch e {
+	case GetHotelReservationsParamsRoomReadyStatusesCancelled:
+		return true
+	case GetHotelReservationsParamsRoomReadyStatusesCompleted:
+		return true
+	case GetHotelReservationsParamsRoomReadyStatusesFailed:
+		return true
+	case GetHotelReservationsParamsRoomReadyStatusesPending:
+		return true
+	case GetHotelReservationsParamsRoomReadyStatusesPendingAvailability:
+		return true
+	case GetHotelReservationsParamsRoomReadyStatusesReceived:
+		return true
+	case GetHotelReservationsParamsRoomReadyStatusesSent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetHotelReservationsParamsScheduledRoomMoveStatus.
+const (
+	GetHotelReservationsParamsScheduledRoomMoveStatusCompleted GetHotelReservationsParamsScheduledRoomMoveStatus = "Completed"
+	GetHotelReservationsParamsScheduledRoomMoveStatusPending   GetHotelReservationsParamsScheduledRoomMoveStatus = "Pending"
+)
+
+// Valid indicates whether the value is a known member of the GetHotelReservationsParamsScheduledRoomMoveStatus enum.
+func (e GetHotelReservationsParamsScheduledRoomMoveStatus) Valid() bool {
+	switch e {
+	case GetHotelReservationsParamsScheduledRoomMoveStatusCompleted:
+		return true
+	case GetHotelReservationsParamsScheduledRoomMoveStatusPending:
 		return true
 	default:
 		return false
@@ -9776,6 +10358,42 @@ type ReservationTurndownInfoType struct {
 	Status *TurndownStatusType `json:"status,omitempty"`
 }
 
+// ReservationsDetails Response object to the Fetch Reservation Request operation. Based on the criteria, reservation information is returned.
+type ReservationsDetails struct {
+	Links          *Links            `json:"links,omitempty"`
+	MasterInfoList *[]MasterInfoType `json:"masterInfoList,omitempty"`
+
+	// Reservations Collection of Reservations and their information.
+	Reservations *struct {
+		// Count Total number of rows returned
+		Count *int `json:"count,omitempty"`
+
+		// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+		HasMore *bool `json:"hasMore,omitempty"`
+
+		// Limit Indicates maximum number of records a Web Service should return.
+		Limit *int `json:"limit,omitempty"`
+
+		// Offset Index or initial index of the set(page) being requested. If the index goes out of the bounds of the total set count then no data will be returned.
+		Offset *int `json:"offset,omitempty"`
+
+		// ReservationInfo Contains details of the reservation.
+		ReservationInfo *[]ReservationInfoType `json:"reservationInfo,omitempty"`
+
+		// SimilaritySearchResults Total number of results returned by similarity search. Returned only when similaritySearch query parameter is true.
+		SimilaritySearchResults *int `json:"similaritySearchResults,omitempty"`
+
+		// TotalPages Evaluated total page count based on the requested max fetch count.
+		TotalPages *int `json:"totalPages,omitempty"`
+
+		// TotalResults Total number of rows queried
+		TotalResults *int `json:"totalResults,omitempty"`
+	} `json:"reservations,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
 // ReservationsInstructionsType Instructions for a reservation.
 type ReservationsInstructionsType struct {
 	// BlockAssignInstruction Instructions for rate handling when assigning a block to a reservation.
@@ -11244,6 +11862,495 @@ type N404 = ExceptionDetailType
 // N500 Complex type that contains error details for a REST call.
 type N500 = ExceptionDetailType
 
+// GetHotelReservationsParams defines parameters for GetHotelReservations.
+type GetHotelReservationsParams struct {
+	// KeyTrack2 keyTrack2 is an id which is either generated by the PMS or provided by the door lock system and which is associated to the reservation. With the keyTrack2 value a reservation can be identified.
+	KeyTrack2   *string                                `form:"keyTrack2,omitempty" json:"keyTrack2,omitempty"`
+	Discrepancy *GetHotelReservationsParamsDiscrepancy `form:"discrepancy,omitempty" json:"discrepancy,omitempty"`
+
+	// RecentlyAccessed Mark this reservation as recently accessed.
+	RecentlyAccessed *bool `form:"recentlyAccessed,omitempty" json:"recentlyAccessed,omitempty"`
+
+	// Limit Indicates maximum number of records a Web Service should return.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Offset Index or initial index of the set(page) being requested. If the index goes out of the bounds of the total set count then no data will be returned.
+	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
+
+	// SearchType Represents Reservation search type Player Snapshot.
+	SearchType *GetHotelReservationsParamsSearchType `form:"searchType,omitempty" json:"searchType,omitempty"`
+
+	// Text Free form text field for searching all reservation fields
+	Text *string `form:"text,omitempty" json:"text,omitempty"`
+
+	// ReservationIdList A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
+	ReservationIdList *[]string `form:"reservationIdList,omitempty" json:"reservationIdList,omitempty"`
+
+	// ConfirmationNumberList A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
+	ConfirmationNumberList *[]string `form:"confirmationNumberList,omitempty" json:"confirmationNumberList,omitempty"`
+
+	// CancellationNumberList A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
+	CancellationNumberList *[]string `form:"cancellationNumberList,omitempty" json:"cancellationNumberList,omitempty"`
+
+	// ExternalReferenceIds A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
+	ExternalReferenceIds *[]string `form:"externalReferenceIds,omitempty" json:"externalReferenceIds,omitempty"`
+
+	// ExternalSystemCodes Used to identify the source of the identifier (e.g., IATA, ABTA).
+	ExternalSystemCodes *[]string `form:"externalSystemCodes,omitempty" json:"externalSystemCodes,omitempty"`
+
+	// ExternalReferenceLegId External reference leg number
+	ExternalReferenceLegId *float32 `form:"externalReferenceLegId,omitempty" json:"externalReferenceLegId,omitempty"`
+
+	// ArrivalEndDate The ending value of the date range.
+	ArrivalEndDate *openapi_types.Date `form:"arrivalEndDate,omitempty" json:"arrivalEndDate,omitempty"`
+
+	// ArrivalStartDate The starting value of the date range.
+	ArrivalStartDate *openapi_types.Date `form:"arrivalStartDate,omitempty" json:"arrivalStartDate,omitempty"`
+
+	// DepartureEndDate The ending value of the date range.
+	DepartureEndDate *openapi_types.Date `form:"departureEndDate,omitempty" json:"departureEndDate,omitempty"`
+
+	// DepartureStartDate The starting value of the date range.
+	DepartureStartDate *openapi_types.Date `form:"departureStartDate,omitempty" json:"departureStartDate,omitempty"`
+
+	// StayOnStartDate The starting value of the date range.
+	StayOnStartDate *openapi_types.Date `form:"stayOnStartDate,omitempty" json:"stayOnStartDate,omitempty"`
+
+	// CreatedOnStartDate Fetches reservations which are created on the given property business date.
+	CreatedOnStartDate *openapi_types.Date `form:"createdOnStartDate,omitempty" json:"createdOnStartDate,omitempty"`
+
+	// ExpectedArrivalEndTime The ending value of the time span. Uses the hotel's time zone.
+	ExpectedArrivalEndTime *time.Time `form:"expectedArrivalEndTime,omitempty" json:"expectedArrivalEndTime,omitempty"`
+
+	// ExpectedArrivalStartTime The starting value of the time span. Uses the hotel's time zone.
+	ExpectedArrivalStartTime *time.Time `form:"expectedArrivalStartTime,omitempty" json:"expectedArrivalStartTime,omitempty"`
+
+	// DepositDueEndDate The ending value of the date range.
+	DepositDueEndDate *openapi_types.Date `form:"depositDueEndDate,omitempty" json:"depositDueEndDate,omitempty"`
+
+	// DepositDueStartDate The starting value of the date range.
+	DepositDueStartDate *openapi_types.Date `form:"depositDueStartDate,omitempty" json:"depositDueStartDate,omitempty"`
+
+	// ExpectedReturnEndTime The ending value of the time span. Uses the hotel's time zone.
+	ExpectedReturnEndTime *time.Time `form:"expectedReturnEndTime,omitempty" json:"expectedReturnEndTime,omitempty"`
+
+	// ExpectedReturnStartTime The starting value of the time span. Uses the hotel's time zone.
+	ExpectedReturnStartTime *time.Time `form:"expectedReturnStartTime,omitempty" json:"expectedReturnStartTime,omitempty"`
+
+	// CompanyNames Attached profile name
+	CompanyNames *[]string `form:"companyNames,omitempty" json:"companyNames,omitempty"`
+
+	// SourceNames Attached profile name
+	SourceNames *[]string `form:"sourceNames,omitempty" json:"sourceNames,omitempty"`
+
+	// TravelAgentNames Attached profile name
+	TravelAgentNames *[]string `form:"travelAgentNames,omitempty" json:"travelAgentNames,omitempty"`
+
+	// GroupNames Attached profile name
+	GroupNames *[]string `form:"groupNames,omitempty" json:"groupNames,omitempty"`
+
+	// TravelAgentIds A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation. API expects CompanyName Query parameter along with the ID to obtain correct results.
+	TravelAgentIds *[]string `form:"travelAgentIds,omitempty" json:"travelAgentIds,omitempty"`
+
+	// CompanyIds A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation. API expects CompanyName Query parameter along with the ID to obtain correct results.
+	CompanyIds *[]string `form:"companyIds,omitempty" json:"companyIds,omitempty"`
+
+	// SourceIds A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation. API expects CompanyName Query parameter along with the ID to obtain correct results.
+	SourceIds *[]string `form:"sourceIds,omitempty" json:"sourceIds,omitempty"`
+
+	// ContactIds A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation. API expects CompanyName Query parameter along with the ID to obtain correct results.
+	ContactIds *[]string `form:"contactIds,omitempty" json:"contactIds,omitempty"`
+
+	// GroupIds A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation. API expects CompanyName Query parameter along with the ID to obtain correct results.
+	GroupIds *[]string `form:"groupIds,omitempty" json:"groupIds,omitempty"`
+
+	// BillingContactIds A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation. API expects CompanyName Query parameter along with the ID to obtain correct results.
+	BillingContactIds *[]string `form:"billingContactIds,omitempty" json:"billingContactIds,omitempty"`
+
+	// ProfileId Unique Identifier for a guest profile associated with the reservation(s)
+	ProfileId *string `form:"profileId,omitempty" json:"profileId,omitempty"`
+
+	// CommissionPaid Commission Paid criteria
+	CommissionPaid *bool `form:"commissionPaid,omitempty" json:"commissionPaid,omitempty"`
+
+	// VouchersGenerated All reservations with generated vouchers to be returned if vouchersGenerated is set to true. All reservations without the generated vouchers to be returned if it is set to false.
+	VouchersGenerated *bool `form:"vouchersGenerated,omitempty" json:"vouchersGenerated,omitempty"`
+
+	// MembershipCardNumber Membership ID criteria.
+	MembershipCardNumber *string   `form:"membershipCardNumber,omitempty" json:"membershipCardNumber,omitempty"`
+	MembershipLevels     *[]string `form:"membershipLevels,omitempty" json:"membershipLevels,omitempty"`
+	MembershipTypes      *[]string `form:"membershipTypes,omitempty" json:"membershipTypes,omitempty"`
+
+	// ReservationsWithMembershipType When set to true, only reservations with a membership belonging to the specified membership type will be returned
+	ReservationsWithMembershipType *bool `form:"reservationsWithMembershipType,omitempty" json:"reservationsWithMembershipType,omitempty"`
+
+	// Surname Family name, last name.
+	Surname *string `form:"surname,omitempty" json:"surname,omitempty"`
+
+	// GivenName Given name, first name or names
+	GivenName *string `form:"givenName,omitempty" json:"givenName,omitempty"`
+
+	// FromName Given name, first name or names
+	FromName *string `form:"fromName,omitempty" json:"fromName,omitempty"`
+
+	// ToName Given name, first name or names
+	ToName *string `form:"toName,omitempty" json:"toName,omitempty"`
+
+	// AnyVIPStatus VIP status of the customer.
+	AnyVIPStatus *bool `form:"anyVIPStatus,omitempty" json:"anyVIPStatus,omitempty"`
+
+	// VipCodes VIP status of the customer.
+	VipCodes *[]string `form:"vipCodes,omitempty" json:"vipCodes,omitempty"`
+
+	// GuaranteeCode Fetches the reservation having Guarantee Code(Reservation Type) supplied here.
+	GuaranteeCode *string `form:"guaranteeCode,omitempty" json:"guaranteeCode,omitempty"`
+
+	// PaymentMethod Fetches the reservation having method of payment supplied here.
+	PaymentMethod *string `form:"paymentMethod,omitempty" json:"paymentMethod,omitempty"`
+
+	// DiscountApplied Fetches the reservation for which discount is applied
+	DiscountApplied *bool     `form:"discountApplied,omitempty" json:"discountApplied,omitempty"`
+	User            *[]string `form:"user,omitempty" json:"user,omitempty"`
+
+	// CreatedBy Fetches reservation created by specified user. If both CreatedByUsers and CreatedBy is specified, CreatedByUsers will take precedence.
+	CreatedBy *string `form:"createdBy,omitempty" json:"createdBy,omitempty"`
+
+	// CancelledByList Fetches reservations cancelled by list of users.
+	CancelledByList *[]string `form:"cancelledByList,omitempty" json:"cancelledByList,omitempty"`
+
+	// CancelledOn Fetches reservations which are cancelled on the given property business date.
+	CancelledOn   *openapi_types.Date `form:"cancelledOn,omitempty" json:"cancelledOn,omitempty"`
+	RatePlanCodes *[]string           `form:"ratePlanCodes,omitempty" json:"ratePlanCodes,omitempty"`
+	SourceCodes   *[]string           `form:"sourceCodes,omitempty" json:"sourceCodes,omitempty"`
+	MarketCodes   *[]string           `form:"marketCodes,omitempty" json:"marketCodes,omitempty"`
+
+	// ExcludeBlockReservations If true the search result will exclude the blocks reservations.
+	ExcludeBlockReservations *bool `form:"excludeBlockReservations,omitempty" json:"excludeBlockReservations,omitempty"`
+
+	// BlockCriteriaHotelCode The Hotel Code of the Block.
+	BlockCriteriaHotelCode *string `form:"blockCriteriaHotelCode,omitempty" json:"blockCriteriaHotelCode,omitempty"`
+
+	// BlockName The Name of the block that is attached to the reservation.
+	BlockName *string `form:"blockName,omitempty" json:"blockName,omitempty"`
+
+	// BlockIds A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
+	BlockIds *[]string `form:"blockIds,omitempty" json:"blockIds,omitempty"`
+
+	// BlockCodes A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
+	BlockCodes *[]string `form:"blockCodes,omitempty" json:"blockCodes,omitempty"`
+
+	// CustomReference Custom reference
+	CustomReference *string `form:"customReference,omitempty" json:"customReference,omitempty"`
+
+	// RecordLocator GDS Record Locator for reservation.
+	RecordLocator *string                                `form:"recordLocator,omitempty" json:"recordLocator,omitempty"`
+	OrderBy       *[]GetHotelReservationsParamsOrderBy   `form:"orderBy,omitempty" json:"orderBy,omitempty"`
+	SortOrder     *[]GetHotelReservationsParamsSortOrder `form:"sortOrder,omitempty" json:"sortOrder,omitempty"`
+
+	// RoomAssignedOnly Indicator to query reservations which have a room number assigned.
+	RoomAssignedOnly *bool `form:"roomAssignedOnly,omitempty" json:"roomAssignedOnly,omitempty"`
+
+	// RoomUnassignedOnly Indicator to query reservations which does not have a room number assigned.
+	RoomUnassignedOnly *bool `form:"roomUnassignedOnly,omitempty" json:"roomUnassignedOnly,omitempty"`
+
+	// RoomId Room number of the reservation to search by.
+	RoomId *string `form:"roomId,omitempty" json:"roomId,omitempty"`
+
+	// RoomType Room Type.
+	RoomType *[]string `form:"roomType,omitempty" json:"roomType,omitempty"`
+
+	// RoomFeatures A code representing a room feature.
+	RoomFeatures *[]string `form:"roomFeatures,omitempty" json:"roomFeatures,omitempty"`
+
+	// RoomSpecials Preference value for display purposes.
+	RoomSpecials *[]string `form:"roomSpecials,omitempty" json:"roomSpecials,omitempty"`
+
+	// RoomSmokingPreference Preference value for display purposes.
+	RoomSmokingPreference *string `form:"roomSmokingPreference,omitempty" json:"roomSmokingPreference,omitempty"`
+
+	// RoomFloorPreferences Preference value for display purposes.
+	RoomFloorPreferences *[]string `form:"roomFloorPreferences,omitempty" json:"roomFloorPreferences,omitempty"`
+
+	// HousekeepingRoomStatuses Simple type for room status instructions to be used in requests for fetching housekeeping rooms. Valid status values are Clean, Dirty, Pickup, Inspected, OutOfOrder, OutOfService.
+	HousekeepingRoomStatuses *[]GetHotelReservationsParamsHousekeepingRoomStatuses `form:"housekeepingRoomStatuses,omitempty" json:"housekeepingRoomStatuses,omitempty"`
+	RoomClasses              *[]string                                             `form:"roomClasses,omitempty" json:"roomClasses,omitempty"`
+	RoomRangeFrom            *string                                               `form:"roomRangeFrom,omitempty" json:"roomRangeFrom,omitempty"`
+	RoomRangeTo              *string                                               `form:"roomRangeTo,omitempty" json:"roomRangeTo,omitempty"`
+
+	// Communication Any communication attached to the reservation from the primary guest's profile such as phone, fax or email address.
+	Communication *string `form:"communication,omitempty" json:"communication,omitempty"`
+
+	// Phone The phone number attached to the reservation from the primary guest's profile.
+	Phone *string `form:"phone,omitempty" json:"phone,omitempty"`
+
+	// Email The email address attached to the reservation from the primary guest's profile.
+	Email *string `form:"email,omitempty" json:"email,omitempty"`
+
+	// ProfileExternalReferencesToFetch Define the external system(s) to return external reference ids for associated profiles for the reservation. A maximum of 10 different external systems can be be provided for this parameter.
+	ProfileExternalReferencesToFetch *[]string `form:"profileExternalReferencesToFetch,omitempty" json:"profileExternalReferencesToFetch,omitempty"`
+
+	// ResvExternalReferencesToFetch Define the external system(s) to return external reference ids for reservations. A maximum of 10 different external systems can be be provided for this parameter.
+	ResvExternalReferencesToFetch *[]string `form:"resvExternalReferencesToFetch,omitempty" json:"resvExternalReferencesToFetch,omitempty"`
+
+	// FetchInstructions Instruction on which elements of the reservation are to be fetched. Instructions are cumulative i.e. additional elements would be added, but not duplicated.
+	FetchInstructions *[]GetHotelReservationsParamsFetchInstructions `form:"fetchInstructions,omitempty" json:"fetchInstructions,omitempty"`
+
+	// AllowedReservationActions Flag indicating whether the Enrollment is in progress or not for the Profile associated with this Reservation.
+	AllowedReservationActions *[]GetHotelReservationsParamsAllowedReservationActions `form:"allowedReservationActions,omitempty" json:"allowedReservationActions,omitempty"`
+
+	// AllowPreRegistration Flag containing true or false value for reservation to be eligible for prior check in by guest using mobile device. Pass the 'true' or 'false' values when creating / modifying reservation to indicate whether a reservation is eligible for mobile check in yes / no. Upon fetch, the current state of the flag will show true or false.
+	AllowPreRegistration *bool `form:"allowPreRegistration,omitempty" json:"allowPreRegistration,omitempty"`
+
+	// ExcludeNoPost Indicates that reservations with No Post flag should not be expected from the result.
+	ExcludeNoPost *bool `form:"excludeNoPost,omitempty" json:"excludeNoPost,omitempty"`
+
+	// ExcludePMRooms Indicates that reservations with PM room type should not be expected from the result.
+	ExcludePMRooms *bool `form:"excludePMRooms,omitempty" json:"excludePMRooms,omitempty"`
+
+	// HasDepositBalance Indicates that only reservations with deposit balance should be expected from the result.
+	HasDepositBalance *bool `form:"hasDepositBalance,omitempty" json:"hasDepositBalance,omitempty"`
+
+	// HasOpenBalance Indicates that only reservations with open balance should be expected from the result.
+	HasOpenBalance *bool `form:"hasOpenBalance,omitempty" json:"hasOpenBalance,omitempty"`
+
+	// HasOpenFolio Indicates that only reservations with open folio should be expected from the result.
+	HasOpenFolio *bool `form:"hasOpenFolio,omitempty" json:"hasOpenFolio,omitempty"`
+
+	// IncludeScheduledCheckOut Criteria that indicates whether to scheduled checkouts or not.
+	IncludeScheduledCheckOut *bool `form:"includeScheduledCheckOut,omitempty" json:"includeScheduledCheckOut,omitempty"`
+
+	// LinkedOnly Indicates that only linked reservations should be expected from the result.
+	LinkedOnly *bool `form:"linkedOnly,omitempty" json:"linkedOnly,omitempty"`
+
+	// UnlinkedOnly Indicates that only unlinked reservations should be expected from the result.
+	UnlinkedOnly *bool `form:"unlinkedOnly,omitempty" json:"unlinkedOnly,omitempty"`
+
+	// ActualArrivals Indicates if reservations which have already arrived on the Search Date is required.
+	ActualArrivals *bool `form:"actualArrivals,omitempty" json:"actualArrivals,omitempty"`
+
+	// ActualDepartures Indicates if reservations which were expected to depart on the Search Date and have already checked, is required.
+	ActualDepartures *bool `form:"actualDepartures,omitempty" json:"actualDepartures,omitempty"`
+
+	// ComplimentaryReservations Indicates if reservations where rate codes are marked as Complimentary Rates , is required. This flag should be used in conjunction with the Arrivals, Departures or StayOvers criteria.
+	ComplimentaryReservations *bool `form:"complimentaryReservations,omitempty" json:"complimentaryReservations,omitempty"`
+
+	// DayOfArrivalCancels Indicates if reservations which have cancelled on the Search Date which is also the day of arrival is required.
+	DayOfArrivalCancels *bool `form:"dayOfArrivalCancels,omitempty" json:"dayOfArrivalCancels,omitempty"`
+
+	// DayUse Indicates if reservations which are day use reservation on the Search Date, is required.
+	DayUse *bool `form:"dayUse,omitempty" json:"dayUse,omitempty"`
+
+	// EarlyDepartures Indicates if reservations which checked out early on the Search Date, is required.
+	EarlyDepartures *bool `form:"earlyDepartures,omitempty" json:"earlyDepartures,omitempty"`
+
+	// ExpectedArrivals Indicates if reservations which are expected arrivals for the Search Date and who have not yet arrived, is required.
+	ExpectedArrivals *bool `form:"expectedArrivals,omitempty" json:"expectedArrivals,omitempty"`
+
+	// ExpectedDepartures Indicates if reservations which are expected departures for the Search Date and who have not yet departed, is required.
+	ExpectedDepartures *bool `form:"expectedDepartures,omitempty" json:"expectedDepartures,omitempty"`
+
+	// ExtendedStays Indicates if reservations which have extended their stays on the Search Date, is required.
+	ExtendedStays *bool `form:"extendedStays,omitempty" json:"extendedStays,omitempty"`
+
+	// HouseUseReservations Indicates if reservations where rate codes are marked as House Use Rates , is required. This flag should be used in conjunction with the Arrivals, Departures or StayOvers criteria.
+	HouseUseReservations *bool `form:"houseUseReservations,omitempty" json:"houseUseReservations,omitempty"`
+
+	// Stayovers Indicates if reservations which are StayOvers on the Search Date, is required.
+	Stayovers *bool `form:"stayovers,omitempty" json:"stayovers,omitempty"`
+
+	// StayDate Date for searching the reservations. This is the date for which the search types are applicable. If date is not available, the business date will be used by default.
+	StayDate *openapi_types.Date `form:"stayDate,omitempty" json:"stayDate,omitempty"`
+
+	// RoomRoutingId A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
+	RoomRoutingId *string `form:"roomRoutingId,omitempty" json:"roomRoutingId,omitempty"`
+
+	// PeriodicFolio Periodic folio type.
+	PeriodicFolio *GetHotelReservationsParamsPeriodicFolio `form:"periodicFolio,omitempty" json:"periodicFolio,omitempty"`
+
+	// FolioSettlementTypes Comma-delimited list of Folio Settlement Type codes.
+	FolioSettlementTypes *string `form:"folioSettlementTypes,omitempty" json:"folioSettlementTypes,omitempty"`
+
+	// DefaultDays Use the Number of Days For Settlement, defined for the Reservation.
+	DefaultDays *bool `form:"defaultDays,omitempty" json:"defaultDays,omitempty"`
+
+	// DaysSinceLastAutoSettled Use the Number of days since last auto settled.
+	DaysSinceLastAutoSettled *float32 `form:"daysSinceLastAutoSettled,omitempty" json:"daysSinceLastAutoSettled,omitempty"`
+
+	// DateSinceLastAutoSettled Use the Date since last auto settled.
+	DateSinceLastAutoSettled *openapi_types.Date `form:"dateSinceLastAutoSettled,omitempty" json:"dateSinceLastAutoSettled,omitempty"`
+
+	// ExcludePseudoRoomReservations Indicates to exclude Pseudo room reservations.
+	ExcludePseudoRoomReservations *bool `form:"excludePseudoRoomReservations,omitempty" json:"excludePseudoRoomReservations,omitempty"`
+
+	// ExcludeReservationIds A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
+	ExcludeReservationIds *[]string `form:"excludeReservationIds,omitempty" json:"excludeReservationIds,omitempty"`
+
+	// ExcludeVIPStatusCodes VIP status of the customer.
+	ExcludeVIPStatusCodes *[]string `form:"excludeVIPStatusCodes,omitempty" json:"excludeVIPStatusCodes,omitempty"`
+
+	// ExcludeSpecials Preference value for display purposes.
+	ExcludeSpecials *[]string `form:"excludeSpecials,omitempty" json:"excludeSpecials,omitempty"`
+
+	// ExcludeFloorPreferences Preference value for display purposes.
+	ExcludeFloorPreferences *[]string `form:"excludeFloorPreferences,omitempty" json:"excludeFloorPreferences,omitempty"`
+
+	// ExcludeAdvanceCheckedIn Indicates to exclude Advance Checked In Reservations from search result.
+	ExcludeAdvanceCheckedIn *bool `form:"excludeAdvanceCheckedIn,omitempty" json:"excludeAdvanceCheckedIn,omitempty"`
+
+	// ExcludeRoomFeatures Exclude the reservation(s) with provided room features from the search result.
+	ExcludeRoomFeatures *[]string `form:"excludeRoomFeatures,omitempty" json:"excludeRoomFeatures,omitempty"`
+
+	// PlayerId Player ID associated to the reservation.
+	PlayerId *string `form:"playerId,omitempty" json:"playerId,omitempty"`
+
+	// GamingBalanceFrom Balance from.
+	GamingBalanceFrom *float32 `form:"gamingBalanceFrom,omitempty" json:"gamingBalanceFrom,omitempty"`
+
+	// GamingBalanceTo Balance to.
+	GamingBalanceTo *float32 `form:"gamingBalanceTo,omitempty" json:"gamingBalanceTo,omitempty"`
+
+	// CompAccountingBalanceFrom Comp Balance From
+	CompAccountingBalanceFrom *float32 `form:"compAccountingBalanceFrom,omitempty" json:"compAccountingBalanceFrom,omitempty"`
+
+	// CompAccountingBalanceTo Comp Balance To
+	CompAccountingBalanceTo *float32 `form:"compAccountingBalanceTo,omitempty" json:"compAccountingBalanceTo,omitempty"`
+
+	// SearchTypes Represents Reservation search type Player Snapshot.
+	SearchTypes *[]GetHotelReservationsParamsSearchTypes `form:"searchTypes,omitempty" json:"searchTypes,omitempty"`
+
+	// ReservationStatuses Reservation status type for reservations search.
+	ReservationStatuses *[]GetHotelReservationsParamsReservationStatuses `form:"reservationStatuses,omitempty" json:"reservationStatuses,omitempty"`
+
+	// TransportationCodes Codes to be searched.
+	TransportationCodes *[]string `form:"transportationCodes,omitempty" json:"transportationCodes,omitempty"`
+
+	// RoomReadyStatuses Enum to denote the Status of Readiness messages sent to Guest Devices.
+	RoomReadyStatuses *[]GetHotelReservationsParamsRoomReadyStatuses `form:"roomReadyStatuses,omitempty" json:"roomReadyStatuses,omitempty"`
+
+	// CheckoutMessageReceived Fetches the reservations for which Checkout Message is received.
+	CheckoutMessageReceived *bool `form:"checkoutMessageReceived,omitempty" json:"checkoutMessageReceived,omitempty"`
+
+	// OptedForCommunication Fetches the reservations for which reservation communication has been opted.
+	OptedForCommunication *bool `form:"optedForCommunication,omitempty" json:"optedForCommunication,omitempty"`
+
+	// SwapShiftRoomReservationId Fetches the reservations for which this reservation room can be shifted or swapped.
+	SwapShiftRoomReservationId *string `form:"swapShiftRoomReservationId,omitempty" json:"swapShiftRoomReservationId,omitempty"`
+
+	// RoomSmokingPreferences The smoking preferences of rooms to be fetched.
+	RoomSmokingPreferences *[]string `form:"roomSmokingPreferences,omitempty" json:"roomSmokingPreferences,omitempty"`
+
+	// RoomFeaturePreferences The room features of the rooms. Fetches reservations with rooms that have same room features. It has to be used in conjunction with roomType, arrivalStartDate, and arrivalEndDate.
+	RoomFeaturePreferences *[]string `form:"roomFeaturePreferences,omitempty" json:"roomFeaturePreferences,omitempty"`
+
+	// RoomsFloorPreferences The floor of the rooms. Fetches reservations with rooms that are on the same floor. It has to be used in conjunction with roomType, arrivalStartDate, and arrivalEndDate.
+	RoomsFloorPreferences *[]string `form:"roomsFloorPreferences,omitempty" json:"roomsFloorPreferences,omitempty"`
+
+	// ContactNames Name of Contact Profile associated with Reservation.
+	ContactNames *[]string `form:"contactNames,omitempty" json:"contactNames,omitempty"`
+
+	// TaRecordLocatorList Travel Agent Record Locators List.
+	TaRecordLocatorList *[]string `form:"taRecordLocatorList,omitempty" json:"taRecordLocatorList,omitempty"`
+
+	// PackageCodes Package Codes and Package Groups to be searched, can only be used when searching for reservations at a single property with a maximum date range of 90 days. It is required to populate either Arrival From/To, Departure From/To, or the Stay Date filter(s).
+	PackageCodes *[]string `form:"packageCodes,omitempty" json:"packageCodes,omitempty"`
+
+	// InventoryItems Inventory Items to be searched, can only be used when searching for reservations at a single property with a maximum date range of 90 days. It is required to populate either Arrival From/To, Departure From/To, or the Stay Date filter(s)
+	InventoryItems *[]string `form:"inventoryItems,omitempty" json:"inventoryItems,omitempty"`
+
+	// GuaranteeCodes Fetches the reservation having Guarantee Codes(Reservation Type) supplied here. Example guaranteeCodes=6PM
+	GuaranteeCodes *[]string `form:"guaranteeCodes,omitempty" json:"guaranteeCodes,omitempty"`
+
+	// LinkedName Name of the group of Linked Reservations to be searched.
+	LinkedName *string `form:"linkedName,omitempty" json:"linkedName,omitempty"`
+
+	// BackToBackOnly Indicates that only reservations marked as Back to Back should be expected in the result.
+	BackToBackOnly *bool `form:"backToBackOnly,omitempty" json:"backToBackOnly,omitempty"`
+
+	// BackToBackDateOn Fetches linked Back to Back reservations with the specified Back to Back Date. Fetched reservations will be marked as Back to Back and they will either depart or arrive on the specified Back to Back day.
+	BackToBackDateOn *openapi_types.Date `form:"backToBackDateOn,omitempty" json:"backToBackDateOn,omitempty"`
+
+	// ScheduledRoomMoveDate Scheduled Move Rooms Date Criteria. This will parameter be mandatory when search Type is ScheduledRoomMove.
+	ScheduledRoomMoveDate *openapi_types.Date `form:"scheduledRoomMoveDate,omitempty" json:"scheduledRoomMoveDate,omitempty"`
+
+	// ScheduledRoomMoveStartTime Start of Scheduled Move Room Time Range Criteria (in 24 hour time format). Applicable when Search Type is ScheduledRoomMove. Uses the hotel's time zone.
+	ScheduledRoomMoveStartTime *string `form:"scheduledRoomMoveStartTime,omitempty" json:"scheduledRoomMoveStartTime,omitempty"`
+
+	// ScheduledRoomMoveEndTime End of Scheduled Move Room Time Range Criteria (in 24 hour time format). Applicable when Search Type is ScheduledRoomMove. Uses the hotel's time zone.
+	ScheduledRoomMoveEndTime *string `form:"scheduledRoomMoveEndTime,omitempty" json:"scheduledRoomMoveEndTime,omitempty"`
+
+	// ScheduledRoomMoveStatus Scheduled Move Room Status Criteria.
+	ScheduledRoomMoveStatus *GetHotelReservationsParamsScheduledRoomMoveStatus `form:"scheduledRoomMoveStatus,omitempty" json:"scheduledRoomMoveStatus,omitempty"`
+
+	// ExcludeBackToBackReservations When this flag is set to true, it will exclude the linked reservations which are marked as Back to Back in the result. Marking reservations as Back to Back is available when the Back to Back Handling for Linked Reservations OPERA control is active.
+	ExcludeBackToBackReservations *bool `form:"excludeBackToBackReservations,omitempty" json:"excludeBackToBackReservations,omitempty"`
+
+	// CheckInInitiatedBy This indicates who initiated the Check In/Advance Check In.Advance Check In functionality is available when the Advance Check In OPERA Control is active.
+	CheckInInitiatedBy *string `form:"checkInInitiatedBy,omitempty" json:"checkInInitiatedBy,omitempty"`
+
+	// FlexChar Search by User Defined Character Field. Available to be used when searchType = Arrival, Arrived, InHouse, Departure or CheckedOut. Format for searching by User Defined Character field is UDFCXX:<SEARCH CRITERIA>. For example to search for reservations with the value 'Test123' in UDFC01 field use the value UDFC01:Test123
+	FlexChar *[]string `form:"flexChar,omitempty" json:"flexChar,omitempty"`
+
+	// FlexNum Search by User Defined Number Field. Available to be used when searchType = Arrival, Arrived, InHouse, Departure or CheckedOut. Format for searching by User Defined Number field is UDFNXX:<SEARCH CRITERIA>. For example to search for reservations with the value '123' in UDFN01 field use the value UDFN01:123
+	FlexNum *[]string `form:"flexNum,omitempty" json:"flexNum,omitempty"`
+
+	// FlexDate Search by User Defined Date Field. Available to be used when searchType = Arrival, Arrived, InHouse, Departure or CheckedOut. Format for searching by User Defined Date field is UDFDXX:<YYYY-MM-DD>. For example to search for reservations with a date of December 31, 2024 as a value in UDFD01 field use the value 'UDFD01:2024-12-31'.
+	FlexDate *[]string `form:"flexDate,omitempty" json:"flexDate,omitempty"`
+
+	// PkgCategoryToFetch Provide a package category code to return details for packages belonging to the specified category.
+	PkgCategoryToFetch *string `form:"pkgCategoryToFetch,omitempty" json:"pkgCategoryToFetch,omitempty"`
+
+	// PkgForecastedConsumptionDateToFetch Forecasted package consumption date for which package details are to be returned. When used,  the details of packages with a forecasted consumption date equal to the specified date will be returned for each reservation. Required if pkgCategoryToFetch is used.
+	PkgForecastedConsumptionDateToFetch *openapi_types.Date `form:"pkgForecastedConsumptionDateToFetch,omitempty" json:"pkgForecastedConsumptionDateToFetch,omitempty"`
+
+	// ItineraryLeg Itinerary leg number filter; must be used with ConfirmationNumberList.
+	ItineraryLeg *int `form:"itineraryLeg,omitempty" json:"itineraryLeg,omitempty"`
+
+	// PreRegisteredOnly Fetch only reservations that are pre-registered.
+	PreRegisteredOnly *bool `form:"preRegisteredOnly,omitempty" json:"preRegisteredOnly,omitempty"`
+
+	// SimilaritySearch When set to true, the search will include results that are similar matches based on fields such as surname, givenName, and email. All other specified search criteria will still be applied to the similar results. Set to false to restrict results to only exact matches.
+	SimilaritySearch *bool `form:"similaritySearch,omitempty" json:"similaritySearch,omitempty"`
+
+	// IncludeReviewedPreArrivals Indicates whether to include Pre-Arrival Reservations that are currently in a Reviewed status.
+	IncludeReviewedPreArrivals *bool `form:"includeReviewedPreArrivals,omitempty" json:"includeReviewedPreArrivals,omitempty"`
+}
+
+// GetHotelReservationsParamsDiscrepancy defines parameters for GetHotelReservations.
+type GetHotelReservationsParamsDiscrepancy string
+
+// GetHotelReservationsParamsSearchType defines parameters for GetHotelReservations.
+type GetHotelReservationsParamsSearchType string
+
+// GetHotelReservationsParamsOrderBy defines parameters for GetHotelReservations.
+type GetHotelReservationsParamsOrderBy string
+
+// GetHotelReservationsParamsSortOrder defines parameters for GetHotelReservations.
+type GetHotelReservationsParamsSortOrder string
+
+// GetHotelReservationsParamsHousekeepingRoomStatuses defines parameters for GetHotelReservations.
+type GetHotelReservationsParamsHousekeepingRoomStatuses string
+
+// GetHotelReservationsParamsFetchInstructions defines parameters for GetHotelReservations.
+type GetHotelReservationsParamsFetchInstructions string
+
+// GetHotelReservationsParamsAllowedReservationActions defines parameters for GetHotelReservations.
+type GetHotelReservationsParamsAllowedReservationActions string
+
+// GetHotelReservationsParamsPeriodicFolio defines parameters for GetHotelReservations.
+type GetHotelReservationsParamsPeriodicFolio string
+
+// GetHotelReservationsParamsSearchTypes defines parameters for GetHotelReservations.
+type GetHotelReservationsParamsSearchTypes string
+
+// GetHotelReservationsParamsReservationStatuses defines parameters for GetHotelReservations.
+type GetHotelReservationsParamsReservationStatuses string
+
+// GetHotelReservationsParamsRoomReadyStatuses defines parameters for GetHotelReservations.
+type GetHotelReservationsParamsRoomReadyStatuses string
+
+// GetHotelReservationsParamsScheduledRoomMoveStatus defines parameters for GetHotelReservations.
+type GetHotelReservationsParamsScheduledRoomMoveStatus string
+
 // PostReservationApplicationJSONCharsetUTF8Body defines parameters for PostReservation.
 type PostReservationApplicationJSONCharsetUTF8Body struct {
 	// ChannelInformation Holds all the channel reservation specific information.
@@ -11430,6 +12537,15 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 // The interface specification for the client above.
 type ClientInterface interface {
 
+	// GetHotelReservations Get Reservations for a hotel
+	//
+	// This API will allow a user to retrieve a list of reservations based on the search criteria specified in the request body. For example you can search for reservations using query parameters like first name, last name, arrival/departure date, external confirmation number. <p><strong>OperationId:</strong>getHotelReservations</p>
+	//
+	// Corresponds with GET /rsv/v1/hotels/{hotelId}/reservations (the `GetHotelReservations` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
+	GetHotelReservations(ctx context.Context, hotelId string, params *GetHotelReservationsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// PostReservationWithBody Create Reservation
 	//
 	// Use this to create a new reservation for a hA12:F24otel.  Generally, you would search for a hotel's availability and rates before proceeding to use postReservation.  There are many fields in postReservation defined by ListOfValues; ensure you have reviewed ListOfValues APIs in order successfully to use postReservation. <p><strong>OperationId:</strong>postReservation</p>
@@ -11508,6 +12624,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /rsv/v1/hotels/{hotelId}/reservations/{reservationId}/shares (the `PostCombineShareReservations` operationId).
 	PostCombineShareReservationsWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, reservationId string, body PostCombineShareReservationsApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+// GetHotelReservations Get Reservations for a hotel
+//
+// This API will allow a user to retrieve a list of reservations based on the search criteria specified in the request body. For example you can search for reservations using query parameters like first name, last name, arrival/departure date, external confirmation number. <p><strong>OperationId:</strong>getHotelReservations</p>
+//
+// Corresponds with GET /rsv/v1/hotels/{hotelId}/reservations (the `GetHotelReservations` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
+func (c *Client) GetHotelReservations(ctx context.Context, hotelId string, params *GetHotelReservationsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetHotelReservationsRequest(c.Server, hotelId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 // PostReservationWithBody Create Reservation
@@ -11677,6 +12811,1951 @@ func (c *Client) PostCombineShareReservationsWithApplicationJSONCharsetUTF8Body(
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// NewGetHotelReservationsRequest constructs an http.Request for the GetHotelReservations method
+func NewGetHotelReservationsRequest(server string, hotelId string, params *GetHotelReservationsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "hotelId", hotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/rsv/v1/hotels/%s/reservations", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.KeyTrack2 != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "keyTrack2", *params.KeyTrack2, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Discrepancy != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "discrepancy", *params.Discrepancy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RecentlyAccessed != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "recentlyAccessed", *params.RecentlyAccessed, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Offset != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.SearchType != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "searchType", *params.SearchType, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Text != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "text", *params.Text, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ReservationIdList != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "reservationIdList", *params.ReservationIdList, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ConfirmationNumberList != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "confirmationNumberList", *params.ConfirmationNumberList, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CancellationNumberList != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cancellationNumberList", *params.CancellationNumberList, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ExternalReferenceIds != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "externalReferenceIds", *params.ExternalReferenceIds, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ExternalSystemCodes != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "externalSystemCodes", *params.ExternalSystemCodes, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ExternalReferenceLegId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "externalReferenceLegId", *params.ExternalReferenceLegId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "number", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ArrivalEndDate != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "arrivalEndDate", *params.ArrivalEndDate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ArrivalStartDate != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "arrivalStartDate", *params.ArrivalStartDate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DepartureEndDate != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "departureEndDate", *params.DepartureEndDate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DepartureStartDate != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "departureStartDate", *params.DepartureStartDate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.StayOnStartDate != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "stayOnStartDate", *params.StayOnStartDate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CreatedOnStartDate != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "createdOnStartDate", *params.CreatedOnStartDate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ExpectedArrivalEndTime != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "expectedArrivalEndTime", *params.ExpectedArrivalEndTime, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ExpectedArrivalStartTime != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "expectedArrivalStartTime", *params.ExpectedArrivalStartTime, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DepositDueEndDate != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "depositDueEndDate", *params.DepositDueEndDate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DepositDueStartDate != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "depositDueStartDate", *params.DepositDueStartDate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ExpectedReturnEndTime != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "expectedReturnEndTime", *params.ExpectedReturnEndTime, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ExpectedReturnStartTime != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "expectedReturnStartTime", *params.ExpectedReturnStartTime, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CompanyNames != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "companyNames", *params.CompanyNames, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.SourceNames != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "sourceNames", *params.SourceNames, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.TravelAgentNames != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "travelAgentNames", *params.TravelAgentNames, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.GroupNames != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "groupNames", *params.GroupNames, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.TravelAgentIds != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "travelAgentIds", *params.TravelAgentIds, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CompanyIds != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "companyIds", *params.CompanyIds, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.SourceIds != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "sourceIds", *params.SourceIds, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ContactIds != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "contactIds", *params.ContactIds, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.GroupIds != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "groupIds", *params.GroupIds, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.BillingContactIds != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "billingContactIds", *params.BillingContactIds, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ProfileId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "profileId", *params.ProfileId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CommissionPaid != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "commissionPaid", *params.CommissionPaid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.VouchersGenerated != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "vouchersGenerated", *params.VouchersGenerated, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.MembershipCardNumber != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "membershipCardNumber", *params.MembershipCardNumber, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.MembershipLevels != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "membershipLevels", *params.MembershipLevels, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.MembershipTypes != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "membershipTypes", *params.MembershipTypes, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ReservationsWithMembershipType != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "reservationsWithMembershipType", *params.ReservationsWithMembershipType, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Surname != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "surname", *params.Surname, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.GivenName != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "givenName", *params.GivenName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.FromName != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fromName", *params.FromName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ToName != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "toName", *params.ToName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AnyVIPStatus != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "anyVIPStatus", *params.AnyVIPStatus, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.VipCodes != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "vipCodes", *params.VipCodes, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.GuaranteeCode != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "guaranteeCode", *params.GuaranteeCode, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PaymentMethod != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "paymentMethod", *params.PaymentMethod, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DiscountApplied != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "discountApplied", *params.DiscountApplied, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.User != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "user", *params.User, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CreatedBy != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "createdBy", *params.CreatedBy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CancelledByList != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cancelledByList", *params.CancelledByList, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CancelledOn != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cancelledOn", *params.CancelledOn, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RatePlanCodes != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "ratePlanCodes", *params.RatePlanCodes, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.SourceCodes != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "sourceCodes", *params.SourceCodes, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.MarketCodes != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "marketCodes", *params.MarketCodes, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ExcludeBlockReservations != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "excludeBlockReservations", *params.ExcludeBlockReservations, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.BlockCriteriaHotelCode != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "blockCriteriaHotelCode", *params.BlockCriteriaHotelCode, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.BlockName != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "blockName", *params.BlockName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.BlockIds != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "blockIds", *params.BlockIds, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.BlockCodes != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "blockCodes", *params.BlockCodes, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CustomReference != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "customReference", *params.CustomReference, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RecordLocator != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "recordLocator", *params.RecordLocator, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.OrderBy != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "orderBy", *params.OrderBy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.SortOrder != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "sortOrder", *params.SortOrder, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RoomAssignedOnly != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "roomAssignedOnly", *params.RoomAssignedOnly, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RoomUnassignedOnly != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "roomUnassignedOnly", *params.RoomUnassignedOnly, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RoomId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "roomId", *params.RoomId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RoomType != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "roomType", *params.RoomType, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RoomFeatures != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "roomFeatures", *params.RoomFeatures, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RoomSpecials != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "roomSpecials", *params.RoomSpecials, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RoomSmokingPreference != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "roomSmokingPreference", *params.RoomSmokingPreference, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RoomFloorPreferences != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "roomFloorPreferences", *params.RoomFloorPreferences, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.HousekeepingRoomStatuses != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "housekeepingRoomStatuses", *params.HousekeepingRoomStatuses, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RoomClasses != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "roomClasses", *params.RoomClasses, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RoomRangeFrom != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "roomRangeFrom", *params.RoomRangeFrom, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RoomRangeTo != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "roomRangeTo", *params.RoomRangeTo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Communication != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "communication", *params.Communication, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Phone != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "phone", *params.Phone, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Email != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "email", *params.Email, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ProfileExternalReferencesToFetch != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "profileExternalReferencesToFetch", *params.ProfileExternalReferencesToFetch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ResvExternalReferencesToFetch != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "resvExternalReferencesToFetch", *params.ResvExternalReferencesToFetch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.FetchInstructions != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fetchInstructions", *params.FetchInstructions, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AllowedReservationActions != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "allowedReservationActions", *params.AllowedReservationActions, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AllowPreRegistration != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "allowPreRegistration", *params.AllowPreRegistration, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ExcludeNoPost != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "excludeNoPost", *params.ExcludeNoPost, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ExcludePMRooms != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "excludePMRooms", *params.ExcludePMRooms, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.HasDepositBalance != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "hasDepositBalance", *params.HasDepositBalance, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.HasOpenBalance != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "hasOpenBalance", *params.HasOpenBalance, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.HasOpenFolio != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "hasOpenFolio", *params.HasOpenFolio, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IncludeScheduledCheckOut != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "includeScheduledCheckOut", *params.IncludeScheduledCheckOut, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.LinkedOnly != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "linkedOnly", *params.LinkedOnly, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.UnlinkedOnly != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "unlinkedOnly", *params.UnlinkedOnly, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ActualArrivals != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "actualArrivals", *params.ActualArrivals, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ActualDepartures != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "actualDepartures", *params.ActualDepartures, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ComplimentaryReservations != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "complimentaryReservations", *params.ComplimentaryReservations, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DayOfArrivalCancels != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "dayOfArrivalCancels", *params.DayOfArrivalCancels, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DayUse != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "dayUse", *params.DayUse, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.EarlyDepartures != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "earlyDepartures", *params.EarlyDepartures, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ExpectedArrivals != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "expectedArrivals", *params.ExpectedArrivals, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ExpectedDepartures != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "expectedDepartures", *params.ExpectedDepartures, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ExtendedStays != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "extendedStays", *params.ExtendedStays, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.HouseUseReservations != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "houseUseReservations", *params.HouseUseReservations, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Stayovers != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "stayovers", *params.Stayovers, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.StayDate != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "stayDate", *params.StayDate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RoomRoutingId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "roomRoutingId", *params.RoomRoutingId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PeriodicFolio != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "periodicFolio", *params.PeriodicFolio, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.FolioSettlementTypes != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "folioSettlementTypes", *params.FolioSettlementTypes, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DefaultDays != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "defaultDays", *params.DefaultDays, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DaysSinceLastAutoSettled != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "daysSinceLastAutoSettled", *params.DaysSinceLastAutoSettled, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "number", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DateSinceLastAutoSettled != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "dateSinceLastAutoSettled", *params.DateSinceLastAutoSettled, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ExcludePseudoRoomReservations != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "excludePseudoRoomReservations", *params.ExcludePseudoRoomReservations, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ExcludeReservationIds != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "excludeReservationIds", *params.ExcludeReservationIds, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ExcludeVIPStatusCodes != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "excludeVIPStatusCodes", *params.ExcludeVIPStatusCodes, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ExcludeSpecials != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "excludeSpecials", *params.ExcludeSpecials, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ExcludeFloorPreferences != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "excludeFloorPreferences", *params.ExcludeFloorPreferences, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ExcludeAdvanceCheckedIn != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "excludeAdvanceCheckedIn", *params.ExcludeAdvanceCheckedIn, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ExcludeRoomFeatures != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "excludeRoomFeatures", *params.ExcludeRoomFeatures, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PlayerId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "playerId", *params.PlayerId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.GamingBalanceFrom != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "gamingBalanceFrom", *params.GamingBalanceFrom, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "number", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.GamingBalanceTo != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "gamingBalanceTo", *params.GamingBalanceTo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "number", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CompAccountingBalanceFrom != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "compAccountingBalanceFrom", *params.CompAccountingBalanceFrom, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "number", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CompAccountingBalanceTo != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "compAccountingBalanceTo", *params.CompAccountingBalanceTo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "number", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.SearchTypes != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "searchTypes", *params.SearchTypes, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ReservationStatuses != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "reservationStatuses", *params.ReservationStatuses, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.TransportationCodes != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "transportationCodes", *params.TransportationCodes, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RoomReadyStatuses != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "roomReadyStatuses", *params.RoomReadyStatuses, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CheckoutMessageReceived != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "checkoutMessageReceived", *params.CheckoutMessageReceived, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.OptedForCommunication != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "optedForCommunication", *params.OptedForCommunication, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.SwapShiftRoomReservationId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "swapShiftRoomReservationId", *params.SwapShiftRoomReservationId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RoomSmokingPreferences != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "roomSmokingPreferences", *params.RoomSmokingPreferences, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RoomFeaturePreferences != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "roomFeaturePreferences", *params.RoomFeaturePreferences, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RoomsFloorPreferences != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "roomsFloorPreferences", *params.RoomsFloorPreferences, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ContactNames != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "contactNames", *params.ContactNames, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.TaRecordLocatorList != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "taRecordLocatorList", *params.TaRecordLocatorList, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PackageCodes != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "packageCodes", *params.PackageCodes, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.InventoryItems != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "inventoryItems", *params.InventoryItems, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.GuaranteeCodes != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "guaranteeCodes", *params.GuaranteeCodes, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.LinkedName != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "linkedName", *params.LinkedName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.BackToBackOnly != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "backToBackOnly", *params.BackToBackOnly, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.BackToBackDateOn != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "backToBackDateOn", *params.BackToBackDateOn, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ScheduledRoomMoveDate != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "scheduledRoomMoveDate", *params.ScheduledRoomMoveDate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ScheduledRoomMoveStartTime != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "scheduledRoomMoveStartTime", *params.ScheduledRoomMoveStartTime, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ScheduledRoomMoveEndTime != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "scheduledRoomMoveEndTime", *params.ScheduledRoomMoveEndTime, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ScheduledRoomMoveStatus != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "scheduledRoomMoveStatus", *params.ScheduledRoomMoveStatus, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ExcludeBackToBackReservations != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "excludeBackToBackReservations", *params.ExcludeBackToBackReservations, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CheckInInitiatedBy != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "checkInInitiatedBy", *params.CheckInInitiatedBy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.FlexChar != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "flexChar", *params.FlexChar, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.FlexNum != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "flexNum", *params.FlexNum, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.FlexDate != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "flexDate", *params.FlexDate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PkgCategoryToFetch != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pkgCategoryToFetch", *params.PkgCategoryToFetch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PkgForecastedConsumptionDateToFetch != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pkgForecastedConsumptionDateToFetch", *params.PkgForecastedConsumptionDateToFetch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ItineraryLeg != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "itineraryLeg", *params.ItineraryLeg, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PreRegisteredOnly != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "preRegisteredOnly", *params.PreRegisteredOnly, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.SimilaritySearch != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "similaritySearch", *params.SimilaritySearch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IncludeReviewedPreArrivals != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "includeReviewedPreArrivals", *params.IncludeReviewedPreArrivals, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
 }
 
 // NewPostReservationRequestWithApplicationJSONCharsetUTF8Body calls the generic PostReservation builder with application/json;charset=UTF-8 body
@@ -12048,6 +15127,17 @@ func WithBaseURL(baseURL string) ClientOption {
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
 
+	// GetHotelReservationsWithResponse Get Reservations for a hotel
+	//
+	// This API will allow a user to retrieve a list of reservations based on the search criteria specified in the request body. For example you can search for reservations using query parameters like first name, last name, arrival/departure date, external confirmation number. <p><strong>OperationId:</strong>getHotelReservations</p>
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /rsv/v1/hotels/{hotelId}/reservations (the `GetHotelReservations` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
+	GetHotelReservationsWithResponse(ctx context.Context, hotelId string, params *GetHotelReservationsParams, reqEditors ...RequestEditorFn) (*GetHotelReservationsResponse, error)
+
 	// PostReservationWithBodyWithResponse Create Reservation
 	//
 	// Use this to create a new reservation for a hA12:F24otel.  Generally, you would search for a hotel's availability and rates before proceeding to use postReservation.  There are many fields in postReservation defined by ListOfValues; ensure you have reviewed ListOfValues APIs in order successfully to use postReservation. <p><strong>OperationId:</strong>postReservation</p>
@@ -12128,6 +15218,75 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /rsv/v1/hotels/{hotelId}/reservations/{reservationId}/shares (the `PostCombineShareReservations` operationId).
 	PostCombineShareReservationsWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, reservationId string, body PostCombineShareReservationsApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostCombineShareReservationsResponse, error)
+}
+
+// GetHotelReservationsResponse200Headers the declared response headers of an HTTP 200 response for GetHotelReservations
+type GetHotelReservationsResponse200Headers struct {
+	ContentLanguage *string
+}
+
+type GetHotelReservationsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *ReservationsDetails
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetHotelReservationsResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r GetHotelReservationsResponse) GetApplicationjsonCharsetUTF8200() *ReservationsDetails {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetHotelReservationsResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetHotelReservationsResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetHotelReservationsResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetHotelReservationsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetHotelReservationsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetHotelReservationsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetHotelReservationsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 // PostReservationResponse201Headers the declared response headers of an HTTP 201 response for PostReservation
@@ -12479,6 +15638,23 @@ func (r PostCombineShareReservationsResponse) ContentType() string {
 	return ""
 }
 
+// GetHotelReservationsWithResponse Get Reservations for a hotel
+//
+// This API will allow a user to retrieve a list of reservations based on the search criteria specified in the request body. For example you can search for reservations using query parameters like first name, last name, arrival/departure date, external confirmation number. <p><strong>OperationId:</strong>getHotelReservations</p>
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /rsv/v1/hotels/{hotelId}/reservations (the `GetHotelReservations` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
+func (c *ClientWithResponses) GetHotelReservationsWithResponse(ctx context.Context, hotelId string, params *GetHotelReservationsParams, reqEditors ...RequestEditorFn) (*GetHotelReservationsResponse, error) {
+	rsp, err := c.GetHotelReservations(ctx, hotelId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetHotelReservationsResponse(rsp)
+}
+
 // PostReservationWithBodyWithResponse Create Reservation
 //
 // Use this to create a new reservation for a hA12:F24otel.  Generally, you would search for a hotel's availability and rates before proceeding to use postReservation.  There are many fields in postReservation defined by ListOfValues; ensure you have reviewed ListOfValues APIs in order successfully to use postReservation. <p><strong>OperationId:</strong>postReservation</p>
@@ -12612,6 +15788,96 @@ func (c *ClientWithResponses) PostCombineShareReservationsWithApplicationJSONCha
 		return nil, err
 	}
 	return ParsePostCombineShareReservationsResponse(rsp)
+}
+
+// ParseGetHotelReservationsResponse parses an HTTP response from a GetHotelReservationsWithResponse call
+func ParseGetHotelReservationsResponse(rsp *http.Response) (*GetHotelReservationsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetHotelReservationsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ReservationsDetails
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetHotelReservationsResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
 }
 
 // ParsePostReservationResponse parses an HTTP response from a PostReservationWithResponse call

@@ -16,6 +16,7 @@ import (
 	"oxi2ohip/internal/orchestrator"
 	"oxi2ohip/internal/oxi"
 	"oxi2ohip/internal/store"
+	"oxi2ohip/internal/tokens"
 )
 
 const postUsage = "usage: oxi2ohip post [--dry-run] <folder>"
@@ -99,9 +100,9 @@ func runPost(ctx context.Context, args []string, g *globals, stdout, stderr io.W
 }
 
 // runLivePost posts the folder's profiles to OPERA Cloud (UAT unless ALLOW_PRODUCTION),
-// each with its AR account, resolving codes against the live catalogue unless --catalogue
-// is given. Reservations are counted, not posted (phase 8b). It prints the summary; exit 1
-// when anything failed, was invalid or is unfinished.
+// each with its AR account, then its reservations, resolving codes against the live
+// catalogue unless --catalogue is given. It prints the summary; exit 1 when anything failed,
+// was invalid, waits or is unfinished.
 func runLivePost(ctx context.Context, files []string, g *globals, stdout, stderr io.Writer) int {
 	fail := func(err error) int {
 		fmt.Fprintln(stderr, "post:", err)
@@ -118,6 +119,13 @@ func runLivePost(ctx context.Context, files []string, g *globals, stdout, stderr
 	if in.hotel != client.HotelID() {
 		return fail(fmt.Errorf("hotel %q from the export does not match the configured hotel %q", in.hotel, client.HotelID()))
 	}
+	ropt := baseReservationOptions(in)
+	token, err := liveTokens(g, stderr)
+	if err != nil {
+		return fail(err)
+	}
+	// Only cards with a token are kept in the body; the token goes into the request alone.
+	ropt.HasToken = func(rid, last4 string) bool { _, ok := token(rid, last4); return ok }
 	st, err := store.Open(g.store)
 	if err != nil {
 		return fail(err)
@@ -137,7 +145,8 @@ func runLivePost(ctx context.Context, files []string, g *globals, stdout, stderr
 		}
 	}
 	res, err := orchestrator.Post(ctx, files, orchestrator.PostOptions{
-		Profile: profileOptions(in), Workers: in.settings.Workers, Store: st, Cloud: client,
+		Profile: profileOptions(in), Reservation: ropt, Token: token,
+		Workers: in.settings.Workers, Store: st, Cloud: client,
 		MatchFields: in.settings.ProfileMatchFields,
 		ARAccounts:  in.settings.ARAccounts, ARType: in.settings.ARAccountType,
 		Log: logf,
@@ -152,17 +161,32 @@ func runLivePost(ctx context.Context, files []string, g *globals, stdout, stderr
 	if b, err := json.Marshal(summary); err == nil {
 		st.FinishRun(ctx, run, string(b))
 	}
-	if res.Reservations > 0 {
-		fmt.Fprintf(stderr, "post: %d reservation file(s) not posted: reservation posting comes in phase 8b\n", res.Reservations)
-	}
 	if err := writeJSON(stdout, summary); err != nil {
 		return fail(err)
 	}
-	p, a := summary.Profiles, summary.ARAccounts
-	if summary.Problems.Errors > 0 || p.Failed+p.Invalid+p.Unfinished+a.Failed+a.Unfinished > 0 {
+	p, a, r := summary.Profiles, summary.ARAccounts, summary.Reservations
+	if summary.Problems.Errors > 0 || p.Failed+p.Invalid+p.Unfinished+a.Failed+a.Unfinished > 0 ||
+		r.Failed+r.Invalid+r.Unfinished+r.Waiting+summary.Routing.Failed+summary.Routing.Unfinished > 0 {
 		return exitProblems
 	}
 	return exitOK
+}
+
+// liveTokens loads the token file for a live post. Without one no card is posted (each is
+// reported as a warning by the transformer), never a placeholder.
+func liveTokens(g *globals, stderr io.Writer) (orchestrator.TokenFunc, error) {
+	tf, err := tokens.Load(g.tokens)
+	switch {
+	case err == nil:
+		return func(rid, last4 string) (string, bool) {
+			e, ok := tf.Lookup(rid, last4)
+			return e.Token.Reveal(), ok
+		}, nil
+	case errors.Is(err, os.ErrNotExist) && g.tokens == defaultTokens:
+		fmt.Fprintf(stderr, "warning: no %s: reservations are posted without cards\n", g.tokens)
+		return func(string, string) (string, bool) { return "", false }, nil
+	}
+	return nil, err
 }
 
 // xmlFiles lists the .xml files under folder, sorted.

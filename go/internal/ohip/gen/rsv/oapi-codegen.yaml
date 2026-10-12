@@ -6,6 +6,7 @@ generate:
 output: rsv/rsv.gen.go
 output-options:
   include-operation-ids:
+    - getHotelReservations
     - getReservation
     - postCancelReservation
     - postCombineShareReservations

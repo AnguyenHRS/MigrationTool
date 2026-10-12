@@ -42,11 +42,11 @@ func TestPostDryRun(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &s); err != nil {
 		t.Fatalf("summary: %v\n%s", err, stdout.String())
 	}
-	if s.Mode != "dry-run" || filepath.Dir(s.Out) != filepath.Dir(storePath) || s.Requests != 104 || s.Profiles.Planned != 69 || s.Profiles.Invalid != 0 || len(s.Waiting) != 5 || s.Problems.Errors != 0 {
+	if s.Mode != "dry-run" || filepath.Dir(s.Out) != filepath.Dir(storePath) || s.Requests != 139 || s.Profiles.Planned != 69 || s.Profiles.Invalid != 0 || len(s.Waiting) != 5 || s.Problems.Errors != 0 {
 		t.Errorf("summary = %+v", s)
 	}
 	reqs, _ := filepath.Glob(filepath.Join(s.Out, "requests", "*.json"))
-	if len(reqs) != 104 {
+	if len(reqs) != 139 {
 		t.Errorf("%d request files", len(reqs))
 	}
 	for _, f := range []string{"summary.json", "problems.json"} {

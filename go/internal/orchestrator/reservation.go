@@ -1,0 +1,403 @@
+package orchestrator
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+
+	"oxi2ohip/internal/ohip"
+	"oxi2ohip/internal/oxi"
+	"oxi2ohip/internal/store"
+	"oxi2ohip/internal/transform"
+)
+
+// PMSID is the external reference that carries the V5 reservation ID; the duplicate check
+// searches by it (decisions.md 2026-10-09).
+const PMSID = "PMSID"
+
+// ResCounts are the reservation outcomes of a run. Fields are in sorted key order.
+type ResCounts struct {
+	Created    int `json:"created"`
+	Failed     int `json:"failed"`  // this run, or earlier and the file is unchanged
+	Invalid    int `json:"invalid"` // not posted: error problems
+	Matched    int `json:"matched"` // a cloud reservation with this PMSID exists; its ID is used
+	Skipped    int `json:"skipped"` // done in an earlier run
+	Unfinished int `json:"unfinished"`
+	Waiting    int `json:"waiting"` // a profile it needs has no cloud ID yet
+}
+
+func (c *ResCounts) add(o outcome) {
+	switch o {
+	case outCreated:
+		c.Created++
+	case outMatched:
+		c.Matched++
+	case outSkipped:
+		c.Skipped++
+	case outFailed:
+		c.Failed++
+	case outInvalid:
+		c.Invalid++
+	case outUnfinished:
+		c.Unfinished++
+	case outWaiting:
+		c.Waiting++
+	}
+}
+
+// TokenFunc returns the provider token of a card (V5 reservation ID + last 4), revealed.
+type TokenFunc func(reservationID, last4 string) (string, bool)
+
+// resPoster carries one reservation job's context for issue reporting.
+type resPoster struct {
+	opt    PostOptions
+	src    reservationSource
+	rid    string
+	tokens []string // tokens put into this job's request, removed from every error text
+	dstID  string   // cloud reservation ID once done
+	out    jobResult
+}
+
+func (p *resPoster) issue(severity, field, code, problem string) {
+	p.out.problems = append(p.out.problems, Issue{
+		Code: code, Entity: store.EntityReservation, Field: field, File: p.src.file,
+		Problem: problem, Severity: severity, SrcID: p.rid,
+	})
+}
+
+// scrub removes card-like numbers and this job's tokens from an error text before it is
+// reported or stored (hard rule 2: OHIP errors may quote a value of the request).
+func (p *resPoster) scrub(s string) string {
+	for _, t := range p.tokens {
+		s = strings.ReplaceAll(s, t, "[redacted]")
+	}
+	return store.Scrub(s)
+}
+
+// postReservation creates one reservation once every profile it needs has a cloud ID.
+// Profiles are never updated from a reservation (decisions.md 2026-10-09).
+func postReservation(ctx context.Context, src reservationSource, rid, hash string, locks *keyedLocks, opt PostOptions) jobResult {
+	p := &resPoster{opt: opt, src: src, rid: rid, out: jobResult{ar: outNone, routing: outNone}}
+	// OPERA updates the guest profile when a reservation is made or changed; two calls for
+	// one guest at the same moment answer "being changed by another user" (seen on UAT).
+	defer locks.lock("guest|" + guestV5(src.res))()
+	p.out.profile = p.run(ctx, opt.Store, hash)
+	opt.Log("reservation %s: %s %s", rid, outcomeName(p.out.profile), p.dstID)
+	if p.dstID != "" {
+		p.out.routing = p.routing(ctx, hash)
+		if p.out.routing != outNone {
+			opt.Log("reservation %s: routing %s", rid, outcomeName(p.out.routing))
+		}
+	}
+	return p.out
+}
+
+// routing makes sure the reservation has its routing instructions. UAT answers 201 to a
+// create body with routing but stores none, so each folio entry (payee + window) is sent
+// with putRoutingInstructions (cashiering). The reservation's routing is read first and
+// entries already there are left alone, so a lost answer or a re-run never doubles one.
+func (p *resPoster) routing(ctx context.Context, hash string) outcome {
+	st := p.opt.Store
+	const field = "RouteToProfiles"
+	ropt := p.opt.Reservation
+	ropt.ProfileID = profileID(st)
+	body, ps := transform.Reservation(p.src.res, ropt) // its problems are reported by the create
+	if body == nil || transform.HasErrors(ps) {
+		return outNone
+	}
+	reqs := body.Routing
+	if len(reqs) == 0 {
+		return outNone
+	}
+	j, err := st.Enqueue(ctx, store.EntityReservation, p.rid, store.StepRouting, p.src.file, hash)
+	if err != nil {
+		p.issue(transform.SeverityError, field, "", err.Error())
+		return outFailed
+	}
+	switch j.Status {
+	case store.Done:
+		return outSkipped
+	case store.Failed:
+		p.issue(transform.SeverityError, field, "", "routing failed in an earlier run: "+j.LastError+" (fix the export to try again)")
+		return outFailed
+	}
+	if j, err = st.Begin(ctx, j); err != nil {
+		p.issue(transform.SeverityError, field, "", err.Error())
+		return outFailed
+	}
+	unknown := func(cause string) outcome {
+		cause = p.scrub(cause)
+		p.issue(transform.SeverityError, field, "", cause+"; checked on the next run")
+		if _, err := st.Unknown(ctx, j, cause); err != nil {
+			p.issue(transform.SeverityError, field, "", err.Error())
+		}
+		return outUnfinished
+	}
+	have, err := p.opt.Cloud.ReservationRouting(ctx, p.dstID)
+	if err != nil {
+		return unknown("routing: read reservation " + p.dstID + ": " + err.Error())
+	}
+	posted := 0
+	for _, rq := range reqs {
+		rq.Criteria.ReservationID.ID = p.dstID
+		f := rq.Criteria.Folio
+		payee := f.PayeeInfo.PayeeID.ID
+		if slices.Contains(have, ohip.RoutedFolio{PayeeID: payee, Window: f.FolioWindowNo}) {
+			continue
+		}
+		raw, err := json.Marshal(rq)
+		if err != nil {
+			p.issue(transform.SeverityError, field, "", err.Error())
+			return outFailed
+		}
+		if m := leftPlaceholder.Find(raw); m != nil {
+			return unknown("routing: placeholder " + string(m) + " left in the request")
+		}
+		err = p.opt.Cloud.CreateRouting(ctx, p.dstID, raw)
+		switch {
+		case err == nil:
+			posted++
+		case ohip.Definite(err) && !strings.Contains(err.Error(), recordLocked):
+			cause := p.scrub(err.Error())
+			p.issue(transform.SeverityError, field, "", cause)
+			if _, err := st.Fail(ctx, j, cause); err != nil {
+				p.issue(transform.SeverityError, field, "", err.Error())
+			}
+			return outFailed
+		default:
+			// Lost answer or record locked: the next run reads the routing before posting.
+			return unknown(err.Error())
+		}
+	}
+	if posted > 0 {
+		// A 2xx is not proof: UAT answered success to routing it did not store. Read it back.
+		have, err = p.opt.Cloud.ReservationRouting(ctx, p.dstID)
+		if err != nil {
+			return unknown("routing: read reservation " + p.dstID + ": " + err.Error())
+		}
+		for _, rq := range reqs {
+			f := rq.Criteria.Folio
+			if !slices.Contains(have, ohip.RoutedFolio{PayeeID: f.PayeeInfo.PayeeID.ID, Window: f.FolioWindowNo}) {
+				cause := fmt.Sprintf("routing to payee %s, folio window %d was accepted by OHIP but is not on reservation %s", f.PayeeInfo.PayeeID.ID, f.FolioWindowNo, p.dstID)
+				p.issue(transform.SeverityError, field, "", cause)
+				if _, err := st.Fail(ctx, j, cause); err != nil {
+					p.issue(transform.SeverityError, field, "", err.Error())
+				}
+				return outFailed
+			}
+		}
+	}
+	if _, err := st.Done(ctx, j, p.dstID); err != nil {
+		p.issue(transform.SeverityError, field, "", err.Error())
+		return outFailed
+	}
+	if posted == 0 {
+		return outMatched
+	}
+	return outCreated
+}
+
+func (p *resPoster) run(ctx context.Context, st *store.Store, hash string) outcome {
+	if p.rid == "" {
+		p.issue(transform.SeverityError, "reservationID", "", "reservation has no ID")
+		return outInvalid
+	}
+	if j, ok, err := st.Get(ctx, store.EntityReservation, p.rid, store.StepCreate); err != nil {
+		p.issue(transform.SeverityError, "", "", err.Error())
+		return outFailed
+	} else if ok && j.Status == store.Done {
+		p.dstID = j.DstID
+		if j.FileHash != hash {
+			p.issue(transform.SeverityWarning, "", "", "export changed since the reservation was posted (cloud ID "+j.DstID+"); it is not updated")
+		}
+		return outSkipped
+	}
+
+	if missing := missingProfiles(ctx, p.src.res, nil, st); len(missing) > 0 {
+		j, err := st.Enqueue(ctx, store.EntityReservation, p.rid, store.StepCreate, p.src.file, hash)
+		if err == nil && (j.Status == store.Pending || j.Status == store.Waiting) {
+			_, err = st.Wait(ctx, j, missing)
+		}
+		if err != nil {
+			p.issue(transform.SeverityError, "", "", err.Error())
+			return outFailed
+		}
+		p.issue(transform.SeverityWarning, "", "", "waits for profile(s) without a cloud ID: "+strings.Join(missing, ", "))
+		return outWaiting
+	}
+
+	ropt := p.opt.Reservation
+	ropt.ProfileID = profileID(st)
+	body, ps := transform.Reservation(p.src.res, ropt)
+	for _, pr := range ps {
+		p.issue(pr.Severity, pr.Field, pr.Code, pr.Problem)
+	}
+	if body == nil || transform.HasErrors(ps) {
+		return outInvalid
+	}
+	raw, err := json.Marshal(body)
+	if err != nil {
+		p.issue(transform.SeverityError, "", "", err.Error())
+		return outFailed
+	}
+	if !hasPMSID(body, p.rid) {
+		// Without it a lost answer could never be verified, so nothing is sent.
+		p.issue(transform.SeverityError, "ReservationReferences", "", "no "+PMSID+" reference equal to the reservation ID; not posted (duplicate check impossible)")
+		return outInvalid
+	}
+	if m := leftProfile.Find(raw); m != nil {
+		p.issue(transform.SeverityError, "", "", "profile placeholder "+string(m)+" left in the body; not posted")
+		return outInvalid
+	}
+	send, err := p.withTokens(raw)
+	if err != nil {
+		p.issue(transform.SeverityError, "", "", err.Error())
+		return outInvalid
+	}
+
+	j, err := st.Enqueue(ctx, store.EntityReservation, p.rid, store.StepCreate, p.src.file, hash)
+	if err == nil && j.Status == store.Waiting {
+		j, err = st.Release(ctx, j)
+	}
+	if err != nil {
+		p.issue(transform.SeverityError, "", "", err.Error())
+		return outFailed
+	}
+	switch j.Status {
+	case store.Done:
+		return outSkipped
+	case store.Failed:
+		p.issue(transform.SeverityError, "", "", "failed in an earlier run: "+j.LastError+" (fix the export to try again)")
+		return outFailed
+	}
+	return p.create(ctx, j, send)
+}
+
+// guestV5 is the V5 ID of the reservation's guest profile (the first GUEST, as in transform).
+func guestV5(r *oxi.Reservation) string {
+	for _, rp := range r.ResProfiles {
+		if rp.Profile != nil && strings.EqualFold(strings.TrimSpace(rp.Profile.ProfileType), "GUEST") {
+			return strings.TrimSpace(rp.Profile.ResortProfileID)
+		}
+	}
+	return ""
+}
+
+// recordLocked is OPERA's "This Reservation or the guest profile is being changed by another
+// user": nothing was created and the same request works a moment later.
+const recordLocked = "OPERAWS-GEN00041"
+
+var (
+	leftProfile     = regexp.MustCompile(`\{\{profile:[^}]*\}\}`)
+	leftPlaceholder = regexp.MustCompile(`\{\{[^}]*\}\}`)
+)
+
+func hasPMSID(b *transform.ReservationBody, rid string) bool {
+	for _, r := range b.Reservations.Reservation {
+		for _, e := range r.ExternalReferences {
+			if strings.EqualFold(e.IDContext, PMSID) && e.ID == rid {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// withTokens swaps every card placeholder for its provider token. The result is only ever
+// handed to the HTTP call; the tokens are remembered so error texts can be cleaned.
+func (p *resPoster) withTokens(raw []byte) ([]byte, error) {
+	var missing string
+	out := transform.TokenPlaceholderPattern.ReplaceAllFunc(raw, func(m []byte) []byte {
+		sub := transform.TokenPlaceholderPattern.FindSubmatch(m)
+		var tok string
+		ok := false
+		if p.opt.Token != nil {
+			tok, ok = p.opt.Token(string(sub[1]), string(sub[2]))
+		}
+		if !ok || tok == "" {
+			missing = string(sub[2])
+			return m
+		}
+		p.tokens = append(p.tokens, tok)
+		q, _ := json.Marshal(tok)
+		return q[1 : len(q)-1] // inside the quotes of the placeholder string
+	})
+	if missing != "" {
+		return nil, fmt.Errorf("no token for the card ending %s; not posted", missing)
+	}
+	return out, nil
+}
+
+// create runs search-then-create (PMSID) until the outcome is known or the verify budget is
+// spent, as for profiles: a lost answer is verified, never re-sent blindly.
+func (p *resPoster) create(ctx context.Context, j store.Job, body []byte) outcome {
+	st := p.opt.Store
+	var err error
+	for try := 0; ; try++ {
+		if j, err = st.Begin(ctx, j); err != nil {
+			p.issue(transform.SeverityError, "", "", err.Error())
+			return outFailed
+		}
+		found, err := p.opt.Cloud.FindReservations(ctx, PMSID, p.rid)
+		if err != nil {
+			return p.unknown(ctx, j, "duplicate check: "+err.Error())
+		}
+		switch len(found) {
+		case 0:
+		case 1:
+			if _, err := st.Done(ctx, j, found[0]); err != nil {
+				p.issue(transform.SeverityError, "", "", err.Error())
+				return outFailed
+			}
+			p.dstID = found[0]
+			if try > 0 {
+				return outCreated // our own create, whose answer was lost
+			}
+			return outMatched
+		default:
+			return p.fail(ctx, j, fmt.Sprintf("%d cloud reservations carry %s %s (%s); not posted", len(found), PMSID, p.rid, strings.Join(found, ", ")))
+		}
+
+		id, err := p.opt.Cloud.CreateReservation(ctx, body)
+		switch {
+		case err == nil:
+			if _, err := st.Done(ctx, j, id); err != nil {
+				p.issue(transform.SeverityError, "", "", err.Error())
+				return outFailed
+			}
+			p.dstID = id
+			return outCreated
+		case ohip.Definite(err) && !(strings.Contains(err.Error(), recordLocked) && try < len(p.opt.VerifyDelays)):
+			return p.fail(ctx, j, err.Error())
+		}
+		if j, err = st.Unknown(ctx, j, p.scrub(err.Error())); err != nil {
+			p.issue(transform.SeverityError, "", "", err.Error())
+			return outFailed
+		}
+		if try >= len(p.opt.VerifyDelays) || !sleep(ctx, p.opt.VerifyDelays[try]) {
+			p.issue(transform.SeverityError, "", "", "create outcome unknown ("+j.LastError+"); verified on the next run")
+			return outUnfinished
+		}
+	}
+}
+
+func (p *resPoster) fail(ctx context.Context, j store.Job, cause string) outcome {
+	cause = p.scrub(cause)
+	p.issue(transform.SeverityError, "", "", cause)
+	if _, err := p.opt.Store.Fail(ctx, j, cause); err != nil {
+		p.issue(transform.SeverityError, "", "", err.Error())
+	}
+	return outFailed
+}
+
+func (p *resPoster) unknown(ctx context.Context, j store.Job, cause string) outcome {
+	cause = p.scrub(cause)
+	p.issue(transform.SeverityError, "", "", cause+"; verified on the next run")
+	if _, err := p.opt.Store.Unknown(ctx, j, cause); err != nil {
+		p.issue(transform.SeverityError, "", "", err.Error())
+	}
+	return outUnfinished
+}

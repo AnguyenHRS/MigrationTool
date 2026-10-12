@@ -143,49 +143,6 @@
           ]
         },
         "roomStayReservation": false,
-        "routingInstructions": [
-          {
-            "folio": {
-              "folioWindowNo": 2,
-              "instructions": [
-                {
-                  "billingInstructions": [
-                    {
-                      "billingCode": "RO"
-                    }
-                  ],
-                  "duration": {
-                    "daily": true,
-                    "timeSpan": {
-                      "endDate": "2026-06-15",
-                      "startDate": "2026-06-13"
-                    }
-                  }
-                },
-                {
-                  "billingInstructions": [
-                    {
-                      "billingCode": "RB"
-                    }
-                  ],
-                  "duration": {
-                    "daily": true,
-                    "timeSpan": {
-                      "endDate": "2026-06-15",
-                      "startDate": "2026-06-13"
-                    }
-                  }
-                }
-              ],
-              "payeeInfo": {
-                "payeeId": {
-                  "id": "{{profile:12963}}",
-                  "type": "Profile"
-                }
-              }
-            }
-          }
-        ],
         "sourceOfSale": {
           "sourceCode": "AJM",
           "sourceType": "PMS"

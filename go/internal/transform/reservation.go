@@ -97,7 +97,7 @@ func Reservation(x *oxi.Reservation, opt ReservationOptions) (*ReservationBody, 
 		r.PreRegistered = yes(resGuest.PreRegistered)
 	}
 	r.RoomStay = b.roomStay(x, rs, resGuest, stay, opt)
-	r.RoutingInstructions = b.routing(rs.RouteToProfiles, r.RoomStay.ArrivalDate, r.RoomStay.DepartureDate, opt)
+	routing := b.routing(rs.RouteToProfiles, r.RoomStay.ArrivalDate, r.RoomStay.DepartureDate, rid, guestID, opt)
 	if code := trim(rs.InventoryBlockCode); code != "" {
 		// Not guessed from the report: no export with a block has been seen yet (decisions.md).
 		// An error, so the reservation is never posted outside its block by accident.
@@ -111,7 +111,7 @@ func Reservation(x *oxi.Reservation, opt ReservationOptions) (*ReservationBody, 
 	r.InventoryItems = b.inventoryItems(rs.InventoryItems)
 	r.UserDefinedFields = udfStamps(opt, rid, guestID)
 
-	return &ReservationBody{Reservations: ReservationList{Reservation: []ReservationItem{r}}}, b.ps
+	return &ReservationBody{Reservations: ReservationList{Reservation: []ReservationItem{r}}, Routing: routing}, b.ps
 }
 
 // resProfiles splits the attached profiles: the guest goes to reservationGuests, companies,

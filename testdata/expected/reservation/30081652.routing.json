@@ -1,0 +1,76 @@
+[
+  {
+    "criteria": {
+      "comp": {},
+      "folio": {
+        "folioWindowNo": 2,
+        "guestInfo": {
+          "profileIdList": [
+            {
+              "id": "{{profile:27649467}}",
+              "type": "Profile"
+            }
+          ]
+        },
+        "instructions": [
+          {
+            "billingInstructions": [
+              {
+                "billingCode": "RO"
+              }
+            ],
+            "duration": {
+              "daily": false,
+              "friday": true,
+              "monday": true,
+              "saturday": true,
+              "sunday": true,
+              "thursday": true,
+              "timeSpan": {
+                "endDate": "2026-06-15",
+                "startDate": "2026-06-13"
+              },
+              "tuesday": true,
+              "wednesday": true
+            }
+          },
+          {
+            "billingInstructions": [
+              {
+                "billingCode": "RB"
+              }
+            ],
+            "duration": {
+              "daily": false,
+              "friday": true,
+              "monday": true,
+              "saturday": true,
+              "sunday": true,
+              "thursday": true,
+              "timeSpan": {
+                "endDate": "2026-06-15",
+                "startDate": "2026-06-13"
+              },
+              "tuesday": true,
+              "wednesday": true
+            }
+          }
+        ],
+        "payeeInfo": {
+          "payeeId": {
+            "id": "{{profile:12963}}",
+            "type": "Profile"
+          }
+        }
+      },
+      "hotelId": "AJM",
+      "refreshFolio": true,
+      "request": {},
+      "reservationId": {
+        "id": "{{reservation:30081652}}",
+        "type": "Reservation"
+      },
+      "retrievePostingsForRoomRouting": false
+    }
+  }
+]

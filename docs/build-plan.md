@@ -16,13 +16,13 @@ Status legend: [ ] not started, [~] in progress, [x] done. Update this file as y
 | 4a | `/curate-expected profile` (user-reviewed, own commit) | User signs off every file in testdata/expected/profile/ | [x] |
 | 4b | Profile transformer (memberships, preferences, UDFs in the create body) | `oxi2ohip transform profile <xml> --catalogue testdata/catalogue` matches testdata/expected/profile/*.json for every sample; no empty-string codes anywhere | [x] |
 | 5a | Reservation core: stay, rates, guest counts, guests and stay profiles, payment methods with tokens, comments, alerts, traces, fixed charges, inventory items, transport, UDFs | `/curate-expected reservation` signed off; create-body golden check passes; card placeholder `{{token:<resvId>:<last4>}}` without a token file; no empty codes. Fixed charges, transport, payment windows and reservation UDFs wait for an export that contains them (user decision) | [x] |
-| 5b | Packages, block link, routing (on create or update, as verified in rsv.json) | Golden check of `expected/reservation/<id>.put.json` where present; routing = one instruction per payee + folio window, no empty transactionCode. Routing ships in the create body; no sample needs an update body (rate-plan packages come with the rate code). Standalone packages and the block link wait for an export that contains them | [x] |
+| 5b | Packages, block link, routing (on create or update, as verified in rsv.json) | Golden check of `expected/reservation/<id>.put.json` where present; routing = one instruction per payee + folio window, no empty transactionCode. Routing shipped in the create body until 8b, which moved it to its own requests (`expected/reservation/<id>.routing.json`, decisions.md 2026-10-10); no sample needs an update body (rate-plan packages come with the rate code). Standalone packages and the block link wait for an export that contains them | [x] |
 | 6a | Job store: schema, statuses incl. `inflight`, resume | Unit tests: state transitions, resume after kill, no blind create retry | [x] |
 | 6b | Orchestrator + dry run | `oxi2ohip post --dry-run <folder>` writes the planned requests to a run folder; profiles always before reservations; bounded worker pool | [x] |
 | 7a | Offline validation | `oxi2ohip validate <folder> --offline` reports unmapped codes, preference codes in several groups, child ages outside buckets, invalid names/emails/alternate names, cards without a token | [x] |
 | 7b | Online pre-flight (report only) | `validate <folder>` also reports missing blocks and availability shortfalls (house + room type, per night); nothing is changed in the cloud | [x] |
 | 8a | Live profile posting to UAT (+ AR account, commission account, cashiering details) | 2 profiles posted (user limit for UAT; a third, duplicate company came from a street-search bug, since fixed); re-run creates no duplicates | [x] |
-| 8b | Live reservation posting to UAT (incl. packages, block link, routing) | 10 reservations posted; re-run creates no duplicates; routing accepted | [ ] |
+| 8b | Live reservation posting to UAT (incl. packages, block link, routing) | 10 reservations posted; re-run creates no duplicates; routing accepted. Done on UAT 2026-10-10 with a test-only mapping copy (see decisions.md): 12 reservations posted, re-run skipped all, routing stored on 11 through `putRoutingInstructions` (the 12th holds a routing added by hand). No sample has packages to post or a block | [x] |
 | 8c | Optional post-phases behind settings flags: room assignment + check-in, combine shares, cancellation sync; `report` | Each flag off = no call made; each flag on = works on UAT samples; `oxi2ohip report` shows counts per status and the error classes | [ ] |
 | 9 | Desktop UI (Wails) + packaging | Five screens: Connection, Validate XML, Mapping, Validate with mapping, Post (with the three option checkboxes). `wails build` produces one exe | [ ] |
 
@@ -46,7 +46,7 @@ them; the hotel fixes them in OPERA Cloud. See docs/decisions.md.
    (risk of duplicates).
 
 ## Open questions (user decides before the phase named)
-- Attached-guest profile updates from reservations (read-modify-write PUT): in or out? (before 8b)
+- ~~Attached-guest profile updates from reservations (read-modify-write PUT): in or out? (before 8b)~~ Decided 2026-10-10: out, see decisions.md.
 - ~~Duplicate-match policy for profiles (before 8a)~~ Decided 2026-10-09, see decisions.md.
 - Are the 119 `FIX_ME` rate codes and the 136 packages folded into `TAX-IAN` intended? (before 5a)
 - OXI elements named in the reverse-engineering report but absent from testdata/samples, so their
@@ -55,5 +55,12 @@ them; the hotel fixes them in OPERA Cloud. See docs/decisions.md.
   `RouteToReservations`, child ages (`ReservationChildAges/@childAge`), reservation-level `Udfs`,
   profile `ProfRoutingInstructions`, `mfContact*`, `corporatePosition`. Need an export containing
   them. (before 4a for the profile fields, before 5a for the reservation fields)
+- Block missing at posting time: wait, or post without the block and re-attach later? (before the phase
+  that brings an export with blocks)
+- Cards for reservations posted without a token file: when and how to add them once a token file
+  exists (`getReservation` + `putReservation`). (not planned yet)
+- Found in 8b, not fixed: `validate` does not flag an explicit mapping target that is missing in the
+  cloud (only `mapping check` does); a failed job is retried only when its file changes (no retry
+  option); reservations show status `Requested` on UAT, cause unknown. (before 8c)
 - Cancellation-sync input. Proposal: XMLs with cancelled status for reservations already in
   the job store. (before 8c)

@@ -1,0 +1,2348 @@
+{
+  "components": {
+    "responses": {
+      "400": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/exceptionDetailType"
+            }
+          }
+        },
+        "description": "Bad Request"
+      },
+      "401": {
+        "description": "Unauthorized"
+      },
+      "403": {
+        "description": "Forbidden"
+      },
+      "404": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/exceptionDetailType"
+            }
+          }
+        },
+        "description": "Resource not found"
+      },
+      "405": {
+        "description": "Method not allowed"
+      },
+      "406": {
+        "description": "Not acceptable."
+      },
+      "413": {
+        "description": "Request Entity Too Large"
+      },
+      "414": {
+        "description": "Request URI Too Large"
+      },
+      "415": {
+        "description": "Unsupported Media Type"
+      },
+      "500": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/exceptionDetailType"
+            }
+          }
+        },
+        "description": "System Error"
+      },
+      "502": {
+        "description": "Bad Gateway"
+      },
+      "503": {
+        "description": "Service Unavailable"
+      }
+    },
+    "schemas": {
+      "aRAccountShortInfoType": {
+        "description": "Accounts Receivabales Account details type charged for batched posting.",
+        "properties": {
+          "accountId": {
+            "$ref": "#/components/schemas/uniqueID_Type"
+          },
+          "accountName": {
+            "description": "Name of the AR Account.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "accountNo": {
+            "description": "The Account Number for the Account.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/aRAccountStatusType"
+          }
+        },
+        "type": "object"
+      },
+      "aRAccountStatusType": {
+        "description": "Type for the Account Status. Status can be restricted and a message/description added to the Account.",
+        "properties": {
+          "description": {
+            "description": "User defined status message on the Account.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "restricted": {
+            "description": "Flag to indicate if the Account is restricted.",
+            "type": "boolean"
+          },
+          "restriction": {
+            "description": "The Restriction Code added on the Account. This is available when the functionality for adding restriction codes is ON.",
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "addressInfoType": {
+        "description": "Provides address information.",
+        "properties": {
+          "address": {
+            "$ref": "#/components/schemas/addressType"
+          },
+          "id": {
+            "description": "A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "type": {
+            "description": "A reference to the type of object defined by the UniqueID element.",
+            "maxLength": 40,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "addressType": {
+        "description": "Provides address information.",
+        "properties": {
+          "addressLine": {
+            "description": "When the address is unformatted (FormattedInd=\"false\") these lines will contain free form address details. When the address is formatted and street number and street name must be sent independently, the street number will be sent using StreetNmbr, and the street name will be sent in the first AddressLine occurrence.",
+            "items": {
+              "maxLength": 80,
+              "type": "string"
+            },
+            "maxItems": 4,
+            "type": "array"
+          },
+          "barCode": {
+            "description": "The postal barcode for the address.",
+            "maxLength": 100,
+            "type": "string"
+          },
+          "cityExtension": {
+            "description": "Post Office City Extension Code number. City Extension mainly used for UK addresses.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "cityName": {
+            "description": "City (e.g., Dublin), town, or postal station (i.e., a postal service territory, often used in a military address).",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "country": {
+            "$ref": "#/components/schemas/countryNameType"
+          },
+          "county": {
+            "description": "County or District Name (e.g., Fairfax). This is read only.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "createDateTime": {
+            "description": "Time stamp of the creation. Uses database time zone.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "creatorId": {
+            "description": "ID of creator. The creator could be a software system identifier or an identifier of an employee responsible for the creation.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "isValidated": {
+            "description": "Indicator to define if the Address is validated by the Address Validation System.",
+            "type": "boolean"
+          },
+          "language": {
+            "description": "Language identification.",
+            "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+            "type": "string"
+          },
+          "lastModifierId": {
+            "description": "Identifies the last software system or person to modify a record.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "lastModifyDateTime": {
+            "description": "Time stamp of last modification. Uses database time zone.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "postalCode": {
+            "description": "Post Office Code number.",
+            "maxLength": 15,
+            "type": "string"
+          },
+          "primaryInd": {
+            "description": "When true, indicates a primary information.",
+            "type": "boolean"
+          },
+          "purgeDate": {
+            "description": "Date an item will be purged from a database (e.g., from a live database to an archive).",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "state": {
+            "description": "State or Province name (e.g., Texas).",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "type": {
+            "description": "Defines the type of address (e.g. home, business, other).",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "typeDescription": {
+            "description": "Describes the type code",
+            "type": "string"
+          },
+          "updateReservations": {
+            "description": "Indicates whether to update the reservations or not. If true and the address is primary, then all associated active reservations will be updated with the new primary address.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "articleInfoType": {
+        "description": "Information regarding an article.",
+        "properties": {
+          "articleCode": {
+            "description": "Unique code of the article.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "description": {
+            "description": "Description of the article.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "hotelId": {
+            "description": "Hotel code to which the article belongs.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "inactive": {
+            "description": "Indicates whether the article is inactive or not.",
+            "type": "boolean"
+          },
+          "orderSequence": {
+            "description": "Display Order sequence.",
+            "type": "number"
+          },
+          "postIt": {
+            "$ref": "#/components/schemas/articlePostItType"
+          },
+          "price": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "quantityInStock": {
+            "description": "Quantity in stock of the article",
+            "maximum": 999999,
+            "minimum": -999999,
+            "type": "integer"
+          },
+          "transactionCode": {
+            "description": "Transaction code to which the article belongs.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "universalProductCode": {
+            "description": "Unique Universal product code of the article.",
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "articlePostItType": {
+        "description": "Post it information of an article.",
+        "properties": {
+          "availableForPostIt": {
+            "description": "Indicates whether the article is available for post it.",
+            "type": "boolean"
+          },
+          "color": {
+            "$ref": "#/components/schemas/colorType"
+          }
+        },
+        "type": "object"
+      },
+      "authorizationRuleType": {
+        "description": "Configured rule for computing the amount to authorize.",
+        "properties": {
+          "amount": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "code": {
+            "description": "The authorization rule code.",
+            "pattern": "[0-9]{1,9}",
+            "type": "integer"
+          },
+          "percent": {
+            "description": "A percentage value if the authorization rule is percentage based.",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "billingInstructionType": {
+        "description": "Configured Billing Instruction which represents a set of Transaction Codes.",
+        "properties": {
+          "billingCode": {
+            "description": "Unique identifier for the Billing Instruction.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "desc": {
+            "description": "Billing Instruction code description.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "hotelId": {
+            "description": "Hotel context of the Billing Instruction.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "routingInstructionsId": {
+            "description": "This is the Routing Instruction Id attached with Reservation. It is only used for internal purpose. It should not be used by external vendor or consumer.",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "billingInstructionsType": {
+        "description": "Set of Billing Instruction codes.",
+        "items": {
+          "$ref": "#/components/schemas/billingInstructionType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "cardNumberTypeType": {
+        "description": "Simple type for indicating if credit card number is tokenized.",
+        "enum": [
+          "CardNumber",
+          "Token"
+        ],
+        "type": "string"
+      },
+      "cardProcessingType": {
+        "enum": [
+          "Eft",
+          "Manual"
+        ],
+        "type": "string"
+      },
+      "cardTypeType": {
+        "description": "This is required for Credit Card Payment Methods. This indicates the type of Credit Card associated with this payment method.",
+        "enum": [
+          "Ab",
+          "Am",
+          "Ax",
+          "Cb",
+          "Dc",
+          "Ds",
+          "Dt",
+          "Ec",
+          "Er",
+          "Jc",
+          "Jl",
+          "Mc",
+          "Nb",
+          "So",
+          "St",
+          "Sw",
+          "Va",
+          "Xy",
+          "Zz",
+          "Cp",
+          "Cu"
+        ],
+        "type": "string"
+      },
+      "cashierInfoType": {
+        "description": "Cashier information. Contains Id and Name details of the cashier.",
+        "properties": {
+          "cashierId": {
+            "description": "Cashier Id of the Cashier.",
+            "type": "number"
+          },
+          "cashierName": {
+            "description": "Cashier Name.",
+            "maxLength": 2000,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "cashieringTransactionTypeType": {
+        "description": "Wrapper Transaction Type.",
+        "enum": [
+          "Revenue",
+          "Payment",
+          "Wrapper"
+        ],
+        "type": "string"
+      },
+      "colorType": {
+        "description": "Color configuration type. This color configuration provides a visual category of entities.",
+        "enum": [
+          "Red",
+          "DarkRed",
+          "Green",
+          "DarkGreen",
+          "LightGreen",
+          "Orange",
+          "White",
+          "Yellow",
+          "DarkYellow",
+          "Purple",
+          "Brown",
+          "Gray",
+          "Aqua",
+          "Chocolate",
+          "Blue",
+          "LightBlue",
+          "DarkBlue",
+          "Cyan",
+          "DarkCyan",
+          "Magenta",
+          "DarkMagenta",
+          "Black"
+        ],
+        "type": "string"
+      },
+      "compAccountingType": {
+        "description": "Authorizer Information",
+        "properties": {
+          "aRNumber": {
+            "description": "AR Account Number of the authorizer",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "authorizerId": {
+            "$ref": "#/components/schemas/uniqueID_Type"
+          },
+          "authorizerName": {
+            "description": "Full name of the authorizer.",
+            "maxLength": 100,
+            "type": "string"
+          },
+          "authorizerRateCode": {
+            "description": "Rate code of the authorizer.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "authorizerUserName": {
+            "description": "Application user name of the authorizer",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "compTypeCode": {
+            "description": "The Comp Type for this Account. Used when using the Comp types functionality",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "compVoucherNo": {
+            "description": "The coupon or voucher number used by the external gaming system to track postings made to this routing.",
+            "maxLength": 30,
+            "type": "string"
+          },
+          "dateRange": {
+            "$ref": "#/components/schemas/dateRangeType"
+          },
+          "inheritAuthorizerRateCode": {
+            "description": "Indicates whether user has the choice to have reservation inherit rate code from the authorizer.",
+            "type": "boolean"
+          },
+          "membershipId": {
+            "description": "Membership number",
+            "maxLength": 100,
+            "type": "string"
+          },
+          "membershipIdNo": {
+            "description": "Unique Id of membership",
+            "type": "integer"
+          },
+          "membershipNameOnCard": {
+            "description": "Name displayed on the membership card",
+            "maxLength": 80,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "compPostingsType": {
+        "description": "Collection of comp postings.",
+        "properties": {
+          "approvalStatus": {
+            "description": "Approval status of the comp account.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "authorizer": {
+            "description": "Authorizer name of the Comp Account.",
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "compRoutingRequestType": {
+        "description": "Type for the details of a Comp Routing Request",
+        "properties": {
+          "comments": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "declinedBy": {
+            "$ref": "#/components/schemas/userInfoType"
+          },
+          "requestedBy": {
+            "$ref": "#/components/schemas/userInfoType"
+          },
+          "status": {
+            "$ref": "#/components/schemas/compRoutingStatusType"
+          }
+        },
+        "type": "object"
+      },
+      "compRoutingStatusType": {
+        "description": "Status which indicates that the Request of Comp Routing was declined",
+        "enum": [
+          "Request",
+          "Comp",
+          "Declined"
+        ],
+        "type": "string"
+      },
+      "countryNameType": {
+        "description": "Code for a country or a nationality.",
+        "properties": {
+          "code": {
+            "description": "Code for a country or a nationality.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "value": {
+            "description": "Used for Character Strings, length 0 to 200.",
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "createdRoutingInstructions": {
+        "description": "Response when creating a routing instruction. It may optionally return a list of postings which are eligible for transfer as per the new routing instruction in case of room routing instruction.",
+        "properties": {
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "postingsForRoomRouting": {
+            "$ref": "#/components/schemas/postingsInfoType"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "currencyAmountType": {
+        "description": "A monetary value expressed with a currency code.",
+        "properties": {
+          "amount": {
+            "description": "A monetary amount.",
+            "type": "number"
+          },
+          "currencyCode": {
+            "description": "Provides a currency code to reflect the currency in which an amount may be expressed.",
+            "maxLength": 20,
+            "minLength": 3,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "dateRangeType": {
+        "description": "Date Range with Start and End dates.",
+        "properties": {
+          "end": {
+            "description": "The ending value of the date range.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "start": {
+            "description": "The starting value of the date range.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "detailPostingType": {
+        "description": "Posting information of the transaction.",
+        "properties": {
+          "aRInfo": {
+            "$ref": "#/components/schemas/transactionARInfoType"
+          },
+          "adjustmentInfo": {
+            "$ref": "#/components/schemas/transactionAdjustmentInfoType"
+          },
+          "approvalCode": {
+            "description": "Approval code of the posting.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "approvalStatus": {
+            "description": "Approval status of the posting.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "arrangementCode": {
+            "description": "Corrected arrangement code from the package associated to this transaction.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "articleCode": {
+            "description": "Information regarding the Article(Using Articles Functionality) of this transaction.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "canAdjustInvoice": {
+            "description": "Indicator to determine if the transaction can be adjusted.",
+            "type": "boolean"
+          },
+          "cashierInfo": {
+            "$ref": "#/components/schemas/cashierInfoType"
+          },
+          "checkCount": {
+            "description": "Check number count for the posting.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "checkNo": {
+            "description": "Check number for the posting.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "commissionable": {
+            "description": "Indicator to determine if the transaction is commissionable.",
+            "type": "boolean"
+          },
+          "compPostingsInfo": {
+            "$ref": "#/components/schemas/compPostingsType"
+          },
+          "compRedemptionCode": {
+            "description": "Comp redemption code assiciated to the transaction.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "creditAmount": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "currencyExchangeInfo": {
+            "$ref": "#/components/schemas/transactionCurrencyExchangeInfoType"
+          },
+          "customCharge": {
+            "description": "Flag to identify a Custom Charge.",
+            "type": "boolean"
+          },
+          "debitAmount": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "deferredTax": {
+            "description": "Flag to indicate if the Posting is a deferred tax record. Set to true only when the posting is a deferred tax record. Set to false only when the posting is not a deferred tax record.",
+            "type": "boolean"
+          },
+          "depositTransactionId": {
+            "description": "Tax Service Accounting Codes used.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "exchange": {
+            "$ref": "#/components/schemas/exchangeAmounts"
+          },
+          "exchangeInformation": {
+            "description": "Exchange Information - text presentation of the exchange operation including formula, buy rate, etc.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "fbaCertificate": {
+            "description": "Flag indicates that the posting is Flexible Benefits Awards Certificate",
+            "type": "boolean"
+          },
+          "financialTransactionIdList": {
+            "$ref": "#/components/schemas/uniqueIDListType"
+          },
+          "fiscalBillNo": {
+            "description": "The Fiscal Bill number of this posting",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "folioNo": {
+            "description": "The Folio number of this posting, if there was a Folio already generated.",
+            "type": "number"
+          },
+          "folioNoWithPrefix": {
+            "description": "The folio number with prefix value.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "folioTypeName": {
+            "description": "The name of the Folio Type used for the Folio Number sequence.",
+            "maxLength": 100,
+            "type": "string"
+          },
+          "folioWindowNo": {
+            "type": "integer"
+          },
+          "groupTypeInfo": {
+            "$ref": "#/components/schemas/postingGroupType"
+          },
+          "guestInfo": {
+            "description": "Details of the Guest information where this transaction was posted to.",
+            "properties": {
+              "confirmationNo": {
+                "description": "Confirmation number associated with the transaction.",
+                "maxLength": 50,
+                "type": "string"
+              },
+              "guestName": {
+                "description": "Guest name associated with the transaction.",
+                "maxLength": 2000,
+                "type": "string"
+              },
+              "profileId": {
+                "$ref": "#/components/schemas/profileId"
+              },
+              "reservationId": {
+                "$ref": "#/components/schemas/reservationId"
+              },
+              "roomId": {
+                "description": "Room number associated with the transaction.",
+                "maxLength": 20,
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "holdingLedgerTransaction": {
+            "description": "Indicator to determine if the transaction is a holding ledger transaction.",
+            "type": "boolean"
+          },
+          "hotelId": {
+            "description": "Property code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "internalFolioWindowID": {
+            "description": "Internal Unique id for the Folio Window.",
+            "type": "string"
+          },
+          "miscellaneousInfo": {
+            "properties": {
+              "covers": {
+                "description": "POS covers",
+                "maxLength": 10,
+                "type": "string"
+              },
+              "createDateTime": {
+                "description": "Uses database time zone.",
+                "format": "date-time",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "paidOut": {
+            "description": "Indicates if this transaction is a paid out transaction.",
+            "type": "boolean"
+          },
+          "payeeInfo": {
+            "$ref": "#/components/schemas/payeeInfoType"
+          },
+          "paymentMethod": {
+            "$ref": "#/components/schemas/reservationPaymentMethodType"
+          },
+          "postedAmount": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "postingDate": {
+            "description": "Date and time of posting.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "price": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "quantity": {
+            "description": "Indicates Quantity.",
+            "type": "number"
+          },
+          "rateCode": {
+            "description": "Rate code associated to this transaction.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "receiptNo": {
+            "description": "The receipt number of the transaction, if there is a receipt generated.",
+            "type": "number"
+          },
+          "reference": {
+            "description": "User-defined posting reference.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "referencePackageTransactionNo": {
+            "description": "Package transaction number for the Posting.",
+            "type": "number"
+          },
+          "referenceTransactionNo": {
+            "description": "Generate transaction number for the Posting.",
+            "type": "number"
+          },
+          "remark": {
+            "description": "Posting remarks.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "revenueDate": {
+            "description": "The date on which the transaction has its revenue effect.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "reversePaymentTransactionNo": {
+            "description": "Reverse payment transaction unique identifier.",
+            "type": "number"
+          },
+          "revisionNo": {
+            "type": "number"
+          },
+          "roundingDifferenceTrx": {
+            "description": "Indicator to determine if the posting was a posting for the Rounding Difference.",
+            "type": "boolean"
+          },
+          "serviceRecovery": {
+            "description": "Flag to indicates service recovery",
+            "type": "boolean"
+          },
+          "stampDuty": {
+            "description": "Flag to identify a Stamp Duty Transaction.",
+            "type": "boolean"
+          },
+          "subPostings": {
+            "$ref": "#/components/schemas/summaryPostingsType"
+          },
+          "targetHotel": {
+            "description": "Cross property posting hotel code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "taxInvoiceNo": {
+            "description": "Tax invoice number generated by payment tax.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "transactionAmount": {
+            "description": "The amount of the transaction.",
+            "type": "number"
+          },
+          "transactionCode": {
+            "description": "Billing Transaction Code.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "transactionDate": {
+            "description": "Transaction Date.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "transactionDescription": {
+            "description": "Billing Transaction Description.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "transactionNo": {
+            "description": "Unique Transaction Identifier.",
+            "type": "number"
+          },
+          "transactionType": {
+            "$ref": "#/components/schemas/cashieringTransactionTypeType"
+          },
+          "updateInfo": {
+            "description": "Update info associated to this transaction.",
+            "properties": {
+              "updateBy": {
+                "type": "string"
+              },
+              "updateDate": {
+                "format": "date",
+                "maxLength": 8,
+                "type": "string"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "detailPostingsType": {
+        "description": "Details of the transaction(Posting).",
+        "items": {
+          "$ref": "#/components/schemas/detailPostingType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "emailType": {
+        "description": "Information on an email for the customer.",
+        "properties": {
+          "createDateTime": {
+            "description": "Time stamp of the creation. Uses database time zone.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "creatorId": {
+            "description": "ID of creator. The creator could be a software system identifier or an identifier of an employee responsible for the creation.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "emailAddress": {
+            "description": "Defines the e-mail address.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "emailFormat": {
+            "description": "Supported Email format.",
+            "enum": [
+              "Html",
+              "Text"
+            ],
+            "type": "string"
+          },
+          "lastModifierId": {
+            "description": "Identifies the last software system or person to modify a record.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "lastModifyDateTime": {
+            "description": "Time stamp of last modification. Uses database time zone.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "orderSequence": {
+            "description": "Display Order sequence.",
+            "type": "number"
+          },
+          "primaryInd": {
+            "description": "When true, indicates a primary information.",
+            "type": "boolean"
+          },
+          "purgeDate": {
+            "description": "Date an item will be purged from a database (e.g., from a live database to an archive).",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "type": {
+            "description": "Defines the purpose of the e-mail address (e.g. personal, business, listserve).",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "typeDescription": {
+            "description": "Describes the Type code",
+            "maxLength": 2000,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "errorInstance": {
+        "description": "Complex type that contains error instance details for a REST call.",
+        "properties": {
+          "detail": {
+            "description": "Human-readable description specific to this occurrence of the problem.",
+            "type": "string"
+          },
+          "instance": {
+            "description": "Absolute URI that identifies the specific occurrence of the problem.  It may or may not provide additional information if dereferenced.",
+            "type": "string"
+          },
+          "o:errorCode": {
+            "description": "Application error code, which is different from HTTP error code.",
+            "type": "string"
+          },
+          "o:errorPath": {
+            "description": "Path to the problem at the resource or property level.",
+            "type": "string"
+          },
+          "status": {
+            "description": "HTTP status code for this occurrence of the problem, set by the origin server.",
+            "type": "integer"
+          },
+          "title": {
+            "description": "Short, human-readable summary of the problem.  The summary SHOULD NOT change for subsequent occurrences of the problem, except for purposes of localization.",
+            "type": "string"
+          },
+          "type": {
+            "description": "Absolute URI [RFC3986] that identifies the problem type.  When dereferenced, it SHOULD provide a human-readable summary of the problem (for example, using HTML).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title"
+        ],
+        "title": "Error Instance Details",
+        "type": "object"
+      },
+      "exceptionDetailType": {
+        "description": "Complex type that contains error details for a REST call.",
+        "properties": {
+          "detail": {
+            "description": "Human-readable description specific to this occurrence of the problem.",
+            "type": "string"
+          },
+          "instance": {
+            "description": "Absolute URI that identifies the specific occurrence of the problem.  It may or may not provide additional information if dereferenced.",
+            "type": "string"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "o:errorCode": {
+            "description": "Application error code, which is different from HTTP error code.",
+            "type": "string"
+          },
+          "o:errorDetails": {
+            "description": "Details of the error message, consisting of a hierarchical tree structure.",
+            "items": {
+              "$ref": "#/components/schemas/errorInstance"
+            },
+            "type": "array"
+          },
+          "o:errorPath": {
+            "description": "Path to the problem at the resource or property level.",
+            "type": "string"
+          },
+          "status": {
+            "description": "HTTP status code for this occurrence of the problem, set by the origin server.",
+            "type": "integer"
+          },
+          "title": {
+            "description": "Short, human-readable summary of the problem.  The summary SHOULD NOT change for subsequent occurrences of the problem, except for purposes of localization.",
+            "type": "string"
+          },
+          "type": {
+            "description": "Absolute URI [RFC3986] that identifies the problem type.  When dereferenced, it SHOULD provide a human-readable summary of the problem (for example, using HTML).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title"
+        ],
+        "title": "Error Detail",
+        "type": "object"
+      },
+      "exchangeAmounts": {
+        "description": "Converted values for the Exchange Currency requested.",
+        "properties": {
+          "creditAmount": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "debitAmount": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          }
+        },
+        "type": "object"
+      },
+      "instanceLink": {
+        "description": "Metadata describing link description objects that MAY appear in the JSON instance representation.",
+        "properties": {
+          "href": {
+            "description": "URI [RFC3986] or URI Template [RFC6570]. If the value is set to URI Template, then the \"templated\" property must be set to true.",
+            "type": "string"
+          },
+          "method": {
+            "description": "HTTP method for requesting the target of the link.",
+            "enum": [
+              "GET",
+              "POST",
+              "PUT",
+              "DELETE",
+              "PATCH",
+              "OPTIONS",
+              "HEAD"
+            ],
+            "type": "string"
+          },
+          "operationId": {
+            "description": "The operationId of the path you can call to follow this link.  This allows you to look up not only the path and method, but the description of that path and any parameters you need to supply.",
+            "type": "string"
+          },
+          "rel": {
+            "description": "Name of the link relation that, in addition to the type property, can be used to retrieve link details. For example, href or profile.",
+            "type": "string"
+          },
+          "targetSchema": {
+            "description": "Link to the metadata of the resource, such as JSON-schema, that describes the resource expected when dereferencing the target resource..",
+            "type": "string"
+          },
+          "templated": {
+            "default": false,
+            "description": "Boolean flag that specifies that \"href\" property is a URI or URI Template. If the property is a URI template, set this value to true. By default, this value is false.",
+            "type": "boolean"
+          },
+          "title": {
+            "description": "Exact copy of the \"summary\" field on the linked operation.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "links": {
+        "items": {
+          "$ref": "#/components/schemas/instanceLink"
+        },
+        "type": "array"
+      },
+      "originalReservationInfo": {
+        "description": "Original Reservation Information",
+        "properties": {
+          "originalConfirmationNumber": {
+            "description": "Confirmation Number of the original reservation the posting was made to.",
+            "maxLength": 50,
+            "type": "string"
+          },
+          "originalGuestFirstName": {
+            "description": "First name of the guest of the original reservation the posting was made to.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "originalGuestLastName": {
+            "description": "Last name of the guest of the original reservation the posting was made to.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "originalReservationId": {
+            "description": "Reservation id of the original reservation the posting was made to.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "originalRoomNumber": {
+            "description": "Room number of the original reservation the posting was made to.",
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "payeeInfoType": {
+        "description": "Payee information.",
+        "properties": {
+          "payeeAccountInfo": {
+            "$ref": "#/components/schemas/aRAccountShortInfoType"
+          },
+          "payeeAddress": {
+            "$ref": "#/components/schemas/addressInfoType"
+          },
+          "payeeAddressCount": {
+            "description": "Payee multiple address count.",
+            "type": "integer"
+          },
+          "payeeId": {
+            "$ref": "#/components/schemas/uniqueID_Type"
+          },
+          "payeeInternalFolio": {
+            "description": "Flag considered during folio settlement, to select the corresponding Folio Type when the value is true. Only used in Poland country mode.",
+            "type": "boolean"
+          },
+          "payeeName": {
+            "description": "Name of the payee.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "payeeReferenceCurrency": {
+            "description": "Reference currency of the payee.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "payeeTaxNumber": {
+            "description": "The tax number of the payee.",
+            "maxLength": 40,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "postingGroupType": {
+        "description": "Transaction group information. Ever posting could represent a. Regular transaction b. Group header - has Group Id, Count, Descripton and Includes Group Memebers elements c. Group transaction - has SubGroupId element pointing to Group Header Id",
+        "properties": {
+          "groupCount": {
+            "description": "Number of transactions in group.",
+            "type": "integer"
+          },
+          "groupDescription": {
+            "description": "Group Description.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "groupId": {
+            "description": "Group Id.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "subGroupId": {
+            "description": "Indicates to which group transaction belongs.",
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "postingTimeType": {
+        "description": "Time of posting. Uses database time zone by default. See timezone for the associated zone label.",
+        "properties": {
+          "time": {
+            "description": "Time of posting.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "timezone": {
+            "description": "Timezone associated with posting time.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "postingsInfoType": {
+        "description": "This type is useful to hold the transaction details along the transaction code information.",
+        "properties": {
+          "transactions": {
+            "$ref": "#/components/schemas/detailPostingsType"
+          },
+          "trxCodesInfo": {
+            "$ref": "#/components/schemas/trxCodesInfoType"
+          }
+        },
+        "type": "object"
+      },
+      "profileId": {
+        "description": "An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).",
+        "properties": {
+          "id": {
+            "description": "A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "idContext": {
+            "description": "Used to identify the source of the identifier (e.g., IATA, ABTA).",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "idExtension": {
+            "description": "Additional identifying value assigned by the creating system.",
+            "type": "integer"
+          },
+          "instance": {
+            "description": "The identification of a record as it exists at a point in time. An instance is used in update messages where the sender must assure the server that the update sent refers to the most recent modification level of the object being updated.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "type": {
+            "description": "A reference to the type of object defined by the UniqueID element. Refer to OpenTravel Code List Unique ID Type (UIT).",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "url": {
+            "description": "URL that identifies the location associated with the record identified by the UniqueID.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "profileIdList": {
+        "description": "Unique Id that references an object uniquely in the system.",
+        "items": {
+          "$ref": "#/components/schemas/uniqueID_Type"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "resPaymentCardType": {
+        "description": "Information on a credit card for the customer.",
+        "properties": {
+          "approvalAmountNeeded": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "approvalCode": {
+            "description": "Approval code sent by the credit card company on a successful authorization.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "attachCreditCardToProfile": {
+            "description": "Attach the credit card to profile.",
+            "type": "boolean"
+          },
+          "cardHolderName": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "cardId": {
+            "$ref": "#/components/schemas/uniqueID_Type"
+          },
+          "cardNumber": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "cardNumberLast4Digits": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "cardNumberMasked": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "cardOrToken": {
+            "$ref": "#/components/schemas/cardNumberTypeType"
+          },
+          "cardPresent": {
+            "description": "Flag to determine if the credit card was swiped/manually entered , This element is only used when PAYMENT SERVICE DIRECTIVE(PSD) Opera Control is active.",
+            "type": "boolean"
+          },
+          "cardType": {
+            "$ref": "#/components/schemas/cardTypeType"
+          },
+          "citId": {
+            "description": "Customer Initiated Transaction(CIT) Id for Credit Cards. This is only used when PAYMENT SERVICES DIRECTIVE (PSD2) Opera Control is active.",
+            "maxLength": 30,
+            "type": "string"
+          },
+          "currentAuthorizedAmount": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "expirationDate": {
+            "description": "Expiration date of the credit card",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "expirationDateExpired": {
+            "type": "boolean"
+          },
+          "expirationDateMasked": {
+            "description": "Masked Expiration date of the credit card",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "processing": {
+            "$ref": "#/components/schemas/cardProcessingType"
+          },
+          "storeToCreditCardWallet": {
+            "description": "Indicate whether the credit card will be stored to the credit card wallet or not.",
+            "type": "boolean"
+          },
+          "swiped": {
+            "type": "boolean"
+          },
+          "userDefinedCardType": {
+            "description": "Indicates the user defined credit card type if credit card type from a defined list is not provided",
+            "maxLength": 2,
+            "type": "string"
+          },
+          "vcc": {
+            "description": "Flag to determine if the credit card is a Virtual Credit Card.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "reservationId": {
+        "description": "An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).",
+        "properties": {
+          "id": {
+            "description": "A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "idContext": {
+            "description": "Used to identify the source of the identifier (e.g., IATA, ABTA).",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "idExtension": {
+            "description": "Additional identifying value assigned by the creating system.",
+            "type": "integer"
+          },
+          "instance": {
+            "description": "The identification of a record as it exists at a point in time. An instance is used in update messages where the sender must assure the server that the update sent refers to the most recent modification level of the object being updated.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "type": {
+            "description": "A reference to the type of object defined by the UniqueID element. Refer to OpenTravel Code List Unique ID Type (UIT).",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "url": {
+            "description": "URL that identifies the location associated with the record identified by the UniqueID.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "reservationPaymentMethodType": {
+        "properties": {
+          "authorizationRule": {
+            "$ref": "#/components/schemas/authorizationRuleType"
+          },
+          "balance": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "description": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "emailFolioInfo": {
+            "description": "Information on an email for the customer.",
+            "properties": {
+              "email": {
+                "$ref": "#/components/schemas/emailType"
+              },
+              "emailFolio": {
+                "type": "boolean"
+              },
+              "id": {
+                "description": "A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.",
+                "maxLength": 80,
+                "type": "string"
+              },
+              "type": {
+                "description": "A reference to the type of object defined by the UniqueID element.",
+                "maxLength": 40,
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "folioView": {
+            "type": "integer"
+          },
+          "paymentCard": {
+            "$ref": "#/components/schemas/resPaymentCardType"
+          },
+          "paymentMethod": {
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "resvRoutingCriteriaType": {
+        "description": "A routing info object can either be of type Folio OR of type Room with its corresponding object.",
+        "properties": {
+          "comp": {
+            "description": "Comp Accounting Routing Info",
+            "properties": {
+              "compAccountingInfo": {
+                "$ref": "#/components/schemas/compAccountingType"
+              },
+              "compAccountingInfos": {
+                "description": "List of authorizers associated  to the routing instructions.",
+                "items": {
+                  "$ref": "#/components/schemas/compAccountingType"
+                },
+                "maxItems": 4000,
+                "type": "array"
+              },
+              "compRequestInfo": {
+                "$ref": "#/components/schemas/compRoutingRequestType"
+              },
+              "folioWindowNo": {
+                "type": "integer"
+              },
+              "instructions": {
+                "description": "Set of routing instructions associated to this routing type.",
+                "items": {
+                  "$ref": "#/components/schemas/routingInstructionType"
+                },
+                "maxItems": 4000,
+                "type": "array"
+              },
+              "payeeInfo": {
+                "$ref": "#/components/schemas/payeeInfoType"
+              }
+            },
+            "type": "object"
+          },
+          "folio": {
+            "description": "Folio routing type.",
+            "properties": {
+              "aRNumber": {
+                "description": "Accounts Receivable.",
+                "maxLength": 20,
+                "type": "string"
+              },
+              "folioWindowNo": {
+                "type": "integer"
+              },
+              "guestInfo": {
+                "description": "Guest details",
+                "properties": {
+                  "profileIdList": {
+                    "$ref": "#/components/schemas/profileIdList"
+                  }
+                },
+                "type": "object"
+              },
+              "instructions": {
+                "description": "Set of routing instructions associated to this routing type.",
+                "items": {
+                  "$ref": "#/components/schemas/routingInstructionType"
+                },
+                "maxItems": 4000,
+                "type": "array"
+              },
+              "payeeInfo": {
+                "$ref": "#/components/schemas/payeeInfoType"
+              },
+              "paymentMethod": {
+                "maxLength": 2000,
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "hotelId": {
+            "description": "Hotel context of the reservation.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "refreshFolio": {
+            "description": "On a successful update, the transactions that are already posted in the guest's folio will be re-organized based on the configured instructions.",
+            "type": "boolean"
+          },
+          "request": {
+            "description": "Comp Accounting Request routing",
+            "properties": {
+              "compRequestInfo": {
+                "$ref": "#/components/schemas/compRoutingRequestType"
+              },
+              "instructions": {
+                "description": "Set of routing instructions associated to this routing type.",
+                "items": {
+                  "$ref": "#/components/schemas/routingInstructionType"
+                },
+                "maxItems": 4000,
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
+          "reservationId": {
+            "$ref": "#/components/schemas/reservationId"
+          },
+          "retrievePostingsForRoomRouting": {
+            "description": "This flag indicates if postings that can be refreshed need to be part of the response when a routing instruction is created, updated or deleted.",
+            "type": "boolean"
+          },
+          "room": {
+            "description": "Room routing type.",
+            "properties": {
+              "guestDisplayName": {
+                "description": "Display Name for the guest.",
+                "maxLength": 80,
+                "type": "string"
+              },
+              "guestNameId": {
+                "$ref": "#/components/schemas/uniqueID_Type"
+              },
+              "instructions": {
+                "description": "Set of routing instructions associated to this routing type.",
+                "items": {
+                  "$ref": "#/components/schemas/routingInstructionType"
+                },
+                "maxItems": 4000,
+                "type": "array"
+              },
+              "reservationNameId": {
+                "$ref": "#/components/schemas/uniqueID_Type"
+              },
+              "roomId": {
+                "description": "Room number to route the instructions.",
+                "maxLength": 20,
+                "type": "string"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "routingInstructionType": {
+        "description": "Routing limit can be one of the three: Credit Limit, Percetage Limit, Covers Limit",
+        "properties": {
+          "billingInstructions": {
+            "$ref": "#/components/schemas/billingInstructionsType"
+          },
+          "covers": {
+            "description": "Number of covers for this routing instruction.",
+            "type": "number"
+          },
+          "creditLimit": {
+            "description": "Allowable credit amount for this routing instruction. Null value means no limit, 0 equals zero.",
+            "type": "number"
+          },
+          "duration": {
+            "description": "Duration of this instruction.",
+            "properties": {
+              "daily": {
+                "description": "Flag to indicate if the routing instruction is a daily instruction.",
+                "type": "boolean"
+              },
+              "friday": {
+                "type": "boolean"
+              },
+              "monday": {
+                "type": "boolean"
+              },
+              "saturday": {
+                "type": "boolean"
+              },
+              "sunday": {
+                "type": "boolean"
+              },
+              "thursday": {
+                "type": "boolean"
+              },
+              "timeSpan": {
+                "$ref": "#/components/schemas/timeSpanType"
+              },
+              "tuesday": {
+                "type": "boolean"
+              },
+              "wednesday": {
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "limitUsed": {
+            "description": "Amount of Credit used for this routing instruction.",
+            "type": "number"
+          },
+          "percentageLimit": {
+            "description": "The routing limit percentage allowed for this routing instruction.",
+            "type": "number"
+          },
+          "routingLinkId": {
+            "$ref": "#/components/schemas/uniqueID_Type"
+          },
+          "transactionCodes": {
+            "$ref": "#/components/schemas/trxCodesInfoType"
+          }
+        },
+        "type": "object"
+      },
+      "routingInstructions": {
+        "description": "Request to create a routing instruction.",
+        "properties": {
+          "criteria": {
+            "$ref": "#/components/schemas/resvRoutingCriteriaType"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "summaryPostingType": {
+        "description": "Posting details.",
+        "properties": {
+          "approvalCode": {
+            "description": "Approval code of the posting.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "approvalStatus": {
+            "description": "Approval status of the posting.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "arrangementCode": {
+            "description": "Corrected arrangement code from the package associated to this transaction.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "articleCode": {
+            "description": "Information regarding the Article(Using Articles Functionality) of this transaction.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "awardTransaction": {
+            "description": "Indicator to determine if the posting's transaction code is related to a payment award.",
+            "type": "boolean"
+          },
+          "canAdjustInvoice": {
+            "description": "Indicator to determine if the transaction can be adjusted.",
+            "type": "boolean"
+          },
+          "cashierInfo": {
+            "$ref": "#/components/schemas/cashierInfoType"
+          },
+          "ccSettleRecordExists": {
+            "description": "Indicates if the posting has a credit card settlement record.",
+            "type": "boolean"
+          },
+          "checkCount": {
+            "description": "Check number count for the posting.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "checkNo": {
+            "description": "Check number for the posting.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "commissionable": {
+            "description": "Indicator to determine if the transaction is commissionable.",
+            "type": "boolean"
+          },
+          "compPostingsInfo": {
+            "$ref": "#/components/schemas/compPostingsType"
+          },
+          "compRedemptionCode": {
+            "description": "Comp redemption code assiciated to the transaction.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "covers": {
+            "description": "POS covers",
+            "maxLength": 10,
+            "type": "string"
+          },
+          "creditAmount": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "creditCardId": {
+            "description": " A unique identifier used to represent and distinguish an individual credit card within the application.",
+            "type": "number"
+          },
+          "customCharge": {
+            "description": "Flag to identify a Custom Charge.",
+            "type": "boolean"
+          },
+          "debitAmount": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "deferredTax": {
+            "description": "Flag to indicate if the Posting is a deferred tax record. Set to true only when the posting is a deferred tax record. Set to false only when the posting is not a deferred tax record.",
+            "type": "boolean"
+          },
+          "depositTransactionId": {
+            "description": "Tax Service Accounting Codes used.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "exchange": {
+            "$ref": "#/components/schemas/exchangeAmounts"
+          },
+          "fbaCertificate": {
+            "description": "Flag indicates that the posting is Flexible Benefits Awards Certificate",
+            "type": "boolean"
+          },
+          "financialTransactionIdList": {
+            "$ref": "#/components/schemas/uniqueIDListType"
+          },
+          "folioWindowNo": {
+            "description": "The Folio Window number of this posting.",
+            "type": "integer"
+          },
+          "groupByCount": {
+            "description": "When some SummaryPostingsGroupBy element is send as request ,then this element will represent how many transactions rolled up into this Summary Posting Type.",
+            "type": "number"
+          },
+          "groupTypeInfo": {
+            "$ref": "#/components/schemas/postingGroupType"
+          },
+          "holdingLedgerTransaction": {
+            "description": "Indicator to determine if the transaction is a holding ledger transaction.",
+            "type": "boolean"
+          },
+          "officialBIRReceiptExists": {
+            "description": "Flag to indicate if an Official Receipt is generated for the folio window. Applicable only in the Philippines.",
+            "type": "boolean"
+          },
+          "originalReservationInformation": {
+            "$ref": "#/components/schemas/originalReservationInfo"
+          },
+          "paidOut": {
+            "description": "Indicates if this transaction is a paid out transaction.",
+            "type": "boolean"
+          },
+          "postedAmount": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "postingDate": {
+            "description": "Date and time of posting.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "postingTime": {
+            "$ref": "#/components/schemas/postingTimeType"
+          },
+          "price": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "proformaFlag": {
+            "description": "This flag indicates if it is a proforma posted transaction.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "quantity": {
+            "description": "Indicates Quantity.",
+            "type": "number"
+          },
+          "rateCode": {
+            "description": "Rate code associated to this transaction.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "receiptNo": {
+            "description": "The receipt number of the transaction, if there is a receipt generated.",
+            "type": "number"
+          },
+          "reference": {
+            "description": "User-defined posting reference.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "referenceTransactionNo": {
+            "description": "Generate transaction number for the Posting.",
+            "type": "number"
+          },
+          "remark": {
+            "description": "Posting remarks.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "revenueDate": {
+            "description": "The date on which the transaction has its revenue effect.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "reversePaymentTransactionNo": {
+            "description": "Reverse payment transaction unique identifier.",
+            "type": "number"
+          },
+          "roundingDifferenceTrx": {
+            "description": "Indicator to determine if the posting was a posting for the Rounding Difference.",
+            "type": "boolean"
+          },
+          "serviceRecovery": {
+            "description": "Flag to indicates service recovery",
+            "type": "boolean"
+          },
+          "stampDuty": {
+            "description": "Flag to identify a Stamp Duty Transaction.",
+            "type": "boolean"
+          },
+          "taxInvoiceNo": {
+            "description": "Tax invoice number generated by payment tax.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "transactionAmount": {
+            "description": "The amount of the transaction.",
+            "type": "number"
+          },
+          "transactionCode": {
+            "description": "Billing Transaction Code.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "transactionDate": {
+            "description": "Transaction Date.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "transactionDescription": {
+            "description": "Billing Transaction Description.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "transactionNo": {
+            "description": "Unique Transaction Identifier.",
+            "type": "number"
+          },
+          "transactionType": {
+            "$ref": "#/components/schemas/cashieringTransactionTypeType"
+          },
+          "updateInfo": {
+            "description": "Update info associated to this transaction.",
+            "properties": {
+              "updateBy": {
+                "type": "string"
+              },
+              "updateDate": {
+                "format": "date",
+                "maxLength": 8,
+                "type": "string"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "summaryPostingsType": {
+        "description": "List of postings.",
+        "items": {
+          "$ref": "#/components/schemas/summaryPostingType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "timeSpanType": {
+        "description": "Allows for a choice in description of the amount of time spanned by this type. EndDate specifies a specific date, while Duration provides a measure of time to add to the StartDate to yield end date.",
+        "properties": {
+          "duration": {
+            "type": "string"
+          },
+          "endDate": {
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "startDate": {
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "transactionARInfoType": {
+        "description": "Details of the AR account where this transaction was posted to.",
+        "properties": {
+          "accountName": {
+            "description": "The Account name where this invoice is sent.",
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "accountNumber": {
+            "description": "AR Account number.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "invoiceNo": {
+            "description": "The invoice number which includes this transaction.",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "transactionAdjustmentInfoType": {
+        "description": "Adjustment details of the transaction, if the transaction was created as part of an adjustment.",
+        "properties": {
+          "code": {
+            "description": "Adjustment code used.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "departmentCode": {
+            "description": "Department code for service recovery",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "reason": {
+            "description": "Reason for the adjustment.",
+            "maxLength": 2000,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "transactionCurrencyExchangeInfoType": {
+        "description": "Details of the Exchange Information for this transaction, if the posting was made in a currency different from the default currency.",
+        "properties": {
+          "amount": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "code": {
+            "description": "Foreign Currency Code of the currency which was used to post this transaction.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "commissionPercent": {
+            "description": "Percentage for commission used for the currency conversion.",
+            "type": "number"
+          },
+          "currencyAmount": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "description": {
+            "description": "Description or reference for this exchange.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "exchangeDate": {
+            "description": "The date when this exchange rate was set.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "exchangeRate": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          }
+        },
+        "type": "object"
+      },
+      "trxCodesInfoType": {
+        "description": "List of Transaction codes info.",
+        "items": {
+          "$ref": "#/components/schemas/trxInfoType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "trxInfoType": {
+        "description": "Transaction codes info.",
+        "properties": {
+          "articles": {
+            "description": "The List of Articles defined for this transaction code, when using the Articles functionality.",
+            "items": {
+              "$ref": "#/components/schemas/articleInfoType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "description": {
+            "description": "Transaction codes info.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "earnMembershipPoints": {
+            "description": "This flag indicates that the transaction is eligible to earn points (guest can earn points on the revenue posted to this transaction code)",
+            "type": "boolean"
+          },
+          "hotelId": {
+            "description": "Hotel context of the Transaction code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "otaTaxType": {
+            "description": "Open Travel Alliance(OTA) tax type for the given transaction code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "printTrxReceipt": {
+            "description": "Print receipt flag that tells whether the transaction receipt is to be printed or not. This is based on the transaction code.",
+            "type": "boolean"
+          },
+          "redeemMembershipPoints": {
+            "description": "This flag indicates that the transaction is eligible to redeem points (guest can use their points to pay for transactions posted with this transaction code)",
+            "type": "boolean"
+          },
+          "routingInstructionsId": {
+            "description": "This is the Routing Instruction Id attached with Reservation. It is only used for internal purpose. It should not be used by external vendor or consumer.",
+            "type": "number"
+          },
+          "transactionCode": {
+            "description": "Unique identifier for the Transaction code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "transactionGroup": {
+            "description": "Category of the transaction code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "transactionSubGroup": {
+            "description": "Sub category of the transaction code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "trxServiceType": {
+            "description": "Contains service type for transaction code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "universalProductCode": {
+            "description": "Unique Universal product code of the transaction code.",
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "uniqueIDListType": {
+        "description": "Unique Id that references an object uniquely in the system.",
+        "items": {
+          "$ref": "#/components/schemas/uniqueID_Type"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "uniqueID_Type": {
+        "description": "An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).",
+        "properties": {
+          "id": {
+            "description": "A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "type": {
+            "description": "A reference to the type of object defined by the UniqueID element.",
+            "maxLength": 40,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "userInfoType": {
+        "description": "Opera User Information",
+        "properties": {
+          "userId": {
+            "description": "User Id of the Opera User",
+            "type": "integer"
+          },
+          "userName": {
+            "description": "Name of the Opera User",
+            "maxLength": 40,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "warningType": {
+        "description": "Used when a message has been successfully processed to report any warnings or business errors that occurred.",
+        "properties": {
+          "code": {
+            "description": "If present, this refers to a table of coded values exchanged between applications to identify errors or warnings.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "docURL": {
+            "description": "If present, this URL refers to an online description of the error that occurred.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "language": {
+            "description": "Language identification.",
+            "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+            "type": "string"
+          },
+          "recordId": {
+            "description": "If present, this attribute allows for batch processing and the identification of the record that failed amongst a group of records. This value may contain a concatenation of a unique failed transaction ID with specific record(s) associated with that transaction.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "rph": {
+            "description": "Reference Place Holder used as an index for this warning.",
+            "maxLength": 8,
+            "minLength": 1,
+            "type": "string"
+          },
+          "shortText": {
+            "description": "An abbreviated version of the error in textual format.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "status": {
+            "description": "If present, recommended values are those enumerated in the ErrorRS, (NotProcessed Incomplete Complete Unknown) however, the data type is designated as string data, recognizing that trading partners may identify additional status conditions not included in the enumeration.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "tag": {
+            "description": "If present, this attribute may identify an unknown or misspelled tag that caused an error in processing. It is recommended that the Tag attribute use XPath notation to identify the location of a tag in the event that more than one tag of the same name is present in the document. Alternatively, the tag name alone can be used to identify missing data [Type=ReqFieldMissing].",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "type": {
+            "description": "The Warning element MUST contain the Type attribute that uses a recommended set of values to indicate the warning type. The validating XSD can expect to accept values that it has NOT been explicitly coded for and process them by using Type =\"Unknown\".",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "value": {
+            "description": "Property Value",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "warningsType": {
+        "description": "Used in conjunction with the Success element to define a business error.",
+        "items": {
+          "$ref": "#/components/schemas/warningType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      }
+    }
+  },
+  "externalDocs": {
+    "description": "Find out more about Oracle Hospitality",
+    "url": "https://docs.oracle.com/en/industries/hospitality/integration_platforms.html"
+  },
+  "info": {
+    "contact": {
+      "email": "hospitality-integrations_ww@oracle.com"
+    },
+    "description": "APIs to cater for Cashiering related functionality in OPERA Cloud.\u003cbr /\u003e\u003cbr /\u003e Cashiering provides access to a guest folio, posting journals, receipt histories, currency calculations, credit card settlements, and check a guest out.\u003cbr /\u003e\u003cbr /\u003e Compatible with OPERA Cloud release 26.3.0.0.\u003cbr /\u003e\u003cbr /\u003e\u003cp\u003e This document and all content within is available under the Universal Permissive License v 1.0 (https://oss.oracle.com/licenses/upl). Copyright (c) 2020, 2026 Oracle and/or its affiliates.\u003c/p\u003e",
+    "license": {
+      "name": "UPL",
+      "url": "https://opensource.org/licenses/upl"
+    },
+    "termsOfService": "https://www.oracle.com/legal/terms.html",
+    "title": "OPERA Cloud Cashiering API",
+    "version": "26.3.0.0"
+  },
+  "openapi": "3.0.3",
+  "paths": {
+    "/csh/v1/hotels/{hotelId}/reservations/{reservationId}/routingInstructions/create": {
+      "put": {
+        "description": "You can use this API to add routing instructions to a reservation. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003eputRoutingInstructions\u003c/p\u003e",
+        "operationId": "putRoutingInstructions",
+        "parameters": [
+          {
+            "description": "Unique ID of the reservation",
+            "in": "path",
+            "name": "reservationId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Unique ID of the hotel",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/routingInstructions"
+                  }
+                ]
+              }
+            }
+          },
+          "description": "Request to create a routing instruction.",
+          "required": true,
+          "x-originalParamName": "routingInstructions"
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/createdRoutingInstructions"
+                }
+              }
+            },
+            "description": "Response when creating a routing instruction. It may optionally return a list of postings which are eligible for transfer as per the new routing instruction in case of room routing instruction.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              },
+              "Location": {
+                "description": "Location of newly created resource",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Create routing instructions",
+        "tags": [
+          "Cashiering"
+        ]
+      }
+    }
+  }
+}

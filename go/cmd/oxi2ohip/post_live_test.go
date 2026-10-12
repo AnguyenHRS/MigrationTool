@@ -23,11 +23,14 @@ type liveFake struct {
 	accounts []string // accountNo:profileId
 	posts    []string // method + path of every write
 	next     int
+	resv     map[string]string // cloud ID -> PMSID
+	resBody  []string          // reservation create bodies as received
+	routing  map[string]string // cloud reservation ID -> folio routing as received
 }
 
 func newLiveFake(t *testing.T) (*httptest.Server, *liveFake) {
 	t.Helper()
-	f := &liveFake{profiles: map[string]json.RawMessage{}, next: 500}
+	f := &liveFake{profiles: map[string]json.RawMessage{}, next: 500, resv: map[string]string{}, routing: map[string]string{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /oauth/v1/tokens", func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, `{"access_token":"tok","expires_in":3600}`)
@@ -96,6 +99,61 @@ func newLiveFake(t *testing.T) (*httptest.Server, *liveFake) {
 		json.Unmarshal(b, &body)
 		f.accounts = append(f.accounts, body.Criteria.AccountNo+":"+body.Criteria.ProfileID.ID)
 		w.Header().Set("Location", "https://"+r.Host+r.URL.Path+"/9")
+		w.WriteHeader(201)
+	})
+	mux.HandleFunc("GET /rsv/v1/hotels/AJM/reservations", func(w http.ResponseWriter, r *http.Request) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		var info []string
+		for id, pms := range f.resv {
+			if pms == r.URL.Query().Get("externalReferenceIds") {
+				info = append(info, `{"reservationIdList":[{"type":"Reservation","id":"`+id+`"}],"externalReferences":[{"id":"`+pms+`","idContext":"PMSID"}]}`)
+			}
+		}
+		fmt.Fprint(w, `{"reservations":{"reservationInfo":[`+strings.Join(info, ",")+`]}}`)
+	})
+	mux.HandleFunc("POST /rsv/v1/hotels/AJM/reservations", func(w http.ResponseWriter, r *http.Request) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		f.posts = append(f.posts, r.Method+" "+r.URL.Path)
+		b, _ := io.ReadAll(r.Body)
+		f.resBody = append(f.resBody, string(b))
+		var body struct {
+			Reservations struct {
+				Reservation []struct {
+					ExternalReferences []struct{ ID, IDContext string }
+				}
+			}
+		}
+		json.Unmarshal(b, &body)
+		f.next++
+		id := fmt.Sprint(f.next)
+		for _, e := range body.Reservations.Reservation[0].ExternalReferences {
+			if e.IDContext == "PMSID" {
+				f.resv[id] = e.ID
+			}
+		}
+		w.Header().Set("Location", "https://"+r.Host+r.URL.Path+"/"+id)
+		w.WriteHeader(201)
+	})
+	mux.HandleFunc("GET /rsv/v1/hotels/AJM/reservations/{id}", func(w http.ResponseWriter, r *http.Request) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		routing := ""
+		if folio, ok := f.routing[r.PathValue("id")]; ok {
+			routing = `{"folio":` + folio + `}`
+		}
+		fmt.Fprint(w, `{"reservations":{"reservation":[{"routingInstructions":[`+routing+`]}]}}`)
+	})
+	mux.HandleFunc("PUT /csh/v1/hotels/AJM/reservations/{id}/routingInstructions/create", func(w http.ResponseWriter, r *http.Request) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		f.posts = append(f.posts, r.Method+" routingInstructions")
+		var body struct {
+			Criteria struct{ Folio json.RawMessage }
+		}
+		json.NewDecoder(r.Body).Decode(&body)
+		f.routing[r.PathValue("id")] = string(body.Criteria.Folio)
 		w.WriteHeader(201)
 	})
 	srv := httptest.NewTLSServer(mux)
@@ -199,4 +257,63 @@ func sortedFirstTwo(posts []string) []string {
 		out[0], out[1] = out[1], out[0]
 	}
 	return out
+}
+
+// TestPostLiveReservation: `post` creates the reservation's profiles, then the reservation
+// with the provider token in the request only; a re-run writes nothing.
+func TestPostLiveReservation(t *testing.T) {
+	const tok = "tok_live_5e4d3c2b1a"
+	srv, fake := newLiveFake(t)
+	env := writeEnv(t, srv.URL, "ALLOW_PRODUCTION=true\n")
+	dir := t.TempDir()
+	in := filepath.Join(dir, "in")
+	os.MkdirAll(in, 0o755)
+	os.WriteFile(filepath.Join(in, "29525401.xml"), mustReadFile(t, "../../../testdata/samples/reservation/29525401.xml"), 0o644)
+	tokens := filepath.Join(dir, "tokens.csv")
+	os.WriteFile(tokens, []byte("reservationId,last4,expiry,token\n29525401,1799,2027-12,"+tok+"\n"), 0o644)
+	storePath := filepath.Join(dir, "runs", "store.db")
+	settings := filepath.Join(dir, "settings.json")
+	os.WriteFile(settings, []byte(`{"hotelTimeZone": "Asia/Bangkok"}`), 0o644)
+	args := []string{
+		"--env", env, "--settings", settings, "--store", storePath, "--tokens", tokens,
+		"--mapping", "../../../mapping", "--catalogue", "../../../testdata/catalogue",
+		"post", in,
+	}
+	type summary struct {
+		Out          string
+		Profiles     struct{ Created, Skipped int }
+		Reservations struct{ Created, Skipped, Failed, Invalid, Waiting int }
+		Routing      struct{ Created, Existing, Failed int }
+	}
+	post := func() (summary, int, string) {
+		var stdout, stderr bytes.Buffer
+		code := run(context.Background(), args, &stdout, &stderr)
+		var s summary
+		if err := json.Unmarshal(stdout.Bytes(), &s); err != nil {
+			t.Fatalf("summary: %v\n%s\n%s", err, stdout.String(), stderr.String())
+		}
+		return s, code, stdout.String() + stderr.String()
+	}
+
+	s, code, out := post()
+	if code != exitOK || s.Profiles.Created != 2 || s.Reservations.Created != 1 || s.Routing.Created != 1 || len(fake.resBody) != 1 || len(fake.routing) != 1 {
+		t.Fatalf("first run exit %d %+v; %s; problems %s", code, s, out, mustReadFile(t, filepath.Join(s.Out, "problems.json")))
+	}
+	if !strings.Contains(fake.resBody[0], `"cardNumber":"`+tok+`"`) {
+		t.Error("the request does not carry the token")
+	}
+	leaks := map[string][]byte{"output": []byte(out), "store": mustReadFile(t, storePath)}
+	for _, f := range []string{"summary.json", "problems.json"} {
+		leaks[f] = mustReadFile(t, filepath.Join(s.Out, f))
+	}
+	for name, b := range leaks {
+		if bytes.Contains(b, []byte(tok)) {
+			t.Errorf("%s holds the token", name)
+		}
+	}
+
+	s, code, _ = post()
+	if code != exitOK || s.Reservations.Skipped != 1 || s.Routing.Existing != 1 || s.Profiles.Skipped != 2 || len(fake.posts) != 4 {
+		t.Errorf("re-run exit %d %+v, %d writes", code, s, len(fake.posts))
+	}
 }

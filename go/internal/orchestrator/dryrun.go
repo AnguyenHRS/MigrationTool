@@ -34,7 +34,8 @@ type ProblemCounts struct {
 }
 
 // requestFile is the content of one requests/<seq>-<entity>-<id>.json. Bodies carry
-// placeholders only ({{profile:...}}, {{token:...}}), never a token or a card number.
+// placeholders only ({{profile:...}}, {{reservation:...}}, {{token:...}}), never a token or
+// a card number.
 type requestFile struct {
 	Body      any    `json:"body"`
 	Method    string `json:"method"`
@@ -131,18 +132,14 @@ func writeJSONFile(path string, v any) error {
 
 // PostSummary is what a live `post` prints and saves. Fields are in sorted key order.
 type PostSummary struct {
-	ARAccounts   ARCounts           `json:"arAccounts"`
-	Mode         string             `json:"mode"`
-	Out          string             `json:"out"`
-	Problems     ProblemCounts      `json:"problems"`
-	Profiles     PostCounts         `json:"profiles"`
-	Reservations ReservationsPosted `json:"reservations"`
-	Run          string             `json:"run"`
-}
-
-// ReservationsPosted: reservation posting is phase 8b, so every reservation is counted here.
-type ReservationsPosted struct {
-	NotPosted int `json:"notPosted"`
+	ARAccounts   ARCounts      `json:"arAccounts"`
+	Mode         string        `json:"mode"`
+	Out          string        `json:"out"`
+	Problems     ProblemCounts `json:"problems"`
+	Profiles     PostCounts    `json:"profiles"`
+	Reservations ResCounts     `json:"reservations"`
+	Routing      ARCounts      `json:"routing"`
+	Run          string        `json:"run"`
 }
 
 // NewRunFolder creates <runsDir>/<yyyyMMdd-HHmmss> (with -2, -3, ... when it exists).
@@ -161,7 +158,7 @@ func WritePost(r *PostResult, dir, run string) (PostSummary, error) {
 	}
 	s := PostSummary{
 		ARAccounts: r.ARAccounts, Mode: "post", Out: dir, Profiles: r.Profiles,
-		Reservations: ReservationsPosted{NotPosted: r.Reservations}, Run: run,
+		Reservations: r.Reservations, Routing: r.Routing, Run: run,
 	}
 	for _, i := range r.Problems {
 		if i.Severity == transform.SeverityError {

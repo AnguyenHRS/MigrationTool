@@ -15,6 +15,7 @@ import (
 	"oxi2ohip/internal/config"
 	"oxi2ohip/internal/ohip"
 	"oxi2ohip/internal/store"
+	"oxi2ohip/internal/transform"
 )
 
 // fakeCloud keeps created profiles and AR accounts in memory. Its search is loose on purpose
@@ -33,9 +34,22 @@ type fakeCloud struct {
 	// the profile was stored although an error is returned (answer lost on the way back).
 	createErr func(n int) (err error, lost bool)
 	arErr     func(n int) (err error, lost bool)
+
+	reservations map[string]string // cloud ID -> PMSID
+	resBodies    []string          // every reservation create body, as sent
+	resCreates   int
+	resSearches  int
+	resErr       func(n int) (err error, lost bool)
+
+	routing    map[string][]ohip.RoutedFolio // cloud reservation ID -> its folio routings
+	routePosts int
+	routeErr   func(n int) (err error, lost bool)
+	routeDrop  bool // answer success but store nothing, as UAT did
 }
 
-func newFakeCloud() *fakeCloud { return &fakeCloud{profiles: map[string]json.RawMessage{}, next: 900} }
+func newFakeCloud() *fakeCloud {
+	return &fakeCloud{profiles: map[string]json.RawMessage{}, reservations: map[string]string{}, routing: map[string][]ohip.RoutedFolio{}, next: 900}
+}
 
 func (f *fakeCloud) SearchProfileIDs(_ context.Context, q ohip.ProfileQuery) ([]string, error) {
 	f.mu.Lock()
@@ -132,12 +146,92 @@ func (f *fakeCloud) CreateARAccount(_ context.Context, body []byte) (string, err
 	return id, err
 }
 
+func (f *fakeCloud) FindReservations(_ context.Context, sys, id string) ([]string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.resSearches++
+	var out []string
+	for cid, pms := range f.reservations {
+		if sys == PMSID && pms == id {
+			out = append(out, cid)
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeCloud) CreateReservation(_ context.Context, body []byte) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.resCreates++
+	f.resBodies = append(f.resBodies, string(body))
+	var err error
+	lost := false
+	if f.resErr != nil {
+		err, lost = f.resErr(f.resCreates)
+	}
+	if err != nil && !lost {
+		return "", err
+	}
+	var b transform.ReservationBody
+	if e := json.Unmarshal(body, &b); e != nil {
+		return "", e
+	}
+	f.next++
+	id := fmt.Sprint(f.next)
+	for _, r := range b.Reservations.Reservation {
+		for _, e := range r.ExternalReferences {
+			if e.IDContext == PMSID {
+				f.reservations[id] = e.ID
+			}
+		}
+	}
+	return id, err
+}
+
+func (f *fakeCloud) ReservationRouting(_ context.Context, id string) ([]ohip.RoutedFolio, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]ohip.RoutedFolio(nil), f.routing[id]...), nil
+}
+
+func (f *fakeCloud) CreateRouting(_ context.Context, id string, body []byte) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.routePosts++
+	var err error
+	lost := false
+	if f.routeErr != nil {
+		err, lost = f.routeErr(f.routePosts)
+	}
+	if err != nil && !lost {
+		return err
+	}
+	var b transform.RoutingRequest
+	if e := json.Unmarshal(body, &b); e != nil {
+		return e
+	}
+	fo := b.Criteria.Folio
+	// Like UAT: without the guest or the weekday flags nothing is stored, and no error.
+	if b.Criteria.ReservationID.ID != id || len(fo.Instructions) == 0 || len(fo.GuestInfo.ProfileIDList) != 1 || f.profiles[fo.PayeeInfo.PayeeID.ID] == nil ||
+		f.profiles[fo.GuestInfo.ProfileIDList[0].ID] == nil || !fo.Instructions[0].Duration.Monday || fo.Instructions[0].Duration.Daily {
+		return nil
+	}
+	if f.routeDrop {
+		return nil
+	}
+	f.routing[id] = append(f.routing[id], ohip.RoutedFolio{PayeeID: b.Criteria.Folio.PayeeInfo.PayeeID.ID, Window: b.Criteria.Folio.FolioWindowNo})
+	return err
+}
+
 func postOptions(t *testing.T, st *store.Store, cloud Cloud) PostOptions {
 	t.Helper()
-	profile := options(t, 4, nil).Profile
+	o := options(t, 4, nil)
+	profile := o.Profile
 	profile.ARAddressType = "AR ADDRESS"
+	ropt := o.Reservation
+	ropt.HasToken = func(string, string) bool { return false } // no token file
 	return PostOptions{
-		Profile: profile, Workers: 4, Store: st, Cloud: cloud,
+		Profile: profile, Reservation: ropt, Workers: 4, Store: st, Cloud: cloud,
 		MatchFields: config.AllMatchFields, ARAccounts: true, ARType: "DFT",
 		VerifyDelays: []time.Duration{0, 0},
 	}

@@ -1,6 +1,7 @@
 package transform
 
 import (
+	"encoding/json"
 	"reflect"
 	"regexp"
 	"strconv"
@@ -293,14 +294,21 @@ func TestRouting(t *testing.T) {
 			x.RoomStays[0].RouteToProfiles = tt.rows
 			b, ps := Reservation(x, opt)
 			got := map[string][]span{}
-			for _, ri := range resItem(t, b).RoutingInstructions {
+			if raw, _ := json.Marshal(b); strings.Contains(string(raw), "outing") {
+				t.Error("the create body carries routing")
+			}
+			for _, rq := range b.Routing {
+				ri := rq.Criteria
+				if ri.ReservationID.ID != ReservationPlaceholder(x.ReservationID) || ri.HotelID != opt.HotelID || !ri.RefreshFolio || len(ri.Folio.GuestInfo.ProfileIDList) != 1 {
+					t.Errorf("criteria %+v", ri)
+				}
 				key := ri.Folio.PayeeInfo.PayeeID.ID + "/" + strconv.Itoa(ri.Folio.FolioWindowNo)
 				if _, dup := got[key]; dup {
 					t.Errorf("payee + window %s appears twice", key)
 				}
 				got[key] = []span{}
 				for _, in := range ri.Folio.Instructions {
-					if len(in.BillingInstructions) != 1 || !in.Duration.Daily {
+					if d := in.Duration; len(in.BillingInstructions) != 1 || d.Daily || !(d.Sunday && d.Monday && d.Tuesday && d.Wednesday && d.Thursday && d.Friday && d.Saturday) {
 						t.Errorf("instruction %+v", in)
 					}
 					got[key] = append(got[key], span{in.BillingInstructions[0].BillingCode, in.Duration.TimeSpan.StartDate, in.Duration.TimeSpan.EndDate})
@@ -351,5 +359,29 @@ func TestReservationPreferenceGroups(t *testing.T) {
 	}
 	if pr := findProblem(ps, "SpecialRequests/SpecialRequest[3]/requestCode"); pr == nil || pr.Severity != SeverityError {
 		t.Errorf("NS in SPECIALS: want an error, got %+v", ps)
+	}
+}
+
+// TestRoutingRequestJSON: the cashiering routing body UAT stores (2026-10-10): the guest,
+// every weekday flag with daily false, the dates, and the empty comp/request objects.
+func TestRoutingRequestJSON(t *testing.T) {
+	x := minimalReservation()
+	x.RoomStays[0].RouteToProfiles = []oxi.RouteToProfile{routeRow("RB", "2", "600", "", "")}
+	b, ps := Reservation(x, goldenReservationOptions(t))
+	if len(ps) > 0 || len(b.Routing) != 1 {
+		t.Fatalf("problems %+v, routing %+v", ps, b.Routing)
+	}
+	got, err := json.Marshal(b.Routing[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := b.Routing[0].Criteria
+	span := c.Folio.Instructions[0].Duration.TimeSpan
+	want := `{"criteria":{"comp":{},"folio":{"folioWindowNo":2,"guestInfo":{"profileIdList":[{"id":"` + c.Folio.GuestInfo.ProfileIDList[0].ID + `","type":"Profile"}]},` +
+		`"instructions":[{"billingInstructions":[{"billingCode":"RB"}],"duration":{"daily":false,"friday":true,"monday":true,"saturday":true,"sunday":true,"thursday":true,` +
+		`"timeSpan":{"endDate":"` + span.EndDate + `","startDate":"` + span.StartDate + `"},"tuesday":true,"wednesday":true}}],"payeeInfo":{"payeeId":{"id":"{{profile:600}}","type":"Profile"}}},` +
+		`"hotelId":"AJM","refreshFolio":true,"request":{},"reservationId":{"id":"{{reservation:` + x.ReservationID + `}}","type":"Reservation"},"retrievePostingsForRoomRouting":false}}`
+	if string(got) != want {
+		t.Errorf("got  %s\nwant %s", got, want)
 	}
 }

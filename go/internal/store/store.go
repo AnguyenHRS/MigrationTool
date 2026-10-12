@@ -43,6 +43,7 @@ const (
 	EntityReservation = "reservation"
 	StepCreate        = "create"
 	StepARAccount     = "arAccount" // profile's AR account; DstID = cloud account ID
+	StepRouting       = "routing"   // reservation's routing instructions; DstID = cloud reservation ID
 )
 
 // Action is what the posting layer must do next with a job.

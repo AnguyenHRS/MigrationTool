@@ -1,0 +1,315 @@
+package orchestrator
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"oxi2ohip/internal/ohip"
+	"oxi2ohip/internal/store"
+)
+
+// copyReservations copies sample reservations to a temp folder, so a test can change one.
+func copyReservations(t *testing.T, ids ...string) []string {
+	t.Helper()
+	dir := t.TempDir()
+	var files []string
+	for _, id := range ids {
+		f := filepath.Join(dir, id+".xml")
+		os.WriteFile(f, mustRead(t, filepath.Join(testdata, "samples", "reservation", id+".xml")), 0o644)
+		files = append(files, f)
+	}
+	return files
+}
+
+// TestPostReservationsNoDuplicates: acceptance check "re-run creates no duplicates" for
+// reservations. All samples: profiles first, then every reservation once (5 route to a payee
+// known only by ID and wait, as in the dry run); a re-run with the store makes no call; a
+// fresh store finds each reservation by its PMSID.
+func TestPostReservationsNoDuplicates(t *testing.T) {
+	ctx := context.Background()
+	cloud := newFakeCloud()
+	files := sampleFiles(t)
+	dir := t.TempDir()
+
+	st := openStore(t, filepath.Join(dir, "a", "store.db"))
+	first, err := Post(ctx, files, postOptions(t, st, cloud))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := first.Reservations
+	if r != (ResCounts{Created: 35, Waiting: 5}) || cloud.resCreates != 35 || len(cloud.reservations) != 35 {
+		t.Fatalf("first run %+v, %d creates; problems %v", r, cloud.resCreates, errorsOf(first.Problems))
+	}
+	for _, b := range cloud.resBodies {
+		if strings.Contains(b, "{{") {
+			t.Errorf("a body still holds a placeholder: %.200s", b[strings.Index(b, "{{"):])
+		}
+		if strings.Contains(b, "outing") {
+			t.Error("a create body carries routing")
+		}
+	}
+
+	routes := cloud.routePosts
+	if first.Routing != (ARCounts{Created: 35}) || routes < 35 || len(cloud.routing) != 35 {
+		t.Errorf("routing %+v, %d posts on %d reservations", first.Routing, routes, len(cloud.routing))
+	}
+
+	searches := cloud.resSearches
+	again, err := Post(ctx, files, postOptions(t, st, cloud))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.Reservations != (ResCounts{Skipped: 35, Waiting: 5}) || cloud.resCreates != 35 || cloud.resSearches != searches {
+		t.Errorf("re-run %+v: %d creates, %d new searches", again.Reservations, cloud.resCreates, cloud.resSearches-searches)
+	}
+	if again.Routing != (ARCounts{Existing: 35}) || cloud.routePosts != routes {
+		t.Errorf("re-run routing %+v, %d new posts", again.Routing, cloud.routePosts-routes)
+	}
+
+	fresh := openStore(t, filepath.Join(dir, "b", "store.db"))
+	lost, err := Post(ctx, files, postOptions(t, fresh, cloud))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lost.Reservations != (ResCounts{Matched: 35, Waiting: 5}) || cloud.resCreates != 35 {
+		t.Errorf("fresh store %+v: %d creates", lost.Reservations, cloud.resCreates)
+	}
+	if lost.Routing != (ARCounts{Existing: 35}) || cloud.routePosts != routes {
+		t.Errorf("fresh store routing %+v, %d new posts", lost.Routing, cloud.routePosts-routes)
+	}
+	if id, ok, _ := fresh.DstID(ctx, store.EntityReservation, "29525401"); !ok || cloud.reservations[id] != "29525401" {
+		t.Errorf("29525401 matched to %q", id)
+	}
+}
+
+// TestPostReservationProfileIDs: the body references the cloud IDs of its profiles.
+func TestPostReservationProfileIDs(t *testing.T) {
+	ctx := context.Background()
+	cloud := newFakeCloud()
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	res, err := Post(ctx, copyReservations(t, "29525401"), postOptions(t, st, cloud))
+	if err != nil || res.Reservations.Created != 1 {
+		t.Fatalf("%v %+v %v", err, res.Reservations, errorsOf(res.Problems))
+	}
+	for _, v5 := range []string{"17250969", "12963"} {
+		id, ok, _ := st.DstID(ctx, store.EntityProfile, v5)
+		if !ok || !strings.Contains(cloud.resBodies[0], `"id":"`+id+`"`) {
+			t.Errorf("profile %s (cloud %q) not referenced", v5, id)
+		}
+	}
+}
+
+// TestPostReservationTokens: hard rule 2. The request holds the provider token in place of
+// the placeholder; problems, the store and the error texts never do.
+func TestPostReservationTokens(t *testing.T) {
+	ctx := context.Background()
+	const tok = "tok_9f8e7d6c5b4a"
+	cloud := newFakeCloud()
+	cloud.resErr = func(int) (error, bool) {
+		return &ohip.HTTPError{Op: "postReservation", Status: 400, Detail: "Invalid card " + tok}, false
+	}
+	dbPath := filepath.Join(t.TempDir(), "store.db")
+	st := openStore(t, dbPath)
+	opt := postOptions(t, st, cloud)
+	opt.Reservation.HasToken = func(rid, last4 string) bool { return rid == "29525401" && last4 == "1799" }
+	opt.Token = func(rid, last4 string) (string, bool) { return tok, rid == "29525401" && last4 == "1799" }
+	res, err := Post(ctx, copyReservations(t, "29525401"), opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Reservations.Failed != 1 || len(cloud.resBodies) != 1 {
+		t.Fatalf("%+v %v", res.Reservations, errorsOf(res.Problems))
+	}
+	if b := cloud.resBodies[0]; !strings.Contains(b, `"cardNumber":"`+tok+`"`) || strings.Contains(b, "{{token") {
+		t.Errorf("request card not swapped")
+	}
+	for _, i := range res.Problems {
+		if strings.Contains(i.Problem, tok) {
+			t.Errorf("problem holds the token: %s", i.Problem)
+		}
+	}
+	j, _, _ := st.Get(ctx, store.EntityReservation, "29525401", store.StepCreate)
+	if strings.Contains(j.LastError, tok) || !strings.Contains(j.LastError, "[redacted]") {
+		t.Errorf("last error %q", j.LastError)
+	}
+	st.Close()
+	if db, _ := os.ReadFile(dbPath); strings.Contains(string(db), tok) {
+		t.Error("store file holds the token")
+	}
+}
+
+// TestPostReservationTokenMissing: a card kept in the body without a token is never sent.
+func TestPostReservationTokenMissing(t *testing.T) {
+	cloud := newFakeCloud()
+	opt := postOptions(t, openStore(t, filepath.Join(t.TempDir(), "store.db")), cloud)
+	opt.Reservation.HasToken = func(string, string) bool { return true }
+	res, _ := Post(context.Background(), copyReservations(t, "29525401"), opt)
+	if res.Reservations.Invalid != 1 || cloud.resCreates != 0 || !hasProblem(res.Problems, "no token for the card ending 1799") {
+		t.Errorf("%+v, %d creates", res.Reservations, cloud.resCreates)
+	}
+}
+
+// TestPostReservationLostAnswer: a lost answer is verified by PMSID, not sent again; with
+// nothing found twice the job stays inflight and the next run searches before creating.
+func TestPostReservationLostAnswer(t *testing.T) {
+	ctx := context.Background()
+	cloud := newFakeCloud()
+	cloud.resErr = func(n int) (error, bool) { return &ohip.HTTPError{Op: "postReservation", Status: 502}, n == 1 }
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	res, _ := Post(ctx, copyReservations(t, "29525401"), postOptions(t, st, cloud))
+	j, _, _ := st.Get(ctx, store.EntityReservation, "29525401", store.StepCreate)
+	if res.Reservations.Created != 1 || cloud.resCreates != 1 || len(cloud.reservations) != 1 || j.Status != store.Done || j.Attempt != 2 {
+		t.Errorf("lost answer %+v, %d creates, job %+v", res.Reservations, cloud.resCreates, j)
+	}
+
+	cloud = newFakeCloud()
+	cloud.resErr = func(int) (error, bool) { return errors.New("context deadline exceeded"), false }
+	st = openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	files := copyReservations(t, "29525401")
+	res, _ = Post(ctx, files, postOptions(t, st, cloud))
+	j, _, _ = st.Get(ctx, store.EntityReservation, "29525401", store.StepCreate)
+	if res.Reservations.Unfinished != 1 || cloud.resCreates != 3 || j.NextAction() != store.ActionVerifyThenCreate {
+		t.Fatalf("unknown %+v, %d creates, job %+v", res.Reservations, cloud.resCreates, j)
+	}
+	cloud.resErr = nil
+	searches := cloud.resSearches
+	res, _ = Post(ctx, files, postOptions(t, st, cloud))
+	if res.Reservations.Created != 1 || cloud.resCreates != 4 || cloud.resSearches != searches+1 || len(cloud.reservations) != 1 {
+		t.Errorf("resume %+v, %d creates", res.Reservations, cloud.resCreates)
+	}
+}
+
+// TestPostReservationRejectedAndAmbiguous: a 4xx fails the job and an unchanged re-run makes
+// no call; two cloud reservations with the PMSID are an error, nothing is created.
+func TestPostReservationRejectedAndAmbiguous(t *testing.T) {
+	ctx := context.Background()
+	cloud := newFakeCloud()
+	cloud.resErr = func(int) (error, bool) {
+		return &ohip.HTTPError{Op: "postReservation", Status: 400, Detail: "There are not enough rooms available"}, false
+	}
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	files := copyReservations(t, "29525401")
+	res, _ := Post(ctx, files, postOptions(t, st, cloud))
+	if res.Reservations.Failed != 1 || cloud.resCreates != 1 || !hasProblem(res.Problems, "not enough rooms") {
+		t.Fatalf("%+v %v", res.Reservations, errorsOf(res.Problems))
+	}
+	res, _ = Post(ctx, files, postOptions(t, st, cloud))
+	if res.Reservations.Failed != 1 || cloud.resCreates != 1 {
+		t.Errorf("unchanged re-run %+v, %d creates", res.Reservations, cloud.resCreates)
+	}
+
+	cloud = newFakeCloud()
+	cloud.reservations["1"], cloud.reservations["2"] = "29525401", "29525401"
+	st = openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	res, _ = Post(ctx, copyReservations(t, "29525401"), postOptions(t, st, cloud))
+	if res.Reservations.Failed != 1 || cloud.resCreates != 0 || !hasProblem(res.Problems, "2 cloud reservations carry PMSID 29525401") {
+		t.Errorf("ambiguous %+v %v", res.Reservations, errorsOf(res.Problems))
+	}
+}
+
+// TestPostReservationWaits: a reservation whose profiles have no cloud ID waits, without a
+// call; once the profiles are done it is released and created.
+func TestPostReservationWaits(t *testing.T) {
+	ctx := context.Background()
+	cloud := newFakeCloud()
+	cloud.createErr = func(int) (error, bool) { return errors.New("context deadline exceeded"), false }
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	files := copyReservations(t, "29525401")
+	opt := postOptions(t, st, cloud)
+	opt.VerifyDelays = []time.Duration{}
+	res, _ := Post(ctx, files, opt)
+	j, _, _ := st.Get(ctx, store.EntityReservation, "29525401", store.StepCreate)
+	if res.Reservations != (ResCounts{Waiting: 1}) || cloud.resSearches+cloud.resCreates != 0 || j.Status != store.Waiting || j.WaitingOn != "12963,17250969" {
+		t.Fatalf("%+v, job %+v", res.Reservations, j)
+	}
+	cloud.createErr = nil
+	res, _ = Post(ctx, files, opt)
+	if res.Reservations != (ResCounts{Created: 1}) || cloud.resCreates != 1 {
+		t.Errorf("after profiles %+v %v", res.Reservations, errorsOf(res.Problems))
+	}
+}
+
+// TestPostReservationDuplicateFile: two files with one V5 reservation ID post it once.
+func TestPostReservationDuplicateFile(t *testing.T) {
+	cloud := newFakeCloud()
+	files := copyReservations(t, "29525401")
+	dup := filepath.Join(t.TempDir(), "copy.xml")
+	os.WriteFile(dup, mustRead(t, files[0]), 0o644)
+	res, _ := Post(context.Background(), append(files, dup), postOptions(t, openStore(t, filepath.Join(t.TempDir(), "store.db")), cloud))
+	if res.Reservations.Created != 1 || res.Reservations.Invalid != 1 || cloud.resCreates != 1 {
+		t.Errorf("%+v, %d creates", res.Reservations, cloud.resCreates)
+	}
+}
+
+// TestPostReservationRecordLocked: OPERA's "being changed by another user" is tried again
+// after a pause (nothing was created), not recorded as a failure. Seen on UAT for two
+// reservations of one guest posted at the same moment.
+func TestPostReservationRecordLocked(t *testing.T) {
+	ctx := context.Background()
+	cloud := newFakeCloud()
+	cloud.resErr = func(n int) (error, bool) {
+		if n == 1 {
+			return &ohip.HTTPError{Op: "postReservation", Status: 400, Detail: "This Reservation or the guest profile is being changed by another user; OPERAWS-GEN00041"}, false
+		}
+		return nil, false
+	}
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	res, _ := Post(ctx, copyReservations(t, "30081651", "30081652"), postOptions(t, st, cloud))
+	if res.Reservations != (ResCounts{Created: 2}) || cloud.resCreates != 3 || len(cloud.reservations) != 2 {
+		t.Errorf("%+v, %d creates; %v", res.Reservations, cloud.resCreates, errorsOf(res.Problems))
+	}
+}
+
+// TestPostRouting: routing is posted after the create, one request per payee + folio window
+// with the cloud IDs of the reservation and the payee; a lost answer is not sent again (the
+// reservation's routing is read first); a rejection fails the routing step only.
+func TestPostRouting(t *testing.T) {
+	ctx := context.Background()
+	cloud := newFakeCloud()
+	cloud.routeErr = func(n int) (error, bool) { return errors.New("context deadline exceeded"), true }
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	files := copyReservations(t, "29525401")
+	res, _ := Post(ctx, files, postOptions(t, st, cloud))
+	resID, _, _ := st.DstID(ctx, store.EntityReservation, "29525401")
+	agent, _, _ := st.DstID(ctx, store.EntityProfile, "12963")
+	want := []ohip.RoutedFolio{{PayeeID: agent, Window: 2}}
+	if res.Reservations.Created != 1 || res.Routing != (ARCounts{Unfinished: 1}) || cloud.routePosts != 1 || !slices.Equal(cloud.routing[resID], want) {
+		t.Fatalf("lost answer: %+v %+v, %d posts, routing %v", res.Reservations, res.Routing, cloud.routePosts, cloud.routing[resID])
+	}
+	cloud.routeErr = nil
+	res, _ = Post(ctx, files, postOptions(t, st, cloud))
+	j, _, _ := st.Get(ctx, store.EntityReservation, "29525401", store.StepRouting)
+	if res.Routing != (ARCounts{Existing: 1}) || cloud.routePosts != 1 || j.Status != store.Done {
+		t.Errorf("after lost answer: %+v, %d posts, job %+v", res.Routing, cloud.routePosts, j)
+	}
+
+	cloud = newFakeCloud()
+	cloud.routeErr = func(int) (error, bool) {
+		return &ohip.HTTPError{Op: "postRoutingInstructions", Status: 400, Detail: "Room Routing requires Transaction or Routing Codes"}, false
+	}
+	st = openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	res, _ = Post(ctx, copyReservations(t, "29525401"), postOptions(t, st, cloud))
+	if res.Reservations.Created != 1 || res.Routing != (ARCounts{Failed: 1}) || !hasProblem(res.Problems, "Routing Codes") {
+		t.Errorf("rejected: %+v %+v %v", res.Reservations, res.Routing, errorsOf(res.Problems))
+	}
+}
+
+// TestPostRoutingNotStored: seen on UAT. OHIP answers success to a routing it does not
+// store; the step reads the reservation back and fails instead of reporting it done.
+func TestPostRoutingNotStored(t *testing.T) {
+	ctx := context.Background()
+	cloud := newFakeCloud()
+	cloud.routeDrop = true
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	res, _ := Post(ctx, copyReservations(t, "29525401"), postOptions(t, st, cloud))
+	j, _, _ := st.Get(ctx, store.EntityReservation, "29525401", store.StepRouting)
+	if res.Reservations.Created != 1 || res.Routing != (ARCounts{Failed: 1}) || j.Status != store.Failed || !hasProblem(res.Problems, "accepted by OHIP but is not on reservation") {
+		t.Errorf("%+v %+v job %+v", res.Reservations, res.Routing, j)
+	}
+}

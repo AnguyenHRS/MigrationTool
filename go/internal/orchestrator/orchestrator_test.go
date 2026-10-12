@@ -139,8 +139,17 @@ func TestDryRunSamples(t *testing.T) {
 		t.Errorf("a profile (seq %d) comes after a reservation (seq %d)", lastProfile, firstRes)
 	}
 
-	// Bodies are the transformers' output: equal to the signed-off expected files.
-	for _, r := range plan.Requests {
+	// Bodies are the transformers' output: equal to the signed-off expected files. A
+	// reservation's routing calls come right after its create.
+	routes := 0
+	for i, r := range plan.Requests {
+		if r.Operation == "putRoutingInstructions" {
+			routes++
+			if prev := plan.Requests[i-1]; prev.SrcID != r.SrcID || !strings.Contains(r.Path, "{{reservation:"+r.SrcID+"}}") {
+				t.Errorf("routing request %d (%s) does not follow its reservation: %s", r.Seq, r.SrcID, r.Path)
+			}
+			continue
+		}
 		want, err := os.ReadFile(filepath.Join(testdata, "expected", r.Entity, r.SrcID+".json"))
 		if os.IsNotExist(err) {
 			continue // embedded profiles have no expected file
