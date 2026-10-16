@@ -120,6 +120,8 @@ type transformInput struct {
 	resolver transform.Resolver
 	hotel    string
 	loc      *time.Location
+	// businessDate is the hotel's cloud business date (YYYY-MM-DD); "" offline.
+	businessDate string
 }
 
 func loadTransformInput(path string, g *globals, stderr io.Writer) (*oxi.File, transformInput, error) {
@@ -216,6 +218,8 @@ func baseReservationOptions(in transformInput) transform.ReservationOptions {
 		BucketAges:         s.BucketAges(),
 		PseudoRoomTypes:    s.PseudoRoomTypes,
 		SkipSystemComments: s.SkipSystemComments,
+		ShareRoomless:      s.CombineShares,
+		BusinessDate:       in.businessDate,
 	}
 	if s.UDFStampPrefix != nil {
 		opt.UDFStampPrefix = *s.UDFStampPrefix

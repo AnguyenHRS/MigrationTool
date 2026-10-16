@@ -29,6 +29,8 @@ type Cloud interface {
 	CreateReservation(ctx context.Context, body []byte) (string, error)
 	ReservationRouting(ctx context.Context, reservationID string) ([]ohip.RoutedFolio, error)
 	CreateRouting(ctx context.Context, reservationID string, body []byte) error
+	ReservationShares(ctx context.Context, reservationID string) ([]string, error)
+	CombineShares(ctx context.Context, mainID string, body []byte) error
 }
 
 // PostOptions configure a live post.
@@ -42,6 +44,8 @@ type PostOptions struct {
 	MatchFields []string // settings profileMatchFields
 	ARAccounts  bool     // settings arAccounts
 	ARType      string   // settings arAccountType
+	// CombineShares runs the share post-phase (settings combineShares). Off: no share call.
+	CombineShares bool
 	// VerifyDelays are the waits before each verify after a create with an unknown outcome;
 	// their count bounds the creates per job and run. Nil: DefaultVerifyDelays.
 	VerifyDelays []time.Duration
@@ -78,7 +82,8 @@ type PostResult struct {
 	Profiles     PostCounts
 	ARAccounts   ARCounts
 	Reservations ResCounts
-	Routing      ARCounts // reservations with routing: posted, already there, failed, unfinished
+	Routing      ARCounts     // reservations with routing: posted, already there, failed, unfinished
+	Shares       *ShareCounts // nil when the combineShares post-phase is off
 	Problems     []Issue
 }
 
@@ -163,6 +168,20 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		res.Problems = append(res.Problems, r.problems...)
 		res.Reservations.add(r.profile)
 		res.Routing.add(r.routing)
+	}
+
+	// Post-phases, after every reservation: a share needs both legs in the cloud.
+	if opt.CombineShares {
+		srcs := make([]reservationSource, len(jobs))
+		for i, j := range jobs {
+			srcs[i] = j.src
+		}
+		counts, issues := combineShares(ctx, srcs, &hashes, opt)
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		res.Shares = &counts
+		res.Problems = append(res.Problems, issues...)
 	}
 	return res, nil
 }

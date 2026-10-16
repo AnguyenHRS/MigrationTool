@@ -76,6 +76,7 @@ type RoomStay struct {
 	RoomStayRPH           string           `xml:"roomStayRPH,omitempty"`
 	SpecialRequestRPHs    string           `xml:"specialRequestRPHs,omitempty"`
 	InventoryBlockCode    string           `xml:"inventoryBlockCode,omitempty"` // not in samples
+	ShareCode             string           `xml:"mfshareCode,omitempty"`        // "<partner V5 reservation ID>.<leg>"
 }
 
 type RatePlan struct {

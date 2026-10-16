@@ -2,6 +2,7 @@ package transform
 
 import (
 	"encoding/json"
+	"maps"
 	"reflect"
 	"regexp"
 	"strconv"
@@ -383,5 +384,89 @@ func TestRoutingRequestJSON(t *testing.T) {
 		`"hotelId":"AJM","refreshFolio":true,"request":{},"reservationId":{"id":"{{reservation:` + x.ReservationID + `}}","type":"Reservation"},"retrievePostingsForRoomRouting":false}}`
 	if string(got) != want {
 		t.Errorf("got  %s\nwant %s", got, want)
+	}
+}
+
+// TestReservationAttachedTypes: V5 WHOLESALER and CONTACT are attached as Source and
+// ReservationContact (decisions.md 2026-10-16).
+func TestReservationAttachedTypes(t *testing.T) {
+	x := minimalReservation()
+	x.ResProfiles = append(x.ResProfiles,
+		oxi.ResProfile{Profile: &oxi.Profile{ProfileType: "WHOLESALER", ResortProfileID: "700"}},
+		oxi.ResProfile{Profile: &oxi.Profile{ProfileType: "CONTACT", ResortProfileID: "800"}})
+	b, ps := Reservation(x, goldenReservationOptions(t))
+	if HasErrors(ps) {
+		t.Fatalf("problems: %+v", ps)
+	}
+	got := map[string]string{}
+	for _, s := range resItem(t, b).RoomStay.RoomRates[0].StayProfiles {
+		got[s.ProfileIDList[0].ID] = s.ReservationProfileType
+	}
+	want := map[string]string{"{{profile:600}}": "TravelAgent", "{{profile:700}}": "Source", "{{profile:800}}": "ReservationContact"}
+	if !maps.Equal(got, want) {
+		t.Errorf("stay profiles %v, want %v", got, want)
+	}
+}
+
+// TestReservationShare: mfshareCode names the partner; the leg with a rate is the main one.
+// With ShareRoomless the joining leg is sent without its room, the main leg keeps it.
+func TestReservationShare(t *testing.T) {
+	if _, ok := Share(minimalReservation()); ok {
+		t.Error("a reservation without mfshareCode is shared")
+	}
+	main, join := minimalReservation(), minimalReservation()
+	main.RoomStays[0].ShareCode, join.RoomStays[0].ShareCode = "7433003.1", " 7413747.1 "
+	join.RoomStays[0].RatePlans[0].Rates[0].Amount.ValueNum = "0"
+	main.RoomStays[0].RoomID, join.RoomStays[0].RoomID = "1209", "1209"
+	if sh, ok := Share(main); !ok || sh != (ShareLeg{Partner: "7433003", Leg: "1", Rated: true}) {
+		t.Errorf("main %+v %v", sh, ok)
+	}
+	if sh, ok := Share(join); !ok || sh != (ShareLeg{Partner: "7413747", Leg: "1"}) {
+		t.Errorf("join %+v %v", sh, ok)
+	}
+	opt := goldenReservationOptions(t)
+	for name, tc := range map[string]struct {
+		x        *oxi.Reservation
+		roomless bool
+		want     string
+	}{
+		"joining, flag on":  {join, true, ""},
+		"joining, flag off": {join, false, "1209"},
+		"main, flag on":     {main, true, "1209"},
+	} {
+		opt.ShareRoomless = tc.roomless
+		b, ps := Reservation(tc.x, opt)
+		if HasErrors(ps) {
+			t.Fatalf("%s: %+v", name, ps)
+		}
+		if got := resItem(t, b).RoomStay.RoomRates[0].RoomID; got != tc.want {
+			t.Errorf("%s: room %q, want %q", name, got, tc.want)
+		}
+	}
+	if got := CombineShare("AJM", "870949"); got.Criteria.ExistingReservationID != (IDRef{ID: "870949", Type: "Reservation"}) || got.Criteria.CombineShareInstruction.DistributionType != "Entire" || got.Criteria.HotelID != "AJM" {
+		t.Errorf("combine request %+v", got)
+	}
+}
+
+// TestReservationOldTraces: with the business date known, a trace dated before it is left out
+// with a warning (UAT answers HTTP 500 to it); without it (offline) every trace is sent.
+func TestReservationOldTraces(t *testing.T) {
+	x := minimalReservation()
+	x.RoomStays[0].Traces = []oxi.Trace{
+		{TraceDepartment: "FO", TraceDate: "2025-08-25T16:00:00.000", TraceText: "old"},
+		{TraceDepartment: "FO", TraceDate: "2025-11-19T07:00:00.000", TraceText: "on the business date"},
+	}
+	opt := goldenReservationOptions(t)
+	for date, want := range map[string]int{"": 2, "2025-11-19": 1} {
+		opt.BusinessDate = date
+		b, ps := Reservation(x, opt)
+		if HasErrors(ps) {
+			t.Fatalf("%q: %+v", date, ps)
+		}
+		tr := resItem(t, b).Traces
+		warned := findProblem(ps, "ReservationTraces/ReservationTrace[1]/traceDate") != nil
+		if len(tr) != want || warned != (want == 1) || (want == 1 && tr[0].TraceText != "on the business date") {
+			t.Errorf("business date %q: traces %+v, warned %v", date, tr, warned)
+		}
 	}
 }

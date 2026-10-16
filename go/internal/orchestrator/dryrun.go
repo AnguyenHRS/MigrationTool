@@ -140,6 +140,7 @@ type PostSummary struct {
 	Reservations ResCounts     `json:"reservations"`
 	Routing      ARCounts      `json:"routing"`
 	Run          string        `json:"run"`
+	Shares       *ShareCounts  `json:"shares,omitempty"` // only when combineShares is on
 }
 
 // NewRunFolder creates <runsDir>/<yyyyMMdd-HHmmss> (with -2, -3, ... when it exists).
@@ -158,7 +159,7 @@ func WritePost(r *PostResult, dir, run string) (PostSummary, error) {
 	}
 	s := PostSummary{
 		ARAccounts: r.ARAccounts, Mode: "post", Out: dir, Profiles: r.Profiles,
-		Reservations: r.Reservations, Routing: r.Routing, Run: run,
+		Reservations: r.Reservations, Routing: r.Routing, Run: run, Shares: r.Shares,
 	}
 	for _, i := range r.Problems {
 		if i.Severity == transform.SeverityError {

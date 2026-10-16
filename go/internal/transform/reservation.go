@@ -26,6 +26,13 @@ type ReservationOptions struct {
 	// HasToken reports whether the token file has a token for the card. Nil: no token file,
 	// the card keeps its placeholder. A card without a token is not posted (decisions.md).
 	HasToken func(reservationID, last4 string) bool
+	// ShareRoomless leaves the room number out of the joining leg of a share (setting
+	// combineShares): both V5 legs hold the same room, and the combine moves the joining leg
+	// into the main leg's room.
+	ShareRoomless bool
+	// BusinessDate (YYYY-MM-DD) is the hotel's cloud business date; a trace dated before it is
+	// left out (UAT answers HTTP 500 to one). "" = no check (offline transform and validate).
+	BusinessDate string
 }
 
 // Mapping files used by the reservation transformer (profile.go has the shared ones).
@@ -50,6 +57,7 @@ const commentTitle = "Reservation Notes"
 
 var stayProfileTypes = map[string]string{
 	"CORPORATE": "Company", "TRAVEL": "TravelAgent", "GROUP": "Group", "SOURCE": "Source",
+	"WHOLESALER": "Source", "CONTACT": "ReservationContact", // decisions.md 2026-10-16
 }
 
 var reservationStatuses = map[string]string{
@@ -107,7 +115,7 @@ func Reservation(x *oxi.Reservation, opt ReservationOptions) (*ReservationBody, 
 	r.Comments = b.resComments(x.ResComments, opt.SkipSystemComments)
 	r.PreferenceCollection = b.resPreferences(x.SpecialRequests)
 	r.Alerts = b.alerts(rs.Alerts)
-	r.Traces = b.traces(rs.Traces)
+	r.Traces = b.traces(rs.Traces, opt.BusinessDate)
 	r.InventoryItems = b.inventoryItems(rs.InventoryItems)
 	r.UserDefinedFields = udfStamps(opt, rid, guestID)
 
@@ -260,7 +268,11 @@ func (b *builder) roomRate(x *oxi.Reservation, rs *oxi.RoomStay, arrival, depart
 		b.ps.add(SeverityError, "RoomStay/roomInventoryCode", "", "room stay has no room type")
 	}
 	rr.PseudoRoom = contains(opt.PseudoRoomTypes, rr.RoomType)
-	rr.RoomID = b.code(mapRoom, "RoomStay/roomID", rs.RoomID, SeverityError)
+	if sh, ok := Share(x); ok && opt.ShareRoomless && !sh.Rated && trim(rs.RoomID) != "" {
+		b.ps.add(SeverityWarning, "RoomStay/roomID", trim(rs.RoomID), "joining share leg of "+sh.Partner+": room left out, the combine puts it in the main leg's room")
+	} else {
+		rr.RoomID = b.code(mapRoom, "RoomStay/roomID", rs.RoomID, SeverityError)
+	}
 
 	var plan *oxi.RatePlan
 	if len(rs.RatePlans) > 0 {
@@ -534,7 +546,7 @@ func (b *builder) alerts(in []oxi.Alert) []ResAlert {
 	return out
 }
 
-func (b *builder) traces(in []oxi.Trace) []ResTrace {
+func (b *builder) traces(in []oxi.Trace, businessDate string) []ResTrace {
 	var out []ResTrace
 	for i, t := range in {
 		f := fmt.Sprintf("ReservationTraces/ReservationTrace[%d]", i+1)
@@ -544,6 +556,12 @@ func (b *builder) traces(in []oxi.Trace) []ResTrace {
 			if trim(t.TraceDepartment) == "" {
 				b.ps.add(SeverityError, f+"/traceDepartment", "", "trace has no department")
 			}
+			continue
+		}
+		if businessDate != "" && firstN(on, 10) < businessDate {
+			// decisions.md 2026-10-16: OPERA answers HTTP 500 (OPERAWS-ODE09997) to the whole
+			// reservation when a trace is dated before the business date.
+			b.ps.add(SeverityWarning, f+"/traceDate", "", "trace dated "+firstN(on, 10)+", before the business date "+businessDate+": not migrated")
 			continue
 		}
 		out = append(out, ResTrace{DepartmentID: dept, TimeInfo: TraceTimeInfo{TraceOn: on}, TraceText: trim(t.TraceText)})

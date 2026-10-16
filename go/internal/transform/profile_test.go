@@ -3,6 +3,7 @@ package transform
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -35,17 +36,19 @@ func findProblem(ps []Problem, field string) *Problem {
 
 func TestProfileTypes(t *testing.T) {
 	opt := goldenOptions(t)
-	for v5, want := range map[string]string{"GUEST": "Guest", "CORPORATE": "Company", "TRAVEL": "Agent", "GROUP": "Group"} {
+	for v5, want := range map[string]string{"GUEST": "Guest", "CORPORATE": "Company", "TRAVEL": "Agent", "GROUP": "Group",
+		"CONTACT": "Contact", "WHOLESALER": "Source"} {
 		p := company(v5)
 		b, ps := Profile(p, opt)
 		if HasErrors(ps) {
 			t.Fatalf("%s: %+v", v5, ps)
 		}
 		d, op := b.ProfileDetails, "postProfile"
-		if v5 != "GUEST" {
+		person := v5 == "GUEST" || v5 == "CONTACT" // a person name, not an account name
+		if !person {
 			d, op = b.CompanyDetails, "postCompanyProfile"
 		}
-		if d == nil || d.ProfileType != want || b.Operation() != op {
+		if d == nil || d.ProfileType != want || b.Operation() != op || (d.Customer != nil) != person || (d.Company != nil) == person {
 			t.Errorf("%s: got %+v op %s, want %s via %s", v5, d, b.Operation(), want, op)
 		}
 	}
@@ -407,5 +410,34 @@ func TestSpecWalkerCatchesUnknownKey(t *testing.T) {
 	bad := spec.unknownKeys("profileType", v, &schema{Ref: "#/definitions/profileType"})
 	if len(bad) != 1 || bad[0] != "profileType.customer.personName[0].surName" {
 		t.Errorf("got %v", bad)
+	}
+}
+
+// TestEmailTypePhones: a V5 phone entry holding an email (type ALT_EMAIL in the KIDPS1 export)
+// is sent as an email, typed through EmailTypesMapping, never as a phone (UAT refuses it).
+func TestEmailTypePhones(t *testing.T) {
+	opt := goldenOptions(t)
+	p := guest()
+	p.ElectronicAddresses = []oxi.EAddress{{ElectronicAddressType: "EMAIL", EAddress: "main@example.com", PrimaryYN: "Y"}}
+	p.PhoneNumbers = []oxi.PhoneNumber{
+		{PhoneNumberType: "MOBILE", PhoneNumber: "+62 815 0000 0000", PrimaryYN: "Y"},
+		{PhoneNumberType: "EMAIL", PhoneNumber: "second@example.com"}, // mapped like any email type
+		{PhoneNumberType: "ALT_EMAIL", PhoneNumber: "alt@example.com"},
+	}
+	b, ps := Profile(p, opt)
+	d := b.ProfileDetails
+	if d.Telephones == nil || len(d.Telephones.TelephoneInfo) != 1 || d.Telephones.TelephoneInfo[0].Telephone.PhoneUseType != "MOBILE" {
+		t.Errorf("telephones %+v", d.Telephones)
+	}
+	var got []string
+	for _, e := range d.Emails.EmailInfo {
+		got = append(got, e.Email.EmailAddress+"/"+e.Email.Type)
+	}
+	if want := []string{"main@example.com/EMAIL", "second@example.com/EMAIL", "alt@example.com/"}; !slices.Equal(got, want) {
+		t.Errorf("emails %v, want %v", got, want)
+	}
+	// ALT_EMAIL is not in the shared EmailTypesMapping: an error before posting, never "".
+	if pr := findProblem(ps, "PhoneNumbers/PhoneNumber[3]/@phoneNumberType"); pr == nil || pr.Severity != SeverityError || pr.Code != "ALT_EMAIL" {
+		t.Errorf("problem %+v in %+v", pr, ps)
 	}
 }

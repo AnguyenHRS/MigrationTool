@@ -133,7 +133,7 @@ func nameProblems(p *oxi.Profile) []transform.Problem {
 		}
 	}
 	check("IndividualName/nameSur", n.NameSur)
-	if strings.EqualFold(strings.TrimSpace(p.ProfileType), "GUEST") {
+	if transform.IndividualProfile(p.ProfileType) {
 		check("IndividualName/nameFirst", n.NameFirst)
 	} else {
 		// Account name lines 2 and 3 are migrated too (companyName2/3).

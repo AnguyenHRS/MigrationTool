@@ -7,6 +7,8 @@
 runs/
 logs/
 tokens*.csv
+# unmasked exports handed over for analysis (guest PII); masked copies go to testdata/
+Newsamples/
 
 # build output
 go/bin/

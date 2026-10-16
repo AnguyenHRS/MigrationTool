@@ -149,7 +149,8 @@ func runLivePost(ctx context.Context, files []string, g *globals, stdout, stderr
 		Workers: in.settings.Workers, Store: st, Cloud: client,
 		MatchFields: in.settings.ProfileMatchFields,
 		ARAccounts:  in.settings.ARAccounts, ARType: in.settings.ARAccountType,
-		Log: logf,
+		CombineShares: in.settings.CombineShares,
+		Log:           logf,
 	})
 	if err != nil {
 		return fail(err)
@@ -167,6 +168,9 @@ func runLivePost(ctx context.Context, files []string, g *globals, stdout, stderr
 	p, a, r := summary.Profiles, summary.ARAccounts, summary.Reservations
 	if summary.Problems.Errors > 0 || p.Failed+p.Invalid+p.Unfinished+a.Failed+a.Unfinished > 0 ||
 		r.Failed+r.Invalid+r.Unfinished+r.Waiting+summary.Routing.Failed+summary.Routing.Unfinished > 0 {
+		return exitProblems
+	}
+	if s := summary.Shares; s != nil && s.Failed+s.Invalid+s.Unfinished+s.Waiting > 0 {
 		return exitProblems
 	}
 	return exitOK

@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -124,6 +125,47 @@ func TestRouting(t *testing.T) {
 	}
 	status = 400
 	if err := c.CreateRouting(context.Background(), "870948", []byte(`{}`)); !Definite(err) {
+		t.Errorf("400: %v", err)
+	}
+}
+
+// TestShares: sharers are read with fetchInstructions=Shares (the reservation itself left
+// out); a combine is POSTed to the main leg's shares and a 4xx is definite.
+func TestShares(t *testing.T) {
+	var got []*http.Request
+	var posted []byte
+	status := 201
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = append(got, r)
+		if r.Method == http.MethodPost {
+			posted, _ = io.ReadAll(r.Body)
+			w.WriteHeader(status)
+			return
+		}
+		// sharedGuests is what UAT returns (2026-10-16); shares is the spec's shape.
+		io.WriteString(w, `{"reservations":{"reservation":[{
+			"sharedGuests":[{"firstName":"A","profileId":{"id":"870950","type":"Reservation"}},{"profileId":{"id":"7709048","type":"Profile"}}],
+			"shares":{"reservation":[
+			{"reservationIdList":[{"id":"870948","type":"Reservation"}]},
+			{"reservationIdList":[{"id":"5501","type":"Confirmation"},{"id":"870949","type":"Reservation"}]}]}}]}}`)
+	}))
+	defer srv.Close()
+	c := newTestClient(t, srv.URL, stubTokens{})
+	have, err := c.ReservationShares(context.Background(), "870948")
+	if err != nil || !slices.Equal(have, []string{"870950", "870949"}) {
+		t.Errorf("have %v err %v", have, err)
+	}
+	if got[0].URL.Path != "/rsv/v1/hotels/AJM/reservations/870948" || !slices.Equal(got[0].URL.Query()["fetchInstructions"], []string{"Reservation", "Shares"}) {
+		t.Errorf("GET %s", got[0].URL)
+	}
+	if err := c.CombineShares(context.Background(), "870948", []byte(`{"criteria":{}}`)); err != nil {
+		t.Error(err)
+	}
+	if got[1].Method != http.MethodPost || got[1].URL.Path != "/rsv/v1/hotels/AJM/reservations/870948/shares" || string(posted) != `{"criteria":{}}` {
+		t.Errorf("%s %s %s", got[1].Method, got[1].URL.Path, posted)
+	}
+	status = 400
+	if err := c.CombineShares(context.Background(), "870948", []byte(`{}`)); !Definite(err) {
 		t.Errorf("400: %v", err)
 	}
 }

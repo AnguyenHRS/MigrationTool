@@ -35,6 +35,10 @@ func newLiveFake(t *testing.T) (*httptest.Server, *liveFake) {
 	mux.HandleFunc("POST /oauth/v1/tokens", func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, `{"access_token":"tok","expires_in":3600}`)
 	})
+	mux.HandleFunc("GET /bof/v1/hotels/AJM/businessDate", func(w http.ResponseWriter, r *http.Request) {
+		// Before every sample trace, so none is left out.
+		fmt.Fprint(w, `{"hotels":[{"hotelId":"AJM","businessDate":"2026-01-01"}]}`)
+	})
 	mux.HandleFunc("GET /crm/v1/profiles", func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		defer f.mu.Unlock()

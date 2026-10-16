@@ -117,15 +117,23 @@ func validate(ctx context.Context, folder string, offline bool, g *globals, stde
 
 // onlineInput resolves codes against the live catalogue, as posting will, unless
 // --catalogue names a snapshot.
+// It also reads the business date: traces dated before it are not migrated.
 func onlineInput(ctx context.Context, client *ohip.Client, g *globals, files []string, stderr io.Writer) (transformInput, error) {
-	if g.catalogue != "" {
-		return loadCommonInput(g, firstResort(files), stderr)
-	}
 	cctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
-	cat, err := catalogue.Fetch(cctx, client)
+	date, err := client.GetBusinessDate(cctx)
 	if err != nil {
 		return transformInput{}, err
 	}
-	return loadCommonInputWith(g, firstResort(files), cat, stderr)
+	var in transformInput
+	if g.catalogue != "" {
+		in, err = loadCommonInput(g, firstResort(files), stderr)
+	} else {
+		var cat *catalogue.Catalogue
+		if cat, err = catalogue.Fetch(cctx, client); err == nil {
+			in, err = loadCommonInputWith(g, firstResort(files), cat, stderr)
+		}
+	}
+	in.businessDate = date
+	return in, err
 }

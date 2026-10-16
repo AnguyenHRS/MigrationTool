@@ -46,8 +46,21 @@ const companyNameMax = 40
 // crm.json personNameType (nameTitle allows 80, so a prefix used as title always fits).
 const personNameMax = 40
 
+// CONTACT and WHOLESALER: decisions.md 2026-10-16. A contact is a person (postProfile), a
+// wholesaler a sales account (postCompanyProfile, companyProfileType Source).
 var profileTypes = map[string]string{
 	"GUEST": "Guest", "CORPORATE": "Company", "TRAVEL": "Agent", "GROUP": "Group",
+	"CONTACT": "Contact", "WHOLESALER": "Source",
+}
+
+// IndividualProfile reports whether a V5 profile type is a person (guest or contact), whose
+// name is a person name, rather than a sales account.
+func IndividualProfile(v5Type string) bool {
+	switch strings.ToUpper(trim(v5Type)) {
+	case "GUEST", "CONTACT":
+		return true
+	}
+	return false
 }
 
 // Profile builds the create body for one V5 profile. Guests become a postProfile body,
@@ -63,13 +76,13 @@ func Profile(p *oxi.Profile, opt ProfileOptions) (*ProfileBody, []Problem) {
 		return nil, b.ps
 	}
 	d := &ProfileDetails{ProfileType: pt, StatusCode: "Active"}
-	guest := pt == "Guest"
+	person := IndividualProfile(p.ProfileType) // guest or contact: a customer with a person name
 
 	name := p.IndividualName
 	if name == nil {
 		name = &oxi.IndividualName{} // known bug 3: a missing section is reported, not a crash
 	}
-	if guest {
+	if person {
 		d.Customer = b.customer(p, name)
 		d.RequestForHotel = opt.HotelID
 		d.MarkAsRecentlyAccessed = ptr(true)
@@ -87,13 +100,13 @@ func Profile(p *oxi.Profile, opt ProfileOptions) (*ProfileBody, []Problem) {
 		d.Addresses = b.arAddress(d.Addresses, opt.ARAddressType, opt.Resolver)
 	}
 	d.Telephones, d.URLs = b.phones(p.PhoneNumbers)
-	d.Emails = b.emails(p.ElectronicAddresses)
+	d.Emails = b.emails(p.ElectronicAddresses, p.PhoneNumbers)
 	d.ProfileMemberships = b.memberships(p.Memberships)
 	d.PreferenceCollection = b.preferences(p)
 	d.ProfileRestrictions = b.restriction(p.Blacklist)
 	d.UserDefinedFields = b.udfs(p.Udfs)
 
-	if guest {
+	if person {
 		return &ProfileBody{ProfileDetails: d}, b.ps
 	}
 	return &ProfileBody{CompanyDetails: d}, b.ps
@@ -312,8 +325,8 @@ func (b *builder) phones(in []oxi.PhoneNumber) (*Telephones, *URLs) {
 	var urls []URLInfo
 	for i, ph := range in {
 		num := trim(ph.PhoneNumber)
-		if num == "" {
-			continue
+		if num == "" || emailPhone(ph) {
+			continue // email-type entries go to emails
 		}
 		use := b.code(mapPhone, fmt.Sprintf("PhoneNumbers/PhoneNumber[%d]/@phoneNumberType", i+1), ph.PhoneNumberType, SeverityError)
 		if use == "WEB" {
@@ -337,10 +350,35 @@ func (b *builder) phones(in []oxi.PhoneNumber) (*Telephones, *URLs) {
 	return t, u
 }
 
-func (b *builder) emails(in []oxi.EAddress) *Emails {
-	var out []EmailInfo
+// emailPhone reports a V5 phone entry that holds an email address (type ALT_EMAIL in the
+// KIDPS1 export). OPERA Cloud refuses it as a phone (OPERAWS-CRM01461 on UAT), so it is sent
+// as an email (decisions.md 2026-10-16).
+func emailPhone(ph oxi.PhoneNumber) bool {
+	return strings.Contains(strings.ToUpper(trim(ph.PhoneNumberType)), "EMAIL")
+}
+
+// emails takes the electronic addresses and the email-type phone entries. The email type of a
+// phone entry is its V5 phone type, resolved through EmailTypesMapping like any email type.
+func (b *builder) emails(in []oxi.EAddress, phones []oxi.PhoneNumber) *Emails {
+	type entry struct {
+		f, field string // field prefix for problems, field of the type
+		e        oxi.EAddress
+	}
+	var all []entry
 	for i, e := range in {
 		f := fmt.Sprintf("ElectronicAddresses/ElectronicAddress[%d]", i+1)
+		all = append(all, entry{f + "/eAddress", f + "/@electronicAddressType", e})
+	}
+	for i, ph := range phones {
+		if emailPhone(ph) {
+			f := fmt.Sprintf("PhoneNumbers/PhoneNumber[%d]", i+1)
+			all = append(all, entry{f + "/phoneNumber", f + "/@phoneNumberType",
+				oxi.EAddress{ElectronicAddressType: ph.PhoneNumberType, EAddress: ph.PhoneNumber, PrimaryYN: ph.PrimaryYN}})
+		}
+	}
+	var out []EmailInfo
+	for _, en := range all {
+		e := en.e
 		addr := trim(e.EAddress)
 		if addr == "" {
 			continue
@@ -348,13 +386,13 @@ func (b *builder) emails(in []oxi.EAddress) *Emails {
 		// ParseAddress also accepts "Name <a@b>"; OHIP wants the bare address only.
 		if parsed, err := mail.ParseAddress(addr); err != nil || parsed.Address != addr {
 			// OHIP rejects it (report, error 9); the address itself is PII, so not in Code.
-			b.ps.add(SeverityWarning, f+"/eAddress", "", "invalid email address, left out")
+			b.ps.add(SeverityWarning, en.f, "", "invalid email address, left out")
 			continue
 		}
 		out = append(out, EmailInfo{Email{
 			EmailAddress: addr,
 			PrimaryInd:   yes(e.PrimaryYN),
-			Type:         b.code(mapEmail, f+"/@electronicAddressType", e.ElectronicAddressType, SeverityError),
+			Type:         b.code(mapEmail, en.field, e.ElectronicAddressType, SeverityError),
 		}})
 	}
 	if len(out) == 0 {

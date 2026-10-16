@@ -45,6 +45,47 @@ type fakeCloud struct {
 	routePosts int
 	routeErr   func(n int) (err error, lost bool)
 	routeDrop  bool // answer success but store nothing, as UAT did
+
+	shares      map[string][]string // cloud main reservation ID -> joined cloud IDs
+	shareBodies []string            // "<main ID> <body>" per combine call
+	sharePosts  int
+	shareReads  int
+	shareErr    func(n int) (err error, lost bool)
+	shareDrop   bool
+}
+
+func (f *fakeCloud) ReservationShares(_ context.Context, id string) ([]string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.shareReads++
+	return append([]string(nil), f.shares[id]...), nil
+}
+
+func (f *fakeCloud) CombineShares(_ context.Context, mainID string, body []byte) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.sharePosts++
+	f.shareBodies = append(f.shareBodies, mainID+" "+string(body))
+	var err error
+	lost := false
+	if f.shareErr != nil {
+		err, lost = f.shareErr(f.sharePosts)
+	}
+	if err != nil && !lost {
+		return err
+	}
+	var b transform.CombineShareRequest
+	if e := json.Unmarshal(body, &b); e != nil {
+		return e
+	}
+	if f.shareDrop {
+		return nil
+	}
+	if f.shares == nil {
+		f.shares = map[string][]string{}
+	}
+	f.shares[mainID] = append(f.shares[mainID], b.Criteria.ExistingReservationID.ID)
+	return err
 }
 
 func newFakeCloud() *fakeCloud {

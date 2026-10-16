@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 
 	"oxi2ohip/internal/ohip/gen/rsv"
@@ -120,6 +121,72 @@ func (c *Client) ReservationRouting(ctx context.Context, reservationID string) (
 func (c *Client) CreateRouting(ctx context.Context, reservationID string, body []byte) error {
 	const op = "putRoutingInstructions"
 	resp, err := c.csh.PutRoutingInstructionsWithBody(ctx, c.cfg.HotelID, reservationID, "application/json", bytes.NewReader(body))
+	if err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		return &HTTPError{Op: op, Status: resp.StatusCode, Detail: problemText(b)}
+	}
+	return nil
+}
+
+// ReservationShares returns the cloud IDs of the reservations sharing with reservationID
+// (itself left out). Operation getReservation in rsv.json with fetchInstructions=Shares.
+// Checked on UAT 2026-10-16: the sharers come back in sharedGuests[].profileId (type
+// Reservation), not in the spec's shares.reservation[], and only when Reservation is fetched
+// too; both shapes are read.
+func (c *Client) ReservationShares(ctx context.Context, reservationID string) ([]string, error) {
+	const op = "getReservation"
+	fetch := []rsv.GetReservationParamsFetchInstructions{
+		rsv.GetReservationParamsFetchInstructionsReservation, rsv.GetReservationParamsFetchInstructionsShares,
+	}
+	var body struct {
+		Reservations struct {
+			Reservation []struct {
+				SharedGuests []struct {
+					ProfileID idEntry `json:"profileId"`
+				} `json:"sharedGuests"`
+				Shares *struct {
+					Reservation []struct {
+						ReservationIDList []idEntry `json:"reservationIdList"`
+					} `json:"reservation"`
+				} `json:"shares"`
+			} `json:"reservation"`
+		} `json:"reservations"`
+	}
+	if err := decode(op, &body)(c.rsv.GetReservation(ctx, c.cfg.HotelID, reservationID, &rsv.GetReservationParams{FetchInstructions: &fetch})); err != nil {
+		return nil, err
+	}
+	var out []string
+	add := func(e idEntry) {
+		if strings.EqualFold(e.Type, "Reservation") && e.ID != "" && e.ID != reservationID && !slices.Contains(out, e.ID) {
+			out = append(out, e.ID)
+		}
+	}
+	for _, r := range body.Reservations.Reservation {
+		for _, g := range r.SharedGuests {
+			add(g.ProfileID)
+		}
+		if r.Shares == nil {
+			continue
+		}
+		for _, s := range r.Shares.Reservation {
+			for _, e := range s.ReservationIDList {
+				add(e)
+			}
+		}
+	}
+	return out, nil
+}
+
+// CombineShares joins an existing reservation to mainID as a sharer ({"criteria": {hotelId,
+// existingReservationId, combineShareInstruction}}). Operation postCombineShareReservations in
+// rsv.json; the path reservation is the one joined to. The caller reads the shares back.
+func (c *Client) CombineShares(ctx context.Context, mainID string, body []byte) error {
+	const op = "postCombineShareReservations"
+	resp, err := c.rsv.PostCombineShareReservationsWithBody(ctx, c.cfg.HotelID, mainID, "application/json", bytes.NewReader(body))
 	if err != nil {
 		return fmt.Errorf("%s: %w", op, err)
 	}
