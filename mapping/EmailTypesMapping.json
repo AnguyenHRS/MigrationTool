@@ -5,7 +5,8 @@
     "EMAIL": [
       "EMAIL",
       "PAGER",
-      "WEBPAGE"
+      "WEBPAGE",
+      "ALT_EMAIL"
     ]
   }
 }
