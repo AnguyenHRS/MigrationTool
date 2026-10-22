@@ -46,10 +46,16 @@ func booking(t *testing.T, dir, id, block string) string {
 	return p
 }
 
+// TestOnlineBlocks: a reservation whose block exists nowhere is a warning (posted without
+// the block, linked later) and holds a house room until then; one whose block exists takes
+// its room from the block and is not counted.
 func TestOnlineBlocks(t *testing.T) {
 	dir := t.TempDir()
 	files := []string{booking(t, dir, "1", "MISSING"), booking(t, dir, "2", "THERE"), booking(t, dir, "3", "MISSING")}
-	cloud := &fakeCloud{businessDate: "2026-06-01", blocks: map[string]bool{"THERE": true}}
+	cloud := &fakeCloud{businessDate: "2026-06-01", blocks: map[string]bool{"THERE": true}, avail: ohip.Availability{
+		House:     map[string]int{"2026-06-30": 1, "2026-07-01": 5},
+		RoomTypes: map[string]map[string]int{"SUAT": {"2026-06-30": 5, "2026-07-01": 5}},
+	}}
 	is, err := Online(context.Background(), files, testOptions(t), nil, cloud)
 	if err != nil {
 		t.Fatal(err)
@@ -57,12 +63,20 @@ func TestOnlineBlocks(t *testing.T) {
 	if len(cloud.blockCalls) != 2 {
 		t.Errorf("each block code is looked up once: %v", cloud.blockCalls)
 	}
-	if len(is) != 2 || is[0].SrcID != "1" || is[1].SrcID != "3" || is[0].Code != "MISSING" || is[0].Severity != transform.SeverityError {
-		t.Errorf("want the two reservations of the missing block: %+v", is)
+	var warned []string
+	short := 0
+	for _, i := range is {
+		switch {
+		case i.Code == "MISSING" && i.Severity == transform.SeverityWarning:
+			warned = append(warned, i.SrcID)
+		case i.Entity == "availability" && strings.Contains(i.Problem, "needs 2 room(s) of the house") && strings.Contains(i.Problem, "reservations 1, 3"):
+			short++
+		default:
+			t.Errorf("unexpected %+v", i)
+		}
 	}
-	// Block reservations take their rooms from the block, so no availability is asked.
-	if len(cloud.availCalls) != 0 {
-		t.Errorf("availability asked for block reservations only: %v", cloud.availCalls)
+	if strings.Join(warned, ",") != "1,3" || short != 1 {
+		t.Errorf("want 2 warnings and the house short on 2026-06-30 for 1 and 3: %+v", is)
 	}
 }
 

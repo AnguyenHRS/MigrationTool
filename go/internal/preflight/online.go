@@ -54,8 +54,13 @@ func Online(ctx context.Context, files []string, opt Options, st *store.Store, c
 	bopt := opt.Block
 	bopt.BusinessDate = bd
 
-	blocks := map[string][]Issue{} // block code -> one finding per reservation using it
-	inRun := map[string]bool{}     // block codes created by this run (block files)
+	type blockRes struct {
+		rid  string
+		file string
+		res  *oxi.Reservation
+	}
+	blocks := map[string][]blockRes{} // block code -> the reservations using it
+	inRun := map[string]bool{}        // block codes created by this run (block files)
 	d := demand{house: map[string]int{}, roomTypes: map[string]map[string]int{}, who: map[string]map[string][]string{}}
 	for _, f := range files {
 		f = filepath.ToSlash(f)
@@ -80,28 +85,12 @@ func Online(ctx context.Context, files []string, opt Options, st *store.Store, c
 				continue // already in the cloud: its rooms are already counted there
 			}
 		}
-		hasBlock := false
-		for _, rs := range r.RoomStays {
-			if code := strings.TrimSpace(rs.InventoryBlockCode); code != "" {
-				hasBlock = true
-				blocks[code] = append(blocks[code], Issue{
-					Code: code, Entity: store.EntityReservation, Field: "RoomStay/inventoryBlockCode", File: f, SrcID: rid,
-					Severity: transform.SeverityError,
-					Problem:  "block not found in the cloud nor in this export: add its block file or create it before posting this reservation",
-				})
-			}
+		if code := firstBlock(r); code != "" {
+			blocks[code] = append(blocks[code], blockRes{rid, f, r})
+			continue // counted below once it is known whether the block exists
 		}
-		if hasBlock {
-			continue
-		}
-		body, ps := transform.Reservation(r, ropt)
-		if body == nil || transform.HasErrors(ps) {
-			continue
-		}
-		for _, item := range body.Reservations.Reservation {
-			for _, rr := range item.RoomStay.RoomRates {
-				d.add(rid, rr, bd)
-			}
+		if err := d.addReservation(rid, r, ropt, bd); err != nil {
+			return nil, err
 		}
 	}
 
@@ -126,8 +115,20 @@ func Online(ctx context.Context, files []string, opt Options, st *store.Store, c
 		if err != nil {
 			return nil, err
 		}
-		if !ok {
-			out = append(out, blocks[c]...)
+		if ok {
+			continue // the block holds their rooms
+		}
+		// Posted without the block and linked once it is posted (decisions.md 2026-10-22):
+		// until then each holds a house room.
+		for _, b := range blocks[c] {
+			out = append(out, Issue{
+				Code: c, Entity: store.EntityReservation, Field: "RoomStay/inventoryBlockCode", File: b.file, SrcID: b.rid,
+				Severity: transform.SeverityWarning,
+				Problem:  "block not found in the cloud nor in this export: the reservation is posted without it (house rooms) and linked once the block is posted",
+			})
+			if err := d.addReservation(b.rid, b.res, ropt, bd); err != nil {
+				return nil, err
+			}
 		}
 	}
 
@@ -140,6 +141,32 @@ func Online(ctx context.Context, files []string, opt Options, st *store.Store, c
 	}
 	Sort(out)
 	return out, nil
+}
+
+// firstBlock is the reservation's V5 block code, "" when it has none.
+func firstBlock(r *oxi.Reservation) string {
+	for _, rs := range r.RoomStays {
+		if code := strings.TrimSpace(rs.InventoryBlockCode); code != "" {
+			return code
+		}
+	}
+	return ""
+}
+
+// addReservation counts a reservation's room rates; one with errors (reported offline) is
+// not counted.
+func (d demand) addReservation(rid string, r *oxi.Reservation, ropt transform.ReservationOptions, bd string) error {
+	ropt.BlockID = func(string) string { return "" }
+	body, ps := transform.Reservation(r, ropt)
+	if body == nil || transform.HasErrors(ps) {
+		return nil
+	}
+	for _, item := range body.Reservations.Reservation {
+		for _, rr := range item.RoomStay.RoomRates {
+			d.add(rid, rr, bd)
+		}
+	}
+	return nil
 }
 
 // add counts one room rate's rooms on each of its nights (start..end, end = last night)

@@ -1,0 +1,208 @@
+package orchestrator
+
+import (
+	"context"
+	"strings"
+	"time"
+
+	"oxi2ohip/internal/ohip"
+	"oxi2ohip/internal/store"
+	"oxi2ohip/internal/transform"
+)
+
+// BlockLinkCounts are the outcomes of the block links of a run (reservations posted before
+// their block existed). Fields are in sorted key order.
+type BlockLinkCounts struct {
+	Created    int `json:"created"`
+	Existing   int `json:"existing"` // already in the block (this or an earlier run)
+	Failed     int `json:"failed"`
+	Unfinished int `json:"unfinished"`
+	Waiting    int `json:"waiting"` // the block is not in the cloud yet
+}
+
+const blockLinkField = "RoomStay/inventoryBlockCode"
+
+func (c *BlockLinkCounts) add(o outcome) {
+	switch o {
+	case outCreated:
+		c.Created++
+	case outMatched, outSkipped:
+		c.Existing++
+	case outFailed, outInvalid:
+		c.Failed++
+	case outUnfinished:
+		c.Unfinished++
+	case outWaiting:
+		c.Waiting++
+	}
+}
+
+// laterBlockID is blockID for a reservation create, except that the blocks in later (not in
+// the cloud yet, "block:<code>") give "": the reservation is posted without them.
+func laterBlockID(st *store.Store, later []string) func(string) string {
+	ids := blockID(st)
+	return func(code string) string {
+		for _, l := range later {
+			if l == "block:"+code {
+				return ""
+			}
+		}
+		return ids(code)
+	}
+}
+
+// enqueueBlockLink records that the reservation must be linked to its block once the block
+// is posted (decisions.md 2026-10-22); the job waits on the block. A reservation has one
+// block (the first room stay's).
+func (p *resPoster) enqueueBlockLink(ctx context.Context, later []string, hash string) error {
+	if len(later) == 0 {
+		return nil
+	}
+	code := strings.TrimPrefix(later[0], "block:")
+	st := p.opt.Store
+	j, err := st.Enqueue(ctx, store.EntityReservation, p.rid, store.StepBlockLink, p.src.file, code+"|"+hash)
+	if err != nil {
+		return err
+	}
+	if j.Status == store.Pending {
+		if _, err := st.Wait(ctx, j, []string{later[0]}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// linkBlocks links every reservation of the store whose block link is not done and whose
+// block is now in the cloud, whether or not the reservation is in this run's export: the
+// block may come in a later export. Nil counts: the store has no block link.
+func linkBlocks(ctx context.Context, opt PostOptions) (*BlockLinkCounts, []Issue, error) {
+	jobs, err := opt.Store.Jobs(ctx, time.Time{}, time.Time{})
+	if err != nil {
+		return nil, nil, err
+	}
+	var todo []store.Job
+	for _, j := range jobs {
+		if j.Entity == store.EntityReservation && j.Step == store.StepBlockLink && j.Status != store.Done {
+			todo = append(todo, j)
+		}
+	}
+	if len(todo) == 0 {
+		return nil, nil, nil
+	}
+	results := make([]jobResult, len(todo))
+	runPool(ctx, opt.Workers, len(todo), func(ctx context.Context, i int) {
+		results[i] = linkBlock(ctx, todo[i], opt)
+	})
+	counts := &BlockLinkCounts{}
+	var issues []Issue
+	for _, r := range results {
+		issues = append(issues, r.problems...)
+		counts.add(r.profile)
+	}
+	return counts, issues, nil
+}
+
+// linkBlock reads the cloud reservation first (a lost answer or a re-run never sends the link
+// twice), sends its room stay back with the block on every night and reads it back.
+func linkBlock(ctx context.Context, j store.Job, opt PostOptions) jobResult {
+	st := opt.Store
+	code, _, _ := strings.Cut(j.FileHash, "|")
+	p := &resPoster{opt: opt, src: reservationSource{file: j.File}, rid: j.SrcID}
+	issue := func(severity, problem string) {
+		p.issue(severity, blockLinkField, code, problem)
+	}
+	o := func() outcome {
+		if j.Status == store.Failed {
+			issue(transform.SeverityError, "block link failed in an earlier run: "+j.LastError+" (fix it in OPERA Cloud, then change the export to try again)")
+			return outFailed
+		}
+		cloudID, ok, err := st.DstID(ctx, store.EntityReservation, j.SrcID)
+		if err != nil {
+			issue(transform.SeverityError, err.Error())
+			return outFailed
+		}
+		if !ok {
+			issue(transform.SeverityWarning, "block link waits until the reservation is posted")
+			return outWaiting
+		}
+		if !blockReady(ctx, st, code) {
+			if j.Status == store.Pending {
+				if _, err := st.Wait(ctx, j, []string{"block:" + code}); err != nil {
+					issue(transform.SeverityError, err.Error())
+					return outFailed
+				}
+			}
+			issue(transform.SeverityWarning, "block "+code+" is not in the cloud yet: reservation "+cloudID+" is posted without it and linked once the block is posted")
+			return outWaiting
+		}
+		blockCloud, _, err := st.DstID(ctx, store.EntityBlock, code)
+		if err != nil {
+			issue(transform.SeverityError, err.Error())
+			return outFailed
+		}
+		if j.Status == store.Waiting {
+			if j, err = st.Release(ctx, j); err != nil {
+				issue(transform.SeverityError, err.Error())
+				return outFailed
+			}
+		}
+		if j, err = st.Begin(ctx, j); err != nil {
+			issue(transform.SeverityError, err.Error())
+			return outFailed
+		}
+		unknown := func(cause string) outcome {
+			cause = p.scrub(cause)
+			issue(transform.SeverityError, cause+"; checked on the next run")
+			if _, err := st.Unknown(ctx, j, cause); err != nil {
+				issue(transform.SeverityError, err.Error())
+			}
+			return outUnfinished
+		}
+		fail := func(cause string) outcome {
+			cause = p.scrub(cause)
+			issue(transform.SeverityError, cause)
+			if _, err := st.Fail(ctx, j, cause); err != nil {
+				issue(transform.SeverityError, err.Error())
+			}
+			return outFailed
+		}
+		done := func(o outcome) outcome {
+			if _, err := st.Done(ctx, j, cloudID); err != nil {
+				issue(transform.SeverityError, err.Error())
+				return outFailed
+			}
+			return o
+		}
+
+		stay, err := opt.Cloud.GetReservationRoomStay(ctx, cloudID)
+		if err != nil {
+			return unknown("block link: read reservation " + cloudID + ": " + err.Error())
+		}
+		if transform.RoomStayInBlock(stay, blockCloud) {
+			return done(outMatched)
+		}
+		raw, err := transform.BlockLinkBody(opt.Reservation.HotelID, cloudID, stay, blockCloud)
+		if err != nil {
+			return fail("block link: " + err.Error())
+		}
+		err = opt.Cloud.UpdateReservation(ctx, cloudID, raw)
+		switch {
+		case err == nil:
+		case ohip.Definite(err) && !strings.Contains(err.Error(), recordLocked):
+			return fail(err.Error())
+		default:
+			return unknown(err.Error())
+		}
+		// A 2xx is not proof (UAT answered success to routing it did not store): read it back.
+		if stay, err = opt.Cloud.GetReservationRoomStay(ctx, cloudID); err != nil {
+			return unknown("block link: read reservation " + cloudID + ": " + err.Error())
+		}
+		if !transform.RoomStayInBlock(stay, blockCloud) {
+			return fail("block link accepted by OHIP but reservation " + cloudID + " is not in block " + blockCloud + " on every night")
+		}
+		return done(outCreated)
+	}()
+	opt.Log("reservation %s: block link %s %s", j.SrcID, code, outcomeName(o))
+	p.out.profile = o
+	return p.out
+}

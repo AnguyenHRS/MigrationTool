@@ -40,6 +40,8 @@ type Cloud interface {
 	GetReservationStay(ctx context.Context, reservationID string) (ohip.ReservationStay, error)
 	AssignRoom(ctx context.Context, reservationID string, body []byte) error
 	CheckIn(ctx context.Context, reservationID string, body []byte) error
+	GetReservationRoomStay(ctx context.Context, reservationID string) (json.RawMessage, error)
+	UpdateReservation(ctx context.Context, reservationID string, body []byte) error
 }
 
 // PostOptions configure a live post.
@@ -95,10 +97,11 @@ type PostResult struct {
 	Profiles     PostCounts
 	ARAccounts   ARCounts
 	Reservations ResCounts
-	Routing      ARCounts       // reservations with routing: posted, already there, failed, unfinished
-	Shares       *ShareCounts   // nil when the combineShares post-phase is off
-	CheckIns     *CheckInCounts // nil when the checkIn post-phase is off
-	Blocks       *BlockCounts   // nil when the run has no block files
+	Routing      ARCounts         // reservations with routing: posted, already there, failed, unfinished
+	Shares       *ShareCounts     // nil when the combineShares post-phase is off
+	CheckIns     *CheckInCounts   // nil when the checkIn post-phase is off
+	BlockLinks   *BlockLinkCounts // nil when the store has no block link
+	Blocks       *BlockCounts     // nil when the run has no block files
 	Problems     []Issue
 }
 
@@ -201,6 +204,18 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		res.Reservations.add(r.profile)
 		res.Routing.add(r.routing)
 	}
+
+	// Block links, after every block and reservation: reservations posted before their block
+	// existed get it now (decisions.md 2026-10-22).
+	links, issues, err := linkBlocks(ctx, opt)
+	if err != nil {
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	res.BlockLinks = links
+	res.Problems = append(res.Problems, issues...)
 
 	// Post-phases, after every reservation: a share needs both legs in the cloud, and a
 	// check-in comes after the share (the joining leg goes into the main leg's room).

@@ -132,8 +132,8 @@ func TestPostBlockLostAnswer(t *testing.T) {
 	}
 }
 
-// TestPostBlockRejectedReservationWaits: a refused block fails; the reservation in it waits
-// and is never posted without its block.
+// TestPostBlockRejectedReservationWaits: a refused block fails; the reservation in it is
+// posted without the block, and its block link waits (decisions.md 2026-10-22).
 func TestPostBlockRejectedReservationWaits(t *testing.T) {
 	cloud := newFakeCloud()
 	cloud.blockErr = func(int) (error, bool) {
@@ -141,7 +141,8 @@ func TestPostBlockRejectedReservationWaits(t *testing.T) {
 	}
 	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
 	res, _ := Post(context.Background(), blockFiles(t, true), postOptions(t, st, cloud))
-	if *res.Blocks != (BlockCounts{Failed: 1}) || res.Reservations != (ResCounts{Waiting: 1}) || cloud.resCreates != 0 || !hasProblem(res.Problems, "block:TST130626X") {
+	if *res.Blocks != (BlockCounts{Failed: 1}) || res.Reservations != (ResCounts{Created: 1}) || res.BlockLinks == nil || *res.BlockLinks != (BlockLinkCounts{Waiting: 1}) || cloud.resCreates != 1 || !hasProblem(res.Problems, "linked once the block is posted") ||
+		strings.Contains(cloud.resBodies[0], "reservationBlock") {
 		t.Errorf("%+v %+v, %d reservation creates; %v", res.Blocks, res.Reservations, cloud.resCreates, res.Problems)
 	}
 }
@@ -199,7 +200,8 @@ func mustJSON(t *testing.T, v any) string {
 }
 
 // TestPostBlockStatusLost: a status change whose answer is lost is read back on the next run
-// and not sent again; the reservation waits until the block has its V5 status.
+// and not sent again; the reservation is posted without the block and linked once the block
+// has its V5 status.
 func TestPostBlockStatusLost(t *testing.T) {
 	ctx := context.Background()
 	cloud := newFakeCloud()
@@ -207,17 +209,18 @@ func TestPostBlockStatusLost(t *testing.T) {
 	files := blockFiles(t, true)
 	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
 	res, _ := Post(ctx, files, postOptions(t, st, cloud))
-	if *res.Blocks != (BlockCounts{Unfinished: 1}) || res.Reservations != (ResCounts{Waiting: 1}) || cloud.resCreates != 0 {
+	if *res.Blocks != (BlockCounts{Unfinished: 1}) || res.Reservations != (ResCounts{Created: 1}) || res.BlockLinks == nil || *res.BlockLinks != (BlockLinkCounts{Waiting: 1}) || cloud.resCreates != 1 {
 		t.Fatalf("lost status answer: %+v %+v, %d reservation creates", res.Blocks, res.Reservations, cloud.resCreates)
 	}
 	cloud.statusErr = nil
 	res, _ = Post(ctx, files, postOptions(t, st, cloud))
-	if *res.Blocks != (BlockCounts{Skipped: 1}) || res.Reservations.Created != 1 || len(cloud.statusBodies) != 1 {
+	if *res.Blocks != (BlockCounts{Skipped: 1}) || res.Reservations.Skipped != 1 || *res.BlockLinks != (BlockLinkCounts{Created: 1}) || len(cloud.statusBodies) != 1 {
 		t.Errorf("after lost answer: %+v %+v, %d status calls", res.Blocks, res.Reservations, len(cloud.statusBodies))
 	}
 }
 
-// TestPostBlockStatusRefused: a refused status change fails the block; its reservation waits.
+// TestPostBlockStatusRefused: a refused status change fails the block; its reservation is
+// posted without it and the link waits.
 func TestPostBlockStatusRefused(t *testing.T) {
 	cloud := newFakeCloud()
 	cloud.statusErr = func(int) (error, bool) {
@@ -226,14 +229,14 @@ func TestPostBlockStatusRefused(t *testing.T) {
 	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
 	res, _ := Post(context.Background(), blockFiles(t, true), postOptions(t, st, cloud))
 	j, _, _ := st.Get(context.Background(), store.EntityBlock, "TST130626X", store.StepBlockStatus)
-	if *res.Blocks != (BlockCounts{Failed: 1}) || res.Reservations != (ResCounts{Waiting: 1}) || j.Status != store.Failed {
+	if *res.Blocks != (BlockCounts{Failed: 1}) || res.Reservations != (ResCounts{Created: 1}) || res.BlockLinks == nil || *res.BlockLinks != (BlockLinkCounts{Waiting: 1}) || j.Status != store.Failed {
 		t.Errorf("%+v %+v job %+v", res.Blocks, res.Reservations, j)
 	}
 }
 
 // TestPostBlockGridShortfall: the house lacks rooms on one night, so the grid is not sent,
-// the block stays in its start status and its reservation waits; once rooms are free a
-// re-run sends the grid, then the status change, then the reservation.
+// the block stays in its start status and its reservation is posted without it; once rooms
+// are free a re-run sends the grid, then the status change, then links the reservation.
 func TestPostBlockGridShortfall(t *testing.T) {
 	ctx := context.Background()
 	cloud := newFakeCloud()
@@ -242,26 +245,26 @@ func TestPostBlockGridShortfall(t *testing.T) {
 	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
 	res, _ := Post(ctx, files, postOptions(t, st, cloud))
 	j, _, _ := st.Get(ctx, store.EntityBlock, "TST130626X", store.StepBlockGrid)
-	if *res.Blocks != (BlockCounts{Waiting: 1}) || res.Reservations != (ResCounts{Waiting: 1}) || len(cloud.gridBodies) != 0 ||
+	if *res.Blocks != (BlockCounts{Waiting: 1}) || res.Reservations != (ResCounts{Created: 1}) || res.BlockLinks == nil || *res.BlockLinks != (BlockLinkCounts{Waiting: 1}) || len(cloud.gridBodies) != 0 ||
 		len(cloud.statusBodies) != 0 || j.Status != store.Waiting || !hasProblem(res.Problems, "2026-06-13 SUAK: needs 3, 2 available") {
 		t.Fatalf("%+v %+v, %d grids, %d status, job %+v; %v", res.Blocks, res.Reservations, len(cloud.gridBodies), len(cloud.statusBodies), j, res.Problems)
 	}
 	cloud.free = nil
 	res, _ = Post(ctx, files, postOptions(t, st, cloud))
-	if *res.Blocks != (BlockCounts{Skipped: 1}) || res.Reservations.Created != 1 || len(cloud.gridBodies) != 1 || len(cloud.statusBodies) != 1 || cloud.blockCreates != 1 {
+	if *res.Blocks != (BlockCounts{Skipped: 1}) || res.Reservations.Skipped != 1 || *res.BlockLinks != (BlockLinkCounts{Created: 1}) || len(cloud.gridBodies) != 1 || len(cloud.statusBodies) != 1 || cloud.blockCreates != 1 {
 		t.Errorf("after rooms freed: %+v %+v, %d grids, %d status; %v", res.Blocks, res.Reservations, len(cloud.gridBodies), len(cloud.statusBodies), res.Problems)
 	}
 }
 
 // TestPostBlockGridNotStored: OHIP answers success but the block holds no rooms (as UAT did):
-// the read-back fails the block, and its reservation waits.
+// the read-back fails the block, and its reservation is posted without it (link waiting).
 func TestPostBlockGridNotStored(t *testing.T) {
 	cloud := newFakeCloud()
 	cloud.gridDrop = true
 	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
 	res, _ := Post(context.Background(), blockFiles(t, true), postOptions(t, st, cloud))
 	j, _, _ := st.Get(context.Background(), store.EntityBlock, "TST130626X", store.StepBlockGrid)
-	if *res.Blocks != (BlockCounts{Failed: 1}) || res.Reservations != (ResCounts{Waiting: 1}) || j.Status != store.Failed ||
+	if *res.Blocks != (BlockCounts{Failed: 1}) || res.Reservations != (ResCounts{Created: 1}) || res.BlockLinks == nil || *res.BlockLinks != (BlockLinkCounts{Waiting: 1}) || j.Status != store.Failed ||
 		len(cloud.statusBodies) != 0 || !hasProblem(res.Problems, "accepted by OHIP but the block holds other rooms") {
 		t.Errorf("%+v %+v job %+v; %v", res.Blocks, res.Reservations, j, res.Problems)
 	}
@@ -276,12 +279,12 @@ func TestPostBlockGridLost(t *testing.T) {
 	files := blockFiles(t, true)
 	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
 	res, _ := Post(ctx, files, postOptions(t, st, cloud))
-	if *res.Blocks != (BlockCounts{Unfinished: 1}) || res.Reservations != (ResCounts{Waiting: 1}) {
+	if *res.Blocks != (BlockCounts{Unfinished: 1}) || res.Reservations != (ResCounts{Created: 1}) || res.BlockLinks == nil || *res.BlockLinks != (BlockLinkCounts{Waiting: 1}) {
 		t.Fatalf("lost grid answer: %+v %+v", res.Blocks, res.Reservations)
 	}
 	cloud.gridErr = nil
 	res, _ = Post(ctx, files, postOptions(t, st, cloud))
-	if *res.Blocks != (BlockCounts{Skipped: 1}) || res.Reservations.Created != 1 || len(cloud.gridBodies) != 1 {
+	if *res.Blocks != (BlockCounts{Skipped: 1}) || res.Reservations.Skipped != 1 || *res.BlockLinks != (BlockLinkCounts{Created: 1}) || len(cloud.gridBodies) != 1 {
 		t.Errorf("after lost answer: %+v %+v, %d grid calls", res.Blocks, res.Reservations, len(cloud.gridBodies))
 	}
 }

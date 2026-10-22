@@ -3,6 +3,7 @@ package ohip
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -196,4 +197,30 @@ func (c *Client) CombineShares(ctx context.Context, mainID string, body []byte) 
 		return &HTTPError{Op: op, Status: resp.StatusCode, Detail: problemText(b)}
 	}
 	return nil
+}
+
+// GetReservationRoomStay returns a cloud reservation's room stay as getReservation sends it,
+// for the block link (sent back in full) and its read-back.
+func (c *Client) GetReservationRoomStay(ctx context.Context, reservationID string) (json.RawMessage, error) {
+	const op = "getReservation"
+	fetch := []rsv.GetReservationParamsFetchInstructions{rsv.GetReservationParamsFetchInstructionsReservation}
+	var body struct {
+		Reservations struct {
+			Reservation []struct {
+				RoomStay json.RawMessage `json:"roomStay"`
+			} `json:"reservation"`
+		} `json:"reservations"`
+	}
+	if err := decode(op, &body)(c.rsv.GetReservation(ctx, c.cfg.HotelID, reservationID, &rsv.GetReservationParams{FetchInstructions: &fetch})); err != nil {
+		return nil, err
+	}
+	if len(body.Reservations.Reservation) == 0 || len(body.Reservations.Reservation[0].RoomStay) == 0 {
+		return nil, fmt.Errorf("%s: reservation %s has no room stay in the answer", op, reservationID)
+	}
+	return body.Reservations.Reservation[0].RoomStay, nil
+}
+
+// UpdateReservation sends a putReservation body (the block link).
+func (c *Client) UpdateReservation(ctx context.Context, reservationID string, body []byte) error {
+	return noContent("putReservation")(c.rsv.PutReservationWithBody(ctx, c.cfg.HotelID, reservationID, "application/json", bytes.NewReader(body)))
 }

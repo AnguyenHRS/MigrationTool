@@ -58,3 +58,32 @@ func TestCheckIn(t *testing.T) {
 		t.Errorf("400: %v", err)
 	}
 }
+
+// TestBlockLinkCalls: the room stay comes back raw from getReservation, and the link goes to
+// putReservation with the body as given.
+func TestBlockLinkCalls(t *testing.T) {
+	var got []string
+	var put string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = append(got, r.Method+" "+r.URL.Path)
+		if r.Method == http.MethodPut {
+			b, _ := io.ReadAll(r.Body)
+			put = string(b)
+			return
+		}
+		io.WriteString(w, `{"reservations":{"reservation":[{"roomStay":{"bookingMedium":"SM","roomRates":[{"start":"2025-11-21"}]}}]}}`)
+	}))
+	defer srv.Close()
+	c := newTestClient(t, srv.URL, stubTokens{})
+	ctx := context.Background()
+	stay, err := c.GetReservationRoomStay(ctx, "904252")
+	if err != nil || string(stay) != `{"bookingMedium":"SM","roomRates":[{"start":"2025-11-21"}]}` {
+		t.Errorf("stay %s err %v", stay, err)
+	}
+	if err := c.UpdateReservation(ctx, "904252", []byte(`{"reservations":[]}`)); err != nil {
+		t.Error(err)
+	}
+	if len(got) != 2 || got[1] != "PUT /rsv/v1/hotels/AJM/reservations/904252" || put != `{"reservations":[]}` {
+		t.Errorf("calls %v body %s", got, put)
+	}
+}

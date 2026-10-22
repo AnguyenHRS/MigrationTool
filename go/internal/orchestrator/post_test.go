@@ -75,6 +75,47 @@ type fakeCloud struct {
 	checkInErr    func(n int) (err error, lost bool)
 	checkInDrop   bool // answer success but stay Reserved
 	stayReads     int
+
+	roomStays  map[string]json.RawMessage // cloud reservation ID -> room stay as created or updated
+	linkBodies []string                   // "<reservation ID> <body>" per putReservation
+	linkErr    func(n int) (err error, lost bool)
+	linkDrop   bool // answer success but keep the old room stay
+}
+
+func (f *fakeCloud) GetReservationRoomStay(_ context.Context, id string) (json.RawMessage, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	s, ok := f.roomStays[id]
+	if !ok {
+		return nil, &ohip.HTTPError{Op: "getReservation", Status: 404, Detail: "reservation not found"}
+	}
+	return s, nil
+}
+
+func (f *fakeCloud) UpdateReservation(_ context.Context, id string, body []byte) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.linkBodies = append(f.linkBodies, id+" "+string(body))
+	var err error
+	lost := false
+	if f.linkErr != nil {
+		err, lost = f.linkErr(len(f.linkBodies))
+	}
+	if err != nil && !lost {
+		return err
+	}
+	var b struct {
+		Reservations []struct {
+			RoomStay json.RawMessage `json:"roomStay"`
+		} `json:"reservations"`
+	}
+	if e := json.Unmarshal(body, &b); e != nil || len(b.Reservations) != 1 {
+		return &ohip.HTTPError{Op: "putReservation", Status: 400, Detail: "bad body"}
+	}
+	if !f.linkDrop {
+		f.roomStays[id] = b.Reservations[0].RoomStay
+	}
+	return err
 }
 
 func (f *fakeCloud) GetReservationStay(_ context.Context, id string) (ohip.ReservationStay, error) {
@@ -450,6 +491,19 @@ func (f *fakeCloud) CreateReservation(_ context.Context, body []byte) (string, e
 		stay.Room = m[1]
 	}
 	f.stays[id] = stay
+	if f.roomStays == nil {
+		f.roomStays = map[string]json.RawMessage{}
+	}
+	var created struct {
+		Reservations struct {
+			Reservation []struct {
+				RoomStay json.RawMessage `json:"roomStay"`
+			} `json:"reservation"`
+		} `json:"reservations"`
+	}
+	if json.Unmarshal(body, &created) == nil && len(created.Reservations.Reservation) > 0 {
+		f.roomStays[id] = created.Reservations.Reservation[0].RoomStay
+	}
 	for _, r := range b.Reservations.Reservation {
 		for _, e := range r.ExternalReferences {
 			if e.IDContext == PMSID {

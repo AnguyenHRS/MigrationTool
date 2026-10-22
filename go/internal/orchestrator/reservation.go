@@ -212,11 +212,16 @@ func (p *resPoster) run(ctx context.Context, st *store.Store, hash string) outco
 		p.dstID = j.DstID
 		if j.FileHash != hash {
 			p.issue(transform.SeverityWarning, "", "", "export changed since the reservation was posted (cloud ID "+j.DstID+"); it is not updated")
+			// A failed block link is tried again when the export changed.
+			if l, ok, err := st.Get(ctx, store.EntityReservation, p.rid, store.StepBlockLink); err == nil && ok && l.Status == store.Failed {
+				code, _, _ := strings.Cut(l.FileHash, "|")
+				st.Enqueue(ctx, store.EntityReservation, p.rid, store.StepBlockLink, p.src.file, code+"|"+hash)
+			}
 		}
 		return outSkipped
 	}
 
-	if missing := append(missingProfiles(ctx, p.src.res, nil, st), missingBlocks(ctx, p.src.res, nil, st)...); len(missing) > 0 {
+	if missing := missingProfiles(ctx, p.src.res, nil, st); len(missing) > 0 {
 		j, err := st.Enqueue(ctx, store.EntityReservation, p.rid, store.StepCreate, p.src.file, hash)
 		if err == nil && (j.Status == store.Pending || j.Status == store.Waiting) {
 			_, err = st.Wait(ctx, j, missing)
@@ -225,12 +230,15 @@ func (p *resPoster) run(ctx context.Context, st *store.Store, hash string) outco
 			p.issue(transform.SeverityError, "", "", err.Error())
 			return outFailed
 		}
-		p.issue(transform.SeverityWarning, "", "", "waits for profile(s) or block without a cloud ID: "+strings.Join(missing, ", "))
+		p.issue(transform.SeverityWarning, "", "", "waits for profile(s) without a cloud ID: "+strings.Join(missing, ", "))
 		return outWaiting
 	}
+	// A block not in the cloud yet does not hold the reservation back: it is posted without
+	// the block and linked once the block is posted (decisions.md 2026-10-22).
+	later := missingBlocks(ctx, p.src.res, nil, st)
 
 	ropt := p.opt.Reservation
-	ropt.ProfileID, ropt.BlockID = profileID(st), blockID(st)
+	ropt.ProfileID, ropt.BlockID = profileID(st), laterBlockID(st, later)
 	body, ps := transform.Reservation(p.src.res, ropt)
 	for _, pr := range ps {
 		p.issue(pr.Severity, pr.Field, pr.Code, pr.Problem)
@@ -271,6 +279,12 @@ func (p *resPoster) run(ctx context.Context, st *store.Store, hash string) outco
 		return outSkipped
 	case store.Failed:
 		p.issue(transform.SeverityError, "", "", "failed in an earlier run: "+j.LastError+" (fix the export to try again)")
+		return outFailed
+	}
+	// The link job is made before the create, so a crash right after it cannot leave a
+	// reservation outside its block with nothing to link it.
+	if err := p.enqueueBlockLink(ctx, later, hash); err != nil {
+		p.issue(transform.SeverityError, "", "", err.Error())
 		return outFailed
 	}
 	return p.create(ctx, j, send)

@@ -172,27 +172,33 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 		}
 	}
 
-	// Phase 3: reservations whose profiles and block all exist (in the cloud or in this run).
+	// Phase 3: reservations whose profiles all exist (in the cloud or in this run). A block in
+	// neither is left out of the create; the live post links it once the block is posted.
 	ropt := opt.Reservation
 	ropt.ProfileID = profileID(opt.Store)
 	ropt.BlockID = blockID(opt.Store)
 	type pending struct {
-		src  reservationSource
-		rid  string
-		wait []string
+		src   reservationSource
+		rid   string
+		wait  []string
+		later []string // blocks left out ("block:<code>")
 	}
 	var todo []pending
 	for _, r := range reservations {
 		rid := strings.TrimSpace(r.res.ReservationID)
-		wait := append(missingProfiles(ctx, r.res, available, opt.Store), missingBlocks(ctx, r.res, availableBlocks, opt.Store)...)
-		todo = append(todo, pending{src: r, rid: rid, wait: wait})
+		todo = append(todo, pending{src: r, rid: rid, wait: missingProfiles(ctx, r.res, available, opt.Store),
+			later: missingBlocks(ctx, r.res, availableBlocks, opt.Store)})
 	}
 	rres := make([]result, len(todo))
 	runPool(ctx, opt.Workers, len(todo), func(ctx context.Context, i int) {
 		if len(todo[i].wait) > 0 {
 			return
 		}
-		rres[i] = planReservation(ctx, todo[i].src, todo[i].rid, ropt, opt.Store)
+		o := ropt
+		if len(todo[i].later) > 0 {
+			o.BlockID = laterBlockID(opt.Store, todo[i].later)
+		}
+		rres[i] = planReservation(ctx, todo[i].src, todo[i].rid, o, opt.Store)
 	})
 	for i, t := range todo {
 		r := rres[i]
@@ -205,6 +211,11 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 			continue
 		}
 		p.addProblems(store.EntityReservation, t.rid, t.src.file, r.problems)
+		for _, l := range t.later {
+			code := strings.TrimPrefix(l, "block:")
+			p.addProblems(store.EntityReservation, t.rid, t.src.file, []transform.Problem{{Field: blockLinkField, Code: code, Severity: transform.SeverityWarning,
+				Problem: "block " + code + " is not in the cloud nor in this export: the reservation is posted without it and linked once the block is posted"}})
+		}
 		switch {
 		case r.skipped:
 			p.Reservations.Skipped++

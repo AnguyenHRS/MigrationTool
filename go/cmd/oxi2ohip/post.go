@@ -177,6 +177,9 @@ func runLivePost(ctx context.Context, files []string, g *globals, stdout, stderr
 	if b := summary.Blocks; b != nil && b.Failed+b.Invalid+b.Unfinished+b.Waiting > 0 {
 		return exitProblems
 	}
+	if l := summary.BlockLinks; l != nil && l.Failed+l.Unfinished+l.Waiting > 0 {
+		return exitProblems
+	}
 	if c := summary.CheckIns; c != nil && c.Failed+c.Invalid+c.Unfinished+c.Waiting > 0 {
 		return exitProblems
 	}

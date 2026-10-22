@@ -57,6 +57,10 @@ const (
 	// StepCheckIn: an in-house reservation checked in (post-phase checkIn), its room assigned
 	// first when it had none; DstID = cloud reservation ID.
 	StepCheckIn = "checkIn"
+	// StepBlockLink: a reservation posted before its block existed gets the block with
+	// putReservation once the block is posted; FileHash = "<V5 block code>|<file hash>",
+	// DstID = cloud reservation ID. Waiting on "block:<code>" until then.
+	StepBlockLink = "blockLink"
 )
 
 // Action is what the posting layer must do next with a job.

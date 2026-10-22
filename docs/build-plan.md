@@ -56,8 +56,9 @@ them; the hotel fixes them in OPERA Cloud. See docs/decisions.md.
   `RouteToReservations`, child ages (`ReservationChildAges/@childAge`), reservation-level `Udfs`,
   profile `ProfRoutingInstructions`, `mfContact*`, `corporatePosition`. Need an export containing
   them. (before 4a for the profile fields, before 5a for the reservation fields)
-- Block missing at posting time: wait, or post without the block and re-attach later? (before the phase
-  that brings an export with blocks)
+- ~~Block missing at posting time: wait, or post without the block and re-attach later? (before the phase
+  that brings an export with blocks)~~ Decided 2026-10-22: post without the block and link it once the
+  block is posted, see decisions.md.
 - Cards for reservations posted without a token file: when and how to add them once a token file
   exists (`getReservation` + `putReservation`). (not planned yet)
 - Found in 8b, not fixed: `validate` does not flag an explicit mapping target that is missing in the

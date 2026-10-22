@@ -33,7 +33,8 @@ type ReservationOptions struct {
 	// combineShares): both V5 legs hold the same room, and the combine moves the joining leg
 	// into the main leg's room.
 	ShareRoomless bool
-	// BlockID gives the cloud block ID for a V5 block code. Nil: {{block:<code>}}.
+	// BlockID gives the cloud block ID for a V5 block code. Nil: {{block:<code>}}. "": the
+	// block is left out (linked after the create).
 	BlockID func(code string) string
 	// BusinessDate (YYYY-MM-DD) is the hotel's cloud business date; a trace dated before it is
 	// left out (UAT answers HTTP 500 to one). "" = no check (offline transform and validate).
@@ -112,14 +113,17 @@ func Reservation(x *oxi.Reservation, opt ReservationOptions) (*ReservationBody, 
 	r.RoomStay = b.roomStay(x, rs, resGuest, stay, opt)
 	routing := b.routing(rs.RouteToProfiles, r.RoomStay.ArrivalDate, r.RoomStay.DepartureDate, rid, guestID, opt)
 	if code := trim(rs.InventoryBlockCode); code != "" && r.RoomStay != nil && len(r.RoomStay.RoomRates) > 0 {
-		// rsv.json roomRateType.reservationBlock; the posting phase waits for the block
-		// (decisions.md 2026-10-20), so a reservation is never posted outside its block.
+		// rsv.json roomRateType.reservationBlock. A block not in the cloud yet gives "": the
+		// reservation is posted without it and linked later (decisions.md 2026-10-22), never
+		// with an empty block ID.
 		id := BlockPlaceholder(code)
 		if opt.BlockID != nil {
 			id = opt.BlockID(code)
 		}
 		for i := range r.RoomStay.RoomRates {
-			r.RoomStay.RoomRates[i].ReservationBlock = &ResBlock{BlockIDList: []IDRef{{ID: id, Type: "Block"}}}
+			if id != "" {
+				r.RoomStay.RoomRates[i].ReservationBlock = &ResBlock{BlockIDList: []IDRef{{ID: id, Type: "Block"}}}
+			}
 		}
 	}
 	r.ReservationPaymentMethods = b.paymentMethods(x, rs, rid, opt)
