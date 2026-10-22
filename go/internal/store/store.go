@@ -372,6 +372,70 @@ func (s *Store) FinishRun(ctx context.Context, id, summary string) error {
 	return err
 }
 
+// Run is one row of the runs table.
+type Run struct {
+	ID       string
+	Mode     string // "post" or "dry-run"
+	Started  time.Time
+	Finished time.Time // zero while running, or when the run was killed
+	Summary  string    // JSON, "" when not finished
+}
+
+// ErrNoRun: the store has no such run (or no run of the mode asked for).
+var ErrNoRun = errors.New("no such run")
+
+// GetRun returns the run with this ID.
+func (s *Store) GetRun(ctx context.Context, id string) (Run, error) {
+	return s.oneRun(ctx, `SELECT id, mode, started, finished, summary FROM runs WHERE id = ?`, id)
+}
+
+// LatestRun returns the last started run of a mode.
+func (s *Store) LatestRun(ctx context.Context, mode string) (Run, error) {
+	return s.oneRun(ctx, `SELECT id, mode, started, finished, summary FROM runs WHERE mode = ? ORDER BY started DESC LIMIT 1`, mode)
+}
+
+func (s *Store) oneRun(ctx context.Context, q string, arg string) (Run, error) {
+	var r Run
+	var started, finished string
+	err := s.db.QueryRowContext(ctx, q, arg).Scan(&r.ID, &r.Mode, &started, &finished, &r.Summary)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Run{}, ErrNoRun
+	}
+	if err != nil {
+		return Run{}, fmt.Errorf("run %s: %w", arg, err)
+	}
+	r.Started, _ = time.Parse(time.RFC3339Nano, started)
+	if finished != "" {
+		r.Finished, _ = time.Parse(time.RFC3339Nano, finished)
+	}
+	return r, nil
+}
+
+// Jobs returns the jobs last changed in [from, to], or every job when both are zero, ordered
+// by entity, V5 ID and step. A job a run only skipped keeps its earlier time.
+func (s *Store) Jobs(ctx context.Context, from, to time.Time) ([]Job, error) {
+	// Filtered here, not in SQL: RFC 3339 times with a varying number of decimals do not
+	// sort as text.
+	all := from.IsZero() && to.IsZero()
+	rows, err := s.db.QueryContext(ctx, `SELECT entity, src_id, step, status, dst_id, attempt, last_error, waiting_on, file, file_hash, updated_at
+		FROM jobs ORDER BY entity, src_id, step`)
+	if err != nil {
+		return nil, fmt.Errorf("jobs: %w", err)
+	}
+	defer rows.Close()
+	var out []Job
+	for rows.Next() {
+		j, err := scanJob(rows)
+		if err != nil {
+			return nil, fmt.Errorf("jobs: %w", err)
+		}
+		if all || (!j.UpdatedAt.Before(from) && !j.UpdatedAt.After(to)) {
+			out = append(out, j)
+		}
+	}
+	return out, rows.Err()
+}
+
 type scanner interface{ Scan(...any) error }
 
 func scanJob(r scanner) (Job, error) {
