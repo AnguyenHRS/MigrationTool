@@ -150,6 +150,7 @@ func runLivePost(ctx context.Context, files []string, g *globals, stdout, stderr
 		MatchFields: in.settings.ProfileMatchFields,
 		ARAccounts:  in.settings.ARAccounts, ARType: in.settings.ARAccountType,
 		CombineShares: in.settings.CombineShares,
+		CheckIn:       in.settings.CheckIn,
 		Log:           logf,
 	})
 	if err != nil {
@@ -174,6 +175,9 @@ func runLivePost(ctx context.Context, files []string, g *globals, stdout, stderr
 		return exitProblems
 	}
 	if b := summary.Blocks; b != nil && b.Failed+b.Invalid+b.Unfinished+b.Waiting > 0 {
+		return exitProblems
+	}
+	if c := summary.CheckIns; c != nil && c.Failed+c.Invalid+c.Unfinished+c.Waiting > 0 {
 		return exitProblems
 	}
 	return exitOK

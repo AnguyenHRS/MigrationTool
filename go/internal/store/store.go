@@ -54,6 +54,9 @@ const (
 	// StepBlockGrid: a block's room grid set with putBlockAllocation and read back; DstID =
 	// cloud block ID. Waiting (on "availability") while the house lacks the rooms.
 	StepBlockGrid = "grid"
+	// StepCheckIn: an in-house reservation checked in (post-phase checkIn), its room assigned
+	// first when it had none; DstID = cloud reservation ID.
+	StepCheckIn = "checkIn"
 )
 
 // Action is what the posting layer must do next with a job.

@@ -21,6 +21,7 @@ import (
 	"oxi2ohip/internal/ohip/gen/crm"
 	"oxi2ohip/internal/ohip/gen/crmcfg"
 	"oxi2ohip/internal/ohip/gen/csh"
+	"oxi2ohip/internal/ohip/gen/fof"
 	"oxi2ohip/internal/ohip/gen/fofcfg"
 	"oxi2ohip/internal/ohip/gen/inv"
 	"oxi2ohip/internal/ohip/gen/lov"
@@ -43,6 +44,7 @@ type Client struct {
 	crmcfg *crmcfg.Client
 	rsvcfg *rsvcfg.Client
 	rtp    *rtp.Client
+	fof    *fof.Client
 	fofcfg *fofcfg.Client
 	blkcfg *blkcfg.Client
 	blk    *blk.Client
@@ -74,6 +76,9 @@ func New(cfg config.Config, tokens TokenProvider, hc *http.Client) (*Client, err
 	}
 	if c.rtp, err = rtp.NewClient(cfg.OHIPURL, rtp.WithHTTPClient(hc), rtp.WithRequestEditorFn(c.addHeaders)); err != nil {
 		return nil, fmt.Errorf("rtp client: %w", err)
+	}
+	if c.fof, err = fof.NewClient(cfg.OHIPURL, fof.WithHTTPClient(hc), fof.WithRequestEditorFn(c.addHeaders)); err != nil {
+		return nil, fmt.Errorf("fof client: %w", err)
 	}
 	if c.fofcfg, err = fofcfg.NewClient(cfg.OHIPURL, fofcfg.WithHTTPClient(hc), fofcfg.WithRequestEditorFn(c.addHeaders)); err != nil {
 		return nil, fmt.Errorf("fofcfg client: %w", err)

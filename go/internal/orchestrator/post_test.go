@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -67,6 +68,66 @@ type fakeCloud struct {
 	gridErr    func(n int) (err error, lost bool)
 	gridDrop   bool           // answer success but store nothing, as UAT did with "Initial"
 	free       map[string]int // room type -> free rooms each night; nil = 99 of each test type
+
+	stays         map[string]ohip.ReservationStay // cloud reservation ID -> status and room
+	assignBodies  []string                        // "<reservation ID> <body>" per room assignment
+	checkInBodies []string                        // "<reservation ID> <body>" per check-in
+	checkInErr    func(n int) (err error, lost bool)
+	checkInDrop   bool // answer success but stay Reserved
+	stayReads     int
+}
+
+func (f *fakeCloud) GetReservationStay(_ context.Context, id string) (ohip.ReservationStay, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.stayReads++
+	s, ok := f.stays[id]
+	if !ok {
+		return s, &ohip.HTTPError{Op: "getReservation", Status: 404, Detail: "reservation not found"}
+	}
+	return s, nil
+}
+
+func (f *fakeCloud) AssignRoom(_ context.Context, id string, body []byte) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.assignBodies = append(f.assignBodies, id+" "+string(body))
+	var req transform.RoomAssignmentRequest
+	if err := json.Unmarshal(body, &req); err != nil {
+		return err
+	}
+	s := f.stays[id]
+	s.Room = req.Criteria.RoomID
+	f.stays[id] = s
+	return nil
+}
+
+// CheckIn: like OPERA, the room in the body must be the reservation's.
+func (f *fakeCloud) CheckIn(_ context.Context, id string, body []byte) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.checkInBodies = append(f.checkInBodies, id+" "+string(body))
+	var err error
+	lost := false
+	if f.checkInErr != nil {
+		err, lost = f.checkInErr(len(f.checkInBodies))
+	}
+	if err != nil && !lost {
+		return err
+	}
+	var req transform.CheckInRequest
+	if e := json.Unmarshal(body, &req); e != nil {
+		return e
+	}
+	s := f.stays[id]
+	if s.Room == "" || s.Room != req.Reservation.RoomID {
+		return &ohip.HTTPError{Op: "postCheckIn", Status: 400, Detail: "room " + req.Reservation.RoomID + " is not the reservation's room"}
+	}
+	if !f.checkInDrop {
+		s.Status = "InHouse"
+		f.stays[id] = s
+	}
+	return err
 }
 
 // GetAvailability: the same free rooms every night, minus what the fake's blocks hold.
@@ -248,6 +309,8 @@ func (f *fakeCloud) CombineShares(_ context.Context, mainID string, body []byte)
 	return err
 }
 
+var roomIDField = regexp.MustCompile(`"roomId":"([^"]+)"`)
+
 func newFakeCloud() *fakeCloud {
 	return &fakeCloud{profiles: map[string]json.RawMessage{}, reservations: map[string]string{}, routing: map[string][]ohip.RoutedFolio{}, next: 900}
 }
@@ -379,6 +442,14 @@ func (f *fakeCloud) CreateReservation(_ context.Context, body []byte) (string, e
 	}
 	f.next++
 	id := fmt.Sprint(f.next)
+	if f.stays == nil {
+		f.stays = map[string]ohip.ReservationStay{}
+	}
+	stay := ohip.ReservationStay{Status: "Reserved"}
+	if m := roomIDField.FindStringSubmatch(string(body)); m != nil {
+		stay.Room = m[1]
+	}
+	f.stays[id] = stay
 	for _, r := range b.Reservations.Reservation {
 		for _, e := range r.ExternalReferences {
 			if e.IDContext == PMSID {
