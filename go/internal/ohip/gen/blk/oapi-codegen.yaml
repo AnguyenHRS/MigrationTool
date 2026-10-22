@@ -8,3 +8,6 @@ output-options:
   include-operation-ids:
     - getBlockAvailability
     - getBlocks
+    - postBlock
+    - putBlockAllocation
+    - putBlockStatus

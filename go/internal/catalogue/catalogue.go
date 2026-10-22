@@ -188,6 +188,13 @@ func (c *Catalogue) InCloud(mappingFile string) func(string) bool {
 	return func(code string) bool { return c.Has(list, code) }
 }
 
+// KnowsList reports whether the catalogue holds the cloud list of a mapping file, so a code
+// missing from it is really missing (a snapshot without the list proves nothing).
+func (c *Catalogue) KnowsList(mappingFile string) bool {
+	list := Bindings[trimJSON(mappingFile)]
+	return list != "" && len(c.index[list]) > 0
+}
+
 func trimJSON(name string) string {
 	if len(name) > 5 && name[len(name)-5:] == ".json" {
 		return name[:len(name)-5]

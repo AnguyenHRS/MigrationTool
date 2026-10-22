@@ -15,6 +15,7 @@ import (
 type Options struct {
 	Profile     transform.ProfileOptions
 	Reservation transform.ReservationOptions
+	Block       transform.BlockOptions // ProfileID is filled by the orchestrator
 	Workers     int
 	// Store gives cloud IDs and finished jobs. Nil: nothing migrated yet. A dry run passes
 	// a read-only store, so planning never changes it.
@@ -61,13 +62,13 @@ type Counts struct {
 	Waiting          int `json:"waiting"`
 }
 
-// Plan is the ordered list of calls of a run: every profile request comes before every
-// reservation request.
+// Plan is the ordered list of calls of a run: profiles, then blocks, then reservations.
 type Plan struct {
 	Requests     []Request
 	Problems     []Issue
 	Waiting      []WaitingItem
 	Profiles     Counts
+	Blocks       *Counts // nil when the run has no block files
 	Reservations Counts
 }
 
@@ -102,7 +103,7 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 	sort.Strings(files)
 	p := &Plan{}
 
-	profiles, reservations, problems := collectSources(files)
+	profiles, reservations, blocks, problems := collectSources(files)
 	p.Problems = append(p.Problems, problems...)
 
 	// Phase 1: profiles. All of them finish before any reservation is looked at.
@@ -133,9 +134,48 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 		}
 	}
 
-	// Phase 2: reservations whose profiles all exist (in the cloud or in this run).
+	// Phase 2: blocks whose profiles all exist.
+	availableBlocks := map[string]bool{}
+	if len(blocks) > 0 {
+		p.Blocks = &Counts{}
+		bopt := opt.Block
+		bopt.ProfileID = profileID(opt.Store)
+		for _, b := range blocks {
+			var wait []string
+			for _, v5 := range blockProfileIDs(b.block) {
+				if done, _ := isDone(ctx, opt.Store, store.EntityProfile, v5); !available[v5] && !done {
+					wait = append(wait, v5)
+				}
+			}
+			if len(wait) > 0 {
+				p.Blocks.Waiting++
+				p.Waiting = append(p.Waiting, WaitingItem{File: b.file, Missing: wait, SrcID: b.code})
+				continue
+			}
+			r := planBlock(ctx, b, bopt, opt.Store)
+			if r.err != nil {
+				return nil, r.err
+			}
+			p.addProblems(store.EntityBlock, b.code, b.file, r.problems)
+			switch {
+			case r.skipped:
+				p.Blocks.Skipped++
+				availableBlocks[b.code] = true
+			case r.req == nil:
+				p.Blocks.Invalid++
+			default:
+				p.Blocks.Planned++
+				availableBlocks[b.code] = true
+				p.Requests = append(p.Requests, *r.req)
+				p.Requests = append(p.Requests, r.after...)
+			}
+		}
+	}
+
+	// Phase 3: reservations whose profiles and block all exist (in the cloud or in this run).
 	ropt := opt.Reservation
 	ropt.ProfileID = profileID(opt.Store)
+	ropt.BlockID = blockID(opt.Store)
 	type pending struct {
 		src  reservationSource
 		rid  string
@@ -144,7 +184,8 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 	var todo []pending
 	for _, r := range reservations {
 		rid := strings.TrimSpace(r.res.ReservationID)
-		todo = append(todo, pending{src: r, rid: rid, wait: missingProfiles(ctx, r.res, available, opt.Store)})
+		wait := append(missingProfiles(ctx, r.res, available, opt.Store), missingBlocks(ctx, r.res, availableBlocks, opt.Store)...)
+		todo = append(todo, pending{src: r, rid: rid, wait: wait})
 	}
 	rres := make([]result, len(todo))
 	runPool(ctx, opt.Workers, len(todo), func(ctx context.Context, i int) {
@@ -185,11 +226,13 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 // collectSources parses files (already sorted) into the profiles to create and the
 // reservations. Profiles a reservation embeds but the export lacks are added after the
 // export's own profiles; the export copy always wins (decisions.md 2026-10-09).
-func collectSources(files []string) ([]profileSource, []reservationSource, []Issue) {
+func collectSources(files []string) ([]profileSource, []reservationSource, []blockSource, []Issue) {
 	var profiles []profileSource
 	var reservations []reservationSource
+	var blocks []blockSource
 	var problems []Issue
-	known := map[string]int{} // V5 profile ID -> index in profiles
+	codes := map[string]string{} // V5 block code -> file
+	known := map[string]int{}    // V5 profile ID -> index in profiles
 	for _, f := range files {
 		parsed, err := oxi.ParseFile(f)
 		if err != nil {
@@ -211,6 +254,30 @@ func collectSources(files []string) ([]profileSource, []reservationSource, []Iss
 			profiles = append(profiles, profileSource{v5: v5, file: f, profile: parsed.Profile})
 		case oxi.KindReservation:
 			reservations = append(reservations, reservationSource{file: f, res: parsed.Reservation})
+		case oxi.KindBlock:
+			code := transform.BlockCode(parsed.Block)
+			if first, dup := codes[code]; dup && code != "" {
+				problems = append(problems, Issue{Entity: store.EntityBlock, File: f, SrcID: code, Problem: "same V5 block code as " + first + "; this file is ignored", Severity: transform.SeverityError})
+				continue
+			}
+			codes[code] = f
+			blocks = append(blocks, blockSource{code: code, file: f, block: parsed.Block})
+		}
+	}
+	// A block's associated profiles (the types a block holds) are created like the profiles
+	// a reservation embeds.
+	for _, b := range blocks {
+		for i := range b.block.Profiles {
+			bp := &b.block.Profiles[i]
+			v5 := strings.TrimSpace(bp.ResortProfileID)
+			if _, attach := transform.BlockProfileType(bp.ProfileType); !attach {
+				continue
+			}
+			if _, ok := known[v5]; v5 == "" || ok {
+				continue
+			}
+			known[v5] = len(profiles)
+			profiles = append(profiles, profileSource{v5: v5, file: b.file, profile: bp, embedded: true})
 		}
 	}
 	for _, r := range reservations {
@@ -226,7 +293,37 @@ func collectSources(files []string) ([]profileSource, []reservationSource, []Iss
 			profiles = append(profiles, profileSource{v5: v5, file: r.file, profile: rp.Profile, embedded: true})
 		}
 	}
-	return profiles, reservations, problems
+	return profiles, reservations, blocks, problems
+}
+
+func planBlock(ctx context.Context, src blockSource, opt transform.BlockOptions, st *store.Store) result {
+	if done, err := isDone(ctx, st, store.EntityBlock, src.code); err != nil || done {
+		return result{skipped: done, err: err}
+	}
+	body, ps := transform.Block(src.block, opt)
+	if body == nil || transform.HasErrors(ps) {
+		return result{problems: ps}
+	}
+	res := result{problems: ps, req: &Request{
+		Entity: store.EntityBlock, SrcID: src.code, File: src.file,
+		Operation: "postBlock", Method: "POST", Path: "/blk/v1/hotels/" + opt.HotelID + "/block", Body: body,
+	}}
+	id := transform.BlockPlaceholder(src.code)
+	if len(body.Grid) > 0 {
+		res.after = append(res.after, Request{
+			Entity: store.EntityBlock, SrcID: src.code, File: src.file,
+			Operation: "putBlockAllocation", Method: "PUT", Path: "/blk/v1/hotels/" + opt.HotelID + "/blocks/" + id + "/allocation",
+			Body: body.GridRequest(opt.HotelID, id),
+		})
+	}
+	if n := body.Next; n != nil {
+		res.after = append(res.after, Request{
+			Entity: store.EntityBlock, SrcID: src.code, File: src.file,
+			Operation: "putBlockStatus", Method: "PUT", Path: "/blk/v1/hotels/" + opt.HotelID + "/blocks/" + id + "/status",
+			Body: n.StatusRequest(opt.HotelID, id, n.From),
+		})
+	}
+	return res
 }
 
 func planProfile(ctx context.Context, src profileSource, opt Options) result {

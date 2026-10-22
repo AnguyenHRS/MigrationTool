@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -190,23 +191,74 @@ func Definite(err error) bool {
 // error. It never returns the request body; OHIP error texts may quote a value, so callers
 // storing it pass it through store.Scrub.
 func problemText(body []byte) string {
+	type item struct {
+		Title     string `json:"title"`
+		Detail    string `json:"detail"`
+		Code      string `json:"code"`
+		ShortText string `json:"shortText"`
+		Value     string `json:"value"`
+	}
 	var p struct {
-		Title  string `json:"title"`
-		Detail string `json:"detail"`
-		Code   string `json:"o:errorCode"`
+		Title   string `json:"title"`
+		Detail  string `json:"detail"`
+		Code    string `json:"o:errorCode"`
+		Details []item `json:"o:errorDetails"`
+		// OPERA's own shapes, seen on UAT for some 400s: errors / warnings lists.
+		Errors   json.RawMessage `json:"errors"`
+		Warnings json.RawMessage `json:"warnings"`
 	}
 	if json.Unmarshal(body, &p) != nil {
-		return ""
+		return excerpt(body)
 	}
 	var parts []string
-	for _, v := range []string{p.Title, p.Code, p.Detail} {
-		if v = strings.TrimSpace(v); v != "" && !slices.Contains(parts, v) {
-			parts = append(parts, v)
+	add := func(vs ...string) {
+		for _, v := range vs {
+			if v = strings.TrimSpace(v); v != "" && !slices.Contains(parts, v) {
+				parts = append(parts, v)
+			}
 		}
+	}
+	add(p.Title, p.Code, p.Detail)
+	for _, d := range p.Details {
+		add(d.Title, d.Code, d.Detail)
+	}
+	for _, raw := range []json.RawMessage{p.Errors, p.Warnings} {
+		var list []item
+		if json.Unmarshal(raw, &list) != nil {
+			var wrapped struct {
+				Error   []item `json:"error"`
+				Warning []item `json:"warning"`
+			}
+			if json.Unmarshal(raw, &wrapped) == nil {
+				list = append(wrapped.Error, wrapped.Warning...)
+			}
+		}
+		for _, e := range list {
+			add(e.Title, e.ShortText, e.Code, e.Value, e.Detail)
+		}
+	}
+	if len(parts) == 0 {
+		return excerpt(body)
 	}
 	out := strings.Join(parts, "; ")
 	if len(out) > 500 {
 		out = strings.ToValidUTF8(out[:500], "") + "..."
 	}
 	return out
+}
+
+// longDigits: runs that could be card numbers or tokens; an excerpt never shows them.
+var longDigits = regexp.MustCompile(`\d{9,}`)
+
+// excerpt is the start of an answer the parser does not know, so a refusal is never reported
+// without its reason. Long digit runs are masked; OHIP answers do not carry request bodies.
+func excerpt(body []byte) string {
+	s := strings.Join(strings.Fields(string(body)), " ")
+	if s == "" {
+		return ""
+	}
+	if len(s) > 300 {
+		s = strings.ToValidUTF8(s[:300], "") + "..."
+	}
+	return "answer: " + longDigits.ReplaceAllString(s, "[number]")
 }

@@ -8,6 +8,9 @@ import (
 	"io"
 	"os"
 	"strings"
+	"unicode/utf8"
+
+	"golang.org/x/text/encoding/charmap"
 )
 
 // maxFileSize guards against reading a wrong (huge) file into memory; the largest sample is
@@ -20,13 +23,18 @@ type Kind string
 const (
 	KindProfile     Kind = "profile"
 	KindReservation Kind = "reservation"
+	KindBlock       Kind = "block"
 )
 
-// File is a parsed OXI file: exactly one of Profile and Reservation is set.
+// File is a parsed OXI file: exactly one of Profile, Reservation and Block is set.
 type File struct {
 	Kind        Kind
 	Profile     *Profile
 	Reservation *Reservation
+	Block       *Block
+	// Windows1252 is set when the file was not valid UTF-8 and was read as Windows-1252
+	// (decisions.md 2026-10-20); validation reports it as a warning.
+	Windows1252 bool
 	// Unknown lists the element and attribute paths the structs do not read (values are
 	// dropped by the parser); validation reports them as warnings.
 	Unknown []string
@@ -101,6 +109,15 @@ func parseBytes(data []byte) (*File, error) {
 	if len(bytes.TrimSpace(data)) == 0 {
 		return nil, errors.New("empty file")
 	}
+	// Some exports declare UTF-8 but hold Windows-1252 bytes (OGP blocks: 0x96, an en dash).
+	recoded := false
+	if !utf8.Valid(data) {
+		u, err := charmap.Windows1252.NewDecoder().Bytes(data)
+		if err != nil {
+			return nil, fmt.Errorf("not UTF-8 and not Windows-1252: %w", err)
+		}
+		data, recoded = u, true
+	}
 
 	root, err := rootElement(data)
 	if err != nil {
@@ -122,9 +139,17 @@ func parseBytes(data []byte) (*File, error) {
 		}
 		maskStruct(&r)
 		out = &File{Kind: KindReservation, Reservation: &r}
+	case root.Local == "InventoryBlockNotification" && root.Space == BlockNS:
+		var b Block
+		if err := decode(data, &b); err != nil {
+			return nil, err
+		}
+		maskStruct(&b)
+		out = &File{Kind: KindBlock, Block: &b}
 	default:
-		return nil, fmt.Errorf("root element {%s}%s is not an OXI profile or reservation", root.Space, root.Local)
+		return nil, fmt.Errorf("root element {%s}%s is not an OXI profile, reservation or block", root.Space, root.Local)
 	}
+	out.Windows1252 = recoded
 	if out.Unknown, err = unknownElements(data, root.Local); err != nil {
 		return nil, err
 	}

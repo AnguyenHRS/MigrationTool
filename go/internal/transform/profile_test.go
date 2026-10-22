@@ -423,6 +423,7 @@ func TestEmailTypePhones(t *testing.T) {
 		{PhoneNumberType: "MOBILE", PhoneNumber: "+62 815 0000 0000", PrimaryYN: "Y"},
 		{PhoneNumberType: "EMAIL", PhoneNumber: "second@example.com"}, // mapped like any email type
 		{PhoneNumberType: "ALT_EMAIL", PhoneNumber: "alt@example.com"},
+		{PhoneNumberType: "WORK_EMAIL", PhoneNumber: "work@example.com"}, // not mapped
 	}
 	b, ps := Profile(p, opt)
 	d := b.ProfileDetails
@@ -433,11 +434,11 @@ func TestEmailTypePhones(t *testing.T) {
 	for _, e := range d.Emails.EmailInfo {
 		got = append(got, e.Email.EmailAddress+"/"+e.Email.Type)
 	}
-	if want := []string{"main@example.com/EMAIL", "second@example.com/EMAIL", "alt@example.com/"}; !slices.Equal(got, want) {
+	if want := []string{"main@example.com/EMAIL", "second@example.com/EMAIL", "alt@example.com/EMAIL", "work@example.com/"}; !slices.Equal(got, want) {
 		t.Errorf("emails %v, want %v", got, want)
 	}
-	// ALT_EMAIL is not in the shared EmailTypesMapping: an error before posting, never "".
-	if pr := findProblem(ps, "PhoneNumbers/PhoneNumber[3]/@phoneNumberType"); pr == nil || pr.Severity != SeverityError || pr.Code != "ALT_EMAIL" {
+	// An unmapped email type is an error before posting, never "".
+	if pr := findProblem(ps, "PhoneNumbers/PhoneNumber[4]/@phoneNumberType"); pr == nil || pr.Severity != SeverityError || pr.Code != "WORK_EMAIL" || len(ps) != 1 {
 		t.Errorf("problem %+v in %+v", pr, ps)
 	}
 }

@@ -60,6 +60,7 @@ func testOptions(t *testing.T) Options {
 			SkipSystemComments: s.SkipSystemComments,
 			HasToken:           func(rid, last4 string) bool { return rid == "100" && last4 == "1111" },
 		},
+		Block: transform.BlockOptions{Resolver: res, HotelID: "AJM"},
 	}
 }
 

@@ -114,3 +114,29 @@ func TestGetAvailabilityError(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+// TestBlockInventory: a 20-night read is split in two (14 + 6 nights); a room type without
+// inventory on a night is left out (counts as 0).
+func TestBlockInventory(t *testing.T) {
+	var reqs []*http.Request
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		reqs = append(reqs, r)
+		d := r.URL.Query().Get("arrivalDate")
+		fmt.Fprintf(w, `{"blockAvailability":{"blockAvailability":[{"stayDate":%q,"roomInfo":[{"roomType":"DXTB","inventory":2},{"roomType":"DXKB"}]}]}}`, d)
+	}))
+	defer srv.Close()
+	from := time.Date(2025, 11, 21, 0, 0, 0, 0, time.UTC)
+	got, err := newTestClient(t, srv.URL, stubTokens{}).BlockInventory(context.Background(), "159098", from, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(reqs) != 2 || reqs[0].URL.Query().Get("nights") != "14" || reqs[1].URL.Query().Get("arrivalDate") != "2025-12-05" || reqs[1].URL.Query().Get("nights") != "6" {
+		t.Errorf("requests %v", reqs)
+	}
+	if !strings.HasSuffix(reqs[0].URL.Path, "/blocks/159098/availability") || reqs[0].Method != http.MethodGet {
+		t.Errorf("request %s %s", reqs[0].Method, reqs[0].URL)
+	}
+	if got["DXTB"]["2025-11-21"] != 2 || got["DXTB"]["2025-12-05"] != 2 || len(got["DXKB"]) != 0 {
+		t.Errorf("inventory %v", got)
+	}
+}

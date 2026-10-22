@@ -16,13 +16,13 @@ import (
 	"oxi2ohip/internal/transform"
 )
 
-const transformUsage = "usage: oxi2ohip transform profile|reservation <file.xml>"
+const transformUsage = "usage: oxi2ohip transform profile|reservation|block <file.xml>"
 
-// runTransform handles `transform profile|reservation <file.xml>`: it prints the create body
+// runTransform handles `transform profile|reservation|block <file.xml>`: it prints the create body
 // on stdout and the problems on stderr. It never calls the cloud; codes resolve against
 // --catalogue. Exit 1 when a problem blocks posting.
 func runTransform(args []string, g *globals, stdout, stderr io.Writer) int {
-	if len(args) == 0 || (args[0] != "profile" && args[0] != "reservation") {
+	if len(args) == 0 || (args[0] != "profile" && args[0] != "reservation" && args[0] != "block") {
 		fmt.Fprintln(stderr, transformUsage)
 		return exitError
 	}
@@ -30,6 +30,7 @@ func runTransform(args []string, g *globals, stdout, stderr io.Writer) int {
 	fs := newFlagSet("transform "+kind, g, stderr)
 	update := fs.Bool("update", false, "reservation: print the update body")
 	routing := fs.Bool("routing", false, "reservation: print the routing requests sent after the create")
+	grid := fs.Bool("grid", false, "block: print the room grid request sent after the create")
 	if err := fs.Parse(args[1:]); err != nil {
 		return exitError
 	}
@@ -49,6 +50,10 @@ func runTransform(args []string, g *globals, stdout, stderr io.Writer) int {
 	}
 	if (*update || *routing) && kind != "reservation" {
 		fmt.Fprintln(stderr, "transform: --update and --routing apply to reservations only")
+		return exitError
+	}
+	if *grid && kind != "block" {
+		fmt.Fprintln(stderr, "transform: --grid applies to blocks only")
 		return exitError
 	}
 	if *update {
@@ -86,6 +91,17 @@ func runTransform(args []string, g *globals, stdout, stderr io.Writer) int {
 		case *routing:
 			// Always a list, so a reservation without routing prints [].
 			body = append([]transform.RoutingRequest{}, b.Routing...)
+		default:
+			body = b
+		}
+	case kind == "block" && f.Kind == oxi.KindBlock:
+		var b *transform.BlockBody
+		b, problems = transform.Block(f.Block, blockOptions(in))
+		switch {
+		case b == nil:
+		case *grid:
+			// putBlockAllocation, with the block placeholder resolved at posting.
+			body = b.GridRequest(in.hotel, transform.BlockPlaceholder(transform.BlockCode(f.Block)))
 		default:
 			body = b
 		}
@@ -190,8 +206,15 @@ func fileResort(f *oxi.File) string {
 		return f.Profile.Resort
 	case f.Reservation != nil:
 		return f.Reservation.HotelCode
+	case f.Block != nil:
+		return f.Block.HotelCode
 	}
 	return ""
+}
+
+// blockOptions are the block transformer options; profiles keep their placeholders.
+func blockOptions(in transformInput) transform.BlockOptions {
+	return transform.BlockOptions{Resolver: in.resolver, HotelID: in.hotel, BusinessDate: in.businessDate}
 }
 
 func reservationOptions(in transformInput, g *globals, stderr io.Writer) (transform.ReservationOptions, error) {
@@ -226,6 +249,9 @@ func baseReservationOptions(in transformInput) transform.ReservationOptions {
 	}
 	if s.DefaultRatePlanCode != nil {
 		opt.DefaultRatePlanCode = *s.DefaultRatePlanCode
+	}
+	if s.DefaultPaymentMethod != nil {
+		opt.DefaultPaymentMethod = *s.DefaultPaymentMethod
 	}
 	return opt
 }

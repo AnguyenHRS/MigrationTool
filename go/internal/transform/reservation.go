@@ -19,7 +19,10 @@ type ReservationOptions struct {
 	BucketAges          []int          // age sent per child bucket (settings.BucketAges)
 	PseudoRoomTypes     []string       // cloud room types flagged pseudoRoom
 	DefaultRatePlanCode string         // used when the XML has no rate code; "" = none
-	SkipSystemComments  bool
+	// DefaultPaymentMethod (cloud code) is sent when the XML has no payment method; "" = such a
+	// reservation is an error (OPERA Cloud refuses it, RSV01314; decisions.md 2026-10-20).
+	DefaultPaymentMethod string
+	SkipSystemComments   bool
 	// ProfileID gives the cloud profile ID for a V5 profile ID. Nil: the placeholder
 	// {{profile:<v5 id>}}, so transform works without a job store.
 	ProfileID func(v5 string) string
@@ -30,6 +33,8 @@ type ReservationOptions struct {
 	// combineShares): both V5 legs hold the same room, and the combine moves the joining leg
 	// into the main leg's room.
 	ShareRoomless bool
+	// BlockID gives the cloud block ID for a V5 block code. Nil: {{block:<code>}}.
+	BlockID func(code string) string
 	// BusinessDate (YYYY-MM-DD) is the hotel's cloud business date; a trace dated before it is
 	// left out (UAT answers HTTP 500 to one). "" = no check (offline transform and validate).
 	BusinessDate string
@@ -106,10 +111,16 @@ func Reservation(x *oxi.Reservation, opt ReservationOptions) (*ReservationBody, 
 	}
 	r.RoomStay = b.roomStay(x, rs, resGuest, stay, opt)
 	routing := b.routing(rs.RouteToProfiles, r.RoomStay.ArrivalDate, r.RoomStay.DepartureDate, rid, guestID, opt)
-	if code := trim(rs.InventoryBlockCode); code != "" {
-		// Not guessed from the report: no export with a block has been seen yet (decisions.md).
-		// An error, so the reservation is never posted outside its block by accident.
-		b.ps.add(SeverityError, "RoomStay/inventoryBlockCode", code, "block link not supported until an export with blocks is provided")
+	if code := trim(rs.InventoryBlockCode); code != "" && r.RoomStay != nil && len(r.RoomStay.RoomRates) > 0 {
+		// rsv.json roomRateType.reservationBlock; the posting phase waits for the block
+		// (decisions.md 2026-10-20), so a reservation is never posted outside its block.
+		id := BlockPlaceholder(code)
+		if opt.BlockID != nil {
+			id = opt.BlockID(code)
+		}
+		for i := range r.RoomStay.RoomRates {
+			r.RoomStay.RoomRates[i].ReservationBlock = &ResBlock{BlockIDList: []IDRef{{ID: id, Type: "Block"}}}
+		}
 	}
 	r.ReservationPaymentMethods = b.paymentMethods(x, rs, rid, opt)
 	r.Comments = b.resComments(x.ResComments, opt.SkipSystemComments)
@@ -410,8 +421,8 @@ func (b *builder) clockTime(field, v string) string {
 // paymentMethods: the payment method of the room stay, with the reservation's card as a
 // token placeholder. Cards are never sent as numbers (hard rule 2).
 func (b *builder) paymentMethods(x *oxi.Reservation, rs *oxi.RoomStay, rid string, opt ReservationOptions) []ResPaymentMethod {
-	if len(rs.PaymentInstructions) == 0 {
-		return nil
+	if len(rs.PaymentInstructions) == 0 || trim(rs.PaymentInstructions[0].PaymentMethod) == "" {
+		return b.defaultPaymentMethod(opt)
 	}
 	pi := rs.PaymentInstructions[0]
 	method := b.code(mapPaymentType, "PaymentInstruction/mfPaymentMethod", pi.PaymentMethod, SeverityError)
@@ -423,6 +434,24 @@ func (b *builder) paymentMethods(x *oxi.Reservation, rs *oxi.RoomStay, rid strin
 		pm.PaymentCard = b.card(card, rid, opt)
 	}
 	return []ResPaymentMethod{pm}
+}
+
+// defaultPaymentMethod: OPERA Cloud needs a payment method on folio window 1 ("Payment
+// method for Window 1 is required", RSV01314 on UAT). Without one in V5 the setting
+// defaultPaymentMethod is sent (warning), or the reservation is an error before posting.
+func (b *builder) defaultPaymentMethod(opt ReservationOptions) []ResPaymentMethod {
+	const field = "PaymentInstruction/mfPaymentMethod"
+	code := trim(opt.DefaultPaymentMethod)
+	if code == "" {
+		b.ps.add(SeverityError, field, "", "reservation has no payment method and the setting defaultPaymentMethod is not set")
+		return nil
+	}
+	if inCloud := b.inCloud(mapPaymentType); inCloud != nil && !inCloud(code) {
+		b.ps.add(SeverityError, field, code, "defaultPaymentMethod is not in the cloud catalogue")
+		return nil
+	}
+	b.ps.add(SeverityWarning, field, code, "no payment method in V5: defaultPaymentMethod "+code+" is sent")
+	return []ResPaymentMethod{{FolioView: 1, PaymentMethod: code}}
 }
 
 // linkedCard finds the card the payment instruction points to, or the first card.

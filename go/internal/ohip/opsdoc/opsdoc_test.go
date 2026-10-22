@@ -86,8 +86,8 @@ func TestRealDoc(t *testing.T) {
 		t.Fatal(err)
 	}
 	// 46 since phase 4b added postCompanyProfile; 48 in 14 since 8b added getHotelReservations
-	// and csh putRoutingInstructions.
-	if len(ops) != 48 || len(specs) != 14 {
-		t.Errorf("got %d operations in %d specs, want 48 in 14", len(ops), len(specs))
+	// and csh putRoutingInstructions; 51 since 8d added postBlock, putBlockStatus and putBlockAllocation.
+	if len(ops) != 51 || len(specs) != 14 {
+		t.Errorf("got %d operations in %d specs, want 51 in 14", len(ops), len(specs))
 	}
 }

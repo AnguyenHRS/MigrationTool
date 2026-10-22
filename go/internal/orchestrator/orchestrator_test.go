@@ -85,6 +85,7 @@ func options(t *testing.T, workers int, st *store.Store) Options {
 			Resolver: res, HotelID: "AJM", Location: loc, BucketAges: s.BucketAges(),
 			PseudoRoomTypes: s.PseudoRoomTypes, SkipSystemComments: s.SkipSystemComments,
 		},
+		Block:   transform.BlockOptions{Resolver: res, HotelID: "AJM"},
 		Workers: workers,
 		Store:   st,
 	}
@@ -92,7 +93,10 @@ func options(t *testing.T, workers int, st *store.Store) Options {
 
 func sampleFiles(t *testing.T) []string {
 	t.Helper()
-	files, _ := filepath.Glob(filepath.Join(testdata, "samples", "*", "*.xml"))
+	// The 40 profiles and 40 reservations; samples/block (phase 8d) has its own tests.
+	files, _ := filepath.Glob(filepath.Join(testdata, "samples", "profile", "*.xml"))
+	more, _ := filepath.Glob(filepath.Join(testdata, "samples", "reservation", "*.xml"))
+	files = append(files, more...)
 	if len(files) != 80 {
 		t.Fatalf("%d sample files", len(files))
 	}

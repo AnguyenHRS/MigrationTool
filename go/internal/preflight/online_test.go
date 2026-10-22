@@ -179,3 +179,39 @@ func TestOnlineListsAtMostTenReservations(t *testing.T) {
 		t.Errorf("%+v", is)
 	}
 }
+
+// TestOnlineBlockGrid: a block grid of the run counts against the house availability, as
+// OPERA Cloud refuses the whole grid when one night does not fit; the finding names the block.
+// A block whose grid is done in the store is not counted again.
+func TestOnlineBlockGrid(t *testing.T) {
+	ctx := context.Background()
+	files := []string{filepath.Join(testdataDir, "samples", "block", "KEM080725X.xml")}
+	nights := []string{"2025-07-08", "2025-07-09", "2025-07-10"}
+	avail := ohip.Availability{House: map[string]int{}, RoomTypes: map[string]map[string]int{"DXAK": {}, "DXAT": {}}}
+	for _, n := range nights {
+		avail.House[n], avail.RoomTypes["DXAK"][n], avail.RoomTypes["DXAT"][n] = 200, 99, 99
+	}
+	avail.RoomTypes["DXAK"]["2025-07-09"] = 20
+	cloud := &fakeCloud{businessDate: "2025-07-01", avail: avail}
+	is, err := Online(ctx, files, testOptions(t), nil, cloud)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(is) != 1 || is[0].Code != "DXAK" || !strings.HasPrefix(is[0].Problem, "2025-07-09: the run needs 26 room(s) of room type DXAK, the cloud has 20 available (block KEM080725X)") {
+		t.Fatalf("want the DXAK night of the block: %+v", is)
+	}
+
+	st, err := store.Open(filepath.Join(t.TempDir(), "store.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	j, _ := st.Enqueue(ctx, store.EntityBlock, "KEM080725X", store.StepBlockGrid, files[0], "h")
+	j, _ = st.Begin(ctx, j)
+	if _, err := st.Done(ctx, j, "159101"); err != nil {
+		t.Fatal(err)
+	}
+	if is, err := Online(ctx, files, testOptions(t), st, cloud); err != nil || len(is) != 0 {
+		t.Errorf("grid done, still counted: %v %+v", err, is)
+	}
+}

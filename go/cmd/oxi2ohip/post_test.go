@@ -34,6 +34,7 @@ func TestPostDryRun(t *testing.T) {
 		Requests int
 		Problems struct{ Errors int }
 		Profiles struct{ Planned, Invalid int }
+		Blocks   struct{ Planned, Invalid int }
 		Waiting  []struct {
 			SrcID   string
 			Missing []string
@@ -42,11 +43,11 @@ func TestPostDryRun(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &s); err != nil {
 		t.Fatalf("summary: %v\n%s", err, stdout.String())
 	}
-	if s.Mode != "dry-run" || filepath.Dir(s.Out) != filepath.Dir(storePath) || s.Requests != 139 || s.Profiles.Planned != 69 || s.Profiles.Invalid != 0 || len(s.Waiting) != 5 || s.Problems.Errors != 0 {
+	if s.Mode != "dry-run" || filepath.Dir(s.Out) != filepath.Dir(storePath) || s.Requests != 154 || s.Profiles.Planned != 75 || s.Blocks.Planned != 3 || s.Profiles.Invalid != 0 || len(s.Waiting) != 5 || s.Problems.Errors != 0 {
 		t.Errorf("summary = %+v", s)
 	}
 	reqs, _ := filepath.Glob(filepath.Join(s.Out, "requests", "*.json"))
-	if len(reqs) != 139 {
+	if len(reqs) != 154 { // 139 for profiles and reservations + 6 block profiles + 3 blocks with their grid and status change
 		t.Errorf("%d request files", len(reqs))
 	}
 	for _, f := range []string{"summary.json", "problems.json"} {

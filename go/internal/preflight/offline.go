@@ -25,6 +25,7 @@ type Issue = orchestrator.Issue
 type Options struct {
 	Profile     transform.ProfileOptions
 	Reservation transform.ReservationOptions
+	Block       transform.BlockOptions
 }
 
 // exportCutLength: the OXI export seems to cut names at 30 characters (decisions.md,
@@ -48,6 +49,10 @@ func Offline(files []string, opt Options) []Issue {
 		r    *oxi.Reservation
 	}
 	known := map[string]string{} // V5 profile ID -> file of the copy that is used
+	var blocks []struct {
+		file string
+		b    *oxi.Block
+	}
 
 	for _, f := range files {
 		f = filepath.ToSlash(f) // the same report on every OS (cross-implementation diffs)
@@ -75,6 +80,16 @@ func Offline(files []string, opt Options) []Issue {
 				file string
 				r    *oxi.Reservation
 			}{f, parsed.Reservation})
+		case oxi.KindBlock:
+			entity, id = store.EntityBlock, transform.BlockCode(parsed.Block)
+			blocks = append(blocks, struct {
+				file string
+				b    *oxi.Block
+			}{f, parsed.Block})
+		}
+		if parsed.Windows1252 {
+			add(Issue{Entity: entity, File: f, SrcID: id, Severity: transform.SeverityWarning,
+				Problem: "file is not UTF-8: read as Windows-1252; check special characters in OPERA Cloud"})
 		}
 		for _, path := range parsed.Unknown {
 			add(Issue{Entity: entity, File: f, SrcID: id, Field: path, Severity: transform.SeverityWarning,
@@ -96,6 +111,21 @@ func Offline(files []string, opt Options) []Issue {
 			profiles = append(profiles, profileSource{v5, r.file, rp.Profile})
 		}
 	}
+	// Block profiles the block can hold are created like embedded reservation profiles.
+	for _, b := range blocks {
+		for i := range b.b.Profiles {
+			bp := &b.b.Profiles[i]
+			v5 := strings.TrimSpace(bp.ResortProfileID)
+			if _, attach := transform.BlockProfileType(bp.ProfileType); !attach {
+				continue
+			}
+			if _, ok := known[v5]; v5 == "" || ok {
+				continue
+			}
+			known[v5] = b.file
+			profiles = append(profiles, profileSource{v5, b.file, bp})
+		}
+	}
 
 	for _, s := range profiles {
 		_, ps := transform.Profile(s.p, opt.Profile)
@@ -107,6 +137,10 @@ func Offline(files []string, opt Options) []Issue {
 	for _, r := range reservations {
 		_, ps := transform.Reservation(r.r, ropt)
 		out = appendProblems(out, store.EntityReservation, strings.TrimSpace(r.r.ReservationID), r.file, ps)
+	}
+	for _, b := range blocks {
+		_, ps := transform.Block(b.b, opt.Block)
+		out = appendProblems(out, store.EntityBlock, transform.BlockCode(b.b), b.file, ps)
 	}
 	Sort(out)
 	return out

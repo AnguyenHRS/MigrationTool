@@ -52,6 +52,166 @@ type fakeCloud struct {
 	shareReads  int
 	shareErr    func(n int) (err error, lost bool)
 	shareDrop   bool
+
+	blocks       map[string]string // cloud block ID -> block code
+	blockStatus  map[string]string // cloud block ID -> status
+	blockBodies  []string
+	blockCreates int
+	blockFinds   int
+	blockErr     func(n int) (err error, lost bool)
+	statusBodies []string
+	statusErr    func(n int) (err error, lost bool)
+
+	grids      map[string]map[string]map[string]int // cloud block ID -> room type -> night -> rooms
+	gridBodies []string
+	gridErr    func(n int) (err error, lost bool)
+	gridDrop   bool           // answer success but store nothing, as UAT did with "Initial"
+	free       map[string]int // room type -> free rooms each night; nil = 99 of each test type
+}
+
+// GetAvailability: the same free rooms every night, minus what the fake's blocks hold.
+func (f *fakeCloud) GetAvailability(_ context.Context, from, to time.Time) (ohip.Availability, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	free := f.free
+	if free == nil {
+		free = map[string]int{}
+		for _, rt := range []string{"DXAK", "DXAT", "SUAK", "SUAT", "DXTB", "S1KB", "S1TB"} {
+			free[rt] = 99
+		}
+	}
+	out := ohip.Availability{House: map[string]int{}, RoomTypes: map[string]map[string]int{}}
+	for d := from; !d.After(to); d = d.AddDate(0, 0, 1) {
+		n := d.Format(time.DateOnly)
+		for rt, rooms := range free {
+			for _, g := range f.grids {
+				rooms -= g[rt][n]
+			}
+			if out.RoomTypes[rt] == nil {
+				out.RoomTypes[rt] = map[string]int{}
+			}
+			out.RoomTypes[rt][n] = rooms
+			out.House[n] += rooms
+		}
+	}
+	return out, nil
+}
+
+// SetBlockAllocation: like OPERA, the whole grid is refused when one night does not fit.
+func (f *fakeCloud) SetBlockAllocation(_ context.Context, id string, body []byte) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.gridBodies = append(f.gridBodies, string(body))
+	var err error
+	lost := false
+	if f.gridErr != nil {
+		err, lost = f.gridErr(len(f.gridBodies))
+	}
+	if err != nil && !lost {
+		return err
+	}
+	var req transform.BlockGridRequest
+	if e := json.Unmarshal(body, &req); e != nil {
+		return e
+	}
+	if req.Criteria.BlockID.ID != id || f.blocks[id] == "" {
+		return &ohip.HTTPError{Op: "putBlockAllocation", Status: 404, Detail: "block not found"}
+	}
+	if f.gridDrop {
+		return err
+	}
+	b := transform.BlockBody{Grid: req.Criteria.AllocationRoomTypes}
+	if f.grids == nil {
+		f.grids = map[string]map[string]map[string]int{}
+	}
+	f.grids[id] = b.GridRooms()
+	return err
+}
+
+func (f *fakeCloud) BlockInventory(_ context.Context, id string, arrival time.Time, nights int) (map[string]map[string]int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := map[string]map[string]int{}
+	for rt, g := range f.grids[id] {
+		for n, rooms := range g {
+			if t, _ := time.Parse(time.DateOnly, n); !t.Before(arrival) && t.Before(arrival.AddDate(0, 0, nights)) {
+				if out[rt] == nil {
+					out[rt] = map[string]int{}
+				}
+				out[rt][n] = rooms
+			}
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeCloud) FindBlocks(_ context.Context, code string) ([]ohip.BlockHit, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.blockFinds++
+	var out []ohip.BlockHit
+	for id, c := range f.blocks {
+		if c == code {
+			out = append(out, ohip.BlockHit{ID: id, Status: f.blockStatus[id]})
+		}
+	}
+	return out, nil
+}
+
+// ChangeBlockStatus: like OPERA, only from the block's current status.
+func (f *fakeCloud) ChangeBlockStatus(_ context.Context, id string, body []byte) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.statusBodies = append(f.statusBodies, string(body))
+	var err error
+	lost := false
+	if f.statusErr != nil {
+		err, lost = f.statusErr(len(f.statusBodies))
+	}
+	if err != nil && !lost {
+		return err
+	}
+	var b transform.BlockStatusRequest
+	if e := json.Unmarshal(body, &b); e != nil {
+		return e
+	}
+	if c := b.ChangeBlockStatus; c.CurrentBlockStatus != f.blockStatus[id] || c.BlockID.ID != id {
+		return &ohip.HTTPError{Op: "putBlockStatus", Status: 400, Detail: "current status is " + f.blockStatus[id]}
+	}
+	f.blockStatus[id] = b.ChangeBlockStatus.NewBlockStatus
+	return err
+}
+
+func (f *fakeCloud) CreateBlock(_ context.Context, body []byte) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.blockCreates++
+	f.blockBodies = append(f.blockBodies, string(body))
+	var err error
+	lost := false
+	if f.blockErr != nil {
+		err, lost = f.blockErr(f.blockCreates)
+	}
+	if err != nil && !lost {
+		return "", err
+	}
+	var b transform.BlockBody
+	if e := json.Unmarshal(body, &b); e != nil {
+		return "", e
+	}
+	if f.blocks == nil {
+		f.blocks, f.blockStatus = map[string]string{}, map[string]string{}
+	}
+	f.next++
+	id := fmt.Sprint(f.next)
+	d := b.Blocks.BlockInfo[0].Block.BlockDetails
+	if d.BlockStatus.BookingStatus.Status.Code != transform.DefaultStartStatus {
+		// Like UAT: BLK01122 "Please enter correct block status code" for any other status.
+		return "", &ohip.HTTPError{Op: "postBlock", Status: 400, Detail: "Please enter correct block status code"}
+	}
+	f.blocks[id] = d.BlockCode
+	f.blockStatus[id] = d.BlockStatus.BookingStatus.Status.Code
+	return id, err
 }
 
 func (f *fakeCloud) ReservationShares(_ context.Context, id string) ([]string, error) {
@@ -272,7 +432,7 @@ func postOptions(t *testing.T, st *store.Store, cloud Cloud) PostOptions {
 	ropt := o.Reservation
 	ropt.HasToken = func(string, string) bool { return false } // no token file
 	return PostOptions{
-		Profile: profile, Reservation: ropt, Workers: 4, Store: st, Cloud: cloud,
+		Profile: profile, Reservation: ropt, Block: o.Block, Workers: 4, Store: st, Cloud: cloud,
 		MatchFields: config.AllMatchFields, ARAccounts: true, ARType: "DFT",
 		VerifyDelays: []time.Duration{0, 0},
 	}

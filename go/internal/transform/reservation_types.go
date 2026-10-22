@@ -115,6 +115,11 @@ type ProfileInfo struct {
 	ProfileIDList []IDRef `json:"profileIdList"`
 }
 
+// ResBlock is roomRateType.reservationBlock (rsv.json): the cloud block of the reservation.
+type ResBlock struct {
+	BlockIDList []IDRef `json:"blockIdList"`
+}
+
 type IDRef struct {
 	ID   string `json:"id"`
 	Type string `json:"type"`
@@ -155,22 +160,23 @@ type ResGuarantee struct {
 }
 
 type ResRoomRate struct {
-	Commissionable  bool           `json:"commissionable"`
-	End             string         `json:"end"`
-	FixedRate       bool           `json:"fixedRate"`
-	GuestCounts     ResGuestCounts `json:"guestCounts"`
-	MarketCode      string         `json:"marketCode,omitempty"`
-	NumberOfUnits   int            `json:"numberOfUnits"`
-	PseudoRoom      bool           `json:"pseudoRoom"`
-	RatePlanCode    string         `json:"ratePlanCode,omitempty"`
-	Rates           ResRates       `json:"rates"`
-	RoomID          string         `json:"roomId,omitempty"`
-	RoomType        string         `json:"roomType,omitempty"`
-	RoomTypeCharged string         `json:"roomTypeCharged,omitempty"`
-	SourceCode      string         `json:"sourceCode,omitempty"`
-	Start           string         `json:"start"`
-	StayProfiles    []StayProfile  `json:"stayProfiles,omitempty"`
-	SuppressRate    bool           `json:"suppressRate"`
+	ReservationBlock *ResBlock      `json:"reservationBlock,omitempty"`
+	Commissionable   bool           `json:"commissionable"`
+	End              string         `json:"end"`
+	FixedRate        bool           `json:"fixedRate"`
+	GuestCounts      ResGuestCounts `json:"guestCounts"`
+	MarketCode       string         `json:"marketCode,omitempty"`
+	NumberOfUnits    int            `json:"numberOfUnits"`
+	PseudoRoom       bool           `json:"pseudoRoom"`
+	RatePlanCode     string         `json:"ratePlanCode,omitempty"`
+	Rates            ResRates       `json:"rates"`
+	RoomID           string         `json:"roomId,omitempty"`
+	RoomType         string         `json:"roomType,omitempty"`
+	RoomTypeCharged  string         `json:"roomTypeCharged,omitempty"`
+	SourceCode       string         `json:"sourceCode,omitempty"`
+	Start            string         `json:"start"`
+	StayProfiles     []StayProfile  `json:"stayProfiles,omitempty"`
+	SuppressRate     bool           `json:"suppressRate"`
 }
 
 type ResGuestCounts struct {

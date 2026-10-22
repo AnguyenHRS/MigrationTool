@@ -41,12 +41,19 @@ const (
 const (
 	EntityProfile     = "profile"
 	EntityReservation = "reservation"
+	EntityBlock       = "block" // SrcID = V5 block code (inventoryBlockGroupingCode)
 	StepCreate        = "create"
 	StepARAccount     = "arAccount" // profile's AR account; DstID = cloud account ID
 	StepRouting       = "routing"   // reservation's routing instructions; DstID = cloud reservation ID
 	// StepCombineShare: the joining leg of a share is combined with its main leg (post-phase
 	// combineShares); job of the joining leg, DstID = cloud ID of the main leg.
 	StepCombineShare = "combineShare"
+	// StepBlockStatus: a new block moved from its start status (INQ) to its V5 status;
+	// DstID = cloud block ID.
+	StepBlockStatus = "status"
+	// StepBlockGrid: a block's room grid set with putBlockAllocation and read back; DstID =
+	// cloud block ID. Waiting (on "availability") while the house lacks the rooms.
+	StepBlockGrid = "grid"
 )
 
 // Action is what the posting layer must do next with a job.

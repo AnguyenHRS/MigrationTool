@@ -1,0 +1,534 @@
+package transform
+
+import (
+	"fmt"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"oxi2ohip/internal/oxi"
+)
+
+// Block transformer (phase 8d, decisions.md 2026-10-20): one V5 allotment becomes one
+// postBlock body (blk.json block → blocksType.blockInfo[].block = blockType). Field names
+// were checked against docs/ohip-specs/property/v1/blk.json.
+
+// Mapping files used by the block transformer.
+const (
+	mapBlockStatus = "BlockStatusMapping"
+	mapBlockResv   = "ReservationTypeToBlockStatus" // block status -> reservation type (TBLK, DBLK)
+	mapBlockOwner  = "BlockOwnerCodesMapping"
+)
+
+// gridAllocation: the grid is sent as allotted rooms; the linked reservations pick up. UAT
+// answered success to the spec spelling "Initial" but stored nothing; "INITIAL" is applied
+// (2026-10-22).
+const gridAllocation = "INITIAL"
+
+// DefaultStartStatus: OPERA Cloud creates a block only in a starting status (UAT refused DEF
+// with BLK01122, accepted INQ); the block is then moved to its V5 status with putBlockStatus
+// (decisions.md 2026-10-20).
+const DefaultStartStatus = "INQ"
+
+// BlockOptions configure the block transformer.
+type BlockOptions struct {
+	Resolver Resolver
+	HotelID  string
+	// BusinessDate (YYYY-MM-DD): a block whose last night is before it is not migrated.
+	// "" = no check (offline).
+	BusinessDate string
+	// ProfileID gives the cloud profile ID for a V5 profile ID. Nil: {{profile:<v5 id>}}.
+	ProfileID func(v5 string) string
+	// StartStatus is the cloud status a new block is created in; "" = DefaultStartStatus.
+	StartStatus string
+}
+
+type BlockBody struct {
+	Blocks BlockList `json:"blocks"`
+	// Next is the status change sent after the create (putBlockStatus); nil when the block
+	// is created in its V5 status already. Not part of the create body.
+	Next *BlockStatusChange `json:"-"`
+	// Grid is the room grid, sent with putBlockAllocation after the create: postBlock ignores
+	// roomAllocations (UAT 2026-10-21). Room types sorted, nights sorted. Not part of the
+	// create body.
+	Grid []BlockGridRoomType `json:"-"`
+}
+
+// BlockGridRequest is the putBlockAllocation body (blk.json setBlockAllocation).
+type BlockGridRequest struct {
+	Criteria BlockGridCriteria `json:"criteria"`
+}
+
+type BlockGridCriteria struct {
+	AllocationRoomTypes []BlockGridRoomType `json:"allocationRoomTypes"`
+	BlockID             BlockIDRef          `json:"blockId"`
+	GenericRoomType     bool                `json:"genericRoomType"`
+	HotelID             string              `json:"hotelId"`
+}
+
+// BlockIDRef is the block ID with its context, as in a grid request that works on OPERA Cloud.
+type BlockIDRef struct {
+	ID        string `json:"id"`
+	IDContext string `json:"idContext"`
+	Type      string `json:"type"`
+}
+
+type BlockGridRoomType struct {
+	AllocationGridDates []BlockGridDates `json:"allocationGridDates"`
+	RoomType            string           `json:"roomType"`
+}
+
+type BlockGridDates struct {
+	Allocation         string           `json:"allocation"`
+	RoomAllocationInfo []BlockGridNight `json:"roomAllocationInfo"`
+}
+
+// BlockGridNight is one night of one room type (start = end).
+type BlockGridNight struct {
+	End       string             `json:"end"`
+	Inventory BlockGridInventory `json:"inventory"`
+	Rate      *BlockGridRate     `json:"rate,omitempty"`
+	Start     string             `json:"start"`
+}
+
+// BlockGridInventory: V5 allots rooms, not occupancies, so they are one-person rooms. No
+// overbooking: a night the house cannot hold is refused (decisions.md 2026-10-22).
+type BlockGridInventory struct {
+	CutoffDate    string `json:"cutoffDate,omitempty"`
+	ForceOverbook bool   `json:"forceOverbook"`
+	FourPerson    int    `json:"fourPerson"`
+	OnePerson     int    `json:"onePerson"`
+	ThreePerson   int    `json:"threePerson"`
+	TwoPerson     int    `json:"twoPerson"`
+}
+
+// GridRequest builds the putBlockAllocation body for the created block.
+func (b *BlockBody) GridRequest(hotelID, blockID string) BlockGridRequest {
+	return BlockGridRequest{BlockGridCriteria{
+		AllocationRoomTypes: b.Grid, BlockID: BlockIDRef{ID: blockID, IDContext: "OPERA", Type: "Block"},
+		HotelID: hotelID,
+	}}
+}
+
+// GridRooms returns the rooms the grid allots: room type -> night -> rooms.
+func (b *BlockBody) GridRooms() map[string]map[string]int {
+	out := map[string]map[string]int{}
+	for _, rt := range b.Grid {
+		for _, d := range rt.AllocationGridDates {
+			for _, n := range d.RoomAllocationInfo {
+				if out[rt.RoomType] == nil {
+					out[rt.RoomType] = map[string]int{}
+				}
+				inv := n.Inventory
+				out[rt.RoomType][n.Start] += inv.OnePerson + inv.TwoPerson + inv.ThreePerson + inv.FourPerson
+			}
+		}
+	}
+	return out
+}
+
+// BlockStatusChange moves a new block from its start status to its V5 status.
+type BlockStatusChange struct {
+	From            string
+	To              string
+	ReservationType string
+}
+
+// BlockStatusRequest is the putBlockStatus body (blk.json blocksStatus.changeBlockStatus).
+type BlockStatusRequest struct {
+	ChangeBlockStatus ChangeBlockStatus `json:"changeBlockStatus"`
+}
+
+type ChangeBlockStatus struct {
+	BlockID            IDRef  `json:"blockId"`
+	CurrentBlockStatus string `json:"currentBlockStatus"`
+	HotelID            string `json:"hotelId"`
+	NewBlockStatus     string `json:"newBlockStatus"`
+	ReservationType    string `json:"reservationType,omitempty"`
+}
+
+// StatusRequest builds the putBlockStatus body for a block whose current status is from.
+func (c BlockStatusChange) StatusRequest(hotelID, blockID, from string) BlockStatusRequest {
+	return BlockStatusRequest{ChangeBlockStatus{
+		BlockID: IDRef{ID: blockID, Type: "Block"}, CurrentBlockStatus: from, HotelID: hotelID,
+		NewBlockStatus: c.To, ReservationType: c.ReservationType,
+	}}
+}
+
+type BlockList struct {
+	BlockInfo []BlockInfo `json:"blockInfo"`
+}
+
+type BlockInfo struct {
+	Block BlockItem `json:"block"`
+}
+
+type BlockItem struct {
+	BlockDetails       BlockDetails    `json:"blockDetails"`
+	BlockOwners        *BlockOwners    `json:"blockOwners,omitempty"`
+	BlockProfiles      *BlockProfiles  `json:"blockProfiles,omitempty"`
+	HotelID            string          `json:"hotelId"`
+	ReservationDetails BlockResDetails `json:"reservationDetails"`
+}
+
+type BlockDetails struct {
+	BlockCode       string             `json:"blockCode"`
+	BlockName       string             `json:"blockName,omitempty"`
+	BlockOrigin     string             `json:"blockOrigin"`
+	BlockStatus     *BlockStatus       `json:"blockStatus,omitempty"`
+	CurrencyCode    string             `json:"currencyCode,omitempty"`
+	MarketCode      *BlockMarket       `json:"marketCode,omitempty"`
+	ReservationType *BlockResvType     `json:"reservationType,omitempty"`
+	SourceOfSale    *BlockSourceOfSale `json:"sourceOfSale,omitempty"`
+	TimeSpan        DateSpan           `json:"timeSpan"`
+}
+
+type BlockStatus struct {
+	BookingStatus BookingStatus `json:"bookingStatus"`
+}
+
+type BookingStatus struct {
+	Status CodeRef `json:"status"`
+}
+
+type CodeRef struct {
+	Code string `json:"code"`
+}
+
+type BlockMarket struct {
+	MarketCode string `json:"marketCode"`
+}
+
+type BlockResvType struct {
+	ReservationType string `json:"reservationType"`
+}
+
+type BlockSourceOfSale struct {
+	SourceCode BlockSourceCode `json:"sourceCode"`
+}
+
+type BlockSourceCode struct {
+	SourceCode string `json:"sourceCode"`
+}
+
+// DateSpan is timeSpanType with dates only (startDate = arrival, endDate = departure).
+type DateSpan struct {
+	EndDate   string `json:"endDate"`
+	StartDate string `json:"startDate"`
+}
+
+type BlockOwners struct {
+	Owner []BlockOwner `json:"owner"`
+}
+
+// BlockOwner: UAT answers HTTP 500 to an owner without ownership (checked 2026-10-20).
+type BlockOwner struct {
+	Hotel     CodeRef `json:"hotel"`
+	OwnerCode string  `json:"ownerCode"`
+	Ownership string  `json:"ownership"`
+	Primary   bool    `json:"primary"`
+}
+
+type BlockProfiles struct {
+	BlockProfile []BlockProfile `json:"blockProfile"`
+}
+
+// BlockProfile: UAT answers HTTP 500 to two profiles that are not primary; the first profile
+// of each type is sent as primary (checked 2026-10-20).
+type BlockProfile struct {
+	BlockProfileType string  `json:"blockProfileType"`
+	Primary          bool    `json:"primary"`
+	ProfileIDList    []IDRef `json:"profileIdList"`
+}
+
+type BlockResDetails struct {
+	CutOffDays       *int            `json:"cutOffDays,omitempty"`
+	InventoryControl string          `json:"inventoryControl"`
+	RatePlanCode     []BlockRatePlan `json:"ratePlanCode,omitempty"`
+}
+
+type BlockRatePlan struct {
+	Primary      bool   `json:"primary"`
+	RatePlanCode string `json:"ratePlanCode"`
+}
+
+type BlockGridRate struct {
+	FourPerson  *Money `json:"fourPerson,omitempty"`
+	OnePerson   *Money `json:"onePerson,omitempty"`
+	ThreePerson *Money `json:"threePerson,omitempty"`
+	TwoPerson   *Money `json:"twoPerson,omitempty"`
+}
+
+// blockProfileTypes: V5 profile type -> blk.json blockProfileTypeType.
+var blockProfileTypes = map[string]string{
+	"GROUP": "Group", "TRAVEL": "Agent", "CORPORATE": "Company", "SOURCE": "Source", "WHOLESALER": "Source",
+}
+
+// BlockPlaceholder stands for the cloud ID of a block created in the same run.
+func BlockPlaceholder(code string) string { return "{{block:" + code + "}}" }
+
+// BlockProfileType returns the blk.json blockProfileType of a V5 profile type; ok is false
+// for a type that cannot be attached to a block (a guest).
+func BlockProfileType(v5Type string) (string, bool) {
+	t, ok := blockProfileTypes[strings.ToUpper(trim(v5Type))]
+	return t, ok
+}
+
+// BlockCode is the V5 block code (inventoryBlockGroupingCode), trimmed.
+func BlockCode(x *oxi.Block) string { return trim(x.Code) }
+
+// Block builds the postBlock body for one V5 allotment. Values that cannot be converted are
+// problems and are left out, never sent empty. The body is nil when there is nothing to post:
+// no code or dates (errors), or the block ended before the business date (warning).
+func Block(x *oxi.Block, opt BlockOptions) (*BlockBody, []Problem) {
+	b := &builder{res: opt.Resolver}
+	code := BlockCode(x)
+	if code == "" {
+		b.ps.add(SeverityError, "inventoryBlockGroupingCode", "", "block has no code")
+		return nil, b.ps
+	}
+	if x.TimeSpan == nil {
+		b.ps.add(SeverityError, "BlockTimeSpan", "", "block has no dates")
+		return nil, b.ps
+	}
+	start, nights, ok := b.span("BlockTimeSpan", x.TimeSpan)
+	if !ok {
+		return nil, b.ps
+	}
+	last := start.AddDate(0, 0, nights-1).Format(time.DateOnly)
+	if opt.BusinessDate != "" && last < opt.BusinessDate {
+		b.ps.add(SeverityWarning, "BlockTimeSpan", "", "block ended on "+last+", before the business date "+opt.BusinessDate+": not migrated")
+		return nil, b.ps
+	}
+	// The block type follows V5 (decisions.md 2026-10-22); no type means OPERA's default.
+	inventory := "NonElastic"
+	switch t := strings.ToUpper(trim(x.BlockType)); t {
+	case "", "NONELASTIC":
+	case "ELASTIC":
+		inventory = "Elastic"
+	default:
+		b.ps.add(SeverityError, "@mfBlockType", t, "block type not supported (NONELASTIC or ELASTIC)")
+	}
+	if s := trim(x.SubAllotment); s != "" && s != "0" {
+		b.ps.add(SeverityError, "@subAllotment", s, "sub-blocks are not supported")
+	}
+
+	status := b.code(mapBlockStatus, "mfBookingStatus", x.BookingStatus, SeverityError)
+	startStatus := opt.StartStatus
+	if startStatus == "" {
+		startStatus = DefaultStartStatus
+	}
+	d := BlockDetails{
+		BlockCode:    code,
+		BlockName:    trim(x.Name),
+		BlockOrigin:  "PMS",
+		CurrencyCode: trim(x.CurrencyCode),
+		TimeSpan:     DateSpan{StartDate: start.Format(time.DateOnly), EndDate: start.AddDate(0, 0, nights).Format(time.DateOnly)},
+	}
+	if trim(x.BookingStatus) == "" {
+		b.ps.add(SeverityError, "mfBookingStatus", "", "block has no status")
+	}
+	var next *BlockStatusChange
+	if status != "" {
+		// Created in the start status with its reservation type, then moved to the V5 status.
+		// The reservation type follows the block status in OPERA Cloud (DEF -> DBLK).
+		d.BlockStatus = &BlockStatus{BookingStatus{Status: CodeRef{Code: startStatus}}}
+		if rt := b.code(mapBlockResv, "@startStatus", startStatus, SeverityError); rt != "" {
+			d.ReservationType = &BlockResvType{ReservationType: rt}
+		}
+		rt := b.code(mapBlockResv, "mfBookingStatus", x.BookingStatus, SeverityError)
+		if v5 := trim(x.ReservationType); rt != "" && v5 != "" && !strings.EqualFold(v5, rt) {
+			b.ps.add(SeverityWarning, "mfReservationType", v5, "V5 reservation type differs from the one of status "+trim(x.BookingStatus)+" ("+rt+"); "+rt+" is sent")
+		}
+		if status != startStatus && rt != "" {
+			next = &BlockStatusChange{From: startStatus, To: status, ReservationType: rt}
+		}
+	}
+	if m := b.code(mapMarket, "mfMarketCode", x.MarketCode, SeverityError); m != "" {
+		d.MarketCode = &BlockMarket{MarketCode: m}
+	}
+	if s := b.code(mapSource, "mfSourceCode", x.SourceCode, SeverityError); s != "" {
+		d.SourceOfSale = &BlockSourceOfSale{SourceCode: BlockSourceCode{SourceCode: s}}
+	}
+
+	item := BlockItem{
+		BlockDetails:       d,
+		BlockOwners:        b.blockOwners(x, opt.HotelID),
+		BlockProfiles:      b.blockProfiles(x.Profiles, opt),
+		HotelID:            opt.HotelID,
+		ReservationDetails: BlockResDetails{InventoryControl: inventory, RatePlanCode: b.blockRates(x)},
+	}
+	grid := b.blockGrid(x.Grid, opt.BusinessDate)
+	if c := trim(x.CutoffDays); c != "" {
+		if n, err := strconv.Atoi(c); err == nil && n >= 0 {
+			item.ReservationDetails.CutOffDays = &n
+		} else {
+			b.ps.add(SeverityWarning, "mfCutoffDays", c, "not a number of days, left out")
+		}
+	}
+	if trim(x.BookingType) != "" {
+		// No mapping file or cloud list for the business block type yet.
+		b.ps.add(SeverityWarning, "@mfBookingType", trim(x.BookingType), "block type not migrated (no mapping)")
+	}
+	return &BlockBody{Blocks: BlockList{BlockInfo: []BlockInfo{{Block: item}}}, Next: next, Grid: grid}, b.ps
+}
+
+// blockRates: the primary allotment rate code first, then the others; ratePlanCodes when the
+// export has no AllotmentRateCodes.
+func (b *builder) blockRates(x *oxi.Block) []BlockRatePlan {
+	type rc struct {
+		v5      string
+		primary bool
+	}
+	var in []rc
+	for _, r := range x.RateCodes {
+		if c := trim(r.RateCode); c != "" {
+			in = append(in, rc{c, trim(r.Primary) == "1"})
+		}
+	}
+	if len(in) == 0 {
+		for _, c := range strings.Split(x.RatePlanCodes, ",") {
+			if c = trim(c); c != "" {
+				in = append(in, rc{c, len(in) == 0})
+			}
+		}
+	}
+	if len(in) == 0 {
+		b.ps.add(SeverityError, "AllotmentRateCodes", "", "block has no rate code")
+		return nil
+	}
+	sort.SliceStable(in, func(i, j int) bool { return in[i].primary && !in[j].primary })
+	var out []BlockRatePlan
+	for _, r := range in {
+		if c := b.code(mapRatePlan, "AllotmentRateCodes/AllotmentRateCode/@rateCode", r.v5, SeverityError); c != "" {
+			out = append(out, BlockRatePlan{Primary: r.primary, RatePlanCode: c})
+		}
+	}
+	return out
+}
+
+func (b *builder) blockOwners(x *oxi.Block, hotelID string) *BlockOwners {
+	v5 := trim(x.Owner)
+	if v5 == "" {
+		return nil
+	}
+	c := b.code(mapBlockOwner, "owner", v5, SeverityError)
+	if c == "" {
+		return nil
+	}
+	return &BlockOwners{Owner: []BlockOwner{{Hotel: CodeRef{Code: hotelID}, OwnerCode: c, Ownership: "Block", Primary: true}}}
+}
+
+func (b *builder) blockProfiles(in []oxi.Profile, opt BlockOptions) *BlockProfiles {
+	var out []BlockProfile
+	primary := map[string]bool{} // block profile type -> a primary one is set
+	for i, p := range in {
+		f := fmt.Sprintf("AssociatedProfiles/Profile[%d]", i+1)
+		v5 := trim(p.ResortProfileID)
+		typ := strings.ToUpper(trim(p.ProfileType))
+		bt, ok := blockProfileTypes[typ]
+		switch {
+		case v5 == "":
+			b.ps.add(SeverityError, f+"/mfResortProfileID", "", "block profile has no V5 profile ID")
+			continue
+		case !ok:
+			// A guest cannot be attached to a block in OPERA Cloud (blockProfileTypeType).
+			b.ps.add(SeverityWarning, f+"/@profileType", typ, "profile type cannot be attached to a block, left out")
+			continue
+		}
+		id := "{{profile:" + v5 + "}}"
+		if opt.ProfileID != nil {
+			id = opt.ProfileID(v5)
+		}
+		out = append(out, BlockProfile{BlockProfileType: bt, Primary: !primary[bt], ProfileIDList: []IDRef{{ID: id, Type: "Profile"}}})
+		primary[bt] = true
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return &BlockProfiles{BlockProfile: out}
+}
+
+// blockGrid: one entry per room type (sorted) with one night each (sorted): the allotted rooms,
+// the V5 cut-off date and the 1-4 person rates. V5 pickup (mfNumberSold, mfPickedUpOcc*) is not
+// sent. Nights and cut-off dates before the business date are history and left out.
+func (b *builder) blockGrid(rows []oxi.BlockGridRow, businessDate string) []BlockGridRoomType {
+	byType := map[string][]BlockGridNight{}
+	seen := map[string]bool{}
+	var pastNights, pastCutoffs int
+	for i, r := range rows {
+		f := fmt.Sprintf("InventoryBlocks/InventoryBlock[%d]", i+1)
+		date := b.date(f+"/mfInventoryDate", firstN(trim(r.Date), 10))
+		rt := b.code(mapRoomType, f+"/inventoryCode", r.RoomType, SeverityError)
+		if date == "" || rt == "" {
+			if trim(r.Date) == "" {
+				b.ps.add(SeverityError, f+"/mfInventoryDate", "", "grid row has no date")
+			}
+			continue
+		}
+		if key := date + "|" + rt; seen[key] {
+			b.ps.add(SeverityError, f, trim(r.RoomType), "room type twice on "+date)
+			continue
+		} else {
+			seen[key] = true
+		}
+		if businessDate != "" && date < businessDate {
+			pastNights++
+			continue
+		}
+		n := BlockGridNight{Start: date, End: date, Inventory: BlockGridInventory{OnePerson: b.count(f+"/numberToBlock", r.Rooms)}}
+		if c := trim(r.CutoffDate); c != "" {
+			if cd := b.date(f+"/mfCutoffDate", firstN(c, 10)); cd != "" {
+				if businessDate != "" && cd < businessDate {
+					pastCutoffs++
+				} else {
+					n.Inventory.CutoffDate = cd
+				}
+			}
+		}
+		var rate BlockGridRate
+		for _, p := range []struct {
+			field, v string
+			dst      **Money
+		}{{"mfRate1", r.Rate1, &rate.OnePerson}, {"mfRate2", r.Rate2, &rate.TwoPerson}, {"mfRate3", r.Rate3, &rate.ThreePerson}, {"mfRate4", r.Rate4, &rate.FourPerson}} {
+			if trim(p.v) == "" {
+				continue
+			}
+			if m, ok := b.money(f+"/"+p.field, p.v); ok {
+				*p.dst = &m
+			}
+		}
+		if rate != (BlockGridRate{}) {
+			n.Rate = &rate
+		}
+		byType[rt] = append(byType[rt], n)
+	}
+	if pastNights > 0 {
+		b.ps.add(SeverityWarning, "InventoryBlocks", "", fmt.Sprintf("%d grid row(s) before the business date %s left out", pastNights, businessDate))
+	}
+	if pastCutoffs > 0 {
+		b.ps.add(SeverityWarning, "InventoryBlocks/InventoryBlock/mfCutoffDate", "", fmt.Sprintf("%d cut-off date(s) before the business date %s left out", pastCutoffs, businessDate))
+	}
+	if len(byType) == 0 {
+		if len(seen) == 0 {
+			b.ps.add(SeverityError, "InventoryBlocks", "", "block has no room grid")
+		}
+		return nil
+	}
+	types := make([]string, 0, len(byType))
+	for rt := range byType {
+		types = append(types, rt)
+	}
+	sort.Strings(types)
+	out := make([]BlockGridRoomType, 0, len(types))
+	for _, rt := range types {
+		nights := byType[rt]
+		sort.Slice(nights, func(i, j int) bool { return nights[i].Start < nights[j].Start })
+		out = append(out, BlockGridRoomType{
+			AllocationGridDates: []BlockGridDates{{Allocation: gridAllocation, RoomAllocationInfo: nights}},
+			RoomType:            rt,
+		})
+	}
+	return out
+}

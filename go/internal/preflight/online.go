@@ -31,15 +31,19 @@ const maxListed = 10
 type demand struct {
 	house     map[string]int                 // night -> rooms
 	roomTypes map[string]map[string]int      // room type -> night -> rooms
-	who       map[string]map[string][]string // "house" or room type -> night -> reservation IDs
+	who       map[string]map[string][]string // "house" or room type -> night -> reservation IDs and "block <code>"
 }
 
+// blockLabel marks a block in demand.who (reservation IDs are listed bare).
+const blockLabel = "block "
+
 // Online checks the cloud for what posting needs and the hotel must fix itself (decisions.md:
-// sell limits and block rooms are out of scope): every block code must exist, and every
-// night from the business date on must have enough rooms for the reservations of the run,
-// for the house and for each room type. Reservations already done in the job store, with a
+// sell limits are out of scope): every block code must exist, and every night from the
+// business date on must have enough rooms for the reservations and the block grids of the
+// run, for the house and for each room type (OPERA Cloud refuses a whole grid when one night
+// does not fit, decisions.md 2026-10-22). Reservations already done in the job store, with a
 // block (the block holds their rooms), with pseudo room types, or with errors (reported
-// offline) are not counted. Only GETs are made.
+// offline) are not counted, nor are blocks whose grid is done. Only GETs are made.
 func Online(ctx context.Context, files []string, opt Options, st *store.Store, cloud Cloud) ([]Issue, error) {
 	bd, err := cloud.GetBusinessDate(ctx)
 	if err != nil {
@@ -47,12 +51,23 @@ func Online(ctx context.Context, files []string, opt Options, st *store.Store, c
 	}
 	ropt := opt.Reservation
 	ropt.ProfileID = func(v5 string) string { return "{{profile:" + v5 + "}}" }
+	bopt := opt.Block
+	bopt.BusinessDate = bd
 
 	blocks := map[string][]Issue{} // block code -> one finding per reservation using it
+	inRun := map[string]bool{}     // block codes created by this run (block files)
 	d := demand{house: map[string]int{}, roomTypes: map[string]map[string]int{}, who: map[string]map[string][]string{}}
 	for _, f := range files {
 		f = filepath.ToSlash(f)
 		parsed, err := oxi.ParseFile(f)
+		if err == nil && parsed.Kind == oxi.KindBlock {
+			code := transform.BlockCode(parsed.Block)
+			inRun[code] = true
+			if err := d.addBlock(ctx, code, parsed.Block, bopt, st); err != nil {
+				return nil, err
+			}
+			continue
+		}
 		if err != nil || parsed.Kind != oxi.KindReservation {
 			continue // parse errors are reported offline
 		}
@@ -72,7 +87,7 @@ func Online(ctx context.Context, files []string, opt Options, st *store.Store, c
 				blocks[code] = append(blocks[code], Issue{
 					Code: code, Entity: store.EntityReservation, Field: "RoomStay/inventoryBlockCode", File: f, SrcID: rid,
 					Severity: transform.SeverityError,
-					Problem:  "block not found in the cloud: create it (block migration) before posting this reservation",
+					Problem:  "block not found in the cloud nor in this export: add its block file or create it before posting this reservation",
 				})
 			}
 		}
@@ -97,6 +112,16 @@ func Online(ctx context.Context, files []string, opt Options, st *store.Store, c
 	}
 	sort.Strings(codes)
 	for _, c := range codes {
+		if inRun[c] {
+			continue // created by this run before the reservations
+		}
+		if st != nil {
+			if _, done, err := st.DstID(ctx, store.EntityBlock, c); err != nil {
+				return nil, err
+			} else if done {
+				continue
+			}
+		}
 		ok, err := cloud.BlockExists(ctx, c)
 		if err != nil {
 			return nil, err
@@ -142,6 +167,39 @@ func (d demand) add(rid string, rr transform.ResRoomRate, businessDate string) {
 		d.note("house", night, rid)
 		d.note(rr.RoomType, night, rid)
 	}
+}
+
+// addBlock counts the rooms of a block grid that is not set yet in the cloud. Blocks with
+// errors (reported offline) or that ended before the business date are not counted.
+func (d demand) addBlock(ctx context.Context, code string, b *oxi.Block, opt transform.BlockOptions, st *store.Store) error {
+	if st != nil {
+		j, ok, err := st.Get(ctx, store.EntityBlock, code, store.StepBlockGrid)
+		if err != nil {
+			return err
+		}
+		if ok && j.Status == store.Done {
+			return nil // the block holds its rooms already
+		}
+	}
+	body, ps := transform.Block(b, opt)
+	if body == nil || transform.HasErrors(ps) {
+		return nil
+	}
+	for rt, nights := range body.GridRooms() {
+		for night, rooms := range nights {
+			if night < opt.BusinessDate || rooms <= 0 {
+				continue
+			}
+			d.house[night] += rooms
+			if d.roomTypes[rt] == nil {
+				d.roomTypes[rt] = map[string]int{}
+			}
+			d.roomTypes[rt][night] += rooms
+			d.note("house", night, blockLabel+code)
+			d.note(rt, night, blockLabel+code)
+		}
+	}
+	return nil
 }
 
 func (d demand) note(key, night, rid string) {
@@ -202,14 +260,33 @@ func (d demand) check(field, roomType, night string, need int, avail map[string]
 	}
 	ids := d.who[key][night]
 	sort.Strings(ids)
+	// Blocks first (they hold the most rooms), then the reservations; with blocks in the list
+	// each reservation is named as one.
+	var blocks, rids []string
+	for _, id := range ids {
+		if strings.HasPrefix(id, blockLabel) {
+			blocks = append(blocks, id)
+		} else {
+			rids = append(rids, id)
+		}
+	}
+	if len(blocks) > 0 {
+		for i, id := range rids {
+			rids[i] = "reservation " + id
+		}
+	}
+	ids = append(blocks, rids...)
 	listed := strings.Join(ids[:min(len(ids), maxListed)], ", ")
 	if len(ids) > maxListed {
 		listed += fmt.Sprintf(" and %d more", len(ids)-maxListed)
 	}
-	msg := fmt.Sprintf("%s: the run needs %d room(s) of %s, the cloud has %d available (reservations %s); raise the sell limit or free rooms in OPERA Cloud",
+	if len(blocks) == 0 {
+		listed = "reservations " + listed
+	}
+	msg := fmt.Sprintf("%s: the run needs %d room(s) of %s, the cloud has %d available (%s); raise the sell limit or free rooms in OPERA Cloud",
 		night, need, what, have, listed)
 	if !known {
-		msg = fmt.Sprintf("%s: the run needs %d room(s) of %s, the cloud reports no availability for it (reservations %s)", night, need, what, listed)
+		msg = fmt.Sprintf("%s: the run needs %d room(s) of %s, the cloud reports no availability for it (%s)", night, need, what, listed)
 	}
 	return Issue{Code: roomType, Entity: EntityAvailability, Field: field, Problem: msg, Severity: transform.SeverityError}, true
 }

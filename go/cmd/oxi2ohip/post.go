@@ -78,7 +78,7 @@ func runPost(ctx context.Context, args []string, g *globals, stdout, stderr io.W
 	}
 
 	plan, err := orchestrator.BuildPlan(ctx, files, orchestrator.Options{
-		Profile: profileOptions(in), Reservation: ropt, Workers: in.settings.Workers, Store: st,
+		Profile: profileOptions(in), Reservation: ropt, Block: blockOptions(in), Workers: in.settings.Workers, Store: st,
 	})
 	if err != nil {
 		fmt.Fprintln(stderr, "post:", err)
@@ -145,7 +145,7 @@ func runLivePost(ctx context.Context, files []string, g *globals, stdout, stderr
 		}
 	}
 	res, err := orchestrator.Post(ctx, files, orchestrator.PostOptions{
-		Profile: profileOptions(in), Reservation: ropt, Token: token,
+		Profile: profileOptions(in), Reservation: ropt, Block: blockOptions(in), Token: token,
 		Workers: in.settings.Workers, Store: st, Cloud: client,
 		MatchFields: in.settings.ProfileMatchFields,
 		ARAccounts:  in.settings.ARAccounts, ARType: in.settings.ARAccountType,
@@ -171,6 +171,9 @@ func runLivePost(ctx context.Context, files []string, g *globals, stdout, stderr
 		return exitProblems
 	}
 	if s := summary.Shares; s != nil && s.Failed+s.Invalid+s.Unfinished+s.Waiting > 0 {
+		return exitProblems
+	}
+	if b := summary.Blocks; b != nil && b.Failed+b.Invalid+b.Unfinished+b.Waiting > 0 {
 		return exitProblems
 	}
 	return exitOK

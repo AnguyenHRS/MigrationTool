@@ -4,6 +4,7 @@
 package blk
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -17,6 +18,75 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AllocationType.
+const (
+	AllocationTypeActual             AllocationType = "Actual"
+	AllocationTypeAllocated          AllocationType = "Allocated"
+	AllocationTypeAvailable          AllocationType = "Available"
+	AllocationTypeAvailableSellLimit AllocationType = "AvailableSellLimit"
+	AllocationTypeChanges            AllocationType = "Changes"
+	AllocationTypeChildRates         AllocationType = "ChildRates"
+	AllocationTypeContract           AllocationType = "Contract"
+	AllocationTypeCutoffDate         AllocationType = "CutoffDate"
+	AllocationTypeForecastRates      AllocationType = "ForecastRates"
+	AllocationTypeForecastRooms      AllocationType = "ForecastRooms"
+	AllocationTypeHouseavailability  AllocationType = "Houseavailability"
+	AllocationTypeInitial            AllocationType = "Initial"
+	AllocationTypeMasterAllocInitial AllocationType = "MasterAllocInitial"
+	AllocationTypePickup             AllocationType = "Pickup"
+	AllocationTypePickupperc         AllocationType = "Pickupperc"
+	AllocationTypeRates              AllocationType = "Rates"
+	AllocationTypeReleased           AllocationType = "Released"
+	AllocationTypeSellLimit          AllocationType = "SellLimit"
+	AllocationTypeSubAllocResv       AllocationType = "SubAllocResv"
+)
+
+// Valid indicates whether the value is a known member of the AllocationType enum.
+func (e AllocationType) Valid() bool {
+	switch e {
+	case AllocationTypeActual:
+		return true
+	case AllocationTypeAllocated:
+		return true
+	case AllocationTypeAvailable:
+		return true
+	case AllocationTypeAvailableSellLimit:
+		return true
+	case AllocationTypeChanges:
+		return true
+	case AllocationTypeChildRates:
+		return true
+	case AllocationTypeContract:
+		return true
+	case AllocationTypeCutoffDate:
+		return true
+	case AllocationTypeForecastRates:
+		return true
+	case AllocationTypeForecastRooms:
+		return true
+	case AllocationTypeHouseavailability:
+		return true
+	case AllocationTypeInitial:
+		return true
+	case AllocationTypeMasterAllocInitial:
+		return true
+	case AllocationTypePickup:
+		return true
+	case AllocationTypePickupperc:
+		return true
+	case AllocationTypeRates:
+		return true
+	case AllocationTypeReleased:
+		return true
+	case AllocationTypeSellLimit:
+		return true
+	case AllocationTypeSubAllocResv:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AmountDeterminationType.
 const (
 	Exclusive AmountDeterminationType = "Exclusive"
@@ -29,6 +99,57 @@ func (e AmountDeterminationType) Valid() bool {
 	case Exclusive:
 		return true
 	case Inclusive:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AnonymizationStatusType.
+const (
+	AnonymizationStatusTypeAnonymized AnonymizationStatusType = "Anonymized"
+	AnonymizationStatusTypeRequested  AnonymizationStatusType = "Requested"
+)
+
+// Valid indicates whether the value is a known member of the AnonymizationStatusType enum.
+func (e AnonymizationStatusType) Valid() bool {
+	switch e {
+	case AnonymizationStatusTypeAnonymized:
+		return true
+	case AnonymizationStatusTypeRequested:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ApplyEventAttendeesChangesToEventsType.
+const (
+	ApplyEventAttendeesChangesToEventsTypeAll                ApplyEventAttendeesChangesToEventsType = "All"
+	ApplyEventAttendeesChangesToEventsTypeDate               ApplyEventAttendeesChangesToEventsType = "Date"
+	ApplyEventAttendeesChangesToEventsTypeMatchingNonPackage ApplyEventAttendeesChangesToEventsType = "MatchingNonPackage"
+	ApplyEventAttendeesChangesToEventsTypeNonPackage         ApplyEventAttendeesChangesToEventsType = "NonPackage"
+	ApplyEventAttendeesChangesToEventsTypeNone               ApplyEventAttendeesChangesToEventsType = "None"
+	ApplyEventAttendeesChangesToEventsTypePackage            ApplyEventAttendeesChangesToEventsType = "Package"
+	ApplyEventAttendeesChangesToEventsTypeSame               ApplyEventAttendeesChangesToEventsType = "Same"
+)
+
+// Valid indicates whether the value is a known member of the ApplyEventAttendeesChangesToEventsType enum.
+func (e ApplyEventAttendeesChangesToEventsType) Valid() bool {
+	switch e {
+	case ApplyEventAttendeesChangesToEventsTypeAll:
+		return true
+	case ApplyEventAttendeesChangesToEventsTypeDate:
+		return true
+	case ApplyEventAttendeesChangesToEventsTypeMatchingNonPackage:
+		return true
+	case ApplyEventAttendeesChangesToEventsTypeNonPackage:
+		return true
+	case ApplyEventAttendeesChangesToEventsTypeNone:
+		return true
+	case ApplyEventAttendeesChangesToEventsTypePackage:
+		return true
+	case ApplyEventAttendeesChangesToEventsTypeSame:
 		return true
 	default:
 		return false
@@ -53,6 +174,27 @@ func (e BlockAccessRestrictionType) Valid() bool {
 	case BlockAccessRestrictionTypeCreate:
 		return true
 	case BlockAccessRestrictionTypeModify:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BlockCancellationTypeType.
+const (
+	BlockCancellationTypeTypeCancel  BlockCancellationTypeType = "Cancel"
+	BlockCancellationTypeTypeLost    BlockCancellationTypeType = "Lost"
+	BlockCancellationTypeTypeRefused BlockCancellationTypeType = "Refused"
+)
+
+// Valid indicates whether the value is a known member of the BlockCancellationTypeType enum.
+func (e BlockCancellationTypeType) Valid() bool {
+	switch e {
+	case BlockCancellationTypeTypeCancel:
+		return true
+	case BlockCancellationTypeTypeLost:
+		return true
+	case BlockCancellationTypeTypeRefused:
 		return true
 	default:
 		return false
@@ -155,6 +297,276 @@ func (e BlockOwnershipType) Valid() bool {
 	}
 }
 
+// Defines values for BlockProfileTypeType.
+const (
+	BlockProfileTypeTypeAgent          BlockProfileTypeType = "Agent"
+	BlockProfileTypeTypeAgentContact   BlockProfileTypeType = "AgentContact"
+	BlockProfileTypeTypeCompany        BlockProfileTypeType = "Company"
+	BlockProfileTypeTypeCompanyContact BlockProfileTypeType = "CompanyContact"
+	BlockProfileTypeTypeGroup          BlockProfileTypeType = "Group"
+	BlockProfileTypeTypeSource         BlockProfileTypeType = "Source"
+	BlockProfileTypeTypeSourceContact  BlockProfileTypeType = "SourceContact"
+)
+
+// Valid indicates whether the value is a known member of the BlockProfileTypeType enum.
+func (e BlockProfileTypeType) Valid() bool {
+	switch e {
+	case BlockProfileTypeTypeAgent:
+		return true
+	case BlockProfileTypeTypeAgentContact:
+		return true
+	case BlockProfileTypeTypeCompany:
+		return true
+	case BlockProfileTypeTypeCompanyContact:
+		return true
+	case BlockProfileTypeTypeGroup:
+		return true
+	case BlockProfileTypeTypeSource:
+		return true
+	case BlockProfileTypeTypeSourceContact:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BlockStatusTypeType.
+const (
+	BlockStatusTypeTypeActual   BlockStatusTypeType = "Actual"
+	BlockStatusTypeTypeCancel   BlockStatusTypeType = "Cancel"
+	BlockStatusTypeTypeInquiry  BlockStatusTypeType = "Inquiry"
+	BlockStatusTypeTypeReferral BlockStatusTypeType = "Referral"
+	BlockStatusTypeTypeWaitlist BlockStatusTypeType = "Waitlist"
+)
+
+// Valid indicates whether the value is a known member of the BlockStatusTypeType enum.
+func (e BlockStatusTypeType) Valid() bool {
+	switch e {
+	case BlockStatusTypeTypeActual:
+		return true
+	case BlockStatusTypeTypeCancel:
+		return true
+	case BlockStatusTypeTypeInquiry:
+		return true
+	case BlockStatusTypeTypeReferral:
+		return true
+	case BlockStatusTypeTypeWaitlist:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CardNumberTypeType.
+const (
+	CardNumber CardNumberTypeType = "CardNumber"
+	Token      CardNumberTypeType = "Token"
+)
+
+// Valid indicates whether the value is a known member of the CardNumberTypeType enum.
+func (e CardNumberTypeType) Valid() bool {
+	switch e {
+	case CardNumber:
+		return true
+	case Token:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CardProcessingType.
+const (
+	CardProcessingTypeEft    CardProcessingType = "Eft"
+	CardProcessingTypeManual CardProcessingType = "Manual"
+)
+
+// Valid indicates whether the value is a known member of the CardProcessingType enum.
+func (e CardProcessingType) Valid() bool {
+	switch e {
+	case CardProcessingTypeEft:
+		return true
+	case CardProcessingTypeManual:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CardReIssueType.
+const (
+	CardReIssueTypeNotApplicable CardReIssueType = "NotApplicable"
+	CardReIssueTypePending       CardReIssueType = "Pending"
+	CardReIssueTypeRequested     CardReIssueType = "Requested"
+)
+
+// Valid indicates whether the value is a known member of the CardReIssueType enum.
+func (e CardReIssueType) Valid() bool {
+	switch e {
+	case CardReIssueTypeNotApplicable:
+		return true
+	case CardReIssueTypePending:
+		return true
+	case CardReIssueTypeRequested:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CardTypeType.
+const (
+	Ab CardTypeType = "Ab"
+	Am CardTypeType = "Am"
+	Ax CardTypeType = "Ax"
+	Cb CardTypeType = "Cb"
+	Cp CardTypeType = "Cp"
+	Cu CardTypeType = "Cu"
+	Dc CardTypeType = "Dc"
+	Ds CardTypeType = "Ds"
+	Dt CardTypeType = "Dt"
+	Ec CardTypeType = "Ec"
+	Er CardTypeType = "Er"
+	Jc CardTypeType = "Jc"
+	Jl CardTypeType = "Jl"
+	Mc CardTypeType = "Mc"
+	Nb CardTypeType = "Nb"
+	So CardTypeType = "So"
+	St CardTypeType = "St"
+	Sw CardTypeType = "Sw"
+	Va CardTypeType = "Va"
+	Xy CardTypeType = "Xy"
+	Zz CardTypeType = "Zz"
+)
+
+// Valid indicates whether the value is a known member of the CardTypeType enum.
+func (e CardTypeType) Valid() bool {
+	switch e {
+	case Ab:
+		return true
+	case Am:
+		return true
+	case Ax:
+		return true
+	case Cb:
+		return true
+	case Cp:
+		return true
+	case Cu:
+		return true
+	case Dc:
+		return true
+	case Ds:
+		return true
+	case Dt:
+		return true
+	case Ec:
+		return true
+	case Er:
+		return true
+	case Jc:
+		return true
+	case Jl:
+		return true
+	case Mc:
+		return true
+	case Nb:
+		return true
+	case So:
+		return true
+	case St:
+		return true
+	case Sw:
+		return true
+	case Va:
+		return true
+	case Xy:
+		return true
+	case Zz:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CommissionPaymentMethods.
+const (
+	CommissionPaymentMethodsCent CommissionPaymentMethods = "Cent"
+	CommissionPaymentMethodsChk  CommissionPaymentMethods = "Chk"
+	CommissionPaymentMethodsEft  CommissionPaymentMethods = "Eft"
+)
+
+// Valid indicates whether the value is a known member of the CommissionPaymentMethods enum.
+func (e CommissionPaymentMethods) Valid() bool {
+	switch e {
+	case CommissionPaymentMethodsCent:
+		return true
+	case CommissionPaymentMethodsChk:
+		return true
+	case CommissionPaymentMethodsEft:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CommissionPayoutToType.
+const (
+	CommissionPayoutToTypeNone              CommissionPayoutToType = "None"
+	CommissionPayoutToTypeSource            CommissionPayoutToType = "Source"
+	CommissionPayoutToTypeTravelAgent       CommissionPayoutToType = "TravelAgent"
+	CommissionPayoutToTypeTravelAgentSource CommissionPayoutToType = "TravelAgentSource"
+)
+
+// Valid indicates whether the value is a known member of the CommissionPayoutToType enum.
+func (e CommissionPayoutToType) Valid() bool {
+	switch e {
+	case CommissionPayoutToTypeNone:
+		return true
+	case CommissionPayoutToTypeSource:
+		return true
+	case CommissionPayoutToTypeTravelAgent:
+		return true
+	case CommissionPayoutToTypeTravelAgentSource:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CommunicationStatusType.
+const (
+	CommunicationStatusTypeCancelled           CommunicationStatusType = "Cancelled"
+	CommunicationStatusTypeCompleted           CommunicationStatusType = "Completed"
+	CommunicationStatusTypeFailed              CommunicationStatusType = "Failed"
+	CommunicationStatusTypePending             CommunicationStatusType = "Pending"
+	CommunicationStatusTypePendingAvailability CommunicationStatusType = "PendingAvailability"
+	CommunicationStatusTypeReceived            CommunicationStatusType = "Received"
+	CommunicationStatusTypeSent                CommunicationStatusType = "Sent"
+)
+
+// Valid indicates whether the value is a known member of the CommunicationStatusType enum.
+func (e CommunicationStatusType) Valid() bool {
+	switch e {
+	case CommunicationStatusTypeCancelled:
+		return true
+	case CommunicationStatusTypeCompleted:
+		return true
+	case CommunicationStatusTypeFailed:
+		return true
+	case CommunicationStatusTypePending:
+		return true
+	case CommunicationStatusTypePendingAvailability:
+		return true
+	case CommunicationStatusTypeReceived:
+		return true
+	case CommunicationStatusTypeSent:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DepositCancelRevenueType.
 const (
 	DepositCancelRevenueTypeAll      DepositCancelRevenueType = "All"
@@ -176,6 +588,141 @@ func (e DepositCancelRevenueType) Valid() bool {
 	}
 }
 
+// Defines values for DowngradeType.
+const (
+	Grace  DowngradeType = "Grace"
+	Never  DowngradeType = "Never"
+	Period DowngradeType = "Period"
+)
+
+// Valid indicates whether the value is a known member of the DowngradeType enum.
+func (e DowngradeType) Valid() bool {
+	switch e {
+	case Grace:
+		return true
+	case Never:
+		return true
+	case Period:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ECertificateConsumeSourceType.
+const (
+	ECertificateConsumeSourceTypeCentral ECertificateConsumeSourceType = "Central"
+	ECertificateConsumeSourceTypeHotel   ECertificateConsumeSourceType = "Hotel"
+	ECertificateConsumeSourceTypeWeb     ECertificateConsumeSourceType = "Web"
+)
+
+// Valid indicates whether the value is a known member of the ECertificateConsumeSourceType enum.
+func (e ECertificateConsumeSourceType) Valid() bool {
+	switch e {
+	case ECertificateConsumeSourceTypeCentral:
+		return true
+	case ECertificateConsumeSourceTypeHotel:
+		return true
+	case ECertificateConsumeSourceTypeWeb:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ECertificateIssueSourceType.
+const (
+	ECertificateIssueSourceTypeInterface ECertificateIssueSourceType = "Interface"
+	ECertificateIssueSourceTypeOpera     ECertificateIssueSourceType = "Opera"
+	ECertificateIssueSourceTypeWeb       ECertificateIssueSourceType = "Web"
+)
+
+// Valid indicates whether the value is a known member of the ECertificateIssueSourceType enum.
+func (e ECertificateIssueSourceType) Valid() bool {
+	switch e {
+	case ECertificateIssueSourceTypeInterface:
+		return true
+	case ECertificateIssueSourceTypeOpera:
+		return true
+	case ECertificateIssueSourceTypeWeb:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ECertificateIssueType.
+const (
+	Assigned  ECertificateIssueType = "Assigned"
+	OptedIn   ECertificateIssueType = "OptedIn"
+	Purchased ECertificateIssueType = "Purchased"
+)
+
+// Valid indicates whether the value is a known member of the ECertificateIssueType enum.
+func (e ECertificateIssueType) Valid() bool {
+	switch e {
+	case Assigned:
+		return true
+	case OptedIn:
+		return true
+	case Purchased:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ECertificateScopeType.
+const (
+	ECertificateScopeTypeGlobal     ECertificateScopeType = "Global"
+	ECertificateScopeTypeHotel      ECertificateScopeType = "Hotel"
+	ECertificateScopeTypeMultiHotel ECertificateScopeType = "MultiHotel"
+)
+
+// Valid indicates whether the value is a known member of the ECertificateScopeType enum.
+func (e ECertificateScopeType) Valid() bool {
+	switch e {
+	case ECertificateScopeTypeGlobal:
+		return true
+	case ECertificateScopeTypeHotel:
+		return true
+	case ECertificateScopeTypeMultiHotel:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ECertificateStatusType.
+const (
+	ECertificateStatusTypeCancelled ECertificateStatusType = "Cancelled"
+	ECertificateStatusTypeConsumed  ECertificateStatusType = "Consumed"
+	ECertificateStatusTypeDeleted   ECertificateStatusType = "Deleted"
+	ECertificateStatusTypeExpired   ECertificateStatusType = "Expired"
+	ECertificateStatusTypeIssued    ECertificateStatusType = "Issued"
+	ECertificateStatusTypeReserved  ECertificateStatusType = "Reserved"
+)
+
+// Valid indicates whether the value is a known member of the ECertificateStatusType enum.
+func (e ECertificateStatusType) Valid() bool {
+	switch e {
+	case ECertificateStatusTypeCancelled:
+		return true
+	case ECertificateStatusTypeConsumed:
+		return true
+	case ECertificateStatusTypeDeleted:
+		return true
+	case ECertificateStatusTypeExpired:
+		return true
+	case ECertificateStatusTypeIssued:
+		return true
+	case ECertificateStatusTypeReserved:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EmailTypeEmailFormat.
 const (
 	Html EmailTypeEmailFormat = "Html"
@@ -188,6 +735,207 @@ func (e EmailTypeEmailFormat) Valid() bool {
 	case Html:
 		return true
 	case Text:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EventTypeType.
+const (
+	EventTypeTypeContract   EventTypeType = "Contract"
+	EventTypeTypeConvention EventTypeType = "Convention"
+)
+
+// Valid indicates whether the value is a known member of the EventTypeType enum.
+func (e EventTypeType) Valid() bool {
+	switch e {
+	case EventTypeTypeContract:
+		return true
+	case EventTypeTypeConvention:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GuestHousekeepingServiceRequestType.
+const (
+	DoNotDisturb     GuestHousekeepingServiceRequestType = "DoNotDisturb"
+	MakeUpRoom       GuestHousekeepingServiceRequestType = "MakeUpRoom"
+	NoStatusSelected GuestHousekeepingServiceRequestType = "NoStatusSelected"
+)
+
+// Valid indicates whether the value is a known member of the GuestHousekeepingServiceRequestType enum.
+func (e GuestHousekeepingServiceRequestType) Valid() bool {
+	switch e {
+	case DoNotDisturb:
+		return true
+	case MakeUpRoom:
+		return true
+	case NoStatusSelected:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HotelInterfaceStatusType.
+const (
+	Other           HotelInterfaceStatusType = "Other"
+	RebootInitiated HotelInterfaceStatusType = "RebootInitiated"
+	Running         HotelInterfaceStatusType = "Running"
+	StartInitiated  HotelInterfaceStatusType = "StartInitiated"
+	StopInitiated   HotelInterfaceStatusType = "StopInitiated"
+	Stopped         HotelInterfaceStatusType = "Stopped"
+	Waiting         HotelInterfaceStatusType = "Waiting"
+)
+
+// Valid indicates whether the value is a known member of the HotelInterfaceStatusType enum.
+func (e HotelInterfaceStatusType) Valid() bool {
+	switch e {
+	case Other:
+		return true
+	case RebootInitiated:
+		return true
+	case Running:
+		return true
+	case StartInitiated:
+		return true
+	case StopInitiated:
+		return true
+	case Stopped:
+		return true
+	case Waiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HotelInterfaceTypeType.
+const (
+	HotelInterfaceTypeTypeBms HotelInterfaceTypeType = "Bms"
+	HotelInterfaceTypeTypeCas HotelInterfaceTypeType = "Cas"
+	HotelInterfaceTypeTypeCcw HotelInterfaceTypeType = "Ccw"
+	HotelInterfaceTypeTypeDls HotelInterfaceTypeType = "Dls"
+	HotelInterfaceTypeTypeEft HotelInterfaceTypeType = "Eft"
+	HotelInterfaceTypeTypeExp HotelInterfaceTypeType = "Exp"
+	HotelInterfaceTypeTypeMak HotelInterfaceTypeType = "Mak"
+	HotelInterfaceTypeTypeMbs HotelInterfaceTypeType = "Mbs"
+	HotelInterfaceTypeTypeMsc HotelInterfaceTypeType = "Msc"
+	HotelInterfaceTypeTypePbx HotelInterfaceTypeType = "Pbx"
+	HotelInterfaceTypeTypePos HotelInterfaceTypeType = "Pos"
+	HotelInterfaceTypeTypeSvs HotelInterfaceTypeType = "Svs"
+	HotelInterfaceTypeTypeTik HotelInterfaceTypeType = "Tik"
+	HotelInterfaceTypeTypeVid HotelInterfaceTypeType = "Vid"
+	HotelInterfaceTypeTypeVms HotelInterfaceTypeType = "Vms"
+	HotelInterfaceTypeTypeWww HotelInterfaceTypeType = "Www"
+	HotelInterfaceTypeTypeXml HotelInterfaceTypeType = "Xml"
+)
+
+// Valid indicates whether the value is a known member of the HotelInterfaceTypeType enum.
+func (e HotelInterfaceTypeType) Valid() bool {
+	switch e {
+	case HotelInterfaceTypeTypeBms:
+		return true
+	case HotelInterfaceTypeTypeCas:
+		return true
+	case HotelInterfaceTypeTypeCcw:
+		return true
+	case HotelInterfaceTypeTypeDls:
+		return true
+	case HotelInterfaceTypeTypeEft:
+		return true
+	case HotelInterfaceTypeTypeExp:
+		return true
+	case HotelInterfaceTypeTypeMak:
+		return true
+	case HotelInterfaceTypeTypeMbs:
+		return true
+	case HotelInterfaceTypeTypeMsc:
+		return true
+	case HotelInterfaceTypeTypePbx:
+		return true
+	case HotelInterfaceTypeTypePos:
+		return true
+	case HotelInterfaceTypeTypeSvs:
+		return true
+	case HotelInterfaceTypeTypeTik:
+		return true
+	case HotelInterfaceTypeTypeVid:
+		return true
+	case HotelInterfaceTypeTypeVms:
+		return true
+	case HotelInterfaceTypeTypeWww:
+		return true
+	case HotelInterfaceTypeTypeXml:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HousekeepingRoomStatusType.
+const (
+	HousekeepingRoomStatusTypeClean        HousekeepingRoomStatusType = "Clean"
+	HousekeepingRoomStatusTypeDirty        HousekeepingRoomStatusType = "Dirty"
+	HousekeepingRoomStatusTypeInspected    HousekeepingRoomStatusType = "Inspected"
+	HousekeepingRoomStatusTypeOutOfOrder   HousekeepingRoomStatusType = "OutOfOrder"
+	HousekeepingRoomStatusTypeOutOfService HousekeepingRoomStatusType = "OutOfService"
+	HousekeepingRoomStatusTypePickup       HousekeepingRoomStatusType = "Pickup"
+)
+
+// Valid indicates whether the value is a known member of the HousekeepingRoomStatusType enum.
+func (e HousekeepingRoomStatusType) Valid() bool {
+	switch e {
+	case HousekeepingRoomStatusTypeClean:
+		return true
+	case HousekeepingRoomStatusTypeDirty:
+		return true
+	case HousekeepingRoomStatusTypeInspected:
+		return true
+	case HousekeepingRoomStatusTypeOutOfOrder:
+		return true
+	case HousekeepingRoomStatusTypeOutOfService:
+		return true
+	case HousekeepingRoomStatusTypePickup:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ImageStyleType.
+const (
+	Banner    ImageStyleType = "Banner"
+	Button    ImageStyleType = "Button"
+	Full      ImageStyleType = "Full"
+	Highres   ImageStyleType = "Highres"
+	Icon      ImageStyleType = "Icon"
+	Lowres    ImageStyleType = "Lowres"
+	Square    ImageStyleType = "Square"
+	Thumbnail ImageStyleType = "Thumbnail"
+)
+
+// Valid indicates whether the value is a known member of the ImageStyleType enum.
+func (e ImageStyleType) Valid() bool {
+	switch e {
+	case Banner:
+		return true
+	case Button:
+		return true
+	case Full:
+		return true
+	case Highres:
+		return true
+	case Icon:
+		return true
+	case Lowres:
+		return true
+	case Square:
+		return true
+	case Thumbnail:
 		return true
 	default:
 		return false
@@ -338,6 +1086,63 @@ func (e MasterType) Valid() bool {
 	}
 }
 
+// Defines values for MembershipEarningPreferenceType.
+const (
+	Miles  MembershipEarningPreferenceType = "Miles"
+	Points MembershipEarningPreferenceType = "Points"
+)
+
+// Valid indicates whether the value is a known member of the MembershipEarningPreferenceType enum.
+func (e MembershipEarningPreferenceType) Valid() bool {
+	switch e {
+	case Miles:
+		return true
+	case Points:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NameTypeType.
+const (
+	NameTypeTypeAgent    NameTypeType = "Agent"
+	NameTypeTypeCompany  NameTypeType = "Company"
+	NameTypeTypeContact  NameTypeType = "Contact"
+	NameTypeTypeEmployee NameTypeType = "Employee"
+	NameTypeTypeGroup    NameTypeType = "Group"
+	NameTypeTypeGuest    NameTypeType = "Guest"
+	NameTypeTypeHotel    NameTypeType = "Hotel"
+	NameTypeTypePurge    NameTypeType = "Purge"
+	NameTypeTypeSource   NameTypeType = "Source"
+)
+
+// Valid indicates whether the value is a known member of the NameTypeType enum.
+func (e NameTypeType) Valid() bool {
+	switch e {
+	case NameTypeTypeAgent:
+		return true
+	case NameTypeTypeCompany:
+		return true
+	case NameTypeTypeContact:
+		return true
+	case NameTypeTypeEmployee:
+		return true
+	case NameTypeTypeGroup:
+		return true
+	case NameTypeTypeGuest:
+		return true
+	case NameTypeTypeHotel:
+		return true
+	case NameTypeTypePurge:
+		return true
+	case NameTypeTypeSource:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OffsetUnitType.
 const (
 	Day   OffsetUnitType = "Day"
@@ -356,6 +1161,78 @@ func (e OffsetUnitType) Valid() bool {
 	case Month:
 		return true
 	case Year:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PMSResStatusType.
+const (
+	PMSResStatusTypeCancelled       PMSResStatusType = "Cancelled"
+	PMSResStatusTypeCheckedOut      PMSResStatusType = "CheckedOut"
+	PMSResStatusTypeDueIn           PMSResStatusType = "DueIn"
+	PMSResStatusTypeDueOut          PMSResStatusType = "DueOut"
+	PMSResStatusTypeInHouse         PMSResStatusType = "InHouse"
+	PMSResStatusTypeNoShow          PMSResStatusType = "NoShow"
+	PMSResStatusTypePendingCheckout PMSResStatusType = "PendingCheckout"
+	PMSResStatusTypeRequested       PMSResStatusType = "Requested"
+	PMSResStatusTypeReserved        PMSResStatusType = "Reserved"
+	PMSResStatusTypeWaitlisted      PMSResStatusType = "Waitlisted"
+	PMSResStatusTypeWalkin          PMSResStatusType = "Walkin"
+)
+
+// Valid indicates whether the value is a known member of the PMSResStatusType enum.
+func (e PMSResStatusType) Valid() bool {
+	switch e {
+	case PMSResStatusTypeCancelled:
+		return true
+	case PMSResStatusTypeCheckedOut:
+		return true
+	case PMSResStatusTypeDueIn:
+		return true
+	case PMSResStatusTypeDueOut:
+		return true
+	case PMSResStatusTypeInHouse:
+		return true
+	case PMSResStatusTypeNoShow:
+		return true
+	case PMSResStatusTypePendingCheckout:
+		return true
+	case PMSResStatusTypeRequested:
+		return true
+	case PMSResStatusTypeReserved:
+		return true
+	case PMSResStatusTypeWaitlisted:
+		return true
+	case PMSResStatusTypeWalkin:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PackageCalculationRuleType.
+const (
+	FlatRate  PackageCalculationRuleType = "FlatRate"
+	PerAdult  PackageCalculationRuleType = "PerAdult"
+	PerChild  PackageCalculationRuleType = "PerChild"
+	PerPerson PackageCalculationRuleType = "PerPerson"
+	PerRoom   PackageCalculationRuleType = "PerRoom"
+)
+
+// Valid indicates whether the value is a known member of the PackageCalculationRuleType enum.
+func (e PackageCalculationRuleType) Valid() bool {
+	switch e {
+	case FlatRate:
+		return true
+	case PerAdult:
+		return true
+	case PerChild:
+		return true
+	case PerPerson:
+		return true
+	case PerRoom:
 		return true
 	default:
 		return false
@@ -410,6 +1287,108 @@ func (e PolicyBasisTypeType) Valid() bool {
 	case Nights:
 		return true
 	case Percentage:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PostingRhythmType.
+const (
+	ArrivalNight                 PostingRhythmType = "ArrivalNight"
+	CertainNightsOfTheWeek       PostingRhythmType = "CertainNightsOfTheWeek"
+	CustomNightSchedule          PostingRhythmType = "CustomNightSchedule"
+	CustomStaySchedule           PostingRhythmType = "CustomStaySchedule"
+	EveryNight                   PostingRhythmType = "EveryNight"
+	EveryNightExceptArrivalNight PostingRhythmType = "EveryNightExceptArrivalNight"
+	EveryNightExceptFirstAndLast PostingRhythmType = "EveryNightExceptFirstAndLast"
+	EveryNightExceptLast         PostingRhythmType = "EveryNightExceptLast"
+	EveryXNightsStartingNightY   PostingRhythmType = "EveryXNightsStartingNightY"
+	FloatingAllowancePerStay     PostingRhythmType = "FloatingAllowancePerStay"
+	LastNight                    PostingRhythmType = "LastNight"
+	TicketPosting                PostingRhythmType = "TicketPosting"
+)
+
+// Valid indicates whether the value is a known member of the PostingRhythmType enum.
+func (e PostingRhythmType) Valid() bool {
+	switch e {
+	case ArrivalNight:
+		return true
+	case CertainNightsOfTheWeek:
+		return true
+	case CustomNightSchedule:
+		return true
+	case CustomStaySchedule:
+		return true
+	case EveryNight:
+		return true
+	case EveryNightExceptArrivalNight:
+		return true
+	case EveryNightExceptFirstAndLast:
+		return true
+	case EveryNightExceptLast:
+		return true
+	case EveryXNightsStartingNightY:
+		return true
+	case FloatingAllowancePerStay:
+		return true
+	case LastNight:
+		return true
+	case TicketPosting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProductSourceType.
+const (
+	RateDetail  ProductSourceType = "RateDetail"
+	RateHeader  ProductSourceType = "RateHeader"
+	Reservation ProductSourceType = "Reservation"
+)
+
+// Valid indicates whether the value is a known member of the ProductSourceType enum.
+func (e ProductSourceType) Valid() bool {
+	switch e {
+	case RateDetail:
+		return true
+	case RateHeader:
+		return true
+	case Reservation:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProfileDeliveryModuleType.
+const (
+	EfolioExport ProfileDeliveryModuleType = "EfolioExport"
+)
+
+// Valid indicates whether the value is a known member of the ProfileDeliveryModuleType enum.
+func (e ProfileDeliveryModuleType) Valid() bool {
+	switch e {
+	case EfolioExport:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProfileStatusType.
+const (
+	Active   ProfileStatusType = "Active"
+	Inactive ProfileStatusType = "Inactive"
+)
+
+// Valid indicates whether the value is a known member of the ProfileStatusType enum.
+func (e ProfileStatusType) Valid() bool {
+	switch e {
+	case Active:
+		return true
+	case Inactive:
 		return true
 	default:
 		return false
@@ -473,6 +1452,258 @@ func (e ProfileTypeType) Valid() bool {
 	}
 }
 
+// Defines values for RateProtectionType.
+const (
+	RateProtectionTypeAll      RateProtectionType = "All"
+	RateProtectionTypeNone     RateProtectionType = "None"
+	RateProtectionTypeSelected RateProtectionType = "Selected"
+)
+
+// Valid indicates whether the value is a known member of the RateProtectionType enum.
+func (e RateProtectionType) Valid() bool {
+	switch e {
+	case RateProtectionTypeAll:
+		return true
+	case RateProtectionTypeNone:
+		return true
+	case RateProtectionTypeSelected:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ResAccessRestrictionType.
+const (
+	ResAccessRestrictionTypeCancel         ResAccessRestrictionType = "Cancel"
+	ResAccessRestrictionTypeChange         ResAccessRestrictionType = "Change"
+	ResAccessRestrictionTypeChangeOrCancel ResAccessRestrictionType = "ChangeOrCancel"
+)
+
+// Valid indicates whether the value is a known member of the ResAccessRestrictionType enum.
+func (e ResAccessRestrictionType) Valid() bool {
+	switch e {
+	case ResAccessRestrictionTypeCancel:
+		return true
+	case ResAccessRestrictionTypeChange:
+		return true
+	case ResAccessRestrictionTypeChangeOrCancel:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ResProfileTypeType.
+const (
+	ResProfileTypeTypeAddressee          ResProfileTypeType = "Addressee"
+	ResProfileTypeTypeBillingContact     ResProfileTypeType = "BillingContact"
+	ResProfileTypeTypeCompany            ResProfileTypeType = "Company"
+	ResProfileTypeTypeGroup              ResProfileTypeType = "Group"
+	ResProfileTypeTypeGuest              ResProfileTypeType = "Guest"
+	ResProfileTypeTypeReservationContact ResProfileTypeType = "ReservationContact"
+	ResProfileTypeTypeSource             ResProfileTypeType = "Source"
+	ResProfileTypeTypeTravelAgent        ResProfileTypeType = "TravelAgent"
+)
+
+// Valid indicates whether the value is a known member of the ResProfileTypeType enum.
+func (e ResProfileTypeType) Valid() bool {
+	switch e {
+	case ResProfileTypeTypeAddressee:
+		return true
+	case ResProfileTypeTypeBillingContact:
+		return true
+	case ResProfileTypeTypeCompany:
+		return true
+	case ResProfileTypeTypeGroup:
+		return true
+	case ResProfileTypeTypeGuest:
+		return true
+	case ResProfileTypeTypeReservationContact:
+		return true
+	case ResProfileTypeTypeSource:
+		return true
+	case ResProfileTypeTypeTravelAgent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReservationAllowedActionType.
+const (
+	ReservationAllowedActionTypeCancel                    ReservationAllowedActionType = "Cancel"
+	ReservationAllowedActionTypeDiscount                  ReservationAllowedActionType = "Discount"
+	ReservationAllowedActionTypeEnrollInProgress          ReservationAllowedActionType = "EnrollInProgress"
+	ReservationAllowedActionTypeEnrollToPrimaryMembership ReservationAllowedActionType = "EnrollToPrimaryMembership"
+	ReservationAllowedActionTypeFacilitySchedule          ReservationAllowedActionType = "FacilitySchedule"
+	ReservationAllowedActionTypeMove                      ReservationAllowedActionType = "Move"
+	ReservationAllowedActionTypeNameChange                ReservationAllowedActionType = "NameChange"
+	ReservationAllowedActionTypeNoShow                    ReservationAllowedActionType = "NoShow"
+	ReservationAllowedActionTypePostCharge                ReservationAllowedActionType = "PostCharge"
+	ReservationAllowedActionTypePostToNoShowCancel        ReservationAllowedActionType = "PostToNoShowCancel"
+	ReservationAllowedActionTypePreCharge                 ReservationAllowedActionType = "PreCharge"
+	ReservationAllowedActionTypePreCheckIn                ReservationAllowedActionType = "PreCheckIn"
+	ReservationAllowedActionTypeUpsell                    ReservationAllowedActionType = "Upsell"
+)
+
+// Valid indicates whether the value is a known member of the ReservationAllowedActionType enum.
+func (e ReservationAllowedActionType) Valid() bool {
+	switch e {
+	case ReservationAllowedActionTypeCancel:
+		return true
+	case ReservationAllowedActionTypeDiscount:
+		return true
+	case ReservationAllowedActionTypeEnrollInProgress:
+		return true
+	case ReservationAllowedActionTypeEnrollToPrimaryMembership:
+		return true
+	case ReservationAllowedActionTypeFacilitySchedule:
+		return true
+	case ReservationAllowedActionTypeMove:
+		return true
+	case ReservationAllowedActionTypeNameChange:
+		return true
+	case ReservationAllowedActionTypeNoShow:
+		return true
+	case ReservationAllowedActionTypePostCharge:
+		return true
+	case ReservationAllowedActionTypePostToNoShowCancel:
+		return true
+	case ReservationAllowedActionTypePreCharge:
+		return true
+	case ReservationAllowedActionTypePreCheckIn:
+		return true
+	case ReservationAllowedActionTypeUpsell:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ResourceDiscountTypeType.
+const (
+	ResourceDiscountTypeTypeAllCateringPackages                                   ResourceDiscountTypeType = "AllCateringPackages"
+	ResourceDiscountTypeTypeAllCateringPackagesWithSameDiscountPercentage         ResourceDiscountTypeType = "AllCateringPackagesWithSameDiscountPercentage"
+	ResourceDiscountTypeTypeAllDiscountableItems                                  ResourceDiscountTypeType = "AllDiscountableItems"
+	ResourceDiscountTypeTypeAllDiscountableMenusAndMenuItems                      ResourceDiscountTypeType = "AllDiscountableMenusAndMenuItems"
+	ResourceDiscountTypeTypeAllDiscountableResources                              ResourceDiscountTypeType = "AllDiscountableResources"
+	ResourceDiscountTypeTypeAllDiscountableResourcesAndCateringPackage            ResourceDiscountTypeType = "AllDiscountableResourcesAndCateringPackage"
+	ResourceDiscountTypeTypeAllDiscountableSpaces                                 ResourceDiscountTypeType = "AllDiscountableSpaces"
+	ResourceDiscountTypeTypeItemsWithSameDiscountPercentage                       ResourceDiscountTypeType = "ItemsWithSameDiscountPercentage"
+	ResourceDiscountTypeTypeMenusAndMenuItemsWithSameDiscountPercentage           ResourceDiscountTypeType = "MenusAndMenuItemsWithSameDiscountPercentage"
+	ResourceDiscountTypeTypeNone                                                  ResourceDiscountTypeType = "None"
+	ResourceDiscountTypeTypeResourcesAndCateringPackageWithSameDiscountPercentage ResourceDiscountTypeType = "ResourcesAndCateringPackageWithSameDiscountPercentage"
+	ResourceDiscountTypeTypeResourcesWithSameDiscountPercentage                   ResourceDiscountTypeType = "ResourcesWithSameDiscountPercentage"
+	ResourceDiscountTypeTypeSpacesWithSameDiscountPercentage                      ResourceDiscountTypeType = "SpacesWithSameDiscountPercentage"
+)
+
+// Valid indicates whether the value is a known member of the ResourceDiscountTypeType enum.
+func (e ResourceDiscountTypeType) Valid() bool {
+	switch e {
+	case ResourceDiscountTypeTypeAllCateringPackages:
+		return true
+	case ResourceDiscountTypeTypeAllCateringPackagesWithSameDiscountPercentage:
+		return true
+	case ResourceDiscountTypeTypeAllDiscountableItems:
+		return true
+	case ResourceDiscountTypeTypeAllDiscountableMenusAndMenuItems:
+		return true
+	case ResourceDiscountTypeTypeAllDiscountableResources:
+		return true
+	case ResourceDiscountTypeTypeAllDiscountableResourcesAndCateringPackage:
+		return true
+	case ResourceDiscountTypeTypeAllDiscountableSpaces:
+		return true
+	case ResourceDiscountTypeTypeItemsWithSameDiscountPercentage:
+		return true
+	case ResourceDiscountTypeTypeMenusAndMenuItemsWithSameDiscountPercentage:
+		return true
+	case ResourceDiscountTypeTypeNone:
+		return true
+	case ResourceDiscountTypeTypeResourcesAndCateringPackageWithSameDiscountPercentage:
+		return true
+	case ResourceDiscountTypeTypeResourcesWithSameDiscountPercentage:
+		return true
+	case ResourceDiscountTypeTypeSpacesWithSameDiscountPercentage:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RestrictionStatusesType.
+const (
+	Closed                RestrictionStatusesType = "Closed"
+	ClosedForArrival      RestrictionStatusesType = "ClosedForArrival"
+	ClosedForDeparture    RestrictionStatusesType = "ClosedForDeparture"
+	LOSNotAvailable       RestrictionStatusesType = "LOSNotAvailable"
+	MaximumAdvanceBooking RestrictionStatusesType = "MaximumAdvanceBooking"
+	MaximumLengthOfStay   RestrictionStatusesType = "MaximumLengthOfStay"
+	MaximumStayThrough    RestrictionStatusesType = "MaximumStayThrough"
+	MinimumAdvanceBooking RestrictionStatusesType = "MinimumAdvanceBooking"
+	MinimumLengthOfStay   RestrictionStatusesType = "MinimumLengthOfStay"
+	MinimumStayThrough    RestrictionStatusesType = "MinimumStayThrough"
+	Open                  RestrictionStatusesType = "Open"
+	OpenForArrival        RestrictionStatusesType = "OpenForArrival"
+	OpenForDeparture      RestrictionStatusesType = "OpenForDeparture"
+)
+
+// Valid indicates whether the value is a known member of the RestrictionStatusesType enum.
+func (e RestrictionStatusesType) Valid() bool {
+	switch e {
+	case Closed:
+		return true
+	case ClosedForArrival:
+		return true
+	case ClosedForDeparture:
+		return true
+	case LOSNotAvailable:
+		return true
+	case MaximumAdvanceBooking:
+		return true
+	case MaximumLengthOfStay:
+		return true
+	case MaximumStayThrough:
+		return true
+	case MinimumAdvanceBooking:
+		return true
+	case MinimumLengthOfStay:
+		return true
+	case MinimumStayThrough:
+		return true
+	case Open:
+		return true
+	case OpenForArrival:
+		return true
+	case OpenForDeparture:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StatisticsSummaryType.
+const (
+	StatisticsSummaryTypeActual    StatisticsSummaryType = "Actual"
+	StatisticsSummaryTypePotential StatisticsSummaryType = "Potential"
+	StatisticsSummaryTypeVariance  StatisticsSummaryType = "Variance"
+)
+
+// Valid indicates whether the value is a known member of the StatisticsSummaryType enum.
+func (e StatisticsSummaryType) Valid() bool {
+	switch e {
+	case StatisticsSummaryTypeActual:
+		return true
+	case StatisticsSummaryTypePotential:
+		return true
+	case StatisticsSummaryTypeVariance:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for StatusColorType.
 const (
 	Black   StatusColorType = "Black"
@@ -509,6 +1740,72 @@ func (e StatusColorType) Valid() bool {
 	case White:
 		return true
 	case Yellow:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TierAdministrationType.
+const (
+	Disabled  TierAdministrationType = "Disabled"
+	NoUpgrade TierAdministrationType = "NoUpgrade"
+)
+
+// Valid indicates whether the value is a known member of the TierAdministrationType enum.
+func (e TierAdministrationType) Valid() bool {
+	switch e {
+	case Disabled:
+		return true
+	case NoUpgrade:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TurndownStatusType.
+const (
+	Compeleted  TurndownStatusType = "Compeleted"
+	NotRequired TurndownStatusType = "NotRequired"
+	Required    TurndownStatusType = "Required"
+)
+
+// Valid indicates whether the value is a known member of the TurndownStatusType enum.
+func (e TurndownStatusType) Valid() bool {
+	switch e {
+	case Compeleted:
+		return true
+	case NotRequired:
+		return true
+	case Required:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UsedInModuleType.
+const (
+	Blocks            UsedInModuleType = "Blocks"
+	FunctionDiary     UsedInModuleType = "FunctionDiary"
+	GroupRoomsControl UsedInModuleType = "GroupRoomsControl"
+	LookToBookSales   UsedInModuleType = "LookToBookSales"
+	Reservations      UsedInModuleType = "Reservations"
+)
+
+// Valid indicates whether the value is a known member of the UsedInModuleType enum.
+func (e UsedInModuleType) Valid() bool {
+	switch e {
+	case Blocks:
+		return true
+	case FunctionDiary:
+		return true
+	case GroupRoomsControl:
+		return true
+	case LookToBookSales:
+		return true
+	case Reservations:
 		return true
 	default:
 		return false
@@ -785,8 +2082,128 @@ func (e GetBlockAvailabilityParamsFetchAllocatedRoomType) Valid() bool {
 	}
 }
 
+// ARAccountShortInfoType Accounts Receivabales Account details type charged for batched posting.
+type ARAccountShortInfoType struct {
+	// AccountId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	AccountId *UniqueIDType `json:"accountId,omitempty"`
+
+	// AccountName Name of the AR Account.
+	AccountName *string `json:"accountName,omitempty"`
+
+	// AccountNo The Account Number for the Account.
+	AccountNo *string `json:"accountNo,omitempty"`
+
+	// Status Type for the Account Status. Status can be restricted and a message/description added to the Account.
+	Status *ARAccountStatusType `json:"status,omitempty"`
+}
+
+// ARAccountStatusType Type for the Account Status. Status can be restricted and a message/description added to the Account.
+type ARAccountStatusType struct {
+	// Description User defined status message on the Account.
+	Description *string `json:"description,omitempty"`
+
+	// Restricted Flag to indicate if the Account is restricted.
+	Restricted *bool `json:"restricted,omitempty"`
+
+	// Restriction The Restriction Code added on the Account. This is available when the functionality for adding restriction codes is ON.
+	Restriction *string `json:"restriction,omitempty"`
+}
+
 // AccessRestrictionsType Block access exclusion/restriction type.
 type AccessRestrictionsType = []BlockAccessRestrictionType
+
+// AddressInfoType Provides address information.
+type AddressInfoType struct {
+	// Address Provides address information.
+	Address *AddressType `json:"address,omitempty"`
+
+	// Id A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
+	Id *string `json:"id,omitempty"`
+
+	// IdContext Used to identify the source of the identifier (e.g., IATA, ABTA).
+	IdContext *string `json:"idContext,omitempty"`
+
+	// Type A reference to the type of object defined by the UniqueID element.
+	Type *string `json:"type,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
+// AddressSearchType Address Details such as city, state, country, postal code etc.
+type AddressSearchType struct {
+	// CityName City (e.g., Dublin), town, or postal station (i.e., a postal service territory, often used in a military address).
+	CityName *string `json:"cityName,omitempty"`
+
+	// Country Code for a country or a nationality.
+	Country *CountryNameType `json:"country,omitempty"`
+
+	// ExcludeNoCity When true indicates that only profiles with city will be fetched.
+	ExcludeNoCity *bool `json:"excludeNoCity,omitempty"`
+
+	// PostalCode Post Office Code number.
+	PostalCode *string `json:"postalCode,omitempty"`
+
+	// State State or Province name (e.g., Texas).
+	State *string `json:"state,omitempty"`
+
+	// StreetAddress First Line of Street Address. For profile search it matches the first Address line.
+	StreetAddress *string `json:"streetAddress,omitempty"`
+}
+
+// AddressType Provides address information.
+type AddressType struct {
+	// AddressLine When the address is unformatted (FormattedInd="false") these lines will contain free form address details. When the address is formatted and street number and street name must be sent independently, the street number will be sent using StreetNmbr, and the street name will be sent in the first AddressLine occurrence.
+	AddressLine *[]string `json:"addressLine,omitempty"`
+
+	// CityExtension Post Office City Extension Code number. City Extension mainly used for UK addresses.
+	CityExtension *string `json:"cityExtension,omitempty"`
+
+	// CityName City (e.g., Dublin), town, or postal station (i.e., a postal service territory, often used in a military address).
+	CityName *string `json:"cityName,omitempty"`
+
+	// Country Code for a country or a nationality.
+	Country *CountryNameType `json:"country,omitempty"`
+
+	// County County or District Name (e.g., Fairfax). This is read only.
+	County *string `json:"county,omitempty"`
+
+	// CreateDateTime Time stamp of the creation.
+	CreateDateTime *time.Time `json:"createDateTime,omitempty"`
+
+	// CreatorId ID of creator. The creator could be a software system identifier or an identifier of an employee responsible for the creation.
+	CreatorId *string `json:"creatorId,omitempty"`
+
+	// IsValidated Indicator to define if the Address is validated by the Address Validation System.
+	IsValidated *bool `json:"isValidated,omitempty"`
+
+	// Language Language identification.
+	Language *string `json:"language,omitempty"`
+
+	// LastModifierId Identifies the last software system or person to modify a record.
+	LastModifierId *string `json:"lastModifierId,omitempty"`
+
+	// LastModifyDateTime Time stamp of last modification.
+	LastModifyDateTime *time.Time `json:"lastModifyDateTime,omitempty"`
+
+	// PostalCode Post Office Code number.
+	PostalCode *string `json:"postalCode,omitempty"`
+
+	// PrimaryInd When true, indicates a primary information.
+	PrimaryInd *bool `json:"primaryInd,omitempty"`
+
+	// State State or Province name (e.g., Texas).
+	State *string `json:"state,omitempty"`
+
+	// Type Defines the type of address (e.g. home, business, other).
+	Type *string `json:"type,omitempty"`
+
+	// TypeDescription Describes the type code
+	TypeDescription *string `json:"typeDescription,omitempty"`
+
+	// UpdateReservations Indicates whether to update the reservations or not. If true and the address is primary, then all associated active reservations will be updated with the new primary address.
+	UpdateReservations *bool `json:"updateReservations,omitempty"`
+}
 
 // AddtionalCodeInfoType Holds name of additional code information
 type AddtionalCodeInfoType = []struct {
@@ -796,11 +2213,407 @@ type AddtionalCodeInfoType = []struct {
 	Value *string `json:"value,omitempty"`
 }
 
+// AdvanceCheckInType Information relating to Reservation's Advance Checked In state and Expected Time of Return
+type AdvanceCheckInType struct {
+	// AdvanceCheckedIn Indicates if the reservation is marked as Advance Checked In
+	AdvanceCheckedIn *bool `json:"advanceCheckedIn,omitempty"`
+
+	// ETRComments ETR Comments
+	ETRComments *string `json:"eTRComments,omitempty"`
+
+	// ExpectedReturnTime Expected Return Time. Uses the hotel's time zone.
+	ExpectedReturnTime *time.Time `json:"expectedReturnTime,omitempty"`
+}
+
+// Allocation A Request message that sets the room allocations as a collection of room types and dates.
+type Allocation struct {
+	// Criteria A collection of Allocation objects for a block defined by room type.
+	Criteria *AllocationGridByRoomTypesType `json:"criteria,omitempty"`
+	Links    *Links                         `json:"links,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
+// AllocationGridByDateRangeType Indicates the block allocations for a date range. This can be rooms or rate amounts.
+type AllocationGridByDateRangeType struct {
+	// ChildRate Indicates the child rate amount values defined per age buckets. This type is introduced to support future child rate functionality and is not yet available for use.
+	ChildRate *BlockGridChildRatesType `json:"childRate,omitempty"`
+
+	// End The ending value of the date range.
+	End    *openapi_types.Date `json:"end,omitempty"`
+	Friday *bool               `json:"friday,omitempty"`
+
+	// Inventory Indicates the inventory values ( occupancy or availability ) per person occupancy.
+	Inventory *SetBlockGridInvType `json:"inventory,omitempty"`
+	Monday    *bool                `json:"monday,omitempty"`
+
+	// Rate Indicates the rate amount values per person occupancy.
+	Rate     *BlockGridRatesType `json:"rate,omitempty"`
+	Saturday *bool               `json:"saturday,omitempty"`
+
+	// Start The starting value of the date range.
+	Start     *openapi_types.Date `json:"start,omitempty"`
+	Sunday    *bool               `json:"sunday,omitempty"`
+	Thursday  *bool               `json:"thursday,omitempty"`
+	Tuesday   *bool               `json:"tuesday,omitempty"`
+	Wednesday *bool               `json:"wednesday,omitempty"`
+}
+
+// AllocationGridByDateRangesType A collection of Allocation objects for a block, such as Current Rooms, Original Rooms, Rate Amounts, etc.
+type AllocationGridByDateRangesType struct {
+	// Allocation Indicates the type of the Allocation objects.
+	Allocation *string `json:"allocation,omitempty"`
+
+	// RoomAllocationInfo Allocation objects for a block.
+	RoomAllocationInfo *[]AllocationGridByDateRangeType `json:"roomAllocationInfo,omitempty"`
+}
+
+// AllocationGridByRoomTypeType A collection of Allocation objects for a block defined by room type.
+type AllocationGridByRoomTypeType struct {
+	// AllocationGridDates Allocation objects for a block by date ranges.
+	AllocationGridDates *[]AllocationGridByDateRangesType `json:"allocationGridDates,omitempty"`
+
+	// RoomType Indicates the room type of the Allocation objects.
+	RoomType *string `json:"roomType,omitempty"`
+
+	// SellLimitGridDates Sell limits for a block by date ranges.
+	SellLimitGridDates *[]SellLimitGridByDateRangeType `json:"sellLimitGridDates,omitempty"`
+}
+
+// AllocationGridByRoomTypesType A collection of Allocation objects for a block defined by room type.
+type AllocationGridByRoomTypesType struct {
+	// AllocationRoomTypes Allocation objects of a block grouped by room types.
+	AllocationRoomTypes *[]AllocationGridByRoomTypeType `json:"allocationRoomTypes,omitempty"`
+
+	// BlockId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	BlockId *BlockId `json:"blockId,omitempty"`
+
+	// GenericRoomType Indicates if the Allocation objects refer to Generic Room Types (Room Pools).
+	GenericRoomType *bool `json:"genericRoomType,omitempty"`
+
+	// HotelId Opera Hotel code for the Set Allocation Grid request.
+	HotelId *string `json:"hotelId,omitempty"`
+}
+
+// AllocationRoomTypeInfoType The information about the room types contained in the block room allocation.
+type AllocationRoomTypeInfoType struct {
+	// Available Used to specify an availability status for the room type.
+	Available *bool `json:"available,omitempty"`
+
+	// BedTypeCodes Bed type code associated with room.
+	BedTypeCodes *[]string `json:"bedTypeCodes,omitempty"`
+
+	// BookingChannelMappings Booking Channels mapping for the Room Type.
+	BookingChannelMappings *[]BookingChannelMappingType `json:"bookingChannelMappings,omitempty"`
+
+	// Component Indicates room type is a Component Room.
+	Component   *bool   `json:"component,omitempty"`
+	Description *string `json:"description,omitempty"`
+	HotelId     *string `json:"hotelId,omitempty"`
+
+	// InvBlockCode Block code.
+	InvBlockCode *string `json:"invBlockCode,omitempty"`
+
+	// LongDescription Detail description of the Room Type.
+	LongDescription *string `json:"longDescription,omitempty"`
+
+	// PromotionCode Represents the promotional code.
+	PromotionCode *string `json:"promotionCode,omitempty"`
+	RoomClass     *string `json:"roomClass,omitempty"`
+
+	// RoomFeatures A recurring element that identifies the room features.
+	RoomFeatures *RoomFeaturesType `json:"roomFeatures,omitempty"`
+
+	// RoomQualifierCode Represents the room qualifier code like Deluxe,Economy,Suite etc.
+	RoomQualifierCode *string `json:"roomQualifierCode,omitempty"`
+
+	// RoomQualifierMatchIndicator Represents the match indicator of room qualifier code returned in the response with the requested room qualifier code.
+	RoomQualifierMatchIndicator *string `json:"roomQualifierMatchIndicator,omitempty"`
+	RoomType                    *string `json:"roomType,omitempty"`
+
+	// RoomTypeAttributes Attributes of property room type.
+	RoomTypeAttributes *RoomTypeAttributesType `json:"roomTypeAttributes,omitempty"`
+
+	// RoomViewCode Represents the room view code like City view, River view, Ocean view etc.
+	RoomViewCode *string `json:"roomViewCode,omitempty"`
+
+	// Suite Indicates room type is a suite.
+	Suite *bool `json:"suite,omitempty"`
+
+	// WebName Name corresponding to a RoomType.
+	WebName *string `json:"webName,omitempty"`
+
+	// WebPage URL providing more information about the Room Type.
+	WebPage *string `json:"webPage,omitempty"`
+}
+
+// AllocationType Simple type for block allocation used in room rate grid.
+type AllocationType string
+
 // AmountDeterminationType Used to indicate if an amount is inclusive or exclusive of other charges, such as taxes.
 type AmountDeterminationType string
 
+// AnonymizationStatusType Guest has been anonymized.
+type AnonymizationStatusType string
+
+// AnonymizationType Provides information about guest's anonymization status.
+type AnonymizationType struct {
+	// AnonymizationDate Date and Time when the guest was anonymized.
+	AnonymizationDate *time.Time `json:"anonymizationDate,omitempty"`
+
+	// AnonymizationStatus Guest has been anonymized.
+	AnonymizationStatus *AnonymizationStatusType `json:"anonymizationStatus,omitempty"`
+}
+
+// ApplyEventAttendeesChangesToEventsType Non-Pkg Events on the same date.
+type ApplyEventAttendeesChangesToEventsType string
+
+// AttachmentType Attached files.
+type AttachmentType struct {
+	// Description Description for the file.
+	Description *string `json:"description,omitempty"`
+
+	// FileName Name of the file.
+	FileName *string `json:"fileName,omitempty"`
+
+	// FileSize Size of the file.
+	FileSize *int `json:"fileSize,omitempty"`
+
+	// Global Flag to say if attachment is available across properties.
+	Global  *bool                   `json:"global,omitempty"`
+	History *DateTimeStampGroupType `json:"history,omitempty"`
+
+	// HotelId Hotel Code.
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// Id A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
+	Id *string `json:"id,omitempty"`
+
+	// IdContext Used to identify the source of the identifier (e.g., IATA, ABTA).
+	IdContext *string `json:"idContext,omitempty"`
+
+	// Instance The identification of a record as it exists at a point in time. An instance is used in update messages where the sender must assure the server that the update sent refers to the most recent modification level of the object being updated.
+	Instance *string `json:"instance,omitempty"`
+
+	// Type A reference to the type of object defined by the UniqueID element.
+	Type *string `json:"type,omitempty"`
+}
+
+// AttachmentsType Attachment List.
+type AttachmentsType = []AttachmentType
+
+// AuthorizationRuleType Configured rule for computing the amount to authorize.
+type AuthorizationRuleType struct {
+	// Amount A monetary value expressed with a currency code.
+	Amount *CurrencyAmountType `json:"amount,omitempty"`
+
+	// Code The authorization rule code.
+	Code *int `json:"code,omitempty"`
+
+	// Percent A percentage value if the authorization rule is percentage based.
+	Percent *float32 `json:"percent,omitempty"`
+}
+
+// AuthorizerInfoType Authorizer Information
+type AuthorizerInfoType struct {
+	// AuthorizerId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	AuthorizerId *UniqueIDType `json:"authorizerId,omitempty"`
+
+	// AuthorizerName Full name of the authorizer.
+	AuthorizerName *string `json:"authorizerName,omitempty"`
+
+	// AuthorizerRateCode Rate code of the authorizer.
+	AuthorizerRateCode *string `json:"authorizerRateCode,omitempty"`
+
+	// AuthorizerUserName Application user name of the authorizer
+	AuthorizerUserName *string `json:"authorizerUserName,omitempty"`
+
+	// InheritAuthorizerRateCode Indicates whether user has the choice to have reservation inherit rate code from the authorizer.
+	InheritAuthorizerRateCode *bool `json:"inheritAuthorizerRateCode,omitempty"`
+}
+
+// AwardId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+type AwardId struct {
+	// Id A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
+	Id *string `json:"id,omitempty"`
+
+	// IdContext Used to identify the source of the identifier (e.g., IATA, ABTA).
+	IdContext *string `json:"idContext,omitempty"`
+
+	// IdExtension Additional identifying value assigned by the creating system.
+	IdExtension *int `json:"idExtension,omitempty"`
+
+	// Instance The identification of a record as it exists at a point in time. An instance is used in update messages where the sender must assure the server that the update sent refers to the most recent modification level of the object being updated.
+	Instance *string `json:"instance,omitempty"`
+
+	// Type A reference to the type of object defined by the UniqueID element.
+	Type *string `json:"type,omitempty"`
+
+	// Url URL that identifies the location associated with the record identified by the UniqueID.
+	Url *string `json:"url,omitempty"`
+}
+
+// BasicEmailType Email address
+type BasicEmailType = string
+
+// BedTaxReportingType This stores the information for Bed Tax Reporting. Mainly used in Maldives.
+type BedTaxReportingType struct {
+	// TaxRegistrationNo Tax Registration Number for Maldives Bed Tax Reporting.
+	TaxRegistrationNo *float32 `json:"taxRegistrationNo,omitempty"`
+
+	// TaxableDays Number of days for which the Maldives tax is applicable.
+	TaxableDays *int `json:"taxableDays,omitempty"`
+
+	// VisaExpiryDate Visa Expiration Date used for Maldives Bed Tax Reporting
+	VisaExpiryDate *openapi_types.Date `json:"visaExpiryDate,omitempty"`
+
+	// VisaIssueDate Visa Issue Date used for Maldives Bed Tax Reporting.
+	VisaIssueDate *openapi_types.Date `json:"visaIssueDate,omitempty"`
+
+	// VisaNumber Visa number used for Maldives Bed Tax Reporting
+	VisaNumber *string `json:"visaNumber,omitempty"`
+}
+
+// BenefitType Basic information about membership benefit.
+type BenefitType struct {
+	// Code Benefit code associated with a membership.
+	Code *string `json:"code,omitempty"`
+
+	// Inactive Indicates whether membership benefit is active or inactive.
+	Inactive *bool `json:"inactive,omitempty"`
+
+	// Message Processing message for membership benefit.
+	Message *string `json:"message,omitempty"`
+}
+
+// BenefitsType Basic information about membership benefit.
+type BenefitsType = []BenefitType
+
+// BillingPrivilegesType This stores the information for Bed Tax Reporting. Mainly used in Maldives.
+type BillingPrivilegesType struct {
+	// AllowAutoCheckin Indicated if a new reservation should be created and automatically checked in whenever the room is checked out. Available for pseudo room types only.
+	AllowAutoCheckin *bool `json:"allowAutoCheckin,omitempty"`
+
+	// AutoSettlement Indicates if the is a candidate for auto folio settlement.
+	AutoSettlement *bool `json:"autoSettlement,omitempty"`
+
+	// AutoSettlementFreq The interval of days between each auto folio settlement.
+	AutoSettlementFreq *int `json:"autoSettlementFreq,omitempty"`
+
+	// AutoSettlementType The folio settlement type for auto folio settlement.
+	AutoSettlementType *string `json:"autoSettlementType,omitempty"`
+
+	// CreditLimitAutoPay Indicates if the reservation will be included in the Automatic Credit Limit Overages process and also be listed in the Credit Limit Overages screen results.
+	CreditLimitAutoPay *bool `json:"creditLimitAutoPay,omitempty"`
+
+	// DirectBillAuthorized If Direct bill is authorized this will hold User ID who authorized it.
+	DirectBillAuthorized *bool `json:"directBillAuthorized,omitempty"`
+
+	// FolioCloseDate Date when folio was closed. This works with PostStayCharging flag.
+	FolioCloseDate *openapi_types.Date `json:"folioCloseDate,omitempty"`
+
+	// PostStayCharging Indicates if the reservation has charging privileges after checkout.
+	PostStayCharging *bool `json:"postStayCharging,omitempty"`
+
+	// PostingRestriction Flag used by interface program during check in.
+	PostingRestriction *bool `json:"postingRestriction,omitempty"`
+
+	// PreStayCharging Indicates if the reservation has charging privileges before arrival.
+	PreStayCharging *bool `json:"preStayCharging,omitempty"`
+
+	// ScheduledCheckout Indicates if the guest is scheduled for automatic check out.
+	ScheduledCheckout *bool `json:"scheduledCheckout,omitempty"`
+
+	// ScheduledCheckoutTime Time of automatic check out if guest is schedule for automatic check out.
+	ScheduledCheckoutTime *openapi_types.Date `json:"scheduledCheckoutTime,omitempty"`
+
+	// VideoCheckout Indicates if the guest can do video checkout
+	VideoCheckout *bool `json:"videoCheckout,omitempty"`
+}
+
+// Block Request object for creation of blocks. This object contains block details with unique identifiers for each block. The standard optional Opera Context element is also included.
+type Block struct {
+	// Blocks A collection of Block objects or Unique IDs of Blocks.
+	Blocks *BlocksType `json:"blocks,omitempty"`
+	Links  *Links      `json:"links,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
+// BlockAccessExclusionMessageType Access exclusion message.
+type BlockAccessExclusionMessageType struct {
+	// ExclusionMessage Access Exclusion message for the block.
+	ExclusionMessage *string `json:"exclusionMessage,omitempty"`
+}
+
+// BlockAccessExclusionType Access Exclusion information indicating the actions allowed under a HUB or Hotel for which the access exclusion is set.
+type BlockAccessExclusionType struct {
+	// AllowCancelReservation Allow to cancel a reservation under this access exclusion.
+	AllowCancelReservation *bool `json:"allowCancelReservation,omitempty"`
+
+	// AllowCreateReservation Allow to create a reservation under this access exclusion.
+	AllowCreateReservation *bool `json:"allowCreateReservation,omitempty"`
+
+	// AllowModifyReservation Allow to modify a reservation under this access exclusion.
+	AllowModifyReservation *bool `json:"allowModifyReservation,omitempty"`
+
+	// ExcludeFromAvailability Exclude a specific rate from availability
+	ExcludeFromAvailability *bool `json:"excludeFromAvailability,omitempty"`
+
+	// Inactive The rate access exclusion is inactive
+	Inactive *bool `json:"inactive,omitempty"`
+
+	// SourceType The type of source (CRO or Hotel code) for which the rate access exclusion is set.
+	SourceType *string `json:"sourceType,omitempty"`
+
+	// SourceValue CRO or Hotel code value.
+	SourceValue *string `json:"sourceValue,omitempty"`
+}
+
+// BlockAccessExclusionsType Access Exclusion information indicating the actions allowed under a HUB or hotel for which the access exclusion is set.
+type BlockAccessExclusionsType struct {
+	// AccessExclusionMessage Access exclusion message.
+	AccessExclusionMessage *BlockAccessExclusionMessageType `json:"accessExclusionMessage,omitempty"`
+	BlockAccessExclusion   *[]BlockAccessExclusionType      `json:"blockAccessExclusion,omitempty"`
+
+	// HotelId Hotel code to which the block belongs to.
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// Id A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
+	Id *string `json:"id,omitempty"`
+
+	// IdContext Used to identify the source of the identifier (e.g., IATA, ABTA).
+	IdContext *string `json:"idContext,omitempty"`
+
+	// Instance The identification of a record as it exists at a point in time. An instance is used in update messages where the sender must assure the server that the update sent refers to the most recent modification level of the object being updated.
+	Instance *string `json:"instance,omitempty"`
+
+	// Type A reference to the type of object defined by the UniqueID element.
+	Type *string `json:"type,omitempty"`
+}
+
 // BlockAccessRestrictionType Simple type for block access exclusion/restriction types.
 type BlockAccessRestrictionType string
+
+// BlockAliasesType List of Block Aliases.
+type BlockAliasesType = []string
+
+// BlockAlternateDateType Information for Alternate date types
+type BlockAlternateDateType struct {
+	// AlternateBeginDate Alternate Begin date.
+	AlternateBeginDate *openapi_types.Date `json:"alternateBeginDate,omitempty"`
+
+	// BlockRates Indicates the rate amount values per person occupancy.
+	BlockRates *BlockGridRatesType `json:"blockRates,omitempty"`
+
+	// Priority The Priority given to these alternate dates.
+	Priority *int `json:"priority,omitempty"`
+
+	// RoomCategory The Room Category Label
+	RoomCategory *string `json:"roomCategory,omitempty"`
+}
 
 // BlockAvailability Response for FetchBlockAvailability operation.
 type BlockAvailability struct {
@@ -953,8 +2766,278 @@ type BlockAvailabilityType struct {
 	BlockTotalAvailabilityRooms *BlockTotalAvailabilityInfoType `json:"blockTotalAvailabilityRooms,omitempty"`
 }
 
+// BlockCancellationTypeType Simple type for cancellation reasons which helps to decide type of cancellation.
+type BlockCancellationTypeType string
+
 // BlockClassificationType Simple type for block instructions to be used in requests for fetching blocks. Valid status values are MASTER_BLOCK, MASTER_TOUR, FIT_MASTER, MASTER_ALLOCATION, MASTER_ITINERARY, LEAD_MASTER, REGULAR_BOOKING, SUB_BLOCK, SUB_TOUR, FIT_CONTRACT, SUB_ALLOCATION, SUB_ITINERARY, LEAD.
 type BlockClassificationType string
+
+// BlockDetailsType Information about the Block Details
+type BlockDetailsType struct {
+	// AllowRateOverride Indicates whether rates of a block can be overridden. Applicable only for blocks with a Rate Code.
+	AllowRateOverride *bool `json:"allowRateOverride,omitempty"`
+
+	// AutoloadContractGrid Indicates if contract grid will be auto loaded from original grid.
+	AutoloadContractGrid *bool `json:"autoloadContractGrid,omitempty"`
+
+	// AutoloadForecastGrid Indicates if forecast grid will be auto loaded from original grid.
+	AutoloadForecastGrid *bool `json:"autoloadForecastGrid,omitempty"`
+
+	// BlockAliases List of Block Aliases.
+	BlockAliases *BlockAliasesType `json:"blockAliases,omitempty"`
+
+	// BlockClassification Simple type for block instructions to be used in requests for fetching blocks. Valid status values are MASTER_BLOCK, MASTER_TOUR, FIT_MASTER, MASTER_ALLOCATION, MASTER_ITINERARY, LEAD_MASTER, REGULAR_BOOKING, SUB_BLOCK, SUB_TOUR, FIT_CONTRACT, SUB_ALLOCATION, SUB_ITINERARY, LEAD.
+	BlockClassification *BlockClassificationType `json:"blockClassification,omitempty"`
+
+	// BlockCode Block code for the block.
+	BlockCode *string `json:"blockCode,omitempty"`
+
+	// BlockName Name of the block.
+	BlockName *string `json:"blockName,omitempty"`
+
+	// BlockNextStatusList Next booking status of the business block.
+	BlockNextStatusList *BlockNextStatusListType `json:"blockNextStatusList,omitempty"`
+
+	// BlockOrigin Origin information of the block PMS/ORS/SC/SFA
+	BlockOrigin *string `json:"blockOrigin,omitempty"`
+
+	// BlockStatus Booking Status details of the business block.
+	BlockStatus *BookingStatusDetailType `json:"blockStatus,omitempty"`
+
+	// BlockStatusChangeHistory Collection of block status history.
+	BlockStatusChangeHistory *BlockStatusChangeHistoryType `json:"blockStatusChangeHistory,omitempty"`
+
+	// BlockType Internal type of the block.
+	BlockType *string `json:"blockType,omitempty"`
+
+	// BookingType This contains a generic code and description information.
+	BookingType *CodeDescriptionType `json:"bookingType,omitempty"`
+
+	// BusinessDateArrivalsExist Indicate whether arrivals exists on current business date.
+	BusinessDateArrivalsExist *bool `json:"businessDateArrivalsExist,omitempty"`
+
+	// CancellationDetails This type holds information regarding booking status change to Cancel/ Lost.
+	CancellationDetails *CancellationDetailsType `json:"cancellationDetails,omitempty"`
+
+	// CateringOnlyBlock Indicates if this is a catering only block.
+	CateringOnlyBlock *bool `json:"cateringOnlyBlock,omitempty"`
+
+	// CentralSalesLeadId Central sales lead id of the central sales lead for this property lead.
+	CentralSalesLeadId *string `json:"centralSalesLeadId,omitempty"`
+
+	// CentralSalesLeadResort Resort name of central sales lead for this property lead.
+	CentralSalesLeadResort *string `json:"centralSalesLeadResort,omitempty"`
+
+	// CommissionPercent Indicate what percentage of this block is eligible for commission.
+	CommissionPercent *float32 `json:"commissionPercent,omitempty"`
+
+	// ControlBlockLocally Determines whether or not the block can be managed at the CRS level.
+	ControlBlockLocally *bool `json:"controlBlockLocally,omitempty"`
+
+	// ConversionCode Indicates the likelihood description of the block moving to the next active block status.
+	ConversionCode *string `json:"conversionCode,omitempty"`
+
+	// ConversionCodeDescription Indicates the likelihood of the block moving to the next active block status.
+	ConversionCodeDescription *string `json:"conversionCodeDescription,omitempty"`
+
+	// CurrencyCode Currency Code attached to the business block.
+	CurrencyCode *string `json:"currencyCode,omitempty"`
+
+	// ExternalLocked Indicates if the block is locked by an external system.
+	ExternalLocked *bool `json:"externalLocked,omitempty"`
+
+	// FlexibleDates Indicates if alternate dates are allowed for the booking.
+	FlexibleDates *bool `json:"flexibleDates,omitempty"`
+
+	// HasLinkedActivities Indicates if block has any linked activity(s).
+	HasLinkedActivities *bool `json:"hasLinkedActivities,omitempty"`
+
+	// HotelName A text field used to communicate the proper name of the hotel.
+	HotelName *string       `json:"hotelName,omitempty"`
+	HotelUse  *HotelUseType `json:"hotelUse,omitempty"`
+
+	// IsCentralSalesLead Flag to determine if the given block is central lead or not.
+	IsCentralSalesLead *bool `json:"isCentralSalesLead,omitempty"`
+
+	// ManualCutOff Indicates whether Block was cutoff manually.
+	ManualCutOff *bool               `json:"manualCutOff,omitempty"`
+	MarketCode   *MarketCodeInfoType `json:"marketCode,omitempty"`
+
+	// NonCompeteDetails Block Non Compete code information.
+	NonCompeteDetails *BlockNonCompeteType `json:"nonCompeteDetails,omitempty"`
+
+	// OriginalTimeSpan Allows for a choice in description of the amount of time spanned by this type. EndDate specifies a specific date, while Duration provides a measure of time to add to the StartDate to yield end date.
+	OriginalTimeSpan *TimeSpanType `json:"originalTimeSpan,omitempty"`
+
+	// OverbookAll Flag to determine if user wants to overbook sales allowance.
+	OverbookAll *bool `json:"overbookAll,omitempty"`
+
+	// OverrideBlockCodeTemplate Indicates whether block code template can be overridden.
+	OverrideBlockCodeTemplate *bool `json:"overrideBlockCodeTemplate,omitempty"`
+
+	// PaymentMethod This contains a generic code and description information.
+	PaymentMethod *CodeDescriptionType `json:"paymentMethod,omitempty"`
+
+	// PrimaryOwners Primary owners for the block.
+	PrimaryOwners *struct {
+		// BlockOwner Generic type for information about an owner.
+		BlockOwner *BlockOwnerType `json:"blockOwner,omitempty"`
+
+		// BlockOwnerCount Total number of Block Owners.
+		BlockOwnerCount *float32 `json:"blockOwnerCount,omitempty"`
+
+		// CateringOwner Generic type for information about an owner.
+		CateringOwner *BlockOwnerType `json:"cateringOwner,omitempty"`
+
+		// CateringOwnerCount Total number of Catering Owners.
+		CateringOwnerCount *float32 `json:"cateringOwnerCount,omitempty"`
+
+		// RoomsOwner Generic type for information about an owner.
+		RoomsOwner *BlockOwnerType `json:"roomsOwner,omitempty"`
+
+		// RoomsOwnerCount Total number of Rooms Owners.
+		RoomsOwnerCount *float32 `json:"roomsOwnerCount,omitempty"`
+	} `json:"primaryOwners,omitempty"`
+
+	// PrimaryProfiles Primary account and contact for the block.
+	PrimaryProfiles *struct {
+		// Account A collection of Profile objects or Unique IDs of Profiles.
+		Account *BlockProfilesType `json:"account,omitempty"`
+
+		// Contact A collection of Profile objects or Unique IDs of Profiles.
+		Contact *BlockProfilesType `json:"contact,omitempty"`
+
+		// Image Represents on image set record.
+		Image *ImageSetType `json:"image,omitempty"`
+	} `json:"primaryProfiles,omitempty"`
+
+	// PrimaryRatePlanCodes Primary rates for the block.
+	PrimaryRatePlanCodes *struct {
+		// BlockRatePlanCode Rate Plan info type extension for block.
+		BlockRatePlanCode *BlockRatePlanInfoType `json:"blockRatePlanCode,omitempty"`
+
+		// BlockRatePlanCodeCount Total number of Block Rates.
+		BlockRatePlanCodeCount *float32 `json:"blockRatePlanCodeCount,omitempty"`
+
+		// ShoulderEndRatePlanCode Rate Plan info type extension for block.
+		ShoulderEndRatePlanCode *BlockRatePlanInfoType `json:"shoulderEndRatePlanCode,omitempty"`
+
+		// ShoulderEndRatePlanCodeCount Total number of Shoulder End Rates.
+		ShoulderEndRatePlanCodeCount *float32 `json:"shoulderEndRatePlanCodeCount,omitempty"`
+
+		// ShoulderStartRatePlanCode Rate Plan info type extension for block.
+		ShoulderStartRatePlanCode *BlockRatePlanInfoType `json:"shoulderStartRatePlanCode,omitempty"`
+
+		// ShoulderStartRatePlanCodeCount Total number of Shoulder Start Rates.
+		ShoulderStartRatePlanCodeCount *float32 `json:"shoulderStartRatePlanCodeCount,omitempty"`
+	} `json:"primaryRatePlanCodes,omitempty"`
+
+	// QuoteReferenceNumber Quote Reference Number is an alternate id number for the block that can be used in the SC Quote report and allows for tracking and managing revisions
+	QuoteReferenceNumber *string `json:"quoteReferenceNumber,omitempty"`
+
+	// RankingCode Indicates the ranking of the block.
+	RankingCode *string `json:"rankingCode,omitempty"`
+
+	// RankingCodeDescription Indicates the ranking description of the block.
+	RankingCodeDescription *string `json:"rankingCodeDescription,omitempty"`
+
+	// RateOverrideReason This contains a generic code and description information.
+	RateOverrideReason *CodeDescriptionType `json:"rateOverrideReason,omitempty"`
+
+	// RateProtectionDetails Block Rate Protection code information.
+	RateProtectionDetails *BlockRateProtectionType `json:"rateProtectionDetails,omitempty"`
+
+	// ReservationMethod This contains a generic code and description information.
+	ReservationMethod *CodeDescriptionType     `json:"reservationMethod,omitempty"`
+	ReservationType   *ReservationTypeInfoType `json:"reservationType,omitempty"`
+
+	// ShoulderDates Allows for a choice in description of the amount of time spanned by this type. EndDate specifies a specific date, while Duration provides a measure of time to add to the StartDate to yield end date.
+	ShoulderDates *TimeSpanType `json:"shoulderDates,omitempty"`
+
+	// ShoulderRatePlanCode The shoulder rate plans which cover the block shoulder start and end dates.
+	ShoulderRatePlanCode *struct {
+		// ShoulderEnd The Rate Plan(s) for the days between the actual block end date and the shoulder end date.
+		ShoulderEnd *[]BlockRatePlanInfoType `json:"shoulderEnd,omitempty"`
+
+		// ShoulderStart The Rate Plan(s) for the days between the shoulder start date and the actual block start date.
+		ShoulderStart *[]BlockRatePlanInfoType `json:"shoulderStart,omitempty"`
+	} `json:"shoulderRatePlanCode,omitempty"`
+
+	// SourceOfSale Point of Sale of Block. Identifies the entity/channel who made the block reservation.
+	SourceOfSale *BlockSourceOfSaleType `json:"sourceOfSale,omitempty"`
+
+	// Status Internal status for the block.
+	Status *string `json:"status,omitempty"`
+
+	// SubBlockIdList Unique Id that references an object uniquely in the system.
+	SubBlockIdList *SubBlockIdList `json:"subBlockIdList,omitempty"`
+
+	// Synchronized Indicate if Master/Sub Blocks are Synchronized.
+	Synchronized *bool `json:"synchronized,omitempty"`
+
+	// TaxType The Tax Type determines whether generates are applied when calculating prices and revenue. When populated, the Tax Type value will default on the Posting Master and will be used in the calculations for the Proforma Invoice report.
+	TaxType *string `json:"taxType,omitempty"`
+
+	// TimeSpan Allows for a choice in description of the amount of time spanned by this type. EndDate specifies a specific date, while Duration provides a measure of time to add to the StartDate to yield end date.
+	TimeSpan *TimeSpanType `json:"timeSpan,omitempty"`
+
+	// TourCode The tour code that this block belongs to, if the block is a part of a tour series.
+	TourCode *string `json:"tourCode,omitempty"`
+
+	// WholesaleBlock Indicates whether the business block should be considered as a wholesale block for revenue management block materialization forecasting
+	WholesaleBlock *bool `json:"wholesaleBlock,omitempty"`
+}
+
+// BlockGridChildRatesType Indicates the child rate amount values defined per age buckets. This type is introduced to support future child rate functionality and is not yet available for use.
+type BlockGridChildRatesType struct {
+	// AgeBucket1 Indicates the rate amount for the first age bucket.
+	AgeBucket1 *float32 `json:"ageBucket1,omitempty"`
+
+	// AgeBucket2 Indicates the rate amount for the second age bucket.
+	AgeBucket2 *float32 `json:"ageBucket2,omitempty"`
+
+	// AgeBucket3 Indicates the rate amount for the third age bucket.
+	AgeBucket3 *float32 `json:"ageBucket3,omitempty"`
+}
+
+// BlockGridInvType Indicates the inventory values ( occupancy or availability ) per person occupancy.
+type BlockGridInvType struct {
+	// CutoffDate Indicates the cutoff date.Date when inventory left in the block will be cut-off.
+	CutoffDate *openapi_types.Date `json:"cutoffDate,omitempty"`
+
+	// FourPerson Indicates the four person inventory value ( occupancy or availability ).
+	FourPerson *int `json:"fourPerson,omitempty"`
+
+	// OnePerson Indicates the one person inventory value ( occupancy or availability ).
+	OnePerson *int `json:"onePerson,omitempty"`
+
+	// SellLimit Indicates the sell limit
+	SellLimit *int `json:"sellLimit,omitempty"`
+
+	// ThreePerson Indicates the three person inventory value ( occupancy or availability ).
+	ThreePerson *int `json:"threePerson,omitempty"`
+
+	// TwoPerson Indicates the two person inventory value ( occupancy or availability ).
+	TwoPerson *int `json:"twoPerson,omitempty"`
+}
+
+// BlockGridRatesType Indicates the rate amount values per person occupancy.
+type BlockGridRatesType struct {
+	// ExtraPerson Indicates the extra person occupancy rate amount.
+	ExtraPerson *float32 `json:"extraPerson,omitempty"`
+
+	// FourPerson Indicates the four person occupancy rate amount.
+	FourPerson *float32 `json:"fourPerson,omitempty"`
+
+	// OnePerson Indicates the one person occupancy rate amount.
+	OnePerson *float32 `json:"onePerson,omitempty"`
+
+	// ThreePerson Indicates the three person occupancy rate amount.
+	ThreePerson *float32 `json:"threePerson,omitempty"`
+
+	// TwoPerson Indicates the two person occupancy rate amount.
+	TwoPerson *float32 `json:"twoPerson,omitempty"`
+}
 
 // BlockHeaderInfoType Holds block header details.
 type BlockHeaderInfoType struct {
@@ -1037,6 +3120,72 @@ type BlockIdList = []UniqueIDType
 // BlockInventoryControlType Simple type for block inventory control values. This determines if it is a Non Elastic, Elastic or Sell Limits block.
 type BlockInventoryControlType string
 
+// BlockInventoryItemSourceType Defines whether the item is setup due to a Rate Plan, Package or a Block.
+type BlockInventoryItemSourceType struct {
+	// BlockId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	BlockId *BlockId `json:"blockId,omitempty"`
+
+	// PackageCode Package Code, If populated specifies that the item is setup due to a Package.
+	PackageCode *string `json:"packageCode,omitempty"`
+
+	// RatePlanCode Rate Plan Code, If populated specifies that the item is setup due to a Rate Plan.
+	RatePlanCode *string `json:"ratePlanCode,omitempty"`
+}
+
+// BlockInventoryItemType An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+type BlockInventoryItemType struct {
+	// Id A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
+	Id *string `json:"id,omitempty"`
+
+	// IdContext Used to identify the source of the identifier (e.g., IATA, ABTA).
+	IdContext *string `json:"idContext,omitempty"`
+
+	// IdExtension Additional identifying value assigned by the creating system.
+	IdExtension *int `json:"idExtension,omitempty"`
+
+	// Instance The identification of a record as it exists at a point in time. An instance is used in update messages where the sender must assure the server that the update sent refers to the most recent modification level of the object being updated.
+	Instance *string `json:"instance,omitempty"`
+
+	// Item Basic information regarding an Item.
+	Item *ItemInfoType `json:"item,omitempty"`
+
+	// Quantity Number of items booked.
+	Quantity *int `json:"quantity,omitempty"`
+
+	// Source Defines whether the item is setup due to a Rate Plan, Package or a Block.
+	Source *BlockInventoryItemSourceType `json:"source,omitempty"`
+
+	// TimeSpan Date Range with Start and End dates.
+	TimeSpan *DateRangeType `json:"timeSpan,omitempty"`
+
+	// Type A reference to the type of object defined by the UniqueID element.
+	Type *string `json:"type,omitempty"`
+
+	// Url URL that identifies the location associated with the record identified by the UniqueID.
+	Url *string `json:"url,omitempty"`
+}
+
+// BlockInventoryItemsType Inventory item attached to a block.
+type BlockInventoryItemsType = []BlockInventoryItemType
+
+// BlockNextStatusListType Next booking status of the business block.
+type BlockNextStatusListType = []BookingStatusDetailType
+
+// BlockNonCompeteType Block Non Compete code information.
+type BlockNonCompeteType struct {
+	// Criteria Simple type for specifying the block protection type.
+	Criteria *RateProtectionType `json:"criteria,omitempty"`
+
+	// Industry Specifies the Non-Compete Industry.>
+	Industry *string `json:"industry,omitempty"`
+
+	// IndustryDescription Specifies the Non-Compete Industry description.>
+	IndustryDescription *string `json:"industryDescription,omitempty"`
+
+	// ProtectedDates Specifies a single date.
+	ProtectedDates *DatesType `json:"protectedDates,omitempty"`
+}
+
 // BlockOwnerType Generic type for information about an owner.
 type BlockOwnerType struct {
 	// Department This contains a generic code and description information.
@@ -1092,6 +3241,223 @@ type BlockOwnersType struct {
 // BlockOwnershipType Specifies the type of the owner associated with the business block(Block/Rooms/Catering).
 type BlockOwnershipType string
 
+// BlockPackageType This contains the full information and schedule of the block package.
+type BlockPackageType struct {
+	// ConsumptionDetails Package Consumption Information. Includes information on quantity of the package used, allowance consumption etc.
+	ConsumptionDetails *PackageConsumptionType `json:"consumptionDetails,omitempty"`
+
+	// EndDate Required value when changing a package. If the original end date was null, then null is required.
+	EndDate *openapi_types.Date `json:"endDate,omitempty"`
+
+	// NewTimeSpan Allows for a choice in description of the amount of time spanned by this type. EndDate specifies a specific date, while Duration provides a measure of time to add to the StartDate to yield end date.
+	NewTimeSpan *TimeSpanType `json:"newTimeSpan,omitempty"`
+
+	// PackageCode Package code. This is the unique code used for the package and is a required element.
+	PackageCode *string `json:"packageCode,omitempty"`
+
+	// PackageGroup Package group code. If this package is part of a package group, the group code is indicated here. This is a required element and is part of the key to fetch the correct package record .
+	PackageGroup      *string                `json:"packageGroup,omitempty"`
+	PackageHeaderType *PackageCodeHeaderType `json:"packageHeaderType,omitempty"`
+
+	// RatePlanCode The rate code which contains this package. If the package is not part of a rate code, this will be empty. Required element and part of the key to fetch the correct package record.
+	RatePlanCode *string `json:"ratePlanCode,omitempty"`
+
+	// StartDate Required value when changing a package. If the original start date was null, then null is required.
+	StartDate *openapi_types.Date `json:"startDate,omitempty"`
+}
+
+// BlockProfileTypeType Simple type for block profile types.
+type BlockProfileTypeType string
+
+// BlockProfilesType A collection of Profile objects or Unique IDs of Profiles.
+type BlockProfilesType struct {
+	// BlockProfileType Simple type for block profile types.
+	BlockProfileType *BlockProfileTypeType `json:"blockProfileType,omitempty"`
+
+	// DefaultPrint Indicates if profile is printable to customer reports by default.
+	DefaultPrint *bool `json:"defaultPrint,omitempty"`
+
+	// Primary Is this profile attached to block is primary?
+	Primary *bool `json:"primary,omitempty"`
+
+	// Profile Type provides the detailed information about the profile and its children.
+	Profile *ProfileType `json:"profile,omitempty"`
+
+	// ProfileIdList Unique Id that references an object uniquely in the system.
+	ProfileIdList *UniqueIDListType `json:"profileIdList,omitempty"`
+}
+
+// BlockRatePlanInfoType Rate Plan info type extension for block.
+type BlockRatePlanInfoType struct {
+	// CancelPenalty The CancelPenalty class defines the cancellation policy of the hotel facility.
+	CancelPenalty *CancelPenaltyType `json:"cancelPenalty,omitempty"`
+
+	// CurrencyCode Currency Code of the rate code.
+	CurrencyCode *string `json:"currencyCode,omitempty"`
+
+	// Description Description of the Rate Code.
+	Description *string `json:"description,omitempty"`
+
+	// Guarantee Specifies Guarantee Code attributes.
+	Guarantee *GuaranteeType `json:"guarantee,omitempty"`
+	HotelId   *string        `json:"hotelId,omitempty"`
+
+	// LongInfo Detail Information of the Rate Code.
+	LongInfo *string `json:"longInfo,omitempty"`
+
+	// MarketCode Market Code associated with the RatePlanCode.
+	MarketCode *string `json:"marketCode,omitempty"`
+
+	// MealPlans Meal plan codes associated with the rate codes.
+	MealPlans *MealPlansType `json:"mealPlans,omitempty"`
+
+	// Negotiated Indicates if the rate code is a negotiated rate code
+	Negotiated *bool `json:"negotiated,omitempty"`
+
+	// Primary Is it a primary rate plan?
+	Primary          *bool   `json:"primary,omitempty"`
+	RatePlanCategory *string `json:"ratePlanCategory,omitempty"`
+	RatePlanCode     *string `json:"ratePlanCode,omitempty"`
+
+	// RatePlanLevel All rate codes are associated with rate plan level ( or rate category )for Channels. So if rate plans are given in the request, get all rate codes associated with the rate plan level.
+	RatePlanLevel *string `json:"ratePlanLevel,omitempty"`
+
+	// ServiceFeeInclusive Indicates if service fee is included in the rate code amount.
+	ServiceFeeInclusive *bool `json:"serviceFeeInclusive,omitempty"`
+
+	// ShortInfo Brief Information of the Rate Code.
+	ShortInfo *string `json:"shortInfo,omitempty"`
+
+	// ShowRateAmount Is the rate amount to be shown?
+	ShowRateAmount *bool `json:"showRateAmount,omitempty"`
+
+	// SourceCode Source Code associated with the RatePlanCode.
+	SourceCode *string `json:"sourceCode,omitempty"`
+
+	// TaxInclusive Indicates if tax is included in the rate code amount.
+	TaxInclusive *bool `json:"taxInclusive,omitempty"`
+
+	// WebPage URL providing more information about the Rate Code.
+	WebPage *string `json:"webPage,omitempty"`
+}
+
+// BlockRateProtectionType Block Rate Protection code information.
+type BlockRateProtectionType struct {
+	// Criteria Simple type for specifying the block protection type.
+	Criteria *RateProtectionType `json:"criteria,omitempty"`
+
+	// ProtectedDates Specifies a single date.
+	ProtectedDates *DatesType `json:"protectedDates,omitempty"`
+}
+
+// BlockReservationDetailsType Contains reservation related information for the block.
+type BlockReservationDetailsType struct {
+	// ActivePostingMasterReservations Whether any active posting master reservations exist for the business block.
+	ActivePostingMasterReservations *bool `json:"activePostingMasterReservations,omitempty"`
+
+	// ArrivalTime Indicates the approximate check in time for the reservations made for the block. Uses the hotel's time zone.
+	ArrivalTime *time.Time `json:"arrivalTime,omitempty"`
+
+	// Breakfast Information about breakfast charges.
+	Breakfast *BreakfastType `json:"breakfast,omitempty"`
+
+	// ControlBlockLocally Determines whether or not the block can be managed at the CRS level.
+	ControlBlockLocally *bool `json:"controlBlockLocally,omitempty"`
+
+	// CutOffDate Cut off date of the block.
+	CutOffDate *openapi_types.Date `json:"cutOffDate,omitempty"`
+
+	// CutOffDays Cut off days of the block.
+	CutOffDays *float32 `json:"cutOffDays,omitempty"`
+
+	// CutoffScheduleCode Cutoff Schedule Code for Business Block
+	CutoffScheduleCode *string `json:"cutoffScheduleCode,omitempty"`
+
+	// DecisionDate Contains information about the date by which the group must make a decision on the block.
+	DecisionDate *openapi_types.Date `json:"decisionDate,omitempty"`
+
+	// DepartureTime Indicates the approximate check out time for the reservations made for the block. Uses the hotel's time zone.
+	DepartureTime *time.Time `json:"departureTime,omitempty"`
+
+	// Elastic Elasticity of the block.
+	Elastic *float32 `json:"elastic,omitempty"`
+
+	// FollowupDate This element informs about the systematic follow up on this business block. A Group Reservations Agent or Reservations Manager can use this date to identify when to followup with the customer.
+	FollowupDate *openapi_types.Date `json:"followupDate,omitempty"`
+
+	// GuaranteeRequired Determines whether the CRS guarantee is required or not for the block.
+	GuaranteeRequired *bool `json:"guaranteeRequired,omitempty"`
+
+	// Housing Determines whether or not the block can be managed at the CRS level.
+	Housing *bool `json:"housing,omitempty"`
+
+	// InventoryControl Simple type for block inventory control values. This determines if it is a Non Elastic, Elastic or Sell Limits block.
+	InventoryControl *BlockInventoryControlType `json:"inventoryControl,omitempty"`
+
+	// PersonsPerRoom Indicates the expected number of guests per sleeping room when Occupancy Split Per Room Type parameter is N.
+	PersonsPerRoom *float32 `json:"personsPerRoom,omitempty"`
+
+	// Porterage Information about porterage charges.
+	Porterage *PorterageType `json:"porterage,omitempty"`
+
+	// PostingMastersCancellable Indicates if posting master reservations can be cancelled.
+	PostingMastersCancellable *bool `json:"postingMastersCancellable,omitempty"`
+
+	// PrintRate Determines if the rate amounts are to be printed on the reservations picked up from the block. This becomes the default Print Rate setting for all reservations picked up from the block.
+	PrintRate *bool `json:"printRate,omitempty"`
+
+	// RateGuarantee If this is true, then when a reservation is picked up for the block, the rate for that reservation is taken from the rate grid belonging to the block. If this is false, the rate amounts on the room grid are updated every time the Refresh Rates process is applied.
+	RateGuarantee *bool `json:"rateGuarantee,omitempty"`
+
+	// RatePlanCode Rate Plan for the block.
+	RatePlanCode *[]BlockRatePlanInfoType `json:"ratePlanCode,omitempty"`
+
+	// RoomingListDueDate Due date for the rooming list for the block. This is the date by which the guest list should be provided by the customer.
+	RoomingListDueDate *openapi_types.Date `json:"roomingListDueDate,omitempty"`
+
+	// SuppressRate Are Rate amounts suppressed for the block.
+	SuppressRate *bool `json:"suppressRate,omitempty"`
+
+	// TaRecordLocator Free format field to store information from Wholesaler for the block.
+	TaRecordLocator *string `json:"taRecordLocator,omitempty"`
+
+	// TraceCode This contains a generic code and description information.
+	TraceCode *CodeDescriptionType `json:"traceCode,omitempty"`
+
+	// TransactionCode Transaction Code for the block
+	TransactionCode *string `json:"transactionCode,omitempty"`
+
+	// UpdateGridOnCutoffChange Determines whether the CutOffDate or CutOffDays has changed for the block header. If CutOffDate or CutOffDays is changed then apply the changed cutoff date/ days as the new cutoff date/ days to all the room types in the Grid.
+	UpdateGridOnCutoffChange *bool `json:"updateGridOnCutoffChange,omitempty"`
+}
+
+// BlockRestrictionType Restriction details for a block.
+type BlockRestrictionType struct {
+	// ActualTimeSpan Allows for a choice in description of the amount of time spanned by this type. EndDate specifies a specific date, while Duration provides a measure of time to add to the StartDate to yield end date.
+	ActualTimeSpan *TimeSpanType `json:"actualTimeSpan,omitempty"`
+
+	// BlockRestrictionStatus The RestrictionStatusType is used to indicate the type of restriction applied. An enumerated restriction type is defined in the attribute group.
+	BlockRestrictionStatus *RestrictionStatusType `json:"blockRestrictionStatus,omitempty"`
+
+	// RestrictionDate Container for Time span with days of week.
+	RestrictionDate *TimeSpanDaysOfWeekType `json:"restrictionDate,omitempty"`
+
+	// RoomType Room Type selected for the block restriction.
+	RoomType *string `json:"roomType,omitempty"`
+}
+
+// BlockRestrictionsType List of restrictions belonging to a block.
+type BlockRestrictionsType struct {
+	// BlockId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	BlockId *BlockId `json:"blockId,omitempty"`
+
+	// BlockRestriction Block restriction details.
+	BlockRestriction *[]BlockRestrictionType `json:"blockRestriction,omitempty"`
+
+	// HotelId Hotel to which the block belongs to.
+	HotelId *string `json:"hotelId,omitempty"`
+}
+
 // BlockSourceOfSaleType Point of Sale of Block. Identifies the entity/channel who made the block reservation.
 type BlockSourceOfSaleType struct {
 	SourceCode *SourceCodeInfoType `json:"sourceCode,omitempty"`
@@ -1102,6 +3468,56 @@ type BlockSourceOfSaleType struct {
 	// SourceTypeDescription The of entity/channel where this business block originated.
 	SourceTypeDescription *string `json:"sourceTypeDescription,omitempty"`
 }
+
+// BlockStatisticsSummaryType Type to store summary detail like rooms sold, average room rate and revenue for a statistic type.
+type BlockStatisticsSummaryType struct {
+	AvgRoomRate *float32 `json:"avgRoomRate,omitempty"`
+
+	// RevenueSummary Summary information pertaining to revenue like Room, Food and Beverage, Catering, Other, Catering Other and Total Revenue.
+	RevenueSummary *RevenueSummaryType `json:"revenueSummary,omitempty"`
+
+	// RoomsSold Total Number of Rooms Picked Up.
+	RoomsSold *int `json:"roomsSold,omitempty"`
+
+	// StatisticType Type of statistic for which summary information is populated.
+	StatisticType *StatisticsSummaryType `json:"statisticType,omitempty"`
+}
+
+// BlockStatisticsType defines model for blockStatisticsType.
+type BlockStatisticsType struct {
+	// ActualCateringRevenue Indicates actualized catering revenue.
+	ActualCateringRevenue   *float32            `json:"actualCateringRevenue,omitempty"`
+	ActualRoomStatistics    *RoomStatisticsType `json:"actualRoomStatistics,omitempty"`
+	AllocatedRoomStatistics *RoomStatisticsType `json:"allocatedRoomStatistics,omitempty"`
+
+	// CateringRevenueOnBooks Indicates the catering revenue on the books.
+	CateringRevenueOnBooks *float32 `json:"cateringRevenueOnBooks,omitempty"`
+}
+
+// BlockStatusChangeHistoryType Collection of block status history.
+type BlockStatusChangeHistoryType = []BookingStatusHistoryType
+
+// BlockStatusToChange Request object for changing the booking status of the business block.
+type BlockStatusToChange struct {
+	// BackgroundProcessMode Indicator if the request is to be submitted as a background process.
+	BackgroundProcessMode *bool `json:"backgroundProcessMode,omitempty"`
+
+	// BlocksStatus Contains the booking status of the business block.
+	BlocksStatus interface{} `json:"blocksStatus,omitempty"`
+
+	// ChangeBlockStatus This holds the information required to change the booking status of the business block.
+	ChangeBlockStatus *ChangeBlockStatusType `json:"changeBlockStatus,omitempty"`
+	Links             *Links                 `json:"links,omitempty"`
+
+	// VerificationOnly Indicator if the request is a verification on whether the block status can be changed.
+	VerificationOnly *bool `json:"verificationOnly,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
+// BlockStatusTypeType Simple type for specifying the block status type.
+type BlockStatusTypeType string
 
 // BlockSummaries It also contains Success,Warnings and Errors related to this operation.
 type BlockSummaries struct {
@@ -1284,12 +3700,322 @@ type BlockTotalAvailabilityInfoType struct {
 	StayStartDate *openapi_types.Date `json:"stayStartDate,omitempty"`
 }
 
+// BlockTraceType Extended Trace object to hold information for a block.
+type BlockTraceType struct {
+	// CreateDateTime Time stamp of the creation.
+	CreateDateTime *time.Time `json:"createDateTime,omitempty"`
+
+	// CreatorId ID of creator. The creator could be a software system identifier or an identifier of an employee responsible for the creation.
+	CreatorId *string `json:"creatorId,omitempty"`
+
+	// DepartmentId Indicates the Department code.
+	DepartmentId *string `json:"departmentId,omitempty"`
+
+	// Id A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
+	Id *string `json:"id,omitempty"`
+
+	// IdContext Used to identify the source of the identifier (e.g., IATA, ABTA).
+	IdContext *string `json:"idContext,omitempty"`
+
+	// Instance The identification of a record as it exists at a point in time. An instance is used in update messages where the sender must assure the server that the update sent refers to the most recent modification level of the object being updated.
+	Instance *string `json:"instance,omitempty"`
+
+	// LastModifierId Identifies the last software system or person to modify a record.
+	LastModifierId *string `json:"lastModifierId,omitempty"`
+
+	// LastModifyDateTime Time stamp of last modification.
+	LastModifyDateTime *time.Time `json:"lastModifyDateTime,omitempty"`
+
+	// ReservationId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	ReservationId *ReservationId     `json:"reservationId,omitempty"`
+	ResolveInfo   *TraceResolveType  `json:"resolveInfo,omitempty"`
+	TimeInfo      *TraceTimeInfoType `json:"timeInfo,omitempty"`
+
+	// TraceText The information this trace contains.
+	TraceText *string `json:"traceText,omitempty"`
+
+	// Type A reference to the type of object defined by the UniqueID element.
+	Type *string `json:"type,omitempty"`
+}
+
+// BlockTracesType List of Block traces.
+type BlockTracesType = []BlockTraceType
+
+// BlockType defines model for blockType.
+type BlockType struct {
+	// AccessExclusions Access Exclusion information indicating the actions allowed under a HUB or hotel for which the access exclusion is set.
+	AccessExclusions *BlockAccessExclusionsType `json:"accessExclusions,omitempty"`
+
+	// AlternateDates Alternate Date information for the Block.
+	AlternateDates *[]BlockAlternateDateType `json:"alternateDates,omitempty"`
+
+	// Attachments Attachment List.
+	Attachments *AttachmentsType `json:"attachments,omitempty"`
+
+	// BlockDetails Information about the Block Details
+	BlockDetails *BlockDetailsType `json:"blockDetails,omitempty"`
+
+	// BlockIdList Unique Id that references an object uniquely in the system.
+	BlockIdList *BlockIdList `json:"blockIdList,omitempty"`
+
+	// BlockIndicators Collection of lamp indicators.
+	BlockIndicators *IndicatorsType `json:"blockIndicators,omitempty"`
+
+	// BlockOwners Contains a list of block owners.
+	BlockOwners *BlockOwnersType `json:"blockOwners,omitempty"`
+
+	// BlockPackages A Block Package represents a non-room product provided to guests. Block Pacakges may have associated inventory and charges.
+	BlockPackages *[]BlockPackageType `json:"blockPackages,omitempty"`
+
+	// BlockProfiles A collection of all the profiles associated to this block. Please note that during a change operation this performs a full overlay if the attribute FullOverlay is set to true. In a full overlay, all the profiles that should be associated to the block should be provided during a change operation. Any profiles not provided will be detached from this block. By default the full overlay is considered false if this tag is left blank. If values are provided for profiles, only the full overlay functionality is provided at this time.
+	BlockProfiles *struct {
+		// BlockProfile The list of profiles associated with the block.
+		BlockProfile *[]BlockProfilesType `json:"blockProfile,omitempty"`
+
+		// FullOverlay Indicates whether to perform a full overlay for the profiles. Currently only the Fulloverlay functionality is provided.
+		FullOverlay *bool `json:"fullOverlay,omitempty"`
+	} `json:"blockProfiles,omitempty"`
+
+	// BlockSecurity Block security information used for an external system. Only available if configured in OPERA Cloud.
+	BlockSecurity *struct {
+		// AdvanceCancelDays Number of days before the arrival date a reservation can be canceled without losing the deposit.
+		AdvanceCancelDays *float32 `json:"advanceCancelDays,omitempty"`
+
+		// AllDescriptionDDSecured All Description DD Secured.
+		AllDescriptionDDSecured *bool `json:"allDescriptionDDSecured,omitempty"`
+
+		// CommissionableYn Determines if Travel Agent commission will be paid on reservations booked through the HOLIDEX Plus TACP program.
+		CommissionableYn *bool `json:"commissionableYn,omitempty"`
+
+		// DaysDepositRequired Number of Days Deposit due to guarantee the guest booking.
+		DaysDepositRequired *float32 `json:"daysDepositRequired,omitempty"`
+
+		// HousingInformationSecured Housing Information Secured.
+		HousingInformationSecured *bool `json:"housingInformationSecured,omitempty"`
+
+		// RatesSecuredfromAllDisplays Rates Secured from All Displays.
+		RatesSecuredfromAllDisplays *bool `json:"ratesSecuredfromAllDisplays,omitempty"`
+
+		// RatesSecuredfromGNR Rates Secured from GNR.
+		RatesSecuredfromGNR *bool `json:"ratesSecuredfromGNR,omitempty"`
+
+		// ReturnOneDayAtTimeYn Return One Day at a time.
+		ReturnOneDayAtTimeYn *bool `json:"returnOneDayAtTimeYn,omitempty"`
+
+		// SecuredFromDIdisplayYn Secured from DI Display.
+		SecuredFromDIdisplayYn *bool `json:"securedFromDIdisplayYn,omitempty"`
+	} `json:"blockSecurity,omitempty"`
+	BlockStatistics *BlockStatisticsType `json:"blockStatistics,omitempty"`
+
+	// Catering Contains catering related information for the block.
+	Catering *CateringType `json:"catering,omitempty"`
+
+	// CentralSalesLeads Basic information about the Central Lead and its linked Property Leads.
+	CentralSalesLeads *CentralSalesLeadsType `json:"centralSalesLeads,omitempty"`
+
+	// Comments List of notes for the Block.
+	Comments *struct {
+		CommentInfo *[]CommentInfoType `json:"commentInfo,omitempty"`
+
+		// Count Total number of rows returned
+		Count *int `json:"count,omitempty"`
+
+		// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+		HasMore *bool `json:"hasMore,omitempty"`
+
+		// TotalResults Total number of rows queried
+		TotalResults *int `json:"totalResults,omitempty"`
+	} `json:"comments,omitempty"`
+
+	// CreateDateTime Time stamp of the creation. Uses the hotel's time zone.
+	CreateDateTime *time.Time `json:"createDateTime,omitempty"`
+
+	// CreatorId ID of creator. The creator could be a software system identifier or an identifier of an employee responsible for the creation.
+	CreatorId *string `json:"creatorId,omitempty"`
+
+	// ExternalAttributes Block attributes used for external systems. Only available if configured in OPERA Cloud.
+	ExternalAttributes *struct {
+		// EventType Contract type.
+		EventType *EventTypeType `json:"eventType,omitempty"`
+
+		// GIId Group IATA number validated by an external system and block can't be saved unless confirmed that GIID is valid. Only available if configured in OPERA Cloud.
+		GIId *string `json:"gIId,omitempty"`
+
+		// HousingProtected Only available if configured in OPERA Cloud.
+		HousingProtected *bool `json:"housingProtected,omitempty"`
+
+		// RollEndDate When this flag is set it will be used to roll Block End Date and Block Rate Program End Date in the night audit process. Only available if configured in OPERA Cloud.
+		RollEndDate *bool `json:"rollEndDate,omitempty"`
+	} `json:"externalAttributes,omitempty"`
+
+	// ExternalReferences This type contains unique information of external reference.
+	ExternalReferences *ExternalReferencesType `json:"externalReferences,omitempty"`
+
+	// GenericRoomAllocations Generic Room Type Allocations for the Block.
+	GenericRoomAllocations *struct {
+		// Count Total number of rows returned
+		Count *int `json:"count,omitempty"`
+
+		// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+		HasMore            *bool                         `json:"hasMore,omitempty"`
+		MasterInfo         *RoomAllocationMasterInfoType `json:"masterInfo,omitempty"`
+		NumberOfDays       *float32                      `json:"numberOfDays,omitempty"`
+		RoomAllocationType *[]RoomAllocationTypeType     `json:"roomAllocationType,omitempty"`
+		StartDate          *openapi_types.Date           `json:"startDate,omitempty"`
+
+		// TotalResults Total number of rows queried
+		TotalResults *int `json:"totalResults,omitempty"`
+	} `json:"genericRoomAllocations,omitempty"`
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// InventoryItems Inventory item attached to a block.
+	InventoryItems *BlockInventoryItemsType `json:"inventoryItems,omitempty"`
+
+	// LastModifierId Identifies the last software system or person to modify a record.
+	LastModifierId *string `json:"lastModifierId,omitempty"`
+
+	// LastModifyDateTime Time stamp of last modification. Uses the hotel's time zone.
+	LastModifyDateTime *time.Time `json:"lastModifyDateTime,omitempty"`
+
+	// MarkAsRecentlyAccessed Mark this block as recently accessed.
+	MarkAsRecentlyAccessed *bool `json:"markAsRecentlyAccessed,omitempty"`
+
+	// MasterBlockInfo Basic information pertaining to the master block.
+	MasterBlockInfo *MasterBlockInfoType `json:"masterBlockInfo,omitempty"`
+
+	// RatePrograms Rate Program contains rate information required for block creation, like room pool, rate amount, market code, etc. Only available if configured in OPERA Cloud.
+	RatePrograms *[]RateProgramType `json:"ratePrograms,omitempty"`
+
+	// ReservationDetails Contains reservation related information for the block.
+	ReservationDetails *BlockReservationDetailsType `json:"reservationDetails,omitempty"`
+
+	// ReservationPolicies A list of reservation policies.
+	ReservationPolicies *[]ReservationPoliciesType `json:"reservationPolicies,omitempty"`
+
+	// Restrictions List of restrictions belonging to a block.
+	Restrictions *BlockRestrictionsType `json:"restrictions,omitempty"`
+
+	// RoomAllocations Room Allocations for the Block.
+	RoomAllocations *struct {
+		// Count Total number of rows returned
+		Count *int `json:"count,omitempty"`
+
+		// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+		HasMore            *bool                         `json:"hasMore,omitempty"`
+		MasterInfo         *RoomAllocationMasterInfoType `json:"masterInfo,omitempty"`
+		NumberOfDays       *float32                      `json:"numberOfDays,omitempty"`
+		RoomAllocationType *[]RoomAllocationTypeType     `json:"roomAllocationType,omitempty"`
+		StartDate          *openapi_types.Date           `json:"startDate,omitempty"`
+
+		// TotalResults Total number of rows queried
+		TotalResults *int `json:"totalResults,omitempty"`
+	} `json:"roomAllocations,omitempty"`
+
+	// SellMessages The SellMessageConfigsType is the list of sell messages, each comprising of all the sell message attributes and other details.
+	SellMessages *SellMessageConfigsType `json:"sellMessages,omitempty"`
+
+	// Statistics Statistics summary information including Rooms Sold, Room Revenue, Food and Beverage Revenue, Average Room Rate,etc.
+	Statistics *[]BlockStatisticsSummaryType `json:"statistics,omitempty"`
+
+	// Traces List of Block traces.
+	Traces *BlockTracesType `json:"traces,omitempty"`
+
+	// UserDefinedFields A common type used to hold user defined fields(UDFs). This type should be used to handle UDFs on RReservation, Profiles, etc.
+	UserDefinedFields *UserDefinedFieldsType `json:"userDefinedFields,omitempty"`
+
+	// WashSchedules Wash Schedule attached to the block, which allows to release inventory based on selected wash schedule type.
+	WashSchedules *BlockWashSchedulesType `json:"washSchedules,omitempty"`
+}
+
+// BlockWashScheduleType Allows to select type of wash schedule: by number of rooms or by percentage.
+type BlockWashScheduleType struct {
+	// RoomTypes A single room type on which wash operation should be performed.
+	RoomTypes *[]string `json:"roomTypes,omitempty"`
+
+	// WashByPercent When using the Wash by % option, indicate a wash percentage that will be applied it to the whole block.
+	WashByPercent *float32 `json:"washByPercent,omitempty"`
+
+	// WashByRooms Indicates the inventory values ( occupancy or availability ) per person occupancy.
+	WashByRooms *BlockGridInvType `json:"washByRooms,omitempty"`
+
+	// WashDate Date on which the block wash operation will be performed.
+	WashDate *openapi_types.Date `json:"washDate,omitempty"`
+}
+
+// BlockWashSchedulesType Wash Schedule attached to the block, which allows to release inventory based on selected wash schedule type.
+type BlockWashSchedulesType = []BlockWashScheduleType
+
+// BlocksType A collection of Block objects or Unique IDs of Blocks.
+type BlocksType struct {
+	// BlockInfo A collection of Blocks or Unique IDs of Blocks.
+	BlockInfo *[]struct {
+		Block *BlockType `json:"block,omitempty"`
+	} `json:"blockInfo,omitempty"`
+
+	// Count Total number of rows returned
+	Count *int `json:"count,omitempty"`
+
+	// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+	HasMore *bool `json:"hasMore,omitempty"`
+
+	// TotalResults Total number of rows queried
+	TotalResults *int `json:"totalResults,omitempty"`
+}
+
 // BookingChannelMappingType defines model for bookingChannelMappingType.
 type BookingChannelMappingType struct {
 	BookingChannelCode *string `json:"bookingChannelCode,omitempty"`
 	Code               *string `json:"code,omitempty"`
 	Description        *string `json:"description,omitempty"`
 	Name               *string `json:"name,omitempty"`
+}
+
+// BookingStatusDetailType Booking Status details of the business block.
+type BookingStatusDetailType struct {
+	// AllowPickup Indicates if business blocks with this status will be allowed for pickup or not.
+	AllowPickup *bool `json:"allowPickup,omitempty"`
+
+	// BookingStatus Booking status code, description and configured color of the status. This will be used for block and event statuses.
+	BookingStatus *BookingStatusType `json:"bookingStatus,omitempty"`
+
+	// CancellationType Simple type for cancellation reasons which helps to decide type of cancellation.
+	CancellationType *BlockCancellationTypeType `json:"cancellationType,omitempty"`
+
+	// CatDeductInventory Indicates if catering event's spaces are deducted from inventory
+	CatDeductInventory *bool `json:"catDeductInventory,omitempty"`
+
+	// CatStatusType Simple type for specifying the block status type.
+	CatStatusType *BlockStatusTypeType `json:"catStatusType,omitempty"`
+
+	// DeductInventory Indicates if blocked rooms are deducted from inventory.
+	DeductInventory *bool `json:"deductInventory,omitempty"`
+
+	// DefaultReservationType Default reservation type for the booking status.
+	DefaultReservationType *string `json:"defaultReservationType,omitempty"`
+
+	// ParentBookingStatus Parent status of the booking status, if one exists.
+	ParentBookingStatus *string `json:"parentBookingStatus,omitempty"`
+
+	// ReturnToInventory Indicates if blocked rooms will be returned to availability or not.
+	ReturnToInventory *bool `json:"returnToInventory,omitempty"`
+
+	// StatusType Simple type for specifying the block status type.
+	StatusType *BlockStatusTypeType `json:"statusType,omitempty"`
+}
+
+// BookingStatusHistoryType defines model for bookingStatusHistoryType.
+type BookingStatusHistoryType struct {
+	// BookingStatus This contains a generic code and description information.
+	BookingStatus *CodeDescriptionType `json:"bookingStatus,omitempty"`
+
+	// ModifierId User who modified the status.
+	ModifierId *string `json:"modifierId,omitempty"`
+
+	// ModifyDateTime Date and time of the status change.
+	ModifyDateTime *openapi_types.Date `json:"modifyDateTime,omitempty"`
+
+	// Sequence Number indicating the sequence of status change.
+	Sequence *int `json:"sequence,omitempty"`
 }
 
 // BookingStatusType Booking status code, description and configured color of the status. This will be used for block and event statuses.
@@ -1302,6 +4028,18 @@ type BookingStatusType struct {
 
 	// Status This contains a generic code and description information.
 	Status *CodeDescriptionType `json:"status,omitempty"`
+}
+
+// BreakfastType Information about breakfast charges.
+type BreakfastType struct {
+	// BreakfastIncluded Indicates if the room rate quoted includes the breakfast cost.
+	BreakfastIncluded *bool `json:"breakfastIncluded,omitempty"`
+
+	// Description The exact breakfast method for this business block that is included or offered as an extra.
+	Description *string `json:"description,omitempty"`
+
+	// Price A monetary value expressed with a currency code.
+	Price *CurrencyAmountType `json:"price,omitempty"`
 }
 
 // CancelPenaltyType The CancelPenalty class defines the cancellation policy of the hotel facility.
@@ -1337,6 +4075,247 @@ type CancelPenaltyType struct {
 	PolicyCode *string `json:"policyCode,omitempty"`
 }
 
+// CancellationDetailsType This type holds information regarding booking status change to Cancel/ Lost.
+type CancellationDetailsType struct {
+	// CancellationCode This contains a generic code and description information.
+	CancellationCode *CodeDescriptionType `json:"cancellationCode,omitempty"`
+
+	// CancellationDate Date on which block was canceled.
+	CancellationDate *openapi_types.Date `json:"cancellationDate,omitempty"`
+
+	// CancellationInfo Cancellation information provided by the customer.
+	CancellationInfo *string `json:"cancellationInfo,omitempty"`
+
+	// CancellationNumber An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	CancellationNumber *UniqueIDType `json:"cancellationNumber,omitempty"`
+
+	// Destination Alternate destination where the business is being taken.
+	Destination *string `json:"destination,omitempty"`
+
+	// LostToProperty Holds the name of the property or competitor brand business was lost to.
+	LostToProperty *string `json:"lostToProperty,omitempty"`
+}
+
+// CardNumberTypeType Simple type for indicating if credit card number is tokenized.
+type CardNumberTypeType string
+
+// CardProcessingType defines model for cardProcessingType.
+type CardProcessingType string
+
+// CardReIssueType Request to re issue a new card.
+type CardReIssueType string
+
+// CardTypeType This is required for Credit Card Payment Methods. This indicates the type of Credit Card associated with this payment method.
+type CardTypeType string
+
+// CateringEventsProcessedInfoList Status/Info of the processed events.
+type CateringEventsProcessedInfoList = []CateringEventsProcessedInfoType
+
+// CateringEventsProcessedInfoType Status/Info of the processed events.
+type CateringEventsProcessedInfoType struct {
+	// BlockId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	BlockId *BlockId `json:"blockId,omitempty"`
+
+	// EventDate Date of the event
+	EventDate *openapi_types.Date `json:"eventDate,omitempty"`
+
+	// EventName Name of event.
+	EventName *string `json:"eventName,omitempty"`
+
+	// EventType Type of event.
+	EventType *string `json:"eventType,omitempty"`
+
+	// HotelId Hotel code where event will be copied.
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// ProcessingInfoCode Erorr/Warning code for not processing th event.
+	ProcessingInfoCode *string `json:"processingInfoCode,omitempty"`
+
+	// ProcessingInfoType Flag to indicate the warning messages from the API
+	ProcessingInfoType *string `json:"processingInfoType,omitempty"`
+
+	// Reason Reason for not processing the event.
+	Reason *string `json:"reason,omitempty"`
+
+	// Room This contains a generic code and description information.
+	Room *CodeDescriptionType `json:"room,omitempty"`
+
+	// Status Status of the processed event. e.g Completed, Not Processed.
+	Status *string `json:"status,omitempty"`
+}
+
+// CateringNextStatusListType Next catering status of the business block.
+type CateringNextStatusListType = []BookingStatusDetailType
+
+// CateringRevenueType Information about Catering Revenue.
+type CateringRevenueType struct {
+	// ItemDiscount Item discount for the block.
+	ItemDiscount *float32 `json:"itemDiscount,omitempty"`
+
+	// ItemDiscountPercentage The discount percentage to be applied to resource items associated with catering events.
+	ItemDiscountPercentage *float32 `json:"itemDiscountPercentage,omitempty"`
+
+	// ServiceCharge A monetary value expressed with a currency code.
+	ServiceCharge *CurrencyAmountType `json:"serviceCharge,omitempty"`
+
+	// TaxAmount A monetary value expressed with a currency code.
+	TaxAmount *CurrencyAmountType `json:"taxAmount,omitempty"`
+}
+
+// CateringStatusChangeHistoryType Collection of catering status history.
+type CateringStatusChangeHistoryType = []BookingStatusHistoryType
+
+// CateringType Contains catering related information for the block.
+type CateringType struct {
+	// ApplyBoardInfoToAllEvents Indicates whether BoardInfo changes can be applied to all events of the block.
+	ApplyBoardInfoToAllEvents *bool `json:"applyBoardInfoToAllEvents,omitempty"`
+
+	// ApplyEventAttendeesChangesToEvents Non-Pkg Events on the same date.
+	ApplyEventAttendeesChangesToEvents *ApplyEventAttendeesChangesToEventsType `json:"applyEventAttendeesChangesToEvents,omitempty"`
+
+	// ApplyEventsGuaranteeToAllEvents Indicates whether Guarantee changes can be applied to all events of the block.
+	ApplyEventsGuaranteeToAllEvents *bool `json:"applyEventsGuaranteeToAllEvents,omitempty"`
+
+	// ApplyMoveEvents Indicates whether catering event dates are moved when the block dates are changed.
+	ApplyMoveEvents *bool `json:"applyMoveEvents,omitempty"`
+
+	// BoardInfo The name by which the group wishes to be identified in the hotel.
+	BoardInfo *string `json:"boardInfo,omitempty"`
+
+	// CancellationDetails This type holds information regarding booking status change to Cancel/ Lost.
+	CancellationDetails *CancellationDetailsType `json:"cancellationDetails,omitempty"`
+
+	// CateringInternalStatus Internal status for the catering.
+	CateringInternalStatus *string `json:"cateringInternalStatus,omitempty"`
+
+	// CateringNextStatusList Next catering status of the business block.
+	CateringNextStatusList *CateringNextStatusListType `json:"cateringNextStatusList,omitempty"`
+
+	// CateringOwner Catering Owner of the block.
+	CateringOwner *string `json:"cateringOwner,omitempty"`
+
+	// CateringRevenue Information about Catering Revenue.
+	CateringRevenue *CateringRevenueType `json:"cateringRevenue,omitempty"`
+
+	// CateringStatus Booking Status details of the business block.
+	CateringStatus *BookingStatusDetailType `json:"cateringStatus,omitempty"`
+
+	// CateringStatusChangeHistory Collection of catering status history.
+	CateringStatusChangeHistory *CateringStatusChangeHistoryType `json:"cateringStatusChangeHistory,omitempty"`
+
+	// ContractNumber Catering contract number for the block.
+	ContractNumber *string `json:"contractNumber,omitempty"`
+
+	// DecisionDate Date by which event group must make a decision on the booking.
+	DecisionDate *openapi_types.Date `json:"decisionDate,omitempty"`
+
+	// EventAttendees Event attendees information.
+	EventAttendees *EventAttendeesType `json:"eventAttendees,omitempty"`
+
+	// EventOrder Event order distribution information.
+	EventOrder *EventOrderType `json:"eventOrder,omitempty"`
+
+	// FollowUpDate Date used by catering manager or coordinator to follow up on the event.
+	FollowUpDate *openapi_types.Date `json:"followUpDate,omitempty"`
+
+	// FunctionInfo This provides more detail the type of function for which the event is held. For example, Trade Show, Meeting, or Annual Convention.
+	FunctionInfo *string `json:"functionInfo,omitempty"`
+
+	// HasPackageEvents Indicates if the block has any package events.
+	HasPackageEvents *bool `json:"hasPackageEvents,omitempty"`
+
+	// OnSiteName The name of the customer's in-house representative or contact on the day of the catering event.
+	OnSiteName *string `json:"onSiteName,omitempty"`
+
+	// OverrideEventsProcessingWarnings Indicates whether to ignore any warning during applying the changes to the events associated with the current block.
+	OverrideEventsProcessingWarnings *bool `json:"overrideEventsProcessingWarnings,omitempty"`
+
+	// PkgsTmplt Indicates whether event packages or templates can be applied to the block.
+	PkgsTmplt *bool `json:"pkgsTmplt,omitempty"`
+
+	// ResourceDiscountPercentage Indicates the resource discount percentage to be applied to resource items associated with the catering event.
+	ResourceDiscountPercentage *float32 `json:"resourceDiscountPercentage,omitempty"`
+
+	// ResourceDiscountType Indicates the option to select resources that will be discounted with the Resource Discount Percentage.
+	ResourceDiscountType *ResourceDiscountTypeType `json:"resourceDiscountType,omitempty"`
+
+	// TrackChanges Indicates whether the catering change logging for the booking is active or not. Any change made to catering events and resources will be logged when this is true.
+	TrackChanges *bool `json:"trackChanges,omitempty"`
+}
+
+// CentralSalesLeadsType Basic information about the Central Lead and its linked Property Leads.
+type CentralSalesLeadsType struct {
+	CentralLead *LeadInfoType `json:"centralLead,omitempty"`
+
+	// PropertyLeads Basic information about the Property Leads.
+	PropertyLeads *[]LeadInfoType `json:"propertyLeads,omitempty"`
+}
+
+// ChangeBlockStatusType This holds the information required to change the booking status of the business block.
+type ChangeBlockStatusType struct {
+	// ApplyChangesToCateringSatus Indicates to apply block status code to catering status if existing values are same.
+	ApplyChangesToCateringSatus *bool `json:"applyChangesToCateringSatus,omitempty"`
+
+	// BlockId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	BlockId *BlockId `json:"blockId,omitempty"`
+
+	// CancelAllPMReservations Indicates whether to cancel all PM reservations when canceling a block, if any.
+	CancelAllPMReservations *bool `json:"cancelAllPMReservations,omitempty"`
+
+	// CancellationDetails This type holds information regarding booking status change to Cancel/ Lost.
+	CancellationDetails *CancellationDetailsType `json:"cancellationDetails,omitempty"`
+
+	// CurrentBlockStatus Current booking status of the business block.
+	CurrentBlockStatus *string `json:"currentBlockStatus,omitempty"`
+
+	// HotelId Opera Hotel code for the change block status operation.
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// MasterSubBlockInfo Basic information pertaining to the master block.
+	MasterSubBlockInfo *MasterBlockInfoType `json:"masterSubBlockInfo,omitempty"`
+
+	// NewBlockStatus New booking status of the business block.
+	NewBlockStatus *string `json:"newBlockStatus,omitempty"`
+
+	// OverbookAll Indicates whether to overbook when transitioning from a non-deduct to deduct inventory status.
+	OverbookAll *bool `json:"overbookAll,omitempty"`
+
+	// OverrideEventsProcessingWarnings Indicates whether to ignore any warning during applying the changes to the events associated with the current block.
+	OverrideEventsProcessingWarnings *bool `json:"overrideEventsProcessingWarnings,omitempty"`
+
+	// PMReservationsCancellationDetails This type holds information regarding booking status change to Cancel/ Lost.
+	PMReservationsCancellationDetails *CancellationDetailsType `json:"pMReservationsCancellationDetails,omitempty"`
+
+	// ReservationType Reservation type of the business block.
+	ReservationType *string `json:"reservationType,omitempty"`
+}
+
+// ChangedBlockStatus Response object for the request to change block status. Response contains information on the block whose status was successfully changed.
+type ChangedBlockStatus struct {
+	// AnyActivePMReservations Indicates whether block has any active PM reservations.
+	AnyActivePMReservations *bool      `json:"anyActivePMReservations,omitempty"`
+	Block                   *BlockType `json:"block,omitempty"`
+
+	// BlockNextStatusList Next booking status of the business block.
+	BlockNextStatusList *BlockNextStatusListType `json:"blockNextStatusList,omitempty"`
+
+	// BlockStatusChangeHistory Collection of block status history.
+	BlockStatusChangeHistory *BlockStatusChangeHistoryType `json:"blockStatusChangeHistory,omitempty"`
+
+	// CancellationDetails This type holds information regarding booking status change to Cancel/ Lost.
+	CancellationDetails *CancellationDetailsType `json:"cancellationDetails,omitempty"`
+
+	// CateringEventsProcessedInfo Status/Info of the processed events.
+	CateringEventsProcessedInfo *CateringEventsProcessedInfoList `json:"cateringEventsProcessedInfo,omitempty"`
+	Links                       *Links                           `json:"links,omitempty"`
+
+	// ProcessId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	ProcessId *UniqueIDType `json:"processId,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
 // CharacterUDFType Used to hold user defined field of Character/String Type.
 type CharacterUDFType struct {
 	// AlternateName Label of user defined field used by vendors or customers.
@@ -1348,6 +4327,9 @@ type CharacterUDFType struct {
 	// Value Value of user defined field.
 	Value *string `json:"value,omitempty"`
 }
+
+// CharacterUDFsType Used to hold collection of user defined fields of Character/String Type.
+type CharacterUDFsType = []CharacterUDFType
 
 // CodeDescriptionType This contains a generic code and description information.
 type CodeDescriptionType struct {
@@ -1369,6 +4351,265 @@ type CodeInfoType struct {
 
 // CodeListType defines model for codeListType.
 type CodeListType = []string
+
+// CommentInfoType Comment related to the profile/reservation.
+type CommentInfoType struct {
+	// Comment An indication of a new paragraph for a sub-section of a formatted text message.
+	Comment *CommentType `json:"comment,omitempty"`
+
+	// CreateDateTime Time stamp of the creation.
+	CreateDateTime *time.Time `json:"createDateTime,omitempty"`
+
+	// CreatorId ID of creator. The creator could be a software system identifier or an identifier of an employee responsible for the creation.
+	CreatorId *string `json:"creatorId,omitempty"`
+
+	// Id A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
+	Id *string `json:"id,omitempty"`
+
+	// IdContext Used to identify the source of the identifier (e.g., IATA, ABTA).
+	IdContext *string `json:"idContext,omitempty"`
+
+	// LastModifierId Identifies the last software system or person to modify a record.
+	LastModifierId *string `json:"lastModifierId,omitempty"`
+
+	// LastModifyDateTime Time stamp of last modification.
+	LastModifyDateTime *time.Time `json:"lastModifyDateTime,omitempty"`
+
+	// Type A reference to the type of object defined by the UniqueID element.
+	Type *string `json:"type,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
+// CommentType An indication of a new paragraph for a sub-section of a formatted text message.
+type CommentType struct {
+	// ActionDate Indicates at which date an action described in the comment must be taken.
+	ActionDate *openapi_types.Date `json:"actionDate,omitempty"`
+
+	// ActionType Specifies type of action described in the comments.
+	ActionType *string `json:"actionType,omitempty"`
+
+	// CommentTitle Specifies Comment's Title.
+	CommentTitle *string `json:"commentTitle,omitempty"`
+
+	// Confidential When true, the comment may be confidential.
+	Confidential *bool `json:"confidential,omitempty"`
+
+	// CreateDateTime Time stamp of the creation.
+	CreateDateTime *time.Time `json:"createDateTime,omitempty"`
+
+	// CreatorId ID of creator. The creator could be a software system identifier or an identifier of an employee responsible for the creation.
+	CreatorId *string `json:"creatorId,omitempty"`
+
+	// HotelId If specified comment belongs to the Hotel, otherwise it is a global comment.
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// Image An image for this paragraph.
+	Image *string `json:"image,omitempty"`
+
+	// Internal When true, the comment may not be shown to the consumer. When false, the comment may be shown to the consumer.
+	Internal *bool `json:"internal,omitempty"`
+
+	// LastModifierId Identifies the last software system or person to modify a record.
+	LastModifierId *string `json:"lastModifierId,omitempty"`
+
+	// LastModifyDateTime Time stamp of last modification.
+	LastModifyDateTime *time.Time `json:"lastModifyDateTime,omitempty"`
+
+	// NotificationLocation Notification Location associated with the Note.
+	NotificationLocation *string `json:"notificationLocation,omitempty"`
+
+	// OverrideInternal When true, the note internal could be modified.
+	OverrideInternal *bool `json:"overrideInternal,omitempty"`
+
+	// ProtectDescription When true, the note title will be populated from the note type description and couldn't be modified.
+	ProtectDescription *bool `json:"protectDescription,omitempty"`
+
+	// Text Provides text and indicates whether it is formatted or not.
+	Text *FormattedTextTextType `json:"text,omitempty"`
+
+	// Type Specifies type of the comment.
+	Type *string `json:"type,omitempty"`
+
+	// TypeDescription Comment type Description.
+	TypeDescription *string `json:"typeDescription,omitempty"`
+
+	// Url A URL for this paragraph.
+	Url *string `json:"url,omitempty"`
+}
+
+// CommissionPaymentMethods Check
+type CommissionPaymentMethods string
+
+// CommissionPayoutToType defines model for commissionPayoutToType.
+type CommissionPayoutToType string
+
+// CommunicationStatusType Enum to denote the Status of Readiness messages sent to Guest Devices.
+type CommunicationStatusType string
+
+// CompanyInfoType Company Information of the Profile.
+type CompanyInfoType struct {
+	// Department Department of the Profile.
+	Department *string `json:"department,omitempty"`
+
+	// LegalCompany Legal Company.
+	LegalCompany *string `json:"legalCompany,omitempty"`
+
+	// Position Business Title or Position of the profile.
+	Position *string `json:"position,omitempty"`
+}
+
+// CompanyType defines model for companyType.
+type CompanyType struct {
+	// AlternateName Alternate Name of the Company. Mainly, it's the name of the company written in the Alternate Language.
+	AlternateName *string `json:"alternateName,omitempty"`
+
+	// CommissionCode Commission code of the company.
+	CommissionCode *string `json:"commissionCode,omitempty"`
+
+	// CompanyName Name of the company.
+	CompanyName *string `json:"companyName,omitempty"`
+
+	// CurrencyCode The code specifying a monetary unit. Use ISO 4217, three alpha code.
+	CurrencyCode *string `json:"currencyCode,omitempty"`
+
+	// CurrencySymbol The symbol for the currency, e.g, for currencyCode USD the symbol is $.
+	CurrencySymbol *string `json:"currencySymbol,omitempty"`
+
+	// DecimalPlaces Indicates the number of decimal places for a particular currency. This is equivalent to the ISO 4217 standard "minor unit". Typically used when the amount provided includes the minor unit of currency without a decimal point (e.g., USD 8500 needs DecimalPlaces="2" to represent $85).
+	DecimalPlaces *int `json:"decimalPlaces,omitempty"`
+
+	// Language Language identification.
+	Language *string `json:"language,omitempty"`
+
+	// Nationality Nationality code identification
+	Nationality *string `json:"nationality,omitempty"`
+
+	// VipDescription Description of the VIP status.
+	VipDescription *string `json:"vipDescription,omitempty"`
+
+	// VipStatus VIP status of the company.
+	VipStatus *string `json:"vipStatus,omitempty"`
+}
+
+// ConfigPackagePrimaryDetailsType A Config Package Info type.
+type ConfigPackagePrimaryDetailsType struct {
+	// ArrangementCode Arrangement Code.
+	ArrangementCode *string `json:"arrangementCode,omitempty"`
+
+	// BeginSellDate Indicates the begin sell date of the package.
+	BeginSellDate *openapi_types.Date `json:"beginSellDate,omitempty"`
+
+	// Description The description of the package.
+	Description *string `json:"description,omitempty"`
+
+	// EndSellDate Indicates the end sell date of the package.
+	EndSellDate *openapi_types.Date `json:"endSellDate,omitempty"`
+
+	// ForecastGroup The Forecast group package belongs to.
+	ForecastGroup *string `json:"forecastGroup,omitempty"`
+
+	// ShortDescription The short description of the package.
+	ShortDescription *string `json:"shortDescription,omitempty"`
+}
+
+// ConfigPackageTransactionType A HotelPackageTransaction type.
+type ConfigPackageTransactionType struct {
+	// Allowance Package is marked as an allowance, in case charge is expected back to the guest account from external interface eg. POS. which need to be offset against a consumption allowance.
+	Allowance *bool `json:"allowance,omitempty"`
+
+	// CalculationRule The price calculation rule for this package.
+	CalculationRule *string `json:"calculationRule,omitempty"`
+
+	// Currency The currency code for this package.
+	Currency            *string                  `json:"currency,omitempty"`
+	PackagePostingRules *PackagePostingRulesType `json:"packagePostingRules,omitempty"`
+
+	// PostingType The posting frequency for this package, e.g., daily, arrival, departure, etc.
+	PostingType *string `json:"postingType,omitempty"`
+}
+
+// ConfigPackageUsageDetailType A Config Package Usage Detail type.
+type ConfigPackageUsageDetailType struct {
+	// Source Sources of Products
+	Source *ProductSourceType `json:"source,omitempty"`
+
+	// UsedInHouseReservations Indicates if any checked in reservations are using this product.
+	UsedInHouseReservations *bool `json:"usedInHouseReservations,omitempty"`
+
+	// UsedInRates Indicates if the package is used in any rate code.
+	UsedInRates *bool `json:"usedInRates,omitempty"`
+
+	// UsedInReservations Indicates if the package is used in, reserved or prospect reservations.
+	UsedInReservations *bool `json:"usedInReservations,omitempty"`
+}
+
+// ConfigPostingAttributesType A config Package posting attributes type.
+type ConfigPostingAttributesType struct {
+	// AddToRate The package price is added to the room rate.
+	AddToRate *bool `json:"addToRate,omitempty"`
+
+	// CalculatedPrice Calculated Package Price based from Number of Adults, Children and Calculation Rule.
+	CalculatedPrice *float32 `json:"calculatedPrice,omitempty"`
+
+	// Catering Is package used for catering?
+	Catering *bool `json:"catering,omitempty"`
+
+	// DeliveryTimeRequired Indicates whether a delivery time is required for the package.
+	DeliveryTimeRequired *bool `json:"deliveryTimeRequired,omitempty"`
+
+	// EndTime End time the package is valid.
+	EndTime *string `json:"endTime,omitempty"`
+
+	// ForecastNextDay Package will be forecasted for consumption the next business day.
+	ForecastNextDay *bool `json:"forecastNextDay,omitempty"`
+
+	// Formula The custom formula used for this package, if any.
+	Formula *string `json:"formula,omitempty"`
+
+	// FormulaFunctionArguments Collection of function arguments and their corresponding values.
+	FormulaFunctionArguments *FunctionArgumentsType `json:"formulaFunctionArguments,omitempty"`
+
+	// FormulaFunctionName The custom formula function name used for this package, if any.
+	FormulaFunctionName *string `json:"formulaFunctionName,omitempty"`
+
+	// InventoryItems Package Code Inventory Items type.
+	InventoryItems *[]PkgInventoryItemType `json:"inventoryItems,omitempty"`
+
+	// PostNextDay package charges will be posted next business day.
+	PostNextDay *bool `json:"postNextDay,omitempty"`
+
+	// PostingRhythm Package Posting rhythm type.
+	PostingRhythm *PackagePostingRhythmType `json:"postingRhythm,omitempty"`
+
+	// PriceCalculationRule Simple type for package caluculation rules.
+	PriceCalculationRule *PackageCalculationRuleType `json:"priceCalculationRule,omitempty"`
+
+	// PrintSeparateLine The package price is printed on separate line of the folio.
+	PrintSeparateLine *bool `json:"printSeparateLine,omitempty"`
+
+	// SellSeparate Can the package be sold separate from rate plan code?
+	SellSeparate *bool `json:"sellSeparate,omitempty"`
+
+	// StartTime Start time the package is valid.
+	StartTime *string `json:"startTime,omitempty"`
+
+	// Ticket Indicates whether a package is configured as a ticket or not.
+	Ticket *bool `json:"ticket,omitempty"`
+
+	// WebBookable Can package be sold via Web channel.
+	WebBookable *bool `json:"webBookable,omitempty"`
+}
+
+// CountryNameType Code for a country or a nationality.
+type CountryNameType struct {
+	// Code Code for a country or a nationality.
+	Code *string `json:"code,omitempty"`
+
+	// Value Used for Character Strings, length 0 to 200.
+	Value *string `json:"value,omitempty"`
+}
 
 // CurrencyAmountType A monetary value expressed with a currency code.
 type CurrencyAmountType struct {
@@ -1418,6 +4659,111 @@ type CustomFieldsType struct {
 // CustomNumericUDFsType Used to hold collection of custom user defined fields of Numeric Type.
 type CustomNumericUDFsType = []NumericUDFType
 
+// CustomerType Contains basic data on the customer's identity, location, relationships, finances, memberships, etc.
+type CustomerType struct {
+	// Anonymization Provides information about guest's anonymization status.
+	Anonymization *AnonymizationType `json:"anonymization,omitempty"`
+
+	// BirthDate Indicates the date of birth as indicated in the document, in ISO 8601 prescribed format.
+	BirthDate *openapi_types.Date `json:"birthDate,omitempty"`
+
+	// BirthDateMasked Indicates the date of birth as masked.
+	BirthDateMasked *string `json:"birthDateMasked,omitempty"`
+
+	// Blacklist This element tells if profile is blacklisted or not.
+	Blacklist *bool `json:"blacklist,omitempty"`
+
+	// BusinessTitle Business Title.
+	BusinessTitle *string `json:"businessTitle,omitempty"`
+
+	// CompanyInfo Company Information of the Profile.
+	CompanyInfo *CompanyInfoType `json:"companyInfo,omitempty"`
+
+	// CurrencyCode The code specifying a monetary unit. Use ISO 4217, three alpha code.
+	CurrencyCode *string `json:"currencyCode,omitempty"`
+
+	// CurrencySymbol The symbol for the currency, e.g, for currencyCode USD the symbol is $.
+	CurrencySymbol *string `json:"currencySymbol,omitempty"`
+
+	// DecimalPlaces Indicates the number of decimal places for a particular currency. This is equivalent to the ISO 4217 standard "minor unit". Typically used when the amount provided includes the minor unit of currency without a decimal point (e.g., USD 8500 needs DecimalPlaces="2" to represent $85).
+	DecimalPlaces *int `json:"decimalPlaces,omitempty"`
+
+	// Gender Identifies the profile gender code selected from Gender types List of values. Gender types LOV provides the values configured at gender configuration.
+	Gender *string `json:"gender,omitempty"`
+
+	// Identifications List of identification of the customer.
+	Identifications *struct {
+		// Count Total number of rows returned
+		Count *int `json:"count,omitempty"`
+
+		// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+		HasMore *bool `json:"hasMore,omitempty"`
+
+		// IdentificationInfo Collection of detailed information on the identification of the customer.
+		IdentificationInfo *[]IdentificationInfoType `json:"identificationInfo,omitempty"`
+
+		// TotalResults Total number of rows queried
+		TotalResults *int `json:"totalResults,omitempty"`
+	} `json:"identifications,omitempty"`
+
+	// Language Language identification.
+	Language *string `json:"language,omitempty"`
+
+	// Nationality Nationality code identification
+	Nationality *string `json:"nationality,omitempty"`
+
+	// PersonName Detailed name information for the customer.
+	PersonName *[]PersonNameType `json:"personName,omitempty"`
+
+	// PrivateProfile This element tells profile is property exclusive or not.
+	PrivateProfile *bool `json:"privateProfile,omitempty"`
+
+	// Profession Profession of a person.
+	Profession *string `json:"profession,omitempty"`
+
+	// VipDescription Description of the VIP status.
+	VipDescription *string `json:"vipDescription,omitempty"`
+
+	// VipStatus VIP status of the customer.
+	VipStatus *string `json:"vipStatus,omitempty"`
+}
+
+// DateRangeType Date Range with Start and End dates.
+type DateRangeType struct {
+	// End The ending value of the date range.
+	End *openapi_types.Date `json:"end,omitempty"`
+
+	// Start The starting value of the date range.
+	Start *openapi_types.Date `json:"start,omitempty"`
+}
+
+// DateTimeSpanType Allows for a choice in description of the amount of time spanned by this type. EndDate specifies a specific date, while Duration provides a measure of time to add to the StartDate to yield end date.
+type DateTimeSpanType struct {
+	// EndDateTime End date and time of the time span. Uses the hotel's time zone.
+	EndDateTime *time.Time `json:"endDateTime,omitempty"`
+
+	// StartDateTime Start date and time of the time span.  Uses the hotel's time zone.
+	StartDateTime *time.Time `json:"startDateTime,omitempty"`
+}
+
+// DateTimeStampGroupType defines model for dateTimeStampGroupType.
+type DateTimeStampGroupType struct {
+	// CreateDateTime Time stamp of the creation.
+	CreateDateTime *time.Time `json:"createDateTime,omitempty"`
+
+	// CreatorId ID of creator. The creator could be a software system identifier or an identifier of an employee responsible for the creation.
+	CreatorId *string `json:"creatorId,omitempty"`
+
+	// LastModifierId Identifies the last software system or person to modify a record.
+	LastModifierId *string `json:"lastModifierId,omitempty"`
+
+	// LastModifyDateTime Time stamp of last modification.
+	LastModifyDateTime *time.Time `json:"lastModifyDateTime,omitempty"`
+
+	// PurgeDate Date an item will be purged from a database (e.g., from a live database to an archive).
+	PurgeDate *openapi_types.Date `json:"purgeDate,omitempty"`
+}
+
 // DateUDFType Used to hold user defined field of Date Type.
 type DateUDFType struct {
 	// AlternateName Label of user defined field used by vendors or customers.
@@ -1429,6 +4775,12 @@ type DateUDFType struct {
 	// Value Value of user defined field.
 	Value *openapi_types.Date `json:"value,omitempty"`
 }
+
+// DateUDFsType Used to hold collection of user defined fields of Date Type.
+type DateUDFsType = []DateUDFType
+
+// DatesType Specifies a single date.
+type DatesType = []openapi_types.Date
 
 // DepositCancelRevenueType The type to indicate what revenue is to be used for calculating deposit/cancellation amounts.
 type DepositCancelRevenueType string
@@ -1471,6 +4823,239 @@ type DepositPolicyType struct {
 	// TypeOfCharges The type to indicate what revenue is to be used for calculating deposit/cancellation amounts.
 	TypeOfCharges *DepositCancelRevenueType `json:"typeOfCharges,omitempty"`
 }
+
+// DirectBillingType This is the preconfigured routing instruction type.
+type DirectBillingType struct {
+	// ARNumber Hotel Code for which the details of direct billing is provided for a profile.
+	ARNumber *string `json:"aRNumber,omitempty"`
+
+	// HotelId Hotel Code for which the details of direct billing is provided for a profile.
+	HotelId *string `json:"hotelId,omitempty"`
+}
+
+// DowngradeType Do not downgrade membership when the next downgrade process runs. When the downgrade process runs, the membership will be automatically set to Grace.
+type DowngradeType string
+
+// ECertificateConsumeSourceType Indicates that OPERA E-Certificate is consumed by hotelPMS.
+type ECertificateConsumeSourceType string
+
+// ECertificateConsumptionType E-Certificates details.
+type ECertificateConsumptionType struct {
+	// AuthorizationCode Authorization code for consumption.
+	AuthorizationCode *string `json:"authorizationCode,omitempty"`
+
+	// Date Date the certificate was consumed.
+	Date *openapi_types.Date `json:"date,omitempty"`
+
+	// Email Email of the person who consumed the certificate.
+	Email *string `json:"email,omitempty"`
+
+	// FirstName First name of the person who consumed the certificate.
+	FirstName *string `json:"firstName,omitempty"`
+
+	// HotelId Property where certificate was consumed for.
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// LocationType Consumption location type.
+	LocationType *string `json:"locationType,omitempty"`
+
+	// MiddleName Middle name of the person who consumed the certificate.
+	MiddleName *string `json:"middleName,omitempty"`
+
+	// ReferenceId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	ReferenceId *UniqueIDType `json:"referenceId,omitempty"`
+
+	// ServiceDate Date on which the service is due (arrival date in case of reservation).
+	ServiceDate *openapi_types.Date `json:"serviceDate,omitempty"`
+
+	// Source Indicates that OPERA E-Certificate is consumed by hotelPMS.
+	Source *ECertificateConsumeSourceType `json:"source,omitempty"`
+
+	// Surname Last name of the person who consumed the certificate..
+	Surname *string `json:"surname,omitempty"`
+
+	// UserName Application user who created the consumption.
+	UserName *string `json:"userName,omitempty"`
+
+	// UserNotes Any notes on the certificate entered at time of consumption.
+	UserNotes *string `json:"userNotes,omitempty"`
+}
+
+// ECertificateGenerationType E-Certificates details.
+type ECertificateGenerationType struct {
+	// GenerationDetail Reason for which e-certificate was generated.
+	GenerationDetail *string `json:"generationDetail,omitempty"`
+
+	// ReferenceValue Type of value that is in the certificate.valid values are membership_level.
+	ReferenceValue *string `json:"referenceValue,omitempty"`
+
+	// RuleId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	RuleId *UniqueIDType `json:"ruleId,omitempty"`
+}
+
+// ECertificateInfoType E-Certificates details.
+type ECertificateInfoType struct {
+	// AwardCode Award type to which the certificate is linked to.
+	AwardCode *string `json:"awardCode,omitempty"`
+
+	// BenefitSummary Summary of Benefits attached to this ECertificate.
+	BenefitSummary *string `json:"benefitSummary,omitempty"`
+
+	// CertificateType User defined certificate code.
+	CertificateType *string `json:"certificateType,omitempty"`
+
+	// Cost A monetary value expressed with a currency code.
+	Cost *CurrencyAmountType `json:"cost,omitempty"`
+
+	// Description Description about the certificate.
+	Description *string `json:"description,omitempty"`
+
+	// Hotels Hotel to which certificate is attached to.
+	Hotels *struct {
+		Code *[]string `json:"code,omitempty"`
+
+		// Scope Indicates that OPERA E-Certificate is available for a specific list of hotels.
+		Scope *ECertificateScopeType `json:"scope,omitempty"`
+	} `json:"hotels,omitempty"`
+
+	// Label Label for the certificate.
+	Label *string `json:"label,omitempty"`
+
+	// LongDescription Detail description about the certificate.
+	LongDescription *string `json:"longDescription,omitempty"`
+
+	// MaxExtensionAllowed Number of times e-certificate can be extended.
+	MaxExtensionAllowed *int `json:"maxExtensionAllowed,omitempty"`
+
+	// MembershipType Membership type to which the certificate is linked to.
+	MembershipType *string `json:"membershipType,omitempty"`
+
+	// PromotionCode Promotion code to which certificate is attached to.
+	PromotionCode *string `json:"promotionCode,omitempty"`
+
+	// UsageCriteria E-Certificates details.
+	UsageCriteria *ECertificateUsageCriteriaType `json:"usageCriteria,omitempty"`
+
+	// Value A monetary value expressed with a currency code.
+	Value *CurrencyAmountType `json:"value,omitempty"`
+
+	// VoucherBenefitCode Voucher benefit code attached to the certificate.
+	VoucherBenefitCode *string `json:"voucherBenefitCode,omitempty"`
+}
+
+// ECertificateIssueSourceType Indicates that OPERA E-Certificate is issued by external system.
+type ECertificateIssueSourceType string
+
+// ECertificateIssueType Indicates that guest purchased OPERA E-Certificate.
+type ECertificateIssueType string
+
+// ECertificateScopeType Indicates that OPERA E-Certificate is available for a specific list of hotels.
+type ECertificateScopeType string
+
+// ECertificateStatusType Indicates that OPERA E-Certificate is reserved.
+type ECertificateStatusType string
+
+// ECertificateType E-Certificates details.
+type ECertificateType struct {
+	// AwardId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	AwardId *AwardId `json:"awardId,omitempty"`
+
+	// AwardPoints Award points if any in case of certificate use membership award.
+	AwardPoints *int `json:"awardPoints,omitempty"`
+
+	// CancelRequestDate Date on which the cancellation was requested.
+	CancelRequestDate *openapi_types.Date `json:"cancelRequestDate,omitempty"`
+
+	// CertificateId System generated unique certificate id.
+	CertificateId *int `json:"certificateId,omitempty"`
+
+	// CertificateNo Printed certificate no. This has to be unique.
+	CertificateNo *string `json:"certificateNo,omitempty"`
+
+	// ConsumptionDetail E-Certificates details.
+	ConsumptionDetail *ECertificateConsumptionType `json:"consumptionDetail,omitempty"`
+
+	// DatabaseId External reference from which the record is created.
+	DatabaseId *string `json:"databaseId,omitempty"`
+
+	// ECertificateInfo E-Certificates details.
+	ECertificateInfo *ECertificateInfoType `json:"eCertificateInfo,omitempty"`
+
+	// ExpiryDate Date of expiry.
+	ExpiryDate *openapi_types.Date `json:"expiryDate,omitempty"`
+
+	// ExtensionCount Number of times e-certificate is already extended.
+	ExtensionCount *int `json:"extensionCount,omitempty"`
+
+	// GenerationDetail E-Certificates details.
+	GenerationDetail *ECertificateGenerationType `json:"generationDetail,omitempty"`
+
+	// InLieuSequence Seq of the in lieu of certificate. 1..n. original certificate will be treated as null = 0.
+	InLieuSequence *int `json:"inLieuSequence,omitempty"`
+
+	// InactiveDate Date the record was marked as inactive.
+	InactiveDate *openapi_types.Date `json:"inactiveDate,omitempty"`
+
+	// IssueDate Date when certificate was issued.
+	IssueDate *openapi_types.Date `json:"issueDate,omitempty"`
+
+	// IssueType Indicates that guest purchased OPERA E-Certificate.
+	IssueType *ECertificateIssueType `json:"issueType,omitempty"`
+
+	// NewExpiryDate New Date of expiry to extend e-certificate.
+	NewExpiryDate *openapi_types.Date `json:"newExpiryDate,omitempty"`
+
+	// OriginalCertificateNo In case of in lieu of certificate this will contain the original certificate no.
+	OriginalCertificateNo *string `json:"originalCertificateNo,omitempty"`
+
+	// OriginalVoucherNo In case of in lieu of certificate this will contain the original voucher no.
+	OriginalVoucherNo *string `json:"originalVoucherNo,omitempty"`
+
+	// Printed Print status of the certificate.
+	Printed *bool `json:"printed,omitempty"`
+
+	// ProfileId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	ProfileId *ProfileId `json:"profileId,omitempty"`
+
+	// Source Indicates that OPERA E-Certificate is issued by external system.
+	Source *ECertificateIssueSourceType `json:"source,omitempty"`
+
+	// Status Indicates that OPERA E-Certificate is reserved.
+	Status *ECertificateStatusType `json:"status,omitempty"`
+
+	// VoucherNo System generated unique voucher number.
+	VoucherNo *string `json:"voucherNo,omitempty"`
+}
+
+// ECertificateUsageCriteriaType E-Certificates details.
+type ECertificateUsageCriteriaType struct {
+	// Benefit Indicates to attach a rate code to the e-certificate as a benefit.
+	Benefit *bool `json:"benefit,omitempty"`
+
+	// CancelAllowed Identify if cancel is allowed or not.
+	CancelAllowed *bool `json:"cancelAllowed,omitempty"`
+
+	// GenerateInLieuCertificate Identify if in lieu of certificate can be generated or not.
+	GenerateInLieuCertificate *bool `json:"generateInLieuCertificate,omitempty"`
+
+	// Hotel Indicates if web certificate can be consumed in hotel.
+	Hotel *bool `json:"hotel,omitempty"`
+
+	// Reservation Indicates if certificate is to be used against reservation or not.
+	Reservation *bool `json:"reservation,omitempty"`
+
+	// VerifyCertificateNo Specify if the certificate number verification is required at time of consumption or not.
+	VerifyCertificateNo *bool `json:"verifyCertificateNo,omitempty"`
+
+	// Web Indicates if web certificate can be consumed in OWS.
+	Web *bool `json:"web,omitempty"`
+
+	// WebAllowed Indicates if certificate consumption allowable on the web.
+	WebAllowed *bool `json:"webAllowed,omitempty"`
+}
+
+// ECertificatesType List of e-certificates for the profile.
+type ECertificatesType = []ECertificateType
 
 // EmailInfoType Information on an email for the customer.
 type EmailInfoType struct {
@@ -1550,6 +5135,30 @@ type ErrorInstance struct {
 	Type string `json:"type"`
 }
 
+// EventAttendeesType Event attendees information.
+type EventAttendeesType struct {
+	// AttendeesGuaranteed This denotes that the number of Attendees are the minimum guaranteed by the customer.
+	AttendeesGuaranteed *bool `json:"attendeesGuaranteed,omitempty"`
+
+	// NoOfAttendees The maximum number of attendees for Catering events associated with the block.
+	NoOfAttendees *int `json:"noOfAttendees,omitempty"`
+}
+
+// EventOrderType Event order distribution information.
+type EventOrderType struct {
+	// Distributed Indicates if the Banquet Event Orders have been distributed.
+	Distributed *bool `json:"distributed,omitempty"`
+
+	// DistributedDate This indicates which exchange rate date will be used for blocks when printing Banquet Event Orders. When the Distributed attribute is true this contains the date stamp of when the Distributed attribute was updated. When Distributed attribute is false, this is left blank. This date can also be taken into consideration as the 'Exchange Rate Date' when, for instance, converting catering revenue to base currency.
+	DistributedDate *openapi_types.Date `json:"distributedDate,omitempty"`
+
+	// DistributedDateTime This indicates which exchange rate date will be used for blocks when printing Banquet Event Orders. When the Distributed attribute is true this contains the date/time stamp of when the Distributed attribute was updated. When Distributed attribute is false, this is left blank. This date can also be taken into consideration as the 'Exchange Rate Date' when, for instance, converting catering revenue to base currency.
+	DistributedDateTime *time.Time `json:"distributedDateTime,omitempty"`
+}
+
+// EventTypeType Contract type.
+type EventTypeType string
+
 // ExceptionDetailType Complex type that contains error details for a REST call.
 type ExceptionDetailType struct {
 	// Detail Human-readable description specific to this occurrence of the problem.
@@ -1577,6 +5186,105 @@ type ExceptionDetailType struct {
 	// Type Absolute URI [RFC3986] that identifies the problem type.  When dereferenced, it SHOULD provide a human-readable summary of the problem (for example, using HTML).
 	Type string `json:"type"`
 }
+
+// ExternalReferenceType This type contains unique information of external reference.
+type ExternalReferenceType struct {
+	// Id Unique ID of external reference.
+	Id *string `json:"id,omitempty"`
+
+	// IdContext ID context for external reference.
+	IdContext *string `json:"idContext,omitempty"`
+
+	// IdExtension ID extension for external reference.
+	IdExtension *int `json:"idExtension,omitempty"`
+}
+
+// ExternalReferencesType This type contains unique information of external reference.
+type ExternalReferencesType = []ExternalReferenceType
+
+// FacilityCodeType Facility Housekeeping Code, its description and quantity.
+type FacilityCodeType struct {
+	// Code Facility code value.
+	Code *string `json:"code,omitempty"`
+
+	// Description Facility Code.
+	Description *string `json:"description,omitempty"`
+
+	// Quantity Signifies the quantity.
+	Quantity *int `json:"quantity,omitempty"`
+}
+
+// FacilityCodesType List of the facility codes.
+type FacilityCodesType = []FacilityCodeType
+
+// FacilityTaskType Information regarding facility task on a reservation.
+type FacilityTaskType struct {
+	// Date The Date on which the task is applicable.
+	Date *openapi_types.Date `json:"date,omitempty"`
+
+	// Supplies List of the facility codes.
+	Supplies *FacilityCodesType `json:"supplies,omitempty"`
+
+	// Task Information related to a Task Code. Task Codes are used to generate task sheets in Rooms Management.
+	Task *HousekeepingTaskCodeType `json:"task,omitempty"`
+}
+
+// FolioTextsType This stores the description for the type of tax calculation especially with tax exemption, etc.
+type FolioTextsType = []struct {
+	// Row Row number of the additional text.
+	Row *int `json:"row,omitempty"`
+
+	// Text Additional text field to display on the folio.
+	Text *string `json:"text,omitempty"`
+}
+
+// FormattedTextTextType Provides text and indicates whether it is formatted or not.
+type FormattedTextTextType struct {
+	// Language Language identification.
+	Language *string `json:"language,omitempty"`
+
+	// Value Property Value
+	Value *string `json:"value,omitempty"`
+}
+
+// FunctionArgumentType This type provided details of a function argument and the value it holds.
+type FunctionArgumentType struct {
+	// DataType Specifies the datatype of the function argument.
+	DataType *string `json:"dataType,omitempty"`
+
+	// Name Specifies the name of the function argument.
+	Name *string `json:"name,omitempty"`
+
+	// Position Specifies the position of the function argument in the argument list.
+	Position *int `json:"position,omitempty"`
+
+	// Required Argument of the function mandatory or not.
+	Required *bool `json:"required,omitempty"`
+
+	// Value Specifies the value held by the function argument.
+	Value *string `json:"value,omitempty"`
+}
+
+// FunctionArgumentsType Collection of function arguments and their corresponding values.
+type FunctionArgumentsType = []FunctionArgumentType
+
+// FutureListType A collection of reservation history details attached to Profiles.
+type FutureListType struct {
+	// Count Total number of rows returned
+	Count *int `json:"count,omitempty"`
+
+	// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+	HasMore *bool `json:"hasMore,omitempty"`
+
+	// ReservationInfo Additional reservation information attached to the profile . Eg : Future reservation details
+	ReservationInfo *[]ReservationInfoType `json:"reservationInfo,omitempty"`
+
+	// TotalResults Total number of rows queried
+	TotalResults *int `json:"totalResults,omitempty"`
+}
+
+// GivenNameType Given name, first name or names
+type GivenNameType = string
 
 // GuaranteeRequirementsType Specifies various requirement for the guarantee code.
 type GuaranteeRequirementsType struct {
@@ -1632,6 +5340,75 @@ type GuaranteeType struct {
 	ShortDescription *TranslationTextType80 `json:"shortDescription,omitempty"`
 }
 
+// GuestHousekeepingServiceRequestType Possible values for the Guest Service Status.
+type GuestHousekeepingServiceRequestType string
+
+// GuestLastStayInfoType Contains last stay related details of the guest.
+type GuestLastStayInfoType struct {
+	// LastStayDate Guest's last stay date.
+	LastStayDate *openapi_types.Date `json:"lastStayDate,omitempty"`
+
+	// LastStayRate A monetary value expressed with a currency code.
+	LastStayRate *CurrencyAmountType `json:"lastStayRate,omitempty"`
+
+	// LastStayRoom Room Number where the guest stayed.
+	LastStayRoom *string `json:"lastStayRoom,omitempty"`
+
+	// TotalStay The total number of previous stay of the guest.
+	TotalStay *int `json:"totalStay,omitempty"`
+}
+
+// HistoryListType A collection of reservation history details attached to Profiles.
+type HistoryListType struct {
+	// Count Total number of rows returned
+	Count *int `json:"count,omitempty"`
+
+	// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+	HasMore *bool `json:"hasMore,omitempty"`
+
+	// ReservationInfo Additional reservation information attached to the profile . Eg : History reservation details
+	ReservationInfo *[]ReservationInfoType `json:"reservationInfo,omitempty"`
+
+	// TotalResults Total number of rows queried
+	TotalResults *int `json:"totalResults,omitempty"`
+}
+
+// HotelCodeListType Hotel code.
+type HotelCodeListType = []string
+
+// HotelInterfaceStatusType Status of the Hotel Interface either STOPPED or RUNNING.
+type HotelInterfaceStatusType string
+
+// HotelInterfaceType defines model for hotelInterfaceType.
+type HotelInterfaceType struct {
+	// ActiveFlag Indicator if the Hotel Interface is active or not. This is different from the Interface Status, which is either STOPPED or RUNNING.
+	ActiveFlag *bool `json:"activeFlag,omitempty"`
+
+	// HotelId Hotel Code
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// InterfaceId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	InterfaceId *UniqueIDType `json:"interfaceId,omitempty"`
+
+	// InterfaceName Name of the Hotel Interface
+	InterfaceName *string `json:"interfaceName,omitempty"`
+
+	// InterfaceType XML Posting Interface
+	InterfaceType *HotelInterfaceTypeType `json:"interfaceType,omitempty"`
+
+	// Logo Hotel Interface Logo. On the database, this is also referred as DBF Logo. This is a three letter code followed by an underscore(_). This tells us which DBF files and log files with the prefix that IFC7 is going to create.
+	Logo *string `json:"logo,omitempty"`
+
+	// MachineName Unique machine name of the running IFC.
+	MachineName *string `json:"machineName,omitempty"`
+
+	// Status Status of the Hotel Interface either STOPPED or RUNNING.
+	Status *HotelInterfaceStatusType `json:"status,omitempty"`
+}
+
+// HotelInterfaceTypeType XML Posting Interface
+type HotelInterfaceTypeType string
+
 // HotelUseType defines model for hotelUseType.
 type HotelUseType struct {
 	// AccessRestrictions Block access exclusion/restriction type.
@@ -1643,6 +5420,123 @@ type HotelUseType struct {
 	// HotelUseReason Explains the reason why the business block can be updated only by the Hotel.
 	HotelUseReason *string `json:"hotelUseReason,omitempty"`
 }
+
+// HousekeepingRoomStatusType Simple type for room status instructions to be used in requests for fetching housekeeping rooms. Valid status values are Clean, Dirty, Pickup, Inspected, OutOfOrder, OutOfService.
+type HousekeepingRoomStatusType string
+
+// HousekeepingTaskCodeType Information related to a Task Code. Task Codes are used to generate task sheets in Rooms Management.
+type HousekeepingTaskCodeType struct {
+	// Code The Code for the task.
+	Code *string `json:"code,omitempty"`
+
+	// Description Description of the Task Code.
+	Description *string `json:"description,omitempty"`
+
+	// FacilityDepartureTask Indicates if this task code is the default departure task for Facility Tasks. This requires
+	FacilityDepartureTask *bool `json:"facilityDepartureTask,omitempty"`
+
+	// HotelId Property where this task code is configured.
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// Instructions Instructions for this Task Code.
+	Instructions *string `json:"instructions,omitempty"`
+
+	// LinenChange Indicates if a linen change is necessary.
+	LinenChange *bool `json:"linenChange,omitempty"`
+
+	// Sequence Ordering sequence for display.
+	Sequence *int `json:"sequence,omitempty"`
+}
+
+// IdentificationInfoType Information on the identification of the customer.
+type IdentificationInfoType struct {
+	// Id A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
+	Id *string `json:"id,omitempty"`
+
+	// IdContext Used to identify the source of the identifier (e.g., IATA, ABTA).
+	IdContext *string `json:"idContext,omitempty"`
+
+	// Identification Identification information of the customer.
+	Identification *IdentificationType `json:"identification,omitempty"`
+
+	// Type A reference to the type of object defined by the UniqueID element.
+	Type *string `json:"type,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
+// IdentificationType Identification information of the customer.
+type IdentificationType struct {
+	// ExpirationDate Expiration date of Identification.
+	ExpirationDate *openapi_types.Date `json:"expirationDate,omitempty"`
+
+	// IdNumber Identification Number.
+	IdNumber *string `json:"idNumber,omitempty"`
+
+	// IdNumberMasked Masked Identification Number.
+	IdNumberMasked *string `json:"idNumberMasked,omitempty"`
+
+	// IdType Identification Type. Eg Passport, Driving License etc.
+	IdType *string `json:"idType,omitempty"`
+
+	// IssuedCountry The country where Identification was issued.
+	IssuedCountry *string `json:"issuedCountry,omitempty"`
+
+	// IssuedDate Issued date of Identification.
+	IssuedDate *openapi_types.Date `json:"issuedDate,omitempty"`
+
+	// IssuedPlace The place where Identification was issued.
+	IssuedPlace *string `json:"issuedPlace,omitempty"`
+
+	// OrderSequence Display Order sequence.
+	OrderSequence *float32 `json:"orderSequence,omitempty"`
+
+	// PrimaryInd When true, indicates a primary information.
+	PrimaryInd *bool `json:"primaryInd,omitempty"`
+
+	// RegisteredProperty Property where the identification belongs to.
+	RegisteredProperty *string `json:"registeredProperty,omitempty"`
+}
+
+// ImageSetType Represents on image set record.
+type ImageSetType struct {
+	// ChainCode The image set chain code.
+	ChainCode *string `json:"chainCode,omitempty"`
+
+	// Description The image set description.
+	Description *string `json:"description,omitempty"`
+
+	// HotelId The image set hotel code.
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// ImageOrder The image set order.
+	ImageOrder *int `json:"imageOrder,omitempty"`
+
+	// ImageSet The image set name.
+	ImageSet *string `json:"imageSet,omitempty"`
+
+	// ImageStyle An enumeration of image styles.
+	ImageStyle *ImageStyleType `json:"imageStyle,omitempty"`
+
+	// ImageType The image set type.
+	ImageType *string `json:"imageType,omitempty"`
+
+	// ImageURL The image set URL.
+	ImageURL *string `json:"imageURL,omitempty"`
+
+	// Language Language identification.
+	Language *string `json:"language,omitempty"`
+
+	// SequenceId The image set sequence ID.
+	SequenceId *int `json:"sequenceId,omitempty"`
+
+	// Website The image set website.
+	Website *string `json:"website,omitempty"`
+}
+
+// ImageStyleType An enumeration of image styles.
+type ImageStyleType string
 
 // IndicatorType Lamp indicator Type.
 type IndicatorType struct {
@@ -1683,8 +5577,181 @@ type InstanceLink struct {
 // InstanceLinkMethod HTTP method for requesting the target of the link.
 type InstanceLinkMethod string
 
+// InterfaceRightsStatusType defines model for interfaceRightsStatusType.
+type InterfaceRightsStatusType struct {
+	// Category Category code of this interface right.
+	Category *string `json:"category,omitempty"`
+
+	// Description User defined description for an Interface Right.
+	Description *string `json:"description,omitempty"`
+
+	// Right Internal code for each allowed right of a Hotel Interface record.
+	Right *int `json:"right,omitempty"`
+
+	// StatusCode User defined code for an Interface Right.
+	StatusCode *string `json:"statusCode,omitempty"`
+}
+
+// ItemInfoType Basic information regarding an Item.
+type ItemInfoType struct {
+	// AvailabilityPeriod Defines a Time period with start time and an end time.
+	AvailabilityPeriod *TimeWindowType `json:"availabilityPeriod,omitempty"`
+
+	// Code Item Code.
+	Code *string `json:"code,omitempty"`
+
+	// DefaultDuration Define the default duration in days when booking the item.
+	DefaultDuration *int `json:"defaultDuration,omitempty"`
+
+	// Description Detail description of an item.
+	Description *string `json:"description,omitempty"`
+
+	// FixedCharge If true indicates that item has fixed charge when it is attached to a reservation.
+	FixedCharge *bool `json:"fixedCharge,omitempty"`
+
+	// ItemHoldId ID reference for the hold Item
+	ItemHoldId *float32 `json:"itemHoldId,omitempty"`
+
+	// ItemPool Indicates if it is an item pool. Not applicable for Item within the Item Pool.
+	ItemPool *bool `json:"itemPool,omitempty"`
+
+	// Name Name of an item.
+	Name *string `json:"name,omitempty"`
+
+	// OutsideStay If true indicates that item could be held outside of the reservation stay days.
+	OutsideStay *bool `json:"outsideStay,omitempty"`
+
+	// Quantity Quantity of hold Item
+	Quantity *int `json:"quantity,omitempty"`
+
+	// RequiredForBooking If true indicates that item is required for the reservation.
+	RequiredForBooking *bool `json:"requiredForBooking,omitempty"`
+
+	// SellInEvent If true indicates that item can be sold in event.
+	SellInEvent *bool `json:"sellInEvent,omitempty"`
+
+	// SellInReservation If true indicates that item can be sold in reservation.
+	SellInReservation *bool `json:"sellInReservation,omitempty"`
+
+	// SellSeparate If true indicates that item is allowed to sell separately.
+	SellSeparate *bool `json:"sellSeparate,omitempty"`
+
+	// TimeSpan Allows for a choice in description of the amount of time spanned by this type. EndDate specifies a specific date, while Duration provides a measure of time to add to the StartDate to yield end date.
+	TimeSpan *TimeSpanType `json:"timeSpan,omitempty"`
+}
+
+// LastStayInfoType Contains last stay related details for the profile
+type LastStayInfoType struct {
+	// LastRate A monetary value expressed with a currency code.
+	LastRate *CurrencyAmountType `json:"lastRate,omitempty"`
+
+	// LastRoom Used to hold last room information for the profile.
+	LastRoom *string `json:"lastRoom,omitempty"`
+
+	// LastVisit Used to hold last stay information for the profile.
+	LastVisit *openapi_types.Date `json:"lastVisit,omitempty"`
+
+	// TotalStay The total number of previous stay of the profile.
+	TotalStay *int `json:"totalStay,omitempty"`
+}
+
+// LeadInfoType defines model for leadInfoType.
+type LeadInfoType struct {
+	// BlockIdList Unique Id that references an object uniquely in the system.
+	BlockIdList *BlockIdList `json:"blockIdList,omitempty"`
+
+	// BlockName Lead description.
+	BlockName *string `json:"blockName,omitempty"`
+
+	// BlockStatus Booking status code, description and configured color of the status. This will be used for block and event statuses.
+	BlockStatus *BookingStatusType `json:"blockStatus,omitempty"`
+
+	// BlockType Simple type for block instructions to be used in requests for fetching blocks. Valid status values are MASTER_BLOCK, MASTER_TOUR, FIT_MASTER, MASTER_ALLOCATION, MASTER_ITINERARY, LEAD_MASTER, REGULAR_BOOKING, SUB_BLOCK, SUB_TOUR, FIT_CONTRACT, SUB_ALLOCATION, SUB_ITINERARY, LEAD.
+	BlockType *BlockClassificationType `json:"blockType,omitempty"`
+
+	// CateringStatus Booking status code, description and configured color of the status. This will be used for block and event statuses.
+	CateringStatus *BookingStatusType `json:"cateringStatus,omitempty"`
+
+	// HotelId Hotel Id.
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// RoomNightsBlocked Number of blocked rooms for the lead.
+	RoomNightsBlocked *int `json:"roomNightsBlocked,omitempty"`
+
+	// RoomNightsPickedup Number of reserved rooms for the lead.
+	RoomNightsPickedup *int `json:"roomNightsPickedup,omitempty"`
+
+	// TimeSpan Allows for a choice in description of the amount of time spanned by this type. EndDate specifies a specific date, while Duration provides a measure of time to add to the StartDate to yield end date.
+	TimeSpan *TimeSpanType `json:"timeSpan,omitempty"`
+}
+
 // Links defines model for links.
 type Links = []InstanceLink
+
+// MarketCodeInfoType defines model for marketCodeInfoType.
+type MarketCodeInfoType struct {
+	Description *string `json:"description,omitempty"`
+	HotelId     *string `json:"hotelId,omitempty"`
+	MarketCode  *string `json:"marketCode,omitempty"`
+	MarketGroup *string `json:"marketGroup,omitempty"`
+}
+
+// MasterAccountInfoType defines model for masterAccountInfoType.
+type MasterAccountInfoType struct {
+	// MasterAccountId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	MasterAccountId *UniqueIDType `json:"masterAccountId,omitempty"`
+
+	// MasterAccountName Name of the Master account.
+	MasterAccountName *string `json:"masterAccountName,omitempty"`
+}
+
+// MasterBlockInfoType Basic information pertaining to the master block.
+type MasterBlockInfoType struct {
+	// BlockIdList Unique Id that references an object uniquely in the system.
+	BlockIdList *BlockIdList `json:"blockIdList,omitempty"`
+
+	// BlockName Block description.
+	BlockName *string `json:"blockName,omitempty"`
+
+	// BlockStatus Booking status code, description and configured color of the status. This will be used for block and event statuses.
+	BlockStatus *BookingStatusType `json:"blockStatus,omitempty"`
+
+	// BlockType Simple type for block instructions to be used in requests for fetching blocks. Valid status values are MASTER_BLOCK, MASTER_TOUR, FIT_MASTER, MASTER_ALLOCATION, MASTER_ITINERARY, LEAD_MASTER, REGULAR_BOOKING, SUB_BLOCK, SUB_TOUR, FIT_CONTRACT, SUB_ALLOCATION, SUB_ITINERARY, LEAD.
+	BlockType *BlockClassificationType `json:"blockType,omitempty"`
+
+	// CateringStatus Booking status code, description and configured color of the status. This will be used for block and event statuses.
+	CateringStatus *BookingStatusType `json:"cateringStatus,omitempty"`
+
+	// HotelId Master/Sub Block's Hotel Code.
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// MasterSubHotels Pertains valid hotel code list for logged in user against Master/Sub header record.
+	MasterSubHotels *[]HotelCodeListType `json:"masterSubHotels,omitempty"`
+
+	// RoomNights Pertain value for blocked rooms for a block.
+	RoomNights *int `json:"roomNights,omitempty"`
+
+	// RoomNightsPickedup Pertain value for reserved rooms for a block.
+	RoomNightsPickedup *int `json:"roomNightsPickedup,omitempty"`
+
+	// SubBlockInfo Basic information pertaining to the sub block.
+	SubBlockInfo *[]MasterSubBlockBaseInfoType `json:"subBlockInfo,omitempty"`
+
+	// SyncBlockDates Indicates to check if Block Dates to be in sync.
+	SyncBlockDates *bool `json:"syncBlockDates,omitempty"`
+
+	// SyncBlockStatusDetails Indicates if Block Status Details to be in sync.
+	SyncBlockStatusDetails *bool `json:"syncBlockStatusDetails,omitempty"`
+
+	// SyncOtherBlockDetails Indicates whether other BlockDetails to be in Sync.
+	SyncOtherBlockDetails *bool `json:"syncOtherBlockDetails,omitempty"`
+
+	// SyncPackages Indicates if packages to be in Sync.
+	SyncPackages *bool `json:"syncPackages,omitempty"`
+
+	// TimeSpan Allows for a choice in description of the amount of time spanned by this type. EndDate specifies a specific date, while Duration provides a measure of time to add to the StartDate to yield end date.
+	TimeSpan *TimeSpanType `json:"timeSpan,omitempty"`
+}
 
 // MasterInfoCodeDetailType defines model for masterInfoCodeDetailType.
 type MasterInfoCodeDetailType string
@@ -1693,6 +5760,48 @@ type MasterInfoCodeDetailType string
 type MasterInfoType struct {
 	CodeInfo *[]CodeInfoType `json:"codeInfo,omitempty"`
 	CodeType *MasterType     `json:"codeType,omitempty"`
+}
+
+// MasterSubBlockBaseInfoType defines model for masterSubBlockBaseInfoType.
+type MasterSubBlockBaseInfoType struct {
+	// BlockIdList Unique Id that references an object uniquely in the system.
+	BlockIdList *BlockIdList `json:"blockIdList,omitempty"`
+
+	// BlockName Block description.
+	BlockName *string `json:"blockName,omitempty"`
+
+	// BlockStatus Booking status code, description and configured color of the status. This will be used for block and event statuses.
+	BlockStatus *BookingStatusType `json:"blockStatus,omitempty"`
+
+	// BlockType Simple type for block instructions to be used in requests for fetching blocks. Valid status values are MASTER_BLOCK, MASTER_TOUR, FIT_MASTER, MASTER_ALLOCATION, MASTER_ITINERARY, LEAD_MASTER, REGULAR_BOOKING, SUB_BLOCK, SUB_TOUR, FIT_CONTRACT, SUB_ALLOCATION, SUB_ITINERARY, LEAD.
+	BlockType *BlockClassificationType `json:"blockType,omitempty"`
+
+	// CateringStatus Booking status code, description and configured color of the status. This will be used for block and event statuses.
+	CateringStatus *BookingStatusType `json:"cateringStatus,omitempty"`
+
+	// HotelId Master/Sub Block's Hotel Code.
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// RoomNights Pertain value for blocked rooms for a block.
+	RoomNights *int `json:"roomNights,omitempty"`
+
+	// RoomNightsPickedup Pertain value for reserved rooms for a block.
+	RoomNightsPickedup *int `json:"roomNightsPickedup,omitempty"`
+
+	// SyncBlockDates Indicates to check if Block Dates to be in sync.
+	SyncBlockDates *bool `json:"syncBlockDates,omitempty"`
+
+	// SyncBlockStatusDetails Indicates if Block Status Details to be in sync.
+	SyncBlockStatusDetails *bool `json:"syncBlockStatusDetails,omitempty"`
+
+	// SyncOtherBlockDetails Indicates whether other BlockDetails to be in Sync.
+	SyncOtherBlockDetails *bool `json:"syncOtherBlockDetails,omitempty"`
+
+	// SyncPackages Indicates if packages to be in Sync.
+	SyncPackages *bool `json:"syncPackages,omitempty"`
+
+	// TimeSpan Allows for a choice in description of the amount of time spanned by this type. EndDate specifies a specific date, while Duration provides a measure of time to add to the StartDate to yield end date.
+	TimeSpan *TimeSpanType `json:"timeSpan,omitempty"`
 }
 
 // MasterType defines model for masterType.
@@ -1719,6 +5828,42 @@ type MealPlanCodeType struct {
 // MealPlansType Meal plan codes associated with the rate codes.
 type MealPlansType = []MealPlanCodeType
 
+// MembershipEarningPreferenceType The earning preference of a membership, it depends on the type of property. eg. when the property is a airline it should be Miles, other than Points.
+type MembershipEarningPreferenceType string
+
+// MembershipInfoType The Membership object identifies the frequent customer reward program.
+type MembershipInfoType struct {
+	// AccountId The account identification number for this particular member in this particular program.
+	AccountId *string `json:"accountId,omitempty"`
+
+	// BonusCode The code or name of the bonus program. BonusCode can be used to indicate the level of membership (Gold Club, Platinum member, etc.)
+	BonusCode *string `json:"bonusCode,omitempty"`
+
+	// MembershipId Membership ID (Unique ID from the memberships table).
+	MembershipId *float32 `json:"membershipId,omitempty"`
+
+	// MembershipLevel The code or name of the membership level and indicates the level of membership (Gold Club, Platinum member, etc.). This is same as the BonusCode.
+	MembershipLevel *string `json:"membershipLevel,omitempty"`
+
+	// MembershipLevelDesc The description of the Bonus Code.(Platinum for code P)
+	MembershipLevelDesc *string `json:"membershipLevelDesc,omitempty"`
+
+	// MembershipTypeDesc The description of the ProgramCode.(Delta Previlige for code DP)
+	MembershipTypeDesc *string `json:"membershipTypeDesc,omitempty"`
+
+	// PlayerRanking Ranking assigned to the Player Profile by the Gaming system.
+	PlayerRanking *int `json:"playerRanking,omitempty"`
+
+	// ProgramCode The code or name of the membership program ('Hertz', 'AAdvantage', etc.).
+	ProgramCode *string `json:"programCode,omitempty"`
+}
+
+// NamePrefixType Salutation of honorific. (e.g., Mr. Mrs., Ms., Miss, Dr.)
+type NamePrefixType = string
+
+// NameTypeType defines model for nameTypeType.
+type NameTypeType string
+
 // NumericUDFType Used to hold user defined field of Numeric Type. It is highly recommended to use UDFN01, UDFN02,...UDFN40 (Total 40) as Numeric UDF names(commonly used on Reservation, Profile etc.). Name is not restricted using enumeration, to provide flexibility of different name usage if required.
 type NumericUDFType struct {
 	// AlternateName Label of user defined field used by vendors or customers.
@@ -1731,8 +5876,83 @@ type NumericUDFType struct {
 	Value *float32 `json:"value,omitempty"`
 }
 
+// NumericUDFsType Used to hold collection of user defined fields of Numeric Type.
+type NumericUDFsType = []NumericUDFType
+
 // OffsetUnitType Indicates deadline offset unit type.
 type OffsetUnitType string
+
+// OwnerType Generic type for information about an owner.
+type OwnerType struct {
+	// Department This contains a generic code and description information.
+	Department *CodeDescriptionType `json:"department,omitempty"`
+
+	// Email Information on an email for the customer.
+	Email *EmailInfoType `json:"email,omitempty"`
+
+	// Hotel This contains a generic code and description information.
+	Hotel *CodeDescriptionType `json:"hotel,omitempty"`
+
+	// Name This provides name information for a person.
+	Name *PersonNameType `json:"name,omitempty"`
+
+	// OwnerCode Unique Code to identify the owner.
+	OwnerCode *string `json:"ownerCode,omitempty"`
+
+	// Phone Information on a telephone number for the customer.
+	Phone *TelephoneInfoType `json:"phone,omitempty"`
+
+	// Primary When true, this is a primary owner.
+	Primary *bool `json:"primary,omitempty"`
+
+	// ProfileId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	ProfileId *ProfileId `json:"profileId,omitempty"`
+
+	// Relationship This contains a generic code and description information.
+	Relationship *CodeDescriptionType `json:"relationship,omitempty"`
+
+	// UserId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	UserId *UniqueIDType `json:"userId,omitempty"`
+
+	// UserName Unique application user name of the owner.
+	UserName *string `json:"userName,omitempty"`
+}
+
+// PMSResStatusType This reservation is in checked in status and the business date is past departure date. This could occur when ORS and PMS are in same environment.
+type PMSResStatusType string
+
+// PackageCalculationRuleType Simple type for package caluculation rules.
+type PackageCalculationRuleType string
+
+// PackageCodeHeaderType defines model for packageCodeHeaderType.
+type PackageCodeHeaderType struct {
+	// PostingAttributes A config Package posting attributes type.
+	PostingAttributes *ConfigPostingAttributesType `json:"postingAttributes,omitempty"`
+
+	// PrimaryDetails A Config Package Info type.
+	PrimaryDetails *ConfigPackagePrimaryDetailsType `json:"primaryDetails,omitempty"`
+
+	// TransactionDetails A HotelPackageTransaction type.
+	TransactionDetails *ConfigPackageTransactionType `json:"transactionDetails,omitempty"`
+
+	// UsageDetails A Config Package Usage Detail type.
+	UsageDetails *ConfigPackageUsageDetailType `json:"usageDetails,omitempty"`
+}
+
+// PackageConsumptionType Package Consumption Information. Includes information on quantity of the package used, allowance consumption etc.
+type PackageConsumptionType struct {
+	// AllowanceConsumed Indicates if Allowance(for POS packages) has been consumed/posted for today.
+	AllowanceConsumed *bool `json:"allowanceConsumed,omitempty"`
+
+	// DefaultQuantity The default quantity attached in the package.
+	DefaultQuantity *int `json:"defaultQuantity,omitempty"`
+
+	// ExcludedQuantity The quantity which has been excluded in the package.
+	ExcludedQuantity *int `json:"excludedQuantity,omitempty"`
+
+	// TotalQuantity The total quantity of the package, calculated based on the calculation rule as defined in the PackageHeaderType.
+	TotalQuantity *int `json:"totalQuantity,omitempty"`
+}
 
 // PackageElementType defines model for packageElementType.
 type PackageElementType struct {
@@ -1755,6 +5975,180 @@ type PackageElementType struct {
 	SellSeparate    *bool               `json:"sellSeparate,omitempty"`
 	StartDate       *openapi_types.Date `json:"startDate,omitempty"`
 	StartTime       *string             `json:"startTime,omitempty"`
+}
+
+// PackagePostingRhythmType Package Posting rhythm type.
+type PackagePostingRhythmType struct {
+	// CertainNightsOfTheWeek Post the package on certain nights of the week.
+	CertainNightsOfTheWeek *struct {
+		Friday    *bool `json:"friday,omitempty"`
+		Monday    *bool `json:"monday,omitempty"`
+		Saturday  *bool `json:"saturday,omitempty"`
+		Sunday    *bool `json:"sunday,omitempty"`
+		Thursday  *bool `json:"thursday,omitempty"`
+		Tuesday   *bool `json:"tuesday,omitempty"`
+		Wednesday *bool `json:"wednesday,omitempty"`
+	} `json:"certainNightsOfTheWeek,omitempty"`
+
+	// CustomNightSchedule The start and end of the posting period is determined as follows: If the package is attached to a rate code: The period starts with the date when the rate code to which the package is attached becomes effective for the stay. The period ends with the date of the last night for that rate code (or the last night of the stay if the rate code remains in effect until the departure date). If the package is attached separately to the reservation: The Begin Date specified on the reservation when the package was attached is the start date for the period. The End Date specified on the reservation when the package was attached is the end date for the period. If no Begin Date and/or End Date are specified when the package is attached to the reservation, the Begin Date is assumed to be the arrival date and the End Date is assumed to be the departure date of the reservation, irrespective of when the package is attached to the reservation.
+	CustomNightSchedule *struct {
+		// Night1 Night 1 indicator.
+		Night1 *bool `json:"night1,omitempty"`
+
+		// Night10 Night 10 indicator.
+		Night10 *bool `json:"night10,omitempty"`
+
+		// Night11 Night 11 indicator.
+		Night11 *bool `json:"night11,omitempty"`
+
+		// Night12 Night 12 indicator.
+		Night12 *bool `json:"night12,omitempty"`
+
+		// Night13 Night 13 indicator.
+		Night13 *bool `json:"night13,omitempty"`
+
+		// Night14 Night 14 indicator.
+		Night14 *bool `json:"night14,omitempty"`
+
+		// Night2 Night 2 indicator.
+		Night2 *bool `json:"night2,omitempty"`
+
+		// Night3 Night 3 indicator.
+		Night3 *bool `json:"night3,omitempty"`
+
+		// Night4 Night 4 indicator.
+		Night4 *bool `json:"night4,omitempty"`
+
+		// Night5 Night 5 indicator.
+		Night5 *bool `json:"night5,omitempty"`
+
+		// Night6 Night 6 indicator.
+		Night6 *bool `json:"night6,omitempty"`
+
+		// Night7 Night 7 indicator.
+		Night7 *bool `json:"night7,omitempty"`
+
+		// Night8 Night 8 indicator.
+		Night8 *bool `json:"night8,omitempty"`
+
+		// Night9 Night 9 indicator.
+		Night9 *bool `json:"night9,omitempty"`
+	} `json:"customNightSchedule,omitempty"`
+
+	// CustomStaySchedule This user defined schedule lets you enter a posting rhythm over a 14-day period, starting with the arrival date, by assigning the day (number) within a guest stay for posting this package price.
+	CustomStaySchedule *struct {
+		// Night1 Night 1 indicator.
+		Night1 *bool `json:"night1,omitempty"`
+
+		// Night10 Night 10 indicator.
+		Night10 *bool `json:"night10,omitempty"`
+
+		// Night11 Night 11 indicator.
+		Night11 *bool `json:"night11,omitempty"`
+
+		// Night12 Night 12 indicator.
+		Night12 *bool `json:"night12,omitempty"`
+
+		// Night13 Night 13 indicator.
+		Night13 *bool `json:"night13,omitempty"`
+
+		// Night14 Night 14 indicator.
+		Night14 *bool `json:"night14,omitempty"`
+
+		// Night2 Night 2 indicator.
+		Night2 *bool `json:"night2,omitempty"`
+
+		// Night3 Night 3 indicator.
+		Night3 *bool `json:"night3,omitempty"`
+
+		// Night4 Night 4 indicator.
+		Night4 *bool `json:"night4,omitempty"`
+
+		// Night5 Night 5 indicator.
+		Night5 *bool `json:"night5,omitempty"`
+
+		// Night6 Night 6 indicator.
+		Night6 *bool `json:"night6,omitempty"`
+
+		// Night7 Night 7 indicator.
+		Night7 *bool `json:"night7,omitempty"`
+
+		// Night8 Night 8 indicator.
+		Night8 *bool `json:"night8,omitempty"`
+
+		// Night9 Night 9 indicator.
+		Night9 *bool `json:"night9,omitempty"`
+	} `json:"customStaySchedule,omitempty"`
+
+	// EveryXNightsStartingNightY Post the package every X nights Staring from Night Y.
+	EveryXNightsStartingNightY *struct {
+		// PostEveryXNights Occurance of nights when the package needs to be posted and consumed.
+		PostEveryXNights *int `json:"postEveryXNights,omitempty"`
+
+		// StartOnNightY Starting night for consumption and posting prices.
+		StartOnNightY *int `json:"startOnNightY,omitempty"`
+	} `json:"everyXNightsStartingNightY,omitempty"`
+
+	// Type Simple type for posting Rhythm types.
+	Type *PostingRhythmType `json:"type,omitempty"`
+}
+
+// PackagePostingRulesType defines model for packagePostingRulesType.
+type PackagePostingRulesType struct {
+	// AlternateCodesList The alternate transaction code that can be consumed by the guest in place of the transaction code.
+	AlternateCodesList *[]PackageTransactionCodeType `json:"alternateCodesList,omitempty"`
+	LossCode           *PackageTransactionCodeType   `json:"lossCode,omitempty"`
+	OverageCode        *PackageTransactionCodeType   `json:"overageCode,omitempty"`
+	ProfitCode         *PackageTransactionCodeType   `json:"profitCode,omitempty"`
+	TransactionCode    *PackageTransactionCodeType   `json:"transactionCode,omitempty"`
+}
+
+// PackageTransactionCodeType defines model for packageTransactionCodeType.
+type PackageTransactionCodeType struct {
+	// Code Posting / transaction code.
+	Code *string `json:"code,omitempty"`
+
+	// Description The description of the code.
+	Description *string `json:"description,omitempty"`
+
+	// Type Used to indicate if an amount is inclusive or exclusive of other charges, such as taxes.
+	Type *AmountDeterminationType `json:"type,omitempty"`
+}
+
+// ParagraphType An indication of a new paragraph for a sub-section of a formatted text message.
+type ParagraphType struct {
+	// Image An image for this paragraph.
+	Image *string `json:"image,omitempty"`
+
+	// Text Provides text and indicates whether it is formatted or not.
+	Text *FormattedTextTextType `json:"text,omitempty"`
+
+	// Url A URL for this paragraph.
+	Url *string `json:"url,omitempty"`
+}
+
+// PayeeInfoType Payee information.
+type PayeeInfoType struct {
+	// PayeeAccountInfo Accounts Receivabales Account details type charged for batched posting.
+	PayeeAccountInfo *ARAccountShortInfoType `json:"payeeAccountInfo,omitempty"`
+
+	// PayeeAddress Provides address information.
+	PayeeAddress *AddressInfoType `json:"payeeAddress,omitempty"`
+
+	// PayeeAddressCount Payee multiple address count.
+	PayeeAddressCount *int `json:"payeeAddressCount,omitempty"`
+
+	// PayeeId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	PayeeId *UniqueIDType `json:"payeeId,omitempty"`
+
+	// PayeeName Name of the payee.
+	PayeeName *string `json:"payeeName,omitempty"`
+
+	// PayeeReferenceCurrency Reference currency of the payee.
+	PayeeReferenceCurrency *string `json:"payeeReferenceCurrency,omitempty"`
+
+	// PayeeTaxNumber The tax number of the payee.
+	PayeeTaxNumber *string `json:"payeeTaxNumber,omitempty"`
 }
 
 // PaymentTypesType Payment card code like AX,VI etc.
@@ -1802,6 +6196,33 @@ type PersonNameType struct {
 // PersonNameTypeType Person's name in an external system.
 type PersonNameTypeType string
 
+// PhoneNumberType Phone number
+type PhoneNumberType = string
+
+// PkgInventoryItemType defines model for pkgInventoryItemType.
+type PkgInventoryItemType struct {
+	// ArticleNumber Article Number of the inventory item.
+	ArticleNumber *string `json:"articleNumber,omitempty"`
+
+	// Description Description of the inventory item.
+	Description *string `json:"description,omitempty"`
+
+	// ItemId Identifier for the inventory item.
+	ItemId *int `json:"itemId,omitempty"`
+
+	// Quantity Quantity of the inventory item allocated to the package.
+	Quantity *int `json:"quantity,omitempty"`
+}
+
+// PointsType The Redeem Points contains the number of points required to book a room type.
+type PointsType struct {
+	// AwardsType Awards type for the award type rate code.
+	AwardsType *string `json:"awardsType,omitempty"`
+
+	// Points No of points required to book this Room Stay.
+	Points *int `json:"points,omitempty"`
+}
+
 // PolicyAmountPercentType Defines the percentage basis for calculating the fee amount or the amount.
 type PolicyAmountPercentType struct {
 	// Amount A monetary amount.
@@ -1838,6 +6259,229 @@ type PolicyDeadlineType struct {
 	OffsetFromBookingDate *int `json:"offsetFromBookingDate,omitempty"`
 }
 
+// PorterageType Information about porterage charges.
+type PorterageType struct {
+	// PorterageIncluded Indicates if the room rate quoted includes any porterage cost.
+	PorterageIncluded *bool `json:"porterageIncluded,omitempty"`
+
+	// Price A monetary value expressed with a currency code.
+	Price *CurrencyAmountType `json:"price,omitempty"`
+}
+
+// PostingRhythmType Simple type for posting Rhythm types.
+type PostingRhythmType string
+
+// PreferenceType Guest Preference details for the profile.
+type PreferenceType struct {
+	// CopyToProfile Specifies whether to copy the reservation preference to the profile or not.
+	CopyToProfile *bool `json:"copyToProfile,omitempty"`
+
+	// Description Preference Description for display purposes.
+	Description *string `json:"description,omitempty"`
+
+	// ExcludedPreferencesCount Specifies the count of preferences excluded for the attached reservation preference.
+	ExcludedPreferencesCount *int `json:"excludedPreferencesCount,omitempty"`
+
+	// Global Whether this preference is property specific or not.
+	Global *bool `json:"global,omitempty"`
+
+	// Hotels If specified preference belongs to the Hotels listed, otherwise it is a global preference.
+	Hotels         *[]string `json:"hotels,omitempty"`
+	PreferenceCode *string   `json:"preferenceCode,omitempty"`
+
+	// PreferenceValue Preference value for display purposes.
+	PreferenceValue *string `json:"preferenceValue,omitempty"`
+
+	// Source Source of the preference.
+	Source *string `json:"source,omitempty"`
+}
+
+// PreferenceTypeType Preference details for the profile.
+type PreferenceTypeType struct {
+	// AvailableQuantity Available quantity of preferences (maximum quantity - Existing preferences)per preference group.
+	AvailableQuantity *int `json:"availableQuantity,omitempty"`
+
+	// CreateDateTime Time stamp of the creation.
+	CreateDateTime *time.Time `json:"createDateTime,omitempty"`
+
+	// CreatorId ID of creator. The creator could be a software system identifier or an identifier of an employee responsible for the creation.
+	CreatorId *string `json:"creatorId,omitempty"`
+
+	// LastModifierId Identifies the last software system or person to modify a record.
+	LastModifierId *string `json:"lastModifierId,omitempty"`
+
+	// LastModifyDateTime Time stamp of last modification.
+	LastModifyDateTime *time.Time `json:"lastModifyDateTime,omitempty"`
+
+	// MaxQuantity Maximum quantity of preferences allowed per preference group.
+	MaxQuantity *int `json:"maxQuantity,omitempty"`
+
+	// MaxResortUsedQuantity Maximum quantity of preferences used by any resort per preference group.
+	MaxResortUsedQuantity *int `json:"maxResortUsedQuantity,omitempty"`
+
+	// Preference Collection of Preferences for the profile.
+	Preference *[]PreferenceType `json:"preference,omitempty"`
+
+	// PreferenceType Preference group code.
+	PreferenceType *string `json:"preferenceType,omitempty"`
+
+	// PreferenceTypeDescription Preference group description.
+	PreferenceTypeDescription *string `json:"preferenceTypeDescription,omitempty"`
+
+	// PurgeDate Date an item will be purged from a database (e.g., from a live database to an archive).
+	PurgeDate *openapi_types.Date `json:"purgeDate,omitempty"`
+
+	// ReservationPreference Whether this preference is reservation preference or not.
+	ReservationPreference *bool `json:"reservationPreference,omitempty"`
+
+	// Sequence Preference Sequence.
+	Sequence *string `json:"sequence,omitempty"`
+}
+
+// PrivacyInfoType Defines Privacy related information for the profile.
+type PrivacyInfoType struct {
+	// AllowEmail Indicates if the profile wishes to allow Email.
+	AllowEmail *bool `json:"allowEmail,omitempty"`
+
+	// AllowPhone Indicates if the profile wishes to allow phone calls.
+	AllowPhone *bool `json:"allowPhone,omitempty"`
+
+	// AllowSMS Indicates if the profile wishes to allow SMS.
+	AllowSMS *bool `json:"allowSMS,omitempty"`
+
+	// AutoEnrollLoyaltyProgram Indicates if the profile wishes to be automatically enrolled in the property's loyalty program.
+	AutoEnrollLoyaltyProgram *bool `json:"autoEnrollLoyaltyProgram,omitempty"`
+
+	// InfoFromThirdParty Indicates if the profile is ok getting info from third parties.
+	InfoFromThirdParty *bool `json:"infoFromThirdParty,omitempty"`
+
+	// LastPrivacyPromptDate Indicate the last privacy prompt date of the guest.
+	LastPrivacyPromptDate *openapi_types.Date `json:"lastPrivacyPromptDate,omitempty"`
+
+	// MarketResearchParticipation Indicates if the profile participates in market research.
+	MarketResearchParticipation *bool `json:"marketResearchParticipation,omitempty"`
+
+	// OptInAutoEnrollmentMember Indicates if the profile wishes to opt in for Auto Enrolment Member.
+	OptInAutoEnrollmentMember *bool `json:"optInAutoEnrollmentMember,omitempty"`
+
+	// OptInEmail Indicates if the profile wishes to opt in for Email.
+	OptInEmail *bool `json:"optInEmail,omitempty"`
+
+	// OptInMailingList Indicates if the profile wishes to opt in for Mailing List.
+	OptInMailingList *bool `json:"optInMailingList,omitempty"`
+
+	// OptInMarketResearch Indicates if the profile wishes to opt in for Market Research.
+	OptInMarketResearch *bool `json:"optInMarketResearch,omitempty"`
+
+	// OptInPhone Indicates if the profile wishes to opt in for Phone.
+	OptInPhone *bool `json:"optInPhone,omitempty"`
+
+	// OptInSms Indicates if the profile wishes to opt in for SMS.
+	OptInSms *bool `json:"optInSms,omitempty"`
+
+	// OptInThirdParty Indicates if the profile wishes to opt in for Third Party.
+	OptInThirdParty *bool `json:"optInThirdParty,omitempty"`
+}
+
+// ProductSourceType Sources of Products
+type ProductSourceType string
+
+// ProfileCashieringType Contains cashiering related details for the profile
+type ProfileCashieringType struct {
+	// ArNoCentral Account Receivables Central Number.
+	ArNoCentral *string `json:"arNoCentral,omitempty"`
+
+	// AutoFolioSettlementType Contains the auto folio settlement type for the profile.
+	AutoFolioSettlementType *string `json:"autoFolioSettlementType,omitempty"`
+
+	// CurrencyCode The code specifying a monetary unit. Use ISO 4217, three alpha code.
+	CurrencyCode *string `json:"currencyCode,omitempty"`
+
+	// CurrencySymbol The symbol for the currency, e.g, for currencyCode USD the symbol is $.
+	CurrencySymbol *string `json:"currencySymbol,omitempty"`
+
+	// DecimalPlaces Indicates the number of decimal places for a particular currency. This is equivalent to the ISO 4217 standard "minor unit". Typically used when the amount provided includes the minor unit of currency without a decimal point (e.g., USD 8500 needs DecimalPlaces="2" to represent $85).
+	DecimalPlaces *int `json:"decimalPlaces,omitempty"`
+
+	// DirectBillingList Contains the direct billing related information for the profile.
+	DirectBillingList *[]DirectBillingType `json:"directBillingList,omitempty"`
+
+	// PaymentDueDays Ability to define on the account, the number of days after which the invoice should be paid.
+	PaymentDueDays *int `json:"paymentDueDays,omitempty"`
+
+	// ReferenceCurrency Reference Currency.
+	ReferenceCurrency *string `json:"referenceCurrency,omitempty"`
+
+	// TaxPercent1 Tax1 Percentage for Collecting Agent.
+	TaxPercent1 *int `json:"taxPercent1,omitempty"`
+
+	// TaxPercent2 Tax2 Percentage for Collecting Agent.
+	TaxPercent2 *int `json:"taxPercent2,omitempty"`
+
+	// TaxPercent3 Tax3 Percentage for Collecting Agent.
+	TaxPercent3 *int `json:"taxPercent3,omitempty"`
+
+	// TaxPercent4 Tax4 Percentage for Collecting Agent.
+	TaxPercent4 *int `json:"taxPercent4,omitempty"`
+
+	// TaxPercent5 Tax5 Percentage for Collecting Agent.
+	TaxPercent5 *int `json:"taxPercent5,omitempty"`
+
+	// VATOffsetYN VAT Offset Flag.
+	VATOffsetYN *string `json:"vATOffsetYN,omitempty"`
+}
+
+// ProfileCommissionType This is the preconfigured routing instruction type.
+type ProfileCommissionType struct {
+	// BankAccount Bank account used for the commission for a profile.
+	BankAccount *string `json:"bankAccount,omitempty"`
+
+	// CommissionCode commission Code for a profile.
+	CommissionCode *string `json:"commissionCode,omitempty"`
+
+	// CurrencyCode The code specifying a monetary unit. Use ISO 4217, three alpha code.
+	CurrencyCode *string `json:"currencyCode,omitempty"`
+
+	// CurrencySymbol The symbol for the currency, e.g, for currencyCode USD the symbol is $.
+	CurrencySymbol *string `json:"currencySymbol,omitempty"`
+
+	// DecimalPlaces Indicates the number of decimal places for a particular currency. This is equivalent to the ISO 4217 standard "minor unit". Typically used when the amount provided includes the minor unit of currency without a decimal point (e.g., USD 8500 needs DecimalPlaces="2" to represent $85).
+	DecimalPlaces *int `json:"decimalPlaces,omitempty"`
+
+	// HotelId Hotel Code for the commission being used for a profile.
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// PaymentMethod Check
+	PaymentMethod *CommissionPaymentMethods `json:"paymentMethod,omitempty"`
+}
+
+// ProfileDeliveryMethod Delivery Information type to the profile.
+type ProfileDeliveryMethod struct {
+	// DeliveryId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	DeliveryId *UniqueIDType `json:"deliveryId,omitempty"`
+
+	// DeliveryModule Module where this delivery type will be used. Example : EFolio Export, EInvoice , Fiscal, etc..
+	DeliveryModule *ProfileDeliveryModuleType `json:"deliveryModule,omitempty"`
+
+	// DeliveryType Delivery type can have a value EMAIL, ELECTRONIC etc and it depends on the parameter set in OPERA Control.
+	DeliveryType *string `json:"deliveryType,omitempty"`
+
+	// DeliveryValue Delivery value holds the corresponding value of the delivery type..
+	DeliveryValue *string `json:"deliveryValue,omitempty"`
+
+	// HotelId Property that has delivery methods configured.
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// OrderSequence Display Order sequence.
+	OrderSequence *float32 `json:"orderSequence,omitempty"`
+
+	// PrimaryInd When true, indicates a primary information.
+	PrimaryInd *bool `json:"primaryInd,omitempty"`
+}
+
+// ProfileDeliveryModuleType Module where this delivery type will be used. Example : EFolio Export, EInvoice , Fiscal, etc..
+type ProfileDeliveryModuleType string
+
 // ProfileId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
 type ProfileId struct {
 	// Id A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
@@ -1859,8 +6503,434 @@ type ProfileId struct {
 	Url *string `json:"url,omitempty"`
 }
 
+// ProfileIdList Unique Id that references an object uniquely in the system.
+type ProfileIdList = []UniqueIDType
+
+// ProfileMembershipType Detailed information of the memberships.
+type ProfileMembershipType struct {
+	// Benefits Basic information about membership benefit.
+	Benefits *BenefitsType `json:"benefits,omitempty"`
+
+	// CentralSetup Indicates how the award points for this membership type will be managed.
+	CentralSetup *bool `json:"centralSetup,omitempty"`
+
+	// Comment An indication of a new paragraph for a sub-section of a formatted text message.
+	Comment *ParagraphType `json:"comment,omitempty"`
+
+	// CreateDateTime Time stamp of the creation.
+	CreateDateTime *time.Time `json:"createDateTime,omitempty"`
+
+	// CreatorId ID of creator. The creator could be a software system identifier or an identifier of an employee responsible for the creation.
+	CreatorId *string `json:"creatorId,omitempty"`
+
+	// CurrentPoints Profile MemberShip Points.
+	CurrentPoints *float32 `json:"currentPoints,omitempty"`
+
+	// Downgrade Do not downgrade membership when the next downgrade process runs. When the downgrade process runs, the membership will be automatically set to Grace.
+	Downgrade *DowngradeType `json:"downgrade,omitempty"`
+
+	// DowngradeDescription Indicates information regarding the member's possible downgrades.
+	DowngradeDescription *string `json:"downgradeDescription,omitempty"`
+
+	// EarningPreference The earning preference of a membership, it depends on the type of property. eg. when the property is a airline it should be Miles, other than Points.
+	EarningPreference *MembershipEarningPreferenceType `json:"earningPreference,omitempty"`
+
+	// EffectiveDate Indicates the starting date.
+	EffectiveDate *openapi_types.Date `json:"effectiveDate,omitempty"`
+
+	// EnrollmentResort Resort/CRO where enrollment is done.
+	EnrollmentResort *string `json:"enrollmentResort,omitempty"`
+
+	// EnrollmentSource Source from where the enrollment is done.
+	EnrollmentSource *string `json:"enrollmentSource,omitempty"`
+
+	// ExcludeFromBatch True if you want to exclude the member from the Membership Fulfillment extract,the member's actions will not be included in the fulfillment extract until this value set to false.
+	ExcludeFromBatch *bool `json:"excludeFromBatch,omitempty"`
+
+	// ExpireDate Indicates the ending date.
+	ExpireDate *openapi_types.Date `json:"expireDate,omitempty"`
+
+	// ExpireDateExclusiveIndicator When true, indicates that the ExpireDate is the first day after the applicable period (e.g. when expire date is Oct 15 the last date of the period is Oct 14).
+	ExpireDateExclusiveIndicator *bool `json:"expireDateExclusiveIndicator,omitempty"`
+
+	// Inactive Indicates whether membership is active or inactive.
+	Inactive *bool `json:"inactive,omitempty"`
+
+	// LastModifierId Identifies the last software system or person to modify a record.
+	LastModifierId *string `json:"lastModifierId,omitempty"`
+
+	// LastModifyDateTime Time stamp of last modification.
+	LastModifyDateTime *time.Time `json:"lastModifyDateTime,omitempty"`
+
+	// MemberStatus Indicates where the guest is in the membership enrollment process.
+	MemberStatus *string `json:"memberStatus,omitempty"`
+
+	// MembershipClass Indicates the membership class.
+	MembershipClass *string `json:"membershipClass,omitempty"`
+
+	// MembershipEnrollmentCode Indicates how the guest enrolled in the program.
+	MembershipEnrollmentCode *string `json:"membershipEnrollmentCode,omitempty"`
+
+	// MembershipId Card Number of the membership.
+	MembershipId *string `json:"membershipId,omitempty"`
+
+	// MembershipIdNo Membership ID Number.
+	MembershipIdNo *int `json:"membershipIdNo,omitempty"`
+
+	// MembershipLevel Indicates the membership level.
+	MembershipLevel *string `json:"membershipLevel,omitempty"`
+
+	// MembershipLevelDescription Indicates the membership level description.
+	MembershipLevelDescription *string `json:"membershipLevelDescription,omitempty"`
+
+	// MembershipType Type of membership.
+	MembershipType *string `json:"membershipType,omitempty"`
+
+	// NameOnCard Name to be displayed on the membership card.
+	NameOnCard *string `json:"nameOnCard,omitempty"`
+
+	// NewMembershipNumber Card Number of the membership.
+	NewMembershipNumber *string `json:"newMembershipNumber,omitempty"`
+
+	// OrderSequence Display Order sequence.
+	OrderSequence *float32 `json:"orderSequence,omitempty"`
+
+	// PlayerRanking Ranking assigned to the Player Profile by the Gaming system.
+	PlayerRanking *int `json:"playerRanking,omitempty"`
+
+	// PointsLabel Label used to refer to points for this membership type
+	PointsLabel *string `json:"pointsLabel,omitempty"`
+
+	// PreferredCard Preferred Card.
+	PreferredCard *bool `json:"preferredCard,omitempty"`
+
+	// PrimaryMembership Boolean indicator set to True implies membership is a Primary Membership.
+	PrimaryMembership *bool `json:"primaryMembership,omitempty"`
+
+	// PrimaryMembershipYn Indicator if Membership is a Primary Membership.
+	PrimaryMembershipYn *string `json:"primaryMembershipYn,omitempty"`
+
+	// ProgramDescription Description of the membership program.
+	ProgramDescription *string `json:"programDescription,omitempty"`
+
+	// PurgeDate Date an item will be purged from a database (e.g., from a live database to an archive).
+	PurgeDate *openapi_types.Date `json:"purgeDate,omitempty"`
+
+	// Rating Value Rating Type Description for this membership.
+	Rating *string `json:"rating,omitempty"`
+
+	// ReIssueNewCard Request to re issue a new card.
+	ReIssueNewCard *CardReIssueType `json:"reIssueNewCard,omitempty"`
+
+	// SignupDate Indicates when the member signed up for the loyalty program.
+	SignupDate *openapi_types.Date `json:"signupDate,omitempty"`
+
+	// TierAdministration Do not upgrade membership. The membership may be downgraded.
+	TierAdministration *TierAdministrationType `json:"tierAdministration,omitempty"`
+
+	// UpgradeDescription Indicates Upgrade information which includes member's next tier level, requirements for the next upgrade.
+	UpgradeDescription *string `json:"upgradeDescription,omitempty"`
+}
+
+// ProfileRestrictions defines model for profileRestrictions.
+type ProfileRestrictions struct {
+	// Reason Restriction reason associated with the current profile.
+	Reason *string `json:"reason,omitempty"`
+
+	// ReasonDescription Description of restriction reason.
+	ReasonDescription *string `json:"reasonDescription,omitempty"`
+
+	// Restricted True indicates there are restrictions associated with the current profile.
+	Restricted *bool `json:"restricted,omitempty"`
+}
+
+// ProfileStatusType defines model for profileStatusType.
+type ProfileStatusType string
+
+// ProfileTaxInfoType Profile information related to tax.
+type ProfileTaxInfoType struct {
+	// BusinessId Business ID. The maximum length of this element should not exceed 120 characters.
+	BusinessId *string `json:"businessId,omitempty"`
+
+	// BusinessRegistration Business Registration Code. The maximum length of this element should not exceed 120 characters.
+	BusinessRegistration *string `json:"businessRegistration,omitempty"`
+
+	// Tax1No The tax id of this profile. Usually issued by a government agency. Used by 1099 printing.
+	Tax1No *string `json:"tax1No,omitempty"`
+
+	// Tax2No Tax 2 id of this profile.
+	Tax2No *string `json:"tax2No,omitempty"`
+
+	// TaxCategory Tax Category to be changed.
+	TaxCategory *string `json:"taxCategory,omitempty"`
+
+	// TaxOffice Tax Office to be changed.
+	TaxOffice *string `json:"taxOffice,omitempty"`
+
+	// TaxType Tax type to be changed.
+	TaxType *string `json:"taxType,omitempty"`
+}
+
+// ProfileType Type provides the detailed information about the profile and its children.
+type ProfileType struct {
+	// Addresses List of customer addresses.
+	Addresses *struct {
+		// AddressInfo Collection of Detailed information on an address for the customer.
+		AddressInfo *[]AddressInfoType `json:"addressInfo,omitempty"`
+
+		// Count Total number of rows returned
+		Count *int `json:"count,omitempty"`
+
+		// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+		HasMore *bool `json:"hasMore,omitempty"`
+
+		// TotalResults Total number of rows queried
+		TotalResults *int `json:"totalResults,omitempty"`
+	} `json:"addresses,omitempty"`
+
+	// Cashiering Contains cashiering related details for the profile
+	Cashiering *ProfileCashieringType `json:"cashiering,omitempty"`
+
+	// Comments List of Notes for the customer.
+	Comments *struct {
+		// CommentInfo Collection of Detailed information on comments for the customer.
+		CommentInfo *[]CommentInfoType `json:"commentInfo,omitempty"`
+
+		// Count Total number of rows returned
+		Count *int `json:"count,omitempty"`
+
+		// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+		HasMore *bool `json:"hasMore,omitempty"`
+
+		// TotalResults Total number of rows queried
+		TotalResults *int `json:"totalResults,omitempty"`
+	} `json:"comments,omitempty"`
+
+	// CommissionInfoList Contains commission related details for the profile.
+	CommissionInfoList *[]ProfileCommissionType `json:"commissionInfoList,omitempty"`
+	Company            *CompanyType             `json:"company,omitempty"`
+
+	// CreateDateTime Time stamp of the creation.
+	CreateDateTime *time.Time `json:"createDateTime,omitempty"`
+
+	// CreatorId ID of creator. The creator could be a software system identifier or an identifier of an employee responsible for the creation.
+	CreatorId *string `json:"creatorId,omitempty"`
+
+	// Customer Contains basic data on the customer's identity, location, relationships, finances, memberships, etc.
+	Customer *CustomerType `json:"customer,omitempty"`
+
+	// ECertificates List of e-certificates for the profile.
+	ECertificates *ECertificatesType `json:"eCertificates,omitempty"`
+
+	// Emails List of email address for the customer.
+	Emails *struct {
+		// Count Total number of rows returned
+		Count *int `json:"count,omitempty"`
+
+		// EmailInfo Collection of Detailed information on an eMail address for the customer.
+		EmailInfo *[]EmailInfoType `json:"emailInfo,omitempty"`
+
+		// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+		HasMore *bool `json:"hasMore,omitempty"`
+
+		// TotalResults Total number of rows queried
+		TotalResults *int `json:"totalResults,omitempty"`
+	} `json:"emails,omitempty"`
+
+	// HasCommission Populates true if the profile has commission configured false otherwise.
+	HasCommission *bool `json:"hasCommission,omitempty"`
+
+	// LastModifierId Identifies the last software system or person to modify a record.
+	LastModifierId *string `json:"lastModifierId,omitempty"`
+
+	// LastModifyDateTime Time stamp of last modification.
+	LastModifyDateTime *time.Time `json:"lastModifyDateTime,omitempty"`
+
+	// LastStayInfo Contains last stay related details for the profile
+	LastStayInfo *LastStayInfoType `json:"lastStayInfo,omitempty"`
+
+	// MarkAsRecentlyAccessed Mark this profile as recently accessed.
+	MarkAsRecentlyAccessed *bool `json:"markAsRecentlyAccessed,omitempty"`
+
+	// OwnerCode Owner Code associated to the profile.
+	OwnerCode *string `json:"ownerCode,omitempty"`
+
+	// PreferenceCollection List of customer preferences.
+	PreferenceCollection *struct {
+		// Count Total number of rows returned
+		Count *int `json:"count,omitempty"`
+
+		// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+		HasMore *bool `json:"hasMore,omitempty"`
+
+		// PreferenceType Collection of Detailed information on preferences of the customer.
+		PreferenceType *[]PreferenceTypeType `json:"preferenceType,omitempty"`
+
+		// TotalResults Total number of rows queried
+		TotalResults *int `json:"totalResults,omitempty"`
+	} `json:"preferenceCollection,omitempty"`
+
+	// PrivacyInfo Defines Privacy related information for the profile.
+	PrivacyInfo *PrivacyInfoType `json:"privacyInfo,omitempty"`
+
+	// ProfileDeliveryMethods List of Delivery methods configured against a Property for this Profile.
+	ProfileDeliveryMethods *struct {
+		// Count Total number of rows returned
+		Count *int `json:"count,omitempty"`
+
+		// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+		HasMore *bool `json:"hasMore,omitempty"`
+
+		// ProfileDeliveryMethod Collection of delivery methods for this Profile.
+		ProfileDeliveryMethod *[]ProfileDeliveryMethod `json:"profileDeliveryMethod,omitempty"`
+
+		// TotalResults Total number of rows queried
+		TotalResults *int `json:"totalResults,omitempty"`
+	} `json:"profileDeliveryMethods,omitempty"`
+
+	// ProfileImage Represents on image set record.
+	ProfileImage *ImageSetType `json:"profileImage,omitempty"`
+
+	// ProfileMemberships List of loyalty program(s) the profile is subscribed to.
+	ProfileMemberships *struct {
+		// Count Total number of rows returned
+		Count *int `json:"count,omitempty"`
+
+		// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+		HasMore *bool `json:"hasMore,omitempty"`
+
+		// ProfileMembership Collection of Detailed information on memberships for the customer.
+		ProfileMembership *[]ProfileMembershipType `json:"profileMembership,omitempty"`
+
+		// TotalResults Total number of rows queried
+		TotalResults *int `json:"totalResults,omitempty"`
+	} `json:"profileMemberships,omitempty"`
+	ProfileRestrictions *ProfileRestrictions `json:"profileRestrictions,omitempty"`
+
+	// ProfileType The types of Profile handled by the web service.
+	ProfileType *ProfileTypeType `json:"profileType,omitempty"`
+
+	// ProtectedBy What level this profile is protected.
+	ProtectedBy *string `json:"protectedBy,omitempty"`
+
+	// Relationships Contains a collection of profiles that have a relationship with this profile.
+	Relationships *struct {
+		// Count Total number of rows returned
+		Count *int `json:"count,omitempty"`
+
+		// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+		HasMore *bool `json:"hasMore,omitempty"`
+
+		// Relationship A collection of the profiles that have a relationship with this profile.
+		Relationship *[]RelationshipInfoType `json:"relationship,omitempty"`
+
+		// TotalResults Total number of rows queried
+		TotalResults *int `json:"totalResults,omitempty"`
+	} `json:"relationships,omitempty"`
+
+	// RelationshipsSummary Contains a collection of profiles that have a relationship with this profile.
+	RelationshipsSummary *struct {
+		// Count Total number of rows returned
+		Count *int `json:"count,omitempty"`
+
+		// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+		HasMore *bool `json:"hasMore,omitempty"`
+
+		// Relationship A collection of the profiles summary that have a relationship with this profile.
+		Relationship *[]RelationshipInfoSummaryType `json:"relationship,omitempty"`
+
+		// TotalResults Total number of rows queried
+		TotalResults *int `json:"totalResults,omitempty"`
+	} `json:"relationshipsSummary,omitempty"`
+
+	// ReservationInfoList Information of History and Future Reservation details attached to Profiles.
+	ReservationInfoList *ReservationHistoryFutureInfoType `json:"reservationInfoList,omitempty"`
+
+	// RoomOwnershipsList Room Ownership records.
+	RoomOwnershipsList *struct {
+		// Count Total number of rows returned
+		Count *int `json:"count,omitempty"`
+
+		// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+		HasMore *bool `json:"hasMore,omitempty"`
+
+		// RoomOwnershipInfo Collection of Detailed information on Room Ownership records.
+		RoomOwnershipInfo *[]RoomOwnershipType `json:"roomOwnershipInfo,omitempty"`
+
+		// TotalResults Total number of rows queried
+		TotalResults *int `json:"totalResults,omitempty"`
+	} `json:"roomOwnershipsList,omitempty"`
+
+	// ShowInactiveRoomOwners Flag to show inactive Room Owners.
+	ShowInactiveRoomOwners *bool              `json:"showInactiveRoomOwners,omitempty"`
+	StatusCode             *ProfileStatusType `json:"statusCode,omitempty"`
+
+	// StayReservationInfoList Information of History and Future Reservation details attached to Profiles.
+	StayReservationInfoList *ReservationStayHistoryFutureInfoType `json:"stayReservationInfoList,omitempty"`
+
+	// TaxInfo Profile information related to tax.
+	TaxInfo *ProfileTaxInfoType `json:"taxInfo,omitempty"`
+
+	// Telephones List of Telephone Number Information
+	Telephones *struct {
+		// Count Total number of rows returned
+		Count *int `json:"count,omitempty"`
+
+		// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+		HasMore *bool `json:"hasMore,omitempty"`
+
+		// TelephoneInfo Collection of Detailed information on telephone/fax for the customer.
+		TelephoneInfo *[]TelephoneInfoType `json:"telephoneInfo,omitempty"`
+
+		// TotalResults Total number of rows queried
+		TotalResults *int `json:"totalResults,omitempty"`
+	} `json:"telephones,omitempty"`
+
+	// TraceCode Trace Code associated to the profile.
+	TraceCode *string `json:"traceCode,omitempty"`
+
+	// URLs List of Information on a URL for the customer.
+	URLs *struct {
+		// Count Total number of rows returned
+		Count *int `json:"count,omitempty"`
+
+		// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+		HasMore *bool `json:"hasMore,omitempty"`
+
+		// TotalResults Total number of rows queried
+		TotalResults *int `json:"totalResults,omitempty"`
+
+		// URLInfo Collection of Detailed information on web url/address for the customer.
+		URLInfo *[]URLInfoType `json:"uRLInfo,omitempty"`
+	} `json:"uRLs,omitempty"`
+
+	// UserDefinedFields A common type used to hold user defined fields(UDFs). This type should be used to handle UDFs on RReservation, Profiles, etc.
+	UserDefinedFields *UserDefinedFieldsType `json:"userDefinedFields,omitempty"`
+}
+
 // ProfileTypeType The types of Profile handled by the web service.
 type ProfileTypeType string
+
+// PromotionType Type to specify a rate promotion. Usually attached to a reservation to indicate a specific promotion is applied to the reservation.
+type PromotionType struct {
+	// CouponCode Promotion Coupon Code when promotion is setup to have a valid coupon code.
+	CouponCode *string `json:"couponCode,omitempty"`
+
+	// PromotionCode Promotion code associated with the rate plan.
+	PromotionCode *string `json:"promotionCode,omitempty"`
+
+	// PromotionName Promotion code Name associated with the rate plan.
+	PromotionName *string `json:"promotionName,omitempty"`
+}
+
+// QueueTextInfoType Information regarding the message sent to guest.
+type QueueTextInfoType struct {
+	// SentBy User name of the user who sent message.
+	SentBy *string `json:"sentBy,omitempty"`
+
+	// SentTime Time the text was last sent to the user. Uses database time zone.
+	SentTime *time.Time `json:"sentTime,omitempty"`
+}
 
 // RatePlanChannelInfoType defines model for ratePlanChannelInfoType.
 type RatePlanChannelInfoType struct {
@@ -1904,6 +6974,1137 @@ type RatePlanCommissionType struct {
 	CommissionPercentage *float32 `json:"commissionPercentage,omitempty"`
 }
 
+// RateProgramRateType Room Pool Rate Program.
+type RateProgramRateType struct {
+	// Commissionable Rate Program Commissionable Indicator.
+	Commissionable *bool `json:"commissionable,omitempty"`
+
+	// EndDate End date of the Room Pool Rate Program.
+	EndDate *openapi_types.Date `json:"endDate,omitempty"`
+
+	// MobileCheckout Rate Program Mobile Checkout Allowed Indicator.
+	MobileCheckout *bool `json:"mobileCheckout,omitempty"`
+
+	// Primary Rate Program Primary Rate Code Indicator.
+	Primary *bool `json:"primary,omitempty"`
+
+	// RateAmounts Indicates the rate amount values per person occupancy.
+	RateAmounts *BlockGridRatesType `json:"rateAmounts,omitempty"`
+
+	// RateCode Rate Program Code.
+	RateCode *string `json:"rateCode,omitempty"`
+
+	// RateMarketCode This contains a generic code and description information.
+	RateMarketCode *CodeDescriptionType `json:"rateMarketCode,omitempty"`
+
+	// RoomTypes Room type for which Rate Program Rate Applies.
+	RoomTypes *RateProgramRoomType `json:"roomTypes,omitempty"`
+
+	// Sequence Sequence Number of the Rate Program.
+	Sequence *int `json:"sequence,omitempty"`
+
+	// StartDate Start date of the Room Pool Rate Program.
+	StartDate *openapi_types.Date `json:"startDate,omitempty"`
+}
+
+// RateProgramRoomType Room type for which Rate Program Rate Applies.
+type RateProgramRoomType = []string
+
+// RateProgramType Rate Programs for the Block.
+type RateProgramType struct {
+	// Rates Block Rate Program Rates.
+	Rates *[]RateProgramRateType `json:"rates,omitempty"`
+
+	// RoomPool Room Pool Code.
+	RoomPool *string `json:"roomPool,omitempty"`
+}
+
+// RateProtectionType Simple type for specifying the block protection type.
+type RateProtectionType string
+
+// RelationshipAddressType Provides address information for a Relationship.
+type RelationshipAddressType struct {
+	// AddressLine When the address is unformatted (FormattedInd="false") these lines will contain free form address details. When the address is formatted and street number and street name must be sent independently, the street number will be sent using StreetNmbr, and the street name will be sent in the first AddressLine occurrence.
+	AddressLine *[]string `json:"addressLine,omitempty"`
+
+	// City City (e.g., Dublin), town, or postal station (i.e., a postal service territory, often used in a military address).
+	City *string `json:"city,omitempty"`
+
+	// Country Country name (e.g., Ireland).
+	Country *string `json:"country,omitempty"`
+
+	// PostalCode Post Office Code number.
+	PostalCode *string `json:"postalCode,omitempty"`
+
+	// State State or Province name (e.g., Texas).
+	State *string `json:"state,omitempty"`
+}
+
+// RelationshipInfoSummaryType RelationshipInfoSummaryType contains information about the associations between and among individuals, companies, travel agents, groups, sources, and contact profiles.
+type RelationshipInfoSummaryType struct {
+	MasterAccountDetails *MasterAccountInfoType `json:"masterAccountDetails,omitempty"`
+
+	// RelationshipID Relationship identifier.
+	RelationshipID      *string                         `json:"relationshipID,omitempty"`
+	RelationshipProfile *RelationshipProfileSummaryType `json:"relationshipProfile,omitempty"`
+
+	// SourceRelation Indicates the type of relationship the current profile(Source Profile) has with the related profile(Target Profile).
+	SourceRelation *string `json:"sourceRelation,omitempty"`
+
+	// SourceRelationDescription Displays the description of relationship the current profile(Source Profile) has with the related profile(Target Profile).
+	SourceRelationDescription *string `json:"sourceRelationDescription,omitempty"`
+
+	// TargetRelation Displays the type of relationship the Related profile(Target Profile) has with the current profile(Source Profile).
+	TargetRelation *string `json:"targetRelation,omitempty"`
+
+	// TargetRelationDescription Displays the description of the target relation(Target Profile).
+	TargetRelationDescription *string `json:"targetRelationDescription,omitempty"`
+}
+
+// RelationshipInfoType Relationship Type contains information about the associations between and among individuals, companies, travel agents, groups, sources, and contact profiles.
+type RelationshipInfoType struct {
+	// Id Relationship identifier.
+	Id *string `json:"id,omitempty"`
+
+	// Relation Indicates the type of relationship the current profile(Source Profile) has with the related profile(Target Profile).
+	Relation            *string                  `json:"relation,omitempty"`
+	RelationshipProfile *RelationshipProfileType `json:"relationshipProfile,omitempty"`
+
+	// TargetRelation Displays the type of relationship the Related profile(Target Profile) has with the current profile(Source Profile).
+	TargetRelation *string `json:"targetRelation,omitempty"`
+}
+
+// RelationshipProfileSummaryType defines model for relationshipProfileSummaryType.
+type RelationshipProfileSummaryType struct {
+	// Address Provides address information for a Relationship.
+	Address *RelationshipAddressType `json:"address,omitempty"`
+
+	// CompanyName Name of the company.
+	CompanyName *string `json:"companyName,omitempty"`
+
+	// CustomerName Name of the customer
+	CustomerName *string `json:"customerName,omitempty"`
+
+	// EmailAddress Defines the e-mail address.
+	EmailAddress *string `json:"emailAddress,omitempty"`
+
+	// OwnerCode Unique Code to identify the owner.
+	OwnerCode *string `json:"ownerCode,omitempty"`
+
+	// Primary Indicates if this relationship is the primary relationship.
+	Primary *bool `json:"primary,omitempty"`
+
+	// PrimaryOwnerCode When true, this is a primary owner.
+	PrimaryOwnerCode *bool `json:"primaryOwnerCode,omitempty"`
+
+	// ProfileIdList Unique Id that references an object uniquely in the system.
+	ProfileIdList *UniqueIDListType  `json:"profileIdList,omitempty"`
+	ProfileStatus *ProfileStatusType `json:"profileStatus,omitempty"`
+
+	// ProfileType The types of Profile handled by the web service.
+	ProfileType *ProfileTypeType `json:"profileType,omitempty"`
+
+	// TelephoneNumber Telephone number assigned to a single location
+	TelephoneNumber *string `json:"telephoneNumber,omitempty"`
+}
+
+// RelationshipProfileType defines model for relationshipProfileType.
+type RelationshipProfileType struct {
+	// Address Provides address information.
+	Address *AddressInfoType `json:"address,omitempty"`
+	Company *CompanyType     `json:"company,omitempty"`
+
+	// Customer Contains basic data on the customer's identity, location, relationships, finances, memberships, etc.
+	Customer *CustomerType `json:"customer,omitempty"`
+
+	// Email Information on an email for the customer.
+	Email *EmailInfoType `json:"email,omitempty"`
+
+	// Id Relationship identifier.
+	Id *string `json:"id,omitempty"`
+
+	// Primary Indicates if this relationship is the primary relationship.
+	Primary *string `json:"primary,omitempty"`
+
+	// PrimaryOwner Generic type for information about an owner.
+	PrimaryOwner *OwnerType `json:"primaryOwner,omitempty"`
+
+	// ProfileIdList Unique Id that references an object uniquely in the system.
+	ProfileIdList *UniqueIDListType `json:"profileIdList,omitempty"`
+
+	// ProfileType The types of Profile handled by the web service.
+	ProfileType *ProfileTypeType   `json:"profileType,omitempty"`
+	StatusCode  *ProfileStatusType `json:"statusCode,omitempty"`
+
+	// Telephone Information on a telephone number for the customer.
+	Telephone *TelephoneInfoType `json:"telephone,omitempty"`
+
+	// URLs Web site address.
+	URLs *URLInfoType `json:"uRLs,omitempty"`
+}
+
+// ResAccessRestrictionType Indicates any Updates/Changes on the reservation as well as Reservation Cancellation are not allowed.
+type ResAccessRestrictionType string
+
+// ResAccompanyGuestInfoType defines model for resAccompanyGuestInfoType.
+type ResAccompanyGuestInfoType struct {
+	// FirstName Given name, first name or names
+	FirstName *string `json:"firstName,omitempty"`
+
+	// FullName String representation of the full name
+	FullName *string `json:"fullName,omitempty"`
+
+	// LastName Family name, last name.
+	LastName *string `json:"lastName,omitempty"`
+
+	// ProfileIdList Unique Id that references an object uniquely in the system.
+	ProfileIdList *ProfileIdList `json:"profileIdList,omitempty"`
+
+	// RegistrationCardNo Unique identifier of the police registration card number.
+	RegistrationCardNo *string `json:"registrationCardNo,omitempty"`
+}
+
+// ResAccompanyGuestListType Collection of accompany guests
+type ResAccompanyGuestListType = []ResAccompanyGuestInfoType
+
+// ResAttachedProfileListType defines model for resAttachedProfileListType.
+type ResAttachedProfileListType = []ResAttachedProfileType
+
+// ResAttachedProfileType defines model for resAttachedProfileType.
+type ResAttachedProfileType struct {
+	// Name Attached profile name
+	Name *string `json:"name,omitempty"`
+
+	// ProfileIdList Unique Id that references an object uniquely in the system.
+	ProfileIdList          *ProfileIdList      `json:"profileIdList,omitempty"`
+	ReservationProfileType *ResProfileTypeType `json:"reservationProfileType,omitempty"`
+}
+
+// ResCancelPenaltyType The CancelPenalty class defines the cancellation policy of the hotel facility.
+type ResCancelPenaltyType struct {
+	// AmountPercent Defines the percentage basis for calculating the fee amount or the amount.
+	AmountPercent *PolicyAmountPercentType `json:"amountPercent,omitempty"`
+
+	// Deadline Cancellation deadline, absolute or relative.
+	Deadline *PolicyDeadlineType `json:"deadline,omitempty"`
+
+	// Effective Indicator if Cancellation Penalty is currently applicable or not.
+	Effective *bool `json:"effective,omitempty"`
+
+	// FormattedRule Formatted Text Rule of the Cancellation Penalty.
+	FormattedRule *string `json:"formattedRule,omitempty"`
+
+	// Manual Flag to indicate if the cancellation policy is manual.
+	Manual *bool `json:"manual,omitempty"`
+
+	// NonRefundable Indicates if the amount is refundable if booking is canceled.
+	NonRefundable *bool `json:"nonRefundable,omitempty"`
+
+	// OffsetUnit Indicates deadline offset unit type.
+	OffsetUnit *OffsetUnitType `json:"offsetUnit,omitempty"`
+
+	// PenaltyDescription Text description of the Penalty in a given language.
+	PenaltyDescription *string `json:"penaltyDescription,omitempty"`
+
+	// PolicyCode Policy Code.
+	PolicyCode *string `json:"policyCode,omitempty"`
+}
+
+// ResCancellationPoliciesType A list of reservation cancellation policies.
+type ResCancellationPoliciesType = []ResCancellationPolicyType
+
+// ResCancellationPolicyType A cancellation policy attached with the reservation.
+type ResCancellationPolicyType struct {
+	// Comments Comments attached with the reservation cancellation.
+	Comments *string `json:"comments,omitempty"`
+
+	// PercentageDue The percentage amount due for reservation cancellation.
+	PercentageDue *float32 `json:"percentageDue,omitempty"`
+
+	// Policy The CancelPenalty class defines the cancellation policy of the hotel facility.
+	Policy *ResCancelPenaltyType `json:"policy,omitempty"`
+
+	// PolicyId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	PolicyId *UniqueIDType `json:"policyId,omitempty"`
+
+	// RevenueType The type to indicate what revenue is to be used for calculating deposit/cancellation amounts.
+	RevenueType *DepositCancelRevenueType `json:"revenueType,omitempty"`
+}
+
+// ResCashieringType Cashiering Information for the reservation.
+type ResCashieringType struct {
+	// BedTaxReporting This stores the information for Bed Tax Reporting. Mainly used in Maldives.
+	BedTaxReporting *BedTaxReportingType `json:"bedTaxReporting,omitempty"`
+
+	// BillingPrivileges This stores the information for Bed Tax Reporting. Mainly used in Maldives.
+	BillingPrivileges *BillingPrivilegesType `json:"billingPrivileges,omitempty"`
+
+	// CompAccounting Information regarding comp accounting on the reservation.
+	CompAccounting *ResCompAccountingType `json:"compAccounting,omitempty"`
+
+	// FinanciallyResponsible The guest from whom payment has to be recovered (direct guest).
+	FinanciallyResponsible *bool `json:"financiallyResponsible,omitempty"`
+
+	// FolioTexts This stores the description for the type of tax calculation especially with tax exemption, etc.
+	FolioTexts *FolioTextsType `json:"folioTexts,omitempty"`
+
+	// LastRoomAndTaxPostedDate Date of the last Room And Tax posting. Used primarily to know the date in case of Advance Billing.
+	LastRoomAndTaxPostedDate *openapi_types.Date `json:"lastRoomAndTaxPostedDate,omitempty"`
+
+	// PeriodicFolio Information regarding periodic folios set on the reservation.
+	PeriodicFolio *ResPeriodicFolioType `json:"periodicFolio,omitempty"`
+
+	// ProratedBilling In case of Appartment style billing indicates whether a prorated amount should be used for an Apartment Style Billing rate.
+	ProratedBilling *bool `json:"proratedBilling,omitempty"`
+
+	// ReservationPreConfiguredRoutingInstruction Instruction to attach Pre-Configured Routing Instructions to a Reservation.
+	ReservationPreConfiguredRoutingInstruction *ResPreConfiguredRoutingInstrType `json:"reservationPreConfiguredRoutingInstruction,omitempty"`
+
+	// RevenuesAndBalances Revenue and Balance Amount summary for the reservation.
+	RevenuesAndBalances *ResRevenueBalanceType `json:"revenuesAndBalances,omitempty"`
+
+	// ReverseAdvanceCheckInAllowed This attribute is to verify if reverse advance check-in is allowed for the reservation.
+	ReverseAdvanceCheckInAllowed *bool `json:"reverseAdvanceCheckInAllowed,omitempty"`
+
+	// ReverseCheckInAllowed This attribute is to verify if reverse check-in is allowed for the reservation.
+	ReverseCheckInAllowed *bool `json:"reverseCheckInAllowed,omitempty"`
+
+	// TaxType Provides information about the Tax Type.
+	TaxType *ReservationTaxTypeInfo `json:"taxType,omitempty"`
+
+	// TransactionsPosted Specifies whether reservation has a financial transaction associated with it.
+	TransactionsPosted *bool `json:"transactionsPosted,omitempty"`
+}
+
+// ResCommunicationType Communication details for a reservation.
+type ResCommunicationType struct {
+	// Emails List of email address for the customer.
+	Emails *struct {
+		// Count Total number of rows returned
+		Count *int `json:"count,omitempty"`
+
+		// EmailInfo Collection of Detailed information on an eMail address for the customer.
+		EmailInfo *[]EmailInfoType `json:"emailInfo,omitempty"`
+
+		// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+		HasMore *bool `json:"hasMore,omitempty"`
+
+		// TotalResults Total number of rows queried
+		TotalResults *int `json:"totalResults,omitempty"`
+	} `json:"emails,omitempty"`
+
+	// Telephones List of Telephone Number Information
+	Telephones *struct {
+		// Count Total number of rows returned
+		Count *int `json:"count,omitempty"`
+
+		// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+		HasMore *bool `json:"hasMore,omitempty"`
+
+		// TelephoneInfo Collection of Detailed information on telephone/fax for the customer.
+		TelephoneInfo *[]TelephoneInfoType `json:"telephoneInfo,omitempty"`
+
+		// TotalResults Total number of rows queried
+		TotalResults *int `json:"totalResults,omitempty"`
+	} `json:"telephones,omitempty"`
+}
+
+// ResCompAccountingType Information regarding comp accounting on the reservation.
+type ResCompAccountingType struct {
+	// Authorizer ID of the employee who will act as the host for this guest.
+	Authorizer *string `json:"authorizer,omitempty"`
+
+	// CompPostings Indicates if the Comp Billing/posting Exist
+	CompPostings *string `json:"compPostings,omitempty"`
+
+	// CompType Code used to identify the casino comp type and ranking of a guest.
+	CompType *string `json:"compType,omitempty"`
+}
+
+// ResDepositPoliciesType A list of deposit policies attached with the reservation.
+type ResDepositPoliciesType = []ResDepositPolicyType
+
+// ResDepositPolicyType A deposit policy attached with the reservation.
+type ResDepositPolicyType struct {
+	// AmountDue A monetary value expressed with a currency code.
+	AmountDue *CurrencyAmountType `json:"amountDue,omitempty"`
+
+	// AmountPaid A monetary value expressed with a currency code.
+	AmountPaid *CurrencyAmountType `json:"amountPaid,omitempty"`
+
+	// Comments Comments attached with a deposit.
+	Comments *string `json:"comments,omitempty"`
+
+	// Policy Used to define the deposit policy, guarantees policy, and/or accepted forms of payment.
+	Policy *DepositPolicyType `json:"policy,omitempty"`
+
+	// PolicyId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	PolicyId *UniqueIDType `json:"policyId,omitempty"`
+
+	// RevenueType The type to indicate what revenue is to be used for calculating deposit/cancellation amounts.
+	RevenueType *DepositCancelRevenueType `json:"revenueType,omitempty"`
+}
+
+// ResExpectedTimesType Holds the Arrival and Departure Time Information
+type ResExpectedTimesType struct {
+	// ReservationExpectedArrivalTime Arrival Time. Uses the hotel's time zone.
+	ReservationExpectedArrivalTime *time.Time `json:"reservationExpectedArrivalTime,omitempty"`
+
+	// ReservationExpectedDepartureTime Departure Time. Uses the hotel's time zone.
+	ReservationExpectedDepartureTime *time.Time `json:"reservationExpectedDepartureTime,omitempty"`
+}
+
+// ResGuaranteeType Validations type record returned after Validations are done.
+type ResGuaranteeType struct {
+	// GuaranteeCode Guarantee Code.
+	GuaranteeCode *string `json:"guaranteeCode,omitempty"`
+
+	// OnHold Guarantee Code.
+	OnHold *bool `json:"onHold,omitempty"`
+
+	// ShortDescription Guarantee Code.
+	ShortDescription *string `json:"shortDescription,omitempty"`
+}
+
+// ResGuestExternalInfoType Specifies Company or Travel Agent profile using IATA or Corp. No.
+type ResGuestExternalInfoType struct {
+	// GivenName Given name, first name or names
+	GivenName *GivenNameType `json:"givenName,omitempty"`
+
+	// Surname Family name, last name.
+	Surname *SurnameType `json:"surname,omitempty"`
+}
+
+// ResGuestInfoType Specifies Company or Travel Agent profile using IATA or Corp. No.
+type ResGuestInfoType struct {
+	// AccompanyGuests Collection of accompany guests
+	AccompanyGuests *ResAccompanyGuestListType `json:"accompanyGuests,omitempty"`
+
+	// Address Address Details such as city, state, country, postal code etc.
+	Address *AddressSearchType `json:"address,omitempty"`
+
+	// AlternateFullName Altername full display name
+	AlternateFullName *string `json:"alternateFullName,omitempty"`
+
+	// AlternateGivenName Alternate given name, first name or names
+	AlternateGivenName *string `json:"alternateGivenName,omitempty"`
+
+	// AlternateSurname Alternate family name, last name.
+	AlternateSurname *string `json:"alternateSurname,omitempty"`
+
+	// Anonymization Provides information about guest's anonymization status.
+	Anonymization *AnonymizationType `json:"anonymization,omitempty"`
+
+	// BirthDate Date of birth
+	BirthDate *openapi_types.Date `json:"birthDate,omitempty"`
+
+	// Email Email address
+	Email *BasicEmailType `json:"email,omitempty"`
+
+	// ExternalInfo Specifies Company or Travel Agent profile using IATA or Corp. No.
+	ExternalInfo *ResGuestExternalInfoType `json:"externalInfo,omitempty"`
+
+	// FullName Full display name
+	FullName *string `json:"fullName,omitempty"`
+
+	// GivenName Given name, first name or names
+	GivenName *GivenNameType `json:"givenName,omitempty"`
+
+	// GuestLastStayInfo Contains last stay related details of the guest.
+	GuestLastStayInfo *GuestLastStayInfoType `json:"guestLastStayInfo,omitempty"`
+
+	// GuestRestricted True indicates there are restrictions associated with the current profile.
+	GuestRestricted *bool `json:"guestRestricted,omitempty"`
+
+	// GuestRestrictedCode Guest profile restricted reason code
+	GuestRestrictedCode *string `json:"guestRestrictedCode,omitempty"`
+
+	// GuestRestrictedReasonDesc Guest profile restricted reason description
+	GuestRestrictedReasonDesc *string `json:"guestRestrictedReasonDesc,omitempty"`
+
+	// Id A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
+	Id *string `json:"id,omitempty"`
+
+	// IdContext Used to identify the source of the identifier (e.g., IATA, ABTA).
+	IdContext *string `json:"idContext,omitempty"`
+
+	// Language Language identification.
+	Language *string `json:"language,omitempty"`
+
+	// Membership The Membership object identifies the frequent customer reward program.
+	Membership *MembershipInfoType `json:"membership,omitempty"`
+
+	// MiddleName The middle name of the person name
+	MiddleName *string `json:"middleName,omitempty"`
+
+	// NamePrefix Salutation of honorific. (e.g., Mr. Mrs., Ms., Miss, Dr.)
+	NamePrefix *NamePrefixType `json:"namePrefix,omitempty"`
+
+	// NameSuffix Hold various name suffixes and letters (e.g. Jr., Sr., III, Ret., Esq.).
+	NameSuffix *string `json:"nameSuffix,omitempty"`
+
+	// NameTitle Degree or honors (e.g., Ph.D., M.D.)
+	NameTitle *string       `json:"nameTitle,omitempty"`
+	NameType  *NameTypeType `json:"nameType,omitempty"`
+
+	// Nationality Code for a country or a nationality.
+	Nationality *CountryNameType `json:"nationality,omitempty"`
+
+	// PhoneNumber Phone number
+	PhoneNumber *PhoneNumberType `json:"phoneNumber,omitempty"`
+
+	// RegistrationCardNo Unique identifier of the police registration card number.
+	RegistrationCardNo *string `json:"registrationCardNo,omitempty"`
+
+	// Surname Family name, last name.
+	Surname *SurnameType `json:"surname,omitempty"`
+
+	// SurnamePrefix e.g "van der", "von", "de"
+	SurnamePrefix *string `json:"surnamePrefix,omitempty"`
+
+	// Type A reference to the type of object defined by the UniqueID element.
+	Type *string `json:"type,omitempty"`
+
+	// Vip The supplier's ranking of the customer.
+	Vip *VIPType `json:"vip,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
+// ResHousekeepingType Holds housekeeping turndown service information for the room.
+type ResHousekeepingType struct {
+	// ExpectedServiceTime Expected Start Time for housekeeping task(s).
+	ExpectedServiceTime *string `json:"expectedServiceTime,omitempty"`
+
+	// FacilityTaskInfo Information regarding facility task on a reservation.
+	FacilityTaskInfo *FacilityTaskType `json:"facilityTaskInfo,omitempty"`
+
+	// Instructions Turndown instructions for the room.
+	Instructions *string `json:"instructions,omitempty"`
+
+	// LinenChange Indicates if a linen change is necessary.
+	LinenChange *bool `json:"linenChange,omitempty"`
+
+	// RoomStatus Simple type for room status instructions to be used in requests for fetching housekeeping rooms. Valid status values are Clean, Dirty, Pickup, Inspected, OutOfOrder, OutOfService.
+	RoomStatus *HousekeepingRoomStatusType `json:"roomStatus,omitempty"`
+
+	// ServiceTime This is the Turndown room service time.
+	ServiceTime *openapi_types.Date `json:"serviceTime,omitempty"`
+
+	// TurndownRequested Indicates whether guest wants turndown facility or not.
+	TurndownRequested *bool `json:"turndownRequested,omitempty"`
+}
+
+// ResMobileNotificationsType Contains the status of Room Ready and Key Ready messages.
+type ResMobileNotificationsType struct {
+	// CheckoutMessageReceived Indicates if the Mobile checkout message is received.
+	CheckoutMessageReceived *bool `json:"checkoutMessageReceived,omitempty"`
+
+	// ErrorMessage Error message when Mobile Notification has failed.
+	ErrorMessage *string `json:"errorMessage,omitempty"`
+
+	// KeyReady Enum to denote the Status of Readiness messages sent to Guest Devices.
+	KeyReady *CommunicationStatusType `json:"keyReady,omitempty"`
+
+	// RequiresAction Indicates if user action is required. The action could be for sending Room Ready or Key Ready Notification. It could also be for initiating Checkout
+	RequiresAction *bool `json:"requiresAction,omitempty"`
+
+	// RoomReady Enum to denote the Status of Readiness messages sent to Guest Devices.
+	RoomReady *CommunicationStatusType `json:"roomReady,omitempty"`
+}
+
+// ResPaymentCardType Information on a credit card for the customer.
+type ResPaymentCardType struct {
+	// ApprovalAmountNeeded A monetary value expressed with a currency code.
+	ApprovalAmountNeeded *CurrencyAmountType `json:"approvalAmountNeeded,omitempty"`
+
+	// ApprovalCode Approval code sent by the credit card company on a successful authorization.
+	ApprovalCode *string `json:"approvalCode,omitempty"`
+
+	// AttachCreditCardToProfile Attach the credit card to profile.
+	AttachCreditCardToProfile *bool   `json:"attachCreditCardToProfile,omitempty"`
+	CardHolderName            *string `json:"cardHolderName,omitempty"`
+
+	// CardId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	CardId                *UniqueIDType `json:"cardId,omitempty"`
+	CardNumber            *string       `json:"cardNumber,omitempty"`
+	CardNumberLast4Digits *string       `json:"cardNumberLast4Digits,omitempty"`
+	CardNumberMasked      *string       `json:"cardNumberMasked,omitempty"`
+
+	// CardOrToken Simple type for indicating if credit card number is tokenized.
+	CardOrToken *CardNumberTypeType `json:"cardOrToken,omitempty"`
+
+	// CardPresent Flag to determine if the credit card was swiped/manually entered , This element is only used when PAYMENT SERVICE DIRECTIVE(PSD) Opera Control is active.
+	CardPresent *bool `json:"cardPresent,omitempty"`
+
+	// CardType This is required for Credit Card Payment Methods. This indicates the type of Credit Card associated with this payment method.
+	CardType *CardTypeType `json:"cardType,omitempty"`
+
+	// CitId Customer Initiated Transaction(CIT) Id for Credit Cards. This is only used when PAYMENT SERVICES DIRECTIVE (PSD2) Opera Control is active.
+	CitId *string `json:"citId,omitempty"`
+
+	// CurrentAuthorizedAmount A monetary value expressed with a currency code.
+	CurrentAuthorizedAmount *CurrencyAmountType `json:"currentAuthorizedAmount,omitempty"`
+
+	// ExpirationDate Expiration date of the credit card
+	ExpirationDate        *openapi_types.Date `json:"expirationDate,omitempty"`
+	ExpirationDateExpired *bool               `json:"expirationDateExpired,omitempty"`
+
+	// ExpirationDateMasked Masked Expiration date of the credit card
+	ExpirationDateMasked *string             `json:"expirationDateMasked,omitempty"`
+	Processing           *CardProcessingType `json:"processing,omitempty"`
+	Swiped               *bool               `json:"swiped,omitempty"`
+
+	// UserDefinedCardType Indicates the user defined credit card type if credit card type from a defined list is not provided
+	UserDefinedCardType *string `json:"userDefinedCardType,omitempty"`
+}
+
+// ResPeriodicFolioType Information regarding periodic folios set on the reservation.
+type ResPeriodicFolioType struct {
+	// Frequency Frequency in number of days when folios should be printed for this reservation.
+	Frequency *int `json:"frequency,omitempty"`
+
+	// LastFolioDate Latest date when a folio was printed using the "Periodic Batch Folios" option
+	LastFolioDate *openapi_types.Date `json:"lastFolioDate,omitempty"`
+
+	// LastSettlementDate Latest date when a direct bill settlement was automatically done using the "Direct Bill Batch Folios" option.
+	LastSettlementDate *openapi_types.Date `json:"lastSettlementDate,omitempty"`
+}
+
+// ResPreConfiguredRoutingInstrType Instruction to attach Pre-Configured Routing Instructions to a Reservation.
+type ResPreConfiguredRoutingInstrType struct {
+	// AuthorizerInfo Authorizer Information
+	AuthorizerInfo *AuthorizerInfoType `json:"authorizerInfo,omitempty"`
+	ProfileType    *ResProfileTypeType `json:"profileType,omitempty"`
+
+	// PromotionCode Promotion Code with attached Complimentary Routing.
+	PromotionCode *string `json:"promotionCode,omitempty"`
+
+	// RatePlanCode Rate Code with attached Routing Instruction.
+	RatePlanCode *string `json:"ratePlanCode,omitempty"`
+}
+
+// ResProfileTypeType defines model for resProfileTypeType.
+type ResProfileTypeType string
+
+// ResRevenueBalanceType Revenue and Balance Amount summary for the reservation.
+type ResRevenueBalanceType struct {
+	// Balance A monetary value expressed with a currency code.
+	Balance *CurrencyAmountType `json:"balance,omitempty"`
+
+	// CompBalance A monetary value expressed with a currency code.
+	CompBalance *CurrencyAmountType `json:"compBalance,omitempty"`
+
+	// FoodAndBevRevenue A monetary value expressed with a currency code.
+	FoodAndBevRevenue *CurrencyAmountType `json:"foodAndBevRevenue,omitempty"`
+
+	// NonRevenue A monetary value expressed with a currency code.
+	NonRevenue *CurrencyAmountType `json:"nonRevenue,omitempty"`
+
+	// OtherRevenue A monetary value expressed with a currency code.
+	OtherRevenue *CurrencyAmountType `json:"otherRevenue,omitempty"`
+
+	// RoomRevenue A monetary value expressed with a currency code.
+	RoomRevenue *CurrencyAmountType `json:"roomRevenue,omitempty"`
+
+	// TotalFixedCharge A monetary value expressed with a currency code.
+	TotalFixedCharge *CurrencyAmountType `json:"totalFixedCharge,omitempty"`
+
+	// TotalPayment A monetary value expressed with a currency code.
+	TotalPayment *CurrencyAmountType `json:"totalPayment,omitempty"`
+
+	// TotalRevenue A monetary value expressed with a currency code.
+	TotalRevenue *CurrencyAmountType `json:"totalRevenue,omitempty"`
+}
+
+// ResSharedGuestInfoType Contains information regarding the share reservation.
+type ResSharedGuestInfoType struct {
+	// FirstName Given name, first name or names
+	FirstName *string `json:"firstName,omitempty"`
+
+	// FullName String representation of the full name
+	FullName *string `json:"fullName,omitempty"`
+
+	// LastName Family name, last name.
+	LastName *string `json:"lastName,omitempty"`
+
+	// ProfileId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	ProfileId *ProfileId `json:"profileId,omitempty"`
+}
+
+// ResSharedGuestListType Collection of shared guest reservations.
+type ResSharedGuestListType = []ResSharedGuestInfoType
+
+// ReservationAllowedActionType Flag indicating whether the Enrollment is in progress or not for the Profile associated with this Reservation.
+type ReservationAllowedActionType string
+
+// ReservationAllowedActionsType Allowed action.
+type ReservationAllowedActionsType = []ReservationAllowedActionType
+
+// ReservationBlockType Key information about the block for a reservation.
+type ReservationBlockType struct {
+	// BlockIdList Unique Id that references an object uniquely in the system.
+	BlockIdList *BlockIdList `json:"blockIdList,omitempty"`
+
+	// BlockName The Name of the block that is attached to the reservation.
+	BlockName *string `json:"blockName,omitempty"`
+
+	// HotelId This is the HotelCode of the Block.
+	HotelId *string `json:"hotelId,omitempty"`
+}
+
+// ReservationDepositType Reservation Deposit Type.
+type ReservationDepositType struct {
+	// AmountOwed Deposit Amount Owed.
+	AmountOwed *float32 `json:"amountOwed,omitempty"`
+
+	// AmountPaid Deposit Amount Paid.
+	AmountPaid *float32 `json:"amountPaid,omitempty"`
+
+	// AmountRequired Deposit Amount Required.
+	AmountRequired *float32 `json:"amountRequired,omitempty"`
+
+	// DueDate Deposit Due Date.
+	DueDate *openapi_types.Date `json:"dueDate,omitempty"`
+
+	// HasOutstanding Resolves whether reservation has outstanding deposit.
+	HasOutstanding *bool `json:"hasOutstanding,omitempty"`
+
+	// HasPaid Resolves whether reservation has paid deposit.
+	HasPaid *bool `json:"hasPaid,omitempty"`
+
+	// PostingDate Deposit Posting Date.
+	PostingDate *openapi_types.Date `json:"postingDate,omitempty"`
+}
+
+// ReservationFolioWindowType Folio window view which holds the set of folios for a reservation.
+type ReservationFolioWindowType struct {
+	// Balance A monetary value expressed with a currency code.
+	Balance       *CurrencyAmountType `json:"balance,omitempty"`
+	FolioWindowNo *int                `json:"folioWindowNo,omitempty"`
+
+	// PayeeInfo Payee information.
+	PayeeInfo *PayeeInfoType `json:"payeeInfo,omitempty"`
+
+	// PaymentMethod Payment Method Type
+	PaymentMethod *string `json:"paymentMethod,omitempty"`
+}
+
+// ReservationFolioWindowsType Collection of reservation folio windows.
+type ReservationFolioWindowsType = []ReservationFolioWindowType
+
+// ReservationHistoryFutureInfoType Information of History and Future Reservation details attached to Profiles.
+type ReservationHistoryFutureInfoType struct {
+	// FutureList A collection of reservation history details attached to Profiles.
+	FutureList *FutureListType `json:"futureList,omitempty"`
+
+	// HistoryList A collection of reservation history details attached to Profiles.
+	HistoryList *HistoryListType `json:"historyList,omitempty"`
+}
+
+// ReservationId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+type ReservationId struct {
+	// Id A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
+	Id *string `json:"id,omitempty"`
+
+	// IdContext Used to identify the source of the identifier (e.g., IATA, ABTA).
+	IdContext *string `json:"idContext,omitempty"`
+
+	// IdExtension Additional identifying value assigned by the creating system.
+	IdExtension *int `json:"idExtension,omitempty"`
+
+	// Instance The identification of a record as it exists at a point in time. An instance is used in update messages where the sender must assure the server that the update sent refers to the most recent modification level of the object being updated.
+	Instance *string `json:"instance,omitempty"`
+
+	// Type A reference to the type of object defined by the UniqueID element.
+	Type *string `json:"type,omitempty"`
+
+	// Url URL that identifies the location associated with the record identified by the UniqueID.
+	Url *string `json:"url,omitempty"`
+}
+
+// ReservationIdList Unique Id that references an object uniquely in the system.
+type ReservationIdList = []UniqueIDType
+
+// ReservationInfoType The Reservation class contains the current reservation being created or altered.
+type ReservationInfoType struct {
+	// AccessRestriction Indicates any Updates/Changes on the reservation as well as Reservation Cancellation are not allowed.
+	AccessRestriction *ResAccessRestrictionType `json:"accessRestriction,omitempty"`
+
+	// AdvanceCheckIn Information relating to Reservation's Advance Checked In state and Expected Time of Return
+	AdvanceCheckIn *AdvanceCheckInType `json:"advanceCheckIn,omitempty"`
+
+	// AllowMobileCheckout Flag containing true or false value for reservation to be eligible for self-checkout by guest using mobile device . Pass the 'true' or 'false' values when creating / modifying reservation to indicate whether a reservation is eligible for mobile checkout yes / no. Upon fetch, the current state of the flag will show true or false.
+	AllowMobileCheckout *bool `json:"allowMobileCheckout,omitempty"`
+
+	// AllowMobileViewFolio Attribute AllowMobileViewFolio is set to true when the reservation is eligible for viewing folio using mobile device.
+	AllowMobileViewFolio *bool `json:"allowMobileViewFolio,omitempty"`
+
+	// AllowedActions Allowed action.
+	AllowedActions   *ReservationAllowedActionsType `json:"allowedActions,omitempty"`
+	AttachedProfiles *ResAttachedProfileListType    `json:"attachedProfiles,omitempty"`
+
+	// CancellationInfo Information regarding why reservation has been/was cancelled.
+	CancellationInfo *struct {
+		Code *string `json:"code,omitempty"`
+
+		// Date Date when reservation was last cancelled.
+		Date        *openapi_types.Date `json:"date,omitempty"`
+		Description *string             `json:"description,omitempty"`
+	} `json:"cancellationInfo,omitempty"`
+
+	// Cashiering Cashiering Information for the reservation.
+	Cashiering         *ResCashieringType      `json:"cashiering,omitempty"`
+	CommissionPayoutTo *CommissionPayoutToType `json:"commissionPayoutTo,omitempty"`
+
+	// ComputedReservationStatus This reservation is in checked in status and the business date is past departure date. This could occur when ORS and PMS are in same environment.
+	ComputedReservationStatus *PMSResStatusType `json:"computedReservationStatus,omitempty"`
+
+	// CreateDateTime Time stamp of the creation. Uses the hotel's time zone.
+	CreateDateTime *time.Time `json:"createDateTime,omitempty"`
+
+	// CreatorId ID of creator. The creator could be a software system identifier or an identifier of an employee responsible for the creation.
+	CreatorId *string `json:"creatorId,omitempty"`
+
+	// Deposit Reservation Deposit Type.
+	Deposit *ReservationDepositType `json:"deposit,omitempty"`
+
+	// DisplayColor Color setting of the reservation.
+	DisplayColor        *string `json:"displayColor,omitempty"`
+	ExpectedServiceTime *string `json:"expectedServiceTime,omitempty"`
+
+	// ExternalReferences This type contains unique information of external reference.
+	ExternalReferences *ExternalReferencesType `json:"externalReferences,omitempty"`
+
+	// GuestPreferredCurrency Currency code preferred by guest.
+	GuestPreferredCurrency *string `json:"guestPreferredCurrency,omitempty"`
+	HotelId                *string `json:"hotelId,omitempty"`
+
+	// HotelInterfaceStatusList Collection of Hotel Interfaces and rights, this is populated only when fetching interface status for rooms.
+	HotelInterfaceStatusList *[]ReservationInterfaceStatusType `json:"hotelInterfaceStatusList,omitempty"`
+	HotelName                *string                           `json:"hotelName,omitempty"`
+
+	// Housekeeping Holds housekeeping turndown service information for the room.
+	Housekeeping *ResHousekeepingType `json:"housekeeping,omitempty"`
+
+	// KeyCount Number of keys created for the reservation.
+	KeyCount *int `json:"keyCount,omitempty"`
+
+	// LastModifierId Identifies the last software system or person to modify a record.
+	LastModifierId *string `json:"lastModifierId,omitempty"`
+
+	// LastModifyDateTime Time stamp of last modification. Uses the hotel's time zone.
+	LastModifyDateTime *time.Time `json:"lastModifyDateTime,omitempty"`
+
+	// LastPrivacyPromptDate Last Privacy Prompt Date
+	LastPrivacyPromptDate *openapi_types.Date `json:"lastPrivacyPromptDate,omitempty"`
+
+	// MobileNotifications Contains the status of Room Ready and Key Ready messages.
+	MobileNotifications *ResMobileNotificationsType `json:"mobileNotifications,omitempty"`
+
+	// OpenFolio Returns true when reservation has an open folio.
+	OpenFolio *bool `json:"openFolio,omitempty"`
+
+	// OptedForCommunication Attribute OptedForCommunication is set to true when the guest has opted for receiving communicationsl related to the reservation.
+	OptedForCommunication *bool `json:"optedForCommunication,omitempty"`
+
+	// PaymentMethod Payment Method.
+	PaymentMethod *string `json:"paymentMethod,omitempty"`
+
+	// PreRegistered Defines if the reservation is pre-registered or not.
+	PreRegistered *bool `json:"preRegistered,omitempty"`
+
+	// PurgeDate Date an item will be purged from a database (e.g., from a live database to an archive).
+	PurgeDate *openapi_types.Date `json:"purgeDate,omitempty"`
+
+	// Queue Information regarding the Date, Duration and Priority of the reservation on Queue for Check in.
+	Queue *ReservationQueueInformationType `json:"queue,omitempty"`
+
+	// ReservationCommunication Communication details for a reservation.
+	ReservationCommunication *ResCommunicationType `json:"reservationCommunication,omitempty"`
+
+	// ReservationFolioWindows Collection of reservation folio windows.
+	ReservationFolioWindows *ReservationFolioWindowsType `json:"reservationFolioWindows,omitempty"`
+
+	// ReservationGuest Specifies Company or Travel Agent profile using IATA or Corp. No.
+	ReservationGuest *ResGuestInfoType `json:"reservationGuest,omitempty"`
+
+	// ReservationIdList Unique Id that references an object uniquely in the system.
+	ReservationIdList *ReservationIdList `json:"reservationIdList,omitempty"`
+
+	// ReservationIndicators Collection of lamp indicators.
+	ReservationIndicators    *IndicatorsType               `json:"reservationIndicators,omitempty"`
+	ReservationPaymentMethod *ReservationPaymentMethodType `json:"reservationPaymentMethod,omitempty"`
+
+	// ReservationStatus This reservation is in checked in status and the business date is past departure date. This could occur when ORS and PMS are in same environment.
+	ReservationStatus *PMSResStatusType `json:"reservationStatus,omitempty"`
+
+	// RevenuesAndBalances Revenue and Balance Amount summary for the reservation.
+	RevenuesAndBalances *ResRevenueBalanceType `json:"revenuesAndBalances,omitempty"`
+
+	// RoomStatus Simple type for room status instructions to be used in requests for fetching housekeeping rooms. Valid status values are Clean, Dirty, Pickup, Inspected, OutOfOrder, OutOfService.
+	RoomStatus *HousekeepingRoomStatusType `json:"roomStatus,omitempty"`
+
+	// RoomStay Details on the Room Stay including Guest Counts, Time Span of this Room Stay, pointers to Res Guests, guest Memberships, Comments and Special Requests pertaining to this particular Room Stay and finally financial information related to the Room Stay, including Guarantee, Deposit and Payment and Cancellation Penalties.
+	RoomStay *StayInfoType `json:"roomStay,omitempty"`
+
+	// RoomStayReservation Boolean True if this reservation is reserving rooms. False if it is only reserving services.
+	RoomStayReservation *bool `json:"roomStayReservation,omitempty"`
+
+	// SearchMatches List of Generic Name-Value-Pair Parameters used for super search matches.
+	SearchMatches *SearchMatchesType `json:"searchMatches,omitempty"`
+
+	// SharedGuests Collection of shared guest reservations.
+	SharedGuests *ResSharedGuestListType `json:"sharedGuests,omitempty"`
+
+	// SourceOfSale Point of Sale of reservation. Identifies the entity/channel who made the reservation.
+	SourceOfSale *SourceOfSaleType `json:"sourceOfSale,omitempty"`
+
+	// Specials Set of reservation preferences which belongs to the Specials group.
+	Specials *string `json:"specials,omitempty"`
+
+	// TaxType Provides information about the Tax Type.
+	TaxType *TaxTypeType `json:"taxType,omitempty"`
+
+	// TurndownInfo Turndown information for a reservation
+	TurndownInfo *ReservationTurndownInfoType `json:"turndownInfo,omitempty"`
+
+	// Waitlist Information regarding why reservation is being /has been waitlisted.
+	Waitlist *WaitlistResType `json:"waitlist,omitempty"`
+
+	// WalkInIndicator When true, indicates the reservation is for a guest that walks-in without a reservation. When false, the reservation is not a walk-in.
+	WalkInIndicator *bool `json:"walkInIndicator,omitempty"`
+
+	// WelcomeOffer This flag will determine wheather the reservation is eligible for Welcome Offer or not.
+	WelcomeOffer *bool `json:"welcomeOffer,omitempty"`
+}
+
+// ReservationInterfaceStatusType Hotel Interface Type for a reservation and status of the various services
+type ReservationInterfaceStatusType struct {
+	HotelInterface *HotelInterfaceType `json:"hotelInterface,omitempty"`
+
+	// InterfaceRights Contains a list of status/rights for the various services under this interface
+	InterfaceRights *[]InterfaceRightsStatusType `json:"interfaceRights,omitempty"`
+
+	// RoomExtension Identifier for the room extension
+	RoomExtension *string `json:"roomExtension,omitempty"`
+}
+
+// ReservationPaymentMethodType defines model for reservationPaymentMethodType.
+type ReservationPaymentMethodType struct {
+	// AuthorizationRule Configured rule for computing the amount to authorize.
+	AuthorizationRule *AuthorizationRuleType `json:"authorizationRule,omitempty"`
+
+	// Balance A monetary value expressed with a currency code.
+	Balance     *CurrencyAmountType `json:"balance,omitempty"`
+	Description *string             `json:"description,omitempty"`
+
+	// EmailFolioInfo Information on an email for the customer.
+	EmailFolioInfo *struct {
+		// Email Information on an email for the customer.
+		Email      *EmailType `json:"email,omitempty"`
+		EmailFolio *bool      `json:"emailFolio,omitempty"`
+
+		// Id A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
+		Id *string `json:"id,omitempty"`
+
+		// IdContext Used to identify the source of the identifier (e.g., IATA, ABTA).
+		IdContext *string `json:"idContext,omitempty"`
+
+		// Type A reference to the type of object defined by the UniqueID element.
+		Type *string `json:"type,omitempty"`
+
+		// Warnings Used in conjunction with the Success element to define a business error.
+		Warnings *WarningsType `json:"warnings,omitempty"`
+	} `json:"emailFolioInfo,omitempty"`
+	FolioView *int `json:"folioView,omitempty"`
+
+	// PaymentCard Information on a credit card for the customer.
+	PaymentCard   *ResPaymentCardType `json:"paymentCard,omitempty"`
+	PaymentMethod *string             `json:"paymentMethod,omitempty"`
+}
+
+// ReservationPoliciesType A collection of reservation deposit and cancellation policies.
+type ReservationPoliciesType struct {
+	// CancellationPolicies A list of reservation cancellation policies.
+	CancellationPolicies *ResCancellationPoliciesType `json:"cancellationPolicies,omitempty"`
+
+	// DepositPolicies A list of deposit policies attached with the reservation.
+	DepositPolicies *ResDepositPoliciesType `json:"depositPolicies,omitempty"`
+
+	// Name Name identifier for the reservation.
+	Name *string `json:"name,omitempty"`
+
+	// ReservationIdList Unique Id that references an object uniquely in the system.
+	ReservationIdList *UniqueIDListType `json:"reservationIdList,omitempty"`
+}
+
+// ReservationQueueInformationType Information regarding the Date, Duration and Priority of the reservation on Queue for Check in.
+type ReservationQueueInformationType struct {
+	// AverageQueueTimeCurrentReservations The average time, in seconds, of the reservations currently in queue.
+	AverageQueueTimeCurrentReservations *int `json:"averageQueueTimeCurrentReservations,omitempty"`
+
+	// AverageQueueTimeToCheckIn The average time, in seconds, a reservation was on queue prior to Check-In.
+	AverageQueueTimeToCheckIn *int `json:"averageQueueTimeToCheckIn,omitempty"`
+
+	// GuestTextInfo Information regarding the message sent to guest.
+	GuestTextInfo *QueueTextInfoType `json:"guestTextInfo,omitempty"`
+
+	// Priority The Queue Priority given to this reservation.
+	Priority *int `json:"priority,omitempty"`
+
+	// QueueDate The Business date on which the reservation was due to arrive and is currently placed on Queue for Check In.
+	QueueDate *openapi_types.Date `json:"queueDate,omitempty"`
+
+	// TimeSpan Allows for a choice in description of the amount of time spanned by this type. EndDate specifies a specific date, while Duration provides a measure of time to add to the StartDate to yield end date.
+	TimeSpan *struct {
+		Duration *string `json:"duration,omitempty"`
+
+		// DurationInSeconds The total duration, in seconds, the reservation is on Queue.
+		DurationInSeconds *int                `json:"durationInSeconds,omitempty"`
+		EndDate           *openapi_types.Date `json:"endDate,omitempty"`
+		StartDate         *openapi_types.Date `json:"startDate,omitempty"`
+	} `json:"timeSpan,omitempty"`
+}
+
+// ReservationStayHistoryFutureInfoType Information of History and Future Reservation details attached to Profiles.
+type ReservationStayHistoryFutureInfoType struct {
+	// FutureList A collection of reservation history details attached to Profiles.
+	FutureList *StayFutureListType `json:"futureList,omitempty"`
+
+	// HistoryList A collection of reservation history details attached to Profiles.
+	HistoryList *StayHistoryListType `json:"historyList,omitempty"`
+}
+
+// ReservationTaxTypeInfo Provides information about the Tax Type.
+type ReservationTaxTypeInfo struct {
+	// Code Code of the Tax Type.
+	Code *string `json:"code,omitempty"`
+
+	// CollectingAgentTax A boolean flag for Collecting Agent Tax
+	CollectingAgentTax *bool `json:"collectingAgentTax,omitempty"`
+
+	// Description Description of the Tax Type.
+	Description *string `json:"description,omitempty"`
+
+	// HotelId Code of the Hotel.
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// MinimumLengthOfStay Minimun Length of Stay.
+	MinimumLengthOfStay *int `json:"minimumLengthOfStay,omitempty"`
+
+	// PrintAutoAdjust Print auto adjust information for this tax type on the tax exempt report.
+	PrintAutoAdjust *bool `json:"printAutoAdjust,omitempty"`
+
+	// ReportExemptDays Number of days after which the guest will be tax exempt. Only used for tax exempt report.
+	ReportExemptDays *int `json:"reportExemptDays,omitempty"`
+
+	// ReportTaxPercentage Tax percentage. Only used for tax exempt report.
+	ReportTaxPercentage *float32 `json:"reportTaxPercentage,omitempty"`
+
+	// TaxExemptNo Tax exempt number on the profile.
+	TaxExemptNo *string `json:"taxExemptNo,omitempty"`
+}
+
+// ReservationTurndownInfoType Turndown information for a reservation
+type ReservationTurndownInfoType struct {
+	// Allowed Indicates if turndown is allowed or not
+	Allowed *bool `json:"allowed,omitempty"`
+
+	// Status Simple type for turndown status instructions to be used in requests for fetching housekeeping rooms. Valid status values are Required, Not Required and Completed.
+	Status *TurndownStatusType `json:"status,omitempty"`
+}
+
+// ReservationTypeInfoType defines model for reservationTypeInfoType.
+type ReservationTypeInfoType struct {
+	ChainCode       *string `json:"chainCode,omitempty"`
+	Description     *string `json:"description,omitempty"`
+	ReservationType *string `json:"reservationType,omitempty"`
+}
+
+// ResourceDiscountTypeType Indicates the option to select resources that will be discounted with the Resource Discount Percentage.
+type ResourceDiscountTypeType string
+
+// RestrictionStatusType The RestrictionStatusType is used to indicate the type of restriction applied. An enumerated restriction type is defined in the attribute group.
+type RestrictionStatusType struct {
+	Code *RestrictionStatusesType `json:"code,omitempty"`
+
+	// LOS1 Indicates Length of Stay 1 is not available. Defines restriction in conjunction with Restriction Code LOSNotAvailable.
+	LOS1 *bool `json:"lOS1,omitempty"`
+
+	// LOS2 Indicates Length of Stay 2 is not available. Defines restriction in conjunction with Restriction Code LOSNotAvailable.
+	LOS2 *bool `json:"lOS2,omitempty"`
+
+	// LOS3 Indicates Length of Stay 3 is not available. Defines restriction in conjunction with Restriction Code LOSNotAvailable.
+	LOS3 *bool `json:"lOS3,omitempty"`
+
+	// LOS4 Indicates Length of Stay 4 is not available. Defines restriction in conjunction with Restriction Code LOSNotAvailable.
+	LOS4 *bool `json:"lOS4,omitempty"`
+
+	// LOS5 Indicates Length of Stay 5 is not available. Defines restriction in conjunction with Restriction Code LOSNotAvailable.
+	LOS5 *bool `json:"lOS5,omitempty"`
+
+	// LOS6 Indicates Length of Stay 6 is not available. Defines restriction in conjunction with Restriction Code LOSNotAvailable.
+	LOS6 *bool `json:"lOS6,omitempty"`
+
+	// LOS7 Indicates Length of Stay 7 or more is not available. Defines restriction in conjunction with Restriction Code LOSNotAvailable.
+	LOS7 *bool `json:"lOS7,omitempty"`
+
+	// Unit Defines restriction in conjunction with Restriction Code. Value must be specified for Restriction Codes MinimumStayThrough, MaximumStayThrough, MinimumLengthOfStay, MaximumLengthOfStay, MinimumAdvanceBooking, MaximumAdvanceBooking.
+	Unit *int `json:"unit,omitempty"`
+}
+
+// RestrictionStatusesType defines model for restrictionStatusesType.
+type RestrictionStatusesType string
+
+// RevenueSummaryType Summary information pertaining to revenue like Room, Food and Beverage, Catering, Other, Catering Other and Total Revenue.
+type RevenueSummaryType struct {
+	CateringOtherRevenue   *float32 `json:"cateringOtherRevenue,omitempty"`
+	CateringRevenue        *float32 `json:"cateringRevenue,omitempty"`
+	FoodAndBeverageRevenue *float32 `json:"foodAndBeverageRevenue,omitempty"`
+	NonRevenue             *float32 `json:"nonRevenue,omitempty"`
+	OtherRevenue           *float32 `json:"otherRevenue,omitempty"`
+	RoomRevenue            *float32 `json:"roomRevenue,omitempty"`
+	TotalRevenue           *float32 `json:"totalRevenue,omitempty"`
+}
+
+// RoomAllocationInfoType A collection of Allocation objects for a block that indicate room inventory or rate amounts.
+type RoomAllocationInfoType struct {
+	// AvailableRoomGridInvSummary Indicates the values of room available room grid inventory's summary.
+	AvailableRoomGridInvSummary *[]BlockGridInvType `json:"availableRoomGridInvSummary,omitempty"`
+
+	// ExtendedStay Indicates if the current date will require automatic block extension.
+	ExtendedStay *bool `json:"extendedStay,omitempty"`
+
+	// RoomGridDetails Indicates the values of room inventory or rate amounts.
+	RoomGridDetails *[]RoomGridDetailsType `json:"roomGridDetails,omitempty"`
+
+	// RoomGridInvSummary Indicates the values of room inventory's summary.
+	RoomGridInvSummary *[]BlockGridInvType `json:"roomGridInvSummary,omitempty"`
+
+	// StayDate Indicates the date of the room allocation or rate amount.
+	StayDate *openapi_types.Date `json:"stayDate,omitempty"`
+}
+
+// RoomAllocationMasterInfoType defines model for roomAllocationMasterInfoType.
+type RoomAllocationMasterInfoType struct {
+	// GenericRoomTypes Detailed information about Room Type in the Hotel.
+	GenericRoomTypes *[]AllocationRoomTypeInfoType `json:"genericRoomTypes,omitempty"`
+
+	// RoomTypes Detailed information about Room Type in the Hotel.
+	RoomTypes *[]AllocationRoomTypeInfoType `json:"roomTypes,omitempty"`
+}
+
+// RoomAllocationTypeType A collection of Allocation objects for a block, such as Current Rooms, Original Rooms, Rate Amounts, etc.
+type RoomAllocationTypeType struct {
+	// Allocation Simple type for block allocation used in room rate grid.
+	Allocation *AllocationType `json:"allocation,omitempty"`
+
+	// RoomAllocationInfo Allocation objects for a block.
+	RoomAllocationInfo *[]RoomAllocationInfoType `json:"roomAllocationInfo,omitempty"`
+}
+
 // RoomFeatureType Room Feature Information.
 type RoomFeatureType struct {
 	// Code A code representing a room feature.
@@ -1921,6 +8122,66 @@ type RoomFeatureType struct {
 
 // RoomFeaturesType A recurring element that identifies the room features.
 type RoomFeaturesType = []RoomFeatureType
+
+// RoomGridDetailsType Indicates the values of room inventory or rate amount per room type.
+type RoomGridDetailsType struct {
+	// ChildRate Indicates the child rate amount values defined per age buckets. This type is introduced to support future child rate functionality and is not yet available for use.
+	ChildRate *BlockGridChildRatesType `json:"childRate,omitempty"`
+
+	// GenericRoomType Indicates the Generic Room Type (Room Pool) the Room Type belongs to.
+	GenericRoomType *string `json:"genericRoomType,omitempty"`
+
+	// Inventory Indicates the inventory values ( occupancy or availability ) per person occupancy.
+	Inventory *BlockGridInvType `json:"inventory,omitempty"`
+
+	// Rate Indicates the rate amount values per person occupancy.
+	Rate *BlockGridRatesType `json:"rate,omitempty"`
+
+	// RoomType Indicates the room type for which the inventory or rate values are applicable.
+	RoomType *string `json:"roomType,omitempty"`
+}
+
+// RoomOwnershipType Define the search criteria for retrieving room ownership records
+type RoomOwnershipType struct {
+	// ContractNumber Contract number for room owner.
+	ContractNumber *string `json:"contractNumber,omitempty"`
+
+	// EndDate End Date of the room ownership record.
+	EndDate *openapi_types.Date `json:"endDate,omitempty"`
+
+	// ProfileId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	ProfileId *UniqueIDType `json:"profileId,omitempty"`
+
+	// RoomCategory Room Category of the room ownership record.
+	RoomCategory *string `json:"roomCategory,omitempty"`
+
+	// RoomId Room Id of room owner.
+	RoomId *string `json:"roomId,omitempty"`
+
+	// RoomOwnershipId Unique Id for Room Owner record.
+	RoomOwnershipId *int `json:"roomOwnershipId,omitempty"`
+
+	// RoomType Room Type of the room ownership record.
+	RoomType *string `json:"roomType,omitempty"`
+
+	// StartDate Start Date of the room ownership record.
+	StartDate *openapi_types.Date `json:"startDate,omitempty"`
+
+	// Status Status of the room ownership record.
+	Status *string `json:"status,omitempty"`
+}
+
+// RoomStatisticsType defines model for roomStatisticsType.
+type RoomStatisticsType struct {
+	// AverageRate The average rate per room.
+	AverageRate *float32 `json:"averageRate,omitempty"`
+
+	// RoomCount The total number of rooms.
+	RoomCount *float32 `json:"roomCount,omitempty"`
+
+	// RoomRevenue The total revenue for the rooms.
+	RoomRevenue *float32 `json:"roomRevenue,omitempty"`
+}
 
 // RoomTypeAttributesType Attributes of property room type.
 type RoomTypeAttributesType struct {
@@ -2004,6 +8265,116 @@ type SearchMatchType struct {
 // SearchMatchesType List of Generic Name-Value-Pair Parameters used for super search matches.
 type SearchMatchesType = []SearchMatchType
 
+// SellLimitGridByDateRangeType Indicates the sell limits for a date range. This will be rooms.
+type SellLimitGridByDateRangeType struct {
+	// End The ending value of the date range.
+	End      *openapi_types.Date `json:"end,omitempty"`
+	Friday   *bool               `json:"friday,omitempty"`
+	Monday   *bool               `json:"monday,omitempty"`
+	Saturday *bool               `json:"saturday,omitempty"`
+
+	// SellLimit Indicates the sell limit for the date range.
+	SellLimit *int `json:"sellLimit,omitempty"`
+
+	// Start The starting value of the date range.
+	Start     *openapi_types.Date `json:"start,omitempty"`
+	Sunday    *bool               `json:"sunday,omitempty"`
+	Thursday  *bool               `json:"thursday,omitempty"`
+	Tuesday   *bool               `json:"tuesday,omitempty"`
+	Wednesday *bool               `json:"wednesday,omitempty"`
+}
+
+// SellMessageConfigType Only one of the following can hold a value: HotelCode, CROCode or ChainCode
+type SellMessageConfigType struct {
+	// BlockCode Block Code to which the sell message is defined.
+	BlockCode *string `json:"blockCode,omitempty"`
+
+	// BlockId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	BlockId *BlockId `json:"blockId,omitempty"`
+
+	// ChainCode Chain Code for which the sell message is defined.
+	ChainCode *string `json:"chainCode,omitempty"`
+
+	// CroCode CRO Code for which the sell message is defined.
+	CroCode *string `json:"croCode,omitempty"`
+
+	// HotelId Hotel Code for which the sell message is defined.
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// Id A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
+	Id *string `json:"id,omitempty"`
+
+	// IdContext Used to identify the source of the identifier (e.g., IATA, ABTA).
+	IdContext *string `json:"idContext,omitempty"`
+
+	// Instance The identification of a record as it exists at a point in time. An instance is used in update messages where the sender must assure the server that the update sent refers to the most recent modification level of the object being updated.
+	Instance *string `json:"instance,omitempty"`
+
+	// LanguageCode Language in which the sell message is defined.
+	LanguageCode *string `json:"languageCode,omitempty"`
+
+	// Message Sell message text.
+	Message *string `json:"message,omitempty"`
+
+	// RatePlanCode Rate Plan Code for which the sell message is defined.
+	RatePlanCode *string `json:"ratePlanCode,omitempty"`
+
+	// RoomType Room type for which the sell message is defined.
+	RoomType *string `json:"roomType,omitempty"`
+
+	// SellSequence This number indicates the display order of the sell message.
+	SellSequence *float32 `json:"sellSequence,omitempty"`
+
+	// StickyFlag Sticky flag is used to define if the sell message should display on the block screen by default.
+	StickyFlag *bool `json:"stickyFlag,omitempty"`
+
+	// Timespan Allows for a choice in description of the amount of time spanned by this type. EndDate specifies a specific date, while Duration provides a measure of time to add to the StartDate to yield end date.
+	Timespan *TimeSpanType `json:"timespan,omitempty"`
+
+	// Type A reference to the type of object defined by the UniqueID element.
+	Type *string `json:"type,omitempty"`
+
+	// UsedInModule This represents the moduleType where we want to display this SellMessage.
+	UsedInModule *[]UsedInModuleType `json:"usedInModule,omitempty"`
+}
+
+// SellMessageConfigsType The SellMessageConfigsType is the list of sell messages, each comprising of all the sell message attributes and other details.
+type SellMessageConfigsType struct {
+	// Count Total number of rows returned
+	Count *int `json:"count,omitempty"`
+
+	// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+	HasMore           *bool                    `json:"hasMore,omitempty"`
+	SellMessageConfig *[]SellMessageConfigType `json:"sellMessageConfig,omitempty"`
+
+	// TotalResults Total number of rows queried
+	TotalResults *int `json:"totalResults,omitempty"`
+}
+
+// SetBlockGridInvType Indicates the inventory values ( occupancy or availability ) per person occupancy.
+type SetBlockGridInvType struct {
+	// CutoffDate Indicates the cutoff date.Date when inventory left in the block will be cut-off.
+	CutoffDate *openapi_types.Date `json:"cutoffDate,omitempty"`
+
+	// ForceOverbook Indicates whether to overbook the rooms in case there are not enough rooms at the house or room type level.
+	ForceOverbook *bool `json:"forceOverbook,omitempty"`
+
+	// FourPerson Indicates the four person inventory value ( occupancy or availability ).
+	FourPerson *int `json:"fourPerson,omitempty"`
+
+	// OnePerson Indicates the one person inventory value ( occupancy or availability ).
+	OnePerson *int `json:"onePerson,omitempty"`
+
+	// SellLimit Indicates the sell limit
+	SellLimit *int `json:"sellLimit,omitempty"`
+
+	// ThreePerson Indicates the three person inventory value ( occupancy or availability ).
+	ThreePerson *int `json:"threePerson,omitempty"`
+
+	// TwoPerson Indicates the two person inventory value ( occupancy or availability ).
+	TwoPerson *int `json:"twoPerson,omitempty"`
+}
+
 // SourceCodeInfoType defines model for sourceCodeInfoType.
 type SourceCodeInfoType struct {
 	Description *string `json:"description,omitempty"`
@@ -2012,8 +8383,189 @@ type SourceCodeInfoType struct {
 	SourceGroup *string `json:"sourceGroup,omitempty"`
 }
 
+// SourceOfSaleType Point of Sale of reservation. Identifies the entity/channel who made the reservation.
+type SourceOfSaleType struct {
+	// SourceCode The entity/channel who made the reservation.
+	SourceCode *string `json:"sourceCode,omitempty"`
+
+	// SourceType Type of entity/channel who made the reservation..
+	SourceType *string `json:"sourceType,omitempty"`
+}
+
+// StatisticsSummaryType Type of statistic for which summary information is populated.
+type StatisticsSummaryType string
+
+// Status Response Body.
+type Status struct {
+	Links *Links `json:"links,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
 // StatusColorType Status code color configuration type.
 type StatusColorType string
+
+// StayFutureListType A collection of reservation history details attached to Profiles.
+type StayFutureListType struct {
+	// Count Total number of rows returned
+	Count *int `json:"count,omitempty"`
+
+	// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+	HasMore *bool `json:"hasMore,omitempty"`
+
+	// ReservationInfo Additional reservation information attached to the profile . Eg : Future reservation details
+	ReservationInfo *[]StayReservationInfoType `json:"reservationInfo,omitempty"`
+
+	// TotalResults Total number of rows queried
+	TotalResults *int `json:"totalResults,omitempty"`
+}
+
+// StayHistoryListType A collection of reservation history details attached to Profiles.
+type StayHistoryListType struct {
+	// Count Total number of rows returned
+	Count *int `json:"count,omitempty"`
+
+	// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+	HasMore *bool `json:"hasMore,omitempty"`
+
+	// ReservationInfo Additional reservation information attached to the profile . Eg : History reservation details
+	ReservationInfo *[]StayReservationInfoType `json:"reservationInfo,omitempty"`
+
+	// TotalResults Total number of rows queried
+	TotalResults *int `json:"totalResults,omitempty"`
+}
+
+// StayInfoType Details on the Room Stay including Guest Counts, Time Span of this Room Stay, pointers to Res Guests, guest Memberships, Comments and Special Requests pertaining to this particular Room Stay and finally financial information related to the Room Stay, including Guarantee, Deposit and Payment and Cancellation Penalties.
+type StayInfoType struct {
+	// AdultCount A collection of Guest Counts associated with Room Stay.
+	AdultCount  *int                `json:"adultCount,omitempty"`
+	ArrivalDate *openapi_types.Date `json:"arrivalDate,omitempty"`
+
+	// AssignedByAI Represents the room was assigned by AI Room Assignment.
+	AssignedByAI *bool `json:"assignedByAI,omitempty"`
+
+	// Balance A monetary value expressed with a currency code.
+	Balance *CurrencyAmountType `json:"balance,omitempty"`
+
+	// BookingChannelCode Booking channel code
+	BookingChannelCode *string `json:"bookingChannelCode,omitempty"`
+
+	// ChildCount A collection of Child Counts associated with Room Stay.
+	ChildCount *int `json:"childCount,omitempty"`
+
+	// CompBalance A monetary value expressed with a currency code.
+	CompBalance *CurrencyAmountType `json:"compBalance,omitempty"`
+
+	// ComponentRoomType True indicates room type is a component type.
+	ComponentRoomType *bool               `json:"componentRoomType,omitempty"`
+	DepartureDate     *openapi_types.Date `json:"departureDate,omitempty"`
+
+	// DepositPayments A monetary value expressed with a currency code.
+	DepositPayments *CurrencyAmountType `json:"depositPayments,omitempty"`
+
+	// ExpectedTimes Holds the Arrival and Departure Time Information
+	ExpectedTimes *ResExpectedTimesType `json:"expectedTimes,omitempty"`
+
+	// FixedRate True if the rate is a fixed rate, otherwise false
+	FixedRate *bool `json:"fixedRate,omitempty"`
+
+	// Guarantee Validations type record returned after Validations are done.
+	Guarantee *ResGuaranteeType `json:"guarantee,omitempty"`
+
+	// GuestServiceStatus Possible values for the Guest Service Status.
+	GuestServiceStatus *GuestHousekeepingServiceRequestType `json:"guestServiceStatus,omitempty"`
+
+	// LinkCode Party code
+	LinkCode *string `json:"linkCode,omitempty"`
+
+	// MarketCode Market code
+	MarketCode *string `json:"marketCode,omitempty"`
+
+	// MarketDescription Description of Market code
+	MarketDescription *string `json:"marketDescription,omitempty"`
+
+	// NumberOfRooms Room Id
+	NumberOfRooms *int `json:"numberOfRooms,omitempty"`
+
+	// OriginalTimeSpan Allows for a choice in description of the amount of time spanned by this type. EndDate specifies a specific date, while Duration provides a measure of time to add to the StartDate to yield end date.
+	OriginalTimeSpan *TimeSpanType `json:"originalTimeSpan,omitempty"`
+
+	// Points The Redeem Points contains the number of points required to book a room type.
+	Points *PointsType `json:"points,omitempty"`
+
+	// Promotion Type to specify a rate promotion. Usually attached to a reservation to indicate a specific promotion is applied to the reservation.
+	Promotion *PromotionType `json:"promotion,omitempty"`
+
+	// PseudoRoom True indicates as pseudo room type. This is usually used for a posting master reservation.
+	PseudoRoom *bool `json:"pseudoRoom,omitempty"`
+
+	// RateAmount A monetary value expressed with a currency code.
+	RateAmount *CurrencyAmountType `json:"rateAmount,omitempty"`
+
+	// RatePlanCode Rate plan code
+	RatePlanCode *string `json:"ratePlanCode,omitempty"`
+
+	// RateSuppressed Whether this rate should be suppressed from view
+	RateSuppressed *bool `json:"rateSuppressed,omitempty"`
+
+	// ReservationBlock Key information about the block for a reservation.
+	ReservationBlock *ReservationBlockType `json:"reservationBlock,omitempty"`
+
+	// RoomClass Room class code
+	RoomClass *string `json:"roomClass,omitempty"`
+
+	// RoomId Room Id
+	RoomId *string `json:"roomId,omitempty"`
+
+	// RoomNumberLocked When true, indicates a room number cannot be changed. When false, indicates a room number may be changed.
+	RoomNumberLocked *bool `json:"roomNumberLocked,omitempty"`
+
+	// RoomType Room type code
+	RoomType *string `json:"roomType,omitempty"`
+
+	// RoomTypeCharged Room type code that was charged
+	RoomTypeCharged *string `json:"roomTypeCharged,omitempty"`
+
+	// ScheduledCheckoutTime Indicates that this reservation is scheduled for automated check out.
+	ScheduledCheckoutTime *openapi_types.Date `json:"scheduledCheckoutTime,omitempty"`
+
+	// SourceCode Source of business
+	SourceCode *string `json:"sourceCode,omitempty"`
+
+	// SourceCodeDescription Description of the source of business.
+	SourceCodeDescription *string `json:"sourceCodeDescription,omitempty"`
+
+	// TotalAmount A monetary value expressed with a currency code.
+	TotalAmount *CurrencyAmountType `json:"totalAmount,omitempty"`
+
+	// UpgradedByAI Represents the room was assigned by AI Room Assignment.
+	UpgradedByAI *bool `json:"upgradedByAI,omitempty"`
+}
+
+// StayReservationInfoType The Reservation class contains the current reservation being created or altered.
+type StayReservationInfoType struct {
+	AttachedProfiles *ResAttachedProfileListType `json:"attachedProfiles,omitempty"`
+
+	// ComputedReservationStatus This reservation is in checked in status and the business date is past departure date. This could occur when ORS and PMS are in same environment.
+	ComputedReservationStatus *PMSResStatusType `json:"computedReservationStatus,omitempty"`
+	HotelId                   *string           `json:"hotelId,omitempty"`
+
+	// ReservationIdList Unique Id that references an object uniquely in the system.
+	ReservationIdList *ReservationIdList `json:"reservationIdList,omitempty"`
+
+	// ReservationStatus This reservation is in checked in status and the business date is past departure date. This could occur when ORS and PMS are in same environment.
+	ReservationStatus *PMSResStatusType `json:"reservationStatus,omitempty"`
+
+	// RoomStay Details on the Room Stay including Guest Counts, Time Span of this Room Stay, pointers to Res Guests, guest Memberships, Comments and Special Requests pertaining to this particular Room Stay and finally financial information related to the Room Stay, including Guarantee, Deposit and Payment and Cancellation Penalties.
+	RoomStay *StayInfoType `json:"roomStay,omitempty"`
+}
+
+// SubBlockIdList Unique Id that references an object uniquely in the system.
+type SubBlockIdList = []UniqueIDType
+
+// SurnameType Family name, last name.
+type SurnameType = string
 
 // TaxType Applicable tax element. This element allows for both percentages and flat amounts. If one field is used, the other should be zero since logically, taxes should be calculated in only one of the two ways.
 type TaxType struct {
@@ -2029,6 +8581,33 @@ type TaxType struct {
 
 	// Type Used to indicate if an amount is inclusive or exclusive of other charges, such as taxes.
 	Type *AmountDeterminationType `json:"type,omitempty"`
+}
+
+// TaxTypeType Provides information about the Tax Type.
+type TaxTypeType struct {
+	// Code Code of the Tax Type.
+	Code *string `json:"code,omitempty"`
+
+	// CollectingAgentTax A boolean flag for Collecting Agent Tax
+	CollectingAgentTax *bool `json:"collectingAgentTax,omitempty"`
+
+	// Description Description of the Tax Type.
+	Description *string `json:"description,omitempty"`
+
+	// HotelId Code of the Hotel.
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// MinimumLengthOfStay Minimun Length of Stay.
+	MinimumLengthOfStay *int `json:"minimumLengthOfStay,omitempty"`
+
+	// PrintAutoAdjust Print auto adjust information for this tax type on the tax exempt report.
+	PrintAutoAdjust *bool `json:"printAutoAdjust,omitempty"`
+
+	// ReportExemptDays Number of days after which the guest will be tax exempt. Only used for tax exempt report.
+	ReportExemptDays *int `json:"reportExemptDays,omitempty"`
+
+	// ReportTaxPercentage Tax percentage. Only used for tax exempt report.
+	ReportTaxPercentage *float32 `json:"reportTaxPercentage,omitempty"`
 }
 
 // TaxesType A collection of taxes.
@@ -2097,6 +8676,63 @@ type TelephoneType struct {
 	PrimaryInd *bool `json:"primaryInd,omitempty"`
 }
 
+// TierAdministrationType Do not upgrade membership. The membership may be downgraded.
+type TierAdministrationType string
+
+// TimeSpanDaysOfWeekType Container for Time span with days of week.
+type TimeSpanDaysOfWeekType struct {
+	Friday   *bool `json:"friday,omitempty"`
+	Monday   *bool `json:"monday,omitempty"`
+	Saturday *bool `json:"saturday,omitempty"`
+	Sunday   *bool `json:"sunday,omitempty"`
+	Thursday *bool `json:"thursday,omitempty"`
+
+	// TimeSpan Allows for a choice in description of the amount of time spanned by this type. EndDate specifies a specific date, while Duration provides a measure of time to add to the StartDate to yield end date.
+	TimeSpan  *TimeSpanType `json:"timeSpan,omitempty"`
+	Tuesday   *bool         `json:"tuesday,omitempty"`
+	Wednesday *bool         `json:"wednesday,omitempty"`
+}
+
+// TimeSpanType Allows for a choice in description of the amount of time spanned by this type. EndDate specifies a specific date, while Duration provides a measure of time to add to the StartDate to yield end date.
+type TimeSpanType struct {
+	Duration  *string             `json:"duration,omitempty"`
+	EndDate   *openapi_types.Date `json:"endDate,omitempty"`
+	StartDate *openapi_types.Date `json:"startDate,omitempty"`
+}
+
+// TimeWindowType Defines a Time period with start time and an end time.
+type TimeWindowType struct {
+	// EndTime End Time of the Time window.
+	EndTime *string `json:"endTime,omitempty"`
+
+	// StartTime Start Time of the Time window.
+	StartTime *string `json:"startTime,omitempty"`
+}
+
+// TraceResolveType defines model for traceResolveType.
+type TraceResolveType struct {
+	// ResolvedBy User that resolved the trace
+	ResolvedBy *string `json:"resolvedBy,omitempty"`
+
+	// ResolvedOn Date the trace was resolved
+	ResolvedOn *openapi_types.Date `json:"resolvedOn,omitempty"`
+}
+
+// TraceTimeInfoType defines model for traceTimeInfoType.
+type TraceTimeInfoType struct {
+	// DateTimeSpan Allows for a choice in description of the amount of time spanned by this type. EndDate specifies a specific date, while Duration provides a measure of time to add to the StartDate to yield end date.
+	DateTimeSpan *DateTimeSpanType `json:"dateTimeSpan,omitempty"`
+
+	// EnteredBy User that entered this trace.
+	EnteredBy *string `json:"enteredBy,omitempty"`
+
+	// TraceOn Date of the trace. Uses the hotel's time zone.
+	TraceOn *time.Time `json:"traceOn,omitempty"`
+
+	// TraceTime Time of the trace
+	TraceTime *string `json:"traceTime,omitempty"`
+}
+
 // TranslationTextType80 Contains Multiple translated texts and language codes.
 type TranslationTextType80 struct {
 	// DefaultText Default text with Character length from 0 to 80.
@@ -2115,6 +8751,48 @@ type TranslationsTextType = []struct {
 	Value *string `json:"value,omitempty"`
 }
 
+// TurndownStatusType Simple type for turndown status instructions to be used in requests for fetching housekeeping rooms. Valid status values are Required, Not Required and Completed.
+type TurndownStatusType string
+
+// URLInfoType Web site address.
+type URLInfoType struct {
+	// Id A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
+	Id *string `json:"id,omitempty"`
+
+	// IdContext Used to identify the source of the identifier (e.g., IATA, ABTA).
+	IdContext *string `json:"idContext,omitempty"`
+
+	// Type A reference to the type of object defined by the UniqueID element.
+	Type *string `json:"type,omitempty"`
+
+	// Url Web site address, in IETF(The Internet Engineering Task Force) specified format.
+	Url *URLType `json:"url,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
+// URLType Web site address, in IETF(The Internet Engineering Task Force) specified format.
+type URLType struct {
+	// OrderSequence Display Order sequence.
+	OrderSequence *float32 `json:"orderSequence,omitempty"`
+
+	// PrimaryInd When true, indicates a primary information.
+	PrimaryInd *bool `json:"primaryInd,omitempty"`
+
+	// Type Defines the purpose of the URL address, such as personal, business, public, etc.
+	Type *string `json:"type,omitempty"`
+
+	// TypeDescription Describes the Type code
+	TypeDescription *string `json:"typeDescription,omitempty"`
+
+	// Value Property Value
+	Value *string `json:"value,omitempty"`
+}
+
+// UniqueIDListType Unique Id that references an object uniquely in the system.
+type UniqueIDListType = []UniqueIDType
+
 // UniqueIDType An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
 type UniqueIDType struct {
 	// Id A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
@@ -2128,6 +8806,51 @@ type UniqueIDType struct {
 
 	// Warnings Used in conjunction with the Success element to define a business error.
 	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
+// UsedInModuleType Simple type for indicating the module for which user wants to create the SellMessage. Valid module types are Look To Book Sales,Reservations,Blocks,Function Diary and Group Rooms Control.
+type UsedInModuleType string
+
+// UserDefinedFieldsType A common type used to hold user defined fields(UDFs). This type should be used to handle UDFs on RReservation, Profiles, etc.
+type UserDefinedFieldsType struct {
+	// CharacterUDFs Used to hold collection of user defined fields of Character/String Type.
+	CharacterUDFs *CharacterUDFsType `json:"characterUDFs,omitempty"`
+
+	// DateUDFs Used to hold collection of user defined fields of Date Type.
+	DateUDFs *DateUDFsType `json:"dateUDFs,omitempty"`
+
+	// NumericUDFs Used to hold collection of user defined fields of Numeric Type.
+	NumericUDFs *NumericUDFsType `json:"numericUDFs,omitempty"`
+}
+
+// VIPType The supplier's ranking of the customer.
+type VIPType struct {
+	// VipCode VIP Code.
+	VipCode *string `json:"vipCode,omitempty"`
+
+	// VipDescription VIP Description.
+	VipDescription *string `json:"vipDescription,omitempty"`
+}
+
+// WaitlistResType Information regarding why reservation is being /has been waitlisted.
+type WaitlistResType struct {
+	// Description Description why the reservation is being /has been waitlisted.
+	Description *string `json:"description,omitempty"`
+
+	// PriorityCode Waitlist Priority Code.
+	PriorityCode *string `json:"priorityCode,omitempty"`
+
+	// PriorityDescription Waitlist priority Description.
+	PriorityDescription *string `json:"priorityDescription,omitempty"`
+
+	// ReasonCode Waitlist Reason Code.
+	ReasonCode *string `json:"reasonCode,omitempty"`
+
+	// ReasonDescription Waitlist Reason Description.
+	ReasonDescription *string `json:"reasonDescription,omitempty"`
+
+	// Telephone Guest telephone number.
+	Telephone *string `json:"telephone,omitempty"`
 }
 
 // WarningType Used when a message has been successfully processed to report any warnings or business errors that occurred.
@@ -2396,6 +9119,12 @@ type GetBlocksParamsRoomAllocationCriteria string
 // GetBlocksParamsAccessRestriction defines parameters for GetBlocks.
 type GetBlocksParamsAccessRestriction string
 
+// PostBlockApplicationJSONCharsetUTF8Body defines parameters for PostBlock.
+type PostBlockApplicationJSONCharsetUTF8Body = Block
+
+// PutBlockAllocationApplicationJSONCharsetUTF8Body defines parameters for PutBlockAllocation.
+type PutBlockAllocationApplicationJSONCharsetUTF8Body = Allocation
+
 // GetBlockAvailabilityParams defines parameters for GetBlockAvailability.
 type GetBlockAvailabilityParams struct {
 	OverrideRateCode *bool `form:"overrideRateCode,omitempty" json:"overrideRateCode,omitempty"`
@@ -2457,6 +9186,18 @@ type GetBlockAvailabilityParams struct {
 
 // GetBlockAvailabilityParamsFetchAllocatedRoomType defines parameters for GetBlockAvailability.
 type GetBlockAvailabilityParamsFetchAllocatedRoomType string
+
+// PutBlockStatusApplicationJSONCharsetUTF8Body defines parameters for PutBlockStatus.
+type PutBlockStatusApplicationJSONCharsetUTF8Body = BlockStatusToChange
+
+// PostBlockApplicationJSONCharsetUTF8RequestBody defines body for PostBlock for application/json;charset=UTF-8 ContentType.
+type PostBlockApplicationJSONCharsetUTF8RequestBody = PostBlockApplicationJSONCharsetUTF8Body
+
+// PutBlockAllocationApplicationJSONCharsetUTF8RequestBody defines body for PutBlockAllocation for application/json;charset=UTF-8 ContentType.
+type PutBlockAllocationApplicationJSONCharsetUTF8RequestBody = PutBlockAllocationApplicationJSONCharsetUTF8Body
+
+// PutBlockStatusApplicationJSONCharsetUTF8RequestBody defines body for PutBlockStatus for application/json;charset=UTF-8 ContentType.
+type PutBlockStatusApplicationJSONCharsetUTF8RequestBody = PutBlockStatusApplicationJSONCharsetUTF8Body
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -2541,12 +9282,66 @@ type ClientInterface interface {
 	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	GetBlocks(ctx context.Context, params *GetBlocksParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// PostBlockWithBody Create a Block
+	//
+	// Use this API to create a new block catered to block related functionality in OPERA Cloud. You must first use the ListOfValues APIs to find block attributes, such as Block Status, Room Types, and so on. Knowing this list of values  helps ensure a successful postBlock. <p><strong>OperationId:</strong>postBlock</p>
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /blk/v1/hotels/{hotelId}/block (the `PostBlock` operationId).
+	PostBlockWithBody(ctx context.Context, hotelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostBlockWithApplicationJSONCharsetUTF8Body Create a Block
+	//
+	// Use this API to create a new block catered to block related functionality in OPERA Cloud. You must first use the ListOfValues APIs to find block attributes, such as Block Status, Room Types, and so on. Knowing this list of values  helps ensure a successful postBlock. <p><strong>OperationId:</strong>postBlock</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type.
+	//
+	// Corresponds with POST /blk/v1/hotels/{hotelId}/block (the `PostBlock` operationId).
+	PostBlockWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, body PostBlockApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutBlockAllocationWithBody Set Block Allocation
+	//
+	// Use this API to add block room type allocations and rates to a specified Block. <p><strong>OperationId:</strong>putBlockAllocation</p>
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /blk/v1/hotels/{hotelId}/blocks/{blockId}/allocation (the `PutBlockAllocation` operationId).
+	PutBlockAllocationWithBody(ctx context.Context, hotelId string, blockId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutBlockAllocationWithApplicationJSONCharsetUTF8Body Set Block Allocation
+	//
+	// Use this API to add block room type allocations and rates to a specified Block. <p><strong>OperationId:</strong>putBlockAllocation</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type.
+	//
+	// Corresponds with PUT /blk/v1/hotels/{hotelId}/blocks/{blockId}/allocation (the `PutBlockAllocation` operationId).
+	PutBlockAllocationWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, blockId string, body PutBlockAllocationApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetBlockAvailability Get Block AvailaBility
 	//
 	// Use this API to search for availability on an OPERA block.  You will need to know the block ID.  Once you know what rooms and rates are available you can proceed to post a block reservation. <p><strong>OperationId:</strong>getBlockAvailability</p>
 	//
 	// Corresponds with GET /blk/v1/hotels/{hotelId}/blocks/{blockId}/availability (the `GetBlockAvailability` operationId).
 	GetBlockAvailability(ctx context.Context, hotelId string, blockId string, params *GetBlockAvailabilityParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutBlockStatusWithBody Change the Status of a Block
+	//
+	// Use this to change the status of a block in Opera.  To know a hotels Block status codes, use the List Of Values API - BlockStatuses.  Also note, you can only change the status in a particular order, for example INQ to DEF, but not DEF to INQ. <p><strong>OperationId:</strong>putBlockStatus</p>
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /blk/v1/hotels/{hotelId}/blocks/{blockId}/status (the `PutBlockStatus` operationId).
+	PutBlockStatusWithBody(ctx context.Context, hotelId string, blockId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutBlockStatusWithApplicationJSONCharsetUTF8Body Change the Status of a Block
+	//
+	// Use this to change the status of a block in Opera.  To know a hotels Block status codes, use the List Of Values API - BlockStatuses.  Also note, you can only change the status in a particular order, for example INQ to DEF, but not DEF to INQ. <p><strong>OperationId:</strong>putBlockStatus</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type.
+	//
+	// Corresponds with PUT /blk/v1/hotels/{hotelId}/blocks/{blockId}/status (the `PutBlockStatus` operationId).
+	PutBlockStatusWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, blockId string, body PutBlockStatusApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // GetBlocks Get Blocks
@@ -2567,6 +9362,82 @@ func (c *Client) GetBlocks(ctx context.Context, params *GetBlocksParams, reqEdit
 	return c.Client.Do(req)
 }
 
+// PostBlockWithBody Create a Block
+//
+// Use this API to create a new block catered to block related functionality in OPERA Cloud. You must first use the ListOfValues APIs to find block attributes, such as Block Status, Room Types, and so on. Knowing this list of values  helps ensure a successful postBlock. <p><strong>OperationId:</strong>postBlock</p>
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /blk/v1/hotels/{hotelId}/block (the `PostBlock` operationId).
+func (c *Client) PostBlockWithBody(ctx context.Context, hotelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostBlockRequestWithBody(c.Server, hotelId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostBlockWithApplicationJSONCharsetUTF8Body Create a Block
+//
+// Use this API to create a new block catered to block related functionality in OPERA Cloud. You must first use the ListOfValues APIs to find block attributes, such as Block Status, Room Types, and so on. Knowing this list of values  helps ensure a successful postBlock. <p><strong>OperationId:</strong>postBlock</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type.
+//
+// Corresponds with POST /blk/v1/hotels/{hotelId}/block (the `PostBlock` operationId).
+func (c *Client) PostBlockWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, body PostBlockApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostBlockRequestWithApplicationJSONCharsetUTF8Body(c.Server, hotelId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutBlockAllocationWithBody Set Block Allocation
+//
+// Use this API to add block room type allocations and rates to a specified Block. <p><strong>OperationId:</strong>putBlockAllocation</p>
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /blk/v1/hotels/{hotelId}/blocks/{blockId}/allocation (the `PutBlockAllocation` operationId).
+func (c *Client) PutBlockAllocationWithBody(ctx context.Context, hotelId string, blockId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutBlockAllocationRequestWithBody(c.Server, hotelId, blockId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutBlockAllocationWithApplicationJSONCharsetUTF8Body Set Block Allocation
+//
+// Use this API to add block room type allocations and rates to a specified Block. <p><strong>OperationId:</strong>putBlockAllocation</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type.
+//
+// Corresponds with PUT /blk/v1/hotels/{hotelId}/blocks/{blockId}/allocation (the `PutBlockAllocation` operationId).
+func (c *Client) PutBlockAllocationWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, blockId string, body PutBlockAllocationApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutBlockAllocationRequestWithApplicationJSONCharsetUTF8Body(c.Server, hotelId, blockId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetBlockAvailability Get Block AvailaBility
 //
 // Use this API to search for availability on an OPERA block.  You will need to know the block ID.  Once you know what rooms and rates are available you can proceed to post a block reservation. <p><strong>OperationId:</strong>getBlockAvailability</p>
@@ -2574,6 +9445,44 @@ func (c *Client) GetBlocks(ctx context.Context, params *GetBlocksParams, reqEdit
 // Corresponds with GET /blk/v1/hotels/{hotelId}/blocks/{blockId}/availability (the `GetBlockAvailability` operationId).
 func (c *Client) GetBlockAvailability(ctx context.Context, hotelId string, blockId string, params *GetBlockAvailabilityParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetBlockAvailabilityRequest(c.Server, hotelId, blockId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutBlockStatusWithBody Change the Status of a Block
+//
+// Use this to change the status of a block in Opera.  To know a hotels Block status codes, use the List Of Values API - BlockStatuses.  Also note, you can only change the status in a particular order, for example INQ to DEF, but not DEF to INQ. <p><strong>OperationId:</strong>putBlockStatus</p>
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /blk/v1/hotels/{hotelId}/blocks/{blockId}/status (the `PutBlockStatus` operationId).
+func (c *Client) PutBlockStatusWithBody(ctx context.Context, hotelId string, blockId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutBlockStatusRequestWithBody(c.Server, hotelId, blockId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutBlockStatusWithApplicationJSONCharsetUTF8Body Change the Status of a Block
+//
+// Use this to change the status of a block in Opera.  To know a hotels Block status codes, use the List Of Values API - BlockStatuses.  Also note, you can only change the status in a particular order, for example INQ to DEF, but not DEF to INQ. <p><strong>OperationId:</strong>putBlockStatus</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type.
+//
+// Corresponds with PUT /blk/v1/hotels/{hotelId}/blocks/{blockId}/status (the `PutBlockStatus` operationId).
+func (c *Client) PutBlockStatusWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, blockId string, body PutBlockStatusApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutBlockStatusRequestWithApplicationJSONCharsetUTF8Body(c.Server, hotelId, blockId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -3466,6 +10375,107 @@ func NewGetBlocksRequest(server string, params *GetBlocksParams) (*http.Request,
 	return req, nil
 }
 
+// NewPostBlockRequestWithApplicationJSONCharsetUTF8Body calls the generic PostBlock builder with application/json;charset=UTF-8 body
+func NewPostBlockRequestWithApplicationJSONCharsetUTF8Body(server string, hotelId string, body PostBlockApplicationJSONCharsetUTF8RequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostBlockRequestWithBody(server, hotelId, "application/json;charset=UTF-8", bodyReader)
+}
+
+// NewPostBlockRequestWithBody constructs an http.Request for the PostBlock method, with any body, and a specified content type
+func NewPostBlockRequestWithBody(server string, hotelId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "hotelId", hotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/blk/v1/hotels/%s/block", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPutBlockAllocationRequestWithApplicationJSONCharsetUTF8Body calls the generic PutBlockAllocation builder with application/json;charset=UTF-8 body
+func NewPutBlockAllocationRequestWithApplicationJSONCharsetUTF8Body(server string, hotelId string, blockId string, body PutBlockAllocationApplicationJSONCharsetUTF8RequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutBlockAllocationRequestWithBody(server, hotelId, blockId, "application/json;charset=UTF-8", bodyReader)
+}
+
+// NewPutBlockAllocationRequestWithBody constructs an http.Request for the PutBlockAllocation method, with any body, and a specified content type
+func NewPutBlockAllocationRequestWithBody(server string, hotelId string, blockId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "hotelId", hotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "blockId", blockId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/blk/v1/hotels/%s/blocks/%s/allocation", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetBlockAvailabilityRequest constructs an http.Request for the GetBlockAvailability method
 func NewGetBlockAvailabilityRequest(server string, hotelId string, blockId string, params *GetBlockAvailabilityParams) (*http.Request, error) {
 	var err error
@@ -3750,6 +10760,60 @@ func NewGetBlockAvailabilityRequest(server string, hotelId string, blockId strin
 	return req, nil
 }
 
+// NewPutBlockStatusRequestWithApplicationJSONCharsetUTF8Body calls the generic PutBlockStatus builder with application/json;charset=UTF-8 body
+func NewPutBlockStatusRequestWithApplicationJSONCharsetUTF8Body(server string, hotelId string, blockId string, body PutBlockStatusApplicationJSONCharsetUTF8RequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutBlockStatusRequestWithBody(server, hotelId, blockId, "application/json;charset=UTF-8", bodyReader)
+}
+
+// NewPutBlockStatusRequestWithBody constructs an http.Request for the PutBlockStatus method, with any body, and a specified content type
+func NewPutBlockStatusRequestWithBody(server string, hotelId string, blockId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "hotelId", hotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "blockId", blockId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/blk/v1/hotels/%s/blocks/%s/status", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 func (c *Client) applyEditors(ctx context.Context, req *http.Request, additionalEditors []RequestEditorFn) error {
 	for _, r := range c.RequestEditors {
 		if err := r(ctx, req); err != nil {
@@ -3805,6 +10869,42 @@ type ClientWithResponsesInterface interface {
 	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	GetBlocksWithResponse(ctx context.Context, params *GetBlocksParams, reqEditors ...RequestEditorFn) (*GetBlocksResponse, error)
 
+	// PostBlockWithBodyWithResponse Create a Block
+	//
+	// Use this API to create a new block catered to block related functionality in OPERA Cloud. You must first use the ListOfValues APIs to find block attributes, such as Block Status, Room Types, and so on. Knowing this list of values  helps ensure a successful postBlock. <p><strong>OperationId:</strong>postBlock</p>
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /blk/v1/hotels/{hotelId}/block (the `PostBlock` operationId).
+	PostBlockWithBodyWithResponse(ctx context.Context, hotelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostBlockResponse, error)
+
+	// PostBlockWithApplicationJSONCharsetUTF8BodyWithResponse Create a Block
+	//
+	// Use this API to create a new block catered to block related functionality in OPERA Cloud. You must first use the ListOfValues APIs to find block attributes, such as Block Status, Room Types, and so on. Knowing this list of values  helps ensure a successful postBlock. <p><strong>OperationId:</strong>postBlock</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /blk/v1/hotels/{hotelId}/block (the `PostBlock` operationId).
+	PostBlockWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, body PostBlockApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostBlockResponse, error)
+
+	// PutBlockAllocationWithBodyWithResponse Set Block Allocation
+	//
+	// Use this API to add block room type allocations and rates to a specified Block. <p><strong>OperationId:</strong>putBlockAllocation</p>
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /blk/v1/hotels/{hotelId}/blocks/{blockId}/allocation (the `PutBlockAllocation` operationId).
+	PutBlockAllocationWithBodyWithResponse(ctx context.Context, hotelId string, blockId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutBlockAllocationResponse, error)
+
+	// PutBlockAllocationWithApplicationJSONCharsetUTF8BodyWithResponse Set Block Allocation
+	//
+	// Use this API to add block room type allocations and rates to a specified Block. <p><strong>OperationId:</strong>putBlockAllocation</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /blk/v1/hotels/{hotelId}/blocks/{blockId}/allocation (the `PutBlockAllocation` operationId).
+	PutBlockAllocationWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, blockId string, body PutBlockAllocationApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PutBlockAllocationResponse, error)
+
 	// GetBlockAvailabilityWithResponse Get Block AvailaBility
 	//
 	// Use this API to search for availability on an OPERA block.  You will need to know the block ID.  Once you know what rooms and rates are available you can proceed to post a block reservation. <p><strong>OperationId:</strong>getBlockAvailability</p>
@@ -3813,6 +10913,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /blk/v1/hotels/{hotelId}/blocks/{blockId}/availability (the `GetBlockAvailability` operationId).
 	GetBlockAvailabilityWithResponse(ctx context.Context, hotelId string, blockId string, params *GetBlockAvailabilityParams, reqEditors ...RequestEditorFn) (*GetBlockAvailabilityResponse, error)
+
+	// PutBlockStatusWithBodyWithResponse Change the Status of a Block
+	//
+	// Use this to change the status of a block in Opera.  To know a hotels Block status codes, use the List Of Values API - BlockStatuses.  Also note, you can only change the status in a particular order, for example INQ to DEF, but not DEF to INQ. <p><strong>OperationId:</strong>putBlockStatus</p>
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /blk/v1/hotels/{hotelId}/blocks/{blockId}/status (the `PutBlockStatus` operationId).
+	PutBlockStatusWithBodyWithResponse(ctx context.Context, hotelId string, blockId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutBlockStatusResponse, error)
+
+	// PutBlockStatusWithApplicationJSONCharsetUTF8BodyWithResponse Change the Status of a Block
+	//
+	// Use this to change the status of a block in Opera.  To know a hotels Block status codes, use the List Of Values API - BlockStatuses.  Also note, you can only change the status in a particular order, for example INQ to DEF, but not DEF to INQ. <p><strong>OperationId:</strong>putBlockStatus</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /blk/v1/hotels/{hotelId}/blocks/{blockId}/status (the `PutBlockStatus` operationId).
+	PutBlockStatusWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, blockId string, body PutBlockStatusApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PutBlockStatusResponse, error)
 }
 
 // GetBlocksResponse200Headers the declared response headers of an HTTP 200 response for GetBlocks
@@ -3878,6 +10996,146 @@ func (r GetBlocksResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetBlocksResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// PostBlockResponse201Headers the declared response headers of an HTTP 201 response for PostBlock
+type PostBlockResponse201Headers struct {
+	ContentLanguage *string
+	Location        *string
+}
+
+type PostBlockResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8201 the response for an HTTP 201 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8201 *Status
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers201 the parsed response headers for an HTTP 201 response
+	Headers201 *PostBlockResponse201Headers
+}
+
+// GetApplicationjsonCharsetUTF8201 returns the response for an HTTP 201 `application/json;charset=UTF-8` response
+func (r PostBlockResponse) GetApplicationjsonCharsetUTF8201() *Status {
+	return r.ApplicationjsonCharsetUTF8201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostBlockResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostBlockResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r PostBlockResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r PostBlockResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostBlockResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostBlockResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostBlockResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// PutBlockAllocationResponse200Headers the declared response headers of an HTTP 200 response for PutBlockAllocation
+type PutBlockAllocationResponse200Headers struct {
+	ContentLanguage *string
+	Location        *string
+}
+
+type PutBlockAllocationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *Status
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *PutBlockAllocationResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r PutBlockAllocationResponse) GetApplicationjsonCharsetUTF8200() *Status {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PutBlockAllocationResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PutBlockAllocationResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r PutBlockAllocationResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r PutBlockAllocationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutBlockAllocationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutBlockAllocationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutBlockAllocationResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -3953,6 +11211,76 @@ func (r GetBlockAvailabilityResponse) ContentType() string {
 	return ""
 }
 
+// PutBlockStatusResponse200Headers the declared response headers of an HTTP 200 response for PutBlockStatus
+type PutBlockStatusResponse200Headers struct {
+	ContentLanguage *string
+	Location        *string
+}
+
+type PutBlockStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *ChangedBlockStatus
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *PutBlockStatusResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r PutBlockStatusResponse) GetApplicationjsonCharsetUTF8200() *ChangedBlockStatus {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PutBlockStatusResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PutBlockStatusResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r PutBlockStatusResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r PutBlockStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutBlockStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutBlockStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutBlockStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // GetBlocksWithResponse Get Blocks
 //
 // Use this API to retrieve a list of blocks for requested query parameters. A wide range of query parameters is available to support various persona requirements, so it is recommended to include, at least, the hotel block date range, stay date range, and/or number of days as query parameters. You can use more query parameters to narrow your results. This API is not designed to support sync between two systems or initial upload of data. If x-hubid is used as a header, it returns matching data from multiple hotels within the same chain. <p><strong>OperationId:</strong>getBlocks</p> <p>The maximum allowable limit for this API is <strong>200</strong>.</p>
@@ -3970,6 +11298,66 @@ func (c *ClientWithResponses) GetBlocksWithResponse(ctx context.Context, params 
 	return ParseGetBlocksResponse(rsp)
 }
 
+// PostBlockWithBodyWithResponse Create a Block
+//
+// Use this API to create a new block catered to block related functionality in OPERA Cloud. You must first use the ListOfValues APIs to find block attributes, such as Block Status, Room Types, and so on. Knowing this list of values  helps ensure a successful postBlock. <p><strong>OperationId:</strong>postBlock</p>
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /blk/v1/hotels/{hotelId}/block (the `PostBlock` operationId).
+func (c *ClientWithResponses) PostBlockWithBodyWithResponse(ctx context.Context, hotelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostBlockResponse, error) {
+	rsp, err := c.PostBlockWithBody(ctx, hotelId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostBlockResponse(rsp)
+}
+
+// PostBlockWithApplicationJSONCharsetUTF8BodyWithResponse Create a Block
+//
+// Use this API to create a new block catered to block related functionality in OPERA Cloud. You must first use the ListOfValues APIs to find block attributes, such as Block Status, Room Types, and so on. Knowing this list of values  helps ensure a successful postBlock. <p><strong>OperationId:</strong>postBlock</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /blk/v1/hotels/{hotelId}/block (the `PostBlock` operationId).
+func (c *ClientWithResponses) PostBlockWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, body PostBlockApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostBlockResponse, error) {
+	rsp, err := c.PostBlockWithApplicationJSONCharsetUTF8Body(ctx, hotelId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostBlockResponse(rsp)
+}
+
+// PutBlockAllocationWithBodyWithResponse Set Block Allocation
+//
+// Use this API to add block room type allocations and rates to a specified Block. <p><strong>OperationId:</strong>putBlockAllocation</p>
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /blk/v1/hotels/{hotelId}/blocks/{blockId}/allocation (the `PutBlockAllocation` operationId).
+func (c *ClientWithResponses) PutBlockAllocationWithBodyWithResponse(ctx context.Context, hotelId string, blockId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutBlockAllocationResponse, error) {
+	rsp, err := c.PutBlockAllocationWithBody(ctx, hotelId, blockId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutBlockAllocationResponse(rsp)
+}
+
+// PutBlockAllocationWithApplicationJSONCharsetUTF8BodyWithResponse Set Block Allocation
+//
+// Use this API to add block room type allocations and rates to a specified Block. <p><strong>OperationId:</strong>putBlockAllocation</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /blk/v1/hotels/{hotelId}/blocks/{blockId}/allocation (the `PutBlockAllocation` operationId).
+func (c *ClientWithResponses) PutBlockAllocationWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, blockId string, body PutBlockAllocationApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PutBlockAllocationResponse, error) {
+	rsp, err := c.PutBlockAllocationWithApplicationJSONCharsetUTF8Body(ctx, hotelId, blockId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutBlockAllocationResponse(rsp)
+}
+
 // GetBlockAvailabilityWithResponse Get Block AvailaBility
 //
 // Use this API to search for availability on an OPERA block.  You will need to know the block ID.  Once you know what rooms and rates are available you can proceed to post a block reservation. <p><strong>OperationId:</strong>getBlockAvailability</p>
@@ -3983,6 +11371,36 @@ func (c *ClientWithResponses) GetBlockAvailabilityWithResponse(ctx context.Conte
 		return nil, err
 	}
 	return ParseGetBlockAvailabilityResponse(rsp)
+}
+
+// PutBlockStatusWithBodyWithResponse Change the Status of a Block
+//
+// Use this to change the status of a block in Opera.  To know a hotels Block status codes, use the List Of Values API - BlockStatuses.  Also note, you can only change the status in a particular order, for example INQ to DEF, but not DEF to INQ. <p><strong>OperationId:</strong>putBlockStatus</p>
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /blk/v1/hotels/{hotelId}/blocks/{blockId}/status (the `PutBlockStatus` operationId).
+func (c *ClientWithResponses) PutBlockStatusWithBodyWithResponse(ctx context.Context, hotelId string, blockId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutBlockStatusResponse, error) {
+	rsp, err := c.PutBlockStatusWithBody(ctx, hotelId, blockId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutBlockStatusResponse(rsp)
+}
+
+// PutBlockStatusWithApplicationJSONCharsetUTF8BodyWithResponse Change the Status of a Block
+//
+// Use this to change the status of a block in Opera.  To know a hotels Block status codes, use the List Of Values API - BlockStatuses.  Also note, you can only change the status in a particular order, for example INQ to DEF, but not DEF to INQ. <p><strong>OperationId:</strong>putBlockStatus</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /blk/v1/hotels/{hotelId}/blocks/{blockId}/status (the `PutBlockStatus` operationId).
+func (c *ClientWithResponses) PutBlockStatusWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, blockId string, body PutBlockStatusApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PutBlockStatusResponse, error) {
+	rsp, err := c.PutBlockStatusWithApplicationJSONCharsetUTF8Body(ctx, hotelId, blockId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutBlockStatusResponse(rsp)
 }
 
 // ParseGetBlocksResponse parses an HTTP response from a GetBlocksWithResponse call
@@ -4075,6 +11493,194 @@ func ParseGetBlocksResponse(rsp *http.Response) (*GetBlocksResponse, error) {
 	return response, nil
 }
 
+// ParsePostBlockResponse parses an HTTP response from a PostBlockWithResponse call
+func ParsePostBlockResponse(rsp *http.Response) (*PostBlockResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostBlockResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 201:
+		var headers PostBlockResponse201Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		response.Headers201 = &headers
+	}
+
+	return response, nil
+}
+
+// ParsePutBlockAllocationResponse parses an HTTP response from a PutBlockAllocationWithResponse call
+func ParsePutBlockAllocationResponse(rsp *http.Response) (*PutBlockAllocationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutBlockAllocationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers PutBlockAllocationResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
 // ParseGetBlockAvailabilityResponse parses an HTTP response from a GetBlockAvailabilityWithResponse call
 func ParseGetBlockAvailabilityResponse(rsp *http.Response) (*GetBlockAvailabilityResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -4158,6 +11764,100 @@ func ParseGetBlockAvailabilityResponse(rsp *http.Response) (*GetBlockAvailabilit
 				return nil, err
 			}
 			headers.ContentLanguage = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParsePutBlockStatusResponse parses an HTTP response from a PutBlockStatusWithResponse call
+func ParsePutBlockStatusResponse(rsp *http.Response) (*PutBlockStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutBlockStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ChangedBlockStatus
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers PutBlockStatusResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
 		}
 		response.Headers200 = &headers
 	}

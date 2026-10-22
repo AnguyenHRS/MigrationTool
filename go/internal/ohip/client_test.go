@@ -82,3 +82,18 @@ func TestGetBusinessDateErrors(t *testing.T) {
 		})
 	}
 }
+
+// TestProblemTextShapes: the OHIP error shapes seen so far, and a masked excerpt otherwise.
+func TestProblemTextShapes(t *testing.T) {
+	for body, want := range map[string]string{
+		`{"title":"Bad","o:errorCode":"RSV01314","detail":"Payment method for Window 1 is required."}`: "Bad; RSV01314; Payment method for Window 1 is required.",
+		`{"o:errorDetails":[{"title":"Invalid room","o:errorCode":"X"}]}`:                              "Invalid room",
+		`{"errors":[{"shortText":"Rate not available","code":"RSV1"}]}`:                                "Rate not available; RSV1",
+		`{"warnings":{"warning":[{"shortText":"Room taken"}]}}`:                                        "Room taken",
+		`<html>Bad Request 4111111111111111</html>`:                                                    "answer: <html>Bad Request [number]</html>",
+	} {
+		if got := problemText([]byte(body)); got != want {
+			t.Errorf("%s: got %q, want %q", body, got, want)
+		}
+	}
+}

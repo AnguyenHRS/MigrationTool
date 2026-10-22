@@ -151,8 +151,8 @@ func TestParseErrors(t *testing.T) {
 		{"whitespace", " \r\n\t", "empty file"},
 		{"bom only", "\xef\xbb\xbf", "empty file"},
 		{"not xml", "hello", "no root element"},
-		{"wrong root", `<Rate xmlns="reservation.fidelio.5.0"/>`, "not an OXI profile or reservation"},
-		{"wrong namespace", `<Profile xmlns="profile.fidelio.4.0"/>`, "not an OXI profile or reservation"},
+		{"wrong root", `<Rate xmlns="reservation.fidelio.5.0"/>`, "not an OXI profile, reservation or block"},
+		{"wrong namespace", `<Profile xmlns="profile.fidelio.4.0"/>`, "not an OXI profile, reservation or block"},
 		{"latin-1", `<?xml version="1.0" encoding="ISO-8859-1"?><Profile xmlns="profile.fidelio.5.0"/>`, "only UTF-8"},
 		{"truncated", profile[:len(profile)-12], "XML syntax error on line 1"},
 	}
@@ -196,5 +196,36 @@ func TestSyntaxErrorHidesContent(t *testing.T) {
 	}
 	if strings.ContainsAny(err.Error(), "<\"") || strings.Contains(err.Error(), "4111") {
 		t.Errorf("error quotes the document: %v", err)
+	}
+}
+
+// TestParseBlockAndWindows1252: an allotment export parses as a block; a file that is not
+// valid UTF-8 is read as Windows-1252 and flagged (decisions.md 2026-10-20); a card number
+// in a block profile is masked like everywhere else.
+func TestParseBlockAndWindows1252(t *testing.T) {
+	pan := "4111" + "1111" + "1111" + "1111" // test PAN built in code (decisions.md 2026-10-08)
+	doc := `<?xml version="1.0" encoding="UTF-8"?><InventoryBlockNotification xmlns="allotment.fidelio.6.0" mfBlockType="NONELASTIC">` +
+		`<inventoryBlockName>Group ` + "\x96" + ` Series</inventoryBlockName><inventoryBlockGroupingCode>HAP181125X_001</inventoryBlockGroupingCode>` +
+		`<BlockTimeSpan><startTime>2025-11-18</startTime><numberOfTimeUnits>3</numberOfTimeUnits></BlockTimeSpan>` +
+		`<AssociatedProfiles><Profile xmlns="profile.fidelio.5.0" profileType="CORPORATE"><CreditCards><CreditCard><creditCardNumber>` + pan + `</creditCardNumber></CreditCard></CreditCards><mfResortProfileID>42</mfResortProfileID></Profile></AssociatedProfiles>` +
+		`<InventoryBlocks><InventoryBlock actionType="SYNC"><inventoryCode>SUAK</inventoryCode><numberToBlock>4</numberToBlock><mfInventoryDate>2025-11-18</mfInventoryDate><mfRate1>253</mfRate1></InventoryBlock></InventoryBlocks>` +
+		`<Relationships><Relationship sourceSystem="OPERA" destinationSystem="ORS"><Relations><Relation relation="COMPANY"><relatedToObjectSourceId>42</relatedToObjectSourceId></Relation></Relations></Relationship></Relationships>` +
+		`</InventoryBlockNotification>`
+	f, err := parseBytes([]byte(doc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := f.Block
+	if f.Kind != KindBlock || !f.Windows1252 || b.Name != "Group – Series" || b.Code != "HAP181125X_001" || len(b.Grid) != 1 || b.Grid[0].Rooms != "4" {
+		t.Fatalf("kind %s recoded %v block %+v", f.Kind, f.Windows1252, b)
+	}
+	if got := b.Profiles[0].CreditCards[0].Number; strings.Contains(got, pan) || !strings.HasSuffix(got, "1111") {
+		t.Errorf("card not masked: %q", got)
+	}
+	if len(b.Relationships) != 1 || b.Relationships[0].SourceSystem != "OPERA" || b.Relationships[0].Relations[0].RelatedSourceID != "42" || len(f.Unknown) != 0 {
+		t.Errorf("relationships %+v unknown %v", b.Relationships, f.Unknown)
+	}
+	if f, err := parseBytes([]byte(`<?xml version="1.0" encoding="UTF-8"?><Profile xmlns="profile.fidelio.5.0"/>`)); err != nil || f.Windows1252 {
+		t.Errorf("a UTF-8 file was recoded: %v %v", f, err)
 	}
 }

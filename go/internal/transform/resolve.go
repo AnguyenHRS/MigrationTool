@@ -30,6 +30,12 @@ func (r Resolver) Code(file, v5 string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	// A mapped, as-is or default target must exist in the cloud too, or OPERA refuses it at
+	// posting (found in 8b: GCORB -> FIX_ME, GCOR and GRPS passed validate on UAT). Checked
+	// only when the catalogue holds the file's list.
+	if res.Rule != mapping.RuleSameCode && inCloud != nil && r.Catalogue.KnowsList(file) && !inCloud(res.Code) {
+		return "", fmt.Errorf("%s: V5 code %q is mapped to %q, which is not in the cloud catalogue: %w", f.Name, v5, res.Code, mapping.ErrUnmapped)
+	}
 	return res.Code, nil
 }
 
@@ -40,4 +46,13 @@ func (r Resolver) PreferenceGroups(code string) []string {
 		return nil
 	}
 	return r.Catalogue.PreferenceGroups(code)
+}
+
+// inCloud returns the cloud lookup of a mapping file's list, or nil when the catalogue does
+// not hold that list (then nothing can be checked).
+func (b *builder) inCloud(file string) func(string) bool {
+	if b.res.Catalogue == nil || !b.res.Catalogue.KnowsList(file) {
+		return nil
+	}
+	return b.res.Catalogue.InCloud(file)
 }

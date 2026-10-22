@@ -87,7 +87,7 @@ func validate(ctx context.Context, folder string, offline bool, g *globals, stde
 		// No token file: no card can be posted, so each one is reported (cli-contract.md).
 		ropt.HasToken = func(string, string) bool { return false }
 	}
-	opt := preflight.Options{Profile: profileOptions(in), Reservation: ropt}
+	opt := preflight.Options{Profile: profileOptions(in), Reservation: ropt, Block: blockOptions(in)}
 	issues := preflight.Offline(files, opt)
 	if offline {
 		return issues, nil

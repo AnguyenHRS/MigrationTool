@@ -29,14 +29,17 @@ docs/decisions.md). It refuses to run if an ID is not found or a row is marked (
 | rsv | GET | /rsv/v1/hotels/{hotelId}/reservations/{reservationId} | getReservation | Confirmation number, read before update |
 | rsv | GET | /rsv/v1/hotels/{hotelId}/reservations | getHotelReservations | Duplicate check: externalReferenceIds=<V5 id>, externalSystemCodes=PMSID |
 | rsv | PUT | /rsv/v1/hotels/{hotelId}/reservations/{reservationId} | putReservation | Update: packages, block link (routing has its own call, below) |
+| blk | POST | /blk/v1/hotels/{hotelId}/block | postBlock | Create a block from a V5 allotment (phase 8d), after `getBlocks` by code found none |
+| blk | PUT | /blk/v1/hotels/{hotelId}/blocks/{blockId}/status | putBlockStatus | After `postBlock`: move the new block from its starting status (INQ) to the V5 status (e.g. DEF); checked on UAT 2026-10-20, a new block with DEF is refused (BLK01122) |
+| blk | PUT | /blk/v1/hotels/{hotelId}/blocks/{blockId}/allocation | putBlockAllocation | After `postBlock`, before the status change: the room grid (`INITIAL`, one entry per night with rooms and rates per room type); `postBlock` stores the header only (UAT 2026-10-20), the grid shape checked on UAT 2026-10-22 |
 | csh | PUT | /csh/v1/hotels/{hotelId}/reservations/{reservationId}/routingInstructions/create | putRoutingInstructions | Routing after create: one call per payee + folio window, with the guest in `guestInfo` and the weekday flags (checked on UAT: routing in the create body and rsv `postRoutingInstructions` answer success but store nothing). Existing routing is read with getReservation (fetchInstructions=RoutingInstructions) |
 
 ## Pre-flight (read only)
 | Spec | Method | Path | Operation ID | Used for |
 | --- | --- | --- | --- | --- |
-| blk | GET | /blk/v1/blocks?blockCode= | getBlocks | Find block by code; also the block link in posting |
-| blk | GET | /blk/v1/hotels/{hotelId}/blocks/{blockId}/availability | getBlockAvailability | Block inventory |
-| inv | GET | /inv/v1/hotels/{hotelId}/inventoryStatistics?reportCode=RoomsAvailabilitySummary | getInventoryStatistics | Availability per room type and date |
+| blk | GET | /blk/v1/blocks?blockCode= | getBlocks | Find block by code; also the duplicate check before `postBlock` and the block link in posting |
+| blk | GET | /blk/v1/hotels/{hotelId}/blocks/{blockId}/availability | getBlockAvailability | Block inventory: read-back of the grid, 14 nights per call |
+| inv | GET | /inv/v1/hotels/{hotelId}/inventoryStatistics?reportCode=RoomsAvailabilitySummary | getInventoryStatistics | Availability per room type and date; also checked before each block grid |
 
 Not called (decided out of scope): `PUT /inv/v1/hotels/{hotelId}/sellLimits` and
 `PUT /blk/v1/hotels/{hotelId}/blocks/{blockId}/allocationRange`.

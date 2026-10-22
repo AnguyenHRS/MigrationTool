@@ -103,7 +103,7 @@ func (p *resPoster) routing(ctx context.Context, hash string) outcome {
 	st := p.opt.Store
 	const field = "RouteToProfiles"
 	ropt := p.opt.Reservation
-	ropt.ProfileID = profileID(st)
+	ropt.ProfileID, ropt.BlockID = profileID(st), blockID(st)
 	body, ps := transform.Reservation(p.src.res, ropt) // its problems are reported by the create
 	if body == nil || transform.HasErrors(ps) {
 		return outNone
@@ -216,7 +216,7 @@ func (p *resPoster) run(ctx context.Context, st *store.Store, hash string) outco
 		return outSkipped
 	}
 
-	if missing := missingProfiles(ctx, p.src.res, nil, st); len(missing) > 0 {
+	if missing := append(missingProfiles(ctx, p.src.res, nil, st), missingBlocks(ctx, p.src.res, nil, st)...); len(missing) > 0 {
 		j, err := st.Enqueue(ctx, store.EntityReservation, p.rid, store.StepCreate, p.src.file, hash)
 		if err == nil && (j.Status == store.Pending || j.Status == store.Waiting) {
 			_, err = st.Wait(ctx, j, missing)
@@ -225,12 +225,12 @@ func (p *resPoster) run(ctx context.Context, st *store.Store, hash string) outco
 			p.issue(transform.SeverityError, "", "", err.Error())
 			return outFailed
 		}
-		p.issue(transform.SeverityWarning, "", "", "waits for profile(s) without a cloud ID: "+strings.Join(missing, ", "))
+		p.issue(transform.SeverityWarning, "", "", "waits for profile(s) or block without a cloud ID: "+strings.Join(missing, ", "))
 		return outWaiting
 	}
 
 	ropt := p.opt.Reservation
-	ropt.ProfileID = profileID(st)
+	ropt.ProfileID, ropt.BlockID = profileID(st), blockID(st)
 	body, ps := transform.Reservation(p.src.res, ropt)
 	for _, pr := range ps {
 		p.issue(pr.Severity, pr.Field, pr.Code, pr.Problem)
@@ -249,7 +249,7 @@ func (p *resPoster) run(ctx context.Context, st *store.Store, hash string) outco
 		return outInvalid
 	}
 	if m := leftProfile.Find(raw); m != nil {
-		p.issue(transform.SeverityError, "", "", "profile placeholder "+string(m)+" left in the body; not posted")
+		p.issue(transform.SeverityError, "", "", "placeholder "+string(m)+" left in the body; not posted")
 		return outInvalid
 	}
 	send, err := p.withTokens(raw)
@@ -291,7 +291,7 @@ func guestV5(r *oxi.Reservation) string {
 const recordLocked = "OPERAWS-GEN00041"
 
 var (
-	leftProfile     = regexp.MustCompile(`\{\{profile:[^}]*\}\}`)
+	leftProfile     = regexp.MustCompile(`\{\{(profile|block):[^}]*\}\}`)
 	leftPlaceholder = regexp.MustCompile(`\{\{[^}]*\}\}`)
 )
 

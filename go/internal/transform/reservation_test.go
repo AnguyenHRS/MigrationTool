@@ -330,14 +330,28 @@ func TestRouting(t *testing.T) {
 	}
 }
 
-// A reservation in a block is an error until an export with blocks is provided, so it is
-// never posted outside its block by accident.
-func TestBlockCodeBlocksPosting(t *testing.T) {
+// TestReservationBlockLink: a reservation in a block carries roomRates[].reservationBlock with
+// the cloud block ID, or {{block:<code>}} without a job store (decisions.md 2026-10-20).
+func TestReservationBlockLink(t *testing.T) {
 	x := minimalReservation()
-	x.RoomStays[0].InventoryBlockCode = "KAY060626X"
-	_, ps := Reservation(x, goldenReservationOptions(t))
-	if pr := findProblem(ps, "RoomStay/inventoryBlockCode"); pr == nil || pr.Severity != SeverityError || pr.Code != "KAY060626X" {
-		t.Errorf("problems: %+v", ps)
+	x.RoomStays[0].InventoryBlockCode = " KAY060626X "
+	opt := goldenReservationOptions(t)
+	for want, blockID := range map[string]func(string) string{
+		"{{block:KAY060626X}}": nil,
+		"4711":                 func(code string) string { return map[string]string{"KAY060626X": "4711"}[code] },
+	} {
+		opt.BlockID = blockID
+		b, ps := Reservation(x, opt)
+		if HasErrors(ps) {
+			t.Fatalf("problems: %+v", ps)
+		}
+		rb := resItem(t, b).RoomStay.RoomRates[0].ReservationBlock
+		if rb == nil || len(rb.BlockIDList) != 1 || rb.BlockIDList[0] != (IDRef{ID: want, Type: "Block"}) {
+			t.Errorf("reservationBlock %+v, want id %s", rb, want)
+		}
+	}
+	if b, _ := Reservation(minimalReservation(), opt); resItem(t, b).RoomStay.RoomRates[0].ReservationBlock != nil {
+		t.Error("a reservation without a block code got a block")
 	}
 }
 
@@ -468,5 +482,33 @@ func TestReservationOldTraces(t *testing.T) {
 		if len(tr) != want || warned != (want == 1) || (want == 1 && tr[0].TraceText != "on the business date") {
 			t.Errorf("business date %q: traces %+v, warned %v", date, tr, warned)
 		}
+	}
+}
+
+// TestReservationDefaultPaymentMethod: OPERA Cloud refuses a reservation without a payment
+// method on window 1 (RSV01314); without one in V5 the setting is sent with a warning, and
+// without the setting it is an error before posting (decisions.md 2026-10-20).
+func TestReservationDefaultPaymentMethod(t *testing.T) {
+	x := minimalReservation()
+	x.RoomStays[0].PaymentInstructions = nil
+	opt := goldenReservationOptions(t)
+	_, ps := Reservation(x, opt)
+	if pr := findProblem(ps, "PaymentInstruction/mfPaymentMethod"); pr == nil || pr.Severity != SeverityError {
+		t.Errorf("no setting: %+v", ps)
+	}
+	opt.DefaultPaymentMethod = "CA"
+	b, ps := Reservation(x, opt)
+	pm := resItem(t, b).ReservationPaymentMethods
+	if pr := findProblem(ps, "PaymentInstruction/mfPaymentMethod"); pr == nil || pr.Severity != SeverityWarning || len(pm) != 1 || pm[0].PaymentMethod != "CA" || pm[0].FolioView != 1 || pm[0].PaymentCard != nil {
+		t.Errorf("with the setting: %+v %+v", pm, ps)
+	}
+	opt.DefaultPaymentMethod = "NOPE"
+	if _, ps := Reservation(x, opt); !HasErrors(ps) {
+		t.Errorf("a default not in the cloud catalogue: %+v", ps)
+	}
+	// A V5 payment method wins over the setting.
+	opt.DefaultPaymentMethod = "CA"
+	if b, _ := Reservation(minimalReservation(), opt); resItem(t, b).ReservationPaymentMethods[0].PaymentMethod == "CA" && minimalReservation().RoomStays[0].PaymentInstructions[0].PaymentMethod != "CA" {
+		t.Error("the setting replaced the V5 payment method")
 	}
 }

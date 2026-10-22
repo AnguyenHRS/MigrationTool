@@ -31,8 +31,9 @@ var (
 func rootSchemas() map[string]*schemaNode {
 	schemaOnce.Do(func() {
 		schemas = map[string]*schemaNode{
-			"Profile":     schemaOf(reflect.TypeOf(Profile{}), map[reflect.Type]*schemaNode{}),
-			"Reservation": schemaOf(reflect.TypeOf(Reservation{}), map[reflect.Type]*schemaNode{}),
+			"Profile":                    schemaOf(reflect.TypeOf(Profile{}), map[reflect.Type]*schemaNode{}),
+			"Reservation":                schemaOf(reflect.TypeOf(Reservation{}), map[reflect.Type]*schemaNode{}),
+			"InventoryBlockNotification": schemaOf(reflect.TypeOf(Block{}), map[reflect.Type]*schemaNode{}),
 		}
 	})
 	return schemas

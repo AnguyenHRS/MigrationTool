@@ -1,8 +1,10 @@
 package ohip
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"math"
 	"strings"
 	"time"
@@ -19,26 +21,71 @@ import (
 // the "BlockInfo is empty" miss of the original tool (report, error 1).
 // Operation getBlocks in docs/ohip-specs/property/v1/blk.json.
 func (c *Client) BlockExists(ctx context.Context, code string) (bool, error) {
+	hits, err := c.FindBlocks(ctx, code)
+	return len(hits) > 0, err
+}
+
+// BlockHit is one block found by code: its cloud ID ("?" when the answer shows none) and
+// its current status code.
+type BlockHit struct {
+	ID     string
+	Status string
+}
+
+// FindBlocks returns the hotel's blocks with exactly this code (the duplicate check before
+// postBlock, and the status read of the status step; the caller treats several as an error).
+// A block whose ID the answer does not show still counts, so it is never created twice.
+// Operation getBlocks in docs/ohip-specs/property/v1/blk.json.
+func (c *Client) FindBlocks(ctx context.Context, code string) ([]BlockHit, error) {
 	op := "getBlocks"
 	hotel, limit := c.cfg.HotelID, 20
 	var body blk.BlockSummaries
 	if err := decode(op, &body)(c.blk.GetBlocks(ctx, &blk.GetBlocksParams{BlockCode: &code, HotelId: &hotel, Limit: &limit})); err != nil {
-		return false, err
+		return nil, err
 	}
 	if body.BlockSummaries == nil || body.BlockSummaries.BlockInfo == nil {
-		return false, nil
+		return nil, nil
 	}
+	var out []BlockHit
 	// The search may match more loosely than the code; only an exact match in our hotel counts.
 	for _, bi := range *body.BlockSummaries.BlockInfo {
 		b := bi.Block
 		if b == nil || b.BlockCode == nil || !strings.EqualFold(*b.BlockCode, code) {
 			continue
 		}
-		if b.HotelId == nil || *b.HotelId == hotel {
-			return true, nil
+		if b.HotelId != nil && *b.HotelId != hotel {
+			continue
+		}
+		id := blockID(bi.BlockIdList)
+		if id == "" {
+			id = "?"
+		}
+		h := BlockHit{ID: id}
+		if b.BlockStatus != nil && b.BlockStatus.Status != nil && b.BlockStatus.Status.Code != nil {
+			h.Status = *b.BlockStatus.Status.Code
+		}
+		out = append(out, h)
+	}
+	return out, nil
+}
+
+// blockID picks the OPERA block ID (type Block) from a blockIdList.
+func blockID(l *blk.BlockIdList) string {
+	if l == nil {
+		return ""
+	}
+	for _, u := range *l {
+		if u.Id != nil && *u.Id != "" && (u.Type == nil || strings.EqualFold(*u.Type, "Block")) {
+			return *u.Id
 		}
 	}
-	return false, nil
+	return ""
+}
+
+// CreateBlock posts a block ({"blocks": {"blockInfo": [{"block": ...}]}}) and returns the new
+// block ID from the Location header. Operation postBlock in blk.json.
+func (c *Client) CreateBlock(ctx context.Context, body []byte) (string, error) {
+	return created("postBlock")(c.blk.PostBlockWithBody(ctx, c.cfg.HotelID, "application/json", bytes.NewReader(body)))
 }
 
 // Availability holds the rooms still sellable per night (YYYY-MM-DD): for the whole house,
@@ -129,4 +176,83 @@ func (c *Client) availabilityWindow(ctx context.Context, start, end time.Time, o
 		}
 	}
 	return nil
+}
+
+// ChangeBlockStatus moves a block from one status to the next ({"changeBlockStatus":
+// {hotelId, blockId, currentBlockStatus, newBlockStatus, reservationType}}). Operation
+// putBlockStatus in blk.json; OPERA allows only forward moves (e.g. INQ to DEF).
+func (c *Client) ChangeBlockStatus(ctx context.Context, blockID string, body []byte) error {
+	const op = "putBlockStatus"
+	resp, err := c.blk.PutBlockStatusWithBody(ctx, c.cfg.HotelID, blockID, "application/json", bytes.NewReader(body))
+	if err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		return &HTTPError{Op: op, Status: resp.StatusCode, Detail: problemText(b)}
+	}
+	return nil
+}
+
+// SetBlockAllocation sets a block's room grid ({"criteria": {hotelId, blockId,
+// allocationRoomTypes, genericRoomType}}). Operation putBlockAllocation in blk.json; checked
+// on UAT: postBlock stores the block header only (2026-10-20), and the grid is applied only
+// with allocation "INITIAL" (2026-10-22). The whole request is refused when one night does
+// not fit the house ("No rooms available at ROOM TYPE level").
+func (c *Client) SetBlockAllocation(ctx context.Context, blockID string, body []byte) error {
+	const op = "putBlockAllocation"
+	resp, err := c.blk.PutBlockAllocationWithBody(ctx, c.cfg.HotelID, blockID, "application/json", bytes.NewReader(body))
+	if err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		return &HTTPError{Op: op, Status: resp.StatusCode, Detail: problemText(b)}
+	}
+	return nil
+}
+
+// blockAvailabilityMaxNights: one getBlockAvailability read covers at most this many nights
+// (a conservative window; longer grids are read in parts).
+const blockAvailabilityMaxNights = 14
+
+// BlockInventory reads the rooms a block still holds per room type and night (YYYY-MM-DD)
+// from arrival for the given nights: getBlockAvailability roomInfo[].inventory. A room type
+// without inventory on a night counts as 0. Used to read the grid back after
+// putBlockAllocation, whose success answer does not prove the grid was stored.
+func (c *Client) BlockInventory(ctx context.Context, blockID string, arrival time.Time, nights int) (map[string]map[string]int, error) {
+	out := map[string]map[string]int{}
+	for done := 0; done < nights; done += blockAvailabilityMaxNights {
+		n := min(blockAvailabilityMaxNights, nights-done)
+		start := openapi_types.Date{Time: arrival.AddDate(0, 0, done)}
+		one, roomTypes := 1, 50
+		var resp struct {
+			BlockAvailability struct {
+				BlockAvailability []struct {
+					StayDate string `json:"stayDate"`
+					RoomInfo []struct {
+						RoomType  string `json:"roomType"`
+						Inventory *int   `json:"inventory"`
+					} `json:"roomInfo"`
+				} `json:"blockAvailability"`
+			} `json:"blockAvailability"`
+		}
+		params := &blk.GetBlockAvailabilityParams{ArrivalDate: &start, Nights: &n, Adults: &one, Rooms: &one, RoomTypeCount: &roomTypes}
+		if err := decode("getBlockAvailability", &resp)(c.blk.GetBlockAvailability(ctx, c.cfg.HotelID, blockID, params)); err != nil {
+			return nil, err
+		}
+		for _, d := range resp.BlockAvailability.BlockAvailability {
+			for _, r := range d.RoomInfo {
+				if out[r.RoomType] == nil {
+					out[r.RoomType] = map[string]int{}
+				}
+				if r.Inventory != nil {
+					out[r.RoomType][d.StayDate[:min(len(d.StayDate), 10)]] = *r.Inventory
+				}
+			}
+		}
+	}
+	return out, nil
 }

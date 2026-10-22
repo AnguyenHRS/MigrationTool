@@ -31,12 +31,19 @@ type Cloud interface {
 	CreateRouting(ctx context.Context, reservationID string, body []byte) error
 	ReservationShares(ctx context.Context, reservationID string) ([]string, error)
 	CombineShares(ctx context.Context, mainID string, body []byte) error
+	FindBlocks(ctx context.Context, code string) ([]ohip.BlockHit, error)
+	CreateBlock(ctx context.Context, body []byte) (string, error)
+	ChangeBlockStatus(ctx context.Context, blockID string, body []byte) error
+	GetAvailability(ctx context.Context, from, to time.Time) (ohip.Availability, error)
+	SetBlockAllocation(ctx context.Context, blockID string, body []byte) error
+	BlockInventory(ctx context.Context, blockID string, arrival time.Time, nights int) (map[string]map[string]int, error)
 }
 
 // PostOptions configure a live post.
 type PostOptions struct {
 	Profile     transform.ProfileOptions
 	Reservation transform.ReservationOptions // ProfileID is set from the store; HasToken must be set
+	Block       transform.BlockOptions       // ProfileID is set from the store
 	Token       TokenFunc                    // nil: no token file, so no card is posted
 	Workers     int
 	Store       *store.Store // read-write
@@ -84,6 +91,7 @@ type PostResult struct {
 	Reservations ResCounts
 	Routing      ARCounts     // reservations with routing: posted, already there, failed, unfinished
 	Shares       *ShareCounts // nil when the combineShares post-phase is off
+	Blocks       *BlockCounts // nil when the run has no block files
 	Problems     []Issue
 }
 
@@ -122,7 +130,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	if opt.Log == nil {
 		opt.Log = func(string, ...any) {}
 	}
-	profiles, reservations, problems := collectSources(files)
+	profiles, reservations, blocks, problems := collectSources(files)
 	res := &PostResult{Problems: problems}
 
 	hashes := fileHashes{}
@@ -140,7 +148,24 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		res.ARAccounts.add(r.ar)
 	}
 
-	// Reservations, after every profile: their profile IDs come from the store.
+	// Blocks, after every profile (their profiles come from the store), before the
+	// reservations that link to them.
+	if len(blocks) > 0 {
+		bresults := make([]jobResult, len(blocks))
+		runPool(ctx, opt.Workers, len(blocks), func(ctx context.Context, i int) {
+			bresults[i] = postBlock(ctx, blocks[i], hashes.of(blocks[i].file), opt)
+		})
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		res.Blocks = &BlockCounts{}
+		for _, r := range bresults {
+			res.Problems = append(res.Problems, r.problems...)
+			res.Blocks.add(r.profile)
+		}
+	}
+
+	// Reservations, after every profile and block: their cloud IDs come from the store.
 	type resJob struct {
 		src reservationSource
 		rid string
