@@ -1,0 +1,141 @@
+{
+  "criteria": {
+    "allocationRoomTypes": [
+      {
+        "allocationGridDates": [
+          {
+            "allocation": "INITIAL",
+            "roomAllocationInfo": [
+              {
+                "end": "2025-07-08",
+                "inventory": {
+                  "cutoffDate": "2025-07-08",
+                  "forceOverbook": false,
+                  "fourPerson": 0,
+                  "onePerson": 26,
+                  "threePerson": 0,
+                  "twoPerson": 0
+                },
+                "rate": {
+                  "fourPerson": 212.96,
+                  "onePerson": 212.96,
+                  "threePerson": 212.96,
+                  "twoPerson": 212.96
+                },
+                "start": "2025-07-08"
+              },
+              {
+                "end": "2025-07-09",
+                "inventory": {
+                  "cutoffDate": "2025-07-09",
+                  "forceOverbook": false,
+                  "fourPerson": 0,
+                  "onePerson": 26,
+                  "threePerson": 0,
+                  "twoPerson": 0
+                },
+                "rate": {
+                  "fourPerson": 212.96,
+                  "onePerson": 212.96,
+                  "threePerson": 212.96,
+                  "twoPerson": 212.96
+                },
+                "start": "2025-07-09"
+              },
+              {
+                "end": "2025-07-10",
+                "inventory": {
+                  "cutoffDate": "2025-07-10",
+                  "forceOverbook": false,
+                  "fourPerson": 0,
+                  "onePerson": 26,
+                  "threePerson": 0,
+                  "twoPerson": 0
+                },
+                "rate": {
+                  "fourPerson": 212.96,
+                  "onePerson": 212.96,
+                  "threePerson": 212.96,
+                  "twoPerson": 212.96
+                },
+                "start": "2025-07-10"
+              }
+            ]
+          }
+        ],
+        "roomType": "DXAK"
+      },
+      {
+        "allocationGridDates": [
+          {
+            "allocation": "INITIAL",
+            "roomAllocationInfo": [
+              {
+                "end": "2025-07-08",
+                "inventory": {
+                  "cutoffDate": "2025-07-08",
+                  "forceOverbook": false,
+                  "fourPerson": 0,
+                  "onePerson": 8,
+                  "threePerson": 0,
+                  "twoPerson": 0
+                },
+                "rate": {
+                  "fourPerson": 233.34,
+                  "onePerson": 233.34,
+                  "threePerson": 233.34,
+                  "twoPerson": 233.34
+                },
+                "start": "2025-07-08"
+              },
+              {
+                "end": "2025-07-09",
+                "inventory": {
+                  "cutoffDate": "2025-07-09",
+                  "forceOverbook": false,
+                  "fourPerson": 0,
+                  "onePerson": 8,
+                  "threePerson": 0,
+                  "twoPerson": 0
+                },
+                "rate": {
+                  "fourPerson": 233.34,
+                  "onePerson": 233.34,
+                  "threePerson": 233.34,
+                  "twoPerson": 233.34
+                },
+                "start": "2025-07-09"
+              },
+              {
+                "end": "2025-07-10",
+                "inventory": {
+                  "cutoffDate": "2025-07-10",
+                  "forceOverbook": false,
+                  "fourPerson": 0,
+                  "onePerson": 8,
+                  "threePerson": 0,
+                  "twoPerson": 0
+                },
+                "rate": {
+                  "fourPerson": 233.34,
+                  "onePerson": 233.34,
+                  "threePerson": 233.34,
+                  "twoPerson": 233.34
+                },
+                "start": "2025-07-10"
+              }
+            ]
+          }
+        ],
+        "roomType": "DXAT"
+      }
+    ],
+    "blockId": {
+      "id": "{{block:KEM080725X}}",
+      "idContext": "OPERA",
+      "type": "Block"
+    },
+    "genericRoomType": false,
+    "hotelId": "OGP"
+  }
+}

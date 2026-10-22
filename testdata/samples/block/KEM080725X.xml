@@ -1,0 +1,421 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?Label OGP|ALLOTMENT|1389080|SUCCESS?>
+
+<InventoryBlockNotification xmlns="allotment.fidelio.6.0" inventoryBlockCodeType="GROUPBLOCKCODE" inventoryBlockNotificationType="NEW" inventoryBlockStatusType="ACTIVE" mfBlockType="NONELASTIC" mfBlockMessageType="HEADERWITHDETAIL" mfBookingType="GGOV" subAllotment="0">
+   <HotelReference>
+      <hotelCode>OGP</hotelCode>
+   </HotelReference>
+   <inventoryBlockName>Kementerian Pendidikan Malaysia</inventoryBlockName>
+   <inventoryBlockGroupingCode>KEM080725X</inventoryBlockGroupingCode>
+   <inventoryBlockCodes>RESVTYPE=DBLK</inventoryBlockCodes>
+   <BlockTimeSpan timeUnitType="DAY">
+      <startTime>2025-07-08</startTime>
+      <numberOfTimeUnits>3</numberOfTimeUnits>
+   </BlockTimeSpan>
+   <priceViewable>1</priceViewable>
+   <pricePrintable>0</pricePrintable>
+   <AssociatedProfiles>
+      <Profile xmlns="profile.fidelio.5.0" profileType="GROUP" gender="UNKNOWN" multiProperty="0" miniProfile="0" pseudoProfile="0" anonymizationStatus="UNDEFINED" replaceAddress="0">
+         <creatorCode>STEPHANIE.SIM</creatorCode>
+         <createdDate>2025-05-26T17:47:04.000</createdDate>
+         <lastUpdaterCode>STEPHANIE.SIM</lastUpdaterCode>
+         <lastUpdated>2025-05-26T17:47:05.000</lastUpdated>
+         <genericName>Kementerian Pendidikan Malaysia</genericName>
+         <IndividualName>
+            <nameSur>Kementerian Pendidikan Malaysia</nameSur>
+         </IndividualName>
+         <primaryLanguageID>E</primaryLanguageID>
+         <PostalAddresses>
+            <PostalAddress addressType="BUSINESS">
+               <countryCode>ZZ</countryCode>
+               <mfPrimaryYN>Y</mfPrimaryYN>
+               <mfAddressLanguage>E</mfAddressLanguage>
+               <cleansed>0</cleansed>
+            </PostalAddress>
+         </PostalAddresses>
+         <mfResort>OGP</mfResort>
+         <mfResortProfileID>1788491</mfResortProfileID>
+         <mfAllowMail>YES</mfAllowMail>
+         <mfAllowEMail>YES</mfAllowEMail>
+         <mfGuestPriv>NO</mfGuestPriv>
+         <mfAllowPhone>0</mfAllowPhone>
+         <mfAllowSMS>0</mfAllowSMS>
+         <SalesExtention/>
+         <PrivacyOption>
+            <mfAllowMail>Y</mfAllowMail>
+            <mfAllowEMail>Y</mfAllowEMail>
+            <mfAllowPhone>0</mfAllowPhone>
+            <mfAllowSMS>0</mfAllowSMS>
+            <mfAllowHistory>1</mfAllowHistory>
+            <mfAllowMarketResearch>1</mfAllowMarketResearch>
+            <mfAllowThirdParty>1</mfAllowThirdParty>
+         </PrivacyOption>
+         <ResortData>
+            <ResortDatum>
+               <mfResort>OGP</mfResort>
+               <sfaAttachments>0</sfaAttachments>
+            </ResortDatum>
+         </ResortData>
+         <sfaAttachments>0</sfaAttachments>
+         <ResortList>OGP</ResortList>
+         <MultiResortEntities>
+            <MultiResortEntity included="1">
+               <entity>CREDIT_CARDS</entity>
+            </MultiResortEntity>
+            <MultiResortEntity included="1">
+               <entity>RESORT_ARS</entity>
+            </MultiResortEntity>
+            <MultiResortEntity included="1">
+               <entity>COMMENTS</entity>
+            </MultiResortEntity>
+            <MultiResortEntity included="1">
+               <entity>PREFERENCES</entity>
+            </MultiResortEntity>
+            <MultiResortEntity included="1">
+               <entity>NEGOTIATED_RATES</entity>
+            </MultiResortEntity>
+            <MultiResortEntity included="1">
+               <entity>RESORT_NEG_RATES</entity>
+            </MultiResortEntity>
+            <MultiResortEntity included="1">
+               <entity>RESORT_COMMISSIONS</entity>
+            </MultiResortEntity>
+            <MultiResortEntity included="1">
+               <entity>CHANNEL_ACCESS_CODES</entity>
+            </MultiResortEntity>
+            <MultiResortEntity included="1">
+               <entity>YIELD_ADJUSTMENTS</entity>
+            </MultiResortEntity>
+            <MultiResortEntity included="1">
+               <entity>PSEUDO_CITY_CODES</entity>
+            </MultiResortEntity>
+            <MultiResortEntity included="0">
+               <entity>RELATIONSHIPS</entity>
+            </MultiResortEntity>
+         </MultiResortEntities>
+      </Profile>
+      <Profile xmlns="profile.fidelio.5.0" profileType="CORPORATE" gender="UNKNOWN" multiProperty="0" miniProfile="0" pseudoProfile="0" anonymizationStatus="UNDEFINED" replaceAddress="0">
+         <creatorCode>HEMALINIK.SEG</creatorCode>
+         <createdDate>2022-04-01T16:53:49.000</createdDate>
+         <lastUpdaterCode>AMERJEET.SIN</lastUpdaterCode>
+         <lastUpdated>2022-04-04T14:50:07.000</lastUpdated>
+         <preferredRatePlanCode>GGOVA</preferredRatePlanCode>
+         <preferredRatePlanCode>GGOVB</preferredRatePlanCode>
+         <preferredRatePlanCode>GGOVC</preferredRatePlanCode>
+         <genericName>Kementerian Pendidikan Malaysia</genericName>
+         <IndividualName>
+            <nameSur>Kementerian Pendidikan Malaysia</nameSur>
+         </IndividualName>
+         <PostalAddresses>
+            <PostalAddress addressType="BUSINESS">
+               <address1>Block E8, Parcel E,</address1>
+               <address2>Federal Government Administrative Centre</address2>
+               <address3>62604 Putrajaya</address3>
+               <city>Putrajaya</city>
+               <postalCode>62604</postalCode>
+               <countryCode>MY</countryCode>
+               <mfPrimaryYN>Y</mfPrimaryYN>
+               <cleansed>0</cleansed>
+            </PostalAddress>
+         </PostalAddresses>
+         <mfResort>OGP</mfResort>
+         <mfResortProfileID>302467</mfResortProfileID>
+         <mfAllowMail>YES</mfAllowMail>
+         <mfAllowEMail>YES</mfAllowEMail>
+         <mfGuestPriv>NO</mfGuestPriv>
+         <mfNegotiatedRates>
+            <NegotiatedRate>
+               <mfResort>OGP</mfResort>
+               <rateCode>GGOVA</rateCode>
+               <rateBeginDate>2023-04-22</rateBeginDate>
+               <rateEndDate>2025-12-31</rateEndDate>
+            </NegotiatedRate>
+            <NegotiatedRate>
+               <mfResort>OGP</mfResort>
+               <rateCode>GGOVB</rateCode>
+               <rateBeginDate>2023-09-01</rateBeginDate>
+               <rateEndDate>2025-12-31</rateEndDate>
+            </NegotiatedRate>
+            <NegotiatedRate>
+               <mfResort>OGP</mfResort>
+               <rateCode>GGOVC</rateCode>
+               <rateBeginDate>2023-09-12</rateBeginDate>
+               <rateEndDate>2025-12-31</rateEndDate>
+            </NegotiatedRate>
+         </mfNegotiatedRates>
+         <mfAllowPhone>0</mfAllowPhone>
+         <mfAllowSMS>0</mfAllowSMS>
+         <SalesExtention/>
+         <PrivacyOption>
+            <mfAllowMail>Y</mfAllowMail>
+            <mfAllowEMail>Y</mfAllowEMail>
+            <mfAllowPhone>0</mfAllowPhone>
+            <mfAllowSMS>0</mfAllowSMS>
+            <mfAllowHistory>0</mfAllowHistory>
+            <mfAllowMarketResearch>1</mfAllowMarketResearch>
+            <mfAllowThirdParty>1</mfAllowThirdParty>
+         </PrivacyOption>
+         <ResortData>
+            <ResortDatum>
+               <mfResort>OGP</mfResort>
+               <sfaAttachments>0</sfaAttachments>
+            </ResortDatum>
+         </ResortData>
+         <sfaAttachments>0</sfaAttachments>
+         <ResortList>OGP</ResortList>
+         <MultiResortEntities>
+            <MultiResortEntity included="1">
+               <entity>CREDIT_CARDS</entity>
+            </MultiResortEntity>
+            <MultiResortEntity included="1">
+               <entity>RESORT_ARS</entity>
+            </MultiResortEntity>
+            <MultiResortEntity included="1">
+               <entity>COMMENTS</entity>
+            </MultiResortEntity>
+            <MultiResortEntity included="1">
+               <entity>PREFERENCES</entity>
+            </MultiResortEntity>
+            <MultiResortEntity included="1">
+               <entity>NEGOTIATED_RATES</entity>
+            </MultiResortEntity>
+            <MultiResortEntity included="1">
+               <entity>RESORT_NEG_RATES</entity>
+            </MultiResortEntity>
+            <MultiResortEntity included="1">
+               <entity>RESORT_COMMISSIONS</entity>
+            </MultiResortEntity>
+            <MultiResortEntity included="1">
+               <entity>CHANNEL_ACCESS_CODES</entity>
+            </MultiResortEntity>
+            <MultiResortEntity included="1">
+               <entity>YIELD_ADJUSTMENTS</entity>
+            </MultiResortEntity>
+            <MultiResortEntity included="1">
+               <entity>PSEUDO_CITY_CODES</entity>
+            </MultiResortEntity>
+            <MultiResortEntity included="0">
+               <entity>RELATIONSHIPS</entity>
+            </MultiResortEntity>
+         </MultiResortEntities>
+         <ResortNegotiatedRates>
+            <NegotiatedRate>
+               <mfResort>OGP</mfResort>
+               <rateCode>GGOVA</rateCode>
+               <rateBeginDate>2023-04-22</rateBeginDate>
+               <rateEndDate>2025-12-31</rateEndDate>
+            </NegotiatedRate>
+            <NegotiatedRate>
+               <mfResort>OGP</mfResort>
+               <rateCode>GGOVB</rateCode>
+               <rateBeginDate>2023-09-01</rateBeginDate>
+               <rateEndDate>2025-12-31</rateEndDate>
+            </NegotiatedRate>
+            <NegotiatedRate>
+               <mfResort>OGP</mfResort>
+               <rateCode>GGOVC</rateCode>
+               <rateBeginDate>2023-09-12</rateBeginDate>
+               <rateEndDate>2025-12-31</rateEndDate>
+            </NegotiatedRate>
+         </ResortNegotiatedRates>
+      </Profile>
+   </AssociatedProfiles>
+   <InventoryBlocks>
+      <InventoryBlock actionType="SYNC">
+         <inventoryCode>DXAK</inventoryCode>
+         <numberToBlock>26</numberToBlock>
+         <mfInventoryDate>2025-07-08</mfInventoryDate>
+         <mfNumberSold>26</mfNumberSold>
+         <mfRate1>212.96</mfRate1>
+         <mfRate2>212.96</mfRate2>
+         <mfRate3>212.96</mfRate3>
+         <mfRate4>212.96</mfRate4>
+         <mfProjectedOcc1>0</mfProjectedOcc1>
+         <mfProjectedOcc2>0</mfProjectedOcc2>
+         <mfProjectedOcc3>0</mfProjectedOcc3>
+         <mfProjectedOcc4>0</mfProjectedOcc4>
+         <mfCutoffDate>2025-07-08</mfCutoffDate>
+         <mfPickedUpOcc1>26</mfPickedUpOcc1>
+         <mfPickedUpOcc2>0</mfPickedUpOcc2>
+         <mfPickedUpOcc3>0</mfPickedUpOcc3>
+         <mfPickedUpOcc4>0</mfPickedUpOcc4>
+         <fixedRate>0</fixedRate>
+      </InventoryBlock>
+      <InventoryBlock actionType="SYNC">
+         <inventoryCode>DXAK</inventoryCode>
+         <numberToBlock>26</numberToBlock>
+         <mfInventoryDate>2025-07-09</mfInventoryDate>
+         <mfNumberSold>26</mfNumberSold>
+         <mfRate1>212.96</mfRate1>
+         <mfRate2>212.96</mfRate2>
+         <mfRate3>212.96</mfRate3>
+         <mfRate4>212.96</mfRate4>
+         <mfProjectedOcc1>0</mfProjectedOcc1>
+         <mfProjectedOcc2>0</mfProjectedOcc2>
+         <mfProjectedOcc3>0</mfProjectedOcc3>
+         <mfProjectedOcc4>0</mfProjectedOcc4>
+         <mfCutoffDate>2025-07-09</mfCutoffDate>
+         <mfPickedUpOcc1>26</mfPickedUpOcc1>
+         <mfPickedUpOcc2>0</mfPickedUpOcc2>
+         <mfPickedUpOcc3>0</mfPickedUpOcc3>
+         <mfPickedUpOcc4>0</mfPickedUpOcc4>
+         <fixedRate>0</fixedRate>
+      </InventoryBlock>
+      <InventoryBlock actionType="SYNC">
+         <inventoryCode>DXAK</inventoryCode>
+         <numberToBlock>26</numberToBlock>
+         <mfInventoryDate>2025-07-10</mfInventoryDate>
+         <mfNumberSold>26</mfNumberSold>
+         <mfRate1>212.96</mfRate1>
+         <mfRate2>212.96</mfRate2>
+         <mfRate3>212.96</mfRate3>
+         <mfRate4>212.96</mfRate4>
+         <mfProjectedOcc1>0</mfProjectedOcc1>
+         <mfProjectedOcc2>0</mfProjectedOcc2>
+         <mfProjectedOcc3>0</mfProjectedOcc3>
+         <mfProjectedOcc4>0</mfProjectedOcc4>
+         <mfCutoffDate>2025-07-10</mfCutoffDate>
+         <mfPickedUpOcc1>26</mfPickedUpOcc1>
+         <mfPickedUpOcc2>0</mfPickedUpOcc2>
+         <mfPickedUpOcc3>0</mfPickedUpOcc3>
+         <mfPickedUpOcc4>0</mfPickedUpOcc4>
+         <fixedRate>0</fixedRate>
+      </InventoryBlock>
+      <InventoryBlock actionType="SYNC">
+         <inventoryCode>DXAT</inventoryCode>
+         <numberToBlock>8</numberToBlock>
+         <mfInventoryDate>2025-07-08</mfInventoryDate>
+         <mfNumberSold>8</mfNumberSold>
+         <mfRate1>233.34</mfRate1>
+         <mfRate2>233.34</mfRate2>
+         <mfRate3>233.34</mfRate3>
+         <mfRate4>233.34</mfRate4>
+         <mfProjectedOcc1>0</mfProjectedOcc1>
+         <mfProjectedOcc2>0</mfProjectedOcc2>
+         <mfProjectedOcc3>0</mfProjectedOcc3>
+         <mfProjectedOcc4>0</mfProjectedOcc4>
+         <mfCutoffDate>2025-07-08</mfCutoffDate>
+         <mfPickedUpOcc1>0</mfPickedUpOcc1>
+         <mfPickedUpOcc2>8</mfPickedUpOcc2>
+         <mfPickedUpOcc3>0</mfPickedUpOcc3>
+         <mfPickedUpOcc4>0</mfPickedUpOcc4>
+         <fixedRate>0</fixedRate>
+      </InventoryBlock>
+      <InventoryBlock actionType="SYNC">
+         <inventoryCode>DXAT</inventoryCode>
+         <numberToBlock>8</numberToBlock>
+         <mfInventoryDate>2025-07-09</mfInventoryDate>
+         <mfNumberSold>8</mfNumberSold>
+         <mfRate1>233.34</mfRate1>
+         <mfRate2>233.34</mfRate2>
+         <mfRate3>233.34</mfRate3>
+         <mfRate4>233.34</mfRate4>
+         <mfProjectedOcc1>0</mfProjectedOcc1>
+         <mfProjectedOcc2>0</mfProjectedOcc2>
+         <mfProjectedOcc3>0</mfProjectedOcc3>
+         <mfProjectedOcc4>0</mfProjectedOcc4>
+         <mfCutoffDate>2025-07-09</mfCutoffDate>
+         <mfPickedUpOcc1>0</mfPickedUpOcc1>
+         <mfPickedUpOcc2>8</mfPickedUpOcc2>
+         <mfPickedUpOcc3>0</mfPickedUpOcc3>
+         <mfPickedUpOcc4>0</mfPickedUpOcc4>
+         <fixedRate>0</fixedRate>
+      </InventoryBlock>
+      <InventoryBlock actionType="SYNC">
+         <inventoryCode>DXAT</inventoryCode>
+         <numberToBlock>8</numberToBlock>
+         <mfInventoryDate>2025-07-10</mfInventoryDate>
+         <mfNumberSold>8</mfNumberSold>
+         <mfRate1>233.34</mfRate1>
+         <mfRate2>233.34</mfRate2>
+         <mfRate3>233.34</mfRate3>
+         <mfRate4>233.34</mfRate4>
+         <mfProjectedOcc1>0</mfProjectedOcc1>
+         <mfProjectedOcc2>0</mfProjectedOcc2>
+         <mfProjectedOcc3>0</mfProjectedOcc3>
+         <mfProjectedOcc4>0</mfProjectedOcc4>
+         <mfCutoffDate>2025-07-10</mfCutoffDate>
+         <mfPickedUpOcc1>0</mfPickedUpOcc1>
+         <mfPickedUpOcc2>8</mfPickedUpOcc2>
+         <mfPickedUpOcc3>0</mfPickedUpOcc3>
+         <mfPickedUpOcc4>0</mfPickedUpOcc4>
+         <fixedRate>0</fixedRate>
+      </InventoryBlock>
+   </InventoryBlocks>
+   <ratePlanCodes>GGOVB</ratePlanCodes>
+   <mfMarketCode>GGOV</mfMarketCode>
+   <mfSourceCode>GRPS</mfSourceCode>
+   <mfChannelCode>IND</mfChannelCode>
+   <mfBlockOriginatorCode>PMS</mfBlockOriginatorCode>
+   <mfCutoffDays>0</mfCutoffDays>
+   <mfReservationType>DBLK</mfReservationType>
+   <mfBookingStatus>DEF</mfBookingStatus>
+   <mfCurrencyCode>MYR</mfCurrencyCode>
+   <mfCateringFlag>N</mfCateringFlag>
+   <Udfs>
+      <Udf xmlns="udf.fidelio.2.0">
+         <UdfDefinition xmlns="udfdefinition.fidelio.2.0">
+            <pmsTableName>ALLOTMENT_HEADER</pmsTableName>
+            <pmsColumnName>CONTROL_BLOCK_YN</pmsColumnName>
+         </UdfDefinition>
+         <udfValue>Y</udfValue>
+      </Udf>
+   </Udfs>
+   <Catering>
+      <contractFinalized>0</contractFinalized>
+   </Catering>
+   <Relationships>
+      <Relationship xmlns="relationship.fidelio.3.0" sourceSystem="OPERA" destinationSystem="ORS">
+         <Relations>
+            <Relation relation="ACCOUNT">
+               <objectSourceId>38701</objectSourceId>
+               <objectDestId>KEM080725X</objectDestId>
+               <relatedToObjectType>COMPANY</relatedToObjectType>
+               <relatedToObjectSourceId>302467</relatedToObjectSourceId>
+               <primaryRelation>1</primaryRelation>
+               <defaultPrint>0</defaultPrint>
+            </Relation>
+         </Relations>
+      </Relationship>
+   </Relationships>
+   <fbAgendas>
+      <fbAgenda>
+         <fbaComments>
+            <AllotmentNote/>
+         </fbaComments>
+         <fbaResources>
+            <fbaResource/>
+         </fbaResources>
+         <fbaRevenues>
+            <fbaRevenue/>
+         </fbaRevenues>
+      </fbAgenda>
+   </fbAgendas>
+   <owner>ALL</owner>
+   <AllotmentRateCodes>
+      <AllotmentRateCode rateType="ALLOTMENT" rateCode="GGOVB" rateprimary="1"/>
+   </AllotmentRateCodes>
+   <mfResortAllotmentId>38701</mfResortAllotmentId>
+   <syncContract>0</syncContract>
+   <allowAlternateDates>1</allowAlternateDates>
+   <sfaAttachments>0</sfaAttachments>
+   <agendaCurrencyCode>MYR</agendaCurrencyCode>
+   <rateOverride>0</rateOverride>
+   <allotmentClassification>REGULAR_BOOKING</allotmentClassification>
+   <RemoteOwners>
+      <RemoteOwner>
+         <ownerResort>OGP</ownerResort>
+         <ownerCode>ALL</ownerCode>
+         <ownerOrigin>BOOK</ownerOrigin>
+         <lastName>Supervisor</lastName>
+         <firstName>Opera</firstName>
+      </RemoteOwner>
+   </RemoteOwners>
+   <rateProtection>N</rateProtection>
+   <nonCompete>N</nonCompete>
+   <rateGuaranteed>0</rateGuaranteed>
+   <AllotmentEntity>
+      <AllotDateProtection>1</AllotDateProtection>
+      <AllotPackages>1</AllotPackages>
+   </AllotmentEntity>
+</InventoryBlockNotification>

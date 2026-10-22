@@ -1,0 +1,85 @@
+{
+  "blocks": {
+    "blockInfo": [
+      {
+        "block": {
+          "blockDetails": {
+            "blockCode": "FAN120925X",
+            "blockName": "Fantastic Holidays - VCON Group",
+            "blockOrigin": "PMS",
+            "blockStatus": {
+              "bookingStatus": {
+                "status": {
+                  "code": "INQ"
+                }
+              }
+            },
+            "currencyCode": "MYR",
+            "marketCode": {
+              "marketCode": "GINE"
+            },
+            "reservationType": {
+              "reservationType": "TBLK"
+            },
+            "sourceOfSale": {
+              "sourceCode": {
+                "sourceCode": "GRPS"
+              }
+            },
+            "timeSpan": {
+              "endDate": "2025-09-18",
+              "startDate": "2025-09-12"
+            }
+          },
+          "blockOwners": {
+            "owner": [
+              {
+                "hotel": {
+                  "code": "OGP"
+                },
+                "ownerCode": "ALL",
+                "ownership": "Block",
+                "primary": true
+              }
+            ]
+          },
+          "blockProfiles": {
+            "blockProfile": [
+              {
+                "blockProfileType": "Group",
+                "primary": true,
+                "profileIdList": [
+                  {
+                    "id": "{{profile:1704219}}",
+                    "type": "Profile"
+                  }
+                ]
+              },
+              {
+                "blockProfileType": "Agent",
+                "primary": true,
+                "profileIdList": [
+                  {
+                    "id": "{{profile:1704216}}",
+                    "type": "Profile"
+                  }
+                ]
+              }
+            ]
+          },
+          "hotelId": "OGP",
+          "reservationDetails": {
+            "cutOffDays": 0,
+            "inventoryControl": "NonElastic",
+            "ratePlanCode": [
+              {
+                "primary": true,
+                "ratePlanCode": "FIX_ME"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

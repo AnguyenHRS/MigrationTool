@@ -1,0 +1,12 @@
+{
+  "changeBlockStatus": {
+    "blockId": {
+      "id": "{{block:KEM080725X}}",
+      "type": "Block"
+    },
+    "currentBlockStatus": "INQ",
+    "hotelId": "OGP",
+    "newBlockStatus": "DEF",
+    "reservationType": "DBLK"
+  }
+}
