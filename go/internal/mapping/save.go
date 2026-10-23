@@ -29,6 +29,12 @@ type Entry struct {
 	V5    []string `json:"v5"`
 }
 
+// NewDoc is an empty mapping file (an optional file a folder does not have yet), written with
+// both settings and a final newline like the original files.
+func NewDoc() *Doc {
+	return &Doc{Collection: []Entry{}, finalNewline: true, hasDefault: true, hasAsIs: true}
+}
+
 // ReadDoc reads a mapping file with its order and layout.
 func ReadDoc(path string) (*Doc, error) {
 	data, err := os.ReadFile(path)

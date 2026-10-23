@@ -147,8 +147,9 @@ func TestMappingEditor(t *testing.T) {
 	p.Mapping = "runs/mapping-copy"
 	a.SetPaths(p)
 	files, _ := a.MappingFiles()
-	if len(files) != 1 || files[0].CloudCodes != 1 || files[0].V5Codes != 4 || files[0].Conflicts != 0 {
-		t.Errorf("files %+v", files)
+	if len(files) != 2 || files[0].CloudCodes != 1 || files[0].V5Codes != 4 || files[0].Conflicts != 0 || files[0].Optional ||
+		files[1].Name != mapping.PreferencePairFile+".json" || !files[1].Missing || !files[1].Optional {
+		t.Errorf("files %+v", files) // the optional pair file is listed though the folder lacks it
 	}
 	d, _ = a.ReadMapping("EmailTypesMapping.json")
 	edited := mapping.Doc{DefaultValue: d.Doc.DefaultValue, Collection: append(d.Doc.Collection, mapping.Entry{Cloud: "WORK", V5: []string{" BUS ", ""}})}
@@ -161,6 +162,84 @@ func TestMappingEditor(t *testing.T) {
 	}
 	if _, err := a.ReadMapping("../x.json"); err == nil {
 		t.Error("path outside the folder accepted")
+	}
+}
+
+// TestPreferencePairFile: the optional pair file reads as empty while the folder lacks it, and
+// the first save creates it in the original format.
+func TestPreferencePairFile(t *testing.T) {
+	a, _, root := testApp(t)
+	os.MkdirAll(filepath.Join(root, "runs/mapping-copy"), 0o755)
+	p := a.Paths()
+	p.Mapping = "runs/mapping-copy"
+	a.SetPaths(p)
+	name := mapping.PreferencePairFile + ".json"
+	d, err := a.ReadMapping(name)
+	if err != nil || len(d.Doc.Collection) != 0 {
+		t.Fatalf("missing pair file: %+v %v", d, err)
+	}
+	if _, err := a.ReadMapping("EmailTypesMapping.json"); err == nil {
+		t.Error("a missing required file read as empty")
+	}
+	if _, err := a.SaveMapping(name, mapping.Doc{Collection: []mapping.Entry{{Cloud: "SMOKING|NS", V5: []string{"SPE|NS"}}}}); err != nil {
+		t.Fatal(err)
+	}
+	set, err := mapping.Load(filepath.Join(root, "runs/mapping-copy"))
+	if err != nil || len(set.Problems) > 0 || strings.Join(set.File(mapping.PreferencePairFile).Collection["SMOKING|NS"], ",") != "SPE|NS" {
+		t.Fatalf("saved pair file: %v %v", err, set)
+	}
+	if files, _ := a.MappingFiles(); len(files) != 1 || files[0].Missing || !files[0].Optional || files[0].V5Codes != 1 {
+		t.Errorf("files %+v", files)
+	}
+}
+
+// TestPreferencePairSync: saving pairs keeps HotelPreferencesToGroupMapping in step (decisions.md
+// 2026-10-23): a moved code is listed under its group, a changed group moves it, a removed pair
+// takes it out, a code whose pairs go to two groups is left out; other entries stay.
+func TestPreferencePairSync(t *testing.T) {
+	a, _, root := testApp(t)
+	dir := filepath.Join(root, "runs/mapping-copy")
+	os.MkdirAll(dir, 0o755)
+	togroup, _ := os.ReadFile("../../../mapping/HotelPreferencesToGroupMapping.json")
+	os.WriteFile(filepath.Join(dir, "HotelPreferencesToGroupMapping.json"), togroup, 0o644)
+	p := a.Paths()
+	p.Mapping = "runs/mapping-copy"
+	a.SetPaths(p)
+	pairs := mapping.PreferencePairFile + ".json"
+	toGroup := func() map[string][]string {
+		t.Helper()
+		set, err := mapping.Load(dir)
+		if err != nil || len(set.Problems) > 0 {
+			t.Fatalf("load: %v %v", err, set.Problems)
+		}
+		return set.File(mapping.PreferenceToGroupFile).Collection
+	}
+	save := func(entries ...mapping.Entry) string {
+		t.Helper()
+		d, err := a.SaveMapping(pairs, mapping.Doc{Collection: entries})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return d.Note
+	}
+
+	note := save(mapping.Entry{Cloud: "SMOKING|NS", V5: []string{"SPE|NS"}}, mapping.Entry{Cloud: "ROOM FEATURES|ADJ", V5: []string{"SPE|ADJ"}})
+	g := toGroup()
+	if strings.Join(g["SMOKING"], ",") != "PRS,NS" || strings.Join(g["ROOM FEATURES"], ",") != "FEA,ADJ" || strings.Join(g["SPECIALS"], ",") != "SPE" || !strings.Contains(note, "NS → SMOKING") {
+		t.Errorf("added: %v; %q", g, note)
+	}
+	note = save(mapping.Entry{Cloud: "SPECIALS|NS", V5: []string{"SPE|NS"}})
+	g = toGroup()
+	if strings.Join(g["SPECIALS"], ",") != "SPE,NS" || strings.Join(g["SMOKING"], ",") != "PRS" || strings.Join(g["ROOM FEATURES"], ",") != "FEA" || !strings.Contains(note, "removed ADJ") {
+		t.Errorf("changed and removed: %v; %q", g, note)
+	}
+	note = save(mapping.Entry{Cloud: "SPECIALS|NS", V5: []string{"SPE|NS"}}, mapping.Entry{Cloud: "SMOKING|NS", V5: []string{"PRS|NS"}})
+	g = toGroup()
+	if strings.Join(g["SPECIALS"], ",") != "SPE" || !strings.Contains(note, "left out") {
+		t.Errorf("two groups: %v; %q", g, note)
+	}
+	if note := save(mapping.Entry{Cloud: "SPECIALS|NS", V5: []string{"SPE|NS"}}, mapping.Entry{Cloud: "SMOKING|NS", V5: []string{"PRS|NS"}}); note != "" {
+		t.Errorf("unchanged pairs: %q", note)
 	}
 }
 
@@ -356,7 +435,8 @@ func TestAddExportCodes(t *testing.T) {
 		os.WriteFile(filepath.Join(root, dir, "LanguageMappings.json"), lang, 0o644)
 	}
 	f.codes = `{"EmailTypesMapping.json":[{"cloud":"","code":"FAX_MAIL","count":2},{"cloud":"EMAIL","code":"EMAIL","count":1},{"cloud":"","code":"PAGER","count":1},{"cloud":"OTA","code":"OTA","count":1}],
-		"LanguageMappings.json":[{"cloud":"","code":"ZZ","count":1}],"MissingMapping.json":[{"cloud":"","code":"Q","count":1}]}`
+		"LanguageMappings.json":[{"cloud":"","code":"ZZ","count":1}],"MissingMapping.json":[{"cloud":"","code":"Q","count":1}],
+		"HotelPreferencesPairMapping.json":[{"cloud":"","code":"SPE|NS","count":1}]}` // pairs are exceptions: never added
 
 	p := a.Paths()
 	p.Mapping = "mapping"

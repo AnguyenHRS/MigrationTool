@@ -14,10 +14,12 @@ import (
 	"fmt"
 	"io"
 	stdlog "log"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
 	"runtime/debug"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -314,8 +316,10 @@ type MappingFile struct {
 	CloudChecked bool   `json:"cloudChecked"` // the catalogue snapshot holds the file's cloud list
 	CloudCodes   int    `json:"cloudCodes"`
 	Conflicts    int    `json:"conflicts"` // V5 codes under more than one cloud code
+	Missing      bool   `json:"missing"`   // an optional file the folder does not have yet (created on save)
 	Name         string `json:"name"`
 	NotInCloud   int    `json:"notInCloud"` // cloud codes with V5 codes that the cloud list lacks (validation errors)
+	Optional     bool   `json:"optional"`   // mapping.Optional: unmapped codes are normal, never added by AddExportCodes
 	V5Codes      int    `json:"v5Codes"`
 }
 
@@ -336,7 +340,7 @@ func (a *App) MappingFiles() ([]MappingFile, error) {
 			out = append(out, MappingFile{Name: filepath.Base(p)})
 			continue
 		}
-		f := MappingFile{Name: filepath.Base(p), CloudCodes: len(d.Collection)}
+		f := MappingFile{Name: filepath.Base(p), CloudCodes: len(d.Collection), Optional: isException(filepath.Base(p))}
 		seen := map[string]int{}
 		for _, e := range d.Collection {
 			f.V5Codes += len(e.V5)
@@ -359,7 +363,29 @@ func (a *App) MappingFiles() ([]MappingFile, error) {
 		}
 		out = append(out, f)
 	}
+	for name := range mapping.Optional {
+		if !slices.ContainsFunc(out, func(f MappingFile) bool { return strings.EqualFold(f.Name, name+".json") }) {
+			out = append(out, MappingFile{Name: name + ".json", Missing: true, Optional: true})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out, nil
+}
+
+// isOptional reports whether a mapping file (with .json) is one a folder may lack.
+func isOptional(name string) bool { return mapping.Optional[strings.TrimSuffix(name, ".json")] }
+
+// isException reports whether a mapping file (with .json) lists only the codes that differ, so
+// a code it lacks needs no mapping.
+func isException(name string) bool { return mapping.Exceptions[strings.TrimSuffix(name, ".json")] }
+
+// readDoc reads a mapping file; an optional file the folder does not have yet reads as empty.
+func readDoc(path string) (*mapping.Doc, error) {
+	d, err := mapping.ReadDoc(path)
+	if errors.Is(err, os.ErrNotExist) && isOptional(filepath.Base(path)) {
+		return mapping.NewDoc(), nil
+	}
+	return d, err
 }
 
 // MappingDoc is one mapping file for the editor, with the cloud codes known for it.
@@ -367,6 +393,7 @@ type MappingDoc struct {
 	Cloud    []catalogue.Item `json:"cloud"` // the file's cloud list from the snapshot; empty when none
 	Doc      *mapping.Doc     `json:"doc"`
 	Name     string           `json:"name"`
+	Note     string           `json:"note"`     // after a save: what else was updated (the pair file updates ToGroup)
 	ReadOnly bool             `json:"readOnly"` // the shared mapping/ folder
 }
 
@@ -376,7 +403,7 @@ func (a *App) ReadMapping(name string) (MappingDoc, error) {
 	if err != nil {
 		return MappingDoc{}, err
 	}
-	d, err := mapping.ReadDoc(path)
+	d, err := readDoc(path)
 	if err != nil {
 		return MappingDoc{}, err
 	}
@@ -401,10 +428,11 @@ func (a *App) SaveMapping(name string, edited mapping.Doc) (MappingDoc, error) {
 	if err != nil {
 		return MappingDoc{}, err
 	}
-	d, err := mapping.ReadDoc(path) // keeps the file's layout
+	d, err := readDoc(path) // keeps the file's layout; an optional file is created
 	if err != nil {
 		return MappingDoc{}, err
 	}
+	before := pairGroups(d.Collection) // read now: the collection is rewritten in place below
 	d.DefaultValue, d.MigrateAsIs = edited.DefaultValue, edited.MigrateAsIs
 	d.Collection = d.Collection[:0]
 	for _, e := range edited.Collection {
@@ -419,7 +447,124 @@ func (a *App) SaveMapping(name string, edited mapping.Doc) (MappingDoc, error) {
 	if err := mapping.WriteDoc(path, d); err != nil {
 		return MappingDoc{}, err
 	}
-	return a.ReadMapping(name)
+	note := ""
+	if strings.TrimSuffix(name, ".json") == mapping.PreferencePairFile {
+		if note, err = a.syncToGroup(before, pairGroups(d.Collection)); err != nil {
+			return MappingDoc{}, fmt.Errorf("%s saved, but %s.json was not updated: %w", name, mapping.PreferenceToGroupFile, err)
+		}
+	}
+	out, err := a.ReadMapping(name)
+	out.Note = note
+	return out, err
+}
+
+// pairGroups reads preference pairs ("GROUP|CODE" <- "TYPE|CODE") as V5 code -> the groups its
+// pairs send it to.
+func pairGroups(collection []mapping.Entry) map[string]map[string]bool {
+	out := map[string]map[string]bool{}
+	for _, e := range collection {
+		group, _, ok := strings.Cut(e.Cloud, "|")
+		if !ok || group == "" {
+			continue
+		}
+		for _, v := range e.V5 {
+			if _, code, ok := strings.Cut(v, "|"); ok && code != "" {
+				if out[code] == nil {
+					out[code] = map[string]bool{}
+				}
+				out[code][group] = true
+			}
+		}
+	}
+	return out
+}
+
+// syncToGroup keeps HotelPreferencesToGroupMapping in step with the saved preference pairs
+// (decisions.md 2026-10-23): each V5 code a pair moves is listed under its group; a code no
+// pair moves any more is taken out; one whose pairs go to two groups is left out (the pairs
+// decide). Other entries, the original's included, stay as they are. It says what changed.
+func (a *App) syncToGroup(before, after map[string]map[string]bool) (string, error) {
+	path := filepath.Join(a.abs(a.paths.Mapping), mapping.PreferenceToGroupFile+".json")
+	d, err := mapping.ReadDoc(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return mapping.PreferenceToGroupFile + ".json is not in this folder; not updated", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	without := func(code string) (was bool) {
+		for i := range d.Collection {
+			n := len(d.Collection[i].V5)
+			d.Collection[i].V5 = slices.DeleteFunc(d.Collection[i].V5, func(c string) bool { return c == code })
+			was = was || len(d.Collection[i].V5) < n
+		}
+		return was
+	}
+	var changed, removed, split []string
+	for _, code := range sortedKeys(after) {
+		groups := sortedKeys(after[code])
+		if len(groups) > 1 {
+			// Said once: when the code leaves the file, or its pairs' groups changed.
+			if without(code) || !maps.Equal(before[code], after[code]) {
+				split = append(split, code+" ("+strings.Join(groups, ", ")+")")
+			}
+			continue
+		}
+		at := slices.IndexFunc(d.Collection, func(e mapping.Entry) bool { return e.Cloud == groups[0] })
+		if at >= 0 && slices.Contains(d.Collection[at].V5, code) {
+			continue // already listed there
+		}
+		without(code)
+		if at < 0 {
+			d.Collection = append(d.Collection, mapping.Entry{Cloud: groups[0]})
+			at = len(d.Collection) - 1
+		}
+		d.Collection[at].V5 = append(d.Collection[at].V5, code)
+		changed = append(changed, code+" → "+groups[0])
+	}
+	for _, code := range sortedKeys(before) {
+		if after[code] == nil {
+			without(code)
+			removed = append(removed, code)
+		}
+	}
+	if len(changed)+len(removed)+len(split) == 0 {
+		return "", nil
+	}
+	// A group the sync emptied goes too; one that had no V5 codes before stays, as in the original.
+	kept := d.Collection[:0]
+	for _, e := range d.Collection {
+		if len(e.V5) > 0 || !touched(e.Cloud, before, after) {
+			kept = append(kept, e)
+		}
+	}
+	d.Collection = kept
+	if err := mapping.WriteDoc(path, d); err != nil {
+		return "", err
+	}
+	var parts []string
+	if len(changed) > 0 {
+		parts = append(parts, strings.Join(changed, ", "))
+	}
+	if len(removed) > 0 {
+		parts = append(parts, "removed "+strings.Join(removed, ", "))
+	}
+	if len(split) > 0 {
+		parts = append(parts, "left out (pairs go to two groups): "+strings.Join(split, ", "))
+	}
+	return mapping.PreferenceToGroupFile + " updated: " + strings.Join(parts, "; "), nil
+}
+
+// touched reports whether a group is one the saved pairs send a code to, now or before.
+func touched(group string, before, after map[string]map[string]bool) bool {
+	for _, m := range []map[string]map[string]bool{before, after} {
+		for _, gs := range m {
+			if gs[group] {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // CopyMapping copies every mapping file of the current folder, byte for byte, into a new
@@ -538,6 +683,9 @@ func (a *App) AddExportCodes(folder string, subfolders, apply bool) ([]NewCodes,
 	}
 	out := []NewCodes{}
 	for _, name := range sortedKeys(found) {
+		if isException(name) {
+			continue // its codes need no mapping (it lists exceptions only)
+		}
 		path, err := a.mappingPath(name)
 		if err != nil {
 			continue

@@ -201,7 +201,7 @@ func TestBindingsCoverAllMappingFiles(t *testing.T) {
 	if len(set.Files) < 44 || len(set.Problems) > 0 {
 		t.Fatalf("mapping/ has %d files, problems %v", len(set.Files), set.Problems)
 	}
-	known := map[string]bool{ListPreferenceGroups: true}
+	known := map[string]bool{ListPreferenceGroups: true, ListPreferencePairs: true}
 	for _, n := range ListNames() {
 		known[n] = true
 	}
@@ -213,7 +213,16 @@ func TestBindingsCoverAllMappingFiles(t *testing.T) {
 			t.Errorf("%s bound to unknown list %q", name, list)
 		}
 	}
-	if len(Bindings) != len(set.Files) {
+	want := len(set.Files)
+	for name := range mapping.Optional {
+		if _, ok := Bindings[name]; !ok {
+			t.Errorf("optional %s has no binding", name)
+		}
+		if set.Files[name] == nil {
+			want++ // an optional file mapping/ does not have still has its binding
+		}
+	}
+	if len(Bindings) != want {
 		t.Errorf("%d bindings for %d files", len(Bindings), len(set.Files))
 	}
 }

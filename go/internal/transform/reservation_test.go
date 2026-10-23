@@ -377,6 +377,19 @@ func TestReservationPreferenceGroups(t *testing.T) {
 	}
 }
 
+// TestReservationPreferencePairs: a reservation preference uses the pair file too.
+func TestReservationPreferencePairs(t *testing.T) {
+	opt := goldenReservationOptions(t)
+	opt.Resolver = withPairs(t, preferenceOptions(t), `{"SMOKING|NS": ["SPE|NS"]}`).Resolver
+	r := minimalReservation()
+	r.SpecialRequests = []oxi.SpecialRequest{{Type: "SPE", RequestCode: "NS", RequestComments: "away from lift"}}
+	b, ps := Reservation(r, opt)
+	got := resItem(t, b).PreferenceCollection
+	if HasErrors(ps) || len(got) != 1 || got[0].PreferenceType != "SMOKING" || got[0].Preference[0].PreferenceValue != "NS" || got[0].Preference[0].Description != "away from lift" {
+		t.Errorf("preferences %+v; %+v", got, ps)
+	}
+}
+
 // TestRoutingRequestJSON: the cashiering routing body UAT stores (2026-10-10): the guest,
 // every weekday flag with daily false, the dates, and the empty comp/request objects.
 func TestRoutingRequestJSON(t *testing.T) {

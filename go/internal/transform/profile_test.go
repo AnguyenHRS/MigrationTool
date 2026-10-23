@@ -409,6 +409,102 @@ func TestPreferences(t *testing.T) {
 	}
 }
 
+// withPairs adds a HotelPreferencesPairMapping file with this collection to the options' set.
+func withPairs(t *testing.T, opt ProfileOptions, collection string) ProfileOptions {
+	t.Helper()
+	return withFile(t, opt, mapping.PreferencePairFile, "", collection)
+}
+
+// withFile replaces (or adds) one mapping file of the options' set.
+func withFile(t *testing.T, opt ProfileOptions, name, defaultValue, collection string) ProfileOptions {
+	t.Helper()
+	dir := t.TempDir()
+	body := `{"defaultValue": "` + defaultValue + `", "migrateAsIs": false, "collection": ` + collection + `}`
+	if err := os.WriteFile(filepath.Join(dir, name+".json"), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := mapping.Load(dir)
+	if err != nil || len(loaded.Problems) > 0 {
+		t.Fatal(err, loaded.Problems)
+	}
+	set := &mapping.Set{Files: map[string]*mapping.File{}}
+	for k, v := range opt.Resolver.Mapping.Files {
+		set.Files[k] = v
+	}
+	set.Files[name] = loaded.Files[name]
+	opt.Resolver.Mapping = set
+	return opt
+}
+
+// TestPreferenceToGroup (decisions.md 2026-10-23): an explicit entry for the V5 code in
+// HotelPreferencesToGroupMapping moves it to another group than its type gives; the file's
+// default and same code never apply; a pair still wins over it.
+func TestPreferenceToGroup(t *testing.T) {
+	p := guest()
+	p.SpecialRequests = []oxi.ProfileRequest{
+		{Type: "SPE", RequestCode: "NS"},  // ToGroup NS -> SMOKING, though SPE gives SPECIALS
+		{Type: "SPE", RequestCode: "EXB"}, // no entry: SPECIALS from the type, even with a default
+	}
+	opt := withFile(t, preferenceOptions(t), "HotelPreferencesToGroupMapping", "ROOM FEATURES", `{"SMOKING": ["NS"]}`)
+	opt.Resolver.UseDefault = true
+	b, ps := Profile(p, opt)
+	want := []PreferenceGroup{
+		{PreferenceType: "SMOKING", Preference: []Preference{{PreferenceValue: "NS"}}},
+		{PreferenceType: "SPECIALS", Preference: []Preference{{PreferenceValue: "EXB"}}},
+	}
+	if got := b.ProfileDetails.PreferenceCollection.PreferenceType; HasErrors(ps) || string(encode(t, got)) != string(encode(t, want)) {
+		t.Errorf("preferences %s; %+v", encode(t, got), ps)
+	}
+
+	// A pair wins: SPE|NS -> SMOKING|NS although ToGroup says SPECIALS (which lacks NS).
+	b, ps = Profile(p, withFile(t, withPairs(t, preferenceOptions(t), `{"SMOKING|NS": ["SPE|NS"]}`), "HotelPreferencesToGroupMapping", "", `{"SPECIALS": ["NS"]}`))
+	if got := b.ProfileDetails.PreferenceCollection.PreferenceType; len(got) == 0 || got[0].PreferenceType != "SMOKING" || HasErrors(ps) {
+		t.Errorf("pair over ToGroup: %s; %+v", encode(t, got), ps)
+	}
+}
+
+// TestPreferencePairs (decisions.md 2026-10-23): an explicit pair sends a V5 type and code to
+// its cloud group and code, whatever the type's group; a pair to a cloud preference that does
+// not exist is an error; without a pair the type's group must hold the code, and the error
+// says which pair to map.
+func TestPreferencePairs(t *testing.T) {
+	p := guest()
+	p.SpecialRequests = []oxi.ProfileRequest{
+		{Type: "SPE", RequestCode: "NS"},  // pair -> SMOKING|NS, though SPE gives SPECIALS
+		{Type: "SPE", RequestCode: "EXB"}, // no pair: SPECIALS from the type
+		{Type: "FEA", RequestCode: "XX"},  // pair -> SPECIALS|XX, which the cloud lacks
+	}
+	without := preferenceOptions(t)
+	_, ps := Profile(p, without)
+	if pr := findProblem(ps, "SpecialRequests/SpecialRequest[1]/requestCode"); pr == nil || pr.Severity != SeverityError || !strings.Contains(pr.Problem, "map SPE|NS in HotelPreferencesPairMapping") {
+		t.Errorf("without pairs: %+v", ps)
+	}
+
+	opt := withPairs(t, without, `{"SMOKING|NS": ["SPE|NS"], "SPECIALS|XX": ["FEA|XX"]}`)
+	b, ps := Profile(p, opt)
+	got := b.ProfileDetails.PreferenceCollection.PreferenceType
+	want := []PreferenceGroup{
+		{PreferenceType: "SMOKING", Preference: []Preference{{PreferenceValue: "NS"}}},
+		{PreferenceType: "SPECIALS", Preference: []Preference{{PreferenceValue: "EXB"}}},
+	}
+	if string(encode(t, got)) != string(encode(t, want)) {
+		t.Errorf("preferences: %s", encode(t, got))
+	}
+	if findProblem(ps, "SpecialRequests/SpecialRequest[1]/requestCode") != nil {
+		t.Errorf("a pair is exact, no group check: %+v", ps)
+	}
+	if pr := findProblem(ps, "SpecialRequests/SpecialRequest[3]/requestCode"); pr == nil || pr.Severity != SeverityError || pr.Code != "FEA|XX" {
+		t.Errorf("pair to a missing cloud preference: %+v", ps)
+	}
+
+	// The pair file's defaultValue and same code never apply: only explicit pairs.
+	opt = withPairs(t, without, `{"SMOKING|NS": ["PRS|NS"]}`)
+	opt.Resolver.UseDefault = true
+	if _, ps := Profile(p, opt); findProblem(ps, "SpecialRequests/SpecialRequest[1]/requestCode") == nil {
+		t.Errorf("SPE|NS has no pair, so SPECIALS must still be refused: %+v", ps)
+	}
+}
+
 func TestContactDetails(t *testing.T) {
 	opt := goldenOptions(t)
 	c := company("CORPORATE")

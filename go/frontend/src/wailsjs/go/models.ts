@@ -131,6 +131,7 @@ export namespace ui {
 	    cloud: catalogue.Item[];
 	    doc?: mapping.Doc;
 	    name: string;
+	    note: string;
 	    readOnly: boolean;
 	
 	    static createFrom(source: any = {}) {
@@ -142,6 +143,7 @@ export namespace ui {
 	        this.cloud = this.convertValues(source["cloud"], catalogue.Item);
 	        this.doc = this.convertValues(source["doc"], mapping.Doc);
 	        this.name = source["name"];
+	        this.note = source["note"];
 	        this.readOnly = source["readOnly"];
 	    }
 	
@@ -167,8 +169,10 @@ export namespace ui {
 	    cloudChecked: boolean;
 	    cloudCodes: number;
 	    conflicts: number;
+	    missing: boolean;
 	    name: string;
 	    notInCloud: number;
+	    optional: boolean;
 	    v5Codes: number;
 	
 	    static createFrom(source: any = {}) {
@@ -180,8 +184,10 @@ export namespace ui {
 	        this.cloudChecked = source["cloudChecked"];
 	        this.cloudCodes = source["cloudCodes"];
 	        this.conflicts = source["conflicts"];
+	        this.missing = source["missing"];
 	        this.name = source["name"];
 	        this.notInCloud = source["notInCloud"];
+	        this.optional = source["optional"];
 	        this.v5Codes = source["v5Codes"];
 	    }
 	}

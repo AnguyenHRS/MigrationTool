@@ -570,12 +570,8 @@ func (b *builder) resPreferences(in []oxi.SpecialRequest) []ResPreferenceGroup {
 			b.ps.add(SeverityError, f+"/@mfSpecialRequestType", trim(r.RequestCode), "preference has no type, so no group")
 			continue
 		}
-		group := b.code(mapPrefGroup, f+"/@mfSpecialRequestType", r.Type, SeverityError)
-		code := b.code(mapPreference, f+"/requestCode", r.RequestCode, SeverityError)
-		if group == "" || code == "" {
-			continue
-		}
-		if !b.preferenceGroupOK(f+"/requestCode", r.RequestCode, code, group) {
+		group, code, ok := b.preference(f, r.Type, r.RequestCode)
+		if !ok {
 			continue
 		}
 		at, ok := index[group]

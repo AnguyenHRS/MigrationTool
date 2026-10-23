@@ -190,10 +190,20 @@ func build(lists map[string][]Item, sources map[string]string) *Catalogue {
 		}
 		c.index[name] = idx
 	}
+	// Each preference also as GROUP|CODE, the keys of HotelPreferencesPairMapping. Derived here,
+	// so a snapshot written before the pair file existed has them too.
+	var pairs []Item
+	pairIdx := map[string]bool{}
 	for _, it := range c.lists[ListPreferences] {
 		if it.Group != "" {
 			c.prefs[it.Code] = append(c.prefs[it.Code], it.Group)
+			key := PreferencePair(it.Group, it.Code)
+			pairs = append(pairs, Item{Code: key, Description: it.Description, Group: it.Group})
+			pairIdx[key] = true
 		}
+	}
+	if len(pairs) > 0 {
+		c.lists[ListPreferencePairs], c.index[ListPreferencePairs] = pairs, pairIdx
 	}
 	for _, it := range c.lists[ListMembershipLevels] {
 		if it.Group != "" {

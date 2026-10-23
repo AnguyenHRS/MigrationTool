@@ -27,6 +27,7 @@ var Bindings = map[string]string{
 	"GuaranteeCodesMapping":            ListGuaranteeCodes,
 	"HotelPreferencesGroupMapping":     ListPreferenceGroups,
 	"HotelPreferencesMapping":          ListPreferences,
+	"HotelPreferencesPairMapping":      ListPreferencePairs, // optional; keys GROUP|CODE (decisions.md 2026-10-23)
 	"HotelPreferencesToGroupMapping":   ListPreferenceGroups,
 	"IdentificationTypesMapping":       ListIdentificationTypes,
 	"InventoryItemCodesMapping":        ListItemCodes,
@@ -56,7 +57,11 @@ var Bindings = map[string]string{
 	"VipStatusesMapping":               ListVIPStatuses,
 }
 
-// List names; each is one snapshot file <name>.json.
+// PreferencePair is a preference as its group and code, "GROUP|CODE": the cloud key of
+// HotelPreferencesPairMapping, and, as "TYPE|CODE", its V5 value.
+func PreferencePair(group, code string) string { return group + "|" + code }
+
+// List names; each is one snapshot file <name>.json (preferencePairs excepted).
 const (
 	ListAddressTypes              = "addressTypes"
 	ListAlertCodes                = "alertCodes"
@@ -83,6 +88,7 @@ const (
 	ListPhoneTypes                = "phoneTypes"
 	ListPreferences               = "preferences"
 	ListPreferenceGroups          = "preferenceGroups"
+	ListPreferencePairs           = "preferencePairs" // derived from preferences, never stored
 	ListProfileRestrictionReasons = "profileRestrictionReasons"
 	ListRateCategories            = "rateCategories"
 	ListRateClasses               = "rateClasses"

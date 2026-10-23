@@ -1,6 +1,7 @@
 package transform
 
 import (
+	"errors"
 	"fmt"
 	"net/mail"
 	"slices"
@@ -9,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"oxi2ohip/internal/catalogue"
+	"oxi2ohip/internal/mapping"
 	"oxi2ohip/internal/oxi"
 )
 
@@ -38,8 +40,9 @@ const (
 	mapMemberType    = "MembershipTypesMapping"
 	mapMemberLevel   = "MembershipLevelsMapping"
 	mapPreference    = "HotelPreferencesMapping"
-	mapPrefGroup     = "HotelPreferencesToGroupMapping"
-	mapCommission    = "ComissionCodesMapping" // sic: the original file name
+	mapPrefGroup     = "HotelPreferencesGroupMapping"   // V5 type -> group (decisions.md 2026-10-23)
+	mapPrefToGroup   = "HotelPreferencesToGroupMapping" // V5 code -> group, for a code that changes group
+	mapCommission    = "ComissionCodesMapping"          // sic: the original file name
 	mapRestrictionRs = "ProfileRestrictionReasonsMapping"
 )
 
@@ -477,12 +480,8 @@ func (b *builder) preferences(p *oxi.Profile) *PreferenceCollection {
 				b.ps.add(SeverityError, f+"/@mfSpecialRequestType", trim(r.RequestCode), "preference has no type, so no group")
 				continue
 			}
-			group := b.code(mapPrefGroup, f+"/@mfSpecialRequestType", r.Type, SeverityError)
-			code := b.code(mapPreference, f+"/requestCode", r.RequestCode, SeverityError)
-			if group == "" || code == "" {
-				continue
-			}
-			if !b.preferenceGroupOK(f+"/requestCode", r.RequestCode, code, group) {
+			group, code, ok := b.preference(f, r.Type, r.RequestCode)
+			if !ok {
 				continue
 			}
 			if seen[[2]string{group, code}] {
@@ -618,18 +617,82 @@ func trim(s string) string { return strings.TrimSpace(s) }
 
 func ptr[T any](v T) *T { return &v }
 
+// preference resolves one V5 preference to its cloud group and code: an explicit pair in
+// HotelPreferencesPairMapping first (a V5 code sent to another group than its type gives,
+// decisions.md 2026-10-23), else the group from the V5 type and the code from its own file,
+// checked against the cloud groups of the code. ok is false when it cannot be sent.
+func (b *builder) preference(f, typ, v5 string) (group, code string, ok bool) {
+	if group, code, found := b.preferencePair(f+"/requestCode", typ, v5); found {
+		return group, code, group != ""
+	}
+	code = b.code(mapPreference, f+"/requestCode", v5, SeverityError)
+	// A code that changes group says so in HotelPreferencesToGroupMapping; else the V5 type decides.
+	group, moved := b.explicitCode(mapPrefToGroup, f+"/requestCode", trim(v5))
+	if moved && group == "" {
+		return "", "", false
+	}
+	if !moved {
+		group = b.code(mapPrefGroup, f+"/@mfSpecialRequestType", typ, SeverityError)
+	}
+	if group == "" || code == "" || !b.preferenceGroupOK(f+"/requestCode", typ, v5, code, group) {
+		return "", "", false
+	}
+	return group, code, true
+}
+
+// explicitCode resolves v5 with a file that holds exceptions only (the preference pair and
+// ToGroup files): only an explicit entry counts, never the same code, as is or the default.
+// found is false without one or without the file. An entry that cannot be sent (its cloud code
+// is missing, or the V5 code is under two keys) is an error, returned as found with code "".
+func (b *builder) explicitCode(file, field, v5 string) (code string, found bool) {
+	res, err := b.res.Resolve(file, v5) // also lists the code for mapping codes
+	f := b.res.Mapping.File(file)
+	if f == nil {
+		return "", false
+	}
+	if err != nil {
+		listed, lerr := f.Resolve(v5, nil, false)
+		if errors.Is(lerr, mapping.ErrAmbiguous) || (lerr == nil && listed.Rule == mapping.RuleExplicit) {
+			b.ps.add(SeverityError, field, v5, err.Error())
+			return "", true
+		}
+		return "", false
+	}
+	if res.Rule != mapping.RuleExplicit {
+		return "", false
+	}
+	return res.Code, true
+}
+
+// preferencePair looks "TYPE|CODE" up in HotelPreferencesPairMapping (explicit pairs only);
+// found with group "" is a pair that cannot be sent (an error).
+func (b *builder) preferencePair(field, typ, v5 string) (group, code string, found bool) {
+	key := catalogue.PreferencePair(trim(typ), trim(v5))
+	pair, found := b.explicitCode(mapping.PreferencePairFile, field, key)
+	if !found || pair == "" {
+		return "", "", found
+	}
+	group, code, ok := strings.Cut(pair, "|")
+	if !ok || group == "" || code == "" {
+		b.ps.add(SeverityError, field, key, mapping.PreferencePairFile+".json: "+key+" is mapped to "+pair+", not GROUP|CODE")
+		return "", "", true
+	}
+	return group, code, true
+}
+
 // preferenceGroupOK checks the group taken from the V5 request type against the cloud
 // catalogue (known bug 5: a code in several groups landed in the wrong one, CRM11012).
 // A code in another group is an error; a code in several groups, ours among them, is sent
 // in ours with a warning so the hotel can confirm it. Without group data it passes.
-func (b *builder) preferenceGroupOK(field, v5, code, group string) bool {
+func (b *builder) preferenceGroupOK(field, typ, v5, code, group string) bool {
 	known := b.res.PreferenceGroups(code)
 	switch {
 	case len(known) == 0:
 		return true
 	case !contains(known, group):
 		b.ps.add(SeverityError, field, trim(v5),
-			fmt.Sprintf("preference %s is not in group %s (cloud groups: %s)", code, group, strings.Join(known, ", ")))
+			fmt.Sprintf("preference %s is not in group %s (cloud groups: %s); to send it in another group, map %s in %s (Preferences in another group)",
+				code, group, strings.Join(known, ", "), catalogue.PreferencePair(trim(typ), trim(v5)), mapping.PreferencePairFile))
 		return false
 	case len(known) > 1:
 		b.ps.add(SeverityWarning, field, trim(v5),
