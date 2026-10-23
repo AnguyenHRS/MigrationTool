@@ -60,7 +60,7 @@ export default function MappingByV5(props: {
           <input
             className="mono"
             list="cloud-codes"
-            placeholder={readOnly ? 'Read-only: make a working copy first' : 'OPERA Cloud code for the actions below'}
+            placeholder={readOnly ? 'Read-only: make a working copy first' : 'OC Code'}
             value={props.target}
             onChange={(e) => props.setTarget(e.target.value)}
             style={{ width: 260 }}
@@ -96,7 +96,7 @@ export default function MappingByV5(props: {
           <option value="all">All codes</option>
           <option value="conflict">Conflicts only</option>
           <option value="unknown" disabled={!cloud.length}>
-            Not in the cloud list
+            Not found
           </option>
         </select>
         <button className="b" onClick={pickShown} disabled={!shown.length}>
@@ -109,13 +109,9 @@ export default function MappingByV5(props: {
           <thead>
             <tr>
               <th style={{ width: 30 }} />
-              <th>
-                <span className="tag v5">V5</span> code in the export
-              </th>
-              <th style={{ width: 70 }}>becomes</th>
-              <th>
-                <span className="tag cloud">OPERA Cloud</span> code
-              </th>
+              <th className="v5head">V5 code</th>
+              <th style={{ width: 40 }} />
+              <th className="ochead">OC Code</th>
               <th>Status</th>
             </tr>
           </thead>
@@ -135,11 +131,20 @@ export default function MappingByV5(props: {
                 </td>
                 <td className="arrow">→</td>
                 <td>
-                  <CloudField value={r.cloud} readOnly={readOnly} onCommit={(c) => props.onChange(setCloud(draft, [r.v5], c), `${r.v5} now goes to ${c}`)} />
+                  <CloudField
+                    value={r.cloud}
+                    missing={!r.conflict && cloud.length > 0 && !inCloud.has(r.cloud)}
+                    readOnly={readOnly}
+                    onCommit={(c) => props.onChange(setCloud(draft, [r.v5], c), `${r.v5} now goes to ${c}`)}
+                  />
                 </td>
                 <td>
-                  {r.conflict && <span className="badge err" title="This V5 code is under two OPERA Cloud codes; set one to keep">conflict</span>}
-                  {!r.conflict && cloud.length > 0 && !inCloud.has(r.cloud) && <span className="badge warn">not in cloud list</span>}
+                  {r.conflict && (
+                    <span className="badge err" title="This V5 code is under two OPERA Cloud codes; set one to keep">
+                      conflict
+                    </span>
+                  )}
+                  {!r.conflict && cloud.length > 0 && !inCloud.has(r.cloud) && <span className="badge warn">Not found</span>}
                   {!r.conflict && (!cloud.length || inCloud.has(r.cloud)) && <span className="badge ok">mapped</span>}
                 </td>
               </tr>
@@ -162,17 +167,22 @@ export default function MappingByV5(props: {
 }
 
 // CloudField edits one row's cloud code; the change is applied on Enter or when leaving the field.
-function CloudField(p: { value: string; readOnly: boolean; onCommit: (c: string) => void }) {
-  const [v, setV] = useState(p.value)
+// A code missing from the cloud list shows as an empty yellow field (the old code faint) so a real
+// one is picked; leaving it empty keeps the old code, nothing is deleted.
+function CloudField(p: { value: string; missing: boolean; readOnly: boolean; onCommit: (c: string) => void }) {
+  const shown = p.missing ? '' : p.value
+  const [v, setV] = useState(shown)
   const commit = () => {
     if (v.trim() && v.trim() !== p.value) p.onCommit(v.trim())
-    else setV(p.value)
+    else setV(shown)
   }
   return (
     <input
-      className="mono code-input"
+      className={'mono code-input' + (p.missing ? ' missing' : '')}
       list="cloud-codes"
       value={v}
+      placeholder={p.missing ? 'Not found' : undefined}
+      title={p.missing ? p.value + ' is not in the OPERA Cloud list; pick an OC Code' : undefined}
       disabled={p.readOnly}
       onChange={(e) => setV(e.target.value)}
       onBlur={commit}

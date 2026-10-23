@@ -415,10 +415,12 @@ func (b *builder) memberships(in []oxi.Membership, businessDate string) *Profile
 			continue
 		}
 		typ := b.code(mapMemberType, f+"/programCode", m.ProgramCode, SeverityError)
+		// The level is looked up even when the type does not resolve, so an unmapped level is
+		// reported (and listed by mapping codes) at once, not only after the type is fixed.
+		level := b.code(mapMemberLevel, f+"/levelCode", m.LevelCode, SeverityError)
 		if typ == "" {
 			continue
 		}
-		level := b.code(mapMemberLevel, f+"/levelCode", m.LevelCode, SeverityError)
 		if trim(m.LevelCode) == "" {
 			// OHIP answers "Membership Level must be specified" (report, error 6).
 			b.ps.add(SeverityError, f+"/levelCode", "", "membership has no level")

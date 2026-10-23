@@ -526,3 +526,41 @@ func TestRunProblems(t *testing.T) {
 		t.Error("missing run folder read")
 	}
 }
+
+// TestMappingFilesNotInCloud: with a catalogue snapshot, a cloud code that has V5 codes but is
+// missing from the cloud list is counted; one without V5 codes is not; a file without a cloud
+// list is not checked.
+func TestMappingFilesNotInCloud(t *testing.T) {
+	a, _, root := testApp(t)
+	cat := filepath.Join(root, "catalogue")
+	os.MkdirAll(cat, 0o755)
+	src, _ := filepath.Glob("../../../testdata/catalogue/*.json")
+	for _, f := range src {
+		b, _ := os.ReadFile(f)
+		os.WriteFile(filepath.Join(cat, filepath.Base(f)), b, 0o644)
+	}
+	os.WriteFile(filepath.Join(cat, "marketCodes.json"), []byte(`{"items": [{"code": "LEI", "description": ""}], "list": "marketCodes", "source": "cloud"}`), 0o644)
+	dir := filepath.Join(root, "runs", "mapping-x")
+	os.MkdirAll(dir, 0o755)
+	os.WriteFile(filepath.Join(dir, "MarketCodesMapping.json"), []byte(`{"defaultValue":"","migrateAsIs":false,"collection":{"LEI":["L"],"GONE":["X"],"EMPTY":[]}}`), 0o644)
+	os.WriteFile(filepath.Join(dir, "BookingMediumMapping.json"), []byte(`{"defaultValue":"","migrateAsIs":false,"collection":{"WEB":["W"]}}`), 0o644)
+	p := a.Paths()
+	p.Mapping, p.Catalogue = "runs/mapping-x", "catalogue"
+	if _, err := a.SetPaths(p); err != nil {
+		t.Fatal(err)
+	}
+	files, err := a.MappingFiles()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]MappingFile{}
+	for _, f := range files {
+		got[f.Name] = f
+	}
+	if m := got["MarketCodesMapping.json"]; !m.CloudChecked || m.NotInCloud != 1 {
+		t.Errorf("market codes %+v", m)
+	}
+	if b := got["BookingMediumMapping.json"]; b.CloudChecked || b.NotInCloud != 0 {
+		t.Errorf("booking medium %+v", b)
+	}
+}

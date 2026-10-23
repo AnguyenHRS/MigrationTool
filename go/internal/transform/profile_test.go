@@ -262,13 +262,15 @@ func TestMemberships(t *testing.T) {
 		{ProgramCode: "ONYXREWARDS", AccountID: "1", LevelCode: "SILVER", StartDate: "2017-10-14", ExpireDate: "2030-01-01"},
 		{ProgramCode: "ONYXREWARDS", AccountID: "2"},
 		{ProgramCode: "NOPE", AccountID: "3", LevelCode: "SILVER"},
+		{ProgramCode: "NOPE", AccountID: "4", LevelCode: "NOLEVEL"}, // both unmapped: both reported at once
 	}
 	b, ps := Profile(p, opt)
 	ms := b.ProfileDetails.ProfileMemberships.ProfileMembership
 	if len(ms) != 2 || ms[0].MembershipType != "ONYXRWD" || ms[0].MembershipLevel != "SILVER" || ms[0].SignupDate != "2017-10-14" || ms[0].ExpireDate != "2030-01-01" {
 		t.Errorf("memberships: %+v", ms)
 	}
-	if findProblem(ps, "Memberships/Membership[2]/levelCode") == nil || findProblem(ps, "Memberships/Membership[3]/programCode") == nil {
+	if findProblem(ps, "Memberships/Membership[2]/levelCode") == nil || findProblem(ps, "Memberships/Membership[3]/programCode") == nil ||
+		findProblem(ps, "Memberships/Membership[4]/programCode") == nil || findProblem(ps, "Memberships/Membership[4]/levelCode") == nil {
 		t.Errorf("membership problems: %+v", ps)
 	}
 }

@@ -164,9 +164,11 @@ export namespace ui {
 		}
 	}
 	export class MappingFile {
+	    cloudChecked: boolean;
 	    cloudCodes: number;
 	    conflicts: number;
 	    name: string;
+	    notInCloud: number;
 	    v5Codes: number;
 	
 	    static createFrom(source: any = {}) {
@@ -175,9 +177,11 @@ export namespace ui {
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.cloudChecked = source["cloudChecked"];
 	        this.cloudCodes = source["cloudCodes"];
 	        this.conflicts = source["conflicts"];
 	        this.name = source["name"];
+	        this.notInCloud = source["notInCloud"];
 	        this.v5Codes = source["v5Codes"];
 	    }
 	}

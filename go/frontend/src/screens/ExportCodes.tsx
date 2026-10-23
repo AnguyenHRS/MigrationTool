@@ -13,7 +13,7 @@ export interface ExportCode {
 // mapping, so they were easy to miss (SILVER went to a level of another type, 2026-10-23).
 const ruleLabel: Record<string, string> = {
   sameCode: 'same code in OPERA Cloud',
-  asIs: 'migrate as is',
+  asIs: 'file disabled',
   default: 'default value',
 }
 
@@ -80,7 +80,7 @@ export default function ExportCodes(props: {
             </button>
             <span className="grow" />
             <span className="tag cloud">OPERA Cloud</span>
-            <input className="mono" list="cloud-codes" placeholder="OPERA Cloud code" value={props.target} onChange={(e) => props.setTarget(e.target.value)} style={{ width: 200 }} disabled={readOnly} />
+            <input className="mono" list="cloud-codes" placeholder="OC Code" value={props.target} onChange={(e) => props.setTarget(e.target.value)} style={{ width: 200 }} disabled={readOnly} />
             <button
               className="b primary"
               disabled={readOnly || !picked.size || !props.target.trim()}
@@ -113,13 +113,9 @@ export default function ExportCodes(props: {
               <thead>
                 <tr>
                   <th style={{ width: 30 }} />
-                  <th>
-                    <span className="tag v5">V5</span> code
-                  </th>
+                  <th className="v5head">V5 code</th>
                   <th>used</th>
-                  <th>
-                    goes now to <span className="tag cloud">OPERA Cloud</span>
-                  </th>
+                  <th className="ochead">OC Code</th>
                 </tr>
               </thead>
               <tbody>

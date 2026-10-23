@@ -51,8 +51,8 @@ export default function AddNewCodes(props: {
           Add new <span className="tag v5">V5</span> codes from the export
         </h3>
         <p className="sub">
-          Reads every XML file of the export (offline) and finds, for each mapping file, the V5 codes it uses that the file does not have and that do not go through
-          today. Each is added <b>as is</b>: under the OPERA Cloud code with the same name. Codes that already go through are left alone.
+          Reads every XML file of the export (offline) and finds, for each mapping file, the V5 codes it uses that the file does not have and that do not go through today. Each is added <b>as is</b>:
+          under the OPERA Cloud code with the same name. Codes that already go through are left alone.
         </p>
         {props.readOnly && <div className="msg warn">This is the shared mapping/ folder, which is never changed. Make a working copy first; you can still preview.</div>}
         <FolderPicker label="Export folder" value={props.folder} onChange={(f) => (props.setFolder(f), setPreview(undefined))} />
@@ -85,7 +85,7 @@ export default function AddNewCodes(props: {
               ))}
             </div>
             <p className="sub" style={{ marginTop: 10 }}>
-              After adding, codes that do not exist in OPERA Cloud show "not in cloud list" once the cloud lists are loaded, so they are easy to find and fix.
+              After adding, codes that do not exist in OPERA Cloud show "Not found" once the cloud lists are loaded, so they are easy to find and fix.
             </p>
           </>
         )}

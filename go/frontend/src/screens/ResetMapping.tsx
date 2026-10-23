@@ -10,7 +10,7 @@ function question(): { a: number; b: number } {
 }
 
 // ResetMapping clears the chosen files of the working mapping folder (each keeps its default
-// value and "migrate as is", and loses every mapping). Pick files or all, then answer the sum.
+// value and "Disable (Skip this mapping file)", and loses every mapping). Pick files or all, then answer the sum.
 export default function ResetMapping(props: { files: ui.MappingFile[]; readOnly: boolean; onClose: () => void; onDone: (names: string[], removed: number) => void }) {
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [q, setQ] = useState('')
@@ -50,8 +50,8 @@ export default function ResetMapping(props: { files: ui.MappingFile[]; readOnly:
         ) : (
           <>
             <p className="sub">
-              Each chosen file is cleared: all its V5 → OPERA Cloud mappings are removed; its default value and "migrate as is" stay. This is saved to the file at once and
-              cannot be undone in the app.
+              Each chosen file is cleared: all its V5 → OPERA Cloud mappings are removed; its default value and "Disable (Skip this mapping file)" stay. This is saved to the file at once and cannot be
+              undone in the app.
             </p>
             <div className="row" style={{ marginBottom: 8 }}>
               <label className="check">
@@ -76,7 +76,11 @@ export default function ResetMapping(props: { files: ui.MappingFile[]; readOnly:
             </div>
             <div className="row">
               <span>
-                To confirm, what is <b>{sum.a} + {sum.b}</b>?
+                To confirm, what is{' '}
+                <b>
+                  {sum.a} + {sum.b}
+                </b>
+                ?
               </span>
               <input value={answer} onChange={(e) => setAnswer(e.target.value)} style={{ width: 70 }} inputMode="numeric" autoFocus />
               {answer.trim() !== '' && !right && <span className="badge err">not right</span>}

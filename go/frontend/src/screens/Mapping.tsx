@@ -7,7 +7,7 @@ import ResetMapping from './ResetMapping'
 import AddNewCodes from './AddNewCodes'
 import MappingByV5 from './MappingByV5'
 import MappingByCloud from './MappingByCloud'
-import { addMissingCloud, conflicts, Doc, rows } from './mappingModel'
+import { conflicts, Doc, rows } from './mappingModel'
 
 interface Problem {
   code?: string
@@ -41,7 +41,6 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
   const [busy, setBusy] = useState(false)
   const [fileQ, setFileQ] = useState('')
   const [copyName, setCopyName] = useState('')
-  const [cloudQ, setCloudQ] = useState('')
   const [exportOpen, setExportOpen] = useState(false)
   const [subfolders, setSubfolders] = useState(false)
   const [resetOpen, setResetOpen] = useState(false)
@@ -171,8 +170,8 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
   const fileCodes = exported && name ? (exported.files[name] ?? []) : undefined
 
   // need tells, per mapping file, how many V5 codes of the loaded export it does not list:
-  // unresolved ones go nowhere (a validation error), the others pass by the same code, as is or
-  // the default only. A saved file lists a code exactly when it resolves explicitly; the open
+  // unresolved ones go nowhere (a validation error), the others pass only as is or by the default.
+  // A code with the same name in OPERA Cloud is not counted. A saved file lists a code exactly when it resolves explicitly; the open
   // file uses its draft, so the marks follow unsaved edits.
   const need = useMemo(() => {
     const m = new Map<string, { unlisted: number; unresolved: number; used: boolean }>()
@@ -183,7 +182,9 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
       let unlisted = 0
       let unresolved = 0
       for (const c of codes) {
+        // A code that exists in OPERA Cloud under the same name goes through as it is: no mark.
         if (inDraft ? inDraft.has(c.code) : c.rule === 'explicit') continue
+        if (c.rule === 'sameCode') continue
         unlisted++
         if (!c.cloud) unresolved++
       }
@@ -192,6 +193,17 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
     return m
   }, [exported, files, name, draft])
   const needCount = [...need.values()].filter((n) => n.unlisted > 0).length
+
+  // notInCloud counts a file's OPERA Cloud codes that have V5 codes but are missing from the cloud
+  // list (validation errors), from the catalogue snapshot; the open file follows its draft.
+  const notInCloud = (f: ui.MappingFile) => {
+    if (f.name === name && draft && doc?.cloud.length) {
+      const known = new Set(doc.cloud.map((c) => c.code))
+      return draft.collection.filter((e) => e.cloud.trim() && e.v5.length > 0 && !known.has(e.cloud)).length
+    }
+    return f.cloudChecked ? f.notInCloud : 0
+  }
+  const missingFiles = files.filter((f) => notInCloud(f) > 0).length
 
   // afterReset reloads the list and, when it was reset, the open file (its draft is gone).
   const afterReset = async (names: string[], removed: number) => {
@@ -247,7 +259,6 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
       unknown: doc?.cloud.length ? draft.collection.filter((e) => !known.has(e.cloud)).length : 0,
     }
   }, [draft, doc])
-  const used = useMemo(() => new Set(draft?.collection.map((e) => e.cloud)), [draft])
   const problems = (output<Problem[]>(check) ?? []).filter((p) => !name || p.file === name || !p.file)
   const readOnly = !!doc?.readOnly
 
@@ -257,11 +268,6 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
       <p className="sub">
         Folder <span className="mono">{paths?.mapping}</span> (change it on the Connection screen). {readOnly && <span className="badge warn">shared folder: read-only</span>}
       </p>
-      <div className="legend">
-        <span className="code v5">V5</span> the code as it is in the OPERA V5 export
-        <span className="arrow">→</span>
-        <span className="code cloud">OPERA Cloud</span> the code it is sent as to OPERA Cloud. Many V5 codes may go to one OPERA Cloud code; a V5 code may go to only one.
-      </div>
       {msg && <div className={'msg ' + msg.kind}>{msg.text}</div>}
       {(readOnly || (!doc && paths && /(^|[\\/])mapping[\\/]?$/.test(paths.mapping))) && (
         <div className="msg warn">
@@ -281,11 +287,8 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
         <button className="b primary" onClick={openAdd} disabled={busy} title="add every V5 code of an export that a mapping file lacks, as is">
           <span className="tag v5">V5</span> Add new codes from export…
         </button>
-        <button className="b" onClick={() => runCheck(true)} disabled={busy}>
-          Check offline
-        </button>
-        <button className="b" onClick={() => runCheck(false)} disabled={busy}>
-          Check against the cloud
+        <button className="b" onClick={() => runCheck(false)} disabled={busy} title="checks every mapping file against the OPERA Cloud lists (live)">
+          Check mapping
         </button>
         <button className="b" onClick={refresh} disabled={busy}>
           Load cloud lists
@@ -362,42 +365,61 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
         <div className="panel files">
           <div className="row" style={{ marginBottom: 6 }}>
             <input className="grow" placeholder="Find a file" value={fileQ} onChange={(e) => setFileQ(e.target.value)} />
-            <button className="b" style={{ whiteSpace: 'nowrap' }} onClick={() => setResetOpen(true)} disabled={!files.length} title="clear the mappings of chosen files">
+            <button className="b danger" style={{ whiteSpace: 'nowrap' }} onClick={() => setResetOpen(true)} disabled={!files.length} title="clear the mappings of chosen files">
               RESET MAPPING
             </button>
           </div>
-          {exported && (
+          {missingFiles > 0 && (
             <div className="sub" style={{ margin: '0 0 6px' }}>
-              Export <span className="mono">{exported.folder}</span>:{' '}
-              {needCount ? <b style={{ color: 'var(--warn)' }}>{needCount} files need mapping</b> : <span className="badge ok">every code mapped</span>}
-              <label className="check" style={{ marginTop: 4 }}>
+              <b style={{ color: 'var(--error)' }}>
+                {missingFiles} file{missingFiles === 1 ? '' : 's'} with OPERA Cloud codes not in the cloud list
+              </b>
+            </div>
+          )}
+          {(exported || missingFiles > 0) && (
+            <div className="sub" style={{ margin: '0 0 6px' }}>
+              {exported && (
+                <>
+                  Export <span className="mono">{exported.folder}</span>:{' '}
+                  {needCount ? <b style={{ color: 'var(--warn)' }}>{needCount} files need mapping</b> : <span className="badge ok">every code mapped</span>}
+                </>
+              )}
+              <label className="check" style={{ marginTop: 4 }} title="files with V5 codes that go nowhere, or with OPERA Cloud codes not found">
                 <input type="checkbox" checked={needOnly} onChange={(e) => setNeedOnly(e.target.checked)} />
-                only files with codes to map
+                Needs mapping only
               </label>
             </div>
           )}
           {files
             .filter((f) => !fileQ || f.name.toLowerCase().includes(fileQ.toLowerCase()))
-            .filter((f) => !needOnly || (need.get(f.name)?.unlisted ?? 0) > 0)
+            .filter((f) => !needOnly || (need.get(f.name)?.unlisted ?? 0) > 0 || notInCloud(f) > 0)
             .map((f) => {
               const n = need.get(f.name)
-              const mark = !n ? '' : n.unresolved > 0 ? ' need-err' : n.unlisted > 0 ? ' need-warn' : !n.used ? ' unused' : ''
-              const why = !n
-                ? ''
-                : n.unresolved > 0
-                  ? `; ${n.unresolved} V5 codes of the export go nowhere (validation errors)`
-                  : n.unlisted > 0
-                    ? `; ${n.unlisted} V5 codes of the export are not in this file (they pass by the same code, as is or the default only)`
-                    : n.used
-                      ? '; every V5 code of the export is mapped'
-                      : '; the export uses no code of this file'
+              const missing = notInCloud(f)
+              const mark = missing > 0 || n?.unresolved ? ' need-err' : !n ? '' : n.unlisted > 0 ? ' need-warn' : !n.used ? ' unused' : ''
+              const why =
+                (missing > 0 ? `; ${missing} OPERA Cloud codes of this file are not in the OPERA Cloud list (validation errors)` : '') +
+                (!n
+                  ? ''
+                  : n.unresolved > 0
+                    ? `; ${n.unresolved} V5 codes of the export go nowhere (validation errors)`
+                    : n.unlisted > 0
+                      ? `; ${n.unlisted} V5 codes of the export are not in this file (they pass only by the default value or because the file is disabled)`
+                      : n.used
+                        ? '; every V5 code of the export is mapped'
+                        : '; the export uses no code of this file')
               return (
-                <button key={f.name} className={(f.name === name ? 'active' : '') + mark} onClick={() => open(f.name)} title={`${f.v5Codes} V5 codes → ${f.cloudCodes} OPERA Cloud codes${why}`}>
+                <button
+                  key={f.name}
+                  className={'filerow' + (f.name === name ? ' active' : '') + mark}
+                  onClick={() => open(f.name)}
+                  title={`${f.v5Codes} V5 codes → ${f.cloudCodes - missing} OPERA Cloud codes found in the cloud list${why}`}
+                >
                   <span>{f.name.replace(/\.json$/, '')}</span>
                   <small>
-                    {n && n.unresolved > 0 && <span className="badge err">{n.unresolved} not mapped</span>}
+                    {missing > 0 && <span className="badge err">{missing} Not found</span>} {n && n.unresolved > 0 && <span className="badge err">{n.unresolved} not mapped</span>}
                     {n && n.unresolved === 0 && n.unlisted > 0 && <span className="badge warn">{n.unlisted} not in file</span>} {f.conflicts > 0 && <span className="badge err">{f.conflicts}</span>}{' '}
-                    {f.v5Codes}→{f.cloudCodes}
+                    {f.v5Codes}→{missing > 0 ? f.cloudCodes - missing || '' : f.cloudCodes}
                   </small>
                 </button>
               )
@@ -457,7 +479,7 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
                     >
                       {stats.unknown}
                     </b>
-                    not in cloud list
+                    Not found
                   </div>
                 )}
               </div>
@@ -475,12 +497,9 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
                       } as Doc)
                     }
                   />
-                  <span className="sub" style={{ margin: 0 }}>
-                    OPERA Cloud code for an unmapped V5 code, used only when the setting useDefaultMappingValue is on
-                  </span>
                 </span>
-                <span>Migrate as is</span>
-                <label className="check">
+                <span>Disable (Skip this mapping file)</span>
+                <label className="check" title="the file is not used: V5 codes are sent to OPERA Cloud unchanged (migrateAsIs)">
                   <input
                     type="checkbox"
                     checked={draft.migrateAsIs}
@@ -492,9 +511,6 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
                       } as Doc)
                     }
                   />
-                  <span className="sub" style={{ margin: 0 }}>
-                    send an unmapped V5 code unchanged (as a cloud code with the same name)
-                  </span>
                 </label>
               </div>
               {fileCodes && exported && (
@@ -529,51 +545,6 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
                   </option>
                 ))}
               </datalist>
-            </div>
-          )}
-          {draft && doc && (
-            <div className="panel">
-              <h3>OPERA Cloud list for this file {doc.cloud.length > 0 && <span className="sub">({doc.cloud.length} codes)</span>}</h3>
-              {doc.cloud.length === 0 ? (
-                <p className="sub" style={{ margin: 0 }}>
-                  Not loaded. Press <b>Load codes from OPERA Cloud</b> to see the OPERA Cloud codes this file may use (some files have no cloud list).
-                </p>
-              ) : (
-                <>
-                  <input placeholder="Search the cloud list" value={cloudQ} onChange={(e) => setCloudQ(e.target.value)} style={{ marginBottom: 6 }} />
-                  <span className="sub"> click a code to use it in "By V5 code"</span>
-                  {(() => {
-                    const missing = doc.cloud.filter((c) => !used.has(c.code)).length
-                    return (
-                      <button
-                        className="b"
-                        style={{ marginLeft: 10 }}
-                        disabled={readOnly || missing === 0}
-                        title="adds every OPERA Cloud code of the list that this file does not have yet, without V5 codes, to fill in By OPERA Cloud code"
-                        onClick={() => {
-                          const r = addMissingCloud(
-                            draft,
-                            doc.cloud.map((c) => c.code),
-                          )
-                          change(r.doc, `${r.added} OPERA Cloud codes added without V5 codes`)
-                        }}
-                      >
-                        Add {missing} missing cloud codes
-                      </button>
-                    )
-                  })()}
-                  <div className="cloudlist mono">
-                    {doc.cloud
-                      .filter((c) => !cloudQ || (c.code + ' ' + c.description).toLowerCase().includes(cloudQ.toLowerCase()))
-                      .map((c) => (
-                        <div key={c.code + (c.group ?? '')} className={'pick' + (used.has(c.code) ? ' used' : '')} onClick={() => (setTarget(c.code), setView('v5'))}>
-                          <span className="code cloud">{c.code}</span> {c.group ? '[' + c.group + '] ' : ''}
-                          <span className="sub">{c.description}</span> {used.has(c.code) ? '✓ used' : ''}
-                        </div>
-                      ))}
-                  </div>
-                </>
-              )}
             </div>
           )}
         </div>

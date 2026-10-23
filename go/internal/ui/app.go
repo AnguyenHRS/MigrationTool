@@ -311,10 +311,12 @@ func (a *App) Validate(folder string, offline, subfolders bool) (Result, error) 
 
 // MappingFile is one file of a mapping folder, for the list.
 type MappingFile struct {
-	CloudCodes int    `json:"cloudCodes"`
-	Conflicts  int    `json:"conflicts"` // V5 codes under more than one cloud code
-	Name       string `json:"name"`
-	V5Codes    int    `json:"v5Codes"`
+	CloudChecked bool   `json:"cloudChecked"` // the catalogue snapshot holds the file's cloud list
+	CloudCodes   int    `json:"cloudCodes"`
+	Conflicts    int    `json:"conflicts"` // V5 codes under more than one cloud code
+	Name         string `json:"name"`
+	NotInCloud   int    `json:"notInCloud"` // cloud codes with V5 codes that the cloud list lacks (validation errors)
+	V5Codes      int    `json:"v5Codes"`
 }
 
 // MappingFiles lists the mapping files of the current mapping folder.
@@ -322,6 +324,10 @@ func (a *App) MappingFiles() ([]MappingFile, error) {
 	paths, err := filepath.Glob(filepath.Join(a.abs(a.paths.Mapping), "*.json"))
 	if err != nil {
 		return nil, err
+	}
+	var cat *catalogue.Catalogue
+	if a.paths.Catalogue != "" {
+		cat, _ = catalogue.Read(a.abs(a.paths.Catalogue)) // no snapshot: nothing is checked
 	}
 	out := []MappingFile{}
 	for _, p := range paths {
@@ -337,6 +343,17 @@ func (a *App) MappingFiles() ([]MappingFile, error) {
 			for _, c := range e.V5 {
 				if seen[c]++; seen[c] == 2 {
 					f.Conflicts++
+				}
+			}
+		}
+		// As `mapping check` against the cloud: a cloud code with V5 codes that the list lacks
+		// fails validation and would be refused by OPERA Cloud.
+		if cat != nil && cat.KnowsList(f.Name) {
+			f.CloudChecked = true
+			inCloud := cat.InCloud(f.Name)
+			for _, e := range d.Collection {
+				if strings.TrimSpace(e.Cloud) != "" && len(e.V5) > 0 && !inCloud(e.Cloud) {
+					f.NotInCloud++
 				}
 			}
 		}

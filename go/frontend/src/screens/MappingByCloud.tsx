@@ -127,7 +127,8 @@ function Group(p: {
 }) {
   const [q, setQ] = useState('')
   const [paste, setPaste] = useState('')
-  const [rename, setRename] = useState(p.cloud)
+  const [replaceWith, setReplaceWith] = useState('')
+  const missingTip = `${p.cloud} is not in the OPERA Cloud list; pick an OC Code`
   const [removing, setRemoving] = useState(false)
   const [moveTo, setMoveTo] = useState('')
   const shown = p.v5.filter((c) => !q || c.toLowerCase().includes(q.toLowerCase()))
@@ -144,13 +145,18 @@ function Group(p: {
     <div className={'group' + (p.open ? ' open' : '')}>
       <button className="group-head" onClick={() => p.setOpen(!p.open)}>
         <span className="caret">{p.open ? '▾' : '▸'}</span>
-        <span className="code cloud">{p.cloud || '(empty)'}</span>
+        {p.unknown ? (
+          <span className="code notfound" title={missingTip}>
+            Not found
+          </span>
+        ) : (
+          <span className="code cloud">{p.cloud || '(empty)'}</span>
+        )}
         <span className="sub" style={{ margin: 0 }}>
           {p.v5.length} V5 code{p.v5.length === 1 ? '' : 's'}
         </span>
         {matches > 0 && <span className="badge match">{matches} match</span>}
         {inExport > 0 && <span className="badge ok">{inExport} in export</span>}
-        {p.unknown && <span className="badge warn">not in cloud list</span>}
         {p.v5.some((c) => p.conflicts.has(c)) && <span className="badge err">conflict</span>}
         <span className="sub grow" style={{ margin: 0, textAlign: 'right' }}>
           {p.description}
@@ -162,7 +168,14 @@ function Group(p: {
           <div className="mapbox">
             <div className="v5box">
               <div className="caption">
-                {p.v5.length ? (
+                {p.unknown ? (
+                  <>
+                    <b>
+                      {p.v5.length} V5 code{p.v5.length === 1 ? '' : 's'}
+                    </b>{' '}
+                    below {p.v5.length === 1 ? 'has' : 'have'} no OPERA Cloud code: pick an OC Code
+                  </>
+                ) : p.v5.length ? (
                   <>
                     <b>
                       {p.v5.length} V5 code{p.v5.length === 1 ? '' : 's'}
@@ -198,10 +211,36 @@ function Group(p: {
             <span className="arrow" aria-hidden>
               →
             </span>
-            <div className="cloudside">
-              <span className="code cloud">{p.cloud || '(empty)'}</span>
-              <div className="sub">OPERA Cloud{p.description ? ': ' + p.description : ''}</div>
-            </div>
+            {p.unknown ? (
+              // The code is not in the OPERA Cloud list, so it is not shown: an empty field asks for a
+              // real one. Its V5 codes move there (merged when it exists); empty keeps the old code.
+              <div className="cloudside">
+                <input
+                  className="mono code-input missing"
+                  list="cloud-codes"
+                  placeholder="Not found"
+                  title={missingTip}
+                  value={replaceWith}
+                  onChange={(e) => setReplaceWith(e.target.value)}
+                  disabled={p.readOnly}
+                />
+                {!p.readOnly && (
+                  <button
+                    className="b"
+                    style={{ marginTop: 6 }}
+                    disabled={!replaceWith.trim()}
+                    onClick={() => p.onChange(renameCloud(p.draft, p.cloud, replaceWith), `${p.v5.length} V5 codes now go to ${replaceWith.trim()}`)}
+                  >
+                    Send as this OC Code
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="cloudside">
+                <span className="code cloud">{p.cloud || '(empty)'}</span>
+                <div className="sub">OPERA Cloud{p.description ? ': ' + p.description : ''}</div>
+              </div>
+            )}
           </div>
           {!p.readOnly && (
             <>
@@ -219,15 +258,6 @@ function Group(p: {
                 </button>
               </div>
               <div className="row" style={{ marginTop: 8 }}>
-                <span>Rename</span>
-                <input className="mono" list="cloud-codes" value={rename} onChange={(e) => setRename(e.target.value)} />
-                <button
-                  className="b"
-                  disabled={!rename.trim() || rename.trim() === p.cloud}
-                  onClick={() => p.onChange(renameCloud(p.draft, p.cloud, rename), `${p.cloud} renamed to ${rename.trim()}`)}
-                >
-                  Rename
-                </button>
                 <span className="grow" />
                 {!removing ? (
                   <button className="b" onClick={() => setRemoving(true)}>
