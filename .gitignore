@@ -24,3 +24,6 @@ __pycache__/
 # editor
 .vscode/
 .idea/
+
+# Windows shortcuts
+*.lnk
