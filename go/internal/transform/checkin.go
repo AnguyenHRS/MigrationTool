@@ -25,7 +25,8 @@ func CheckIn(x *oxi.Reservation, opt ReservationOptions) (CheckInStay, []Problem
 		return CheckInStay{}, nil, false
 	}
 	b := &builder{res: opt.Resolver, loc: opt.Location}
-	arrival, _ := b.stayDates(x, rs)
+	arrival, _ := b.stayOn(x, rs, opt.BusinessDate) // an earlier arrival is moved to the business date
+	b.ps = nil                                      // its problems are the reservation's, reported there
 	var room string
 	if trim(rs.RoomID) == "" {
 		b.ps.add(SeverityError, "RoomStay/roomID", "", "in-house reservation has no room; not checked in")

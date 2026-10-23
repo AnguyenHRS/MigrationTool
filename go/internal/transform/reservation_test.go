@@ -485,6 +485,41 @@ func TestReservationOldTraces(t *testing.T) {
 	}
 }
 
+// TestReservationArrivalBeforeBusinessDate: with the business date known (decisions.md
+// 2026-10-23), a reservation that is not in-house arriving before it is an error (BLK00093); an
+// in-house one starts on the business date, its earlier rate nights left out; one with no night
+// left is an error. Offline, the V5 dates are kept. The sample stays 2026-06-30..2026-07-02.
+func TestReservationArrivalBeforeBusinessDate(t *testing.T) {
+	tests := []struct {
+		name, status, business, wantArrival, wantRateStart string
+		wantErr, wantWarn                                  bool
+	}{
+		{"offline", "RESERVED", "", "2026-06-30", "2026-06-30", false, false},
+		{"future", "RESERVED", "2026-06-30", "2026-06-30", "2026-06-30", false, false},
+		{"reserved, arrival passed", "RESERVED", "2026-07-01", "2026-06-30", "2026-06-30", true, false},
+		{"in-house, arrived earlier", "INHOUSE", "2026-07-01", "2026-07-01", "2026-07-01", false, true},
+		{"in-house, departs on the business date", "INHOUSE", "2026-07-02", "2026-06-30", "2026-06-30", true, false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			x := minimalReservation()
+			x.RoomStays[0].ReservationStatusType = tc.status
+			opt := goldenReservationOptions(t)
+			opt.BusinessDate = tc.business
+			b, ps := Reservation(x, opt)
+			pr := findProblem(ps, "RoomStay/TimeSpan/startTime")
+			if HasErrors(ps) != tc.wantErr || (pr != nil && pr.Severity == SeverityWarning) != tc.wantWarn {
+				t.Fatalf("problems %+v", ps)
+			}
+			rs := resItem(t, b).RoomStay
+			rate := rs.RoomRates[0]
+			if rs.ArrivalDate != tc.wantArrival || rs.DepartureDate != "2026-07-02" || rate.Start != tc.wantArrival || rate.Rates.Rate[0].Start != tc.wantRateStart {
+				t.Errorf("stay %s..%s, room rate from %s, rate from %s", rs.ArrivalDate, rs.DepartureDate, rate.Start, rate.Rates.Rate[0].Start)
+			}
+		})
+	}
+}
+
 // TestReservationDefaultPaymentMethod: OPERA Cloud refuses a reservation without a payment
 // method on window 1 (RSV01314); without one in V5 the setting is sent with a warning, and
 // without the setting it is an error before posting (decisions.md 2026-10-20).

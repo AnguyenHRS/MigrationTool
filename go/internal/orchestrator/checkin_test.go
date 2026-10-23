@@ -83,15 +83,27 @@ func TestCheckIn(t *testing.T) {
 	}
 }
 
-// TestCheckInOtherDate: OPERA Cloud checks in on the arrival day only; any other in-house
-// reservation is reported and left Reserved, with no call.
+// TestCheckInOtherDate: OPERA Cloud checks in on the arrival day only; an in-house
+// reservation arriving after the business date is reported and left Reserved, with no call.
 func TestCheckInOtherDate(t *testing.T) {
 	cloud := newFakeCloud()
 	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
-	res, _ := Post(context.Background(), inHouseFile(t, "1209"), checkInOptions(t, st, cloud, "2026-06-14"))
+	res, _ := Post(context.Background(), inHouseFile(t, "1209"), checkInOptions(t, st, cloud, "2026-06-12"))
 	if *res.CheckIns != (CheckInCounts{OtherDate: 1}) || cloud.stayReads != 1 || len(cloud.checkInBodies) != 0 || // the one read is the confirmation number
-		!hasProblem(res.Problems, "arrival 2026-06-13 is not the business date 2026-06-14") {
+		!hasProblem(res.Problems, "arrival 2026-06-13 is not the business date 2026-06-12") {
 		t.Errorf("%+v, %d reads %d check-ins; %v", res.CheckIns, cloud.stayReads, len(cloud.checkInBodies), res.Problems)
+	}
+}
+
+// TestCheckInArrivedEarlier: an in-house reservation that arrived before the business date is
+// posted from the business date and checked in (decisions.md 2026-10-23).
+func TestCheckInArrivedEarlier(t *testing.T) {
+	cloud := newFakeCloud()
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	res, _ := Post(context.Background(), inHouseFile(t, "1209"), checkInOptions(t, st, cloud, "2026-06-14"))
+	if *res.CheckIns != (CheckInCounts{Created: 1}) || len(cloud.checkInBodies) != 1 || !strings.Contains(cloud.resBodies[0], `"arrivalDate":"2026-06-14"`) ||
+		!hasProblem(res.Problems, "arrival moved from 2026-06-13 to the business date 2026-06-14") {
+		t.Errorf("%+v, %d check-ins; %v", res.CheckIns, len(cloud.checkInBodies), res.Problems)
 	}
 }
 

@@ -206,7 +206,7 @@ func (b *builder) externalRefs(in []oxi.Reference) []ExternalReference {
 }
 
 func (b *builder) roomStay(x *oxi.Reservation, rs *oxi.RoomStay, g *oxi.ResGuest, stay []StayProfile, opt ReservationOptions) *ResRoomStay {
-	arrival, departure := b.stayDates(x, rs)
+	arrival, departure := b.stayOn(x, rs, opt.BusinessDate)
 	out := &ResRoomStay{
 		ArrivalDate:   arrival,
 		BookingMedium: b.code(mapBookingMedium, "RoomStay/mfchannelCode", rs.ChannelCode, SeverityError),
@@ -225,6 +225,30 @@ func (b *builder) roomStay(x *oxi.Reservation, rs *oxi.RoomStay, g *oxi.ResGuest
 	}
 	out.RoomRates = []ResRoomRate{b.roomRate(x, rs, arrival, departure, stay, opt)}
 	return out
+}
+
+// stayOn applies the business date to the stay (decisions.md 2026-10-23); offline ("") the V5
+// dates are kept. OPERA Cloud takes no arrival before the business date (BLK00093): a
+// reservation that is not in-house is an error, an in-house one is posted from the business
+// date (earlier nights are not migrated) and checked in by the post-phase.
+func (b *builder) stayOn(x *oxi.Reservation, rs *oxi.RoomStay, businessDate string) (string, string) {
+	arrival, departure := b.stayDates(x, rs)
+	if businessDate == "" || arrival == "" || arrival >= businessDate {
+		return arrival, departure
+	}
+	if !strings.EqualFold(trim(rs.ReservationStatusType), "INHOUSE") {
+		b.ps.add(SeverityError, "RoomStay/TimeSpan/startTime", arrival, "arrival "+arrival+" is before the business date "+businessDate+
+			": OPERA Cloud refuses it (BLK00093); fix the reservation in V5 or the export")
+		return arrival, departure
+	}
+	if departure <= businessDate {
+		b.ps.add(SeverityError, "RoomStay/TimeSpan/startTime", arrival, "in-house reservation departs "+departure+
+			", on or before the business date "+businessDate+": no night left to migrate")
+		return arrival, departure
+	}
+	b.ps.add(SeverityWarning, "RoomStay/TimeSpan/startTime", arrival, "in-house: arrival moved from "+arrival+" to the business date "+businessDate+
+		" (earlier nights are not migrated)")
+	return businessDate, departure
 }
 
 // stayDates: arrival is the room stay start, departure start + number of nights.
@@ -300,7 +324,7 @@ func (b *builder) roomRate(x *oxi.Reservation, rs *oxi.RoomStay, arrival, depart
 	rr.MarketCode = b.code(mapMarket, "RoomStay/marketSegmentCode", firstSet(rs.MarketSegmentCode, planField(plan, func(p *oxi.RatePlan) string { return p.MarketCode })), SeverityError)
 	rr.SourceCode = b.code(mapSource, "RoomStay/mfsourceCode", firstSet(rs.SourceCode, planField(plan, func(p *oxi.RatePlan) string { return p.SourceCode })), SeverityError)
 	if plan != nil {
-		rr.Rates.Rate = b.rates(plan.Rates)
+		rr.Rates.Rate = b.rates(plan.Rates, arrival)
 		if len(plan.Rates) > 0 {
 			first := &plan.Rates[0]
 			rr.RoomTypeCharged = b.code(mapRoomType, "Rate/rateRoomType", firstSet(first.RateRoomType, rs.RoomInventoryCode), SeverityError)
@@ -331,8 +355,9 @@ func (b *builder) ratePlan(plan *oxi.RatePlan, opt ReservationOptions) string {
 	return opt.DefaultRatePlanCode
 }
 
-// rates: one row per V5 rate period; a row ends on its last night.
-func (b *builder) rates(in []oxi.Rate) []ResRate {
+// rates: one row per V5 rate period; a row ends on its last night. Nights before from (the
+// arrival, later than V5's for an in-house stay moved to the business date) are left out.
+func (b *builder) rates(in []oxi.Rate, from string) []ResRate {
 	var out []ResRate
 	for i, r := range in {
 		f := fmt.Sprintf("RatePlan/Rates/Rate[%d]", i+1)
@@ -352,6 +377,12 @@ func (b *builder) rates(in []oxi.Rate) []ResRate {
 			Base:  RateBase{AmountBeforeTax: amount, CurrencyCode: trim(r.Amount.CurrencyCode)},
 			End:   start.AddDate(0, 0, n-1).Format(time.DateOnly),
 			Start: start.Format(time.DateOnly),
+		}
+		if from != "" && row.End < from {
+			continue
+		}
+		if from != "" && row.Start < from {
+			row.Start = from
 		}
 		if r.Discount != nil && trim(r.Discount.ValueNum) != "" {
 			if d, ok := b.money(f+"/Discount/valueNum", r.Discount.ValueNum); ok {

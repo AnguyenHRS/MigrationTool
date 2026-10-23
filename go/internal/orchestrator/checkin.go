@@ -45,8 +45,9 @@ func (c *CheckInCounts) add(o outcome) {
 }
 
 // checkIns checks in the run's in-house V5 reservations whose arrival is the business date
-// (decisions.md 2026-10-22). OPERA Cloud checks a guest in on the arrival day only; other
-// in-house reservations stay Reserved and are reported for the hotel.
+// (decisions.md 2026-10-22); one that arrived earlier was posted from the business date
+// (2026-10-23). OPERA Cloud checks a guest in on the arrival day only; one arriving later
+// stays Reserved and is reported for the hotel.
 func checkIns(ctx context.Context, srcs []reservationSource, hashes *fileHashes, opt PostOptions) (CheckInCounts, []Issue) {
 	var counts CheckInCounts
 	var issues []Issue
