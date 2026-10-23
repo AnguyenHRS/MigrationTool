@@ -105,6 +105,7 @@ func linkBlocks(ctx context.Context, opt PostOptions) (*BlockLinkCounts, []Issue
 // linkBlock reads the cloud reservation first (a lost answer or a re-run never sends the link
 // twice), sends its room stay back with the block on every night and reads it back.
 func linkBlock(ctx context.Context, j store.Job, opt PostOptions) jobResult {
+	ctx = store.WithJob(ctx, store.EntityReservation, j.SrcID, store.StepBlockLink)
 	st := opt.Store
 	code, _, _ := strings.Cut(j.FileHash, "|")
 	p := &resPoster{opt: opt, src: reservationSource{file: j.File}, rid: j.SrcID}
@@ -113,8 +114,11 @@ func linkBlock(ctx context.Context, j store.Job, opt PostOptions) jobResult {
 	}
 	o := func() outcome {
 		if j.Status == store.Failed {
-			issue(transform.SeverityError, "block link failed in an earlier run: "+j.LastError+" (fix it in OPERA Cloud, then change the export to try again)")
-			return outFailed
+			var err error
+			if j, err = st.Retry(ctx, j); err != nil {
+				issue(transform.SeverityError, err.Error())
+				return outFailed
+			}
 		}
 		cloudID, ok, err := st.DstID(ctx, store.EntityReservation, j.SrcID)
 		if err != nil {

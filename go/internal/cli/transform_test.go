@@ -1,0 +1,123 @@
+package cli
+
+import (
+	"bytes"
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// transformArgs runs offline with no .env (hotel from mfResort) and Bangkok time, the
+// settings the expected files were curated with: they predate the AR address copy that
+// arAccounts adds to profiles with an AR number, so it is off here.
+func transformArgs(t *testing.T, xml string) []string {
+	return transformKindArgs(t, "profile", xml)
+}
+
+func transformKindArgs(t *testing.T, kind, xml string) []string {
+	t.Helper()
+	dir := t.TempDir()
+	settings := filepath.Join(dir, "settings.json")
+	if err := os.WriteFile(settings, []byte(`{"hotelTimeZone": "Asia/Bangkok", "arAccounts": false}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return []string{
+		"--env", filepath.Join(dir, "missing.env"), "--settings", settings,
+		"--mapping", "../../../mapping", "--catalogue", "../../../testdata/catalogue",
+		"transform", kind, "../../../testdata/samples/" + kind + "/" + xml,
+	}
+}
+
+func TestTransformProfile(t *testing.T) {
+	for _, tt := range []struct {
+		id, wantStderr string
+	}{
+		{"49463", ""},                         // guest with a membership
+		{"11214", "warning: mfBlacklist [R]"}, // company; unmapped restriction left out
+	} {
+		t.Run(tt.id, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			code := run(context.Background(), transformArgs(t, tt.id+".xml"), &stdout, &stderr)
+			if code != exitOK {
+				t.Fatalf("exit code = %d; stderr: %s", code, stderr.String())
+			}
+			want, err := os.ReadFile("../../../testdata/expected/profile/" + tt.id + ".json")
+			if err != nil {
+				t.Fatal(err)
+			}
+			want = bytes.ReplaceAll(want, []byte("\r\n"), []byte("\n"))
+			if !bytes.Equal(stdout.Bytes(), want) {
+				t.Errorf("stdout differs from expected:\n%s", stdout.String())
+			}
+			if !strings.Contains(stderr.String(), "using the V5 resort AJM") || !strings.Contains(stderr.String(), tt.wantStderr) {
+				t.Errorf("stderr = %q", stderr.String())
+			}
+		})
+	}
+}
+
+func TestTransformUsage(t *testing.T) {
+	for _, args := range [][]string{{"transform"}, {"transform", "booking", "x.xml"}, {"transform", "profile"}} {
+		var stdout, stderr bytes.Buffer
+		if code := run(context.Background(), args, &stdout, &stderr); code != exitError || !strings.Contains(stderr.String(), "usage") {
+			t.Errorf("%v: code %d stderr %q", args, code, stderr.String())
+		}
+	}
+}
+
+// TestTransformReservation: the create body matches the expected file, and with a token file
+// the token is checked but never printed (hard rule 2).
+func TestTransformReservation(t *testing.T) {
+	const fakeToken = "tok_TESTONLY_9f8e7d"
+	tokenFile := filepath.Join(t.TempDir(), "tokens.csv")
+	csv := "reservationId,last4,expiry,token\n28486651,2087,2026-08," + fakeToken + "\n"
+	if err := os.WriteFile(tokenFile, []byte(csv), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	want, err := os.ReadFile("../../../testdata/expected/reservation/28486651.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want = bytes.ReplaceAll(want, []byte("\r\n"), []byte("\n"))
+
+	var stdout, stderr bytes.Buffer
+	args := append([]string{"--tokens", tokenFile}, transformKindArgs(t, "reservation", "28486651.xml")...)
+	if code := run(context.Background(), args, &stdout, &stderr); code != exitOK {
+		t.Fatalf("exit code = %d; stderr: %s", code, stderr.String())
+	}
+	if !bytes.Equal(stdout.Bytes(), want) {
+		t.Errorf("stdout differs from expected:\n%s", stdout.String())
+	}
+	if strings.Contains(stdout.String()+stderr.String(), fakeToken) {
+		t.Error("token printed")
+	}
+
+	// A token file named explicitly must exist.
+	stdout.Reset()
+	stderr.Reset()
+	args = append([]string{"--tokens", filepath.Join(t.TempDir(), "missing.csv")}, transformKindArgs(t, "reservation", "28486651.xml")...)
+	if code := run(context.Background(), args, &stdout, &stderr); code != exitError {
+		t.Errorf("missing explicit token file: exit %d, stderr %q", code, stderr.String())
+	}
+
+	// A profile file given as a reservation is refused.
+	stdout.Reset()
+	stderr.Reset()
+	if code := run(context.Background(), transformKindArgs(t, "reservation", "../profile/49463.xml"), &stdout, &stderr); code != exitError || !strings.Contains(stderr.String(), "49463.xml is a profile file, not a reservation") {
+		t.Errorf("wrong kind: exit %d, stderr %q", code, stderr.String())
+	}
+}
+
+func TestTransformReservationUpdate(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	args := append(transformKindArgs(t, "reservation", "28486651.xml"), "--update")
+	if code := run(context.Background(), args, &stdout, &stderr); code != exitOK || stdout.Len() != 0 || !strings.Contains(stderr.String(), "nothing to update") {
+		t.Errorf("exit %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
+	}
+	stderr.Reset()
+	if code := run(context.Background(), append(transformArgs(t, "49463.xml"), "--update"), &stdout, &stderr); code != exitError {
+		t.Errorf("profile --update: exit %d", code)
+	}
+}

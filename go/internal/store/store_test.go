@@ -125,17 +125,20 @@ func TestAttemptsDstIDAndWaiting(t *testing.T) {
 	}
 }
 
-// TestEnqueueChangedFile: a failed job whose export changed is pending again; a done job
-// keeps the hash it was posted from, so every run can tell it is older than the export.
+// TestEnqueueChangedFile: a failed job is pending again on the next run, changed export or not
+// (the fix may be in OPERA Cloud or the mapping); a done job keeps the hash it was posted from,
+// so every run can tell it is older than the export.
 func TestEnqueueChangedFile(t *testing.T) {
 	s, _ := openTemp(t)
 	failed := enqueue(t, s, "f1")
 	failed, _ = s.Begin(ctx, failed)
 	failed, _ = s.Fail(ctx, failed, "bad name")
 	same, _ := s.Enqueue(ctx, EntityProfile, "f1", StepCreate, "f1.xml", "hash")
-	if same.Status != Failed || same.LastError != "bad name" {
+	if same.Status != Pending || same.LastError != "" {
 		t.Errorf("unchanged file: %+v", same)
 	}
+	same, _ = s.Begin(ctx, same)
+	same, _ = s.Fail(ctx, same, "bad name")
 	fixed, _ := s.Enqueue(ctx, EntityProfile, "f1", StepCreate, "f1.xml", "fixed")
 	if fixed.Status != Pending || fixed.LastError != "" || fixed.FileHash != "fixed" {
 		t.Errorf("changed file: %+v", fixed)

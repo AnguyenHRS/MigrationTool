@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	_ "modernc.org/sqlite" // pure Go driver, registered as "sqlite" (go/CLAUDE.md: no cgo)
@@ -26,7 +27,7 @@ import (
 //	waiting  -> pending | waiting   Release once the dependency is done
 //	inflight -> inflight            Begin again (verify attempt) or Unknown (timeout, 5xx)
 //	inflight -> done | failed       the call gave a definite answer
-//	failed   -> pending             Retry, on the user's request
+//	failed   -> pending             Enqueue or Retry: every run tries a failed job again
 type Status string
 
 const (
@@ -116,9 +117,14 @@ func (j Job) NextAction() Action {
 type Store struct {
 	db       *sql.DB
 	readOnly bool
+	version  int // schema version of the file (a read-only store may be older)
+
+	maskMu  sync.RWMutex
+	secrets []string // card tokens of the run, removed from every stored text (SetSecrets)
 }
 
-const schemaVersion = 1
+// schemaVersion 2 adds the original tool's structure (schema.go).
+const schemaVersion = 2
 
 const schema = `
 CREATE TABLE jobs (
@@ -184,10 +190,11 @@ func OpenReadOnly(path string) (*Store, error) {
 		db.Close()
 		return nil, fmt.Errorf("job store %s: %w", path, err)
 	}
-	if v != schemaVersion {
+	if v < 1 || v > schemaVersion {
 		db.Close()
-		return nil, fmt.Errorf("job store %s: schema version %d, want %d", path, v, schemaVersion)
+		return nil, fmt.Errorf("job store %s: schema version %d, want 1 to %d", path, v, schemaVersion)
 	}
+	s.version = v // read-only: an older store is read as it is (report, dry run)
 	return s, nil
 }
 
@@ -198,30 +205,41 @@ func (s *Store) migrate() error {
 	if err := s.db.QueryRow(`PRAGMA user_version`).Scan(&v); err != nil {
 		return fmt.Errorf("job store: %w", err)
 	}
-	switch v {
-	case schemaVersion:
+	if v == schemaVersion {
+		s.version = v
 		return nil
-	case 0:
-		tx, err := s.db.Begin()
-		if err != nil {
-			return fmt.Errorf("job store: %w", err)
-		}
-		defer tx.Rollback()
-		if _, err := tx.Exec(schema); err != nil {
-			return fmt.Errorf("job store schema: %w", err)
-		}
-		if _, err := tx.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, schemaVersion)); err != nil {
-			return fmt.Errorf("job store: %w", err)
-		}
-		return tx.Commit()
-	default:
+	}
+	if v > schemaVersion {
 		return fmt.Errorf("job store: schema version %d is newer than this tool (%d)", v, schemaVersion)
 	}
+	// One transaction from the file's version to the current one, so a store is never left
+	// half migrated.
+	tx, err := s.db.Begin()
+	if err != nil {
+		return fmt.Errorf("job store: %w", err)
+	}
+	defer tx.Rollback()
+	steps := []string{schema, migrationV2} // to version 1, to version 2
+	for _, ddl := range steps[v:] {
+		if _, err := tx.Exec(ddl); err != nil {
+			return fmt.Errorf("job store schema (version %d to %d): %w", v, schemaVersion, err)
+		}
+	}
+	if _, err := tx.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, schemaVersion)); err != nil {
+		return fmt.Errorf("job store: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	s.version = schemaVersion
+	return nil
 }
 
 // Enqueue adds a job as pending, or returns the existing job, so a re-run picks up where the
 // last one stopped. When the source file changed (another hash):
-//   - a failed job becomes pending again: the export was fixed, so it is worth another try;
+//   - a failed job becomes pending again on every run, changed export or not: the fix may be
+//     in OPERA Cloud or the mapping (user decision 2026-10-23). Safe, as every step reads the
+//     cloud before it sends (a record found there is done, never created twice);
 //   - a done job keeps the hash it was posted from, so the caller can warn on every run
 //     that the cloud record is older than the export (Job.FileHash differs from fileHash).
 func (s *Store) Enqueue(ctx context.Context, entity, srcID, step, file, fileHash string) (Job, error) {
@@ -229,15 +247,15 @@ func (s *Store) Enqueue(ctx context.Context, entity, srcID, step, file, fileHash
 		return Job{}, errors.New("job store is read-only")
 	}
 	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO jobs (entity, src_id, step, status, file, file_hash, updated_at)
-		VALUES (?, ?, ?, 'pending', ?, ?, ?)
+		INSERT INTO jobs (entity, src_id, step, status, file, file_hash, updated_at, created_at)
+		VALUES (?, ?, ?, 'pending', ?, ?, ?, ?)
 		ON CONFLICT (entity, src_id, step) DO UPDATE SET
 			file = excluded.file,
-			status = CASE WHEN jobs.status = 'failed' AND jobs.file_hash <> excluded.file_hash THEN 'pending' ELSE jobs.status END,
-			last_error = CASE WHEN jobs.status = 'failed' AND jobs.file_hash <> excluded.file_hash THEN '' ELSE jobs.last_error END,
-			updated_at = CASE WHEN jobs.status = 'failed' AND jobs.file_hash <> excluded.file_hash THEN excluded.updated_at ELSE jobs.updated_at END,
+			status = CASE WHEN jobs.status = 'failed' THEN 'pending' ELSE jobs.status END,
+			last_error = CASE WHEN jobs.status = 'failed' THEN '' ELSE jobs.last_error END,
+			updated_at = CASE WHEN jobs.status = 'failed' THEN excluded.updated_at ELSE jobs.updated_at END,
 			file_hash = CASE WHEN jobs.status = 'done' THEN jobs.file_hash ELSE excluded.file_hash END`,
-		entity, srcID, step, file, fileHash, now())
+		entity, srcID, step, file, fileHash, now(), now())
 	if err != nil {
 		return Job{}, fmt.Errorf("enqueue %s %s: %w", entity, srcID, err)
 	}
@@ -327,7 +345,7 @@ func (s *Store) Release(ctx context.Context, j Job) (Job, error) {
 	return s.move(ctx, j, []Status{Waiting}, Pending, "waiting_on = ''")
 }
 
-// Retry makes a failed job pending again, on the user's request.
+// Retry makes a failed job pending again, for steps that read their job instead of enqueuing it.
 func (s *Store) Retry(ctx context.Context, j Job) (Job, error) {
 	return s.move(ctx, j, []Status{Failed}, Pending, "last_error = ''")
 }

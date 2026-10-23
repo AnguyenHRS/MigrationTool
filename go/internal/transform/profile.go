@@ -3,6 +3,7 @@ package transform
 import (
 	"fmt"
 	"net/mail"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -21,6 +22,9 @@ type ProfileOptions struct {
 	// type to profiles with an AR number: OPERA creates an AR account only on an address of
 	// its AR type (FOF00291), and V5 has none. "" = AR accounts off.
 	ARAddressType string
+	// BusinessDate (YYYY-MM-DD) is the hotel's cloud business date, "" offline. A membership
+	// that expires more than a year after it is an error: OPERA Cloud refuses it (CRM01371).
+	BusinessDate string
 }
 
 // Mapping file names (without .json) used by the profile transformer.
@@ -101,7 +105,7 @@ func Profile(p *oxi.Profile, opt ProfileOptions) (*ProfileBody, []Problem) {
 	}
 	d.Telephones, d.URLs = b.phones(p.PhoneNumbers)
 	d.Emails = b.emails(p.ElectronicAddresses, p.PhoneNumbers)
-	d.ProfileMemberships = b.memberships(p.Memberships)
+	d.ProfileMemberships = b.memberships(p.Memberships, opt.BusinessDate)
 	d.PreferenceCollection = b.preferences(p)
 	d.ProfileRestrictions = b.restriction(p.Blacklist)
 	d.UserDefinedFields = b.udfs(p.Udfs)
@@ -402,7 +406,7 @@ func (b *builder) emails(in []oxi.EAddress, phones []oxi.PhoneNumber) *Emails {
 }
 
 // memberships go into the create body, so nothing is re-posted later (known bug 4).
-func (b *builder) memberships(in []oxi.Membership) *ProfileMemberships {
+func (b *builder) memberships(in []oxi.Membership, businessDate string) *ProfileMemberships {
 	var out []Membership
 	for i, m := range in {
 		f := fmt.Sprintf("Memberships/Membership[%d]", i+1)
@@ -418,9 +422,25 @@ func (b *builder) memberships(in []oxi.Membership) *ProfileMemberships {
 		if trim(m.LevelCode) == "" {
 			// OHIP answers "Membership Level must be specified" (report, error 6).
 			b.ps.add(SeverityError, f+"/levelCode", "", "membership has no level")
+		} else if levels, known := b.res.MembershipLevels(typ); known && level != "" && !slices.Contains(levels, level) {
+			// Levels belong to a membership type; one of another type passes the plain list
+			// but OPERA Cloud refuses it (CRM00076, UAT profile 1652218, 2026-10-23).
+			allowed := "it has no levels"
+			if len(levels) > 0 {
+				allowed = "use one of " + strings.Join(levels, ", ")
+			}
+			b.ps.add(SeverityError, f+"/levelCode", m.LevelCode, "level "+level+" does not exist for membership type "+typ+
+				" in OPERA Cloud (CRM00076); map the V5 level in MembershipLevelsMapping: "+allowed)
+		}
+		expire := b.date(f+"/expireDate", m.ExpireDate)
+		if bd, err := time.Parse(time.DateOnly, businessDate); err == nil && expire != "" && expire > bd.AddDate(1, 0, 0).Format(time.DateOnly) {
+			// V5 writes 9999-12-31 for "never expires"; OPERA Cloud answers "Expiration Date should
+			// not exceed 1 year(s)" (CRM01371, UAT 2026-10-23). User decision: an error, not sent.
+			b.ps.add(SeverityError, f+"/expireDate", expire, "OPERA Cloud refuses a membership expiry more than 1 year after the business date "+businessDate+
+				" (CRM01371); fix the membership in V5 or the export")
 		}
 		out = append(out, Membership{
-			ExpireDate:      b.date(f+"/expireDate", m.ExpireDate),
+			ExpireDate:      expire,
 			MembershipID:    trim(m.AccountID),
 			MembershipLevel: level,
 			MembershipType:  typ,

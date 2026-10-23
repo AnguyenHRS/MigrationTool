@@ -134,6 +134,7 @@ func (p *blockPoster) issue(severity, field, code, problem string) {
 // postBlock creates one block once its profiles have cloud IDs: getBlocks by code first, so
 // a re-run or a lost answer never makes a second block (no blind create retry).
 func postBlock(ctx context.Context, src blockSource, hash string, opt PostOptions) jobResult {
+	ctx = store.WithJob(ctx, store.EntityBlock, src.code, store.StepCreate)
 	p := &blockPoster{opt: opt, src: src, hash: hash, out: jobResult{ar: outNone, routing: outNone}}
 	st := opt.Store
 	p.out.profile = func() outcome {
@@ -199,9 +200,6 @@ func postBlock(ctx context.Context, src blockSource, hash string, opt PostOption
 		switch j.Status {
 		case store.Done:
 			return outSkipped
-		case store.Failed:
-			p.issue(transform.SeverityError, "", "", "failed in an earlier run: "+j.LastError+" (fix the export to try again)")
-			return outFailed
 		}
 		o := p.create(ctx, j, raw, body.Next)
 		if o == outCreated || o == outMatched {
@@ -346,6 +344,7 @@ func (p *blockPoster) enqueueSteps(ctx context.Context, next *transform.BlockSta
 // is the hotel's to fix, so the job waits (decisions.md 2026-10-22). After sending, the grid
 // is read back: UAT answered success to grids it did not store.
 func (p *blockPoster) gridStep(ctx context.Context, blockID string, body *transform.BlockBody) outcome {
+	ctx = store.WithJob(ctx, store.EntityBlock, p.src.code, store.StepBlockGrid)
 	st := p.opt.Store
 	const field = "InventoryBlocks"
 	j, ok, err := st.Get(ctx, store.EntityBlock, p.src.code, store.StepBlockGrid)
@@ -358,8 +357,10 @@ func (p *blockPoster) gridStep(ctx context.Context, blockID string, body *transf
 	case j.Status == store.Done:
 		return outSkipped
 	case j.Status == store.Failed:
-		p.issue(transform.SeverityError, field, "", "room grid failed in an earlier run: "+j.LastError+" (fix the export to try again)")
-		return outFailed
+		if j, err = st.Retry(ctx, j); err != nil {
+			p.issue(transform.SeverityError, field, "", err.Error())
+			return outFailed
+		}
 	case j.Status == store.Waiting:
 		if j, err = st.Release(ctx, j); err != nil {
 			p.issue(transform.SeverityError, field, "", err.Error())
@@ -548,6 +549,7 @@ func parseStatusKey(s string) (transform.BlockStatusChange, bool) {
 // re-run never sends the change twice), changed when it is still the start status, and read
 // back. outNone: the block needs no status change.
 func (p *blockPoster) statusStep(ctx context.Context, blockID, hash string) outcome {
+	ctx = store.WithJob(ctx, store.EntityBlock, p.src.code, store.StepBlockStatus)
 	st := p.opt.Store
 	const field = "mfBookingStatus"
 	j, ok, err := st.Get(ctx, store.EntityBlock, p.src.code, store.StepBlockStatus)
@@ -560,8 +562,10 @@ func (p *blockPoster) statusStep(ctx context.Context, blockID, hash string) outc
 	case j.Status == store.Done:
 		return outSkipped
 	case j.Status == store.Failed:
-		p.issue(transform.SeverityError, field, "", "status change failed in an earlier run: "+j.LastError)
-		return outFailed
+		if j, err = st.Retry(ctx, j); err != nil {
+			p.issue(transform.SeverityError, field, "", err.Error())
+			return outFailed
+		}
 	}
 	next, ok := parseStatusKey(j.FileHash)
 	if !ok {

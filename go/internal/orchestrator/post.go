@@ -102,7 +102,10 @@ type PostResult struct {
 	CheckIns     *CheckInCounts   // nil when the checkIn post-phase is off
 	BlockLinks   *BlockLinkCounts // nil when the store has no block link
 	Blocks       *BlockCounts     // nil when the run has no block files
-	Problems     []Issue
+	// Files is each XML file of the run and its outcome (FileSuccess, FileFailed, FilePending),
+	// for sorting the export folder; written to files.json.
+	Files    map[string]string
+	Problems []Issue
 }
 
 type outcome int
@@ -142,8 +145,20 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	}
 	profiles, reservations, blocks, problems := collectSources(files)
 	res := &PostResult{Problems: problems}
+	outcomes := newFileOutcomes(files)
+	for _, p := range problems {
+		if p.Severity == transform.SeverityError {
+			outcomes.set(p.File, FilePending) // not readable or not usable: not posted
+		}
+	}
 
 	hashes := fileHashes{}
+	recordFiles(ctx, opt, profiles, reservations, blocks, &hashes)
+	defer func() {
+		if err := opt.Store.UpdateFileStatuses(context.Background()); err != nil {
+			opt.Log("warning: file statuses not updated: %v", err)
+		}
+	}()
 	locks := &keyedLocks{}
 	results := make([]jobResult, len(profiles))
 	runPool(ctx, opt.Workers, len(profiles), func(ctx context.Context, i int) {
@@ -156,6 +171,8 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		res.Problems = append(res.Problems, r.problems...)
 		res.Profiles.add(r.profile, profiles[i].embedded)
 		res.ARAccounts.add(r.ar)
+		outcomes.note(profiles[i].file, r.profile)
+		outcomes.note(profiles[i].file, r.ar)
 	}
 
 	// Blocks, after every profile (their profiles come from the store), before the
@@ -169,9 +186,10 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 			return nil, err
 		}
 		res.Blocks = &BlockCounts{}
-		for _, r := range bresults {
+		for i, r := range bresults {
 			res.Problems = append(res.Problems, r.problems...)
 			res.Blocks.add(r.profile)
+			outcomes.note(blocks[i].file, r.profile)
 		}
 	}
 
@@ -187,6 +205,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		if first, dup := seen[rid]; dup && rid != "" {
 			res.Problems = append(res.Problems, Issue{Entity: store.EntityReservation, File: r.file, SrcID: rid, Problem: "same V5 reservation ID as " + first + "; this file is ignored", Severity: transform.SeverityError})
 			res.Reservations.Invalid++
+			outcomes.set(r.file, FilePending)
 			continue
 		}
 		seen[rid] = r.file
@@ -199,10 +218,12 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	for _, r := range rresults {
+	for i, r := range rresults {
 		res.Problems = append(res.Problems, r.problems...)
 		res.Reservations.add(r.profile)
 		res.Routing.add(r.routing)
+		outcomes.note(jobs[i].src.file, r.profile)
+		outcomes.note(jobs[i].src.file, r.routing)
 	}
 
 	// Block links, after every block and reservation: reservations posted before their block
@@ -239,7 +260,44 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		res.CheckIns = &counts
 		res.Problems = append(res.Problems, issues...)
 	}
+	outcomes.notePostPhases(ctx, opt.Store)
+	res.Files = outcomes.result()
 	return res, nil
+}
+
+// recordFiles adds every file of the run to the store's RawFile table (name, size, time and
+// SHA-256; never the content). A file is recorded once, under its own kind (a reservation file
+// that also holds embedded profiles is a Reservation file).
+func recordFiles(ctx context.Context, opt PostOptions, profiles []profileSource, reservations []reservationSource, blocks []blockSource, hashes *fileHashes) {
+	kinds := map[string]string{}
+	var order []string
+	add := func(file, kind string) {
+		if _, ok := kinds[file]; !ok {
+			order = append(order, file)
+		}
+		if kinds[file] == "" || kind != "Profile" {
+			kinds[file] = kind
+		}
+	}
+	for _, p := range profiles {
+		add(p.file, "Profile")
+	}
+	for _, r := range reservations {
+		add(r.file, "Reservation")
+	}
+	for _, b := range blocks {
+		add(b.file, "Allotment")
+	}
+	versions := map[string]string{"Profile": "profile.fidelio.5.0", "Reservation": "reservation.fidelio.5.0", "Allotment": "allotment.fidelio.6.0"}
+	for _, f := range order {
+		info := store.FileInfo{Filename: f, Hash: hashes.of(f), Type: kinds[f], Version: versions[kinds[f]]}
+		if st, err := os.Stat(f); err == nil {
+			info.Size, info.LastWriteTime = st.Size(), st.ModTime()
+		}
+		if err := opt.Store.RecordFile(ctx, info); err != nil {
+			opt.Log("warning: %s not recorded in RawFile: %v", f, err)
+		}
+	}
 }
 
 func (c *PostCounts) add(o outcome, embedded bool) {
@@ -290,6 +348,7 @@ func (p *poster) issue(severity, field, code, problem string) {
 }
 
 func postProfile(ctx context.Context, src profileSource, hash string, locks *keyedLocks, opt PostOptions) jobResult {
+	ctx = store.WithJob(ctx, store.EntityProfile, src.v5, store.StepCreate)
 	p := &poster{opt: opt, src: src, out: jobResult{ar: outNone}}
 	body, ps := transform.Profile(src.profile, opt.Profile)
 	for _, pr := range ps {
@@ -318,9 +377,6 @@ func postProfile(ctx context.Context, src profileSource, hash string, locks *key
 		if j.FileHash != hash {
 			p.issue(transform.SeverityWarning, "", "", "export changed since the profile was posted (cloud ID "+j.DstID+"); it is not updated")
 		}
-	case store.Failed:
-		p.issue(transform.SeverityError, "", "", "failed in an earlier run: "+j.LastError+" (fix the export to try again)")
-		p.out.profile = outFailed
 	default:
 		// Two V5 profiles with one identity must not search and create at the same time, or
 		// both would find nothing and create two cloud profiles. The second one then matches.
@@ -438,6 +494,7 @@ func (p *poster) findMatches(ctx context.Context, id identity) ([]string, error)
 // arAccount makes sure the profile's AR account exists: found on this profile = existing;
 // found on another profile = failed; else created from the profile's data.
 func (p *poster) arAccount(ctx context.Context, accountNo, profileID string, d *transform.ProfileDetails, hash string) outcome {
+	ctx = store.WithJob(ctx, store.EntityProfile, p.src.v5, store.StepARAccount)
 	st := p.opt.Store
 	field := "mfARNumber"
 	j, err := st.Enqueue(ctx, store.EntityProfile, p.src.v5, store.StepARAccount, p.src.file, hash)
@@ -448,9 +505,6 @@ func (p *poster) arAccount(ctx context.Context, accountNo, profileID string, d *
 	switch j.Status {
 	case store.Done:
 		return outSkipped
-	case store.Failed:
-		p.issue(transform.SeverityError, field, accountNo, "AR account failed in an earlier run: "+j.LastError+" (fix the export to try again)")
-		return outFailed
 	}
 	addrID, err := p.cloudAddressID(ctx, profileID)
 	if err != nil {

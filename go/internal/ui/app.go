@@ -1,0 +1,963 @@
+// Package ui is the back end of the desktop app (phase 9): the methods the five screens call.
+// It runs the same commands as the CLI (internal/cli), so the app and the command line never
+// drift, and it never hands a secret, a token or a request body to the screen: .env values
+// stay write-only (config.EnvStatus), and the log is the CLI's verbose lines (IDs, outcomes).
+package ui
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	stdlog "log"
+	"os"
+	"path/filepath"
+	"regexp"
+	"runtime/debug"
+	"sort"
+	"strings"
+	"sync"
+
+	"oxi2ohip/internal/catalogue"
+	"oxi2ohip/internal/cli"
+	"oxi2ohip/internal/config"
+	"oxi2ohip/internal/mapping"
+)
+
+// Paths are the files and folders the commands use (the CLI's global flags).
+type Paths struct {
+	Catalogue string `json:"catalogue"` // snapshot folder for offline checks; "" = none
+	Env       string `json:"env"`
+	Mapping   string `json:"mapping"`
+	Settings  string `json:"settings"`
+	Store     string `json:"store"`
+	Tokens    string `json:"tokens"`
+}
+
+// Result is the outcome of one command: its exit code, its JSON output (or text) and the
+// lines it wrote to stderr.
+type Result struct {
+	ExitCode int             `json:"exitCode"`
+	Log      []string        `json:"log"`
+	Output   json.RawMessage `json:"output,omitempty"` // stdout when it is JSON
+	Text     string          `json:"text,omitempty"`   // stdout otherwise
+}
+
+// PostChoice is what the Post screen sets for one run. Cancellation sync is deferred
+// (decisions.md 2026-10-22) and cannot be switched on.
+type PostChoice struct {
+	CheckIn       bool `json:"checkIn"`
+	CombineShares bool `json:"combineShares"`
+}
+
+// Gate tells the Post screen whether a live post of a folder is allowed: only after a clean
+// online validate and a clean dry run of the same files, mapping, settings and .env.
+type Gate struct {
+	DryRun    bool   `json:"dryRun"`
+	Reason    string `json:"reason"` // why not, "" when allowed
+	Validated bool   `json:"validated"`
+}
+
+// App holds the app state. Its exported methods are bound to the front end.
+type App struct {
+	root  string // working folder (the repository or the install folder)
+	paths Paths
+
+	// Injected by main (Wails runtime); tests set their own.
+	Emit       func(event string, data any)
+	PickFolder func(title, start string) (string, error)
+	run        func(ctx context.Context, args []string, stdout, stderr io.Writer) int
+
+	mu           sync.Mutex
+	busy         bool
+	cancel       context.CancelFunc
+	exportFolder string            // the export folder last chosen (saved, see uiState)
+	subfolders   map[string]bool   // screen -> "Include subfolders" (saved)
+	validated    map[string]string // folder -> fingerprint of the last clean online validate
+	dryRun       map[string]string // folder -> fingerprint of the last clean dry run
+}
+
+// sharedMapping is the repository's shared mapping folder, which the editor never writes
+// (hard rule 8); the hotel works on a copy (e.g. runs/mapping-uat-ogp).
+const sharedMapping = "mapping"
+
+// New returns the app for a working folder with the CLI's default paths.
+func New(root string) *App {
+	a := &App{
+		root: root,
+		paths: Paths{Env: ".env", Settings: "settings.json", Mapping: "mapping", Store: "runs/store.db",
+			Tokens: "tokens.csv"},
+		run:       cli.Run,
+		Emit:      func(string, any) {},
+		validated: map[string]string{},
+		dryRun:    map[string]string{},
+	}
+	a.loadState()
+	return a
+}
+
+// uiState is what the app remembers between starts: the export folder and the paths (paths
+// only: the .env file's location, never its values). Fields are in sorted key order.
+type uiState struct {
+	ExportFolder string          `json:"exportFolder"`
+	Paths        *Paths          `json:"paths,omitempty"`
+	Subfolders   map[string]bool `json:"subfolders,omitempty"` // screen -> "Include subfolders"
+}
+
+// statePath is runs/oxi2ohip-ui.json under the working folder (gitignored with runs/).
+func (a *App) statePath() string { return filepath.Join(a.root, "runs", "oxi2ohip-ui.json") }
+
+// loadState restores the remembered folder and paths; a missing or broken file leaves the
+// defaults. A catalogue path that no longer holds a snapshot is dropped (it would stop validate).
+func (a *App) loadState() {
+	raw, err := os.ReadFile(a.statePath())
+	if err != nil {
+		return
+	}
+	var s uiState
+	if json.Unmarshal(raw, &s) != nil {
+		return
+	}
+	a.exportFolder = s.ExportFolder
+	a.subfolders = s.Subfolders
+	if s.Paths != nil {
+		a.paths = *s.Paths
+		if a.paths.Catalogue != "" && !isSnapshot(a.abs(a.paths.Catalogue)) {
+			a.paths.Catalogue = ""
+		}
+	}
+}
+
+// saveState writes the remembered folder and paths; the caller holds a.mu.
+func (a *App) saveState() error {
+	p := a.paths
+	raw, err := json.MarshalIndent(uiState{ExportFolder: a.exportFolder, Paths: &p, Subfolders: a.subfolders}, "", "  ")
+	if err != nil {
+		return err
+	}
+	dir := filepath.Dir(a.statePath())
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(dir, ".oxi2ohip-ui-*.tmp")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	if _, err := tmp.Write(append(raw, '\n')); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), a.statePath())
+}
+
+// ExportFolder is the export folder last chosen (remembered between starts).
+func (a *App) ExportFolder() string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.exportFolder
+}
+
+// Subfolders tells whether a screen ("validate", "validateMapping", "mapping") includes
+// subfolders (remembered between starts; off by default).
+func (a *App) Subfolders(screen string) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.subfolders[screen]
+}
+
+// SetSubfolders remembers a screen's "Include subfolders" box.
+func (a *App) SetSubfolders(screen string, on bool) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.subfolders == nil {
+		a.subfolders = map[string]bool{}
+	}
+	a.subfolders[screen] = on
+	return a.saveState()
+}
+
+// SetExportFolder remembers the export folder the screens share.
+func (a *App) SetExportFolder(folder string) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.exportFolder = strings.TrimSpace(folder)
+	return a.saveState()
+}
+
+// Root is the working folder the relative paths start from.
+func (a *App) Root() string { return a.root }
+
+// Paths returns the current paths.
+func (a *App) Paths() Paths { return a.paths }
+
+// SetPaths changes the paths. A catalogue folder must hold a snapshot (or be empty). The Post
+// gate fingerprints the files behind the paths, so a change that matters closes it again.
+func (a *App) SetPaths(p Paths) (Paths, error) {
+	if p.Catalogue != "" && !isSnapshot(a.abs(p.Catalogue)) {
+		return a.Paths(), fmt.Errorf("%s is not a catalogue snapshot: use Load cloud lists on the Mapping screen, or leave it empty", p.Catalogue)
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.paths = p
+	return a.paths, a.saveState()
+}
+
+// isSnapshot tells whether dir holds a catalogue snapshot (catalogue snapshot --out).
+func isSnapshot(dir string) bool {
+	_, err := catalogue.Read(dir)
+	return err == nil
+}
+
+// FindRoot returns the working folder for the app: start, or the nearest parent (up to five
+// levels) holding a .env file or a mapping folder, so a double-click on
+// go/build/bin/oxi2ohip-ui.exe works in the repository.
+func FindRoot(start string) string {
+	dir := start
+	for i := 0; i <= 5; i++ {
+		if fileExists(filepath.Join(dir, ".env")) || dirExists(filepath.Join(dir, sharedMapping)) {
+			return dir
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			break
+		}
+		dir = parent
+	}
+	return start
+}
+
+func fileExists(p string) bool {
+	st, err := os.Stat(p)
+	return err == nil && !st.IsDir()
+}
+
+func dirExists(p string) bool {
+	st, err := os.Stat(p)
+	return err == nil && st.IsDir()
+}
+
+// Browse opens a folder dialog (empty result when cancelled).
+func (a *App) Browse(title, start string) (string, error) {
+	if a.PickFolder == nil {
+		return "", errors.New("no folder dialog")
+	}
+	return a.PickFolder(title, a.abs(start))
+}
+
+func (a *App) abs(p string) string {
+	if p == "" || filepath.IsAbs(p) {
+		return p
+	}
+	return filepath.Join(a.root, p)
+}
+
+// ---- Connection ----
+
+// EnvStatus describes the .env file without a credential value.
+func (a *App) EnvStatus() (config.EnvStatus, error) {
+	return config.ReadEnvStatus(a.abs(a.paths.Env))
+}
+
+// SaveEnv writes the given connection keys (empty values are left as they are) and returns the
+// new status. The values are never logged or returned.
+func (a *App) SaveEnv(values map[string]string) (config.EnvStatus, error) {
+	if err := config.UpdateEnv(a.abs(a.paths.Env), values); err != nil {
+		return config.EnvStatus{}, err
+	}
+	return a.EnvStatus()
+}
+
+// TestConnection gets a token and reads the hotel's business date (ping).
+func (a *App) TestConnection() (Result, error) {
+	return a.command(context.Background(), nil, "ping")
+}
+
+// ---- Validate (screens 2 and 4) ----
+
+// Validate lists the problems of a folder: offline (screen 2, no cloud call) or online with the
+// mapping and the cloud (screen 4, read-only). A clean online validate opens the Post gate.
+func (a *App) Validate(folder string, offline, subfolders bool) (Result, error) {
+	args := []string{"validate", a.abs(folder)}
+	if offline {
+		args = append(args, "--offline")
+	}
+	if subfolders {
+		args = append(args, "--subfolders")
+	}
+	r, err := a.command(context.Background(), nil, args...)
+	if err != nil || offline {
+		return r, err
+	}
+	var issues []struct{ Severity string }
+	clean := r.ExitCode != cli.ExitError && json.Unmarshal(r.Output, &issues) == nil
+	for _, i := range issues {
+		if i.Severity == "error" {
+			clean = false
+		}
+	}
+	a.mark(a.validated, folder, clean)
+	return r, nil
+}
+
+// ---- Mapping (screen 3) ----
+
+// MappingFile is one file of a mapping folder, for the list.
+type MappingFile struct {
+	CloudCodes int    `json:"cloudCodes"`
+	Conflicts  int    `json:"conflicts"` // V5 codes under more than one cloud code
+	Name       string `json:"name"`
+	V5Codes    int    `json:"v5Codes"`
+}
+
+// MappingFiles lists the mapping files of the current mapping folder.
+func (a *App) MappingFiles() ([]MappingFile, error) {
+	paths, err := filepath.Glob(filepath.Join(a.abs(a.paths.Mapping), "*.json"))
+	if err != nil {
+		return nil, err
+	}
+	out := []MappingFile{}
+	for _, p := range paths {
+		d, err := mapping.ReadDoc(p)
+		if err != nil {
+			out = append(out, MappingFile{Name: filepath.Base(p)})
+			continue
+		}
+		f := MappingFile{Name: filepath.Base(p), CloudCodes: len(d.Collection)}
+		seen := map[string]int{}
+		for _, e := range d.Collection {
+			f.V5Codes += len(e.V5)
+			for _, c := range e.V5 {
+				if seen[c]++; seen[c] == 2 {
+					f.Conflicts++
+				}
+			}
+		}
+		out = append(out, f)
+	}
+	return out, nil
+}
+
+// MappingDoc is one mapping file for the editor, with the cloud codes known for it.
+type MappingDoc struct {
+	Cloud    []catalogue.Item `json:"cloud"` // the file's cloud list from the snapshot; empty when none
+	Doc      *mapping.Doc     `json:"doc"`
+	Name     string           `json:"name"`
+	ReadOnly bool             `json:"readOnly"` // the shared mapping/ folder
+}
+
+// ReadMapping loads one file of the current mapping folder.
+func (a *App) ReadMapping(name string) (MappingDoc, error) {
+	path, err := a.mappingPath(name)
+	if err != nil {
+		return MappingDoc{}, err
+	}
+	d, err := mapping.ReadDoc(path)
+	if err != nil {
+		return MappingDoc{}, err
+	}
+	out := MappingDoc{Doc: d, Name: filepath.Base(path), ReadOnly: a.isShared(), Cloud: []catalogue.Item{}}
+	if a.paths.Catalogue != "" {
+		if cat, err := catalogue.Read(a.abs(a.paths.Catalogue)); err == nil {
+			if items := cat.Items(name); items != nil {
+				out.Cloud = items
+			}
+		}
+	}
+	return out, nil
+}
+
+// SaveMapping writes the edited content of one file in its original layout. The shared
+// mapping/ folder is refused.
+func (a *App) SaveMapping(name string, edited mapping.Doc) (MappingDoc, error) {
+	if a.isShared() {
+		return MappingDoc{}, errors.New("the shared mapping/ folder is read-only; choose a copy (e.g. runs/mapping-uat-ogp)")
+	}
+	path, err := a.mappingPath(name)
+	if err != nil {
+		return MappingDoc{}, err
+	}
+	d, err := mapping.ReadDoc(path) // keeps the file's layout
+	if err != nil {
+		return MappingDoc{}, err
+	}
+	d.DefaultValue, d.MigrateAsIs = edited.DefaultValue, edited.MigrateAsIs
+	d.Collection = d.Collection[:0]
+	for _, e := range edited.Collection {
+		v5 := []string{}
+		for _, c := range e.V5 {
+			if c = strings.TrimSpace(c); c != "" {
+				v5 = append(v5, c)
+			}
+		}
+		d.Collection = append(d.Collection, mapping.Entry{Cloud: strings.TrimSpace(e.Cloud), V5: v5})
+	}
+	if err := mapping.WriteDoc(path, d); err != nil {
+		return MappingDoc{}, err
+	}
+	return a.ReadMapping(name)
+}
+
+// CopyMapping copies every mapping file of the current folder, byte for byte, into a new
+// working folder runs/mapping-<name> next to the job store and switches to it, so the shared
+// mapping/ folder (read-only, hard rule 8) is never edited. An existing, non-empty folder is
+// refused rather than overwritten.
+func (a *App) CopyMapping(name string) (Paths, error) {
+	name = strings.TrimSpace(name)
+	if !copyName.MatchString(name) {
+		return a.Paths(), fmt.Errorf("name %q: use letters, digits, - and _ only", name)
+	}
+	src := a.abs(a.paths.Mapping)
+	files, err := filepath.Glob(filepath.Join(src, "*.json"))
+	if err != nil || len(files) == 0 {
+		return a.Paths(), fmt.Errorf("no mapping files in %s", a.paths.Mapping)
+	}
+	rel := filepath.Join(filepath.Dir(a.paths.Store), "mapping-"+name)
+	dst := a.abs(rel)
+	if entries, err := os.ReadDir(dst); err == nil && len(entries) > 0 {
+		return a.Paths(), fmt.Errorf("%s already has files; choose another name", rel)
+	}
+	if err := os.MkdirAll(dst, 0o755); err != nil {
+		return a.Paths(), err
+	}
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			return a.Paths(), err
+		}
+		if err := os.WriteFile(filepath.Join(dst, filepath.Base(f)), b, 0o644); err != nil {
+			return a.Paths(), err
+		}
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.paths.Mapping = rel
+	return a.paths, a.saveState()
+}
+
+var copyName = regexp.MustCompile(`^[A-Za-z0-9_-]{1,40}$`)
+
+// ResetMapping clears the given files of the current (working) mapping folder: each keeps its
+// defaultValue and migrateAsIs and its own layout, but loses every mapping. The shared mapping/
+// folder is refused. It returns how many V5 codes were removed.
+func (a *App) ResetMapping(names []string) (int, error) {
+	if a.isShared() {
+		return 0, errors.New("the shared mapping/ folder is read-only; make a working copy first")
+	}
+	if len(names) == 0 {
+		return 0, errors.New("no file chosen")
+	}
+	removed := 0
+	for _, name := range names {
+		path, err := a.mappingPath(name)
+		if err != nil {
+			return removed, err
+		}
+		d, err := mapping.ReadDoc(path)
+		if err != nil {
+			return removed, fmt.Errorf("%s: %w", name, err)
+		}
+		for _, e := range d.Collection {
+			removed += len(e.V5)
+		}
+		d.Collection = []mapping.Entry{}
+		if err := mapping.WriteDoc(path, d); err != nil {
+			return removed, fmt.Errorf("%s: %w", name, err)
+		}
+	}
+	return removed, nil
+}
+
+// CheckMapping runs mapping check on the current folder: online against the cloud, or offline
+// (against the catalogue snapshot when one is set).
+func (a *App) CheckMapping(offline bool) (Result, error) {
+	args := []string{"mapping", "check"}
+	if offline {
+		args = append(args, "--offline")
+	}
+	return a.command(context.Background(), nil, args...)
+}
+
+// ExportCodes lists, per mapping file, the V5 codes an export folder uses and what each
+// resolves to now (mapping codes; offline, codes only).
+func (a *App) ExportCodes(folder string, subfolders bool) (Result, error) {
+	return a.command(context.Background(), nil, codesArgs(a.abs(folder), subfolders)...)
+}
+
+// NewCodes are the V5 codes an export uses that one mapping file does not have and that do not
+// resolve now. Fields are in sorted key order.
+type NewCodes struct {
+	Codes []string `json:"codes"`
+	File  string   `json:"file"`
+}
+
+// AddExportCodes finds, for every mapping file of the current folder, the V5 codes the export
+// uses that the file lacks and that resolve to nothing today. With apply, each is added as is
+// (under the OPERA Cloud code of the same name, merged into it when the file has that cloud
+// code) and the file is saved in its own layout; without, nothing is written (preview). Codes
+// that already go through (same code in the cloud, migrate as is, default) are left alone.
+func (a *App) AddExportCodes(folder string, subfolders, apply bool) ([]NewCodes, error) {
+	if apply && a.isShared() {
+		return nil, errors.New("the shared mapping/ folder is read-only; make a working copy first")
+	}
+	r, err := a.command(context.Background(), nil, codesArgs(a.abs(folder), subfolders)...)
+	if err != nil {
+		return nil, err
+	}
+	var found map[string][]cli.ExportCode
+	if r.ExitCode != cli.ExitOK || json.Unmarshal(r.Output, &found) != nil {
+		last := "the export could not be read"
+		if n := len(r.Log); n > 0 {
+			last = r.Log[n-1]
+		}
+		return nil, errors.New(last)
+	}
+	out := []NewCodes{}
+	for _, name := range sortedKeys(found) {
+		path, err := a.mappingPath(name)
+		if err != nil {
+			continue
+		}
+		d, err := mapping.ReadDoc(path)
+		if err != nil {
+			continue // not in this folder (or broken: mapping check reports it)
+		}
+		known := map[string]bool{}
+		for _, e := range d.Collection {
+			for _, c := range e.V5 {
+				known[c] = true
+			}
+		}
+		var fresh []string
+		for _, c := range found[name] {
+			if !known[c.Code] && c.Cloud == "" {
+				fresh = append(fresh, c.Code)
+			}
+		}
+		if len(fresh) == 0 {
+			continue
+		}
+		out = append(out, NewCodes{File: name, Codes: fresh})
+		if !apply {
+			continue
+		}
+		for _, c := range fresh {
+			added := false
+			for i := range d.Collection {
+				if d.Collection[i].Cloud == c {
+					d.Collection[i].V5 = append(d.Collection[i].V5, c)
+					added = true
+					break
+				}
+			}
+			if !added {
+				d.Collection = append(d.Collection, mapping.Entry{Cloud: c, V5: []string{c}})
+			}
+		}
+		if err := mapping.WriteDoc(path, d); err != nil {
+			return out, fmt.Errorf("%s: %w", name, err)
+		}
+	}
+	return out, nil
+}
+
+func sortedKeys[V any](m map[string]V) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// RefreshCatalogue saves the cloud lists (read-only) into runs/catalogue-ui and uses that
+// snapshot for the editor and the offline checks.
+func (a *App) RefreshCatalogue() (Result, error) {
+	dir := filepath.Join(filepath.Dir(a.paths.Store), "catalogue-ui")
+	r, err := a.command(context.Background(), nil, "catalogue", "snapshot", "--out", a.abs(dir))
+	if err == nil && r.ExitCode == cli.ExitOK {
+		a.mu.Lock()
+		a.paths.Catalogue = dir
+		a.saveState()
+		a.mu.Unlock()
+	}
+	return r, err
+}
+
+func (a *App) mappingPath(name string) (string, error) {
+	if name == "" || name != filepath.Base(name) || !strings.HasSuffix(name, ".json") {
+		return "", fmt.Errorf("not a mapping file name: %q", name)
+	}
+	return filepath.Join(a.abs(a.paths.Mapping), name), nil
+}
+
+func (a *App) isShared() bool {
+	m, err1 := filepath.Abs(a.abs(a.paths.Mapping))
+	s, err2 := filepath.Abs(filepath.Join(a.root, sharedMapping))
+	return err1 == nil && err2 == nil && strings.EqualFold(filepath.Clean(m), filepath.Clean(s))
+}
+
+// ---- Post (screen 5) ----
+
+// DryRun plans every request of a folder without a cloud call; a dry run without errors opens
+// the second half of the Post gate.
+func (a *App) DryRun(folder string) (Result, error) {
+	r, err := a.command(context.Background(), nil, "post", "--dry-run", a.abs(folder))
+	if err != nil {
+		return r, err
+	}
+	var s struct {
+		Problems struct{ Errors int } `json:"problems"`
+	}
+	clean := r.ExitCode != cli.ExitError && json.Unmarshal(r.Output, &s) == nil && s.Problems.Errors == 0
+	a.mark(a.dryRun, folder, clean)
+	return r, nil
+}
+
+// FolderFiles counts the XML files a command reads in a folder (the top level, or with its
+// subfolders; Success, Failed and Pending never), for the "N files" lines and to notice files
+// moved in or out since.
+func (a *App) FolderFiles(folder string, subfolders bool) (int, error) {
+	files, err := listXML(a.abs(folder), subfolders)
+	return len(files), err
+}
+
+// listXML is the CLI's file rule (internal/cli xmlFiles): the top level, or with subfolders
+// those below too; the sort folders are never read.
+func listXML(dir string, subfolders bool) ([]string, error) {
+	var out []string
+	err := filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() && p != dir {
+			if !subfolders || cli.IsSortFolder(d.Name()) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !d.IsDir() && strings.EqualFold(filepath.Ext(p), ".xml") {
+			out = append(out, p)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("folder %s: %w", dir, err)
+	}
+	sort.Strings(out)
+	return out, nil
+}
+
+func codesArgs(folder string, subfolders bool) []string {
+	args := []string{"mapping", "codes", folder}
+	if subfolders {
+		args = append(args, "--subfolders")
+	}
+	return args
+}
+
+// MoveFiles moves files that are directly in folder into its subfolder target (Success, Failed
+// or Pending, created when missing). A name already there gets -2, -3, ...; nothing is
+// overwritten. It returns where each file went.
+func (a *App) MoveFiles(folder string, files []string, target string) ([]string, error) {
+	if !cli.IsSortFolder(target) {
+		return nil, fmt.Errorf("%q is not one of %s", target, strings.Join(cli.SortFolders, ", "))
+	}
+	for _, s := range cli.SortFolders {
+		if strings.EqualFold(s, target) {
+			target = s
+		}
+	}
+	dir := a.abs(folder)
+	dest := filepath.Join(dir, target)
+	if err := os.MkdirAll(dest, 0o755); err != nil {
+		return nil, err
+	}
+	moved := []string{} // an empty list, never null, for the page
+	for _, f := range files {
+		src := a.abs(f)
+		if !strings.EqualFold(filepath.Clean(filepath.Dir(src)), filepath.Clean(dir)) {
+			return moved, fmt.Errorf("%s is not directly in %s", f, folder)
+		}
+		base := filepath.Base(src)
+		to := filepath.Join(dest, base)
+		ext := filepath.Ext(base)
+		for n := 2; fileExists(to); n++ {
+			to = filepath.Join(dest, fmt.Sprintf("%s-%d%s", strings.TrimSuffix(base, ext), n, ext))
+		}
+		if err := os.Rename(src, to); err != nil {
+			return moved, err
+		}
+		moved = append(moved, to)
+	}
+	return moved, nil
+}
+
+// LogClientError writes an error of the page (a screen that failed to render, an unhandled
+// promise) to the app log, so a blank or broken screen can be explained. Message and stack
+// only: the page never sends form values here.
+func (a *App) LogClientError(message, detail string) {
+	stdlog.Printf("page error: %s\n%s", firstN(message, 2000), firstN(detail, 8000))
+}
+
+func firstN(s string, n int) string {
+	if len(s) > n {
+		return s[:n] + "..."
+	}
+	return s
+}
+
+// RunProblems reads the problems of a dry run or post (problems.json in its run folder): why a
+// record failed, waits or was left out. Returned as JSON text (the page parses it).
+func (a *App) RunProblems(runFolder string) (string, error) {
+	raw, err := os.ReadFile(filepath.Join(a.abs(runFolder), "problems.json"))
+	if err != nil {
+		return "", err
+	}
+	if !json.Valid(raw) {
+		return "", fmt.Errorf("problems.json in %s is not valid JSON", runFolder)
+	}
+	return string(raw), nil
+}
+
+// RunFiles reads the outcome of each file of a live post (files.json in its run folder).
+func (a *App) RunFiles(runFolder string) (map[string]string, error) {
+	raw, err := os.ReadFile(filepath.Join(a.abs(runFolder), "files.json"))
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	return out, json.Unmarshal(raw, &out)
+}
+
+// PostGate tells whether a live post of the folder is allowed now.
+func (a *App) PostGate(folder string) Gate {
+	fp, err := a.fingerprint(folder)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	g := Gate{Validated: err == nil && a.validated[a.abs(folder)] == fp, DryRun: err == nil && a.dryRun[a.abs(folder)] == fp}
+	switch {
+	case err != nil:
+		g.Reason = err.Error()
+	case !g.Validated:
+		g.Reason = "run Validate with mapping (online) on this folder first, without errors"
+	case !g.DryRun:
+		g.Reason = "run a dry run of this folder first, without errors"
+	}
+	return g
+}
+
+// Post runs the live post of a folder. It is refused unless PostGate allows it; the choice
+// overrides the settings file for this run only. Each log line is sent as a "log" event.
+func (a *App) Post(folder string, choice PostChoice) (Result, error) {
+	if g := a.PostGate(folder); g.Reason != "" {
+		return Result{}, errors.New("live post refused: " + g.Reason)
+	}
+	settings, cleanup, err := a.runSettings(choice)
+	if err != nil {
+		return Result{}, err
+	}
+	defer cleanup()
+	return a.command(context.Background(), []string{"--settings", settings, "--verbose"}, "post", a.abs(folder))
+}
+
+// Report summarises a run of the job store (latest post when run is "").
+func (a *App) Report(run string) (Result, error) {
+	args := []string{"report"}
+	if run != "" {
+		args = append(args, "--run", run)
+	}
+	return a.command(context.Background(), nil, args...)
+}
+
+// Cancel stops the running command (the job store keeps what was done).
+func (a *App) Cancel() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.cancel != nil {
+		a.cancel()
+	}
+}
+
+// runSettings writes a copy of the settings file with the Post screen's choice, next to the
+// store, and returns its path. Cancellation sync is always off (deferred).
+func (a *App) runSettings(c PostChoice) (string, func(), error) {
+	s := map[string]any{}
+	raw, err := os.ReadFile(a.abs(a.paths.Settings))
+	switch {
+	case err == nil:
+		if err := json.Unmarshal(raw, &s); err != nil {
+			return "", nil, fmt.Errorf("settings %s: %w", a.paths.Settings, err)
+		}
+	case !errors.Is(err, os.ErrNotExist):
+		return "", nil, err
+	}
+	s["checkIn"], s["combineShares"], s["cancellationSync"] = c.CheckIn, c.CombineShares, false
+	out, _ := json.MarshalIndent(s, "", "  ")
+	f, err := os.CreateTemp(filepath.Dir(a.abs(a.paths.Store)), "settings-ui-*.json")
+	if err != nil {
+		return "", nil, err
+	}
+	f.Write(out)
+	f.Close()
+	return f.Name(), func() { os.Remove(f.Name()) }, nil
+}
+
+func (a *App) mark(m map[string]string, folder string, clean bool) {
+	fp, err := a.fingerprint(folder)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if clean && err == nil {
+		m[a.abs(folder)] = fp
+	} else {
+		delete(m, a.abs(folder))
+	}
+}
+
+// fingerprint hashes what a post depends on: the folder's XML files, the mapping folder, the
+// settings and the .env (hashed, never read out). A change after a validate closes the gate.
+func (a *App) fingerprint(folder string) (string, error) {
+	h := sha256.New()
+	add := func(label, path string) error {
+		b, err := os.ReadFile(path)
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		sum := sha256.Sum256(b)
+		fmt.Fprintf(h, "%s\x00%s\x00%x\n", label, path, sum)
+		return nil
+	}
+	files, err := listXML(a.abs(folder), false) // what post reads: the top level only
+	if err != nil {
+		return "", err
+	}
+	maps, _ := filepath.Glob(filepath.Join(a.abs(a.paths.Mapping), "*.json"))
+	sort.Strings(files)
+	sort.Strings(maps)
+	for _, f := range files {
+		if err := add("xml", f); err != nil {
+			return "", err
+		}
+	}
+	for _, f := range maps {
+		if err := add("mapping", f); err != nil {
+			return "", err
+		}
+	}
+	for _, f := range []string{a.paths.Settings, a.paths.Env, a.paths.Tokens} {
+		if err := add("file", a.abs(f)); err != nil {
+			return "", err
+		}
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// command runs one CLI command with the current paths (extra global flags first), one at a
+// time; stderr lines are kept and sent as "log" events.
+func (a *App) command(ctx context.Context, extra []string, args ...string) (Result, error) {
+	a.mu.Lock()
+	if a.busy {
+		a.mu.Unlock()
+		return Result{}, errors.New("another task is running")
+	}
+	a.busy = true
+	ctx, cancel := context.WithCancel(ctx)
+	a.cancel = cancel
+	p := a.paths
+	a.mu.Unlock()
+	defer func() {
+		cancel()
+		a.mu.Lock()
+		a.busy, a.cancel = false, nil
+		a.mu.Unlock()
+	}()
+
+	global := []string{"--env", a.abs(p.Env), "--settings", a.abs(p.Settings), "--mapping", a.abs(p.Mapping),
+		"--store", a.abs(p.Store)}
+	// A token file named on the command line must exist; without one the CLI posts no cards and
+	// says so (warning), so a missing file is left out rather than named.
+	if p.Tokens != "" && fileExists(a.abs(p.Tokens)) {
+		global = append(global, "--tokens", a.abs(p.Tokens))
+	}
+	if p.Catalogue != "" {
+		global = append(global, "--catalogue", a.abs(p.Catalogue))
+	}
+	global = append(global, extra...) // a later flag wins (flag package)
+	var out bytes.Buffer
+	lw := &lineWriter{emit: func(l string) { a.Emit("log", l) }}
+	code, err := a.runSafe(ctx, append(global, args...), &out, lw)
+	lw.flush()
+	if err != nil {
+		return Result{ExitCode: cli.ExitError, Log: append(lw.lines, err.Error())}, nil
+	}
+	log := lw
+	r := Result{ExitCode: code, Log: log.lines}
+	if r.Log == nil {
+		r.Log = []string{}
+	}
+	if b := bytes.TrimSpace(out.Bytes()); json.Valid(b) && len(b) > 0 {
+		r.Output = json.RawMessage(b)
+	} else {
+		r.Text = string(b)
+	}
+	return r, nil
+}
+
+// runSafe runs a command and turns a panic on this goroutine into an error (logged with its
+// stack to the app log), so a bug in one command does not close the app.
+func (a *App) runSafe(ctx context.Context, args []string, stdout, stderr io.Writer) (code int, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			stdlog.Printf("command %v panicked: %v\n%s", args[len(args)-2:], r, debug.Stack())
+			err = fmt.Errorf("internal error: %v (details in runs/oxi2ohip-ui.log)", r)
+		}
+	}()
+	return a.run(ctx, args, stdout, stderr), nil
+}
+
+// lineWriter splits a command's stderr into lines.
+//
+// A post logs from several workers at once, so Write is guarded: unguarded, two workers writing
+// at the same moment corrupted the buffer and the app closed right after a live post
+// (2026-10-23). The CLI writes to os.Stderr, which is safe already.
+type lineWriter struct {
+	mu      sync.Mutex
+	emit    func(string)
+	partial []byte
+	lines   []string
+}
+
+func (w *lineWriter) Write(p []byte) (int, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.partial = append(w.partial, p...)
+	for {
+		i := bytes.IndexByte(w.partial, '\n')
+		if i < 0 {
+			return len(p), nil
+		}
+		w.line(string(bytes.TrimRight(w.partial[:i], "\r")))
+		w.partial = w.partial[i+1:]
+	}
+}
+
+func (w *lineWriter) line(l string) {
+	w.lines = append(w.lines, l)
+	w.emit(l)
+}
+
+func (w *lineWriter) flush() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if len(w.partial) > 0 {
+		w.line(string(w.partial))
+		w.partial = nil
+	}
+}

@@ -1,0 +1,87 @@
+package orchestrator
+
+import (
+	"context"
+	"time"
+
+	"oxi2ohip/internal/store"
+)
+
+// File outcomes of a post, for sorting the export folder (decisions.md 2026-10-23): the desktop
+// app moves each file into Success, Failed or Pending under the folder.
+const (
+	FileSuccess = "Success" // every record of the file is in OPERA Cloud (created, matched, done before)
+	FileFailed  = "Failed"  // a record of the file failed during the post
+	FilePending = "Pending" // a record failed validation, waits or is unfinished; or the file was not read
+)
+
+// fileRank orders the outcomes: the worst of a file's records wins.
+var fileRank = map[string]int{FileSuccess: 0, FilePending: 1, FileFailed: 2}
+
+// fileOutcomes folds every job outcome of a run into its source file.
+type fileOutcomes map[string]string
+
+func newFileOutcomes(files []string) fileOutcomes {
+	f := fileOutcomes{}
+	for _, name := range files {
+		f[name] = "" // no outcome yet: Pending at the end
+	}
+	return f
+}
+
+func (f fileOutcomes) set(file, outcome string) {
+	cur, ok := f[file]
+	if !ok {
+		return // a file of an earlier run (a block link found in the store)
+	}
+	if cur == "" || fileRank[outcome] > fileRank[cur] {
+		f[file] = outcome
+	}
+}
+
+// note records one job outcome: failed → Failed; invalid, waiting, unfinished → Pending; the
+// rest (created, matched, skipped, nothing to do) → Success.
+func (f fileOutcomes) note(file string, o outcome) {
+	switch o {
+	case outFailed:
+		f.set(file, FileFailed)
+	case outInvalid, outWaiting, outUnfinished:
+		f.set(file, FilePending)
+	default:
+		f.set(file, FileSuccess)
+	}
+}
+
+// notePostPhases adds the steps run after the reservations (block link, share, check-in) from
+// the store, where each job ended: failed → Failed, not done → Pending.
+func (f fileOutcomes) notePostPhases(ctx context.Context, st *store.Store) {
+	jobs, err := st.Jobs(ctx, time.Time{}, time.Time{})
+	if err != nil {
+		return
+	}
+	for _, j := range jobs {
+		if j.Step != store.StepBlockLink && j.Step != store.StepCombineShare && j.Step != store.StepCheckIn {
+			continue
+		}
+		switch j.Status {
+		case store.Done:
+			f.set(j.File, FileSuccess)
+		case store.Failed:
+			f.set(j.File, FileFailed)
+		default:
+			f.set(j.File, FilePending)
+		}
+	}
+}
+
+// result gives each file its outcome; a file no job came from (not readable, ignored) is Pending.
+func (f fileOutcomes) result() map[string]string {
+	out := map[string]string{}
+	for file, o := range f {
+		if o == "" {
+			o = FilePending
+		}
+		out[file] = o
+	}
+	return out
+}

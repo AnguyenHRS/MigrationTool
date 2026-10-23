@@ -57,3 +57,24 @@ func TestResolverTargetInCloud(t *testing.T) {
 		t.Errorf("no catalogue: %q %v", c, err)
 	}
 }
+
+// TestResolverSeen: the hook hears every non-empty code with its file and changes no result.
+func TestResolverSeen(t *testing.T) {
+	set, err := mapping.Load(mappingDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var heard []string
+	plain := Resolver{Mapping: set}
+	hooked := Resolver{Mapping: set, Seen: func(file, v5 string) { heard = append(heard, file+":"+v5) }}
+	for _, v5 := range []string{"E", "ZZNOPE", ""} {
+		a, errA := plain.Code("LanguageMappings", v5)
+		b, errB := hooked.Code("LanguageMappings", v5)
+		if a != b || (errA == nil) != (errB == nil) {
+			t.Errorf("%q: %q/%v vs %q/%v", v5, a, errA, b, errB)
+		}
+	}
+	if strings.Join(heard, ",") != "LanguageMappings:E,LanguageMappings:ZZNOPE" {
+		t.Errorf("heard %v", heard)
+	}
+}

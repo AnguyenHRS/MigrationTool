@@ -4,11 +4,13 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"sync"
 
 	"oxi2ohip/internal/ohip"
 )
 
-// Item is one code of a cloud list. Group is set for preferences only.
+// Item is one code of a cloud list. Group is set for preferences (their group) and membership
+// levels (their membership type) only.
 type Item struct {
 	Code        string `json:"code"`
 	Description string `json:"description"`
@@ -21,6 +23,7 @@ type Catalogue struct {
 	lists   map[string][]Item          // sorted by group, code
 	index   map[string]map[string]bool // list -> code -> present
 	prefs   map[string][]string        // preference code -> groups
+	levels  map[string]map[string]bool // membership type -> its levels (empty: not known)
 	sources map[string]string          // list -> SourceCloud or SourceMapping
 }
 
@@ -52,7 +55,7 @@ var fetchers = []struct {
 	{ListItemCodes, hotelLOV("getItemCodesLOV")},
 	{ListLanguageCodes, generic("LanguageCodes")},
 	{ListMarketCodes, generic("MarketCodes")},
-	{ListMembershipLevels, generic("MembershipLevels")},
+	{ListMembershipLevels, generic("MembershipLevels")}, // and per type, see levelsPerType
 	{ListMembershipTypes, generic("MembershipTypes")},
 	{ListNoteTypesReservation, noteTypes("RESERVATION")},
 	{ListPackages, (*ohip.Client).GetPackages},
@@ -79,6 +82,48 @@ func generic(name string) func(*ohip.Client, context.Context) ([]ohip.ListItem, 
 	return func(c *ohip.Client, ctx context.Context) ([]ohip.ListItem, error) {
 		return c.GetListOfValues(ctx, name)
 	}
+}
+
+// levelWorkers bounds the parallel level reads (one per membership type, about 70 on UAT),
+// so an online validate does not wait for them one by one.
+const levelWorkers = 8
+
+// levelsPerType reads the levels of every membership type: OPERA Cloud keeps levels per type
+// and refuses a level of another type (CRM00076, UAT profile 1652218, 2026-10-23), which the
+// plain list cannot show. Levels of the plain list that no type returned are kept without a
+// type, so the same-code rule sees every level as before.
+func levelsPerType(ctx context.Context, c *ohip.Client, all, types []Item) ([]Item, error) {
+	perType := make([][]ohip.ListItem, len(types))
+	errs := make([]error, len(types))
+	sem := make(chan struct{}, levelWorkers)
+	var wg sync.WaitGroup
+	for i, t := range types {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			perType[i], errs[i] = c.GetListOfValuesFor(ctx, "MembershipLevels", "MembershipType", t.Code)
+		}()
+	}
+	wg.Wait()
+	var out []Item
+	typed := map[string]bool{}
+	for i, t := range types {
+		if errs[i] != nil {
+			return nil, fmt.Errorf("levels of membership type %s: %w", t.Code, errs[i])
+		}
+		for _, l := range perType[i] {
+			out = append(out, Item{Code: l.Code, Description: l.Description, Group: t.Code})
+			typed[l.Code] = true
+		}
+	}
+	for _, l := range all {
+		if !typed[l.Code] {
+			out = append(out, l)
+		}
+	}
+	return out, nil
 }
 
 func hotelLOV(op string) func(*ohip.Client, context.Context) ([]ohip.ListItem, error) {
@@ -115,6 +160,11 @@ func Fetch(ctx context.Context, c *ohip.Client) (*Catalogue, error) {
 		}
 		lists[f.list] = conv
 	}
+	levels, err := levelsPerType(ctx, c, lists[ListMembershipLevels], lists[ListMembershipTypes])
+	if err != nil {
+		return nil, fmt.Errorf("catalogue %s: %w", ListMembershipLevels, err)
+	}
+	lists[ListMembershipLevels] = levels
 	seen := map[string]bool{}
 	for _, it := range lists[ListPreferences] {
 		if it.Group != "" && !seen[it.Group] {
@@ -131,7 +181,7 @@ func Fetch(ctx context.Context, c *ohip.Client) (*Catalogue, error) {
 
 // build sorts and indexes the lists and records each preference code's groups.
 func build(lists map[string][]Item, sources map[string]string) *Catalogue {
-	c := &Catalogue{lists: map[string][]Item{}, index: map[string]map[string]bool{}, prefs: map[string][]string{}, sources: sources}
+	c := &Catalogue{lists: map[string][]Item{}, index: map[string]map[string]bool{}, prefs: map[string][]string{}, levels: map[string]map[string]bool{}, sources: sources}
 	for name, items := range lists {
 		c.lists[name] = dedupe(items)
 		idx := map[string]bool{}
@@ -143,6 +193,14 @@ func build(lists map[string][]Item, sources map[string]string) *Catalogue {
 	for _, it := range c.lists[ListPreferences] {
 		if it.Group != "" {
 			c.prefs[it.Code] = append(c.prefs[it.Code], it.Group)
+		}
+	}
+	for _, it := range c.lists[ListMembershipLevels] {
+		if it.Group != "" {
+			if c.levels[it.Group] == nil {
+				c.levels[it.Group] = map[string]bool{}
+			}
+			c.levels[it.Group][it.Code] = true
 		}
 	}
 	return c
@@ -174,6 +232,20 @@ func (c *Catalogue) Has(list, code string) bool { return c.index[list][code] }
 // Len is the number of codes in a list.
 func (c *Catalogue) Len(list string) int { return len(c.index[list]) }
 
+// MembershipLevels returns the levels of a membership type (sorted). known is false when the
+// catalogue has no levels per type (an older snapshot, the reference catalogue): then nothing
+// can be checked. A known catalogue without the type returns no levels.
+func (c *Catalogue) MembershipLevels(membershipType string) (levels []string, known bool) {
+	if len(c.levels) == 0 {
+		return nil, false
+	}
+	for l := range c.levels[membershipType] {
+		levels = append(levels, l)
+	}
+	sort.Strings(levels)
+	return levels, true
+}
+
 // PreferenceGroups returns the groups a preference code belongs to (sorted). More than one
 // group means the code alone cannot pick the group (known bug 5).
 func (c *Catalogue) PreferenceGroups(code string) []string { return c.prefs[code] }
@@ -200,4 +272,14 @@ func trimJSON(name string) string {
 		return name[:len(name)-5]
 	}
 	return name
+}
+
+// Items returns the cloud list of a mapping file (name with or without .json), for the
+// mapping editor; nil when the file has no cloud list or the catalogue lacks it.
+func (c *Catalogue) Items(mappingFile string) []Item {
+	list := Bindings[trimJSON(mappingFile)]
+	if list == "" {
+		return nil
+	}
+	return append([]Item(nil), c.lists[list]...)
 }

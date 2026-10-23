@@ -185,8 +185,9 @@ func TestPostReservationLostAnswer(t *testing.T) {
 	}
 }
 
-// TestPostReservationRejectedAndAmbiguous: a 4xx fails the job and an unchanged re-run makes
-// no call; two cloud reservations with the PMSID are an error, nothing is created.
+// TestPostReservationRejectedAndAmbiguous: a 4xx fails the job and a re-run sends it again;
+// a re-run that finds it in the cloud (by PMSID) records it done and creates nothing; two cloud
+// reservations with the PMSID are an error, nothing is created.
 func TestPostReservationRejectedAndAmbiguous(t *testing.T) {
 	ctx := context.Background()
 	cloud := newFakeCloud()
@@ -200,8 +201,13 @@ func TestPostReservationRejectedAndAmbiguous(t *testing.T) {
 		t.Fatalf("%+v %v", res.Reservations, errorsOf(res.Problems))
 	}
 	res, _ = Post(ctx, files, postOptions(t, st, cloud))
-	if res.Reservations.Failed != 1 || cloud.resCreates != 1 {
+	if res.Reservations.Failed != 1 || cloud.resCreates != 2 {
 		t.Errorf("unchanged re-run %+v, %d creates", res.Reservations, cloud.resCreates)
+	}
+	cloud.reservations["R9"] = "29525401" // made in OPERA Cloud meanwhile
+	res, _ = Post(ctx, files, postOptions(t, st, cloud))
+	if j, _, _ := st.Get(ctx, store.EntityReservation, "29525401", store.StepCreate); res.Reservations.Matched != 1 || cloud.resCreates != 2 || j.Status != store.Done || j.DstID != "R9" {
+		t.Errorf("found in the cloud %+v, %d creates, job %+v", res.Reservations, cloud.resCreates, j)
 	}
 
 	cloud = newFakeCloud()

@@ -273,9 +273,66 @@ func TestMemberships(t *testing.T) {
 	}
 }
 
-// preferenceOptions: the reference catalogue with a cloud-style preference list, where NS
-// is in SMOKING only and EXB in both ROOM FEATURES and SPECIALS.
-func preferenceOptions(t *testing.T) ProfileOptions {
+// TestMembershipExpiry: with a business date, an expiry more than a year after it (V5 writes
+// 9999-12-31 for "never") is an error (CRM01371); within a year it is sent; offline (no business
+// date) it is not checked.
+func TestMembershipExpiry(t *testing.T) {
+	tests := []struct {
+		name, business, expire string
+		wantErr                bool
+	}{
+		{"never expires", "2025-11-20", "9999-12-31", true},
+		{"a year and a day", "2025-11-20", "2026-11-21", true},
+		{"exactly a year", "2025-11-20", "2026-11-20", false},
+		{"within a year", "2025-11-20", "2026-03-01", false},
+		{"offline", "", "9999-12-31", false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			opt := goldenOptions(t)
+			opt.BusinessDate = tc.business
+			p := guest()
+			p.Memberships = []oxi.Membership{{ProgramCode: "ONYXREWARDS", AccountID: "1", LevelCode: "SILVER", ExpireDate: tc.expire}}
+			_, ps := Profile(p, opt)
+			pr := findProblem(ps, "Memberships/Membership[1]/expireDate")
+			if (pr != nil && pr.Severity == SeverityError) != tc.wantErr || HasErrors(ps) != tc.wantErr {
+				t.Errorf("problems %+v", ps)
+			}
+		})
+	}
+}
+
+// TestMembershipLevelOfType: with levels per membership type in the catalogue, a level the
+// type does not have is an error naming the type's levels (CRM00076); one it has is sent.
+func TestMembershipLevelOfType(t *testing.T) {
+	tests := []struct {
+		name, levels string
+		wantErr      bool
+	}{
+		{"level of another type", `{"code": "GOLD", "description": "", "group": "ONYXRWD"}, {"code": "SILVER", "description": "", "group": "HRSRWD"}`, true},
+		{"level of its type", `{"code": "SILVER", "description": "", "group": "ONYXRWD"}`, false},
+		{"type without levels", `{"code": "SILVER", "description": "", "group": "HRSRWD"}`, true},
+		{"no types in the catalogue", `{"code": "SILVER", "description": ""}`, false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			opt := catalogueOptions(t, "membershipLevels", `{"items": [`+tc.levels+`], "list": "membershipLevels", "source": "cloud"}`)
+			p := guest()
+			p.Memberships = []oxi.Membership{{ProgramCode: "ONYXREWARDS", AccountID: "1", LevelCode: "SILVER"}}
+			_, ps := Profile(p, opt)
+			pr := findProblem(ps, "Memberships/Membership[1]/levelCode")
+			if (pr != nil) != tc.wantErr || HasErrors(ps) != tc.wantErr {
+				t.Fatalf("problems %+v", ps)
+			}
+			if pr != nil && !strings.Contains(pr.Problem, "membership type ONYXRWD") {
+				t.Errorf("problem %q", pr.Problem)
+			}
+		})
+	}
+}
+
+// catalogueOptions: the reference catalogue with one list replaced by a snapshot file's content.
+func catalogueOptions(t *testing.T, list, content string) ProfileOptions {
 	t.Helper()
 	dir := t.TempDir()
 	src := filepath.Join(testdataDir, "catalogue")
@@ -292,12 +349,7 @@ func preferenceOptions(t *testing.T) ProfileOptions {
 			t.Fatal(err)
 		}
 	}
-	prefs := `{"items": [
-	  {"code": "EXB", "description": "", "group": "ROOM FEATURES"},
-	  {"code": "EXB", "description": "", "group": "SPECIALS"},
-	  {"code": "NS", "description": "", "group": "SMOKING"}
-	], "list": "preferences", "source": "cloud"}`
-	if err := os.WriteFile(filepath.Join(dir, "preferences.json"), []byte(prefs), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, list+".json"), []byte(content), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	cat, err := catalogue.Read(dir)
@@ -307,6 +359,17 @@ func preferenceOptions(t *testing.T) ProfileOptions {
 	opt := goldenOptions(t)
 	opt.Resolver.Catalogue = cat
 	return opt
+}
+
+// preferenceOptions: the reference catalogue with a cloud-style preference list, where NS
+// is in SMOKING only and EXB in both ROOM FEATURES and SPECIALS.
+func preferenceOptions(t *testing.T) ProfileOptions {
+	t.Helper()
+	return catalogueOptions(t, "preferences", `{"items": [
+	  {"code": "EXB", "description": "", "group": "ROOM FEATURES"},
+	  {"code": "EXB", "description": "", "group": "SPECIALS"},
+	  {"code": "NS", "description": "", "group": "SMOKING"}
+	], "list": "preferences", "source": "cloud"}`)
 }
 
 // Known bugs 5 and 7: the group comes from the V5 type and must hold the code; no empty list.

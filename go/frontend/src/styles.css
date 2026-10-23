@@ -1,0 +1,160 @@
+:root {
+  --bg: #f6f7f9;
+  --panel: #ffffff;
+  --text: #1c2430;
+  --muted: #5d6b7e;
+  --line: #d9dee6;
+  --accent: #2f5fd0;
+  --accent-text: #ffffff;
+  --error: #c62828;
+  --error-bg: #fdecec;
+  --warn: #9a6200;
+  --warn-bg: #fff4dd;
+  --ok: #1f7a3a;
+  --ok-bg: #e5f5ea;
+  --chip: #eef1f6;
+  --mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14181f;
+    --panel: #1c222b;
+    --text: #e3e8ef;
+    --muted: #9aa6b6;
+    --line: #2f3845;
+    --accent: #6c93f0;
+    --accent-text: #0d1117;
+    --error: #ff8a80;
+    --error-bg: #3a1f22;
+    --warn: #ffc56b;
+    --warn-bg: #3a2f1c;
+    --ok: #7bd99a;
+    --ok-bg: #1d3326;
+    --chip: #262e39;
+  }
+}
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, 'Segoe UI', sans-serif; }
+
+.shell { display: grid; grid-template-columns: 220px 1fr; height: 100%; }
+.nav { background: var(--panel); border-right: 1px solid var(--line); padding: 16px 10px; display: flex; flex-direction: column; gap: 4px; }
+.nav h1 { font-size: 16px; margin: 0 8px 14px; }
+.nav button { text-align: left; background: none; border: 0; color: var(--text); padding: 9px 10px; border-radius: 6px; cursor: pointer; font: inherit; display: flex; gap: 8px; }
+.nav button .n { color: var(--muted); width: 16px; }
+.nav button.active { background: var(--accent); color: var(--accent-text); }
+.nav button.active .n { color: inherit; }
+.nav .foot { margin-top: auto; color: var(--muted); font-size: 12px; padding: 0 8px; word-break: break-all; }
+
+main { overflow: auto; padding: 22px 26px 40px; }
+main h2 { margin: 0 0 4px; font-size: 20px; }
+.sub { color: var(--muted); margin: 0 0 18px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+.panel h3 { margin: 0 0 12px; font-size: 15px; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.grid2 { display: grid; grid-template-columns: 170px 1fr; gap: 8px 12px; align-items: center; }
+label.check { display: inline-flex; gap: 6px; align-items: center; margin-right: 18px; }
+input[type=text], input[type=password], input:not([type]) { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); color: var(--text); min-width: 0; }
+.grow { flex: 1; }
+button.b { font: inherit; padding: 6px 14px; border-radius: 5px; border: 1px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; }
+button.b.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+button.b.danger { background: var(--error); border-color: var(--error); color: #fff; }
+button.b:disabled { opacity: .5; cursor: not-allowed; }
+.badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; }
+.badge.ok { background: var(--ok-bg); color: var(--ok); }
+.badge.err { background: var(--error-bg); color: var(--error); }
+.badge.warn { background: var(--warn-bg); color: var(--warn); }
+.msg { padding: 8px 12px; border-radius: 6px; margin: 10px 0; }
+.msg.err { background: var(--error-bg); color: var(--error); }
+.msg.ok { background: var(--ok-bg); color: var(--ok); }
+.msg.warn { background: var(--warn-bg); color: var(--warn); }
+.mono { font-family: var(--mono); font-size: 12.5px; }
+pre.log { font-family: var(--mono); font-size: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px; max-height: 320px; overflow: auto; white-space: pre-wrap; margin: 0; }
+
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); position: sticky; top: 0; background: var(--panel); cursor: pointer; user-select: none; }
+td.sev-error { color: var(--error); font-weight: 600; }
+td.sev-warning { color: var(--warn); }
+.tablewrap { max-height: 520px; overflow: auto; }
+.counts { display: flex; gap: 18px; margin: 8px 0 12px; }
+.counts b { font-size: 18px; display: block; }
+
+.mapping { display: grid; grid-template-columns: 260px 1fr; gap: 16px; }
+.files { max-height: 640px; overflow: auto; }
+.files button { display: flex; justify-content: space-between; width: 100%; text-align: left; background: none; border: 0; padding: 6px 8px; border-radius: 5px; color: var(--text); cursor: pointer; font: inherit; }
+.files button.active { background: var(--chip); font-weight: 600; }
+.files small { color: var(--muted); }
+/* After "Load codes from export": files that do not map every V5 code the export uses. */
+.files button.need-err { box-shadow: inset 3px 0 0 var(--error); }
+.files button.need-warn { box-shadow: inset 3px 0 0 var(--warn); }
+.files button.unused { opacity: 0.55; }
+.entry { display: grid; grid-template-columns: 180px 1fr auto; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); align-items: start; }
+.entry.unknown input.cloud { border-color: var(--warn); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chip { background: var(--chip); border-radius: 12px; padding: 2px 4px 2px 10px; display: inline-flex; gap: 4px; align-items: center; }
+.chip.conflict { background: var(--error-bg); color: var(--error); }
+.chip.match { outline: 2px solid var(--warn); outline-offset: 1px; font-weight: 700; }
+.badge.match { background: var(--warn-bg); color: var(--warn); }
+.chip.inexport { background: var(--ok-bg); color: var(--ok); box-shadow: inset 0 0 0 1px var(--ok); }
+.chip button { border: 0; background: none; color: inherit; cursor: pointer; font-size: 14px; line-height: 1; padding: 0 4px; }
+.chips input { width: 110px; }
+.cloudlist { max-height: 260px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; padding: 6px; }
+.cloudlist div { padding: 2px 4px; }
+.cloudlist .used { color: var(--muted); }
+
+.modal-back { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: grid; place-items: center; }
+.modal { background: var(--panel); border-radius: 10px; padding: 20px 22px; width: 480px; border: 1px solid var(--line); }
+.modal h3 { margin-top: 0; }
+input:disabled { opacity: 1; color: var(--text); background: transparent; border-style: dashed; cursor: default; }
+input:disabled::placeholder { color: var(--muted); }
+
+/* Mapping: V5 codes grey, OPERA Cloud codes blue, everywhere. */
+:root { --v5: #eceff3; --v5-text: #3d4655; --cloud-bg: #e3ecff; --cloud-text: #1d47a8; }
+@media (prefers-color-scheme: dark) { :root { --v5: #2a313c; --v5-text: #c9d1dc; --cloud-bg: #1f2d4d; --cloud-text: #9dbbff; } }
+.code, .tag { font-family: var(--mono); font-size: 12.5px; border-radius: 4px; padding: 1px 7px; display: inline-block; }
+.code.v5, .tag.v5 { background: var(--v5); color: var(--v5-text); }
+.code.cloud, .tag.cloud { background: var(--cloud-bg); color: var(--cloud-text); font-weight: 600; }
+.tag { font-family: system-ui, sans-serif; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .02em; }
+.tag.small { font-size: 9.5px; padding: 0 4px; margin-right: 4px; }
+.legend { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; line-height: 1.9; }
+.legend .arrow, td.arrow { color: var(--muted); padding: 0 8px; font-size: 16px; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+.tabs button { font: inherit; background: none; border: 0; border-bottom: 2px solid transparent; padding: 7px 12px; color: var(--muted); cursor: pointer; }
+.tabs button.active { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+.bulk { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px; }
+.bulk textarea, .group-body textarea { font: inherit; font-family: var(--mono); font-size: 12.5px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 5px; background: var(--panel); color: var(--text); resize: vertical; }
+.tablewrap.tall { max-height: 560px; }
+table.maptable td { vertical-align: middle; }
+table.maptable tr.picked td { background: var(--cloud-bg); }
+input.code-input { width: 100%; max-width: 260px; }
+.files input { font: inherit; }
+.groups { border: 1px solid var(--line); border-radius: 6px; }
+.group + .group { border-top: 1px solid var(--line); }
+.group-head { display: flex; gap: 10px; align-items: center; width: 100%; padding: 8px 10px; background: none; border: 0; color: var(--text); font: inherit; cursor: pointer; text-align: left; }
+.group-head:hover { background: var(--bg); }
+.group .caret { color: var(--muted); width: 12px; }
+.group-body { padding: 4px 12px 14px 32px; }
+/* An opened OPERA Cloud code: its V5 codes in one grey box, an arrow, then the cloud code. */
+.mapbox { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.mapbox .v5box { flex: 1 1 360px; background: var(--v5); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.mapbox .caption { color: var(--v5-text); margin-bottom: 8px; }
+.mapbox .v5box .chip { background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); font-weight: 600; }
+.mapbox .v5box .chip.inexport { background: var(--ok-bg); color: var(--ok); box-shadow: inset 0 0 0 1px var(--ok); }
+.mapbox .v5box .chip.conflict { background: var(--error-bg); color: var(--error); box-shadow: inset 0 0 0 1px var(--error); }
+.mapbox .arrow { color: var(--muted); font-size: 22px; }
+.mapbox .cloudside { flex: 0 1 200px; }
+.mapbox .cloudside .sub { margin: 4px 0 0; font-size: 12px; }
+.cloudlist .pick { cursor: pointer; border-radius: 4px; }
+.cloudlist .pick:hover { background: var(--bg); }
+
+.modal.wide { width: 620px; max-width: calc(100vw - 32px); }
+.resetlist { max-height: 300px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; display: grid; gap: 4px; }
+.resetlist label.check { margin: 0; gap: 10px; }
+
+/* Key/value lists in dialogs: long hosts and folder paths wrap inside the dialog. */
+.modal { max-height: calc(100vh - 40px); overflow: auto; }
+.grid2.kv { grid-template-columns: 110px minmax(0, 1fr); align-items: start; }
+.grid2.kv > * { min-width: 0; overflow-wrap: anywhere; word-break: break-word; }
+.grid2.kv .badge { white-space: nowrap; }

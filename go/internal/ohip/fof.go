@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 
 	"oxi2ohip/internal/ohip/gen/rsv"
 )
@@ -13,8 +14,9 @@ import (
 // ReservationStay is a cloud reservation's status (e.g. "Reserved", "InHouse") and the room
 // it holds ("" when none), read before and after a check-in.
 type ReservationStay struct {
-	Status string
-	Room   string
+	Status       string
+	Room         string
+	Confirmation string // the OPERA Cloud confirmation number ("" when the answer has none)
 }
 
 // GetReservationStay reads the status and the room of a cloud reservation (getReservation).
@@ -24,7 +26,8 @@ func (c *Client) GetReservationStay(ctx context.Context, reservationID string) (
 	var body struct {
 		Reservations struct {
 			Reservation []struct {
-				ReservationStatus string `json:"reservationStatus"`
+				ReservationStatus string    `json:"reservationStatus"`
+				ReservationIDList []idEntry `json:"reservationIdList"`
 				RoomStay          struct {
 					CurrentRoomInfo struct {
 						RoomID string `json:"roomId"`
@@ -44,6 +47,11 @@ func (c *Client) GetReservationStay(ctx context.Context, reservationID string) (
 	}
 	r := body.Reservations.Reservation[0]
 	out := ReservationStay{Status: r.ReservationStatus, Room: r.RoomStay.CurrentRoomInfo.RoomID}
+	for _, id := range r.ReservationIDList {
+		if strings.EqualFold(id.Type, "Confirmation") && out.Confirmation == "" {
+			out.Confirmation = id.ID
+		}
+	}
 	for _, rr := range r.RoomStay.RoomRates {
 		if out.Room == "" {
 			out.Room = rr.RoomID

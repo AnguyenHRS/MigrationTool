@@ -14,7 +14,7 @@ func TestCheckIn(t *testing.T) {
 	var got []string
 	var posted []string
 	status := 201
-	answer := `{"reservations":{"reservation":[{"reservationStatus":"Reserved","roomStay":{"currentRoomInfo":{"roomId":"0101"}}}]}}`
+	answer := `{"reservations":{"reservation":[{"reservationStatus":"Reserved","reservationIdList":[{"id":"904300","type":"Reservation"},{"id":"26729634","type":"Confirmation"}],"roomStay":{"currentRoomInfo":{"roomId":"0101"}}}]}}`
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		got = append(got, r.Method+" "+r.URL.Path)
 		if r.Method == http.MethodPost {
@@ -28,7 +28,7 @@ func TestCheckIn(t *testing.T) {
 	defer srv.Close()
 	c := newTestClient(t, srv.URL, stubTokens{})
 	ctx := context.Background()
-	if s, err := c.GetReservationStay(ctx, "904300"); err != nil || s != (ReservationStay{Status: "Reserved", Room: "0101"}) {
+	if s, err := c.GetReservationStay(ctx, "904300"); err != nil || s != (ReservationStay{Status: "Reserved", Room: "0101", Confirmation: "26729634"}) {
 		t.Errorf("stay %+v err %v", s, err)
 	}
 	answer = `{"reservations":{"reservation":[{"reservationStatus":"InHouse","roomStay":{"roomRates":[{"roomId":"0102"}]}}]}}`

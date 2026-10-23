@@ -82,9 +82,52 @@ func TestFetch(t *testing.T) {
 			t.Errorf("%s called %d times, want %d", path, n, want)
 		}
 	}
-	// One call per fetcher, plus the second deposit page, minus nothing.
-	if got, want := len(fake.Hits()), len(fetchers); got != want {
+	// One call per fetcher, plus the levels of each membership type.
+	if got, want := len(fake.Hits()), len(fetchers)+len(catalogtest.Generic["MembershipTypes"]); got != want {
 		t.Errorf("%d paths called, want %d: %v", got, want, fake.Paths())
+	}
+}
+
+// TestMembershipLevelsPerType: levels carry their membership type, a level no type returned
+// is kept without one, and the lookup says which levels a type has.
+func TestMembershipLevelsPerType(t *testing.T) {
+	oldTypes, oldLevels, oldOf := catalogtest.Generic["MembershipTypes"], catalogtest.Generic["MembershipLevels"], catalogtest.LevelsOf
+	t.Cleanup(func() {
+		catalogtest.Generic["MembershipTypes"], catalogtest.Generic["MembershipLevels"], catalogtest.LevelsOf = oldTypes, oldLevels, oldOf
+	})
+	catalogtest.Generic["MembershipTypes"] = []string{"HRSRWD", "ONYXRWD", "TNG"}
+	catalogtest.Generic["MembershipLevels"] = []string{"GLD", "GOLD", "LOOSE", "SILVER"}
+	catalogtest.LevelsOf = map[string][]string{"HRSRWD": {"GLD", "SLV"}, "ONYXRWD": {"GOLD", "SILVER"}}
+	cat, err := fetchFake(t, &catalogtest.Server{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for typ, want := range map[string]string{"HRSRWD": "GLD,SLV", "ONYXRWD": "GOLD,SILVER", "TNG": "", "NONE": ""} {
+		got, known := cat.MembershipLevels(typ)
+		if !known || strings.Join(got, ",") != want {
+			t.Errorf("%s: levels %v known %v, want %s", typ, got, known, want)
+		}
+	}
+	for _, code := range []string{"SILVER", "SLV", "LOOSE"} {
+		if !cat.Has(ListMembershipLevels, code) {
+			t.Errorf("%s missing from the level list", code)
+		}
+	}
+	// Written and read back, the types are kept.
+	dir := t.TempDir()
+	if err := cat.Write(dir); err != nil {
+		t.Fatal(err)
+	}
+	back, err := Read(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := back.MembershipLevels("HRSRWD"); strings.Join(got, ",") != "GLD,SLV" {
+		t.Errorf("after snapshot: %v", got)
+	}
+	// A catalogue without types (older snapshot, reference catalogue) checks nothing.
+	if _, known := build(map[string][]Item{ListMembershipLevels: {{Code: "GOLD"}}}, nil).MembershipLevels("HRSRWD"); known {
+		t.Error("levels known without types")
 	}
 }
 

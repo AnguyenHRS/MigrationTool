@@ -93,6 +93,7 @@ func checkIns(ctx context.Context, srcs []reservationSource, hashes *fileHashes,
 // twice), assigns the V5 room when the reservation has none, checks it in and reads the
 // status back.
 func checkIn(ctx context.Context, src reservationSource, rid string, stay transform.CheckInStay, hash string, opt PostOptions) jobResult {
+	ctx = store.WithJob(ctx, store.EntityReservation, rid, store.StepCheckIn)
 	st := opt.Store
 	p := &resPoster{opt: opt, src: src, rid: rid}
 	issue := func(severity, problem string) {
@@ -116,9 +117,6 @@ func checkIn(ctx context.Context, src reservationSource, rid string, stay transf
 		switch j.Status {
 		case store.Done:
 			return outSkipped
-		case store.Failed:
-			issue(transform.SeverityError, "check-in failed in an earlier run: "+j.LastError+" (fix the export or the room in OPERA Cloud, then change the export to try again)")
-			return outFailed
 		}
 		if j, err = st.Begin(ctx, j); err != nil {
 			issue(transform.SeverityError, err.Error())

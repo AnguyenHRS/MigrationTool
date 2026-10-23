@@ -122,6 +122,7 @@ func (c *ShareCounts) add(o outcome) {
 }
 
 func combinePair(ctx context.Context, pr sharePair, hash string, opt PostOptions) jobResult {
+	ctx = store.WithJob(ctx, store.EntityReservation, pr.joinID, store.StepCombineShare)
 	st := opt.Store
 	p := &resPoster{opt: opt, src: pr.join, rid: pr.joinID}
 	issue := func(severity, problem string) {
@@ -150,9 +151,6 @@ func combinePair(ctx context.Context, pr sharePair, hash string, opt PostOptions
 		switch j.Status {
 		case store.Done:
 			return outSkipped
-		case store.Failed:
-			issue(transform.SeverityError, "share failed in an earlier run: "+j.LastError+" (fix the export to try again)")
-			return outFailed
 		}
 		if j, err = st.Begin(ctx, j); err != nil {
 			issue(transform.SeverityError, err.Error())

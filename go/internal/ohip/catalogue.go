@@ -20,7 +20,8 @@ import (
 // Only active codes are returned: the generated defaults leave includeInactive unset, and
 // a mapping to an inactive code would be rejected when posting anyway.
 
-// ListItem is one code of a cloud reference list. Group is set for preferences only.
+// ListItem is one code of a cloud reference list. Group is set for preferences only (the
+// catalogue sets membership levels' types itself).
 type ListItem struct {
 	Code        string
 	Description string
@@ -38,6 +39,18 @@ const policyPageSize = 200
 func (c *Client) GetListOfValues(ctx context.Context, name string) ([]ListItem, error) {
 	var body lov.ListOfValues
 	if err := decode("getListOfValues "+name, &body)(c.lov.GetListOfValues(ctx, lov.GetListOfValuesParamsName(name), nil)); err != nil {
+		return nil, err
+	}
+	return lovItems(body), nil
+}
+
+// GetListOfValuesFor returns a generic list filtered by one parameter (getListOfValues with
+// parameterName / parameterValue), e.g. the membership levels of one membership type.
+func (c *Client) GetListOfValuesFor(ctx context.Context, name, param, value string) ([]ListItem, error) {
+	var body lov.ListOfValues
+	names, values := []string{param}, []string{value}
+	params := &lov.GetListOfValuesParams{ParameterName: &names, ParameterValue: &values}
+	if err := decode("getListOfValues "+name, &body)(c.lov.GetListOfValues(ctx, lov.GetListOfValuesParamsName(name), params)); err != nil {
 		return nil, err
 	}
 	return lovItems(body), nil

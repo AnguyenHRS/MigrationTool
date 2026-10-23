@@ -42,7 +42,7 @@ func TestCheckInFlagOff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Reservations.Created != 1 || res.CheckIns != nil || cloud.stayReads+len(cloud.checkInBodies)+len(cloud.assignBodies) != 0 {
+	if res.Reservations.Created != 1 || res.CheckIns != nil || cloud.stayReads != 1 || len(cloud.checkInBodies)+len(cloud.assignBodies) != 0 { // the one read is the confirmation number
 		t.Errorf("%+v check-ins %+v, %d reads %d check-ins; %v", res.Reservations, res.CheckIns, cloud.stayReads, len(cloud.checkInBodies), errorsOf(res.Problems))
 	}
 }
@@ -89,7 +89,7 @@ func TestCheckInOtherDate(t *testing.T) {
 	cloud := newFakeCloud()
 	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
 	res, _ := Post(context.Background(), inHouseFile(t, "1209"), checkInOptions(t, st, cloud, "2026-06-14"))
-	if *res.CheckIns != (CheckInCounts{OtherDate: 1}) || cloud.stayReads+len(cloud.checkInBodies) != 0 ||
+	if *res.CheckIns != (CheckInCounts{OtherDate: 1}) || cloud.stayReads != 1 || len(cloud.checkInBodies) != 0 || // the one read is the confirmation number
 		!hasProblem(res.Problems, "arrival 2026-06-13 is not the business date 2026-06-14") {
 		t.Errorf("%+v, %d reads %d check-ins; %v", res.CheckIns, cloud.stayReads, len(cloud.checkInBodies), res.Problems)
 	}

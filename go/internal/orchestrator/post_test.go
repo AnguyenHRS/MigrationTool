@@ -486,7 +486,7 @@ func (f *fakeCloud) CreateReservation(_ context.Context, body []byte) (string, e
 	if f.stays == nil {
 		f.stays = map[string]ohip.ReservationStay{}
 	}
-	stay := ohip.ReservationStay{Status: "Reserved"}
+	stay := ohip.ReservationStay{Status: "Reserved", Confirmation: "C" + id}
 	if m := roomIDField.FindStringSubmatch(string(body)); m != nil {
 		stay.Room = m[1]
 	}
@@ -701,8 +701,8 @@ func TestPostUnknownThenResume(t *testing.T) {
 	}
 }
 
-// TestPostRejectedThenFixed: a definite rejection fails the job; re-runs do not call again
-// until the export changes.
+// TestPostRejectedThenFixed: a definite rejection fails the job; every re-run searches and
+// sends it again, unchanged export or not (the fix may be in OPERA Cloud or the mapping).
 func TestPostRejectedThenFixed(t *testing.T) {
 	ctx := context.Background()
 	cloud := newFakeCloud()
@@ -722,20 +722,39 @@ func TestPostRejectedThenFixed(t *testing.T) {
 		}
 	}
 	res, _ = Post(ctx, files, postOptions(t, st, cloud))
-	if res.Profiles.Failed != 1 || cloud.creates != 1 {
+	if res.Profiles.Failed != 1 || cloud.creates != 2 {
 		t.Errorf("unchanged re-run %+v, %d creates", res.Profiles, cloud.creates)
 	}
-	cloud.createErr = nil
-	os.WriteFile(files[0], append(mustRead(t, files[0]), '\n'), 0o644) // the export was fixed
+	cloud.createErr = nil // fixed in OPERA Cloud; the export is the same
 	res, _ = Post(ctx, files, postOptions(t, st, cloud))
-	if res.Profiles.Created != 1 || cloud.creates != 2 {
-		t.Errorf("after fix %+v, %d creates", res.Profiles, cloud.creates)
+	if j, _, _ := st.Get(ctx, store.EntityProfile, "42467", store.StepCreate); res.Profiles.Created != 1 || cloud.creates != 3 || j.Status != store.Done || j.DstID == "" {
+		t.Errorf("after fix %+v, %d creates, job %+v", res.Profiles, cloud.creates, j)
 	}
-	// Changed again after it was done: only a warning, no update.
+	// Done is never sent again; changed after it was done: only a warning, no update.
 	os.WriteFile(files[0], append(mustRead(t, files[0]), '\n'), 0o644)
 	res, _ = Post(ctx, files, postOptions(t, st, cloud))
-	if res.Profiles.Skipped != 1 || cloud.creates != 2 || !hasProblem(res.Problems, "export changed since the profile was posted") {
+	if res.Profiles.Skipped != 1 || cloud.creates != 3 || !hasProblem(res.Problems, "export changed since the profile was posted") {
 		t.Errorf("changed after done %+v, %v", res.Profiles, res.Problems)
+	}
+}
+
+// TestPostFailedButInCloud: OPERA answered with a refusal but stored the profile; the next
+// run finds it before sending, records it done with its cloud ID and creates nothing.
+func TestPostFailedButInCloud(t *testing.T) {
+	ctx := context.Background()
+	cloud := newFakeCloud()
+	cloud.createErr = func(int) (error, bool) {
+		return &ohip.HTTPError{Op: "postProfile", Status: 400, Detail: "refused"}, true
+	}
+	_, files := copySamples(t, "42467")
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	if res, _ := Post(ctx, files, postOptions(t, st, cloud)); res.Profiles.Failed != 1 || len(cloud.profiles) != 1 {
+		t.Fatalf("first run %+v, %d in cloud", res.Profiles, len(cloud.profiles))
+	}
+	res, _ := Post(ctx, files, postOptions(t, st, cloud))
+	j, _, _ := st.Get(ctx, store.EntityProfile, "42467", store.StepCreate)
+	if res.Profiles.Matched != 1 || cloud.creates != 1 || len(cloud.profiles) != 1 || j.Status != store.Done || cloud.profiles[j.DstID] == nil {
+		t.Errorf("re-run %+v, %d creates, job %+v", res.Profiles, cloud.creates, j)
 	}
 }
 

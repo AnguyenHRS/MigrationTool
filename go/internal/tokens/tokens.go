@@ -126,6 +126,16 @@ func (f *File) Lookup(reservationID, last4 string) (Entry, bool) {
 // Len is the number of tokens loaded.
 func (f *File) Len() int { return len(f.entries) }
 
+// Secrets returns every token of the file, only so that they can be masked in what is stored
+// (store.SetSecrets); never print or store the result.
+func (f *File) Secrets() []string {
+	out := make([]string, 0, len(f.entries))
+	for _, e := range f.entries {
+		out = append(out, e.Token.Reveal())
+	}
+	return out
+}
+
 func columnIndex(header []string) (map[string]int, error) {
 	col := map[string]int{}
 	for i, h := range header {

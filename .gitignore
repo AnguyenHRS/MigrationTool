@@ -14,7 +14,9 @@ Newsamples/
 go/bin/
 go/build/bin/
 go/frontend/node_modules/
-go/frontend/dist/
+go/frontend/dist/*
+!go/frontend/dist/.gitkeep
+go/frontend/package.json.md5
 python/.venv/
 __pycache__/
 *.exe

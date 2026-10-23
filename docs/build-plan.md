@@ -63,6 +63,6 @@ them; the hotel fixes them in OPERA Cloud. See docs/decisions.md.
   exists (`getReservation` + `putReservation`). (not planned yet)
 - Found in 8b, not fixed: `validate` does not flag an explicit mapping target that is missing in the
   cloud (only `mapping check` does); a failed job is retried only when its file changes (no retry
-  option); reservations show status `Requested` on UAT, cause unknown. (before 8c)
+  option) (resolved 2026-10-23: every post tries it again, after reading the cloud; see decisions.md); reservations show status `Requested` on UAT, cause unknown. (before 8c)
 - Cancellation-sync input. Proposal: XMLs with cancelled status for reservations already in
   the job store. (before 8c)

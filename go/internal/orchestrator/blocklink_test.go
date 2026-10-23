@@ -52,7 +52,7 @@ func TestBlockLinkLater(t *testing.T) {
 }
 
 // TestBlockLinkRefused: OPERA refuses the link (no room left in the block): the job fails with
-// its answer and is not sent again until the export changes.
+// its answer; the next run reads the reservation and sends the link again.
 func TestBlockLinkRefused(t *testing.T) {
 	ctx := context.Background()
 	cloud := newFakeCloud()
@@ -65,8 +65,13 @@ func TestBlockLinkRefused(t *testing.T) {
 		t.Fatalf("refused: %+v; %v", res.BlockLinks, res.Problems)
 	}
 	res, _ = Post(ctx, files, postOptions(t, st, cloud))
-	if *res.BlockLinks != (BlockLinkCounts{Failed: 1}) || len(cloud.linkBodies) != 1 || !hasProblem(res.Problems, "failed in an earlier run") {
+	if *res.BlockLinks != (BlockLinkCounts{Failed: 1}) || len(cloud.linkBodies) != 2 {
 		t.Errorf("re-run: %+v, %d puts", res.BlockLinks, len(cloud.linkBodies))
+	}
+	cloud.linkErr = nil // rooms added to the block in OPERA Cloud
+	res, _ = Post(ctx, files, postOptions(t, st, cloud))
+	if *res.BlockLinks != (BlockLinkCounts{Created: 1}) || len(cloud.linkBodies) != 3 {
+		t.Errorf("after fix: %+v, %d puts; %v", res.BlockLinks, len(cloud.linkBodies), res.Problems)
 	}
 }
 

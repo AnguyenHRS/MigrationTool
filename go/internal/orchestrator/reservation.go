@@ -84,7 +84,11 @@ func postReservation(ctx context.Context, src reservationSource, rid, hash strin
 	// OPERA updates the guest profile when a reservation is made or changed; two calls for
 	// one guest at the same moment answer "being changed by another user" (seen on UAT).
 	defer locks.lock("guest|" + guestV5(src.res))()
+	ctx = store.WithJob(ctx, store.EntityReservation, rid, store.StepCreate)
 	p.out.profile = p.run(ctx, opt.Store, hash)
+	if (p.out.profile == outCreated || p.out.profile == outMatched) && p.dstID != "" {
+		p.confirm(ctx)
+	}
 	opt.Log("reservation %s: %s %s", rid, outcomeName(p.out.profile), p.dstID)
 	if p.dstID != "" {
 		p.out.routing = p.routing(ctx, hash)
@@ -99,7 +103,22 @@ func postReservation(ctx context.Context, src reservationSource, rid, hash strin
 // create body with routing but stores none, so each folio entry (payee + window) is sent
 // with putRoutingInstructions (cashiering). The reservation's routing is read first and
 // entries already there are left alone, so a lost answer or a re-run never doubles one.
+// confirm stores the cloud confirmation number of a reservation just created or found by its
+// PMSID (one getReservation read); a failed read leaves it empty and never fails the job.
+func (p *resPoster) confirm(ctx context.Context) {
+	st := p.opt.Store
+	if c, _ := st.Confirmation(ctx, store.EntityReservation, p.rid); c != "" {
+		return
+	}
+	stay, err := p.opt.Cloud.GetReservationStay(ctx, p.dstID)
+	if err != nil || stay.Confirmation == "" {
+		return
+	}
+	st.SetConfirmation(ctx, store.EntityReservation, p.rid, stay.Confirmation)
+}
+
 func (p *resPoster) routing(ctx context.Context, hash string) outcome {
+	ctx = store.WithJob(ctx, store.EntityReservation, p.rid, store.StepRouting)
 	st := p.opt.Store
 	const field = "RouteToProfiles"
 	ropt := p.opt.Reservation
@@ -120,9 +139,6 @@ func (p *resPoster) routing(ctx context.Context, hash string) outcome {
 	switch j.Status {
 	case store.Done:
 		return outSkipped
-	case store.Failed:
-		p.issue(transform.SeverityError, field, "", "routing failed in an earlier run: "+j.LastError+" (fix the export to try again)")
-		return outFailed
 	}
 	if j, err = st.Begin(ctx, j); err != nil {
 		p.issue(transform.SeverityError, field, "", err.Error())
@@ -277,9 +293,6 @@ func (p *resPoster) run(ctx context.Context, st *store.Store, hash string) outco
 	switch j.Status {
 	case store.Done:
 		return outSkipped
-	case store.Failed:
-		p.issue(transform.SeverityError, "", "", "failed in an earlier run: "+j.LastError+" (fix the export to try again)")
-		return outFailed
 	}
 	// The link job is made before the create, so a crash right after it cannot leave a
 	// reservation outside its block with nothing to link it.

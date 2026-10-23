@@ -1,0 +1,528 @@
+package ui
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+
+	"oxi2ohip/internal/mapping"
+)
+
+// fakeCLI answers each command with canned output and records the arguments.
+type fakeCLI struct {
+	calls    [][]string
+	settings map[string]any // the settings file the live post got
+	issues   string         // validate output
+	errors   int            // dry-run errors
+	codes    string         // mapping codes output
+}
+
+func (f *fakeCLI) run(_ context.Context, args []string, stdout, stderr io.Writer) int {
+	f.calls = append(f.calls, args)
+	cmd := ""
+	for i, a := range args {
+		if !strings.HasPrefix(a, "--") && (i == 0 || !strings.HasPrefix(args[i-1], "--") || args[i-1] == "--verbose") {
+			cmd = a
+			break
+		}
+	}
+	switch cmd {
+	case "validate":
+		fmt.Fprint(stdout, f.issues)
+	case "post":
+		for i, a := range args {
+			if a == "--dry-run" {
+				fmt.Fprintf(stdout, `{"problems":{"errors":%d,"warnings":0}}`, f.errors)
+				return 0
+			}
+			if a == "--settings" {
+				raw, _ := os.ReadFile(args[i+1])
+				f.settings = map[string]any{}
+				json.Unmarshal(raw, &f.settings)
+			}
+		}
+		fmt.Fprintln(stderr, "reservation 1: created 900")
+		fmt.Fprint(stdout, `{"mode":"post"}`)
+	case "mapping":
+		fmt.Fprint(stdout, f.codes)
+	case "ping":
+		fmt.Fprint(stdout, "business date 2025-11-20\n")
+	}
+	return 0
+}
+
+func testApp(t *testing.T) (*App, *fakeCLI, string) {
+	t.Helper()
+	root := t.TempDir()
+	os.MkdirAll(filepath.Join(root, "in"), 0o755)
+	os.WriteFile(filepath.Join(root, "in", "a.xml"), []byte("<x/>"), 0o644)
+	os.WriteFile(filepath.Join(root, "settings.json"), []byte(`{"workers":2,"cancellationSync":true}`), 0o644)
+	os.MkdirAll(filepath.Join(root, "runs"), 0o755)
+	f := &fakeCLI{issues: `[]`}
+	a := New(root)
+	a.run = f.run
+	return a, f, root
+}
+
+// TestPostGate: a live post is refused until a clean online validate and a clean dry run of the
+// same files; a changed file closes the gate again; the choice reaches the run's settings and
+// cancellation sync stays off.
+func TestPostGate(t *testing.T) {
+	a, f, root := testApp(t)
+	var logged []string
+	a.Emit = func(ev string, d any) { logged = append(logged, ev+":"+fmt.Sprint(d)) }
+
+	if _, err := a.Post("in", PostChoice{}); err == nil || !strings.Contains(err.Error(), "Validate") {
+		t.Fatalf("post without validate: %v", err)
+	}
+	a.Validate("in", true, false) // offline does not count
+	if g := a.PostGate("in"); g.Validated {
+		t.Error("offline validate opened the gate")
+	}
+	f.issues = `[{"severity":"error","problem":"x"}]`
+	a.Validate("in", false, false)
+	if g := a.PostGate("in"); g.Validated {
+		t.Error("validate with errors opened the gate")
+	}
+	f.issues = `[{"severity":"warning","problem":"x"}]`
+	a.Validate("in", false, false)
+	f.errors = 1
+	a.DryRun("in")
+	if g := a.PostGate("in"); !g.Validated || g.DryRun || !strings.Contains(g.Reason, "dry run") {
+		t.Errorf("gate after dry run with errors %+v", g)
+	}
+	f.errors = 0
+	a.DryRun("in")
+	if g := a.PostGate("in"); g.Reason != "" {
+		t.Fatalf("gate %+v", g)
+	}
+	r, err := a.Post("in", PostChoice{CheckIn: true})
+	if err != nil || r.ExitCode != 0 || string(r.Output) != `{"mode":"post"}` {
+		t.Fatalf("post %+v %v", r, err)
+	}
+	if f.settings["checkIn"] != true || f.settings["combineShares"] != false || f.settings["cancellationSync"] != false || f.settings["workers"] != float64(2) {
+		t.Errorf("run settings %v", f.settings)
+	}
+	if len(logged) == 0 || logged[len(logged)-1] != "log:reservation 1: created 900" {
+		t.Errorf("log events %v", logged)
+	}
+	left, _ := filepath.Glob(filepath.Join(root, "runs", "settings-ui-*.json"))
+	if len(left) != 0 {
+		t.Errorf("run settings left behind: %v", left)
+	}
+
+	os.WriteFile(filepath.Join(root, "in", "a.xml"), []byte("<y/>"), 0o644)
+	if g := a.PostGate("in"); g.Reason == "" {
+		t.Error("changed export kept the gate open")
+	}
+}
+
+// TestMappingEditor: files of a copy are listed, edited and saved in their layout; the shared
+// mapping/ folder is read-only.
+func TestMappingEditor(t *testing.T) {
+	a, _, root := testApp(t)
+	src, _ := os.ReadFile("../../../mapping/EmailTypesMapping.json")
+	for _, dir := range []string{"mapping", "runs/mapping-copy"} {
+		os.MkdirAll(filepath.Join(root, dir), 0o755)
+		os.WriteFile(filepath.Join(root, dir, "EmailTypesMapping.json"), src, 0o644)
+	}
+
+	p := a.Paths()
+	p.Mapping = "mapping"
+	a.SetPaths(p)
+	d, err := a.ReadMapping("EmailTypesMapping.json")
+	if err != nil || !d.ReadOnly {
+		t.Fatalf("shared folder %+v %v", d, err)
+	}
+	if _, err := a.SaveMapping("EmailTypesMapping.json", *d.Doc); err == nil {
+		t.Error("saved into the shared mapping folder")
+	}
+
+	p.Mapping = "runs/mapping-copy"
+	a.SetPaths(p)
+	files, _ := a.MappingFiles()
+	if len(files) != 1 || files[0].CloudCodes != 1 || files[0].V5Codes != 4 || files[0].Conflicts != 0 {
+		t.Errorf("files %+v", files)
+	}
+	d, _ = a.ReadMapping("EmailTypesMapping.json")
+	edited := mapping.Doc{DefaultValue: d.Doc.DefaultValue, Collection: append(d.Doc.Collection, mapping.Entry{Cloud: "WORK", V5: []string{" BUS ", ""}})}
+	if _, err := a.SaveMapping("EmailTypesMapping.json", edited); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := os.ReadFile(filepath.Join(root, "runs/mapping-copy/EmailTypesMapping.json"))
+	if !strings.Contains(string(got), "\"WORK\": [\r\n      \"BUS\"\r\n    ]") || !strings.Contains(string(got), `"migrateAsIs": false`) {
+		t.Errorf("saved %q", got)
+	}
+	if _, err := a.ReadMapping("../x.json"); err == nil {
+		t.Error("path outside the folder accepted")
+	}
+}
+
+// TestEnvNoValues: the Connection screen gets which keys are set, never their values.
+func TestEnvNoValues(t *testing.T) {
+	a, f, root := testApp(t)
+	if _, err := a.SaveEnv(map[string]string{"OHIP_CLIENT_SECRET": "top-secret", "OHIP_URL": "https://x.oc-test.com"}); err != nil {
+		t.Fatal(err)
+	}
+	s, _ := a.EnvStatus()
+	raw, _ := json.Marshal(s)
+	if strings.Contains(string(raw), "top-secret") || !s.Set["OHIP_CLIENT_SECRET"] || !s.UAT || s.Path != filepath.Join(root, ".env") {
+		t.Errorf("status %s", raw)
+	}
+	if b, _ := os.ReadFile(filepath.Join(root, ".env")); !strings.Contains(string(b), "OHIP_CLIENT_SECRET=top-secret") {
+		t.Errorf(".env %q", b)
+	}
+	r, _ := a.TestConnection()
+	if r.Text != "business date 2025-11-20" || f.calls[len(f.calls)-1][len(f.calls[len(f.calls)-1])-1] != "ping" {
+		t.Errorf("ping %+v", r)
+	}
+}
+
+// TestPathFixes: a missing token file is left off the command (the CLI then warns instead of
+// failing); an existing one is passed; a catalogue folder without a snapshot is refused; the
+// working folder is found from a folder below it.
+func TestPathFixes(t *testing.T) {
+	a, f, root := testApp(t)
+	hasTokens := func() bool {
+		for _, arg := range f.calls[len(f.calls)-1] {
+			if arg == "--tokens" {
+				return true
+			}
+		}
+		return false
+	}
+	a.Validate("in", true, false)
+	if hasTokens() {
+		t.Error("missing token file named on the command line")
+	}
+	os.WriteFile(filepath.Join(root, "tokens.csv"), []byte("reservationId,last4,token\n"), 0o600)
+	a.Validate("in", true, false)
+	if !hasTokens() {
+		t.Error("existing token file not passed")
+	}
+
+	p := a.Paths()
+	os.MkdirAll(filepath.Join(root, "Catalogue"), 0o755)
+	p.Catalogue = "Catalogue"
+	if got, err := a.SetPaths(p); err == nil || got.Catalogue != "" || !strings.Contains(err.Error(), "not a catalogue snapshot") {
+		t.Errorf("empty catalogue folder accepted: %+v %v", got, err)
+	}
+	p.Catalogue, _ = filepath.Abs("../../../testdata/catalogue")
+	if _, err := a.SetPaths(p); err != nil {
+		t.Errorf("real snapshot refused: %v", err)
+	}
+
+	os.WriteFile(filepath.Join(root, ".env"), []byte("OHIP_URL=x\n"), 0o600)
+	deep := filepath.Join(root, "go", "build", "bin")
+	os.MkdirAll(deep, 0o755)
+	if got := FindRoot(deep); got != root {
+		t.Errorf("FindRoot(%s) = %s, want %s", deep, got, root)
+	}
+	if lone := t.TempDir(); FindRoot(lone) != lone {
+		t.Error("a folder with nothing above it is not its own root")
+	}
+}
+
+// TestCopyMapping: the shared folder is copied byte for byte into runs/mapping-<name>, the app
+// switches to it and its files can be edited; an existing folder with files is refused.
+func TestCopyMapping(t *testing.T) {
+	a, _, root := testApp(t)
+	src, _ := os.ReadFile("../../../mapping/EmailTypesMapping.json")
+	os.MkdirAll(filepath.Join(root, "mapping"), 0o755)
+	os.WriteFile(filepath.Join(root, "mapping", "EmailTypesMapping.json"), src, 0o644)
+
+	p, err := a.CopyMapping("uat-HRSSG")
+	if err != nil || p.Mapping != filepath.Join("runs", "mapping-uat-HRSSG") {
+		t.Fatalf("copy %+v %v", p, err)
+	}
+	got, _ := os.ReadFile(filepath.Join(root, "runs", "mapping-uat-HRSSG", "EmailTypesMapping.json"))
+	if string(got) != string(src) {
+		t.Error("copy differs from the shared file")
+	}
+	if d, err := a.ReadMapping("EmailTypesMapping.json"); err != nil || d.ReadOnly {
+		t.Errorf("working copy %+v %v", d, err)
+	}
+	p.Mapping = "mapping"
+	a.SetPaths(p)
+	if _, err := a.CopyMapping("uat-HRSSG"); err == nil || !strings.Contains(err.Error(), "already has files") {
+		t.Errorf("existing copy overwritten: %v", err)
+	}
+	if _, err := a.CopyMapping("../x"); err == nil {
+		t.Error("bad name accepted")
+	}
+}
+
+// TestExportCodes: the export folder goes to mapping codes as an absolute path.
+func TestExportCodes(t *testing.T) {
+	a, f, root := testApp(t)
+	a.ExportCodes("in", false)
+	last := f.calls[len(f.calls)-1]
+	if n := len(last); n < 3 || last[n-3] != "mapping" || last[n-2] != "codes" || last[n-1] != filepath.Join(root, "in") {
+		t.Errorf("call %v", last)
+	}
+}
+
+// TestResetMapping: chosen files of a working copy lose their mappings but keep their settings
+// and layout, and still load; other files stay; the shared folder is refused.
+func TestResetMapping(t *testing.T) {
+	a, _, root := testApp(t)
+	email, _ := os.ReadFile("../../../mapping/EmailTypesMapping.json")
+	lang, _ := os.ReadFile("../../../mapping/LanguageMappings.json")
+	for _, dir := range []string{"mapping", "runs/mapping-copy"} {
+		os.MkdirAll(filepath.Join(root, dir), 0o755)
+		os.WriteFile(filepath.Join(root, dir, "EmailTypesMapping.json"), email, 0o644)
+		os.WriteFile(filepath.Join(root, dir, "LanguageMappings.json"), lang, 0o644)
+	}
+	p := a.Paths()
+	p.Mapping = "mapping"
+	a.SetPaths(p)
+	if _, err := a.ResetMapping([]string{"EmailTypesMapping.json"}); err == nil {
+		t.Error("shared folder reset")
+	}
+	p.Mapping = "runs/mapping-copy"
+	a.SetPaths(p)
+	n, err := a.ResetMapping([]string{"EmailTypesMapping.json"})
+	if err != nil || n != 4 {
+		t.Fatalf("reset %d %v", n, err)
+	}
+	got, _ := os.ReadFile(filepath.Join(root, "runs/mapping-copy/EmailTypesMapping.json"))
+	want := strings.Join([]string{`{`, `  "defaultValue": "DEFAULT",`, `  "migrateAsIs": false,`, `  "collection": {}`, `}`}, "\r\n")
+	if string(got) != want {
+		t.Errorf("reset file %q", got)
+	}
+	if other, _ := os.ReadFile(filepath.Join(root, "runs/mapping-copy/LanguageMappings.json")); string(other) != string(lang) {
+		t.Error("a file not chosen was changed")
+	}
+	if shared, _ := os.ReadFile(filepath.Join(root, "mapping/EmailTypesMapping.json")); string(shared) != string(email) {
+		t.Error("the shared file was changed")
+	}
+	if d, err := a.ReadMapping("EmailTypesMapping.json"); err != nil || len(d.Doc.Collection) != 0 {
+		t.Errorf("reset file does not load: %v", err)
+	}
+	if _, err := a.ResetMapping([]string{"../x.json"}); err == nil {
+		t.Error("bad name accepted")
+	}
+}
+
+// TestRemembered: the export folder and the paths come back on the next start; a broken state
+// file gives the defaults; a catalogue path without a snapshot is dropped.
+func TestRemembered(t *testing.T) {
+	a, _, root := testApp(t)
+	if err := a.SetExportFolder(" D:/exports/ogp "); err != nil {
+		t.Fatal(err)
+	}
+	p := a.Paths()
+	p.Mapping, p.Settings = "runs/mapping-copy", "runs/settings-ogp.json"
+	if _, err := a.SetPaths(p); err != nil {
+		t.Fatal(err)
+	}
+	b := New(root)
+	if b.ExportFolder() != "D:/exports/ogp" || b.Paths().Mapping != "runs/mapping-copy" || b.Paths().Settings != "runs/settings-ogp.json" {
+		t.Errorf("not remembered: %q %+v", b.ExportFolder(), b.Paths())
+	}
+	raw, _ := os.ReadFile(filepath.Join(root, "runs", "oxi2ohip-ui.json"))
+	if !strings.Contains(string(raw), `"exportFolder": "D:/exports/ogp"`) {
+		t.Errorf("state file %s", raw)
+	}
+
+	// A catalogue folder that lost its snapshot is not restored.
+	state := `{"exportFolder":"x","paths":{"catalogue":"gone","env":".env","mapping":"mapping","settings":"s.json","store":"runs/store.db","tokens":"tokens.csv"}}`
+	os.WriteFile(filepath.Join(root, "runs", "oxi2ohip-ui.json"), []byte(state), 0o644)
+	if c := New(root); c.Paths().Catalogue != "" || c.Paths().Settings != "s.json" {
+		t.Errorf("stale catalogue kept: %+v", c.Paths())
+	}
+	os.WriteFile(filepath.Join(root, "runs", "oxi2ohip-ui.json"), []byte("{broken"), 0o644)
+	if d := New(root); d.ExportFolder() != "" || d.Paths().Mapping != "mapping" {
+		t.Errorf("broken state not ignored: %q %+v", d.ExportFolder(), d.Paths())
+	}
+}
+
+// TestAddExportCodes: the preview lists, per file of the folder, the export's V5 codes the file
+// lacks and that resolve to nothing; apply adds each as is and saves; codes the file has, codes
+// that resolve, and files not in the folder are left out; the shared folder is refused.
+func TestAddExportCodes(t *testing.T) {
+	a, f, root := testApp(t)
+	email, _ := os.ReadFile("../../../mapping/EmailTypesMapping.json")
+	lang, _ := os.ReadFile("../../../mapping/LanguageMappings.json")
+	for _, dir := range []string{"mapping", "runs/mapping-copy"} {
+		os.MkdirAll(filepath.Join(root, dir), 0o755)
+		os.WriteFile(filepath.Join(root, dir, "EmailTypesMapping.json"), email, 0o644)
+		os.WriteFile(filepath.Join(root, dir, "LanguageMappings.json"), lang, 0o644)
+	}
+	f.codes = `{"EmailTypesMapping.json":[{"cloud":"","code":"FAX_MAIL","count":2},{"cloud":"EMAIL","code":"EMAIL","count":1},{"cloud":"","code":"PAGER","count":1},{"cloud":"OTA","code":"OTA","count":1}],
+		"LanguageMappings.json":[{"cloud":"","code":"ZZ","count":1}],"MissingMapping.json":[{"cloud":"","code":"Q","count":1}]}`
+
+	p := a.Paths()
+	p.Mapping = "mapping"
+	a.SetPaths(p)
+	if _, err := a.AddExportCodes("in", false, true); err == nil {
+		t.Error("shared folder changed")
+	}
+	p.Mapping = "runs/mapping-copy"
+	a.SetPaths(p)
+	preview, err := a.AddExportCodes("in", false, false)
+	if err != nil || len(preview) != 2 || preview[0].File != "EmailTypesMapping.json" || strings.Join(preview[0].Codes, ",") != "FAX_MAIL" ||
+		preview[1].File != "LanguageMappings.json" || strings.Join(preview[1].Codes, ",") != "ZZ" {
+		t.Fatalf("preview %+v %v", preview, err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(root, "runs/mapping-copy/EmailTypesMapping.json")); string(b) != string(email) {
+		t.Error("preview wrote a file")
+	}
+	if _, err := a.AddExportCodes("in", false, true); err != nil {
+		t.Fatal(err)
+	}
+	set, err := mapping.Load(filepath.Join(root, "runs/mapping-copy"))
+	if err != nil || len(set.Problems) > 0 {
+		t.Fatalf("load after add: %v %v", err, set.Problems)
+	}
+	if got := set.File("EmailTypesMapping").Collection["FAX_MAIL"]; strings.Join(got, ",") != "FAX_MAIL" {
+		t.Errorf("email %v", set.File("EmailTypesMapping").Collection)
+	}
+	if got := set.File("LanguageMappings").Collection["ZZ"]; strings.Join(got, ",") != "ZZ" {
+		t.Errorf("language %v", got)
+	}
+	if again, _ := a.AddExportCodes("in", false, false); len(again) != 0 {
+		t.Errorf("codes found again after adding: %+v", again)
+	}
+}
+
+// TestFolderFiles: XML files are counted at the top level, or with subfolders (never Success /
+// Failed / Pending); other files and a missing folder not.
+func TestFolderFiles(t *testing.T) {
+	a, _, root := testApp(t)
+	os.MkdirAll(filepath.Join(root, "in", "sub"), 0o755)
+	os.WriteFile(filepath.Join(root, "in", "sub", "b.XML"), []byte("<x/>"), 0o644)
+	os.WriteFile(filepath.Join(root, "in", "notes.txt"), []byte("x"), 0o644)
+	os.MkdirAll(filepath.Join(root, "in", "Success"), 0o755)
+	os.WriteFile(filepath.Join(root, "in", "Success", "old.xml"), []byte("<x/>"), 0o644)
+	if n, err := a.FolderFiles("in", true); err != nil || n != 2 {
+		t.Errorf("with subfolders %d %v", n, err)
+	}
+	if n, _ := a.FolderFiles("in", false); n != 1 {
+		t.Errorf("top level %d", n)
+	}
+	if _, err := a.FolderFiles("nowhere", false); err == nil {
+		t.Error("missing folder counted")
+	}
+}
+
+// TestLineWriterConcurrent: workers logging at the same moment (a post) lose and break no line.
+func TestLineWriterConcurrent(t *testing.T) {
+	var emitted sync.Mutex
+	n := 0
+	w := &lineWriter{emit: func(string) { emitted.Lock(); n++; emitted.Unlock() }}
+	var wg sync.WaitGroup
+	for g := 0; g < 8; g++ {
+		wg.Add(1)
+		go func(g int) {
+			defer wg.Done()
+			for i := 0; i < 300; i++ {
+				fmt.Fprintf(w, "worker %d line %d\n", g, i)
+			}
+		}(g)
+	}
+	wg.Wait()
+	w.flush()
+	if len(w.lines) != 2400 || n != 2400 {
+		t.Fatalf("%d lines, %d emitted", len(w.lines), n)
+	}
+	for _, l := range w.lines {
+		if !strings.HasPrefix(l, "worker ") || strings.Count(l, "line") != 1 {
+			t.Fatalf("broken line %q", l)
+		}
+	}
+}
+
+// TestCommandPanic: a panicking command gives an error result; the app keeps running.
+func TestCommandPanic(t *testing.T) {
+	a, _, _ := testApp(t)
+	a.run = func(context.Context, []string, io.Writer, io.Writer) int { panic("boom") }
+	r, err := a.Validate("in", true, false)
+	if err != nil || r.ExitCode != 2 || !strings.Contains(strings.Join(r.Log, " "), "internal error: boom") {
+		t.Errorf("%+v %v", r, err)
+	}
+	if _, err := a.Validate("in", true, false); err != nil && strings.Contains(err.Error(), "another task") {
+		t.Error("busy flag left set after a panic")
+	}
+}
+
+// TestMoveFiles: files directly in the folder go to the sort folder, a name already there gets
+// -2, nothing is overwritten; other targets and files outside the folder are refused; the Post
+// gate counts the top-level files only (what post reads).
+func TestMoveFiles(t *testing.T) {
+	a, f, root := testApp(t)
+	in := filepath.Join(root, "in")
+	os.WriteFile(filepath.Join(in, "b.xml"), []byte("<b/>"), 0o644)
+	os.MkdirAll(filepath.Join(in, "Success"), 0o755)
+	os.WriteFile(filepath.Join(in, "Success", "a.xml"), []byte("<old/>"), 0o644)
+
+	moved, err := a.MoveFiles("in", []string{filepath.Join(in, "a.xml"), filepath.Join(in, "b.xml")}, "success")
+	if err != nil || len(moved) != 2 || filepath.Base(moved[0]) != "a-2.xml" || filepath.Base(moved[1]) != "b.xml" {
+		t.Fatalf("moved %v %v", moved, err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(in, "Success", "a.xml")); string(b) != "<old/>" {
+		t.Error("a file in Success was overwritten")
+	}
+	if _, err := a.MoveFiles("in", []string{filepath.Join(in, "x.xml")}, "Archive"); err == nil {
+		t.Error("other target accepted")
+	}
+	if _, err := a.MoveFiles("in", []string{filepath.Join(root, "settings.json")}, "Pending"); err == nil {
+		t.Error("file outside the folder moved")
+	}
+
+	// The gate: a clean validate and dry run, then a file appears in a subfolder: still open
+	// (post does not read it); one appears at the top: closed.
+	os.WriteFile(filepath.Join(in, "c.xml"), []byte("<c/>"), 0o644)
+	f.issues = `[]`
+	a.Validate("in", false, false)
+	a.DryRun("in")
+	os.MkdirAll(filepath.Join(in, "Backup"), 0o755)
+	os.WriteFile(filepath.Join(in, "Backup", "d.xml"), []byte("<d/>"), 0o644)
+	if g := a.PostGate("in"); g.Reason != "" {
+		t.Errorf("a subfolder file closed the gate: %+v", g)
+	}
+	os.WriteFile(filepath.Join(in, "e.xml"), []byte("<e/>"), 0o644)
+	if g := a.PostGate("in"); g.Reason == "" {
+		t.Error("a new top-level file kept the gate open")
+	}
+}
+
+// TestRunFiles: the outcome of each file is read from the run folder.
+func TestRunFiles(t *testing.T) {
+	a, _, root := testApp(t)
+	os.MkdirAll(filepath.Join(root, "runs", "r1"), 0o755)
+	os.WriteFile(filepath.Join(root, "runs", "r1", "files.json"), []byte(`{"D:/x/a.xml":"Success","D:/x/b.xml":"Pending"}`), 0o644)
+	got, err := a.RunFiles(filepath.Join("runs", "r1"))
+	if err != nil || got["D:/x/a.xml"] != "Success" || got["D:/x/b.xml"] != "Pending" {
+		t.Errorf("%v %v", got, err)
+	}
+}
+
+// TestMoveFilesEmpty: nothing to move gives an empty list (the page reads its length), not nil.
+func TestMoveFilesEmpty(t *testing.T) {
+	a, _, _ := testApp(t)
+	moved, err := a.MoveFiles("in", nil, "Success")
+	if err != nil || moved == nil || len(moved) != 0 {
+		t.Errorf("%#v %v", moved, err)
+	}
+}
+
+// TestRunProblems: the problems of a run are read from its folder as they are.
+func TestRunProblems(t *testing.T) {
+	a, _, root := testApp(t)
+	os.MkdirAll(filepath.Join(root, "runs", "r2"), 0o755)
+	os.WriteFile(filepath.Join(root, "runs", "r2", "problems.json"), []byte(`[{"severity":"warning","srcId":"1509904","problem":"waits"}]`), 0o644)
+	got, err := a.RunProblems(filepath.Join("runs", "r2"))
+	if err != nil || !strings.Contains(got, "1509904") {
+		t.Errorf("%s %v", got, err)
+	}
+	if _, err := a.RunProblems("nowhere"); err == nil {
+		t.Error("missing run folder read")
+	}
+}

@@ -1,0 +1,117 @@
+// Package cli is the oxi2ohip command line: it migrates OPERA V5 OXI XML exports to OPERA
+// Cloud through OHIP. The command set and output format follow ../docs/cli-contract.md. The
+// desktop UI (phase 9) runs the same commands through Run, so the two never drift.
+package cli
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"io"
+)
+
+// Exit codes from docs/cli-contract.md.
+const (
+	exitOK       = 0
+	exitProblems = 1 // validation problems found
+	exitError    = 2
+)
+
+// globals are the flags every command accepts (docs/cli-contract.md). The rest of the
+// global flags are added in the phase that first uses them.
+type globals struct {
+	env       string
+	settings  string
+	mapping   string
+	catalogue string
+	tokens    string
+	store     string
+	verbose   bool
+}
+
+// defaultTokens is the token file read when --tokens is not given; it may be absent.
+const defaultTokens = "tokens.csv"
+
+// Exit codes for callers of Run.
+const (
+	ExitOK       = exitOK
+	ExitProblems = exitProblems
+	ExitError    = exitError
+)
+
+// Run runs one command line (without the program name) and returns its exit code.
+func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	return run(ctx, args, stdout, stderr)
+}
+
+// run is the process main without the exit, so tests can drive the CLI in-process.
+// Global flags are accepted before or after the command name.
+func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	g := globals{env: ".env", settings: "settings.json", mapping: "mapping", tokens: defaultTokens, store: "runs/store.db"}
+	top := newFlagSet("oxi2ohip", &g, stderr)
+	if err := top.Parse(args); err != nil {
+		return exitError
+	}
+	rest := top.Args()
+	if len(rest) == 0 {
+		usage(stderr)
+		return exitError
+	}
+	cmd, cmdArgs := rest[0], rest[1:]
+	switch cmd {
+	case "version":
+		fmt.Fprintf(stdout, "oxi2ohip %s (go)\n", version)
+		return exitOK
+	case "ping":
+		fs := newFlagSet("ping", &g, stderr)
+		if err := fs.Parse(cmdArgs); err != nil {
+			return exitError
+		}
+		return runPing(ctx, g, stdout, stderr)
+	case "mapping":
+		return runMapping(ctx, cmdArgs, &g, stdout, stderr)
+	case "catalogue":
+		return runCatalogue(ctx, cmdArgs, &g, stdout, stderr)
+	case "post":
+		return runPost(ctx, cmdArgs, &g, stdout, stderr)
+	case "report":
+		return runReport(ctx, cmdArgs, &g, stdout, stderr)
+	case "transform":
+		return runTransform(cmdArgs, &g, stdout, stderr)
+	case "validate":
+		return runValidate(ctx, cmdArgs, &g, stdout, stderr)
+	default:
+		fmt.Fprintf(stderr, "unknown command %q\n", cmd)
+		usage(stderr)
+		return exitError
+	}
+}
+
+// newFlagSet registers the global flags with the current values of g as defaults,
+// so flags given before the command survive parsing the command's own flags.
+func newFlagSet(name string, g *globals, stderr io.Writer) *flag.FlagSet {
+	fs := flag.NewFlagSet(name, flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	fs.StringVar(&g.env, "env", g.env, "path of the .env file")
+	fs.StringVar(&g.settings, "settings", g.settings, "path of the settings JSON file")
+	fs.StringVar(&g.mapping, "mapping", g.mapping, "folder of the mapping JSON files")
+	fs.StringVar(&g.catalogue, "catalogue", g.catalogue, "catalogue snapshot folder, used with --offline")
+	fs.StringVar(&g.tokens, "tokens", g.tokens, "payment-provider token file (CSV); never printed")
+	fs.StringVar(&g.store, "store", g.store, "job store (SQLite); run folders go next to it")
+	fs.BoolVar(&g.verbose, "verbose", g.verbose, "more output on stderr")
+	return fs
+}
+
+func usage(w io.Writer) {
+	fmt.Fprintln(w, "usage: oxi2ohip [--env path] [--settings path] [--mapping dir] [--catalogue dir] [--tokens file] [--store path] [--verbose] <command> [flags]")
+	fmt.Fprintln(w, "commands:")
+	fmt.Fprintln(w, "  version   print the version")
+	fmt.Fprintln(w, "  ping      get a token and print the hotel's business date")
+	fmt.Fprintln(w, "  mapping check [--offline]          list problems in the mapping files")
+	fmt.Fprintln(w, "  catalogue snapshot --out <dir>     save the cloud reference lists (read-only)")
+	fmt.Fprintln(w, "  transform profile <file.xml>       print the OHIP profile create body (offline)")
+	fmt.Fprintln(w, "  transform reservation <file.xml>   print the OHIP reservation create body (offline)")
+	fmt.Fprintln(w, "  validate <folder> [--offline]      list the problems of a folder; online also blocks and availability (read-only)")
+	fmt.Fprintln(w, "  post --dry-run <folder>            plan all requests into a run folder (no cloud calls)")
+	fmt.Fprintln(w, "  report [--run <id> | --all]        job counts and error classes from the store, plus report.csv")
+}

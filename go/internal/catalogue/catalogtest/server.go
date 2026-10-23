@@ -33,6 +33,10 @@ var Generic = map[string][]string{
 	"VIPStatuses":            {"VIP1"},
 }
 
+// LevelsOf are the membership levels per membership type (getListOfValues MembershipLevels
+// with parameterName=MembershipType).
+var LevelsOf = map[string][]string{"ONYXRWD": {"GOLD"}}
+
 // Hotel are the hotel-level LOVs by path segment.
 var Hotel = map[string][]string{
 	"commissionCode":           {"10%"},
@@ -90,7 +94,11 @@ func (s *Server) Handler() http.Handler {
 			if s.hits == nil {
 				s.hits = map[string]int{}
 			}
-			s.hits[r.URL.Path]++
+			key := r.URL.Path
+			if v := r.URL.Query().Get("parameterValue"); v != "" {
+				key += "?parameterValue=" + v // a filtered read (levels of one membership type) counts apart
+			}
+			s.hits[key]++
 			s.mu.Unlock()
 			if s.FailPath != "" && r.URL.Path == s.FailPath {
 				w.Header().Set("Content-Type", "application/json")
@@ -109,6 +117,9 @@ func (s *Server) Handler() http.Handler {
 	route("GET /lov/v1/listOfValues/{name}", func(r *http.Request) any {
 		name := r.PathValue("name")
 		body := lovBody(Generic[name])
+		if name == "MembershipLevels" && r.URL.Query().Get("parameterName") == "MembershipType" {
+			body = lovBody(LevelsOf[r.URL.Query().Get("parameterValue")])
+		}
 		if name == "MarketCodes" {
 			items := body["listOfValues"].(map[string]any)["items"].([]map[string]any)
 			body["listOfValues"].(map[string]any)["items"] = append(items, map[string]any{"code": InactiveMarketCode, "active": false})
