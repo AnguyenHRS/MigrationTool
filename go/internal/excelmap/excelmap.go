@@ -229,6 +229,23 @@ func writeBlock(f *excelize.File, st styles, c int, b Block) error {
 			return err
 		}
 	}
+	if len(b.Cloud) > 0 {
+		// Mapped to (and the default value) pick from the block's list of new codes. A warning,
+		// not a stop: a code the hotel is still creating in OPERA Cloud can be typed in, and Check
+		// mapping marks it Not found.
+		dv := excelize.NewDataValidation(true)
+		dv.SetSqref(cell(c+2, defaultRow))
+		dv.SetSqref(cell(c+2, firstRow) + ":" + cell(c+2, last))
+		abs := func(col, row int) string {
+			n, _ := excelize.ColumnNumberToName(col)
+			return fmt.Sprintf("$%s$%d", n, row)
+		}
+		dv.SetSqrefDropList(abs(c+4, firstRow) + ":" + abs(c+4, firstRow+len(b.Cloud)-1))
+		dv.SetError(excelize.DataValidationErrorStyleWarning, "Not in the list of new codes", "This code is not in the OPERA Cloud list of this block. Keep it only if it will be created in OPERA Cloud.")
+		if err := f.AddDataValidation(Sheet, dv); err != nil {
+			return err
+		}
+	}
 	widths := []float64{16, 22, 16, 11, 18, 28}
 	for i, wd := range widths {
 		col, _ := excelize.ColumnNumberToName(c + i)

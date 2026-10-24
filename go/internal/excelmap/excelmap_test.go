@@ -68,6 +68,27 @@ func TestMacroEnabled(t *testing.T) {
 	}
 }
 
+// TestMappedToDropDown: Mapped to and the default value offer the block's list of new codes; a
+// block without a list has no drop-down.
+func TestMappedToDropDown(t *testing.T) {
+	var buf bytes.Buffer
+	if err := Write(&buf, Meta{}, sample()); err != nil {
+		t.Fatal(err)
+	}
+	f, err := excelize.OpenReader(bytes.NewReader(buf.Bytes()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dvs, err := f.GetDataValidations(Sheet)
+	if err != nil || len(dvs) != 1 {
+		t.Fatalf("validations %+v %v", dvs, err)
+	}
+	// The language block starts in column B: Mapped to is D, the list F11:F12 (two cloud codes).
+	if dvs[0].Sqref != "D7 D11:D213" || dvs[0].Formula1 != "$F$11:$F$12" || dvs[0].Type != "list" {
+		t.Errorf("drop-down %+v", dvs[0])
+	}
+}
+
 // TestReadProblems: a duplicated V5 code and a bad Disable value are reported per cell; a
 // workbook that is not a template is refused.
 func TestReadProblems(t *testing.T) {
