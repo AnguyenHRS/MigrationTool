@@ -72,7 +72,8 @@ func TestAskToolLoop(t *testing.T) {
 		t.Fatalf("%d requests", len(bodies))
 	}
 	first, second := bodies[0], bodies[1]
-	for _, want := range []string{`"model":"claude-opus-5-5"`, `"fallbacks":"default"`, `"cache_control"`, "server-side-fallback-2026-07-01", `"eager_input_streaming":true`} {
+	for _, want := range []string{`"model":"claude-opus-5-5"`, `"fallbacks":"default"`, `"cache_control"`, "server-side-fallback-2026-07-01", `"eager_input_streaming":true`,
+		`"type":"web_search_20260209"`, `"type":"web_fetch_20260209"`, `"allowed_domains":["docs.oracle.com"]`} {
 		if !strings.Contains(first, want) {
 			t.Errorf("first request lacks %s", want)
 		}

@@ -129,8 +129,10 @@ func (c *Client) askClaude(ctx context.Context, prompt string, emit func(agent.E
 	}
 	args := []string{"-p", "--output-format", "stream-json", "--verbose",
 		"--mcp-config", mcpConfig, "--strict-mcp-config",
-		"--tools", "", // no built-in tools: files, shell and web are off
-		"--allowedTools", "mcp__oxi2ohip",
+		// Built-in tools: web search and fetch only (files and shell stay off); fetching is
+		// allowed on docs.oracle.com only, and the prompt keeps searches on that site.
+		"--tools", "WebSearch,WebFetch",
+		"--allowedTools", "mcp__oxi2ohip", "WebSearch", "WebFetch(domain:docs.oracle.com)",
 		"--permission-mode", "dontAsk",
 		"--append-system-prompt", agent.SystemPrompt} // the exe is started directly: no shell quoting
 	if c.Model != "" {

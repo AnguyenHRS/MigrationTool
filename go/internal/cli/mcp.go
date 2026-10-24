@@ -20,6 +20,7 @@ func runMCP(ctx context.Context, args []string, g *globals, stdin io.Reader, std
 	fs := newFlagSet("mcp", g, stderr)
 	export := fs.String("export", "", "the export folder chosen in the app (shown by app_status)")
 	out := fs.String("out", "", "the conversation's folder, where save_file writes (empty: saving is off)")
+	xmlAccess := fs.Bool("xml-access", false, "offer read_xml and propose_xml_change (the app passes it once XML access is unlocked)")
 	if err := fs.Parse(args); err != nil {
 		return exitError
 	}
@@ -29,7 +30,7 @@ func runMCP(ctx context.Context, args []string, g *globals, stdin io.Reader, std
 		return exitError
 	}
 	env := toolEnv(root, *g)
-	env.ExportFolder, env.OutDir = *export, *out
+	env.ExportFolder, env.OutDir, env.XMLAccess = *export, *out, *xmlAccess
 	if err := mcp.Serve(ctx, stdin, stdout, env, version); err != nil {
 		fmt.Fprintln(stderr, "mcp:", err)
 		return exitError

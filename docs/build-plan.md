@@ -27,8 +27,8 @@ Status legend: [ ] not started, [~] in progress, [x] done. Update this file as y
 | 8d | Blocks: OXI allotment exports (`allotment.fidelio.6.0`) → `postBlock` (search by code, then create), block profiles, room grid (allotted rooms + rates); reservations link to their block and wait for it | All OGP block samples parse (card masked, Windows-1252 read); golden check of `testdata/expected/block/`; no empty codes; blocks ending before the business date skipped with a warning; on UAT 1-2 blocks created, re-run creates none, attached reservations post with the block link and show as pickup | [x] |
 | 9 | Desktop UI (Wails) + packaging | Five screens: Connection, Validate XML, Mapping, Validate with mapping, Post (with the three option checkboxes). `wails build` produces one exe | [x] |
 | 10a | AI assistant: connection and safety | Connection through the Claude API (AI_API_KEY in .env) or a Claude Code / Codex detected on the PC; read-only tools with masking; save files the user asks for into runs/ai/<session>; MCP server (`oxi2ohip mcp`, also the app exe); chat screen. No card number or personal field in any tool result or transcript | [x] |
-| 10b | AI assistant: mapping suggestions and explanations | `propose_mapping` with Accept / Reject in the Mapping screen (Suggest with AI); Explain on validation and post problems | [ ] |
-| 10c | AI assistant: acting agent, troubleshooting, Oracle docs | `dry_run`, Troubleshoot run from problems and masked XML; web search limited to docs.oracle.com | [ ] |
+| 10b | AI assistant: mapping suggestions and explanations | `propose_mapping` with Accept / Reject in the Mapping screen (Suggest with AI); Explain on validation and post problems | [x] |
+| 10c | AI assistant: acting agent, troubleshooting, Oracle docs | `dry_run`, XML field changes proposed by the assistant and applied by the app on Accept (with a backup), Troubleshoot run from problems and masked XML; web search limited to docs.oracle.com | [x] |
 
 ## Out of scope until phase 8 is done
 Rates, packages, AR ledger, events/catering as source entities (blocks: phase 8d). The original tool

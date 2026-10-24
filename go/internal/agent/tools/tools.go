@@ -34,6 +34,7 @@ type Env struct {
 	StorePath    string // the job store
 	ExportFolder string // the export folder chosen in the app ("" outside the app)
 	OutDir       string // the conversation's folder: save_file writes here only ("" = saving is off)
+	XMLAccess    bool   // read_xml and propose_xml_change: off unless unlocked with the code in the AI panel
 	// Run runs one oxi2ohip command in-process with the global flags already applied and returns
 	// its standard output, its standard error and the exit code.
 	Run func(ctx context.Context, args []string) (stdout []byte, stderr string, code int)
@@ -78,6 +79,8 @@ func All() []Tool {
 		{Name: "validate", ReadOnly: true, handle: validate,
 			Schema:      object([]string{"folder"}, map[string]any{"folder": str("folder of OXI XML files"), "online": flag("also check against OPERA Cloud (read-only calls); default false")}),
 			Description: "Validate the XML files of a folder with the current mapping and list the problems (severity, file, record, field, code, problem). Nothing is posted."},
+		{Name: "dry_run", ReadOnly: false, handle: dryRun, Schema: object([]string{"folder"}, map[string]any{"folder": str("folder of OXI XML files (the files directly in it)")}),
+			Description: "Plan every request of a post of the folder without any call to OPERA Cloud (a dry run): the summary per entity and the problems, in a new run folder under runs/. Use it to check whether a fix works. A live post is not possible from here."},
 		{Name: "mapping_check", ReadOnly: true, handle: mappingCheck, Schema: object(nil, map[string]any{"online": flag("check against the live OPERA Cloud lists; default false (catalogue snapshot)")}),
 			Description: "Check every mapping file for problems: conflicts (a V5 code under two OPERA Cloud codes) and OPERA Cloud codes that are not in the cloud list."},
 		{Name: "report", ReadOnly: true, handle: report, Schema: object(nil, map[string]any{"run": str("run ID; empty for the latest post")}),
@@ -94,6 +97,15 @@ func All() []Tool {
 				"reason": str("one short sentence: why this code"),
 			}),
 			Description: "Suggest a mapping (V5 code -> OPERA Cloud code) for the user to accept or reject on the Mapping screen. Use it for every mapping you recommend, one call per V5 code. It does not change the mapping file. The OPERA Cloud code must be in the file's cloud list."},
+		{Name: "propose_xml_change", ReadOnly: false, handle: proposeXMLChange,
+			Schema: object([]string{"file", "path", "from", "to", "reason"}, map[string]any{
+				"file":   str("path of the export .xml file"),
+				"path":   str("the field: elements from below the root with 1-based indexes, then the element or @attribute, e.g. RoomStays/RoomStay[1]/TimeSpan/startTime or RoomStays/RoomStay[1]/@reservationStatusType"),
+				"from":   str("the value the field holds now (as read_xml shows it)"),
+				"to":     str("the new value"),
+				"reason": str("one short sentence: why (e.g. arrival before the business date, BLK00093)"),
+			}),
+			Description: "Propose a change to one field of an export XML file for the user to accept or reject in the assistant panel; the app then changes only that value, after a backup. Never for personal or card fields (names, contacts, addresses, birth dates, documents, membership numbers, comments, cards): those are refused. One call per field. It does not change the file."},
 		{Name: "save_file", ReadOnly: false, handle: saveFile,
 			Schema: object([]string{"name", "content"}, map[string]any{
 				"name":    str("file name only, ending in .csv, .md, .txt, .json or .html, e.g. problems_20261023-143453.csv"),
@@ -103,6 +115,21 @@ func All() []Tool {
 		{Name: "search_specs", ReadOnly: true, handle: searchSpecs, Schema: object([]string{"query"}, map[string]any{"query": str("words to find, e.g. an operation ID or a field name")}),
 			Description: "Search the OHIP OpenAPI specifications and the list of operations the tool uses (offline) for lines that contain all the words of the query."},
 	}
+}
+
+// xmlTools work on the export XML files: offered only when XML access is unlocked.
+var xmlTools = map[string]bool{"read_xml": true, "propose_xml_change": true}
+
+// AllFor returns the tools this environment offers: All without the XML tools unless XML access
+// is unlocked.
+func AllFor(env Env) []Tool {
+	var out []Tool
+	for _, t := range All() {
+		if !xmlTools[t.Name] || env.XMLAccess {
+			out = append(out, t)
+		}
+	}
+	return out
 }
 
 // Find returns the tool with this name.
@@ -121,6 +148,9 @@ func Call(ctx context.Context, env Env, name string, input json.RawMessage) (str
 	t, ok := Find(name)
 	if !ok {
 		return "", fmt.Errorf("unknown tool %q", name)
+	}
+	if xmlTools[name] && !env.XMLAccess {
+		return "", errors.New("XML access is off: the user enables it in the AI connection panel with the access code")
 	}
 	in := map[string]any{}
 	if len(strings.TrimSpace(string(input))) > 0 {
@@ -467,4 +497,8 @@ func saveFile(_ context.Context, env Env, in map[string]any) (string, error) {
 		}
 		return "saved: " + path, nil
 	}
+}
+
+func dryRun(ctx context.Context, env Env, in map[string]any) (string, error) {
+	return command(ctx, env, "post", "--dry-run", s(in, "folder"))
 }

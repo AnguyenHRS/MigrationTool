@@ -3,6 +3,9 @@ package ui
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -33,8 +36,9 @@ const (
 
 // AISettings is the chosen connection; saved with the app state (no secret in it).
 type AISettings struct {
-	Model    string `json:"model"` // "" = the provider's default
-	Provider string `json:"provider"`
+	Model     string `json:"model"` // "" = the provider's default
+	Provider  string `json:"provider"`
+	XMLAccess bool   `json:"xmlAccess"` // read_xml and propose_xml_change unlocked with the access code
 }
 
 // AIStatus is what the screen shows about the connection. Fields are in sorted key order.
@@ -45,6 +49,7 @@ type AIStatus struct {
 	Model        string           `json:"model"`
 	Provider     string           `json:"provider"`
 	Session      string           `json:"session"` // the current conversation's folder name, "" before the first question
+	XMLAccess    bool             `json:"xmlAccess"`
 }
 
 type aiState struct {
@@ -94,7 +99,7 @@ func (a *App) AIStatus() (AIStatus, error) {
 			a.ai.clis = []localcli.Found{}
 		}
 	}
-	st := AIStatus{CLIs: a.ai.clis, DefaultModel: claudeapi.DefaultModel, Model: a.ai.settings.Model, Provider: a.ai.settings.Provider, Session: a.ai.session}
+	st := AIStatus{CLIs: a.ai.clis, DefaultModel: claudeapi.DefaultModel, Model: a.ai.settings.Model, Provider: a.ai.settings.Provider, Session: a.ai.session, XMLAccess: a.ai.settings.XMLAccess}
 	a.ai.mu.Unlock()
 	if st.Provider == "" {
 		st.Provider = ProviderClaudeAPI
@@ -117,8 +122,40 @@ func (a *App) SetAI(s AISettings) (AIStatus, error) {
 	s.Model = strings.TrimSpace(s.Model)
 	a.mu.Lock()
 	a.ai.mu.Lock()
+	s.XMLAccess = a.ai.settings.XMLAccess // changed only by AIUnlockXML / AILockXML
 	a.ai.settings = s
 	a.ai.provider, a.ai.session = nil, ""
+	a.ai.mu.Unlock()
+	err := a.saveState()
+	a.mu.Unlock()
+	if err != nil {
+		return AIStatus{}, err
+	}
+	return a.AIStatus()
+}
+
+// xmlAccessHash is the SHA-256 of the access code that unlocks XML access: the code itself is
+// not in the source (tests set their own).
+var xmlAccessHash = "384d74b4698c8fd15ffd6a4e25802d07b6957258ca550182388d0d8f03bf0a9a"
+
+// AIUnlockXML turns on reading and changing the export XML files for the assistant when the code
+// is right. It is saved with the app state; the next question starts a new conversation.
+func (a *App) AIUnlockXML(code string) (AIStatus, error) {
+	sum := sha256.Sum256([]byte(strings.TrimSpace(code)))
+	if subtle.ConstantTimeCompare([]byte(hex.EncodeToString(sum[:])), []byte(xmlAccessHash)) != 1 {
+		return AIStatus{}, errors.New("wrong access code")
+	}
+	return a.setXMLAccess(true)
+}
+
+// AILockXML turns XML access off again.
+func (a *App) AILockXML() (AIStatus, error) { return a.setXMLAccess(false) }
+
+func (a *App) setXMLAccess(on bool) (AIStatus, error) {
+	a.mu.Lock()
+	a.ai.mu.Lock()
+	a.ai.settings.XMLAccess = on
+	a.ai.provider, a.ai.session = nil, "" // the tool list changes: a new conversation
 	a.ai.mu.Unlock()
 	err := a.saveState()
 	a.mu.Unlock()
@@ -149,11 +186,14 @@ func (a *App) toolEnv() tools.Env {
 	a.mu.Lock()
 	p, export := a.paths, a.exportFolder
 	a.mu.Unlock()
+	a.ai.mu.Lock()
+	xmlAccess := a.ai.settings.XMLAccess
+	a.ai.mu.Unlock()
 	global := a.globalArgs(p)
 	run := a.run
 	return tools.Env{
 		Root: a.root, MappingDir: a.abs(p.Mapping), CatalogueDir: a.abs(p.Catalogue), RunsDir: filepath.Dir(a.abs(p.Store)),
-		EnvFile: a.abs(p.Env), StorePath: a.abs(p.Store), ExportFolder: a.abs(export),
+		EnvFile: a.abs(p.Env), StorePath: a.abs(p.Store), ExportFolder: a.abs(export), XMLAccess: xmlAccess,
 		Run: func(ctx context.Context, args []string) ([]byte, string, int) {
 			var out, errb bytes.Buffer
 			code := run(ctx, append(append([]string{}, global...), args...), &out, &errb)
@@ -201,6 +241,9 @@ func (a *App) newProvider(s AISettings, clis []localcli.Found, dir string) (agen
 		server = append(server, "--export", env.ExportFolder)
 	}
 	server = append(server, "--out", dir)
+	if env.XMLAccess {
+		server = append(server, "--xml-access")
+	}
 	// The CLI works in a folder outside the tool's folder: started inside it, Claude Code would
 	// also load the repository's developer instructions (CLAUDE.md) and answer as a developer.
 	// Its transcripts stay in runs/ai.
@@ -338,4 +381,31 @@ func (a *App) AIRemoveProposals(file string, v5 []string) ([]tools.Proposal, err
 		return nil, err
 	}
 	return tools.LoadProposals(env.RunsDir, env.MappingDir)
+}
+
+// AIXMLChanges lists the export-file changes the assistant proposed (phase 10c).
+func (a *App) AIXMLChanges() ([]tools.XMLChange, error) {
+	return tools.LoadXMLChanges(a.toolEnv().RunsDir)
+}
+
+// AIApplyXMLChange applies a proposed change the user accepted: the app checks it again, copies
+// the original to Backup\ and changes only that value. It returns the backup's path; the change
+// is logged in the conversation's transcript.
+func (a *App) AIApplyXMLChange(id string) (string, error) {
+	c, backup, err := tools.ApplyXMLChange(a.toolEnv().RunsDir, id)
+	if err != nil {
+		return "", err
+	}
+	a.ai.mu.Lock()
+	session := a.ai.session
+	a.ai.mu.Unlock()
+	if session != "" {
+		a.transcript(session)(map[string]any{"kind": "xml_change_applied", "file": c.File, "path": c.Path, "from": c.From, "to": c.To, "reason": c.Reason, "backup": backup})
+	}
+	return backup, nil
+}
+
+// AIRejectXMLChange drops a proposed change.
+func (a *App) AIRejectXMLChange(id string) error {
+	return tools.RemoveXMLChange(a.toolEnv().RunsDir, id)
 }

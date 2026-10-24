@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { AI_DONE, App, errorText, EventsOn } from '../api'
-import { ui } from '../wailsjs/go/models'
+import { tools, ui } from '../wailsjs/go/models'
 
 interface AIEvent {
   input?: string
@@ -36,6 +36,47 @@ export default function Assistant(props: { onClose?: () => void; onPopOut?: () =
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ kind: string; text: string }>()
   const [files, setFiles] = useState<string[]>([])
+  const [code, setCode] = useState('')
+  // XML access (read_xml, propose_xml_change) is unlocked with the access code; a new
+  // conversation starts because the assistant's tools change.
+  const unlockXML = async () => {
+    try {
+      setStatus(await App.AIUnlockXML(code))
+      setCode('')
+      setChat([])
+      setMsg({ kind: 'ok', text: 'XML access enabled: the assistant can read the export files (masked) and propose changes to them.' })
+    } catch (e) {
+      setMsg({ kind: 'err', text: errorText(e) })
+    }
+  }
+  const lockXML = async () => {
+    setStatus(await App.AILockXML())
+    setChat([])
+    setMsg({ kind: 'ok', text: 'XML access turned off.' })
+  }
+  const [changes, setChanges] = useState<tools.XMLChange[]>([])
+  const loadChanges = () =>
+    App.AIXMLChanges()
+      .then(setChanges)
+      .catch(() => undefined)
+  useEffect(() => {
+    loadChanges()
+  }, [])
+  // accept applies one proposed export-file change: the app backs the file up and changes only
+  // that value (phase 10c).
+  const accept = async (c: tools.XMLChange) => {
+    try {
+      const backup = await App.AIApplyXMLChange(c.id)
+      setMsg({ kind: 'ok', text: `Changed ${baseName(c.file)}: ${c.path} ${c.from} → ${c.to}. Backup: ${backup}. Run Validate again to check it.` })
+    } catch (e) {
+      setMsg({ kind: 'err', text: errorText(e) })
+    }
+    loadChanges()
+  }
+  const reject = async (c: tools.XMLChange) => {
+    await App.AIRejectXMLChange(c.id).catch((e) => setMsg({ kind: 'err', text: errorText(e) }))
+    loadChanges()
+  }
   const bottom = useRef<HTMLDivElement>(null)
 
   const load = async () => {
@@ -95,6 +136,7 @@ export default function Assistant(props: { onClose?: () => void; onPopOut?: () =
     setBusy(false)
     App.AIStatus().then(setStatus)
     App.AIFiles().then(setFiles)
+    loadChanges()
     window.dispatchEvent(new Event(AI_DONE))
   }
   // A question handed over by another screen (askAI) is asked here; the ref keeps it current.
@@ -170,6 +212,35 @@ export default function Assistant(props: { onClose?: () => void; onPopOut?: () =
               </span>
             </>
           )}
+          <span>XML access</span>
+          {status?.xmlAccess ? (
+            <span className="row">
+              <span className="badge ok">on</span>
+              <span className="sub" style={{ margin: 0 }}>
+                reads the export files (masked) and proposes changes
+              </span>
+              <button className="b small" onClick={lockXML} disabled={busy}>
+                Turn off
+              </button>
+            </span>
+          ) : (
+            <span className="row">
+              <input
+                type="password"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                placeholder="access code"
+                style={{ width: 140 }}
+                onKeyDown={(e) => e.key === 'Enter' && code.trim() && unlockXML()}
+              />
+              <button className="b small" onClick={unlockXML} disabled={busy || !code.trim()}>
+                Enable
+              </button>
+              <span className="sub" style={{ margin: 0 }}>
+                off: the assistant cannot read or change export XML files
+              </span>
+            </span>
+          )}
           <span>Model</span>
           <input
             className="mono"
@@ -220,6 +291,37 @@ export default function Assistant(props: { onClose?: () => void; onPopOut?: () =
           ))}
           <div ref={bottom} />
         </div>
+        {changes.length > 0 && (
+          <div className="ai-changes">
+            <div className="row">
+              <b>✦ File changes to review ({changes.length})</b>
+              <span className="sub" style={{ margin: 0 }}>
+                Accept: the app copies the file to its Backup folder, then changes only this value.
+              </span>
+            </div>
+            {changes.map((c) => (
+              <div key={c.id} className="ai-change">
+                <div className="mono">
+                  {baseName(c.file)} · {c.path}
+                </div>
+                <div>
+                  <span className="mono old">{c.from}</span> → <span className="mono new">{c.to}</span> <span className="sub">{c.reason}</span>
+                </div>
+                <div className="row">
+                  <span className="sub mono grow" title={c.file}>
+                    {c.file}
+                  </span>
+                  <button className="b primary small" onClick={() => accept(c)}>
+                    Accept
+                  </button>
+                  <button className="b small" onClick={() => reject(c)}>
+                    Reject
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
         {files.length > 0 && (
           <div className="ai-files">
             <b>Saved files</b> <span className="sub mono">runs/ai/{status?.session}</span>
@@ -261,4 +363,9 @@ export default function Assistant(props: { onClose?: () => void; onPopOut?: () =
       </div>
     </>
   )
+}
+
+// baseName is the file name of a path.
+function baseName(p: string): string {
+  return p.split(/[\\/]/).pop() ?? p
 }

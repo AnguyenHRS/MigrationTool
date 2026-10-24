@@ -173,6 +173,30 @@ export namespace tools {
 	        this.v5 = source["v5"];
 	    }
 	}
+	export class XMLChange {
+	    at: string;
+	    file: string;
+	    from: string;
+	    id: string;
+	    path: string;
+	    reason: string;
+	    to: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new XMLChange(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.at = source["at"];
+	        this.file = source["file"];
+	        this.from = source["from"];
+	        this.id = source["id"];
+	        this.path = source["path"];
+	        this.reason = source["reason"];
+	        this.to = source["to"];
+	    }
+	}
 
 }
 
@@ -181,6 +205,7 @@ export namespace ui {
 	export class AISettings {
 	    model: string;
 	    provider: string;
+	    xmlAccess: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new AISettings(source);
@@ -190,6 +215,7 @@ export namespace ui {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.model = source["model"];
 	        this.provider = source["provider"];
+	        this.xmlAccess = source["xmlAccess"];
 	    }
 	}
 	export class AIStatus {
@@ -199,6 +225,7 @@ export namespace ui {
 	    model: string;
 	    provider: string;
 	    session: string;
+	    xmlAccess: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new AIStatus(source);
@@ -212,6 +239,7 @@ export namespace ui {
 	        this.model = source["model"];
 	        this.provider = source["provider"];
 	        this.session = source["session"];
+	        this.xmlAccess = source["xmlAccess"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

@@ -2,6 +2,8 @@ package ui
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -770,5 +772,34 @@ func TestAIConnection(t *testing.T) {
 	b := New(root)
 	if st, _ := b.AIStatus(); st.Model != "claude-sonnet-5-5" || st.Provider != ProviderClaudeAPI {
 		t.Errorf("not remembered: %+v", st)
+	}
+}
+
+// TestXMLAccessCode: a wrong code is refused; the right one unlocks XML access, which is saved
+// and reaches the tools; Lock turns it off.
+func TestXMLAccessCode(t *testing.T) {
+	old := xmlAccessHash
+	defer func() { xmlAccessHash = old }()
+	sum := sha256.Sum256([]byte("test-code-1"))
+	xmlAccessHash = hex.EncodeToString(sum[:]) // the real code is not in the source, not even here
+	a, _, root := testApp(t)
+	if _, err := a.AIUnlockXML("12345678"); err == nil {
+		t.Error("a wrong code unlocked XML access")
+	}
+	if a.toolEnv().XMLAccess {
+		t.Fatal("XML access on by default")
+	}
+	st, err := a.AIUnlockXML(" test-code-1 ")
+	if err != nil || !st.XMLAccess || !a.toolEnv().XMLAccess {
+		t.Fatalf("unlock: %+v %v", st, err)
+	}
+	if b := New(root); !b.toolEnv().XMLAccess {
+		t.Error("XML access not remembered")
+	}
+	if _, err := a.SetAI(AISettings{Provider: ProviderClaudeAPI}); err != nil || !a.toolEnv().XMLAccess {
+		t.Error("saving the connection turned XML access off")
+	}
+	if st, _ := a.AILockXML(); st.XMLAccess || a.toolEnv().XMLAccess {
+		t.Error("lock did not turn XML access off")
 	}
 }

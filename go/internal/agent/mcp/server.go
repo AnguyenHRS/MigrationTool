@@ -79,7 +79,7 @@ func handle(ctx context.Context, env tools.Env, version string, req request) (an
 		return map[string]any{}, nil
 	case "tools/list":
 		var list []map[string]any
-		for _, t := range tools.All() {
+		for _, t := range tools.AllFor(env) {
 			list = append(list, map[string]any{
 				"name": t.Name, "description": t.Description, "inputSchema": t.Schema,
 				"annotations": map[string]any{"readOnlyHint": t.ReadOnly},

@@ -36,7 +36,8 @@ func fakeClaude(t *testing.T, log string) func(ctx context.Context, name string,
 	}
 }
 
-// TestAskClaude: Claude Code gets only oxi2ohip's MCP tools (built-ins off), the prompt on
+// TestAskClaude: Claude Code gets oxi2ohip's MCP tools and web search / fetch (fetch on
+// docs.oracle.com only; files and shell off), the prompt on
 // stdin and the system prompt; its stream becomes events; the next ask resumes the session.
 func TestAskClaude(t *testing.T) {
 	dir := t.TempDir()
@@ -51,7 +52,7 @@ func TestAskClaude(t *testing.T) {
 	}
 	b, _ := os.ReadFile(log)
 	got := string(b)
-	for _, want := range []string{"\x00--strict-mcp-config\x00", "\x00--tools\x00\x00", "\x00--allowedTools\x00mcp__oxi2ohip\x00", "STDIN=how many mapping files?", "\x00--append-system-prompt\x00You are the AI assistant built into oxi2ohip"} {
+	for _, want := range []string{"\x00--strict-mcp-config\x00", "\x00--tools\x00WebSearch,WebFetch\x00", "\x00--allowedTools\x00mcp__oxi2ohip\x00WebSearch\x00WebFetch(domain:docs.oracle.com)\x00", "STDIN=how many mapping files?", "\x00--append-system-prompt\x00You are the AI assistant built into oxi2ohip"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("Claude Code call lacks %q", strings.ReplaceAll(want, "\x00", " "))
 		}

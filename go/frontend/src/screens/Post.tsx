@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { App, errorText, EventsOn, failure, Issue, output, Result } from '../api'
+import { App, errorText, EventsOn, failure, Issue, output, Result, askAI } from '../api'
 import { config, ui } from '../wailsjs/go/models'
 import { FolderPicker, IssueTable, Log, ResultFrom, ResultMeta, resultMeta, staleReason } from '../components'
 import MovePending from './MovePending'
@@ -12,6 +12,17 @@ interface Summary {
   out?: string
   [section: string]: unknown
 }
+// troubleshootPrompt hands a run to the assistant (phase 10c).
+function troubleshootPrompt(run: string, folder: string): string {
+  return (
+    `Troubleshoot run ${run}` +
+    (folder ? ` (export folder ${folder})` : '') +
+    `: read its report and problems, read the failing records (read_xml), group the problems by cause, look up OPERA error codes on docs.oracle.com if needed, ` +
+    `suggest mappings with propose_mapping where a mapping would fix it, and save a troubleshooting report as troubleshoot_${run}.md with save_file. ` +
+    'Then give me a short summary.'
+  )
+}
+
 interface ReportOut {
   counts: Record<string, Record<string, Record<string, number>>>
   errorClasses: { class: string; count: number; examples: string[] }[]
@@ -32,7 +43,7 @@ export default function Post(props: { active: boolean; folder: string; setFolder
   const [env, setEnv] = useState<config.EnvStatus>()
   const [confirming, setConfirming] = useState(false)
   const [fileCount, setFileCount] = useState<number>()
-  const [problems, setProblems] = useState<{ of: string; list: Issue[] }>() // the last run's problems
+  const [problems, setProblems] = useState<{ of: string; run: string; list: Issue[] }>() // the last run's problems
   const [sorted, setSorted] = useState('') // what was moved after the post
   const [pending, setPending] = useState<string[]>([]) // files to offer for Pending
   const [movingPending, setMovingPending] = useState(false)
@@ -79,13 +90,17 @@ export default function Post(props: { active: boolean; folder: string; setFolder
     await refreshGate()
   }
   const dryRun = () =>
-    step('Dry run', () => App.DryRun(props.folder), async (r) => {
-      setDry(r)
-      const s = output<Summary>(r)
-      await loadProblems('Dry run', s?.out)
-      setDryMeta(await resultMeta(props.folder, r.exitCode !== 2 && (s?.problems?.errors ?? 1) === 0))
-      setDryStale('')
-    })
+    step(
+      'Dry run',
+      () => App.DryRun(props.folder),
+      async (r) => {
+        setDry(r)
+        const s = output<Summary>(r)
+        await loadProblems('Dry run', s?.out)
+        setDryMeta(await resultMeta(props.folder, r.exitCode !== 2 && (s?.problems?.errors ?? 1) === 0))
+        setDryStale('')
+      },
+    )
   // loadProblems shows why records failed, wait or were left out (problems.json of the run).
   const loadProblems = async (of: string, runFolder?: string) => {
     if (!runFolder) {
@@ -93,7 +108,7 @@ export default function Post(props: { active: boolean; folder: string; setFolder
       return
     }
     try {
-      setProblems({ of, list: JSON.parse(await App.RunProblems(runFolder)) as Issue[] })
+      setProblems({ of, run: runFolder.split(/[\\/]/).filter(Boolean).pop() ?? '', list: JSON.parse(await App.RunProblems(runFolder)) as Issue[] })
     } catch {
       setProblems(undefined)
     }
@@ -102,12 +117,16 @@ export default function Post(props: { active: boolean; folder: string; setFolder
     setConfirming(false)
     setSorted('')
     setPending([])
-    step('Posting', () => App.Post(props.folder, choice), async (r) => {
-      setLive(r)
-      const out = output<Summary>(r)?.out
-      await loadProblems('Live post', out)
-      if (out) await sortFiles(out)
-    })
+    step(
+      'Posting',
+      () => App.Post(props.folder, choice),
+      async (r) => {
+        setLive(r)
+        const out = output<Summary>(r)?.out
+        await loadProblems('Live post', out)
+        if (out) await sortFiles(out)
+      },
+    )
   }
   // sortFiles moves the posted files at once: Success and Failed. Pending ones (a record failed
   // validation, waits or is unfinished) are only offered, after asking.
@@ -134,8 +153,8 @@ export default function Post(props: { active: boolean; folder: string; setFolder
     <>
       <h2>Post</h2>
       <p className="sub">
-        Reads the XML files directly in the folder (not its subfolders). A dry run plans every request without a cloud call. The live post writes to OPERA Cloud and
-        cannot be undone; afterwards the files are moved into Success and Failed (and, if you agree, Pending) under the folder.
+        Reads the XML files directly in the folder (not its subfolders). A dry run plans every request without a cloud call. The live post writes to OPERA Cloud and cannot be undone; afterwards the
+        files are moved into Success and Failed (and, if you agree, Pending) under the folder.
       </p>
       <div className="panel">
         <FolderPicker label="Export folder" value={props.folder} onChange={props.setFolder} />
@@ -182,7 +201,11 @@ export default function Post(props: { active: boolean; folder: string; setFolder
           <div className="row" style={{ marginTop: 10 }}>
             <span className={'badge ' + (gate.validated ? 'ok' : 'err')}>validate {gate.validated ? 'clean' : 'needed'}</span>
             <span className={'badge ' + (gate.dryRun ? 'ok' : 'err')}>dry run {gate.dryRun ? 'clean' : 'needed'}</span>
-            {gate.reason && <span className="sub" style={{ margin: 0 }}>{gate.reason}</span>}
+            {gate.reason && (
+              <span className="sub" style={{ margin: 0 }}>
+                {gate.reason}
+              </span>
+            )}
           </div>
         )}
         {err && <div className="msg err">{err}</div>}
@@ -214,9 +237,17 @@ export default function Post(props: { active: boolean; folder: string; setFolder
       {drySum && <SummaryPanel title={'Dry run (' + (dry?.exitCode === 0 ? 'clean' : 'see problems') + ')'} s={drySum} />}
       {problems && problems.list.length > 0 && (
         <div className="panel">
-          <h3>
-            Problems of the {problems.of.toLowerCase()} <span className="sub">(why a record failed, waits or was left out)</span>
-          </h3>
+          <div className="row" style={{ marginBottom: 8 }}>
+            <h3 style={{ margin: 0 }}>
+              Problems of the {problems.of.toLowerCase()} <span className="sub">(why a record failed, waits or was left out)</span>
+            </h3>
+            <span className="grow" />
+            {problems.run && (
+              <button className="b" onClick={() => askAI(troubleshootPrompt(problems.run, props.folder))} title="ask the AI assistant to find the causes and write a troubleshooting report">
+                ✦ Troubleshoot run
+              </button>
+            )}
+          </div>
           <IssueTable issues={problems.list} />
         </div>
       )}
@@ -227,6 +258,11 @@ export default function Post(props: { active: boolean; folder: string; setFolder
             <button className="b" onClick={loadReport} disabled={!!busy}>
               Report for this run
             </button>
+            {liveSum.run && (
+              <button className="b" onClick={() => askAI(troubleshootPrompt(liveSum.run ?? '', props.folder))} title="ask the AI assistant to find the causes and write a troubleshooting report">
+                ✦ Troubleshoot run
+              </button>
+            )}
           </div>
         </>
       )}
@@ -291,9 +327,7 @@ export default function Post(props: { active: boolean; folder: string; setFolder
                 <b>{fileCount ?? '?'}</b> XML file{fileCount === 1 ? '' : 's'} in the folder itself (<b>subfolders are not read</b>)
               </span>
               <span>Options</span>
-              <span>
-                {[choice.checkIn && 'check-in', choice.combineShares && 'combine shares'].filter(Boolean).join(', ') || 'none'}
-              </span>
+              <span>{[choice.checkIn && 'check-in', choice.combineShares && 'combine shares'].filter(Boolean).join(', ') || 'none'}</span>
               <span>Dry run</span>
               <span>{countsLine(drySum)}</span>
             </div>

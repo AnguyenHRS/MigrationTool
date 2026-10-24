@@ -42,9 +42,9 @@ func New(key, model string, env tools.Env, opts ...option.RequestOption) *Client
 	return &Client{api: anthropic.NewClient(opts...), model: model, env: env}
 }
 
-func toolParams() []anthropic.BetaToolUnionParam {
+func toolParams(env tools.Env) []anthropic.BetaToolUnionParam {
 	var out []anthropic.BetaToolUnionParam
-	for _, t := range tools.All() {
+	for _, t := range tools.AllFor(env) {
 		req, _ := t.Schema["required"].([]string)
 		tp := anthropic.BetaToolParam{
 			Name:        t.Name,
@@ -60,8 +60,16 @@ func toolParams() []anthropic.BetaToolUnionParam {
 		}
 		out = append(out, anthropic.BetaToolUnionParam{OfTool: &tp})
 	}
+	// Oracle documentation (phase 10c): Anthropic's web search and fetch, on docs.oracle.com only.
+	out = append(out,
+		anthropic.BetaToolUnionParam{OfWebSearchTool20260209: &anthropic.BetaWebSearchTool20260209Param{AllowedDomains: OracleDocs, MaxUses: anthropic.Int(5)}},
+		anthropic.BetaToolUnionParam{OfWebFetchTool20260209: &anthropic.BetaWebFetchTool20260209Param{AllowedDomains: OracleDocs, MaxUses: anthropic.Int(5)}},
+	)
 	return out
 }
+
+// OracleDocs is the only site the agent may search or read on the web.
+var OracleDocs = []string{"docs.oracle.com"}
 
 // Ask sends the user's message and runs the tool loop until the model answers.
 func (c *Client) Ask(ctx context.Context, prompt string, emit func(agent.Event)) error {
@@ -85,6 +93,12 @@ func (c *Client) Ask(ctx context.Context, prompt string, emit func(agent.Event))
 		c.history = append(c.history, msg.ToParam())
 		var results []anthropic.BetaContentBlockParamUnion
 		for _, block := range msg.Content {
+			if srv, ok := block.AsAny().(anthropic.BetaServerToolUseBlock); ok {
+				// Run by Anthropic (web search / fetch); shown in the trace, nothing to answer.
+				input, _ := json.Marshal(srv.Input)
+				emit(agent.Event{Kind: agent.KindToolCall, Tool: string(srv.Name), Input: string(input)})
+				continue
+			}
 			use, ok := block.AsAny().(anthropic.BetaToolUseBlock)
 			if !ok {
 				continue
@@ -118,7 +132,7 @@ func (c *Client) stream(ctx context.Context, emit func(agent.Event)) (anthropic.
 		MaxTokens: 64000,
 		// The system prompt and the tools never change: one cache breakpoint covers both.
 		System:   []anthropic.BetaTextBlockParam{{Text: agent.SystemPrompt, CacheControl: anthropic.NewBetaCacheControlEphemeralParam()}},
-		Tools:    toolParams(),
+		Tools:    toolParams(c.env),
 		Messages: c.history,
 		// A request a safety classifier declines is answered by the fallback model chosen by
 		// refusal category, inside the same call.

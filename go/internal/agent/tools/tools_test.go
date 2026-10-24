@@ -24,7 +24,7 @@ func testEnv(t *testing.T) Env {
 	runs := t.TempDir()
 	os.MkdirAll(filepath.Join(runs, "20261024-1"), 0o755)
 	os.WriteFile(filepath.Join(runs, "20261024-1", "problems.json"), []byte(`[{"problem":"not an e-mail: a.b@example.com"}]`), 0o644)
-	return Env{Root: repo, MappingDir: dir, RunsDir: runs,
+	return Env{Root: repo, MappingDir: dir, RunsDir: runs, XMLAccess: true,
 		Run: func(_ context.Context, args []string) ([]byte, string, int) {
 			return []byte(`{"args":"` + strings.Join(args, " ") + `"}`), "", 0
 		}}
@@ -147,5 +147,37 @@ func TestSaveFile(t *testing.T) {
 	env.OutDir = ""
 	if _, err := call(t, env, "save_file", `{"name":"x.md","content":"x"}`); err == nil {
 		t.Error("saved without a conversation folder")
+	}
+}
+
+// TestDryRun: the dry run is the CLI's post --dry-run (no cloud call); there is no live post.
+func TestDryRun(t *testing.T) {
+	env := testEnv(t)
+	if out, err := call(t, env, "dry_run", `{"folder":"runs/Migration"}`); err != nil || !strings.Contains(out, "post --dry-run runs/Migration") {
+		t.Errorf("dry_run: %s %v", out, err)
+	}
+	for _, tool := range All() {
+		if strings.Contains(tool.Name, "post") || strings.Contains(tool.Description, "--live") {
+			t.Errorf("a tool that posts: %s", tool.Name)
+		}
+	}
+}
+
+// TestXMLAccessOff: without XML access the XML tools are not offered and refuse to run.
+func TestXMLAccessOff(t *testing.T) {
+	env := testEnv(t)
+	env.XMLAccess = false
+	for _, tool := range AllFor(env) {
+		if tool.Name == "read_xml" || tool.Name == "propose_xml_change" {
+			t.Errorf("%s offered without XML access", tool.Name)
+		}
+	}
+	if len(AllFor(env)) != len(All())-2 {
+		t.Errorf("%d tools offered", len(AllFor(env)))
+	}
+	f := filepath.Join(t.TempDir(), "p.xml")
+	os.WriteFile(f, []byte(`<P><a>1</a></P>`), 0o644)
+	if _, err := call(t, env, "read_xml", `{"file":`+jsonString(f)+`}`); err == nil || !strings.Contains(err.Error(), "XML access is off") {
+		t.Errorf("read_xml without access: %v", err)
 	}
 }

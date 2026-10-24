@@ -77,3 +77,31 @@ func luhn(d string) bool {
 	}
 	return sum%10 == 0
 }
+
+// personalBlocks are elements whose every field is personal or card data.
+var personalBlocks = map[string]bool{
+	"CreditCard": true, "CreditCards": true, "ResCreditCard": true, "ResCreditCards": true,
+	"IndividualName": true, "PostalAddress": true, "PhoneNumber": true, "ElectronicAddress": true,
+	"Document": true, "Documents": true, "ResComment": true, "ReservationAlert": true,
+}
+
+// IsPersonal reports whether a field (its element chain from the root, and the attribute name
+// or "") is personal or card data: such a field is masked for the agent and may never be
+// changed by it (phase 10c).
+func IsPersonal(chain []string, attr string) bool {
+	for _, n := range chain {
+		if personalBlocks[n] {
+			return true
+		}
+	}
+	last := attr
+	if last == "" && len(chain) > 0 {
+		last = chain[len(chain)-1]
+	}
+	for _, n := range personal {
+		if strings.EqualFold(n, last) {
+			return true
+		}
+	}
+	return strings.Contains(strings.ToLower(last), "card") || strings.Contains(strings.ToLower(last), "name")
+}
