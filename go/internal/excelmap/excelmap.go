@@ -16,6 +16,7 @@ import (
 	_ "embed"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/xuri/excelize/v2"
@@ -257,6 +258,14 @@ func writeBlock(f *excelize.File, st styles, c int, b Block) error {
 	return f.SetColWidth(Sheet, gap, gap, 3)
 }
 
+// target is the OPERA Cloud code a row sends its V5 code to: Mapped to, or the same code.
+func target(r Row) string {
+	if r.MappedTo == "" {
+		return r.V5
+	}
+	return r.MappedTo
+}
+
 // Read reads a filled template: every block with an "Old Code" header in row 10. The block's
 // file name is its title up to the first blank (Write adds a note after it). Problems are cells
 // the import cannot use; the caller checks the file names against its mapping folder.
@@ -303,7 +312,11 @@ func Read(r io.Reader) ([]Block, []Problem, error) {
 		default:
 			problems = append(problems, Problem{Cell: cell(c+2, disableRow), File: name, Problem: "Disable must be Y or empty, not " + at(disableRow, c+2)})
 		}
-		seen := map[string]string{}
+		// A V5 code on two rows going to two different codes (empty Mapped to = the same code) is
+		// a conflict, as Check mapping marks it: the code is not imported. A repeat with the same
+		// target changes nothing.
+		first := map[string]int{} // V5 code -> its first row
+		clash := map[string]bool{}
 		for row := firstRow; row <= len(rows); row++ {
 			if code := at(row, c+4); code != "" {
 				b.Cloud = append(b.Cloud, Code{Code: code, Description: at(row, c+5)})
@@ -312,13 +325,20 @@ func Read(r io.Reader) ([]Block, []Problem, error) {
 			if v5 == "" {
 				continue
 			}
-			if first, dup := seen[v5]; dup {
-				problems = append(problems, Problem{Cell: cell(c, row), File: name, Problem: "V5 code " + v5 + " is listed twice (first in " + first + ")"})
+			r := Row{V5: v5, Description: at(row, c+1), MappedTo: at(row, c+2)}
+			at0, dup := first[v5]
+			if !dup {
+				first[v5] = len(b.Rows)
+				b.Rows = append(b.Rows, r)
 				continue
 			}
-			seen[v5] = cell(c, row)
-			b.Rows = append(b.Rows, Row{V5: v5, Description: at(row, c+1), MappedTo: at(row, c+2)})
+			if was := b.Rows[at0]; target(was) != target(r) && !clash[v5] {
+				clash[v5] = true
+				problems = append(problems, Problem{Cell: cell(c, row), File: name,
+					Problem: fmt.Sprintf("conflict: V5 code %s is mapped to %s and to %s; not imported", v5, target(was), target(r))})
+			}
 		}
+		b.Rows = slices.DeleteFunc(b.Rows, func(r Row) bool { return clash[r.V5] })
 		blocks = append(blocks, b)
 	}
 	if len(blocks) == 0 && len(problems) == 0 {

@@ -89,12 +89,13 @@ func TestMappedToDropDown(t *testing.T) {
 	}
 }
 
-// TestReadProblems: a duplicated V5 code and a bad Disable value are reported per cell; a
-// workbook that is not a template is refused.
+// TestReadProblems: a V5 code mapped to two codes (a conflict) is reported and not imported, a
+// repeat with the same target is harmless, a bad Disable value is reported; a workbook that is
+// not a template is refused.
 func TestReadProblems(t *testing.T) {
 	var buf bytes.Buffer
 	b := sample()[:1]
-	b[0].Rows = append(b[0].Rows, Row{V5: "E", MappedTo: "D"})
+	b[0].Rows = append(b[0].Rows, Row{V5: "E", MappedTo: "D"}, Row{V5: "0001", MappedTo: "0001"})
 	if err := Write(&buf, Meta{}, b); err != nil {
 		t.Fatal(err)
 	}
@@ -103,9 +104,12 @@ func TestReadProblems(t *testing.T) {
 	var out bytes.Buffer
 	f.Path = "x.xlsm"
 	f.WriteTo(&out)
-	_, problems, err := Read(bytes.NewReader(out.Bytes()))
-	if err != nil || len(problems) != 2 || problems[0].Cell != "D8" || problems[1].Cell != "B13" || !strings.Contains(problems[1].Problem, "twice") {
+	blocks, problems, err := Read(bytes.NewReader(out.Bytes()))
+	if err != nil || len(problems) != 2 || problems[0].Cell != "D8" || problems[1].Cell != "B13" || !strings.Contains(problems[1].Problem, "conflict: V5 code E is mapped to E and to D") {
 		t.Errorf("problems %+v %v", problems, err)
+	}
+	if len(blocks) != 1 || len(blocks[0].Rows) != 1 || blocks[0].Rows[0].V5 != "0001" {
+		t.Errorf("rows %+v: the conflicting code must be left out, the harmless repeat kept once", blocks)
 	}
 
 	plain := excelize.NewFile()
