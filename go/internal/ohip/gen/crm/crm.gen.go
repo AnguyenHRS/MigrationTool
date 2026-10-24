@@ -1287,6 +1287,51 @@ func (e ReservationAllowedActionType) Valid() bool {
 	}
 }
 
+// Defines values for StatisticsReportType.
+const (
+	StatisticsReportTypeDetailStayRecordsRevenue StatisticsReportType = "DetailStayRecordsRevenue"
+	StatisticsReportTypeProfileStayRecordUdfs    StatisticsReportType = "ProfileStayRecordUdfs"
+	StatisticsReportTypeProfileStayRecords       StatisticsReportType = "ProfileStayRecords"
+	StatisticsReportTypeReservation              StatisticsReportType = "Reservation"
+	StatisticsReportTypeRevenue                  StatisticsReportType = "Revenue"
+)
+
+// Valid indicates whether the value is a known member of the StatisticsReportType enum.
+func (e StatisticsReportType) Valid() bool {
+	switch e {
+	case StatisticsReportTypeDetailStayRecordsRevenue:
+		return true
+	case StatisticsReportTypeProfileStayRecordUdfs:
+		return true
+	case StatisticsReportTypeProfileStayRecords:
+		return true
+	case StatisticsReportTypeReservation:
+		return true
+	case StatisticsReportTypeRevenue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StayReservationType.
+const (
+	StayReservationTypeBlock     StayReservationType = "Block"
+	StayReservationTypeTransient StayReservationType = "Transient"
+)
+
+// Valid indicates whether the value is a known member of the StayReservationType enum.
+func (e StayReservationType) Valid() bool {
+	switch e {
+	case StayReservationTypeBlock:
+		return true
+	case StayReservationTypeTransient:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TierAdministrationType.
 const (
 	Disabled  TierAdministrationType = "Disabled"
@@ -1320,6 +1365,57 @@ func (e TurndownStatusType) Valid() bool {
 	case NotRequired:
 		return true
 	case Required:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetProfileStatisticsParamsReportType.
+const (
+	GetProfileStatisticsParamsReportTypeDetailStayRecordsRevenue GetProfileStatisticsParamsReportType = "DetailStayRecordsRevenue"
+	GetProfileStatisticsParamsReportTypeProfileStayRecords       GetProfileStatisticsParamsReportType = "ProfileStayRecords"
+	GetProfileStatisticsParamsReportTypeReservation              GetProfileStatisticsParamsReportType = "Reservation"
+	GetProfileStatisticsParamsReportTypeRevenue                  GetProfileStatisticsParamsReportType = "Revenue"
+)
+
+// Valid indicates whether the value is a known member of the GetProfileStatisticsParamsReportType enum.
+func (e GetProfileStatisticsParamsReportType) Valid() bool {
+	switch e {
+	case GetProfileStatisticsParamsReportTypeDetailStayRecordsRevenue:
+		return true
+	case GetProfileStatisticsParamsReportTypeProfileStayRecords:
+		return true
+	case GetProfileStatisticsParamsReportTypeReservation:
+		return true
+	case GetProfileStatisticsParamsReportTypeRevenue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetProfileStatisticsParamsContactProfileRoleType.
+const (
+	GetProfileStatisticsParamsContactProfileRoleTypeAccountContact            GetProfileStatisticsParamsContactProfileRoleType = "AccountContact"
+	GetProfileStatisticsParamsContactProfileRoleTypeAgentContact              GetProfileStatisticsParamsContactProfileRoleType = "AgentContact"
+	GetProfileStatisticsParamsContactProfileRoleTypeAll                       GetProfileStatisticsParamsContactProfileRoleType = "All"
+	GetProfileStatisticsParamsContactProfileRoleTypeReservationBillingContact GetProfileStatisticsParamsContactProfileRoleType = "ReservationBillingContact"
+	GetProfileStatisticsParamsContactProfileRoleTypeReservationContact        GetProfileStatisticsParamsContactProfileRoleType = "ReservationContact"
+)
+
+// Valid indicates whether the value is a known member of the GetProfileStatisticsParamsContactProfileRoleType enum.
+func (e GetProfileStatisticsParamsContactProfileRoleType) Valid() bool {
+	switch e {
+	case GetProfileStatisticsParamsContactProfileRoleTypeAccountContact:
+		return true
+	case GetProfileStatisticsParamsContactProfileRoleTypeAgentContact:
+		return true
+	case GetProfileStatisticsParamsContactProfileRoleTypeAll:
+		return true
+	case GetProfileStatisticsParamsContactProfileRoleTypeReservationBillingContact:
+		return true
+	case GetProfileStatisticsParamsContactProfileRoleTypeReservationContact:
 		return true
 	default:
 		return false
@@ -1689,6 +1785,27 @@ func (e GetProfileParamsAllowedAction) Valid() bool {
 	case GetProfileParamsAllowedActionNameChange:
 		return true
 	case GetProfileParamsAllowedActionTaxIDChange:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetStayRecordDetailParamsFetchInstructions.
+const (
+	GetStayRecordDetailParamsFetchInstructionsRates   GetStayRecordDetailParamsFetchInstructions = "Rates"
+	GetStayRecordDetailParamsFetchInstructionsRevenue GetStayRecordDetailParamsFetchInstructions = "Revenue"
+	GetStayRecordDetailParamsFetchInstructionsUDF     GetStayRecordDetailParamsFetchInstructions = "UDF"
+)
+
+// Valid indicates whether the value is a known member of the GetStayRecordDetailParamsFetchInstructions enum.
+func (e GetStayRecordDetailParamsFetchInstructions) Valid() bool {
+	switch e {
+	case GetStayRecordDetailParamsFetchInstructionsRates:
+		return true
+	case GetStayRecordDetailParamsFetchInstructionsRevenue:
+		return true
+	case GetStayRecordDetailParamsFetchInstructionsUDF:
 		return true
 	default:
 		return false
@@ -3939,6 +4056,54 @@ type MembershipInfoType struct {
 	ProgramCode *string `json:"programCode,omitempty"`
 }
 
+// MembershipTransactionRateType Information related to a membership transaction rate.
+type MembershipTransactionRateType struct {
+	// CentralRateAmount A monetary value expressed with a currency code.
+	CentralRateAmount *CurrencyAmountType `json:"centralRateAmount,omitempty"`
+
+	// Currency Indicates the Property currency code.
+	Currency *string `json:"currency,omitempty"`
+
+	// FromDate Indicates start date of the reservation.
+	FromDate *openapi_types.Date `json:"fromDate,omitempty"`
+
+	// MarketCode Indicates the Market code linked to rate code.
+	MarketCode *string `json:"marketCode,omitempty"`
+
+	// PMSRateAmount A monetary value expressed with a currency code.
+	PMSRateAmount *CurrencyAmountType `json:"pMSRateAmount,omitempty"`
+
+	// RateCode Indicates the Rate code used in the reservation.
+	RateCode *string `json:"rateCode,omitempty"`
+
+	// ToDate Indicates end date of the reservation.
+	ToDate *openapi_types.Date `json:"toDate,omitempty"`
+}
+
+// MembershipTransactionRevenueType Information related to a membership transactions Revenue.
+type MembershipTransactionRevenueType struct {
+	// CentralRevenue A monetary value expressed with a currency code.
+	CentralRevenue *CurrencyAmountType `json:"centralRevenue,omitempty"`
+
+	// Date Indicates the Date when the revenue was recognized.
+	Date *openapi_types.Date `json:"date,omitempty"`
+
+	// PMSRevenue A monetary value expressed with a currency code.
+	PMSRevenue *CurrencyAmountType `json:"pMSRevenue,omitempty"`
+
+	// Qualified Indicates if the stay is qualified for points calculation.
+	Qualified *bool `json:"qualified,omitempty"`
+
+	// RevenueType Indicates the Revenue type associated to Revenue. This is mutually exclusive to Transaction code.
+	RevenueType *string `json:"revenueType,omitempty"`
+
+	// TransactionCode Indicates the Transaction code associated to Revenue. This is mutually exclusive to Revenue type.
+	TransactionCode *string `json:"transactionCode,omitempty"`
+
+	// TransactionCodeDescription Description of Transaction code.
+	TransactionCodeDescription *string `json:"transactionCodeDescription,omitempty"`
+}
+
 // NamePrefixType Salutation of honorific (e.g. Mr., Mrs., Ms., Miss, Dr.). Currently this attribute is not used for PUT and POST operations.
 type NamePrefixType = string
 
@@ -4487,6 +4652,15 @@ type ProfileDeliveryMethod struct {
 // ProfileDeliveryModuleType Module where this delivery type will be used. Example : EFolio Export, EInvoice , Fiscal, etc..
 type ProfileDeliveryModuleType string
 
+// ProfileHotelStatisticsbyYearSummaryType Contains stay statistics summary information by year
+type ProfileHotelStatisticsbyYearSummaryType struct {
+	HotelId                     *string                      `json:"hotelId,omitempty"`
+	NetRevenue                  *[]StayStatisticsRevenueType `json:"netRevenue,omitempty"`
+	NetRevenueByTransactionType *[]StatisticsRevenueTypeType `json:"netRevenueByTransactionType,omitempty"`
+	StayDetail                  *[]StayDetailSummaryType     `json:"stayDetail,omitempty"`
+	Year                        *string                      `json:"year,omitempty"`
+}
+
 // ProfileId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
 type ProfileId struct {
 	// Id A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
@@ -4708,6 +4882,63 @@ type ProfileRoutingInstructionsType struct {
 
 // ProfileSharedLevelType Simple types for Shared level.
 type ProfileSharedLevelType string
+
+// ProfileStatistics Response object for fetching profile stay/reservation/revenue statistics. This object contains collection of summary or detail,Success,Warnings and Errors related to this operation.
+type ProfileStatistics struct {
+	// Count Total number of rows returned
+	Count *int `json:"count,omitempty"`
+
+	// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+	HasMore *bool `json:"hasMore,omitempty"`
+
+	// Limit Indicates maximum number of records a Web Service should return.
+	Limit *int   `json:"limit,omitempty"`
+	Links *Links `json:"links,omitempty"`
+
+	// Offset Index or initial index of the set(page) being requested. If the index goes out of the bounds of the total set count then no data will be returned.
+	Offset *int `json:"offset,omitempty"`
+
+	// ProfileStatistic Contains summary/detail/Revenue statistics information for Profile.
+	ProfileStatistic *ProfileStatisticsType `json:"profileStatistic,omitempty"`
+
+	// TotalPages Evaluated total page count based on the requested max fetch count.
+	TotalPages *int `json:"totalPages,omitempty"`
+
+	// TotalResults Total number of rows queried
+	TotalResults *int `json:"totalResults,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
+// ProfileStatisticsType Contains summary/detail/Revenue statistics information for Profile.
+type ProfileStatisticsType struct {
+	// ProfileIdList Unique Id that references an object uniquely in the system.
+	ProfileIdList *ProfileIdList `json:"profileIdList,omitempty"`
+
+	// ReportType Indicate to get revenue of Stay Records.
+	ReportType *StatisticsReportType `json:"reportType,omitempty"`
+
+	// RevenueStatisticsSummaryList List of the detailed and yearly summarized information about the profile revenue.
+	RevenueStatisticsSummaryList *RevenueStatisticsSummaryListType `json:"revenueStatisticsSummaryList,omitempty"`
+
+	// StayMembershipSummaryList Details about stay membership.
+	StayMembershipSummaryList *StayMembershipSummaryListType `json:"stayMembershipSummaryList,omitempty"`
+
+	// StayStatisticsDetailList Collection of stay statistics detail information
+	StayStatisticsDetailList *StayStatisticsDetailListType `json:"stayStatisticsDetailList,omitempty"`
+
+	// StayStatisticsSummaryList Collection of Profile statistics summary information
+	StayStatisticsSummaryList *StatisticsSummaryListType `json:"stayStatisticsSummaryList,omitempty"`
+}
+
+// ProfileStatisticsbyYearSummaryType Contains stay statistics summary information by year
+type ProfileStatisticsbyYearSummaryType struct {
+	NetRevenue                  *[]StayStatisticsRevenueType `json:"netRevenue,omitempty"`
+	NetRevenueByTransactionType *[]StatisticsRevenueTypeType `json:"netRevenueByTransactionType,omitempty"`
+	StayDetail                  *[]StayDetailSummaryType     `json:"stayDetail,omitempty"`
+	Year                        *string                      `json:"year,omitempty"`
+}
 
 // ProfileStatusType defines model for profileStatusType.
 type ProfileStatusType string
@@ -6243,6 +6474,106 @@ type ReservationTurndownInfoType struct {
 	Status *TurndownStatusType `json:"status,omitempty"`
 }
 
+// RevenueBucketListType Details about revenue summary.
+type RevenueBucketListType struct {
+	Bucket *[]RevenueBucketType `json:"bucket,omitempty"`
+}
+
+// RevenueBucketType The different revenue buckets of a profile.
+type RevenueBucketType struct {
+	// Code Code of revenue type.
+	Code *string `json:"code,omitempty"`
+
+	// Description Description of revenue type.
+	Description *string `json:"description,omitempty"`
+
+	// Value Value of revenue.
+	Value *float32 `json:"value,omitempty"`
+}
+
+// RevenueStatisticsDetailListType The collection of profile revenue statistics.
+type RevenueStatisticsDetailListType = []RevenueStatisticsDetailType
+
+// RevenueStatisticsDetailType The different statistics from the revenue of a profile.
+type RevenueStatisticsDetailType struct {
+	// CentralRevenue Central Revenue Type for Stay.
+	CentralRevenue *float32 `json:"centralRevenue,omitempty"`
+
+	// GuestName Name Of The Guest.
+	GuestName *string `json:"guestName,omitempty"`
+
+	// HotelId Hotel of the reservation.
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// LocalRevenue Local Revenue Type for Stay.
+	LocalRevenue *float32 `json:"localRevenue,omitempty"`
+
+	// ProfileIdList Unique Id that references an object uniquely in the system.
+	ProfileIdList *ProfileIdList `json:"profileIdList,omitempty"`
+
+	// ReservationIdList Unique Id that references an object uniquely in the system.
+	ReservationIdList *ReservationIdList `json:"reservationIdList,omitempty"`
+
+	// RevenueBuckets Details about revenue summary.
+	RevenueBuckets *RevenueBucketListType `json:"revenueBuckets,omitempty"`
+
+	// RevenueType Revenue Type for Stay.
+	RevenueType *string `json:"revenueType,omitempty"`
+
+	// StayTimeSpan Allows for a choice in description of the amount of time spanned by this type. EndDate specifies a specific date, while Duration provides a measure of time to add to the StartDate to yield end date.
+	StayTimeSpan *TimeSpanType `json:"stayTimeSpan,omitempty"`
+}
+
+// RevenueStatisticsSummaryListType List of the detailed and yearly summarized information about the profile revenue.
+type RevenueStatisticsSummaryListType = []RevenueStatisticsSummaryType
+
+// RevenueStatisticsSummaryType Summary of the revenue for a year
+type RevenueStatisticsSummaryType struct {
+	// RevenueBucketsSummary Details about revenue summary.
+	RevenueBucketsSummary *RevenueBucketListType `json:"revenueBucketsSummary,omitempty"`
+
+	// RevenueDetails The collection of profile revenue statistics.
+	RevenueDetails *RevenueStatisticsDetailListType `json:"revenueDetails,omitempty"`
+
+	// RevenueTransactionCodes List of revenue by transaction codes.
+	RevenueTransactionCodes *RevenueTransactionCodeListType `json:"revenueTransactionCodes,omitempty"`
+
+	// Year Year of the revenue.
+	Year *string `json:"year,omitempty"`
+}
+
+// RevenueTransactionCode Revenue by transaction codes.
+type RevenueTransactionCode struct {
+	// CentralRevenue Central Revenue for Stay.
+	CentralRevenue *float32 `json:"centralRevenue,omitempty"`
+
+	// LocalRevenue Local Revenue for Stay.
+	LocalRevenue *float32 `json:"localRevenue,omitempty"`
+
+	// QualifyingForPoints Flag to indicate if revenue qualifies for points.
+	QualifyingForPoints *bool `json:"qualifyingForPoints,omitempty"`
+
+	// TransactionCode Transaction code.
+	TransactionCode *string `json:"transactionCode,omitempty"`
+
+	// TransactionCodeDescription Description of transaction code.
+	TransactionCodeDescription *string `json:"transactionCodeDescription,omitempty"`
+
+	// TransactionCodeType Transaction code type.
+	TransactionCodeType *string `json:"transactionCodeType,omitempty"`
+
+	// TransactionCodeTypeDescription Description of transaction code type.
+	TransactionCodeTypeDescription *string `json:"transactionCodeTypeDescription,omitempty"`
+
+	// TransactionDate Transaction date.
+	TransactionDate *openapi_types.Date `json:"transactionDate,omitempty"`
+}
+
+// RevenueTransactionCodeListType List of revenue by transaction codes.
+type RevenueTransactionCodeListType struct {
+	RevenueTransactionCodes *[]RevenueTransactionCode `json:"revenueTransactionCodes,omitempty"`
+}
+
 // RoomClassCodeInfoType Code of the room class type.
 type RoomClassCodeInfoType struct {
 	Description   *string `json:"description,omitempty"`
@@ -6351,12 +6682,282 @@ type SourceOfSaleType struct {
 	SourceType *string `json:"sourceType,omitempty"`
 }
 
+// StatisticsReportType Indicate to get revenue of Stay Records.
+type StatisticsReportType string
+
+// StatisticsRevenueTypeType Contains Revenue information
+type StatisticsRevenueTypeType struct {
+	RevenueAmount *float32 `json:"revenueAmount,omitempty"`
+	RevenueLabel  *string  `json:"revenueLabel,omitempty"`
+}
+
+// StatisticsSummaryListType Collection of Profile statistics summary information
+type StatisticsSummaryListType struct {
+	ProfileHotelStatisticsbyYearSummary *[]ProfileHotelStatisticsbyYearSummaryType `json:"profileHotelStatisticsbyYearSummary,omitempty"`
+	ProfileStatisticsbyYearSummary      *[]ProfileStatisticsbyYearSummaryType      `json:"profileStatisticsbyYearSummary,omitempty"`
+}
+
 // Status Response Body.
 type Status struct {
 	Links *Links `json:"links,omitempty"`
 
 	// Warnings Used in conjunction with the Success element to define a business error.
 	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
+// StayDailyRatesType defines model for stayDailyRatesType.
+type StayDailyRatesType struct {
+	// BookedRoomType Specifies the type of room booked.
+	BookedRoomType *string `json:"bookedRoomType,omitempty"`
+
+	// CurrencyCode Specifies the code assigned to the currency.
+	CurrencyCode *string `json:"currencyCode,omitempty"`
+
+	// MarketCode Specifies the market code.
+	MarketCode *string `json:"marketCode,omitempty"`
+
+	// PseudoRoom Specifies if the room is a pseudo room.
+	PseudoRoom *bool `json:"pseudoRoom,omitempty"`
+
+	// RateAmount Specifies the amount added to a particular rate code.
+	RateAmount *float32 `json:"rateAmount,omitempty"`
+
+	// RateCode Specifies the rate code.
+	RateCode string `json:"rateCode"`
+
+	// RoomId Describes the room id of the room owner.
+	RoomId *string `json:"roomId,omitempty"`
+
+	// RoomType Describes the type of the room.
+	RoomType *string `json:"roomType,omitempty"`
+
+	// TransactionDate Date on which the transaction was done.
+	TransactionDate openapi_types.Date `json:"transactionDate"`
+}
+
+// StayDetailSummaryType Contains stay related information such as reservation nights,room nights,arrival rooms,cancel rooms,etc.
+type StayDetailSummaryType struct {
+	ArrivalRooms *int `json:"arrivalRooms,omitempty"`
+	CancelRooms  *int `json:"cancelRooms,omitempty"`
+	DayUseRooms  *int `json:"dayUseRooms,omitempty"`
+	NoShowRooms  *int `json:"noShowRooms,omitempty"`
+	RoomNights   *int `json:"roomNights,omitempty"`
+
+	// StayReservation Enumeration for stay types.
+	StayReservation *StayReservationType `json:"stayReservation,omitempty"`
+
+	// TotalBooked Total Booked Stays/Reservations for Profile
+	TotalBooked *int `json:"totalBooked,omitempty"`
+
+	// TotalStays Total Stayed Reservations for Profile
+	TotalStays *int `json:"totalStays,omitempty"`
+}
+
+// StayDetailType The Reservation class contains the current reservation being created or altered.
+type StayDetailType struct {
+	// AccessRestriction Indicates any Updates/Changes on the reservation as well as Reservation Cancellation are not allowed.
+	AccessRestriction *ResAccessRestrictionType `json:"accessRestriction,omitempty"`
+
+	// AdvanceCheckIn Information relating to Reservation's Advance Checked In state and Expected Time of Return
+	AdvanceCheckIn *AdvanceCheckInType `json:"advanceCheckIn,omitempty"`
+
+	// AllotmentCode Allotment Code for stay record.
+	AllotmentCode *string `json:"allotmentCode,omitempty"`
+
+	// AllowMobileCheckout Flag containing true or false value for reservation to be eligible for self-checkout by guest using mobile device . Pass the 'true' or 'false' values when creating / modifying reservation to indicate whether a reservation is eligible for mobile checkout yes / no. Upon fetch, the current state of the flag will show true or false.
+	AllowMobileCheckout *bool `json:"allowMobileCheckout,omitempty"`
+
+	// AllowMobileViewFolio Attribute AllowMobileViewFolio is set to true when the reservation is eligible for viewing folio using mobile device.
+	AllowMobileViewFolio *bool `json:"allowMobileViewFolio,omitempty"`
+
+	// AllowedActions Allowed action.
+	AllowedActions   *ReservationAllowedActionsType `json:"allowedActions,omitempty"`
+	AttachedProfiles *ResAttachedProfileListType    `json:"attachedProfiles,omitempty"`
+
+	// BookedArrivalDate Booked arrival date of the stay record.
+	BookedArrivalDate *openapi_types.Date `json:"bookedArrivalDate,omitempty"`
+
+	// BookedDepartureDate Booked departure date of the stay record.
+	BookedDepartureDate *openapi_types.Date `json:"bookedDepartureDate,omitempty"`
+
+	// BookedRoomType Indicate the category of room originally booked.
+	BookedRoomType *string `json:"bookedRoomType,omitempty"`
+
+	// BookingDate Booking date of the stay record.
+	BookingDate *openapi_types.Date `json:"bookingDate,omitempty"`
+
+	// CancellationDate Cancellation date of the stay record.
+	CancellationDate *openapi_types.Date `json:"cancellationDate,omitempty"`
+
+	// CancellationInfo Information regarding why reservation has been/was cancelled.
+	CancellationInfo *struct {
+		Code *string `json:"code,omitempty"`
+
+		// Date Date when reservation was last cancelled.
+		Date        *openapi_types.Date `json:"date,omitempty"`
+		Description *string             `json:"description,omitempty"`
+	} `json:"cancellationInfo,omitempty"`
+
+	// CancelledRoomNights Number of cancelled room nights.
+	CancelledRoomNights *int `json:"cancelledRoomNights,omitempty"`
+
+	// Cashiering Cashiering Information for the reservation.
+	Cashiering *ResCashieringType `json:"cashiering,omitempty"`
+
+	// ChannelCode Indicate channel for stay.
+	ChannelCode        *string                 `json:"channelCode,omitempty"`
+	CommissionPayoutTo *CommissionPayoutToType `json:"commissionPayoutTo,omitempty"`
+
+	// Complimentaray Indicates the profile stay record is complimentaray.
+	Complimentaray *bool `json:"complimentaray,omitempty"`
+
+	// ComputedReservationStatus This reservation is in checked in status and the business date is past departure date. This could occur when ORS and PMS are in same environment.
+	ComputedReservationStatus *PMSResStatusType `json:"computedReservationStatus,omitempty"`
+
+	// CreateDateTime Time stamp of the creation. Uses the hotel's time zone.
+	CreateDateTime *time.Time `json:"createDateTime,omitempty"`
+
+	// CreatorId ID of creator. The creator could be a software system identifier or an identifier of an employee resposible for the creation.
+	CreatorId *string `json:"creatorId,omitempty"`
+
+	// Deposit Reservation Deposit Type.
+	Deposit *ReservationDepositType `json:"deposit,omitempty"`
+
+	// DisplayColor Color setting of the reservation.
+	DisplayColor *string `json:"displayColor,omitempty"`
+
+	// ExchangeRate Exchange Rate.
+	ExchangeRate        *float32 `json:"exchangeRate,omitempty"`
+	ExpectedServiceTime *string  `json:"expectedServiceTime,omitempty"`
+
+	// GuestPreferredCurrency Currency code preferred by guest.
+	GuestPreferredCurrency *string `json:"guestPreferredCurrency,omitempty"`
+	HotelId                *string `json:"hotelId,omitempty"`
+
+	// HotelInterfaceStatusList Collection of Hotel Interfaces and rights, this is populated only when fetching interface status for rooms.
+	HotelInterfaceStatusList *[]ReservationInterfaceStatusType `json:"hotelInterfaceStatusList,omitempty"`
+	HotelName                *string                           `json:"hotelName,omitempty"`
+
+	// Housekeeping Holds housekeeping turndown service information for the room.
+	Housekeeping *ResHousekeepingType `json:"housekeeping,omitempty"`
+
+	// KeyCount Number of keys created for the reservation.
+	KeyCount *int `json:"keyCount,omitempty"`
+
+	// LastModifierId Identifies the last software system or person to modify a record.
+	LastModifierId *string `json:"lastModifierId,omitempty"`
+
+	// LastModifyDateTime Time stamp of last modification. Uses the hotel's time zone.
+	LastModifyDateTime *time.Time `json:"lastModifyDateTime,omitempty"`
+
+	// LastPrivacyPromptDate Last Privacy Prompt Date
+	LastPrivacyPromptDate *openapi_types.Date `json:"lastPrivacyPromptDate,omitempty"`
+
+	// MobileNotifications Contains the status of Room Ready and Key Ready messages.
+	MobileNotifications *ResMobileNotificationsType `json:"mobileNotifications,omitempty"`
+
+	// NoShowRoomNights Number of no show room nights.
+	NoShowRoomNights *int `json:"noShowRoomNights,omitempty"`
+
+	// OpenFolio Returns true when reservation has an open folio.
+	OpenFolio *bool `json:"openFolio,omitempty"`
+
+	// OptedForCommunication Attribute OptedForCommunication is set to true when the guest has opted for receiving communicationsl related to the reservation.
+	OptedForCommunication *bool `json:"optedForCommunication,omitempty"`
+
+	// PaymentMethod Payment Method.
+	PaymentMethod *string `json:"paymentMethod,omitempty"`
+
+	// PreRegistered Defines if the reservation is pre-registered or not.
+	PreRegistered *bool `json:"preRegistered,omitempty"`
+
+	// PrimarySharer Indicates whether the guest was the primary sharer or not.
+	PrimarySharer *bool `json:"primarySharer,omitempty"`
+
+	// PromotionCode Promotion code associated with the stay.
+	PromotionCode *string `json:"promotionCode,omitempty"`
+
+	// PurgeDate Date an item will be purged from a database (e.g., from a live database to an archive).
+	PurgeDate *openapi_types.Date `json:"purgeDate,omitempty"`
+
+	// Queue Information regarding the Date, Duration and Priority of the reservation on Queue for Check in.
+	Queue *ReservationQueueInformationType `json:"queue,omitempty"`
+
+	// ReservationCommunication Communication details for a reservation.
+	ReservationCommunication *ResCommunicationType `json:"reservationCommunication,omitempty"`
+
+	// ReservationFolioWindows Collection of reservation folio windows.
+	ReservationFolioWindows *ReservationFolioWindowsType `json:"reservationFolioWindows,omitempty"`
+
+	// ReservationGuest Specifies Company or Travel Agent profile using IATA or Corp. No.
+	ReservationGuest *ResGuestInfoType `json:"reservationGuest,omitempty"`
+
+	// ReservationIdList Unique Id that references an object uniquely in the system.
+	ReservationIdList *ReservationIdList `json:"reservationIdList,omitempty"`
+
+	// ReservationIndicators Collection of lamp indicators.
+	ReservationIndicators    *IndicatorsType               `json:"reservationIndicators,omitempty"`
+	ReservationPaymentMethod *ReservationPaymentMethodType `json:"reservationPaymentMethod,omitempty"`
+
+	// ReservationSourceCode Indicates the profile stay record reservation source code.
+	ReservationSourceCode *string `json:"reservationSourceCode,omitempty"`
+
+	// ReservationSourceType Indicates the profile stay record reservation source Type.
+	ReservationSourceType *string `json:"reservationSourceType,omitempty"`
+
+	// ReservationStatus This reservation is in checked in status and the business date is past departure date. This could occur when ORS and PMS are in same environment.
+	ReservationStatus *PMSResStatusType `json:"reservationStatus,omitempty"`
+
+	// RevenuesAndBalances Revenue and Balance Amount summary for the reservation.
+	RevenuesAndBalances *ResRevenueBalanceType `json:"revenuesAndBalances,omitempty"`
+
+	// RoomStatus Simple type for room status instructions to be used in requests for fetching housekeeping rooms. Valid status values are Clean, Dirty, Pickup, Inspected, OutOfOrder, OutOfService.
+	RoomStatus *HousekeepingRoomStatusType `json:"roomStatus,omitempty"`
+
+	// RoomStay Details on the Room Stay including Guest Counts, Time Span of this Room Stay, pointers to Res Guests, guest Memberships, Comments and Special Requests pertaining to this particular Room Stay and finally financial information related to the Room Stay, including Guarantee, Deposit and Payment and Cancellation Penalties.
+	RoomStay *StayInfoType `json:"roomStay,omitempty"`
+
+	// RoomStayReservation Boolean True if this reservation is reserving rooms. False if it is only reserving services.
+	RoomStayReservation *bool `json:"roomStayReservation,omitempty"`
+
+	// SearchMatches List of Generic Name-Value-Pair Parameters used for super search matches.
+	SearchMatches *SearchMatchesType `json:"searchMatches,omitempty"`
+
+	// ShareNumber Indicates the share Number for Stay if reservation was a share.
+	ShareNumber *string `json:"shareNumber,omitempty"`
+
+	// SharedGuests Collection of shared guest reservations.
+	SharedGuests *ResSharedGuestListType `json:"sharedGuests,omitempty"`
+
+	// SourceOfSale Point of Sale of reservation. Identifies the entity/channel who made the reservation.
+	SourceOfSale *SourceOfSaleType `json:"sourceOfSale,omitempty"`
+
+	// Specials Set of reservation preferences which belongs to the Specials group.
+	Specials *string `json:"specials,omitempty"`
+
+	// StayRecordId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	StayRecordId *UniqueIDType `json:"stayRecordId,omitempty"`
+
+	// TaxType Provides information about the Tax Type.
+	TaxType *TaxTypeType `json:"taxType,omitempty"`
+
+	// TravelAgentReferenceId Travel Agent reference number for stay record.
+	TravelAgentReferenceId *string `json:"travelAgentReferenceId,omitempty"`
+
+	// TurndownInfo Turndown information for a reservation
+	TurndownInfo *ReservationTurndownInfoType `json:"turndownInfo,omitempty"`
+
+	// UserDefinedFields A common type used to hold user defined fields(UDFs). This type should be used to handle UDFs on RReservation, Profiles, etc.
+	UserDefinedFields *UserDefinedFieldsType `json:"userDefinedFields,omitempty"`
+
+	// Waitlist Information regarding why reservation is being /has been waitlisted.
+	Waitlist *WaitlistResType `json:"waitlist,omitempty"`
+
+	// WalkInIndicator When true, indicates the reservation is for a guest that walks-in without a reservation. When false, the reservation is not a walk-in.
+	WalkInIndicator *bool `json:"walkInIndicator,omitempty"`
+
+	// WelcomeOffer This flag will determine wheather the reservation is eligible for Welcome Offer or not.
+	WelcomeOffer *bool `json:"welcomeOffer,omitempty"`
 }
 
 // StayFutureListType A collection of reservation history details attached to Profiles.
@@ -6496,6 +7097,261 @@ type StayInfoType struct {
 	UpgradedByAI *bool `json:"upgradedByAI,omitempty"`
 }
 
+// StayMembershipSummaryListType Details about stay membership.
+type StayMembershipSummaryListType struct {
+	MembershipInfo *[]StayMembershipSummaryType `json:"membershipInfo,omitempty"`
+}
+
+// StayMembershipSummaryType Rendering membership type and membership card number associated to a stay.
+type StayMembershipSummaryType struct {
+	MembershipCard *string `json:"membershipCard,omitempty"`
+	MembershipType *string `json:"membershipType,omitempty"`
+}
+
+// StayMembershipsType defines model for stayMembershipsType.
+type StayMembershipsType struct {
+	// MembershipNumber A unique value given to a membership.
+	MembershipNumber *string `json:"membershipNumber,omitempty"`
+
+	// MembershipType Specifies the type of membership.
+	MembershipType *string `json:"membershipType,omitempty"`
+}
+
+// StayProfilesType defines model for stayProfilesType.
+type StayProfilesType struct {
+	// NameId Specifies the unique id that is assigned to a profile.
+	NameId *float32 `json:"nameId,omitempty"`
+
+	// PmsNameId Specifies the pms id that is assigned to a profile.
+	PmsNameId *string `json:"pmsNameId,omitempty"`
+
+	// Primary Checks if the profile is primary.
+	Primary *bool `json:"primary,omitempty"`
+
+	// ProfileRole Describes the role associated with the profile.
+	ProfileRole string `json:"profileRole"`
+}
+
+// StayRecord defines model for stayRecord.
+type StayRecord struct {
+	// HotelId Specifies the property name
+	HotelId             *string                    `json:"hotelId,omitempty"`
+	StayDailyRates      *[]StayDailyRatesType      `json:"stayDailyRates,omitempty"`
+	StayMemberships     *[]StayMembershipsType     `json:"stayMemberships,omitempty"`
+	StayProfiles        *[]StayProfilesType        `json:"stayProfiles,omitempty"`
+	StayRecordsList     *[]StayRecordsType         `json:"stayRecordsList,omitempty"`
+	StayRevenuesDetails *[]StayRevenuesDetailsType `json:"stayRevenuesDetails,omitempty"`
+}
+
+// StayRecordDetail Stay Record details for a single stay record including Revenues, Daily Rates and UDFs.
+type StayRecordDetail struct {
+	// Rate Rate Details for the stay record.
+	Rate *[]MembershipTransactionRateType `json:"rate,omitempty"`
+
+	// Revenue Revenue Details for the stay record.
+	Revenue *[]MembershipTransactionRevenueType `json:"revenue,omitempty"`
+
+	// StayDetail The Reservation class contains the current reservation being created or altered.
+	StayDetail *StayDetailType `json:"stayDetail,omitempty"`
+
+	// UserDefinedFields A common type used to hold user defined fields(UDFs). This type should be used to handle UDFs on RReservation, Profiles, etc.
+	UserDefinedFields *UserDefinedFieldsType `json:"userDefinedFields,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
+// StayRecordDetails Complex type that contains stay record details
+type StayRecordDetails struct {
+	StayRecord *StayRecord `json:"stayRecord,omitempty"`
+}
+
+// StayRecordsType defines model for stayRecordsType.
+type StayRecordsType struct {
+	// UDFC01 Describes the user defined field 01
+	UDFC01 *string `json:"UDFC01,omitempty"`
+
+	// UDFC02 Describes the user defined field 02
+	UDFC02 *string `json:"UDFC02,omitempty"`
+
+	// UDFC03 Describes the user defined field 03
+	UDFC03 *string `json:"UDFC03,omitempty"`
+
+	// UDFC04 Describes the user defined field 04
+	UDFC04 *string `json:"UDFC04,omitempty"`
+
+	// UDFC05 Describes the user defined field 05
+	UDFC05 *string `json:"UDFC05,omitempty"`
+
+	// UDFC06 Describes the user defined field 06
+	UDFC06 *string `json:"UDFC06,omitempty"`
+
+	// UDFC07 Describes the user defined field 07
+	UDFC07 *string `json:"UDFC07,omitempty"`
+
+	// UDFC08 Describes the user defined field 08
+	UDFC08 *string `json:"UDFC08,omitempty"`
+
+	// UDFC09 Describes the user defined field 09
+	UDFC09 *string `json:"UDFC09,omitempty"`
+
+	// UDFC10 Describes the user defined field 10
+	UDFC10 *string `json:"UDFC10,omitempty"`
+
+	// UDFD01 Describes the user defined field 01
+	UDFD01 *openapi_types.Date `json:"UDFD01,omitempty"`
+
+	// UDFD02 Describes the user defined field 02
+	UDFD02 *openapi_types.Date `json:"UDFD02,omitempty"`
+
+	// UDFD03 Describes the user defined field 03
+	UDFD03 *openapi_types.Date `json:"UDFD03,omitempty"`
+
+	// UDFD04 Describes the user defined field 04
+	UDFD04 *openapi_types.Date `json:"UDFD04,omitempty"`
+
+	// UDFD05 Describes the user defined field 05
+	UDFD05 *openapi_types.Date `json:"UDFD05,omitempty"`
+
+	// UDFN01 Describes the user defined field 10
+	UDFN01 *float32 `json:"UDFN01,omitempty"`
+
+	// UDFN02 Describes the user defined field 10
+	UDFN02 *float32 `json:"UDFN02,omitempty"`
+
+	// UDFN03 Describes the user defined field 10
+	UDFN03 *float32 `json:"UDFN03,omitempty"`
+
+	// UDFN04 Describes the user defined field 10
+	UDFN04 *float32 `json:"UDFN04,omitempty"`
+
+	// UDFN05 Describes the user defined field 10
+	UDFN05 *float32 `json:"UDFN05,omitempty"`
+
+	// Adults Describes the number of adults
+	Adults *float32 `json:"adults,omitempty"`
+
+	// ArrivalDate Specifies the date of arrival
+	ArrivalDate *openapi_types.Date `json:"arrivalDate,omitempty"`
+
+	// BaseRateAmount Specifies the base rate amount
+	BaseRateAmount *float32 `json:"baseRateAmount,omitempty"`
+
+	// BaseRateCode Specifies the base rate code
+	BaseRateCode *string `json:"baseRateCode,omitempty"`
+
+	// BaseRateCurrencyCode Specifies the currency code of the base rate
+	BaseRateCurrencyCode *string `json:"baseRateCurrencyCode,omitempty"`
+
+	// BlockCode Specifies the block code
+	BlockCode *string `json:"blockCode,omitempty"`
+
+	// BookedRoomType Specifies the type of room booked.
+	BookedRoomType *string `json:"bookedRoomType,omitempty"`
+
+	// BookingDate Specifies the date of booking.
+	BookingDate *openapi_types.Date `json:"bookingDate,omitempty"`
+
+	// CancellationDate Specifies the date of cancellation
+	CancellationDate *openapi_types.Date `json:"cancellationDate,omitempty"`
+
+	// Channel Specifies the channel
+	Channel *string `json:"channel,omitempty"`
+
+	// Children specifies the number of children
+	Children *float32 `json:"children,omitempty"`
+
+	// CompanyId Specifies the id assigned to the company
+	CompanyId *string `json:"companyId,omitempty"`
+
+	// Complimentary Describes if complimentary or not
+	Complimentary *bool `json:"complimentary,omitempty"`
+
+	// ConfirmationLegNumber Specifies the confirmation leg number
+	ConfirmationLegNumber *float32 `json:"confirmationLegNumber,omitempty"`
+
+	// ConfirmationNumber Specifies the confirmation number
+	ConfirmationNumber *string `json:"confirmationNumber,omitempty"`
+
+	// CurrencyCode Specifies the currency code
+	CurrencyCode *string `json:"currencyCode,omitempty"`
+
+	// DepartureDate Specifies the date of departure
+	DepartureDate *openapi_types.Date `json:"departureDate,omitempty"`
+
+	// ExchangeRate Specifies the exchange rate
+	ExchangeRate *float32 `json:"exchangeRate,omitempty"`
+
+	// ExternalReservationId Describes the id assigned to an external reservation
+	ExternalReservationId *string `json:"externalReservationId,omitempty"`
+
+	// GroupId Specifies the id assigned to a group
+	GroupId *string `json:"groupId,omitempty"`
+
+	// GuestNameId Specifies the id assigned to a guest name
+	GuestNameId *string `json:"guestNameId,omitempty"`
+
+	// MiscellaneousId Specifies the miscellaneous id
+	MiscellaneousId *string `json:"miscellaneousId,omitempty"`
+
+	// PaymentMethod Specifies the payment method used
+	PaymentMethod *string `json:"paymentMethod,omitempty"`
+
+	// PosCode Specifies the postal code
+	PosCode *string `json:"posCode,omitempty"`
+
+	// PrimaryShare Describes if it is a primary share
+	PrimaryShare *bool `json:"primaryShare,omitempty"`
+
+	// PromotionCode Specifies the promotion code
+	PromotionCode *string `json:"promotionCode,omitempty"`
+
+	// ReservationExpectedArrivalTime Specifies the expected arrival time of the reservation
+	ReservationExpectedArrivalTime *openapi_types.Date `json:"reservationExpectedArrivalTime,omitempty"`
+
+	// ReservationExpectedDepartureTime Specifies the expected departure time of the reservation
+	ReservationExpectedDepartureTime *openapi_types.Date `json:"reservationExpectedDepartureTime,omitempty"`
+
+	// ReservationInsertSource Specifies the insert source for the reservation
+	ReservationInsertSource *string `json:"reservationInsertSource,omitempty"`
+
+	// ReservationInsertSourceType Specifies the insert source type for the reservation
+	ReservationInsertSourceType *string `json:"reservationInsertSourceType,omitempty"`
+
+	// ReservationStatus Describes the reservation status ie CANCELLED, CHECKED OUT, ARRIVAL etc
+	ReservationStatus *string `json:"reservationStatus,omitempty"`
+
+	// RoomId Describes the room id of the room owner.
+	RoomId *string `json:"roomId,omitempty"`
+
+	// RoomRevenue Specifies the revenue for the room.
+	RoomRevenue *float32 `json:"roomRevenue,omitempty"`
+
+	// RoomType Describes the type of the room.
+	RoomType *string `json:"roomType,omitempty"`
+
+	// ShareId Specifies the share id.
+	ShareId *string `json:"shareId,omitempty"`
+
+	// SourceCode Specifies the source code.
+	SourceCode *string `json:"sourceCode,omitempty"`
+
+	// SourceId Specifies the source id.
+	SourceId *string `json:"sourceId,omitempty"`
+
+	// StageStatus Specifies the stage status.
+	StageStatus *string `json:"stageStatus,omitempty"`
+
+	// StageSuspenseReason Specifies the stage suspense reason.
+	StageSuspenseReason *string `json:"stageSuspenseReason,omitempty"`
+
+	// TotalRevenue Specifies the total revenue.
+	TotalRevenue *float32 `json:"totalRevenue,omitempty"`
+
+	// TravelAgentId Specifies the travel agent id
+	TravelAgentId *string `json:"travelAgentId,omitempty"`
+}
+
 // StayReservationInfoType The Reservation class contains the current reservation being created or altered.
 type StayReservationInfoType struct {
 	AttachedProfiles *ResAttachedProfileListType `json:"attachedProfiles,omitempty"`
@@ -6515,6 +7371,70 @@ type StayReservationInfoType struct {
 
 	// RoomStay Details on the Room Stay including Guest Counts, Time Span of this Room Stay, pointers to Res Guests, guest Memberships, Comments and Special Requests pertaining to this particular Room Stay and finally financial information related to the Room Stay, including Guarantee, Deposit and Payment and Cancellation Penalties.
 	RoomStay *StayInfoType `json:"roomStay,omitempty"`
+}
+
+// StayReservationType Enumeration for stay types.
+type StayReservationType string
+
+// StayRevenuesDetailsType defines model for stayRevenuesDetailsType.
+type StayRevenuesDetailsType struct {
+	FolioView *string `json:"folioView,omitempty"`
+
+	// RevenueAmount Specifies the amount of revenue.
+	RevenueAmount *float32            `json:"revenueAmount,omitempty"`
+	StayRevenues  *[]StayRevenuesType `json:"stayRevenues,omitempty"`
+}
+
+// StayRevenuesType defines model for stayRevenuesType.
+type StayRevenuesType struct {
+	// RevenueAmount Specifies the amount of revenue.
+	RevenueAmount *float32 `json:"revenueAmount,omitempty"`
+
+	// RevenueBucketCode Specifies the bucket code to which the revenue belongs.
+	RevenueBucketCode string `json:"revenueBucketCode"`
+
+	// TransactionDate Date on which the transaction was done.
+	TransactionDate openapi_types.Date `json:"transactionDate"`
+}
+
+// StayStatisticsDetailListType Collection of stay statistics detail information
+type StayStatisticsDetailListType = []StayStatisticsDetailType
+
+// StayStatisticsDetailType Contains stay statistics detail information
+type StayStatisticsDetailType struct {
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// Revenue Contains different list of stay statistics revenue information
+	Revenue *StayStatisticsRevenueType `json:"revenue,omitempty"`
+
+	// StayDetail The Reservation class contains the current reservation being created or altered.
+	StayDetail *StayDetailType `json:"stayDetail,omitempty"`
+	Year       *string         `json:"year,omitempty"`
+}
+
+// StayStatisticsRevenueType Contains different list of stay statistics revenue information
+type StayStatisticsRevenueType struct {
+	// AverageDailyRate Contains Revenue information
+	AverageDailyRate *StatisticsRevenueTypeType `json:"averageDailyRate,omitempty"`
+	Currency         *string                    `json:"currency,omitempty"`
+
+	// ExtraRevenue Contains Revenue information
+	ExtraRevenue *StatisticsRevenueTypeType `json:"extraRevenue,omitempty"`
+
+	// FBRevenue Contains Revenue information
+	FBRevenue *StatisticsRevenueTypeType `json:"fBRevenue,omitempty"`
+
+	// NonRevenue Contains Revenue information
+	NonRevenue *StatisticsRevenueTypeType `json:"nonRevenue,omitempty"`
+
+	// RoomRevenue Contains Revenue information
+	RoomRevenue *StatisticsRevenueTypeType `json:"roomRevenue,omitempty"`
+
+	// StayReservation Enumeration for stay types.
+	StayReservation *StayReservationType `json:"stayReservation,omitempty"`
+
+	// TotalRevenue Contains Revenue information
+	TotalRevenue *StatisticsRevenueTypeType `json:"totalRevenue,omitempty"`
 }
 
 // SurnameType Family name, last name.
@@ -6922,6 +7842,66 @@ type N500 = ExceptionDetailType
 // PostCompanyProfileApplicationJSONCharsetUTF8Body defines parameters for PostCompanyProfile.
 type PostCompanyProfileApplicationJSONCharsetUTF8Body = Company
 
+// GetProfileStatisticsParams defines parameters for GetProfileStatistics.
+type GetProfileStatisticsParams struct {
+	// ProfileId A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
+	ProfileId []string `form:"profileId" json:"profileId"`
+
+	// HotelIds Hotel code.
+	HotelIds []string `form:"hotelIds" json:"hotelIds"`
+
+	// ReportType Indicate to get revenue of Stay Records.
+	ReportType GetProfileStatisticsParamsReportType `form:"reportType" json:"reportType"`
+
+	// StayFrom Stay from date for report
+	StayFrom *openapi_types.Date `form:"stayFrom,omitempty" json:"stayFrom,omitempty"`
+
+	// StayTo Stay to date for report
+	StayTo *openapi_types.Date `form:"stayTo,omitempty" json:"stayTo,omitempty"`
+
+	// Summary Flag to indicate whether summary/detail report is requested.
+	Summary *bool `form:"summary,omitempty" json:"summary,omitempty"`
+
+	// PasserBy Flag to include passerBy records.
+	PasserBy *bool `form:"passerBy,omitempty" json:"passerBy,omitempty"`
+
+	// ContactProfileRoleType Profile Role Type All.
+	ContactProfileRoleType *GetProfileStatisticsParamsContactProfileRoleType `form:"contactProfileRoleType,omitempty" json:"contactProfileRoleType,omitempty"`
+
+	// StayRecordId A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
+	StayRecordId *string `form:"stayRecordId,omitempty" json:"stayRecordId,omitempty"`
+
+	// StayRecordIdContext Used to identify the source of the identifier (e.g., IATA, ABTA).
+	StayRecordIdContext *string `form:"stayRecordIdContext,omitempty" json:"stayRecordIdContext,omitempty"`
+
+	// StayRecordIdType A reference to the type of object defined by the UniqueID element.
+	StayRecordIdType *string `form:"stayRecordIdType,omitempty" json:"stayRecordIdType,omitempty"`
+
+	// ReservationId A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
+	ReservationId *string `form:"reservationId,omitempty" json:"reservationId,omitempty"`
+
+	// ReservationIdContext Used to identify the source of the identifier (e.g., IATA, ABTA).
+	ReservationIdContext *string `form:"reservationIdContext,omitempty" json:"reservationIdContext,omitempty"`
+
+	// ReservationIdType A reference to the type of object defined by the UniqueID element.
+	ReservationIdType *string `form:"reservationIdType,omitempty" json:"reservationIdType,omitempty"`
+
+	// CurrencyCode Indicates currency in which the stay revenue must be rendered.
+	CurrencyCode *string `form:"currencyCode,omitempty" json:"currencyCode,omitempty"`
+
+	// Limit Indicates maximum number of records a Web Service should return.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Offset Index or initial index of the set(page) being requested. If the index goes out of the bounds of the total set count then no data will be returned.
+	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// GetProfileStatisticsParamsReportType defines parameters for GetProfileStatistics.
+type GetProfileStatisticsParamsReportType string
+
+// GetProfileStatisticsParamsContactProfileRoleType defines parameters for GetProfileStatistics.
+type GetProfileStatisticsParamsContactProfileRoleType string
+
 // GetProfilesParams defines parameters for GetProfiles.
 type GetProfilesParams struct {
 	// ExcludeInactive Indicates whether to exclude Inactive Profiles, when true indicates that only profiles with active status will be displayed.
@@ -7197,6 +8177,15 @@ type PostProfileCommissionAccountApplicationJSONCharsetUTF8Body = ProfileCommiss
 // PostPreferenceApplicationJSONCharsetUTF8Body defines parameters for PostPreference.
 type PostPreferenceApplicationJSONCharsetUTF8Body = Preference
 
+// GetStayRecordDetailParams defines parameters for GetStayRecordDetail.
+type GetStayRecordDetailParams struct {
+	// FetchInstructions Fetch instructions that can be used to fetch required stay record details.
+	FetchInstructions *[]GetStayRecordDetailParamsFetchInstructions `form:"fetchInstructions,omitempty" json:"fetchInstructions,omitempty"`
+}
+
+// GetStayRecordDetailParamsFetchInstructions defines parameters for GetStayRecordDetail.
+type GetStayRecordDetailParamsFetchInstructions string
+
 // PostCompanyProfileApplicationJSONCharsetUTF8RequestBody defines body for PostCompanyProfile for application/json;charset=UTF-8 ContentType.
 type PostCompanyProfileApplicationJSONCharsetUTF8RequestBody = PostCompanyProfileApplicationJSONCharsetUTF8Body
 
@@ -7214,6 +8203,9 @@ type PostProfileCommissionAccountApplicationJSONCharsetUTF8RequestBody = PostPro
 
 // PostPreferenceApplicationJSONCharsetUTF8RequestBody defines body for PostPreference for application/json;charset=UTF-8 ContentType.
 type PostPreferenceApplicationJSONCharsetUTF8RequestBody = PostPreferenceApplicationJSONCharsetUTF8Body
+
+// PostStayRecordApplicationJSONCharsetUTF8RequestBody defines body for PostStayRecord for application/json;charset=UTF-8 ContentType.
+type PostStayRecordApplicationJSONCharsetUTF8RequestBody = StayRecordDetails
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -7306,6 +8298,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /crm/v1/companies (the `PostCompanyProfile` operationId).
 	PostCompanyProfileWithApplicationJSONCharsetUTF8Body(ctx context.Context, body PostCompanyProfileApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetProfileStatistics Get Profile Statistics
+	//
+	// This API provides summary/detail/revenue statistics information <p><strong>OperationId:</strong>getProfileStatistics</p> <p>This API allows a time span of <strong>90</strong> days.</p>
+	//
+	// Corresponds with GET /crm/v1/profileStatistics (the `GetProfileStatistics` operationId).
+	GetProfileStatistics(ctx context.Context, params *GetProfileStatisticsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetProfiles Search for profile(s)
 	//
@@ -7412,6 +8411,31 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /crm/v1/profiles/{profileId}/preferences (the `PostPreference` operationId).
 	PostPreferenceWithApplicationJSONCharsetUTF8Body(ctx context.Context, profileId string, body PostPreferenceApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostStayRecordWithBody This API facilitates uploading stage records to LCS.
+	//
+	// A user can upload stay record to OPERA by specifying stay record column details in the request.<p><strong>OperationId:</strong>postStayRecord</p>
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /crm/v1/stayRecord (the `PostStayRecord` operationId).
+	PostStayRecordWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostStayRecordWithApplicationJSONCharsetUTF8Body This API facilitates uploading stage records to LCS.
+	//
+	// A user can upload stay record to OPERA by specifying stay record column details in the request.<p><strong>OperationId:</strong>postStayRecord</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type.
+	//
+	// Corresponds with POST /crm/v1/stayRecord (the `PostStayRecord` operationId).
+	PostStayRecordWithApplicationJSONCharsetUTF8Body(ctx context.Context, body PostStayRecordApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetStayRecordDetail Get Stay Record Detail.
+	//
+	// This API is used to retrieve details of a given stay record (including UDFs, Daily Rates and Revenue). <p><strong>OperationId:</strong>getStayRecordDetail</p>
+	//
+	// Corresponds with GET /crm/v1/stayRecord/{stayRecordId} (the `GetStayRecordDetail` operationId).
+	GetStayRecordDetail(ctx context.Context, stayRecordId string, params *GetStayRecordDetailParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // PostCompanyProfileWithBody This API facilitates creation of a company/agent/group/source profile in OPERA.
@@ -7442,6 +8466,23 @@ func (c *Client) PostCompanyProfileWithBody(ctx context.Context, contentType str
 // Corresponds with POST /crm/v1/companies (the `PostCompanyProfile` operationId).
 func (c *Client) PostCompanyProfileWithApplicationJSONCharsetUTF8Body(ctx context.Context, body PostCompanyProfileApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPostCompanyProfileRequestWithApplicationJSONCharsetUTF8Body(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetProfileStatistics Get Profile Statistics
+//
+// This API provides summary/detail/revenue statistics information <p><strong>OperationId:</strong>getProfileStatistics</p> <p>This API allows a time span of <strong>90</strong> days.</p>
+//
+// Corresponds with GET /crm/v1/profileStatistics (the `GetProfileStatistics` operationId).
+func (c *Client) GetProfileStatistics(ctx context.Context, params *GetProfileStatisticsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetProfileStatisticsRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -7677,6 +8718,61 @@ func (c *Client) PostPreferenceWithApplicationJSONCharsetUTF8Body(ctx context.Co
 	return c.Client.Do(req)
 }
 
+// PostStayRecordWithBody This API facilitates uploading stage records to LCS.
+//
+// A user can upload stay record to OPERA by specifying stay record column details in the request.<p><strong>OperationId:</strong>postStayRecord</p>
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /crm/v1/stayRecord (the `PostStayRecord` operationId).
+func (c *Client) PostStayRecordWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostStayRecordRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostStayRecordWithApplicationJSONCharsetUTF8Body This API facilitates uploading stage records to LCS.
+//
+// A user can upload stay record to OPERA by specifying stay record column details in the request.<p><strong>OperationId:</strong>postStayRecord</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type.
+//
+// Corresponds with POST /crm/v1/stayRecord (the `PostStayRecord` operationId).
+func (c *Client) PostStayRecordWithApplicationJSONCharsetUTF8Body(ctx context.Context, body PostStayRecordApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostStayRecordRequestWithApplicationJSONCharsetUTF8Body(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetStayRecordDetail Get Stay Record Detail.
+//
+// This API is used to retrieve details of a given stay record (including UDFs, Daily Rates and Revenue). <p><strong>OperationId:</strong>getStayRecordDetail</p>
+//
+// Corresponds with GET /crm/v1/stayRecord/{stayRecordId} (the `GetStayRecordDetail` operationId).
+func (c *Client) GetStayRecordDetail(ctx context.Context, stayRecordId string, params *GetStayRecordDetailParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetStayRecordDetailRequest(c.Server, stayRecordId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // NewPostCompanyProfileRequestWithApplicationJSONCharsetUTF8Body calls the generic PostCompanyProfile builder with application/json;charset=UTF-8 body
 func NewPostCompanyProfileRequestWithApplicationJSONCharsetUTF8Body(server string, body PostCompanyProfileApplicationJSONCharsetUTF8RequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -7713,6 +8809,248 @@ func NewPostCompanyProfileRequestWithBody(server string, contentType string, bod
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetProfileStatisticsRequest constructs an http.Request for the GetProfileStatistics method
+func NewGetProfileStatisticsRequest(server string, params *GetProfileStatisticsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/crm/v1/profileStatistics")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.ProfileId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "profileId", params.ProfileId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.HotelIds != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "hotelIds", params.HotelIds, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "reportType", params.ReportType, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.StayFrom != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "stayFrom", *params.StayFrom, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.StayTo != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "stayTo", *params.StayTo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Summary != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "summary", *params.Summary, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PasserBy != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "passerBy", *params.PasserBy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ContactProfileRoleType != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "contactProfileRoleType", *params.ContactProfileRoleType, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.StayRecordId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "stayRecordId", *params.StayRecordId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.StayRecordIdContext != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "stayRecordIdContext", *params.StayRecordIdContext, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.StayRecordIdType != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "stayRecordIdType", *params.StayRecordIdType, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ReservationId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "reservationId", *params.ReservationId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ReservationIdContext != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "reservationIdContext", *params.ReservationIdContext, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ReservationIdType != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "reservationIdType", *params.ReservationIdType, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CurrencyCode != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "currencyCode", *params.CurrencyCode, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Offset != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -8828,6 +10166,107 @@ func NewPostPreferenceRequestWithBody(server string, profileId string, contentTy
 	return req, nil
 }
 
+// NewPostStayRecordRequestWithApplicationJSONCharsetUTF8Body calls the generic PostStayRecord builder with application/json;charset=UTF-8 body
+func NewPostStayRecordRequestWithApplicationJSONCharsetUTF8Body(server string, body PostStayRecordApplicationJSONCharsetUTF8RequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostStayRecordRequestWithBody(server, "application/json;charset=UTF-8", bodyReader)
+}
+
+// NewPostStayRecordRequestWithBody constructs an http.Request for the PostStayRecord method, with any body, and a specified content type
+func NewPostStayRecordRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/crm/v1/stayRecord")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetStayRecordDetailRequest constructs an http.Request for the GetStayRecordDetail method
+func NewGetStayRecordDetailRequest(server string, stayRecordId string, params *GetStayRecordDetailParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "stayRecordId", stayRecordId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/crm/v1/stayRecord/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.FetchInstructions != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fetchInstructions", *params.FetchInstructions, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 func (c *Client) applyEditors(ctx context.Context, req *http.Request, additionalEditors []RequestEditorFn) error {
 	for _, r := range c.RequestEditors {
 		if err := r(ctx, req); err != nil {
@@ -8889,6 +10328,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /crm/v1/companies (the `PostCompanyProfile` operationId).
 	PostCompanyProfileWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, body PostCompanyProfileApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostCompanyProfileResponse, error)
+
+	// GetProfileStatisticsWithResponse Get Profile Statistics
+	//
+	// This API provides summary/detail/revenue statistics information <p><strong>OperationId:</strong>getProfileStatistics</p> <p>This API allows a time span of <strong>90</strong> days.</p>
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /crm/v1/profileStatistics (the `GetProfileStatistics` operationId).
+	GetProfileStatisticsWithResponse(ctx context.Context, params *GetProfileStatisticsParams, reqEditors ...RequestEditorFn) (*GetProfileStatisticsResponse, error)
 
 	// GetProfilesWithResponse Search for profile(s)
 	//
@@ -8999,6 +10447,33 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /crm/v1/profiles/{profileId}/preferences (the `PostPreference` operationId).
 	PostPreferenceWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, profileId string, body PostPreferenceApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostPreferenceResponse, error)
+
+	// PostStayRecordWithBodyWithResponse This API facilitates uploading stage records to LCS.
+	//
+	// A user can upload stay record to OPERA by specifying stay record column details in the request.<p><strong>OperationId:</strong>postStayRecord</p>
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /crm/v1/stayRecord (the `PostStayRecord` operationId).
+	PostStayRecordWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostStayRecordResponse, error)
+
+	// PostStayRecordWithApplicationJSONCharsetUTF8BodyWithResponse This API facilitates uploading stage records to LCS.
+	//
+	// A user can upload stay record to OPERA by specifying stay record column details in the request.<p><strong>OperationId:</strong>postStayRecord</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /crm/v1/stayRecord (the `PostStayRecord` operationId).
+	PostStayRecordWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, body PostStayRecordApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostStayRecordResponse, error)
+
+	// GetStayRecordDetailWithResponse Get Stay Record Detail.
+	//
+	// This API is used to retrieve details of a given stay record (including UDFs, Daily Rates and Revenue). <p><strong>OperationId:</strong>getStayRecordDetail</p>
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /crm/v1/stayRecord/{stayRecordId} (the `GetStayRecordDetail` operationId).
+	GetStayRecordDetailWithResponse(ctx context.Context, stayRecordId string, params *GetStayRecordDetailParams, reqEditors ...RequestEditorFn) (*GetStayRecordDetailResponse, error)
 }
 
 // PostCompanyProfileResponse201Headers the declared response headers of an HTTP 201 response for PostCompanyProfile
@@ -9065,6 +10540,75 @@ func (r PostCompanyProfileResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PostCompanyProfileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetProfileStatisticsResponse200Headers the declared response headers of an HTTP 200 response for GetProfileStatistics
+type GetProfileStatisticsResponse200Headers struct {
+	ContentLanguage *string
+}
+
+type GetProfileStatisticsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *ProfileStatistics
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetProfileStatisticsResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r GetProfileStatisticsResponse) GetApplicationjsonCharsetUTF8200() *ProfileStatistics {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetProfileStatisticsResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetProfileStatisticsResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetProfileStatisticsResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetProfileStatisticsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetProfileStatisticsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetProfileStatisticsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetProfileStatisticsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -9559,6 +11103,145 @@ func (r PostPreferenceResponse) ContentType() string {
 	return ""
 }
 
+// PostStayRecordResponse201Headers the declared response headers of an HTTP 201 response for PostStayRecord
+type PostStayRecordResponse201Headers struct {
+	ContentLanguage *string
+	Location        *string
+}
+
+type PostStayRecordResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8201 the response for an HTTP 201 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8201 *Links
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers201 the parsed response headers for an HTTP 201 response
+	Headers201 *PostStayRecordResponse201Headers
+}
+
+// GetApplicationjsonCharsetUTF8201 returns the response for an HTTP 201 `application/json;charset=UTF-8` response
+func (r PostStayRecordResponse) GetApplicationjsonCharsetUTF8201() *Links {
+	return r.ApplicationjsonCharsetUTF8201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostStayRecordResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostStayRecordResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r PostStayRecordResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r PostStayRecordResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostStayRecordResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostStayRecordResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostStayRecordResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetStayRecordDetailResponse200Headers the declared response headers of an HTTP 200 response for GetStayRecordDetail
+type GetStayRecordDetailResponse200Headers struct {
+	ContentLanguage *string
+}
+
+type GetStayRecordDetailResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *StayRecordDetail
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetStayRecordDetailResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r GetStayRecordDetailResponse) GetApplicationjsonCharsetUTF8200() *StayRecordDetail {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetStayRecordDetailResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetStayRecordDetailResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetStayRecordDetailResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetStayRecordDetailResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetStayRecordDetailResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetStayRecordDetailResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetStayRecordDetailResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // PostCompanyProfileWithBodyWithResponse This API facilitates creation of a company/agent/group/source profile in OPERA.
 //
 // When a profile doesn't already exist for a guest, use this to create a new profile.  The response will provide the newly created profile's OPERA ID. There are many fields in postProfile defined by ListOfValues; ensure you have reviewed ListOfValues APIs in order successfully to use postProfile. <p><strong>OperationId:</strong>postCompanyProfile</p>
@@ -9587,6 +11270,21 @@ func (c *ClientWithResponses) PostCompanyProfileWithApplicationJSONCharsetUTF8Bo
 		return nil, err
 	}
 	return ParsePostCompanyProfileResponse(rsp)
+}
+
+// GetProfileStatisticsWithResponse Get Profile Statistics
+//
+// This API provides summary/detail/revenue statistics information <p><strong>OperationId:</strong>getProfileStatistics</p> <p>This API allows a time span of <strong>90</strong> days.</p>
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /crm/v1/profileStatistics (the `GetProfileStatistics` operationId).
+func (c *ClientWithResponses) GetProfileStatisticsWithResponse(ctx context.Context, params *GetProfileStatisticsParams, reqEditors ...RequestEditorFn) (*GetProfileStatisticsResponse, error) {
+	rsp, err := c.GetProfileStatistics(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetProfileStatisticsResponse(rsp)
 }
 
 // GetProfilesWithResponse Search for profile(s)
@@ -9771,6 +11469,51 @@ func (c *ClientWithResponses) PostPreferenceWithApplicationJSONCharsetUTF8BodyWi
 	return ParsePostPreferenceResponse(rsp)
 }
 
+// PostStayRecordWithBodyWithResponse This API facilitates uploading stage records to LCS.
+//
+// A user can upload stay record to OPERA by specifying stay record column details in the request.<p><strong>OperationId:</strong>postStayRecord</p>
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /crm/v1/stayRecord (the `PostStayRecord` operationId).
+func (c *ClientWithResponses) PostStayRecordWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostStayRecordResponse, error) {
+	rsp, err := c.PostStayRecordWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostStayRecordResponse(rsp)
+}
+
+// PostStayRecordWithApplicationJSONCharsetUTF8BodyWithResponse This API facilitates uploading stage records to LCS.
+//
+// A user can upload stay record to OPERA by specifying stay record column details in the request.<p><strong>OperationId:</strong>postStayRecord</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /crm/v1/stayRecord (the `PostStayRecord` operationId).
+func (c *ClientWithResponses) PostStayRecordWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, body PostStayRecordApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostStayRecordResponse, error) {
+	rsp, err := c.PostStayRecordWithApplicationJSONCharsetUTF8Body(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostStayRecordResponse(rsp)
+}
+
+// GetStayRecordDetailWithResponse Get Stay Record Detail.
+//
+// This API is used to retrieve details of a given stay record (including UDFs, Daily Rates and Revenue). <p><strong>OperationId:</strong>getStayRecordDetail</p>
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /crm/v1/stayRecord/{stayRecordId} (the `GetStayRecordDetail` operationId).
+func (c *ClientWithResponses) GetStayRecordDetailWithResponse(ctx context.Context, stayRecordId string, params *GetStayRecordDetailParams, reqEditors ...RequestEditorFn) (*GetStayRecordDetailResponse, error) {
+	rsp, err := c.GetStayRecordDetail(ctx, stayRecordId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetStayRecordDetailResponse(rsp)
+}
+
 // ParsePostCompanyProfileResponse parses an HTTP response from a PostCompanyProfileWithResponse call
 func ParsePostCompanyProfileResponse(rsp *http.Response) (*PostCompanyProfileResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -9860,6 +11603,96 @@ func ParsePostCompanyProfileResponse(rsp *http.Response) (*PostCompanyProfileRes
 			headers.Location = &value
 		}
 		response.Headers201 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetProfileStatisticsResponse parses an HTTP response from a GetProfileStatisticsWithResponse call
+func ParseGetProfileStatisticsResponse(rsp *http.Response) (*GetProfileStatisticsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetProfileStatisticsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProfileStatistics
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetProfileStatisticsResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		response.Headers200 = &headers
 	}
 
 	return response, nil
@@ -10510,6 +12343,190 @@ func ParsePostPreferenceResponse(rsp *http.Response) (*PostPreferenceResponse, e
 			headers.Location = &value
 		}
 		response.Headers201 = &headers
+	}
+
+	return response, nil
+}
+
+// ParsePostStayRecordResponse parses an HTTP response from a PostStayRecordWithResponse call
+func ParsePostStayRecordResponse(rsp *http.Response) (*PostStayRecordResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostStayRecordResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Links
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 201:
+		var headers PostStayRecordResponse201Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		response.Headers201 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetStayRecordDetailResponse parses an HTTP response from a GetStayRecordDetailWithResponse call
+func ParseGetStayRecordDetailResponse(rsp *http.Response) (*GetStayRecordDetailResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetStayRecordDetailResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest StayRecordDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetStayRecordDetailResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		response.Headers200 = &headers
 	}
 
 	return response, nil

@@ -41,6 +41,9 @@ type Cloud interface {
 	AssignRoom(ctx context.Context, reservationID string, body []byte) error
 	CheckIn(ctx context.Context, reservationID string, body []byte) error
 	CancelReservation(ctx context.Context, reservationID string, body []byte) (string, error)
+	FindStayRecords(ctx context.Context, profileID, arrival string) ([]ohip.StayHit, error)
+	CreateStayRecord(ctx context.Context, body []byte) (string, error)
+	GetStayRecord(ctx context.Context, id string) (ohip.StayHit, error)
 	GetReservationRoomStay(ctx context.Context, reservationID string) (json.RawMessage, error)
 	UpdateReservation(ctx context.Context, reservationID string, body []byte) error
 }
@@ -106,6 +109,7 @@ type PostResult struct {
 	Shares       *ShareCounts     // nil when the combineShares post-phase is off
 	CheckIns     *CheckInCounts   // nil when the checkIn post-phase is off
 	Cancels      *CancelCounts    // nil when the cancellationSync post-phase is off
+	Stays        *ResCounts       // nil when the run has no stay files
 	BlockLinks   *BlockLinkCounts // nil when the store has no block link
 	Blocks       *BlockCounts     // nil when the run has no block files
 	// Files is each XML file of the run and its outcome (FileSuccess, FileFailed, FilePending),
@@ -149,7 +153,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	if opt.Log == nil {
 		opt.Log = func(string, ...any) {}
 	}
-	profiles, reservations, blocks, problems := collectSources(files)
+	profiles, reservations, blocks, stays, problems := collectSources(files)
 	res := &PostResult{Problems: problems}
 	outcomes := newFileOutcomes(files)
 	for _, p := range problems {
@@ -159,7 +163,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	}
 
 	hashes := fileHashes{}
-	recordFiles(ctx, opt, profiles, reservations, blocks, &hashes)
+	recordFiles(ctx, opt, profiles, reservations, blocks, stays, &hashes)
 	defer func() {
 		if err := opt.Store.UpdateFileStatuses(context.Background()); err != nil {
 			opt.Log("warning: file statuses not updated: %v", err)
@@ -287,6 +291,18 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 			outcomes.note(r.file, r.profile)
 		}
 	}
+	// Stays, last: they need their profiles only and change nothing the others read.
+	if len(stays) > 0 {
+		counts, results := postStays(ctx, stays, &hashes, opt)
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		res.Stays = &counts
+		for i, r := range results {
+			res.Problems = append(res.Problems, r.problems...)
+			outcomes.note(stays[i].file, r.profile)
+		}
+	}
 	outcomes.notePostPhases(ctx, opt.Store)
 	res.Files = outcomes.result()
 	return res, nil
@@ -344,7 +360,7 @@ func splitCancelled(all []reservationSource, opt transform.ReservationOptions) (
 // recordFiles adds every file of the run to the store's RawFile table (name, size, time and
 // SHA-256; never the content). A file is recorded once, under its own kind (a reservation file
 // that also holds embedded profiles is a Reservation file).
-func recordFiles(ctx context.Context, opt PostOptions, profiles []profileSource, reservations []reservationSource, blocks []blockSource, hashes *fileHashes) {
+func recordFiles(ctx context.Context, opt PostOptions, profiles []profileSource, reservations []reservationSource, blocks []blockSource, stays []staySource, hashes *fileHashes) {
 	kinds := map[string]string{}
 	var order []string
 	add := func(file, kind string) {
@@ -364,7 +380,10 @@ func recordFiles(ctx context.Context, opt PostOptions, profiles []profileSource,
 	for _, b := range blocks {
 		add(b.file, "Allotment")
 	}
-	versions := map[string]string{"Profile": "profile.fidelio.5.0", "Reservation": "reservation.fidelio.5.0", "Allotment": "allotment.fidelio.6.0"}
+	for _, s := range stays {
+		add(s.file, "Stay")
+	}
+	versions := map[string]string{"Profile": "profile.fidelio.5.0", "Reservation": "reservation.fidelio.5.0", "Allotment": "allotment.fidelio.6.0", "Stay": "stay.fidelio.3.0"}
 	for _, f := range order {
 		info := store.FileInfo{Filename: f, Hash: hashes.of(f), Type: kinds[f], Version: versions[kinds[f]]}
 		if st, err := os.Stat(f); err == nil {

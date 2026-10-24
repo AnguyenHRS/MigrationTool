@@ -60,6 +60,67 @@
       }
     },
     "schemas": {
+      "articleInfoType": {
+        "description": "Information regarding an article.",
+        "properties": {
+          "articleCode": {
+            "description": "Unique code of the article.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "description": {
+            "description": "Description of the article.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "hotelId": {
+            "description": "Hotel code to which the article belongs.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "inactive": {
+            "description": "Indicates whether the article is inactive or not.",
+            "type": "boolean"
+          },
+          "managedBy": {
+            "$ref": "#/components/schemas/managedByOptions"
+          },
+          "orderSequence": {
+            "description": "Display Order sequence.",
+            "type": "number"
+          },
+          "postIt": {
+            "$ref": "#/components/schemas/articlePostItType"
+          },
+          "price": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "transactionCode": {
+            "description": "Transaction code to which the article belongs.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "universalProductCode": {
+            "description": "Unique Universal product code of the article.",
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "articlePostItType": {
+        "description": "Post it information of an article.",
+        "properties": {
+          "availableForPostIt": {
+            "description": "Indicates whether the article is available for post it.",
+            "type": "boolean"
+          },
+          "color": {
+            "$ref": "#/components/schemas/colorType"
+          }
+        },
+        "type": "object"
+      },
       "bucketTypeType": {
         "description": "Fiscal Bucket Type.",
         "enum": [
@@ -67,6 +128,50 @@
           "Fiscal"
         ],
         "type": "string"
+      },
+      "colorType": {
+        "description": "Color configuration type. This color configuration provides a visual category of entities.",
+        "enum": [
+          "Red",
+          "DarkRed",
+          "Green",
+          "DarkGreen",
+          "LightGreen",
+          "Orange",
+          "White",
+          "Yellow",
+          "DarkYellow",
+          "Purple",
+          "Brown",
+          "Gray",
+          "Aqua",
+          "Chocolate",
+          "Blue",
+          "LightBlue",
+          "DarkBlue",
+          "Cyan",
+          "DarkCyan",
+          "Magenta",
+          "DarkMagenta",
+          "Black"
+        ],
+        "type": "string"
+      },
+      "currencyAmountType": {
+        "description": "A monetary value expressed with a currency code.",
+        "properties": {
+          "amount": {
+            "description": "A monetary amount.",
+            "type": "number"
+          },
+          "currencyCode": {
+            "description": "Provides a currency code to reflect the currency in which an amount may be expressed.",
+            "maxLength": 3,
+            "minLength": 3,
+            "type": "string"
+          }
+        },
+        "type": "object"
       },
       "errorInstance": {
         "description": "Complex type that contains error instance details for a REST call.",
@@ -216,6 +321,72 @@
         ],
         "type": "string"
       },
+      "revenueBucketCodeType": {
+        "description": "This gives detailed information about a trx code arrangement.",
+        "properties": {
+          "bucketType": {
+            "$ref": "#/components/schemas/bucketTypeType"
+          },
+          "bucketValue": {
+            "description": "Stores the default value for the arrangement code for revenue buckets in order to group transaction codes.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "code": {
+            "description": "Code is used to identify a trx code arrangement.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "description": {
+            "description": "Description of the trx code arrangement code.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "hotelId": {
+            "description": "Identifies the hotel code for which the trx code arrangement is specified.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "managedBy": {
+            "$ref": "#/components/schemas/managedByOptions"
+          },
+          "pointsEligible": {
+            "description": "Bucket is eligible for membership points",
+            "type": "boolean"
+          },
+          "revenueBucketType": {
+            "description": "This holds Revenue Bucket Type",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "transactionCodes": {
+            "$ref": "#/components/schemas/trxCodesInfoType"
+          }
+        },
+        "type": "object"
+      },
+      "revenueBucketCodes": {
+        "properties": {
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "revenueBucketCodes": {
+            "$ref": "#/components/schemas/revenueBucketCodesType"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "revenueBucketCodesType": {
+        "description": "Details for Revenue Bucket codes along with associated transaction codes.",
+        "items": {
+          "$ref": "#/components/schemas/revenueBucketCodeType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
       "revenueBucketTypeType": {
         "description": "Provides information about Revenue Bucket Types.",
         "properties": {
@@ -268,6 +439,71 @@
         },
         "maxItems": 4000,
         "type": "array"
+      },
+      "trxCodesInfoType": {
+        "description": "List of Transaction codes info.",
+        "items": {
+          "$ref": "#/components/schemas/trxInfoType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "trxInfoType": {
+        "description": "Transaction codes info.",
+        "properties": {
+          "articles": {
+            "description": "The List of Articles defined for this transaction code, when using the Articles functionality.",
+            "items": {
+              "$ref": "#/components/schemas/articleInfoType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "description": {
+            "description": "Transaction codes info.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "hotelId": {
+            "description": "Hotel context of the Transaction code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "printTrxReceipt": {
+            "description": "Print receipt flag that tells whether the transaction receipt is to be printed or not. This is based on the transaction code.",
+            "type": "boolean"
+          },
+          "routingInstructionsId": {
+            "description": "This is the Routing Instruction Id attached with Reservation. It is only used for internal purpose. It should not be used by external vendor or consumer.",
+            "type": "number"
+          },
+          "transactionCode": {
+            "description": "Unique identifier for the Transaction code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "transactionGroup": {
+            "description": "Category of the transaction code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "transactionSubGroup": {
+            "description": "Sub category of the transaction code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "trxServiceType": {
+            "description": "Contains service type for transaction code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "universalProductCode": {
+            "description": "Unique Universal product code of the transaction code.",
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "type": "object"
       },
       "warningType": {
         "description": "Used when a message has been successfully processed to report any warnings or business errors that occurred.",
@@ -354,6 +590,144 @@
   },
   "openapi": "3.0.3",
   "paths": {
+    "/fof/config/v1/revenueBucketCodes": {
+      "get": {
+        "description": "Operation to fetch Revenue Bucket Codes. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetRevenueBucketCodes\u003c/p\u003e",
+        "operationId": "getRevenueBucketCodes",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "hotelIds",
+            "required": true,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Codes to be searched.",
+            "in": "query",
+            "name": "trxCodeArrangementCodes",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Wildcard search on the code.",
+            "in": "query",
+            "name": "wildCard",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Fiscal Bucket Type.",
+            "in": "query",
+            "name": "trxCodeArrangementType",
+            "schema": {
+              "enum": [
+                "Default",
+                "Fiscal"
+              ],
+              "type": "string",
+              "uniqueItems": true
+            }
+          },
+          {
+            "description": "Codes to be searched.",
+            "in": "query",
+            "name": "code",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Wildcard search on the code.",
+            "in": "query",
+            "name": "revenueBucketTypesWildCard",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/revenueBucketCodes"
+                }
+              }
+            },
+            "description": "Response object for fetching Revenue Bucket Codes configurations.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "RevenueBucketCodes not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Operation to fetch RevenueBucketCodes.",
+        "tags": [
+          "CashieringConfig"
+        ]
+      }
+    },
     "/fof/config/v1/revenueBucketTypes": {
       "get": {
         "description": "Operation to fetch Revenue Bucket Types. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetRevenueBucketTypes\u003c/p\u003e",

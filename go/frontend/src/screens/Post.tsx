@@ -346,7 +346,7 @@ export default function Post(props: { active: boolean; folder: string; setFolder
               )}
             </div>
             <p className="sub" style={{ marginTop: 14 }}>
-              Profiles, blocks and reservations are created in OPERA Cloud. They cannot be deleted by this tool.
+              Profiles, blocks, reservations and stay records are created in OPERA Cloud. They cannot be deleted by this tool.
             </p>
             <div className="row" style={{ justifyContent: 'flex-end' }}>
               <button className="b" onClick={() => setConfirming(false)}>
@@ -369,7 +369,7 @@ function countsLine(s?: Summary): string {
     const c = s[k] as Counts | undefined
     return c ? `${k} ${c.planned ?? c.created ?? 0}` : ''
   }
-  return [part('profiles'), part('blocks'), part('reservations')].filter(Boolean).join(', ')
+  return [part('profiles'), part('blocks'), part('reservations'), part('stays')].filter(Boolean).join(', ')
 }
 
 // SummaryPanel shows each count section of a dry-run or post summary as a small table.

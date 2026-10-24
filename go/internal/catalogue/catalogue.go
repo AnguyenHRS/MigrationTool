@@ -69,6 +69,7 @@ var fetchers = []struct {
 	{ListRateClasses, hotelLOV("getResortRateClassesLOV")},
 	{ListRatePlans, hotelLOV("getRatePlansLOV")},
 	{ListReservationStatuses, hotelLOV("getReservationStatusesHotelLOV")},
+	{ListRevenueBucketCodes, (*ohip.Client).GetProfileRevenueBuckets},
 	{ListRevenueBucketTypes, (*ohip.Client).GetRevenueBucketTypes},
 	{ListRooms, hotelLOV("getRoomsLOV")},
 	{ListRoomTypes, hotelLOV("getRoomTypesLOV")},

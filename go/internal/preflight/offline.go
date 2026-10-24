@@ -53,6 +53,10 @@ func Offline(files []string, opt Options) []Issue {
 		file string
 		b    *oxi.Block
 	}
+	var stays []struct {
+		file string
+		s    *oxi.Stay
+	}
 
 	for _, f := range files {
 		f = filepath.ToSlash(f) // the same report on every OS (cross-implementation diffs)
@@ -80,6 +84,12 @@ func Offline(files []string, opt Options) []Issue {
 				file string
 				r    *oxi.Reservation
 			}{f, parsed.Reservation})
+		case oxi.KindStay:
+			entity, id = store.EntityStay, transform.StayID(parsed.Stay)
+			stays = append(stays, struct {
+				file string
+				s    *oxi.Stay
+			}{f, parsed.Stay})
 		case oxi.KindBlock:
 			entity, id = store.EntityBlock, transform.BlockCode(parsed.Block)
 			blocks = append(blocks, struct {
@@ -144,6 +154,11 @@ func Offline(files []string, opt Options) []Issue {
 	for _, b := range blocks {
 		_, ps := transform.Block(b.b, opt.Block)
 		out = appendProblems(out, store.EntityBlock, transform.BlockCode(b.b), b.file, ps)
+	}
+	sopt := transform.StayOptions{Resolver: ropt.Resolver, HotelID: ropt.HotelID} // profiles as placeholders
+	for _, s := range stays {
+		_, ps := transform.Stay(s.s, sopt)
+		out = appendProblems(out, store.EntityStay, transform.StayID(s.s), s.file, ps)
 	}
 	Sort(out)
 	return out

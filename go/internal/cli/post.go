@@ -194,6 +194,9 @@ func runLivePost(ctx context.Context, files []string, g *globals, stdout, stderr
 	if c := summary.Cancels; c != nil && c.Failed+c.Invalid+c.Unfinished+c.Waiting > 0 {
 		return exitProblems
 	}
+	if s := summary.Stays; s != nil && s.Failed+s.Invalid+s.Unfinished+s.Waiting > 0 {
+		return exitProblems
+	}
 	return exitOK
 }
 

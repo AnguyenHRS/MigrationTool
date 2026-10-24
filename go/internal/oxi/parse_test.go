@@ -151,8 +151,8 @@ func TestParseErrors(t *testing.T) {
 		{"whitespace", " \r\n\t", "empty file"},
 		{"bom only", "\xef\xbb\xbf", "empty file"},
 		{"not xml", "hello", "no root element"},
-		{"wrong root", `<Rate xmlns="reservation.fidelio.5.0"/>`, "not an OXI profile, reservation or block"},
-		{"wrong namespace", `<Profile xmlns="profile.fidelio.4.0"/>`, "not an OXI profile, reservation or block"},
+		{"wrong root", `<Rate xmlns="reservation.fidelio.5.0"/>`, "not an OXI profile, reservation, block or stay"},
+		{"wrong namespace", `<Profile xmlns="profile.fidelio.4.0"/>`, "not an OXI profile, reservation, block or stay"},
 		{"latin-1", `<?xml version="1.0" encoding="ISO-8859-1"?><Profile xmlns="profile.fidelio.5.0"/>`, "only UTF-8"},
 		{"truncated", profile[:len(profile)-12], "XML syntax error on line 1"},
 	}

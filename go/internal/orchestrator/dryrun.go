@@ -27,6 +27,7 @@ type Summary struct {
 	Requests     int           `json:"requests"`
 	Reservations Counts        `json:"reservations"`
 	Run          string        `json:"run"`
+	Stays        *Counts       `json:"stays,omitempty"` // only when the run has stay files
 	Waiting      []WaitingItem `json:"waiting"`
 }
 
@@ -74,7 +75,7 @@ func WriteDryRun(p *Plan, runsDir string, now time.Time) (Summary, error) {
 	s := Summary{
 		Mode: "dry-run", Out: dir, Run: run, Requests: len(p.Requests),
 		Profiles: p.Profiles, Reservations: p.Reservations, Waiting: p.Waiting, Blocks: p.Blocks,
-		Cancels: cancelRequests(p.Requests),
+		Cancels: cancelRequests(p.Requests), Stays: p.Stays,
 	}
 	if s.Waiting == nil {
 		s.Waiting = []WaitingItem{}
@@ -148,6 +149,7 @@ type PostSummary struct {
 	Routing      ARCounts         `json:"routing"`
 	Run          string           `json:"run"`
 	Shares       *ShareCounts     `json:"shares,omitempty"` // only when combineShares is on
+	Stays        *ResCounts       `json:"stays,omitempty"`  // only when the run has stay files
 }
 
 // NewRunFolder creates <runsDir>/<yyyyMMdd-HHmmss> (with -2, -3, ... when it exists).
@@ -172,7 +174,7 @@ func WritePost(r *PostResult, dir, run string) (PostSummary, error) {
 	s := PostSummary{
 		ARAccounts: r.ARAccounts, Mode: "post", Out: dir, Profiles: r.Profiles,
 		Reservations: r.Reservations, Routing: r.Routing, Run: run, Shares: r.Shares, Blocks: r.Blocks,
-		CheckIns: r.CheckIns, BlockLinks: r.BlockLinks, Cancels: r.Cancels,
+		CheckIns: r.CheckIns, BlockLinks: r.BlockLinks, Cancels: r.Cancels, Stays: r.Stays,
 	}
 	for _, i := range r.Problems {
 		if i.Severity == transform.SeverityError {

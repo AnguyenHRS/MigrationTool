@@ -73,8 +73,13 @@ type fakeCloud struct {
 	assignBodies  []string                        // "<reservation ID> <body>" per room assignment
 	checkInBodies []string                        // "<reservation ID> <body>" per check-in
 	checkInErr    func(n int) (err error, lost bool)
-	checkInDrop   bool     // answer success but stay Reserved
-	cancelBodies  []string // "<reservation ID> <body>" per cancel
+	checkInDrop   bool                    // answer success but stay Reserved
+	cancelBodies  []string                // "<reservation ID> <body>" per cancel
+	stayRecords   map[string]ohip.StayHit // stay record ID -> what it holds (Status: the guest)
+	stayBodies    []string                // every postStayRecord body
+	stayFinds     int
+	stayErr       func(n int) (err error, lost bool)
+	stayNoID      bool // answer 201 without a usable record ID, as UAT did
 	cancelErr     func(n int) (err error, lost bool)
 	stayReads     int
 
@@ -143,6 +148,58 @@ func (f *fakeCloud) AssignRoom(_ context.Context, id string, body []byte) error 
 	s.Room = req.Criteria.RoomID
 	f.stays[id] = s
 	return nil
+}
+
+// FindStayRecords lists the stay records of the guest that start on arrival.
+func (f *fakeCloud) FindStayRecords(_ context.Context, profileID, arrival string) ([]ohip.StayHit, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.stayFinds++
+	var out []ohip.StayHit
+	for _, h := range f.stayRecords {
+		if h.Arrival == arrival && h.Status == profileID {
+			out = append(out, h)
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeCloud) CreateStayRecord(_ context.Context, body []byte) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.stayBodies = append(f.stayBodies, string(body))
+	var err error
+	lost := false
+	if f.stayErr != nil {
+		err, lost = f.stayErr(len(f.stayBodies))
+	}
+	if err != nil && !lost {
+		return "", err
+	}
+	var b transform.StayBody
+	if e := json.Unmarshal(body, &b); e != nil {
+		return "", e
+	}
+	r := b.StayRecord.StayRecordsList[0]
+	if f.stayRecords == nil {
+		f.stayRecords = map[string]ohip.StayHit{}
+	}
+	id := fmt.Sprintf("S%d", len(f.stayBodies))
+	f.stayRecords[id] = ohip.StayHit{ID: id, Confirmation: r.ConfirmationNumber, Arrival: r.ArrivalDate, Departure: r.DepartureDate, Status: r.GuestNameID}
+	if f.stayNoID {
+		return "", err
+	}
+	return id, err
+}
+
+func (f *fakeCloud) GetStayRecord(_ context.Context, id string) (ohip.StayHit, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	h, ok := f.stayRecords[id]
+	if !ok {
+		return h, &ohip.HTTPError{Op: "getStayRecordDetail", Status: 404}
+	}
+	return h, nil
 }
 
 // CancelReservation: the reservation becomes Cancelled; the answer's number is CXL<n>.

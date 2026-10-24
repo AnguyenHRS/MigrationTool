@@ -43,6 +43,7 @@ const (
 	EntityProfile     = "profile"
 	EntityReservation = "reservation"
 	EntityBlock       = "block" // SrcID = V5 block code (inventoryBlockGroupingCode)
+	EntityStay        = "stay"  // SrcID = "<V5 reservation ID>.<leg>"; DstID = cloud stay record ID
 	StepCreate        = "create"
 	StepARAccount     = "arAccount" // profile's AR account; DstID = cloud account ID
 	StepRouting       = "routing"   // reservation's routing instructions; DstID = cloud reservation ID
@@ -127,8 +128,8 @@ type Store struct {
 	secrets []string // card tokens of the run, removed from every stored text (SetSecrets)
 }
 
-// schemaVersion 2 adds the original tool's structure (schema.go).
-const schemaVersion = 2
+// schemaVersion 2 adds the original tool's structure (schema.go); 3 the Stay view (phase 12).
+const schemaVersion = 3
 
 const schema = `
 CREATE TABLE jobs (
@@ -223,7 +224,7 @@ func (s *Store) migrate() error {
 		return fmt.Errorf("job store: %w", err)
 	}
 	defer tx.Rollback()
-	steps := []string{schema, migrationV2} // to version 1, to version 2
+	steps := []string{schema, migrationV2, migrationV3} // to version 1, 2, 3
 	for _, ddl := range steps[v:] {
 		if _, err := tx.Exec(ddl); err != nil {
 			return fmt.Errorf("job store schema (version %d to %d): %w", v, schemaVersion, err)

@@ -70,6 +70,7 @@ type Plan struct {
 	Profiles     Counts
 	Blocks       *Counts // nil when the run has no block files
 	Reservations Counts
+	Stays        *Counts // nil when the run has no stay files
 }
 
 // profileSource is one profile to create: from the profile export, or the full copy
@@ -103,7 +104,7 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 	sort.Strings(files)
 	p := &Plan{}
 
-	profiles, reservations, blocks, problems := collectSources(files)
+	profiles, reservations, blocks, stays, problems := collectSources(files)
 	p.Problems = append(p.Problems, problems...)
 	// Cancelled reservations as the live post takes them: one file per cancellation, created
 	// only when the run has no other file for it; the rest are cancelled after the creates.
@@ -251,6 +252,11 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 		}
 	}
 
+	// Stays, after the reservations: they need their profiles only.
+	if err := planStays(ctx, p, stays, available, opt); err != nil {
+		return nil, err
+	}
+
 	// Cancels whose reservation is created from another file of the run (or not at all).
 	for _, r := range cancelOnly {
 		rid := strings.TrimSpace(r.res.ReservationID)
@@ -276,13 +282,15 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 // collectSources parses files (already sorted) into the profiles to create and the
 // reservations. Profiles a reservation embeds but the export lacks are added after the
 // export's own profiles; the export copy always wins (decisions.md 2026-10-09).
-func collectSources(files []string) ([]profileSource, []reservationSource, []blockSource, []Issue) {
+func collectSources(files []string) ([]profileSource, []reservationSource, []blockSource, []staySource, []Issue) {
 	var profiles []profileSource
 	var reservations []reservationSource
 	var blocks []blockSource
+	var stays []staySource
 	var problems []Issue
-	codes := map[string]string{} // V5 block code -> file
-	known := map[string]int{}    // V5 profile ID -> index in profiles
+	stayIDs := map[string]string{} // stay ID -> file
+	codes := map[string]string{}   // V5 block code -> file
+	known := map[string]int{}      // V5 profile ID -> index in profiles
 	for _, f := range files {
 		parsed, err := oxi.ParseFile(f)
 		if err != nil {
@@ -312,6 +320,14 @@ func collectSources(files []string) ([]profileSource, []reservationSource, []blo
 			}
 			codes[code] = f
 			blocks = append(blocks, blockSource{code: code, file: f, block: parsed.Block})
+		case oxi.KindStay:
+			id := transform.StayID(parsed.Stay)
+			if first, dup := stayIDs[id]; dup {
+				problems = append(problems, Issue{Entity: store.EntityStay, File: f, SrcID: id, Problem: "same V5 stay as " + first + "; this file is ignored", Severity: transform.SeverityError})
+				continue
+			}
+			stayIDs[id] = f
+			stays = append(stays, staySource{id: id, file: f, stay: parsed.Stay})
 		}
 	}
 	// A block's associated profiles (the types a block holds) are created like the profiles
@@ -343,7 +359,7 @@ func collectSources(files []string) ([]profileSource, []reservationSource, []blo
 			profiles = append(profiles, profileSource{v5: v5, file: r.file, profile: rp.Profile, embedded: true})
 		}
 	}
-	return profiles, reservations, blocks, problems
+	return profiles, reservations, blocks, stays, problems
 }
 
 func planBlock(ctx context.Context, src blockSource, opt transform.BlockOptions, st *store.Store) result {

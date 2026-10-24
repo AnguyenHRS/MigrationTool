@@ -3931,6 +3931,80 @@
         },
         "type": "object"
       },
+      "membershipTransactionRateType": {
+        "description": "Information related to a membership transaction rate.",
+        "properties": {
+          "centralRateAmount": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "currency": {
+            "description": "Indicates the Property currency code.",
+            "type": "string"
+          },
+          "fromDate": {
+            "description": "Indicates start date of the reservation.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "marketCode": {
+            "description": "Indicates the Market code linked to rate code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "pMSRateAmount": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "rateCode": {
+            "description": "Indicates the Rate code used in the reservation.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "toDate": {
+            "description": "Indicates end date of the reservation.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "membershipTransactionRevenueType": {
+        "description": "Information related to a membership transactions Revenue.",
+        "properties": {
+          "centralRevenue": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "date": {
+            "description": "Indicates the Date when the revenue was recognized.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "pMSRevenue": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "qualified": {
+            "description": "Indicates if the stay is qualified for points calculation.",
+            "type": "boolean"
+          },
+          "revenueType": {
+            "description": "Indicates the Revenue type associated to Revenue. This is mutually exclusive to Transaction code.",
+            "type": "string"
+          },
+          "transactionCode": {
+            "description": "Indicates the Transaction code associated to Revenue. This is mutually exclusive to Revenue type.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "transactionCodeDescription": {
+            "description": "Description of Transaction code.",
+            "maxLength": 2000,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "namePrefixType": {
         "description": "Salutation of honorific (e.g. Mr., Mrs., Ms., Miss, Dr.). Currently this attribute is not used for PUT and POST operations.",
         "maxLength": 40,
@@ -4816,6 +4890,40 @@
         ],
         "type": "string"
       },
+      "profileHotelStatisticsbyYearSummaryType": {
+        "description": "Contains stay statistics summary information by year",
+        "properties": {
+          "hotelId": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "netRevenue": {
+            "items": {
+              "$ref": "#/components/schemas/stayStatisticsRevenueType"
+            },
+            "maxItems": 2,
+            "type": "array"
+          },
+          "netRevenueByTransactionType": {
+            "items": {
+              "$ref": "#/components/schemas/statisticsRevenueTypeType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "stayDetail": {
+            "items": {
+              "$ref": "#/components/schemas/stayDetailSummaryType"
+            },
+            "maxItems": 2,
+            "type": "array"
+          },
+          "year": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "profileId": {
         "description": "An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).",
         "properties": {
@@ -5159,6 +5267,99 @@
           "Cro"
         ],
         "type": "string"
+      },
+      "profileStatistics": {
+        "description": "Response object for fetching profile stay/reservation/revenue statistics. This object contains collection of summary or detail,Success,Warnings and Errors related to this operation.",
+        "properties": {
+          "count": {
+            "description": "Total number of rows returned",
+            "type": "integer"
+          },
+          "hasMore": {
+            "description": "Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.",
+            "type": "boolean"
+          },
+          "limit": {
+            "description": "Indicates maximum number of records a Web Service should return.",
+            "type": "integer"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "offset": {
+            "description": "Index or initial index of the set(page) being requested. If the index goes out of the bounds of the total set count then no data will be returned.",
+            "type": "integer"
+          },
+          "profileStatistic": {
+            "$ref": "#/components/schemas/profileStatisticsType"
+          },
+          "totalPages": {
+            "description": "Evaluated total page count based on the requested max fetch count.",
+            "type": "integer"
+          },
+          "totalResults": {
+            "description": "Total number of rows queried",
+            "type": "integer"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "profileStatisticsType": {
+        "description": "Contains summary/detail/Revenue statistics information for Profile.",
+        "properties": {
+          "profileIdList": {
+            "$ref": "#/components/schemas/profileIdList"
+          },
+          "reportType": {
+            "$ref": "#/components/schemas/statisticsReportType"
+          },
+          "revenueStatisticsSummaryList": {
+            "$ref": "#/components/schemas/revenueStatisticsSummaryListType"
+          },
+          "stayMembershipSummaryList": {
+            "$ref": "#/components/schemas/stayMembershipSummaryListType"
+          },
+          "stayStatisticsDetailList": {
+            "$ref": "#/components/schemas/stayStatisticsDetailListType"
+          },
+          "stayStatisticsSummaryList": {
+            "$ref": "#/components/schemas/statisticsSummaryListType"
+          }
+        },
+        "type": "object"
+      },
+      "profileStatisticsbyYearSummaryType": {
+        "description": "Contains stay statistics summary information by year",
+        "properties": {
+          "netRevenue": {
+            "items": {
+              "$ref": "#/components/schemas/stayStatisticsRevenueType"
+            },
+            "maxItems": 2,
+            "type": "array"
+          },
+          "netRevenueByTransactionType": {
+            "items": {
+              "$ref": "#/components/schemas/statisticsRevenueTypeType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "stayDetail": {
+            "items": {
+              "$ref": "#/components/schemas/stayDetailSummaryType"
+            },
+            "maxItems": 2,
+            "type": "array"
+          },
+          "year": {
+            "type": "string"
+          }
+        },
+        "type": "object"
       },
       "profileStatusType": {
         "enum": [
@@ -7586,6 +7787,174 @@
         },
         "type": "object"
       },
+      "revenueBucketListType": {
+        "description": "Details about revenue summary.",
+        "properties": {
+          "bucket": {
+            "items": {
+              "$ref": "#/components/schemas/revenueBucketType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "revenueBucketType": {
+        "description": "The different revenue buckets of a profile.",
+        "properties": {
+          "code": {
+            "description": "Code of revenue type.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "description": {
+            "description": "Description of revenue type.",
+            "maxLength": 100,
+            "type": "string"
+          },
+          "value": {
+            "description": "Value of revenue.",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "revenueStatisticsDetailListType": {
+        "description": "The collection of profile revenue statistics.",
+        "items": {
+          "$ref": "#/components/schemas/revenueStatisticsDetailType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "revenueStatisticsDetailType": {
+        "description": "The different statistics from the revenue of a profile.",
+        "properties": {
+          "centralRevenue": {
+            "description": "Central Revenue Type for Stay.",
+            "type": "number"
+          },
+          "guestName": {
+            "description": "Name Of The Guest.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "hotelId": {
+            "description": "Hotel of the reservation.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "localRevenue": {
+            "description": "Local Revenue Type for Stay.",
+            "type": "number"
+          },
+          "profileIdList": {
+            "$ref": "#/components/schemas/profileIdList"
+          },
+          "reservationIdList": {
+            "$ref": "#/components/schemas/reservationIdList"
+          },
+          "revenueBuckets": {
+            "$ref": "#/components/schemas/revenueBucketListType"
+          },
+          "revenueType": {
+            "description": "Revenue Type for Stay.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "stayTimeSpan": {
+            "$ref": "#/components/schemas/timeSpanType"
+          }
+        },
+        "type": "object"
+      },
+      "revenueStatisticsSummaryListType": {
+        "description": "List of the detailed and yearly summarized information about the profile revenue.",
+        "items": {
+          "$ref": "#/components/schemas/revenueStatisticsSummaryType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "revenueStatisticsSummaryType": {
+        "description": "Summary of the revenue for a year",
+        "properties": {
+          "revenueBucketsSummary": {
+            "$ref": "#/components/schemas/revenueBucketListType"
+          },
+          "revenueDetails": {
+            "$ref": "#/components/schemas/revenueStatisticsDetailListType"
+          },
+          "revenueTransactionCodes": {
+            "$ref": "#/components/schemas/revenueTransactionCodeListType"
+          },
+          "year": {
+            "description": "Year of the revenue.",
+            "maxLength": 4,
+            "minLength": 4,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "revenueTransactionCode": {
+        "description": "Revenue by transaction codes.",
+        "properties": {
+          "centralRevenue": {
+            "description": "Central Revenue for Stay.",
+            "type": "number"
+          },
+          "localRevenue": {
+            "description": "Local Revenue for Stay.",
+            "type": "number"
+          },
+          "qualifyingForPoints": {
+            "description": "Flag to indicate if revenue qualifies for points.",
+            "type": "boolean"
+          },
+          "transactionCode": {
+            "description": "Transaction code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "transactionCodeDescription": {
+            "description": "Description of transaction code.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "transactionCodeType": {
+            "description": "Transaction code type.",
+            "maxLength": 2,
+            "type": "string"
+          },
+          "transactionCodeTypeDescription": {
+            "description": "Description of transaction code type.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "transactionDate": {
+            "description": "Transaction date.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "revenueTransactionCodeListType": {
+        "description": "List of revenue by transaction codes.",
+        "properties": {
+          "revenueTransactionCodes": {
+            "items": {
+              "$ref": "#/components/schemas/revenueTransactionCode"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "roomClassCodeInfoType": {
         "description": "Code of the room class type.",
         "properties": {
@@ -7781,6 +8150,50 @@
         },
         "type": "object"
       },
+      "statisticsReportType": {
+        "description": "Indicate to get revenue of Stay Records.",
+        "enum": [
+          "Reservation",
+          "Revenue",
+          "ProfileStayRecords",
+          "DetailStayRecordsRevenue",
+          "ProfileStayRecordUdfs"
+        ],
+        "type": "string"
+      },
+      "statisticsRevenueTypeType": {
+        "description": "Contains Revenue information",
+        "properties": {
+          "revenueAmount": {
+            "type": "number"
+          },
+          "revenueLabel": {
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "statisticsSummaryListType": {
+        "description": "Collection of Profile statistics summary information",
+        "properties": {
+          "profileHotelStatisticsbyYearSummary": {
+            "items": {
+              "$ref": "#/components/schemas/profileHotelStatisticsbyYearSummaryType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "profileStatisticsbyYearSummary": {
+            "items": {
+              "$ref": "#/components/schemas/profileStatisticsbyYearSummaryType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "status": {
         "description": "Response Body.",
         "properties": {
@@ -7789,6 +8202,389 @@
           },
           "warnings": {
             "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "stayDailyRatesType": {
+        "properties": {
+          "bookedRoomType": {
+            "description": "Specifies the type of room booked.",
+            "type": "string"
+          },
+          "currencyCode": {
+            "description": "Specifies the code assigned to the currency.",
+            "type": "string"
+          },
+          "marketCode": {
+            "description": "Specifies the market code.",
+            "type": "string"
+          },
+          "pseudoRoom": {
+            "description": "Specifies if the room is a pseudo room.",
+            "type": "boolean"
+          },
+          "rateAmount": {
+            "description": "Specifies the amount added to a particular rate code.",
+            "type": "number"
+          },
+          "rateCode": {
+            "description": "Specifies the rate code.",
+            "type": "string"
+          },
+          "roomId": {
+            "description": "Describes the room id of the room owner.",
+            "type": "string"
+          },
+          "roomType": {
+            "description": "Describes the type of the room.",
+            "type": "string"
+          },
+          "transactionDate": {
+            "description": "Date on which the transaction was done.",
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "transactionDate",
+          "rateCode"
+        ],
+        "type": "object"
+      },
+      "stayDetailSummaryType": {
+        "description": "Contains stay related information such as reservation nights,room nights,arrival rooms,cancel rooms,etc.",
+        "properties": {
+          "arrivalRooms": {
+            "type": "integer"
+          },
+          "cancelRooms": {
+            "type": "integer"
+          },
+          "dayUseRooms": {
+            "type": "integer"
+          },
+          "noShowRooms": {
+            "type": "integer"
+          },
+          "roomNights": {
+            "type": "integer"
+          },
+          "stayReservation": {
+            "$ref": "#/components/schemas/stayReservationType"
+          },
+          "totalBooked": {
+            "description": "Total Booked Stays/Reservations for Profile",
+            "type": "integer"
+          },
+          "totalStays": {
+            "description": "Total Stayed Reservations for Profile",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "stayDetailType": {
+        "description": "The Reservation class contains the current reservation being created or altered.",
+        "properties": {
+          "accessRestriction": {
+            "$ref": "#/components/schemas/resAccessRestrictionType"
+          },
+          "advanceCheckIn": {
+            "$ref": "#/components/schemas/advanceCheckInType"
+          },
+          "allotmentCode": {
+            "description": "Allotment Code for stay record.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "allowMobileCheckout": {
+            "description": "Flag containing true or false value for reservation to be eligible for self-checkout by guest using mobile device . Pass the 'true' or 'false' values when creating / modifying reservation to indicate whether a reservation is eligible for mobile checkout yes / no. Upon fetch, the current state of the flag will show true or false.",
+            "type": "boolean"
+          },
+          "allowMobileViewFolio": {
+            "description": "Attribute AllowMobileViewFolio is set to true when the reservation is eligible for viewing folio using mobile device.",
+            "type": "boolean"
+          },
+          "allowedActions": {
+            "$ref": "#/components/schemas/reservationAllowedActionsType"
+          },
+          "attachedProfiles": {
+            "$ref": "#/components/schemas/resAttachedProfileListType"
+          },
+          "bookedArrivalDate": {
+            "description": "Booked arrival date of the stay record.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "bookedDepartureDate": {
+            "description": "Booked departure date of the stay record.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "bookedRoomType": {
+            "description": "Indicate the category of room originally booked.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "bookingDate": {
+            "description": "Booking date of the stay record.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "cancellationDate": {
+            "description": "Cancellation date of the stay record.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "cancellationInfo": {
+            "description": "Information regarding why reservation has been/was cancelled.",
+            "properties": {
+              "code": {
+                "maxLength": 20,
+                "type": "string"
+              },
+              "date": {
+                "description": "Date when reservation was last cancelled.",
+                "format": "date",
+                "maxLength": 8,
+                "type": "string"
+              },
+              "description": {
+                "maxLength": 2000,
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "cancelledRoomNights": {
+            "description": "Number of cancelled room nights.",
+            "type": "integer"
+          },
+          "cashiering": {
+            "$ref": "#/components/schemas/resCashieringType"
+          },
+          "channelCode": {
+            "description": "Indicate channel for stay.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "commissionPayoutTo": {
+            "$ref": "#/components/schemas/commissionPayoutToType"
+          },
+          "complimentaray": {
+            "description": "Indicates the profile stay record is complimentaray.",
+            "type": "boolean"
+          },
+          "computedReservationStatus": {
+            "$ref": "#/components/schemas/pMS_ResStatusType"
+          },
+          "createDateTime": {
+            "description": "Time stamp of the creation. Uses the hotel's time zone.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "creatorId": {
+            "description": "ID of creator. The creator could be a software system identifier or an identifier of an employee resposible for the creation.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "deposit": {
+            "$ref": "#/components/schemas/reservationDepositType"
+          },
+          "displayColor": {
+            "description": "Color setting of the reservation.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "exchangeRate": {
+            "description": "Exchange Rate.",
+            "type": "number"
+          },
+          "expectedServiceTime": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "guestPreferredCurrency": {
+            "description": "Currency code preferred by guest.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "hotelId": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "hotelInterfaceStatusList": {
+            "description": "Collection of Hotel Interfaces and rights, this is populated only when fetching interface status for rooms.",
+            "items": {
+              "$ref": "#/components/schemas/reservationInterfaceStatusType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "hotelName": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "housekeeping": {
+            "$ref": "#/components/schemas/resHousekeepingType"
+          },
+          "keyCount": {
+            "description": "Number of keys created for the reservation.",
+            "type": "integer"
+          },
+          "lastModifierId": {
+            "description": "Identifies the last software system or person to modify a record.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "lastModifyDateTime": {
+            "description": "Time stamp of last modification. Uses the hotel's time zone.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "lastPrivacyPromptDate": {
+            "description": "Last Privacy Prompt Date",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "mobileNotifications": {
+            "$ref": "#/components/schemas/resMobileNotificationsType"
+          },
+          "noShowRoomNights": {
+            "description": "Number of no show room nights.",
+            "type": "integer"
+          },
+          "openFolio": {
+            "description": "Returns true when reservation has an open folio.",
+            "type": "boolean"
+          },
+          "optedForCommunication": {
+            "description": "Attribute OptedForCommunication is set to true when the guest has opted for receiving communicationsl related to the reservation.",
+            "type": "boolean"
+          },
+          "paymentMethod": {
+            "description": "Payment Method.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "preRegistered": {
+            "description": "Defines if the reservation is pre-registered or not.",
+            "type": "boolean"
+          },
+          "primarySharer": {
+            "description": "Indicates whether the guest was the primary sharer or not.",
+            "type": "boolean"
+          },
+          "promotionCode": {
+            "description": "Promotion code associated with the stay.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "purgeDate": {
+            "description": "Date an item will be purged from a database (e.g., from a live database to an archive).",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "queue": {
+            "$ref": "#/components/schemas/reservationQueueInformationType"
+          },
+          "reservationCommunication": {
+            "$ref": "#/components/schemas/resCommunicationType"
+          },
+          "reservationFolioWindows": {
+            "$ref": "#/components/schemas/reservationFolioWindowsType"
+          },
+          "reservationGuest": {
+            "$ref": "#/components/schemas/resGuestInfoType"
+          },
+          "reservationIdList": {
+            "$ref": "#/components/schemas/reservationIdList"
+          },
+          "reservationIndicators": {
+            "$ref": "#/components/schemas/indicatorsType"
+          },
+          "reservationPaymentMethod": {
+            "$ref": "#/components/schemas/reservationPaymentMethodType"
+          },
+          "reservationSourceCode": {
+            "description": "Indicates the profile stay record reservation source code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "reservationSourceType": {
+            "description": "Indicates the profile stay record reservation source Type.",
+            "maxLength": 50,
+            "type": "string"
+          },
+          "reservationStatus": {
+            "$ref": "#/components/schemas/pMS_ResStatusType"
+          },
+          "revenuesAndBalances": {
+            "$ref": "#/components/schemas/resRevenueBalanceType"
+          },
+          "roomStatus": {
+            "$ref": "#/components/schemas/housekeepingRoomStatusType"
+          },
+          "roomStay": {
+            "$ref": "#/components/schemas/stayInfoType"
+          },
+          "roomStayReservation": {
+            "description": "Boolean True if this reservation is reserving rooms. False if it is only reserving services.",
+            "type": "boolean"
+          },
+          "searchMatches": {
+            "$ref": "#/components/schemas/searchMatchesType"
+          },
+          "shareNumber": {
+            "description": "Indicates the share Number for Stay if reservation was a share.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "sharedGuests": {
+            "$ref": "#/components/schemas/resSharedGuestListType"
+          },
+          "sourceOfSale": {
+            "$ref": "#/components/schemas/sourceOfSaleType"
+          },
+          "specials": {
+            "description": "Set of reservation preferences which belongs to the Specials group.",
+            "maxLength": 4000,
+            "type": "string"
+          },
+          "stayRecordId": {
+            "$ref": "#/components/schemas/uniqueID_Type"
+          },
+          "taxType": {
+            "$ref": "#/components/schemas/taxTypeType"
+          },
+          "travelAgentReferenceId": {
+            "description": "Travel Agent reference number for stay record.",
+            "maxLength": 60,
+            "type": "string"
+          },
+          "turndownInfo": {
+            "$ref": "#/components/schemas/reservationTurndownInfoType"
+          },
+          "userDefinedFields": {
+            "$ref": "#/components/schemas/userDefinedFieldsType"
+          },
+          "waitlist": {
+            "$ref": "#/components/schemas/waitlistResType"
+          },
+          "walkInIndicator": {
+            "description": "When true, indicates the reservation is for a guest that walks-in without a reservation. When false, the reservation is not a walk-in.",
+            "type": "boolean"
+          },
+          "welcomeOffer": {
+            "description": "This flag will determine wheather the reservation is eligible for Welcome Offer or not.",
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -7995,6 +8791,414 @@
         },
         "type": "object"
       },
+      "stayMembershipSummaryListType": {
+        "description": "Details about stay membership.",
+        "properties": {
+          "membershipInfo": {
+            "items": {
+              "$ref": "#/components/schemas/stayMembershipSummaryType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "stayMembershipSummaryType": {
+        "description": "Rendering membership type and membership card number associated to a stay.",
+        "properties": {
+          "membershipCard": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "membershipType": {
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "stayMembershipsType": {
+        "properties": {
+          "membershipNumber": {
+            "description": "A unique value given to a membership.",
+            "type": "string"
+          },
+          "membershipType": {
+            "description": "Specifies the type of membership.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "stayProfilesType": {
+        "properties": {
+          "nameId": {
+            "description": "Specifies the unique id that is assigned to a profile.",
+            "type": "number"
+          },
+          "pmsNameId": {
+            "description": "Specifies the pms id that is assigned to a profile.",
+            "type": "string"
+          },
+          "primary": {
+            "description": "Checks if the profile is primary.",
+            "type": "boolean"
+          },
+          "profileRole": {
+            "description": "Describes the role associated with the profile.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "profileRole"
+        ],
+        "type": "object"
+      },
+      "stayRecord": {
+        "properties": {
+          "hotelId": {
+            "description": "Specifies the property name",
+            "type": "string"
+          },
+          "stayDailyRates": {
+            "items": {
+              "$ref": "#/components/schemas/stayDailyRatesType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "stayMemberships": {
+            "items": {
+              "$ref": "#/components/schemas/stayMembershipsType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "stayProfiles": {
+            "items": {
+              "$ref": "#/components/schemas/stayProfilesType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "stayRecordsList": {
+            "items": {
+              "$ref": "#/components/schemas/stayRecordsType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "stayRevenuesDetails": {
+            "items": {
+              "$ref": "#/components/schemas/stayRevenuesDetailsType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "stayRecordDetail": {
+        "description": "Stay Record details for a single stay record including Revenues, Daily Rates and UDFs.",
+        "properties": {
+          "rate": {
+            "description": "Rate Details for the stay record.",
+            "items": {
+              "$ref": "#/components/schemas/membershipTransactionRateType"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "revenue": {
+            "description": "Revenue Details for the stay record.",
+            "items": {
+              "$ref": "#/components/schemas/membershipTransactionRevenueType"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "stayDetail": {
+            "$ref": "#/components/schemas/stayDetailType"
+          },
+          "userDefinedFields": {
+            "$ref": "#/components/schemas/userDefinedFieldsType"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "stayRecordDetails": {
+        "description": "Complex type that contains stay record details",
+        "properties": {
+          "stayRecord": {
+            "$ref": "#/components/schemas/stayRecord"
+          }
+        },
+        "type": "object"
+      },
+      "stayRecordsType": {
+        "properties": {
+          "UDFC01": {
+            "description": "Describes the user defined field 01",
+            "type": "string"
+          },
+          "UDFC02": {
+            "description": "Describes the user defined field 02",
+            "type": "string"
+          },
+          "UDFC03": {
+            "description": "Describes the user defined field 03",
+            "type": "string"
+          },
+          "UDFC04": {
+            "description": "Describes the user defined field 04",
+            "type": "string"
+          },
+          "UDFC05": {
+            "description": "Describes the user defined field 05",
+            "type": "string"
+          },
+          "UDFC06": {
+            "description": "Describes the user defined field 06",
+            "type": "string"
+          },
+          "UDFC07": {
+            "description": "Describes the user defined field 07",
+            "type": "string"
+          },
+          "UDFC08": {
+            "description": "Describes the user defined field 08",
+            "type": "string"
+          },
+          "UDFC09": {
+            "description": "Describes the user defined field 09",
+            "type": "string"
+          },
+          "UDFC10": {
+            "description": "Describes the user defined field 10",
+            "type": "string"
+          },
+          "UDFD01": {
+            "description": "Describes the user defined field 01",
+            "format": "date",
+            "type": "string"
+          },
+          "UDFD02": {
+            "description": "Describes the user defined field 02",
+            "format": "date",
+            "type": "string"
+          },
+          "UDFD03": {
+            "description": "Describes the user defined field 03",
+            "format": "date",
+            "type": "string"
+          },
+          "UDFD04": {
+            "description": "Describes the user defined field 04",
+            "format": "date",
+            "type": "string"
+          },
+          "UDFD05": {
+            "description": "Describes the user defined field 05",
+            "format": "date",
+            "type": "string"
+          },
+          "UDFN01": {
+            "description": "Describes the user defined field 10",
+            "type": "number"
+          },
+          "UDFN02": {
+            "description": "Describes the user defined field 10",
+            "type": "number"
+          },
+          "UDFN03": {
+            "description": "Describes the user defined field 10",
+            "type": "number"
+          },
+          "UDFN04": {
+            "description": "Describes the user defined field 10",
+            "type": "number"
+          },
+          "UDFN05": {
+            "description": "Describes the user defined field 10",
+            "type": "number"
+          },
+          "adults": {
+            "description": "Describes the number of adults",
+            "type": "number"
+          },
+          "arrivalDate": {
+            "description": "Specifies the date of arrival",
+            "format": "date",
+            "type": "string"
+          },
+          "baseRateAmount": {
+            "description": "Specifies the base rate amount",
+            "type": "number"
+          },
+          "baseRateCode": {
+            "description": "Specifies the base rate code",
+            "type": "string"
+          },
+          "baseRateCurrencyCode": {
+            "description": "Specifies the currency code of the base rate",
+            "type": "string"
+          },
+          "blockCode": {
+            "description": "Specifies the block code",
+            "type": "string"
+          },
+          "bookedRoomType": {
+            "description": "Specifies the type of room booked.",
+            "type": "string"
+          },
+          "bookingDate": {
+            "description": "Specifies the date of booking.",
+            "format": "date",
+            "type": "string"
+          },
+          "cancellationDate": {
+            "description": "Specifies the date of cancellation",
+            "format": "date",
+            "type": "string"
+          },
+          "channel": {
+            "description": "Specifies the channel",
+            "type": "string"
+          },
+          "children": {
+            "description": "specifies the number of children",
+            "type": "number"
+          },
+          "companyId": {
+            "description": "Specifies the id assigned to the company",
+            "type": "string"
+          },
+          "complimentary": {
+            "description": "Describes if complimentary or not",
+            "type": "boolean"
+          },
+          "confirmationLegNumber": {
+            "description": "Specifies the confirmation leg number",
+            "type": "number"
+          },
+          "confirmationNumber": {
+            "description": "Specifies the confirmation number",
+            "type": "string"
+          },
+          "currencyCode": {
+            "description": "Specifies the currency code",
+            "type": "string"
+          },
+          "departureDate": {
+            "description": "Specifies the date of departure",
+            "format": "date",
+            "type": "string"
+          },
+          "exchangeRate": {
+            "description": "Specifies the exchange rate",
+            "type": "number"
+          },
+          "externalReservationId": {
+            "description": "Describes the id assigned to an external reservation",
+            "type": "string"
+          },
+          "groupId": {
+            "description": "Specifies the id assigned to a group",
+            "type": "string"
+          },
+          "guestNameId": {
+            "description": "Specifies the id assigned to a guest name",
+            "type": "string"
+          },
+          "miscellaneousId": {
+            "description": "Specifies the miscellaneous id",
+            "type": "string"
+          },
+          "paymentMethod": {
+            "description": "Specifies the payment method used",
+            "type": "string"
+          },
+          "posCode": {
+            "description": "Specifies the postal code",
+            "type": "string"
+          },
+          "primaryShare": {
+            "description": "Describes if it is a primary share",
+            "type": "boolean"
+          },
+          "promotionCode": {
+            "description": "Specifies the promotion code",
+            "type": "string"
+          },
+          "reservationExpectedArrivalTime": {
+            "description": "Specifies the expected arrival time of the reservation",
+            "format": "date",
+            "type": "string"
+          },
+          "reservationExpectedDepartureTime": {
+            "description": "Specifies the expected departure time of the reservation",
+            "format": "date",
+            "type": "string"
+          },
+          "reservationInsertSource": {
+            "description": "Specifies the insert source for the reservation",
+            "type": "string"
+          },
+          "reservationInsertSourceType": {
+            "description": "Specifies the insert source type for the reservation",
+            "type": "string"
+          },
+          "reservationStatus": {
+            "description": "Describes the reservation status ie CANCELLED, CHECKED OUT, ARRIVAL etc",
+            "type": "string"
+          },
+          "roomId": {
+            "description": "Describes the room id of the room owner.",
+            "type": "string"
+          },
+          "roomRevenue": {
+            "description": "Specifies the revenue for the room.",
+            "type": "number"
+          },
+          "roomType": {
+            "description": "Describes the type of the room.",
+            "type": "string"
+          },
+          "shareId": {
+            "description": "Specifies the share id.",
+            "type": "string"
+          },
+          "sourceCode": {
+            "description": "Specifies the source code.",
+            "type": "string"
+          },
+          "sourceId": {
+            "description": "Specifies the source id.",
+            "type": "string"
+          },
+          "stageStatus": {
+            "description": "Specifies the stage status.",
+            "type": "string"
+          },
+          "stageSuspenseReason": {
+            "description": "Specifies the stage suspense reason.",
+            "type": "string"
+          },
+          "totalRevenue": {
+            "description": "Specifies the total revenue.",
+            "type": "number"
+          },
+          "travelAgentId": {
+            "description": "Specifies the travel agent id",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "stayReservationInfoType": {
         "description": "The Reservation class contains the current reservation being created or altered.",
         "properties": {
@@ -8019,6 +9223,111 @@
           },
           "roomStay": {
             "$ref": "#/components/schemas/stayInfoType"
+          }
+        },
+        "type": "object"
+      },
+      "stayReservationType": {
+        "description": "Enumeration for stay types.",
+        "enum": [
+          "Transient",
+          "Block"
+        ],
+        "type": "string"
+      },
+      "stayRevenuesDetailsType": {
+        "properties": {
+          "folioView": {
+            "type": "string"
+          },
+          "revenueAmount": {
+            "description": "Specifies the amount of revenue.",
+            "type": "number"
+          },
+          "stayRevenues": {
+            "items": {
+              "$ref": "#/components/schemas/stayRevenuesType"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "stayRevenuesType": {
+        "properties": {
+          "revenueAmount": {
+            "description": "Specifies the amount of revenue.",
+            "type": "number"
+          },
+          "revenueBucketCode": {
+            "description": "Specifies the bucket code to which the revenue belongs.",
+            "type": "string"
+          },
+          "transactionDate": {
+            "description": "Date on which the transaction was done.",
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revenueBucketCode",
+          "transactionDate"
+        ],
+        "type": "object"
+      },
+      "stayStatisticsDetailListType": {
+        "description": "Collection of stay statistics detail information",
+        "items": {
+          "$ref": "#/components/schemas/stayStatisticsDetailType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "stayStatisticsDetailType": {
+        "description": "Contains stay statistics detail information",
+        "properties": {
+          "hotelId": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "revenue": {
+            "$ref": "#/components/schemas/stayStatisticsRevenueType"
+          },
+          "stayDetail": {
+            "$ref": "#/components/schemas/stayDetailType"
+          },
+          "year": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "stayStatisticsRevenueType": {
+        "description": "Contains different list of stay statistics revenue information",
+        "properties": {
+          "averageDailyRate": {
+            "$ref": "#/components/schemas/statisticsRevenueTypeType"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "extraRevenue": {
+            "$ref": "#/components/schemas/statisticsRevenueTypeType"
+          },
+          "fBRevenue": {
+            "$ref": "#/components/schemas/statisticsRevenueTypeType"
+          },
+          "nonRevenue": {
+            "$ref": "#/components/schemas/statisticsRevenueTypeType"
+          },
+          "roomRevenue": {
+            "$ref": "#/components/schemas/statisticsRevenueTypeType"
+          },
+          "stayReservation": {
+            "$ref": "#/components/schemas/stayReservationType"
+          },
+          "totalRevenue": {
+            "$ref": "#/components/schemas/statisticsRevenueTypeType"
           }
         },
         "type": "object"
@@ -8799,6 +10108,244 @@
         "summary": "This API facilitates creation of a company/agent/group/source profile in OPERA.",
         "tags": [
           "Profile"
+        ]
+      }
+    },
+    "/crm/v1/profileStatistics": {
+      "get": {
+        "description": "This API provides summary/detail/revenue statistics information \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetProfileStatistics\u003c/p\u003e \u003cp\u003eThis API allows a time span of \u003cstrong\u003e90\u003c/strong\u003e days.\u003c/p\u003e",
+        "operationId": "getProfileStatistics",
+        "parameters": [
+          {
+            "description": "A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.",
+            "in": "query",
+            "name": "profileId",
+            "required": true,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "Hotel code.",
+            "in": "query",
+            "name": "hotelIds",
+            "required": true,
+            "schema": {
+              "items": {
+                "maxItems": 4000,
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "Indicate to get revenue of Stay Records.",
+            "in": "query",
+            "name": "reportType",
+            "required": true,
+            "schema": {
+              "enum": [
+                "Reservation",
+                "Revenue",
+                "ProfileStayRecords",
+                "DetailStayRecordsRevenue"
+              ],
+              "type": "string",
+              "uniqueItems": true
+            }
+          },
+          {
+            "description": "Stay from date for report",
+            "in": "query",
+            "name": "stayFrom",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Stay to date for report",
+            "in": "query",
+            "name": "stayTo",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Flag to indicate whether summary/detail report is requested.",
+            "in": "query",
+            "name": "summary",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Flag to include passerBy records.",
+            "in": "query",
+            "name": "passerBy",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Profile Role Type All.",
+            "in": "query",
+            "name": "contactProfileRoleType",
+            "schema": {
+              "enum": [
+                "AccountContact",
+                "AgentContact",
+                "ReservationContact",
+                "ReservationBillingContact",
+                "All"
+              ],
+              "type": "string",
+              "uniqueItems": true
+            }
+          },
+          {
+            "description": "A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.",
+            "in": "query",
+            "name": "stayRecordId",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Used to identify the source of the identifier (e.g., IATA, ABTA).",
+            "in": "query",
+            "name": "stayRecordIdContext",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A reference to the type of object defined by the UniqueID element.",
+            "in": "query",
+            "name": "stayRecordIdType",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.",
+            "in": "query",
+            "name": "reservationId",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Used to identify the source of the identifier (e.g., IATA, ABTA).",
+            "in": "query",
+            "name": "reservationIdContext",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A reference to the type of object defined by the UniqueID element.",
+            "in": "query",
+            "name": "reservationIdType",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Indicates currency in which the stay revenue must be rendered.",
+            "in": "query",
+            "name": "currencyCode",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Indicates maximum number of records a Web Service should return.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 20,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Index or initial index of the set(page) being requested. If the index goes out of the bounds of the total set count then no data will be returned.",
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/profileStatistics"
+                }
+              }
+            },
+            "description": "Response object for fetching profile stay/reservation/revenue statistics. This object contains collection of summary or detail,Success,Warnings and Errors related to this operation.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "ProfileStatistics not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Get Profile Statistics",
+        "tags": [
+          "ProfileStatistics"
         ]
       }
     },
@@ -10512,6 +12059,193 @@
           }
         },
         "summary": "Add preferences to a profile",
+        "tags": [
+          "Profile"
+        ]
+      }
+    },
+    "/crm/v1/stayRecord": {
+      "post": {
+        "description": "A user can upload stay record to OPERA by specifying stay record column details in the request.\u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003epostStayRecord\u003c/p\u003e",
+        "operationId": "postStayRecord",
+        "requestBody": {
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "$ref": "#/components/schemas/stayRecordDetails"
+              }
+            }
+          },
+          "description": "Request object for uploading stage records to LCS.",
+          "required": true,
+          "x-originalParamName": "stayRecordDetails"
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/links"
+                }
+              }
+            },
+            "description": "HATEOAS links which help the consumer to navigate to resources",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              },
+              "Location": {
+                "description": "Location of newly created stay record.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "This API facilitates uploading stage records to LCS.",
+        "tags": [
+          "Profile"
+        ]
+      }
+    },
+    "/crm/v1/stayRecord/{stayRecordId}": {
+      "get": {
+        "description": "This API is used to retrieve details of a given stay record (including UDFs, Daily Rates and Revenue). \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetStayRecordDetail\u003c/p\u003e",
+        "operationId": "getStayRecordDetail",
+        "parameters": [
+          {
+            "description": "A unique identifying value of the stay record, assigned by the creating system.",
+            "in": "path",
+            "name": "stayRecordId",
+            "required": true,
+            "schema": {
+              "maxLength": 40,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Fetch instructions that can be used to fetch required stay record details.",
+            "in": "query",
+            "name": "fetchInstructions",
+            "schema": {
+              "items": {
+                "enum": [
+                  "UDF",
+                  "Revenue",
+                  "Rates"
+                ],
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/stayRecordDetail"
+                }
+              }
+            },
+            "description": "Response object for stay record detail.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "Stay Record detail not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Get Stay Record Detail.",
         "tags": [
           "Profile"
         ]

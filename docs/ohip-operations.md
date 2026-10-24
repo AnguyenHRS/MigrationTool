@@ -23,6 +23,9 @@ docs/decisions.md). It refuses to run if an ID is not found or a row is marked (
 | crm | POST | /crm/v1/profiles/{profileId}/preferences | postPreference | Only when preferences were not sent on create |
 | crm | PUT | /crm/v1/profiles/{profileId}/cashieringDetails | changeProfileCashieringDetails | Profile routing codes |
 | crm | POST | /crm/v1/profiles/{profileId}/commissionAccount | postProfileCommissionAccount | Travel-agent commission account |
+| crm | POST | /crm/v1/stayRecord | postStayRecord | Stay history: one V5 Stay file as a stay record of its profile (phase 12) |
+| crm | GET | /crm/v1/stayRecord/{stayRecordId} | getStayRecordDetail | Read a posted stay record back |
+| crm | GET | /crm/v1/profileStatistics?reportType=ProfileStayRecords | getProfileStatistics | Duplicate check before a stay record is posted |
 | ars | GET | /ars/v1/accounts?accountNo=&hotelId= | getAccounts | AR account exists? |
 | ars | POST | /ars/v1/hotels/{hotelId}/accounts | postAccount | Create AR account (type DFT) |
 | rsv | POST | /rsv/v1/hotels/{hotelId}/reservations | postReservation | Create reservation (cards as tokens) |
@@ -62,6 +65,7 @@ Not called (decided out of scope): `PUT /inv/v1/hotels/{hotelId}/sellLimits` and
 | rsvcfg | GET /rsv/config/v1/depositpolicies, /rsv/config/v1/cancelpolicies | getDepositPolicy, getCancellationPolicy |
 | rtp | GET /rtp/v1/packages?hotelId=&limit= | getPackages |
 | fofcfg | GET /fof/config/v1/revenueBucketTypes?hotelIds= | getRevenueBucketTypes |
+| fofcfg | GET /fof/config/v1/revenueBucketCodes?hotelIds= (bucket type PROFILE kept) | getRevenueBucketCodes |
 | blkcfg | GET /blk/config/v1/blockRateOverrideReasons, /blk/config/v1/blockStatusCodes/nextStatusCodes | getBlockRateOverrideReasons, getNextBlockStatusCodes |
 | lov | GET /lov/v1/listOfValues/hotels/{hotelId}/transactionCodes | getTransactionCodesLOV |
 | lov | GET /lov/v1/listOfValues/hotels/{hotelId}/resortRateClasses | getResortRateClassesLOV |

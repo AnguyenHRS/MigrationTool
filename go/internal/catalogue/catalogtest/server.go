@@ -171,6 +171,12 @@ func (s *Server) Handler() http.Handler {
 		return map[string]any{"packageCodesList": map[string]any{"hasMore": false, "packageCodes": []map[string]any{
 			{"hotelId": HotelID, "packageCodeInfo": []map[string]any{{"code": "BRKF", "description": "Breakfast"}}}}}}
 	})
+	route("GET /fof/config/v1/revenueBucketCodes", func(*http.Request) any {
+		return map[string]any{"revenueBucketCodes": []map[string]any{
+			{"code": "RM", "description": "Rooms", "revenueBucketType": "PROFILE"},
+			{"code": "BFRW", "description": "Balance forward", "revenueBucketType": "OWNER"},
+		}}
+	})
 	route("GET /fof/config/v1/revenueBucketTypes", func(*http.Request) any {
 		return map[string]any{"revenueBucketTypes": []map[string]any{{"code": "ROOM", "description": "Room revenue"}}}
 	})

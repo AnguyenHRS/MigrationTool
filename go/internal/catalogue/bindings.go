@@ -45,9 +45,9 @@ var Bindings = map[string]string{
 	"RateCategoriesMapping":            ListRateCategories,
 	"RateClassesMapping":               ListRateClasses,
 	"RatePlanMapping":                  ListRatePlans,
-	"ReservationTypeToBlockStatus":     ListGuaranteeCodes, // V5 reservation types are guarantee codes (TBLK, DBLK, TALL)
-	"RestrictionCodesMapping":          "",                 // fixed OHIP values (Closed, ClosedForArrival, ...)
-	"RevenueBucketCodesMapping":        ListRevenueBucketTypes,
+	"ReservationTypeToBlockStatus":     ListGuaranteeCodes,     // V5 reservation types are guarantee codes (TBLK, DBLK, TALL)
+	"RestrictionCodesMapping":          "",                     // fixed OHIP values (Closed, ClosedForArrival, ...)
+	"RevenueBucketCodesMapping":        ListRevenueBucketCodes, // PROFILE bucket codes, for stay revenue (decisions.md 2026-10-24)
 	"RoomTypesMapping":                 ListRoomTypes,
 	"RoomsMapping":                     ListRooms,
 	"RoutingCodesMapping":              "", // billing instruction codes (RO, RB); no cloud list loaded yet
@@ -96,6 +96,7 @@ const (
 	ListRateClasses               = "rateClasses"
 	ListRatePlans                 = "ratePlans"
 	ListReservationStatuses       = "reservationStatuses"
+	ListRevenueBucketCodes        = "revenueBucketCodes" // bucket type PROFILE only
 	ListRevenueBucketTypes        = "revenueBucketTypes"
 	ListRooms                     = "rooms"
 	ListRoomTypes                 = "roomTypes"

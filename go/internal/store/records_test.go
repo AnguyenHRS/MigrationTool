@@ -51,7 +51,11 @@ func TestMigrateV1(t *testing.T) {
 	st.db.QueryRow(`PRAGMA user_version`).Scan(&v)
 	var src, dst, status, created string
 	err = st.db.QueryRow(`SELECT SrcId, DstId, CreateStatus, CreateDateTime FROM Profile`).Scan(&src, &dst, &status, &created)
-	if v != 2 || err != nil || src != "11" || dst != "7001" || status != "Success" || created != "2026-10-01T00:00:00Z" {
+	var stays int
+	if e := st.db.QueryRow(`SELECT COUNT(*) FROM Stay`).Scan(&stays); e != nil {
+		t.Errorf("Stay view: %v", e)
+	}
+	if v != schemaVersion || err != nil || src != "11" || dst != "7001" || status != "Success" || created != "2026-10-01T00:00:00Z" {
 		t.Errorf("v%d Profile %s %s %s %s %v", v, src, dst, status, created, err)
 	}
 }

@@ -33,6 +33,84 @@ func (e BucketTypeType) Valid() bool {
 	}
 }
 
+// Defines values for ColorType.
+const (
+	Aqua        ColorType = "Aqua"
+	Black       ColorType = "Black"
+	Blue        ColorType = "Blue"
+	Brown       ColorType = "Brown"
+	Chocolate   ColorType = "Chocolate"
+	Cyan        ColorType = "Cyan"
+	DarkBlue    ColorType = "DarkBlue"
+	DarkCyan    ColorType = "DarkCyan"
+	DarkGreen   ColorType = "DarkGreen"
+	DarkMagenta ColorType = "DarkMagenta"
+	DarkRed     ColorType = "DarkRed"
+	DarkYellow  ColorType = "DarkYellow"
+	Gray        ColorType = "Gray"
+	Green       ColorType = "Green"
+	LightBlue   ColorType = "LightBlue"
+	LightGreen  ColorType = "LightGreen"
+	Magenta     ColorType = "Magenta"
+	Orange      ColorType = "Orange"
+	Purple      ColorType = "Purple"
+	Red         ColorType = "Red"
+	White       ColorType = "White"
+	Yellow      ColorType = "Yellow"
+)
+
+// Valid indicates whether the value is a known member of the ColorType enum.
+func (e ColorType) Valid() bool {
+	switch e {
+	case Aqua:
+		return true
+	case Black:
+		return true
+	case Blue:
+		return true
+	case Brown:
+		return true
+	case Chocolate:
+		return true
+	case Cyan:
+		return true
+	case DarkBlue:
+		return true
+	case DarkCyan:
+		return true
+	case DarkGreen:
+		return true
+	case DarkMagenta:
+		return true
+	case DarkRed:
+		return true
+	case DarkYellow:
+		return true
+	case Gray:
+		return true
+	case Green:
+		return true
+	case LightBlue:
+		return true
+	case LightGreen:
+		return true
+	case Magenta:
+		return true
+	case Orange:
+		return true
+	case Purple:
+		return true
+	case Red:
+		return true
+	case White:
+		return true
+	case Yellow:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for InstanceLinkMethod.
 const (
 	DELETE  InstanceLinkMethod = "DELETE"
@@ -90,6 +168,24 @@ func (e ManagedByOptions) Valid() bool {
 	}
 }
 
+// Defines values for GetRevenueBucketCodesParamsTrxCodeArrangementType.
+const (
+	GetRevenueBucketCodesParamsTrxCodeArrangementTypeDefault GetRevenueBucketCodesParamsTrxCodeArrangementType = "Default"
+	GetRevenueBucketCodesParamsTrxCodeArrangementTypeFiscal  GetRevenueBucketCodesParamsTrxCodeArrangementType = "Fiscal"
+)
+
+// Valid indicates whether the value is a known member of the GetRevenueBucketCodesParamsTrxCodeArrangementType enum.
+func (e GetRevenueBucketCodesParamsTrxCodeArrangementType) Valid() bool {
+	switch e {
+	case GetRevenueBucketCodesParamsTrxCodeArrangementTypeDefault:
+		return true
+	case GetRevenueBucketCodesParamsTrxCodeArrangementTypeFiscal:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetRevenueBucketTypesParamsBucketType.
 const (
 	GetRevenueBucketTypesParamsBucketTypeDefault GetRevenueBucketTypesParamsBucketType = "Default"
@@ -108,8 +204,62 @@ func (e GetRevenueBucketTypesParamsBucketType) Valid() bool {
 	}
 }
 
+// ArticleInfoType Information regarding an article.
+type ArticleInfoType struct {
+	// ArticleCode Unique code of the article.
+	ArticleCode *string `json:"articleCode,omitempty"`
+
+	// Description Description of the article.
+	Description *string `json:"description,omitempty"`
+
+	// HotelId Hotel code to which the article belongs.
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// Inactive Indicates whether the article is inactive or not.
+	Inactive *bool `json:"inactive,omitempty"`
+
+	// ManagedBy Describes of the Configuration is Managed by Enterprise or Property.
+	ManagedBy *ManagedByOptions `json:"managedBy,omitempty"`
+
+	// OrderSequence Display Order sequence.
+	OrderSequence *float32 `json:"orderSequence,omitempty"`
+
+	// PostIt Post it information of an article.
+	PostIt *ArticlePostItType `json:"postIt,omitempty"`
+
+	// Price A monetary value expressed with a currency code.
+	Price *CurrencyAmountType `json:"price,omitempty"`
+
+	// TransactionCode Transaction code to which the article belongs.
+	TransactionCode *string `json:"transactionCode,omitempty"`
+
+	// UniversalProductCode Unique Universal product code of the article.
+	UniversalProductCode *string `json:"universalProductCode,omitempty"`
+}
+
+// ArticlePostItType Post it information of an article.
+type ArticlePostItType struct {
+	// AvailableForPostIt Indicates whether the article is available for post it.
+	AvailableForPostIt *bool `json:"availableForPostIt,omitempty"`
+
+	// Color Color configuration type. This color configuration provides a visual category of entities.
+	Color *ColorType `json:"color,omitempty"`
+}
+
 // BucketTypeType Fiscal Bucket Type.
 type BucketTypeType string
+
+// ColorType Color configuration type. This color configuration provides a visual category of entities.
+type ColorType string
+
+// CurrencyAmountType A monetary value expressed with a currency code.
+type CurrencyAmountType struct {
+	// Amount A monetary amount.
+	Amount *float32 `json:"amount,omitempty"`
+
+	// CurrencyCode Provides a currency code to reflect the currency in which an amount may be expressed.
+	CurrencyCode *string `json:"currencyCode,omitempty"`
+}
 
 // ErrorInstance Complex type that contains error instance details for a REST call.
 type ErrorInstance struct {
@@ -196,6 +346,50 @@ type Links = []InstanceLink
 // ManagedByOptions Describes of the Configuration is Managed by Enterprise or Property.
 type ManagedByOptions string
 
+// RevenueBucketCodeType This gives detailed information about a trx code arrangement.
+type RevenueBucketCodeType struct {
+	// BucketType Fiscal Bucket Type.
+	BucketType *BucketTypeType `json:"bucketType,omitempty"`
+
+	// BucketValue Stores the default value for the arrangement code for revenue buckets in order to group transaction codes.
+	BucketValue *string `json:"bucketValue,omitempty"`
+
+	// Code Code is used to identify a trx code arrangement.
+	Code *string `json:"code,omitempty"`
+
+	// Description Description of the trx code arrangement code.
+	Description *string `json:"description,omitempty"`
+
+	// HotelId Identifies the hotel code for which the trx code arrangement is specified.
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// ManagedBy Describes of the Configuration is Managed by Enterprise or Property.
+	ManagedBy *ManagedByOptions `json:"managedBy,omitempty"`
+
+	// PointsEligible Bucket is eligible for membership points
+	PointsEligible *bool `json:"pointsEligible,omitempty"`
+
+	// RevenueBucketType This holds Revenue Bucket Type
+	RevenueBucketType *string `json:"revenueBucketType,omitempty"`
+
+	// TransactionCodes List of Transaction codes info.
+	TransactionCodes *TrxCodesInfoType `json:"transactionCodes,omitempty"`
+}
+
+// RevenueBucketCodes defines model for revenueBucketCodes.
+type RevenueBucketCodes struct {
+	Links *Links `json:"links,omitempty"`
+
+	// RevenueBucketCodes Details for Revenue Bucket codes along with associated transaction codes.
+	RevenueBucketCodes *RevenueBucketCodesType `json:"revenueBucketCodes,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
+// RevenueBucketCodesType Details for Revenue Bucket codes along with associated transaction codes.
+type RevenueBucketCodesType = []RevenueBucketCodeType
+
 // RevenueBucketTypeType Provides information about Revenue Bucket Types.
 type RevenueBucketTypeType struct {
 	// BucketTrxCodes Provides ability to configure same transaction code in multiple buckets.
@@ -230,6 +424,42 @@ type RevenueBucketTypes struct {
 
 // RevenueBucketTypesType Holds Revenue Bucket Type details.
 type RevenueBucketTypesType = []RevenueBucketTypeType
+
+// TrxCodesInfoType List of Transaction codes info.
+type TrxCodesInfoType = []TrxInfoType
+
+// TrxInfoType Transaction codes info.
+type TrxInfoType struct {
+	// Articles The List of Articles defined for this transaction code, when using the Articles functionality.
+	Articles *[]ArticleInfoType `json:"articles,omitempty"`
+
+	// Description Transaction codes info.
+	Description *string `json:"description,omitempty"`
+
+	// HotelId Hotel context of the Transaction code.
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// PrintTrxReceipt Print receipt flag that tells whether the transaction receipt is to be printed or not. This is based on the transaction code.
+	PrintTrxReceipt *bool `json:"printTrxReceipt,omitempty"`
+
+	// RoutingInstructionsId This is the Routing Instruction Id attached with Reservation. It is only used for internal purpose. It should not be used by external vendor or consumer.
+	RoutingInstructionsId *float32 `json:"routingInstructionsId,omitempty"`
+
+	// TransactionCode Unique identifier for the Transaction code.
+	TransactionCode *string `json:"transactionCode,omitempty"`
+
+	// TransactionGroup Category of the transaction code.
+	TransactionGroup *string `json:"transactionGroup,omitempty"`
+
+	// TransactionSubGroup Sub category of the transaction code.
+	TransactionSubGroup *string `json:"transactionSubGroup,omitempty"`
+
+	// TrxServiceType Contains service type for transaction code.
+	TrxServiceType *string `json:"trxServiceType,omitempty"`
+
+	// UniversalProductCode Unique Universal product code of the transaction code.
+	UniversalProductCode *string `json:"universalProductCode,omitempty"`
+}
 
 // WarningType Used when a message has been successfully processed to report any warnings or business errors that occurred.
 type WarningType struct {
@@ -275,6 +505,29 @@ type N404 = ExceptionDetailType
 
 // N500 Complex type that contains error details for a REST call.
 type N500 = ExceptionDetailType
+
+// GetRevenueBucketCodesParams defines parameters for GetRevenueBucketCodes.
+type GetRevenueBucketCodesParams struct {
+	HotelIds []string `form:"hotelIds" json:"hotelIds"`
+
+	// TrxCodeArrangementCodes Codes to be searched.
+	TrxCodeArrangementCodes *[]string `form:"trxCodeArrangementCodes,omitempty" json:"trxCodeArrangementCodes,omitempty"`
+
+	// WildCard Wildcard search on the code.
+	WildCard *string `form:"wildCard,omitempty" json:"wildCard,omitempty"`
+
+	// TrxCodeArrangementType Fiscal Bucket Type.
+	TrxCodeArrangementType *GetRevenueBucketCodesParamsTrxCodeArrangementType `form:"trxCodeArrangementType,omitempty" json:"trxCodeArrangementType,omitempty"`
+
+	// Code Codes to be searched.
+	Code *[]string `form:"code,omitempty" json:"code,omitempty"`
+
+	// RevenueBucketTypesWildCard Wildcard search on the code.
+	RevenueBucketTypesWildCard *string `form:"revenueBucketTypesWildCard,omitempty" json:"revenueBucketTypesWildCard,omitempty"`
+}
+
+// GetRevenueBucketCodesParamsTrxCodeArrangementType defines parameters for GetRevenueBucketCodes.
+type GetRevenueBucketCodesParamsTrxCodeArrangementType string
 
 // GetRevenueBucketTypesParams defines parameters for GetRevenueBucketTypes.
 type GetRevenueBucketTypesParams struct {
@@ -367,12 +620,36 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 // The interface specification for the client above.
 type ClientInterface interface {
 
+	// GetRevenueBucketCodes Operation to fetch RevenueBucketCodes.
+	//
+	// Operation to fetch Revenue Bucket Codes. <p><strong>OperationId:</strong>getRevenueBucketCodes</p>
+	//
+	// Corresponds with GET /fof/config/v1/revenueBucketCodes (the `GetRevenueBucketCodes` operationId).
+	GetRevenueBucketCodes(ctx context.Context, params *GetRevenueBucketCodesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetRevenueBucketTypes Operation to fetch RevenueBucketTypes.
 	//
 	// Operation to fetch Revenue Bucket Types. <p><strong>OperationId:</strong>getRevenueBucketTypes</p>
 	//
 	// Corresponds with GET /fof/config/v1/revenueBucketTypes (the `GetRevenueBucketTypes` operationId).
 	GetRevenueBucketTypes(ctx context.Context, params *GetRevenueBucketTypesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+// GetRevenueBucketCodes Operation to fetch RevenueBucketCodes.
+//
+// Operation to fetch Revenue Bucket Codes. <p><strong>OperationId:</strong>getRevenueBucketCodes</p>
+//
+// Corresponds with GET /fof/config/v1/revenueBucketCodes (the `GetRevenueBucketCodes` operationId).
+func (c *Client) GetRevenueBucketCodes(ctx context.Context, params *GetRevenueBucketCodesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetRevenueBucketCodesRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 // GetRevenueBucketTypes Operation to fetch RevenueBucketTypes.
@@ -390,6 +667,120 @@ func (c *Client) GetRevenueBucketTypes(ctx context.Context, params *GetRevenueBu
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// NewGetRevenueBucketCodesRequest constructs an http.Request for the GetRevenueBucketCodes method
+func NewGetRevenueBucketCodesRequest(server string, params *GetRevenueBucketCodesParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/fof/config/v1/revenueBucketCodes")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.HotelIds != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "hotelIds", params.HotelIds, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.TrxCodeArrangementCodes != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "trxCodeArrangementCodes", *params.TrxCodeArrangementCodes, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.WildCard != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "wildCard", *params.WildCard, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.TrxCodeArrangementType != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "trxCodeArrangementType", *params.TrxCodeArrangementType, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Code != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "code", *params.Code, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RevenueBucketTypesWildCard != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "revenueBucketTypesWildCard", *params.RevenueBucketTypesWildCard, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
 }
 
 // NewGetRevenueBucketTypesRequest constructs an http.Request for the GetRevenueBucketTypes method
@@ -526,6 +917,15 @@ func WithBaseURL(baseURL string) ClientOption {
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
 
+	// GetRevenueBucketCodesWithResponse Operation to fetch RevenueBucketCodes.
+	//
+	// Operation to fetch Revenue Bucket Codes. <p><strong>OperationId:</strong>getRevenueBucketCodes</p>
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /fof/config/v1/revenueBucketCodes (the `GetRevenueBucketCodes` operationId).
+	GetRevenueBucketCodesWithResponse(ctx context.Context, params *GetRevenueBucketCodesParams, reqEditors ...RequestEditorFn) (*GetRevenueBucketCodesResponse, error)
+
 	// GetRevenueBucketTypesWithResponse Operation to fetch RevenueBucketTypes.
 	//
 	// Operation to fetch Revenue Bucket Types. <p><strong>OperationId:</strong>getRevenueBucketTypes</p>
@@ -534,6 +934,75 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /fof/config/v1/revenueBucketTypes (the `GetRevenueBucketTypes` operationId).
 	GetRevenueBucketTypesWithResponse(ctx context.Context, params *GetRevenueBucketTypesParams, reqEditors ...RequestEditorFn) (*GetRevenueBucketTypesResponse, error)
+}
+
+// GetRevenueBucketCodesResponse200Headers the declared response headers of an HTTP 200 response for GetRevenueBucketCodes
+type GetRevenueBucketCodesResponse200Headers struct {
+	ContentLanguage *string
+}
+
+type GetRevenueBucketCodesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *RevenueBucketCodes
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetRevenueBucketCodesResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r GetRevenueBucketCodesResponse) GetApplicationjsonCharsetUTF8200() *RevenueBucketCodes {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetRevenueBucketCodesResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetRevenueBucketCodesResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetRevenueBucketCodesResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetRevenueBucketCodesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetRevenueBucketCodesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetRevenueBucketCodesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetRevenueBucketCodesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 // GetRevenueBucketTypesResponse200Headers the declared response headers of an HTTP 200 response for GetRevenueBucketTypes
@@ -605,6 +1074,21 @@ func (r GetRevenueBucketTypesResponse) ContentType() string {
 	return ""
 }
 
+// GetRevenueBucketCodesWithResponse Operation to fetch RevenueBucketCodes.
+//
+// Operation to fetch Revenue Bucket Codes. <p><strong>OperationId:</strong>getRevenueBucketCodes</p>
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /fof/config/v1/revenueBucketCodes (the `GetRevenueBucketCodes` operationId).
+func (c *ClientWithResponses) GetRevenueBucketCodesWithResponse(ctx context.Context, params *GetRevenueBucketCodesParams, reqEditors ...RequestEditorFn) (*GetRevenueBucketCodesResponse, error) {
+	rsp, err := c.GetRevenueBucketCodes(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetRevenueBucketCodesResponse(rsp)
+}
+
 // GetRevenueBucketTypesWithResponse Operation to fetch RevenueBucketTypes.
 //
 // Operation to fetch Revenue Bucket Types. <p><strong>OperationId:</strong>getRevenueBucketTypes</p>
@@ -618,6 +1102,96 @@ func (c *ClientWithResponses) GetRevenueBucketTypesWithResponse(ctx context.Cont
 		return nil, err
 	}
 	return ParseGetRevenueBucketTypesResponse(rsp)
+}
+
+// ParseGetRevenueBucketCodesResponse parses an HTTP response from a GetRevenueBucketCodesWithResponse call
+func ParseGetRevenueBucketCodesResponse(rsp *http.Response) (*GetRevenueBucketCodesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetRevenueBucketCodesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RevenueBucketCodes
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetRevenueBucketCodesResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
 }
 
 // ParseGetRevenueBucketTypesResponse parses an HTTP response from a GetRevenueBucketTypesWithResponse call

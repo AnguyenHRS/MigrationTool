@@ -81,3 +81,10 @@ CREATE VIEW Reservation AS SELECT ` + entityColumns + `,
 	NULL AS HasRateAmountShare
 	FROM jobs j WHERE j.entity = 'reservation' AND j.step = 'create';
 `
+
+// migrationV3 adds the Stay view: V5 stay history posted as stay records (phase 12). The
+// original tool had no stays.
+const migrationV3 = `
+CREATE VIEW Stay AS SELECT ` + entityColumns + `
+	FROM jobs j WHERE j.entity = 'stay' AND j.step = 'create';
+`
