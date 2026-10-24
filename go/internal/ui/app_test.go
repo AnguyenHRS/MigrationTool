@@ -745,3 +745,30 @@ func TestMappingExcel(t *testing.T) {
 		t.Error("imported into the shared folder")
 	}
 }
+
+// TestAIConnection: the connection is saved with the app state; an unknown provider is refused;
+// without AI_API_KEY the Claude API asks for it; the key is write-only (only "set" is shown).
+func TestAIConnection(t *testing.T) {
+	a, _, root := testApp(t)
+	if _, err := a.SetAI(AISettings{Provider: "gpt"}); err == nil {
+		t.Error("unknown provider accepted")
+	}
+	st, err := a.SetAI(AISettings{Provider: ProviderClaudeAPI, Model: " claude-sonnet-5-5 "})
+	if err != nil || st.Model != "claude-sonnet-5-5" || st.KeySet {
+		t.Fatalf("status %+v %v", st, err)
+	}
+	if err := a.AIAsk("hello"); err == nil || !strings.Contains(err.Error(), "AI_API_KEY") {
+		t.Errorf("ask without a key: %v", err)
+	}
+	if _, err := a.SaveEnv(map[string]string{"AI_API_KEY": "sk-ant-test-secret"}); err != nil {
+		t.Fatal(err)
+	}
+	st, _ = a.AIStatus()
+	if b, _ := json.Marshal(st); !st.KeySet || strings.Contains(string(b), "sk-ant-test-secret") {
+		t.Errorf("key status %s", b)
+	}
+	b := New(root)
+	if st, _ := b.AIStatus(); st.Model != "claude-sonnet-5-5" || st.Provider != ProviderClaudeAPI {
+		t.Errorf("not remembered: %+v", st)
+	}
+}

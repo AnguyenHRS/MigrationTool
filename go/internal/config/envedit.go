@@ -15,9 +15,26 @@ import (
 // Connection keys a user may set from the desktop UI (phase 9). Secret ones are write-only:
 // their values are never read back to the screen.
 var (
-	EditableKeys = []string{keyURL, keyClientID, keyClientSecret, keyAppKey, keyEnterpriseID, keyHotelID, keyScope}
-	secretKeys   = map[string]bool{keyClientID: true, keyClientSecret: true, keyAppKey: true}
+	EditableKeys = []string{keyURL, keyClientID, keyClientSecret, keyAppKey, keyEnterpriseID, keyHotelID, keyScope, keyAIAPIKey}
+	secretKeys   = map[string]bool{keyClientID: true, keyClientSecret: true, keyAppKey: true, keyAIAPIKey: true}
 )
+
+// AIAPIKey reads the AI assistant's Claude API key from the .env file at path ("" when not set).
+// The value goes to the Claude API client only: never to the screen, a log or the store.
+func AIAPIKey(path string) (Secret, error) {
+	raw, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("env file: %w", err)
+	}
+	vars, err := parseEnv(bytes.NewReader(raw))
+	if err != nil {
+		return "", err
+	}
+	return Secret(vars[keyAIAPIKey]), nil
+}
 
 // EnvStatus is what may be shown about a .env file: the plain connection values and, for the
 // credentials, only whether they are set (hard rule 3). Fields are in sorted key order.

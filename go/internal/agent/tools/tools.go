@@ -1,0 +1,462 @@
+// Package tools is the one set of tools an AI agent may call in oxi2ohip (phase 10), whether
+// it runs through the Claude API (agent/claudeapi) or a local Claude Code / Codex through the
+// MCP server (agent/mcp). The tools read the tool's state through the same commands as the CLI
+// and the app; every result is masked (agent/mask) and capped. Phase 10a has read-only tools
+// only: nothing here posts, changes a mapping file, or reads .env or the token file.
+package tools
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+
+	"oxi2ohip/internal/agent/mask"
+	"oxi2ohip/internal/catalogue"
+	"oxi2ohip/internal/config"
+	"oxi2ohip/internal/mapping"
+)
+
+// Env is where the tools find the tool's state.
+type Env struct {
+	Root         string // working folder (the repository or the install folder)
+	MappingDir   string // absolute
+	CatalogueDir string // absolute; "" when no snapshot is set
+	RunsDir      string // the folder of the job store (run folders)
+	EnvFile      string // the .env file: app_status shows its plain values and which keys are set, never a secret
+	StorePath    string // the job store
+	ExportFolder string // the export folder chosen in the app ("" outside the app)
+	OutDir       string // the conversation's folder: save_file writes here only ("" = saving is off)
+	// Run runs one oxi2ohip command in-process with the global flags already applied and returns
+	// its standard output, its standard error and the exit code.
+	Run func(ctx context.Context, args []string) (stdout []byte, stderr string, code int)
+}
+
+// Tool is one agent tool. Schema is a JSON Schema object (properties of type string or boolean).
+type Tool struct {
+	Name        string
+	Description string
+	Schema      map[string]any
+	ReadOnly    bool
+	handle      func(ctx context.Context, env Env, in map[string]any) (string, error)
+}
+
+// maxResult caps one tool result (characters): enough for a mapping file or a sample XML.
+const maxResult = 60000
+
+func object(required []string, props map[string]any) map[string]any {
+	if required == nil {
+		required = []string{}
+	}
+	return map[string]any{"type": "object", "properties": props, "required": required, "additionalProperties": false}
+}
+
+func str(desc string) map[string]any  { return map[string]any{"type": "string", "description": desc} }
+func flag(desc string) map[string]any { return map[string]any{"type": "boolean", "description": desc} }
+
+// All returns the tools, in a fixed order (the order is part of the cached prompt prefix).
+func All() []Tool {
+	return []Tool{
+		{Name: "app_status", ReadOnly: true, handle: appStatus, Schema: object(nil, map[string]any{}),
+			Description: "What the app is set up with now: the OHIP connection of the Connection screen (host, hotel, enterprise, scope, whether it is UAT, which credentials are set - never their values - and the .env problems), whether the AI key is set, the folders in use (mapping folder, catalogue snapshot and when it was saved, job store, the export folder chosen in the app) and the latest run folders. Call it first when the question is about the setup or the screens."},
+		{Name: "list_mapping_files", ReadOnly: true, handle: listMappingFiles, Schema: object(nil, map[string]any{}),
+			Description: "List the mapping files of the current mapping folder with their number of V5 codes and OPERA Cloud codes and whether the file is disabled (migrateAsIs)."},
+		{Name: "read_mapping", ReadOnly: true, handle: readMapping, Schema: object([]string{"file"}, map[string]any{"file": str("mapping file name, e.g. MarketCodesMapping.json")}),
+			Description: "Read one mapping file: defaultValue, migrateAsIs and the collection (each OPERA Cloud code with the V5 codes mapped to it)."},
+		{Name: "cloud_list", ReadOnly: true, handle: cloudList, Schema: object([]string{"file"}, map[string]any{"file": str("mapping file name")}),
+			Description: "The OPERA Cloud codes (with descriptions, and the group for preferences) that a mapping file may map to, from the catalogue snapshot."},
+		{Name: "export_codes", ReadOnly: true, handle: exportCodes,
+			Schema:      object([]string{"folder"}, map[string]any{"folder": str("folder of OXI XML files"), "subfolders": flag("also the XML files of subfolders")}),
+			Description: "Read every XML file of an export folder offline and list, per mapping file, the V5 codes it uses, how often, what each resolves to now (cloud) and by which rule (explicit, sameCode, asIs, default, or empty when it goes nowhere)."},
+		{Name: "validate", ReadOnly: true, handle: validate,
+			Schema:      object([]string{"folder"}, map[string]any{"folder": str("folder of OXI XML files"), "online": flag("also check against OPERA Cloud (read-only calls); default false")}),
+			Description: "Validate the XML files of a folder with the current mapping and list the problems (severity, file, record, field, code, problem). Nothing is posted."},
+		{Name: "mapping_check", ReadOnly: true, handle: mappingCheck, Schema: object(nil, map[string]any{"online": flag("check against the live OPERA Cloud lists; default false (catalogue snapshot)")}),
+			Description: "Check every mapping file for problems: conflicts (a V5 code under two OPERA Cloud codes) and OPERA Cloud codes that are not in the cloud list."},
+		{Name: "report", ReadOnly: true, handle: report, Schema: object(nil, map[string]any{"run": str("run ID; empty for the latest post")}),
+			Description: "Summary of a post run from the job store: counts per entity, step and status, and the error classes of failed jobs."},
+		{Name: "run_problems", ReadOnly: true, handle: runProblems, Schema: object([]string{"run"}, map[string]any{"run": str("run ID (a folder under runs/)")}),
+			Description: "The problems a dry run or live post recorded (problems.json of the run)."},
+		{Name: "read_xml", ReadOnly: true, handle: readXML, Schema: object([]string{"file"}, map[string]any{"file": str("path of an OXI .xml file")}),
+			Description: "Read one OXI XML file, masked: names, contacts, addresses, birth dates, document and membership numbers and free text are replaced, card numbers keep their last 4 digits. Codes, dates of stay, statuses and IDs are readable."},
+		{Name: "save_file", ReadOnly: false, handle: saveFile,
+			Schema: object([]string{"name", "content"}, map[string]any{
+				"name":    str("file name only, ending in .csv, .md, .txt, .json or .html, e.g. problems_20261023-143453.csv"),
+				"content": str("the whole content of the file"),
+			}),
+			Description: "Save a file the user asked for (a report, a CSV of problems, notes) into this conversation's folder; returns its full path, which the user can open from the chat. An existing file is never overwritten (a -2, -3 is added). The content is masked like every tool output. It cannot change mapping files, settings or anything else."},
+		{Name: "search_specs", ReadOnly: true, handle: searchSpecs, Schema: object([]string{"query"}, map[string]any{"query": str("words to find, e.g. an operation ID or a field name")}),
+			Description: "Search the OHIP OpenAPI specifications and the list of operations the tool uses (offline) for lines that contain all the words of the query."},
+	}
+}
+
+// Find returns the tool with this name.
+func Find(name string) (Tool, bool) {
+	for _, t := range All() {
+		if t.Name == name {
+			return t, true
+		}
+	}
+	return Tool{}, false
+}
+
+// Call checks the input against the tool's schema, runs the tool and returns its masked,
+// capped result. A failure is an error the agent sees as its tool result.
+func Call(ctx context.Context, env Env, name string, input json.RawMessage) (string, error) {
+	t, ok := Find(name)
+	if !ok {
+		return "", fmt.Errorf("unknown tool %q", name)
+	}
+	in := map[string]any{}
+	if len(strings.TrimSpace(string(input))) > 0 {
+		if err := json.Unmarshal(input, &in); err != nil {
+			return "", fmt.Errorf("input is not a JSON object: %w", err)
+		}
+	}
+	if err := check(t.Schema, in); err != nil {
+		return "", err
+	}
+	out, err := t.handle(ctx, env, in)
+	if err != nil {
+		return "", errors.New(mask.Text(err.Error()))
+	}
+	out = mask.Text(out)
+	if len(out) > maxResult {
+		out = out[:maxResult] + fmt.Sprintf("\n... cut: %d more characters", len(out)-maxResult)
+	}
+	return out, nil
+}
+
+// check validates an input against an object schema of string and boolean properties (inputs
+// may arrive streamed and truncated, so they are never trusted).
+func check(schema map[string]any, in map[string]any) error {
+	props, _ := schema["properties"].(map[string]any)
+	for k, v := range in {
+		p, ok := props[k].(map[string]any)
+		if !ok {
+			return fmt.Errorf("unknown input %q", k)
+		}
+		switch p["type"] {
+		case "string":
+			if _, ok := v.(string); !ok {
+				return fmt.Errorf("input %q must be a string", k)
+			}
+		case "boolean":
+			if _, ok := v.(bool); !ok {
+				return fmt.Errorf("input %q must be true or false", k)
+			}
+		}
+	}
+	req, _ := schema["required"].([]string)
+	for _, k := range req {
+		if s, _ := in[k].(string); strings.TrimSpace(s) == "" {
+			return fmt.Errorf("input %q is required", k)
+		}
+	}
+	return nil
+}
+
+func s(in map[string]any, k string) string { v, _ := in[k].(string); return strings.TrimSpace(v) }
+func b(in map[string]any, k string) bool   { v, _ := in[k].(bool); return v }
+
+func jsonText(v any) (string, error) {
+	out, err := json.MarshalIndent(v, "", "  ")
+	return string(out), err
+}
+
+// mappingFile resolves a mapping file name inside the mapping folder (no paths).
+func mappingFile(env Env, name string) (string, error) {
+	if !strings.HasSuffix(name, ".json") {
+		name += ".json"
+	}
+	if name != filepath.Base(name) {
+		return "", fmt.Errorf("%q is not a mapping file name", name)
+	}
+	return filepath.Join(env.MappingDir, name), nil
+}
+
+func listMappingFiles(_ context.Context, env Env, _ map[string]any) (string, error) {
+	paths, err := filepath.Glob(filepath.Join(env.MappingDir, "*.json"))
+	if err != nil {
+		return "", err
+	}
+	type row struct {
+		File        string `json:"file"`
+		V5Codes     int    `json:"v5Codes"`
+		CloudCodes  int    `json:"cloudCodes"`
+		MigrateAsIs bool   `json:"migrateAsIs"`
+	}
+	var out []row
+	for _, p := range paths {
+		d, err := mapping.ReadDoc(p)
+		if err != nil {
+			out = append(out, row{File: filepath.Base(p) + " (unreadable: " + err.Error() + ")"})
+			continue
+		}
+		r := row{File: filepath.Base(p), CloudCodes: len(d.Collection), MigrateAsIs: d.MigrateAsIs}
+		for _, e := range d.Collection {
+			r.V5Codes += len(e.V5)
+		}
+		out = append(out, r)
+	}
+	return jsonText(out)
+}
+
+func readMapping(_ context.Context, env Env, in map[string]any) (string, error) {
+	p, err := mappingFile(env, s(in, "file"))
+	if err != nil {
+		return "", err
+	}
+	d, err := mapping.ReadDoc(p)
+	if err != nil {
+		return "", err
+	}
+	return jsonText(d)
+}
+
+func cloudList(_ context.Context, env Env, in map[string]any) (string, error) {
+	if env.CatalogueDir == "" {
+		return "", errors.New("no catalogue snapshot is set: load the cloud lists in the app first")
+	}
+	cat, err := catalogue.Read(env.CatalogueDir)
+	if err != nil {
+		return "", err
+	}
+	items := cat.Items(s(in, "file"))
+	if items == nil {
+		return "", fmt.Errorf("%s has no OPERA Cloud list (fixed values or explicit mappings only)", s(in, "file"))
+	}
+	return jsonText(items)
+}
+
+// command runs an oxi2ohip command and returns its output; the last stderr line explains a
+// failure.
+func command(ctx context.Context, env Env, args ...string) (string, error) {
+	if env.Run == nil {
+		return "", errors.New("commands are not available here")
+	}
+	out, stderr, code := env.Run(ctx, args)
+	if code == 2 && len(strings.TrimSpace(string(out))) == 0 {
+		lines := strings.Split(strings.TrimSpace(stderr), "\n")
+		return "", fmt.Errorf("%s failed: %s", strings.Join(args[:min(2, len(args))], " "), lines[len(lines)-1])
+	}
+	return string(out), nil
+}
+
+func exportCodes(ctx context.Context, env Env, in map[string]any) (string, error) {
+	args := []string{"mapping", "codes", s(in, "folder")}
+	if b(in, "subfolders") {
+		args = append(args, "--subfolders")
+	}
+	return command(ctx, env, args...)
+}
+
+func validate(ctx context.Context, env Env, in map[string]any) (string, error) {
+	args := []string{"validate", s(in, "folder")}
+	if !b(in, "online") {
+		args = append(args, "--offline")
+	}
+	return command(ctx, env, args...)
+}
+
+func mappingCheck(ctx context.Context, env Env, in map[string]any) (string, error) {
+	args := []string{"mapping", "check"}
+	if !b(in, "online") {
+		args = append(args, "--offline")
+	}
+	return command(ctx, env, args...)
+}
+
+func report(ctx context.Context, env Env, in map[string]any) (string, error) {
+	args := []string{"report"}
+	if run := s(in, "run"); run != "" {
+		args = append(args, "--run", run)
+	}
+	return command(ctx, env, args...)
+}
+
+func runProblems(_ context.Context, env Env, in map[string]any) (string, error) {
+	run := s(in, "run")
+	if run != filepath.Base(run) || run == "." || run == ".." {
+		return "", fmt.Errorf("%q is not a run ID", run)
+	}
+	b, err := os.ReadFile(filepath.Join(env.RunsDir, run, "problems.json"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", fmt.Errorf("run %s has no problems.json", run)
+	}
+	return string(b), err
+}
+
+func readXML(_ context.Context, env Env, in map[string]any) (string, error) {
+	p := s(in, "file")
+	if !strings.EqualFold(filepath.Ext(p), ".xml") {
+		return "", errors.New("only .xml files can be read")
+	}
+	if !filepath.IsAbs(p) {
+		p = filepath.Join(env.Root, p)
+	}
+	b, err := os.ReadFile(p)
+	if err != nil {
+		return "", err
+	}
+	return mask.XML(string(b)), nil
+}
+
+// searchSpecs finds lines that contain every word of the query (case-insensitive) in the OHIP
+// specifications and the operations list; at most 40 lines.
+func searchSpecs(_ context.Context, env Env, in map[string]any) (string, error) {
+	words := strings.Fields(strings.ToLower(s(in, "query")))
+	if len(words) == 0 {
+		return "", errors.New("empty query")
+	}
+	var files []string
+	filepath.WalkDir(filepath.Join(env.Root, "docs", "ohip-specs"), func(p string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() && (strings.HasSuffix(p, ".json") || strings.HasSuffix(p, ".yaml") || strings.HasSuffix(p, ".md")) {
+			files = append(files, p)
+		}
+		return nil
+	})
+	files = append(files, filepath.Join(env.Root, "docs", "ohip-operations.md"))
+	sort.Strings(files)
+	var hits []string
+	for _, f := range files {
+		fh, err := os.Open(f)
+		if err != nil {
+			continue
+		}
+		sc := bufio.NewScanner(fh)
+		sc.Buffer(make([]byte, 1<<20), 1<<20)
+		for n := 1; sc.Scan(); n++ {
+			line := sc.Text()
+			low := strings.ToLower(line)
+			all := true
+			for _, w := range words {
+				if !strings.Contains(low, w) {
+					all = false
+					break
+				}
+			}
+			if all {
+				rel, _ := filepath.Rel(env.Root, f)
+				hits = append(hits, fmt.Sprintf("%s:%d: %s", filepath.ToSlash(rel), n, strings.TrimSpace(line)[:min(300, len(strings.TrimSpace(line)))]))
+				if len(hits) == 40 {
+					fh.Close()
+					return strings.Join(hits, "\n") + "\n(first 40 matches)", nil
+				}
+			}
+		}
+		fh.Close()
+	}
+	if len(hits) == 0 {
+		return "no match", nil
+	}
+	return strings.Join(hits, "\n"), nil
+}
+
+// appStatus is the setup as the screens show it. The .env part is config.ReadEnvStatus: plain
+// values and set / not set only (hard rule 3).
+func appStatus(_ context.Context, env Env, _ map[string]any) (string, error) {
+	out := map[string]any{}
+	if env.EnvFile != "" {
+		st, err := config.ReadEnvStatus(env.EnvFile)
+		if err != nil {
+			return "", err
+		}
+		set := map[string]bool{}
+		for k, v := range st.Set {
+			if k != "AI_API_KEY" {
+				set[k] = v
+			}
+		}
+		out["connection"] = map[string]any{
+			"envFile": st.Path, "exists": st.Exists, "host": st.Host, "uat": st.UAT, "allowProduction": st.AllowProduction,
+			"hotelId": st.HotelID, "enterpriseId": st.EnterpriseID, "scope": st.Scope, "credentialsSet": set, "problems": st.Problems,
+		}
+		out["aiApiKeySet"] = st.Set["AI_API_KEY"]
+	}
+	cat := map[string]any{"folder": env.CatalogueDir}
+	if env.CatalogueDir == "" {
+		cat["note"] = "no catalogue snapshot set: the Mapping screen's Load cloud lists makes one"
+	} else if newest := newestFile(env.CatalogueDir); !newest.IsZero() {
+		cat["savedAt"] = newest.Format("2006-01-02 15:04")
+	}
+	out["folders"] = map[string]any{"mapping": env.MappingDir, "catalogue": cat, "store": env.StorePath, "exportFolder": env.ExportFolder}
+	var runs []string
+	if entries, err := os.ReadDir(env.RunsDir); err == nil {
+		for _, e := range entries {
+			if e.IsDir() && len(e.Name()) >= 8 && e.Name()[0] >= '0' && e.Name()[0] <= '9' {
+				runs = append(runs, e.Name())
+			}
+		}
+	}
+	sort.Sort(sort.Reverse(sort.StringSlice(runs)))
+	out["latestRuns"] = runs[:min(5, len(runs))]
+	return jsonText(out)
+}
+
+func newestFile(dir string) time.Time {
+	var newest time.Time
+	entries, _ := os.ReadDir(dir)
+	for _, e := range entries {
+		if info, err := e.Info(); err == nil && info.ModTime().After(newest) {
+			newest = info.ModTime()
+		}
+	}
+	return newest
+}
+
+// saveExtensions are the file types save_file writes: reports and data, nothing executable.
+var saveExtensions = map[string]bool{".csv": true, ".md": true, ".txt": true, ".json": true, ".html": true}
+
+// maxSave caps one saved file.
+const maxSave = 5 << 20
+
+// saveFile writes a file into the conversation's folder only: a plain name, an allowed type,
+// never over an existing file, the content masked.
+func saveFile(_ context.Context, env Env, in map[string]any) (string, error) {
+	if env.OutDir == "" {
+		return "", errors.New("saving files is not available here")
+	}
+	name := s(in, "name")
+	if name != filepath.Base(name) || strings.ContainsAny(name, `\/:*?"<>|`) || strings.HasPrefix(name, ".") {
+		return "", fmt.Errorf("%q: give a plain file name, no folder", name)
+	}
+	ext := strings.ToLower(filepath.Ext(name))
+	if !saveExtensions[ext] {
+		return "", fmt.Errorf("%q: only .csv, .md, .txt, .json and .html files can be saved", name)
+	}
+	content, _ := in["content"].(string)
+	if len(content) > maxSave {
+		return "", fmt.Errorf("the content is %d bytes; at most %d", len(content), maxSave)
+	}
+	if err := os.MkdirAll(env.OutDir, 0o755); err != nil {
+		return "", err
+	}
+	base := strings.TrimSuffix(name, filepath.Ext(name))
+	path := filepath.Join(env.OutDir, name)
+	for n := 2; ; n++ {
+		f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+		if errors.Is(err, fs.ErrExist) {
+			path = filepath.Join(env.OutDir, fmt.Sprintf("%s-%d%s", base, n, ext))
+			continue
+		}
+		if err != nil {
+			return "", err
+		}
+		_, werr := f.WriteString(mask.Text(content))
+		if cerr := f.Close(); werr == nil {
+			werr = cerr
+		}
+		if werr != nil {
+			return "", werr
+		}
+		return "saved: " + path, nil
+	}
+}

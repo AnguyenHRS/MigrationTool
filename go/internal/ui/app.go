@@ -73,7 +73,7 @@ type App struct {
 	Emit         func(event string, data any)
 	PickFolder   func(title, start string) (string, error)
 	PickSaveFile func(title, dir, name string) (string, error) // an Excel workbook to write
-	PickOpenFile func(title, dir string) (string, error)       // an Excel workbook to read
+	PickOpenFile func(title, dir, kind string) (string, error) // kind "excel" or "db"
 	run          func(ctx context.Context, args []string, stdout, stderr io.Writer) int
 
 	mu           sync.Mutex
@@ -83,6 +83,9 @@ type App struct {
 	subfolders   map[string]bool   // screen -> "Include subfolders" (saved)
 	validated    map[string]string // folder -> fingerprint of the last clean online validate
 	dryRun       map[string]string // folder -> fingerprint of the last clean dry run
+
+	ai   aiState // the AI assistant (ai.go)
+	mode string  // "" or ModeAssistant (the assistant's own window)
 }
 
 // sharedMapping is the repository's shared mapping folder, which the editor never writes
@@ -110,6 +113,7 @@ type uiState struct {
 	ExportFolder string          `json:"exportFolder"`
 	Paths        *Paths          `json:"paths,omitempty"`
 	Subfolders   map[string]bool `json:"subfolders,omitempty"` // screen -> "Include subfolders"
+	AI           *AISettings     `json:"ai,omitempty"`
 }
 
 // statePath is runs/oxi2ohip-ui.json under the working folder (gitignored with runs/).
@@ -128,6 +132,9 @@ func (a *App) loadState() {
 	}
 	a.exportFolder = s.ExportFolder
 	a.subfolders = s.Subfolders
+	if s.AI != nil {
+		a.ai.settings = *s.AI
+	}
 	if s.Paths != nil {
 		a.paths = *s.Paths
 		if a.paths.Catalogue != "" && !isSnapshot(a.abs(a.paths.Catalogue)) {
@@ -139,7 +146,8 @@ func (a *App) loadState() {
 // saveState writes the remembered folder and paths; the caller holds a.mu.
 func (a *App) saveState() error {
 	p := a.paths
-	raw, err := json.MarshalIndent(uiState{ExportFolder: a.exportFolder, Paths: &p, Subfolders: a.subfolders}, "", "  ")
+	ai := a.ai.settings
+	raw, err := json.MarshalIndent(uiState{ExportFolder: a.exportFolder, Paths: &p, Subfolders: a.subfolders, AI: &ai}, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -1040,6 +1048,21 @@ func (a *App) fingerprint(folder string) (string, error) {
 
 // command runs one CLI command with the current paths (extra global flags first), one at a
 // time; stderr lines are kept and sent as "log" events.
+// globalArgs are the CLI's global flags for a set of paths, all absolute.
+func (a *App) globalArgs(p Paths) []string {
+	global := []string{"--env", a.abs(p.Env), "--settings", a.abs(p.Settings), "--mapping", a.abs(p.Mapping),
+		"--store", a.abs(p.Store)}
+	// A token file named on the command line must exist; without one the CLI posts no cards and
+	// says so (warning), so a missing file is left out rather than named.
+	if p.Tokens != "" && fileExists(a.abs(p.Tokens)) {
+		global = append(global, "--tokens", a.abs(p.Tokens))
+	}
+	if p.Catalogue != "" {
+		global = append(global, "--catalogue", a.abs(p.Catalogue))
+	}
+	return global
+}
+
 func (a *App) command(ctx context.Context, extra []string, args ...string) (Result, error) {
 	a.mu.Lock()
 	if a.busy {
@@ -1058,17 +1081,7 @@ func (a *App) command(ctx context.Context, extra []string, args ...string) (Resu
 		a.mu.Unlock()
 	}()
 
-	global := []string{"--env", a.abs(p.Env), "--settings", a.abs(p.Settings), "--mapping", a.abs(p.Mapping),
-		"--store", a.abs(p.Store)}
-	// A token file named on the command line must exist; without one the CLI posts no cards and
-	// says so (warning), so a missing file is left out rather than named.
-	if p.Tokens != "" && fileExists(a.abs(p.Tokens)) {
-		global = append(global, "--tokens", a.abs(p.Tokens))
-	}
-	if p.Catalogue != "" {
-		global = append(global, "--catalogue", a.abs(p.Catalogue))
-	}
-	global = append(global, extra...) // a later flag wins (flag package)
+	global := append(a.globalArgs(p), extra...) // a later flag wins (flag package)
 	var out bytes.Buffer
 	lw := &lineWriter{emit: func(l string) { a.Emit("log", l) }}
 	code, err := a.runSafe(ctx, append(global, args...), &out, lw)

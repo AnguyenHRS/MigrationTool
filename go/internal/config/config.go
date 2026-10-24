@@ -44,11 +44,13 @@ const (
 	keyHotelID      = "OHIP_HOTEL_ID"
 	keyScope        = "OHIP_SCOPE"
 	keyAllowProd    = "ALLOW_PRODUCTION"
+	keyAIAPIKey     = "AI_API_KEY" // Claude API key of the AI assistant (phase 10); never printed
 )
 
 var connectionKeys = map[string]bool{
 	keyURL: true, keyClientID: true, keyClientSecret: true, keyAppKey: true,
 	keyEnterpriseID: true, keyHotelID: true, keyScope: true, keyAllowProd: true,
+	keyAIAPIKey: true, // not an OHIP key, but known: no "ignored key" warning
 }
 
 // behaviourKeys appear in .env.example, but behaviour lives in settings.json

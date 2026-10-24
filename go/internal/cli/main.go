@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"os"
 )
 
 // Exit codes from docs/cli-contract.md.
@@ -76,6 +77,10 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return runPost(ctx, cmdArgs, &g, stdout, stderr)
 	case "report":
 		return runReport(ctx, cmdArgs, &g, stdout, stderr)
+	case "store":
+		return runStore(ctx, cmdArgs, &g, stdout, stderr)
+	case "mcp":
+		return runMCP(ctx, cmdArgs, &g, os.Stdin, stdout, stderr)
 	case "transform":
 		return runTransform(cmdArgs, &g, stdout, stderr)
 	case "validate":
@@ -114,4 +119,7 @@ func usage(w io.Writer) {
 	fmt.Fprintln(w, "  validate <folder> [--offline]      list the problems of a folder; online also blocks and availability (read-only)")
 	fmt.Fprintln(w, "  post --dry-run <folder>            plan all requests into a run folder (no cloud calls)")
 	fmt.Fprintln(w, "  report [--run <id> | --all]        job counts and error classes from the store, plus report.csv")
+	fmt.Fprintln(w, "  store import-legacy <data.db>       take over what the old tool already created (read-only on data.db)")
+	fmt.Fprintln(w, "  store export-legacy <data.db>       write oxi2ohip's records into the old tool's data.db (backup first)")
+	fmt.Fprintln(w, "  mcp                                 serve the AI agent tools over MCP on stdio (for Claude Code / Codex)")
 }

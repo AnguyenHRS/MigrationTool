@@ -17,8 +17,10 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/logger"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v2/pkg/options/windows"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
+	"oxi2ohip/internal/cli"
 	"oxi2ohip/internal/ui"
 )
 
@@ -29,6 +31,20 @@ import (
 var assets embed.FS
 
 func main() {
+	// `oxi2ohip-ui mcp`: the exe also serves the AI agent tools over MCP on stdio, so a Claude Code
+	// or Codex on this PC can use them without a separate CLI (phase 10). No window is opened.
+	if len(os.Args) > 1 && os.Args[1] == "mcp" {
+		// The CLI starts it from its own work folder (outside the tool's folder): the tool's folder
+		// is found from there, else from this exe's place (go/build/bin or the install folder).
+		if wd, err := os.Getwd(); err == nil {
+			root := ui.FindRoot(wd)
+			if exe, err := os.Executable(); err == nil && root == wd {
+				root = ui.FindRoot(filepath.Dir(exe))
+			}
+			os.Chdir(root)
+		}
+		os.Exit(cli.Run(context.Background(), os.Args[1:], os.Stdout, os.Stderr))
+	}
 	// Paths in the app are relative to the working folder: the start folder, or the repository
 	// when the exe is started from go/build/bin. The process itself stays where it started
 	// (`wails build` runs it to make the bindings and reads wails.json from there); every path
@@ -44,6 +60,21 @@ func main() {
 	root := ui.FindRoot(start)
 	app := ui.New(root)
 
+	// `oxi2ohip-ui assistant`: the AI assistant in a window of its own (phase 10), started by the
+	// main window's expand button. Wails v2 has one window per process, so it is a second process
+	// with its own single-instance lock and WebView2 data folder (sharing one stops a window from
+	// opening); it shares the saved settings with the main window.
+	assistant := len(os.Args) > 1 && os.Args[1] == "assistant"
+	title, width, height, minWidth, minHeight, lockID := "oxi2ohip", 1320, 860, 960, 640, "hrs-oxi2ohip-ui"
+	var winOpts *windows.Options
+	if assistant {
+		app.SetMode(ui.ModeAssistant)
+		title, width, height, minWidth, minHeight, lockID = "oxi2ohip - AI assistant", 560, 820, 380, 420, "hrs-oxi2ohip-ui-assistant"
+		if dir, err := os.UserCacheDir(); err == nil {
+			winOpts = &windows.Options{WebviewUserDataPath: filepath.Join(dir, "oxi2ohip-ui-assistant")}
+		}
+	}
+
 	// A double-clicked app has no console: its errors (WebView2 included) go to a log file, so a
 	// window that closes at once can be explained. The log holds no request data or secrets.
 	logPath := startLog(root)
@@ -56,11 +87,12 @@ func main() {
 
 	var appCtx context.Context
 	err = wails.Run(&options.App{
-		Title:       "oxi2ohip",
-		Width:       1320,
-		Height:      860,
-		MinWidth:    960,
-		MinHeight:   640,
+		Title:       title,
+		Width:       width,
+		Height:      height,
+		MinWidth:    minWidth,
+		MinHeight:   minHeight,
+		Windows:     winOpts,
 		AssetServer: &assetserver.Options{Assets: assets},
 		// Cut / Copy / Paste with the mouse in every field (off by default in a release build).
 		EnableDefaultContextMenu: true,
@@ -68,7 +100,7 @@ func main() {
 		// One app at a time: a second start brings the open window forward instead of competing
 		// for the same WebView2 data folder (which stopped the window from opening).
 		SingleInstanceLock: &options.SingleInstanceLock{
-			UniqueId: "hrs-oxi2ohip-ui",
+			UniqueId: lockID,
 			OnSecondInstanceLaunch: func(options.SecondInstanceData) {
 				if appCtx != nil {
 					runtime.WindowUnminimise(appCtx)
@@ -86,8 +118,13 @@ func main() {
 			app.PickSaveFile = func(title, dir, name string) (string, error) {
 				return runtime.SaveFileDialog(ctx, runtime.SaveDialogOptions{Title: title, DefaultDirectory: dir, DefaultFilename: name, Filters: excel})
 			}
-			app.PickOpenFile = func(title, dir string) (string, error) {
-				return runtime.OpenFileDialog(ctx, runtime.OpenDialogOptions{Title: title, DefaultDirectory: dir, Filters: excel})
+			oldDB := []runtime.FileFilter{{DisplayName: "Old tool database (*.db)", Pattern: "*.db"}}
+			app.PickOpenFile = func(title, dir, kind string) (string, error) {
+				filters := excel
+				if kind == "db" {
+					filters = oldDB
+				}
+				return runtime.OpenFileDialog(ctx, runtime.OpenDialogOptions{Title: title, DefaultDirectory: dir, Filters: filters})
 			}
 		},
 		Bind: []any{app},

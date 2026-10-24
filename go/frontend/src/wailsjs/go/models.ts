@@ -77,6 +77,27 @@ export namespace excelmap {
 
 }
 
+export namespace localcli {
+	
+	export class Found {
+	    kind: string;
+	    path: string;
+	    version: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Found(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.kind = source["kind"];
+	        this.path = source["path"];
+	        this.version = source["version"];
+	    }
+	}
+
+}
+
 export namespace mapping {
 	
 	export class Entry {
@@ -132,6 +153,60 @@ export namespace mapping {
 
 export namespace ui {
 	
+	export class AISettings {
+	    model: string;
+	    provider: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new AISettings(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.model = source["model"];
+	        this.provider = source["provider"];
+	    }
+	}
+	export class AIStatus {
+	    clis: localcli.Found[];
+	    defaultModel: string;
+	    keySet: boolean;
+	    model: string;
+	    provider: string;
+	    session: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new AIStatus(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.clis = this.convertValues(source["clis"], localcli.Found);
+	        this.defaultModel = source["defaultModel"];
+	        this.keySet = source["keySet"];
+	        this.model = source["model"];
+	        this.provider = source["provider"];
+	        this.session = source["session"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class Gate {
 	    dryRun: boolean;
 	    reason: string;

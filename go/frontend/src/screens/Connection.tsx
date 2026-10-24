@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { App, errorText, Result } from '../api'
 import { config, ui } from '../wailsjs/go/models'
 import { FolderPicker, Log } from '../components'
+import OldToolDb from './OldToolDb'
 
 // Credentials are write-only: the screen only learns whether they are set (hard rule 3).
 const secret = ['OHIP_CLIENT_ID', 'OHIP_CLIENT_SECRET', 'OHIP_APP_KEY']
@@ -148,11 +149,12 @@ export default function Connection() {
         )}
       </div>
 
+      <OldToolDb />
+
       <div className="panel">
         <div className="row" style={{ marginBottom: 12 }}>
           <h3 style={{ margin: 0 }}>OHIP connection</h3>
-          {env?.exists &&
-            (env.uat ? <span className="badge ok">UAT</span> : <span className="badge err">{env.allowProduction ? 'PRODUCTION allowed' : 'not UAT: refused'}</span>)}
+          {env?.exists && (env.uat ? <span className="badge ok">UAT</span> : <span className="badge err">{env.allowProduction ? 'PRODUCTION allowed' : 'not UAT: refused'}</span>)}
           <span className={'badge ' + (envDraft ? 'warn' : 'ok')}>{envDraft ? 'editing' : 'locked'}</span>
           <span className="grow" />
           {!envDraft ? (
@@ -172,11 +174,15 @@ export default function Connection() {
         </div>
         {env && !env.exists && (
           <div className="msg warn">
-            No .env file at <span className="mono">{env.path}</span>. Press Edit, fill in the fields and Save to create it, or correct the
-            .env path under Files (the app reads paths from the folder it was started in).
+            No .env file at <span className="mono">{env.path}</span>. Press Edit, fill in the fields and Save to create it, or correct the .env path under Files (the app reads paths from the folder it
+            was started in).
           </div>
         )}
-        {env?.exists && <p className="sub mono" style={{ margin: '0 0 10px' }}>{env.path}</p>}
+        {env?.exists && (
+          <p className="sub mono" style={{ margin: '0 0 10px' }}>
+            {env.path}
+          </p>
+        )}
         <div className="grid2">
           {plain.map((k) => (
             <EnvField

@@ -30,12 +30,13 @@ func (a *App) SaveFile(title, name string) (string, error) {
 	return a.PickSaveFile(title, a.abs(filepath.Dir(a.paths.Store)), name)
 }
 
-// OpenFile opens a file dialog for an Excel workbook (empty result when cancelled).
-func (a *App) OpenFile(title string) (string, error) {
+// OpenFile opens a file dialog (empty result when cancelled): kind "excel" for a mapping
+// workbook, "db" for the old tool's data.db.
+func (a *App) OpenFile(title, kind string) (string, error) {
 	if a.PickOpenFile == nil {
 		return "", errors.New("no file dialog")
 	}
-	return a.PickOpenFile(title, a.abs(filepath.Dir(a.paths.Store)))
+	return a.PickOpenFile(title, a.abs(filepath.Dir(a.paths.Store)), kind)
 }
 
 // CreateMappingTemplate writes the chosen mapping files (names with .json) of the current folder

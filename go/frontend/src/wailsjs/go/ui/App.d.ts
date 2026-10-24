@@ -4,6 +4,18 @@ import {ui} from '../models';
 import {config} from '../models';
 import {mapping} from '../models';
 
+export function AIAsk(arg1:string):Promise<void>;
+
+export function AIFiles():Promise<Array<string>>;
+
+export function AINew():Promise<void>;
+
+export function AIOpenFile(arg1:string):Promise<void>;
+
+export function AIStatus():Promise<ui.AIStatus>;
+
+export function AIStop():Promise<void>;
+
 export function AddExportCodes(arg1:string,arg2:boolean,arg3:boolean):Promise<Array<ui.NewCodes>>;
 
 export function Browse(arg1:string,arg2:string):Promise<string>;
@@ -24,7 +36,11 @@ export function ExportCodes(arg1:string,arg2:boolean):Promise<ui.Result>;
 
 export function ExportFolder():Promise<string>;
 
+export function ExportLegacy(arg1:string):Promise<ui.Result>;
+
 export function FolderFiles(arg1:string,arg2:boolean):Promise<number>;
+
+export function ImportLegacy(arg1:string):Promise<ui.Result>;
 
 export function ImportMappingExcel(arg1:string,arg2:boolean):Promise<ui.ImportResult>;
 
@@ -32,9 +48,13 @@ export function LogClientError(arg1:string,arg2:string):Promise<void>;
 
 export function MappingFiles():Promise<Array<ui.MappingFile>>;
 
+export function Mode():Promise<string>;
+
 export function MoveFiles(arg1:string,arg2:Array<string>,arg3:string):Promise<Array<string>>;
 
-export function OpenFile(arg1:string):Promise<string>;
+export function OpenAssistantWindow():Promise<void>;
+
+export function OpenFile(arg1:string,arg2:string):Promise<string>;
 
 export function Paths():Promise<ui.Paths>;
 
@@ -62,7 +82,11 @@ export function SaveFile(arg1:string,arg2:string):Promise<string>;
 
 export function SaveMapping(arg1:string,arg2:mapping.Doc):Promise<ui.MappingDoc>;
 
+export function SetAI(arg1:ui.AISettings):Promise<ui.AIStatus>;
+
 export function SetExportFolder(arg1:string):Promise<void>;
+
+export function SetMode(arg1:string):Promise<void>;
 
 export function SetPaths(arg1:ui.Paths):Promise<ui.Paths>;
 

@@ -1,0 +1,255 @@
+import { useEffect, useRef, useState } from 'react'
+import { App, errorText, EventsOn } from '../api'
+import { ui } from '../wailsjs/go/models'
+
+interface AIEvent {
+  input?: string
+  kind: 'text' | 'tool_call' | 'tool_result' | 'error' | 'done'
+  text?: string
+  tool?: string
+}
+// One entry of the chat: the user's question, or the assistant's answer with its tool steps.
+interface Entry {
+  role: 'user' | 'assistant'
+  text: string
+  steps: AIEvent[]
+  error?: string
+}
+
+const providers: { id: string; label: string }[] = [
+  { id: 'claude-api', label: 'Claude API (key in .env)' },
+  { id: 'claude-code', label: 'Claude Code on this PC' },
+  { id: 'codex', label: 'Codex on this PC' },
+]
+
+// The AI assistant (phase 10a), in the side panel of every screen or in its own window: choose
+// the connection, then ask. The assistant reads the mapping files, cloud lists, exports, problems
+// and reports through oxi2ohip's own tools; what it sees is masked (no card numbers, no personal
+// data). It changes nothing in 10a.
+export default function Assistant(props: { onClose?: () => void; onPopOut?: () => void }) {
+  const [status, setStatus] = useState<ui.AIStatus>()
+  const [provider, setProvider] = useState('claude-api')
+  const [model, setModel] = useState('')
+  const [key, setKey] = useState('')
+  const [chat, setChat] = useState<Entry[]>([])
+  const [question, setQuestion] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<{ kind: string; text: string }>()
+  const [files, setFiles] = useState<string[]>([])
+  const bottom = useRef<HTMLDivElement>(null)
+
+  const load = async () => {
+    const s = await App.AIStatus()
+    setStatus(s)
+    setProvider(s.provider)
+    setModel(s.model)
+  }
+  useEffect(() => {
+    load().catch((e) => setMsg({ kind: 'err', text: errorText(e) }))
+  }, [])
+  // Steps of the answer being written arrive as "ai" events.
+  useEffect(
+    () =>
+      EventsOn('ai', (e: AIEvent) =>
+        setChat((c) => {
+          const last = c[c.length - 1]
+          if (!last || last.role !== 'assistant') return c
+          const next = { ...last, steps: [...last.steps] }
+          if (e.kind === 'text') next.text += e.text ?? ''
+          else if (e.kind === 'error') next.error = e.text
+          else if (e.kind === 'tool_call' || e.kind === 'tool_result') next.steps.push(e)
+          return [...c.slice(0, -1), next]
+        }),
+      ),
+    [],
+  )
+  useEffect(() => {
+    bottom.current?.scrollIntoView({ block: 'end' })
+  }, [chat])
+
+  const saveConnection = async () => {
+    try {
+      if (key.trim()) {
+        await App.SaveEnv({ AI_API_KEY: key.trim() })
+        setKey('')
+      }
+      const s = await App.SetAI({ provider, model } as ui.AISettings)
+      setStatus(s)
+      setChat([])
+      setMsg({ kind: 'ok', text: 'Connection saved. A new conversation starts with the next question.' })
+    } catch (e) {
+      setMsg({ kind: 'err', text: errorText(e) })
+    }
+  }
+  const ask = async (text: string) => {
+    if (!text.trim() || busy) return
+    setMsg(undefined)
+    setQuestion('')
+    setChat((c) => [...c, { role: 'user', text, steps: [] }, { role: 'assistant', text: '', steps: [] }])
+    setBusy(true)
+    try {
+      await App.AIAsk(text)
+    } catch (e) {
+      setChat((c) => [...c.slice(0, -1), { ...c[c.length - 1], error: errorText(e) }])
+    }
+    setBusy(false)
+    App.AIStatus().then(setStatus)
+    App.AIFiles().then(setFiles)
+  }
+  const newChat = () => {
+    App.AINew()
+    setChat([])
+    setFiles([])
+  }
+
+  const cli = status?.clis.find((c) => c.kind === provider)
+  const ready = provider === 'claude-api' ? status?.keySet || !!key.trim() : !!cli
+  const connected = status ? (status.provider === 'claude-api' ? status.keySet : !!status.clis.find((c) => c.kind === status.provider)) : false
+  const label = providers.find((p) => p.id === (status?.provider ?? provider))?.label
+
+  return (
+    <>
+      <div className="row ai-head">
+        <h2 style={{ margin: 0 }}>✦ AI assistant</h2>
+        <span className="grow" />
+        {props.onPopOut && (
+          <button className="b" onClick={props.onPopOut} title="open the assistant in a window of its own (a new conversation)">
+            ⤢
+          </button>
+        )}
+        {props.onClose && (
+          <button className="b" onClick={props.onClose} title="close the panel (the conversation stays)">
+            ×
+          </button>
+        )}
+      </div>
+      <p className="sub">
+        Reads your mapping, exports, problems and runs with oxi2ohip's own tools, masked (no card numbers, no names or contacts), explains them, and saves files you ask for (reports, CSVs) in this
+        conversation's folder. It changes nothing else.
+      </p>
+      {msg && <div className={'msg ' + msg.kind}>{msg.text}</div>}
+
+      <details className="panel" open={!connected}>
+        <summary>
+          <b>Connection</b> {connected ? <span className="badge ok">{label}</span> : <span className="badge warn">not set up</span>}
+        </summary>
+        <div style={{ height: 10 }} />
+        <div className="grid2">
+          <span>Connect through</span>
+          <select value={provider} onChange={(e) => setProvider(e.target.value)}>
+            {providers.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+          {provider === 'claude-api' ? (
+            <>
+              <span>AI_API_KEY</span>
+              <input
+                type="password"
+                value={key}
+                onChange={(e) => setKey(e.target.value)}
+                placeholder={status?.keySet ? '•••••••• set: type to replace' : 'Claude API key (saved in .env, never shown)'}
+              />
+            </>
+          ) : (
+            <>
+              <span>Found on this PC</span>
+              <span className={cli ? 'mono' : 'badge err'}>
+                {cli ? `${cli.path} ${cli.version}` : `not found: install ${provider === 'codex' ? 'Codex' : 'Claude Code'} and sign in, then restart oxi2ohip`}
+              </span>
+            </>
+          )}
+          <span>Model</span>
+          <input
+            className="mono"
+            value={model}
+            onChange={(e) => setModel(e.target.value)}
+            placeholder={provider === 'claude-api' ? `${status?.defaultModel ?? ''} (default), or claude-sonnet-5-5` : 'the CLI default'}
+          />
+        </div>
+        <div className="row" style={{ marginTop: 10 }}>
+          <button className="b primary" onClick={saveConnection} disabled={busy}>
+            Save connection
+          </button>
+          <button className="b" onClick={() => ask('Test: list my mapping files with list_mapping_files and tell me how many there are, in one sentence.')} disabled={busy || !ready}>
+            Test
+          </button>
+          {provider === 'codex' && <span className="sub">Codex support is not tried yet on a PC with Codex.</span>}
+        </div>
+      </details>
+
+      <div className="panel">
+        <div className="row" style={{ marginBottom: 8 }}>
+          <h3 style={{ margin: 0 }}>Chat</h3>
+          {status?.session && <span className="sub mono">runs/ai/{status.session}</span>}
+          <span className="grow" />
+          <button className="b" onClick={newChat} disabled={busy || chat.length === 0}>
+            New conversation
+          </button>
+        </div>
+        <div className="chat">
+          {chat.length === 0 && <div className="sub">For example: "Which mapping files have codes that go nowhere in runs\Migration\Success?" or "Explain the problems of the last dry run."</div>}
+          {chat.map((e, i) => (
+            <div key={i} className={'chatmsg ' + e.role}>
+              {e.steps.map((s, k) =>
+                s.kind === 'tool_call' ? (
+                  <div key={k} className="step mono">
+                    ▸ {s.tool} {s.input && s.input !== '{}' ? s.input : ''}
+                  </div>
+                ) : (
+                  <div key={k} className="step result mono">
+                    {s.text}
+                  </div>
+                ),
+              )}
+              {e.text && <div className="chattext">{e.text}</div>}
+              {e.role === 'assistant' && !e.text && !e.error && busy && i === chat.length - 1 && <div className="sub">working…</div>}
+              {e.error && <div className="msg err">{e.error}</div>}
+            </div>
+          ))}
+          <div ref={bottom} />
+        </div>
+        {files.length > 0 && (
+          <div className="ai-files">
+            <b>Saved files</b> <span className="sub mono">runs/ai/{status?.session}</span>
+            {files.map((f) => (
+              <div key={f} className="row">
+                <span className="mono grow">📄 {f}</span>
+                <button className="b" onClick={() => App.AIOpenFile(f).catch((e) => setMsg({ kind: 'err', text: errorText(e) }))} title="show the file in Explorer">
+                  Open
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="row" style={{ marginTop: 10, alignItems: 'flex-end' }}>
+          <textarea
+            className="grow"
+            rows={2}
+            value={question}
+            placeholder={ready ? 'Ask the assistant (Enter sends, Shift+Enter for a new line)' : 'Set up the connection first'}
+            disabled={!ready}
+            onChange={(e) => setQuestion(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault()
+                ask(question)
+              }
+            }}
+          />
+          {busy ? (
+            <button className="b danger" onClick={() => App.AIStop()}>
+              Stop
+            </button>
+          ) : (
+            <button className="b primary" onClick={() => ask(question)} disabled={!ready || !question.trim()}>
+              Ask
+            </button>
+          )}
+        </div>
+      </div>
+    </>
+  )
+}

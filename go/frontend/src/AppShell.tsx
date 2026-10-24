@@ -5,8 +5,10 @@ import Connection from './screens/Connection'
 import ValidateScreen from './screens/Validate'
 import Mapping from './screens/Mapping'
 import Post from './screens/Post'
+import Assistant from './screens/Assistant'
 
-// The five screens of the migration, in working order (docs/build-plan.md phase 9).
+// The five screens of the migration, in working order (docs/build-plan.md phase 9). The AI
+// assistant (phase 10) is a side panel on every screen, opened from the top right.
 const screens = ['Connection', 'Validate XML', 'Mapping', 'Validate with mapping', 'Post'] as const
 type Screen = (typeof screens)[number]
 
@@ -15,7 +17,10 @@ export default function AppShell() {
   const [folder, setFolder] = useState('') // the export folder, shared by validate and post
   const [root, setRoot] = useState('')
   const [loaded, setLoaded] = useState(false)
+  const [aiOpen, setAiOpen] = useState(false)
+  const [mode, setMode] = useState<string>()
   useEffect(() => {
+    App.Mode().then(setMode)
     App.Root().then(setRoot)
     App.ExportFolder()
       .then((f) => f && setFolder(f))
@@ -28,6 +33,17 @@ export default function AppShell() {
     const t = setTimeout(() => App.SetExportFolder(folder).catch(() => undefined), 500)
     return () => clearTimeout(t)
   }, [folder, loaded])
+
+  if (mode === undefined) return null
+  // `oxi2ohip-ui assistant`: this window shows the assistant only.
+  if (mode === 'assistant')
+    return (
+      <div className="ai-window">
+        <ScreenBoundary name="AI assistant">
+          <Assistant />
+        </ScreenBoundary>
+      </div>
+    )
 
   return (
     <div className="shell">
@@ -72,6 +88,15 @@ export default function AppShell() {
           </ScreenBoundary>
         </div>
       </main>
+      <button className={'ai-fab' + (aiOpen ? ' on' : '')} onClick={() => setAiOpen(!aiOpen)} title="AI assistant">
+        ✦ AI
+      </button>
+      {/* Mounted once and only hidden, so the conversation survives closing the panel. */}
+      <aside className="ai-drawer" hidden={!aiOpen}>
+        <ScreenBoundary name="AI assistant">
+          <Assistant onClose={() => setAiOpen(false)} onPopOut={() => (setAiOpen(false), App.OpenAssistantWindow().catch(() => setAiOpen(true)))} />
+        </ScreenBoundary>
+      </aside>
     </div>
   )
 }

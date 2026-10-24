@@ -265,7 +265,7 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
   }
   const importExcel = async () => {
     try {
-      const path = await App.OpenFile('Import mapping Excel')
+      const path = await App.OpenFile('Import mapping Excel', 'excel')
       if (path) setImportPath(path)
     } catch (e) {
       setMsg({ kind: 'err', text: errorText(e) })
