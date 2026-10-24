@@ -22,6 +22,10 @@ export function CopyMapping(arg1) {
   return window['go']['ui']['App']['CopyMapping'](arg1);
 }
 
+export function CreateMappingTemplate(arg1, arg2, arg3, arg4) {
+  return window['go']['ui']['App']['CreateMappingTemplate'](arg1, arg2, arg3, arg4);
+}
+
 export function DryRun(arg1) {
   return window['go']['ui']['App']['DryRun'](arg1);
 }
@@ -42,6 +46,10 @@ export function FolderFiles(arg1, arg2) {
   return window['go']['ui']['App']['FolderFiles'](arg1, arg2);
 }
 
+export function ImportMappingExcel(arg1, arg2) {
+  return window['go']['ui']['App']['ImportMappingExcel'](arg1, arg2);
+}
+
 export function LogClientError(arg1, arg2) {
   return window['go']['ui']['App']['LogClientError'](arg1, arg2);
 }
@@ -52,6 +60,10 @@ export function MappingFiles() {
 
 export function MoveFiles(arg1, arg2, arg3) {
   return window['go']['ui']['App']['MoveFiles'](arg1, arg2, arg3);
+}
+
+export function OpenFile(arg1) {
+  return window['go']['ui']['App']['OpenFile'](arg1);
 }
 
 export function Paths() {
@@ -96,6 +108,10 @@ export function RunProblems(arg1) {
 
 export function SaveEnv(arg1) {
   return window['go']['ui']['App']['SaveEnv'](arg1);
+}
+
+export function SaveFile(arg1, arg2) {
+  return window['go']['ui']['App']['SaveFile'](arg1, arg2);
 }
 
 export function SaveMapping(arg1, arg2) {

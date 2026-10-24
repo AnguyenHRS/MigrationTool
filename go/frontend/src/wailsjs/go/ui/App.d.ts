@@ -14,6 +14,8 @@ export function CheckMapping(arg1:boolean):Promise<ui.Result>;
 
 export function CopyMapping(arg1:string):Promise<ui.Paths>;
 
+export function CreateMappingTemplate(arg1:string,arg2:Array<string>,arg3:string,arg4:boolean):Promise<string>;
+
 export function DryRun(arg1:string):Promise<ui.Result>;
 
 export function EnvStatus():Promise<config.EnvStatus>;
@@ -24,11 +26,15 @@ export function ExportFolder():Promise<string>;
 
 export function FolderFiles(arg1:string,arg2:boolean):Promise<number>;
 
+export function ImportMappingExcel(arg1:string,arg2:boolean):Promise<ui.ImportResult>;
+
 export function LogClientError(arg1:string,arg2:string):Promise<void>;
 
 export function MappingFiles():Promise<Array<ui.MappingFile>>;
 
 export function MoveFiles(arg1:string,arg2:Array<string>,arg3:string):Promise<Array<string>>;
+
+export function OpenFile(arg1:string):Promise<string>;
 
 export function Paths():Promise<ui.Paths>;
 
@@ -51,6 +57,8 @@ export function RunFiles(arg1:string):Promise<Record<string, string>>;
 export function RunProblems(arg1:string):Promise<string>;
 
 export function SaveEnv(arg1:Record<string, string>):Promise<config.EnvStatus>;
+
+export function SaveFile(arg1:string,arg2:string):Promise<string>;
 
 export function SaveMapping(arg1:string,arg2:mapping.Doc):Promise<ui.MappingDoc>;
 

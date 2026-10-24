@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { catalogue } from '../wailsjs/go/models'
-import { addCloud, addCodes, conflicts, Doc, parseCodes, removeCloud, removeV5, renameCloud } from './mappingModel'
+import { addCloud, addCodes, conflicts, Doc, parseCodes, removeCloud, removeV5, renameCloud, setCloud } from './mappingModel'
 
 const page = 100
 
@@ -198,9 +198,18 @@ function Group(p: {
                   >
                     <span className="tag v5 small">V5</span>
                     {c}
-                    {!p.readOnly && (
-                      <button title="remove this V5 code" onClick={() => p.onChange(removeV5(p.draft, c, p.cloud), `${c} removed from ${p.cloud}`)}>
-                        ×
+                    {/* Unmap keeps the code in the file: back under the OPERA Cloud code of the same name (the
+                        default mapping); a code also under another cloud code (a conflict) just leaves this one. */}
+                    {!p.readOnly && (p.cloud !== c || p.conflicts.has(c)) && (
+                      <button
+                        title={p.conflicts.has(c) ? `Unmap this code from ${p.cloud} (it stays under its other OPERA Cloud code)` : `Unmap this code: back to ${c} → ${c}`}
+                        onClick={() =>
+                          p.conflicts.has(c)
+                            ? p.onChange(removeV5(p.draft, c, p.cloud), `${c} unmapped from ${p.cloud}`)
+                            : p.onChange(setCloud(p.draft, [c], c), `${c} unmapped from ${p.cloud}: now ${c} → ${c}`)
+                        }
+                      >
+                        ↩
                       </button>
                     )}
                   </span>

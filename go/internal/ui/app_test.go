@@ -7,11 +7,15 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 
+	"oxi2ohip/internal/excelmap"
 	"oxi2ohip/internal/mapping"
+
+	"github.com/xuri/excelize/v2"
 )
 
 // fakeCLI answers each command with canned output and records the arguments.
@@ -644,5 +648,100 @@ func TestMappingFilesNotInCloud(t *testing.T) {
 	}
 	if b := got["BookingMediumMapping.json"]; b.CloudChecked || b.NotInCloud != 0 {
 		t.Errorf("booking medium %+v", b)
+	}
+}
+
+// TestMappingExcel: the template lists each file's codes; a filled workbook imports back
+// (preview first, then apply): a changed Mapped to moves the code, an empty one means the same
+// code, the default value is taken, codes the workbook does not list stay; the pair file is
+// created and keeps ToGroup in step; the shared folder is refused.
+func TestMappingExcel(t *testing.T) {
+	a, _, root := testApp(t)
+	dir := filepath.Join(root, "runs/mapping-copy")
+	os.MkdirAll(dir, 0o755)
+	for _, n := range []string{"LanguageMappings.json", "HotelPreferencesToGroupMapping.json"} {
+		b, _ := os.ReadFile("../../../mapping/" + n)
+		os.WriteFile(filepath.Join(dir, n), b, 0o644)
+	}
+	p := a.Paths()
+	p.Mapping = "runs/mapping-copy"
+	a.SetPaths(p)
+	book := filepath.Join(root, "runs/template")
+	if _, err := a.CreateMappingTemplate(book, nil, "", false); err == nil {
+		t.Error("a template without mapping files")
+	}
+	path, err := a.CreateMappingTemplate(book, []string{"LanguageMappings.json", mapping.PreferencePairFile + ".json", mapping.PreferenceToGroupFile + ".json"}, "", false)
+	if err != nil || path != book+".xlsm" {
+		t.Fatalf("template %q %v", path, err)
+	}
+
+	// The hotel fills it: RU goes to EN, ZZ is new (empty Mapped to: same code), a pair is added.
+	f, err := excelize.OpenFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	blocks := map[string]int{} // file -> its Old Code column
+	rows, _ := f.GetRows(excelmap.Sheet)
+	for c, v := range rows[5] {
+		if name, _, _ := strings.Cut(v, " "); name != "" {
+			blocks[name] = c + 1
+		}
+	}
+	if _, ok := blocks[mapping.PreferenceToGroupFile]; ok || blocks["LanguageMappings"] == 0 || blocks[mapping.PreferencePairFile] == 0 {
+		t.Fatalf("blocks %v", blocks)
+	}
+	at := func(col, row int) string { n, _ := excelize.CoordinatesToCellName(col, row); return n }
+	lc := blocks["LanguageMappings"]
+	for r := 11; r < 30; r++ {
+		if v, _ := f.GetCellValue(excelmap.Sheet, at(lc, r)); v == "RU" {
+			f.SetCellStr(excelmap.Sheet, at(lc+2, r), "EN")
+		} else if v == "" {
+			f.SetCellStr(excelmap.Sheet, at(lc, r), "ZZ")
+			break
+		}
+	}
+	f.SetCellStr(excelmap.Sheet, at(lc+2, 7), "E") // default value
+	pc := blocks[mapping.PreferencePairFile]
+	f.SetCellStr(excelmap.Sheet, at(pc, 11), "SPE|NS")
+	f.SetCellStr(excelmap.Sheet, at(pc+2, 11), "SMOKING|NS")
+	if err := f.Save(); err != nil {
+		t.Fatal(err)
+	}
+
+	preview, err := a.ImportMappingExcel(path, false)
+	if err != nil || len(preview.Problems) > 0 || len(preview.Changes) != 2 || len(preview.Files) != 2 {
+		t.Fatalf("preview %+v %v", preview, err)
+	}
+	lang := preview.Changes[1]
+	if preview.Changes[0].File != mapping.PreferencePairFile+".json" || preview.Changes[0].Added != 1 ||
+		lang.File != "LanguageMappings.json" || lang.Added != 1 || lang.Changed != 1 || !lang.DefaultChanged || lang.Same == 0 {
+		t.Errorf("changes %+v", preview.Changes)
+	}
+	if _, err := os.Stat(filepath.Join(dir, mapping.PreferencePairFile+".json")); err == nil {
+		t.Error("the preview wrote a file")
+	}
+	if _, err := a.ImportMappingExcel(path, true); err != nil {
+		t.Fatal(err)
+	}
+	set, err := mapping.Load(dir)
+	if err != nil || len(set.Problems) > 0 {
+		t.Fatal(err, set.Problems)
+	}
+	l := set.File("LanguageMappings")
+	if l.DefaultValue != "E" || !slices.Contains(l.Collection["EN"], "RU") || slices.Contains(l.Collection["E"], "RU") || strings.Join(l.Collection["ZZ"], ",") != "ZZ" || strings.Join(l.Collection["AR"], ",") != "AR" {
+		t.Errorf("language after import %+v", l)
+	}
+	if !slices.Contains(set.File(mapping.PreferenceToGroupFile).Collection["SMOKING"], "NS") {
+		t.Error("ToGroup not kept in step with the imported pair")
+	}
+	if again, _ := a.ImportMappingExcel(path, false); len(again.Changes) != 0 {
+		t.Errorf("import again changes %+v", again.Changes)
+	}
+
+	p.Mapping = "mapping"
+	os.MkdirAll(filepath.Join(root, "mapping"), 0o755)
+	a.SetPaths(p)
+	if _, err := a.ImportMappingExcel(path, true); err == nil {
+		t.Error("imported into the shared folder")
 	}
 }

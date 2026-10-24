@@ -70,9 +70,11 @@ type App struct {
 	paths Paths
 
 	// Injected by main (Wails runtime); tests set their own.
-	Emit       func(event string, data any)
-	PickFolder func(title, start string) (string, error)
-	run        func(ctx context.Context, args []string, stdout, stderr io.Writer) int
+	Emit         func(event string, data any)
+	PickFolder   func(title, start string) (string, error)
+	PickSaveFile func(title, dir, name string) (string, error) // an Excel workbook to write
+	PickOpenFile func(title, dir string) (string, error)       // an Excel workbook to read
+	run          func(ctx context.Context, args []string, stdout, stderr io.Writer) int
 
 	mu           sync.Mutex
 	busy         bool

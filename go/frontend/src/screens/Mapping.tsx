@@ -5,6 +5,8 @@ import { Log } from '../components'
 import ExportCodes, { ExportCode } from './ExportCodes'
 import ResetMapping from './ResetMapping'
 import AddNewCodes from './AddNewCodes'
+import ExcelImport from './ExcelImport'
+import TemplateFiles from './TemplateFiles'
 import MappingByV5 from './MappingByV5'
 import MappingByCloud from './MappingByCloud'
 import MappingPairs, { pairFile } from './MappingPairs'
@@ -45,6 +47,9 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
   const [subfolders, setSubfolders] = useState(false)
   const [resetOpen, setResetOpen] = useState(false)
   const [addOpen, setAddOpen] = useState(false)
+  const [importPath, setImportPath] = useState('')
+  const [templateOpen, setTemplateOpen] = useState(false)
+  const [hotel, setHotel] = useState('hotel')
   const [exported, setExported] = useState<{
     folder: string
     files: Record<string, ExportCode[]>
@@ -65,7 +70,7 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
   }
   useEffect(() => {
     loadFiles().catch((e) => setMsg({ kind: 'err', text: errorText(e) }))
-    App.EnvStatus().then((s) => setCopyName('uat-' + (s.hotelId || 'hotel')))
+    App.EnvStatus().then((s) => (setCopyName('uat-' + (s.hotelId || 'hotel')), setHotel(s.hotelId || 'hotel')))
   }, [])
   // makeCopy copies the shared folder into runs/mapping-<name> and continues there.
   const makeCopy = async () => {
@@ -239,6 +244,50 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
     })
   }
 
+  // createTemplate writes the mapping files (and the loaded export's codes) into an Excel template.
+  const createTemplate = async (names: string[]) => {
+    setTemplateOpen(false)
+    try {
+      const path = await App.SaveFile('Create mapping template', `oxi2ohip-mapping-${hotel}-${new Date().toISOString().slice(0, 10)}.xlsm`)
+      if (!path) return
+      setBusy(true)
+      const written = await App.CreateMappingTemplate(path, names, exported?.folder ?? '', subfolders)
+      setMsg({
+        kind: 'ok',
+        text:
+          `Mapping template written: ${written}. In Excel, enable macros, fill "Mapped to" and click Check mapping; then Import mapping Excel here.` +
+          (exported ? '' : ' (No export loaded: only the codes already in the mapping files are listed.)'),
+      })
+    } catch (e) {
+      setMsg({ kind: 'err', text: errorText(e) })
+    }
+    setBusy(false)
+  }
+  const importExcel = async () => {
+    try {
+      const path = await App.OpenFile('Import mapping Excel')
+      if (path) setImportPath(path)
+    } catch (e) {
+      setMsg({ kind: 'err', text: errorText(e) })
+    }
+  }
+  // afterImport reloads the list, the open file and the export marks.
+  const afterImport = async (r: ui.ImportResult) => {
+    setImportPath('')
+    setFiles(await App.MappingFiles())
+    if (name) {
+      const d = await App.ReadMapping(name)
+      setDoc(d)
+      setDraft(structuredClone(d.doc))
+    }
+    if (exported) await loadExport()
+    const n = r.changes.reduce((s, c) => s + c.added + c.changed, 0)
+    setMsg({
+      kind: 'ok',
+      text: `Imported ${n} V5 code${n === 1 ? '' : 's'} into ${r.changes.length} file${r.changes.length === 1 ? '' : 's'}` + (r.problems.length ? `; ${r.problems.length} cells not imported.` : '.'),
+    })
+  }
+
   const stats = useMemo(() => {
     if (!draft) return undefined
     const rs = rows(draft)
@@ -259,7 +308,20 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
 
   return (
     <>
-      <h2>Mapping</h2>
+      <div className="row" style={{ alignItems: 'center' }}>
+        <h2 className="grow">Mapping</h2>
+        <button
+          className="b"
+          onClick={() => setTemplateOpen(true)}
+          disabled={busy}
+          title="write the chosen mapping files into an Excel template (.xlsm with a Check mapping macro) for the hotel to fill"
+        >
+          Create mapping template…
+        </button>
+        <button className="b" onClick={importExcel} disabled={busy} title="read a filled mapping template back into the mapping files (preview first)">
+          Import mapping Excel…
+        </button>
+      </div>
       <p className="sub">
         Folder <span className="mono">{paths?.mapping}</span> (change it on the Connection screen). {readOnly && <span className="badge warn">shared folder: read-only</span>}
       </p>
@@ -344,6 +406,10 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
           onClose={() => setAddOpen(false)}
           onDone={afterAdd}
         />
+      )}
+      {templateOpen && <TemplateFiles files={files} exportFolder={exported?.folder ?? ''} onClose={() => setTemplateOpen(false)} onCreate={createTemplate} />}
+      {importPath && (
+        <ExcelImport path={importPath} readOnly={!!paths && /(^|[\\/])mapping[\\/]?$/.test(paths.mapping)} unsaved={dirty ? name : ''} onClose={() => setImportPath('')} onDone={afterImport} />
       )}
       {resetOpen && (
         <ResetMapping files={files.filter((f) => !f.missing)} readOnly={!!paths && /(^|[\\/])mapping[\\/]?$/.test(paths.mapping)} onClose={() => setResetOpen(false)} onDone={afterReset} />

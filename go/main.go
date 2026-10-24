@@ -82,6 +82,13 @@ func main() {
 			app.PickFolder = func(title, start string) (string, error) {
 				return runtime.OpenDirectoryDialog(ctx, runtime.OpenDialogOptions{Title: title, DefaultDirectory: start})
 			}
+			excel := []runtime.FileFilter{{DisplayName: "Excel workbook (*.xlsm, *.xlsx)", Pattern: "*.xlsm;*.xlsx"}}
+			app.PickSaveFile = func(title, dir, name string) (string, error) {
+				return runtime.SaveFileDialog(ctx, runtime.SaveDialogOptions{Title: title, DefaultDirectory: dir, DefaultFilename: name, Filters: excel})
+			}
+			app.PickOpenFile = func(title, dir string) (string, error) {
+				return runtime.OpenFileDialog(ctx, runtime.OpenDialogOptions{Title: title, DefaultDirectory: dir, Filters: excel})
+			}
 		},
 		Bind: []any{app},
 	})
