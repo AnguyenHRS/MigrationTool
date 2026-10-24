@@ -204,3 +204,4 @@ details.panel > summary { cursor: pointer; list-style: revert; }
 .ai-change { border-top: 1px solid var(--line); padding-top: 6px; display: grid; gap: 3px; }
 .ai-change .old { text-decoration: line-through; color: var(--error); }
 .ai-change .new { color: var(--ok); font-weight: 600; }
+.b.blank { min-width: 28px; min-height: 24px; }

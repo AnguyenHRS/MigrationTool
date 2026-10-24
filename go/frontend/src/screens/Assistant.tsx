@@ -37,22 +37,17 @@ export default function Assistant(props: { onClose?: () => void; onPopOut?: () =
   const [msg, setMsg] = useState<{ kind: string; text: string }>()
   const [files, setFiles] = useState<string[]>([])
   const [code, setCode] = useState('')
-  // XML access (read_xml, propose_xml_change) is unlocked with the access code; a new
-  // conversation starts because the assistant's tools change.
+  // XML access (read_xml, propose_xml_change): the right code turns it on, a wrong or empty one
+  // takes it away; a new conversation starts because the assistant's tools change.
   const unlockXML = async () => {
     try {
-      setStatus(await App.AIUnlockXML(code))
-      setCode('')
-      setChat([])
-      setMsg({ kind: 'ok', text: 'XML access enabled: the assistant can read the export files (masked) and propose changes to them.' })
-    } catch (e) {
-      setMsg({ kind: 'err', text: errorText(e) })
+      await App.AIUnlockXML(code)
+    } catch {
+      // no message: the field says nothing about what it unlocks
     }
-  }
-  const lockXML = async () => {
-    setStatus(await App.AILockXML())
+    setStatus(await App.AIStatus())
     setChat([])
-    setMsg({ kind: 'ok', text: 'XML access turned off.' })
+    setCode('')
   }
   const [changes, setChanges] = useState<tools.XMLChange[]>([])
   const loadChanges = () =>
@@ -212,35 +207,13 @@ export default function Assistant(props: { onClose?: () => void; onPopOut?: () =
               </span>
             </>
           )}
-          <span>XML access</span>
-          {status?.xmlAccess ? (
-            <span className="row">
-              <span className="badge ok">on</span>
-              <span className="sub" style={{ margin: 0 }}>
-                reads the export files (masked) and proposes changes
-              </span>
-              <button className="b small" onClick={lockXML} disabled={busy}>
-                Turn off
-              </button>
-            </span>
-          ) : (
-            <span className="row">
-              <input
-                type="password"
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                placeholder="access code"
-                style={{ width: 140 }}
-                onKeyDown={(e) => e.key === 'Enter' && code.trim() && unlockXML()}
-              />
-              <button className="b small" onClick={unlockXML} disabled={busy || !code.trim()}>
-                Enable
-              </button>
-              <span className="sub" style={{ margin: 0 }}>
-                off: the assistant cannot read or change export XML files
-              </span>
-            </span>
-          )}
+          {/* XML access: no label or text, by request; an empty field and a blank button, the same
+              whether access is on or off. The right code turns it on, anything else turns it off. */}
+          <span />
+          <span className="row">
+            <input type="password" value={code} onChange={(e) => setCode(e.target.value)} style={{ width: 140 }} onKeyDown={(e) => e.key === 'Enter' && unlockXML()} />
+            <button className="b small blank" onClick={unlockXML} disabled={busy} aria-label=" " />
+          </span>
           <span>Model</span>
           <input
             className="mono"

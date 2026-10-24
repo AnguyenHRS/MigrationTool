@@ -138,14 +138,17 @@ func (a *App) SetAI(s AISettings) (AIStatus, error) {
 // not in the source (tests set their own).
 var xmlAccessHash = "384d74b4698c8fd15ffd6a4e25802d07b6957258ca550182388d0d8f03bf0a9a"
 
-// AIUnlockXML turns on reading and changing the export XML files for the assistant when the code
-// is right. It is saved with the app state; the next question starts a new conversation.
+// AIUnlockXML sets XML access from a code: the right code turns on reading and changing the
+// export XML files for the assistant; a wrong or empty one takes XML access away (it is never
+// left on after a wrong code). Saved with the app state; a change starts a new conversation.
 func (a *App) AIUnlockXML(code string) (AIStatus, error) {
 	sum := sha256.Sum256([]byte(strings.TrimSpace(code)))
-	if subtle.ConstantTimeCompare([]byte(hex.EncodeToString(sum[:])), []byte(xmlAccessHash)) != 1 {
-		return AIStatus{}, errors.New("wrong access code")
+	right := subtle.ConstantTimeCompare([]byte(hex.EncodeToString(sum[:])), []byte(xmlAccessHash)) == 1
+	st, err := a.setXMLAccess(right)
+	if err == nil && !right {
+		err = errors.New("wrong access code")
 	}
-	return a.setXMLAccess(true)
+	return st, err
 }
 
 // AILockXML turns XML access off again.

@@ -799,6 +799,12 @@ func TestXMLAccessCode(t *testing.T) {
 	if _, err := a.SetAI(AISettings{Provider: ProviderClaudeAPI}); err != nil || !a.toolEnv().XMLAccess {
 		t.Error("saving the connection turned XML access off")
 	}
+	if st, err := a.AIUnlockXML("wrong"); err == nil || st.XMLAccess || a.toolEnv().XMLAccess {
+		t.Error("a wrong code left XML access on")
+	}
+	if _, err := a.AIUnlockXML("test-code-1"); err != nil || !a.toolEnv().XMLAccess {
+		t.Fatal("unlock again")
+	}
 	if st, _ := a.AILockXML(); st.XMLAccess || a.toolEnv().XMLAccess {
 		t.Error("lock did not turn XML access off")
 	}
