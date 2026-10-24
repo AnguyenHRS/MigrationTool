@@ -691,7 +691,7 @@ func (b *builder) preferenceGroupOK(field, typ, v5, code, group string) bool {
 		return true
 	case !contains(known, group):
 		b.ps.add(SeverityError, field, trim(v5),
-			fmt.Sprintf("preference %s is not in group %s (cloud groups: %s); to send it in another group, map %s in %s (Preferences in another group)",
+			fmt.Sprintf("preference %s is not in group %s (cloud groups: %s); to send it in another group, map %s in %s",
 				code, group, strings.Join(known, ", "), catalogue.PreferencePair(trim(typ), trim(v5)), mapping.PreferencePairFile))
 		return false
 	case len(known) > 1:

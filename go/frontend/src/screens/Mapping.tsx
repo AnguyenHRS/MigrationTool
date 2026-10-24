@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { App, errorText, failure, output, Result } from '../api'
 import { mapping, ui } from '../wailsjs/go/models'
-import { FolderPicker, Log, SubfolderBox } from '../components'
+import { Log } from '../components'
 import ExportCodes, { ExportCode } from './ExportCodes'
 import ResetMapping from './ResetMapping'
 import AddNewCodes from './AddNewCodes'
@@ -42,7 +42,6 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
   const [busy, setBusy] = useState(false)
   const [fileQ, setFileQ] = useState('')
   const [copyName, setCopyName] = useState('')
-  const [exportOpen, setExportOpen] = useState(false)
   const [subfolders, setSubfolders] = useState(false)
   const [resetOpen, setResetOpen] = useState(false)
   const [addOpen, setAddOpen] = useState(false)
@@ -148,25 +147,21 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
     setBusy(false)
   }
 
-  // loadExport reads the V5 codes the export folder uses, for every mapping file at once.
-  const loadExport = async () => {
+  // loadExport reads the V5 codes the export folder uses, for every mapping file at once (the
+  // sidebar marks, the export list, the pairs). It returns the problem, "" when loaded.
+  const loadExport = async (): Promise<string> => {
     setBusy(true)
+    let problem = ''
     try {
       const r = await App.ExportCodes(props.folder, subfolders)
       const files = output<Record<string, ExportCode[]>>(r)
-      if (r.exitCode !== 0 || !files)
-        setMsg({
-          kind: 'err',
-          text: 'Reading the export failed: ' + (failure(r) || r.log.join(' ')),
-        })
-      else {
-        setExported({ folder: props.folder, files })
-        setExportOpen(false)
-      }
+      if (r.exitCode !== 0 || !files) problem = 'Reading the XML files failed: ' + (failure(r) || r.log.join(' '))
+      else setExported({ folder: props.folder, files })
     } catch (e) {
-      setMsg({ kind: 'err', text: errorText(e) })
+      problem = errorText(e)
     }
     setBusy(false)
+    return problem
   }
   const fileCodes = exported && name ? (exported.files[name] ?? []) : undefined
 
@@ -226,6 +221,7 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
   const afterAdd = async (added: ui.NewCodes[]) => {
     setAddOpen(false)
     setFiles(await App.MappingFiles())
+    await loadExport() // the added codes resolve now: refresh the marks
     if (name && added.some((f) => f.file === name)) {
       const d = await App.ReadMapping(name)
       setDoc(d)
@@ -238,16 +234,6 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
         ? `${n} new V5 codes added as is to ${added.length} file${added.length === 1 ? '' : 's'}: ${added.map((f) => f.file.replace(/\.json$/, '') + ' (' + f.codes.length + ')').join(', ')}.`
         : 'No new codes.',
     })
-  }
-  const openAdd = () => {
-    if (dirty) {
-      setMsg({
-        kind: 'warn',
-        text: `Save or discard the changes to ${name} first.`,
-      })
-      return
-    }
-    setAddOpen(true)
   }
 
   const stats = useMemo(() => {
@@ -286,17 +272,19 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
         </div>
       )}
       <div className="row" style={{ marginBottom: 12 }}>
-        <button className="b primary" onClick={openAdd} disabled={busy} title="add every V5 code of an export that a mapping file lacks, as is">
-          <span className="tag v5">V5</span> Add new codes from export…
+        <button
+          className="b primary"
+          onClick={() => setAddOpen(true)}
+          disabled={busy}
+          title="read the V5 codes of an export's XML files: mark what needs mapping, and optionally add the new ones as is"
+        >
+          <span className="tag v5">V5</span> Load V5 codes from XML…
         </button>
         <button className="b" onClick={() => runCheck(false)} disabled={busy} title="checks every mapping file against the OPERA Cloud lists (live)">
-          Check mapping
+          Validate
         </button>
         <button className="b" onClick={refresh} disabled={busy}>
           Load cloud lists
-        </button>
-        <button className="b" onClick={() => setExportOpen(!exportOpen)} disabled={busy} title="mark the mapping files that do not map every V5 code of an export">
-          <span className="tag v5">V5</span> Load codes from export…
         </button>
         {busy && (
           <span className="sub" style={{ margin: 0 }}>
@@ -304,20 +292,6 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
           </span>
         )}
       </div>
-      {exportOpen && (
-        <div className="bulk" style={{ marginBottom: 10 }}>
-          <FolderPicker label="Export folder" value={props.folder} onChange={props.setFolder} />
-          <div className="row" style={{ marginTop: 8 }}>
-            <button className="b primary" onClick={loadExport} disabled={busy || !props.folder}>
-              Read the V5 codes
-            </button>
-            <SubfolderBox screen="mapping" value={subfolders} onChange={setSubfolders} />
-            <span className="sub" style={{ margin: 0 }}>
-              Reads every XML file offline and lists, for each mapping file, the V5 codes it uses. Nothing is changed.
-            </span>
-          </div>
-        </div>
-      )}
       {check && (
         <div className="panel">
           <h3>
@@ -358,6 +332,8 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
           folder={props.folder}
           setFolder={props.setFolder}
           readOnly={!!paths && /(^|[\\/])mapping[\\/]?$/.test(paths.mapping)}
+          onLoad={loadExport}
+          unsaved={dirty ? name : ''}
           onClose={() => setAddOpen(false)}
           onDone={afterAdd}
         />
@@ -419,7 +395,7 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
                   onClick={() => open(f.name)}
                   title={`${f.v5Codes} V5 codes → ${f.cloudCodes - missing} OPERA Cloud codes found in the cloud list${why}`}
                 >
-                  <span>{f.name === pairFile ? <>Preferences in another group {f.missing && <span className="badge">new</span>}</> : f.name.replace(/\.json$/, '')}</span>
+                  <span>{f.name === pairFile ? <>HotelPreferencesPairMapping {f.missing && <span className="badge">new</span>}</> : f.name.replace(/\.json$/, '')}</span>
                   <small>
                     {missing > 0 && <span className="badge err">{missing} Not found</span>} {n && n.unresolved > 0 && <span className="badge err">{n.unresolved} not mapped</span>}
                     {n && n.unresolved === 0 && n.unlisted > 0 && <span className="badge warn">{n.unlisted} not in file</span>} {f.conflicts > 0 && <span className="badge err">{f.conflicts}</span>}{' '}
@@ -445,8 +421,8 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
                 </button>
               </div>
               <div className="row" style={{ marginBottom: 10 }}>
-                <button className="b" onClick={() => setExportOpen(!exportOpen)} disabled={busy}>
-                  <span className="tag v5">V5</span> Load codes from export…
+                <button className="b" onClick={() => setAddOpen(true)} disabled={busy}>
+                  <span className="tag v5">V5</span> Load V5 codes from XML…
                 </button>
                 <button className="b" onClick={refresh} disabled={busy}>
                   <span className="tag cloud">OPERA Cloud</span> Load codes from OPERA Cloud
@@ -495,7 +471,7 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
                     <div className="msg">
                       A V5 preference that must go to another group than its V5 type gives:{' '}
                       <button className="b" onClick={() => open(pairFile)}>
-                        Preferences in another group
+                        HotelPreferencesPairMapping
                       </button>
                     </div>
                   )}
