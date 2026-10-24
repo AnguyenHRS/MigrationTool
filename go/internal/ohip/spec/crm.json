@@ -1324,6 +1324,25 @@
         },
         "type": "object"
       },
+      "changedMembership": {
+        "description": "Response object for change/update membership. This object contains collection of memberships,Success,Warnings and Errors related to this operation",
+        "properties": {
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "profileMemberships": {
+            "description": "Detailed information of membership related to the profile",
+            "items": {
+              "$ref": "#/components/schemas/profileMembershipType"
+            },
+            "type": "array"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
       "characterUDFType": {
         "description": "Used to hold user defined field of Character/String Type.",
         "properties": {
@@ -3878,6 +3897,28 @@
           "MembershipType"
         ],
         "type": "string"
+      },
+      "membership": {
+        "description": "Request object for create membership. This object contains unique identifiers for each profile and list of membership details to be created. The standard optional Opera Context element is also included.",
+        "properties": {
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "profileIdList": {
+            "$ref": "#/components/schemas/profileIdList"
+          },
+          "profileMemberships": {
+            "description": "Detailed information of membership related to the profile",
+            "items": {
+              "$ref": "#/components/schemas/profileMembershipType"
+            },
+            "type": "array"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
       },
       "membershipEarningPreferenceType": {
         "description": "The earning preference of a membership, it depends on the type of property. eg. when the property is a airline it should be Miles, other than Points.",
@@ -11957,6 +11998,128 @@
           }
         },
         "summary": "Add a commission account on a profile",
+        "tags": [
+          "Profile"
+        ]
+      }
+    },
+    "/crm/v1/profiles/{profileId}/membershipType/{membershipType}/membershipId/{membershipId}": {
+      "put": {
+        "description": "Use this API to update membership details on a profile. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003echangeMembership\u003c/p\u003e",
+        "operationId": "changeMembership",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "membershipId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "membershipType",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "profileId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/membership"
+                  }
+                ]
+              }
+            }
+          },
+          "description": "Request object for change/update membership. This object contains unique identifiers for each profile and list of membership details to be updated/changed. The standard optional Opera Context element is also included.",
+          "required": true,
+          "x-originalParamName": "membership"
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/changedMembership"
+                }
+              }
+            },
+            "description": "Response object for change/update membership. This object contains collection of memberships,Success,Warnings and Errors related to this operation",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              },
+              "Location": {
+                "description": "Location of newly created resource",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Change membership information on a profile",
         "tags": [
           "Profile"
         ]

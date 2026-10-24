@@ -26,6 +26,7 @@ docs/decisions.md). It refuses to run if an ID is not found or a row is marked (
 | crm | POST | /crm/v1/stayRecord | postStayRecord | Stay history: one V5 Stay file as a stay record of its profile (phase 12) |
 | crm | GET | /crm/v1/stayRecord/{stayRecordId} | getStayRecordDetail | Read a posted stay record back |
 | crm | GET | /crm/v1/profileStatistics?reportType=ProfileStayRecords | getProfileStatistics | Duplicate check before a stay record is posted |
+| crm | PUT | /crm/v1/profiles/{profileId}/membershipType/{membershipType}/membershipId/{membershipId} | changeMembership | Masking test profiles on UAT: a membership card number (putProfile refuses to change it, CRM00052) |
 | ars | GET | /ars/v1/accounts?accountNo=&hotelId= | getAccounts | AR account exists? |
 | ars | POST | /ars/v1/hotels/{hotelId}/accounts | postAccount | Create AR account (type DFT) |
 | rsv | POST | /rsv/v1/hotels/{hotelId}/reservations | postReservation | Create reservation (cards as tokens) |

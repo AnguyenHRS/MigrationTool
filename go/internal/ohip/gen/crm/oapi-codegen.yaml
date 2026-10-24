@@ -6,6 +6,7 @@ generate:
 output: crm/crm.gen.go
 output-options:
   include-operation-ids:
+    - changeMembership
     - changeProfileCashieringDetails
     - getProfile
     - getProfileStatistics

@@ -2584,6 +2584,17 @@ type ChangeRelationsType struct {
 	TargetRelationDescription *string `json:"targetRelationDescription,omitempty"`
 }
 
+// ChangedMembership Response object for change/update membership. This object contains collection of memberships,Success,Warnings and Errors related to this operation
+type ChangedMembership struct {
+	Links *Links `json:"links,omitempty"`
+
+	// ProfileMemberships Detailed information of membership related to the profile
+	ProfileMemberships *[]ProfileMembershipType `json:"profileMemberships,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
 // CharacterUDFType Used to hold user defined field of Character/String Type.
 type CharacterUDFType struct {
 	// AlternateName Label of user defined field used by vendors or customers.
@@ -4025,6 +4036,20 @@ type MasterInfoType struct {
 
 // MasterType defines model for masterType.
 type MasterType string
+
+// Membership Request object for create membership. This object contains unique identifiers for each profile and list of membership details to be created. The standard optional Opera Context element is also included.
+type Membership struct {
+	Links *Links `json:"links,omitempty"`
+
+	// ProfileIdList Unique Id that references an object uniquely in the system.
+	ProfileIdList *ProfileIdList `json:"profileIdList,omitempty"`
+
+	// ProfileMemberships Detailed information of membership related to the profile
+	ProfileMemberships *[]ProfileMembershipType `json:"profileMemberships,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
 
 // MembershipEarningPreferenceType The earning preference of a membership, it depends on the type of property. eg. when the property is a airline it should be Miles, other than Points.
 type MembershipEarningPreferenceType string
@@ -8174,6 +8199,9 @@ type ChangeProfileCashieringDetailsApplicationJSONCharsetUTF8Body = ProfileCashi
 // PostProfileCommissionAccountApplicationJSONCharsetUTF8Body defines parameters for PostProfileCommissionAccount.
 type PostProfileCommissionAccountApplicationJSONCharsetUTF8Body = ProfileCommissionAccount
 
+// ChangeMembershipApplicationJSONCharsetUTF8Body defines parameters for ChangeMembership.
+type ChangeMembershipApplicationJSONCharsetUTF8Body = Membership
+
 // PostPreferenceApplicationJSONCharsetUTF8Body defines parameters for PostPreference.
 type PostPreferenceApplicationJSONCharsetUTF8Body = Preference
 
@@ -8200,6 +8228,9 @@ type ChangeProfileCashieringDetailsApplicationJSONCharsetUTF8RequestBody = Chang
 
 // PostProfileCommissionAccountApplicationJSONCharsetUTF8RequestBody defines body for PostProfileCommissionAccount for application/json;charset=UTF-8 ContentType.
 type PostProfileCommissionAccountApplicationJSONCharsetUTF8RequestBody = PostProfileCommissionAccountApplicationJSONCharsetUTF8Body
+
+// ChangeMembershipApplicationJSONCharsetUTF8RequestBody defines body for ChangeMembership for application/json;charset=UTF-8 ContentType.
+type ChangeMembershipApplicationJSONCharsetUTF8RequestBody = ChangeMembershipApplicationJSONCharsetUTF8Body
 
 // PostPreferenceApplicationJSONCharsetUTF8RequestBody defines body for PostPreference for application/json;charset=UTF-8 ContentType.
 type PostPreferenceApplicationJSONCharsetUTF8RequestBody = PostPreferenceApplicationJSONCharsetUTF8Body
@@ -8393,6 +8424,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /crm/v1/profiles/{profileId}/commissionAccount (the `PostProfileCommissionAccount` operationId).
 	PostProfileCommissionAccountWithApplicationJSONCharsetUTF8Body(ctx context.Context, profileId string, body PostProfileCommissionAccountApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeMembershipWithBody Change membership information on a profile
+	//
+	// Use this API to update membership details on a profile. <p><strong>OperationId:</strong>changeMembership</p>
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /crm/v1/profiles/{profileId}/membershipType/{membershipType}/membershipId/{membershipId} (the `ChangeMembership` operationId).
+	ChangeMembershipWithBody(ctx context.Context, profileId string, membershipType string, membershipId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeMembershipWithApplicationJSONCharsetUTF8Body Change membership information on a profile
+	//
+	// Use this API to update membership details on a profile. <p><strong>OperationId:</strong>changeMembership</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type.
+	//
+	// Corresponds with PUT /crm/v1/profiles/{profileId}/membershipType/{membershipType}/membershipId/{membershipId} (the `ChangeMembership` operationId).
+	ChangeMembershipWithApplicationJSONCharsetUTF8Body(ctx context.Context, profileId string, membershipType string, membershipId string, body ChangeMembershipApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PostPreferenceWithBody Add preferences to a profile
 	//
@@ -8670,6 +8719,44 @@ func (c *Client) PostProfileCommissionAccountWithBody(ctx context.Context, profi
 // Corresponds with POST /crm/v1/profiles/{profileId}/commissionAccount (the `PostProfileCommissionAccount` operationId).
 func (c *Client) PostProfileCommissionAccountWithApplicationJSONCharsetUTF8Body(ctx context.Context, profileId string, body PostProfileCommissionAccountApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPostProfileCommissionAccountRequestWithApplicationJSONCharsetUTF8Body(c.Server, profileId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeMembershipWithBody Change membership information on a profile
+//
+// Use this API to update membership details on a profile. <p><strong>OperationId:</strong>changeMembership</p>
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /crm/v1/profiles/{profileId}/membershipType/{membershipType}/membershipId/{membershipId} (the `ChangeMembership` operationId).
+func (c *Client) ChangeMembershipWithBody(ctx context.Context, profileId string, membershipType string, membershipId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeMembershipRequestWithBody(c.Server, profileId, membershipType, membershipId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeMembershipWithApplicationJSONCharsetUTF8Body Change membership information on a profile
+//
+// Use this API to update membership details on a profile. <p><strong>OperationId:</strong>changeMembership</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type.
+//
+// Corresponds with PUT /crm/v1/profiles/{profileId}/membershipType/{membershipType}/membershipId/{membershipId} (the `ChangeMembership` operationId).
+func (c *Client) ChangeMembershipWithApplicationJSONCharsetUTF8Body(ctx context.Context, profileId string, membershipType string, membershipId string, body ChangeMembershipApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeMembershipRequestWithApplicationJSONCharsetUTF8Body(c.Server, profileId, membershipType, membershipId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -10119,6 +10206,67 @@ func NewPostProfileCommissionAccountRequestWithBody(server string, profileId str
 	return req, nil
 }
 
+// NewChangeMembershipRequestWithApplicationJSONCharsetUTF8Body calls the generic ChangeMembership builder with application/json;charset=UTF-8 body
+func NewChangeMembershipRequestWithApplicationJSONCharsetUTF8Body(server string, profileId string, membershipType string, membershipId string, body ChangeMembershipApplicationJSONCharsetUTF8RequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChangeMembershipRequestWithBody(server, profileId, membershipType, membershipId, "application/json;charset=UTF-8", bodyReader)
+}
+
+// NewChangeMembershipRequestWithBody constructs an http.Request for the ChangeMembership method, with any body, and a specified content type
+func NewChangeMembershipRequestWithBody(server string, profileId string, membershipType string, membershipId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "profileId", profileId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "membershipType", membershipType, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "membershipId", membershipId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/crm/v1/profiles/%s/membershipType/%s/membershipId/%s", pathParam0, pathParam1, pathParam2)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewPostPreferenceRequestWithApplicationJSONCharsetUTF8Body calls the generic PostPreference builder with application/json;charset=UTF-8 body
 func NewPostPreferenceRequestWithApplicationJSONCharsetUTF8Body(server string, profileId string, body PostPreferenceApplicationJSONCharsetUTF8RequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -10429,6 +10577,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /crm/v1/profiles/{profileId}/commissionAccount (the `PostProfileCommissionAccount` operationId).
 	PostProfileCommissionAccountWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, profileId string, body PostProfileCommissionAccountApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostProfileCommissionAccountResponse, error)
+
+	// ChangeMembershipWithBodyWithResponse Change membership information on a profile
+	//
+	// Use this API to update membership details on a profile. <p><strong>OperationId:</strong>changeMembership</p>
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /crm/v1/profiles/{profileId}/membershipType/{membershipType}/membershipId/{membershipId} (the `ChangeMembership` operationId).
+	ChangeMembershipWithBodyWithResponse(ctx context.Context, profileId string, membershipType string, membershipId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeMembershipResponse, error)
+
+	// ChangeMembershipWithApplicationJSONCharsetUTF8BodyWithResponse Change membership information on a profile
+	//
+	// Use this API to update membership details on a profile. <p><strong>OperationId:</strong>changeMembership</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /crm/v1/profiles/{profileId}/membershipType/{membershipType}/membershipId/{membershipId} (the `ChangeMembership` operationId).
+	ChangeMembershipWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, profileId string, membershipType string, membershipId string, body ChangeMembershipApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*ChangeMembershipResponse, error)
 
 	// PostPreferenceWithBodyWithResponse Add preferences to a profile
 	//
@@ -11033,6 +11199,76 @@ func (r PostProfileCommissionAccountResponse) ContentType() string {
 	return ""
 }
 
+// ChangeMembershipResponse200Headers the declared response headers of an HTTP 200 response for ChangeMembership
+type ChangeMembershipResponse200Headers struct {
+	ContentLanguage *string
+	Location        *string
+}
+
+type ChangeMembershipResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *ChangedMembership
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *ChangeMembershipResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r ChangeMembershipResponse) GetApplicationjsonCharsetUTF8200() *ChangedMembership {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ChangeMembershipResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ChangeMembershipResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r ChangeMembershipResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r ChangeMembershipResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChangeMembershipResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChangeMembershipResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChangeMembershipResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // PostPreferenceResponse201Headers the declared response headers of an HTTP 201 response for PostPreference
 type PostPreferenceResponse201Headers struct {
 	ContentLanguage *string
@@ -11437,6 +11673,36 @@ func (c *ClientWithResponses) PostProfileCommissionAccountWithApplicationJSONCha
 		return nil, err
 	}
 	return ParsePostProfileCommissionAccountResponse(rsp)
+}
+
+// ChangeMembershipWithBodyWithResponse Change membership information on a profile
+//
+// Use this API to update membership details on a profile. <p><strong>OperationId:</strong>changeMembership</p>
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /crm/v1/profiles/{profileId}/membershipType/{membershipType}/membershipId/{membershipId} (the `ChangeMembership` operationId).
+func (c *ClientWithResponses) ChangeMembershipWithBodyWithResponse(ctx context.Context, profileId string, membershipType string, membershipId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeMembershipResponse, error) {
+	rsp, err := c.ChangeMembershipWithBody(ctx, profileId, membershipType, membershipId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeMembershipResponse(rsp)
+}
+
+// ChangeMembershipWithApplicationJSONCharsetUTF8BodyWithResponse Change membership information on a profile
+//
+// Use this API to update membership details on a profile. <p><strong>OperationId:</strong>changeMembership</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /crm/v1/profiles/{profileId}/membershipType/{membershipType}/membershipId/{membershipId} (the `ChangeMembership` operationId).
+func (c *ClientWithResponses) ChangeMembershipWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, profileId string, membershipType string, membershipId string, body ChangeMembershipApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*ChangeMembershipResponse, error) {
+	rsp, err := c.ChangeMembershipWithApplicationJSONCharsetUTF8Body(ctx, profileId, membershipType, membershipId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeMembershipResponse(rsp)
 }
 
 // PostPreferenceWithBodyWithResponse Add preferences to a profile
@@ -12249,6 +12515,100 @@ func ParsePostProfileCommissionAccountResponse(rsp *http.Response) (*PostProfile
 			headers.Location = &value
 		}
 		response.Headers201 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseChangeMembershipResponse parses an HTTP response from a ChangeMembershipWithResponse call
+func ParseChangeMembershipResponse(rsp *http.Response) (*ChangeMembershipResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChangeMembershipResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ChangedMembership
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers ChangeMembershipResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		response.Headers200 = &headers
 	}
 
 	return response, nil
