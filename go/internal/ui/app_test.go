@@ -422,9 +422,10 @@ func TestRemembered(t *testing.T) {
 	}
 }
 
-// TestAddExportCodes: the preview lists, per file of the folder, the export's V5 codes the file
-// lacks and that resolve to nothing; apply adds each as is and saves; codes the file has, codes
-// that resolve, and files not in the folder are left out; the shared folder is refused.
+// TestAddExportCodes: the preview lists, per file of the folder, every export V5 code the file
+// does not list yet, whatever resolves it today (nothing, the same code, the default), with the
+// unresolved and defaulted ones named; apply maps each as is and saves; codes the file lists,
+// the exception files and files not in the folder are left out; the shared folder is refused.
 func TestAddExportCodes(t *testing.T) {
 	a, f, root := testApp(t)
 	email, _ := os.ReadFile("../../../mapping/EmailTypesMapping.json")
@@ -434,7 +435,7 @@ func TestAddExportCodes(t *testing.T) {
 		os.WriteFile(filepath.Join(root, dir, "EmailTypesMapping.json"), email, 0o644)
 		os.WriteFile(filepath.Join(root, dir, "LanguageMappings.json"), lang, 0o644)
 	}
-	f.codes = `{"EmailTypesMapping.json":[{"cloud":"","code":"FAX_MAIL","count":2},{"cloud":"EMAIL","code":"EMAIL","count":1},{"cloud":"","code":"PAGER","count":1},{"cloud":"OTA","code":"OTA","count":1}],
+	f.codes = `{"EmailTypesMapping.json":[{"cloud":"","code":"FAX_MAIL","count":2},{"cloud":"EMAIL","code":"EMAIL","count":1},{"cloud":"","code":"PAGER","count":1},{"cloud":"OTA","code":"OTA","count":1,"rule":"sameCode"},{"cloud":"EMAIL","code":"OLD","count":1,"rule":"default"}],
 		"LanguageMappings.json":[{"cloud":"","code":"ZZ","count":1}],"MissingMapping.json":[{"cloud":"","code":"Q","count":1}],
 		"HotelPreferencesPairMapping.json":[{"cloud":"","code":"SPE|NS","count":1}]}` // pairs are exceptions: never added
 
@@ -447,7 +448,8 @@ func TestAddExportCodes(t *testing.T) {
 	p.Mapping = "runs/mapping-copy"
 	a.SetPaths(p)
 	preview, err := a.AddExportCodes("in", false, false)
-	if err != nil || len(preview) != 2 || preview[0].File != "EmailTypesMapping.json" || strings.Join(preview[0].Codes, ",") != "FAX_MAIL" ||
+	if err != nil || len(preview) != 2 || preview[0].File != "EmailTypesMapping.json" || strings.Join(preview[0].Codes, ",") != "FAX_MAIL,OTA,OLD" ||
+		strings.Join(preview[0].Unresolved, ",") != "FAX_MAIL" || strings.Join(preview[0].Defaulted, ",") != "OLD" ||
 		preview[1].File != "LanguageMappings.json" || strings.Join(preview[1].Codes, ",") != "ZZ" {
 		t.Fatalf("preview %+v %v", preview, err)
 	}
@@ -461,7 +463,7 @@ func TestAddExportCodes(t *testing.T) {
 	if err != nil || len(set.Problems) > 0 {
 		t.Fatalf("load after add: %v %v", err, set.Problems)
 	}
-	if got := set.File("EmailTypesMapping").Collection["FAX_MAIL"]; strings.Join(got, ",") != "FAX_MAIL" {
+	if c := set.File("EmailTypesMapping").Collection; strings.Join(c["FAX_MAIL"], ",") != "FAX_MAIL" || strings.Join(c["OTA"], ",") != "OTA" || strings.Join(c["OLD"], ",") != "OLD" {
 		t.Errorf("email %v", set.File("EmailTypesMapping").Collection)
 	}
 	if got := set.File("LanguageMappings").Collection["ZZ"]; strings.Join(got, ",") != "ZZ" {

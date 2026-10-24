@@ -86,6 +86,15 @@ td.sev-warning { color: var(--warn); }
 .files button.filerow { display: flex; justify-content: space-between; width: 100%; text-align: left; background: none; border: 0; padding: 6px 8px; border-radius: 5px; color: var(--text); cursor: pointer; font: inherit; }
 .files button.filerow.active { background: var(--chip); font-weight: 600; }
 .files small { color: var(--muted); }
+/* Load V5 codes from XML preview: why a code is new to its file. */
+.code.v5.nowhere { background: var(--error-bg); color: var(--error); }
+.code.v5.defaulted { background: var(--v5-head); color: var(--v5-head-text); }
+/* A disabled file (migrateAsIs): its mapping is shown greyed out and cannot be edited. */
+.mapdisabled { opacity: 0.4; pointer-events: none; user-select: none; filter: grayscale(1); }
+/* A file row: the name and its counts, and under it the status when something needs mapping. */
+.files button.filerow { flex-direction: column; justify-content: flex-start; }
+.files button.filerow .line { display: flex; justify-content: space-between; gap: 6px; }
+.files button.filerow .status { margin-top: 3px; font-size: 11.5px; font-weight: normal; }
 /* After "Load codes from export": files that do not map every V5 code the export uses. */
 .files button.filerow.need-err { box-shadow: inset 3px 0 0 var(--error); }
 .files button.filerow.need-warn { box-shadow: inset 3px 0 0 var(--warn); }

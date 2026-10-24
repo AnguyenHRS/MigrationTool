@@ -189,7 +189,6 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
     }
     return m
   }, [exported, files, name, draft])
-  const needCount = [...need.values()].filter((n) => n.unlisted > 0).length
 
   // notInCloud counts a file's OPERA Cloud codes that have V5 codes but are missing from the cloud
   // list (validation errors), from the catalogue snapshot; the open file follows its draft.
@@ -200,7 +199,11 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
     }
     return f.cloudChecked ? f.notInCloud : 0
   }
-  const missingFiles = files.filter((f) => notInCloud(f) > 0).length
+  // toMap is what a file must map before validation passes: its OPERA Cloud codes that are not
+  // found plus the export's V5 codes that go nowhere (one status for both).
+  const toMap = (f: ui.MappingFile) => notInCloud(f) + (need.get(f.name)?.unresolved ?? 0)
+  const errFiles = files.filter((f) => toMap(f) > 0).length
+  const warnFiles = files.filter((f) => toMap(f) === 0 && (need.get(f.name)?.unlisted ?? 0) > 0).length
 
   // afterReset reloads the list and, when it was reset, the open file (its draft is gone).
   const afterReset = async (names: string[], removed: number) => {
@@ -231,7 +234,7 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
     setMsg({
       kind: 'ok',
       text: n
-        ? `${n} new V5 codes added as is to ${added.length} file${added.length === 1 ? '' : 's'}: ${added.map((f) => f.file.replace(/\.json$/, '') + ' (' + f.codes.length + ')').join(', ')}.`
+        ? `${n} V5 codes mapped as the same code in ${added.length} file${added.length === 1 ? '' : 's'}: ${added.map((f) => f.file.replace(/\.json$/, '') + ' (' + f.codes.length + ')').join(', ')}.`
         : 'No new codes.',
     })
   }
@@ -249,6 +252,10 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
   }, [draft, doc])
   const problems = (output<Problem[]>(check) ?? []).filter((p) => !name || p.file === name || !p.file)
   const readOnly = !!doc?.readOnly
+  // Disable (migrateAsIs) greys the file's mapping out; the exception files (pairs, ToGroup) take
+  // explicit entries only, so it does not apply to them.
+  const canDisable = !files.find((f) => f.name === name)?.optional
+  const disabled = canDisable && !!draft?.migrateAsIs
 
   return (
     <>
@@ -276,7 +283,7 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
           className="b primary"
           onClick={() => setAddOpen(true)}
           disabled={busy}
-          title="read the V5 codes of an export's XML files: mark what needs mapping, and optionally add the new ones as is"
+          title="read the V5 codes of an export's XML files: mark what needs mapping, and optionally map the new ones as is"
         >
           <span className="tag v5">V5</span> Load V5 codes from XML…
         </button>
@@ -349,19 +356,23 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
               RESET MAPPING
             </button>
           </div>
-          {missingFiles > 0 && (
-            <div className="sub" style={{ margin: '0 0 6px' }}>
-              <b style={{ color: 'var(--error)' }}>
-                {missingFiles} file{missingFiles === 1 ? '' : 's'} with OPERA Cloud codes not in the cloud list
-              </b>
-            </div>
-          )}
-          {(exported || missingFiles > 0) && (
-            <div className="sub" style={{ margin: '0 0 6px' }}>
+          {(exported || errFiles > 0) && (
+            <div
+              className="sub"
+              style={{ margin: '0 0 6px' }}
+              title={warnFiles ? `+ ${warnFiles} file${warnFiles === 1 ? '' : 's'} with export codes that pass only by the default or because the file is disabled` : undefined}
+            >
+              {errFiles > 0 ? (
+                <b style={{ color: 'var(--error)' }}>
+                  {errFiles} file{errFiles === 1 ? '' : 's'} need mapping
+                </b>
+              ) : (
+                <span className="badge ok">every code mapped</span>
+              )}
               {exported && (
                 <>
-                  Export <span className="mono">{exported.folder}</span>:{' '}
-                  {needCount ? <b style={{ color: 'var(--warn)' }}>{needCount} files need mapping</b> : <span className="badge ok">every code mapped</span>}
+                  {' '}
+                  · export <span className="mono">{exported.folder}</span>
                 </>
               )}
               <label className="check" style={{ marginTop: 4 }} title="files with V5 codes that go nowhere, or with OPERA Cloud codes not found">
@@ -376,7 +387,14 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
             .map((f) => {
               const n = need.get(f.name)
               const missing = notInCloud(f)
-              const mark = missing > 0 || n?.unresolved ? ' need-err' : !n ? '' : n.unlisted > 0 ? ' need-warn' : !n.used ? ' unused' : ''
+              const errs = toMap(f)
+              const mark = errs > 0 ? ' need-err' : !n ? '' : n.unlisted > 0 ? ' need-warn' : !n.used ? ' unused' : ''
+              const detail = [
+                missing > 0 ? `${missing} OPERA Cloud code${missing === 1 ? '' : 's'} Not found` : '',
+                n && n.unresolved > 0 ? `${n.unresolved} V5 code${n.unresolved === 1 ? '' : 's'} of the export go nowhere` : '',
+              ]
+                .filter(Boolean)
+                .join(', ')
               const why =
                 (missing > 0 ? `; ${missing} OPERA Cloud codes of this file are not in the OPERA Cloud list (validation errors)` : '') +
                 (!n
@@ -395,12 +413,22 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
                   onClick={() => open(f.name)}
                   title={`${f.v5Codes} V5 codes → ${f.cloudCodes - missing} OPERA Cloud codes found in the cloud list${why}`}
                 >
-                  <span>{f.name === pairFile ? <>HotelPreferencesPairMapping {f.missing && <span className="badge">new</span>}</> : f.name.replace(/\.json$/, '')}</span>
-                  <small>
-                    {missing > 0 && <span className="badge err">{missing} Not found</span>} {n && n.unresolved > 0 && <span className="badge err">{n.unresolved} not mapped</span>}
-                    {n && n.unresolved === 0 && n.unlisted > 0 && <span className="badge warn">{n.unlisted} not in file</span>} {f.conflicts > 0 && <span className="badge err">{f.conflicts}</span>}{' '}
-                    {f.v5Codes}→{missing > 0 ? f.cloudCodes - missing || '' : f.cloudCodes}
-                  </small>
+                  <span className="line">
+                    <span>{f.name === pairFile ? <>HotelPreferencesPairMapping {f.missing && <span className="badge">new</span>}</> : f.name.replace(/\.json$/, '')}</span>
+                    <small>
+                      {f.conflicts > 0 && <span className="badge err">{f.conflicts}</span>} {f.v5Codes}→{missing > 0 ? f.cloudCodes - missing || '' : f.cloudCodes}
+                    </small>
+                  </span>
+                  {(errs > 0 || (n && n.unlisted > 0)) && (
+                    <span className="status">
+                      {errs > 0 && (
+                        <span className="badge err" title={detail}>
+                          {errs} need mapping
+                        </span>
+                      )}{' '}
+                      {n && n.unresolved === 0 && n.unlisted > 0 && <span className="badge warn">{n.unlisted} not in file</span>}
+                    </span>
+                  )}
                 </button>
               )
             })}
@@ -411,6 +439,12 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
             <div className="panel">
               <div className="row" style={{ marginBottom: 10 }}>
                 <h3 style={{ margin: 0 }}>{name}</h3>
+                {canDisable && (
+                  <label className="check" title="the mapping of this file is not used in parse: each V5 code is sent to OPERA Cloud unchanged (migrateAsIs)">
+                    <input type="checkbox" checked={draft.migrateAsIs} disabled={readOnly} onChange={(e) => change({ ...structuredClone(draft), migrateAsIs: e.target.checked } as Doc)} />
+                    Disable
+                  </label>
+                )}
                 {dirty && <span className="badge warn">unsaved</span>}
                 <span className="grow" />
                 <button className="b" disabled={!dirty} onClick={() => (setDraft(structuredClone(doc.doc)), setMsg(undefined))}>
@@ -433,105 +467,94 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
                   </span>
                 )}
               </div>
-              <div className="counts">
-                <div>
-                  <b>{stats.v5}</b>V5 codes
-                </div>
-                <div>
-                  <b>{stats.cloud}</b>OPERA Cloud codes
-                </div>
-                <div>
-                  <b
-                    style={{
-                      color: stats.conflicts ? 'var(--error)' : undefined,
-                    }}
-                  >
-                    {stats.conflicts}
-                  </b>
-                  conflicts
-                </div>
-                {doc.cloud.length > 0 && (
+              {disabled && <div className="msg warn">Disabled: the mapping below is not used in parse; each V5 code is sent to OPERA Cloud as it is. Untick Disable to edit it.</div>}
+              <div className={disabled ? 'mapdisabled' : undefined}>
+                <div className="counts">
+                  <div>
+                    <b>{stats.v5}</b>V5 codes
+                  </div>
+                  <div>
+                    <b>{stats.cloud}</b>OPERA Cloud codes
+                  </div>
                   <div>
                     <b
                       style={{
-                        color: stats.unknown ? 'var(--warn)' : undefined,
+                        color: stats.conflicts ? 'var(--error)' : undefined,
                       }}
                     >
-                      {stats.unknown}
+                      {stats.conflicts}
                     </b>
-                    Not found
+                    conflicts
                   </div>
-                )}
-              </div>
-              {name === pairFile ? (
-                <MappingPairs draft={draft} cloud={doc.cloud} readOnly={readOnly} onChange={change} exported={exported?.files} />
-              ) : (
-                <>
-                  {['HotelPreferencesMapping.json', 'HotelPreferencesGroupMapping.json', 'HotelPreferencesToGroupMapping.json'].includes(name) && (
-                    <div className="msg">
-                      A V5 preference that must go to another group than its V5 type gives:{' '}
-                      <button className="b" onClick={() => open(pairFile)}>
-                        HotelPreferencesPairMapping
-                      </button>
+                  {doc.cloud.length > 0 && (
+                    <div>
+                      <b
+                        style={{
+                          color: stats.unknown ? 'var(--warn)' : undefined,
+                        }}
+                      >
+                        {stats.unknown}
+                      </b>
+                      Not found
                     </div>
                   )}
-                  <div className="grid2" style={{ marginBottom: 14 }}>
-                    <span>Default value</span>
-                    <span className="row">
-                      <input
-                        className="mono"
-                        value={draft.defaultValue}
-                        disabled={readOnly}
-                        onChange={(e) =>
-                          change({
-                            ...structuredClone(draft),
-                            defaultValue: e.target.value,
-                          } as Doc)
-                        }
+                </div>
+                {name === pairFile ? (
+                  <MappingPairs draft={draft} cloud={doc.cloud} readOnly={readOnly} onChange={change} exported={exported?.files} />
+                ) : (
+                  <>
+                    {['HotelPreferencesMapping.json', 'HotelPreferencesGroupMapping.json', 'HotelPreferencesToGroupMapping.json'].includes(name) && (
+                      <div className="msg">
+                        A V5 preference that must go to another group than its V5 type gives:{' '}
+                        <button className="b" onClick={() => open(pairFile)}>
+                          HotelPreferencesPairMapping
+                        </button>
+                      </div>
+                    )}
+                    <div className="grid2" style={{ marginBottom: 14 }}>
+                      <span>Default value</span>
+                      <span className="row">
+                        <input
+                          className="mono"
+                          value={draft.defaultValue}
+                          disabled={readOnly}
+                          onChange={(e) =>
+                            change({
+                              ...structuredClone(draft),
+                              defaultValue: e.target.value,
+                            } as Doc)
+                          }
+                        />
+                      </span>
+                    </div>
+                    {fileCodes && exported && (
+                      <ExportCodes
+                        codes={fileCodes}
+                        folder={exported.folder}
+                        draft={draft}
+                        readOnly={readOnly}
+                        target={target}
+                        setTarget={setTarget}
+                        onChange={change}
+                        catalogueLoaded={doc.cloud.length > 0}
                       />
-                    </span>
-                    <span>Disable (Skip this mapping file)</span>
-                    <label className="check" title="the file is not used: V5 codes are sent to OPERA Cloud unchanged (migrateAsIs)">
-                      <input
-                        type="checkbox"
-                        checked={draft.migrateAsIs}
-                        disabled={readOnly}
-                        onChange={(e) =>
-                          change({
-                            ...structuredClone(draft),
-                            migrateAsIs: e.target.checked,
-                          } as Doc)
-                        }
-                      />
-                    </label>
-                  </div>
-                  {fileCodes && exported && (
-                    <ExportCodes
-                      codes={fileCodes}
-                      folder={exported.folder}
-                      draft={draft}
-                      readOnly={readOnly}
-                      target={target}
-                      setTarget={setTarget}
-                      onChange={change}
-                      catalogueLoaded={doc.cloud.length > 0}
-                    />
-                  )}
-                  <div className="tabs">
-                    <button className={view === 'v5' ? 'active' : ''} onClick={() => setView('v5')}>
-                      By V5 code ({stats.v5})
-                    </button>
-                    <button className={view === 'cloud' ? 'active' : ''} onClick={() => setView('cloud')}>
-                      By OPERA Cloud code ({stats.cloud})
-                    </button>
-                  </div>
-                  {view === 'v5' ? (
-                    <MappingByV5 draft={draft} cloud={doc.cloud} readOnly={readOnly} target={target} setTarget={setTarget} onChange={change} inExport={fileCodes} />
-                  ) : (
-                    <MappingByCloud draft={draft} cloud={doc.cloud} readOnly={readOnly} onChange={change} inExport={fileCodes} />
-                  )}
-                </>
-              )}
+                    )}
+                    <div className="tabs">
+                      <button className={view === 'v5' ? 'active' : ''} onClick={() => setView('v5')}>
+                        By V5 code ({stats.v5})
+                      </button>
+                      <button className={view === 'cloud' ? 'active' : ''} onClick={() => setView('cloud')}>
+                        By OPERA Cloud code ({stats.cloud})
+                      </button>
+                    </div>
+                    {view === 'v5' ? (
+                      <MappingByV5 draft={draft} cloud={doc.cloud} readOnly={readOnly} target={target} setTarget={setTarget} onChange={change} inExport={fileCodes} />
+                    ) : (
+                      <MappingByCloud draft={draft} cloud={doc.cloud} readOnly={readOnly} onChange={change} inExport={fileCodes} />
+                    )}
+                  </>
+                )}
+              </div>
               <datalist id="cloud-codes">
                 {doc.cloud.map((c) => (
                   <option key={c.code + (c.group ?? '')} value={c.code}>

@@ -195,7 +195,7 @@ export default function MappingPairs(props: {
               setNOC('')
             }}
           >
-            Add pair
+            Map pair
           </button>
         </div>
       )}
@@ -239,10 +239,10 @@ export default function MappingPairs(props: {
                             <button
                               className="b"
                               disabled={!group || !p.oc}
-                              title={group && p.oc ? `add ${p.pair} → ${join(group, p.oc)}; change it in the table` : 'map the type and the code first'}
+                              title={group && p.oc ? `map ${p.pair} → ${join(group, p.oc)}; change it in the table` : 'map the type and the code first'}
                               onClick={() => add(p.type, p.code, group, p.oc)}
                             >
-                              Add
+                              Map
                             </button>
                           )}
                         </td>

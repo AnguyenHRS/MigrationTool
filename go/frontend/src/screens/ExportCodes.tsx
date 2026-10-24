@@ -86,10 +86,10 @@ export default function ExportCodes(props: {
               disabled={readOnly || !picked.size || !props.target.trim()}
               onClick={() => {
                 const r = addCodes(draft, [...picked], props.target)
-                done(r.doc, r.skipped, 'added to ' + props.target.trim())
+                done(r.doc, r.skipped, 'mapped to ' + props.target.trim())
               }}
             >
-              Add {picked.size} to it
+              Map {picked.size} to it
             </button>
             <button
               className="b"
@@ -97,10 +97,10 @@ export default function ExportCodes(props: {
               disabled={readOnly || !picked.size}
               onClick={() => {
                 const r = addAsIs(draft, [...picked])
-                done(r.doc, r.skipped, 'added as the same OPERA Cloud code')
+                done(r.doc, r.skipped, 'mapped as the same OPERA Cloud code')
               }}
             >
-              Add {picked.size} as is
+              Map {picked.size} as is
             </button>
           </div>
           {!props.catalogueLoaded && unmapped > 0 && (

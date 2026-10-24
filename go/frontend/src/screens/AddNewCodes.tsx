@@ -56,8 +56,8 @@ export default function AddNewCodes(props: {
           Load <span className="tag v5">V5</span> codes from XML
         </h3>
         <p className="sub">
-          Reads every XML file of the export (offline, nothing is changed) and marks, for each mapping file, the V5 codes it uses and whether they are mapped. Then it lists the codes that go nowhere
-          today. Adding those <b>as is</b> (under the OPERA Cloud code with the same name) is optional; codes that already go through are left alone.
+          Reads every XML file of the export (offline, nothing is changed yet) and marks, for each mapping file, the V5 codes it uses and whether they are mapped. Then every V5 code that its mapping
+          file does not list yet can be mapped <b>to the OPERA Cloud code of the same name</b>, so the mapping table shows all of them; change any of them there.
         </p>
         {props.readOnly && <div className="msg warn">This is the shared mapping/ folder, which is never changed. Make a working copy first; you can still preview.</div>}
         <FolderPicker label="Export folder" value={props.folder} onChange={(f) => (props.setFolder(f), setPreview(undefined))} />
@@ -69,11 +69,12 @@ export default function AddNewCodes(props: {
         </div>
         {err && <div className="msg err">{err}</div>}
         {preview && <div className="msg ok">V5 codes loaded: the mapping files are marked. Close to map them by hand.</div>}
-        {preview && preview.length === 0 && <div className="msg ok">No new codes: every V5 code of the export is in its mapping file or already goes through.</div>}
+        {preview && preview.length === 0 && <div className="msg ok">No new codes: every V5 code of the export is already in its mapping file.</div>}
         {preview && preview.length > 0 && (
           <>
             <div className="msg warn">
-              {total} new V5 code{total === 1 ? '' : 's'} in {preview.length} mapping file{preview.length === 1 ? '' : 's'}.
+              {total} V5 code{total === 1 ? '' : 's'} not in their mapping file yet, in {preview.length} file{preview.length === 1 ? '' : 's'}:{' '}
+              <span className="code v5 nowhere">go nowhere today</span> <span className="code v5 defaulted">took the default value</span> <span className="code v5">same code in OPERA Cloud</span>
             </div>
             <div className="resetlist">
               {preview.map((f) => (
@@ -81,7 +82,13 @@ export default function AddNewCodes(props: {
                   <b className="mono">{f.file.replace(/\.json$/, '')}</b> <span className="sub">({f.codes.length})</span>
                   <div className="chips" style={{ marginTop: 4 }}>
                     {f.codes.slice(0, shownCodes).map((c) => (
-                      <span key={c} className="code v5">
+                      <span
+                        key={c}
+                        className={'code v5' + (f.unresolved.includes(c) ? ' nowhere' : f.defaulted.includes(c) ? ' defaulted' : '')}
+                        title={
+                          f.unresolved.includes(c) ? 'goes nowhere today' : f.defaulted.includes(c) ? 'took the default value until now; mapped as is it posts as itself' : 'same code in OPERA Cloud'
+                        }
+                      >
                         {c}
                       </span>
                     ))}
@@ -91,9 +98,9 @@ export default function AddNewCodes(props: {
               ))}
             </div>
             <p className="sub" style={{ marginTop: 10 }}>
-              After adding, codes that do not exist in OPERA Cloud show "Not found" once the cloud lists are loaded, so they are easy to find and fix.
+              After mapping, codes that do not exist in OPERA Cloud (and those that took the default value, if the cloud lacks them) show "Not found", so they are easy to find and change.
             </p>
-            {props.unsaved && <div className="msg warn">Save or discard the changes to {props.unsaved} before adding codes.</div>}
+            {props.unsaved && <div className="msg warn">Save or discard the changes to {props.unsaved} before mapping codes.</div>}
           </>
         )}
         <div className="row" style={{ justifyContent: 'flex-end', marginTop: 14 }}>
@@ -101,7 +108,7 @@ export default function AddNewCodes(props: {
             Close
           </button>
           <button className="b primary" onClick={add} disabled={busy || props.readOnly || !!props.unsaved || !total}>
-            Add {total} code{total === 1 ? '' : 's'} as is to {preview?.length ?? 0} file{preview?.length === 1 ? '' : 's'}
+            Map {total} code{total === 1 ? '' : 's'} in {preview?.length ?? 0} file{preview?.length === 1 ? '' : 's'}
           </button>
         </div>
       </div>

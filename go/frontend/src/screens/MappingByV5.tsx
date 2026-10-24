@@ -48,7 +48,7 @@ export default function MappingByV5(props: {
     const codes = parseCodes(paste)
     if (!codes.length || !props.target.trim()) return
     const { doc, skipped } = addCodes(draft, codes, props.target)
-    props.onChange(doc, `${codes.length - skipped.length} V5 codes added to ${props.target.trim()}` + (skipped.length ? `; already mapped, skipped: ${skipped.join(', ')}` : ''))
+    props.onChange(doc, `${codes.length - skipped.length} V5 codes mapped to ${props.target.trim()}` + (skipped.length ? `; already mapped, skipped: ${skipped.join(', ')}` : ''))
     setPaste('')
   }
 
@@ -79,13 +79,13 @@ export default function MappingByV5(props: {
           <textarea
             className="mono grow"
             rows={2}
-            placeholder={readOnly ? 'Read-only: make a working copy first (banner above)' : 'Paste V5 codes to add (one per line, or separated by commas), then press Add'}
+            placeholder={readOnly ? 'Read-only: make a working copy first (banner above)' : 'Paste V5 codes to map (one per line, or separated by commas), then press Map'}
             value={paste}
             onChange={(e) => setPaste(e.target.value)}
             disabled={readOnly}
           />
           <button className="b" disabled={readOnly || !parseCodes(paste).length || !props.target.trim()} onClick={addPasted}>
-            Add {parseCodes(paste).length || ''} to the OPERA Cloud code
+            Map {parseCodes(paste).length || ''} to the OPERA Cloud code
           </button>
         </div>
       </div>

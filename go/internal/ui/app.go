@@ -653,18 +653,22 @@ func (a *App) ExportCodes(folder string, subfolders bool) (Result, error) {
 	return a.command(context.Background(), nil, codesArgs(a.abs(folder), subfolders)...)
 }
 
-// NewCodes are the V5 codes an export uses that one mapping file does not have and that do not
-// resolve now. Fields are in sorted key order.
+// NewCodes are the V5 codes an export uses that one mapping file does not list yet. Unresolved
+// (they go nowhere today) and Defaulted (they took the file's default value) are subsets of
+// Codes, for the preview. Fields are in sorted key order.
 type NewCodes struct {
-	Codes []string `json:"codes"`
-	File  string   `json:"file"`
+	Codes      []string `json:"codes"`
+	Defaulted  []string `json:"defaulted"`
+	File       string   `json:"file"`
+	Unresolved []string `json:"unresolved"`
 }
 
-// AddExportCodes finds, for every mapping file of the current folder, the V5 codes the export
-// uses that the file lacks and that resolve to nothing today. With apply, each is added as is
-// (under the OPERA Cloud code of the same name, merged into it when the file has that cloud
-// code) and the file is saved in its own layout; without, nothing is written (preview). Codes
-// that already go through (same code in the cloud, migrate as is, default) are left alone.
+// AddExportCodes finds, for every mapping file of the current folder, every V5 code the export
+// uses that the file does not list yet, whatever resolves it today, so the mapping table shows
+// all of them and each can be changed. With apply, each is mapped as is (under the OPERA Cloud
+// code of the same name, merged into it when the file has that cloud code) and the file is saved
+// in its own layout; without, nothing is written (preview). A code that took the default value
+// now posts as itself (Not found when the cloud lacks it). The exception files are left alone.
 func (a *App) AddExportCodes(folder string, subfolders, apply bool) ([]NewCodes, error) {
 	if apply && a.isShared() {
 		return nil, errors.New("the shared mapping/ folder is read-only; make a working copy first")
@@ -700,16 +704,24 @@ func (a *App) AddExportCodes(folder string, subfolders, apply bool) ([]NewCodes,
 				known[c] = true
 			}
 		}
-		var fresh []string
+		nc := NewCodes{File: name, Codes: []string{}, Defaulted: []string{}, Unresolved: []string{}}
 		for _, c := range found[name] {
-			if !known[c.Code] && c.Cloud == "" {
-				fresh = append(fresh, c.Code)
+			if known[c.Code] {
+				continue
+			}
+			nc.Codes = append(nc.Codes, c.Code)
+			switch {
+			case c.Cloud == "":
+				nc.Unresolved = append(nc.Unresolved, c.Code)
+			case c.Rule == string(mapping.RuleDefault):
+				nc.Defaulted = append(nc.Defaulted, c.Code)
 			}
 		}
+		fresh := nc.Codes
 		if len(fresh) == 0 {
 			continue
 		}
-		out = append(out, NewCodes{File: name, Codes: fresh})
+		out = append(out, nc)
 		if !apply {
 			continue
 		}

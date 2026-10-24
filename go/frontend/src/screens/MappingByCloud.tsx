@@ -138,7 +138,7 @@ function Group(p: {
   const add = () => {
     const codes = parseCodes(paste)
     const { doc, skipped } = addCodes(p.draft, codes, p.cloud)
-    p.onChange(doc, `${codes.length - skipped.length} V5 codes added to ${p.cloud}` + (skipped.length ? `; already mapped, skipped: ${skipped.join(', ')}` : ''))
+    p.onChange(doc, `${codes.length - skipped.length} V5 codes mapped to ${p.cloud}` + (skipped.length ? `; already mapped, skipped: ${skipped.join(', ')}` : ''))
     setPaste('')
   }
   return (
@@ -254,7 +254,7 @@ function Group(p: {
                   onChange={(e) => setPaste(e.target.value)}
                 />
                 <button className="b" disabled={!parseCodes(paste).length} onClick={add}>
-                  Add {parseCodes(paste).length || ''}
+                  Map {parseCodes(paste).length || ''}
                 </button>
               </div>
               <div className="row" style={{ marginTop: 8 }}>
