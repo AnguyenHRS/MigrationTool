@@ -35,3 +35,12 @@ export function failure(r: Result | undefined): string {
   const lines = r.log.filter((l) => l.trim() && !l.startsWith('warning:'))
   return lines[lines.length - 1] ?? 'the command stopped (see the log)'
 }
+
+// askAI opens the AI assistant panel and asks it a question (phase 10b): any screen can hand a
+// problem or a mapping file to the assistant. AppShell opens the panel; Assistant asks.
+export function askAI(prompt: string) {
+  window.dispatchEvent(new CustomEvent('ai-ask', { detail: prompt }))
+}
+
+// AI_DONE is sent when the assistant finished an answer (the Mapping screen reloads suggestions).
+export const AI_DONE = 'ai-done'

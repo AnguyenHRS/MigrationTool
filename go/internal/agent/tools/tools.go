@@ -86,6 +86,14 @@ func All() []Tool {
 			Description: "The problems a dry run or live post recorded (problems.json of the run)."},
 		{Name: "read_xml", ReadOnly: true, handle: readXML, Schema: object([]string{"file"}, map[string]any{"file": str("path of an OXI .xml file")}),
 			Description: "Read one OXI XML file, masked: names, contacts, addresses, birth dates, document and membership numbers and free text are replaced, card numbers keep their last 4 digits. Codes, dates of stay, statuses and IDs are readable."},
+		{Name: "propose_mapping", ReadOnly: false, handle: proposeMapping,
+			Schema: object([]string{"file", "v5", "cloud", "reason"}, map[string]any{
+				"file":   str("mapping file name, e.g. MarketCodesMapping.json"),
+				"v5":     str("the V5 code"),
+				"cloud":  str("the OPERA Cloud code it should map to (from cloud_list)"),
+				"reason": str("one short sentence: why this code"),
+			}),
+			Description: "Suggest a mapping (V5 code -> OPERA Cloud code) for the user to accept or reject on the Mapping screen. Use it for every mapping you recommend, one call per V5 code. It does not change the mapping file. The OPERA Cloud code must be in the file's cloud list."},
 		{Name: "save_file", ReadOnly: false, handle: saveFile,
 			Schema: object([]string{"name", "content"}, map[string]any{
 				"name":    str("file name only, ending in .csv, .md, .txt, .json or .html, e.g. problems_20261023-143453.csv"),

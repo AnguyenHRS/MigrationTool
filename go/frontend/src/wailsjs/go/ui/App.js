@@ -18,6 +18,14 @@ export function AIOpenFile(arg1) {
   return window['go']['ui']['App']['AIOpenFile'](arg1);
 }
 
+export function AIProposals() {
+  return window['go']['ui']['App']['AIProposals']();
+}
+
+export function AIRemoveProposals(arg1, arg2) {
+  return window['go']['ui']['App']['AIRemoveProposals'](arg1, arg2);
+}
+
 export function AIStatus() {
   return window['go']['ui']['App']['AIStatus']();
 }

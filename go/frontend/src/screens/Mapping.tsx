@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { App, errorText, failure, output, Result } from '../api'
+import { AI_DONE, App, askAI, errorText, failure, output, Result } from '../api'
 import { mapping, ui } from '../wailsjs/go/models'
 import { Log } from '../components'
 import ExportCodes, { ExportCode } from './ExportCodes'
@@ -10,7 +10,9 @@ import TemplateFiles from './TemplateFiles'
 import MappingByV5 from './MappingByV5'
 import MappingByCloud from './MappingByCloud'
 import MappingPairs, { pairFile } from './MappingPairs'
-import { conflicts, Doc, rows } from './mappingModel'
+import { conflicts, Doc, rows, setCloud } from './mappingModel'
+import AISuggestions from './AISuggestions'
+import { tools } from '../wailsjs/go/models'
 
 interface Problem {
   code?: string
@@ -170,6 +172,48 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
   }
   const fileCodes = exported && name ? (exported.files[name] ?? []) : undefined
 
+  // The assistant's mapping suggestions (phase 10b), reloaded after each answer.
+  const [proposals, setProposals] = useState<tools.Proposal[]>([])
+  useEffect(() => {
+    const load = () =>
+      App.AIProposals()
+        .then(setProposals)
+        .catch(() => undefined)
+    load()
+    window.addEventListener(AI_DONE, load)
+    return () => window.removeEventListener(AI_DONE, load)
+  }, [paths?.mapping])
+  const fileProposals = proposals.filter((p) => p.file === name)
+  const acceptProposals = async (list: tools.Proposal[]) => {
+    if (!draft) return
+    let d = draft
+    for (const p of list) d = setCloud(d, [p.v5], p.cloud)
+    change(d, `${list.length} AI suggestion${list.length === 1 ? '' : 's'} accepted`)
+    setProposals(
+      await App.AIRemoveProposals(
+        name,
+        list.map((p) => p.v5),
+      ),
+    )
+  }
+  const rejectProposals = async (list: tools.Proposal[]) =>
+    setProposals(
+      await App.AIRemoveProposals(
+        name,
+        list.map((p) => p.v5),
+      ),
+    )
+  // suggestWithAI hands the open file to the assistant.
+  const suggestWithAI = () =>
+    askAI(
+      [
+        `Suggest OPERA Cloud codes for the mapping file ${name}: the V5 codes that go nowhere or whose OPERA Cloud code is Not found in the cloud list` +
+          (exported ? `, using the codes the export ${exported.folder} uses (export_codes)` : '') +
+          '.',
+        'Read the file (read_mapping) and its cloud list with descriptions (cloud_list), and call propose_mapping once for each code you can match, with a one-line reason. Then list the codes you could not match.',
+      ].join(' '),
+    )
+
   // need tells, per mapping file, how many V5 codes of the loaded export it does not list:
   // unresolved ones go nowhere (a validation error), the others pass only as is or by the default.
   // A code with the same name in OPERA Cloud is not counted. A saved file lists a code exactly when it resolves explicitly; the open
@@ -204,6 +248,7 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
     }
     return f.cloudChecked ? f.notInCloud : 0
   }
+  const aiCount = (file: string) => proposals.filter((p) => p.file === file).length
   // toMap is what a file must map before validation passes: its OPERA Cloud codes that are not
   // found plus the export's V5 codes that go nowhere (one status for both).
   const toMap = (f: ui.MappingFile) => notInCloud(f) + (need.get(f.name)?.unresolved ?? 0)
@@ -485,14 +530,15 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
                       {f.conflicts > 0 && <span className="badge err">{f.conflicts}</span>} {f.v5Codes}→{missing > 0 ? f.cloudCodes - missing || '' : f.cloudCodes}
                     </small>
                   </span>
-                  {(errs > 0 || (n && n.unlisted > 0)) && (
+                  {(errs > 0 || (n && n.unlisted > 0) || aiCount(f.name) > 0) && (
                     <span className="status">
                       {errs > 0 && (
                         <span className="badge err" title={detail}>
                           {errs} need mapping
                         </span>
                       )}{' '}
-                      {n && n.unresolved === 0 && n.unlisted > 0 && <span className="badge warn">{n.unlisted} not in file</span>}
+                      {n && n.unresolved === 0 && n.unlisted > 0 && <span className="badge warn">{n.unlisted} not in file</span>}{' '}
+                      {aiCount(f.name) > 0 && <span className="badge ai">✦ {aiCount(f.name)} AI</span>}
                     </span>
                   )}
                 </button>
@@ -513,6 +559,9 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
                 )}
                 {dirty && <span className="badge warn">unsaved</span>}
                 <span className="grow" />
+                <button className="b" onClick={suggestWithAI} disabled={readOnly} title="ask the AI assistant to suggest OPERA Cloud codes for this file's codes that go nowhere or are Not found">
+                  ✦ Suggest with AI
+                </button>
                 <button className="b" disabled={!dirty} onClick={() => (setDraft(structuredClone(doc.doc)), setMsg(undefined))}>
                   Discard
                 </button>
@@ -593,6 +642,14 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
                         />
                       </span>
                     </div>
+                    <AISuggestions
+                      proposals={fileProposals}
+                      current={new Map(draft.collection.flatMap((e) => e.v5.map((v) => [v, e.cloud] as [string, string])))}
+                      known={new Set(doc.cloud.map((c) => c.code))}
+                      readOnly={readOnly}
+                      onAccept={acceptProposals}
+                      onReject={rejectProposals}
+                    />
                     {fileCodes && exported && (
                       <ExportCodes
                         codes={fileCodes}

@@ -323,3 +323,19 @@ func (a *App) AIOpenFile(name string) error {
 	}
 	return exec.Command("explorer", "/select,", path).Start()
 }
+
+// AIProposals lists the assistant's mapping suggestions for the current mapping folder.
+func (a *App) AIProposals() ([]tools.Proposal, error) {
+	env := a.toolEnv()
+	return tools.LoadProposals(env.RunsDir, env.MappingDir)
+}
+
+// AIRemoveProposals drops suggestions of a mapping file once they are accepted into the draft
+// or rejected.
+func (a *App) AIRemoveProposals(file string, v5 []string) ([]tools.Proposal, error) {
+	env := a.toolEnv()
+	if err := tools.RemoveProposals(env.RunsDir, env.MappingDir, file, v5); err != nil {
+		return nil, err
+	}
+	return tools.LoadProposals(env.RunsDir, env.MappingDir)
+}

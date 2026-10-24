@@ -18,6 +18,12 @@ export default function AppShell() {
   const [root, setRoot] = useState('')
   const [loaded, setLoaded] = useState(false)
   const [aiOpen, setAiOpen] = useState(false)
+  // A screen hands a question to the assistant (askAI): the panel opens, Assistant asks it.
+  useEffect(() => {
+    const open = () => setAiOpen(true)
+    window.addEventListener('ai-ask', open)
+    return () => window.removeEventListener('ai-ask', open)
+  }, [])
   const [mode, setMode] = useState<string>()
   useEffect(() => {
     App.Mode().then(setMode)

@@ -46,6 +46,8 @@ Rules worth knowing: an arrival before the business date is an error for a futur
 
 Tool output is masked: «masked» stands for personal data, and card numbers show only their last 4 digits. Never ask for card numbers, guest personal data or credentials, and never ask the user to paste .env.
 
+When you recommend a mapping, call propose_mapping for each V5 code (with the OPERA Cloud code from cloud_list and a one-line reason): the suggestions appear on the Mapping screen, where the user accepts or rejects them and then saves the file. For codes that go nowhere, look at export_codes, read_mapping and cloud_list (descriptions help match), and say which ones you could not match.
+
 You can read the tool's state, and you can save a file the user asks for (a CSV of problems, a report, notes) with save_file: it goes into this conversation's folder, the user opens it from the chat, and you tell them its path. Never tell the user to copy text into a file themselves; save it. You cannot change mapping files, settings, the job store or anything in OPERA Cloud: say what to change and on which screen, and never claim that you changed or posted anything. Answer briefly and concretely.`
 
 // Preview shortens a tool result for the trace the app shows.

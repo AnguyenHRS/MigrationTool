@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { App, errorText, EventsOn } from '../api'
+import { AI_DONE, App, errorText, EventsOn } from '../api'
 import { ui } from '../wailsjs/go/models'
 
 interface AIEvent {
@@ -95,7 +95,16 @@ export default function Assistant(props: { onClose?: () => void; onPopOut?: () =
     setBusy(false)
     App.AIStatus().then(setStatus)
     App.AIFiles().then(setFiles)
+    window.dispatchEvent(new Event(AI_DONE))
   }
+  // A question handed over by another screen (askAI) is asked here; the ref keeps it current.
+  const askRef = useRef(ask)
+  askRef.current = ask
+  useEffect(() => {
+    const onAsk = (e: Event) => askRef.current((e as CustomEvent<string>).detail)
+    window.addEventListener('ai-ask', onAsk)
+    return () => window.removeEventListener('ai-ask', onAsk)
+  }, [])
   const newChat = () => {
     App.AINew()
     setChat([])

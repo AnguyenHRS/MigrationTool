@@ -1,5 +1,5 @@
 import { Component, ErrorInfo, ReactNode, useEffect, useMemo, useState } from 'react'
-import { App, errorText, Issue } from './api'
+import { App, errorText, Issue, askAI } from './api'
 
 // FolderPicker is a path field with a Browse button (Wails folder dialog).
 export function FolderPicker(props: { label: string; value: string; onChange: (v: string) => void }) {
@@ -33,6 +33,20 @@ const cols: { key: Col; title: string }[] = [
 ]
 
 // IssueTable lists validate problems with a severity filter, a search box and sortable columns.
+// explainPrompt asks the assistant about one problem row, with what it needs to look it up.
+function explainPrompt(i: Issue): string {
+  return [
+    'Explain this problem and what I should fix, and where in the app:',
+    `- severity: ${i.severity}`,
+    `- file: ${i.file || '(none)'}`,
+    `- record: ${i.entity || ''} ${i.srcId || ''}`.trimEnd(),
+    `- field: ${i.field || '(none)'}`,
+    `- code: ${i.code || '(none)'}`,
+    `- problem: ${i.problem}`,
+    'Look at the record with read_xml (masked) and at the mapping or the OHIP specification (search_specs) if that helps. If a mapping would fix it, suggest it with propose_mapping.',
+  ].join('\n')
+}
+
 export function IssueTable({ issues }: { issues: Issue[] }) {
   const [sev, setSev] = useState<'all' | 'error' | 'warning'>('all')
   const [q, setQ] = useState('')
@@ -82,6 +96,7 @@ export function IssueTable({ issues }: { issues: Issue[] }) {
                   {sort === c.key ? ' ▾' : ''}
                 </th>
               ))}
+              <th />
             </tr>
           </thead>
           <tbody>
@@ -93,6 +108,11 @@ export function IssueTable({ issues }: { issues: Issue[] }) {
                 <td className="mono">{i.field}</td>
                 <td className="mono">{i.code}</td>
                 <td>{i.problem}</td>
+                <td>
+                  <button className="b small" title="ask the AI assistant what this means and what to fix" onClick={() => askAI(explainPrompt(i))}>
+                    ✦ Explain
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>
@@ -152,7 +172,9 @@ export function ResultFrom({ label, meta, stale }: { label: string; meta?: Resul
 // Pending are never read either way.
 export function SubfolderBox({ screen, value, onChange }: { screen: string; value: boolean; onChange: (v: boolean) => void }) {
   useEffect(() => {
-    App.Subfolders(screen).then(onChange).catch(() => undefined)
+    App.Subfolders(screen)
+      .then(onChange)
+      .catch(() => undefined)
   }, [screen])
   return (
     <label className="check" title="Success, Failed and Pending are never read">

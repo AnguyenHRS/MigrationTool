@@ -151,6 +151,31 @@ export namespace mapping {
 
 }
 
+export namespace tools {
+	
+	export class Proposal {
+	    at: string;
+	    cloud: string;
+	    file: string;
+	    reason: string;
+	    v5: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Proposal(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.at = source["at"];
+	        this.cloud = source["cloud"];
+	        this.file = source["file"];
+	        this.reason = source["reason"];
+	        this.v5 = source["v5"];
+	    }
+	}
+
+}
+
 export namespace ui {
 	
 	export class AISettings {
