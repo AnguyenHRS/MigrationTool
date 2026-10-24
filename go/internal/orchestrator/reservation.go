@@ -216,6 +216,12 @@ func (p *resPoster) routing(ctx context.Context, hash string) outcome {
 	return outCreated
 }
 
+// cancelling reports whether the reservation is cancelled in V5 and the cancel post-phase
+// takes care of it, so an export that changed since the create is expected.
+func (p *resPoster) cancelling() bool {
+	return p.opt.CancellationSync && transform.Cancelled(p.src.res)
+}
+
 func (p *resPoster) run(ctx context.Context, st *store.Store, hash string) outcome {
 	if p.rid == "" {
 		p.issue(transform.SeverityError, "reservationID", "", "reservation has no ID")
@@ -226,7 +232,7 @@ func (p *resPoster) run(ctx context.Context, st *store.Store, hash string) outco
 		return outFailed
 	} else if ok && j.Status == store.Done {
 		p.dstID = j.DstID
-		if j.FileHash != hash {
+		if j.FileHash != hash && !p.cancelling() {
 			p.issue(transform.SeverityWarning, "", "", "export changed since the reservation was posted (cloud ID "+j.DstID+"); it is not updated")
 			// A failed block link is tried again when the export changed.
 			if l, ok, err := st.Get(ctx, store.EntityReservation, p.rid, store.StepBlockLink); err == nil && ok && l.Status == store.Failed {
@@ -237,6 +243,10 @@ func (p *resPoster) run(ctx context.Context, st *store.Store, hash string) outco
 		return outSkipped
 	}
 
+	if c, _, ok := transform.Cancel(p.src.res, p.opt.Reservation); ok && c.NotCreated(p.opt.Reservation.BusinessDate) {
+		p.issue(transform.SeverityWarning, "RoomStay/TimeSpan/startTime", c.Arrival, "cancelled in V5, arrival "+c.Arrival+" is before the business date: not created")
+		return outNone // the cancel post-phase reports it
+	}
 	if missing := missingProfiles(ctx, p.src.res, nil, st); len(missing) > 0 {
 		j, err := st.Enqueue(ctx, store.EntityReservation, p.rid, store.StepCreate, p.src.file, hash)
 		if err == nil && (j.Status == store.Pending || j.Status == store.Waiting) {

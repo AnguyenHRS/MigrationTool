@@ -34,6 +34,9 @@ func FromMapping(set *mapping.Set, base *Catalogue) (*Catalogue, error) {
 		items := []Item{}
 		for _, file := range files {
 			f := set.File(file)
+			if f == nil && mapping.Optional[file] {
+				continue // a folder may lack it
+			}
 			if f == nil {
 				return nil, fmt.Errorf("catalogue from mapping: %s.json missing or not loadable", file)
 			}

@@ -437,6 +437,7 @@ export namespace ui {
 	    }
 	}
 	export class PostChoice {
+	    cancellationSync: boolean;
 	    checkIn: boolean;
 	    combineShares: boolean;
 	
@@ -446,6 +447,7 @@ export namespace ui {
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.cancellationSync = source["cancellationSync"];
 	        this.checkIn = source["checkIn"];
 	        this.combineShares = source["combineShares"];
 	    }

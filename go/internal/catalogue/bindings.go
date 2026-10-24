@@ -17,6 +17,7 @@ var Bindings = map[string]string{
 	"BlockStatusMapping":               ListBlockStatuses,
 	"BookingMediumMapping":             "", // no matching cloud list
 	"CancellationPolicyCodesMapping":   ListCancellationPolicies,
+	"CancellationReasonCodesMapping":   ListCancellationReasons, // optional (decisions.md 2026-10-24)
 	"ComissionCodesMapping":            ListCommissionCodes,
 	"CommentLocationTypesMapping":      "", // fixed OHIP values (RESERVATION, ACCOUNT, ...)
 	"CommentTypeProfileMapping":        "", // no profile note-type list found on UAT (PROFILE and Profile are empty)
@@ -69,6 +70,7 @@ const (
 	ListBlockRateOverrideReasons  = "blockRateOverrideReasons"
 	ListBlockStatuses             = "blockStatuses"
 	ListCancellationPolicies      = "cancellationPolicies"
+	ListCancellationReasons       = "cancellationReasons"
 	ListCommissionCodes           = "commissionCodes"
 	ListCommunicationTypeEmail    = "communicationTypeEmail"
 	ListDepartments               = "departments"

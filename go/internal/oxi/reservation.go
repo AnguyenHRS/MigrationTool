@@ -26,9 +26,15 @@ type Reservation struct {
 	LegNumbers                string           `xml:"mfLegNumbers,omitempty"`
 	Complementary             string           `xml:"mfcomplementary,omitempty"`
 	UpdateDate                string           `xml:"mfupdateDate,omitempty"`
-	ResCommentRPHs            string           `xml:"resCommentRPHs,omitempty"`
-	ResProfileRPHs            string           `xml:"resProfileRPHs,omitempty"`
-	SpecialRequestRPHs        string           `xml:"specialRequestRPHs,omitempty"`
+	// Cancellation of a reservation cancelled in V5 (RoomStay reservationStatusType CANCELED).
+	CancellationID       string `xml:"cancellationID,omitempty" mask:"id"`
+	CancellationDate     string `xml:"cancellationDate,omitempty"`
+	CancellationCode     string `xml:"mfCancellationCode,omitempty"`
+	CancellationComment  string `xml:"mfcancellationComment,omitempty"`
+	CancelOriginatorCode string `xml:"cancelOriginatorCode,omitempty"`
+	ResCommentRPHs       string `xml:"resCommentRPHs,omitempty"`
+	ResProfileRPHs       string `xml:"resProfileRPHs,omitempty"`
+	SpecialRequestRPHs   string `xml:"specialRequestRPHs,omitempty"`
 }
 
 // TimeSpan is a start plus a number of time units (StayDateRange, TimeSpan, InHouseTimeSpan).

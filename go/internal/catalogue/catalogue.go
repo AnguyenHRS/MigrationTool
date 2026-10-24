@@ -45,6 +45,7 @@ var fetchers = []struct {
 	{ListBlockRateOverrideReasons, (*ohip.Client).GetBlockRateOverrideReasons},
 	{ListBlockStatuses, (*ohip.Client).GetBlockStatusCodes},
 	{ListCancellationPolicies, (*ohip.Client).GetCancellationPolicies},
+	{ListCancellationReasons, generic("CancellationReasons")},
 	{ListCommissionCodes, hotelLOV("getCommissionCodeLOV")},
 	{ListCommunicationTypeEmail, generic("CommunicationTypeEmail")},
 	{ListDepartments, generic("Departments")},

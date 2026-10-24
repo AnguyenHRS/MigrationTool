@@ -23,9 +23,9 @@ var personal = []string{
 	// identity and accounts
 	"dateOfBirth", "docNumber", "accountID", "mfARNumber", "creditCardExpire",
 	// free text that may hold any of the above
-	"comment", "requestComments", "traceText", "alertDescription", "fbaComments", "udfValue",
+	"comment", "requestComments", "traceText", "alertDescription", "fbaComments", "udfValue", "mfcancellationComment",
 	// staff user names
-	"insertUser", "updateUser",
+	"insertUser", "updateUser", "cancelOriginatorCode",
 }
 
 var elementRe = func() *regexp.Regexp {

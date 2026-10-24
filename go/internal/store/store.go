@@ -62,6 +62,10 @@ const (
 	// putReservation once the block is posted; FileHash = "<V5 block code>|<file hash>",
 	// DstID = cloud reservation ID. Waiting on "block:<code>" until then.
 	StepBlockLink = "blockLink"
+	// StepCancel: a reservation cancelled in V5 cancelled in the cloud (post-phase
+	// cancellationSync); DstID = the cloud cancellation number (the cloud reservation ID when
+	// the answer has none).
+	StepCancel = "cancel"
 )
 
 // Action is what the posting layer must do next with a job.

@@ -73,7 +73,9 @@ type fakeCloud struct {
 	assignBodies  []string                        // "<reservation ID> <body>" per room assignment
 	checkInBodies []string                        // "<reservation ID> <body>" per check-in
 	checkInErr    func(n int) (err error, lost bool)
-	checkInDrop   bool // answer success but stay Reserved
+	checkInDrop   bool     // answer success but stay Reserved
+	cancelBodies  []string // "<reservation ID> <body>" per cancel
+	cancelErr     func(n int) (err error, lost bool)
 	stayReads     int
 
 	roomStays  map[string]json.RawMessage // cloud reservation ID -> room stay as created or updated
@@ -141,6 +143,28 @@ func (f *fakeCloud) AssignRoom(_ context.Context, id string, body []byte) error 
 	s.Room = req.Criteria.RoomID
 	f.stays[id] = s
 	return nil
+}
+
+// CancelReservation: the reservation becomes Cancelled; the answer's number is CXL<n>.
+func (f *fakeCloud) CancelReservation(_ context.Context, id string, body []byte) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.cancelBodies = append(f.cancelBodies, id+" "+string(body))
+	var err error
+	lost := false
+	if f.cancelErr != nil {
+		err, lost = f.cancelErr(len(f.cancelBodies))
+	}
+	if err != nil && !lost {
+		return "", err
+	}
+	s, ok := f.stays[id]
+	if !ok {
+		return "", &ohip.HTTPError{Op: "postCancelReservation", Status: 404, Detail: "reservation not found"}
+	}
+	s.Status = "Cancelled"
+	f.stays[id] = s
+	return fmt.Sprintf("CXL%d", len(f.cancelBodies)), err
 }
 
 // CheckIn: like OPERA, the room in the body must be the reservation's.

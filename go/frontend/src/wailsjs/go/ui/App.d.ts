@@ -43,7 +43,7 @@ export function CopyMapping(arg1:string):Promise<ui.Paths>;
 
 export function CreateMappingTemplate(arg1:string,arg2:Array<string>,arg3:string,arg4:boolean):Promise<string>;
 
-export function DryRun(arg1:string):Promise<ui.Result>;
+export function DryRun(arg1:string,arg2:ui.PostChoice):Promise<ui.Result>;
 
 export function EnvStatus():Promise<config.EnvStatus>;
 

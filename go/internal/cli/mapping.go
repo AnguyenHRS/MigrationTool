@@ -132,6 +132,7 @@ func runMappingCodes(args []string, g *globals, stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(err)
 	}
+	ropt.CancellationSync = true // every code the export uses, the cancellation reasons too
 	if ropt.HasToken == nil {
 		ropt.HasToken = func(string, string) bool { return false }
 	}

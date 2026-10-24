@@ -51,13 +51,18 @@ const PreferencePairFile = "HotelPreferencesPairMapping"
 // for a code that changes group from the one its V5 type gives.
 const PreferenceToGroupFile = "HotelPreferencesToGroupMapping"
 
+// CancellationReasonFile maps the V5 cancellation code (mfCancellationCode) of a reservation
+// cancelled in V5 to an OPERA Cloud cancellation reason (decisions.md 2026-10-24). Not one of
+// the original 44 files, so a folder may lack it: it then resolves like an empty file.
+const CancellationReasonFile = "CancellationReasonCodesMapping"
+
 // Exceptions are the files that list only the codes that differ (explicit entries only): a code
 // they do not list is normal, never a mapping gap.
 var Exceptions = map[string]bool{PreferencePairFile: true, PreferenceToGroupFile: true}
 
 // Optional are the mapping files a folder may lack (name without .json): a missing one has no
 // entries. The 44 original files are all required.
-var Optional = map[string]bool{PreferencePairFile: true}
+var Optional = map[string]bool{PreferencePairFile: true, CancellationReasonFile: true}
 
 // File returns the mapping file with this name ("LanguageMappings"), or nil.
 func (s *Set) File(name string) *File { return s.Files[strings.TrimSuffix(name, ".json")] }

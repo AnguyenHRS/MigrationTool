@@ -40,6 +40,7 @@ type Cloud interface {
 	GetReservationStay(ctx context.Context, reservationID string) (ohip.ReservationStay, error)
 	AssignRoom(ctx context.Context, reservationID string, body []byte) error
 	CheckIn(ctx context.Context, reservationID string, body []byte) error
+	CancelReservation(ctx context.Context, reservationID string, body []byte) (string, error)
 	GetReservationRoomStay(ctx context.Context, reservationID string) (json.RawMessage, error)
 	UpdateReservation(ctx context.Context, reservationID string, body []byte) error
 }
@@ -61,6 +62,10 @@ type PostOptions struct {
 	// CheckIn runs the check-in post-phase (settings checkIn), after the shares. Off: no
 	// check-in call. Needs Reservation.BusinessDate.
 	CheckIn bool
+	// CancellationSync runs the cancel post-phase (settings cancellationSync), last: a
+	// reservation cancelled in V5 is cancelled in the cloud. Off: no cancel call. Must match
+	// Reservation.CancellationSync.
+	CancellationSync bool
 	// VerifyDelays are the waits before each verify after a create with an unknown outcome;
 	// their count bounds the creates per job and run. Nil: DefaultVerifyDelays.
 	VerifyDelays []time.Duration
@@ -100,6 +105,7 @@ type PostResult struct {
 	Routing      ARCounts         // reservations with routing: posted, already there, failed, unfinished
 	Shares       *ShareCounts     // nil when the combineShares post-phase is off
 	CheckIns     *CheckInCounts   // nil when the checkIn post-phase is off
+	Cancels      *CancelCounts    // nil when the cancellationSync post-phase is off
 	BlockLinks   *BlockLinkCounts // nil when the store has no block link
 	Blocks       *BlockCounts     // nil when the run has no block files
 	// Files is each XML file of the run and its outcome (FileSuccess, FileFailed, FilePending),
@@ -200,6 +206,16 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	}
 	var jobs []resJob
 	seen := map[string]string{} // V5 reservation ID -> first file
+	var cancelled []reservationSource
+	if opt.CancellationSync {
+		var issues []Issue
+		var ignored map[string]outcome
+		reservations, cancelled, issues, ignored = splitCancelled(reservations, opt.Reservation)
+		res.Problems = append(res.Problems, issues...)
+		for f, o := range ignored {
+			outcomes.note(f, o)
+		}
+	}
 	for _, r := range reservations {
 		rid := strings.TrimSpace(r.res.ReservationID)
 		if first, dup := seen[rid]; dup && rid != "" {
@@ -260,9 +276,69 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		res.CheckIns = &counts
 		res.Problems = append(res.Problems, issues...)
 	}
+	if opt.CancellationSync {
+		counts, results := cancels(ctx, cancelled, &hashes, opt)
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		res.Cancels = &counts
+		for _, r := range results {
+			res.Problems = append(res.Problems, r.problems...)
+			outcomes.note(r.file, r.profile)
+		}
+	}
 	outcomes.notePostPhases(ctx, opt.Store)
 	res.Files = outcomes.result()
 	return res, nil
+}
+
+// splitCancelled picks, with cancellationSync on, the file each reservation cancelled in V5
+// is cancelled from (the first by name; a later copy of the same cancellation is a warning,
+// and its file is noted as done in ignored). The reservations returned are the ones to create:
+// a cancelled one only when the run has no other file for its V5 reservation ID, so a reserved
+// and a cancelled file are no duplicate. A reservation whose cancellation cannot be posted (no
+// or an unmapped reason) is not created at all: it would stay active in the cloud. The cancel
+// post-phase reports why. The live post and the dry run use the same rule.
+func splitCancelled(all []reservationSource, opt transform.ReservationOptions) (create, cancel []reservationSource, issues []Issue, ignored map[string]outcome) {
+	ignored = map[string]outcome{}
+	others := map[string]bool{}  // V5 reservation IDs with a file that is not cancelled
+	first := map[string]string{} // V5 reservation ID -> its cancelled file
+	blocked := map[string]bool{} // V5 reservation IDs whose cancellation has errors
+	for _, r := range all {
+		rid := strings.TrimSpace(r.res.ReservationID)
+		if !transform.Cancelled(r.res) {
+			others[rid] = true
+			continue
+		}
+		if f, dup := first[rid]; dup && rid != "" {
+			issues = append(issues, Issue{Entity: store.EntityReservation, File: r.file, SrcID: rid, Field: cancelStatusField,
+				Problem: "same cancelled V5 reservation as " + f + "; this file is ignored", Severity: transform.SeverityWarning})
+			ignored[r.file] = outSkipped
+			continue
+		}
+		first[rid] = r.file
+		cancel = append(cancel, r)
+		if _, ps, _ := transform.Cancel(r.res, opt); transform.HasErrors(ps) {
+			blocked[rid] = true
+		}
+	}
+	for _, r := range all {
+		rid := strings.TrimSpace(r.res.ReservationID)
+		cancelled := transform.Cancelled(r.res)
+		switch {
+		case cancelled && (first[rid] != r.file || others[rid]):
+			// a later copy, or the run has the reservation's own file to create it from
+		case blocked[rid]:
+			if !cancelled {
+				issues = append(issues, Issue{Entity: store.EntityReservation, File: r.file, SrcID: rid, Field: cancelStatusField,
+					Problem: "not created: its cancellation in " + first[rid] + " cannot be posted", Severity: transform.SeverityError})
+				ignored[r.file] = outInvalid
+			}
+		default:
+			create = append(create, r)
+		}
+	}
+	return create, cancel, issues, ignored
 }
 
 // recordFiles adds every file of the run to the store's RawFile table (name, size, time and

@@ -77,7 +77,7 @@ Not called (decided out of scope): `PUT /inv/v1/hotels/{hotelId}/sellLimits` and
 | lov | GET /lov/v1/listOfValues/hotels/{hotelId}/transportTypesHotel | getTransportTypesHotelLOV |
 | lov | GET /lov/v1/listOfValues/hotels/{hotelId}/commissionCode | getCommissionCodeLOV |
 | lov | GET /lov/v1/listOfValues/hotels/{hotelId}/includeInactive/N/sourceGroups (spec allows `Y`/`N` only; use `N`, not `False`) | getSourceGroupsLOV |
-| lov | GET /lov/v1/listOfValues/{name} with name = MarketCodes, SourceCodes, PhoneTypes, LanguageCodes, IdentificationTypes, MembershipTypes, MembershipLevels, Origins, BlockOwners, Departments, AddressTypes, GuaranteeCodes, VIPStatuses, CommunicationTypeEmail (all in the spec's `name` enum); MembershipLevels is also read per membership type with `parameterName=MembershipType&parameterValue=<type>` | getListOfValues |
+| lov | GET /lov/v1/listOfValues/{name} with name = MarketCodes, SourceCodes, PhoneTypes, LanguageCodes, IdentificationTypes, MembershipTypes, MembershipLevels, Origins, BlockOwners, Departments, AddressTypes, GuaranteeCodes, VIPStatuses, CommunicationTypeEmail, CancellationReasons (all in the spec's `name` enum); MembershipLevels is also read per membership type with `parameterName=MembershipType&parameterValue=<type>` | getListOfValues |
 | lov | GET /lov/v1/listOfValues/departments/RESERVATION/noteTypes (upper case: `Reservation`, as the original tool sent it, returns an empty list on UAT) | getNoteTypesLOV |
 
 ## Request headers on every call

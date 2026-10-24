@@ -52,7 +52,7 @@ func (f fileOutcomes) note(file string, o outcome) {
 	}
 }
 
-// notePostPhases adds the steps run after the reservations (block link, share, check-in) from
+// notePostPhases adds the steps run after the reservations (block link, share, check-in, cancel) from
 // the store, where each job ended: failed → Failed, not done → Pending.
 func (f fileOutcomes) notePostPhases(ctx context.Context, st *store.Store) {
 	jobs, err := st.Jobs(ctx, time.Time{}, time.Time{})
@@ -60,7 +60,7 @@ func (f fileOutcomes) notePostPhases(ctx context.Context, st *store.Store) {
 		return
 	}
 	for _, j := range jobs {
-		if j.Step != store.StepBlockLink && j.Step != store.StepCombineShare && j.Step != store.StepCheckIn {
+		if j.Step != store.StepBlockLink && j.Step != store.StepCombineShare && j.Step != store.StepCheckIn && j.Step != store.StepCancel {
 			continue
 		}
 		switch j.Status {

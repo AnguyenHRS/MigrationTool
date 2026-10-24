@@ -18,7 +18,8 @@ const RunFolderLayout = "20060102-150405"
 
 // Summary is what `post --dry-run` prints and saves. Fields are in sorted key order.
 type Summary struct {
-	Blocks       *Counts       `json:"blocks,omitempty"` // only when the run has block files
+	Blocks       *Counts       `json:"blocks,omitempty"`  // only when the run has block files
+	Cancels      int           `json:"cancels,omitempty"` // reservations to cancel (cancellationSync on)
 	Mode         string        `json:"mode"`
 	Out          string        `json:"out"`
 	Problems     ProblemCounts `json:"problems"`
@@ -73,6 +74,7 @@ func WriteDryRun(p *Plan, runsDir string, now time.Time) (Summary, error) {
 	s := Summary{
 		Mode: "dry-run", Out: dir, Run: run, Requests: len(p.Requests),
 		Profiles: p.Profiles, Reservations: p.Reservations, Waiting: p.Waiting, Blocks: p.Blocks,
+		Cancels: cancelRequests(p.Requests),
 	}
 	if s.Waiting == nil {
 		s.Waiting = []WaitingItem{}
@@ -135,6 +137,7 @@ func writeJSONFile(path string, v any) error {
 type PostSummary struct {
 	ARAccounts   ARCounts         `json:"arAccounts"`
 	BlockLinks   *BlockLinkCounts `json:"blockLinks,omitempty"` // only when the store has block links
+	Cancels      *CancelCounts    `json:"cancels,omitempty"`    // only when cancellationSync is on
 	CheckIns     *CheckInCounts   `json:"checkIns,omitempty"`   // only when checkIn is on
 	Blocks       *BlockCounts     `json:"blocks,omitempty"`     // only when the run has block files
 	Mode         string           `json:"mode"`
@@ -169,7 +172,7 @@ func WritePost(r *PostResult, dir, run string) (PostSummary, error) {
 	s := PostSummary{
 		ARAccounts: r.ARAccounts, Mode: "post", Out: dir, Profiles: r.Profiles,
 		Reservations: r.Reservations, Routing: r.Routing, Run: run, Shares: r.Shares, Blocks: r.Blocks,
-		CheckIns: r.CheckIns, BlockLinks: r.BlockLinks,
+		CheckIns: r.CheckIns, BlockLinks: r.BlockLinks, Cancels: r.Cancels,
 	}
 	for _, i := range r.Problems {
 		if i.Severity == transform.SeverityError {
@@ -182,4 +185,15 @@ func WritePost(r *PostResult, dir, run string) (PostSummary, error) {
 		return PostSummary{}, err
 	}
 	return s, nil
+}
+
+// cancelRequests counts the planned postCancelReservation calls.
+func cancelRequests(rs []Request) int {
+	n := 0
+	for _, r := range rs {
+		if r.Operation == "postCancelReservation" {
+			n++
+		}
+	}
+	return n
 }

@@ -105,6 +105,28 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 
 	profiles, reservations, blocks, problems := collectSources(files)
 	p.Problems = append(p.Problems, problems...)
+	// Cancelled reservations as the live post takes them: one file per cancellation, created
+	// only when the run has no other file for it; the rest are cancelled after the creates.
+	var cancelOnly []reservationSource
+	if opt.Reservation.CancellationSync {
+		create, cancel, issues, ignored := splitCancelled(reservations, opt.Reservation)
+		p.Problems = append(p.Problems, issues...)
+		for _, o := range ignored {
+			if o == outInvalid {
+				p.Reservations.Invalid++
+			}
+		}
+		creating := map[string]bool{}
+		for _, r := range create {
+			creating[r.file] = true
+		}
+		for _, r := range cancel {
+			if !creating[r.file] {
+				cancelOnly = append(cancelOnly, r)
+			}
+		}
+		reservations = create
+	}
 
 	// Phase 1: profiles. All of them finish before any reservation is looked at.
 	pres := make([]result, len(profiles))
@@ -219,6 +241,7 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 		switch {
 		case r.skipped:
 			p.Reservations.Skipped++
+			p.Requests = append(p.Requests, r.after...) // a cancel of a reservation already in the cloud
 		case r.req == nil:
 			p.Reservations.Invalid++
 		default:
@@ -226,6 +249,22 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 			p.Requests = append(p.Requests, *r.req)
 			p.Requests = append(p.Requests, r.after...)
 		}
+	}
+
+	// Cancels whose reservation is created from another file of the run (or not at all).
+	for _, r := range cancelOnly {
+		rid := strings.TrimSpace(r.res.ReservationID)
+		_, ps, _ := transform.Cancel(r.res, opt.Reservation)
+		p.addProblems(store.EntityReservation, rid, r.file, ps)
+		if transform.HasErrors(ps) {
+			p.Reservations.Invalid++
+			continue
+		}
+		reqs, err := planCancel(ctx, r, rid, opt.Reservation, opt.Store)
+		if err != nil {
+			return nil, err
+		}
+		p.Requests = append(p.Requests, reqs...)
 	}
 
 	for i := range p.Requests {
@@ -356,10 +395,22 @@ func planProfile(ctx context.Context, src profileSource, opt Options) result {
 }
 
 func planReservation(ctx context.Context, src reservationSource, rid string, opt transform.ReservationOptions, st *store.Store) result {
+	// A reservation cancelled in V5 (cancellationSync on) is cancelled after its create; one
+	// arriving before the business date is never created, only cancelled if the cloud has it.
+	c, cps, cancelling := transform.Cancel(src.res, opt)
+	cancelReq, err := planCancel(ctx, src, rid, opt, st)
+	if err != nil {
+		return result{err: err}
+	}
 	if done, err := isDone(ctx, st, store.EntityReservation, rid); err != nil || done {
-		return result{skipped: done, err: err}
+		return result{skipped: done, err: err, problems: cps, after: cancelReq}
+	}
+	if cancelling && c.NotCreated(opt.BusinessDate) {
+		_, ps := transform.Reservation(src.res, opt)
+		return result{skipped: true, problems: append(ps, cps...), after: cancelReq}
 	}
 	body, ps := transform.Reservation(src.res, opt)
+	ps = append(ps, cps...)
 	if body == nil || transform.HasErrors(ps) {
 		return result{problems: ps}
 	}
@@ -378,7 +429,35 @@ func planReservation(ctx context.Context, src reservationSource, rid string, opt
 			Body: rq,
 		})
 	}
+	res.after = append(res.after, cancelReq...)
 	return res
+}
+
+// planCancel plans the postCancelReservation of a reservation cancelled in V5 (nothing for any
+// other reservation, a cancellation with errors, or one already done in the store).
+func planCancel(ctx context.Context, src reservationSource, rid string, opt transform.ReservationOptions, st *store.Store) ([]Request, error) {
+	c, ps, ok := transform.Cancel(src.res, opt)
+	if !ok || transform.HasErrors(ps) {
+		return nil, nil
+	}
+	if done, err := isStepDone(ctx, st, rid, store.StepCancel); err != nil || done {
+		return nil, err
+	}
+	id := transform.ReservationPlaceholder(rid)
+	return []Request{{
+		Entity: store.EntityReservation, SrcID: rid, File: src.file,
+		Operation: "postCancelReservation", Method: "POST",
+		Path: "/rsv/v1/hotels/" + opt.HotelID + "/reservations/" + id + "/cancellations", Body: transform.CancelBody(opt.HotelID, id, c),
+	}}, nil
+}
+
+// isStepDone reports whether a reservation's job for step is done in the store.
+func isStepDone(ctx context.Context, st *store.Store, rid, step string) (bool, error) {
+	if st == nil || rid == "" {
+		return false, nil
+	}
+	j, ok, err := st.Get(ctx, store.EntityReservation, rid, step)
+	return ok && j.Status == store.Done, err
 }
 
 // missingProfiles lists the V5 profiles a reservation needs (attached profiles and routing

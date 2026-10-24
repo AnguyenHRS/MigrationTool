@@ -78,8 +78,8 @@ export function CreateMappingTemplate(arg1, arg2, arg3, arg4) {
   return window['go']['ui']['App']['CreateMappingTemplate'](arg1, arg2, arg3, arg4);
 }
 
-export function DryRun(arg1) {
-  return window['go']['ui']['App']['DryRun'](arg1);
+export function DryRun(arg1, arg2) {
+  return window['go']['ui']['App']['DryRun'](arg1, arg2);
 }
 
 export function EnvStatus() {

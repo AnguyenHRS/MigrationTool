@@ -31,11 +31,13 @@ interface ReportOut {
 
 // Screen 5: dry run, then the live post. The live post is enabled only after a clean online
 // validate and a clean dry run of the same files (checked again in Go), and after a confirm
-// that names the host and hotel. Cancellation sync is deferred and cannot be switched on.
+// that names the host and hotel. Cancel reservations (cancellationSync, decisions.md 2026-10-24)
+// goes with the dry run: a post whose choice differs from the dry run's is refused in Go.
 export default function Post(props: { active: boolean; folder: string; setFolder: (f: string) => void }) {
   const [dryMeta, setDryMeta] = useState<ResultMeta>()
   const [dryStale, setDryStale] = useState('')
-  const [choice, setChoice] = useState<ui.PostChoice>({ checkIn: false, combineShares: false } as ui.PostChoice)
+  const [choice, setChoice] = useState<ui.PostChoice>({ checkIn: false, combineShares: false, cancellationSync: false } as ui.PostChoice)
+  const [dryCancel, setDryCancel] = useState<boolean>() // the cancel choice of the last dry run
   const [gate, setGate] = useState<ui.Gate>()
   const [dry, setDry] = useState<Result>()
   const [live, setLive] = useState<Result>()
@@ -92,9 +94,10 @@ export default function Post(props: { active: boolean; folder: string; setFolder
   const dryRun = () =>
     step(
       'Dry run',
-      () => App.DryRun(props.folder),
+      () => App.DryRun(props.folder, choice),
       async (r) => {
         setDry(r)
+        setDryCancel(choice.cancellationSync)
         const s = output<Summary>(r)
         await loadProblems('Dry run', s?.out)
         setDryMeta(await resultMeta(props.folder, r.exitCode !== 2 && (s?.problems?.errors ?? 1) === 0))
@@ -167,9 +170,9 @@ export default function Post(props: { active: boolean; folder: string; setFolder
             <input type="checkbox" checked={choice.combineShares} onChange={(e) => setChoice({ ...choice, combineShares: e.target.checked } as ui.PostChoice)} />
             Combine shares
           </label>
-          <label className="check" title="Deferred: no cancelled V5 export yet (decisions.md 2026-10-22)">
-            <input type="checkbox" checked={false} disabled />
-            Cancellation sync <span className="badge warn">deferred</span>
+          <label className="check" title="Reservations cancelled in V5 are cancelled in OPERA Cloud (created first when it lacks them). Run the dry run again after changing it.">
+            <input type="checkbox" checked={choice.cancellationSync} onChange={(e) => setChoice({ ...choice, cancellationSync: e.target.checked } as ui.PostChoice)} />
+            Cancel reservations
           </label>
         </div>
         <div className="row" style={{ marginTop: 14 }}>
@@ -182,7 +185,7 @@ export default function Post(props: { active: boolean; folder: string; setFolder
               setFileCount(await App.FolderFiles(props.folder, false).catch(() => undefined))
               setConfirming(true)
             }}
-            disabled={!!busy || !gate || !!gate.reason}
+            disabled={!!busy || !gate || !!gate.reason || (dryCancel !== undefined && dryCancel !== choice.cancellationSync)}
           >
             Post to OPERA Cloud…
           </button>
@@ -197,6 +200,9 @@ export default function Post(props: { active: boolean; folder: string; setFolder
             </>
           )}
         </div>
+        {dryCancel !== undefined && dryCancel !== choice.cancellationSync && (
+          <div className="msg warn">The dry run was made with Cancel reservations {dryCancel ? 'on' : 'off'}: run the dry run again.</div>
+        )}
         {gate && (
           <div className="row" style={{ marginTop: 10 }}>
             <span className={'badge ' + (gate.validated ? 'ok' : 'err')}>validate {gate.validated ? 'clean' : 'needed'}</span>
@@ -327,9 +333,17 @@ export default function Post(props: { active: boolean; folder: string; setFolder
                 <b>{fileCount ?? '?'}</b> XML file{fileCount === 1 ? '' : 's'} in the folder itself (<b>subfolders are not read</b>)
               </span>
               <span>Options</span>
-              <span>{[choice.checkIn && 'check-in', choice.combineShares && 'combine shares'].filter(Boolean).join(', ') || 'none'}</span>
+              <span>{[choice.checkIn && 'check-in', choice.combineShares && 'combine shares', choice.cancellationSync && 'cancel reservations'].filter(Boolean).join(', ') || 'none'}</span>
               <span>Dry run</span>
               <span>{countsLine(drySum)}</span>
+              {choice.cancellationSync && (
+                <>
+                  <span>Cancel</span>
+                  <span>
+                    <b>{(drySum?.cancels as number | undefined) ?? 0}</b> reservation{drySum?.cancels === 1 ? '' : 's'} will be cancelled in OPERA Cloud
+                  </span>
+                </>
+              )}
             </div>
             <p className="sub" style={{ marginTop: 14 }}>
               Profiles, blocks and reservations are created in OPERA Cloud. They cannot be deleted by this tool.

@@ -49,11 +49,13 @@ type Result struct {
 	Text     string          `json:"text,omitempty"`   // stdout otherwise
 }
 
-// PostChoice is what the Post screen sets for one run. Cancellation sync is deferred
-// (decisions.md 2026-10-22) and cannot be switched on.
+// PostChoice is what the Post screen sets for one run (the dry run and the live post).
 type PostChoice struct {
-	CheckIn       bool `json:"checkIn"`
-	CombineShares bool `json:"combineShares"`
+	// CancellationSync cancels in OPERA Cloud the reservations cancelled in V5, creating them
+	// first when the cloud lacks them (decisions.md 2026-10-24).
+	CancellationSync bool `json:"cancellationSync"`
+	CheckIn          bool `json:"checkIn"`
+	CombineShares    bool `json:"combineShares"`
 }
 
 // Gate tells the Post screen whether a live post of a folder is allowed: only after a clean
@@ -83,6 +85,7 @@ type App struct {
 	subfolders   map[string]bool   // screen -> "Include subfolders" (saved)
 	validated    map[string]string // folder -> fingerprint of the last clean online validate
 	dryRun       map[string]string // folder -> fingerprint of the last clean dry run
+	dryCancel    map[string]bool   // folder -> the cancellationSync choice of that dry run
 
 	ai   aiState // the AI assistant (ai.go)
 	mode string  // "" or ModeAssistant (the assistant's own window)
@@ -102,6 +105,7 @@ func New(root string) *App {
 		Emit:      func(string, any) {},
 		validated: map[string]string{},
 		dryRun:    map[string]string{},
+		dryCancel: map[string]bool{},
 	}
 	a.loadState()
 	return a
@@ -304,7 +308,14 @@ func (a *App) Validate(folder string, offline, subfolders bool) (Result, error) 
 	if subfolders {
 		args = append(args, "--subfolders")
 	}
-	r, err := a.command(context.Background(), nil, args...)
+	// Cancelled reservations are checked as the cancel post-phase will post them (their
+	// reason codes); whether they are posted is the Post screen's choice, checked by its dry run.
+	settings, cleanup, err := a.settingsWith(map[string]any{"cancellationSync": true})
+	if err != nil {
+		return Result{}, err
+	}
+	defer cleanup()
+	r, err := a.command(context.Background(), []string{"--settings", settings}, args...)
 	if err != nil || offline {
 		return r, err
 	}
@@ -329,7 +340,7 @@ type MappingFile struct {
 	Missing      bool   `json:"missing"`   // an optional file the folder does not have yet (created on save)
 	Name         string `json:"name"`
 	NotInCloud   int    `json:"notInCloud"` // cloud codes with V5 codes that the cloud list lacks (validation errors)
-	Optional     bool   `json:"optional"`   // mapping.Optional: unmapped codes are normal, never added by AddExportCodes
+	Optional     bool   `json:"optional"`   // mapping.Exceptions: unmapped codes are normal, never added by AddExportCodes
 	V5Codes      int    `json:"v5Codes"`
 }
 
@@ -375,7 +386,7 @@ func (a *App) MappingFiles() ([]MappingFile, error) {
 	}
 	for name := range mapping.Optional {
 		if !slices.ContainsFunc(out, func(f MappingFile) bool { return strings.EqualFold(f.Name, name+".json") }) {
-			out = append(out, MappingFile{Name: name + ".json", Missing: true, Optional: true})
+			out = append(out, MappingFile{Name: name + ".json", Missing: true, Optional: isException(name)})
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
@@ -704,7 +715,7 @@ func (a *App) AddExportCodes(folder string, subfolders, apply bool) ([]NewCodes,
 		if err != nil {
 			continue
 		}
-		d, err := mapping.ReadDoc(path)
+		d, err := readDoc(path) // an optional file the folder lacks is created
 		if err != nil {
 			continue // not in this folder (or broken: mapping check reports it)
 		}
@@ -793,10 +804,15 @@ func (a *App) isShared() bool {
 
 // ---- Post (screen 5) ----
 
-// DryRun plans every request of a folder without a cloud call; a dry run without errors opens
-// the second half of the Post gate.
-func (a *App) DryRun(folder string) (Result, error) {
-	r, err := a.command(context.Background(), nil, "post", "--dry-run", a.abs(folder))
+// DryRun plans every request of a folder without a cloud call, with the Post screen's choice;
+// a dry run without errors opens the second half of the Post gate.
+func (a *App) DryRun(folder string, choice PostChoice) (Result, error) {
+	settings, cleanup, err := a.runSettings(choice)
+	if err != nil {
+		return Result{}, err
+	}
+	defer cleanup()
+	r, err := a.command(context.Background(), []string{"--settings", settings}, "post", "--dry-run", a.abs(folder))
 	if err != nil {
 		return r, err
 	}
@@ -805,6 +821,9 @@ func (a *App) DryRun(folder string) (Result, error) {
 	}
 	clean := r.ExitCode != cli.ExitError && json.Unmarshal(r.Output, &s) == nil && s.Problems.Errors == 0
 	a.mark(a.dryRun, folder, clean)
+	a.mu.Lock()
+	a.dryCancel[a.abs(folder)] = choice.CancellationSync
+	a.mu.Unlock()
 	return r, nil
 }
 
@@ -947,6 +966,13 @@ func (a *App) Post(folder string, choice PostChoice) (Result, error) {
 	if g := a.PostGate(folder); g.Reason != "" {
 		return Result{}, errors.New("live post refused: " + g.Reason)
 	}
+	a.mu.Lock()
+	dryCancel := a.dryCancel[a.abs(folder)]
+	a.mu.Unlock()
+	if dryCancel != choice.CancellationSync {
+		// The dry run decides which cancelled reservations are created and cancelled.
+		return Result{}, errors.New("live post refused: the dry run was made with Cancel reservations " + onOff(dryCancel) + "; run the dry run again")
+	}
 	settings, cleanup, err := a.runSettings(choice)
 	if err != nil {
 		return Result{}, err
@@ -973,9 +999,22 @@ func (a *App) Cancel() {
 	}
 }
 
+func onOff(b bool) string {
+	if b {
+		return "on"
+	}
+	return "off"
+}
+
 // runSettings writes a copy of the settings file with the Post screen's choice, next to the
-// store, and returns its path. Cancellation sync is always off (deferred).
+// store, and returns its path.
 func (a *App) runSettings(c PostChoice) (string, func(), error) {
+	return a.settingsWith(map[string]any{"checkIn": c.CheckIn, "combineShares": c.CombineShares, "cancellationSync": c.CancellationSync})
+}
+
+// settingsWith writes a copy of the settings file with these values, next to the store, and
+// returns its path and a cleanup.
+func (a *App) settingsWith(values map[string]any) (string, func(), error) {
 	s := map[string]any{}
 	raw, err := os.ReadFile(a.abs(a.paths.Settings))
 	switch {
@@ -986,7 +1025,7 @@ func (a *App) runSettings(c PostChoice) (string, func(), error) {
 	case !errors.Is(err, os.ErrNotExist):
 		return "", nil, err
 	}
-	s["checkIn"], s["combineShares"], s["cancellationSync"] = c.CheckIn, c.CombineShares, false
+	maps.Copy(s, values)
 	out, _ := json.MarshalIndent(s, "", "  ")
 	f, err := os.CreateTemp(filepath.Dir(a.abs(a.paths.Store)), "settings-ui-*.json")
 	if err != nil {

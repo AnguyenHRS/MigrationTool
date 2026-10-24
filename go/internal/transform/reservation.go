@@ -39,6 +39,10 @@ type ReservationOptions struct {
 	// BusinessDate (YYYY-MM-DD) is the hotel's cloud business date; a trace dated before it is
 	// left out (UAT answers HTTP 500 to one). "" = no check (offline transform and validate).
 	BusinessDate string
+	// CancellationSync (settings cancellationSync): a reservation cancelled in V5 is created as
+	// Reserved when the cloud lacks it and cancelled by the post-phase (decisions.md
+	// 2026-10-24). Off: a cancelled reservation is an error.
+	CancellationSync bool
 }
 
 // Mapping files used by the reservation transformer (profile.go has the shared ones).
@@ -98,6 +102,10 @@ func Reservation(x *oxi.Reservation, opt ReservationOptions) (*ReservationBody, 
 	}
 	if st, ok := reservationStatuses[strings.ToUpper(trim(rs.ReservationStatusType))]; ok {
 		r.ReservationStatus, r.ComputedReservationStatus = st, st
+	} else if Cancelled(x) && opt.CancellationSync {
+		r.ReservationStatus, r.ComputedReservationStatus = "Reserved", "Reserved" // cancelled by the post-phase
+	} else if Cancelled(x) {
+		b.ps.add(SeverityError, "RoomStay/@reservationStatusType", trim(rs.ReservationStatusType), "cancelled in V5: switch on Cancel reservations (setting cancellationSync) to cancel it in OPERA Cloud")
 	} else {
 		b.ps.add(SeverityError, "RoomStay/@reservationStatusType", trim(rs.ReservationStatusType), "reservation status not supported")
 	}
@@ -206,7 +214,7 @@ func (b *builder) externalRefs(in []oxi.Reference) []ExternalReference {
 }
 
 func (b *builder) roomStay(x *oxi.Reservation, rs *oxi.RoomStay, g *oxi.ResGuest, stay []StayProfile, opt ReservationOptions) *ResRoomStay {
-	arrival, departure := b.stayOn(x, rs, opt.BusinessDate)
+	arrival, departure := b.stayOn(x, rs, opt)
 	out := &ResRoomStay{
 		ArrivalDate:   arrival,
 		BookingMedium: b.code(mapBookingMedium, "RoomStay/mfchannelCode", rs.ChannelCode, SeverityError),
@@ -231,9 +239,15 @@ func (b *builder) roomStay(x *oxi.Reservation, rs *oxi.RoomStay, g *oxi.ResGuest
 // dates are kept. OPERA Cloud takes no arrival before the business date (BLK00093): a
 // reservation that is not in-house is an error, an in-house one is posted from the business
 // date (earlier nights are not migrated) and checked in by the post-phase.
-func (b *builder) stayOn(x *oxi.Reservation, rs *oxi.RoomStay, businessDate string) (string, string) {
+func (b *builder) stayOn(x *oxi.Reservation, rs *oxi.RoomStay, opt ReservationOptions) (string, string) {
+	businessDate := opt.BusinessDate
 	arrival, departure := b.stayDates(x, rs)
 	if businessDate == "" || arrival == "" || arrival >= businessDate {
+		return arrival, departure
+	}
+	if Cancelled(x) && opt.CancellationSync {
+		b.ps.add(SeverityWarning, "RoomStay/TimeSpan/startTime", arrival, "cancelled in V5, arrival "+arrival+" is before the business date "+businessDate+
+			": not created; cancelled only if it is in OPERA Cloud already")
 		return arrival, departure
 	}
 	if !strings.EqualFold(trim(rs.ReservationStatusType), "INHOUSE") {

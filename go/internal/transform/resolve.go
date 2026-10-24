@@ -32,6 +32,9 @@ func (r Resolver) Resolve(file, v5 string) (mapping.Result, error) {
 		r.Seen(file, v5)
 	}
 	f := r.Mapping.File(file)
+	if f == nil && mapping.Optional[file] {
+		f = &mapping.File{Name: file + ".json"} // a folder may lack it: no explicit entries
+	}
 	if f == nil {
 		return mapping.Result{}, fmt.Errorf("mapping file %s.json is missing", file)
 	}

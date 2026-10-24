@@ -20,6 +20,7 @@ const HotelID = "AJM"
 var Generic = map[string][]string{
 	"AddressTypes":           {"BUSINESS", "HOME"},
 	"BlockOwners":            {"OWN1"},
+	"CancellationReasons":    {"CXL", "WEATHER"},
 	"CommunicationTypeEmail": {"EMAIL"},
 	"Departments":            {"FO", "HK"},
 	"GuaranteeCodes":         {"DCCG", "HOLD"},

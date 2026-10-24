@@ -3,6 +3,7 @@ package catalogue
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -39,12 +40,19 @@ func (c *Catalogue) Write(dir string) error {
 
 // Read loads a snapshot written by Write. Every list must be present: a missing file would
 // silently turn valid codes into "missing in the cloud".
+// laterLists were added after snapshots were first taken; an older snapshot lacks them until
+// the cloud lists are loaded again.
+var laterLists = map[string]bool{ListCancellationReasons: true}
+
 func Read(dir string) (*Catalogue, error) {
 	lists := map[string][]Item{}
 	sources := map[string]string{}
 	for _, name := range ListNames() {
 		path := filepath.Join(dir, name+".json")
 		data, err := os.ReadFile(path)
+		if errors.Is(err, os.ErrNotExist) && laterLists[name] {
+			continue // a snapshot taken before the list existed: nothing is checked against it
+		}
 		if err != nil {
 			return nil, fmt.Errorf("catalogue snapshot %s: %w", dir, err)
 		}

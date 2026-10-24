@@ -136,6 +136,9 @@ func Offline(files []string, opt Options) []Issue {
 	ropt.ProfileID = func(v5 string) string { return "{{profile:" + v5 + "}}" }
 	for _, r := range reservations {
 		_, ps := transform.Reservation(r.r, ropt)
+		if _, cps, ok := transform.Cancel(r.r, ropt); ok {
+			ps = append(ps, cps...) // what the cancel post-phase will need
+		}
 		out = appendProblems(out, store.EntityReservation, strings.TrimSpace(r.r.ReservationID), r.file, ps)
 	}
 	for _, b := range blocks {

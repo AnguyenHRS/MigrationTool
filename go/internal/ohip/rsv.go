@@ -20,6 +20,41 @@ func (c *Client) CreateReservation(ctx context.Context, body []byte) (string, er
 	return created("postReservation")(c.rsv.PostReservationWithBody(ctx, c.cfg.HotelID, "application/json", bytes.NewReader(body)))
 }
 
+// CancelReservation cancels a cloud reservation (postCancelReservation in rsv.json) and
+// returns the cancellation number of the answer ("" when it has none). A POST: never repeated
+// by the retry, so the caller reads the reservation first.
+func (c *Client) CancelReservation(ctx context.Context, reservationID string, body []byte) (string, error) {
+	const op = "postCancelReservation"
+	var out struct {
+		CxlActivityLog []struct {
+			CancellationIDList []idEntry `json:"cancellationIdList"`
+		} `json:"cxlActivityLog"`
+	}
+	resp, err := c.rsv.PostCancelReservationWithBody(ctx, c.cfg.HotelID, reservationID, "application/json", bytes.NewReader(body))
+	if err != nil {
+		return "", fmt.Errorf("%s: %w", op, err)
+	}
+	defer resp.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
+	if err != nil {
+		return "", fmt.Errorf("%s: read response: %w", op, err)
+	}
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		return "", &HTTPError{Op: op, Status: resp.StatusCode, Detail: problemText(raw)}
+	}
+	if len(bytes.TrimSpace(raw)) == 0 || json.Unmarshal(raw, &out) != nil {
+		return "", nil // cancelled; the caller reads the reservation back
+	}
+	for _, l := range out.CxlActivityLog {
+		for _, id := range l.CancellationIDList {
+			if id.ID != "" {
+				return id.ID, nil
+			}
+		}
+	}
+	return "", nil
+}
+
 // FindReservations returns the IDs of the hotel's reservations that carry the external
 // reference id with idContext extSystem (the duplicate check uses PMSID = V5 reservation ID).
 // The references of that system are asked for (UAT lists only OPERA and GUESTID otherwise)

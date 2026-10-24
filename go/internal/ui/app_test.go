@@ -23,7 +23,7 @@ import (
 // fakeCLI answers each command with canned output and records the arguments.
 type fakeCLI struct {
 	calls    [][]string
-	settings map[string]any // the settings file the live post got
+	settings map[string]any // the settings file the last command got
 	issues   string         // validate output
 	errors   int            // dry-run errors
 	codes    string         // mapping codes output
@@ -38,19 +38,21 @@ func (f *fakeCLI) run(_ context.Context, args []string, stdout, stderr io.Writer
 			break
 		}
 	}
+	for i, a := range args {
+		if a == "--settings" {
+			raw, _ := os.ReadFile(args[i+1])
+			f.settings = map[string]any{}
+			json.Unmarshal(raw, &f.settings)
+		}
+	}
 	switch cmd {
 	case "validate":
 		fmt.Fprint(stdout, f.issues)
 	case "post":
-		for i, a := range args {
+		for _, a := range args {
 			if a == "--dry-run" {
 				fmt.Fprintf(stdout, `{"problems":{"errors":%d,"warnings":0}}`, f.errors)
 				return 0
-			}
-			if a == "--settings" {
-				raw, _ := os.ReadFile(args[i+1])
-				f.settings = map[string]any{}
-				json.Unmarshal(raw, &f.settings)
 			}
 		}
 		fmt.Fprintln(stderr, "reservation 1: created 900")
@@ -77,8 +79,8 @@ func testApp(t *testing.T) (*App, *fakeCLI, string) {
 }
 
 // TestPostGate: a live post is refused until a clean online validate and a clean dry run of the
-// same files; a changed file closes the gate again; the choice reaches the run's settings and
-// cancellation sync stays off.
+// same files; a changed file closes the gate again; the choice reaches the run's settings
+// (cancellation sync off although the settings file has it on).
 func TestPostGate(t *testing.T) {
 	a, f, root := testApp(t)
 	var logged []string
@@ -99,12 +101,12 @@ func TestPostGate(t *testing.T) {
 	f.issues = `[{"severity":"warning","problem":"x"}]`
 	a.Validate("in", false, false)
 	f.errors = 1
-	a.DryRun("in")
+	a.DryRun("in", PostChoice{})
 	if g := a.PostGate("in"); !g.Validated || g.DryRun || !strings.Contains(g.Reason, "dry run") {
 		t.Errorf("gate after dry run with errors %+v", g)
 	}
 	f.errors = 0
-	a.DryRun("in")
+	a.DryRun("in", PostChoice{})
 	if g := a.PostGate("in"); g.Reason != "" {
 		t.Fatalf("gate %+v", g)
 	}
@@ -126,6 +128,29 @@ func TestPostGate(t *testing.T) {
 	os.WriteFile(filepath.Join(root, "in", "a.xml"), []byte("<y/>"), 0o644)
 	if g := a.PostGate("in"); g.Reason == "" {
 		t.Error("changed export kept the gate open")
+	}
+}
+
+// TestPostCancelChoice (decisions.md 2026-10-24): validate checks cancelled reservations as
+// posted; the dry run gets the choice, and a post whose cancel choice is not the dry run's is
+// refused.
+func TestPostCancelChoice(t *testing.T) {
+	a, f, _ := testApp(t)
+	f.issues = `[]`
+	a.Validate("in", false, false)
+	if f.settings["cancellationSync"] != true {
+		t.Errorf("validate settings %v", f.settings)
+	}
+	a.DryRun("in", PostChoice{})
+	if f.settings["cancellationSync"] != false {
+		t.Errorf("dry run settings %v", f.settings)
+	}
+	if _, err := a.Post("in", PostChoice{CancellationSync: true}); err == nil || !strings.Contains(err.Error(), "Cancel reservations off") {
+		t.Errorf("post with another cancel choice: %v", err)
+	}
+	a.DryRun("in", PostChoice{CancellationSync: true})
+	if r, err := a.Post("in", PostChoice{CancellationSync: true}); err != nil || r.ExitCode != 0 || f.settings["cancellationSync"] != true {
+		t.Errorf("post %+v %v, settings %v", r, err, f.settings)
 	}
 }
 
@@ -153,9 +178,10 @@ func TestMappingEditor(t *testing.T) {
 	p.Mapping = "runs/mapping-copy"
 	a.SetPaths(p)
 	files, _ := a.MappingFiles()
-	if len(files) != 2 || files[0].CloudCodes != 1 || files[0].V5Codes != 4 || files[0].Conflicts != 0 || files[0].Optional ||
-		files[1].Name != mapping.PreferencePairFile+".json" || !files[1].Missing || !files[1].Optional {
-		t.Errorf("files %+v", files) // the optional pair file is listed though the folder lacks it
+	if len(files) != 3 || files[1].CloudCodes != 1 || files[1].V5Codes != 4 || files[1].Conflicts != 0 || files[1].Optional ||
+		files[2].Name != mapping.PreferencePairFile+".json" || !files[2].Missing || !files[2].Optional ||
+		files[0].Name != mapping.CancellationReasonFile+".json" || !files[0].Missing || files[0].Optional {
+		t.Errorf("files %+v", files) // the optional files are listed though the folder lacks them; only the pair file lists exceptions
 	}
 	d, _ = a.ReadMapping("EmailTypesMapping.json")
 	edited := mapping.Doc{DefaultValue: d.Doc.DefaultValue, Collection: append(d.Doc.Collection, mapping.Entry{Cloud: "WORK", V5: []string{" BUS ", ""}})}
@@ -194,7 +220,7 @@ func TestPreferencePairFile(t *testing.T) {
 	if err != nil || len(set.Problems) > 0 || strings.Join(set.File(mapping.PreferencePairFile).Collection["SMOKING|NS"], ",") != "SPE|NS" {
 		t.Fatalf("saved pair file: %v %v", err, set)
 	}
-	if files, _ := a.MappingFiles(); len(files) != 1 || files[0].Missing || !files[0].Optional || files[0].V5Codes != 1 {
+	if files, _ := a.MappingFiles(); len(files) != 2 || files[1].Missing || !files[1].Optional || files[1].V5Codes != 1 {
 		t.Errorf("files %+v", files)
 	}
 }
@@ -569,7 +595,7 @@ func TestMoveFiles(t *testing.T) {
 	os.WriteFile(filepath.Join(in, "c.xml"), []byte("<c/>"), 0o644)
 	f.issues = `[]`
 	a.Validate("in", false, false)
-	a.DryRun("in")
+	a.DryRun("in", PostChoice{})
 	os.MkdirAll(filepath.Join(in, "Backup"), 0o755)
 	os.WriteFile(filepath.Join(in, "Backup", "d.xml"), []byte("<d/>"), 0o644)
 	if g := a.PostGate("in"); g.Reason != "" {

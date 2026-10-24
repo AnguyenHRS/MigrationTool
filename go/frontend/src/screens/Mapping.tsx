@@ -525,7 +525,9 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
                   title={`${f.v5Codes} V5 codes → ${f.cloudCodes - missing} OPERA Cloud codes found in the cloud list${why}`}
                 >
                   <span className="line">
-                    <span>{f.name === pairFile ? <>HotelPreferencesPairMapping {f.missing && <span className="badge">new</span>}</> : f.name.replace(/\.json$/, '')}</span>
+                    <span>
+                      {f.name.replace(/\.json$/, '')} {f.missing && <span className="badge">new</span>}
+                    </span>
                     <small>
                       {f.conflicts > 0 && <span className="badge err">{f.conflicts}</span>} {f.v5Codes}→{missing > 0 ? f.cloudCodes - missing || '' : f.cloudCodes}
                     </small>

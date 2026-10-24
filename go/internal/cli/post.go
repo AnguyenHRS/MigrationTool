@@ -156,9 +156,10 @@ func runLivePost(ctx context.Context, files []string, g *globals, stdout, stderr
 		Workers: in.settings.Workers, Store: st, Cloud: client,
 		MatchFields: in.settings.ProfileMatchFields,
 		ARAccounts:  in.settings.ARAccounts, ARType: in.settings.ARAccountType,
-		CombineShares: in.settings.CombineShares,
-		CheckIn:       in.settings.CheckIn,
-		Log:           logf,
+		CombineShares:    in.settings.CombineShares,
+		CheckIn:          in.settings.CheckIn,
+		CancellationSync: in.settings.CancellationSync,
+		Log:              logf,
 	})
 	if err != nil {
 		return fail(err)
@@ -188,6 +189,9 @@ func runLivePost(ctx context.Context, files []string, g *globals, stdout, stderr
 		return exitProblems
 	}
 	if c := summary.CheckIns; c != nil && c.Failed+c.Invalid+c.Unfinished+c.Waiting > 0 {
+		return exitProblems
+	}
+	if c := summary.Cancels; c != nil && c.Failed+c.Invalid+c.Unfinished+c.Waiting > 0 {
 		return exitProblems
 	}
 	return exitOK

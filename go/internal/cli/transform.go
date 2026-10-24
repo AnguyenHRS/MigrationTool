@@ -243,6 +243,7 @@ func baseReservationOptions(in transformInput) transform.ReservationOptions {
 		PseudoRoomTypes:    s.PseudoRoomTypes,
 		SkipSystemComments: s.SkipSystemComments,
 		ShareRoomless:      s.CombineShares,
+		CancellationSync:   s.CancellationSync,
 		BusinessDate:       in.businessDate,
 	}
 	if s.UDFStampPrefix != nil {
