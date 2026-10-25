@@ -51,6 +51,12 @@ type Cloud interface {
 	GetPackage(ctx context.Context, code string) (bool, error)
 	CreatePackage(ctx context.Context, code string, body []byte) error
 	UpdateReservation(ctx context.Context, reservationID string, body []byte) error
+
+	// Restrictions (phase 14c).
+	GetRestrictions(ctx context.Context, start, end, ratePlanCode string) ([]ohip.RestrictionHit, error)
+	CreateRestriction(ctx context.Context, body []byte) error
+	GetBlockRestrictions(ctx context.Context, blockID, start, end string) ([]ohip.RestrictionHit, error)
+	CreateBlockRestriction(ctx context.Context, blockID string, body []byte) error
 }
 
 // PostOptions configure a live post.
@@ -60,6 +66,7 @@ type PostOptions struct {
 	Block       transform.BlockOptions       // ProfileID is set from the store
 	Package     transform.PackageOptions     // ForecastGroups from the cloud
 	Rate        transform.RateOptions        // BaseRate and Package are set from the store
+	Restriction transform.RestrictionOptions // block IDs come from the store or the cloud
 	Token       TokenFunc                    // nil: no token file, so no card is posted
 	Workers     int
 	Store       *store.Store // read-write
@@ -112,15 +119,16 @@ type PostResult struct {
 	Profiles     PostCounts
 	ARAccounts   ARCounts
 	Reservations ResCounts
-	Routing      ARCounts         // reservations with routing: posted, already there, failed, unfinished
-	Shares       *ShareCounts     // nil when the combineShares post-phase is off
-	CheckIns     *CheckInCounts   // nil when the checkIn post-phase is off
-	Cancels      *CancelCounts    // nil when the cancellationSync post-phase is off
-	Stays        *ResCounts       // nil when the run has no stay files
-	BlockLinks   *BlockLinkCounts // nil when the store has no block link
-	Blocks       *BlockCounts     // nil when the run has no block files
-	Rates        *RateCounts      // nil when the run has no rate files
-	Packages     *PackageCounts   // nil when the run has no package files
+	Routing      ARCounts               // reservations with routing: posted, already there, failed, unfinished
+	Shares       *ShareCounts           // nil when the combineShares post-phase is off
+	CheckIns     *CheckInCounts         // nil when the checkIn post-phase is off
+	Cancels      *CancelCounts          // nil when the cancellationSync post-phase is off
+	Stays        *ResCounts             // nil when the run has no stay files
+	BlockLinks   *BlockLinkCounts       // nil when the store has no block link
+	Blocks       *BlockCounts           // nil when the run has no block files
+	Rates        *RateCounts            // nil when the run has no rate files
+	Packages     *PackageCounts         // nil when the run has no package files
+	Restrictions *RestrictionPostCounts // nil when the run has no restriction files
 	// Files is each XML file of the run and its outcome (FileSuccess, FileFailed, FilePending),
 	// for sorting the export folder; written to files.json.
 	Files    map[string]string
@@ -168,15 +176,6 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	for _, p := range problems {
 		if p.Severity == transform.SeverityError {
 			outcomes.set(p.File, FilePending) // not readable or not usable: not posted
-		}
-	}
-	// Restrictions are posted from phase 14c; until then nothing is sent for them and their
-	// files stay Pending.
-	if rs := collectRestrictions(files); len(rs) > 0 {
-		res.Problems = append(res.Problems, Issue{Entity: store.EntityRestriction, File: rs[0].Path, Severity: transform.SeverityWarning,
-			Problem: fmt.Sprint(len(rs)) + " restriction files are not posted yet (phase 14c); post --dry-run shows their requests"})
-		for _, r := range rs {
-			outcomes.set(r.Path, FilePending)
 		}
 	}
 
@@ -273,6 +272,16 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 			res.Blocks.add(r.profile)
 			outcomes.note(blocks[i].file, r.profile)
 		}
+	}
+
+	// Restrictions, after the rates and blocks they name, before the reservations.
+	if rs := collectRestrictions(files); len(rs) > 0 {
+		counts, issues := postRestrictions(ctx, rs, &hashes, outcomes, opt)
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		res.Restrictions = &counts
+		res.Problems = append(res.Problems, issues...)
 	}
 
 	// Reservations, after every profile and block: their cloud IDs come from the store.

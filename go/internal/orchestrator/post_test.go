@@ -98,6 +98,8 @@ type fakeCloud struct {
 	pkgErr      func(n int) (err error, lost bool)
 	schedBodies []string // "<code> <body>" per postRatePlanSchedules
 	schedErr    func(n int) (err error, lost bool)
+
+	restr restrictionFake // restrictions (restriction_post_test.go)
 }
 
 func (f *fakeCloud) GetReservationRoomStay(_ context.Context, id string) (json.RawMessage, error) {

@@ -139,22 +139,23 @@ func writeJSONFile(path string, v any) error {
 
 // PostSummary is what a live `post` prints and saves. Fields are in sorted key order.
 type PostSummary struct {
-	ARAccounts   ARCounts         `json:"arAccounts"`
-	BlockLinks   *BlockLinkCounts `json:"blockLinks,omitempty"` // only when the store has block links
-	Cancels      *CancelCounts    `json:"cancels,omitempty"`    // only when cancellationSync is on
-	CheckIns     *CheckInCounts   `json:"checkIns,omitempty"`   // only when checkIn is on
-	Blocks       *BlockCounts     `json:"blocks,omitempty"`     // only when the run has block files
-	Mode         string           `json:"mode"`
-	Out          string           `json:"out"`
-	Packages     *PackageCounts   `json:"packages,omitempty"` // only when the run has package files
-	Problems     ProblemCounts    `json:"problems"`
-	Profiles     PostCounts       `json:"profiles"`
-	Rates        *RateCounts      `json:"rates,omitempty"` // only when the run has rate files
-	Reservations ResCounts        `json:"reservations"`
-	Routing      ARCounts         `json:"routing"`
-	Run          string           `json:"run"`
-	Shares       *ShareCounts     `json:"shares,omitempty"` // only when combineShares is on
-	Stays        *ResCounts       `json:"stays,omitempty"`  // only when the run has stay files
+	ARAccounts   ARCounts               `json:"arAccounts"`
+	BlockLinks   *BlockLinkCounts       `json:"blockLinks,omitempty"` // only when the store has block links
+	Cancels      *CancelCounts          `json:"cancels,omitempty"`    // only when cancellationSync is on
+	CheckIns     *CheckInCounts         `json:"checkIns,omitempty"`   // only when checkIn is on
+	Blocks       *BlockCounts           `json:"blocks,omitempty"`     // only when the run has block files
+	Mode         string                 `json:"mode"`
+	Out          string                 `json:"out"`
+	Packages     *PackageCounts         `json:"packages,omitempty"` // only when the run has package files
+	Problems     ProblemCounts          `json:"problems"`
+	Profiles     PostCounts             `json:"profiles"`
+	Rates        *RateCounts            `json:"rates,omitempty"` // only when the run has rate files
+	Reservations ResCounts              `json:"reservations"`
+	Restrictions *RestrictionPostCounts `json:"restrictions,omitempty"` // only when the run has restriction files
+	Routing      ARCounts               `json:"routing"`
+	Run          string                 `json:"run"`
+	Shares       *ShareCounts           `json:"shares,omitempty"` // only when combineShares is on
+	Stays        *ResCounts             `json:"stays,omitempty"`  // only when the run has stay files
 }
 
 // NewRunFolder creates <runsDir>/<yyyyMMdd-HHmmss> (with -2, -3, ... when it exists).
@@ -180,6 +181,7 @@ func WritePost(r *PostResult, dir, run string) (PostSummary, error) {
 		ARAccounts: r.ARAccounts, Mode: "post", Out: dir, Profiles: r.Profiles,
 		Reservations: r.Reservations, Routing: r.Routing, Run: run, Shares: r.Shares, Blocks: r.Blocks,
 		CheckIns: r.CheckIns, BlockLinks: r.BlockLinks, Cancels: r.Cancels, Stays: r.Stays, Rates: r.Rates, Packages: r.Packages,
+		Restrictions: r.Restrictions,
 	}
 	for _, i := range r.Problems {
 		if i.Severity == transform.SeverityError {

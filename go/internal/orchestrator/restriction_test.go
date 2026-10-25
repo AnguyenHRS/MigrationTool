@@ -157,6 +157,32 @@ func TestPlanRestrictionError(t *testing.T) {
 	}
 }
 
+// TestPlanRestrictionRateFile: an unknown rate code is reported against the file it came from.
+func TestPlanRestrictionRateFile(t *testing.T) {
+	dir := t.TempDir()
+	data, err := os.ReadFile(filepath.Join(ravrClosed, "eh.ravr.900.xml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	data = []byte(strings.Replace(string(data), "<rateCode>AAC<", "<rateCode>NOSUCHRATE<", 1))
+	if err := os.WriteFile(filepath.Join(dir, "eh.ravr.900.xml"), data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	p, err := BuildPlan(context.Background(), ravrFiles(t, dir), restrictionOpts(t, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, i := range p.Problems {
+		if i.Code == "NOSUCHRATE" && i.Field == "rateCode" && strings.HasSuffix(i.File, "eh.ravr.900.xml") && i.SrcID == "900" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("problems %+v", p.Problems)
+	}
+}
+
 // TestPlanRestrictionSamples: the EH samples hold no closing, so nothing is planned and every
 // file has no effect.
 func TestPlanRestrictionSamples(t *testing.T) {
@@ -187,31 +213,6 @@ func TestPlanRestrictionOrder(t *testing.T) {
 	}
 	if got := strings.Join(entities, ","); got != "profile,rate,restriction" {
 		t.Errorf("order %s", got)
-	}
-}
-
-// TestPostRestrictionsNotYet: until phase 14c the live post sends nothing for restrictions,
-// says so once, and leaves their files Pending.
-func TestPostRestrictionsNotYet(t *testing.T) {
-	st := openStore(t, filepath.Join(t.TempDir(), "jobs.db"))
-	files := ravrFiles(t, ravrClosed)
-	res, err := Post(context.Background(), files, postOptions(t, st, &fakeCloud{}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	warned := 0
-	for _, i := range res.Problems {
-		if i.Entity == store.EntityRestriction && strings.Contains(i.Problem, "6 restriction files are not posted yet (phase 14c)") {
-			warned++
-		}
-	}
-	if warned != 1 {
-		t.Errorf("problems %+v", res.Problems)
-	}
-	for _, f := range files {
-		if got := res.Files[f]; got != FilePending {
-			t.Errorf("%s: %q, want Pending", f, got)
-		}
 	}
 }
 
