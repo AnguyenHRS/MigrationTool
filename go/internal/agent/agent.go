@@ -3,7 +3,10 @@
 // PC (agent/localcli) - and the events the app shows while it works.
 package agent
 
-import "context"
+import (
+	"context"
+	"encoding/json"
+)
 
 // Event is one step the app shows: answer text, a tool call and its result, an error, the end.
 // Fields are in sorted key order.
@@ -26,6 +29,13 @@ const (
 // Provider runs one conversation; Ask continues it with the next user message.
 type Provider interface {
 	Ask(ctx context.Context, prompt string, emit func(Event)) error
+}
+
+// Handoff is a provider whose conversation can move to another window of the app (a second
+// process: Wails v2 has one window per process). State is called only between two Asks.
+type Handoff interface {
+	State() (json.RawMessage, error)
+	Restore(json.RawMessage) error
 }
 
 // SystemPrompt tells the agent what the tool is, how its screens work and what it may do

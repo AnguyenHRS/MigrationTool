@@ -14,6 +14,7 @@ import (
 	"sync"
 	"testing"
 
+	"oxi2ohip/internal/agent"
 	"oxi2ohip/internal/excelmap"
 	"oxi2ohip/internal/mapping"
 
@@ -833,5 +834,113 @@ func TestXMLAccessCode(t *testing.T) {
 	}
 	if st, _ := a.AILockXML(); st.XMLAccess || a.toolEnv().XMLAccess {
 		t.Error("lock did not turn XML access off")
+	}
+}
+
+// fakeConversation is an agent provider whose conversation can be handed over.
+type fakeConversation struct{ state, restored json.RawMessage }
+
+func (f *fakeConversation) Ask(context.Context, string, func(agent.Event)) error { return nil }
+func (f *fakeConversation) State() (json.RawMessage, error)                      { return f.state, nil }
+func (f *fakeConversation) Restore(b json.RawMessage) error                      { f.restored = b; return nil }
+
+// TestAIHandoff: ⤢ hands the conversation to the assistant's own window (masked, in a file only
+// that window takes, deleted once read) and the panel says it is away; a handover is refused
+// while an answer is written; closing that window leaves the conversation for the main window,
+// which takes it back; the chat comes back from the transcript.
+func TestAIHandoff(t *testing.T) {
+	a, _, root := testApp(t)
+	var started [][]string
+	open := map[string]bool{}
+	fake := func(app *App) {
+		app.ai.start = func(args ...string) error { started = append(started, args); return nil }
+		app.ai.running = func(id string) bool { return open[id] }
+	}
+	fake(a)
+	// A real session name: a date and time, which passes the card-number check by itself.
+	const session = "20261025-141106"
+	a.ai.session = session
+	a.ai.provider = &fakeConversation{state: json.RawMessage(`{"n":12345678901234567890,"q":"card 4111 1111 1111 1111"}`)}
+
+	a.ai.busy = true
+	if err := a.AIPopOut(); err == nil || len(started) > 0 {
+		t.Fatal("handed over while answering")
+	}
+	a.ai.busy = false
+	if err := a.AIPopOut(); err != nil || len(started) != 1 || started[0][0] != ModeAssistant {
+		t.Fatalf("pop out: %v %v", err, started)
+	}
+	b, _ := os.ReadFile(a.handoffPath())
+	if strings.Contains(string(b), "4111 1111 1111 1111") || !strings.Contains(string(b), "****1111") {
+		t.Errorf("handoff file not masked: %s", b)
+	}
+	if st, _ := a.AIStatus(); !st.Away {
+		t.Error("the panel does not say the assistant is away")
+	}
+	if err := a.AIAsk("hello"); err == nil || !strings.Contains(err.Error(), "own window") {
+		t.Errorf("asked in the panel while away: %v", err)
+	}
+	if ok, _ := a.AITakeOver(); ok {
+		t.Fatal("the main window took a conversation meant for the assistant window")
+	}
+
+	w := New(root)
+	w.SetMode(ModeAssistant)
+	fake(w)
+	if ok, err := w.AITakeOver(); !ok || err != nil || w.ai.session != session || !strings.Contains(string(w.ai.restore), "****1111") || !strings.Contains(string(w.ai.restore), `"n":12345678901234567890`) {
+		t.Fatalf("take over: %v %v %q %s", ok, err, w.ai.session, w.ai.restore)
+	}
+	if _, err := os.Stat(a.handoffPath()); err == nil {
+		t.Error("handoff file left after it was read")
+	}
+	logDir := filepath.Join(root, "runs", "ai", session)
+	os.MkdirAll(logDir, 0o755)
+	os.WriteFile(filepath.Join(logDir, "transcript.jsonl"), []byte(strings.Join([]string{
+		`{"at":"x","event":{"kind":"question","text":"which files?"}}`,
+		`{"at":"x","event":{"kind":"tool_call","tool":"list_mapping_files","input":"{}"}}`,
+		`{"at":"x","event":{"kind":"tool_result","text":"[a.json]"}}`,
+		`{"at":"x","event":{"kind":"text","text":"One "}}`,
+		`{"at":"x","event":{"kind":"text","text":"file."}}`,
+		`{"at":"x","event":{"kind":"done"}}`,
+		`{"at":"x","event":{"kind":"xml_change_applied","file":"f"}}`,
+	}, "\n")), 0o644)
+	chat, _ := w.AIChat()
+	if len(chat) != 2 || chat[0].Role != "user" || chat[0].Text != "which files?" || chat[1].Text != "One file." || len(chat[1].Steps) != 2 {
+		t.Errorf("chat %+v", chat)
+	}
+
+	// Closed with ×: the main window is open, so it is told quietly.
+	open[MainLockID] = true
+	started = nil
+	w.AIDockOnClose()
+	if len(started) != 1 || !slices.Equal(started[0], []string{ArgDock, ArgDockQuiet}) {
+		t.Fatalf("dock on close: %v", started)
+	}
+	w.AIDockOnClose() // already handed back: nothing more
+	if len(started) != 1 {
+		t.Error("handed back twice")
+	}
+	if got, err := a.AIReclaim(); got != "back" || err != nil || a.ai.session != session || a.ai.away {
+		t.Fatalf("reclaim: %q %v %q away=%v", got, err, a.ai.session, a.ai.away)
+	}
+
+	// Away again; the assistant window is open: it is asked to come back. Gone: a new conversation.
+	a.AIPopOut()
+	w.AITakeOver()
+	open[AssistantLockID] = true
+	started = nil
+	if got, _ := a.AIReclaim(); got != "asked" || len(started) != 1 || !slices.Equal(started[0], []string{ModeAssistant, ArgDock}) {
+		t.Fatalf("reclaim from an open window: %q %v", got, started)
+	}
+	open[AssistantLockID] = false
+	if got, _ := a.AIReclaim(); got != "new" || a.ai.away {
+		t.Errorf("reclaim with the window gone: %q away=%v", got, a.ai.away)
+	}
+
+	// A window that could not start: the conversation stays.
+	a.ai.session, a.ai.provider = "s2", &fakeConversation{state: json.RawMessage(`"x"`)}
+	a.ai.start = func(...string) error { return fmt.Errorf("no exe") }
+	if err := a.AIPopOut(); err == nil || a.ai.away || a.ai.session != "s2" || string(a.ai.restore) != `"x"` {
+		t.Errorf("failed pop out: %v away=%v %q %s", err, a.ai.away, a.ai.session, a.ai.restore)
 	}
 }

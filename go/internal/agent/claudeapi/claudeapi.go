@@ -71,6 +71,25 @@ func toolParams(env tools.Env) []anthropic.BetaToolUnionParam {
 // OracleDocs is the only site the agent may search or read on the web.
 var OracleDocs = []string{"docs.oracle.com"}
 
+// State is the conversation so far (the messages as the API takes them).
+func (c *Client) State() (json.RawMessage, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return json.Marshal(c.history)
+}
+
+// Restore continues a conversation from State.
+func (c *Client) Restore(b json.RawMessage) error {
+	var h []anthropic.BetaMessageParam
+	if err := json.Unmarshal(b, &h); err != nil {
+		return fmt.Errorf("reading the conversation: %w", err)
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.history = h
+	return nil
+}
+
 // Ask sends the user's message and runs the tool loop until the model answers.
 func (c *Client) Ask(ctx context.Context, prompt string, emit func(agent.Event)) error {
 	c.mu.Lock()

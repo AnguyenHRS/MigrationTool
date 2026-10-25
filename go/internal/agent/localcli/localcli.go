@@ -101,6 +101,25 @@ func (c *Client) cmd(ctx context.Context, args ...string) *exec.Cmd {
 	return cmd
 }
 
+// State is the Claude Code session ID ("" for Codex, which starts each question afresh).
+func (c *Client) State() (json.RawMessage, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return json.Marshal(c.session)
+}
+
+// Restore continues the session from State (`--resume` on the next question).
+func (c *Client) Restore(b json.RawMessage) error {
+	var s string
+	if err := json.Unmarshal(b, &s); err != nil {
+		return fmt.Errorf("reading the conversation: %w", err)
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.session = s
+	return nil
+}
+
 // Ask sends the user's message to the CLI and passes its steps on as events.
 func (c *Client) Ask(ctx context.Context, prompt string, emit func(agent.Event)) error {
 	c.mu.Lock()

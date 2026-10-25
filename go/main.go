@@ -64,15 +64,24 @@ func main() {
 	// main window's expand button. Wails v2 has one window per process, so it is a second process
 	// with its own single-instance lock and WebView2 data folder (sharing one stops a window from
 	// opening); it shares the saved settings with the main window.
-	assistant := len(os.Args) > 1 && os.Args[1] == "assistant"
-	title, width, height, minWidth, minHeight, lockID := "oxi2ohip", 1320, 860, 960, 640, "hrs-oxi2ohip-ui"
+	// The conversation moves between the two windows (internal/ui/aihandoff.go): `assistant` with
+	// a handoff file continues it there; `dock` hands it back to the main window.
+	assistant := len(os.Args) > 1 && os.Args[1] == ui.ModeAssistant
+	title, width, height, minWidth, minHeight, lockID := "oxi2ohip", 1320, 860, 960, 640, ui.MainLockID
 	var winOpts *windows.Options
 	if assistant {
 		app.SetMode(ui.ModeAssistant)
-		title, width, height, minWidth, minHeight, lockID = "oxi2ohip - AI assistant", 560, 820, 380, 420, "hrs-oxi2ohip-ui-assistant"
+		title, width, height, minWidth, minHeight, lockID = "oxi2ohip - AI assistant", 560, 820, 380, 420, ui.AssistantLockID
 		if dir, err := os.UserCacheDir(); err == nil {
 			winOpts = &windows.Options{WebviewUserDataPath: filepath.Join(dir, "oxi2ohip-ui-assistant")}
 		}
+	}
+	// A window that starts takes a conversation handed to it (the other window may have closed
+	// before it could signal); `dock` without `quiet` opens the panel with it.
+	if ok, err := app.AITakeOver(); ok {
+		app.SetAIStartOpen(hasArg(os.Args[1:], ui.ArgDock) && !hasArg(os.Args[1:], ui.ArgDockQuiet))
+	} else if err != nil {
+		log.Printf("handed-over conversation: %v", err)
 	}
 
 	// A double-clicked app has no console: its errors (WebView2 included) go to a log file, so a
@@ -101,12 +110,34 @@ func main() {
 		// for the same WebView2 data folder (which stopped the window from opening).
 		SingleInstanceLock: &options.SingleInstanceLock{
 			UniqueId: lockID,
-			OnSecondInstanceLaunch: func(options.SecondInstanceData) {
-				if appCtx != nil {
+			OnSecondInstanceLaunch: func(d options.SecondInstanceData) {
+				if appCtx == nil {
+					return
+				}
+				quiet := hasArg(d.Args, ui.ArgDockQuiet)
+				if assistant && hasArg(d.Args, ui.ArgDock) {
+					// The main window asks for the conversation back.
+					if err := app.AIDock(false); err != nil {
+						runtime.EventsEmit(appCtx, "ai-message", err.Error())
+					} else {
+						runtime.Quit(appCtx)
+						return
+					}
+				} else if ok, err := app.AITakeOver(); ok || err != nil {
+					runtime.EventsEmit(appCtx, "ai-handoff", !quiet)
+				}
+				if !quiet {
 					runtime.WindowUnminimise(appCtx)
 					runtime.WindowShow(appCtx)
 				}
 			},
+		},
+		// Closing the assistant's own window hands its conversation back to the main window.
+		OnBeforeClose: func(context.Context) bool {
+			if assistant {
+				app.AIDockOnClose()
+			}
+			return false
 		},
 		OnStartup: func(ctx context.Context) {
 			appCtx = ctx
@@ -134,6 +165,15 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)
 	}
+}
+
+func hasArg(args []string, want string) bool {
+	for _, a := range args {
+		if a == want {
+			return true
+		}
+	}
+	return false
 }
 
 // startLog sends the standard logger to runs/oxi2ohip-ui.log under the working folder (the

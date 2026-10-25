@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { App } from './api'
+import { App, EventsOn } from './api'
 import { ScreenBoundary, Splitter, useStoredSize } from './components'
 import Connection from './screens/Connection'
 import ValidateScreen from './screens/Validate'
@@ -26,6 +26,13 @@ export default function AppShell() {
     window.addEventListener('ai-ask', open)
     return () => window.removeEventListener('ai-ask', open)
   }, [])
+  // The conversation came back from the assistant's own window (⤓): the panel opens with it.
+  useEffect(() => {
+    App.AIStartOpen()
+      .then((o) => o && setAiOpen(true))
+      .catch(() => undefined)
+    return EventsOn('ai-handoff', (show: boolean) => show && setAiOpen(true))
+  }, [])
   const [mode, setMode] = useState<string>()
   useEffect(() => {
     App.Mode().then(setMode)
@@ -48,7 +55,7 @@ export default function AppShell() {
     return (
       <div className="ai-window">
         <ScreenBoundary name="AI assistant">
-          <Assistant />
+          <Assistant ownWindow />
         </ScreenBoundary>
       </div>
     )
@@ -106,7 +113,7 @@ export default function AppShell() {
       {/* Mounted once and only hidden, so the conversation survives closing the panel. */}
       <aside className="ai-drawer" hidden={!aiOpen}>
         <ScreenBoundary name="AI assistant">
-          <Assistant onClose={() => setAiOpen(false)} onPopOut={() => (setAiOpen(false), App.OpenAssistantWindow().catch(() => setAiOpen(true)))} />
+          <Assistant onClose={() => setAiOpen(false)} onPopOut={() => setAiOpen(false)} />
         </ScreenBoundary>
       </aside>
     </div>
