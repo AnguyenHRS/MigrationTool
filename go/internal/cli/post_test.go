@@ -131,6 +131,41 @@ func nonRateSamples(t *testing.T) string {
 
 // TestXMLFiles: the top level only, or with subfolders; Success, Failed and Pending (any case)
 // are never read.
+// TestPostDryRunRestrictions: the dry run of the synthetic closings (offline, so no business
+// date cut) writes their requests and the restriction counts; the block one waits for GRP1.
+func TestPostDryRunRestrictions(t *testing.T) {
+	dir := t.TempDir()
+	settings := filepath.Join(dir, "settings.json")
+	if err := os.WriteFile(settings, []byte(`{"hotelTimeZone": "Asia/Bangkok"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	args := []string{
+		"--env", filepath.Join(dir, "missing.env"), "--settings", settings, "--store", filepath.Join(dir, "runs", "store.db"),
+		"--mapping", "../../../mapping", "--catalogue", "../../../testdata/catalogue",
+		"post", "--dry-run", "../transform/testdata/ravr_closed",
+	}
+	var stdout, stderr bytes.Buffer
+	if code := run(context.Background(), args, &stdout, &stderr); code != exitOK && code != exitProblems {
+		t.Fatalf("exit %d; stderr %s", code, stderr.String())
+	}
+	var s struct {
+		Out          string
+		Requests     int
+		Restrictions struct{ Files, NoEffect, Planned, Waiting, Invalid int }
+	}
+	if err := json.Unmarshal(stdout.Bytes(), &s); err != nil {
+		t.Fatalf("summary: %v\n%s", err, stdout.String())
+	}
+	r := s.Restrictions
+	if s.Requests != 8 || r.Files != 6 || r.NoEffect != 2 || r.Planned != 4 || r.Waiting != 1 || r.Invalid != 0 {
+		t.Errorf("summary %+v", s)
+	}
+	reqs, _ := filepath.Glob(filepath.Join(s.Out, "requests", "*-restriction-*.json"))
+	if len(reqs) != 8 {
+		t.Errorf("%d restriction request files", len(reqs))
+	}
+}
+
 func TestXMLFiles(t *testing.T) {
 	dir := t.TempDir()
 	for _, f := range []string{"a.xml", "B.XML", "notes.txt", "Backup/c.xml", "Success/d.xml", "pending/e.xml", "Failed/x/f.xml", "deep/more/g.xml"} {

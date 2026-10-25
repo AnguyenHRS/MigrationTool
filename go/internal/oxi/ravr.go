@@ -1,7 +1,9 @@
 package oxi
 
 import (
+	"bytes"
 	"encoding/xml"
+	"os"
 	"sort"
 )
 
@@ -49,6 +51,24 @@ type RavrFile struct {
 	Path    string
 	Ravr    *Ravr
 	Unknown []string
+}
+
+// IsRestrictionFile tells from the root element alone whether a file is a RAVR export, so a
+// run can pick its restriction files without decoding every reservation twice. A file that
+// cannot be read is not one (its parse error is reported by the full parse).
+func IsRestrictionFile(path string) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	data, err := readAll(f)
+	if err != nil {
+		return false
+	}
+	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
+	root, err := rootElement(data)
+	return err == nil && root.Local == "Ravr" && root.Space == RavrNS
 }
 
 // SortRavr orders restriction files for the replay: by OXI label, then by path, so the result

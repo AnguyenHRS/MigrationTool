@@ -45,6 +45,9 @@ const (
 	EntityBlock       = "block" // SrcID = V5 block code (inventoryBlockGroupingCode)
 	EntityStay        = "stay"  // SrcID = "<V5 reservation ID>.<leg>"; DstID = cloud stay record ID
 	EntityRate        = "rate"  // SrcID = V5 rate code; DstID = cloud rate plan code (phase 13)
+	// EntityRestriction: one replayed closing (phase 14); SrcID = its key
+	// ("hotel|<rate or *>|<code>|<start>..<end>" or "block:<code>|<code>|<start>..<end>").
+	EntityRestriction = "restriction"
 	StepCreate        = "create"
 	StepARAccount     = "arAccount" // profile's AR account; DstID = cloud account ID
 	StepRouting       = "routing"   // reservation's routing instructions; DstID = cloud reservation ID

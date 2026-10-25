@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"oxi2ohip/internal/ohip"
+	"oxi2ohip/internal/orchestrator"
 	"oxi2ohip/internal/oxi"
 	"oxi2ohip/internal/store"
 	"oxi2ohip/internal/transform"
@@ -61,6 +62,7 @@ func Online(ctx context.Context, files []string, opt Options, st *store.Store, c
 	}
 	blocks := map[string][]blockRes{} // block code -> the reservations using it
 	inRun := map[string]bool{}        // block codes created by this run (block files)
+	var restrictions []oxi.RavrFile
 	d := demand{house: map[string]int{}, roomTypes: map[string]map[string]int{}, who: map[string]map[string][]string{}}
 	for _, f := range files {
 		f = filepath.ToSlash(f)
@@ -71,6 +73,10 @@ func Online(ctx context.Context, files []string, opt Options, st *store.Store, c
 			if err := d.addBlock(ctx, code, parsed.Block, bopt, st); err != nil {
 				return nil, err
 			}
+			continue
+		}
+		if err == nil && parsed.Kind == oxi.KindRestriction {
+			restrictions = append(restrictions, oxi.RavrFile{Path: f, Ravr: parsed.Restriction, Unknown: parsed.Unknown})
 			continue
 		}
 		if err != nil || parsed.Kind != oxi.KindReservation {
@@ -131,6 +137,12 @@ func Online(ctx context.Context, files []string, opt Options, st *store.Store, c
 			}
 		}
 	}
+
+	waits, err := restrictionBlocks(ctx, restrictions, opt.Restriction, inRun, st, cloud)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, waits...)
 
 	if len(d.house) > 0 {
 		short, err := d.shortfalls(ctx, cloud, bd)
@@ -316,4 +328,40 @@ func (d demand) check(field, roomType, night string, need int, avail map[string]
 		msg = fmt.Sprintf("%s: the run needs %d room(s) of %s, the cloud reports no availability for it (%s)", night, need, what, listed)
 	}
 	return Issue{Code: roomType, Entity: EntityAvailability, Field: field, Problem: msg, Severity: transform.SeverityError}, true
+}
+
+// restrictionBlocks reports the block restrictions whose block is in neither the run, the job
+// store nor the cloud: they wait for it (decisions.md 2026-10-25).
+func restrictionBlocks(ctx context.Context, files []oxi.RavrFile, opt transform.RestrictionOptions, inRun map[string]bool, st *store.Store, cloud Cloud) ([]Issue, error) {
+	if len(files) == 0 {
+		return nil, nil
+	}
+	need := orchestrator.RestrictionBlocks(files, opt)
+	codes := make([]string, 0, len(need))
+	for c := range need {
+		codes = append(codes, c)
+	}
+	sort.Strings(codes)
+	var out []Issue
+	for _, c := range codes {
+		if inRun[c] {
+			continue
+		}
+		if st != nil {
+			if _, done, err := st.DstID(ctx, store.EntityBlock, c); err != nil {
+				return nil, err
+			} else if done {
+				continue
+			}
+		}
+		ok, err := cloud.BlockExists(ctx, c)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			out = append(out, Issue{Code: c, Entity: store.EntityRestriction, Field: "blockCode", File: need[c][0], SrcID: need[c][1],
+				Severity: transform.SeverityWarning, Problem: "block not found in the cloud nor in this export: the restriction waits for it"})
+		}
+	}
+	return out, nil
 }

@@ -375,6 +375,11 @@ func hotelID(envPath, resort string, stderr io.Writer) (string, error) {
 	return resort, nil
 }
 
+// restrictionOptions are the restriction transformer options; the orchestrator adds the block IDs.
+func restrictionOptions(in transformInput) transform.RestrictionOptions {
+	return transform.RestrictionOptions{Resolver: in.resolver, HotelID: in.hotel, BusinessDate: in.businessDate}
+}
+
 // rateOptions are the rate transformer options; the orchestrator adds the base rates it posts.
 func rateOptions(in transformInput) transform.RateOptions {
 	return transform.RateOptions{Resolver: in.resolver, HotelID: in.hotel, BusinessDate: in.businessDate}

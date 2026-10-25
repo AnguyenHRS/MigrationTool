@@ -166,6 +166,15 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 			outcomes.set(p.File, FilePending) // not readable or not usable: not posted
 		}
 	}
+	// Restrictions are posted from phase 14c; until then nothing is sent for them and their
+	// files stay Pending.
+	if rs := collectRestrictions(files); len(rs) > 0 {
+		res.Problems = append(res.Problems, Issue{Entity: store.EntityRestriction, File: rs[0].Path, Severity: transform.SeverityWarning,
+			Problem: fmt.Sprint(len(rs)) + " restriction files are not posted yet (phase 14c); post --dry-run shows their requests"})
+		for _, r := range rs {
+			outcomes.set(r.Path, FilePending)
+		}
+	}
 
 	hashes := fileHashes{}
 	recordFiles(ctx, opt, profiles, reservations, blocks, stays, rates, &hashes)

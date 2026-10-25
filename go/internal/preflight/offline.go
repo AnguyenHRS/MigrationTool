@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -27,6 +28,7 @@ type Options struct {
 	Reservation transform.ReservationOptions
 	Block       transform.BlockOptions
 	Rate        transform.RateOptions
+	Restriction transform.RestrictionOptions
 }
 
 // exportCutLength: the OXI export seems to cut names at 30 characters (decisions.md,
@@ -59,6 +61,7 @@ func Offline(files []string, opt Options) []Issue {
 		s    *oxi.Stay
 	}
 	var rates []oxi.RateFile
+	var restrictions []oxi.RavrFile
 
 	for _, f := range files {
 		f = filepath.ToSlash(f) // the same report on every OS (cross-implementation diffs)
@@ -101,6 +104,9 @@ func Offline(files []string, opt Options) []Issue {
 				file string
 				b    *oxi.Block
 			}{f, parsed.Block})
+		case oxi.KindRestriction:
+			entity, id = store.EntityRestriction, strconv.FormatInt(parsed.Restriction.Label, 10)
+			restrictions = append(restrictions, oxi.RavrFile{Path: f, Ravr: parsed.Restriction, Unknown: parsed.Unknown})
 		}
 		if parsed.Windows1252 {
 			add(Issue{Entity: entity, File: f, SrcID: id, Severity: transform.SeverityWarning,
@@ -168,6 +174,13 @@ func Offline(files []string, opt Options) []Issue {
 	// Rates: superseded versions, inactive rates (Failed in the post), a missing base rate
 	// (the rate waits) and the transform problems, as the post sees them.
 	out = append(out, orchestrator.CheckRates(rates, opt.Rate)...)
+	// Restrictions: the files are replayed as one export, as the post does; a block
+	// restriction whose block is not in the files waits unless the block is in the cloud.
+	inRun := map[string]bool{}
+	for _, b := range blocks {
+		inRun[transform.BlockCode(b.b)] = true
+	}
+	out = append(out, orchestrator.CheckRestrictions(restrictions, opt.Restriction, inRun)...)
 	Sort(out)
 	return out
 }

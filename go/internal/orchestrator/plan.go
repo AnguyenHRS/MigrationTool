@@ -15,8 +15,9 @@ import (
 type Options struct {
 	Profile     transform.ProfileOptions
 	Reservation transform.ReservationOptions
-	Block       transform.BlockOptions // ProfileID is filled by the orchestrator
-	Rate        transform.RateOptions  // BaseRate is filled by the orchestrator
+	Block       transform.BlockOptions       // ProfileID is filled by the orchestrator
+	Rate        transform.RateOptions        // BaseRate is filled by the orchestrator
+	Restriction transform.RestrictionOptions // BlockID is filled by the orchestrator
 	Workers     int
 	// Store gives cloud IDs and finished jobs. Nil: nothing migrated yet. A dry run passes
 	// a read-only store, so planning never changes it.
@@ -64,14 +65,15 @@ type Counts struct {
 }
 
 // Plan is the ordered list of calls of a run: profiles, then rates, then blocks, then
-// reservations.
+// restrictions, then reservations.
 type Plan struct {
 	Requests     []Request
 	Problems     []Issue
 	Waiting      []WaitingItem
 	Profiles     Counts
-	Blocks       *Counts         // nil when the run has no block files
-	Rates        *RatePlanCounts // nil when the run has no rate files
+	Blocks       *Counts            // nil when the run has no block files
+	Rates        *RatePlanCounts    // nil when the run has no rate files
+	Restrictions *RestrictionCounts // nil when the run has no restriction files
 	Reservations Counts
 	Stays        *Counts // nil when the run has no stay files
 }
@@ -201,6 +203,11 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 				p.Requests = append(p.Requests, r.after...)
 			}
 		}
+	}
+
+	// Restrictions, after the rates and blocks they name, before the reservations.
+	if err := planRestrictions(ctx, p, collectRestrictions(files), availableBlocks, opt); err != nil {
+		return nil, err
 	}
 
 	// Phase 3: reservations whose profiles all exist (in the cloud or in this run). A block in

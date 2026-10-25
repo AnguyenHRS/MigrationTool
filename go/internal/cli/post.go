@@ -80,7 +80,7 @@ func runPost(ctx context.Context, args []string, g *globals, stdout, stderr io.W
 	}
 
 	plan, err := orchestrator.BuildPlan(ctx, files, orchestrator.Options{
-		Profile: profileOptions(in), Reservation: ropt, Block: blockOptions(in), Rate: rateOptions(in), Workers: in.settings.Workers, Store: st,
+		Profile: profileOptions(in), Reservation: ropt, Block: blockOptions(in), Rate: rateOptions(in), Restriction: restrictionOptions(in), Workers: in.settings.Workers, Store: st,
 	})
 	if err != nil {
 		fmt.Fprintln(stderr, "post:", err)

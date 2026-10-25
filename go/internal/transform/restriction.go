@@ -88,6 +88,9 @@ type RestrictionSkip struct {
 // RestrictionBody is the postRestriction body (par.json createRestriction).
 type RestrictionBody struct {
 	Restriction HotelRestriction `json:"restriction"`
+	// Files are the paths of the RAVR files whose closings the body holds, in label order;
+	// for the job store and the run report, never sent.
+	Files []string `json:"-"`
 }
 
 // HotelRestriction is createRestrictionType; only the fields V5 fills.
@@ -114,6 +117,9 @@ type RestrictionStatus struct {
 // BlockRestrictionBody is the postBlockRestriction body (blk.json blockRestriction).
 type BlockRestrictionBody struct {
 	CreateBlockRestriction BlockRestriction `json:"createBlockRestriction"`
+	// BlockCode is the V5 block code and Files the RAVR files of the body; never sent.
+	BlockCode string   `json:"-"`
+	Files     []string `json:"-"`
 }
 
 // BlockRestriction is createBlockRestrictionType; only the fields V5 fills.
@@ -339,8 +345,16 @@ func (rp *replay) build(b *builder, opt RestrictionOptions, out *RestrictionResu
 		}
 		for _, k := range names {
 			for _, run := range dateRuns(kinds[k]) {
+				owners := map[int]bool{}
 				for _, d := range run {
 					used[kinds[k][d]] = true
+					owners[kinds[k][d]] = true
+				}
+				var files []string
+				for i := range rp.files {
+					if owners[i] {
+						files = append(files, rp.files[i].Path)
+					}
 				}
 				start, end := run[0], run[len(run)-1]
 				status := RestrictionStatus{Code: k}
@@ -348,7 +362,7 @@ func (rp *replay) build(b *builder, opt RestrictionOptions, out *RestrictionResu
 					out.Restrictions = append(out.Restrictions, RestrictionBody{Restriction: HotelRestriction{
 						Start: start, End: end, HotelID: opt.HotelID, RatePlanCodes: rates, RestrictionStatus: status,
 						Monday: true, Tuesday: true, Wednesday: true, Thursday: true, Friday: true, Saturday: true, Sunday: true,
-					}})
+					}, Files: files})
 					continue
 				}
 				id := ""
@@ -361,7 +375,7 @@ func (rp *replay) build(b *builder, opt RestrictionOptions, out *RestrictionResu
 				out.BlockRestrictions = append(out.BlockRestrictions, BlockRestrictionBody{CreateBlockRestriction: BlockRestriction{
 					BlockID: IDRef{ID: id, Type: "Block"}, Start: start, End: end, HotelID: opt.HotelID, RestrictionStatus: status,
 					Monday: true, Tuesday: true, Wednesday: true, Thursday: true, Friday: true, Saturday: true, Sunday: true,
-				}})
+				}, BlockCode: s.block, Files: files})
 			}
 		}
 	}

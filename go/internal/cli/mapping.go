@@ -136,7 +136,7 @@ func runMappingCodes(args []string, g *globals, stdout, stderr io.Writer) int {
 	if ropt.HasToken == nil {
 		ropt.HasToken = func(string, string) bool { return false }
 	}
-	preflight.Offline(files, preflight.Options{Profile: profileOptions(in), Reservation: ropt, Block: blockOptions(in), Rate: rateOptions(in)})
+	preflight.Offline(files, preflight.Options{Profile: profileOptions(in), Reservation: ropt, Block: blockOptions(in), Rate: rateOptions(in), Restriction: restrictionOptions(in)})
 
 	out := map[string][]ExportCode{}
 	for file, codes := range counts {

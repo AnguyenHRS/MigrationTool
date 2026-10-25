@@ -18,18 +18,19 @@ const RunFolderLayout = "20060102-150405"
 
 // Summary is what `post --dry-run` prints and saves. Fields are in sorted key order.
 type Summary struct {
-	Blocks       *Counts         `json:"blocks,omitempty"`  // only when the run has block files
-	Cancels      int             `json:"cancels,omitempty"` // reservations to cancel (cancellationSync on)
-	Mode         string          `json:"mode"`
-	Out          string          `json:"out"`
-	Problems     ProblemCounts   `json:"problems"`
-	Profiles     Counts          `json:"profiles"`
-	Rates        *RatePlanCounts `json:"rates,omitempty"` // only when the run has rate files
-	Requests     int             `json:"requests"`
-	Reservations Counts          `json:"reservations"`
-	Run          string          `json:"run"`
-	Stays        *Counts         `json:"stays,omitempty"` // only when the run has stay files
-	Waiting      []WaitingItem   `json:"waiting"`
+	Blocks       *Counts            `json:"blocks,omitempty"`  // only when the run has block files
+	Cancels      int                `json:"cancels,omitempty"` // reservations to cancel (cancellationSync on)
+	Mode         string             `json:"mode"`
+	Out          string             `json:"out"`
+	Problems     ProblemCounts      `json:"problems"`
+	Profiles     Counts             `json:"profiles"`
+	Rates        *RatePlanCounts    `json:"rates,omitempty"` // only when the run has rate files
+	Requests     int                `json:"requests"`
+	Reservations Counts             `json:"reservations"`
+	Restrictions *RestrictionCounts `json:"restrictions,omitempty"` // only when the run has restriction files
+	Run          string             `json:"run"`
+	Stays        *Counts            `json:"stays,omitempty"` // only when the run has stay files
+	Waiting      []WaitingItem      `json:"waiting"`
 }
 
 type ProblemCounts struct {
@@ -76,7 +77,7 @@ func WriteDryRun(p *Plan, runsDir string, now time.Time) (Summary, error) {
 	s := Summary{
 		Mode: "dry-run", Out: dir, Run: run, Requests: len(p.Requests),
 		Profiles: p.Profiles, Reservations: p.Reservations, Waiting: p.Waiting, Blocks: p.Blocks,
-		Cancels: cancelRequests(p.Requests), Stays: p.Stays, Rates: p.Rates,
+		Cancels: cancelRequests(p.Requests), Stays: p.Stays, Rates: p.Rates, Restrictions: p.Restrictions,
 	}
 	if s.Waiting == nil {
 		s.Waiting = []WaitingItem{}
