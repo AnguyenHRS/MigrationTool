@@ -1,0 +1,130 @@
+<?xml version = '1.0' encoding = 'UTF-8'?><?Label KIBKK1|RATE|197379563|SUCCESS?>
+<RateHeader xmlns="rate.fidelio.6.0" rateStatus="ACTIVE" taxIncluded="NO" yieldStatus="FULLY" sellSequence="4" rateMessageType="HEADERWITHDETAIL">
+   <hotelCode>KIBKK1</hotelCode>
+   <RateCategory>
+      <catDescription>Packages</catDescription>
+      <category>PKG</category>
+   </RateCategory>
+   <rateCode>BNB</rateCode>
+   <startSell>2010-02-17</startSell>
+   <endSell>2026-12-31</endSell>
+   <displayText>Fully Flexible: breakfast included - Rate includes Luxury Accommodation, breakfast buffet, Wi-Fi internet access, and complimentary mini bar snacks and beverages replenished once daily. Subject to 10% service charge and 7% VAT.</displayText>
+   <folioText>Accommodation</folioText>
+   <longInfo>Rate includes Breakfast
+Complimentary WiFi internet access
+Complimentary mini bar snacks and beverages replenished daily
+Tea and coffee facilities 
+Access to the Health Club
+Rate subject to 10 pct service charge and 7 pct VAT
+</longInfo>
+   <shortInfo>Room inclusive of breakfast. Free Mini bar WiFi Coffee facilities</shortInfo>
+   <minLos>1</minLos>
+   <maxLos>99</maxLos>
+   <packages>ITSBE</packages>
+   <marketCode>PAC</marketCode>
+   <commissionCode>10-</commissionCode>
+   <commission>10</commission>
+   <foreignCurrencyDepartmentCode>THB</foreignCurrencyDepartmentCode>
+   <departmentCode>1000</departmentCode>
+   <confidential>N</confidential>
+   <printRate>1</printRate>
+   <rateTiered>0</rateTiered>
+   <negotiated>0</negotiated>
+   <dayUse>0</dayUse>
+   <complimentary>0</complimentary>
+   <houseUse>0</houseUse>
+   <dayType>0</dayType>
+   <discount>1</discount>
+   <packageTxnCode>1900</packageTxnCode>
+   <RateDetails>
+      <RateDetail>
+         <rateCode>BNB</rateCode>
+         <startDate>2022-11-01</startDate>
+         <endDate>2025-11-14</endDate>
+         <roomTypeList>PM</roomTypeList>
+         <roomTypeList>PX</roomTypeList>
+         <roomTypeList>E1K</roomTypeList>
+         <roomTypeList>F1K</roomTypeList>
+         <roomTypeList>E2T</roomTypeList>
+         <roomTypeList>F2T</roomTypeList>
+         <roomTypeList>D1K</roomTypeList>
+         <roomTypeList>RD2</roomTypeList>
+         <roomTypeList>D2T</roomTypeList>
+         <roomTypeList>RD1</roomTypeList>
+         <packages>BF</packages>
+         <packages>WEB_BFSA</packages>
+         <packages>WEB_BFSC</packages>
+         <RateDaysOfWeek>
+            <monday>1</monday>
+            <tuesday>1</tuesday>
+            <wednesday>1</wednesday>
+            <thursday>1</thursday>
+            <friday>1</friday>
+            <saturday>1</saturday>
+            <sunday>1</sunday>
+         </RateDaysOfWeek>
+         <freeChildren>1</freeChildren>
+         <advBaseFltPct>FLT</advBaseFltPct>
+         <advBaseAmount>0</advBaseAmount>
+         <bar>0</bar>
+         <barFltPct>FLT</barFltPct>
+         <barRounding>N</barRounding>
+      </RateDetail>
+   </RateDetails>
+   <gdsAllowed>1</gdsAllowed>
+   <RatePackages>
+      <RatePackage>
+         <Package xmlns="packages.fidelio.3.0" calculationRule="F" postingRhythm="D" packageElement="ELEMENT" addToRateMode="SEPARATE">
+            <hotelCode>KIBKK1</hotelCode>
+            <packageCode>ITSBE</packageCode>
+            <packageDescription>Donation BE Health Association</packageDescription>
+            <printSeperately>1</printSeperately>
+            <addToRate>0</addToRate>
+            <taxIncluded>1</taxIncluded>
+            <allowance>0</allowance>
+            <currencyCode>THB</currencyCode>
+            <sellSeparate>0</sellSeparate>
+            <postNextDay>0</postNextDay>
+            <formula>eame_eod_pkg_posting(resv_name_id,'HSE',40,'F')</formula>
+            <cateringPackage>0</cateringPackage>
+            <forecastNextDay>0</forecastNextDay>
+            <overrideFixedRate>0</overrideFixedRate>
+            <containsInactiveDetails>1</containsInactiveDetails>
+            <hasInvItems>0</hasInvItems>
+         </Package>
+      </RatePackage>
+   </RatePackages>
+   <regionalAvailability>0</regionalAvailability>
+   <channelRestriction>0</channelRestriction>
+   <channelRateUpdate>0</channelRateUpdate>
+   <dailyRate>0</dailyRate>
+   <rod>0</rod>
+   <rodBased>0</rodBased>
+   <bbar>0</bbar>
+   <bbarBased>0</bbarBased>
+   <dbaseCompare>0</dbaseCompare>
+   <roomTypeList>PM</roomTypeList>
+   <roomTypeList>PX</roomTypeList>
+   <roomTypeList>RD1</roomTypeList>
+   <roomTypeList>E1K</roomTypeList>
+   <roomTypeList>E2T</roomTypeList>
+   <roomTypeList>D1K</roomTypeList>
+   <roomTypeList>D2T</roomTypeList>
+   <roomTypeList>F1K</roomTypeList>
+   <roomTypeList>F2T</roomTypeList>
+   <roomTypeList>RD2</roomTypeList>
+   <mfnUpload>0</mfnUpload>
+   <rateFloor>7000</rateFloor>
+   <membership>0</membership>
+   <advBaseRateCode>DAILY</advBaseRateCode>
+   <advBaseRounding>U</advBaseRounding>
+   <exchangePostingType>P</exchangePostingType>
+   <bbarCompare>0</bbarCompare>
+   <fullDailyRateDetails>0</fullDailyRateDetails>
+   <redemption>0</redemption>
+   <apartmentBillingCycle>NA</apartmentBillingCycle>
+   <advBaseCompare>0</advBaseCompare>
+   <defaultToHighestBar>0</defaultToHighestBar>
+   <repeatPostingRhythm>1</repeatPostingRhythm>
+   <discountRatePercentage>0</discountRatePercentage>
+</RateHeader>
