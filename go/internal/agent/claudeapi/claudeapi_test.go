@@ -83,6 +83,61 @@ func TestAskToolLoop(t *testing.T) {
 	}
 }
 
+// TestStateRestore: a conversation saved with State goes on in another client (the assistant's
+// own window) with the whole history: the question, the tool call and result, the answer.
+func TestStateRestore(t *testing.T) {
+	var bodies []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		bodies = append(bodies, string(b))
+		w.Header().Set("content-type", "text/event-stream")
+		if len(bodies) == 1 {
+			io.WriteString(w, sse(
+				`{"type":"message_start","message":{"id":"m1","type":"message","role":"assistant","model":"claude-opus-5-5","content":[],"stop_reason":null,"usage":{"input_tokens":10,"output_tokens":0}}}`,
+				`{"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"tu1","name":"validate","input":{}}}`,
+				`{"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{\"folder\":\"runs/x\"}"}}`,
+				`{"type":"content_block_stop","index":0}`,
+				`{"type":"message_delta","delta":{"stop_reason":"tool_use"},"usage":{"output_tokens":5}}`,
+				`{"type":"message_stop"}`))
+			return
+		}
+		io.WriteString(w, sse(
+			`{"type":"message_start","message":{"id":"m2","type":"message","role":"assistant","model":"claude-opus-5-5","content":[],"stop_reason":null,"usage":{"input_tokens":10,"output_tokens":0}}}`,
+			`{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}`,
+			`{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Two problems found."}}`,
+			`{"type":"content_block_stop","index":0}`,
+			`{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":5}}`,
+			`{"type":"message_stop"}`))
+	}))
+	defer srv.Close()
+	env := tools.Env{Run: func(_ context.Context, args []string) ([]byte, string, int) { return []byte(`[]`), "", 0 }}
+	opts := []option.RequestOption{option.WithBaseURL(srv.URL), option.WithMaxRetries(0)}
+	c := New("test-key", "", env, opts...)
+	if err := c.Ask(context.Background(), "validate runs/x", func(agent.Event) {}); err != nil {
+		t.Fatal(err)
+	}
+	st, err := c.State()
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := New("test-key", "", env, opts...)
+	if err := other.Restore(st); err != nil {
+		t.Fatal(err)
+	}
+	if err := other.Ask(context.Background(), "and the next one?", func(agent.Event) {}); err != nil {
+		t.Fatal(err)
+	}
+	last := bodies[len(bodies)-1]
+	for _, want := range []string{"validate runs/x", `"tool_use_id":"tu1"`, `"id":"tu1"`, "Two problems found.", "and the next one?"} {
+		if !strings.Contains(last, want) {
+			t.Errorf("restored conversation lacks %s: %s", want, last)
+		}
+	}
+	if err := other.Restore([]byte("not json")); err == nil {
+		t.Error("a broken state was accepted")
+	}
+}
+
 // TestAskBadKey: a refused key is a clear message, and the failed turn leaves no trace.
 func TestAskBadKey(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

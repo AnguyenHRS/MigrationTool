@@ -64,4 +64,19 @@ func TestAskClaude(t *testing.T) {
 	if b, _ := os.ReadFile(log); !strings.Contains(string(b), "\x00--resume\x00s-1") {
 		t.Error("the second question did not resume the session")
 	}
+
+	// The session goes on in another client (the assistant's own window).
+	st, err := c.State()
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := &Client{Kind: ClaudeCode, Exe: "claude.exe", Server: c.Server, Dir: dir + "/s", Command: fakeClaude(t, log)}
+	if err := other.Restore(st); err != nil {
+		t.Fatal(err)
+	}
+	os.Remove(log)
+	other.Ask(context.Background(), "still there?", func(agent.Event) {})
+	if b, _ := os.ReadFile(log); !strings.Contains(string(b), "\x00--resume\x00s-1") {
+		t.Error("the restored client did not resume the session")
+	}
 }

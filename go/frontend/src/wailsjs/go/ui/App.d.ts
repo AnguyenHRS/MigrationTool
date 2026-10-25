@@ -9,6 +9,12 @@ export function AIApplyXMLChange(arg1:string):Promise<string>;
 
 export function AIAsk(arg1:string):Promise<void>;
 
+export function AIChat():Promise<Array<ui.ChatEntry>>;
+
+export function AIDock(arg1:boolean):Promise<void>;
+
+export function AIDockOnClose():Promise<void>;
+
 export function AIFiles():Promise<Array<string>>;
 
 export function AILockXML():Promise<ui.AIStatus>;
@@ -17,15 +23,23 @@ export function AINew():Promise<void>;
 
 export function AIOpenFile(arg1:string):Promise<void>;
 
+export function AIPopOut():Promise<void>;
+
 export function AIProposals():Promise<Array<tools.Proposal>>;
+
+export function AIReclaim():Promise<string>;
 
 export function AIRejectXMLChange(arg1:string):Promise<void>;
 
 export function AIRemoveProposals(arg1:string,arg2:Array<string>):Promise<Array<tools.Proposal>>;
 
+export function AIStartOpen():Promise<boolean>;
+
 export function AIStatus():Promise<ui.AIStatus>;
 
 export function AIStop():Promise<void>;
+
+export function AITakeOver():Promise<boolean>;
 
 export function AIUnlockXML(arg1:string):Promise<ui.AIStatus>;
 
@@ -67,8 +81,6 @@ export function Mode():Promise<string>;
 
 export function MoveFiles(arg1:string,arg2:Array<string>,arg3:string):Promise<Array<string>>;
 
-export function OpenAssistantWindow():Promise<void>;
-
 export function OpenFile(arg1:string,arg2:string):Promise<string>;
 
 export function Paths():Promise<ui.Paths>;
@@ -98,6 +110,8 @@ export function SaveFile(arg1:string,arg2:string):Promise<string>;
 export function SaveMapping(arg1:string,arg2:mapping.Doc):Promise<ui.MappingDoc>;
 
 export function SetAI(arg1:ui.AISettings):Promise<ui.AIStatus>;
+
+export function SetAIStartOpen(arg1:boolean):Promise<void>;
 
 export function SetExportFolder(arg1:string):Promise<void>;
 

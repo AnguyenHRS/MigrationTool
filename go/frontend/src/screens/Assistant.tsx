@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AI_DONE, App, errorText, EventsOn } from '../api'
 import { tools, ui } from '../wailsjs/go/models'
+import { Quit } from '../wailsjs/runtime/runtime'
 
 interface AIEvent {
   input?: string
@@ -26,7 +27,9 @@ const providers: { id: string; label: string }[] = [
 // the connection, then ask. The assistant reads the mapping files, cloud lists, exports, problems
 // and reports through oxi2ohip's own tools; what it sees is masked (no card numbers, no personal
 // data). It changes nothing in 10a.
-export default function Assistant(props: { onClose?: () => void; onPopOut?: () => void }) {
+// The conversation moves between the panel and the assistant's own window (⤢ and ⤓): one of
+// them holds it, the other says it is away (internal/ui/aihandoff.go).
+export default function Assistant(props: { onClose?: () => void; onPopOut?: () => void; ownWindow?: boolean }) {
   const [status, setStatus] = useState<ui.AIStatus>()
   const [provider, setProvider] = useState('claude-api')
   const [model, setModel] = useState('')
@@ -74,15 +77,62 @@ export default function Assistant(props: { onClose?: () => void; onPopOut?: () =
   }
   const bottom = useRef<HTMLDivElement>(null)
 
+  // load shows the conversation this window holds, with its chat from the transcript (also after
+  // it came over from the other window).
   const load = async () => {
     const s = await App.AIStatus()
     setStatus(s)
     setProvider(s.provider)
     setModel(s.model)
+    setChat((await App.AIChat()) as unknown as Entry[])
+    setFiles(await App.AIFiles())
+    loadChanges()
+    return s
+  }
+  // A question asked while the conversation was away waits until it is back.
+  const pending = useRef('')
+  const loaded = async () => {
+    const s = await load()
+    const q = pending.current
+    if (q && !s.away) {
+      pending.current = ''
+      askRef.current(q)
+    }
   }
   useEffect(() => {
     load().catch((e) => setMsg({ kind: 'err', text: errorText(e) }))
   }, [])
+  useEffect(() => EventsOn('ai-handoff', () => loaded().catch((e) => setMsg({ kind: 'err', text: errorText(e) }))), [])
+  useEffect(() => EventsOn('ai-message', (text: string) => setMsg({ kind: 'err', text })), [])
+
+  const popOut = async () => {
+    try {
+      await App.AIPopOut()
+      await load()
+      props.onPopOut?.()
+    } catch (e) {
+      setMsg({ kind: 'err', text: errorText(e) })
+    }
+  }
+  const dock = async () => {
+    try {
+      await App.AIDock(false)
+      Quit()
+    } catch (e) {
+      setMsg({ kind: 'err', text: errorText(e) })
+    }
+  }
+  const bringBack = async () => {
+    setMsg(undefined)
+    try {
+      const r = await App.AIReclaim()
+      if (r === 'asked') setMsg({ kind: 'warn', text: 'Asked the assistant window to come back. If it is still answering, wait or press Stop there, then ⤓.' })
+      else await loaded()
+      if (r === 'new') setMsg({ kind: 'warn', text: 'The assistant window had closed without handing its conversation back: a new conversation starts here.' })
+    } catch (e) {
+      setMsg({ kind: 'err', text: errorText(e) })
+    }
+  }
   // Steps of the answer being written arrive as "ai" events.
   useEffect(
     () =>
@@ -119,6 +169,12 @@ export default function Assistant(props: { onClose?: () => void; onPopOut?: () =
   }
   const ask = async (text: string) => {
     if (!text.trim() || busy) return
+    if (status?.away) {
+      // A screen asked (✦ Explain, Suggest with AI): the conversation comes back to the panel.
+      pending.current = text
+      bringBack()
+      return
+    }
     setMsg(undefined)
     setQuestion('')
     setChat((c) => [...c, { role: 'user', text, steps: [] }, { role: 'assistant', text: '', steps: [] }])
@@ -153,22 +209,46 @@ export default function Assistant(props: { onClose?: () => void; onPopOut?: () =
   const connected = status ? (status.provider === 'claude-api' ? status.keySet : !!status.clis.find((c) => c.kind === status.provider)) : false
   const label = providers.find((p) => p.id === (status?.provider ?? provider))?.label
 
+  const head = (
+    <div className="row ai-head">
+      <h2 style={{ margin: 0 }}>✦ AI assistant</h2>
+      <span className="grow" />
+      {!props.ownWindow && !status?.away && (
+        <button className="b" onClick={popOut} disabled={busy} title="move this conversation to a window of its own">
+          ⤢
+        </button>
+      )}
+      {props.ownWindow && !status?.away && (
+        <button className="b" onClick={dock} disabled={busy} title="move this conversation back to the main window's panel">
+          ⤓
+        </button>
+      )}
+      {props.onClose && (
+        <button className="b" onClick={props.onClose} title="close the panel (the conversation stays)">
+          ×
+        </button>
+      )}
+    </div>
+  )
+  if (status?.away)
+    return (
+      <>
+        {head}
+        {msg && <div className={'msg ' + msg.kind}>{msg.text}</div>}
+        <div className="panel">
+          <p style={{ marginTop: 0 }}>{props.ownWindow ? 'The conversation is back in the main window.' : 'The assistant is open in its own window, with this conversation.'}</p>
+          {!props.ownWindow && (
+            <button className="b primary" onClick={bringBack}>
+              ⤓ Bring it back here
+            </button>
+          )}
+        </div>
+      </>
+    )
+
   return (
     <>
-      <div className="row ai-head">
-        <h2 style={{ margin: 0 }}>✦ AI assistant</h2>
-        <span className="grow" />
-        {props.onPopOut && (
-          <button className="b" onClick={props.onPopOut} title="open the assistant in a window of its own (a new conversation)">
-            ⤢
-          </button>
-        )}
-        {props.onClose && (
-          <button className="b" onClick={props.onClose} title="close the panel (the conversation stays)">
-            ×
-          </button>
-        )}
-      </div>
+      {head}
       <p className="sub">
         Reads your mapping, exports, problems and runs with oxi2ohip's own tools, masked (no card numbers, no names or contacts), explains them, and saves files you ask for (reports, CSVs) in this
         conversation's folder. It changes nothing else.
