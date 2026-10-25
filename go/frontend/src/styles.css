@@ -38,8 +38,9 @@
 html, body, #root { height: 100%; margin: 0; }
 body { background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, 'Segoe UI', sans-serif; }
 
-.shell { display: grid; grid-template-columns: 220px 1fr; height: 100%; }
-.nav { background: var(--panel); border-right: 1px solid var(--line); padding: 16px 10px; display: flex; flex-direction: column; gap: 4px; }
+/* Columns (menu | bar | screen | bar | AI panel) are set inline from the dragged widths. */
+.shell { display: grid; grid-template-columns: 220px 6px minmax(0, 1fr); height: 100%; overflow: hidden; }
+.nav { background: var(--panel); border-right: 1px solid var(--line); padding: 16px 10px; display: flex; flex-direction: column; gap: 4px; min-width: 0; overflow: auto; }
 .nav h1 { font-size: 16px; margin: 0 8px 14px; }
 .nav button { text-align: left; background: none; border: 0; color: var(--text); padding: 9px 10px; border-radius: 6px; cursor: pointer; font: inherit; display: flex; gap: 8px; }
 .nav button .n { color: var(--muted); width: 16px; }
@@ -47,7 +48,7 @@ body { background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, 'Se
 .nav button.active .n { color: inherit; }
 .nav .foot { margin-top: auto; color: var(--muted); font-size: 12px; padding: 0 8px; word-break: break-all; }
 
-main { overflow: auto; padding: 22px 26px 40px; }
+main { overflow: auto; padding: 22px 26px 40px; min-width: 0; }
 /* Room at the top right for the AI assistant icon, so it never covers a screen's own buttons. */
 main > div > * > :first-child { margin-right: 84px; }
 main h2 { margin: 0 0 4px; font-size: 20px; }
@@ -72,19 +73,27 @@ button.b:disabled { opacity: .5; cursor: not-allowed; }
 .msg.ok { background: var(--ok-bg); color: var(--ok); }
 .msg.warn { background: var(--warn-bg); color: var(--warn); }
 .mono { font-family: var(--mono); font-size: 12.5px; }
-pre.log { font-family: var(--mono); font-size: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px; max-height: 320px; overflow: auto; white-space: pre-wrap; margin: 0; }
+pre.log { font-family: var(--mono); font-size: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px; max-height: max(160px, calc(100vh - 420px)); overflow: auto; white-space: pre-wrap; margin: 0; resize: vertical; }
 
 table { border-collapse: collapse; width: 100%; }
 th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
 th { font-weight: 600; color: var(--muted); position: sticky; top: 0; background: var(--panel); cursor: pointer; user-select: none; }
 td.sev-error { color: var(--error); font-weight: 600; }
 td.sev-warning { color: var(--warn); }
-.tablewrap { max-height: 520px; overflow: auto; }
+/* Scroll areas follow the window height; the bottom edge can be dragged to make one shorter. */
+.tablewrap { max-height: max(240px, calc(100vh - 300px)); overflow: auto; resize: vertical; }
 .counts { display: flex; gap: 18px; margin: 8px 0 12px; }
 .counts b { font-size: 18px; display: block; }
 
-.mapping { display: grid; grid-template-columns: 260px 1fr; gap: 16px; }
-.files { max-height: 640px; overflow: auto; }
+/* File list | bar | editor; the file list width is set inline from the dragged width. The list
+   stays in view while the editor scrolls and is as tall as the window. */
+.mapping { display: grid; grid-template-columns: 260px 6px minmax(0, 1fr); column-gap: 5px; align-items: start; }
+.files { position: sticky; top: 0; max-height: calc(100vh - 48px); overflow: auto; min-width: 0; }
+@media (max-width: 900px) {
+  .mapping { grid-template-columns: minmax(0, 1fr) !important; }
+  .mapping > .splitter { display: none; }
+  .files { position: static; max-height: 40vh; }
+}
 .files button.filerow { display: flex; justify-content: space-between; width: 100%; text-align: left; background: none; border: 0; padding: 6px 8px; border-radius: 5px; color: var(--text); cursor: pointer; font: inherit; }
 .files button.filerow.active { background: var(--chip); font-weight: 600; }
 .files small { color: var(--muted); }
@@ -101,7 +110,7 @@ td.sev-warning { color: var(--warn); }
 .files button.filerow.need-err { box-shadow: inset 3px 0 0 var(--error); }
 .files button.filerow.need-warn { box-shadow: inset 3px 0 0 var(--warn); }
 .files button.filerow.unused { opacity: 0.55; }
-.entry { display: grid; grid-template-columns: 180px 1fr auto; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); align-items: start; }
+.entry { display: grid; grid-template-columns: minmax(120px, 180px) minmax(0, 1fr) auto; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); align-items: start; }
 .entry.unknown input.cloud { border-color: var(--warn); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .chip { background: var(--chip); border-radius: 12px; padding: 2px 4px 2px 10px; display: inline-flex; gap: 4px; align-items: center; }
@@ -111,7 +120,7 @@ td.sev-warning { color: var(--warn); }
 .chip.inexport { background: var(--ok-bg); color: var(--ok); box-shadow: inset 0 0 0 1px var(--ok); }
 .chip button { border: 0; background: none; color: inherit; cursor: pointer; font-size: 14px; line-height: 1; padding: 0 4px; }
 .chips input { width: 110px; }
-.cloudlist { max-height: 260px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; padding: 6px; }
+.cloudlist { max-height: max(200px, calc(100vh - 480px)); overflow: auto; resize: vertical; border: 1px solid var(--line); border-radius: 6px; padding: 6px; }
 .cloudlist div { padding: 2px 4px; }
 .cloudlist .used { color: var(--muted); }
 
@@ -143,7 +152,7 @@ input.code-input.missing::placeholder { color: var(--v5-head-text); opacity: 0.6
 .tabs button.active { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
 .bulk { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px; }
 .bulk textarea, .group-body textarea { font: inherit; font-family: var(--mono); font-size: 12.5px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 5px; background: var(--panel); color: var(--text); resize: vertical; }
-.tablewrap.tall { max-height: 560px; }
+.tablewrap.tall { max-height: max(280px, calc(100vh - 240px)); }
 table.maptable td { vertical-align: middle; }
 table.maptable tr.picked td { background: var(--cloud-bg); }
 input.code-input { width: 100%; max-width: 260px; }
@@ -156,7 +165,7 @@ input.code-input { width: 100%; max-width: 260px; }
 .group-body { padding: 4px 12px 14px 32px; }
 /* An opened OPERA Cloud code: its V5 codes in one grey box, an arrow, then the cloud code. */
 .mapbox { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.mapbox .v5box { flex: 1 1 360px; background: var(--v5); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.mapbox .v5box { flex: 1 1 260px; min-width: 0; background: var(--v5); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
 .mapbox .caption { color: var(--v5-text); margin-bottom: 8px; }
 .mapbox .v5box .chip { background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); font-weight: 600; }
 .mapbox .v5box .chip.inexport { background: var(--ok-bg); color: var(--ok); box-shadow: inset 0 0 0 1px var(--ok); }
@@ -190,7 +199,8 @@ input.code-input { width: 100%; max-width: 260px; }
 /* AI assistant: the icon at the top right of every screen, its side panel, its own window. */
 .ai-fab { position: fixed; top: 10px; right: 14px; z-index: 900; border: 1px solid var(--line); border-radius: 18px; padding: 6px 12px; background: var(--panel); color: var(--cloud-text); font-weight: 700; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
 .ai-fab.on { background: var(--cloud-bg); }
-.ai-drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 100vw); z-index: 950; background: var(--bg); border-left: 1px solid var(--line); box-shadow: -4px 0 16px rgba(0,0,0,.18); overflow: auto; padding: 50px 14px 14px; }
+/* A column of the shell next to the screen, never over it. */
+.ai-drawer { min-width: 0; min-height: 0; background: var(--bg); border-left: 1px solid var(--line); overflow: auto; padding: 50px 14px 14px; }
 .ai-drawer[hidden] { display: none; }
 .ai-window { padding: 12px 14px; }
 .ai-head { margin-bottom: 6px; }
@@ -205,3 +215,10 @@ details.panel > summary { cursor: pointer; list-style: revert; }
 .ai-change .old { text-decoration: line-through; color: var(--error); }
 .ai-change .new { color: var(--ok); font-weight: 600; }
 .b.blank { min-width: 28px; min-height: 24px; }
+
+/* Drag bars between columns (menu, Mapping file list, AI panel). */
+.splitter { cursor: col-resize; position: relative; touch-action: none; outline: none; }
+.splitter::after { content: ''; position: absolute; top: 0; bottom: 0; left: 2px; width: 2px; background: transparent; transition: background .15s; }
+.splitter:hover::after, .splitter:focus-visible::after, body.resizing .splitter::after { background: var(--accent); }
+.mapping > .splitter { align-self: stretch; }
+body.resizing { cursor: col-resize; user-select: none; }

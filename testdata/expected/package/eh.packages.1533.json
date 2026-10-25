@@ -1,0 +1,59 @@
+{
+  "packageCode": {
+    "code": "BF4$",
+    "header": {
+      "postingAttributes": {
+        "addToRate": false,
+        "catering": false,
+        "forecastNextDay": true,
+        "postNextDay": false,
+        "postingRhythm": {
+          "type": "EveryNight"
+        },
+        "priceCalculationRule": "PerAdult",
+        "printSeparateLine": false,
+        "sellSeparate": true
+      },
+      "primaryDetails": {
+        "description": "BF breakdown cost MissVN"
+      },
+      "transactionDetails": {
+        "allowance": false,
+        "currency": "VND",
+        "packagePostingRules": {
+          "transactionCode": {
+            "code": "2006",
+            "type": "Exclusive"
+          }
+        }
+      }
+    },
+    "hotelId": "EH",
+    "redemption": false,
+    "schedules": [
+      {
+        "newTimeSpan": {
+          "endDate": "2020-11-30",
+          "startDate": "2020-11-03"
+        },
+        "schedulePrices": [
+          {
+            "unitPrice": 92520
+          }
+        ]
+      },
+      {
+        "newTimeSpan": {
+          "endDate": "2030-11-03",
+          "startDate": "2020-12-01"
+        },
+        "schedulePrices": [
+          {
+            "unitPoints": 0,
+            "unitPrice": 0
+          }
+        ]
+      }
+    ]
+  }
+}

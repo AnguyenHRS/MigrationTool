@@ -1,0 +1,92 @@
+package oxi
+
+import (
+	"encoding/xml"
+	"sort"
+)
+
+// PackageNS is the namespace of a V5 package export (phase 15, EH samples). Rates embed the
+// same element (RatePackage), which is read but not migrated.
+const PackageNS = "packages.fidelio.3.0"
+
+// Package is the root of a V5 package file: one package code with its header and its price
+// rows (date ranges).
+type Package struct {
+	XMLName         xml.Name `xml:"Package"`
+	Action          string   `xml:"packageAction,attr,omitempty"`   // SYNCHRONIZE in all samples
+	CalculationRule string   `xml:"calculationRule,attr,omitempty"` // F, P, A, C, R
+	PostingRhythm   string   `xml:"postingRhythm,attr,omitempty"`   // D, A
+	Element         string   `xml:"packageElement,attr,omitempty"`  // ELEMENT in all samples
+	AddToRateMode   string   `xml:"addToRateMode,attr,omitempty"`   // INCLUDE, SEPARATE, COMBINED
+
+	// Label is the OXI message number from <?Label hotel|PACKAGES|<n>|...?>; 0 when absent. Of
+	// several files with one package code the highest wins (decisions.md 2026-10-25).
+	Label int64 `xml:"-"`
+
+	HotelCode          string          `xml:"hotelCode,omitempty"`
+	Code               string          `xml:"packageCode,omitempty"`
+	Description        string          `xml:"packageDescription,omitempty"`
+	ShortDescription   string          `xml:"shortDescription,omitempty"`
+	ForecastGroup      string          `xml:"forecastGroup,omitempty"`
+	PrintSeparately    string          `xml:"printSeperately,omitempty"` // sic
+	AddToRate          string          `xml:"addToRate,omitempty"`
+	TransactionCode    string          `xml:"departmentCode,omitempty"`
+	AlternateCodes     []string        `xml:"alternateDepartmentCodes"`
+	Price              string          `xml:"price,omitempty"`
+	Allowance          string          `xml:"posAllowance,omitempty"`
+	TaxIncluded        string          `xml:"taxIncluded,omitempty"`
+	OverageCode        string          `xml:"overageDepartmentCode,omitempty"`
+	OverageTaxIncluded string          `xml:"overageTaxIncluded,omitempty"`
+	IsAllowance        string          `xml:"allowance,omitempty"`
+	ProfitCode         string          `xml:"profitDepartmentCode,omitempty"`
+	LossCode           string          `xml:"lossDepartmentCode,omitempty"`
+	CurrencyCode       string          `xml:"currencyCode,omitempty"`
+	SellSeparate       string          `xml:"sellSeparate,omitempty"`
+	PostNextDay        string          `xml:"postNextDay,omitempty"`
+	Details            []PackageDetail `xml:"PackageDetails>PackageDetail"`
+	Catering           string          `xml:"cateringPackage,omitempty"`
+	Redemption         string          `xml:"redemption,omitempty"`
+	ForecastNextDay    string          `xml:"forecastNextDay,omitempty"`
+	OverrideFixedRate  string          `xml:"overrideFixedRate,omitempty"`
+	HasInactiveDetails string          `xml:"containsInactiveDetails,omitempty"`
+	HasInventoryItems  string          `xml:"hasInvItems,omitempty"`
+}
+
+// PackageDetail is one V5 price row: a date range with its unit price, allowance and points.
+type PackageDetail struct {
+	Start     string `xml:"startDate,omitempty"`
+	End       string `xml:"endDate,omitempty"`
+	Price     string `xml:"price,omitempty"`
+	Allowance string `xml:"posAllowance,omitempty"`
+	Points    string `xml:"points,omitempty"`
+}
+
+// PackageFile is a parsed package file with its path, for LatestPackages.
+type PackageFile struct {
+	Path    string
+	Package *Package
+}
+
+// LatestPackages keeps, per package code, the file with the highest OXI label, as LatestRates
+// does for rates. It returns the kept files sorted by code and the superseded ones by path.
+func LatestPackages(files []PackageFile) (latest, superseded []PackageFile) {
+	best := map[string]PackageFile{}
+	for _, f := range files {
+		cur, ok := best[f.Package.Code]
+		switch {
+		case !ok:
+			best[f.Package.Code] = f
+		case f.Package.Label > cur.Package.Label || (f.Package.Label == cur.Package.Label && f.Path > cur.Path):
+			superseded = append(superseded, cur)
+			best[f.Package.Code] = f
+		default:
+			superseded = append(superseded, f)
+		}
+	}
+	for _, f := range best {
+		latest = append(latest, f)
+	}
+	sort.Slice(latest, func(i, j int) bool { return latest[i].Package.Code < latest[j].Package.Code })
+	sort.Slice(superseded, func(i, j int) bool { return superseded[i].Path < superseded[j].Path })
+	return latest, superseded
+}

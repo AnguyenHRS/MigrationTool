@@ -1,5 +1,67 @@
-import { Component, ErrorInfo, ReactNode, useEffect, useMemo, useState } from 'react'
+import { Component, ErrorInfo, ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { App, errorText, Issue, askAI } from './api'
+
+const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(n)))
+
+// useStoredSize is a panel width the user dragged, remembered in this browser only (a viewer
+// convenience: it may come back empty, so the default always works).
+export function useStoredSize(key: string, def: number, min: number, max: number): [number, (n: number) => void] {
+  const [size, setSize] = useState(() => {
+    try {
+      const v = Number(localStorage.getItem('size.' + key))
+      return v ? clamp(v, min, max) : def
+    } catch {
+      return def
+    }
+  })
+  const set = (n: number) => {
+    const v = clamp(n, min, max)
+    setSize(v)
+    try {
+      localStorage.setItem('size.' + key, String(v))
+    } catch {
+      /* per-viewer convenience only */
+    }
+  }
+  return [size, set]
+}
+
+// Splitter is the drag bar between two columns. `panel` says on which side of the bar the
+// sized panel is: dragging towards the other side makes it wider. Double-click resets it.
+export function Splitter(props: { value: number; onChange: (n: number) => void; def: number; panel: 'before' | 'after'; label: string }) {
+  const start = useRef<{ x: number; v: number }>()
+  const dir = props.panel === 'before' ? 1 : -1
+  return (
+    <div
+      className="splitter"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={props.label}
+      aria-valuenow={props.value}
+      tabIndex={0}
+      title={props.label + ' (drag; double-click resets)'}
+      onPointerDown={(e) => {
+        start.current = { x: e.clientX, v: props.value }
+        e.currentTarget.setPointerCapture(e.pointerId)
+        document.body.classList.add('resizing')
+      }}
+      onPointerMove={(e) => start.current && props.onChange(start.current.v + dir * (e.clientX - start.current.x))}
+      onPointerUp={() => {
+        start.current = undefined
+        document.body.classList.remove('resizing')
+      }}
+      onLostPointerCapture={() => {
+        start.current = undefined
+        document.body.classList.remove('resizing')
+      }}
+      onDoubleClick={() => props.onChange(props.def)}
+      onKeyDown={(e) => {
+        if (e.key === 'ArrowLeft') props.onChange(props.value - dir * 16)
+        if (e.key === 'ArrowRight') props.onChange(props.value + dir * 16)
+      }}
+    />
+  )
+}
 
 // FolderPicker is a path field with a Browse button (Wails folder dialog).
 export function FolderPicker(props: { label: string; value: string; onChange: (v: string) => void }) {

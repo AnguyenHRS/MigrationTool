@@ -1,0 +1,69 @@
+{
+  "packageCode": {
+    "code": "BFADV",
+    "header": {
+      "postingAttributes": {
+        "addToRate": true,
+        "catering": false,
+        "forecastNextDay": true,
+        "postNextDay": false,
+        "postingRhythm": {
+          "type": "EveryNight"
+        },
+        "priceCalculationRule": "PerAdult",
+        "printSeparateLine": false,
+        "sellSeparate": true
+      },
+      "primaryDetails": {
+        "description": "Breakfast Advanced",
+        "forecastGroup": "BKF",
+        "shortDescription": "BF ADV"
+      },
+      "transactionDetails": {
+        "allowance": true,
+        "currency": "VND",
+        "packagePostingRules": {
+          "alternateCodesList": [
+            {
+              "code": "2000"
+            },
+            {
+              "code": "4500"
+            }
+          ],
+          "lossCode": {
+            "code": "7700"
+          },
+          "overageCode": {
+            "code": "9029",
+            "type": "Exclusive"
+          },
+          "profitCode": {
+            "code": "7701"
+          },
+          "transactionCode": {
+            "code": "2006",
+            "type": "Exclusive"
+          }
+        }
+      }
+    },
+    "hotelId": "EH",
+    "redemption": false,
+    "schedules": [
+      {
+        "newTimeSpan": {
+          "endDate": "2033-08-30",
+          "startDate": "2023-08-30"
+        },
+        "schedulePrices": [
+          {
+            "unitAllowance": 500000,
+            "unitPoints": 0,
+            "unitPrice": 200000
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "packageCode": {
+    "code": "BENARAS",
+    "header": {
+      "postingAttributes": {
+        "addToRate": false,
+        "catering": false,
+        "forecastNextDay": false,
+        "postNextDay": false,
+        "postingRhythm": {
+          "type": "EveryNight"
+        },
+        "priceCalculationRule": "FlatRate",
+        "printSeparateLine": false,
+        "sellSeparate": true
+      },
+      "primaryDetails": {
+        "description": "68,443 nett",
+        "shortDescription": "Room package"
+      },
+      "transactionDetails": {
+        "allowance": false,
+        "currency": "VND",
+        "packagePostingRules": {
+          "transactionCode": {
+            "code": "10000",
+            "type": "Exclusive"
+          }
+        }
+      }
+    },
+    "hotelId": "EH",
+    "redemption": false,
+    "schedules": [
+      {
+        "newTimeSpan": {
+          "endDate": "2033-07-26",
+          "startDate": "2023-07-26"
+        },
+        "schedulePrices": [
+          {
+            "unitPoints": 0,
+            "unitPrice": 60355
+          }
+        ]
+      }
+    ]
+  }
+}

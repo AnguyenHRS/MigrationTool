@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AI_DONE, App, askAI, errorText, failure, output, Result } from '../api'
 import { mapping, ui } from '../wailsjs/go/models'
-import { Log } from '../components'
+import { Log, Splitter, useStoredSize } from '../components'
 import ExportCodes, { ExportCode } from './ExportCodes'
 import ResetMapping from './ResetMapping'
 import AddNewCodes from './AddNewCodes'
@@ -57,6 +57,7 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
     files: Record<string, ExportCode[]>
   }>()
   const [needOnly, setNeedOnly] = useState(false)
+  const [filesW, setFilesW] = useStoredSize('mappingFiles', 260, 180, 640)
 
   const setView = (v: View) => {
     setViewState(v)
@@ -459,7 +460,7 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
       {resetOpen && (
         <ResetMapping files={files.filter((f) => !f.missing)} readOnly={!!paths && /(^|[\\/])mapping[\\/]?$/.test(paths.mapping)} onClose={() => setResetOpen(false)} onDone={afterReset} />
       )}
-      <div className="mapping">
+      <div className="mapping" style={{ gridTemplateColumns: `${filesW}px 6px minmax(0, 1fr)` }}>
         <div className="panel files">
           <div className="row" style={{ marginBottom: 6 }}>
             <input className="grow" placeholder="Find a file" value={fileQ} onChange={(e) => setFileQ(e.target.value)} />
@@ -547,7 +548,8 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
               )
             })}
         </div>
-        <div>
+        <Splitter value={filesW} onChange={setFilesW} def={260} panel="before" label="Resize the file list" />
+        <div style={{ minWidth: 0 }}>
           {!draft && <div className="panel sub">Choose a mapping file. The numbers are V5 codes → OPERA Cloud codes.</div>}
           {draft && doc && stats && (
             <div className="panel">

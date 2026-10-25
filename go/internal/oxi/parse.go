@@ -27,10 +27,11 @@ const (
 	KindStay        Kind = "stay"
 	KindRate        Kind = "rate"
 	KindRestriction Kind = "restriction"
+	KindPackage     Kind = "package"
 )
 
-// File is a parsed OXI file: exactly one of Profile, Reservation, Block, Stay, Rate and
-// Restriction is set.
+// File is a parsed OXI file: exactly one of Profile, Reservation, Block, Stay, Rate,
+// Restriction and Package is set.
 type File struct {
 	Kind        Kind
 	Profile     *Profile
@@ -39,6 +40,7 @@ type File struct {
 	Stay        *Stay
 	Rate        *RateHeader
 	Restriction *Ravr
+	Package     *Package
 	// Windows1252 is set when the file was not valid UTF-8 and was read as Windows-1252
 	// (decisions.md 2026-10-20); validation reports it as a warning.
 	Windows1252 bool
@@ -176,8 +178,16 @@ func parseBytes(data []byte) (*File, error) {
 		maskStruct(&rv)
 		rv.Label = oxiLabel(data)
 		out = &File{Kind: KindRestriction, Restriction: &rv}
+	case root.Local == "Package" && root.Space == PackageNS:
+		var pk Package
+		if err := decode(data, &pk); err != nil {
+			return nil, err
+		}
+		maskStruct(&pk)
+		pk.Label = oxiLabel(data)
+		out = &File{Kind: KindPackage, Package: &pk}
 	default:
-		return nil, fmt.Errorf("root element {%s}%s is not an OXI profile, reservation, block, stay, rate or restriction", root.Space, root.Local)
+		return nil, fmt.Errorf("root element {%s}%s is not an OXI profile, reservation, block, stay, rate, restriction or package", root.Space, root.Local)
 	}
 	out.Windows1252 = recoded
 	if out.Unknown, err = unknownElements(data, root.Local); err != nil {
