@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { App } from './api'
-import { ScreenBoundary } from './components'
+import { ScreenBoundary, Splitter, useStoredSize } from './components'
 import Connection from './screens/Connection'
 import ValidateScreen from './screens/Validate'
 import Mapping from './screens/Mapping'
@@ -18,6 +18,8 @@ export default function AppShell() {
   const [root, setRoot] = useState('')
   const [loaded, setLoaded] = useState(false)
   const [aiOpen, setAiOpen] = useState(false)
+  const [navW, setNavW] = useStoredSize('nav', 220, 160, 400)
+  const [aiW, setAiW] = useStoredSize('ai', 520, 320, 1000)
   // A screen hands a question to the assistant (askAI): the panel opens, Assistant asks it.
   useEffect(() => {
     const open = () => setAiOpen(true)
@@ -52,7 +54,9 @@ export default function AppShell() {
     )
 
   return (
-    <div className="shell">
+    // The AI panel is a column of its own next to the screen (it used to float over it), so
+    // the screen shrinks instead of being covered. It never takes more than 60% of the window.
+    <div className="shell" style={{ gridTemplateColumns: `${navW}px 6px minmax(0, 1fr)` + (aiOpen ? ` 6px min(${aiW}px, 60vw)` : '') }}>
       <nav className="nav">
         <h1>oxi2ohip</h1>
         {screens.map((s, i) => (
@@ -65,6 +69,7 @@ export default function AppShell() {
           {root}
         </div>
       </nav>
+      <Splitter value={navW} onChange={setNavW} def={220} panel="before" label="Resize the menu" />
       {/* Every screen stays mounted (hidden when not shown), so its results, filters and
           unsaved edits are still there after a visit to another screen. */}
       <main>
@@ -94,6 +99,7 @@ export default function AppShell() {
           </ScreenBoundary>
         </div>
       </main>
+      {aiOpen && <Splitter value={aiW} onChange={(n) => setAiW(Math.min(n, window.innerWidth * 0.6))} def={520} panel="after" label="Resize the AI assistant" />}
       <button className={'ai-fab' + (aiOpen ? ' on' : '')} onClick={() => setAiOpen(!aiOpen)} title="AI assistant">
         ✦ AI
       </button>
