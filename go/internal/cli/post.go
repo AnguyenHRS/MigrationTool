@@ -153,7 +153,8 @@ func runLivePost(ctx context.Context, files []string, g *globals, stdout, stderr
 	}
 	res, err := orchestrator.Post(ctx, files, orchestrator.PostOptions{
 		Profile: profileOptions(in), Reservation: ropt, Block: blockOptions(in), Rate: rateOptions(in), Token: token,
-		Workers: in.settings.Workers, Store: st, Cloud: client,
+		Restriction: restrictionOptions(in),
+		Workers:     in.settings.Workers, Store: st, Cloud: client,
 		MatchFields: in.settings.ProfileMatchFields,
 		ARAccounts:  in.settings.ARAccounts, ARType: in.settings.ARAccountType,
 		CombineShares:    in.settings.CombineShares,

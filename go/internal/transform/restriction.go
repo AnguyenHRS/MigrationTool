@@ -289,24 +289,42 @@ func (rp *replay) cutBefore(b *builder, businessDate string) {
 	if businessDate == "" {
 		return
 	}
-	cut := map[int]bool{}
+	// OPERA Cloud takes restriction dates up to five years after the business date (OPERA
+	// Cloud help, Managing Restrictions); later dates are cut off rather than refused.
+	last := ""
+	if bd, err := time.Parse(time.DateOnly, businessDate); err == nil {
+		last = bd.AddDate(restrictionMaxYears, 0, 0).Format(time.DateOnly)
+	}
+	cut, late := map[int]bool{}, map[int]bool{}
 	for _, kinds := range rp.state {
 		for _, byDate := range kinds {
 			for d, owner := range byDate {
-				if d < businessDate {
+				switch {
+				case d < businessDate:
 					delete(byDate, d)
 					cut[owner] = true
 					rp.ended[owner] = "dates before the business date " + businessDate
+				case last != "" && d > last:
+					delete(byDate, d)
+					late[owner] = true
+					rp.ended[owner] = "dates after " + last + ", the last date OPERA Cloud takes"
 				}
 			}
 		}
 	}
 	for i := range rp.files {
+		name := filepath.Base(rp.files[i].Path) + "/TimeSpan"
 		if cut[i] {
-			b.ps.add(SeverityWarning, filepath.Base(rp.files[i].Path)+"/TimeSpan", "", "dates before the business date "+businessDate+" are not migrated")
+			b.ps.add(SeverityWarning, name, "", "dates before the business date "+businessDate+" are not migrated")
+		}
+		if late[i] {
+			b.ps.add(SeverityWarning, name, "", "dates after "+last+" (business date + 5 years, the OPERA Cloud limit) are not migrated")
 		}
 	}
 }
+
+// restrictionMaxYears is how far after the business date OPERA Cloud takes restriction dates.
+const restrictionMaxYears = 5
 
 // build turns the closings left into bodies: per scope and kind, one body per run of
 // consecutive dates, every weekday set (a weekday left out in V5 splits the run). It returns the
@@ -401,6 +419,9 @@ func (rp *replay) scope(b *builder, name string, r *oxi.Ravr) (restrictionScope,
 func restrictionCode(res Resolver, v5 string) (string, error) {
 	if res.Seen != nil {
 		res.Seen(mapRestriction, v5)
+	}
+	if res.Mapping == nil {
+		return "", fmt.Errorf("no mapping loaded for %s.json", mapRestriction)
 	}
 	f := res.Mapping.File(mapRestriction)
 	if f == nil {

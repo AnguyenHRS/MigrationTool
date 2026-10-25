@@ -68,6 +68,9 @@ func TestRestrictionReplay(t *testing.T) {
 		{name: "past dates cut", bd: "2027-01-02", files: []oxi.RavrFile{ravr(1, "CLOSED", "2026-12-31", 3, "", "")},
 			hotel: []string{"2027-01-02..2027-01-02 Closed []"}},
 		{name: "all past", bd: "2027-01-05", files: []oxi.RavrFile{ravr(1, "CLOSED", "2027-01-01", 2, "", "")}},
+		{name: "cut at five years", bd: "2027-01-01", files: []oxi.RavrFile{ravr(1, "CLOSED", "2031-12-31", 3, "", "")},
+			hotel: []string{"2031-12-31..2032-01-01 Closed []"}},
+		{name: "all after five years", bd: "2027-01-01", files: []oxi.RavrFile{ravr(1, "CLOSED", "2032-01-02", 2, "", "")}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			opt := restrictionOptions(t)

@@ -75,6 +75,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return runCatalogue(ctx, cmdArgs, &g, stdout, stderr)
 	case "rate":
 		return runRate(ctx, cmdArgs, &g, stdout, stderr)
+	case "restriction":
+		return runRestriction(ctx, cmdArgs, &g, stdout, stderr)
 	case "post":
 		return runPost(ctx, cmdArgs, &g, stdout, stderr)
 	case "report":
@@ -120,6 +122,7 @@ func usage(w io.Writer) {
 	fmt.Fprintln(w, "  transform reservation <file.xml>   print the OHIP reservation create body (offline)")
 	fmt.Fprintln(w, "  validate <folder> [--offline]      list the problems of a folder; online also blocks and availability (read-only)")
 	fmt.Fprintln(w, "  post --dry-run <folder>            plan all requests into a run folder (no cloud calls)")
+	fmt.Fprintln(w, "  restriction show <start> <end> [--rate <code>] [--block <code>]  read the cloud restrictions (read-only)")
 	fmt.Fprintln(w, "  report [--run <id> | --all]        job counts and error classes from the store, plus report.csv")
 	fmt.Fprintln(w, "  store import-legacy <data.db>       take over what the old tool already created (read-only on data.db)")
 	fmt.Fprintln(w, "  store export-legacy <data.db>       write oxi2ohip's records into the old tool's data.db (backup first)")

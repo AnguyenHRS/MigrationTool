@@ -190,31 +190,6 @@ func TestPlanRestrictionOrder(t *testing.T) {
 	}
 }
 
-// TestPostRestrictionsNotYet: until phase 14c the live post sends nothing for restrictions,
-// says so once, and leaves their files Pending.
-func TestPostRestrictionsNotYet(t *testing.T) {
-	st := openStore(t, filepath.Join(t.TempDir(), "jobs.db"))
-	files := ravrFiles(t, ravrClosed)
-	res, err := Post(context.Background(), files, postOptions(t, st, &fakeCloud{}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	warned := 0
-	for _, i := range res.Problems {
-		if i.Entity == store.EntityRestriction && strings.Contains(i.Problem, "6 restriction files are not posted yet (phase 14c)") {
-			warned++
-		}
-	}
-	if warned != 1 {
-		t.Errorf("problems %+v", res.Problems)
-	}
-	for _, f := range files {
-		if got := res.Files[f]; got != FilePending {
-			t.Errorf("%s: %q, want Pending", f, got)
-		}
-	}
-}
-
 // TestCheckRestrictions: validate reports a block restriction whose block is not in the files,
 // and not when the block file is part of the run.
 func TestCheckRestrictions(t *testing.T) {
