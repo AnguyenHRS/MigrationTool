@@ -27,7 +27,7 @@ func TestValidateOffline(t *testing.T) {
 	args := []string{
 		"--env", filepath.Join(dir, "missing.env"), "--settings", settings, "--tokens", filepath.Join(dir, "none.csv"),
 		"--mapping", "../../../mapping", "--catalogue", "../../../testdata/catalogue",
-		"validate", "../../../testdata/samples", "--offline", "--subfolders",
+		"validate", nonRateSamples(t), "--offline", "--subfolders",
 	}
 	var stdout, stderr bytes.Buffer
 	// An explicitly named token file must exist.
@@ -155,7 +155,7 @@ func TestValidateOnline(t *testing.T) {
 
 	t.Run("shortfalls with the snapshot catalogue", func(t *testing.T) {
 		env, calls := fakePreflightOHIP(t, 0)
-		args := append(append([]string{"--env", env}, base...), "--catalogue", "../../../testdata/catalogue", "validate", "../../../testdata/samples", "--subfolders")
+		args := append(append([]string{"--env", env}, base...), "--catalogue", "../../../testdata/catalogue", "validate", nonRateSamples(t), "--subfolders")
 		var stdout, stderr bytes.Buffer
 		if code := run(context.Background(), args, &stdout, &stderr); code != exitProblems {
 			t.Fatalf("exit %d; stderr %s", code, stderr.String())
@@ -198,7 +198,7 @@ func TestValidateOnline(t *testing.T) {
 
 	t.Run("enough rooms", func(t *testing.T) {
 		env, _ := fakePreflightOHIP(t, 999)
-		args := append(append([]string{"--env", env}, base...), "--catalogue", "../../../testdata/catalogue", "validate", "../../../testdata/samples", "--subfolders")
+		args := append(append([]string{"--env", env}, base...), "--catalogue", "../../../testdata/catalogue", "validate", nonRateSamples(t), "--subfolders")
 		var stdout, stderr bytes.Buffer
 		if code := run(context.Background(), args, &stdout, &stderr); code != exitOK || strings.Contains(stdout.String(), `"availability"`) {
 			t.Errorf("exit %d; %s", code, stderr.String())
@@ -207,7 +207,7 @@ func TestValidateOnline(t *testing.T) {
 
 	t.Run("live catalogue without --catalogue", func(t *testing.T) {
 		env, calls := fakePreflightOHIP(t, 999)
-		args := append(append([]string{"--env", env}, base...), "validate", "../../../testdata/samples", "--subfolders")
+		args := append(append([]string{"--env", env}, base...), "validate", nonRateSamples(t), "--subfolders")
 		var stdout, stderr bytes.Buffer
 		// The fake cloud's lists differ from the snapshot, so some sample codes fail to
 		// resolve (exit 1); the GETs on /lov/ show the live lists were used.

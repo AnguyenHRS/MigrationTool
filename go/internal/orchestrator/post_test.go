@@ -87,6 +87,13 @@ type fakeCloud struct {
 	linkBodies []string                   // "<reservation ID> <body>" per putReservation
 	linkErr    func(n int) (err error, lost bool)
 	linkDrop   bool // answer success but keep the old room stay
+
+	ratePlans   map[string]bool // rate plan code -> schedules defined
+	rateBodies  []string        // every postRatePlan body
+	rateGets    int
+	rateErr     func(n int) (err error, lost bool)
+	schedBodies []string // "<code> <body>" per postRatePlanSchedules
+	schedErr    func(n int) (err error, lost bool)
 }
 
 func (f *fakeCloud) GetReservationRoomStay(_ context.Context, id string) (json.RawMessage, error) {

@@ -48,6 +48,7 @@ func TestTransitions(t *testing.T) {
 		{"Wait", func(s *Store, j Job) (Job, error) { return s.Wait(ctx, j, []string{"500"}) }},
 		{"Release", func(s *Store, j Job) (Job, error) { return s.Release(ctx, j) }},
 		{"Retry", func(s *Store, j Job) (Job, error) { return s.Retry(ctx, j) }},
+		{"Reject", func(s *Store, j Job) (Job, error) { return s.Reject(ctx, j, "not ACTIVE") }},
 	}
 	// How to bring a fresh job into each status.
 	setup := map[Status]func(*Store, Job) Job{
@@ -58,8 +59,8 @@ func TestTransitions(t *testing.T) {
 		Failed:   func(s *Store, j Job) Job { j, _ = s.Begin(ctx, j); j, _ = s.Fail(ctx, j, "x"); return j },
 	}
 	allowed := map[Status]map[string]Status{
-		Pending:  {"Begin": Inflight, "Wait": Waiting},
-		Waiting:  {"Wait": Waiting, "Release": Pending},
+		Pending:  {"Begin": Inflight, "Wait": Waiting, "Reject": Failed},
+		Waiting:  {"Wait": Waiting, "Release": Pending, "Reject": Failed},
 		Inflight: {"Begin": Inflight, "Done": Done, "Fail": Failed, "Unknown": Inflight},
 		Done:     {},
 		Failed:   {"Retry": Pending},

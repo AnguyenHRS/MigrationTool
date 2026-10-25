@@ -80,7 +80,7 @@ func runPost(ctx context.Context, args []string, g *globals, stdout, stderr io.W
 	}
 
 	plan, err := orchestrator.BuildPlan(ctx, files, orchestrator.Options{
-		Profile: profileOptions(in), Reservation: ropt, Block: blockOptions(in), Workers: in.settings.Workers, Store: st,
+		Profile: profileOptions(in), Reservation: ropt, Block: blockOptions(in), Rate: rateOptions(in), Workers: in.settings.Workers, Store: st,
 	})
 	if err != nil {
 		fmt.Fprintln(stderr, "post:", err)
@@ -152,7 +152,7 @@ func runLivePost(ctx context.Context, files []string, g *globals, stdout, stderr
 		}
 	}
 	res, err := orchestrator.Post(ctx, files, orchestrator.PostOptions{
-		Profile: profileOptions(in), Reservation: ropt, Block: blockOptions(in), Token: token,
+		Profile: profileOptions(in), Reservation: ropt, Block: blockOptions(in), Rate: rateOptions(in), Token: token,
 		Workers: in.settings.Workers, Store: st, Cloud: client,
 		MatchFields: in.settings.ProfileMatchFields,
 		ARAccounts:  in.settings.ARAccounts, ARType: in.settings.ARAccountType,

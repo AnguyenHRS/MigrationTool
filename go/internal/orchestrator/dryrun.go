@@ -18,17 +18,18 @@ const RunFolderLayout = "20060102-150405"
 
 // Summary is what `post --dry-run` prints and saves. Fields are in sorted key order.
 type Summary struct {
-	Blocks       *Counts       `json:"blocks,omitempty"`  // only when the run has block files
-	Cancels      int           `json:"cancels,omitempty"` // reservations to cancel (cancellationSync on)
-	Mode         string        `json:"mode"`
-	Out          string        `json:"out"`
-	Problems     ProblemCounts `json:"problems"`
-	Profiles     Counts        `json:"profiles"`
-	Requests     int           `json:"requests"`
-	Reservations Counts        `json:"reservations"`
-	Run          string        `json:"run"`
-	Stays        *Counts       `json:"stays,omitempty"` // only when the run has stay files
-	Waiting      []WaitingItem `json:"waiting"`
+	Blocks       *Counts         `json:"blocks,omitempty"`  // only when the run has block files
+	Cancels      int             `json:"cancels,omitempty"` // reservations to cancel (cancellationSync on)
+	Mode         string          `json:"mode"`
+	Out          string          `json:"out"`
+	Problems     ProblemCounts   `json:"problems"`
+	Profiles     Counts          `json:"profiles"`
+	Rates        *RatePlanCounts `json:"rates,omitempty"` // only when the run has rate files
+	Requests     int             `json:"requests"`
+	Reservations Counts          `json:"reservations"`
+	Run          string          `json:"run"`
+	Stays        *Counts         `json:"stays,omitempty"` // only when the run has stay files
+	Waiting      []WaitingItem   `json:"waiting"`
 }
 
 type ProblemCounts struct {
@@ -75,7 +76,7 @@ func WriteDryRun(p *Plan, runsDir string, now time.Time) (Summary, error) {
 	s := Summary{
 		Mode: "dry-run", Out: dir, Run: run, Requests: len(p.Requests),
 		Profiles: p.Profiles, Reservations: p.Reservations, Waiting: p.Waiting, Blocks: p.Blocks,
-		Cancels: cancelRequests(p.Requests), Stays: p.Stays,
+		Cancels: cancelRequests(p.Requests), Stays: p.Stays, Rates: p.Rates,
 	}
 	if s.Waiting == nil {
 		s.Waiting = []WaitingItem{}
@@ -145,6 +146,7 @@ type PostSummary struct {
 	Out          string           `json:"out"`
 	Problems     ProblemCounts    `json:"problems"`
 	Profiles     PostCounts       `json:"profiles"`
+	Rates        *RateCounts      `json:"rates,omitempty"` // only when the run has rate files
 	Reservations ResCounts        `json:"reservations"`
 	Routing      ARCounts         `json:"routing"`
 	Run          string           `json:"run"`
@@ -174,7 +176,7 @@ func WritePost(r *PostResult, dir, run string) (PostSummary, error) {
 	s := PostSummary{
 		ARAccounts: r.ARAccounts, Mode: "post", Out: dir, Profiles: r.Profiles,
 		Reservations: r.Reservations, Routing: r.Routing, Run: run, Shares: r.Shares, Blocks: r.Blocks,
-		CheckIns: r.CheckIns, BlockLinks: r.BlockLinks, Cancels: r.Cancels, Stays: r.Stays,
+		CheckIns: r.CheckIns, BlockLinks: r.BlockLinks, Cancels: r.Cancels, Stays: r.Stays, Rates: r.Rates,
 	}
 	for _, i := range r.Problems {
 		if i.Severity == transform.SeverityError {

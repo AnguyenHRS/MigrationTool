@@ -26,6 +26,7 @@ type Options struct {
 	Profile     transform.ProfileOptions
 	Reservation transform.ReservationOptions
 	Block       transform.BlockOptions
+	Rate        transform.RateOptions
 }
 
 // exportCutLength: the OXI export seems to cut names at 30 characters (decisions.md,
@@ -57,6 +58,7 @@ func Offline(files []string, opt Options) []Issue {
 		file string
 		s    *oxi.Stay
 	}
+	var rates []oxi.RateFile
 
 	for _, f := range files {
 		f = filepath.ToSlash(f) // the same report on every OS (cross-implementation diffs)
@@ -91,8 +93,8 @@ func Offline(files []string, opt Options) []Issue {
 				s    *oxi.Stay
 			}{f, parsed.Stay})
 		case oxi.KindRate:
-			// Checked from phase 13b on; its unread fields are still reported below.
-			entity, id = store.EntityRate, strings.TrimSpace(parsed.Rate.Code)
+			entity, id = store.EntityRate, transform.RateCode(parsed.Rate)
+			rates = append(rates, oxi.RateFile{Path: f, Rate: parsed.Rate})
 		case oxi.KindBlock:
 			entity, id = store.EntityBlock, transform.BlockCode(parsed.Block)
 			blocks = append(blocks, struct {
@@ -163,6 +165,9 @@ func Offline(files []string, opt Options) []Issue {
 		_, ps := transform.Stay(s.s, sopt)
 		out = appendProblems(out, store.EntityStay, transform.StayID(s.s), s.file, ps)
 	}
+	// Rates: superseded versions, inactive rates (Failed in the post), a missing base rate
+	// (the rate waits) and the transform problems, as the post sees them.
+	out = append(out, orchestrator.CheckRates(rates, opt.Rate)...)
 	Sort(out)
 	return out
 }

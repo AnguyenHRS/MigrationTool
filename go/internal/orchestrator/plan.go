@@ -16,6 +16,7 @@ type Options struct {
 	Profile     transform.ProfileOptions
 	Reservation transform.ReservationOptions
 	Block       transform.BlockOptions // ProfileID is filled by the orchestrator
+	Rate        transform.RateOptions  // BaseRate is filled by the orchestrator
 	Workers     int
 	// Store gives cloud IDs and finished jobs. Nil: nothing migrated yet. A dry run passes
 	// a read-only store, so planning never changes it.
@@ -62,13 +63,15 @@ type Counts struct {
 	Waiting          int `json:"waiting"`
 }
 
-// Plan is the ordered list of calls of a run: profiles, then blocks, then reservations.
+// Plan is the ordered list of calls of a run: profiles, then rates, then blocks, then
+// reservations.
 type Plan struct {
 	Requests     []Request
 	Problems     []Issue
 	Waiting      []WaitingItem
 	Profiles     Counts
-	Blocks       *Counts // nil when the run has no block files
+	Blocks       *Counts         // nil when the run has no block files
+	Rates        *RatePlanCounts // nil when the run has no rate files
 	Reservations Counts
 	Stays        *Counts // nil when the run has no stay files
 }
@@ -104,7 +107,7 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 	sort.Strings(files)
 	p := &Plan{}
 
-	profiles, reservations, blocks, stays, problems := collectSources(files)
+	profiles, reservations, blocks, stays, rates, problems := collectSources(files)
 	p.Problems = append(p.Problems, problems...)
 	// Cancelled reservations as the live post takes them: one file per cancellation, created
 	// only when the run has no other file for it; the rest are cancelled after the creates.
@@ -155,6 +158,11 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 			available[src.v5] = true
 			p.Requests = append(p.Requests, *r.req)
 		}
+	}
+
+	// Rates, after the profiles, before the blocks and reservations that use rate codes.
+	if err := planRates(ctx, p, rates, opt); err != nil {
+		return nil, err
 	}
 
 	// Phase 2: blocks whose profiles all exist.
@@ -282,7 +290,8 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 // collectSources parses files (already sorted) into the profiles to create and the
 // reservations. Profiles a reservation embeds but the export lacks are added after the
 // export's own profiles; the export copy always wins (decisions.md 2026-10-09).
-func collectSources(files []string) ([]profileSource, []reservationSource, []blockSource, []staySource, []Issue) {
+func collectSources(files []string) ([]profileSource, []reservationSource, []blockSource, []staySource, []rateSource, []Issue) {
+	var rateFiles []oxi.RateFile
 	var profiles []profileSource
 	var reservations []reservationSource
 	var blocks []blockSource
@@ -329,9 +338,11 @@ func collectSources(files []string) ([]profileSource, []reservationSource, []blo
 			stayIDs[id] = f
 			stays = append(stays, staySource{id: id, file: f, stay: parsed.Stay})
 		case oxi.KindRate:
-			// Rate plans are posted from phase 13b on; until then say so instead of
-			// skipping the file silently.
-			problems = append(problems, Issue{Entity: store.EntityRate, File: f, SrcID: strings.TrimSpace(parsed.Rate.Code), Problem: "rate plans are not posted yet (phase 13b); this file is ignored", Severity: transform.SeverityWarning})
+			if transform.RateCode(parsed.Rate) == "" {
+				problems = append(problems, Issue{Entity: store.EntityRate, File: f, Field: "rateCode", Problem: "rate has no code", Severity: transform.SeverityError})
+				continue
+			}
+			rateFiles = append(rateFiles, oxi.RateFile{Path: f, Rate: parsed.Rate})
 		}
 	}
 	// A block's associated profiles (the types a block holds) are created like the profiles
@@ -363,7 +374,9 @@ func collectSources(files []string) ([]profileSource, []reservationSource, []blo
 			profiles = append(profiles, profileSource{v5: v5, file: r.file, profile: rp.Profile, embedded: true})
 		}
 	}
-	return profiles, reservations, blocks, stays, problems
+	rates, superseded := latestRateSources(rateFiles)
+	problems = append(problems, superseded...)
+	return profiles, reservations, blocks, stays, rates, problems
 }
 
 func planBlock(ctx context.Context, src blockSource, opt transform.BlockOptions, st *store.Store) result {

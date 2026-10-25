@@ -111,7 +111,7 @@ func runTransform(args []string, g *globals, stdout, stderr io.Writer) int {
 			body = b
 		}
 	case kind == "rate" && f.Kind == oxi.KindRate:
-		opt := transform.RateOptions{Resolver: in.resolver, HotelID: in.hotel, BusinessDate: in.businessDate}
+		opt := rateOptions(in)
 		if *schedules {
 			// postRatePlanSchedules, sent after the create (decisions.md 2026-10-25).
 			var b *transform.RateSchedulesBody
@@ -309,4 +309,9 @@ func hotelID(envPath, resort string, stderr io.Writer) (string, error) {
 	}
 	fmt.Fprintf(stderr, "warning: no %s file: using the V5 resort %s as hotel ID\n", envPath, resort)
 	return resort, nil
+}
+
+// rateOptions are the rate transformer options; the orchestrator adds the base rates it posts.
+func rateOptions(in transformInput) transform.RateOptions {
+	return transform.RateOptions{Resolver: in.resolver, HotelID: in.hotel, BusinessDate: in.businessDate}
 }

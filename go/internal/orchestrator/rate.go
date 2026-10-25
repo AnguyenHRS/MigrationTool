@@ -1,0 +1,516 @@
+package orchestrator
+
+import (
+	"context"
+	"encoding/json"
+	"strconv"
+	"strings"
+
+	"oxi2ohip/internal/ohip"
+	"oxi2ohip/internal/oxi"
+	"oxi2ohip/internal/store"
+	"oxi2ohip/internal/transform"
+)
+
+// Rate plans (phase 13, decisions.md 2026-10-25): created after the profiles and before the
+// blocks and reservations, which use rate codes. Of several files with one rate code the
+// highest OXI label is posted; a rate code already in the cloud is matched and nothing is
+// sent; a rate waits until its advanced base rate exists.
+
+// rateSource is one V5 rate code to create, with the older versions it supersedes.
+type rateSource struct {
+	code       string // V5 rate code (job store SrcID)
+	file       string
+	rate       *oxi.RateHeader
+	superseded []string // files of older versions of the same rate code
+}
+
+// RateCounts are the rate outcomes of a live post. Fields are in sorted key order.
+type RateCounts struct {
+	Created    int `json:"created"`
+	Failed     int `json:"failed"` // incl. rates that are not ACTIVE in V5
+	Invalid    int `json:"invalid"`
+	Matched    int `json:"matched"` // the rate code exists in the cloud: nothing sent
+	Skipped    int `json:"skipped"` // done in an earlier run
+	Superseded int `json:"superseded"`
+	Unfinished int `json:"unfinished"`
+	Waiting    int `json:"waiting"` // its base rate does not exist yet
+}
+
+func (c *RateCounts) add(o outcome) {
+	switch o {
+	case outCreated:
+		c.Created++
+	case outMatched:
+		c.Matched++
+	case outSkipped:
+		c.Skipped++
+	case outFailed:
+		c.Failed++
+	case outInvalid:
+		c.Invalid++
+	case outUnfinished:
+		c.Unfinished++
+	case outWaiting:
+		c.Waiting++
+	}
+}
+
+// RatePlanCounts are the rate counts of a dry run. Fields are in sorted key order.
+type RatePlanCounts struct {
+	Failed     int `json:"failed"` // not ACTIVE in V5: the post marks them failed
+	Invalid    int `json:"invalid"`
+	Planned    int `json:"planned"`
+	Skipped    int `json:"skipped"`
+	Superseded int `json:"superseded"`
+	Waiting    int `json:"waiting"`
+}
+
+const (
+	rateStatusField     = "@rateStatus"
+	inactiveRateProblem = "rate is not ACTIVE in V5; not migrated (OPERA Cloud rate plans have no inactive status): Failed"
+	mapRatePlan         = "RatePlanMapping"
+)
+
+// latestRateSources keeps the newest version of each rate code and reports the others as
+// superseded (warning), in the order the rates must be posted: a base rate before the rates
+// built on it.
+func latestRateSources(files []oxi.RateFile) ([]rateSource, []Issue) {
+	latest, older := oxi.LatestRates(files)
+	idx := map[string]int{}
+	var out []rateSource
+	for _, f := range latest {
+		idx[f.Rate.Code] = len(out)
+		out = append(out, rateSource{code: transform.RateCode(f.Rate), file: f.Path, rate: f.Rate})
+	}
+	var issues []Issue
+	for _, f := range older {
+		n := &out[idx[f.Rate.Code]]
+		n.superseded = append(n.superseded, f.Path)
+		issues = append(issues, Issue{
+			Entity: store.EntityRate, File: f.Path, SrcID: n.code, Severity: transform.SeverityWarning,
+			Problem: "older version of the rate (OXI label " + strconv.FormatInt(f.Rate.Label, 10) + ") than " + n.file +
+				" (" + strconv.FormatInt(n.rate.Label, 10) + "); not posted, the newest version is",
+		})
+	}
+	return rateOrder(out), issues
+}
+
+// rateOrder puts each rate after the rate of the run it is based on. A cycle keeps its V5
+// order at the end; those rates then wait for each other.
+func rateOrder(rs []rateSource) []rateSource {
+	inRun := map[string]bool{}
+	for _, r := range rs {
+		inRun[r.code] = true
+	}
+	placed := map[string]bool{}
+	var out []rateSource
+	for len(out) < len(rs) {
+		progress := false
+		for _, r := range rs {
+			if placed[r.code] {
+				continue
+			}
+			if base := rateBase(r.rate); base == "" || base == r.code || !inRun[base] || placed[base] {
+				placed[r.code] = true
+				out = append(out, r)
+				progress = true
+			}
+		}
+		if !progress {
+			for _, r := range rs {
+				if !placed[r.code] {
+					placed[r.code] = true
+					out = append(out, r)
+				}
+			}
+		}
+	}
+	return out
+}
+
+func rateBase(x *oxi.RateHeader) string { return strings.TrimSpace(x.AdvBaseRateCode) }
+
+// missingBase lists the base rate ("rate:<V5 code>") when it is not in the cloud catalogue
+// (hard rule 4), not done in the job store and not created in this run (run).
+func missingBase(ctx context.Context, x *oxi.RateHeader, opt transform.RateOptions, st *store.Store, run map[string]bool) []string {
+	base := rateBase(x)
+	if base == "" || run[base] {
+		return nil
+	}
+	if done, _ := isDone(ctx, st, store.EntityRate, base); done {
+		return nil
+	}
+	if _, err := opt.Resolver.Code(mapRatePlan, base); err == nil {
+		return nil
+	}
+	return []string{"rate:" + base}
+}
+
+// baseRateID gives the cloud code of a base rate created by the tool: done in the store, or
+// created in this run (its target code). "" lets the transformer apply hard rule 4.
+func baseRateID(st *store.Store, run map[string]bool, opt transform.RateOptions) func(string) string {
+	return func(v5 string) string {
+		if st != nil {
+			if id, ok, err := st.DstID(context.Background(), store.EntityRate, v5); err == nil && ok {
+				return id
+			}
+		}
+		if run[v5] {
+			if c, err := transform.RateTargetCode(opt.Resolver, v5); err == nil {
+				return c
+			}
+		}
+		return ""
+	}
+}
+
+// rateBodies builds both bodies and their problems, without repeats (the rate code is checked
+// by both transforms).
+func rateBodies(x *oxi.RateHeader, opt transform.RateOptions) (*transform.RatePlanBody, *transform.RateSchedulesBody, []transform.Problem) {
+	plan, ps := transform.RatePlanCreate(x, opt)
+	sched, sps := transform.RateSchedules(x, opt)
+	seen := map[transform.Problem]bool{}
+	var out []transform.Problem
+	for _, p := range append(ps, sps...) {
+		if !seen[p] {
+			seen[p] = true
+			out = append(out, p)
+		}
+	}
+	return plan, sched, out
+}
+
+// CheckRates is the rate part of `validate`: superseded versions, rates that are not ACTIVE
+// (Failed in the post), a base rate in neither the cloud nor the files (the rate waits) and
+// every transform problem.
+func CheckRates(files []oxi.RateFile, opt transform.RateOptions) []Issue {
+	srcs, out := latestRateSources(files)
+	run := map[string]bool{}
+	for _, s := range srcs {
+		run[s.code] = true
+	}
+	for _, s := range srcs {
+		add := func(ps []transform.Problem) {
+			for _, p := range ps {
+				out = append(out, Issue{Code: p.Code, Entity: store.EntityRate, Field: p.Field, File: s.file, Problem: p.Problem, Severity: p.Severity, SrcID: s.code})
+			}
+		}
+		if !transform.RateActive(s.rate) {
+			add([]transform.Problem{{Field: rateStatusField, Code: strings.ToUpper(strings.TrimSpace(s.rate.Status)), Severity: transform.SeverityError, Problem: inactiveRateProblem}})
+			continue
+		}
+		o := opt
+		o.BaseRate = baseRateID(nil, run, opt)
+		if missing := missingBase(context.Background(), s.rate, opt, nil, run); len(missing) > 0 {
+			base := rateBase(s.rate)
+			add([]transform.Problem{{Field: "advBaseRateCode", Code: base, Severity: transform.SeverityWarning,
+				Problem: "base rate " + base + " is not in the cloud nor in these files: the rate waits for it"}})
+			// Not an error as well: the post waits instead of failing.
+			o.BaseRate = func(string) string { return base }
+		}
+		_, _, ps := rateBodies(s.rate, o)
+		add(ps)
+	}
+	return out
+}
+
+// planRates plans getRatePlan (the duplicate check), postRatePlan and postRatePlanSchedules of
+// each rate, base rates first. The rates of the run are available to the ones built on them.
+func planRates(ctx context.Context, p *Plan, rates []rateSource, opt Options) error {
+	if len(rates) == 0 {
+		return nil
+	}
+	p.Rates = &RatePlanCounts{}
+	run := map[string]bool{}
+	for _, r := range rates {
+		p.Rates.Superseded += len(r.superseded)
+		if done, err := isDone(ctx, opt.Store, store.EntityRate, r.code); err != nil {
+			return err
+		} else if done {
+			p.Rates.Skipped++
+			run[r.code] = true
+			continue
+		}
+		if !transform.RateActive(r.rate) {
+			p.Rates.Failed++
+			p.addProblems(store.EntityRate, r.code, r.file, []transform.Problem{{Field: rateStatusField,
+				Code: strings.ToUpper(strings.TrimSpace(r.rate.Status)), Severity: transform.SeverityError, Problem: inactiveRateProblem}})
+			continue
+		}
+		if missing := missingBase(ctx, r.rate, opt.Rate, opt.Store, run); len(missing) > 0 {
+			p.Rates.Waiting++
+			p.Waiting = append(p.Waiting, WaitingItem{File: r.file, Missing: missing, SrcID: r.code})
+			continue
+		}
+		o := opt.Rate
+		o.BaseRate = baseRateID(opt.Store, run, opt.Rate)
+		plan, sched, ps := rateBodies(r.rate, o)
+		p.addProblems(store.EntityRate, r.code, r.file, ps)
+		if plan == nil || transform.HasErrors(ps) {
+			p.Rates.Invalid++
+			continue
+		}
+		p.Rates.Planned++
+		run[r.code] = true
+		path := "/rtp/v1/hotels/" + o.HotelID + "/ratePlans"
+		target := plan.RatePlan.RatePlanCode
+		req := func(op, method, path string, body any) Request {
+			return Request{Entity: store.EntityRate, SrcID: r.code, File: r.file, Operation: op, Method: method, Path: path, Body: body}
+		}
+		p.Requests = append(p.Requests,
+			req("getRatePlan", "GET", path+"/"+target, nil),
+			req("postRatePlan", "POST", path, plan))
+		if sched != nil {
+			p.Requests = append(p.Requests, req("postRatePlanSchedules", "POST", path+"/"+target+"/schedules", sched))
+		}
+	}
+	return nil
+}
+
+// postRates posts the rates one after the other, base rates first: a rate needs its base in
+// the cloud before it can be created, and a run has few rate codes.
+func postRates(ctx context.Context, rates []rateSource, hashes *fileHashes, opt PostOptions) (RateCounts, []jobResult) {
+	var counts RateCounts
+	results := make([]jobResult, len(rates))
+	for i, r := range rates {
+		if ctx.Err() != nil {
+			break
+		}
+		results[i] = postRate(ctx, r, hashes.of(r.file), opt)
+		counts.add(results[i].profile)
+		counts.Superseded += len(r.superseded)
+	}
+	return counts, results
+}
+
+// ratePoster carries one rate job's context.
+type ratePoster struct {
+	opt  PostOptions
+	src  rateSource
+	hash string
+	ropt transform.RateOptions
+	out  jobResult
+}
+
+func (p *ratePoster) issue(severity, field, code, problem string) {
+	p.out.problems = append(p.out.problems, Issue{Code: code, Entity: store.EntityRate, Field: field, File: p.src.file,
+		Problem: problem, Severity: severity, SrcID: p.src.code})
+}
+
+func (p *ratePoster) fail(err error) outcome {
+	p.issue(transform.SeverityError, "", "", err.Error())
+	return outFailed
+}
+
+// postRate: getRatePlan first, so a re-run or a lost answer never makes a second rate plan
+// (no blind create retry); a rate plan the cloud has already is matched and nothing is sent.
+func postRate(ctx context.Context, src rateSource, hash string, opt PostOptions) jobResult {
+	ctx = store.WithJob(ctx, store.EntityRate, src.code, store.StepCreate)
+	st := opt.Store
+	p := &ratePoster{opt: opt, src: src, hash: hash, out: jobResult{ar: outNone, routing: outNone}}
+	p.ropt = opt.Rate
+	p.ropt.BaseRate = baseRateID(st, nil, opt.Rate)
+	p.out.profile = func() outcome {
+		j, ok, err := st.Get(ctx, store.EntityRate, src.code, store.StepCreate)
+		if err != nil {
+			return p.fail(err)
+		}
+		if ok && j.Status == store.Done {
+			if j.FileHash != hash {
+				p.issue(transform.SeverityWarning, "", "", "export changed since the rate was posted (rate plan "+j.DstID+"); it is not updated")
+			}
+			if o := p.schedules(ctx, j.DstID); o == outFailed || o == outUnfinished {
+				return o
+			}
+			return outSkipped
+		}
+		if !transform.RateActive(src.rate) {
+			p.issue(transform.SeverityError, rateStatusField, strings.ToUpper(strings.TrimSpace(src.rate.Status)), inactiveRateProblem)
+			j, err := st.Enqueue(ctx, store.EntityRate, src.code, store.StepCreate, src.file, hash)
+			if err == nil && (j.Status == store.Pending || j.Status == store.Waiting) {
+				_, err = st.Reject(ctx, j, inactiveRateProblem)
+			}
+			if err != nil {
+				return p.fail(err)
+			}
+			return outFailed
+		}
+		if missing := missingBase(ctx, src.rate, p.ropt, st, nil); len(missing) > 0 {
+			j, err := st.Enqueue(ctx, store.EntityRate, src.code, store.StepCreate, src.file, hash)
+			if err == nil && (j.Status == store.Pending || j.Status == store.Waiting) {
+				_, err = st.Wait(ctx, j, missing)
+			}
+			if err != nil {
+				return p.fail(err)
+			}
+			p.issue(transform.SeverityWarning, "advBaseRateCode", rateBase(src.rate), "waits for its base rate: "+strings.Join(missing, ", "))
+			return outWaiting
+		}
+		plan, sched, ps := rateBodies(src.rate, p.ropt)
+		for _, pr := range ps {
+			p.issue(pr.Severity, pr.Field, pr.Code, pr.Problem)
+		}
+		if plan == nil || transform.HasErrors(ps) {
+			return outInvalid
+		}
+		raw, err := json.Marshal(plan)
+		if err != nil {
+			return p.fail(err)
+		}
+		j, err = st.Enqueue(ctx, store.EntityRate, src.code, store.StepCreate, src.file, hash)
+		if err == nil && j.Status == store.Waiting {
+			j, err = st.Release(ctx, j)
+		}
+		if err != nil {
+			return p.fail(err)
+		}
+		if j.Status == store.Done {
+			return outSkipped
+		}
+		target := plan.RatePlan.RatePlanCode
+		o := p.create(ctx, j, target, raw, sched != nil)
+		if o == outCreated {
+			if so := p.schedules(ctx, target); so == outFailed || so == outUnfinished {
+				return so
+			}
+		}
+		return o
+	}()
+	opt.Log("rate %s: %s", src.code, outcomeName(p.out.profile))
+	return p.out
+}
+
+// create runs read-then-create (getRatePlan) until the outcome is known or the verify budget
+// is spent. A rate plan found on the first read is the hotel's (matched, nothing more is
+// sent) unless this tool made the schedules job before an earlier create: then it is ours.
+func (p *ratePoster) create(ctx context.Context, j store.Job, target string, body []byte, hasSchedules bool) outcome {
+	st := p.opt.Store
+	var err error
+	for try := 0; ; try++ {
+		if j, err = st.Begin(ctx, j); err != nil {
+			return p.fail(err)
+		}
+		hit, err := p.opt.Cloud.GetRatePlan(ctx, target)
+		if err != nil {
+			return p.settle(ctx, j, outUnfinished, "duplicate check: "+err.Error()+"; verified on the next run")
+		}
+		if hit.Found {
+			_, ours, err := st.Get(ctx, store.EntityRate, p.src.code, store.StepRateSchedules)
+			if err != nil {
+				return p.fail(err)
+			}
+			if _, err := st.Done(ctx, j, target); err != nil {
+				return p.fail(err)
+			}
+			if ours || try > 0 {
+				return outCreated // our own create, whose answer was lost
+			}
+			p.issue(transform.SeverityWarning, "rateCode", p.src.code, "rate plan "+target+" exists in OPERA Cloud: matched, nothing sent")
+			return outMatched
+		}
+		// The schedules job is made before the create, so a crash right after it cannot leave
+		// the rate plan without its schedules.
+		if hasSchedules {
+			if _, err := st.Enqueue(ctx, store.EntityRate, p.src.code, store.StepRateSchedules, p.src.file, p.hash); err != nil {
+				return p.fail(err)
+			}
+		}
+		err = p.opt.Cloud.CreateRatePlan(ctx, body)
+		switch {
+		case err == nil:
+			if _, err := st.Done(ctx, j, target); err != nil {
+				return p.fail(err)
+			}
+			return outCreated
+		case ohip.Definite(err):
+			return p.settle(ctx, j, outFailed, err.Error())
+		}
+		if j, err = st.Unknown(ctx, j, store.Scrub(err.Error())); err != nil {
+			return p.fail(err)
+		}
+		if try >= len(p.opt.VerifyDelays) || !sleep(ctx, p.opt.VerifyDelays[try]) {
+			p.issue(transform.SeverityError, "", "", "create outcome unknown ("+j.LastError+"); verified on the next run")
+			return outUnfinished
+		}
+	}
+}
+
+// schedules posts the rate plan's schedules when its job is open. The rate plan is read first:
+// schedulesDefined means an earlier post arrived although its answer was lost, so nothing is
+// sent twice. outNone: nothing to do.
+func (p *ratePoster) schedules(ctx context.Context, target string) outcome {
+	ctx = store.WithJob(ctx, store.EntityRate, p.src.code, store.StepRateSchedules)
+	st := p.opt.Store
+	j, ok, err := st.Get(ctx, store.EntityRate, p.src.code, store.StepRateSchedules)
+	if err != nil {
+		return p.fail(err)
+	}
+	if !ok || j.Status == store.Done {
+		return outNone
+	}
+	if j.Status == store.Failed {
+		// Every post tries a failed step again (decisions.md 2026-10-23).
+		if j, err = st.Retry(ctx, j); err != nil {
+			return p.fail(err)
+		}
+	}
+	body, ps := transform.RateSchedules(p.src.rate, p.ropt)
+	if transform.HasErrors(ps) {
+		for _, pr := range ps {
+			p.issue(pr.Severity, pr.Field, pr.Code, pr.Problem)
+		}
+		return outInvalid
+	}
+	if j, err = st.Begin(ctx, j); err != nil {
+		return p.fail(err)
+	}
+	if body == nil {
+		// Every schedule ended before the business date since the create: nothing to send.
+		if _, err := st.Done(ctx, j, target); err != nil {
+			return p.fail(err)
+		}
+		return outNone
+	}
+	hit, err := p.opt.Cloud.GetRatePlan(ctx, target)
+	if err != nil {
+		return p.settle(ctx, j, outUnfinished, "schedules check: "+err.Error()+"; verified on the next run")
+	}
+	if hit.SchedulesDefined {
+		if _, err := st.Done(ctx, j, target); err != nil {
+			return p.fail(err)
+		}
+		return outSkipped
+	}
+	raw, err := json.Marshal(body)
+	if err != nil {
+		return p.fail(err)
+	}
+	err = p.opt.Cloud.CreateRatePlanSchedules(ctx, target, raw)
+	switch {
+	case err == nil:
+		if _, err := st.Done(ctx, j, target); err != nil {
+			return p.fail(err)
+		}
+		return outCreated
+	case ohip.Definite(err):
+		return p.settle(ctx, j, outFailed, "schedules: "+err.Error())
+	}
+	return p.settle(ctx, j, outUnfinished, "schedules outcome unknown ("+err.Error()+"); verified on the next run")
+}
+
+// settle records a failure (failed) or an unknown outcome (unfinished, verified next run).
+func (p *ratePoster) settle(ctx context.Context, j store.Job, o outcome, cause string) outcome {
+	cause = store.Scrub(cause)
+	p.issue(transform.SeverityError, "", "", cause)
+	var err error
+	if o == outFailed {
+		_, err = p.opt.Store.Fail(ctx, j, cause)
+	} else {
+		_, err = p.opt.Store.Unknown(ctx, j, cause)
+	}
+	if err != nil {
+		p.issue(transform.SeverityError, "", "", err.Error())
+	}
+	return o
+}

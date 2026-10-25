@@ -369,7 +369,7 @@ function countsLine(s?: Summary): string {
     const c = s[k] as Counts | undefined
     return c ? `${k} ${c.planned ?? c.created ?? 0}` : ''
   }
-  return [part('profiles'), part('blocks'), part('reservations'), part('stays')].filter(Boolean).join(', ')
+  return [part('profiles'), part('rates'), part('blocks'), part('reservations'), part('stays')].filter(Boolean).join(', ')
 }
 
 // SummaryPanel shows each count section of a dry-run or post summary as a small table.

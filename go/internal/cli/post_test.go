@@ -93,8 +93,36 @@ func flatSamples(t *testing.T) string {
 		t.Fatalf("samples: %v", err)
 	}
 	for _, f := range files {
+		if filepath.Base(filepath.Dir(f)) == "rate" {
+			continue // KIBKK1 rates: their codes are not in the shared catalogue (rate tests)
+		}
 		name := filepath.Base(filepath.Dir(f)) + "-" + filepath.Base(f)
 		if err := os.WriteFile(filepath.Join(out, name), mustReadFile(t, f), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return out
+}
+
+// nonRateSamples is testdata/samples without samples/rate: the KIBKK1 rate codes are not in
+// the shared catalogue (another property's codes); the orchestrator and transform rate tests
+// resolve them with their own lists.
+func nonRateSamples(t *testing.T) string {
+	t.Helper()
+	out := t.TempDir()
+	files, err := xmlFiles("../../../testdata/samples", true)
+	if err != nil || len(files) == 0 {
+		t.Fatalf("samples: %v", err)
+	}
+	for _, f := range files {
+		kind := filepath.Base(filepath.Dir(f))
+		if kind == "rate" {
+			continue
+		}
+		if err := os.MkdirAll(filepath.Join(out, kind), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(out, kind, filepath.Base(f)), mustReadFile(t, f), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}

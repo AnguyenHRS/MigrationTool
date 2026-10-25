@@ -219,6 +219,13 @@ var rateExchangePosting = map[string]string{"P": "CurrentDate"}
 // rateMaxText is the maxLength of translationTextType2000.
 const rateMaxText = 2000
 
+// RateActive: the V5 rate is ACTIVE (or has no status). rtp.json ratePlanType has no inactive
+// or status field, so another status is not migrated (decisions.md 2026-10-25).
+func RateActive(x *oxi.RateHeader) bool {
+	s := strings.ToUpper(trim(x.Status))
+	return s == "" || s == "ACTIVE"
+}
+
 // RateCode is the V5 rate code of a rate file (job store SrcID).
 func RateCode(x *oxi.RateHeader) string { return trim(x.Code) }
 
@@ -248,8 +255,8 @@ func RatePlanCreate(x *oxi.RateHeader, opt RateOptions) (*RatePlanBody, []Proble
 	if target == "" {
 		return nil, b.ps
 	}
-	if s := strings.ToUpper(trim(x.Status)); s != "" && s != "ACTIVE" {
-		b.ps.add(SeverityError, "@rateStatus", s, "only ACTIVE rates are migrated")
+	if !RateActive(x) {
+		b.ps.add(SeverityError, "@rateStatus", strings.ToUpper(trim(x.Status)), "only ACTIVE rates are migrated")
 	}
 	p := RatePlan{
 		HotelID: opt.HotelID, RatePlanCode: target,

@@ -68,6 +68,10 @@ const (
 	// cancellationSync); DstID = the cloud cancellation number (the cloud reservation ID when
 	// the answer has none).
 	StepCancel = "cancel"
+	// StepRateSchedules: a new rate plan's schedules posted with postRatePlanSchedules (phase
+	// 13); DstID = cloud rate plan code. Made before the create, so a crash cannot leave a plan
+	// without its schedules.
+	StepRateSchedules = "rateSchedules"
 )
 
 // Action is what the posting layer must do next with a job.
@@ -349,6 +353,12 @@ func (s *Store) Wait(ctx context.Context, j Job, on []string) (Job, error) {
 // Release makes a waiting job pending again.
 func (s *Store) Release(ctx context.Context, j Job) (Job, error) {
 	return s.move(ctx, j, []Status{Waiting}, Pending, "waiting_on = ''")
+}
+
+// Reject records a job that can never be posted, before any call is sent (pending or waiting
+// -> failed), e.g. a rate that is not ACTIVE in V5. No attempt is counted.
+func (s *Store) Reject(ctx context.Context, j Job, cause string) (Job, error) {
+	return s.move(ctx, j, []Status{Pending, Waiting}, Failed, "last_error = ?, waiting_on = ''", Scrub(cause))
 }
 
 // Retry makes a failed job pending again, for steps that read their job instead of enqueuing it.
