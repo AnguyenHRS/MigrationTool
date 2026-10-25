@@ -21,6 +21,13 @@ const rateCatalogueDir = "testdata/rate-catalogue"
 // rateCatalogueDir merged in: the shared one is built from another property's mappings.
 func rateGoldenOptions(t *testing.T) RateOptions {
 	t.Helper()
+	return RateOptions{Resolver: goldenResolver(t, rateCatalogueDir), HotelID: "KIBKK1"}
+}
+
+// goldenResolver resolves against a copy of the shared reference catalogue with the lists of
+// extraDir (test-only codes of the sample's property) merged in.
+func goldenResolver(t *testing.T, extraDir string) Resolver {
+	t.Helper()
 	set, err := mapping.Load(mappingDir)
 	if err != nil {
 		t.Fatal(err)
@@ -39,7 +46,7 @@ func rateGoldenOptions(t *testing.T) RateOptions {
 	for _, path := range files {
 		var l list
 		readJSON(t, path, &l)
-		extra := filepath.Join(rateCatalogueDir, filepath.Base(path))
+		extra := filepath.Join(extraDir, filepath.Base(path))
 		if _, err := os.Stat(extra); err == nil {
 			var x list
 			readJSON(t, extra, &x)
@@ -57,7 +64,7 @@ func rateGoldenOptions(t *testing.T) RateOptions {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return RateOptions{Resolver: Resolver{Mapping: set, Catalogue: cat}, HotelID: "KIBKK1"}
+	return Resolver{Mapping: set, Catalogue: cat}
 }
 
 func readJSON(t *testing.T, path string, v any) {

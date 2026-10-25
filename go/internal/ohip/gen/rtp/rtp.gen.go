@@ -705,6 +705,36 @@ func (e RoutingProfileTypeType) Valid() bool {
 	}
 }
 
+// Defines values for GetPackageParamsFetchInstructions.
+const (
+	GetPackageParamsFetchInstructionsCalculatedPrice GetPackageParamsFetchInstructions = "CalculatedPrice"
+	GetPackageParamsFetchInstructionsDetails         GetPackageParamsFetchInstructions = "Details"
+	GetPackageParamsFetchInstructionsHeader          GetPackageParamsFetchInstructions = "Header"
+	GetPackageParamsFetchInstructionsItems           GetPackageParamsFetchInstructions = "Items"
+	GetPackageParamsFetchInstructionsPostingRules    GetPackageParamsFetchInstructions = "PostingRules"
+	GetPackageParamsFetchInstructionsUsageDetails    GetPackageParamsFetchInstructions = "UsageDetails"
+)
+
+// Valid indicates whether the value is a known member of the GetPackageParamsFetchInstructions enum.
+func (e GetPackageParamsFetchInstructions) Valid() bool {
+	switch e {
+	case GetPackageParamsFetchInstructionsCalculatedPrice:
+		return true
+	case GetPackageParamsFetchInstructionsDetails:
+		return true
+	case GetPackageParamsFetchInstructionsHeader:
+		return true
+	case GetPackageParamsFetchInstructionsItems:
+		return true
+	case GetPackageParamsFetchInstructionsPostingRules:
+		return true
+	case GetPackageParamsFetchInstructionsUsageDetails:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetRatePlanParamsFetchInstructions.
 const (
 	AccessExclusions    GetRatePlanParamsFetchInstructions = "AccessExclusions"
@@ -746,28 +776,28 @@ func (e GetRatePlanParamsFetchInstructions) Valid() bool {
 
 // Defines values for GetPackagesParamsFetchInstructions.
 const (
-	CalculatedPrice GetPackagesParamsFetchInstructions = "CalculatedPrice"
-	Details         GetPackagesParamsFetchInstructions = "Details"
-	Header          GetPackagesParamsFetchInstructions = "Header"
-	Items           GetPackagesParamsFetchInstructions = "Items"
-	PostingRules    GetPackagesParamsFetchInstructions = "PostingRules"
-	UsageDetails    GetPackagesParamsFetchInstructions = "UsageDetails"
+	GetPackagesParamsFetchInstructionsCalculatedPrice GetPackagesParamsFetchInstructions = "CalculatedPrice"
+	GetPackagesParamsFetchInstructionsDetails         GetPackagesParamsFetchInstructions = "Details"
+	GetPackagesParamsFetchInstructionsHeader          GetPackagesParamsFetchInstructions = "Header"
+	GetPackagesParamsFetchInstructionsItems           GetPackagesParamsFetchInstructions = "Items"
+	GetPackagesParamsFetchInstructionsPostingRules    GetPackagesParamsFetchInstructions = "PostingRules"
+	GetPackagesParamsFetchInstructionsUsageDetails    GetPackagesParamsFetchInstructions = "UsageDetails"
 )
 
 // Valid indicates whether the value is a known member of the GetPackagesParamsFetchInstructions enum.
 func (e GetPackagesParamsFetchInstructions) Valid() bool {
 	switch e {
-	case CalculatedPrice:
+	case GetPackagesParamsFetchInstructionsCalculatedPrice:
 		return true
-	case Details:
+	case GetPackagesParamsFetchInstructionsDetails:
 		return true
-	case Header:
+	case GetPackagesParamsFetchInstructionsHeader:
 		return true
-	case Items:
+	case GetPackagesParamsFetchInstructionsItems:
 		return true
-	case PostingRules:
+	case GetPackagesParamsFetchInstructionsPostingRules:
 		return true
-	case UsageDetails:
+	case GetPackagesParamsFetchInstructionsUsageDetails:
 		return true
 	default:
 		return false
@@ -1221,6 +1251,55 @@ type HotelPackageCodesType struct {
 	PackageCodeShortInfo *[]PackageCodeShortInfoType `json:"packageCodeShortInfo,omitempty"`
 }
 
+// HotelPackageForecastGroupType Base details common between hotel and template package forecast groups.
+type HotelPackageForecastGroupType struct {
+	// Code Package forecast group code to identify the package forecast group.
+	Code *string `json:"code,omitempty"`
+
+	// Description Description of the package forecast group.
+	Description *string `json:"description,omitempty"`
+
+	// HotelId Hotel code that the package forecast group belongs to.
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// Inactive Inactive flag for a package forecast group.
+	Inactive *bool `json:"inactive,omitempty"`
+
+	// ManagedBy Describes of the Configuration is Managed by Enterprise or Property.
+	ManagedBy *ManagedByOptions `json:"managedBy,omitempty"`
+
+	// SellSequence Indicates package forecast sell sequence.
+	SellSequence *float32 `json:"sellSequence,omitempty"`
+}
+
+// HotelPackageForecastGroups Response object for fetching package forecast groups for a hotel.
+type HotelPackageForecastGroups struct {
+	// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+	HasMore *bool `json:"hasMore,omitempty"`
+
+	// HotelPackageForecastGroups Hotel package forecast group details.
+	HotelPackageForecastGroups *HotelPackageForecastGroupsType `json:"hotelPackageForecastGroups,omitempty"`
+
+	// Limit Indicates maximum number of records a Web Service should return.
+	Limit *int   `json:"limit,omitempty"`
+	Links *Links `json:"links,omitempty"`
+
+	// Offset Index or initial index of the set(page) being requested. If the index goes out of the bounds of the total set count then no data will be returned.
+	Offset *int `json:"offset,omitempty"`
+
+	// TotalPages Evaluated total page count based on the requested max fetch count.
+	TotalPages *int `json:"totalPages,omitempty"`
+
+	// TotalResults Total number of rows queried
+	TotalResults *int `json:"totalResults,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
+// HotelPackageForecastGroupsType Hotel package forecast group details.
+type HotelPackageForecastGroupsType = []HotelPackageForecastGroupType
+
 // HotelPackageSchedulePriceType A Hotel Package Schedule Pricing.
 type HotelPackageSchedulePriceType struct {
 	// Bucket Simple type for package child buckets.
@@ -1478,6 +1557,15 @@ type PackageCodeType struct {
 
 	// TotalResults Total number of rows queried
 	TotalResults *int `json:"totalResults,omitempty"`
+}
+
+// PackageInfo Request object to create a package.
+type PackageInfo struct {
+	Links       *Links           `json:"links,omitempty"`
+	PackageCode *PackageCodeType `json:"packageCode,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
 }
 
 // PackagePostingRhythmType Package Posting rhythm type.
@@ -2831,6 +2919,39 @@ type N404 = ExceptionDetailType
 // N500 Complex type that contains error details for a REST call.
 type N500 = ExceptionDetailType
 
+// GetHotelPackageForecastGroupsParams defines parameters for GetHotelPackageForecastGroups.
+type GetHotelPackageForecastGroupsParams struct {
+	// HotelIds Hotel code.
+	HotelIds *[]string `form:"hotelIds,omitempty" json:"hotelIds,omitempty"`
+
+	// Limit Indicates maximum number of records a Web Service should return.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Offset Index or initial index of the set(page) being requested. If the index goes out of the bounds of the total set count then no data will be returned.
+	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
+
+	// PackageForecastGroupCodes Codes to be searched.
+	PackageForecastGroupCodes *[]string `form:"PackageForecastGroupCodes,omitempty" json:"PackageForecastGroupCodes,omitempty"`
+
+	// WildCard Wildcard search on the code.
+	WildCard *string `form:"wildCard,omitempty" json:"wildCard,omitempty"`
+
+	// IncludeInactive Inactive flag - whether or not to display inactive records
+	IncludeInactive *bool `form:"includeInactive,omitempty" json:"includeInactive,omitempty"`
+}
+
+// GetPackageParams defines parameters for GetPackage.
+type GetPackageParams struct {
+	// FetchInstructions Simple type for package instructions that can be used in requests for partial operations.
+	FetchInstructions *[]GetPackageParamsFetchInstructions `form:"fetchInstructions,omitempty" json:"fetchInstructions,omitempty"`
+}
+
+// GetPackageParamsFetchInstructions defines parameters for GetPackage.
+type GetPackageParamsFetchInstructions string
+
+// PostPackageApplicationJSONCharsetUTF8Body defines parameters for PostPackage.
+type PostPackageApplicationJSONCharsetUTF8Body = PackageInfo
+
 // PostRatePlanApplicationJSONCharsetUTF8Body defines parameters for PostRatePlan.
 type PostRatePlanApplicationJSONCharsetUTF8Body = RatePlan
 
@@ -2941,6 +3062,9 @@ type GetPackagesParams struct {
 // GetPackagesParamsFetchInstructions defines parameters for GetPackages.
 type GetPackagesParamsFetchInstructions string
 
+// PostPackageApplicationJSONCharsetUTF8RequestBody defines body for PostPackage for application/json;charset=UTF-8 ContentType.
+type PostPackageApplicationJSONCharsetUTF8RequestBody = PostPackageApplicationJSONCharsetUTF8Body
+
 // PostRatePlanApplicationJSONCharsetUTF8RequestBody defines body for PostRatePlan for application/json;charset=UTF-8 ContentType.
 type PostRatePlanApplicationJSONCharsetUTF8RequestBody = PostRatePlanApplicationJSONCharsetUTF8Body
 
@@ -3021,6 +3145,38 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 // The interface specification for the client above.
 type ClientInterface interface {
 
+	// GetHotelPackageForecastGroups Get Hotel Package Forecast Groups
+	//
+	// This API allows you to fetch package forecast groups. <p><strong>OperationId:</strong>getHotelPackageForecastGroups</p> <p>The maximum allowable limit for this API is <strong>1000</strong>.</p>
+	//
+	// Corresponds with GET /rtp/v1/hotels/{hotelId}/packageForecastGroups (the `GetHotelPackageForecastGroups` operationId).
+	GetHotelPackageForecastGroups(ctx context.Context, hotelId string, params *GetHotelPackageForecastGroupsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetPackage Get package for given package
+	//
+	// This API allows you to fetch package details for a given package. <p><strong>OperationId:</strong>getPackage</p>
+	//
+	// Corresponds with GET /rtp/v1/hotels/{hotelId}/packages/{packageCode} (the `GetPackage` operationId).
+	GetPackage(ctx context.Context, hotelId string, packageCode string, params *GetPackageParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostPackageWithBody Create package
+	//
+	// This API allows you to create a package. <p><strong>OperationId:</strong>postPackage</p>
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /rtp/v1/hotels/{hotelId}/packages/{packageCode} (the `PostPackage` operationId).
+	PostPackageWithBody(ctx context.Context, hotelId string, packageCode string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostPackageWithApplicationJSONCharsetUTF8Body Create package
+	//
+	// This API allows you to create a package. <p><strong>OperationId:</strong>postPackage</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type.
+	//
+	// Corresponds with POST /rtp/v1/hotels/{hotelId}/packages/{packageCode} (the `PostPackage` operationId).
+	PostPackageWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, packageCode string, body PostPackageApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// PostRatePlanWithBody Create rate plans
 	//
 	// This API allows you to create Rate Plans for a given hotel ID. <p><strong>OperationId:</strong>postRatePlan</p>
@@ -3077,6 +3233,78 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /rtp/v1/packages (the `GetPackages` operationId).
 	GetPackages(ctx context.Context, params *GetPackagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+// GetHotelPackageForecastGroups Get Hotel Package Forecast Groups
+//
+// This API allows you to fetch package forecast groups. <p><strong>OperationId:</strong>getHotelPackageForecastGroups</p> <p>The maximum allowable limit for this API is <strong>1000</strong>.</p>
+//
+// Corresponds with GET /rtp/v1/hotels/{hotelId}/packageForecastGroups (the `GetHotelPackageForecastGroups` operationId).
+func (c *Client) GetHotelPackageForecastGroups(ctx context.Context, hotelId string, params *GetHotelPackageForecastGroupsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetHotelPackageForecastGroupsRequest(c.Server, hotelId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetPackage Get package for given package
+//
+// This API allows you to fetch package details for a given package. <p><strong>OperationId:</strong>getPackage</p>
+//
+// Corresponds with GET /rtp/v1/hotels/{hotelId}/packages/{packageCode} (the `GetPackage` operationId).
+func (c *Client) GetPackage(ctx context.Context, hotelId string, packageCode string, params *GetPackageParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPackageRequest(c.Server, hotelId, packageCode, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostPackageWithBody Create package
+//
+// This API allows you to create a package. <p><strong>OperationId:</strong>postPackage</p>
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /rtp/v1/hotels/{hotelId}/packages/{packageCode} (the `PostPackage` operationId).
+func (c *Client) PostPackageWithBody(ctx context.Context, hotelId string, packageCode string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostPackageRequestWithBody(c.Server, hotelId, packageCode, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostPackageWithApplicationJSONCharsetUTF8Body Create package
+//
+// This API allows you to create a package. <p><strong>OperationId:</strong>postPackage</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type.
+//
+// Corresponds with POST /rtp/v1/hotels/{hotelId}/packages/{packageCode} (the `PostPackage` operationId).
+func (c *Client) PostPackageWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, packageCode string, body PostPackageApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostPackageRequestWithApplicationJSONCharsetUTF8Body(c.Server, hotelId, packageCode, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 // PostRatePlanWithBody Create rate plans
@@ -3204,6 +3432,249 @@ func (c *Client) GetPackages(ctx context.Context, params *GetPackagesParams, req
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// NewGetHotelPackageForecastGroupsRequest constructs an http.Request for the GetHotelPackageForecastGroups method
+func NewGetHotelPackageForecastGroupsRequest(server string, hotelId string, params *GetHotelPackageForecastGroupsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "hotelId", hotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/rtp/v1/hotels/%s/packageForecastGroups", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.HotelIds != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "hotelIds", *params.HotelIds, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Offset != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PackageForecastGroupCodes != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "PackageForecastGroupCodes", *params.PackageForecastGroupCodes, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.WildCard != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "wildCard", *params.WildCard, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IncludeInactive != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "includeInactive", *params.IncludeInactive, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetPackageRequest constructs an http.Request for the GetPackage method
+func NewGetPackageRequest(server string, hotelId string, packageCode string, params *GetPackageParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "hotelId", hotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "packageCode", packageCode, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/rtp/v1/hotels/%s/packages/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.FetchInstructions != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fetchInstructions", *params.FetchInstructions, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPostPackageRequestWithApplicationJSONCharsetUTF8Body calls the generic PostPackage builder with application/json;charset=UTF-8 body
+func NewPostPackageRequestWithApplicationJSONCharsetUTF8Body(server string, hotelId string, packageCode string, body PostPackageApplicationJSONCharsetUTF8RequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostPackageRequestWithBody(server, hotelId, packageCode, "application/json;charset=UTF-8", bodyReader)
+}
+
+// NewPostPackageRequestWithBody constructs an http.Request for the PostPackage method, with any body, and a specified content type
+func NewPostPackageRequestWithBody(server string, hotelId string, packageCode string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "hotelId", hotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "packageCode", packageCode, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/rtp/v1/hotels/%s/packages/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
 }
 
 // NewPostRatePlanRequestWithApplicationJSONCharsetUTF8Body calls the generic PostRatePlan builder with application/json;charset=UTF-8 body
@@ -3901,6 +4372,42 @@ func WithBaseURL(baseURL string) ClientOption {
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
 
+	// GetHotelPackageForecastGroupsWithResponse Get Hotel Package Forecast Groups
+	//
+	// This API allows you to fetch package forecast groups. <p><strong>OperationId:</strong>getHotelPackageForecastGroups</p> <p>The maximum allowable limit for this API is <strong>1000</strong>.</p>
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /rtp/v1/hotels/{hotelId}/packageForecastGroups (the `GetHotelPackageForecastGroups` operationId).
+	GetHotelPackageForecastGroupsWithResponse(ctx context.Context, hotelId string, params *GetHotelPackageForecastGroupsParams, reqEditors ...RequestEditorFn) (*GetHotelPackageForecastGroupsResponse, error)
+
+	// GetPackageWithResponse Get package for given package
+	//
+	// This API allows you to fetch package details for a given package. <p><strong>OperationId:</strong>getPackage</p>
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /rtp/v1/hotels/{hotelId}/packages/{packageCode} (the `GetPackage` operationId).
+	GetPackageWithResponse(ctx context.Context, hotelId string, packageCode string, params *GetPackageParams, reqEditors ...RequestEditorFn) (*GetPackageResponse, error)
+
+	// PostPackageWithBodyWithResponse Create package
+	//
+	// This API allows you to create a package. <p><strong>OperationId:</strong>postPackage</p>
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /rtp/v1/hotels/{hotelId}/packages/{packageCode} (the `PostPackage` operationId).
+	PostPackageWithBodyWithResponse(ctx context.Context, hotelId string, packageCode string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostPackageResponse, error)
+
+	// PostPackageWithApplicationJSONCharsetUTF8BodyWithResponse Create package
+	//
+	// This API allows you to create a package. <p><strong>OperationId:</strong>postPackage</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /rtp/v1/hotels/{hotelId}/packages/{packageCode} (the `PostPackage` operationId).
+	PostPackageWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, packageCode string, body PostPackageApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostPackageResponse, error)
+
 	// PostRatePlanWithBodyWithResponse Create rate plans
 	//
 	// This API allows you to create Rate Plans for a given hotel ID. <p><strong>OperationId:</strong>postRatePlan</p>
@@ -3963,6 +4470,214 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /rtp/v1/packages (the `GetPackages` operationId).
 	GetPackagesWithResponse(ctx context.Context, params *GetPackagesParams, reqEditors ...RequestEditorFn) (*GetPackagesResponse, error)
+}
+
+// GetHotelPackageForecastGroupsResponse200Headers the declared response headers of an HTTP 200 response for GetHotelPackageForecastGroups
+type GetHotelPackageForecastGroupsResponse200Headers struct {
+	ContentLanguage *string
+}
+
+type GetHotelPackageForecastGroupsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *HotelPackageForecastGroups
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetHotelPackageForecastGroupsResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r GetHotelPackageForecastGroupsResponse) GetApplicationjsonCharsetUTF8200() *HotelPackageForecastGroups {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetHotelPackageForecastGroupsResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetHotelPackageForecastGroupsResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetHotelPackageForecastGroupsResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetHotelPackageForecastGroupsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetHotelPackageForecastGroupsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetHotelPackageForecastGroupsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetHotelPackageForecastGroupsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetPackageResponse200Headers the declared response headers of an HTTP 200 response for GetPackage
+type GetPackageResponse200Headers struct {
+	ContentLanguage *string
+}
+
+type GetPackageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *PackageInfo
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetPackageResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r GetPackageResponse) GetApplicationjsonCharsetUTF8200() *PackageInfo {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetPackageResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetPackageResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetPackageResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetPackageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPackageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPackageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPackageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// PostPackageResponse201Headers the declared response headers of an HTTP 201 response for PostPackage
+type PostPackageResponse201Headers struct {
+	ContentLanguage *string
+	Location        *string
+}
+
+type PostPackageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8201 the response for an HTTP 201 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8201 *Status
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers201 the parsed response headers for an HTTP 201 response
+	Headers201 *PostPackageResponse201Headers
+}
+
+// GetApplicationjsonCharsetUTF8201 returns the response for an HTTP 201 `application/json;charset=UTF-8` response
+func (r PostPackageResponse) GetApplicationjsonCharsetUTF8201() *Status {
+	return r.ApplicationjsonCharsetUTF8201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostPackageResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostPackageResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r PostPackageResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r PostPackageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostPackageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostPackageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostPackageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 // PostRatePlanResponse201Headers the declared response headers of an HTTP 201 response for PostRatePlan
@@ -4312,6 +5027,66 @@ func (r GetPackagesResponse) ContentType() string {
 	return ""
 }
 
+// GetHotelPackageForecastGroupsWithResponse Get Hotel Package Forecast Groups
+//
+// This API allows you to fetch package forecast groups. <p><strong>OperationId:</strong>getHotelPackageForecastGroups</p> <p>The maximum allowable limit for this API is <strong>1000</strong>.</p>
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /rtp/v1/hotels/{hotelId}/packageForecastGroups (the `GetHotelPackageForecastGroups` operationId).
+func (c *ClientWithResponses) GetHotelPackageForecastGroupsWithResponse(ctx context.Context, hotelId string, params *GetHotelPackageForecastGroupsParams, reqEditors ...RequestEditorFn) (*GetHotelPackageForecastGroupsResponse, error) {
+	rsp, err := c.GetHotelPackageForecastGroups(ctx, hotelId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetHotelPackageForecastGroupsResponse(rsp)
+}
+
+// GetPackageWithResponse Get package for given package
+//
+// This API allows you to fetch package details for a given package. <p><strong>OperationId:</strong>getPackage</p>
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /rtp/v1/hotels/{hotelId}/packages/{packageCode} (the `GetPackage` operationId).
+func (c *ClientWithResponses) GetPackageWithResponse(ctx context.Context, hotelId string, packageCode string, params *GetPackageParams, reqEditors ...RequestEditorFn) (*GetPackageResponse, error) {
+	rsp, err := c.GetPackage(ctx, hotelId, packageCode, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPackageResponse(rsp)
+}
+
+// PostPackageWithBodyWithResponse Create package
+//
+// This API allows you to create a package. <p><strong>OperationId:</strong>postPackage</p>
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /rtp/v1/hotels/{hotelId}/packages/{packageCode} (the `PostPackage` operationId).
+func (c *ClientWithResponses) PostPackageWithBodyWithResponse(ctx context.Context, hotelId string, packageCode string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostPackageResponse, error) {
+	rsp, err := c.PostPackageWithBody(ctx, hotelId, packageCode, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostPackageResponse(rsp)
+}
+
+// PostPackageWithApplicationJSONCharsetUTF8BodyWithResponse Create package
+//
+// This API allows you to create a package. <p><strong>OperationId:</strong>postPackage</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /rtp/v1/hotels/{hotelId}/packages/{packageCode} (the `PostPackage` operationId).
+func (c *ClientWithResponses) PostPackageWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, packageCode string, body PostPackageApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostPackageResponse, error) {
+	rsp, err := c.PostPackageWithApplicationJSONCharsetUTF8Body(ctx, hotelId, packageCode, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostPackageResponse(rsp)
+}
+
 // PostRatePlanWithBodyWithResponse Create rate plans
 //
 // This API allows you to create Rate Plans for a given hotel ID. <p><strong>OperationId:</strong>postRatePlan</p>
@@ -4415,6 +5190,280 @@ func (c *ClientWithResponses) GetPackagesWithResponse(ctx context.Context, param
 		return nil, err
 	}
 	return ParseGetPackagesResponse(rsp)
+}
+
+// ParseGetHotelPackageForecastGroupsResponse parses an HTTP response from a GetHotelPackageForecastGroupsWithResponse call
+func ParseGetHotelPackageForecastGroupsResponse(rsp *http.Response) (*GetHotelPackageForecastGroupsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetHotelPackageForecastGroupsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest HotelPackageForecastGroups
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetHotelPackageForecastGroupsResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetPackageResponse parses an HTTP response from a GetPackageWithResponse call
+func ParseGetPackageResponse(rsp *http.Response) (*GetPackageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPackageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PackageInfo
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetPackageResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParsePostPackageResponse parses an HTTP response from a PostPackageWithResponse call
+func ParsePostPackageResponse(rsp *http.Response) (*PostPackageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostPackageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 201:
+		var headers PostPackageResponse201Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		response.Headers201 = &headers
+	}
+
+	return response, nil
 }
 
 // ParsePostRatePlanResponse parses an HTTP response from a PostRatePlanWithResponse call

@@ -155,6 +155,28 @@ func TestTransformRate(t *testing.T) {
 
 // TestTransformRestriction: the sample folder is replayed as one export and prints the
 // signed-off result; --business-date is checked and limited to restrictions.
+// TestTransformPackage: the postPackage body; with --business-date the past detail of BF4$ is
+// left out and the later one starts on that day (warnings).
+func TestTransformPackage(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	args := append(transformKindArgs(t, "package", "eh.packages.1533.xml"), "--business-date", "2025-11-20")
+	code := run(context.Background(), args, &stdout, &stderr)
+	out := stdout.String()
+	if code != exitProblems || !strings.Contains(out, `"code": "BF4$"`) || strings.Contains(out, "2020-11-03") ||
+		!strings.Contains(out, `"startDate": "2025-11-20"`) || strings.Contains(out, `""`) {
+		t.Errorf("exit %d stdout %s", code, out)
+	}
+	if !strings.Contains(stderr.String(), "not migrated") || !strings.Contains(stderr.String(), "posted from 2025-11-20") {
+		t.Errorf("stderr %q", stderr.String())
+	}
+	stdout.Reset()
+	stderr.Reset()
+	args = append(transformKindArgs(t, "package", "eh.packages.1533.xml"), "--business-date", "20251120")
+	if code := run(context.Background(), args, &stdout, &stderr); code != exitError || !strings.Contains(stderr.String(), "not a YYYY-MM-DD date") {
+		t.Errorf("bad date: exit %d stderr %q", code, stderr.String())
+	}
+}
+
 func TestTransformRestriction(t *testing.T) {
 	args := transformKindArgs(t, "restriction", "")
 	args[len(args)-1] = strings.TrimSuffix(args[len(args)-1], "/")

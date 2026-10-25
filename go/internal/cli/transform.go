@@ -17,14 +17,14 @@ import (
 	"oxi2ohip/internal/transform"
 )
 
-const transformUsage = "usage: oxi2ohip transform profile|reservation|block|rate <file.xml> | restriction <file.xml|folder>"
+const transformUsage = "usage: oxi2ohip transform profile|reservation|block|rate|package <file.xml> | restriction <file.xml|folder>"
 
-// runTransform handles `transform profile|reservation|block|rate <file.xml>` and
+// runTransform handles `transform profile|reservation|block|rate|package <file.xml>` and
 // `transform restriction <file.xml|folder>`: it prints the create body
 // on stdout and the problems on stderr. It never calls the cloud; codes resolve against
 // --catalogue. Exit 1 when a problem blocks posting.
 func runTransform(args []string, g *globals, stdout, stderr io.Writer) int {
-	if len(args) == 0 || (args[0] != "profile" && args[0] != "reservation" && args[0] != "block" && args[0] != "rate" && args[0] != "restriction") {
+	if len(args) == 0 || (args[0] != "profile" && args[0] != "reservation" && args[0] != "block" && args[0] != "rate" && args[0] != "package" && args[0] != "restriction") {
 		fmt.Fprintln(stderr, transformUsage)
 		return exitError
 	}
@@ -34,7 +34,7 @@ func runTransform(args []string, g *globals, stdout, stderr io.Writer) int {
 	routing := fs.Bool("routing", false, "reservation: print the routing requests sent after the create")
 	grid := fs.Bool("grid", false, "block: print the room grid request sent after the create")
 	schedules := fs.Bool("schedules", false, "rate: print the schedules request sent after the create")
-	businessDate := fs.String("business-date", "", "restriction: leave out dates before this day (YYYY-MM-DD)")
+	businessDate := fs.String("business-date", "", "restriction, package: leave out dates before this day (YYYY-MM-DD)")
 	if err := fs.Parse(args[1:]); err != nil {
 		return exitError
 	}
@@ -64,8 +64,8 @@ func runTransform(args []string, g *globals, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "transform: --schedules applies to rates only")
 		return exitError
 	}
-	if *businessDate != "" && kind != "restriction" {
-		fmt.Fprintln(stderr, "transform: --business-date applies to restrictions only")
+	if *businessDate != "" && kind != "restriction" && kind != "package" {
+		fmt.Fprintln(stderr, "transform: --business-date applies to restrictions and packages only")
 		return exitError
 	}
 	if kind == "restriction" {
@@ -133,6 +133,18 @@ func runTransform(args []string, g *globals, stdout, stderr io.Writer) int {
 			if b, problems = transform.RatePlanCreate(f.Rate, opt); b != nil {
 				body = b
 			}
+		}
+	case kind == "package" && f.Kind == oxi.KindPackage:
+		if *businessDate != "" {
+			if _, err := time.Parse(time.DateOnly, *businessDate); err != nil {
+				fmt.Fprintln(stderr, "transform: --business-date is not a YYYY-MM-DD date")
+				return exitError
+			}
+		}
+		in.businessDate = *businessDate
+		var b *transform.PackageBody
+		if b, problems = transform.Package(f.Package, packageOptions(in)); b != nil {
+			body = b
 		}
 	default:
 		fmt.Fprintf(stderr, "transform: %s is a %s file, not a %s\n", file, f.Kind, kind)
@@ -294,6 +306,8 @@ func fileResort(f *oxi.File) string {
 		return f.Rate.HotelCode
 	case f.Restriction != nil:
 		return f.Restriction.HotelCode
+	case f.Package != nil:
+		return f.Package.HotelCode
 	}
 	return ""
 }
@@ -373,6 +387,12 @@ func hotelID(envPath, resort string, stderr io.Writer) (string, error) {
 	}
 	fmt.Fprintf(stderr, "warning: no %s file: using the V5 resort %s as hotel ID\n", envPath, resort)
 	return resort, nil
+}
+
+// packageOptions are the package transformer options. The forecast groups come from the cloud
+// in online commands; offline the V5 group is sent unchecked.
+func packageOptions(in transformInput) transform.PackageOptions {
+	return transform.PackageOptions{Resolver: in.resolver, HotelID: in.hotel, BusinessDate: in.businessDate}
 }
 
 // rateOptions are the rate transformer options; the orchestrator adds the base rates it posts.
