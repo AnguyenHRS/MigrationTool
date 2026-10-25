@@ -1,0 +1,90 @@
+{
+  "hotelId": "KIBKK1",
+  "ratePlanCode": "BNB",
+  "ratePlanScheduleList": [
+    {
+      "advancedBaseRateOffset": {
+        "applyBar": false,
+        "flatOrPercentage": "F",
+        "offset": 0
+      },
+      "advancedDailyBaseRatePlanCode": "DAILY",
+      "end": "2025-11-14",
+      "friday": true,
+      "monday": true,
+      "rateAmounts": {
+        "minimumChildrenForFreeStay": 1
+      },
+      "rateSchedulePackages": {
+        "packages": [
+          {
+            "code": "BF"
+          },
+          {
+            "code": "WEB_BFSA"
+          },
+          {
+            "code": "WEB_BFSC"
+          }
+        ]
+      },
+      "roomTypeList": [
+        "PM",
+        "PX",
+        "E1K",
+        "F1K",
+        "E2T",
+        "F2T",
+        "D1K",
+        "RD2",
+        "D2T",
+        "RD1"
+      ],
+      "saturday": true,
+      "start": "2022-11-01",
+      "sunday": true,
+      "thursday": true,
+      "tuesday": true,
+      "wednesday": true
+    },
+    {
+      "advancedBaseRateOffset": {
+        "applyBar": false,
+        "flatOrPercentage": "F",
+        "offset": 0
+      },
+      "advancedDailyBaseRatePlanCode": "DAILY",
+      "end": "2027-12-31",
+      "friday": true,
+      "monday": true,
+      "rateAmounts": {
+        "minimumChildrenForFreeStay": 1
+      },
+      "rateSchedulePackages": {
+        "packages": [
+          {
+            "code": "BF"
+          }
+        ]
+      },
+      "roomTypeList": [
+        "PM",
+        "PX",
+        "E1K",
+        "F1K",
+        "E2T",
+        "F2T",
+        "D1K",
+        "RD2",
+        "D2T",
+        "RD1"
+      ],
+      "saturday": true,
+      "start": "2025-11-15",
+      "sunday": true,
+      "thursday": true,
+      "tuesday": true,
+      "wednesday": true
+    }
+  ]
+}

@@ -1,0 +1,119 @@
+{
+  "ratePlan": {
+    "classifications": {
+      "marketCode": "PAC",
+      "rateCategory": "PKG"
+    },
+    "complimentary": false,
+    "controls": {
+      "sell": {
+        "maximumLengthOfStay": 99,
+        "minimumLengthOfStay": 1
+      },
+      "yield": {
+        "yieldable": "Yieldable"
+      }
+    },
+    "daily": false,
+    "dayType": false,
+    "dayUse": false,
+    "descriptions": {
+      "longInfo": {
+        "defaultText": "Rate includes Breakfast\nComplimentary WiFi internet access\nComplimentary mini bar snacks and beverages replenished daily\nTea and coffee facilities \nAccess to the Health Club\nRate subject to 10 pct service charge and 7 pct VAT"
+      },
+      "shortInfo": {
+        "defaultText": "Room inclusive of breakfast. Free Mini bar WiFi Coffee facilities"
+      }
+    },
+    "discountAllowed": true,
+    "distribution": {
+      "channelAllowed": true,
+      "myFidelioUploadAllowed": false,
+      "rateUpdate": false,
+      "regionalAvailability": false,
+      "restrictionUpdate": false
+    },
+    "floorAmount": 7000,
+    "hotelId": "KIBKK1",
+    "houseUse": false,
+    "membershipEligible": false,
+    "negotiated": true,
+    "primaryDetails": {
+      "baseType": "Differential",
+      "description": {
+        "defaultText": "Fully Flexible: breakfast included - Rate includes Luxury Accommodation, breakfast buffet, Wi-Fi internet access, and complimentary mini bar snacks and beverages replenished once daily. Subject to 10% service charge and 7% VAT."
+      },
+      "endSellDate": "2026-12-31",
+      "sellSequence": 4,
+      "startSellDate": "2010-02-17"
+    },
+    "printRate": true,
+    "supressRate": false,
+    "rateCommission": {
+      "commissionCode": "10-",
+      "commissionPercentage": 10
+    },
+    "ratePackages": {
+      "packages": [
+        {
+          "code": "ITSBE"
+        }
+      ]
+    },
+    "ratePlanBasedOnRates": [
+      {
+        "advancedDynamicBaseRate": {
+          "basedOnRatePlan": "DAILY",
+          "compareWithRateSchedules": false,
+          "rounding": "U"
+        },
+        "basedOnRatePlanType": "AdvancedDynamicBaseRate"
+      }
+    ],
+    "ratePlanCode": "BNB",
+    "redemption": false,
+    "roomTypeList": [
+      {
+        "code": "PM"
+      },
+      {
+        "code": "PX"
+      },
+      {
+        "code": "RD1"
+      },
+      {
+        "code": "E1K"
+      },
+      {
+        "code": "E2T"
+      },
+      {
+        "code": "D1K"
+      },
+      {
+        "code": "D2T"
+      },
+      {
+        "code": "F1K"
+      },
+      {
+        "code": "F2T"
+      },
+      {
+        "code": "RD2"
+      }
+    ],
+    "tiered": false,
+    "transactionDetails": {
+      "currencyCode": "THB",
+      "exchangePosting": "CurrentDate",
+      "folioText": {
+        "defaultText": "Accommodation"
+      },
+      "packageTransactionCode": "1900",
+      "rateIncludesTax": false,
+      "transactionCode": "1000"
+    }
+  }
+}
