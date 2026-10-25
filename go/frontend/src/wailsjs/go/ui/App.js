@@ -242,6 +242,6 @@ export function TestConnection() {
   return window['go']['ui']['App']['TestConnection']();
 }
 
-export function Validate(arg1, arg2, arg3) {
-  return window['go']['ui']['App']['Validate'](arg1, arg2, arg3);
+export function Validate(arg1, arg2, arg3, arg4) {
+  return window['go']['ui']['App']['Validate'](arg1, arg2, arg3, arg4);
 }

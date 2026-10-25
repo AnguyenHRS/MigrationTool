@@ -323,6 +323,7 @@ export namespace ui {
 	}
 	export class Gate {
 	    dryRun: boolean;
+	    forced: boolean;
 	    reason: string;
 	    validated: boolean;
 	
@@ -333,6 +334,7 @@ export namespace ui {
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.dryRun = source["dryRun"];
+	        this.forced = source["forced"];
 	        this.reason = source["reason"];
 	        this.validated = source["validated"];
 	    }
@@ -518,6 +520,7 @@ export namespace ui {
 	    log: string[];
 	    output?: number[];
 	    text?: string;
+	    files?: Record<string, string>;
 	
 	    static createFrom(source: any = {}) {
 	        return new Result(source);
@@ -529,6 +532,7 @@ export namespace ui {
 	        this.log = source["log"];
 	        this.output = source["output"];
 	        this.text = source["text"];
+	        this.files = source["files"];
 	    }
 	}
 

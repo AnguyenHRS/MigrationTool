@@ -60,6 +60,7 @@ type WaitingItem struct {
 type Counts struct {
 	FromReservations int `json:"fromReservations,omitempty"` // profiles only: created from an embedded copy
 	Invalid          int `json:"invalid"`                    // not planned: error problems
+	Past             int `json:"past,omitempty"`             // reservations: depart by the business date (Ignore)
 	Planned          int `json:"planned"`
 	Skipped          int `json:"skipped"` // already done in the job store
 	Waiting          int `json:"waiting"`
@@ -100,6 +101,7 @@ type result struct {
 	after    []Request // calls that follow req for the same record (reservation routing)
 	problems []transform.Problem
 	skipped  bool
+	past     bool // reservations: the stay is over, not planned (Ignore)
 	err      error
 }
 
@@ -111,7 +113,7 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 	sort.Strings(files)
 	p := &Plan{}
 
-	profiles, reservations, blocks, stays, rates, problems := collectSources(files)
+	profiles, reservations, blocks, stays, rates, problems := collectSources(files, opt.Reservation.BusinessDate)
 	p.Problems = append(p.Problems, problems...)
 	// Cancelled reservations as the live post takes them: one file per cancellation, created
 	// only when the run has no other file for it; the rest are cancelled after the creates.
@@ -234,6 +236,10 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 	var todo []pending
 	for _, r := range reservations {
 		rid := strings.TrimSpace(r.res.ReservationID)
+		if _, past := transform.ReservationPast(r.res, ropt.BusinessDate); past {
+			todo = append(todo, pending{src: r, rid: rid}) // never waits: planReservation reports it
+			continue
+		}
 		todo = append(todo, pending{src: r, rid: rid, wait: missingProfiles(ctx, r.res, available, opt.Store),
 			later: missingBlocks(ctx, r.res, availableBlocks, opt.Store)})
 	}
@@ -265,6 +271,8 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 				Problem: "block " + code + " is not in the cloud nor in this export: the reservation is posted without it and linked once the block is posted"}})
 		}
 		switch {
+		case r.past:
+			p.Reservations.Past++
 		case r.skipped:
 			p.Reservations.Skipped++
 			p.Requests = append(p.Requests, r.after...) // a cancel of a reservation already in the cloud
@@ -306,8 +314,9 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 
 // collectSources parses files (already sorted) into the profiles to create and the
 // reservations. Profiles a reservation embeds but the export lacks are added after the
-// export's own profiles; the export copy always wins (decisions.md 2026-10-09).
-func collectSources(files []string) ([]profileSource, []reservationSource, []blockSource, []staySource, []rateSource, []Issue) {
+// export's own profiles; the export copy always wins (decisions.md 2026-10-09). A reservation
+// that is past at businessDate embeds none (it is not posted).
+func collectSources(files []string, businessDate string) ([]profileSource, []reservationSource, []blockSource, []staySource, []rateSource, []Issue) {
 	var rateFiles []oxi.RateFile
 	var profiles []profileSource
 	var reservations []reservationSource
@@ -379,6 +388,9 @@ func collectSources(files []string) ([]profileSource, []reservationSource, []blo
 		}
 	}
 	for _, r := range reservations {
+		if _, past := transform.ReservationPast(r.res, businessDate); past {
+			continue // not posted: its guest is not created from it (profiles are permanent)
+		}
 		for _, rp := range r.res.ResProfiles {
 			if rp.Profile == nil {
 				continue
@@ -454,6 +466,10 @@ func planReservation(ctx context.Context, src reservationSource, rid string, opt
 	}
 	if done, err := isDone(ctx, st, store.EntityReservation, rid); err != nil || done {
 		return result{skipped: done, err: err, problems: cps, after: cancelReq}
+	}
+	if _, past := transform.ReservationPast(src.res, opt.BusinessDate); past {
+		_, ps := transform.Reservation(src.res, opt) // the "stay is over" warning only
+		return result{past: true, problems: ps}
 	}
 	if cancelling && c.NotCreated(opt.BusinessDate) {
 		_, ps := transform.Reservation(src.res, opt)

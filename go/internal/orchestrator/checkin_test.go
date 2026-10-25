@@ -189,3 +189,67 @@ func TestCheckInLost(t *testing.T) {
 		t.Errorf("refused: %+v; %v", res.CheckIns, res.Problems)
 	}
 }
+
+// TestPostPastStay: an in-house reservation that departed by the business date is over
+// (decisions.md 2026-10-25): no call, not even for its embedded guest (profiles are
+// permanent), no check-in, counted Past, and its file is Ignore. The dry run agrees.
+func TestPostPastStay(t *testing.T) {
+	cloud := newFakeCloud()
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	files := inHouseFile(t, "1209") // 2026-06-13, 2 nights: departs 2026-06-15
+	opt := checkInOptions(t, st, cloud, "2026-06-15")
+	opt.CombineShares = true
+	res, err := Post(context.Background(), files, opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Reservations != (ResCounts{Past: 1}) || cloud.resSearches+cloud.resCreates+cloud.stayReads+cloud.creates != 0 ||
+		*res.CheckIns != (CheckInCounts{}) || res.Files[files[0]] != FileIgnore || len(errorsOf(res.Problems)) != 0 || !hasProblem(res.Problems, "the stay is over") {
+		t.Errorf("%+v check-ins %+v, files %v, %d profile creates; %v", res.Reservations, res.CheckIns, res.Files, cloud.creates, res.Problems)
+	}
+	plan, err := BuildPlan(context.Background(), files, Options{Profile: opt.Profile, Reservation: opt.Reservation, Workers: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plan.Reservations != (Counts{Past: 1}) || plan.Profiles != (Counts{}) || len(plan.Requests) != 0 || !hasProblem(plan.Problems, "the stay is over") {
+		t.Errorf("plan %+v profiles %+v, %d requests", plan.Reservations, plan.Profiles, len(plan.Requests))
+	}
+}
+
+// TestPostPastAnyStatus: a stay that is over is Ignore whatever its V5 status: a reserved one
+// (no arrival error) and a cancelled one (neither created nor cancelled, also when the cloud
+// has it; its missing cancellation code not reported; user decision 2026-10-25).
+func TestPostPastAnyStatus(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		file func(t *testing.T) string
+		opt  func(t *testing.T, st *store.Store, cloud Cloud) PostOptions
+	}{
+		{"reserved", func(t *testing.T) string { return copyReservations(t, "30081651")[0] }, postOptions},
+		{"cancelled", func(t *testing.T) string { return cancelled(t, t.TempDir(), "c.xml", "") }, cancelOptions},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cloud := newFakeCloud()
+			cloud.reservations = map[string]string{"77": cancelledRID} // posted by the original tool
+			st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+			f := tc.file(t)
+			opt := tc.opt(t, st, cloud)
+			opt.Reservation.BusinessDate = "2026-06-15" // departs 2026-06-15
+			res, err := Post(context.Background(), []string{f}, opt)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if res.Reservations != (ResCounts{Past: 1}) || cloud.resSearches+cloud.resCreates+cloud.creates+len(cloud.cancelBodies) != 0 ||
+				(res.Cancels != nil && *res.Cancels != (CancelCounts{})) || res.Files[f] != FileIgnore || len(errorsOf(res.Problems)) != 0 {
+				t.Errorf("%+v cancels %+v, files %v; %v", res.Reservations, res.Cancels, res.Files, res.Problems)
+			}
+			plan, err := BuildPlan(context.Background(), []string{f}, Options{Profile: opt.Profile, Reservation: opt.Reservation, Workers: 1})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if plan.Reservations != (Counts{Past: 1}) || len(plan.Requests) != 0 || len(errorsOf(plan.Problems)) != 0 {
+				t.Errorf("plan %+v, %d requests; %v", plan.Reservations, len(plan.Requests), plan.Problems)
+			}
+		})
+	}
+}

@@ -14,7 +14,8 @@ const (
 	FileFailed  = "Failed"  // a record of the file failed during the post
 	FilePending = "Pending" // a record failed validation, waits or is unfinished; or the file was not read
 	// FileIgnore: nothing in the file can be migrated any more (a package whose details all
-	// ended before the business date, decisions.md 2026-10-25), so it is set aside, never posted.
+	// ended before the business date, a reservation that departs by it; decisions.md
+	// 2026-10-25), so it is set aside, never posted.
 	FileIgnore = "Ignore"
 )
 
@@ -42,14 +43,16 @@ func (f fileOutcomes) set(file, outcome string) {
 	}
 }
 
-// note records one job outcome: failed → Failed; invalid, waiting, unfinished → Pending; the
-// rest (created, matched, skipped, nothing to do) → Success.
+// note records one job outcome: failed → Failed; invalid, waiting, unfinished → Pending; a
+// past stay → Ignore; the rest (created, matched, skipped, nothing to do) → Success.
 func (f fileOutcomes) note(file string, o outcome) {
 	switch o {
 	case outFailed:
 		f.set(file, FileFailed)
 	case outInvalid, outWaiting, outUnfinished:
 		f.set(file, FilePending)
+	case outPast:
+		f.set(file, FileIgnore)
 	default:
 		f.set(file, FileSuccess)
 	}

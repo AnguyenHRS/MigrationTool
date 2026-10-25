@@ -511,7 +511,6 @@ func TestReservationArrivalBeforeBusinessDate(t *testing.T) {
 		{"future", "RESERVED", "2026-06-30", "2026-06-30", "2026-06-30", false, false},
 		{"reserved, arrival passed", "RESERVED", "2026-07-01", "2026-06-30", "2026-06-30", true, false},
 		{"in-house, arrived earlier", "INHOUSE", "2026-07-01", "2026-07-01", "2026-07-01", false, true},
-		{"in-house, departs on the business date", "INHOUSE", "2026-07-02", "2026-06-30", "2026-06-30", true, false},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -530,6 +529,48 @@ func TestReservationArrivalBeforeBusinessDate(t *testing.T) {
 				t.Errorf("stay %s..%s, room rate from %s, rate from %s", rs.ArrivalDate, rs.DepartureDate, rate.Start, rate.Rates.Rate[0].Start)
 			}
 		})
+	}
+}
+
+// TestReservationPast: a reservation that departs on or before the business date is over,
+// whatever its status: no body, one warning and no other problem, so its file goes to Ignore
+// (decisions.md 2026-10-25). minimalReservation stays 2026-06-30..2026-07-02.
+func TestReservationPast(t *testing.T) {
+	tests := []struct {
+		name, status, business string
+		past                   bool
+	}{
+		{"offline", "INHOUSE", "", false},
+		{"in-house, departs after the business date", "INHOUSE", "2026-07-01", false},
+		{"in-house, departs on the business date", "INHOUSE", "2026-07-02", true},
+		{"in-house, departed before the business date", "inhouse", "2026-08-15", true},
+		{"reserved, departs after the business date", "RESERVED", "2026-07-01", false},
+		{"reserved, departed before the business date", "RESERVED", "2026-08-15", true},
+		{"cancelled, departed before the business date", "CANCELED", "2026-08-15", true},
+		{"checked out, departs on the business date", "CHECKEDOUT", "2026-07-02", true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			x := minimalReservation()
+			x.RoomStays[0].ReservationStatusType = tc.status
+			x.ResProfiles = nil // a problem of its own, never reported for a past stay
+			dep, past := ReservationPast(x, tc.business)
+			if past != tc.past || (past && dep != "2026-07-02") {
+				t.Fatalf("ReservationPast = %s, %v", dep, past)
+			}
+			if !past {
+				return
+			}
+			opt := goldenReservationOptions(t)
+			opt.BusinessDate = tc.business
+			b, ps := Reservation(x, opt)
+			if b != nil || len(ps) != 1 || ps[0].Severity != SeverityWarning || !strings.Contains(ps[0].Problem, "the stay is over") {
+				t.Errorf("body %v, problems %+v", b != nil, ps)
+			}
+		})
+	}
+	if _, past := ReservationPast(&oxi.Reservation{}, "2026-08-15"); past {
+		t.Error("a reservation without a room stay is past")
 	}
 }
 

@@ -125,4 +125,4 @@ export function Subfolders(arg1:string):Promise<boolean>;
 
 export function TestConnection():Promise<ui.Result>;
 
-export function Validate(arg1:string,arg2:boolean,arg3:boolean):Promise<ui.Result>;
+export function Validate(arg1:string,arg2:boolean,arg3:boolean,arg4:boolean):Promise<ui.Result>;

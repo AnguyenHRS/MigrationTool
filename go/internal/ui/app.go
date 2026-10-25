@@ -28,6 +28,7 @@ import (
 	"oxi2ohip/internal/cli"
 	"oxi2ohip/internal/config"
 	"oxi2ohip/internal/mapping"
+	"oxi2ohip/internal/preflight"
 )
 
 // Paths are the files and folders the commands use (the CLI's global flags).
@@ -47,6 +48,9 @@ type Result struct {
 	Log      []string        `json:"log"`
 	Output   json.RawMessage `json:"output,omitempty"` // stdout when it is JSON
 	Text     string          `json:"text,omitempty"`   // stdout otherwise
+	// Files is each file's outcome of an online validate (Ready, Failed, Ignore; the paths
+	// with forward slashes); empty when an error names no file, so nothing can be sorted.
+	Files map[string]string `json:"files,omitempty"`
 }
 
 // PostChoice is what the Post screen sets for one run (the dry run and the live post).
@@ -59,9 +63,12 @@ type PostChoice struct {
 }
 
 // Gate tells the Post screen whether a live post of a folder is allowed: only after a clean
-// online validate and a clean dry run of the same files, mapping, settings and .env.
+// online validate and a clean dry run of the same files, mapping, settings and .env. Clean
+// means every file of the folder is Ready (the Failed and Ignore ones moved out), or forced:
+// the user keeps them in the post, whose own checks still refuse each invalid record.
 type Gate struct {
 	DryRun    bool   `json:"dryRun"`
+	Forced    bool   `json:"forced"` // validated with Failed or Ignore files kept in the folder
 	Reason    string `json:"reason"` // why not, "" when allowed
 	Validated bool   `json:"validated"`
 }
@@ -86,6 +93,7 @@ type App struct {
 	validated    map[string]string // folder -> fingerprint of the last clean online validate
 	dryRun       map[string]string // folder -> fingerprint of the last clean dry run
 	dryCancel    map[string]bool   // folder -> the cancellationSync choice of that dry run
+	forced       map[string]bool   // folder -> that validate kept Failed or Ignore files (Gate.Forced)
 
 	ai   aiState // the AI assistant (ai.go)
 	mode string  // "" or ModeAssistant (the assistant's own window)
@@ -106,6 +114,7 @@ func New(root string) *App {
 		validated: map[string]string{},
 		dryRun:    map[string]string{},
 		dryCancel: map[string]bool{},
+		forced:    map[string]bool{},
 	}
 	a.loadState()
 	return a
@@ -299,8 +308,11 @@ func (a *App) TestConnection() (Result, error) {
 // ---- Validate (screens 2 and 4) ----
 
 // Validate lists the problems of a folder: offline (screen 2, no cloud call) or online with the
-// mapping and the cloud (screen 4, read-only). A clean online validate opens the Post gate.
-func (a *App) Validate(folder string, offline, subfolders bool) (Result, error) {
+// mapping and the cloud (screen 4, read-only), with each file's outcome (Result.Files). An
+// online validate opens the Post gate when every file of the folder is Ready, or with force
+// when every error names its file (the user keeps the Failed and Ignore files in the post).
+// A validate with subfolders never opens it: the post reads the folder itself only.
+func (a *App) Validate(folder string, offline, subfolders, force bool) (Result, error) {
 	args := []string{"validate", a.abs(folder)}
 	if offline {
 		args = append(args, "--offline")
@@ -315,19 +327,42 @@ func (a *App) Validate(folder string, offline, subfolders bool) (Result, error) 
 		return Result{}, err
 	}
 	defer cleanup()
+	var outcomes string
+	if !offline {
+		f, err := os.CreateTemp(filepath.Dir(a.abs(a.paths.Store)), "validate-files-*.json")
+		if err != nil {
+			return Result{}, err
+		}
+		f.Close()
+		outcomes = f.Name()
+		defer os.Remove(outcomes)
+		args = append(args, "--files", outcomes)
+	}
 	r, err := a.command(context.Background(), []string{"--settings", settings}, args...)
 	if err != nil || offline {
 		return r, err
 	}
+	if raw, err := os.ReadFile(outcomes); err == nil && json.Unmarshal(raw, &r.Files) != nil {
+		r.Files = nil
+	}
 	var issues []struct{ Severity string }
-	clean := r.ExitCode != cli.ExitError && json.Unmarshal(r.Output, &issues) == nil
-	for _, i := range issues {
-		if i.Severity == "error" {
-			clean = false
+	ok := r.ExitCode != cli.ExitError && json.Unmarshal(r.Output, &issues) == nil && len(r.Files) > 0 && !subfolders
+	ready := true
+	for f, o := range r.Files {
+		if o != preflight.FileReady && sameDir(a.abs(f), a.abs(folder)) {
+			ready = false
 		}
 	}
-	a.mark(a.validated, folder, clean)
+	a.mark(a.validated, folder, ok && (ready || force))
+	a.mu.Lock()
+	a.forced[a.abs(folder)] = ok && !ready && force
+	a.mu.Unlock()
 	return r, nil
+}
+
+// sameDir tells whether file sits directly in dir (any case, either slash).
+func sameDir(file, dir string) bool {
+	return strings.EqualFold(filepath.Clean(filepath.Dir(file)), filepath.Clean(dir))
 }
 
 // ---- Mapping (screen 3) ----
@@ -819,7 +854,11 @@ func (a *App) DryRun(folder string, choice PostChoice) (Result, error) {
 	var s struct {
 		Problems struct{ Errors int } `json:"problems"`
 	}
-	clean := r.ExitCode != cli.ExitError && json.Unmarshal(r.Output, &s) == nil && s.Problems.Errors == 0
+	a.mu.Lock()
+	forced := a.forced[a.abs(folder)]
+	a.mu.Unlock()
+	// Kept Failed files have errors in the dry run too; the post refuses those records.
+	clean := r.ExitCode != cli.ExitError && json.Unmarshal(r.Output, &s) == nil && (s.Problems.Errors == 0 || forced)
 	a.mark(a.dryRun, folder, clean)
 	a.mu.Lock()
 	a.dryCancel[a.abs(folder)] = choice.CancellationSync
@@ -949,11 +988,12 @@ func (a *App) PostGate(folder string) Gate {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	g := Gate{Validated: err == nil && a.validated[a.abs(folder)] == fp, DryRun: err == nil && a.dryRun[a.abs(folder)] == fp}
+	g.Forced = g.Validated && a.forced[a.abs(folder)]
 	switch {
 	case err != nil:
 		g.Reason = err.Error()
 	case !g.Validated:
-		g.Reason = "run Validate with mapping (online) on this folder first, without errors"
+		g.Reason = "run Validate with mapping (online) on this folder first, without subfolders, and move its Failed and Ignore files out (or keep them with Post all files anyway)"
 	case !g.DryRun:
 		g.Reason = "run a dry run of this folder first, without errors"
 	}

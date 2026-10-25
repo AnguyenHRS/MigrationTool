@@ -70,11 +70,12 @@ func TestCancelledReason(t *testing.T) {
 	}
 }
 
-// TestCancelledArrivedEarlier: a cancelled reservation arriving before the business date is a
-// warning (not created, cancelled only if in the cloud), not the BLK00093 error.
+// TestCancelledArrivedEarlier: a cancelled reservation arriving before the business date, with
+// a night left, is a warning (not created, cancelled only if in the cloud), not the BLK00093
+// error. (One whose stay is over is Ignore: TestReservationPast.)
 func TestCancelledArrivedEarlier(t *testing.T) {
 	opt := cancelOptions(t)
-	opt.BusinessDate = "2026-07-05"
+	opt.BusinessDate = "2026-07-01" // arrives 2026-06-30, departs 2026-07-02
 	_, ps := Reservation(cancelledReservation(), opt)
 	if HasErrors(ps) || len(ps) != 1 || !strings.Contains(ps[0].Problem, "not created") {
 		t.Errorf("%+v", ps)

@@ -228,3 +228,36 @@ func TestValidateOnline(t *testing.T) {
 		}
 	})
 }
+
+// TestValidateFiles: --files writes each file's outcome; the issue list on stdout is the
+// same. The package samples online: one forecast group is not in the cloud (Failed), the other
+// packages are Ready (each has a detail left after the business date).
+func TestValidateFiles(t *testing.T) {
+	env, _ := fakePreflightOHIP(t, 0)
+	folder := packageSampleFolder(t)
+	out := filepath.Join(t.TempDir(), "files.json")
+	args := packageArgs(t, packageCatalogue(t), "validate", folder, "--files", out)
+	args[1] = env
+	var stdout, stderr bytes.Buffer
+	if code := run(context.Background(), args, &stdout, &stderr); code != exitProblems {
+		t.Fatalf("exit %d; stderr %s", code, stderr.String())
+	}
+	raw, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var files map[string]string
+	if err := json.Unmarshal(raw, &files); err != nil {
+		t.Fatal(err)
+	}
+	count := map[string]int{}
+	for f, o := range files {
+		count[o]++
+		if !strings.HasSuffix(f, ".xml") {
+			t.Errorf("not a file: %s", f)
+		}
+	}
+	if len(files) != 4 || count["Failed"] != 1 || count["Ready"] != 3 {
+		t.Errorf("outcomes %s", raw)
+	}
+}

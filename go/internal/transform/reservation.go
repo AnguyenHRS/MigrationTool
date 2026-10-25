@@ -91,6 +91,13 @@ func Reservation(x *oxi.Reservation, opt ReservationOptions) (*ReservationBody, 
 		b.ps.add(SeverityError, "RoomStays/RoomStay", "", "more than one room stay; only one per reservation is supported")
 	}
 	rs := &x.RoomStays[0]
+	if departure, past := ReservationPast(x, opt.BusinessDate); past {
+		// The stay is over: nothing is posted, so its other problems are not worth reporting
+		// (the file goes to Ignore, decisions.md 2026-10-25).
+		b.ps.add(SeverityWarning, "RoomStay/TimeSpan/startTime", "", "reservation departs "+departure+
+			", on or before the business date "+opt.BusinessDate+": the stay is over, not migrated (Ignore)")
+		return nil, b.ps
+	}
 	guest, guestID, stay := b.resProfiles(x.ResProfiles, opt)
 
 	r := ReservationItem{
@@ -263,6 +270,19 @@ func (b *builder) stayOn(x *oxi.Reservation, rs *oxi.RoomStay, opt ReservationOp
 	b.ps.add(SeverityWarning, "RoomStay/TimeSpan/startTime", arrival, "in-house: arrival moved from "+arrival+" to the business date "+businessDate+
 		" (earlier nights are not migrated)")
 	return businessDate, departure
+}
+
+// ReservationPast reports whether a reservation departs on or before the business date, whatever
+// its V5 status (reserved, in-house, cancelled, ...): no night is left to migrate, so it is not
+// posted, not cancelled and its file goes to Ignore (decisions.md 2026-10-25). Offline
+// (businessDate "") nothing is past. It returns the departure.
+func ReservationPast(x *oxi.Reservation, businessDate string) (string, bool) {
+	if businessDate == "" || x == nil || len(x.RoomStays) == 0 {
+		return "", false
+	}
+	b := &builder{} // its date problems are reported by the transform
+	_, departure := b.stayDates(x, &x.RoomStays[0])
+	return departure, departure != "" && departure <= businessDate
 }
 
 // stayDates: arrival is the room stay start, departure start + number of nights.

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -26,6 +27,7 @@ type fakeCLI struct {
 	calls    [][]string
 	settings map[string]any // the settings file the last command got
 	issues   string         // validate output
+	files    string         // validate --files output; "" = derived from issues (fileOutcomes)
 	errors   int            // dry-run errors
 	codes    string         // mapping codes output
 }
@@ -49,6 +51,11 @@ func (f *fakeCLI) run(_ context.Context, args []string, stdout, stderr io.Writer
 	switch cmd {
 	case "validate":
 		fmt.Fprint(stdout, f.issues)
+		for i, a := range args {
+			if a == "--files" {
+				os.WriteFile(args[i+1], []byte(f.fileOutcomes(args)), 0o644)
+			}
+		}
 	case "post":
 		for _, a := range args {
 			if a == "--dry-run" {
@@ -64,6 +71,25 @@ func (f *fakeCLI) run(_ context.Context, args []string, stdout, stderr io.Writer
 		fmt.Fprint(stdout, "business date 2025-11-20\n")
 	}
 	return 0
+}
+
+// fileOutcomes is f.files, or else what an issue list without files gives: nothing sorted
+// when it has an error, every XML file of the folder Ready otherwise.
+func (f *fakeCLI) fileOutcomes(args []string) string {
+	if f.files != "" || strings.Contains(f.issues, `"error"`) {
+		return cmp.Or(f.files, "{}")
+	}
+	out := map[string]string{}
+	for i, a := range args {
+		if a == "validate" {
+			files, _ := listXML(args[i+1], false)
+			for _, x := range files {
+				out[filepath.ToSlash(x)] = "Ready"
+			}
+		}
+	}
+	b, _ := json.Marshal(out)
+	return string(b)
 }
 
 func testApp(t *testing.T) (*App, *fakeCLI, string) {
@@ -90,17 +116,17 @@ func TestPostGate(t *testing.T) {
 	if _, err := a.Post("in", PostChoice{}); err == nil || !strings.Contains(err.Error(), "Validate") {
 		t.Fatalf("post without validate: %v", err)
 	}
-	a.Validate("in", true, false) // offline does not count
+	a.Validate("in", true, false, false) // offline does not count
 	if g := a.PostGate("in"); g.Validated {
 		t.Error("offline validate opened the gate")
 	}
 	f.issues = `[{"severity":"error","problem":"x"}]`
-	a.Validate("in", false, false)
+	a.Validate("in", false, false, false)
 	if g := a.PostGate("in"); g.Validated {
 		t.Error("validate with errors opened the gate")
 	}
 	f.issues = `[{"severity":"warning","problem":"x"}]`
-	a.Validate("in", false, false)
+	a.Validate("in", false, false, false)
 	f.errors = 1
 	a.DryRun("in", PostChoice{})
 	if g := a.PostGate("in"); !g.Validated || g.DryRun || !strings.Contains(g.Reason, "dry run") {
@@ -138,7 +164,7 @@ func TestPostGate(t *testing.T) {
 func TestPostCancelChoice(t *testing.T) {
 	a, f, _ := testApp(t)
 	f.issues = `[]`
-	a.Validate("in", false, false)
+	a.Validate("in", false, false, false)
 	if f.settings["cancellationSync"] != true {
 		t.Errorf("validate settings %v", f.settings)
 	}
@@ -309,12 +335,12 @@ func TestPathFixes(t *testing.T) {
 		}
 		return false
 	}
-	a.Validate("in", true, false)
+	a.Validate("in", true, false, false)
 	if hasTokens() {
 		t.Error("missing token file named on the command line")
 	}
 	os.WriteFile(filepath.Join(root, "tokens.csv"), []byte("reservationId,last4,token\n"), 0o600)
-	a.Validate("in", true, false)
+	a.Validate("in", true, false, false)
 	if !hasTokens() {
 		t.Error("existing token file not passed")
 	}
@@ -558,11 +584,11 @@ func TestLineWriterConcurrent(t *testing.T) {
 func TestCommandPanic(t *testing.T) {
 	a, _, _ := testApp(t)
 	a.run = func(context.Context, []string, io.Writer, io.Writer) int { panic("boom") }
-	r, err := a.Validate("in", true, false)
+	r, err := a.Validate("in", true, false, false)
 	if err != nil || r.ExitCode != 2 || !strings.Contains(strings.Join(r.Log, " "), "internal error: boom") {
 		t.Errorf("%+v %v", r, err)
 	}
-	if _, err := a.Validate("in", true, false); err != nil && strings.Contains(err.Error(), "another task") {
+	if _, err := a.Validate("in", true, false, false); err != nil && strings.Contains(err.Error(), "another task") {
 		t.Error("busy flag left set after a panic")
 	}
 }
@@ -595,7 +621,7 @@ func TestMoveFiles(t *testing.T) {
 	// (post does not read it); one appears at the top: closed.
 	os.WriteFile(filepath.Join(in, "c.xml"), []byte("<c/>"), 0o644)
 	f.issues = `[]`
-	a.Validate("in", false, false)
+	a.Validate("in", false, false, false)
 	a.DryRun("in", PostChoice{})
 	os.MkdirAll(filepath.Join(in, "Backup"), 0o755)
 	os.WriteFile(filepath.Join(in, "Backup", "d.xml"), []byte("<d/>"), 0o644)
@@ -942,5 +968,65 @@ func TestAIHandoff(t *testing.T) {
 	a.ai.start = func(...string) error { return fmt.Errorf("no exe") }
 	if err := a.AIPopOut(); err == nil || a.ai.away || a.ai.session != "s2" || string(a.ai.restore) != `"x"` {
 		t.Errorf("failed pop out: %v away=%v %q %s", err, a.ai.away, a.ai.session, a.ai.restore)
+	}
+}
+
+// TestValidateSort (decisions.md 2026-10-25): the Post gate opens only when every file of the
+// folder is Ready, after the Failed and Ignore files are moved out, or forced, which keeps
+// them and lets the dry run have errors. Subfolders, or an error that names no file, never
+// open it.
+func TestValidateSort(t *testing.T) {
+	a, f, root := testApp(t)
+	in := filepath.Join(root, "in")
+	for _, n := range []string{"b.xml", "c.xml"} {
+		os.WriteFile(filepath.Join(in, n), []byte("<"+n+"/>"), 0o644)
+	}
+	path := func(n string) string { return filepath.ToSlash(filepath.Join(in, n)) }
+	all, _ := json.Marshal(map[string]string{path("a.xml"): "Ready", path("b.xml"): "Failed", path("c.xml"): "Ignore"})
+	f.issues, f.files = `[{"severity":"error","file":"b.xml","problem":"x"}]`, string(all)
+
+	r, err := a.Validate("in", false, false, false)
+	if g := a.PostGate("in"); err != nil || len(r.Files) != 3 || r.Files[path("b.xml")] != "Failed" || g.Validated {
+		t.Fatalf("files %v, gate %+v, %v", r.Files, g, err)
+	}
+	if !slices.Contains(f.calls[len(f.calls)-1], "--files") {
+		t.Errorf("validate without --files: %v", f.calls[len(f.calls)-1])
+	}
+	if left, _ := filepath.Glob(filepath.Join(root, "runs", "validate-files-*.json")); len(left) != 0 {
+		t.Errorf("outcome file left behind: %v", left)
+	}
+
+	// Forced: kept for the post; the dry run's errors are those of the kept files.
+	a.Validate("in", false, false, true)
+	f.errors = 1
+	a.DryRun("in", PostChoice{})
+	if g := a.PostGate("in"); !g.Validated || !g.Forced || !g.DryRun || g.Reason != "" {
+		t.Errorf("forced gate %+v", g)
+	}
+
+	// Sorted: the Failed and Ignore files moved out, validated again.
+	a.MoveFiles("in", []string{path("b.xml")}, "Failed")
+	a.MoveFiles("in", []string{path("c.xml")}, "Ignore")
+	if g := a.PostGate("in"); g.Validated {
+		t.Error("moving files kept the gate open")
+	}
+	f.issues, f.files, f.errors = `[]`, "", 0
+	a.Validate("in", false, false, false)
+	if g := a.PostGate("in"); !g.Validated || g.Forced {
+		t.Errorf("sorted gate %+v", g)
+	}
+	f.errors = 1
+	a.DryRun("in", PostChoice{})
+	if g := a.PostGate("in"); g.DryRun {
+		t.Error("a dry run with errors opened an unforced gate")
+	}
+
+	a.Validate("in", false, true, true)
+	if g := a.PostGate("in"); g.Validated {
+		t.Error("a validate with subfolders opened the gate")
+	}
+	f.issues, f.files = `[{"severity":"error","problem":"not enough rooms"}]`, "{}"
+	if r, _ := a.Validate("in", false, false, true); len(r.Files) != 0 || a.PostGate("in").Validated {
+		t.Errorf("an error without a file: files %v, gate %+v", r.Files, a.PostGate("in"))
 	}
 }

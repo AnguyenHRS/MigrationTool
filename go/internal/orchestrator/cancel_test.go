@@ -155,14 +155,15 @@ func TestCancelUnmapped(t *testing.T) {
 	}
 }
 
-// TestCancelArrivedEarlier: a cancelled reservation arriving before the business date is
-// never created; it is cancelled when the cloud has it by its PMSID, else reported.
+// TestCancelArrivedEarlier: a cancelled reservation arriving before the business date, with a
+// night left, is never created; it is cancelled when the cloud has it by its PMSID, else
+// reported. (One whose stay is over is Ignore: TestPostPastAnyStatus.)
 func TestCancelArrivedEarlier(t *testing.T) {
 	ctx := context.Background()
 	cloud := newFakeCloud()
 	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
 	o := cancelOptions(t, st, cloud)
-	o.Reservation.BusinessDate = "2026-06-20"
+	o.Reservation.BusinessDate = "2026-06-14" // arrived 2026-06-13, departs 2026-06-15
 	files := []string{cancelled(t, t.TempDir(), "c.xml", "03")}
 	res, _ := Post(ctx, files, o)
 	if res.Reservations != (ResCounts{}) || *res.Cancels != (CancelCounts{NotInCloud: 1}) || cloud.resCreates+len(cloud.cancelBodies) != 0 || !hasProblem(res.Problems, "never in OPERA Cloud") {

@@ -129,7 +129,8 @@ type PostResult struct {
 	Rates        *RateCounts            // nil when the run has no rate files
 	Packages     *PackageCounts         // nil when the run has no package files
 	Restrictions *RestrictionPostCounts // nil when the run has no restriction files
-	// Files is each XML file of the run and its outcome (FileSuccess, FileFailed, FilePending),
+	// Files is each XML file of the run and its outcome (FileSuccess, FileFailed, FilePending,
+	// FileIgnore),
 	// for sorting the export folder; written to files.json.
 	Files    map[string]string
 	Problems []Issue
@@ -146,6 +147,7 @@ const (
 	outUnfinished
 	outNone    // no AR account to make
 	outWaiting // reservation: a profile it needs has no cloud ID yet
+	outPast    // reservation: departs by the business date, not migrated (Ignore)
 )
 
 // jobResult is written by exactly one worker into its own slot. Reservation jobs use
@@ -170,7 +172,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	if opt.Log == nil {
 		opt.Log = func(string, ...any) {}
 	}
-	profiles, reservations, blocks, stays, rates, problems := collectSources(files)
+	profiles, reservations, blocks, stays, rates, problems := collectSources(files, opt.Reservation.BusinessDate)
 	res := &PostResult{Problems: problems}
 	outcomes := newFileOutcomes(files)
 	for _, p := range problems {
@@ -340,10 +342,13 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	res.Problems = append(res.Problems, issues...)
 
 	// Post-phases, after every reservation: a share needs both legs in the cloud, and a
-	// check-in comes after the share (the joining leg goes into the main leg's room).
-	srcs := make([]reservationSource, len(jobs))
-	for i, j := range jobs {
-		srcs[i] = j.src
+	// check-in comes after the share (the joining leg goes into the main leg's room). A stay
+	// that is over was never posted, so it has no share or check-in either.
+	var srcs []reservationSource
+	for _, j := range jobs {
+		if _, past := transform.ReservationPast(j.src.res, opt.Reservation.BusinessDate); !past {
+			srcs = append(srcs, j.src)
+		}
 	}
 	if opt.CombineShares {
 		counts, issues := combineShares(ctx, srcs, &hashes, opt)
@@ -401,8 +406,15 @@ func splitCancelled(all []reservationSource, opt transform.ReservationOptions) (
 	others := map[string]bool{}  // V5 reservation IDs with a file that is not cancelled
 	first := map[string]string{} // V5 reservation ID -> its cancelled file
 	blocked := map[string]bool{} // V5 reservation IDs whose cancellation has errors
+	past := func(r reservationSource) bool {
+		_, p := transform.ReservationPast(r.res, opt.BusinessDate)
+		return p
+	}
 	for _, r := range all {
 		rid := strings.TrimSpace(r.res.ReservationID)
+		if past(r) {
+			continue // the stay is over: neither created nor cancelled (Ignore)
+		}
 		if !transform.Cancelled(r.res) {
 			others[rid] = true
 			continue
@@ -423,6 +435,8 @@ func splitCancelled(all []reservationSource, opt transform.ReservationOptions) (
 		rid := strings.TrimSpace(r.res.ReservationID)
 		cancelled := transform.Cancelled(r.res)
 		switch {
+		case past(r):
+			create = append(create, r) // reported and counted as past by the create
 		case cancelled && (first[rid] != r.file || others[rid]):
 			// a later copy, or the run has the reservation's own file to create it from
 		case blocked[rid]:
@@ -834,7 +848,7 @@ func (p *poster) unknownAR(ctx context.Context, j store.Job, accountNo, cause st
 }
 
 func outcomeName(o outcome) string {
-	return [...]string{"created", "matched", "skipped", "failed", "invalid", "unfinished", "none", "waiting"}[o]
+	return [...]string{"created", "matched", "skipped", "failed", "invalid", "unfinished", "none", "waiting", "past"}[o]
 }
 
 // sleep waits d or until ctx ends; false when ctx ended.

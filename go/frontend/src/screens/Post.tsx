@@ -131,16 +131,23 @@ export default function Post(props: { active: boolean; folder: string; setFolder
       },
     )
   }
-  // sortFiles moves the posted files at once: Success and Failed. Pending ones (a record failed
-  // validation, waits or is unfinished) are only offered, after asking.
+  // sortFiles moves the posted files at once: Success, Failed and Ignore (packages that ended
+  // before the business date, never posted). Pending ones (a record failed validation, waits or
+  // is unfinished) are only offered, after asking.
   const sortFiles = async (runFolder: string) => {
     try {
       const outcome = (await App.RunFiles(runFolder)) ?? {}
       const of = (o: string) => Object.keys(outcome).filter((f) => outcome[f] === o && sameFolder(f, props.folder))
       const done = (await App.MoveFiles(props.folder, of('Success'), 'Success')) ?? []
       const failed = (await App.MoveFiles(props.folder, of('Failed'), 'Failed')) ?? []
+      const ignored = (await App.MoveFiles(props.folder, of('Ignore'), 'Ignore')) ?? []
       const waiting = of('Pending')
-      setSorted(`${done.length} file${done.length === 1 ? '' : 's'} moved to Success, ${failed.length} to Failed` + (waiting.length ? `; ${waiting.length} not posted (Pending)` : '') + '.')
+      setSorted(
+        `${done.length} file${done.length === 1 ? '' : 's'} moved to Success, ${failed.length} to Failed` +
+          (ignored.length ? `, ${ignored.length} to Ignore` : '') +
+          (waiting.length ? `; ${waiting.length} not posted (Pending)` : '') +
+          '.',
+      )
       setPending(waiting)
     } catch (e) {
       setErr('The files were not sorted: ' + errorText(e))
@@ -157,7 +164,7 @@ export default function Post(props: { active: boolean; folder: string; setFolder
       <h2>Post</h2>
       <p className="sub">
         Reads the XML files directly in the folder (not its subfolders). A dry run plans every request without a cloud call. The live post writes to OPERA Cloud and cannot be undone; afterwards the
-        files are moved into Success and Failed (and, if you agree, Pending) under the folder.
+        files are moved into Success, Failed and Ignore (and, if you agree, Pending) under the folder.
       </p>
       <div className="panel">
         <FolderPicker label="Export folder" value={props.folder} onChange={props.setFolder} />
@@ -212,6 +219,12 @@ export default function Post(props: { active: boolean; folder: string; setFolder
                 {gate.reason}
               </span>
             )}
+          </div>
+        )}
+        {gate?.forced && (
+          <div className="msg warn">
+            Post all files anyway: the Failed and Ignore files of Validate with mapping are still in the folder. The post refuses every record with an error, and a stay or package that is over
+            ends in Ignore after the post.
           </div>
         )}
         {err && <div className="msg err">{err}</div>}

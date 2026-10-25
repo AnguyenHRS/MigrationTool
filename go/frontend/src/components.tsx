@@ -239,7 +239,7 @@ export function SubfolderBox({ screen, value, onChange }: { screen: string; valu
       .catch(() => undefined)
   }, [screen])
   return (
-    <label className="check" title="Success, Failed and Pending are never read">
+    <label className="check" title="Success, Failed, Pending and Ignore are never read">
       <input
         type="checkbox"
         checked={value}

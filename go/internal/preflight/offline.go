@@ -40,6 +40,13 @@ const exportCutLength = 30
 // problems and the name checks. Unlike a dry run it transforms every reservation, also those
 // that would wait for a profile, so all their problems show up at once.
 func Offline(files []string, opt Options) []Issue {
+	out, _ := OfflineFiles(files, opt)
+	return out
+}
+
+// OfflineFiles is Offline with the facts FileOutcomes needs to sort the files.
+func OfflineFiles(files []string, opt Options) ([]Issue, Facts) {
+	facts := Facts{Past: map[string]bool{}}
 	var out []Issue
 	add := func(i Issue) { out = append(out, i) }
 
@@ -127,8 +134,13 @@ func Offline(files []string, opt Options) []Issue {
 		}
 	}
 	// A profile only embedded in reservations is created from its first copy (decisions.md,
-	// 2026-10-09), so that copy is the one validated; the export copy always wins.
+	// 2026-10-09), so that copy is the one validated; the export copy always wins. A stay that
+	// is over is not posted, so its copies are not used (as in the post).
 	for _, r := range reservations {
+		if _, past := transform.ReservationPast(r.r, opt.Reservation.BusinessDate); past {
+			facts.Past[r.file] = true
+			continue
+		}
 		for _, rp := range r.r.ResProfiles {
 			if rp.Profile == nil {
 				continue
@@ -166,7 +178,7 @@ func Offline(files []string, opt Options) []Issue {
 	ropt.ProfileID = func(v5 string) string { return "{{profile:" + v5 + "}}" }
 	for _, r := range reservations {
 		_, ps := transform.Reservation(r.r, ropt)
-		if _, cps, ok := transform.Cancel(r.r, ropt); ok {
+		if _, cps, ok := transform.Cancel(r.r, ropt); ok && !facts.Past[r.file] {
 			ps = append(ps, cps...) // what the cancel post-phase will need
 		}
 		out = appendProblems(out, store.EntityReservation, strings.TrimSpace(r.r.ReservationID), r.file, ps)
@@ -184,6 +196,8 @@ func Offline(files []string, opt Options) []Issue {
 	// use these packages: they are created before the rates.
 	pkgIssues, pkgCode := orchestrator.CheckPackages(packages, opt.Package)
 	out = append(out, pkgIssues...)
+	facts.addPackages(packages, opt.Package)
+	facts.addRates(rates)
 	// Rates: superseded versions, inactive rates (Failed in the post), a missing base rate
 	// (the rate waits) and the transform problems, as the post sees them.
 	rateOpt := opt.Rate
@@ -197,7 +211,7 @@ func Offline(files []string, opt Options) []Issue {
 	}
 	out = append(out, orchestrator.CheckRestrictions(restrictions, opt.Restriction, inRun)...)
 	Sort(out)
-	return out
+	return out, facts
 }
 
 // nameProblems are the name checks that do not block posting: a name of exactly the
