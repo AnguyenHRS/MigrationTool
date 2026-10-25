@@ -1,0 +1,48 @@
+{
+  "packageCode": {
+    "code": "MINIBAR",
+    "header": {
+      "postingAttributes": {
+        "addToRate": false,
+        "catering": false,
+        "forecastNextDay": false,
+        "postNextDay": false,
+        "postingRhythm": {
+          "type": "ArrivalNight"
+        },
+        "priceCalculationRule": "PerRoom",
+        "printSeparateLine": false,
+        "sellSeparate": true
+      },
+      "primaryDetails": {
+        "description": "Free Minibar Split for 05 items of soft drinks in can.",
+        "shortDescription": "Free Minibar Split"
+      },
+      "transactionDetails": {
+        "allowance": false,
+        "currency": "VND",
+        "packagePostingRules": {
+          "transactionCode": {
+            "code": "5234",
+            "type": "Exclusive"
+          }
+        }
+      }
+    },
+    "hotelId": "EH",
+    "redemption": false,
+    "schedules": [
+      {
+        "newTimeSpan": {
+          "endDate": "2028-10-22",
+          "startDate": "2018-10-22"
+        },
+        "schedulePrices": [
+          {
+            "unitPrice": 36363
+          }
+        ]
+      }
+    ]
+  }
+}
