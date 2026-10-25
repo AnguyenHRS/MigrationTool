@@ -15,6 +15,7 @@ package gen
 //go:generate go tool oapi-codegen -config fofcfg/oapi-codegen.yaml ../spec/fofcfg.json
 //go:generate go tool oapi-codegen -config inv/oapi-codegen.yaml ../spec/inv.json
 //go:generate go tool oapi-codegen -config lov/oapi-codegen.yaml ../spec/lov.json
+//go:generate go tool oapi-codegen -config par/oapi-codegen.yaml ../spec/par.json
 //go:generate go tool oapi-codegen -config rsv/oapi-codegen.yaml ../spec/rsv.json
 //go:generate go tool oapi-codegen -config rsvcfg/oapi-codegen.yaml ../spec/rsvcfg.json
 //go:generate go tool oapi-codegen -config rtp/oapi-codegen.yaml ../spec/rtp.json

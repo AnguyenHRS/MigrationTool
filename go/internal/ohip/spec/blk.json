@@ -2303,6 +2303,21 @@
         },
         "type": "object"
       },
+      "blockRestriction": {
+        "description": "Request for CreateBlockRestriction operation.",
+        "properties": {
+          "createBlockRestriction": {
+            "$ref": "#/components/schemas/createBlockRestrictionType"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
       "blockRestrictionType": {
         "description": "Restriction details for a block.",
         "properties": {
@@ -2319,6 +2334,21 @@
             "description": "Room Type selected for the block restriction.",
             "maxLength": 20,
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "blockRestrictions": {
+        "description": "Response for FetchBlockRestrictions operation.",
+        "properties": {
+          "blockRestrictions": {
+            "$ref": "#/components/schemas/blockRestrictionsType"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
           }
         },
         "type": "object"
@@ -4235,6 +4265,64 @@
             "description": "Used for Character Strings, length 0 to 200.",
             "maxLength": 200,
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "createBlockRestrictionType": {
+        "description": "Information for creating restrictions for a block.",
+        "properties": {
+          "blockId": {
+            "$ref": "#/components/schemas/blockId"
+          },
+          "end": {
+            "description": "The ending value of the date range.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "friday": {
+            "type": "boolean"
+          },
+          "hotelId": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "monday": {
+            "type": "boolean"
+          },
+          "restrictionStatus": {
+            "$ref": "#/components/schemas/restrictionStatusType"
+          },
+          "roomTypes": {
+            "description": "Room type for which restriction is being applied.",
+            "items": {
+              "maxLength": 20,
+              "type": "string"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "saturday": {
+            "type": "boolean"
+          },
+          "start": {
+            "description": "The starting value of the date range.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "sunday": {
+            "type": "boolean"
+          },
+          "thursday": {
+            "type": "boolean"
+          },
+          "tuesday": {
+            "type": "boolean"
+          },
+          "wednesday": {
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -12185,6 +12273,234 @@
           }
         },
         "summary": "Get Blocks",
+        "tags": [
+          "Block"
+        ]
+      }
+    },
+    "/blk/v1/blocks/{blockId}/restrictions": {
+      "get": {
+        "description": "This API retrieves block restrictions. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetBlockRestrictions\u003c/p\u003e \u003cp\u003eThis API allows a time span of \u003cstrong\u003e90\u003c/strong\u003e days.\u003c/p\u003e",
+        "operationId": "getBlockRestrictions",
+        "parameters": [
+          {
+            "description": "Block Id",
+            "in": "path",
+            "name": "blockId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Hotel Code to which the block belongs to.",
+            "in": "query",
+            "name": "hotelId",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "startDate",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "endDate",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "duration",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Room Type for the restriction.",
+            "in": "query",
+            "name": "roomType",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/blockRestrictions"
+                }
+              }
+            },
+            "description": "Response for FetchBlockRestrictions operation.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "BlockRestrictions not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Get Block restrictions ",
+        "tags": [
+          "Block"
+        ]
+      },
+      "post": {
+        "description": "Use this API to create block restrictions. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003epostBlockRestriction\u003c/p\u003e",
+        "operationId": "postBlockRestriction",
+        "parameters": [
+          {
+            "description": "Block Id",
+            "in": "path",
+            "name": "blockId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/blockRestriction"
+                  }
+                ]
+              }
+            }
+          },
+          "description": "Request for CreateBlockRestriction operation.",
+          "required": true,
+          "x-originalParamName": "blockRestriction"
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/status"
+                }
+              }
+            },
+            "description": "HATEOAS links which help the consumer to navigate to resources",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              },
+              "Location": {
+                "description": "Location of newly created resource",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Create Block Restriction",
         "tags": [
           "Block"
         ]

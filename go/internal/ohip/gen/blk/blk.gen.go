@@ -3431,6 +3431,16 @@ type BlockReservationDetailsType struct {
 	UpdateGridOnCutoffChange *bool `json:"updateGridOnCutoffChange,omitempty"`
 }
 
+// BlockRestriction Request for CreateBlockRestriction operation.
+type BlockRestriction struct {
+	// CreateBlockRestriction Information for creating restrictions for a block.
+	CreateBlockRestriction *CreateBlockRestrictionType `json:"createBlockRestriction,omitempty"`
+	Links                  *Links                      `json:"links,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
 // BlockRestrictionType Restriction details for a block.
 type BlockRestrictionType struct {
 	// ActualTimeSpan Allows for a choice in description of the amount of time spanned by this type. EndDate specifies a specific date, while Duration provides a measure of time to add to the StartDate to yield end date.
@@ -3444,6 +3454,16 @@ type BlockRestrictionType struct {
 
 	// RoomType Room Type selected for the block restriction.
 	RoomType *string `json:"roomType,omitempty"`
+}
+
+// BlockRestrictions Response for FetchBlockRestrictions operation.
+type BlockRestrictions struct {
+	// BlockRestrictions List of restrictions belonging to a block.
+	BlockRestrictions *BlockRestrictionsType `json:"blockRestrictions,omitempty"`
+	Links             *Links                 `json:"links,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
 }
 
 // BlockRestrictionsType List of restrictions belonging to a block.
@@ -4609,6 +4629,32 @@ type CountryNameType struct {
 
 	// Value Used for Character Strings, length 0 to 200.
 	Value *string `json:"value,omitempty"`
+}
+
+// CreateBlockRestrictionType Information for creating restrictions for a block.
+type CreateBlockRestrictionType struct {
+	// BlockId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	BlockId *BlockId `json:"blockId,omitempty"`
+
+	// End The ending value of the date range.
+	End     *openapi_types.Date `json:"end,omitempty"`
+	Friday  *bool               `json:"friday,omitempty"`
+	HotelId *string             `json:"hotelId,omitempty"`
+	Monday  *bool               `json:"monday,omitempty"`
+
+	// RestrictionStatus The RestrictionStatusType is used to indicate the type of restriction applied. An enumerated restriction type is defined in the attribute group.
+	RestrictionStatus *RestrictionStatusType `json:"restrictionStatus,omitempty"`
+
+	// RoomTypes Room type for which restriction is being applied.
+	RoomTypes *[]string `json:"roomTypes,omitempty"`
+	Saturday  *bool     `json:"saturday,omitempty"`
+
+	// Start The starting value of the date range.
+	Start     *openapi_types.Date `json:"start,omitempty"`
+	Sunday    *bool               `json:"sunday,omitempty"`
+	Thursday  *bool               `json:"thursday,omitempty"`
+	Tuesday   *bool               `json:"tuesday,omitempty"`
+	Wednesday *bool               `json:"wednesday,omitempty"`
 }
 
 // CurrencyAmountType A monetary value expressed with a currency code.
@@ -9119,6 +9165,21 @@ type GetBlocksParamsRoomAllocationCriteria string
 // GetBlocksParamsAccessRestriction defines parameters for GetBlocks.
 type GetBlocksParamsAccessRestriction string
 
+// GetBlockRestrictionsParams defines parameters for GetBlockRestrictions.
+type GetBlockRestrictionsParams struct {
+	// HotelId Hotel Code to which the block belongs to.
+	HotelId   *string             `form:"hotelId,omitempty" json:"hotelId,omitempty"`
+	StartDate *openapi_types.Date `form:"startDate,omitempty" json:"startDate,omitempty"`
+	EndDate   *openapi_types.Date `form:"endDate,omitempty" json:"endDate,omitempty"`
+	Duration  *string             `form:"duration,omitempty" json:"duration,omitempty"`
+
+	// RoomType Room Type for the restriction.
+	RoomType *[]string `form:"roomType,omitempty" json:"roomType,omitempty"`
+}
+
+// PostBlockRestrictionApplicationJSONCharsetUTF8Body defines parameters for PostBlockRestriction.
+type PostBlockRestrictionApplicationJSONCharsetUTF8Body = BlockRestriction
+
 // PostBlockApplicationJSONCharsetUTF8Body defines parameters for PostBlock.
 type PostBlockApplicationJSONCharsetUTF8Body = Block
 
@@ -9189,6 +9250,9 @@ type GetBlockAvailabilityParamsFetchAllocatedRoomType string
 
 // PutBlockStatusApplicationJSONCharsetUTF8Body defines parameters for PutBlockStatus.
 type PutBlockStatusApplicationJSONCharsetUTF8Body = BlockStatusToChange
+
+// PostBlockRestrictionApplicationJSONCharsetUTF8RequestBody defines body for PostBlockRestriction for application/json;charset=UTF-8 ContentType.
+type PostBlockRestrictionApplicationJSONCharsetUTF8RequestBody = PostBlockRestrictionApplicationJSONCharsetUTF8Body
 
 // PostBlockApplicationJSONCharsetUTF8RequestBody defines body for PostBlock for application/json;charset=UTF-8 ContentType.
 type PostBlockApplicationJSONCharsetUTF8RequestBody = PostBlockApplicationJSONCharsetUTF8Body
@@ -9282,6 +9346,31 @@ type ClientInterface interface {
 	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	GetBlocks(ctx context.Context, params *GetBlocksParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetBlockRestrictions Get Block restrictions
+	//
+	// This API retrieves block restrictions. <p><strong>OperationId:</strong>getBlockRestrictions</p> <p>This API allows a time span of <strong>90</strong> days.</p>
+	//
+	// Corresponds with GET /blk/v1/blocks/{blockId}/restrictions (the `GetBlockRestrictions` operationId).
+	GetBlockRestrictions(ctx context.Context, blockId string, params *GetBlockRestrictionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostBlockRestrictionWithBody Create Block Restriction
+	//
+	// Use this API to create block restrictions. <p><strong>OperationId:</strong>postBlockRestriction</p>
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /blk/v1/blocks/{blockId}/restrictions (the `PostBlockRestriction` operationId).
+	PostBlockRestrictionWithBody(ctx context.Context, blockId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostBlockRestrictionWithApplicationJSONCharsetUTF8Body Create Block Restriction
+	//
+	// Use this API to create block restrictions. <p><strong>OperationId:</strong>postBlockRestriction</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type.
+	//
+	// Corresponds with POST /blk/v1/blocks/{blockId}/restrictions (the `PostBlockRestriction` operationId).
+	PostBlockRestrictionWithApplicationJSONCharsetUTF8Body(ctx context.Context, blockId string, body PostBlockRestrictionApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// PostBlockWithBody Create a Block
 	//
 	// Use this API to create a new block catered to block related functionality in OPERA Cloud. You must first use the ListOfValues APIs to find block attributes, such as Block Status, Room Types, and so on. Knowing this list of values  helps ensure a successful postBlock. <p><strong>OperationId:</strong>postBlock</p>
@@ -9352,6 +9441,61 @@ type ClientInterface interface {
 // Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) GetBlocks(ctx context.Context, params *GetBlocksParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetBlocksRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetBlockRestrictions Get Block restrictions
+//
+// This API retrieves block restrictions. <p><strong>OperationId:</strong>getBlockRestrictions</p> <p>This API allows a time span of <strong>90</strong> days.</p>
+//
+// Corresponds with GET /blk/v1/blocks/{blockId}/restrictions (the `GetBlockRestrictions` operationId).
+func (c *Client) GetBlockRestrictions(ctx context.Context, blockId string, params *GetBlockRestrictionsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetBlockRestrictionsRequest(c.Server, blockId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostBlockRestrictionWithBody Create Block Restriction
+//
+// Use this API to create block restrictions. <p><strong>OperationId:</strong>postBlockRestriction</p>
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /blk/v1/blocks/{blockId}/restrictions (the `PostBlockRestriction` operationId).
+func (c *Client) PostBlockRestrictionWithBody(ctx context.Context, blockId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostBlockRestrictionRequestWithBody(c.Server, blockId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostBlockRestrictionWithApplicationJSONCharsetUTF8Body Create Block Restriction
+//
+// Use this API to create block restrictions. <p><strong>OperationId:</strong>postBlockRestriction</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type.
+//
+// Corresponds with POST /blk/v1/blocks/{blockId}/restrictions (the `PostBlockRestriction` operationId).
+func (c *Client) PostBlockRestrictionWithApplicationJSONCharsetUTF8Body(ctx context.Context, blockId string, body PostBlockRestrictionApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostBlockRestrictionRequestWithApplicationJSONCharsetUTF8Body(c.Server, blockId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -10375,6 +10519,162 @@ func NewGetBlocksRequest(server string, params *GetBlocksParams) (*http.Request,
 	return req, nil
 }
 
+// NewGetBlockRestrictionsRequest constructs an http.Request for the GetBlockRestrictions method
+func NewGetBlockRestrictionsRequest(server string, blockId string, params *GetBlockRestrictionsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "blockId", blockId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/blk/v1/blocks/%s/restrictions", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.HotelId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "hotelId", *params.HotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.StartDate != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "startDate", *params.StartDate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.EndDate != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "endDate", *params.EndDate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Duration != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "duration", *params.Duration, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RoomType != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "roomType", *params.RoomType, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPostBlockRestrictionRequestWithApplicationJSONCharsetUTF8Body calls the generic PostBlockRestriction builder with application/json;charset=UTF-8 body
+func NewPostBlockRestrictionRequestWithApplicationJSONCharsetUTF8Body(server string, blockId string, body PostBlockRestrictionApplicationJSONCharsetUTF8RequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostBlockRestrictionRequestWithBody(server, blockId, "application/json;charset=UTF-8", bodyReader)
+}
+
+// NewPostBlockRestrictionRequestWithBody constructs an http.Request for the PostBlockRestriction method, with any body, and a specified content type
+func NewPostBlockRestrictionRequestWithBody(server string, blockId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "blockId", blockId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/blk/v1/blocks/%s/restrictions", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewPostBlockRequestWithApplicationJSONCharsetUTF8Body calls the generic PostBlock builder with application/json;charset=UTF-8 body
 func NewPostBlockRequestWithApplicationJSONCharsetUTF8Body(server string, hotelId string, body PostBlockApplicationJSONCharsetUTF8RequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -10869,6 +11169,33 @@ type ClientWithResponsesInterface interface {
 	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	GetBlocksWithResponse(ctx context.Context, params *GetBlocksParams, reqEditors ...RequestEditorFn) (*GetBlocksResponse, error)
 
+	// GetBlockRestrictionsWithResponse Get Block restrictions
+	//
+	// This API retrieves block restrictions. <p><strong>OperationId:</strong>getBlockRestrictions</p> <p>This API allows a time span of <strong>90</strong> days.</p>
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /blk/v1/blocks/{blockId}/restrictions (the `GetBlockRestrictions` operationId).
+	GetBlockRestrictionsWithResponse(ctx context.Context, blockId string, params *GetBlockRestrictionsParams, reqEditors ...RequestEditorFn) (*GetBlockRestrictionsResponse, error)
+
+	// PostBlockRestrictionWithBodyWithResponse Create Block Restriction
+	//
+	// Use this API to create block restrictions. <p><strong>OperationId:</strong>postBlockRestriction</p>
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /blk/v1/blocks/{blockId}/restrictions (the `PostBlockRestriction` operationId).
+	PostBlockRestrictionWithBodyWithResponse(ctx context.Context, blockId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostBlockRestrictionResponse, error)
+
+	// PostBlockRestrictionWithApplicationJSONCharsetUTF8BodyWithResponse Create Block Restriction
+	//
+	// Use this API to create block restrictions. <p><strong>OperationId:</strong>postBlockRestriction</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /blk/v1/blocks/{blockId}/restrictions (the `PostBlockRestriction` operationId).
+	PostBlockRestrictionWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, blockId string, body PostBlockRestrictionApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostBlockRestrictionResponse, error)
+
 	// PostBlockWithBodyWithResponse Create a Block
 	//
 	// Use this API to create a new block catered to block related functionality in OPERA Cloud. You must first use the ListOfValues APIs to find block attributes, such as Block Status, Room Types, and so on. Knowing this list of values  helps ensure a successful postBlock. <p><strong>OperationId:</strong>postBlock</p>
@@ -10996,6 +11323,145 @@ func (r GetBlocksResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetBlocksResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetBlockRestrictionsResponse200Headers the declared response headers of an HTTP 200 response for GetBlockRestrictions
+type GetBlockRestrictionsResponse200Headers struct {
+	ContentLanguage *string
+}
+
+type GetBlockRestrictionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *BlockRestrictions
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetBlockRestrictionsResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r GetBlockRestrictionsResponse) GetApplicationjsonCharsetUTF8200() *BlockRestrictions {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetBlockRestrictionsResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetBlockRestrictionsResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetBlockRestrictionsResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetBlockRestrictionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetBlockRestrictionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetBlockRestrictionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetBlockRestrictionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// PostBlockRestrictionResponse201Headers the declared response headers of an HTTP 201 response for PostBlockRestriction
+type PostBlockRestrictionResponse201Headers struct {
+	ContentLanguage *string
+	Location        *string
+}
+
+type PostBlockRestrictionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8201 the response for an HTTP 201 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8201 *Status
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers201 the parsed response headers for an HTTP 201 response
+	Headers201 *PostBlockRestrictionResponse201Headers
+}
+
+// GetApplicationjsonCharsetUTF8201 returns the response for an HTTP 201 `application/json;charset=UTF-8` response
+func (r PostBlockRestrictionResponse) GetApplicationjsonCharsetUTF8201() *Status {
+	return r.ApplicationjsonCharsetUTF8201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostBlockRestrictionResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostBlockRestrictionResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r PostBlockRestrictionResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r PostBlockRestrictionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostBlockRestrictionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostBlockRestrictionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostBlockRestrictionResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -11298,6 +11764,51 @@ func (c *ClientWithResponses) GetBlocksWithResponse(ctx context.Context, params 
 	return ParseGetBlocksResponse(rsp)
 }
 
+// GetBlockRestrictionsWithResponse Get Block restrictions
+//
+// This API retrieves block restrictions. <p><strong>OperationId:</strong>getBlockRestrictions</p> <p>This API allows a time span of <strong>90</strong> days.</p>
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /blk/v1/blocks/{blockId}/restrictions (the `GetBlockRestrictions` operationId).
+func (c *ClientWithResponses) GetBlockRestrictionsWithResponse(ctx context.Context, blockId string, params *GetBlockRestrictionsParams, reqEditors ...RequestEditorFn) (*GetBlockRestrictionsResponse, error) {
+	rsp, err := c.GetBlockRestrictions(ctx, blockId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetBlockRestrictionsResponse(rsp)
+}
+
+// PostBlockRestrictionWithBodyWithResponse Create Block Restriction
+//
+// Use this API to create block restrictions. <p><strong>OperationId:</strong>postBlockRestriction</p>
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /blk/v1/blocks/{blockId}/restrictions (the `PostBlockRestriction` operationId).
+func (c *ClientWithResponses) PostBlockRestrictionWithBodyWithResponse(ctx context.Context, blockId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostBlockRestrictionResponse, error) {
+	rsp, err := c.PostBlockRestrictionWithBody(ctx, blockId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostBlockRestrictionResponse(rsp)
+}
+
+// PostBlockRestrictionWithApplicationJSONCharsetUTF8BodyWithResponse Create Block Restriction
+//
+// Use this API to create block restrictions. <p><strong>OperationId:</strong>postBlockRestriction</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /blk/v1/blocks/{blockId}/restrictions (the `PostBlockRestriction` operationId).
+func (c *ClientWithResponses) PostBlockRestrictionWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, blockId string, body PostBlockRestrictionApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostBlockRestrictionResponse, error) {
+	rsp, err := c.PostBlockRestrictionWithApplicationJSONCharsetUTF8Body(ctx, blockId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostBlockRestrictionResponse(rsp)
+}
+
 // PostBlockWithBodyWithResponse Create a Block
 //
 // Use this API to create a new block catered to block related functionality in OPERA Cloud. You must first use the ListOfValues APIs to find block attributes, such as Block Status, Room Types, and so on. Knowing this list of values  helps ensure a successful postBlock. <p><strong>OperationId:</strong>postBlock</p>
@@ -11488,6 +11999,190 @@ func ParseGetBlocksResponse(rsp *http.Response) (*GetBlocksResponse, error) {
 			headers.ContentLanguage = &value
 		}
 		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetBlockRestrictionsResponse parses an HTTP response from a GetBlockRestrictionsWithResponse call
+func ParseGetBlockRestrictionsResponse(rsp *http.Response) (*GetBlockRestrictionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetBlockRestrictionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BlockRestrictions
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetBlockRestrictionsResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParsePostBlockRestrictionResponse parses an HTTP response from a PostBlockRestrictionWithResponse call
+func ParsePostBlockRestrictionResponse(rsp *http.Response) (*PostBlockRestrictionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostBlockRestrictionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 201:
+		var headers PostBlockRestrictionResponse201Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		response.Headers201 = &headers
 	}
 
 	return response, nil
