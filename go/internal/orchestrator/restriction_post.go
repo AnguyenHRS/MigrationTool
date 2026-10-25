@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"path/filepath"
+	"sort"
 	"strings"
+	"time"
 
 	"oxi2ohip/internal/ohip"
 	"oxi2ohip/internal/oxi"
@@ -67,6 +69,53 @@ func covers(h ohip.RestrictionHit, code, rate string, start, end string, days [7
 		}
 	}
 	return true
+}
+
+// mergeSpans joins cloud restrictions of one code and scope whose dates touch or overlap, so a
+// restriction OPERA returns in pieces (one per 90-day read window, or split by the hotel)
+// still covers a closing that spans them.
+func mergeSpans(hits []ohip.RestrictionHit) []ohip.RestrictionHit {
+	type key struct {
+		code, rate, roomType, roomClass string
+		house                           bool
+		days                            [7]bool
+	}
+	groups := map[key][]ohip.RestrictionHit{}
+	var order []key
+	for _, h := range hits {
+		k := key{strings.ToUpper(h.Code), strings.ToUpper(h.RatePlanCode), h.RoomType, h.RoomClass, h.House, h.Days}
+		if _, ok := groups[k]; !ok {
+			order = append(order, k)
+		}
+		groups[k] = append(groups[k], h)
+	}
+	var out []ohip.RestrictionHit
+	for _, k := range order {
+		g := groups[k]
+		sort.Slice(g, func(i, j int) bool { return g[i].Start < g[j].Start })
+		cur := g[0]
+		for _, h := range g[1:] {
+			if h.Start != "" && cur.End != "" && h.Start <= nextDay(cur.End) {
+				if h.End > cur.End {
+					cur.End = h.End
+				}
+				continue
+			}
+			out = append(out, cur)
+			cur = h
+		}
+		out = append(out, cur)
+	}
+	return out
+}
+
+// nextDay is the day after d (YYYY-MM-DD); d itself when it is not a date.
+func nextDay(d string) string {
+	t, err := time.Parse(time.DateOnly, d)
+	if err != nil {
+		return d
+	}
+	return t.AddDate(0, 0, 1).Format(time.DateOnly)
 }
 
 // postRestrictions replays the run's restriction files and posts the closings left. A replay
@@ -249,7 +298,7 @@ func (p *restrictionPoster) create(ctx context.Context, j store.Job, blockID str
 		if err != nil {
 			return p.settle(ctx, j, outUnfinished, "duplicate check: "+err.Error()+"; verified on the next run")
 		}
-		for _, h := range hits {
+		for _, h := range mergeSpans(hits) {
 			if blockID == "" && rate == "" && !h.House {
 				continue // a hotel closing without a rate is a house restriction
 			}

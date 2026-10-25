@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -85,5 +86,28 @@ func TestRestrictionCalls(t *testing.T) {
 	}
 	if _, err := c.GetRestrictions(ctx, "x", "2027-03-01", ""); err == nil {
 		t.Error("a bad date is an error")
+	}
+}
+
+// TestRestrictionWindows: OPERA reads at most 90 days per call (UAT OPERAWS-ODE09998), so a
+// longer range is read in windows and a restriction that both windows return is kept once.
+func TestRestrictionWindows(t *testing.T) {
+	var windows []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		windows = append(windows, q.Get("restrictionSearchCriteriaStartDate")+".."+q.Get("end"))
+		io.WriteString(w, `{"restrictionsByDateRange":{"restrictionSets":[{"restrictionControl":{"house":true},"restrictionStatus":{"code":"Closed"},"start":"2027-03-30","end":"2027-04-02"}]}}`)
+	}))
+	defer srv.Close()
+	c := newTestClient(t, srv.URL, stubTokens{})
+	hits, err := c.GetRestrictions(context.Background(), "2027-01-01", "2027-05-01", "")
+	if err != nil || len(hits) != 1 {
+		t.Fatalf("hits %+v err %v", hits, err)
+	}
+	if got := strings.Join(windows, ","); got != "2027-01-01..2027-03-31,2027-04-01..2027-05-01" {
+		t.Errorf("windows %s", got)
+	}
+	if _, err := c.GetRestrictions(context.Background(), "2027-02-01", "2027-01-01", ""); err == nil {
+		t.Error("end before start is an error")
 	}
 }

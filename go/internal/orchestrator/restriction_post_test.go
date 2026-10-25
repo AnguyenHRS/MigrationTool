@@ -285,6 +285,29 @@ func TestPostRestrictionReplayError(t *testing.T) {
 	}
 }
 
+// TestMergeSpans: pieces of one restriction (same code and scope, touching dates) are joined;
+// another rate or a gap keeps them apart.
+func TestMergeSpans(t *testing.T) {
+	h := func(rate, start, end string) ohip.RestrictionHit {
+		return ohip.RestrictionHit{Code: "Closed", RatePlanCode: rate, Start: start, End: end, Days: allDays}
+	}
+	got := mergeSpans([]ohip.RestrictionHit{
+		h("AAC", "2027-04-01", "2027-04-10"), h("AAC", "2027-03-01", "2027-03-31"), // touching: one span
+		h("AAC", "2027-04-12", "2027-04-12"), // a gap after 04-10
+		h("BAR", "2027-03-15", "2027-04-05"),
+	})
+	var spans []string
+	for _, g := range got {
+		spans = append(spans, g.RatePlanCode+" "+g.Start+".."+g.End)
+	}
+	if strings.Join(spans, ",") != "AAC 2027-03-01..2027-04-10,AAC 2027-04-12..2027-04-12,BAR 2027-03-15..2027-04-05" {
+		t.Errorf("spans %v", spans)
+	}
+	if !covers(got[0], "Closed", "AAC", "2027-03-20", "2027-04-05", allDays) {
+		t.Error("the joined span covers a closing across both pieces")
+	}
+}
+
 func TestCovers(t *testing.T) {
 	week := allDays
 	for _, tc := range []struct {
