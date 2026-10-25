@@ -16,7 +16,8 @@ type Options struct {
 	Profile     transform.ProfileOptions
 	Reservation transform.ReservationOptions
 	Block       transform.BlockOptions       // ProfileID is filled by the orchestrator
-	Rate        transform.RateOptions        // BaseRate is filled by the orchestrator
+	Package     transform.PackageOptions
+	Rate        transform.RateOptions        // BaseRate and Package are filled by the orchestrator
 	Restriction transform.RestrictionOptions // BlockID is filled by the orchestrator
 	Workers     int
 	// Store gives cloud IDs and finished jobs. Nil: nothing migrated yet. A dry run passes
@@ -64,14 +65,15 @@ type Counts struct {
 	Waiting          int `json:"waiting"`
 }
 
-// Plan is the ordered list of calls of a run: profiles, then rates, then blocks, then
-// restrictions, then reservations.
+// Plan is the ordered list of calls of a run: profiles, then packages, then rates, then
+// blocks, then restrictions, then reservations.
 type Plan struct {
 	Requests     []Request
 	Problems     []Issue
 	Waiting      []WaitingItem
 	Profiles     Counts
 	Blocks       *Counts            // nil when the run has no block files
+	Packages     *PackagePlanCounts // nil when the run has no package files
 	Rates        *RatePlanCounts    // nil when the run has no rate files
 	Restrictions *RestrictionCounts // nil when the run has no restriction files
 	Reservations Counts
@@ -162,8 +164,16 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 		}
 	}
 
+	// Packages, after the profiles, before the rates that reference them.
+	pkgs, pkgIssues := collectPackages(files)
+	p.Problems = append(p.Problems, pkgIssues...)
+	pkgRun, err := planPackages(ctx, p, pkgs, opt)
+	if err != nil {
+		return nil, err
+	}
+
 	// Rates, after the profiles, before the blocks and reservations that use rate codes.
-	if err := planRates(ctx, p, rates, opt); err != nil {
+	if err := planRates(ctx, p, rates, pkgRun, opt); err != nil {
 		return nil, err
 	}
 

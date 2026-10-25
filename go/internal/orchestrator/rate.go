@@ -217,7 +217,7 @@ func CheckRates(files []oxi.RateFile, opt transform.RateOptions) []Issue {
 
 // planRates plans getRatePlan (the duplicate check), postRatePlan and postRatePlanSchedules of
 // each rate, base rates first. The rates of the run are available to the ones built on them.
-func planRates(ctx context.Context, p *Plan, rates []rateSource, opt Options) error {
+func planRates(ctx context.Context, p *Plan, rates []rateSource, pkgs *packageRun, opt Options) error {
 	if len(rates) == 0 {
 		return nil
 	}
@@ -238,13 +238,15 @@ func planRates(ctx context.Context, p *Plan, rates []rateSource, opt Options) er
 				Code: strings.ToUpper(strings.TrimSpace(r.rate.Status)), Severity: transform.SeverityError, Problem: inactiveRateProblem}})
 			continue
 		}
-		if missing := missingBase(ctx, r.rate, opt.Rate, opt.Store, run); len(missing) > 0 {
+		missing := append(missingBase(ctx, r.rate, opt.Rate, opt.Store, run), pkgs.missing(r.rate, opt.Store)...)
+		if len(missing) > 0 {
 			p.Rates.Waiting++
 			p.Waiting = append(p.Waiting, WaitingItem{File: r.file, Missing: missing, SrcID: r.code})
 			continue
 		}
 		o := opt.Rate
 		o.BaseRate = baseRateID(opt.Store, run, opt.Rate)
+		o.Package = pkgs.lookup(opt.Store)
 		plan, sched, ps := rateBodies(r.rate, o)
 		p.addProblems(store.EntityRate, r.code, r.file, ps)
 		if plan == nil || transform.HasErrors(ps) {
@@ -270,14 +272,14 @@ func planRates(ctx context.Context, p *Plan, rates []rateSource, opt Options) er
 
 // postRates posts the rates one after the other, base rates first: a rate needs its base in
 // the cloud before it can be created, and a run has few rate codes.
-func postRates(ctx context.Context, rates []rateSource, hashes *fileHashes, opt PostOptions) (RateCounts, []jobResult) {
+func postRates(ctx context.Context, rates []rateSource, pkgs *packageRun, hashes *fileHashes, opt PostOptions) (RateCounts, []jobResult) {
 	var counts RateCounts
 	results := make([]jobResult, len(rates))
 	for i, r := range rates {
 		if ctx.Err() != nil {
 			break
 		}
-		results[i] = postRate(ctx, r, hashes.of(r.file), opt)
+		results[i] = postRate(ctx, r, pkgs, hashes.of(r.file), opt)
 		counts.add(results[i].profile)
 		counts.Superseded += len(r.superseded)
 	}
@@ -305,12 +307,13 @@ func (p *ratePoster) fail(err error) outcome {
 
 // postRate: getRatePlan first, so a re-run or a lost answer never makes a second rate plan
 // (no blind create retry); a rate plan the cloud has already is matched and nothing is sent.
-func postRate(ctx context.Context, src rateSource, hash string, opt PostOptions) jobResult {
+func postRate(ctx context.Context, src rateSource, pkgs *packageRun, hash string, opt PostOptions) jobResult {
 	ctx = store.WithJob(ctx, store.EntityRate, src.code, store.StepCreate)
 	st := opt.Store
 	p := &ratePoster{opt: opt, src: src, hash: hash, out: jobResult{ar: outNone, routing: outNone}}
 	p.ropt = opt.Rate
 	p.ropt.BaseRate = baseRateID(st, nil, opt.Rate)
+	p.ropt.Package = pkgs.lookup(st)
 	p.out.profile = func() outcome {
 		j, ok, err := st.Get(ctx, store.EntityRate, src.code, store.StepCreate)
 		if err != nil {
@@ -336,7 +339,7 @@ func postRate(ctx context.Context, src rateSource, hash string, opt PostOptions)
 			}
 			return outFailed
 		}
-		if missing := missingBase(ctx, src.rate, p.ropt, st, nil); len(missing) > 0 {
+		if missing := append(missingBase(ctx, src.rate, p.ropt, st, nil), pkgs.missing(src.rate, st)...); len(missing) > 0 {
 			j, err := st.Enqueue(ctx, store.EntityRate, src.code, store.StepCreate, src.file, hash)
 			if err == nil && (j.Status == store.Pending || j.Status == store.Waiting) {
 				_, err = st.Wait(ctx, j, missing)
@@ -344,7 +347,11 @@ func postRate(ctx context.Context, src rateSource, hash string, opt PostOptions)
 			if err != nil {
 				return p.fail(err)
 			}
-			p.issue(transform.SeverityWarning, "advBaseRateCode", rateBase(src.rate), "waits for its base rate: "+strings.Join(missing, ", "))
+			field, code := "advBaseRateCode", rateBase(src.rate)
+			if !strings.HasPrefix(missing[0], "rate:") {
+				field, code = "packages", ""
+			}
+			p.issue(transform.SeverityWarning, field, code, "waits for "+strings.Join(missing, ", "))
 			return outWaiting
 		}
 		plan, sched, ps := rateBodies(src.rate, p.ropt)

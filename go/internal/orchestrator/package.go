@@ -1,0 +1,372 @@
+package orchestrator
+
+import (
+	"context"
+	"encoding/json"
+	"sort"
+	"strconv"
+	"strings"
+
+	"oxi2ohip/internal/ohip"
+	"oxi2ohip/internal/oxi"
+	"oxi2ohip/internal/store"
+	"oxi2ohip/internal/transform"
+)
+
+// Packages (phase 15, decisions.md 2026-10-25): created after the profiles and before the
+// rates, which reference them. Of several files with one package code the highest OXI label
+// is posted; a package code already in the cloud is matched and nothing is sent; a rate
+// whose package is in the run but not created yet waits for it.
+
+// packageSource is one V5 package code to create, with the older versions it supersedes.
+type packageSource struct {
+	code       string // V5 package code (job store SrcID)
+	file       string
+	pkg        *oxi.Package
+	superseded []string // files of older versions of the same package code
+}
+
+// PackageCounts are the package outcomes of a live post. Fields are in sorted key order.
+type PackageCounts struct {
+	Created    int `json:"created"`
+	Failed     int `json:"failed"`
+	Invalid    int `json:"invalid"`
+	Matched    int `json:"matched"` // the package code exists in the cloud: nothing sent
+	Past       int `json:"past"`    // every detail ended before the business date: not migrated
+	Skipped    int `json:"skipped"` // done in an earlier run
+	Superseded int `json:"superseded"`
+	Unfinished int `json:"unfinished"`
+}
+
+func (c *PackageCounts) add(o outcome) {
+	switch o {
+	case outCreated:
+		c.Created++
+	case outMatched:
+		c.Matched++
+	case outSkipped:
+		c.Skipped++
+	case outFailed:
+		c.Failed++
+	case outInvalid:
+		c.Invalid++
+	case outUnfinished:
+		c.Unfinished++
+	case outNone:
+		c.Past++
+	}
+}
+
+// PackagePlanCounts are the package counts of a dry run. Fields are in sorted key order.
+type PackagePlanCounts struct {
+	Invalid    int `json:"invalid"`
+	Planned    int `json:"planned"`
+	Skipped    int `json:"skipped"`
+	Superseded int `json:"superseded"`
+}
+
+// packageRun is what the rates need to know about the run's packages: which V5 codes the run
+// creates, and the cloud code of the ones that exist (done in the store, or planned or created
+// in this run).
+type packageRun struct {
+	inRun   map[string]bool
+	created map[string]string // V5 code -> cloud code
+}
+
+func newPackageRun(pkgs []packageSource) *packageRun {
+	r := &packageRun{inRun: map[string]bool{}, created: map[string]string{}}
+	for _, p := range pkgs {
+		r.inRun[p.code] = true
+	}
+	return r
+}
+
+// lookup gives the transform the cloud code of a package the tool made; "" lets the
+// transformer apply hard rule 4 (a package already in the cloud).
+func (r *packageRun) lookup(st *store.Store) func(string) string {
+	return func(v5 string) string {
+		if r != nil {
+			if c, ok := r.created[v5]; ok {
+				return c
+			}
+		}
+		if st != nil {
+			if id, ok, err := st.DstID(context.Background(), store.EntityPackage, v5); err == nil && ok {
+				return id
+			}
+		}
+		return ""
+	}
+}
+
+// missing lists the rate's packages ("package:<V5 code>") that the run creates but that have
+// no cloud code yet: the rate waits for them. A package not in the run is left to the
+// transform (in the cloud or an error).
+func (r *packageRun) missing(x *oxi.RateHeader, st *store.Store) []string {
+	if r == nil {
+		return nil
+	}
+	have := r.lookup(st)
+	seen := map[string]bool{}
+	var out []string
+	check := func(codes []string) {
+		for _, v := range codes {
+			v = strings.TrimSpace(v)
+			if v == "" || seen[v] || !r.inRun[v] || have(v) != "" {
+				continue
+			}
+			seen[v] = true
+			out = append(out, "package:"+v)
+		}
+	}
+	check(x.Packages)
+	for _, d := range x.Details {
+		check(d.Packages)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// collectPackages picks the package files out of files (already sorted) and keeps the newest
+// version of each package code; the others are reported as superseded (warning).
+func collectPackages(files []string) ([]packageSource, []Issue) {
+	var found []oxi.PackageFile
+	var issues []Issue
+	for _, f := range files {
+		if !oxi.IsPackageFile(f) {
+			continue
+		}
+		parsed, err := oxi.ParseFile(f)
+		if err != nil || parsed.Kind != oxi.KindPackage {
+			continue // reported with the other files' parse errors
+		}
+		if transform.PackageCode(parsed.Package) == "" {
+			issues = append(issues, Issue{Entity: store.EntityPackage, File: f, Field: "packageCode", Problem: "package has no code", Severity: transform.SeverityError})
+			continue
+		}
+		found = append(found, oxi.PackageFile{Path: f, Package: parsed.Package})
+	}
+	srcs, superseded := latestPackageSources(found)
+	return srcs, append(issues, superseded...)
+}
+
+func latestPackageSources(files []oxi.PackageFile) ([]packageSource, []Issue) {
+	latest, older := oxi.LatestPackages(files)
+	idx := map[string]int{}
+	var out []packageSource
+	for _, f := range latest {
+		idx[f.Package.Code] = len(out)
+		out = append(out, packageSource{code: transform.PackageCode(f.Package), file: f.Path, pkg: f.Package})
+	}
+	var issues []Issue
+	for _, f := range older {
+		n := &out[idx[f.Package.Code]]
+		n.superseded = append(n.superseded, f.Path)
+		issues = append(issues, Issue{
+			Entity: store.EntityPackage, File: f.Path, SrcID: n.code, Severity: transform.SeverityWarning,
+			Problem: "older version of the package (OXI label " + strconv.FormatInt(f.Package.Label, 10) + ") than " + n.file +
+				" (" + strconv.FormatInt(n.pkg.Label, 10) + "); not posted, the newest version is",
+		})
+	}
+	return out, issues
+}
+
+// CheckPackages is the package part of `validate`: superseded versions and every transform
+// problem. It returns the lookup that lets the rates of the same files use these packages.
+func CheckPackages(files []oxi.PackageFile, opt transform.PackageOptions) ([]Issue, func(string) string) {
+	srcs, out := latestPackageSources(files)
+	run := newPackageRun(srcs)
+	for _, s := range srcs {
+		_, ps := transform.Package(s.pkg, opt)
+		for _, p := range ps {
+			out = append(out, Issue{Code: p.Code, Entity: store.EntityPackage, Field: p.Field, File: s.file, Problem: p.Problem, Severity: p.Severity, SrcID: s.code})
+		}
+		// The rates see every package of the files, valid or not: its own problems are reported
+		// here, so a rate is not reported again for it.
+		if c, err := transform.PackageTargetCode(opt.Resolver, s.code); err == nil {
+			run.created[s.code] = c
+		}
+	}
+	return out, run.lookup(nil)
+}
+
+// planPackages plans getPackage (the duplicate check) and postPackage of each package. It
+// returns what the rates need: the packages the run creates.
+func planPackages(ctx context.Context, p *Plan, pkgs []packageSource, opt Options) (*packageRun, error) {
+	run := newPackageRun(pkgs)
+	if len(pkgs) == 0 {
+		return run, nil
+	}
+	p.Packages = &PackagePlanCounts{}
+	for _, s := range pkgs {
+		p.Packages.Superseded += len(s.superseded)
+		if id, ok, err := dstID(ctx, opt.Store, store.EntityPackage, s.code); err != nil {
+			return nil, err
+		} else if ok {
+			p.Packages.Skipped++
+			run.created[s.code] = id
+			continue
+		}
+		body, ps := transform.Package(s.pkg, opt.Package)
+		p.addProblems(store.EntityPackage, s.code, s.file, ps)
+		if body == nil || transform.HasErrors(ps) {
+			p.Packages.Invalid++
+			continue
+		}
+		p.Packages.Planned++
+		target := body.PackageCode.Code
+		run.created[s.code] = target
+		path := "/rtp/v1/hotels/" + opt.Package.HotelID + "/packages/" + target
+		req := func(op, method string, body any) Request {
+			return Request{Entity: store.EntityPackage, SrcID: s.code, File: s.file, Operation: op, Method: method, Path: path, Body: body}
+		}
+		p.Requests = append(p.Requests, req("getPackage", "GET", nil), req("postPackage", "POST", body))
+	}
+	return run, nil
+}
+
+// dstID is the cloud ID of a done job; false without a store.
+func dstID(ctx context.Context, st *store.Store, entity, v5 string) (string, bool, error) {
+	if st == nil {
+		return "", false, nil
+	}
+	return st.DstID(ctx, entity, v5)
+}
+
+// postPackages posts the packages one after the other (a run has few) and returns what the
+// rates need: the packages the run creates, with the cloud codes of those now in the cloud.
+func postPackages(ctx context.Context, pkgs []packageSource, hashes *fileHashes, opt PostOptions) (PackageCounts, []jobResult, *packageRun) {
+	var counts PackageCounts
+	run := newPackageRun(pkgs)
+	results := make([]jobResult, len(pkgs))
+	for i, s := range pkgs {
+		if ctx.Err() != nil {
+			break
+		}
+		results[i] = postPackage(ctx, s, hashes.of(s.file), opt)
+		counts.add(results[i].profile)
+		counts.Superseded += len(s.superseded)
+	}
+	return counts, results, run
+}
+
+// packagePoster carries one package job's context.
+type packagePoster struct {
+	opt PostOptions
+	src packageSource
+	out jobResult
+}
+
+func (p *packagePoster) issue(severity, field, code, problem string) {
+	p.out.problems = append(p.out.problems, Issue{Code: code, Entity: store.EntityPackage, Field: field, File: p.src.file,
+		Problem: problem, Severity: severity, SrcID: p.src.code})
+}
+
+func (p *packagePoster) fail(err error) outcome {
+	p.issue(transform.SeverityError, "", "", err.Error())
+	return outFailed
+}
+
+// postPackage: getPackage first, so a re-run or a lost answer never makes a second package
+// (no blind create retry); a package the cloud has already is matched and nothing is sent.
+func postPackage(ctx context.Context, src packageSource, hash string, opt PostOptions) jobResult {
+	ctx = store.WithJob(ctx, store.EntityPackage, src.code, store.StepCreate)
+	st := opt.Store
+	p := &packagePoster{opt: opt, src: src, out: jobResult{ar: outNone, routing: outNone}}
+	p.out.profile = func() outcome {
+		j, ok, err := st.Get(ctx, store.EntityPackage, src.code, store.StepCreate)
+		if err != nil {
+			return p.fail(err)
+		}
+		if ok && j.Status == store.Done {
+			if j.FileHash != hash {
+				p.issue(transform.SeverityWarning, "", "", "export changed since the package was posted (package "+j.DstID+"); it is not updated")
+			}
+			return outSkipped
+		}
+		body, ps := transform.Package(src.pkg, opt.Package)
+		for _, pr := range ps {
+			p.issue(pr.Severity, pr.Field, pr.Code, pr.Problem)
+		}
+		if transform.HasErrors(ps) {
+			return outInvalid
+		}
+		if body == nil {
+			return outNone // every detail ended before the business date (warning above)
+		}
+		raw, err := json.Marshal(body)
+		if err != nil {
+			return p.fail(err)
+		}
+		if j, err = st.Enqueue(ctx, store.EntityPackage, src.code, store.StepCreate, src.file, hash); err != nil {
+			return p.fail(err)
+		}
+		if j.Status == store.Done {
+			return outSkipped
+		}
+		return p.create(ctx, j, body.PackageCode.Code, raw)
+	}()
+	opt.Log("package %s: %s", src.code, outcomeName(p.out.profile))
+	return p.out
+}
+
+// create runs read-then-create (getPackage) until the outcome is known or the verify budget is
+// spent. A package found on the first read is the hotel's (matched) unless the job was left
+// inflight by an earlier run, whose create answer was lost: then it is ours.
+func (p *packagePoster) create(ctx context.Context, j store.Job, target string, body []byte) outcome {
+	st := p.opt.Store
+	ours := j.Status == store.Inflight
+	var err error
+	for try := 0; ; try++ {
+		if j, err = st.Begin(ctx, j); err != nil {
+			return p.fail(err)
+		}
+		found, err := p.opt.Cloud.GetPackage(ctx, target)
+		if err != nil {
+			return p.settle(ctx, j, outUnfinished, "duplicate check: "+err.Error()+"; verified on the next run")
+		}
+		if found {
+			if _, err := st.Done(ctx, j, target); err != nil {
+				return p.fail(err)
+			}
+			if ours || try > 0 {
+				return outCreated
+			}
+			p.issue(transform.SeverityWarning, "packageCode", p.src.code, "package "+target+" exists in OPERA Cloud: matched, nothing sent")
+			return outMatched
+		}
+		err = p.opt.Cloud.CreatePackage(ctx, target, body)
+		switch {
+		case err == nil:
+			if _, err := st.Done(ctx, j, target); err != nil {
+				return p.fail(err)
+			}
+			return outCreated
+		case ohip.Definite(err):
+			return p.settle(ctx, j, outFailed, err.Error())
+		}
+		if j, err = st.Unknown(ctx, j, store.Scrub(err.Error())); err != nil {
+			return p.fail(err)
+		}
+		if try >= len(p.opt.VerifyDelays) || !sleep(ctx, p.opt.VerifyDelays[try]) {
+			p.issue(transform.SeverityError, "", "", "create outcome unknown ("+j.LastError+"); verified on the next run")
+			return outUnfinished
+		}
+	}
+}
+
+// settle records a failure (failed) or an unknown outcome (unfinished, verified next run).
+func (p *packagePoster) settle(ctx context.Context, j store.Job, o outcome, cause string) outcome {
+	cause = store.Scrub(cause)
+	p.issue(transform.SeverityError, "", "", cause)
+	var err error
+	if o == outFailed {
+		_, err = p.opt.Store.Fail(ctx, j, cause)
+	} else {
+		_, err = p.opt.Store.Unknown(ctx, j, cause)
+	}
+	if err != nil {
+		p.issue(transform.SeverityError, "", "", err.Error())
+	}
+	return o
+}

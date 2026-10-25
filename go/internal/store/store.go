@@ -45,6 +45,8 @@ const (
 	EntityBlock       = "block" // SrcID = V5 block code (inventoryBlockGroupingCode)
 	EntityStay        = "stay"  // SrcID = "<V5 reservation ID>.<leg>"; DstID = cloud stay record ID
 	EntityRate        = "rate"  // SrcID = V5 rate code; DstID = cloud rate plan code (phase 13)
+	// EntityPackage: SrcID = V5 package code; DstID = cloud package code (phase 15).
+	EntityPackage = "package"
 	// EntityRestriction: one replayed closing (phase 14); SrcID = its key
 	// ("hotel|<rate or *>|<code>|<start>..<end>" or "block:<code>|<code>|<start>..<end>").
 	EntityRestriction = "restriction"
