@@ -252,8 +252,9 @@ func (l *callLog) record(c ohip.Recorded) {
 
 // xmlFiles lists the .xml files under folder, sorted.
 // SortFolders are the subfolders an export folder's files are moved into after a post (the
-// desktop app does it): they are never read again, by any command.
-var SortFolders = []string{"Success", "Failed", "Pending"}
+// desktop app does it): they are never read again, by any command. Ignore holds files with
+// nothing left to migrate (packages that ended before the business date).
+var SortFolders = []string{"Success", "Failed", "Pending", "Ignore"}
 
 // IsSortFolder tells whether a folder name is one of SortFolders (any case).
 func IsSortFolder(name string) bool {

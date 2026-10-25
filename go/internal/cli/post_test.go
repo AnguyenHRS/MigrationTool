@@ -129,8 +129,8 @@ func nonRateSamples(t *testing.T) string {
 	return out
 }
 
-// TestXMLFiles: the top level only, or with subfolders; Success, Failed and Pending (any case)
-// are never read.
+// TestXMLFiles: the top level only, or with subfolders; Success, Failed, Pending and Ignore
+// (any case) are never read.
 // TestPostDryRunRestrictions: the dry run of the synthetic closings (offline, so no business
 // date cut) writes their requests and the restriction counts; the block one waits for GRP1.
 func TestPostDryRunRestrictions(t *testing.T) {
@@ -168,7 +168,7 @@ func TestPostDryRunRestrictions(t *testing.T) {
 
 func TestXMLFiles(t *testing.T) {
 	dir := t.TempDir()
-	for _, f := range []string{"a.xml", "B.XML", "notes.txt", "Backup/c.xml", "Success/d.xml", "pending/e.xml", "Failed/x/f.xml", "deep/more/g.xml"} {
+	for _, f := range []string{"a.xml", "B.XML", "notes.txt", "Backup/c.xml", "Success/d.xml", "pending/e.xml", "Failed/x/f.xml", "IGNORE/h.xml", "deep/more/g.xml"} {
 		os.MkdirAll(filepath.Dir(filepath.Join(dir, f)), 0o755)
 		os.WriteFile(filepath.Join(dir, f), []byte("<x/>"), 0o644)
 	}

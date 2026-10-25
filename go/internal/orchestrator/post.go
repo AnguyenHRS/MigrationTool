@@ -216,13 +216,19 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		res.Packages, pkgRun = &counts, run
 		for i, r := range presults {
 			res.Problems = append(res.Problems, r.problems...)
-			outcomes.note(pkgs[i].file, r.profile)
-			for _, f := range pkgs[i].superseded {
+			files := append([]string{pkgs[i].file}, pkgs[i].superseded...)
+			for j, f := range files {
 				switch r.profile {
-				case outCreated, outMatched, outSkipped, outNone:
+				case outNone: // every detail ended before the business date: set aside
+					outcomes.set(f, FileIgnore)
+				case outCreated, outMatched, outSkipped:
 					outcomes.set(f, FileSuccess)
 				default:
-					outcomes.set(f, FilePending)
+					if j == 0 {
+						outcomes.note(f, r.profile)
+					} else {
+						outcomes.set(f, FilePending)
+					}
 				}
 			}
 		}

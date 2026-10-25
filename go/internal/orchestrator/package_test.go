@@ -283,8 +283,8 @@ func TestPostPackageAnswers(t *testing.T) {
 	}
 }
 
-// TestPostPackagePast: every detail ended before the business date: nothing is sent and no job
-// is made (warning), as for past blocks.
+// TestPostPackagePast: every detail ended before the business date: nothing is sent, no job is
+// made (warning) and the file is set aside in Ignore (user, 2026-10-25).
 func TestPostPackagePast(t *testing.T) {
 	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
 	cloud := newFakeCloud()
@@ -299,6 +299,12 @@ func TestPostPackagePast(t *testing.T) {
 	}
 	if _, ok, _ := st.Get(context.Background(), store.EntityPackage, "BENARAS", store.StepCreate); ok {
 		t.Error("a job for a past package")
+	}
+	// The files go to Ignore: nothing in them can be posted any more.
+	for f, o := range res.Files {
+		if o != FileIgnore {
+			t.Errorf("%s: %s, want %s", f, o, FileIgnore)
+		}
 	}
 }
 

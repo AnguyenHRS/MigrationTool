@@ -8,15 +8,18 @@ import (
 )
 
 // File outcomes of a post, for sorting the export folder (decisions.md 2026-10-23): the desktop
-// app moves each file into Success, Failed or Pending under the folder.
+// app moves each file into Success, Failed, Pending or Ignore under the folder.
 const (
 	FileSuccess = "Success" // every record of the file is in OPERA Cloud (created, matched, done before)
 	FileFailed  = "Failed"  // a record of the file failed during the post
 	FilePending = "Pending" // a record failed validation, waits or is unfinished; or the file was not read
+	// FileIgnore: nothing in the file can be migrated any more (a package whose details all
+	// ended before the business date, decisions.md 2026-10-25), so it is set aside, never posted.
+	FileIgnore = "Ignore"
 )
 
 // fileRank orders the outcomes: the worst of a file's records wins.
-var fileRank = map[string]int{FileSuccess: 0, FilePending: 1, FileFailed: 2}
+var fileRank = map[string]int{FileIgnore: 0, FileSuccess: 0, FilePending: 1, FileFailed: 2}
 
 // fileOutcomes folds every job outcome of a run into its source file.
 type fileOutcomes map[string]string
