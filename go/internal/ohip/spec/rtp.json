@@ -78,6 +78,83 @@
         "maxItems": 4000,
         "type": "array"
       },
+      "adjustmentDetailType": {
+        "description": "The adjustment code details for the rate schedule.",
+        "properties": {
+          "adjustmentCode": {
+            "description": "the adjustment code that needs to be attached to the rate schedule.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "deleteAdjustment": {
+            "description": "Should this Adjustment code be deleted ?",
+            "type": "boolean"
+          },
+          "overriddenAmount": {
+            "description": "The amount with which the actual adjustment will be overridden. if no amount is sent, default adjustment code's amount will be used.",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "advancedBaseRateOffsetType": {
+        "description": "A Rate which is of Advanced Dynamic Base Rate can have rate schedule based on an offset from its Base Rate or BAR Rate.",
+        "properties": {
+          "applyBar": {
+            "description": "Should this schedule be Advanced dynamically based on BAR rate.",
+            "type": "boolean"
+          },
+          "barBaseAmount": {
+            "description": "Offset amount for the advanced dynamic base rate schedule from its BAR Rate.",
+            "type": "number"
+          },
+          "barFlatOrPercentage": {
+            "description": "It signifies whether Bar Base Amount is of Flat or Percentage type. Valid Values are F/P.",
+            "maxLength": 1,
+            "minLength": 1,
+            "type": "string"
+          },
+          "barRounding": {
+            "description": "Rounding style used for the calculated rate amounts. Valid values are U,D,N,C,F which means Up, Down, None, Up-Keep Decimal, Down-Keep Decimal.",
+            "maxLength": 1,
+            "type": "string"
+          },
+          "flatOrPercentage": {
+            "description": "It signifies offset amount is of Flat or Percentage type. Valid Values are F/P.",
+            "maxLength": 1,
+            "minLength": 1,
+            "type": "string"
+          },
+          "offset": {
+            "description": "offset amount for the advanced dynamic base rate schedule.",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "advancedDynamicBaseRateType": {
+        "description": "Advanced Dynamic Base Rate type",
+        "properties": {
+          "advancedDependentRatePlans": {
+            "$ref": "#/components/schemas/ratePlanCodeListType"
+          },
+          "basedOnRatePlan": {
+            "description": "Rate plan code used to Advanced Dynamically base the rate on.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "compareWithRateSchedules": {
+            "description": "While showing availability, do system need to compare the static rates defined for the rate with Advanced dynamically computed base rate pricing? If true, availability shows lower of the these two pricing. If false, availability shows the advanced dynamically calculated pricing.",
+            "type": "boolean"
+          },
+          "rounding": {
+            "description": "Rounding style used for the calculated rate amounts. Valid values are U,D,N,C,F which means Up, Down, None, Up-Keep Decimal, Down - Keep Decimal.",
+            "maxLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "amountDeterminationType": {
         "description": "Used to indicate if an amount is inclusive or exclusive of other charges, such as taxes.",
         "enum": [
@@ -85,6 +162,116 @@
           "Exclusive"
         ],
         "type": "string"
+      },
+      "articleInfoType": {
+        "description": "Information regarding an article.",
+        "properties": {
+          "articleCode": {
+            "description": "Unique code of the article.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "description": {
+            "description": "Description of the article.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "hotelId": {
+            "description": "Hotel code to which the article belongs.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "inactive": {
+            "description": "Indicates whether the article is inactive or not.",
+            "type": "boolean"
+          },
+          "orderSequence": {
+            "description": "Display Order sequence.",
+            "type": "number"
+          },
+          "postIt": {
+            "$ref": "#/components/schemas/articlePostItType"
+          },
+          "price": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "transactionCode": {
+            "description": "Transaction code to which the article belongs.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "universalProductCode": {
+            "description": "Unique Universal product code of the article.",
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "articlePostItType": {
+        "description": "Post it information of an article.",
+        "properties": {
+          "availableForPostIt": {
+            "description": "Indicates whether the article is available for post it.",
+            "type": "boolean"
+          },
+          "color": {
+            "$ref": "#/components/schemas/colorType"
+          }
+        },
+        "type": "object"
+      },
+      "baseType": {
+        "description": "Simple type for base type, flat or differential.",
+        "enum": [
+          "Flat",
+          "Differential"
+        ],
+        "type": "string"
+      },
+      "basedOnRatePlanType": {
+        "description": "None means that rate is a standard rate. If sent in the changeRatePlan operation will delete any Based on Rate Plan Type.",
+        "enum": [
+          "BaseRate",
+          "DynamicBaseRate",
+          "BARBasedRate",
+          "AdvancedDynamicBaseRate",
+          "None"
+        ],
+        "type": "string"
+      },
+      "billingInstructionType": {
+        "description": "Configured Billing Instruction which represents a set of Transaction Codes.",
+        "properties": {
+          "billingCode": {
+            "description": "Unique identifier for the Billing Instruction.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "desc": {
+            "description": "Billing Instruction code description.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "hotelId": {
+            "description": "Hotel context of the Billing Instruction.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "routingInstructionsId": {
+            "description": "This is the Routing Instruction Id attached with Reservation. It is only used for internal purpose. It should not be used by external vendor or consumer.",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "billingInstructionsType": {
+        "description": "Set of Billing Instruction codes.",
+        "items": {
+          "$ref": "#/components/schemas/billingInstructionType"
+        },
+        "maxItems": 4000,
+        "type": "array"
       },
       "codeInfoType": {
         "properties": {
@@ -105,6 +292,39 @@
           }
         },
         "type": "object"
+      },
+      "codeType": {
+        "description": "Used for codes in the OPERA Code tables. Possible values of this pattern are 1, 101, 101.EQP, or 101.EQP.X.",
+        "maxLength": 20,
+        "type": "string"
+      },
+      "colorType": {
+        "description": "Color configuration type. This color configuration provides a visual category of entities.",
+        "enum": [
+          "Red",
+          "DarkRed",
+          "Green",
+          "DarkGreen",
+          "LightGreen",
+          "Orange",
+          "White",
+          "Yellow",
+          "DarkYellow",
+          "Purple",
+          "Brown",
+          "Gray",
+          "Aqua",
+          "Chocolate",
+          "Blue",
+          "LightBlue",
+          "DarkBlue",
+          "Cyan",
+          "DarkCyan",
+          "Magenta",
+          "DarkMagenta",
+          "Black"
+        ],
+        "type": "string"
       },
       "configPackagePrimaryDetailsType": {
         "description": "A Config Package Info type.",
@@ -381,6 +601,40 @@
         },
         "type": "object"
       },
+      "currencyAmountType": {
+        "description": "A monetary value expressed with a currency code.",
+        "properties": {
+          "amount": {
+            "description": "A monetary amount.",
+            "type": "number"
+          },
+          "currencyCode": {
+            "description": "Provides a currency code to reflect the currency in which an amount may be expressed.",
+            "maxLength": 3,
+            "minLength": 3,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "dateRangeType": {
+        "description": "Date Range with Start and End dates.",
+        "properties": {
+          "end": {
+            "description": "The ending value of the date range.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "start": {
+            "description": "The starting value of the date range.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "daysOfWeekControlsType": {
         "description": "Populated when Package Availability Control is set to 'Days of the Week'. Atleast one of the properties must be provided. ",
         "properties": {
@@ -407,6 +661,15 @@
           }
         },
         "type": "object"
+      },
+      "depositMaturityPreferenceType": {
+        "description": "Fixed values for Deposite Maturity Preference affecting the rate code",
+        "enum": [
+          "CheckIn",
+          "LastStayNight",
+          "LastDayAdvDeposit"
+        ],
+        "type": "string"
       },
       "errorInstance": {
         "description": "Complex type that contains error instance details for a REST call.",
@@ -495,6 +758,16 @@
         ],
         "title": "Error Detail",
         "type": "object"
+      },
+      "exchangePostingType": {
+        "description": "Fixed at Block.",
+        "enum": [
+          "FixedAtCheckIn",
+          "FixedAtReservation",
+          "CurrentDate",
+          "FixedAtBlock"
+        ],
+        "type": "string"
       },
       "functionArgumentType": {
         "description": "This type provided details of a function argument and the value it holds.",
@@ -598,6 +871,29 @@
           }
         },
         "type": "object"
+      },
+      "indicatorType": {
+        "description": "Lamp indicator Type.",
+        "properties": {
+          "count": {
+            "description": "Indicates number of occurrences of the indicator.",
+            "type": "integer"
+          },
+          "indicatorName": {
+            "description": "Name of the indicator.",
+            "maxLength": 80,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "indicatorsType": {
+        "description": "Collection of lamp indicators.",
+        "items": {
+          "$ref": "#/components/schemas/indicatorType"
+        },
+        "maxItems": 4000,
+        "type": "array"
       },
       "instanceLink": {
         "description": "Metadata describing link description objects that MAY appear in the JSON instance representation.",
@@ -712,6 +1008,165 @@
           "Block"
         ],
         "type": "string"
+      },
+      "negRateAccessType": {
+        "description": "Details of Negotiated rate.",
+        "properties": {
+          "commissionCode": {
+            "description": "Commission code for the negotiated rate.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "corporateAgreementId": {
+            "description": "The master identifier for multiple offices/locations under the same company profile. This property is intended for retrieval only and cannot be modified during create or update operations.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "discounts": {
+            "description": "List of discounts for the negotiated rate.",
+            "items": {
+              "$ref": "#/components/schemas/profileDiscountType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "end": {
+            "description": "The ending value of the date range.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "inactive": {
+            "description": "Negotiated Rate is inactive or not. This property is intended for retrieval only and cannot be modified during create or update operations.",
+            "type": "boolean"
+          },
+          "negotiatedRateOrder": {
+            "description": "Sequence for the negotiated rate.",
+            "type": "integer"
+          },
+          "newTimeSpan": {
+            "$ref": "#/components/schemas/timeSpanType"
+          },
+          "start": {
+            "description": "The starting value of the date range.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "negotiatedProfileType": {
+        "description": "Profile details",
+        "properties": {
+          "externalSystemCode": {
+            "description": "External system code selected to allow changes from external system.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "profileIdList": {
+            "$ref": "#/components/schemas/uniqueIDListType"
+          },
+          "profileName": {
+            "$ref": "#/components/schemas/profileNameType"
+          },
+          "profileType": {
+            "$ref": "#/components/schemas/profileTypeType"
+          },
+          "rateInfoList": {
+            "description": "collection of Negotiated rates.",
+            "items": {
+              "$ref": "#/components/schemas/negRateAccessType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "negotiatedRateType": {
+        "description": "Negotiated rate details",
+        "properties": {
+          "hotelId": {
+            "description": "Hotel Code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "negotiatedProfile": {
+            "description": "Collection of Negotiated profiles.",
+            "items": {
+              "$ref": "#/components/schemas/negotiatedProfileType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "ratePlanCode": {
+            "description": "Rate plan code.",
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "occupantThresholdPricingType": {
+        "description": "Definition for creating pricing for a rate schedule, based on occupants threshold level.",
+        "properties": {
+          "adults": {
+            "description": "Threshold for Adults in the room.",
+            "properties": {
+              "amount": {
+                "description": "Amount to be charged after the threshold is reached.",
+                "type": "number"
+              },
+              "threshold": {
+                "description": "Threshold value, after it is reached the corresponding amount will be charged.",
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "children": {
+            "description": "Threshold for Children in the room.",
+            "properties": {
+              "amount": {
+                "description": "Amount to be charged after the threshold is reached.",
+                "type": "number"
+              },
+              "excludeBucket1": {
+                "description": "When rates are Defined by Age buckets, should the 1st buckets children count be excluded from threshold pricing.",
+                "type": "boolean"
+              },
+              "excludeBucket2": {
+                "description": "When rates are Defined by Age buckets, should the 2nd buckets children count be excluded from threshold pricing.",
+                "type": "boolean"
+              },
+              "excludeBucket3": {
+                "description": "When rates are Defined by Age buckets, should the 3rd buckets children count be excluded from threshold pricing.",
+                "type": "boolean"
+              },
+              "threshold": {
+                "description": "Threshold value, after it is reached the corresponding amount will be charged.",
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "occupants": {
+            "description": "Threshold for Occupants in the room.",
+            "properties": {
+              "amount": {
+                "description": "Amount to be charged after the threshold is reached.",
+                "type": "number"
+              },
+              "threshold": {
+                "description": "Threshold value, after it is reached the corresponding amount will be charged.",
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
       },
       "packageCalculationRuleType": {
         "description": "Simple type for package caluculation rules.",
@@ -1109,6 +1564,17 @@
         },
         "type": "object"
       },
+      "personNameTypeType": {
+        "description": "Person's name in an external system.",
+        "enum": [
+          "Primary",
+          "Alternate",
+          "Incognito",
+          "External",
+          "Phonetic"
+        ],
+        "type": "string"
+      },
       "pkgInventoryItemType": {
         "properties": {
           "articleNumber": {
@@ -1158,6 +1624,1518 @@
           "RateDetail"
         ],
         "type": "string"
+      },
+      "profileDiscountType": {
+        "description": "Discount details for a profile.",
+        "properties": {
+          "dateRangeDetails": {
+            "$ref": "#/components/schemas/timeSpanDaysOfWeekType"
+          },
+          "discAmount": {
+            "description": "Discount amount value and type. Percentage or flat for a discounted rate.",
+            "properties": {
+              "amount": {
+                "type": "number"
+              },
+              "flatOrPercentage": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "id": {
+            "description": "A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "idContext": {
+            "description": "Used to identify the source of the identifier (e.g., IATA, ABTA).",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "idExtension": {
+            "description": "Additional identifying value assigned by the creating system.",
+            "type": "integer"
+          },
+          "instance": {
+            "description": "The identification of a record as it exists at a point in time. An instance is used in update messages where the sender must assure the server that the update sent refers to the most recent modification level of the object being updated.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "type": {
+            "description": "A reference to the type of object defined by the UniqueID element. Refer to OpenTravel Code List Unique ID Type (UIT).",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "url": {
+            "description": "URL that identifies the location associated with the record identified by the UniqueID.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "profileNameType": {
+        "description": "This provides name information for a person.",
+        "properties": {
+          "fullName": {
+            "description": "Full display Name.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "givenName": {
+            "description": "Given name, first name or names.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "middleName": {
+            "description": "The middle name of the person name.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "name": {
+            "description": "Family name, last name or Company Name.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "namePrefix": {
+            "description": "Salutation of honorific (e.g. Mr., Mrs., Ms., Miss, Dr.)",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "nameSuffix": {
+            "description": "Hold various name suffixes and letters (e.g. Jr., Sr., III, Ret., Esq.)",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "nameTitle": {
+            "description": "Degree or honors (e.g., Ph.D., M.D.)",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "nameType": {
+            "$ref": "#/components/schemas/personNameTypeType"
+          }
+        },
+        "type": "object"
+      },
+      "profileTypeType": {
+        "description": "The types of Profile handled by the web service.",
+        "enum": [
+          "Guest",
+          "Agent",
+          "Company",
+          "Group",
+          "Source",
+          "Employee",
+          "Hotel",
+          "Vendor",
+          "Contact",
+          "Purge",
+          "BusinessHeader",
+          "BillingAccount",
+          "Activity",
+          "Potential",
+          "Account"
+        ],
+        "type": "string"
+      },
+      "rateAccessExclusionType": {
+        "description": "Access Exclusion information indicating the actions allowed under a HUB or Hotel for which the access exclusion is set.",
+        "properties": {
+          "allowCancelReservation": {
+            "description": "Allow to cancel a reservation under this access exclusion.",
+            "type": "boolean"
+          },
+          "allowCreateReservation": {
+            "description": "Allow to create a reservation under this access exclusion.",
+            "type": "boolean"
+          },
+          "allowModifyReservation": {
+            "description": "Allow to modify a reservation under this access exclusion.",
+            "type": "boolean"
+          },
+          "dateRange": {
+            "$ref": "#/components/schemas/dateRangeType"
+          },
+          "excludeFromAvailability": {
+            "description": "Exclude a specific rate from availability",
+            "type": "boolean"
+          },
+          "inactive": {
+            "description": "The rate access exclusion is inactive",
+            "type": "boolean"
+          },
+          "sourceType": {
+            "description": "The type of source (CRO or Hotel code) for which the rate access exclusion is set.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "sourceValue": {
+            "description": "CRO or Hotel code value.",
+            "maxLength": 2000,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "rateAmountBoundariesType": {
+        "description": "Rate amount boundaries for the rate plan schedule. Minimum and/or maximum rate amounts can be defined for one and/or two adults.",
+        "properties": {
+          "maximum": {
+            "$ref": "#/components/schemas/rateAmountBoundaryType"
+          },
+          "minimum": {
+            "$ref": "#/components/schemas/rateAmountBoundaryType"
+          }
+        },
+        "type": "object"
+      },
+      "rateAmountBoundaryType": {
+        "description": "Set of rate amounts for one and/or two adults. This set will represent either the minimum or maximum rate boundary.",
+        "properties": {
+          "onePersonRate": {
+            "description": "One person rate amount for the rate boundary.",
+            "type": "number"
+          },
+          "twoPersonRate": {
+            "description": "Two person rate amount for the rate boundary.",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "rateByAgeBucketType": {
+        "description": "Rate amount by age bucket.",
+        "properties": {
+          "bucketLabel": {
+            "description": "Guest age label configured for the bucket when Guest Age Categories OPERA Control is active.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "maximumAge": {
+            "description": "Maximum age for age bucket.",
+            "type": "integer"
+          },
+          "minimumAge": {
+            "description": "Minimum age for age bucket.",
+            "type": "integer"
+          },
+          "rateAmount": {
+            "description": "Rate amount by age bucket.",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "rateByAgeBucketsType": {
+        "description": "Rate amount by age bucket.",
+        "items": {
+          "$ref": "#/components/schemas/rateByAgeBucketType"
+        },
+        "maxItems": 3,
+        "type": "array"
+      },
+      "rateCodeLockStatusType": {
+        "description": "Indicates that the rate code is locked by the central system and cannot be edited at the property level.",
+        "enum": [
+          "Unlocked",
+          "External",
+          "Property",
+          "Central"
+        ],
+        "type": "string"
+      },
+      "ratePackageCodeListType": {
+        "description": "Rate Package Full Information",
+        "items": {
+          "$ref": "#/components/schemas/ratePackageCodeType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "ratePackageCodeType": {
+        "description": "Package code details applied to a rate plan.",
+        "properties": {
+          "adjustOverlappingRange": {
+            "description": "Flag to adjust the overlapping dates automatically. True will allow the system to adjust the overlapping dates automatically . False will not allow overlapping dates and throws error messages if overlapping dates are found",
+            "type": "boolean"
+          },
+          "code": {
+            "description": "Package Code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "count": {
+            "description": "Total number of rows returned",
+            "type": "integer"
+          },
+          "description": {
+            "description": "Package Code Description.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "group": {
+            "description": "Indicates if it is a Package Group or not.",
+            "type": "boolean"
+          },
+          "hasMore": {
+            "description": "Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.",
+            "type": "boolean"
+          },
+          "header": {
+            "$ref": "#/components/schemas/packageCodeHeaderType"
+          },
+          "hotelId": {
+            "description": "Hotel code for the packages.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "quantity": {
+            "description": "Quantity of the package code included in the rate plan.",
+            "type": "integer"
+          },
+          "ratePlanCode": {
+            "description": "Package Code specific to a rate plan code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "scheduleExceptions": {
+            "description": "Package code schedule price exception for the rate plan.",
+            "items": {
+              "$ref": "#/components/schemas/configPackageScheduleType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "schedules": {
+            "description": "Package code price schedule details.",
+            "items": {
+              "$ref": "#/components/schemas/configPackageScheduleType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "totalResults": {
+            "description": "Total number of rows queried",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "ratePackageGroupType": {
+        "description": "Information about a package group common to all usages.",
+        "properties": {
+          "code": {
+            "description": "Package group Code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "description": {
+            "description": "Package group description.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "packages": {
+            "$ref": "#/components/schemas/ratePackageCodeListType"
+          },
+          "sellSeparate": {
+            "description": "Can Package group be sold separately?",
+            "type": "boolean"
+          },
+          "shortDescription": {
+            "description": "The short description of the package group.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "translatedDescription": {
+            "$ref": "#/components/schemas/translationTextType2000"
+          },
+          "translatedShortDescription": {
+            "$ref": "#/components/schemas/translationTextType40"
+          },
+          "webBookable": {
+            "description": "Is Package group web bookable?",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ratePackagesType": {
+        "properties": {
+          "packageGroups": {
+            "description": "Package Group full Information along with the members that belong to this Group.",
+            "items": {
+              "$ref": "#/components/schemas/ratePackageGroupType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "packages": {
+            "$ref": "#/components/schemas/ratePackageCodeListType"
+          }
+        },
+        "type": "object"
+      },
+      "ratePlan": {
+        "description": "Request object to create rate plan.",
+        "properties": {
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "ratePlan": {
+            "$ref": "#/components/schemas/ratePlanType"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "ratePlanAdvancedPostingRhythmType": {
+        "description": "Posting rhythm details for a rate plan containing Buy x Get y functionality.",
+        "properties": {
+          "beginSellDate": {
+            "description": "Date which the posting rhythm becomes applicable.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "code": {
+            "description": "Code identifying the posting rhythm within the rate plan.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "description": {
+            "description": "Description of the posting rhythm offer.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "eligibleFreeNights": {
+            "description": "The number of free nights which are eligible when the number of required paid nights has been met.",
+            "type": "integer"
+          },
+          "endSellDate": {
+            "description": "Date which the posting rhythm ceases to be applicable.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "repeatWithinSellSegment": {
+            "description": "Indicates if the posting rhythm offer can be repeated more than once within a specific sell segment of the reservation.",
+            "type": "boolean"
+          },
+          "repeatWithinStay": {
+            "description": "Indicates if the posting rhythm offer can be repeated more than once during the entire stay.",
+            "type": "boolean"
+          },
+          "requiredPaidNights": {
+            "description": "The number of nights which are required to be paid in order to receive free nights.",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "ratePlanAdvancedPostingRhythmsType": {
+        "description": "Posting rhythm details for a rate plan containing Buy x Get y functionality.",
+        "items": {
+          "$ref": "#/components/schemas/ratePlanAdvancedPostingRhythmType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "ratePlanApprovalStatusType": {
+        "description": "Indicates that the Rate Plan is approved for selling.",
+        "enum": [
+          "NewUnapproved",
+          "ChangedUnapproved",
+          "Rejected",
+          "Approved"
+        ],
+        "type": "string"
+      },
+      "ratePlanBasedOnRateType": {
+        "description": "Base Rate type such as \"Base Rate\", \"Dynamic Base Rate\"",
+        "properties": {
+          "advancedDynamicBaseRate": {
+            "$ref": "#/components/schemas/advancedDynamicBaseRateType"
+          },
+          "bARBasedRate": {
+            "description": "Best Available Rate (BAR) Based Rate type",
+            "properties": {
+              "bARBaseAmount": {
+                "description": "Base Amount used for BAR based rate calculation.",
+                "type": "number"
+              },
+              "compareWithRateSchedules": {
+                "description": "While showing availability, do system need to compare the static rates defined for the rate with dynamically computed BAR based rate pricing? If true, availability shows lower of the these two pricing. If false, availabilty shows the dynamically calucated pricing.",
+                "type": "boolean"
+              },
+              "defaultToHighestBar": {
+                "description": "While showing availability, in case all the BAR rates are closed whether to calculate the rate amount based on highest BAR instead of defaulting to its own rate schedule. If false, availability shows rates from its own rate schedule.",
+                "type": "boolean"
+              },
+              "flatOrPercentage": {
+                "description": "Flat or Percentage (FLT/PCT) indicator.",
+                "maxLength": 3,
+                "type": "string"
+              },
+              "rounding": {
+                "description": "Rounding style used for the calculated rate amounts. Valid values are U,D,N,C,F which means Up, Down, None, Up-Keep Decimal, Down - Keep Decimal.",
+                "maxLength": 1,
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "baseRate": {
+            "description": "Base Rate type",
+            "properties": {
+              "baseAmount": {
+                "description": "Base Amount used for base rate calculation.",
+                "type": "number"
+              },
+              "basedOnRatePlan": {
+                "description": "Rate plan code used to base the rate on.",
+                "maxLength": 20,
+                "type": "string"
+              },
+              "dependentRatePlans": {
+                "$ref": "#/components/schemas/ratePlanCodeListType"
+              },
+              "flatOrPercentage": {
+                "description": "Flat or Percentage (FLT/PCT) indicator.",
+                "maxLength": 3,
+                "type": "string"
+              },
+              "rounding": {
+                "description": "Rounding style used for the calculated rate amounts. Valid values are U,D,N,C,F which means Up, Down, None, Up-Keep Decimal, Down - Keep Decimal.",
+                "maxLength": 1,
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "basedOnRatePlanType": {
+            "$ref": "#/components/schemas/basedOnRatePlanType"
+          },
+          "dynamicBaseRate": {
+            "description": "Dynamic Base Rate type",
+            "properties": {
+              "compareWithRateSchedules": {
+                "description": "While showing availability, do system need to compare the static rates defined for the rate with dynamically computed base rate pricing? If true, availability shows lower of the these two pricing. If false, availabilty shows the dynamically calucated pricing.",
+                "type": "boolean"
+              },
+              "dependentRatePlans": {
+                "$ref": "#/components/schemas/ratePlanCodeListType"
+              },
+              "dynamicBaseAmount": {
+                "description": "Base Amount used for Dynamic base rate calculation.",
+                "type": "number"
+              },
+              "dynamicBasedOnRatePlan": {
+                "description": "Rate plan code used to Dynamically base the rate on.",
+                "maxLength": 20,
+                "type": "string"
+              },
+              "flatOrPercentage": {
+                "description": "Flat or Percentage (FLT/PCT) indicator.",
+                "maxLength": 3,
+                "type": "string"
+              },
+              "rounding": {
+                "description": "Rounding style used for the calculated rate amounts. Valid values are U,D,N,C,F which means Up, Down, None, Up-Keep Decimal, Down - Keep Decimal.",
+                "maxLength": 1,
+                "type": "string"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "ratePlanBasedOnRatesType": {
+        "description": "Rate plan type based on rates.",
+        "items": {
+          "$ref": "#/components/schemas/ratePlanBasedOnRateType"
+        },
+        "maxItems": 2,
+        "type": "array"
+      },
+      "ratePlanClassificationsType": {
+        "properties": {
+          "displaySet": {
+            "description": "Display set for the rate plan. Passing a value of null in the request data will retain any existing value in the database, and an empty string will nullify the value.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "marketCode": {
+            "description": "Market code for the rate plan.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "rateCategory": {
+            "description": "Rate Category for the rate plan.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "rateGroup": {
+            "description": "Rate group for the rate plan.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "sourceCode": {
+            "description": "Source code for the rate plan.",
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ratePlanCodeListType": {
+        "description": "Rate Plan code.",
+        "items": {
+          "maxLength": 20,
+          "type": "string"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "ratePlanCommissionType": {
+        "properties": {
+          "commissionAmount": {
+            "description": "commission amount used by the rate plan.",
+            "type": "number"
+          },
+          "commissionCode": {
+            "description": "commission code used by the rate plan.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "commissionPercentage": {
+            "description": "commission percentage used by the rate plan.",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "ratePlanControlsType": {
+        "properties": {
+          "sell": {
+            "$ref": "#/components/schemas/ratePlanSellControlsType"
+          },
+          "yield": {
+            "$ref": "#/components/schemas/ratePlanYieldControlsType"
+          }
+        },
+        "type": "object"
+      },
+      "ratePlanDepositType": {
+        "properties": {
+          "depositMaturityPreference": {
+            "$ref": "#/components/schemas/depositMaturityPreferenceType"
+          }
+        },
+        "type": "object"
+      },
+      "ratePlanDescriptionsType": {
+        "description": "Info URL, Short and Long Info details of the rate plan.",
+        "properties": {
+          "infoURL": {
+            "description": "Info URL is the location associated for more information about the rate plan.",
+            "type": "string"
+          },
+          "longInfo": {
+            "$ref": "#/components/schemas/translationTextType2000"
+          },
+          "rateInfoTemplate": {
+            "description": "Rate information template which is configured for the hotel. This value can be used to populate the LongInfo of this rate plan, if desired.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "shortInfo": {
+            "$ref": "#/components/schemas/translationTextType2000"
+          }
+        },
+        "type": "object"
+      },
+      "ratePlanDistributionType": {
+        "properties": {
+          "channelAllowed": {
+            "description": "Rate plan Code is available for channels.",
+            "type": "boolean"
+          },
+          "channelRateMappingExists": {
+            "description": "Flag to indicate if Rate Plan is mapped to at least one Channel.",
+            "type": "boolean"
+          },
+          "myFidelioUploadAllowed": {
+            "description": "Rate plan to be uploaded to MyFidleio and published.",
+            "type": "boolean"
+          },
+          "rateUpdate": {
+            "description": "Rate updates for the rate plan to be sent to channels?",
+            "type": "boolean"
+          },
+          "regionalAvailability": {
+            "description": "Consider the rate plan for regional availability to be used by channels?",
+            "type": "boolean"
+          },
+          "restrictionUpdate": {
+            "description": "Restriction updates for the rate plan to be sent to channels?",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ratePlanExternalAttributesType": {
+        "properties": {
+          "marshaRateProgram": {
+            "description": "Rate Category for the rate plan.",
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ratePlanInfo": {
+        "description": "Response object to fetch rate plan's complete details.",
+        "properties": {
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "masterInfoList": {
+            "description": "Refer to Generic common types document.",
+            "items": {
+              "$ref": "#/components/schemas/masterInfoType"
+            },
+            "type": "array"
+          },
+          "ratePlans": {
+            "description": "Rate plan complete details such as primary details, classifications, room types etc.",
+            "items": {
+              "$ref": "#/components/schemas/ratePlanType"
+            },
+            "type": "array"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "ratePlanNoteType": {
+        "description": "Details of the Rate Plan Approval Note",
+        "properties": {
+          "createDateTime": {
+            "description": "Time stamp of the creation.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "creatorId": {
+            "description": "ID of creator. The creator could be a software system identifier or an identifier of an employee responsible for the creation.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "lastModifierId": {
+            "description": "Identifies the last software system or person to modify a record.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "lastModifyDateTime": {
+            "description": "Time stamp of last modification.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "note": {
+            "description": "Note Text",
+            "maxLength": 4000,
+            "type": "string"
+          },
+          "noteId": {
+            "$ref": "#/components/schemas/uniqueID_Type"
+          },
+          "purgeDate": {
+            "description": "Date an item will be purged from a database (e.g., from a live database to an archive).",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ratePlanNotesType": {
+        "items": {
+          "$ref": "#/components/schemas/ratePlanNoteType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "ratePlanPostingRhythmType": {
+        "description": "Rate Plan Posting rhythm type.",
+        "properties": {
+          "doNotPostEveryXNights": {
+            "description": "Do not Post the Rate Code every X nights. This can be used to offer free nights after staying certain number of nights on the rate plan.",
+            "properties": {
+              "postPackages": {
+                "description": "Post the packages on free nights if the packages posting rhythm falls on the night rate plan is not getting posted.",
+                "type": "boolean"
+              },
+              "xNight": {
+                "description": "The night the rate plan is not supposed to be posted.",
+                "maximum": 14,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "ratePlanPrimaryDetailsType": {
+        "properties": {
+          "approvalStatus": {
+            "$ref": "#/components/schemas/ratePlanApprovalStatusType"
+          },
+          "baseType": {
+            "$ref": "#/components/schemas/baseType"
+          },
+          "description": {
+            "$ref": "#/components/schemas/translationTextType2000"
+          },
+          "endSellDate": {
+            "description": "End sell date of the rate plan.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "lockStatus": {
+            "$ref": "#/components/schemas/rateCodeLockStatusType"
+          },
+          "offshoreRate": {
+            "description": "If true, indicates that rate code is Offshore Rate.",
+            "type": "boolean"
+          },
+          "postingInterval": {
+            "$ref": "#/components/schemas/ratePostingInterval"
+          },
+          "privilegedRate": {
+            "description": "The particular rate code is marked as privileged making it restrictive on who can update information.",
+            "type": "boolean"
+          },
+          "privilegedRateRestriction": {
+            "description": "The restrictions marked on the rate code are marked as privileged making it restrictive on who can update information.",
+            "type": "boolean"
+          },
+          "sellSequence": {
+            "description": "Sell Sequence for the rate plan.",
+            "type": "number"
+          },
+          "startSellDate": {
+            "description": "Start sell date of the rate plan.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ratePlanRoomTransactionCodeType": {
+        "description": "Transaction code associated to a room type or room class on a rate plan.",
+        "properties": {
+          "roomClass": {
+            "description": "Room class which the transaction code is associated to.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "roomType": {
+            "description": "Room type which the transaction code is associated to.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "transactionCode": {
+            "description": "Transaction code associated to the room type/room class.",
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ratePlanRoomTransactionCodesType": {
+        "description": "Single transaction code and room type/class association.",
+        "items": {
+          "$ref": "#/components/schemas/ratePlanRoomTransactionCodeType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "ratePlanRoutingInstructionsType": {
+        "description": "Routing fetchInstructions details for a rate plan.",
+        "properties": {
+          "billingInstructions": {
+            "$ref": "#/components/schemas/billingInstructionsType"
+          },
+          "profileType": {
+            "$ref": "#/components/schemas/routingProfileTypeType"
+          },
+          "transactionCodes": {
+            "$ref": "#/components/schemas/trxCodesInfoType"
+          }
+        },
+        "type": "object"
+      },
+      "ratePlanScheduleClassificationsType": {
+        "properties": {
+          "marketCode": {
+            "description": "Market code for the rate schedule.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "sourceCode": {
+            "description": "Source code for the rate schedule.",
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ratePlanScheduleDetailType": {
+        "description": "Details of rate plan schedule including room type list and days of week of the schedule.",
+        "properties": {
+          "adjustmentDetails": {
+            "$ref": "#/components/schemas/scheduleAdjustmentDetailsType"
+          },
+          "advancedBaseRateOffset": {
+            "$ref": "#/components/schemas/advancedBaseRateOffsetType"
+          },
+          "advancedDailyBaseRatePlanCode": {
+            "description": "The Base Rate Plan Code which will be used to look up for and configure the Pricing Schedule for the main Rate Plan Code",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "classifications": {
+            "$ref": "#/components/schemas/ratePlanScheduleClassificationsType"
+          },
+          "end": {
+            "description": "The ending value of the date range.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "friday": {
+            "type": "boolean"
+          },
+          "monday": {
+            "type": "boolean"
+          },
+          "occupantThresholdPricing": {
+            "$ref": "#/components/schemas/occupantThresholdPricingType"
+          },
+          "rateAmountBoundaries": {
+            "$ref": "#/components/schemas/rateAmountBoundariesType"
+          },
+          "rateAmounts": {
+            "$ref": "#/components/schemas/scheduleRateAmountsType"
+          },
+          "rateSchedulePackages": {
+            "$ref": "#/components/schemas/ratePackagesType"
+          },
+          "roomTypeList": {
+            "$ref": "#/components/schemas/roomTypeListType"
+          },
+          "saturday": {
+            "type": "boolean"
+          },
+          "seasonCode": {
+            "description": "Season code attached to the rate plan schedule that defines the start and end dates. When creating a rate plan schedule, if a season code is provided the start and end dates will be ignored. These values will be pulled from the season code record.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "start": {
+            "description": "The starting value of the date range.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "sunday": {
+            "type": "boolean"
+          },
+          "thursday": {
+            "type": "boolean"
+          },
+          "tierID": {
+            "$ref": "#/components/schemas/tierIDType"
+          },
+          "tuesday": {
+            "type": "boolean"
+          },
+          "wednesday": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ratePlanScheduleInfoType": {
+        "description": "This type contains summary details about the rate plan schedules such as Schedulesefined etc.",
+        "properties": {
+          "schedulesDefined": {
+            "description": "Returns true in case the rate plan has any schedules defined.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ratePlanSchedulesToCreate": {
+        "description": "Request object to create rate plan schedules.",
+        "properties": {
+          "hotelId": {
+            "$ref": "#/components/schemas/codeType"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "ratePlanCode": {
+            "$ref": "#/components/schemas/codeType"
+          },
+          "ratePlanScheduleList": {
+            "description": "List of rate plan schedules to be created.",
+            "items": {
+              "$ref": "#/components/schemas/ratePlanScheduleDetailType"
+            },
+            "type": "array"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "ratePlanSellControlsType": {
+        "properties": {
+          "maximumAdvanceBooking": {
+            "description": "Maximum number of days the guest has to book in advance to consume this rate plan code.",
+            "type": "integer"
+          },
+          "maximumLengthOfStay": {
+            "description": "Maximum number of nights the guest has to stay to consume this rate plan code.",
+            "type": "integer"
+          },
+          "maximumOccupancy": {
+            "description": "Maximum Occupancy of the Rate code.",
+            "type": "integer"
+          },
+          "maximumStayThrough": {
+            "description": "Maximum number of nights the guest has to stay through to consume this rate plan code.",
+            "type": "integer"
+          },
+          "minimumAdvanceBooking": {
+            "description": "Minimum number of days the guest has to book in advance to consume this rate plan code.",
+            "type": "integer"
+          },
+          "minimumLengthOfStay": {
+            "description": "Minimum number of nights the guest has to stay to consume this rate plan code.",
+            "type": "integer"
+          },
+          "minimumOccupancy": {
+            "description": "Minimum Occupancy of the Rate code.",
+            "type": "integer"
+          },
+          "minimumStayThrough": {
+            "description": "Minimum number of nights the guest has to stay through to consume this rate plan code.",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "ratePlanTransactionDetailsType": {
+        "properties": {
+          "advancedPostingRhythms": {
+            "$ref": "#/components/schemas/ratePlanAdvancedPostingRhythmsType"
+          },
+          "currencyCode": {
+            "description": "Currency code used by the rate plan.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "exchangePosting": {
+            "$ref": "#/components/schemas/exchangePostingType"
+          },
+          "folioText": {
+            "$ref": "#/components/schemas/translationTextType2000"
+          },
+          "packageTransactionCode": {
+            "description": "Package Transaction code used by the rate plan.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "postingRhythm": {
+            "$ref": "#/components/schemas/ratePlanPostingRhythmType"
+          },
+          "rateIncludesTax": {
+            "description": "Is tax included in the rate plan?",
+            "type": "boolean"
+          },
+          "roomTransactionCodes": {
+            "$ref": "#/components/schemas/ratePlanRoomTransactionCodesType"
+          },
+          "transactionCode": {
+            "description": "Transaction code used by the rate plan.",
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ratePlanType": {
+        "description": "The Rate plan code Details.",
+        "properties": {
+          "accessExclusions": {
+            "description": "List of access exclusions.",
+            "items": {
+              "$ref": "#/components/schemas/rateAccessExclusionType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "advancedDailyBase": {
+            "description": "Flag to identify if Rate Code is Advanced Daily Base Rate Code",
+            "type": "boolean"
+          },
+          "advancedDailyRate": {
+            "description": "Flag to identify if Rate Code is Advanced Daily Rate",
+            "type": "boolean"
+          },
+          "approvalNotes": {
+            "$ref": "#/components/schemas/ratePlanNotesType"
+          },
+          "bARRate": {
+            "description": "Is rate plan code of BAR Rate type?",
+            "type": "boolean"
+          },
+          "casinoComp": {
+            "description": "Indicates whether this rate plan participates in Casino Control Segment restrictions. When true the rate is evaluated against the configured Control Segment and its rule GroupA or GroupB during availability and booking.",
+            "type": "boolean"
+          },
+          "classifications": {
+            "$ref": "#/components/schemas/ratePlanClassificationsType"
+          },
+          "complimentary": {
+            "description": "Is rate plan code complimentary?",
+            "type": "boolean"
+          },
+          "controls": {
+            "$ref": "#/components/schemas/ratePlanControlsType"
+          },
+          "createDateTime": {
+            "description": "Time stamp of the creation.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "creatorId": {
+            "description": "ID of creator. The creator could be a software system identifier or an identifier of an employee responsible for the creation.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "daily": {
+            "description": "Is rate plan code a daily rate?",
+            "type": "boolean"
+          },
+          "dayType": {
+            "description": "Indicates if rate Calendar factors such as adder/multiplier should be used for price calculation.",
+            "type": "boolean"
+          },
+          "dayUse": {
+            "description": "Is rate plan code for day use?",
+            "type": "boolean"
+          },
+          "descriptions": {
+            "$ref": "#/components/schemas/ratePlanDescriptionsType"
+          },
+          "discountAllowed": {
+            "description": "Is rate plan code discounted?",
+            "type": "boolean"
+          },
+          "distribution": {
+            "$ref": "#/components/schemas/ratePlanDistributionType"
+          },
+          "externalAttributes": {
+            "$ref": "#/components/schemas/ratePlanExternalAttributesType"
+          },
+          "externallyControlled": {
+            "description": "Is rate plan code externally controlled?",
+            "type": "boolean"
+          },
+          "floorAmount": {
+            "description": "An amount that act as Floor value for Rate Plan.",
+            "type": "number"
+          },
+          "hotelId": {
+            "description": "Hotel Code",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "houseUse": {
+            "description": "Is rate plan code for house use?",
+            "type": "boolean"
+          },
+          "lastModifierId": {
+            "description": "Identifies the last software system or person to modify a record.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "lastModifyDateTime": {
+            "description": "Time stamp of last modification.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "localRatePlanCode": {
+            "description": "Rates managed and handled within the PMS by the property.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "managedBy": {
+            "$ref": "#/components/schemas/managedByOptions"
+          },
+          "membershipEligible": {
+            "description": "Is rate plan code flagged as eligible for memberships? This flag controls whether the guest stay, which this rate plan is attached to, qualifies for point calculations for Frequent Flyer or Frequent Guest programs. If the rate plan associated to the reservation has not been flagged for Membership then the guest will not earn any points/miles for their stay.",
+            "type": "boolean"
+          },
+          "mobileCheckinAllowed": {
+            "description": "This is a placeholder element for future use. Functionality may not be available for the current implementation.",
+            "type": "boolean"
+          },
+          "mobileCheckoutAllowed": {
+            "description": "This is a placeholder element for future use. Functionality may not be available for the current implementation.",
+            "type": "boolean"
+          },
+          "negotiated": {
+            "description": "Is rate plan code only available as a negotiated rate that must be associated with a guest, company, or travel agent profile ?",
+            "type": "boolean"
+          },
+          "negotiatedRates": {
+            "description": "List of negotiated Profiles.",
+            "properties": {
+              "count": {
+                "description": "Total number of rows returned",
+                "type": "integer"
+              },
+              "hasMore": {
+                "description": "Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.",
+                "type": "boolean"
+              },
+              "negotiatedRate": {
+                "items": {
+                  "$ref": "#/components/schemas/negotiatedRateType"
+                },
+                "maxItems": 4000,
+                "type": "array"
+              },
+              "totalResults": {
+                "description": "Total number of rows queried",
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "offshoreRate": {
+            "description": "Exposed rates managed through external systems outside the PMS.",
+            "type": "boolean"
+          },
+          "ownerRate": {
+            "description": "Is rate plan code flagged as an owner rate plan? Owner rate plans have special functionality for no-shows depending on the Rolling Noshow Preference application setting.",
+            "type": "boolean"
+          },
+          "ownerReferral": {
+            "description": "Rate code is available for Owner Referral Reservations",
+            "type": "boolean"
+          },
+          "ownerUse": {
+            "description": "Rate Code is available for Owner Reservations.",
+            "type": "boolean"
+          },
+          "pointsDiscount": {
+            "description": "Flag to identify if the rate plan code is eligible for rate discounting by redeeming points.",
+            "type": "boolean"
+          },
+          "primaryDetails": {
+            "$ref": "#/components/schemas/ratePlanPrimaryDetailsType"
+          },
+          "printRate": {
+            "description": "Is Rate amount printed on the reports for the rate plan?",
+            "type": "boolean"
+          },
+          "purgeDate": {
+            "description": "Date an item will be purged from a database (e.g., from a live database to an archive).",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "rateCommission": {
+            "$ref": "#/components/schemas/ratePlanCommissionType"
+          },
+          "rateDeposit": {
+            "$ref": "#/components/schemas/ratePlanDepositType"
+          },
+          "ratePackages": {
+            "$ref": "#/components/schemas/ratePackagesType"
+          },
+          "ratePlanBasedOnRates": {
+            "$ref": "#/components/schemas/ratePlanBasedOnRatesType"
+          },
+          "ratePlanCode": {
+            "description": "Rate plan Code",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "ratePlanCodeIndicators": {
+            "$ref": "#/components/schemas/indicatorsType"
+          },
+          "ratePlanScheduleInfo": {
+            "$ref": "#/components/schemas/ratePlanScheduleInfoType"
+          },
+          "redemption": {
+            "description": "Is redemption allowed on the rate code?",
+            "type": "boolean"
+          },
+          "restrictionGroup": {
+            "$ref": "#/components/schemas/restrictionGroupType"
+          },
+          "roomTypeList": {
+            "$ref": "#/components/schemas/rateRoomTypeListType"
+          },
+          "routingInstructions": {
+            "$ref": "#/components/schemas/ratePlanRoutingInstructionsType"
+          },
+          "supressRate": {
+            "description": "Is rate amount suppressed for the rate plan?",
+            "type": "boolean"
+          },
+          "tiered": {
+            "description": "Is rate plan code a tiered rate?",
+            "type": "boolean"
+          },
+          "transactionDetails": {
+            "$ref": "#/components/schemas/ratePlanTransactionDetailsType"
+          }
+        },
+        "type": "object"
+      },
+      "ratePlanYieldControlsType": {
+        "properties": {
+          "rateBucket": {
+            "description": "The rate bucket the rate plan code belongs to.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "yieldAsRatePlanCode": {
+            "description": "This rate plan code is to be yielded as Yield as Rate Plan Code (if any).",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "yieldMarketCodeList": {
+            "$ref": "#/components/schemas/yieldMarketCodeListType"
+          },
+          "yieldable": {
+            "$ref": "#/components/schemas/ratePlanYieldableType"
+          }
+        },
+        "type": "object"
+      },
+      "ratePlanYieldableType": {
+        "description": "Simple type for valid values for Yieldable element for the Rate plan code.",
+        "enum": [
+          "Yieldable",
+          "NonYieldable",
+          "StayPattern"
+        ],
+        "type": "string"
+      },
+      "ratePostingInterval": {
+        "description": "Allowed values for rate posting interval. Nightly is default when not provided.",
+        "enum": [
+          "Nightly",
+          "Weekly",
+          "Monthly"
+        ],
+        "type": "string"
+      },
+      "rateRoomTypeDetailType": {
+        "description": "Details of single room type",
+        "properties": {
+          "code": {
+            "description": "Room type code",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "description": {
+            "description": "Text description for the room type",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "pseudo": {
+            "description": "True if room type will not be associated with physical rooms included in inventory",
+            "type": "boolean"
+          },
+          "rateFloor": {
+            "description": "This is the minimum amount of which room can be sold",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "rateRoomTypeListType": {
+        "description": "Details of each room type",
+        "items": {
+          "$ref": "#/components/schemas/rateRoomTypeDetailType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "restrictionGroupType": {
+        "description": "Casino restriction group assigned to this rate plan. Allowed values: A or B. Required when casinoComp is true.",
+        "enum": [
+          "GroupA",
+          "GroupB"
+        ],
+        "type": "string"
+      },
+      "roomTypeListType": {
+        "description": "Room Type.",
+        "items": {
+          "maxLength": 20,
+          "type": "string"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "routingProfileTypeType": {
+        "description": "Profile Types available for routing instructions.",
+        "enum": [
+          "Agent",
+          "Company",
+          "Contact",
+          "Source"
+        ],
+        "type": "string"
+      },
+      "scheduleAdjustmentDetailsType": {
+        "description": "The list of adjustment codes for the rate plan schedule.",
+        "items": {
+          "$ref": "#/components/schemas/adjustmentDetailType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "scheduleRateAmountsType": {
+        "properties": {
+          "extraChildRate": {
+            "description": "Rate amount for each extra Child.",
+            "type": "number"
+          },
+          "extraPersonRate": {
+            "description": "Rate amount for each extra person.",
+            "type": "number"
+          },
+          "fivePersonRate": {
+            "description": "Rate amount for five persons.",
+            "type": "number"
+          },
+          "fourChildrenRate": {
+            "description": "Rate amount for four Children.",
+            "type": "number"
+          },
+          "fourPersonRate": {
+            "description": "Rate amount for four persons.",
+            "type": "number"
+          },
+          "minimumChildrenForFreeStay": {
+            "description": "Minimum number of children needed to get free stay.",
+            "type": "integer"
+          },
+          "oneChildRate": {
+            "description": "Rate amount for one Child.",
+            "type": "number"
+          },
+          "onePersonRate": {
+            "description": "Rate amount for one person.",
+            "type": "number"
+          },
+          "overrideFloorAmount": {
+            "description": "true if floor amount needs to be override",
+            "type": "boolean"
+          },
+          "pointsRequired": {
+            "description": "The number of award points required for applying this rate plan schedule.",
+            "type": "number"
+          },
+          "rateByAgeBuckets": {
+            "$ref": "#/components/schemas/rateByAgeBucketsType"
+          },
+          "threeChildrenRate": {
+            "description": "Rate amount for three Children.",
+            "type": "number"
+          },
+          "threePersonRate": {
+            "description": "Rate amount for three persons.",
+            "type": "number"
+          },
+          "twoChildrenRate": {
+            "description": "Rate amount for two Children.",
+            "type": "number"
+          },
+          "twoPersonRate": {
+            "description": "Rate amount for two persons.",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "status": {
+        "description": "Response Body.",
+        "properties": {
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "tierIDType": {
+        "maximum": 5,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "timeSpanDaysOfWeekType": {
+        "description": "Container for Time span with days of week.",
+        "properties": {
+          "friday": {
+            "type": "boolean"
+          },
+          "monday": {
+            "type": "boolean"
+          },
+          "saturday": {
+            "type": "boolean"
+          },
+          "sunday": {
+            "type": "boolean"
+          },
+          "thursday": {
+            "type": "boolean"
+          },
+          "timeSpan": {
+            "$ref": "#/components/schemas/timeSpanType"
+          },
+          "tuesday": {
+            "type": "boolean"
+          },
+          "wednesday": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
       },
       "timeSpanType": {
         "description": "Allows for a choice in description of the amount of time spanned by this type. EndDate specifies a specific date, while Duration provides a measure of time to add to the StartDate to yield end date.",
@@ -1227,6 +3205,95 @@
         "maxItems": 4000,
         "type": "array"
       },
+      "trxCodesInfoType": {
+        "description": "List of Transaction codes info.",
+        "items": {
+          "$ref": "#/components/schemas/trxInfoType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "trxInfoType": {
+        "description": "Transaction codes info.",
+        "properties": {
+          "articles": {
+            "description": "The List of Articles defined for this transaction code, when using the Articles functionality.",
+            "items": {
+              "$ref": "#/components/schemas/articleInfoType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "description": {
+            "description": "Transaction codes info.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "hotelId": {
+            "description": "Hotel context of the Transaction code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "printTrxReceipt": {
+            "description": "Print receipt flag that tells whether the transaction receipt is to be printed or not. This is based on the transaction code.",
+            "type": "boolean"
+          },
+          "routingInstructionsId": {
+            "description": "This is the Routing Instruction Id attached with Reservation. It is only used for internal purpose. It should not be used by external vendor or consumer.",
+            "type": "number"
+          },
+          "transactionCode": {
+            "description": "Unique identifier for the Transaction code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "transactionGroup": {
+            "description": "Category of the transaction code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "transactionSubGroup": {
+            "description": "Sub category of the transaction code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "trxServiceType": {
+            "description": "Contains service type for transaction code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "universalProductCode": {
+            "description": "Unique Universal product code of the transaction code.",
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "uniqueIDListType": {
+        "description": "Unique Id that references an object uniquely in the system.",
+        "items": {
+          "$ref": "#/components/schemas/uniqueID_Type"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "uniqueID_Type": {
+        "description": "An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).",
+        "properties": {
+          "id": {
+            "description": "A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "type": {
+            "description": "A reference to the type of object defined by the UniqueID element.",
+            "maxLength": 40,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "warningType": {
         "description": "Used when a message has been successfully processed to report any warnings or business errors that occurred.",
         "properties": {
@@ -1290,6 +3357,15 @@
         },
         "maxItems": 4000,
         "type": "array"
+      },
+      "yieldMarketCodeListType": {
+        "description": "Yield Market Code for the rate plan code.",
+        "items": {
+          "maxLength": 20,
+          "type": "string"
+        },
+        "maxItems": 4000,
+        "type": "array"
       }
     }
   },
@@ -1312,6 +3388,341 @@
   },
   "openapi": "3.0.3",
   "paths": {
+    "/rtp/v1/hotels/{hotelId}/ratePlans": {
+      "post": {
+        "description": "This API allows you to create Rate Plans for a given hotel ID. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003epostRatePlan\u003c/p\u003e",
+        "operationId": "postRatePlan",
+        "parameters": [
+          {
+            "description": "Unique ID that identifies a single hotel property.",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ratePlan"
+                  }
+                ]
+              }
+            }
+          },
+          "description": "Request object to create rate plan.",
+          "required": true,
+          "x-originalParamName": "ratePlan"
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/status"
+                }
+              }
+            },
+            "description": "HATEOAS links which help the consumer to navigate to resources",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              },
+              "Location": {
+                "description": "Location of newly created resource",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Create rate plans ",
+        "tags": [
+          "RatePlan"
+        ]
+      }
+    },
+    "/rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode}": {
+      "get": {
+        "description": "This API allows you to fetch Rate Plan for a given hotel id and Rate Plan Code. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetRatePlan\u003c/p\u003e",
+        "operationId": "getRatePlan",
+        "parameters": [
+          {
+            "description": "Rate Plan Code.",
+            "in": "path",
+            "name": "ratePlanCode",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Unique ID that identifies a single hotel property.",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Simple type for Rate plan codes instructions that can be used in requests for partial operations.",
+            "in": "query",
+            "name": "fetchInstructions",
+            "schema": {
+              "items": {
+                "enum": [
+                  "PrimaryDetails",
+                  "TransactionDetails",
+                  "Packages",
+                  "RateCommission",
+                  "NegotiatedProfiles",
+                  "RateControls",
+                  "RoutingInstructions",
+                  "AccessExclusions",
+                  "ApprovalNotes"
+                ],
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/ratePlanInfo"
+                }
+              }
+            },
+            "description": "Response object to fetch rate plan's complete details.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "RatePlan not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Get rate plan",
+        "tags": [
+          "RatePlan"
+        ]
+      }
+    },
+    "/rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode}/schedules": {
+      "post": {
+        "description": "This API allows you to create Rate Plan pricing schedule. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003epostRatePlanSchedules\u003c/p\u003e",
+        "operationId": "postRatePlanSchedules",
+        "parameters": [
+          {
+            "description": "Rate Plan Code.",
+            "in": "path",
+            "name": "ratePlanCode",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Unique ID that identifies a single hotel property.",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ratePlanSchedulesToCreate"
+                  }
+                ]
+              }
+            }
+          },
+          "description": "Request object to create rate plan schedules.",
+          "required": true,
+          "x-originalParamName": "ratePlanSchedulesToCreate"
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/status"
+                }
+              }
+            },
+            "description": "HATEOAS links which help the consumer to navigate to resources",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              },
+              "Location": {
+                "description": "Location of newly created resource",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Create rate plan schedules",
+        "tags": [
+          "RatePlan"
+        ]
+      }
+    },
     "/rtp/v1/packages": {
       "get": {
         "description": "This API allows you to fetch packages for a hotel id. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetPackages\u003c/p\u003e \u003cp\u003eThis API allows a time span of \u003cstrong\u003e365\u003c/strong\u003e days.\u003c/p\u003e",

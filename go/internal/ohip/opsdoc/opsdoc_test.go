@@ -88,8 +88,9 @@ func TestRealDoc(t *testing.T) {
 	// 46 since phase 4b added postCompanyProfile; 48 in 14 since 8b added getHotelReservations
 	// and csh putRoutingInstructions; 51 since 8d added postBlock, putBlockStatus and putBlockAllocation;
 	// 55 since 12 added postStayRecord, getStayRecordDetail, getProfileStatistics and
-	// getRevenueBucketCodes; 56 with changeMembership (masking test profiles on UAT).
-	if len(ops) != 56 || len(specs) != 14 {
-		t.Errorf("got %d operations in %d specs, want 56 in 14", len(ops), len(specs))
+	// getRevenueBucketCodes; 56 with changeMembership (masking test profiles on UAT); 59 since 13a
+	// added getRatePlan, postRatePlan and postRatePlanSchedules.
+	if len(ops) != 59 || len(specs) != 14 {
+		t.Errorf("got %d operations in %d specs, want 59 in 14", len(ops), len(specs))
 	}
 }

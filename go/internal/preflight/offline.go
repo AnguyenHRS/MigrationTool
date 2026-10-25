@@ -90,6 +90,9 @@ func Offline(files []string, opt Options) []Issue {
 				file string
 				s    *oxi.Stay
 			}{f, parsed.Stay})
+		case oxi.KindRate:
+			// Checked from phase 13b on; its unread fields are still reported below.
+			entity, id = store.EntityRate, strings.TrimSpace(parsed.Rate.Code)
 		case oxi.KindBlock:
 			entity, id = store.EntityBlock, transform.BlockCode(parsed.Block)
 			blocks = append(blocks, struct {

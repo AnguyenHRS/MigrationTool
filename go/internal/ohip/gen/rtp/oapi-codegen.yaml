@@ -7,3 +7,6 @@ output: rtp/rtp.gen.go
 output-options:
   include-operation-ids:
     - getPackages
+    - getRatePlan
+    - postRatePlan
+    - postRatePlanSchedules

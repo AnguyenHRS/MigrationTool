@@ -328,6 +328,10 @@ func collectSources(files []string) ([]profileSource, []reservationSource, []blo
 			}
 			stayIDs[id] = f
 			stays = append(stays, staySource{id: id, file: f, stay: parsed.Stay})
+		case oxi.KindRate:
+			// Rate plans are posted from phase 13b on; until then say so instead of
+			// skipping the file silently.
+			problems = append(problems, Issue{Entity: store.EntityRate, File: f, SrcID: strings.TrimSpace(parsed.Rate.Code), Problem: "rate plans are not posted yet (phase 13b); this file is ignored", Severity: transform.SeverityWarning})
 		}
 	}
 	// A block's associated profiles (the types a block holds) are created like the profiles

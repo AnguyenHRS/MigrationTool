@@ -1,0 +1,14 @@
+{
+  "items": [
+    {
+      "code": "1000",
+      "description": ""
+    },
+    {
+      "code": "1900",
+      "description": ""
+    }
+  ],
+  "list": "transactionCodes",
+  "source": "cloud"
+}

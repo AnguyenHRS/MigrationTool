@@ -121,3 +121,34 @@ func TestTransformReservationUpdate(t *testing.T) {
 		t.Errorf("profile --update: exit %d", code)
 	}
 }
+
+// TestTransformRate: against the shared catalogue (another property's codes) the KIBKK1 rate
+// codes do not resolve: the body is printed without them, each is reported, exit 1. The rate
+// golden test (transform package) covers the full bodies.
+func TestTransformRate(t *testing.T) {
+	for _, tc := range []struct {
+		flag, wantOut string
+	}{
+		{"", `"ratePlanCode": "BNB"`},
+		{"--schedules", `"ratePlanScheduleList"`},
+	} {
+		args := transformKindArgs(t, "rate", "kibkk1.rate.197379736.xml")
+		if tc.flag != "" {
+			args = append(args, tc.flag)
+		}
+		var stdout, stderr bytes.Buffer
+		code := run(context.Background(), args, &stdout, &stderr)
+		if code != exitProblems || !strings.Contains(stdout.String(), tc.wantOut) {
+			t.Errorf("%q: exit %d stdout %s", tc.flag, code, stdout.String())
+		}
+		if !strings.Contains(stderr.String(), "using the V5 resort KIBKK1") || !strings.Contains(stderr.String(), "error: ") ||
+			strings.Contains(stdout.String(), `""`) {
+			t.Errorf("%q: stderr %q", tc.flag, stderr.String())
+		}
+	}
+	var stdout, stderr bytes.Buffer
+	args := append(transformKindArgs(t, "profile", "49463.xml"), "--schedules")
+	if code := run(context.Background(), args, &stdout, &stderr); code != exitError || !strings.Contains(stderr.String(), "--schedules applies to rates only") {
+		t.Errorf("--schedules on a profile: exit %d stderr %q", code, stderr.String())
+	}
+}

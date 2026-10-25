@@ -1,0 +1,514 @@
+package transform
+
+import (
+	"strconv"
+	"strings"
+
+	"oxi2ohip/internal/mapping"
+	"oxi2ohip/internal/oxi"
+)
+
+// Rate plan transformer (phase 13, decisions.md 2026-10-25): one V5 rate header becomes one
+// postRatePlan body (rtp.json ratePlan = ratePlanType), its detail rows one
+// postRatePlanSchedules body (ratePlanScheduleDetailType). Field names were checked against
+// docs/ohip-specs/property/v1/rtp.json.
+
+// Mapping files used by the rate transformer besides the shared ones.
+const (
+	mapRateCategory = "RateCategoriesMapping"
+	mapTrxCode      = "TransactionCodesMapping"
+	mapPackage      = "PackageProductMapping"
+)
+
+// RateNotMigrated lists the V5 rate fields that are read but not sent, with the reason. They
+// have no OHIP field, or their meaning in OPERA Cloud is not confirmed; a value is never
+// guessed (CLAUDE.md). Validation can name them.
+var RateNotMigrated = map[string]string{
+	"RatePackages/RatePackage/Package":                                                         "packages are referenced by code only, never created (decisions.md 2026-10-25)",
+	"rod, rodBased, bbar, bbarBased, bbarCompare, dbaseCompare, defaultToHighestBar":           "V5 BAR / ROD controls with no OHIP rate plan field",
+	"fullDailyRateDetails, apartmentBillingCycle, repeatPostingRhythm, discountRatePercentage": "V5 settings with no OHIP rate plan field (repeat rhythm 1 = every night, the default)",
+	"RateCategory/catDescription":                                                              "the category is sent by code",
+}
+
+// RateOptions configure the rate transformer.
+type RateOptions struct {
+	Resolver Resolver
+	HotelID  string
+	// BusinessDate (YYYY-MM-DD): a detail ending before it is left out with a warning
+	// (decisions.md 2026-10-25). "" = no check (offline).
+	BusinessDate string
+	// BaseRate gives the cloud code of the V5 base rate when the orchestrator knows it (the
+	// base is posted in the same run). Nil, or "" from it: hard rule 4 against the catalogue.
+	BaseRate func(v5 string) string
+}
+
+// RatePlanBody is the postRatePlan body.
+type RatePlanBody struct {
+	RatePlan RatePlan `json:"ratePlan"`
+}
+
+// RatePlan is ratePlanType; only the fields V5 fills. Flags present in the export are sent,
+// also when false, so the cloud plan says what V5 said.
+type RatePlan struct {
+	BARRate            *bool               `json:"bARRate,omitempty"`
+	Classifications    *RateClassification `json:"classifications,omitempty"`
+	Complimentary      *bool               `json:"complimentary,omitempty"`
+	Controls           *RateControls       `json:"controls,omitempty"`
+	Daily              *bool               `json:"daily,omitempty"`
+	DayType            *bool               `json:"dayType,omitempty"`
+	DayUse             *bool               `json:"dayUse,omitempty"`
+	Descriptions       *RateDescriptions   `json:"descriptions,omitempty"`
+	DiscountAllowed    *bool               `json:"discountAllowed,omitempty"`
+	Distribution       *RateDistribution   `json:"distribution,omitempty"`
+	FloorAmount        *float64            `json:"floorAmount,omitempty"`
+	HotelID            string              `json:"hotelId"`
+	HouseUse           *bool               `json:"houseUse,omitempty"`
+	MembershipEligible *bool               `json:"membershipEligible,omitempty"`
+	Negotiated         *bool               `json:"negotiated,omitempty"`
+	PrimaryDetails     RatePrimaryDetails  `json:"primaryDetails"`
+	PrintRate          *bool               `json:"printRate,omitempty"`
+	// SupressRate (sic, rtp.json) is how OPERA hides a confidential rate on screen; printing is
+	// the separate printRate. V5 confidential maps to it (user, 2026-10-25).
+	SupressRate          *bool            `json:"supressRate,omitempty"`
+	RateCommission       *RateCommission  `json:"rateCommission,omitempty"`
+	RatePackages         *RatePackages    `json:"ratePackages,omitempty"`
+	RatePlanBasedOnRates []RateBasedOn    `json:"ratePlanBasedOnRates,omitempty"`
+	RatePlanCode         string           `json:"ratePlanCode"`
+	Redemption           *bool            `json:"redemption,omitempty"`
+	RoomTypeList         []RateRoomType   `json:"roomTypeList,omitempty"`
+	Tiered               *bool            `json:"tiered,omitempty"`
+	TransactionDetails   *RateTransaction `json:"transactionDetails,omitempty"`
+}
+
+// RateText is translationTextType2000 with the default text only.
+type RateText struct {
+	DefaultText string `json:"defaultText"`
+}
+
+type RatePrimaryDetails struct {
+	// BaseType: an advanced dynamic base rate defined by offsets is "Differential" (rtp.json
+	// baseType: "FLAT (defined by amounts) or DIFFERENTIAL (defined by offset)").
+	BaseType      string    `json:"baseType,omitempty"`
+	Description   *RateText `json:"description,omitempty"`
+	EndSellDate   string    `json:"endSellDate,omitempty"`
+	SellSequence  *float64  `json:"sellSequence,omitempty"`
+	StartSellDate string    `json:"startSellDate,omitempty"`
+}
+
+type RateClassification struct {
+	MarketCode   string `json:"marketCode,omitempty"`
+	RateCategory string `json:"rateCategory,omitempty"`
+}
+
+type RateTransaction struct {
+	CurrencyCode           string    `json:"currencyCode,omitempty"`
+	ExchangePosting        string    `json:"exchangePosting,omitempty"`
+	FolioText              *RateText `json:"folioText,omitempty"`
+	PackageTransactionCode string    `json:"packageTransactionCode,omitempty"`
+	RateIncludesTax        *bool     `json:"rateIncludesTax,omitempty"`
+	TransactionCode        string    `json:"transactionCode,omitempty"`
+}
+
+type RateCommission struct {
+	CommissionCode       string   `json:"commissionCode,omitempty"`
+	CommissionPercentage *float64 `json:"commissionPercentage,omitempty"`
+}
+
+type RateDescriptions struct {
+	LongInfo  *RateText `json:"longInfo,omitempty"`
+	ShortInfo *RateText `json:"shortInfo,omitempty"`
+}
+
+type RateRoomType struct {
+	Code string `json:"code"`
+}
+
+// RatePackages is ratePackagesType with package codes only (ratePackageCodeType.code).
+type RatePackages struct {
+	Packages []RatePackageCode `json:"packages"`
+}
+
+type RatePackageCode struct {
+	Code string `json:"code"`
+}
+
+type RateControls struct {
+	Sell  *RateSellControls  `json:"sell,omitempty"`
+	Yield *RateYieldControls `json:"yield,omitempty"`
+}
+
+type RateSellControls struct {
+	MaximumLengthOfStay *int `json:"maximumLengthOfStay,omitempty"`
+	MinimumLengthOfStay *int `json:"minimumLengthOfStay,omitempty"`
+}
+
+type RateYieldControls struct {
+	Yieldable string `json:"yieldable"`
+}
+
+type RateDistribution struct {
+	ChannelAllowed         *bool `json:"channelAllowed,omitempty"`
+	MyFidelioUploadAllowed *bool `json:"myFidelioUploadAllowed,omitempty"`
+	RateUpdate             *bool `json:"rateUpdate,omitempty"`
+	RegionalAvailability   *bool `json:"regionalAvailability,omitempty"`
+	RestrictionUpdate      *bool `json:"restrictionUpdate,omitempty"`
+}
+
+// RateBasedOn is ratePlanBasedOnRateType for an advanced dynamic base rate.
+type RateBasedOn struct {
+	AdvancedDynamicBaseRate *RateAdvancedBase `json:"advancedDynamicBaseRate,omitempty"`
+	BasedOnRatePlanType     string            `json:"basedOnRatePlanType"`
+}
+
+type RateAdvancedBase struct {
+	BasedOnRatePlan          string `json:"basedOnRatePlan"`
+	CompareWithRateSchedules *bool  `json:"compareWithRateSchedules,omitempty"`
+	Rounding                 string `json:"rounding,omitempty"`
+}
+
+// RateSchedulesBody is the postRatePlanSchedules body.
+type RateSchedulesBody struct {
+	HotelID              string         `json:"hotelId"`
+	RatePlanCode         string         `json:"ratePlanCode"`
+	RatePlanScheduleList []RateSchedule `json:"ratePlanScheduleList"`
+}
+
+// RateSchedule is ratePlanScheduleDetailType for one V5 rate detail.
+type RateSchedule struct {
+	AdvancedBaseRateOffset        *RateOffset   `json:"advancedBaseRateOffset,omitempty"`
+	AdvancedDailyBaseRatePlanCode string        `json:"advancedDailyBaseRatePlanCode,omitempty"`
+	End                           string        `json:"end"`
+	Friday                        bool          `json:"friday"`
+	Monday                        bool          `json:"monday"`
+	RateAmounts                   *RateAmounts  `json:"rateAmounts,omitempty"`
+	RateSchedulePackages          *RatePackages `json:"rateSchedulePackages,omitempty"`
+	RoomTypeList                  []string      `json:"roomTypeList,omitempty"`
+	Saturday                      bool          `json:"saturday"`
+	Start                         string        `json:"start"`
+	Sunday                        bool          `json:"sunday"`
+	Thursday                      bool          `json:"thursday"`
+	Tuesday                       bool          `json:"tuesday"`
+	Wednesday                     bool          `json:"wednesday"`
+}
+
+// RateAmounts is scheduleRateAmountsType. The V5 details carry no amounts (the rate follows
+// its base); only the free-children count is sent.
+type RateAmounts struct {
+	MinimumChildrenForFreeStay *int `json:"minimumChildrenForFreeStay,omitempty"`
+}
+
+// RateOffset is advancedBaseRateOffsetType: the schedule's offset from its base rate (and
+// from BAR when V5 applies BAR).
+type RateOffset struct {
+	ApplyBar            bool     `json:"applyBar"`
+	BarFlatOrPercentage string   `json:"barFlatOrPercentage,omitempty"`
+	BarRounding         string   `json:"barRounding,omitempty"`
+	FlatOrPercentage    string   `json:"flatOrPercentage,omitempty"`
+	Offset              *float64 `json:"offset,omitempty"`
+}
+
+// rateYieldable maps V5 yieldStatus to ratePlanYieldableType. Only values seen in an export
+// are listed; another value is left out with a warning.
+var rateYieldable = map[string]string{"FULLY": "Yieldable"}
+
+// rateExchangePosting maps V5 exchangePostingType to exchangePostingType. P (posting date) is
+// taken as CurrentDate, "the current business or posting date" in OPERA Cloud; inferred by the
+// user from the option list, read back on UAT in 13c. Another letter is left out with a warning.
+var rateExchangePosting = map[string]string{"P": "CurrentDate"}
+
+// rateMaxText is the maxLength of translationTextType2000.
+const rateMaxText = 2000
+
+// RateCode is the V5 rate code of a rate file (job store SrcID).
+func RateCode(x *oxi.RateHeader) string { return trim(x.Code) }
+
+// RateTargetCode is the cloud code a V5 rate is created under: its RatePlanMapping entry,
+// else the V5 code unchanged (decisions.md 2026-10-25: the rate is being created, so the
+// "same code exists in cloud" rule does not apply). A V5 code under two cloud codes is an
+// error, as everywhere (hard rule 4).
+func RateTargetCode(res Resolver, v5 string) (string, error) {
+	v5 = trim(v5)
+	if res.Seen != nil && v5 != "" {
+		res.Seen(mapRatePlan, v5)
+	}
+	f := res.Mapping.File(mapRatePlan)
+	if f == nil {
+		f = &mapping.File{Name: mapRatePlan + ".json"}
+	}
+	// Every code "exists": no explicit entry gives the V5 code itself, never a default.
+	r, err := f.Resolve(v5, func(string) bool { return true }, false)
+	return r.Code, err
+}
+
+// RatePlanCreate builds the postRatePlan body. Codes that cannot be mapped are error problems
+// and are left out, never sent empty. The body is nil when the rate has no code.
+func RatePlanCreate(x *oxi.RateHeader, opt RateOptions) (*RatePlanBody, []Problem) {
+	b := &builder{res: opt.Resolver}
+	target := b.rateTarget(x)
+	if target == "" {
+		return nil, b.ps
+	}
+	if s := strings.ToUpper(trim(x.Status)); s != "" && s != "ACTIVE" {
+		b.ps.add(SeverityError, "@rateStatus", s, "only ACTIVE rates are migrated")
+	}
+	p := RatePlan{
+		HotelID: opt.HotelID, RatePlanCode: target,
+		PrimaryDetails: RatePrimaryDetails{
+			Description:   b.rateText("displayText", x.DisplayText),
+			StartSellDate: b.rateDate("startSell", x.StartSell),
+			EndSellDate:   b.rateDate("endSell", x.EndSell),
+			SellSequence:  b.amount("@sellSequence", x.SellSeq),
+		},
+		PrintRate: flag(x.PrintRate), SupressRate: flag(x.Confidential),
+		DiscountAllowed: flag(x.Discount), Negotiated: flag(x.Negotiated),
+		DayUse: flag(x.DayUse), DayType: flag(x.DayType), Complimentary: flag(x.Complimentary),
+		HouseUse: flag(x.HouseUse), Tiered: flag(x.Tiered), Daily: flag(x.DailyRate),
+		Redemption: flag(x.Redemption), MembershipEligible: flag(x.Membership),
+		FloorAmount: b.amount("rateFloor", x.RateFloor),
+	}
+	if c := (RateClassification{
+		RateCategory: b.code(mapRateCategory, "RateCategory/category", x.Category, SeverityError),
+		MarketCode:   b.code(mapMarket, "marketCode", x.MarketCode, SeverityError),
+	}); c != (RateClassification{}) {
+		p.Classifications = &c
+	}
+	if t := (RateTransaction{
+		FolioText:              b.rateText("folioText", x.FolioText),
+		TransactionCode:        b.code(mapTrxCode, "departmentCode", x.TransactionCode, SeverityError),
+		PackageTransactionCode: b.code(mapTrxCode, "packageTxnCode", x.PackageTxnCode, SeverityError),
+		CurrencyCode:           trim(x.CurrencyCode),
+		ExchangePosting:        b.exchangePosting(x.ExchangePosting),
+		RateIncludesTax:        flag(x.TaxIncluded),
+	}); t != (RateTransaction{}) {
+		p.TransactionDetails = &t
+	}
+	if code, pct := b.code(mapCommission, "commissionCode", x.CommissionCode, SeverityError), b.amount("commission", x.Commission); code != "" || pct != nil {
+		p.RateCommission = &RateCommission{CommissionCode: code, CommissionPercentage: pct}
+	}
+	if d := (RateDescriptions{ShortInfo: b.rateText("shortInfo", x.ShortInfo), LongInfo: b.rateText("longInfo", x.LongInfo)}); d != (RateDescriptions{}) {
+		p.Descriptions = &d
+	}
+	for _, rt := range b.rateCodes(mapRoomType, "roomTypeList", x.RoomTypes) {
+		p.RoomTypeList = append(p.RoomTypeList, RateRoomType{Code: rt})
+	}
+	p.RatePackages = b.ratePackages("packages", x.Packages)
+	p.Controls = b.rateControls(x)
+	p.Distribution = rateDistribution(x)
+	if base := b.rateBase(x, opt); base != "" {
+		p.PrimaryDetails.BaseType = "Differential"
+		p.RatePlanBasedOnRates = []RateBasedOn{{
+			BasedOnRatePlanType: "AdvancedDynamicBaseRate",
+			AdvancedDynamicBaseRate: &RateAdvancedBase{
+				BasedOnRatePlan: base, Rounding: b.rounding("advBaseRounding", x.AdvBaseRounding),
+				CompareWithRateSchedules: flag(x.AdvBaseCompare),
+			},
+		}}
+	}
+	return &RatePlanBody{RatePlan: p}, b.ps
+}
+
+// RateSchedules builds the postRatePlanSchedules body: one schedule per V5 detail, in export
+// order. A detail ending before opt.BusinessDate is left out with a warning. The body is nil
+// when the rate has no code or no detail is left.
+func RateSchedules(x *oxi.RateHeader, opt RateOptions) (*RateSchedulesBody, []Problem) {
+	b := &builder{res: opt.Resolver}
+	target := b.rateTarget(x)
+	if target == "" {
+		return nil, b.ps
+	}
+	base := b.rateBase(x, opt)
+	body := &RateSchedulesBody{HotelID: opt.HotelID, RatePlanCode: target}
+	for i, d := range x.Details {
+		field := "RateDetails/RateDetail[" + strconv.Itoa(i+1) + "]"
+		if rc := trim(d.RateCode); rc != "" && rc != RateCode(x) {
+			b.ps.add(SeverityError, field+"/rateCode", rc, "detail belongs to another rate code")
+			continue
+		}
+		s := RateSchedule{
+			Start: b.rateDate(field+"/startDate", d.Start), End: b.rateDate(field+"/endDate", d.End),
+			Monday: yes(d.Monday), Tuesday: yes(d.Tuesday), Wednesday: yes(d.Wednesday), Thursday: yes(d.Thursday),
+			Friday: yes(d.Friday), Saturday: yes(d.Saturday), Sunday: yes(d.Sunday),
+			RoomTypeList:         b.rateCodes(mapRoomType, field+"/roomTypeList", d.RoomTypes),
+			RateSchedulePackages: b.ratePackages(field+"/packages", d.Packages),
+		}
+		if n := b.optCount(field+"/freeChildren", d.FreeChildren); n != nil {
+			s.RateAmounts = &RateAmounts{MinimumChildrenForFreeStay: n}
+		}
+		if s.Start == "" || s.End == "" {
+			continue // the date problem is reported
+		}
+		if opt.BusinessDate != "" && s.End < opt.BusinessDate {
+			b.ps.add(SeverityWarning, field+"/endDate", "", "schedule ends before the business date "+opt.BusinessDate+"; not migrated")
+			continue
+		}
+		if base != "" {
+			s.AdvancedDailyBaseRatePlanCode = base
+			s.AdvancedBaseRateOffset = b.rateOffset(field, d)
+		}
+		body.RatePlanScheduleList = append(body.RatePlanScheduleList, s)
+	}
+	if len(body.RatePlanScheduleList) == 0 {
+		return nil, b.ps
+	}
+	return body, b.ps
+}
+
+func (b *builder) rateTarget(x *oxi.RateHeader) string {
+	v5 := RateCode(x)
+	if v5 == "" {
+		b.ps.add(SeverityError, "rateCode", "", "rate has no code")
+		return ""
+	}
+	code, err := RateTargetCode(b.res, v5)
+	if err != nil {
+		b.ps.add(SeverityError, "rateCode", v5, err.Error())
+		return ""
+	}
+	return code
+}
+
+// rateBase resolves the advanced base rate (advBaseRateCode): the orchestrator's code when it
+// has one, else hard rule 4.
+func (b *builder) rateBase(x *oxi.RateHeader, opt RateOptions) string {
+	v5 := trim(x.AdvBaseRateCode)
+	if v5 == "" {
+		return ""
+	}
+	if opt.BaseRate != nil {
+		if c := opt.BaseRate(v5); c != "" {
+			return c
+		}
+	}
+	return b.code(mapRatePlan, "advBaseRateCode", v5, SeverityError)
+}
+
+func (b *builder) rateOffset(field string, d oxi.RateDetail) *RateOffset {
+	o := &RateOffset{
+		Offset:           b.amount(field+"/advBaseAmount", d.AdvBaseAmount),
+		FlatOrPercentage: b.fltPct(field+"/advBaseFltPct", d.AdvBaseFltPct),
+		ApplyBar:         yes(d.BAR),
+	}
+	// The BAR fields only mean something when the schedule follows BAR.
+	if o.ApplyBar {
+		o.BarFlatOrPercentage = b.fltPct(field+"/barFltPct", d.BARFltPct)
+		o.BarRounding = b.rounding(field+"/barRounding", d.BARRounding)
+	}
+	return o
+}
+
+func (b *builder) exchangePosting(v string) string {
+	if v = strings.ToUpper(trim(v)); v == "" {
+		return ""
+	}
+	if c, ok := rateExchangePosting[v]; ok {
+		return c
+	}
+	b.ps.add(SeverityWarning, "exchangePostingType", v, "exchange posting type not known; left out")
+	return ""
+}
+
+// fltPct maps V5 FLT / PCT to the F / P of advancedBaseRateOffsetType.
+func (b *builder) fltPct(field, v string) string {
+	switch v = strings.ToUpper(trim(v)); v {
+	case "":
+		return ""
+	case "FLT":
+		return "F"
+	case "PCT":
+		return "P"
+	}
+	b.ps.add(SeverityError, field, v, "not FLT or PCT")
+	return ""
+}
+
+// rounding checks a V5 rounding style; OHIP takes the same letters (U, D, N, C, F).
+func (b *builder) rounding(field, v string) string {
+	switch v = strings.ToUpper(trim(v)); v {
+	case "", "U", "D", "N", "C", "F":
+		return v
+	}
+	b.ps.add(SeverityError, field, v, "rounding not U, D, N, C or F")
+	return ""
+}
+
+func (b *builder) rateControls(x *oxi.RateHeader) *RateControls {
+	var c RateControls
+	if minL, maxL := b.optCount("minLos", x.MinLOS), b.optCount("maxLos", x.MaxLOS); minL != nil || maxL != nil {
+		c.Sell = &RateSellControls{MinimumLengthOfStay: minL, MaximumLengthOfStay: maxL}
+	}
+	if y := strings.ToUpper(trim(x.YieldStatus)); y != "" {
+		if v, ok := rateYieldable[y]; ok {
+			c.Yield = &RateYieldControls{Yieldable: v}
+		} else {
+			b.ps.add(SeverityWarning, "@yieldStatus", y, "yield status not known; left out")
+		}
+	}
+	if c.Sell == nil && c.Yield == nil {
+		return nil
+	}
+	return &c
+}
+
+func rateDistribution(x *oxi.RateHeader) *RateDistribution {
+	d := RateDistribution{
+		ChannelAllowed: flag(x.GDSAllowed), RateUpdate: flag(x.ChannelRateUpdate),
+		RestrictionUpdate: flag(x.ChannelRestriction), RegionalAvailability: flag(x.RegionalAvail),
+		MyFidelioUploadAllowed: flag(x.MFNUpload),
+	}
+	if d == (RateDistribution{}) {
+		return nil
+	}
+	return &d
+}
+
+// rateCodes resolves a list of codes, keeping V5 order and dropping repeats.
+func (b *builder) rateCodes(file, field string, v5 []string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, v := range v5 {
+		if c := b.code(file, field, v, SeverityError); c != "" && !seen[c] {
+			seen[c] = true
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+func (b *builder) ratePackages(field string, v5 []string) *RatePackages {
+	codes := b.rateCodes(mapPackage, field, v5)
+	if len(codes) == 0 {
+		return nil
+	}
+	p := &RatePackages{}
+	for _, c := range codes {
+		p.Packages = append(p.Packages, RatePackageCode{Code: c})
+	}
+	return p
+}
+
+func (b *builder) rateText(field, v string) *RateText {
+	if v = trim(v); v == "" {
+		return nil
+	}
+	if n := len([]rune(v)); n > rateMaxText {
+		b.ps.add(SeverityError, field, "", "text longer than "+strconv.Itoa(rateMaxText)+" characters")
+		return nil
+	}
+	return &RateText{DefaultText: v}
+}
+
+// rateDate checks a V5 date (YYYY-MM-DD); empty is left out.
+func (b *builder) rateDate(field, v string) string {
+	if trim(v) == "" {
+		return ""
+	}
+	return b.stayDate(field, v, false)
+}
+
+// flag reads a V5 flag (1/0, Y/N, YES/NO); absent stays nil so nothing is sent.
+func flag(v string) *bool {
+	if trim(v) == "" {
+		return nil
+	}
+	return ptr(yes(v))
+}

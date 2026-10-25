@@ -1,0 +1,22 @@
+{
+  "items": [
+    {
+      "code": "BF",
+      "description": ""
+    },
+    {
+      "code": "ITSBE",
+      "description": ""
+    },
+    {
+      "code": "WEB_BFSA",
+      "description": ""
+    },
+    {
+      "code": "WEB_BFSC",
+      "description": ""
+    }
+  ],
+  "list": "packages",
+  "source": "cloud"
+}

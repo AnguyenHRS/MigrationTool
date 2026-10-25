@@ -4,6 +4,7 @@
 package rtp
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
@@ -28,6 +30,174 @@ func (e AmountDeterminationType) Valid() bool {
 	case Exclusive:
 		return true
 	case Inclusive:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BaseType.
+const (
+	Differential BaseType = "Differential"
+	Flat         BaseType = "Flat"
+)
+
+// Valid indicates whether the value is a known member of the BaseType enum.
+func (e BaseType) Valid() bool {
+	switch e {
+	case Differential:
+		return true
+	case Flat:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BasedOnRatePlanType.
+const (
+	AdvancedDynamicBaseRate BasedOnRatePlanType = "AdvancedDynamicBaseRate"
+	BARBasedRate            BasedOnRatePlanType = "BARBasedRate"
+	BaseRate                BasedOnRatePlanType = "BaseRate"
+	DynamicBaseRate         BasedOnRatePlanType = "DynamicBaseRate"
+	None                    BasedOnRatePlanType = "None"
+)
+
+// Valid indicates whether the value is a known member of the BasedOnRatePlanType enum.
+func (e BasedOnRatePlanType) Valid() bool {
+	switch e {
+	case AdvancedDynamicBaseRate:
+		return true
+	case BARBasedRate:
+		return true
+	case BaseRate:
+		return true
+	case DynamicBaseRate:
+		return true
+	case None:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ColorType.
+const (
+	Aqua        ColorType = "Aqua"
+	Black       ColorType = "Black"
+	Blue        ColorType = "Blue"
+	Brown       ColorType = "Brown"
+	Chocolate   ColorType = "Chocolate"
+	Cyan        ColorType = "Cyan"
+	DarkBlue    ColorType = "DarkBlue"
+	DarkCyan    ColorType = "DarkCyan"
+	DarkGreen   ColorType = "DarkGreen"
+	DarkMagenta ColorType = "DarkMagenta"
+	DarkRed     ColorType = "DarkRed"
+	DarkYellow  ColorType = "DarkYellow"
+	Gray        ColorType = "Gray"
+	Green       ColorType = "Green"
+	LightBlue   ColorType = "LightBlue"
+	LightGreen  ColorType = "LightGreen"
+	Magenta     ColorType = "Magenta"
+	Orange      ColorType = "Orange"
+	Purple      ColorType = "Purple"
+	Red         ColorType = "Red"
+	White       ColorType = "White"
+	Yellow      ColorType = "Yellow"
+)
+
+// Valid indicates whether the value is a known member of the ColorType enum.
+func (e ColorType) Valid() bool {
+	switch e {
+	case Aqua:
+		return true
+	case Black:
+		return true
+	case Blue:
+		return true
+	case Brown:
+		return true
+	case Chocolate:
+		return true
+	case Cyan:
+		return true
+	case DarkBlue:
+		return true
+	case DarkCyan:
+		return true
+	case DarkGreen:
+		return true
+	case DarkMagenta:
+		return true
+	case DarkRed:
+		return true
+	case DarkYellow:
+		return true
+	case Gray:
+		return true
+	case Green:
+		return true
+	case LightBlue:
+		return true
+	case LightGreen:
+		return true
+	case Magenta:
+		return true
+	case Orange:
+		return true
+	case Purple:
+		return true
+	case Red:
+		return true
+	case White:
+		return true
+	case Yellow:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DepositMaturityPreferenceType.
+const (
+	CheckIn           DepositMaturityPreferenceType = "CheckIn"
+	LastDayAdvDeposit DepositMaturityPreferenceType = "LastDayAdvDeposit"
+	LastStayNight     DepositMaturityPreferenceType = "LastStayNight"
+)
+
+// Valid indicates whether the value is a known member of the DepositMaturityPreferenceType enum.
+func (e DepositMaturityPreferenceType) Valid() bool {
+	switch e {
+	case CheckIn:
+		return true
+	case LastDayAdvDeposit:
+		return true
+	case LastStayNight:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExchangePostingType.
+const (
+	CurrentDate        ExchangePostingType = "CurrentDate"
+	FixedAtBlock       ExchangePostingType = "FixedAtBlock"
+	FixedAtCheckIn     ExchangePostingType = "FixedAtCheckIn"
+	FixedAtReservation ExchangePostingType = "FixedAtReservation"
+)
+
+// Valid indicates whether the value is a known member of the ExchangePostingType enum.
+func (e ExchangePostingType) Valid() bool {
+	switch e {
+	case CurrentDate:
+		return true
+	case FixedAtBlock:
+		return true
+	case FixedAtCheckIn:
+		return true
+	case FixedAtReservation:
 		return true
 	default:
 		return false
@@ -250,6 +420,33 @@ func (e PackageChildBuckets) Valid() bool {
 	}
 }
 
+// Defines values for PersonNameTypeType.
+const (
+	PersonNameTypeTypeAlternate PersonNameTypeType = "Alternate"
+	PersonNameTypeTypeExternal  PersonNameTypeType = "External"
+	PersonNameTypeTypeIncognito PersonNameTypeType = "Incognito"
+	PersonNameTypeTypePhonetic  PersonNameTypeType = "Phonetic"
+	PersonNameTypeTypePrimary   PersonNameTypeType = "Primary"
+)
+
+// Valid indicates whether the value is a known member of the PersonNameTypeType enum.
+func (e PersonNameTypeType) Valid() bool {
+	switch e {
+	case PersonNameTypeTypeAlternate:
+		return true
+	case PersonNameTypeTypeExternal:
+		return true
+	case PersonNameTypeTypeIncognito:
+		return true
+	case PersonNameTypeTypePhonetic:
+		return true
+	case PersonNameTypeTypePrimary:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PostingRhythmType.
 const (
 	ArrivalNight                 PostingRhythmType = "ArrivalNight"
@@ -319,6 +516,234 @@ func (e ProductSourceType) Valid() bool {
 	}
 }
 
+// Defines values for ProfileTypeType.
+const (
+	ProfileTypeTypeAccount        ProfileTypeType = "Account"
+	ProfileTypeTypeActivity       ProfileTypeType = "Activity"
+	ProfileTypeTypeAgent          ProfileTypeType = "Agent"
+	ProfileTypeTypeBillingAccount ProfileTypeType = "BillingAccount"
+	ProfileTypeTypeBusinessHeader ProfileTypeType = "BusinessHeader"
+	ProfileTypeTypeCompany        ProfileTypeType = "Company"
+	ProfileTypeTypeContact        ProfileTypeType = "Contact"
+	ProfileTypeTypeEmployee       ProfileTypeType = "Employee"
+	ProfileTypeTypeGroup          ProfileTypeType = "Group"
+	ProfileTypeTypeGuest          ProfileTypeType = "Guest"
+	ProfileTypeTypeHotel          ProfileTypeType = "Hotel"
+	ProfileTypeTypePotential      ProfileTypeType = "Potential"
+	ProfileTypeTypePurge          ProfileTypeType = "Purge"
+	ProfileTypeTypeSource         ProfileTypeType = "Source"
+	ProfileTypeTypeVendor         ProfileTypeType = "Vendor"
+)
+
+// Valid indicates whether the value is a known member of the ProfileTypeType enum.
+func (e ProfileTypeType) Valid() bool {
+	switch e {
+	case ProfileTypeTypeAccount:
+		return true
+	case ProfileTypeTypeActivity:
+		return true
+	case ProfileTypeTypeAgent:
+		return true
+	case ProfileTypeTypeBillingAccount:
+		return true
+	case ProfileTypeTypeBusinessHeader:
+		return true
+	case ProfileTypeTypeCompany:
+		return true
+	case ProfileTypeTypeContact:
+		return true
+	case ProfileTypeTypeEmployee:
+		return true
+	case ProfileTypeTypeGroup:
+		return true
+	case ProfileTypeTypeGuest:
+		return true
+	case ProfileTypeTypeHotel:
+		return true
+	case ProfileTypeTypePotential:
+		return true
+	case ProfileTypeTypePurge:
+		return true
+	case ProfileTypeTypeSource:
+		return true
+	case ProfileTypeTypeVendor:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RateCodeLockStatusType.
+const (
+	RateCodeLockStatusTypeCentral  RateCodeLockStatusType = "Central"
+	RateCodeLockStatusTypeExternal RateCodeLockStatusType = "External"
+	RateCodeLockStatusTypeProperty RateCodeLockStatusType = "Property"
+	RateCodeLockStatusTypeUnlocked RateCodeLockStatusType = "Unlocked"
+)
+
+// Valid indicates whether the value is a known member of the RateCodeLockStatusType enum.
+func (e RateCodeLockStatusType) Valid() bool {
+	switch e {
+	case RateCodeLockStatusTypeCentral:
+		return true
+	case RateCodeLockStatusTypeExternal:
+		return true
+	case RateCodeLockStatusTypeProperty:
+		return true
+	case RateCodeLockStatusTypeUnlocked:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RatePlanApprovalStatusType.
+const (
+	Approved          RatePlanApprovalStatusType = "Approved"
+	ChangedUnapproved RatePlanApprovalStatusType = "ChangedUnapproved"
+	NewUnapproved     RatePlanApprovalStatusType = "NewUnapproved"
+	Rejected          RatePlanApprovalStatusType = "Rejected"
+)
+
+// Valid indicates whether the value is a known member of the RatePlanApprovalStatusType enum.
+func (e RatePlanApprovalStatusType) Valid() bool {
+	switch e {
+	case Approved:
+		return true
+	case ChangedUnapproved:
+		return true
+	case NewUnapproved:
+		return true
+	case Rejected:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RatePlanYieldableType.
+const (
+	NonYieldable RatePlanYieldableType = "NonYieldable"
+	StayPattern  RatePlanYieldableType = "StayPattern"
+	Yieldable    RatePlanYieldableType = "Yieldable"
+)
+
+// Valid indicates whether the value is a known member of the RatePlanYieldableType enum.
+func (e RatePlanYieldableType) Valid() bool {
+	switch e {
+	case NonYieldable:
+		return true
+	case StayPattern:
+		return true
+	case Yieldable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RatePostingInterval.
+const (
+	Monthly RatePostingInterval = "Monthly"
+	Nightly RatePostingInterval = "Nightly"
+	Weekly  RatePostingInterval = "Weekly"
+)
+
+// Valid indicates whether the value is a known member of the RatePostingInterval enum.
+func (e RatePostingInterval) Valid() bool {
+	switch e {
+	case Monthly:
+		return true
+	case Nightly:
+		return true
+	case Weekly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RestrictionGroupType.
+const (
+	GroupA RestrictionGroupType = "GroupA"
+	GroupB RestrictionGroupType = "GroupB"
+)
+
+// Valid indicates whether the value is a known member of the RestrictionGroupType enum.
+func (e RestrictionGroupType) Valid() bool {
+	switch e {
+	case GroupA:
+		return true
+	case GroupB:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RoutingProfileTypeType.
+const (
+	RoutingProfileTypeTypeAgent   RoutingProfileTypeType = "Agent"
+	RoutingProfileTypeTypeCompany RoutingProfileTypeType = "Company"
+	RoutingProfileTypeTypeContact RoutingProfileTypeType = "Contact"
+	RoutingProfileTypeTypeSource  RoutingProfileTypeType = "Source"
+)
+
+// Valid indicates whether the value is a known member of the RoutingProfileTypeType enum.
+func (e RoutingProfileTypeType) Valid() bool {
+	switch e {
+	case RoutingProfileTypeTypeAgent:
+		return true
+	case RoutingProfileTypeTypeCompany:
+		return true
+	case RoutingProfileTypeTypeContact:
+		return true
+	case RoutingProfileTypeTypeSource:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetRatePlanParamsFetchInstructions.
+const (
+	AccessExclusions    GetRatePlanParamsFetchInstructions = "AccessExclusions"
+	ApprovalNotes       GetRatePlanParamsFetchInstructions = "ApprovalNotes"
+	NegotiatedProfiles  GetRatePlanParamsFetchInstructions = "NegotiatedProfiles"
+	Packages            GetRatePlanParamsFetchInstructions = "Packages"
+	PrimaryDetails      GetRatePlanParamsFetchInstructions = "PrimaryDetails"
+	RateCommission      GetRatePlanParamsFetchInstructions = "RateCommission"
+	RateControls        GetRatePlanParamsFetchInstructions = "RateControls"
+	RoutingInstructions GetRatePlanParamsFetchInstructions = "RoutingInstructions"
+	TransactionDetails  GetRatePlanParamsFetchInstructions = "TransactionDetails"
+)
+
+// Valid indicates whether the value is a known member of the GetRatePlanParamsFetchInstructions enum.
+func (e GetRatePlanParamsFetchInstructions) Valid() bool {
+	switch e {
+	case AccessExclusions:
+		return true
+	case ApprovalNotes:
+		return true
+	case NegotiatedProfiles:
+		return true
+	case Packages:
+		return true
+	case PrimaryDetails:
+		return true
+	case RateCommission:
+		return true
+	case RateControls:
+		return true
+	case RoutingInstructions:
+		return true
+	case TransactionDetails:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetPackagesParamsFetchInstructions.
 const (
 	CalculatedPrice GetPackagesParamsFetchInstructions = "CalculatedPrice"
@@ -357,8 +782,119 @@ type AddtionalCodeInfoType = []struct {
 	Value *string `json:"value,omitempty"`
 }
 
+// AdjustmentDetailType The adjustment code details for the rate schedule.
+type AdjustmentDetailType struct {
+	// AdjustmentCode the adjustment code that needs to be attached to the rate schedule.
+	AdjustmentCode *string `json:"adjustmentCode,omitempty"`
+
+	// DeleteAdjustment Should this Adjustment code be deleted ?
+	DeleteAdjustment *bool `json:"deleteAdjustment,omitempty"`
+
+	// OverriddenAmount The amount with which the actual adjustment will be overridden. if no amount is sent, default adjustment code's amount will be used.
+	OverriddenAmount *float32 `json:"overriddenAmount,omitempty"`
+}
+
+// AdvancedBaseRateOffsetType A Rate which is of Advanced Dynamic Base Rate can have rate schedule based on an offset from its Base Rate or BAR Rate.
+type AdvancedBaseRateOffsetType struct {
+	// ApplyBar Should this schedule be Advanced dynamically based on BAR rate.
+	ApplyBar *bool `json:"applyBar,omitempty"`
+
+	// BarBaseAmount Offset amount for the advanced dynamic base rate schedule from its BAR Rate.
+	BarBaseAmount *float32 `json:"barBaseAmount,omitempty"`
+
+	// BarFlatOrPercentage It signifies whether Bar Base Amount is of Flat or Percentage type. Valid Values are F/P.
+	BarFlatOrPercentage *string `json:"barFlatOrPercentage,omitempty"`
+
+	// BarRounding Rounding style used for the calculated rate amounts. Valid values are U,D,N,C,F which means Up, Down, None, Up-Keep Decimal, Down-Keep Decimal.
+	BarRounding *string `json:"barRounding,omitempty"`
+
+	// FlatOrPercentage It signifies offset amount is of Flat or Percentage type. Valid Values are F/P.
+	FlatOrPercentage *string `json:"flatOrPercentage,omitempty"`
+
+	// Offset offset amount for the advanced dynamic base rate schedule.
+	Offset *float32 `json:"offset,omitempty"`
+}
+
+// AdvancedDynamicBaseRateType Advanced Dynamic Base Rate type
+type AdvancedDynamicBaseRateType struct {
+	// AdvancedDependentRatePlans Rate Plan code.
+	AdvancedDependentRatePlans *RatePlanCodeListType `json:"advancedDependentRatePlans,omitempty"`
+
+	// BasedOnRatePlan Rate plan code used to Advanced Dynamically base the rate on.
+	BasedOnRatePlan *string `json:"basedOnRatePlan,omitempty"`
+
+	// CompareWithRateSchedules While showing availability, do system need to compare the static rates defined for the rate with Advanced dynamically computed base rate pricing? If true, availability shows lower of the these two pricing. If false, availability shows the advanced dynamically calculated pricing.
+	CompareWithRateSchedules *bool `json:"compareWithRateSchedules,omitempty"`
+
+	// Rounding Rounding style used for the calculated rate amounts. Valid values are U,D,N,C,F which means Up, Down, None, Up-Keep Decimal, Down - Keep Decimal.
+	Rounding *string `json:"rounding,omitempty"`
+}
+
 // AmountDeterminationType Used to indicate if an amount is inclusive or exclusive of other charges, such as taxes.
 type AmountDeterminationType string
+
+// ArticleInfoType Information regarding an article.
+type ArticleInfoType struct {
+	// ArticleCode Unique code of the article.
+	ArticleCode *string `json:"articleCode,omitempty"`
+
+	// Description Description of the article.
+	Description *string `json:"description,omitempty"`
+
+	// HotelId Hotel code to which the article belongs.
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// Inactive Indicates whether the article is inactive or not.
+	Inactive *bool `json:"inactive,omitempty"`
+
+	// OrderSequence Display Order sequence.
+	OrderSequence *float32 `json:"orderSequence,omitempty"`
+
+	// PostIt Post it information of an article.
+	PostIt *ArticlePostItType `json:"postIt,omitempty"`
+
+	// Price A monetary value expressed with a currency code.
+	Price *CurrencyAmountType `json:"price,omitempty"`
+
+	// TransactionCode Transaction code to which the article belongs.
+	TransactionCode *string `json:"transactionCode,omitempty"`
+
+	// UniversalProductCode Unique Universal product code of the article.
+	UniversalProductCode *string `json:"universalProductCode,omitempty"`
+}
+
+// ArticlePostItType Post it information of an article.
+type ArticlePostItType struct {
+	// AvailableForPostIt Indicates whether the article is available for post it.
+	AvailableForPostIt *bool `json:"availableForPostIt,omitempty"`
+
+	// Color Color configuration type. This color configuration provides a visual category of entities.
+	Color *ColorType `json:"color,omitempty"`
+}
+
+// BaseType Simple type for base type, flat or differential.
+type BaseType string
+
+// BasedOnRatePlanType None means that rate is a standard rate. If sent in the changeRatePlan operation will delete any Based on Rate Plan Type.
+type BasedOnRatePlanType string
+
+// BillingInstructionType Configured Billing Instruction which represents a set of Transaction Codes.
+type BillingInstructionType struct {
+	// BillingCode Unique identifier for the Billing Instruction.
+	BillingCode *string `json:"billingCode,omitempty"`
+
+	// Desc Billing Instruction code description.
+	Desc *string `json:"desc,omitempty"`
+
+	// HotelId Hotel context of the Billing Instruction.
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// RoutingInstructionsId This is the Routing Instruction Id attached with Reservation. It is only used for internal purpose. It should not be used by external vendor or consumer.
+	RoutingInstructionsId *float32 `json:"routingInstructionsId,omitempty"`
+}
+
+// BillingInstructionsType Set of Billing Instruction codes.
+type BillingInstructionsType = []BillingInstructionType
 
 // CodeInfoType defines model for codeInfoType.
 type CodeInfoType struct {
@@ -368,6 +904,12 @@ type CodeInfoType struct {
 	Description       *string                `json:"description,omitempty"`
 	HotelId           *string                `json:"hotelId,omitempty"`
 }
+
+// CodeType Used for codes in the OPERA Code tables. Possible values of this pattern are 1, 101, 101.EQP, or 101.EQP.X.
+type CodeType = string
+
+// ColorType Color configuration type. This color configuration provides a visual category of entities.
+type ColorType string
 
 // ConfigPackagePrimaryDetailsType A Config Package Info type.
 type ConfigPackagePrimaryDetailsType struct {
@@ -550,6 +1092,24 @@ type ConfigPostingAttributesType struct {
 	WebBookable *bool `json:"webBookable,omitempty"`
 }
 
+// CurrencyAmountType A monetary value expressed with a currency code.
+type CurrencyAmountType struct {
+	// Amount A monetary amount.
+	Amount *float32 `json:"amount,omitempty"`
+
+	// CurrencyCode Provides a currency code to reflect the currency in which an amount may be expressed.
+	CurrencyCode *string `json:"currencyCode,omitempty"`
+}
+
+// DateRangeType Date Range with Start and End dates.
+type DateRangeType struct {
+	// End The ending value of the date range.
+	End *openapi_types.Date `json:"end,omitempty"`
+
+	// Start The starting value of the date range.
+	Start *openapi_types.Date `json:"start,omitempty"`
+}
+
 // DaysOfWeekControlsType Populated when Package Availability Control is set to 'Days of the Week'. Atleast one of the properties must be provided.
 type DaysOfWeekControlsType struct {
 	Friday    *bool `json:"friday,omitempty"`
@@ -560,6 +1120,9 @@ type DaysOfWeekControlsType struct {
 	Tuesday   *bool `json:"tuesday,omitempty"`
 	Wednesday *bool `json:"wednesday,omitempty"`
 }
+
+// DepositMaturityPreferenceType Fixed values for Deposite Maturity Preference affecting the rate code
+type DepositMaturityPreferenceType string
 
 // ErrorInstance Complex type that contains error instance details for a REST call.
 type ErrorInstance struct {
@@ -612,6 +1175,9 @@ type ExceptionDetailType struct {
 	// Type Absolute URI [RFC3986] that identifies the problem type.  When dereferenced, it SHOULD provide a human-readable summary of the problem (for example, using HTML).
 	Type string `json:"type"`
 }
+
+// ExchangePostingType Fixed at Block.
+type ExchangePostingType string
 
 // FunctionArgumentType This type provided details of a function argument and the value it holds.
 type FunctionArgumentType struct {
@@ -673,6 +1239,18 @@ type HotelPackageSchedulePriceType struct {
 	UnitPrice *float32 `json:"unitPrice,omitempty"`
 }
 
+// IndicatorType Lamp indicator Type.
+type IndicatorType struct {
+	// Count Indicates number of occurrences of the indicator.
+	Count *int `json:"count,omitempty"`
+
+	// IndicatorName Name of the indicator.
+	IndicatorName *string `json:"indicatorName,omitempty"`
+}
+
+// IndicatorsType Collection of lamp indicators.
+type IndicatorsType = []IndicatorType
+
 // InstanceLink Metadata describing link description objects that MAY appear in the JSON instance representation.
 type InstanceLink struct {
 	// Href URI [RFC3986] or URI Template [RFC6570]. If the value is set to URI Template, then the "templated" property must be set to true.
@@ -717,6 +1295,102 @@ type MasterInfoType struct {
 
 // MasterType defines model for masterType.
 type MasterType string
+
+// NegRateAccessType Details of Negotiated rate.
+type NegRateAccessType struct {
+	// CommissionCode Commission code for the negotiated rate.
+	CommissionCode *string `json:"commissionCode,omitempty"`
+
+	// CorporateAgreementId The master identifier for multiple offices/locations under the same company profile. This property is intended for retrieval only and cannot be modified during create or update operations.
+	CorporateAgreementId *string `json:"corporateAgreementId,omitempty"`
+
+	// Discounts List of discounts for the negotiated rate.
+	Discounts *[]ProfileDiscountType `json:"discounts,omitempty"`
+
+	// End The ending value of the date range.
+	End *openapi_types.Date `json:"end,omitempty"`
+
+	// Inactive Negotiated Rate is inactive or not. This property is intended for retrieval only and cannot be modified during create or update operations.
+	Inactive *bool `json:"inactive,omitempty"`
+
+	// NegotiatedRateOrder Sequence for the negotiated rate.
+	NegotiatedRateOrder *int `json:"negotiatedRateOrder,omitempty"`
+
+	// NewTimeSpan Allows for a choice in description of the amount of time spanned by this type. EndDate specifies a specific date, while Duration provides a measure of time to add to the StartDate to yield end date.
+	NewTimeSpan *TimeSpanType `json:"newTimeSpan,omitempty"`
+
+	// Start The starting value of the date range.
+	Start *openapi_types.Date `json:"start,omitempty"`
+}
+
+// NegotiatedProfileType Profile details
+type NegotiatedProfileType struct {
+	// ExternalSystemCode External system code selected to allow changes from external system.
+	ExternalSystemCode *string `json:"externalSystemCode,omitempty"`
+
+	// ProfileIdList Unique Id that references an object uniquely in the system.
+	ProfileIdList *UniqueIDListType `json:"profileIdList,omitempty"`
+
+	// ProfileName This provides name information for a person.
+	ProfileName *ProfileNameType `json:"profileName,omitempty"`
+
+	// ProfileType The types of Profile handled by the web service.
+	ProfileType *ProfileTypeType `json:"profileType,omitempty"`
+
+	// RateInfoList collection of Negotiated rates.
+	RateInfoList *[]NegRateAccessType `json:"rateInfoList,omitempty"`
+}
+
+// NegotiatedRateType Negotiated rate details
+type NegotiatedRateType struct {
+	// HotelId Hotel Code.
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// NegotiatedProfile Collection of Negotiated profiles.
+	NegotiatedProfile *[]NegotiatedProfileType `json:"negotiatedProfile,omitempty"`
+
+	// RatePlanCode Rate plan code.
+	RatePlanCode *string `json:"ratePlanCode,omitempty"`
+}
+
+// OccupantThresholdPricingType Definition for creating pricing for a rate schedule, based on occupants threshold level.
+type OccupantThresholdPricingType struct {
+	// Adults Threshold for Adults in the room.
+	Adults *struct {
+		// Amount Amount to be charged after the threshold is reached.
+		Amount *float32 `json:"amount,omitempty"`
+
+		// Threshold Threshold value, after it is reached the corresponding amount will be charged.
+		Threshold *int `json:"threshold,omitempty"`
+	} `json:"adults,omitempty"`
+
+	// Children Threshold for Children in the room.
+	Children *struct {
+		// Amount Amount to be charged after the threshold is reached.
+		Amount *float32 `json:"amount,omitempty"`
+
+		// ExcludeBucket1 When rates are Defined by Age buckets, should the 1st buckets children count be excluded from threshold pricing.
+		ExcludeBucket1 *bool `json:"excludeBucket1,omitempty"`
+
+		// ExcludeBucket2 When rates are Defined by Age buckets, should the 2nd buckets children count be excluded from threshold pricing.
+		ExcludeBucket2 *bool `json:"excludeBucket2,omitempty"`
+
+		// ExcludeBucket3 When rates are Defined by Age buckets, should the 3rd buckets children count be excluded from threshold pricing.
+		ExcludeBucket3 *bool `json:"excludeBucket3,omitempty"`
+
+		// Threshold Threshold value, after it is reached the corresponding amount will be charged.
+		Threshold *int `json:"threshold,omitempty"`
+	} `json:"children,omitempty"`
+
+	// Occupants Threshold for Occupants in the room.
+	Occupants *struct {
+		// Amount Amount to be charged after the threshold is reached.
+		Amount *float32 `json:"amount,omitempty"`
+
+		// Threshold Threshold value, after it is reached the corresponding amount will be charged.
+		Threshold *int `json:"threshold,omitempty"`
+	} `json:"occupants,omitempty"`
+}
 
 // PackageCalculationRuleType Simple type for package caluculation rules.
 type PackageCalculationRuleType string
@@ -970,6 +1644,9 @@ type PackagesInfo struct {
 	Warnings *WarningsType `json:"warnings,omitempty"`
 }
 
+// PersonNameTypeType Person's name in an external system.
+type PersonNameTypeType string
+
 // PkgInventoryItemType defines model for pkgInventoryItemType.
 type PkgInventoryItemType struct {
 	// ArticleNumber Article Number of the inventory item.
@@ -990,6 +1667,932 @@ type PostingRhythmType string
 
 // ProductSourceType Sources of Products
 type ProductSourceType string
+
+// ProfileDiscountType Discount details for a profile.
+type ProfileDiscountType struct {
+	// DateRangeDetails Container for Time span with days of week.
+	DateRangeDetails *TimeSpanDaysOfWeekType `json:"dateRangeDetails,omitempty"`
+
+	// DiscAmount Discount amount value and type. Percentage or flat for a discounted rate.
+	DiscAmount *struct {
+		Amount           *float32 `json:"amount,omitempty"`
+		FlatOrPercentage *string  `json:"flatOrPercentage,omitempty"`
+	} `json:"discAmount,omitempty"`
+
+	// Id A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
+	Id *string `json:"id,omitempty"`
+
+	// IdContext Used to identify the source of the identifier (e.g., IATA, ABTA).
+	IdContext *string `json:"idContext,omitempty"`
+
+	// IdExtension Additional identifying value assigned by the creating system.
+	IdExtension *int `json:"idExtension,omitempty"`
+
+	// Instance The identification of a record as it exists at a point in time. An instance is used in update messages where the sender must assure the server that the update sent refers to the most recent modification level of the object being updated.
+	Instance *string `json:"instance,omitempty"`
+
+	// Type A reference to the type of object defined by the UniqueID element. Refer to OpenTravel Code List Unique ID Type (UIT).
+	Type *string `json:"type,omitempty"`
+
+	// Url URL that identifies the location associated with the record identified by the UniqueID.
+	Url *string `json:"url,omitempty"`
+}
+
+// ProfileNameType This provides name information for a person.
+type ProfileNameType struct {
+	// FullName Full display Name.
+	FullName *string `json:"fullName,omitempty"`
+
+	// GivenName Given name, first name or names.
+	GivenName *string `json:"givenName,omitempty"`
+
+	// MiddleName The middle name of the person name.
+	MiddleName *string `json:"middleName,omitempty"`
+
+	// Name Family name, last name or Company Name.
+	Name *string `json:"name,omitempty"`
+
+	// NamePrefix Salutation of honorific (e.g. Mr., Mrs., Ms., Miss, Dr.)
+	NamePrefix *string `json:"namePrefix,omitempty"`
+
+	// NameSuffix Hold various name suffixes and letters (e.g. Jr., Sr., III, Ret., Esq.)
+	NameSuffix *string `json:"nameSuffix,omitempty"`
+
+	// NameTitle Degree or honors (e.g., Ph.D., M.D.)
+	NameTitle *string `json:"nameTitle,omitempty"`
+
+	// NameType Person's name in an external system.
+	NameType *PersonNameTypeType `json:"nameType,omitempty"`
+}
+
+// ProfileTypeType The types of Profile handled by the web service.
+type ProfileTypeType string
+
+// RateAccessExclusionType Access Exclusion information indicating the actions allowed under a HUB or Hotel for which the access exclusion is set.
+type RateAccessExclusionType struct {
+	// AllowCancelReservation Allow to cancel a reservation under this access exclusion.
+	AllowCancelReservation *bool `json:"allowCancelReservation,omitempty"`
+
+	// AllowCreateReservation Allow to create a reservation under this access exclusion.
+	AllowCreateReservation *bool `json:"allowCreateReservation,omitempty"`
+
+	// AllowModifyReservation Allow to modify a reservation under this access exclusion.
+	AllowModifyReservation *bool `json:"allowModifyReservation,omitempty"`
+
+	// DateRange Date Range with Start and End dates.
+	DateRange *DateRangeType `json:"dateRange,omitempty"`
+
+	// ExcludeFromAvailability Exclude a specific rate from availability
+	ExcludeFromAvailability *bool `json:"excludeFromAvailability,omitempty"`
+
+	// Inactive The rate access exclusion is inactive
+	Inactive *bool `json:"inactive,omitempty"`
+
+	// SourceType The type of source (CRO or Hotel code) for which the rate access exclusion is set.
+	SourceType *string `json:"sourceType,omitempty"`
+
+	// SourceValue CRO or Hotel code value.
+	SourceValue *string `json:"sourceValue,omitempty"`
+}
+
+// RateAmountBoundariesType Rate amount boundaries for the rate plan schedule. Minimum and/or maximum rate amounts can be defined for one and/or two adults.
+type RateAmountBoundariesType struct {
+	// Maximum Set of rate amounts for one and/or two adults. This set will represent either the minimum or maximum rate boundary.
+	Maximum *RateAmountBoundaryType `json:"maximum,omitempty"`
+
+	// Minimum Set of rate amounts for one and/or two adults. This set will represent either the minimum or maximum rate boundary.
+	Minimum *RateAmountBoundaryType `json:"minimum,omitempty"`
+}
+
+// RateAmountBoundaryType Set of rate amounts for one and/or two adults. This set will represent either the minimum or maximum rate boundary.
+type RateAmountBoundaryType struct {
+	// OnePersonRate One person rate amount for the rate boundary.
+	OnePersonRate *float32 `json:"onePersonRate,omitempty"`
+
+	// TwoPersonRate Two person rate amount for the rate boundary.
+	TwoPersonRate *float32 `json:"twoPersonRate,omitempty"`
+}
+
+// RateByAgeBucketType Rate amount by age bucket.
+type RateByAgeBucketType struct {
+	// BucketLabel Guest age label configured for the bucket when Guest Age Categories OPERA Control is active.
+	BucketLabel *string `json:"bucketLabel,omitempty"`
+
+	// MaximumAge Maximum age for age bucket.
+	MaximumAge *int `json:"maximumAge,omitempty"`
+
+	// MinimumAge Minimum age for age bucket.
+	MinimumAge *int `json:"minimumAge,omitempty"`
+
+	// RateAmount Rate amount by age bucket.
+	RateAmount *float32 `json:"rateAmount,omitempty"`
+}
+
+// RateByAgeBucketsType Rate amount by age bucket.
+type RateByAgeBucketsType = []RateByAgeBucketType
+
+// RateCodeLockStatusType Indicates that the rate code is locked by the central system and cannot be edited at the property level.
+type RateCodeLockStatusType string
+
+// RatePackageCodeListType Rate Package Full Information
+type RatePackageCodeListType = []RatePackageCodeType
+
+// RatePackageCodeType Package code details applied to a rate plan.
+type RatePackageCodeType struct {
+	// AdjustOverlappingRange Flag to adjust the overlapping dates automatically. True will allow the system to adjust the overlapping dates automatically . False will not allow overlapping dates and throws error messages if overlapping dates are found
+	AdjustOverlappingRange *bool `json:"adjustOverlappingRange,omitempty"`
+
+	// Code Package Code.
+	Code *string `json:"code,omitempty"`
+
+	// Count Total number of rows returned
+	Count *int `json:"count,omitempty"`
+
+	// Description Package Code Description.
+	Description *string `json:"description,omitempty"`
+
+	// Group Indicates if it is a Package Group or not.
+	Group *bool `json:"group,omitempty"`
+
+	// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+	HasMore *bool                  `json:"hasMore,omitempty"`
+	Header  *PackageCodeHeaderType `json:"header,omitempty"`
+
+	// HotelId Hotel code for the packages.
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// Quantity Quantity of the package code included in the rate plan.
+	Quantity *int `json:"quantity,omitempty"`
+
+	// RatePlanCode Package Code specific to a rate plan code.
+	RatePlanCode *string `json:"ratePlanCode,omitempty"`
+
+	// ScheduleExceptions Package code schedule price exception for the rate plan.
+	ScheduleExceptions *[]ConfigPackageScheduleType `json:"scheduleExceptions,omitempty"`
+
+	// Schedules Package code price schedule details.
+	Schedules *[]ConfigPackageScheduleType `json:"schedules,omitempty"`
+
+	// TotalResults Total number of rows queried
+	TotalResults *int `json:"totalResults,omitempty"`
+}
+
+// RatePackageGroupType Information about a package group common to all usages.
+type RatePackageGroupType struct {
+	// Code Package group Code.
+	Code *string `json:"code,omitempty"`
+
+	// Description Package group description.
+	Description *string `json:"description,omitempty"`
+
+	// Packages Rate Package Full Information
+	Packages *RatePackageCodeListType `json:"packages,omitempty"`
+
+	// SellSeparate Can Package group be sold separately?
+	SellSeparate *bool `json:"sellSeparate,omitempty"`
+
+	// ShortDescription The short description of the package group.
+	ShortDescription *string `json:"shortDescription,omitempty"`
+
+	// TranslatedDescription Contains Multiple translated texts and language codes.
+	TranslatedDescription *TranslationTextType2000 `json:"translatedDescription,omitempty"`
+
+	// TranslatedShortDescription Contains Multiple translated texts and language codes.
+	TranslatedShortDescription *TranslationTextType40 `json:"translatedShortDescription,omitempty"`
+
+	// WebBookable Is Package group web bookable?
+	WebBookable *bool `json:"webBookable,omitempty"`
+}
+
+// RatePackagesType defines model for ratePackagesType.
+type RatePackagesType struct {
+	// PackageGroups Package Group full Information along with the members that belong to this Group.
+	PackageGroups *[]RatePackageGroupType `json:"packageGroups,omitempty"`
+
+	// Packages Rate Package Full Information
+	Packages *RatePackageCodeListType `json:"packages,omitempty"`
+}
+
+// RatePlan Request object to create rate plan.
+type RatePlan struct {
+	Links *Links `json:"links,omitempty"`
+
+	// RatePlan The Rate plan code Details.
+	RatePlan *RatePlanType `json:"ratePlan,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
+// RatePlanAdvancedPostingRhythmType Posting rhythm details for a rate plan containing Buy x Get y functionality.
+type RatePlanAdvancedPostingRhythmType struct {
+	// BeginSellDate Date which the posting rhythm becomes applicable.
+	BeginSellDate *openapi_types.Date `json:"beginSellDate,omitempty"`
+
+	// Code Code identifying the posting rhythm within the rate plan.
+	Code *string `json:"code,omitempty"`
+
+	// Description Description of the posting rhythm offer.
+	Description *string `json:"description,omitempty"`
+
+	// EligibleFreeNights The number of free nights which are eligible when the number of required paid nights has been met.
+	EligibleFreeNights *int `json:"eligibleFreeNights,omitempty"`
+
+	// EndSellDate Date which the posting rhythm ceases to be applicable.
+	EndSellDate *openapi_types.Date `json:"endSellDate,omitempty"`
+
+	// RepeatWithinSellSegment Indicates if the posting rhythm offer can be repeated more than once within a specific sell segment of the reservation.
+	RepeatWithinSellSegment *bool `json:"repeatWithinSellSegment,omitempty"`
+
+	// RepeatWithinStay Indicates if the posting rhythm offer can be repeated more than once during the entire stay.
+	RepeatWithinStay *bool `json:"repeatWithinStay,omitempty"`
+
+	// RequiredPaidNights The number of nights which are required to be paid in order to receive free nights.
+	RequiredPaidNights *int `json:"requiredPaidNights,omitempty"`
+}
+
+// RatePlanAdvancedPostingRhythmsType Posting rhythm details for a rate plan containing Buy x Get y functionality.
+type RatePlanAdvancedPostingRhythmsType = []RatePlanAdvancedPostingRhythmType
+
+// RatePlanApprovalStatusType Indicates that the Rate Plan is approved for selling.
+type RatePlanApprovalStatusType string
+
+// RatePlanBasedOnRateType Base Rate type such as "Base Rate", "Dynamic Base Rate"
+type RatePlanBasedOnRateType struct {
+	// AdvancedDynamicBaseRate Advanced Dynamic Base Rate type
+	AdvancedDynamicBaseRate *AdvancedDynamicBaseRateType `json:"advancedDynamicBaseRate,omitempty"`
+
+	// BARBasedRate Best Available Rate (BAR) Based Rate type
+	BARBasedRate *struct {
+		// BARBaseAmount Base Amount used for BAR based rate calculation.
+		BARBaseAmount *float32 `json:"bARBaseAmount,omitempty"`
+
+		// CompareWithRateSchedules While showing availability, do system need to compare the static rates defined for the rate with dynamically computed BAR based rate pricing? If true, availability shows lower of the these two pricing. If false, availabilty shows the dynamically calucated pricing.
+		CompareWithRateSchedules *bool `json:"compareWithRateSchedules,omitempty"`
+
+		// DefaultToHighestBar While showing availability, in case all the BAR rates are closed whether to calculate the rate amount based on highest BAR instead of defaulting to its own rate schedule. If false, availability shows rates from its own rate schedule.
+		DefaultToHighestBar *bool `json:"defaultToHighestBar,omitempty"`
+
+		// FlatOrPercentage Flat or Percentage (FLT/PCT) indicator.
+		FlatOrPercentage *string `json:"flatOrPercentage,omitempty"`
+
+		// Rounding Rounding style used for the calculated rate amounts. Valid values are U,D,N,C,F which means Up, Down, None, Up-Keep Decimal, Down - Keep Decimal.
+		Rounding *string `json:"rounding,omitempty"`
+	} `json:"bARBasedRate,omitempty"`
+
+	// BaseRate Base Rate type
+	BaseRate *struct {
+		// BaseAmount Base Amount used for base rate calculation.
+		BaseAmount *float32 `json:"baseAmount,omitempty"`
+
+		// BasedOnRatePlan Rate plan code used to base the rate on.
+		BasedOnRatePlan *string `json:"basedOnRatePlan,omitempty"`
+
+		// DependentRatePlans Rate Plan code.
+		DependentRatePlans *RatePlanCodeListType `json:"dependentRatePlans,omitempty"`
+
+		// FlatOrPercentage Flat or Percentage (FLT/PCT) indicator.
+		FlatOrPercentage *string `json:"flatOrPercentage,omitempty"`
+
+		// Rounding Rounding style used for the calculated rate amounts. Valid values are U,D,N,C,F which means Up, Down, None, Up-Keep Decimal, Down - Keep Decimal.
+		Rounding *string `json:"rounding,omitempty"`
+	} `json:"baseRate,omitempty"`
+
+	// BasedOnRatePlanType None means that rate is a standard rate. If sent in the changeRatePlan operation will delete any Based on Rate Plan Type.
+	BasedOnRatePlanType *BasedOnRatePlanType `json:"basedOnRatePlanType,omitempty"`
+
+	// DynamicBaseRate Dynamic Base Rate type
+	DynamicBaseRate *struct {
+		// CompareWithRateSchedules While showing availability, do system need to compare the static rates defined for the rate with dynamically computed base rate pricing? If true, availability shows lower of the these two pricing. If false, availabilty shows the dynamically calucated pricing.
+		CompareWithRateSchedules *bool `json:"compareWithRateSchedules,omitempty"`
+
+		// DependentRatePlans Rate Plan code.
+		DependentRatePlans *RatePlanCodeListType `json:"dependentRatePlans,omitempty"`
+
+		// DynamicBaseAmount Base Amount used for Dynamic base rate calculation.
+		DynamicBaseAmount *float32 `json:"dynamicBaseAmount,omitempty"`
+
+		// DynamicBasedOnRatePlan Rate plan code used to Dynamically base the rate on.
+		DynamicBasedOnRatePlan *string `json:"dynamicBasedOnRatePlan,omitempty"`
+
+		// FlatOrPercentage Flat or Percentage (FLT/PCT) indicator.
+		FlatOrPercentage *string `json:"flatOrPercentage,omitempty"`
+
+		// Rounding Rounding style used for the calculated rate amounts. Valid values are U,D,N,C,F which means Up, Down, None, Up-Keep Decimal, Down - Keep Decimal.
+		Rounding *string `json:"rounding,omitempty"`
+	} `json:"dynamicBaseRate,omitempty"`
+}
+
+// RatePlanBasedOnRatesType Rate plan type based on rates.
+type RatePlanBasedOnRatesType = []RatePlanBasedOnRateType
+
+// RatePlanClassificationsType defines model for ratePlanClassificationsType.
+type RatePlanClassificationsType struct {
+	// DisplaySet Display set for the rate plan. Passing a value of null in the request data will retain any existing value in the database, and an empty string will nullify the value.
+	DisplaySet *string `json:"displaySet,omitempty"`
+
+	// MarketCode Market code for the rate plan.
+	MarketCode *string `json:"marketCode,omitempty"`
+
+	// RateCategory Rate Category for the rate plan.
+	RateCategory *string `json:"rateCategory,omitempty"`
+
+	// RateGroup Rate group for the rate plan.
+	RateGroup *string `json:"rateGroup,omitempty"`
+
+	// SourceCode Source code for the rate plan.
+	SourceCode *string `json:"sourceCode,omitempty"`
+}
+
+// RatePlanCodeListType Rate Plan code.
+type RatePlanCodeListType = []string
+
+// RatePlanCommissionType defines model for ratePlanCommissionType.
+type RatePlanCommissionType struct {
+	// CommissionAmount commission amount used by the rate plan.
+	CommissionAmount *float32 `json:"commissionAmount,omitempty"`
+
+	// CommissionCode commission code used by the rate plan.
+	CommissionCode *string `json:"commissionCode,omitempty"`
+
+	// CommissionPercentage commission percentage used by the rate plan.
+	CommissionPercentage *float32 `json:"commissionPercentage,omitempty"`
+}
+
+// RatePlanControlsType defines model for ratePlanControlsType.
+type RatePlanControlsType struct {
+	Sell  *RatePlanSellControlsType  `json:"sell,omitempty"`
+	Yield *RatePlanYieldControlsType `json:"yield,omitempty"`
+}
+
+// RatePlanDepositType defines model for ratePlanDepositType.
+type RatePlanDepositType struct {
+	// DepositMaturityPreference Fixed values for Deposite Maturity Preference affecting the rate code
+	DepositMaturityPreference *DepositMaturityPreferenceType `json:"depositMaturityPreference,omitempty"`
+}
+
+// RatePlanDescriptionsType Info URL, Short and Long Info details of the rate plan.
+type RatePlanDescriptionsType struct {
+	// InfoURL Info URL is the location associated for more information about the rate plan.
+	InfoURL *string `json:"infoURL,omitempty"`
+
+	// LongInfo Contains Multiple translated texts and language codes.
+	LongInfo *TranslationTextType2000 `json:"longInfo,omitempty"`
+
+	// RateInfoTemplate Rate information template which is configured for the hotel. This value can be used to populate the LongInfo of this rate plan, if desired.
+	RateInfoTemplate *string `json:"rateInfoTemplate,omitempty"`
+
+	// ShortInfo Contains Multiple translated texts and language codes.
+	ShortInfo *TranslationTextType2000 `json:"shortInfo,omitempty"`
+}
+
+// RatePlanDistributionType defines model for ratePlanDistributionType.
+type RatePlanDistributionType struct {
+	// ChannelAllowed Rate plan Code is available for channels.
+	ChannelAllowed *bool `json:"channelAllowed,omitempty"`
+
+	// ChannelRateMappingExists Flag to indicate if Rate Plan is mapped to at least one Channel.
+	ChannelRateMappingExists *bool `json:"channelRateMappingExists,omitempty"`
+
+	// MyFidelioUploadAllowed Rate plan to be uploaded to MyFidleio and published.
+	MyFidelioUploadAllowed *bool `json:"myFidelioUploadAllowed,omitempty"`
+
+	// RateUpdate Rate updates for the rate plan to be sent to channels?
+	RateUpdate *bool `json:"rateUpdate,omitempty"`
+
+	// RegionalAvailability Consider the rate plan for regional availability to be used by channels?
+	RegionalAvailability *bool `json:"regionalAvailability,omitempty"`
+
+	// RestrictionUpdate Restriction updates for the rate plan to be sent to channels?
+	RestrictionUpdate *bool `json:"restrictionUpdate,omitempty"`
+}
+
+// RatePlanExternalAttributesType defines model for ratePlanExternalAttributesType.
+type RatePlanExternalAttributesType struct {
+	// MarshaRateProgram Rate Category for the rate plan.
+	MarshaRateProgram *string `json:"marshaRateProgram,omitempty"`
+}
+
+// RatePlanInfo Response object to fetch rate plan's complete details.
+type RatePlanInfo struct {
+	Links *Links `json:"links,omitempty"`
+
+	// MasterInfoList Refer to Generic common types document.
+	MasterInfoList *[]MasterInfoType `json:"masterInfoList,omitempty"`
+
+	// RatePlans Rate plan complete details such as primary details, classifications, room types etc.
+	RatePlans *[]RatePlanType `json:"ratePlans,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
+// RatePlanNoteType Details of the Rate Plan Approval Note
+type RatePlanNoteType struct {
+	// CreateDateTime Time stamp of the creation.
+	CreateDateTime *time.Time `json:"createDateTime,omitempty"`
+
+	// CreatorId ID of creator. The creator could be a software system identifier or an identifier of an employee responsible for the creation.
+	CreatorId *string `json:"creatorId,omitempty"`
+
+	// LastModifierId Identifies the last software system or person to modify a record.
+	LastModifierId *string `json:"lastModifierId,omitempty"`
+
+	// LastModifyDateTime Time stamp of last modification.
+	LastModifyDateTime *time.Time `json:"lastModifyDateTime,omitempty"`
+
+	// Note Note Text
+	Note *string `json:"note,omitempty"`
+
+	// NoteId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	NoteId *UniqueIDType `json:"noteId,omitempty"`
+
+	// PurgeDate Date an item will be purged from a database (e.g., from a live database to an archive).
+	PurgeDate *openapi_types.Date `json:"purgeDate,omitempty"`
+}
+
+// RatePlanNotesType defines model for ratePlanNotesType.
+type RatePlanNotesType = []RatePlanNoteType
+
+// RatePlanPostingRhythmType Rate Plan Posting rhythm type.
+type RatePlanPostingRhythmType struct {
+	// DoNotPostEveryXNights Do not Post the Rate Code every X nights. This can be used to offer free nights after staying certain number of nights on the rate plan.
+	DoNotPostEveryXNights *struct {
+		// PostPackages Post the packages on free nights if the packages posting rhythm falls on the night rate plan is not getting posted.
+		PostPackages *bool `json:"postPackages,omitempty"`
+
+		// XNight The night the rate plan is not supposed to be posted.
+		XNight *int `json:"xNight,omitempty"`
+	} `json:"doNotPostEveryXNights,omitempty"`
+}
+
+// RatePlanPrimaryDetailsType defines model for ratePlanPrimaryDetailsType.
+type RatePlanPrimaryDetailsType struct {
+	// ApprovalStatus Indicates that the Rate Plan is approved for selling.
+	ApprovalStatus *RatePlanApprovalStatusType `json:"approvalStatus,omitempty"`
+
+	// BaseType Simple type for base type, flat or differential.
+	BaseType *BaseType `json:"baseType,omitempty"`
+
+	// Description Contains Multiple translated texts and language codes.
+	Description *TranslationTextType2000 `json:"description,omitempty"`
+
+	// EndSellDate End sell date of the rate plan.
+	EndSellDate *openapi_types.Date `json:"endSellDate,omitempty"`
+
+	// LockStatus Indicates that the rate code is locked by the central system and cannot be edited at the property level.
+	LockStatus *RateCodeLockStatusType `json:"lockStatus,omitempty"`
+
+	// OffshoreRate If true, indicates that rate code is Offshore Rate.
+	OffshoreRate *bool `json:"offshoreRate,omitempty"`
+
+	// PostingInterval Allowed values for rate posting interval. Nightly is default when not provided.
+	PostingInterval *RatePostingInterval `json:"postingInterval,omitempty"`
+
+	// PrivilegedRate The particular rate code is marked as privileged making it restrictive on who can update information.
+	PrivilegedRate *bool `json:"privilegedRate,omitempty"`
+
+	// PrivilegedRateRestriction The restrictions marked on the rate code are marked as privileged making it restrictive on who can update information.
+	PrivilegedRateRestriction *bool `json:"privilegedRateRestriction,omitempty"`
+
+	// SellSequence Sell Sequence for the rate plan.
+	SellSequence *float32 `json:"sellSequence,omitempty"`
+
+	// StartSellDate Start sell date of the rate plan.
+	StartSellDate *openapi_types.Date `json:"startSellDate,omitempty"`
+}
+
+// RatePlanRoomTransactionCodeType Transaction code associated to a room type or room class on a rate plan.
+type RatePlanRoomTransactionCodeType struct {
+	// RoomClass Room class which the transaction code is associated to.
+	RoomClass *string `json:"roomClass,omitempty"`
+
+	// RoomType Room type which the transaction code is associated to.
+	RoomType *string `json:"roomType,omitempty"`
+
+	// TransactionCode Transaction code associated to the room type/room class.
+	TransactionCode *string `json:"transactionCode,omitempty"`
+}
+
+// RatePlanRoomTransactionCodesType Single transaction code and room type/class association.
+type RatePlanRoomTransactionCodesType = []RatePlanRoomTransactionCodeType
+
+// RatePlanRoutingInstructionsType Routing fetchInstructions details for a rate plan.
+type RatePlanRoutingInstructionsType struct {
+	// BillingInstructions Set of Billing Instruction codes.
+	BillingInstructions *BillingInstructionsType `json:"billingInstructions,omitempty"`
+
+	// ProfileType Profile Types available for routing instructions.
+	ProfileType *RoutingProfileTypeType `json:"profileType,omitempty"`
+
+	// TransactionCodes List of Transaction codes info.
+	TransactionCodes *TrxCodesInfoType `json:"transactionCodes,omitempty"`
+}
+
+// RatePlanScheduleClassificationsType defines model for ratePlanScheduleClassificationsType.
+type RatePlanScheduleClassificationsType struct {
+	// MarketCode Market code for the rate schedule.
+	MarketCode *string `json:"marketCode,omitempty"`
+
+	// SourceCode Source code for the rate schedule.
+	SourceCode *string `json:"sourceCode,omitempty"`
+}
+
+// RatePlanScheduleDetailType Details of rate plan schedule including room type list and days of week of the schedule.
+type RatePlanScheduleDetailType struct {
+	// AdjustmentDetails The list of adjustment codes for the rate plan schedule.
+	AdjustmentDetails *ScheduleAdjustmentDetailsType `json:"adjustmentDetails,omitempty"`
+
+	// AdvancedBaseRateOffset A Rate which is of Advanced Dynamic Base Rate can have rate schedule based on an offset from its Base Rate or BAR Rate.
+	AdvancedBaseRateOffset *AdvancedBaseRateOffsetType `json:"advancedBaseRateOffset,omitempty"`
+
+	// AdvancedDailyBaseRatePlanCode The Base Rate Plan Code which will be used to look up for and configure the Pricing Schedule for the main Rate Plan Code
+	AdvancedDailyBaseRatePlanCode *string                              `json:"advancedDailyBaseRatePlanCode,omitempty"`
+	Classifications               *RatePlanScheduleClassificationsType `json:"classifications,omitempty"`
+
+	// End The ending value of the date range.
+	End    *openapi_types.Date `json:"end,omitempty"`
+	Friday *bool               `json:"friday,omitempty"`
+	Monday *bool               `json:"monday,omitempty"`
+
+	// OccupantThresholdPricing Definition for creating pricing for a rate schedule, based on occupants threshold level.
+	OccupantThresholdPricing *OccupantThresholdPricingType `json:"occupantThresholdPricing,omitempty"`
+
+	// RateAmountBoundaries Rate amount boundaries for the rate plan schedule. Minimum and/or maximum rate amounts can be defined for one and/or two adults.
+	RateAmountBoundaries *RateAmountBoundariesType `json:"rateAmountBoundaries,omitempty"`
+	RateAmounts          *ScheduleRateAmountsType  `json:"rateAmounts,omitempty"`
+	RateSchedulePackages *RatePackagesType         `json:"rateSchedulePackages,omitempty"`
+
+	// RoomTypeList Room Type.
+	RoomTypeList *RoomTypeListType `json:"roomTypeList,omitempty"`
+	Saturday     *bool             `json:"saturday,omitempty"`
+
+	// SeasonCode Season code attached to the rate plan schedule that defines the start and end dates. When creating a rate plan schedule, if a season code is provided the start and end dates will be ignored. These values will be pulled from the season code record.
+	SeasonCode *string `json:"seasonCode,omitempty"`
+
+	// Start The starting value of the date range.
+	Start     *openapi_types.Date `json:"start,omitempty"`
+	Sunday    *bool               `json:"sunday,omitempty"`
+	Thursday  *bool               `json:"thursday,omitempty"`
+	TierID    *TierIDType         `json:"tierID,omitempty"`
+	Tuesday   *bool               `json:"tuesday,omitempty"`
+	Wednesday *bool               `json:"wednesday,omitempty"`
+}
+
+// RatePlanScheduleInfoType This type contains summary details about the rate plan schedules such as Schedulesefined etc.
+type RatePlanScheduleInfoType struct {
+	// SchedulesDefined Returns true in case the rate plan has any schedules defined.
+	SchedulesDefined *bool `json:"schedulesDefined,omitempty"`
+}
+
+// RatePlanSchedulesToCreate Request object to create rate plan schedules.
+type RatePlanSchedulesToCreate struct {
+	// HotelId Used for codes in the OPERA Code tables. Possible values of this pattern are 1, 101, 101.EQP, or 101.EQP.X.
+	HotelId *CodeType `json:"hotelId,omitempty"`
+	Links   *Links    `json:"links,omitempty"`
+
+	// RatePlanCode Used for codes in the OPERA Code tables. Possible values of this pattern are 1, 101, 101.EQP, or 101.EQP.X.
+	RatePlanCode *CodeType `json:"ratePlanCode,omitempty"`
+
+	// RatePlanScheduleList List of rate plan schedules to be created.
+	RatePlanScheduleList *[]RatePlanScheduleDetailType `json:"ratePlanScheduleList,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
+// RatePlanSellControlsType defines model for ratePlanSellControlsType.
+type RatePlanSellControlsType struct {
+	// MaximumAdvanceBooking Maximum number of days the guest has to book in advance to consume this rate plan code.
+	MaximumAdvanceBooking *int `json:"maximumAdvanceBooking,omitempty"`
+
+	// MaximumLengthOfStay Maximum number of nights the guest has to stay to consume this rate plan code.
+	MaximumLengthOfStay *int `json:"maximumLengthOfStay,omitempty"`
+
+	// MaximumOccupancy Maximum Occupancy of the Rate code.
+	MaximumOccupancy *int `json:"maximumOccupancy,omitempty"`
+
+	// MaximumStayThrough Maximum number of nights the guest has to stay through to consume this rate plan code.
+	MaximumStayThrough *int `json:"maximumStayThrough,omitempty"`
+
+	// MinimumAdvanceBooking Minimum number of days the guest has to book in advance to consume this rate plan code.
+	MinimumAdvanceBooking *int `json:"minimumAdvanceBooking,omitempty"`
+
+	// MinimumLengthOfStay Minimum number of nights the guest has to stay to consume this rate plan code.
+	MinimumLengthOfStay *int `json:"minimumLengthOfStay,omitempty"`
+
+	// MinimumOccupancy Minimum Occupancy of the Rate code.
+	MinimumOccupancy *int `json:"minimumOccupancy,omitempty"`
+
+	// MinimumStayThrough Minimum number of nights the guest has to stay through to consume this rate plan code.
+	MinimumStayThrough *int `json:"minimumStayThrough,omitempty"`
+}
+
+// RatePlanTransactionDetailsType defines model for ratePlanTransactionDetailsType.
+type RatePlanTransactionDetailsType struct {
+	// AdvancedPostingRhythms Posting rhythm details for a rate plan containing Buy x Get y functionality.
+	AdvancedPostingRhythms *RatePlanAdvancedPostingRhythmsType `json:"advancedPostingRhythms,omitempty"`
+
+	// CurrencyCode Currency code used by the rate plan.
+	CurrencyCode *string `json:"currencyCode,omitempty"`
+
+	// ExchangePosting Fixed at Block.
+	ExchangePosting *ExchangePostingType `json:"exchangePosting,omitempty"`
+
+	// FolioText Contains Multiple translated texts and language codes.
+	FolioText *TranslationTextType2000 `json:"folioText,omitempty"`
+
+	// PackageTransactionCode Package Transaction code used by the rate plan.
+	PackageTransactionCode *string `json:"packageTransactionCode,omitempty"`
+
+	// PostingRhythm Rate Plan Posting rhythm type.
+	PostingRhythm *RatePlanPostingRhythmType `json:"postingRhythm,omitempty"`
+
+	// RateIncludesTax Is tax included in the rate plan?
+	RateIncludesTax *bool `json:"rateIncludesTax,omitempty"`
+
+	// RoomTransactionCodes Single transaction code and room type/class association.
+	RoomTransactionCodes *RatePlanRoomTransactionCodesType `json:"roomTransactionCodes,omitempty"`
+
+	// TransactionCode Transaction code used by the rate plan.
+	TransactionCode *string `json:"transactionCode,omitempty"`
+}
+
+// RatePlanType The Rate plan code Details.
+type RatePlanType struct {
+	// AccessExclusions List of access exclusions.
+	AccessExclusions *[]RateAccessExclusionType `json:"accessExclusions,omitempty"`
+
+	// AdvancedDailyBase Flag to identify if Rate Code is Advanced Daily Base Rate Code
+	AdvancedDailyBase *bool `json:"advancedDailyBase,omitempty"`
+
+	// AdvancedDailyRate Flag to identify if Rate Code is Advanced Daily Rate
+	AdvancedDailyRate *bool              `json:"advancedDailyRate,omitempty"`
+	ApprovalNotes     *RatePlanNotesType `json:"approvalNotes,omitempty"`
+
+	// BARRate Is rate plan code of BAR Rate type?
+	BARRate *bool `json:"bARRate,omitempty"`
+
+	// CasinoComp Indicates whether this rate plan participates in Casino Control Segment restrictions. When true the rate is evaluated against the configured Control Segment and its rule GroupA or GroupB during availability and booking.
+	CasinoComp      *bool                        `json:"casinoComp,omitempty"`
+	Classifications *RatePlanClassificationsType `json:"classifications,omitempty"`
+
+	// Complimentary Is rate plan code complimentary?
+	Complimentary *bool                 `json:"complimentary,omitempty"`
+	Controls      *RatePlanControlsType `json:"controls,omitempty"`
+
+	// CreateDateTime Time stamp of the creation.
+	CreateDateTime *time.Time `json:"createDateTime,omitempty"`
+
+	// CreatorId ID of creator. The creator could be a software system identifier or an identifier of an employee responsible for the creation.
+	CreatorId *string `json:"creatorId,omitempty"`
+
+	// Daily Is rate plan code a daily rate?
+	Daily *bool `json:"daily,omitempty"`
+
+	// DayType Indicates if rate Calendar factors such as adder/multiplier should be used for price calculation.
+	DayType *bool `json:"dayType,omitempty"`
+
+	// DayUse Is rate plan code for day use?
+	DayUse *bool `json:"dayUse,omitempty"`
+
+	// Descriptions Info URL, Short and Long Info details of the rate plan.
+	Descriptions *RatePlanDescriptionsType `json:"descriptions,omitempty"`
+
+	// DiscountAllowed Is rate plan code discounted?
+	DiscountAllowed    *bool                           `json:"discountAllowed,omitempty"`
+	Distribution       *RatePlanDistributionType       `json:"distribution,omitempty"`
+	ExternalAttributes *RatePlanExternalAttributesType `json:"externalAttributes,omitempty"`
+
+	// ExternallyControlled Is rate plan code externally controlled?
+	ExternallyControlled *bool `json:"externallyControlled,omitempty"`
+
+	// FloorAmount An amount that act as Floor value for Rate Plan.
+	FloorAmount *float32 `json:"floorAmount,omitempty"`
+
+	// HotelId Hotel Code
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// HouseUse Is rate plan code for house use?
+	HouseUse *bool `json:"houseUse,omitempty"`
+
+	// LastModifierId Identifies the last software system or person to modify a record.
+	LastModifierId *string `json:"lastModifierId,omitempty"`
+
+	// LastModifyDateTime Time stamp of last modification.
+	LastModifyDateTime *time.Time `json:"lastModifyDateTime,omitempty"`
+
+	// LocalRatePlanCode Rates managed and handled within the PMS by the property.
+	LocalRatePlanCode *string `json:"localRatePlanCode,omitempty"`
+
+	// ManagedBy Describes of the Configuration is Managed by Enterprise or Property.
+	ManagedBy *ManagedByOptions `json:"managedBy,omitempty"`
+
+	// MembershipEligible Is rate plan code flagged as eligible for memberships? This flag controls whether the guest stay, which this rate plan is attached to, qualifies for point calculations for Frequent Flyer or Frequent Guest programs. If the rate plan associated to the reservation has not been flagged for Membership then the guest will not earn any points/miles for their stay.
+	MembershipEligible *bool `json:"membershipEligible,omitempty"`
+
+	// MobileCheckinAllowed This is a placeholder element for future use. Functionality may not be available for the current implementation.
+	MobileCheckinAllowed *bool `json:"mobileCheckinAllowed,omitempty"`
+
+	// MobileCheckoutAllowed This is a placeholder element for future use. Functionality may not be available for the current implementation.
+	MobileCheckoutAllowed *bool `json:"mobileCheckoutAllowed,omitempty"`
+
+	// Negotiated Is rate plan code only available as a negotiated rate that must be associated with a guest, company, or travel agent profile ?
+	Negotiated *bool `json:"negotiated,omitempty"`
+
+	// NegotiatedRates List of negotiated Profiles.
+	NegotiatedRates *struct {
+		// Count Total number of rows returned
+		Count *int `json:"count,omitempty"`
+
+		// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+		HasMore        *bool                 `json:"hasMore,omitempty"`
+		NegotiatedRate *[]NegotiatedRateType `json:"negotiatedRate,omitempty"`
+
+		// TotalResults Total number of rows queried
+		TotalResults *int `json:"totalResults,omitempty"`
+	} `json:"negotiatedRates,omitempty"`
+
+	// OffshoreRate Exposed rates managed through external systems outside the PMS.
+	OffshoreRate *bool `json:"offshoreRate,omitempty"`
+
+	// OwnerRate Is rate plan code flagged as an owner rate plan? Owner rate plans have special functionality for no-shows depending on the Rolling Noshow Preference application setting.
+	OwnerRate *bool `json:"ownerRate,omitempty"`
+
+	// OwnerReferral Rate code is available for Owner Referral Reservations
+	OwnerReferral *bool `json:"ownerReferral,omitempty"`
+
+	// OwnerUse Rate Code is available for Owner Reservations.
+	OwnerUse *bool `json:"ownerUse,omitempty"`
+
+	// PointsDiscount Flag to identify if the rate plan code is eligible for rate discounting by redeeming points.
+	PointsDiscount *bool                       `json:"pointsDiscount,omitempty"`
+	PrimaryDetails *RatePlanPrimaryDetailsType `json:"primaryDetails,omitempty"`
+
+	// PrintRate Is Rate amount printed on the reports for the rate plan?
+	PrintRate *bool `json:"printRate,omitempty"`
+
+	// PurgeDate Date an item will be purged from a database (e.g., from a live database to an archive).
+	PurgeDate      *openapi_types.Date     `json:"purgeDate,omitempty"`
+	RateCommission *RatePlanCommissionType `json:"rateCommission,omitempty"`
+	RateDeposit    *RatePlanDepositType    `json:"rateDeposit,omitempty"`
+	RatePackages   *RatePackagesType       `json:"ratePackages,omitempty"`
+
+	// RatePlanBasedOnRates Rate plan type based on rates.
+	RatePlanBasedOnRates *RatePlanBasedOnRatesType `json:"ratePlanBasedOnRates,omitempty"`
+
+	// RatePlanCode Rate plan Code
+	RatePlanCode *string `json:"ratePlanCode,omitempty"`
+
+	// RatePlanCodeIndicators Collection of lamp indicators.
+	RatePlanCodeIndicators *IndicatorsType `json:"ratePlanCodeIndicators,omitempty"`
+
+	// RatePlanScheduleInfo This type contains summary details about the rate plan schedules such as Schedulesefined etc.
+	RatePlanScheduleInfo *RatePlanScheduleInfoType `json:"ratePlanScheduleInfo,omitempty"`
+
+	// Redemption Is redemption allowed on the rate code?
+	Redemption *bool `json:"redemption,omitempty"`
+
+	// RestrictionGroup Casino restriction group assigned to this rate plan. Allowed values: A or B. Required when casinoComp is true.
+	RestrictionGroup *RestrictionGroupType `json:"restrictionGroup,omitempty"`
+
+	// RoomTypeList Details of each room type
+	RoomTypeList *RateRoomTypeListType `json:"roomTypeList,omitempty"`
+
+	// RoutingInstructions Routing fetchInstructions details for a rate plan.
+	RoutingInstructions *RatePlanRoutingInstructionsType `json:"routingInstructions,omitempty"`
+
+	// SupressRate Is rate amount suppressed for the rate plan?
+	SupressRate *bool `json:"supressRate,omitempty"`
+
+	// Tiered Is rate plan code a tiered rate?
+	Tiered             *bool                           `json:"tiered,omitempty"`
+	TransactionDetails *RatePlanTransactionDetailsType `json:"transactionDetails,omitempty"`
+}
+
+// RatePlanYieldControlsType defines model for ratePlanYieldControlsType.
+type RatePlanYieldControlsType struct {
+	// RateBucket The rate bucket the rate plan code belongs to.
+	RateBucket *string `json:"rateBucket,omitempty"`
+
+	// YieldAsRatePlanCode This rate plan code is to be yielded as Yield as Rate Plan Code (if any).
+	YieldAsRatePlanCode *string `json:"yieldAsRatePlanCode,omitempty"`
+
+	// YieldMarketCodeList Yield Market Code for the rate plan code.
+	YieldMarketCodeList *YieldMarketCodeListType `json:"yieldMarketCodeList,omitempty"`
+
+	// Yieldable Simple type for valid values for Yieldable element for the Rate plan code.
+	Yieldable *RatePlanYieldableType `json:"yieldable,omitempty"`
+}
+
+// RatePlanYieldableType Simple type for valid values for Yieldable element for the Rate plan code.
+type RatePlanYieldableType string
+
+// RatePostingInterval Allowed values for rate posting interval. Nightly is default when not provided.
+type RatePostingInterval string
+
+// RateRoomTypeDetailType Details of single room type
+type RateRoomTypeDetailType struct {
+	// Code Room type code
+	Code *string `json:"code,omitempty"`
+
+	// Description Text description for the room type
+	Description *string `json:"description,omitempty"`
+
+	// Pseudo True if room type will not be associated with physical rooms included in inventory
+	Pseudo *bool `json:"pseudo,omitempty"`
+
+	// RateFloor This is the minimum amount of which room can be sold
+	RateFloor *float32 `json:"rateFloor,omitempty"`
+}
+
+// RateRoomTypeListType Details of each room type
+type RateRoomTypeListType = []RateRoomTypeDetailType
+
+// RestrictionGroupType Casino restriction group assigned to this rate plan. Allowed values: A or B. Required when casinoComp is true.
+type RestrictionGroupType string
+
+// RoomTypeListType Room Type.
+type RoomTypeListType = []string
+
+// RoutingProfileTypeType Profile Types available for routing instructions.
+type RoutingProfileTypeType string
+
+// ScheduleAdjustmentDetailsType The list of adjustment codes for the rate plan schedule.
+type ScheduleAdjustmentDetailsType = []AdjustmentDetailType
+
+// ScheduleRateAmountsType defines model for scheduleRateAmountsType.
+type ScheduleRateAmountsType struct {
+	// ExtraChildRate Rate amount for each extra Child.
+	ExtraChildRate *float32 `json:"extraChildRate,omitempty"`
+
+	// ExtraPersonRate Rate amount for each extra person.
+	ExtraPersonRate *float32 `json:"extraPersonRate,omitempty"`
+
+	// FivePersonRate Rate amount for five persons.
+	FivePersonRate *float32 `json:"fivePersonRate,omitempty"`
+
+	// FourChildrenRate Rate amount for four Children.
+	FourChildrenRate *float32 `json:"fourChildrenRate,omitempty"`
+
+	// FourPersonRate Rate amount for four persons.
+	FourPersonRate *float32 `json:"fourPersonRate,omitempty"`
+
+	// MinimumChildrenForFreeStay Minimum number of children needed to get free stay.
+	MinimumChildrenForFreeStay *int `json:"minimumChildrenForFreeStay,omitempty"`
+
+	// OneChildRate Rate amount for one Child.
+	OneChildRate *float32 `json:"oneChildRate,omitempty"`
+
+	// OnePersonRate Rate amount for one person.
+	OnePersonRate *float32 `json:"onePersonRate,omitempty"`
+
+	// OverrideFloorAmount true if floor amount needs to be override
+	OverrideFloorAmount *bool `json:"overrideFloorAmount,omitempty"`
+
+	// PointsRequired The number of award points required for applying this rate plan schedule.
+	PointsRequired *float32 `json:"pointsRequired,omitempty"`
+
+	// RateByAgeBuckets Rate amount by age bucket.
+	RateByAgeBuckets *RateByAgeBucketsType `json:"rateByAgeBuckets,omitempty"`
+
+	// ThreeChildrenRate Rate amount for three Children.
+	ThreeChildrenRate *float32 `json:"threeChildrenRate,omitempty"`
+
+	// ThreePersonRate Rate amount for three persons.
+	ThreePersonRate *float32 `json:"threePersonRate,omitempty"`
+
+	// TwoChildrenRate Rate amount for two Children.
+	TwoChildrenRate *float32 `json:"twoChildrenRate,omitempty"`
+
+	// TwoPersonRate Rate amount for two persons.
+	TwoPersonRate *float32 `json:"twoPersonRate,omitempty"`
+}
+
+// Status Response Body.
+type Status struct {
+	Links *Links `json:"links,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
+// TierIDType defines model for tierIDType.
+type TierIDType = int
+
+// TimeSpanDaysOfWeekType Container for Time span with days of week.
+type TimeSpanDaysOfWeekType struct {
+	Friday   *bool `json:"friday,omitempty"`
+	Monday   *bool `json:"monday,omitempty"`
+	Saturday *bool `json:"saturday,omitempty"`
+	Sunday   *bool `json:"sunday,omitempty"`
+	Thursday *bool `json:"thursday,omitempty"`
+
+	// TimeSpan Allows for a choice in description of the amount of time spanned by this type. EndDate specifies a specific date, while Duration provides a measure of time to add to the StartDate to yield end date.
+	TimeSpan  *TimeSpanType `json:"timeSpan,omitempty"`
+	Tuesday   *bool         `json:"tuesday,omitempty"`
+	Wednesday *bool         `json:"wednesday,omitempty"`
+}
 
 // TimeSpanType Allows for a choice in description of the amount of time spanned by this type. EndDate specifies a specific date, while Duration provides a measure of time to add to the StartDate to yield end date.
 type TimeSpanType struct {
@@ -1023,6 +2626,54 @@ type TranslationsTextType = []struct {
 
 	// Value Used for Character Strings, length 0 to 2000.
 	Value *string `json:"value,omitempty"`
+}
+
+// TrxCodesInfoType List of Transaction codes info.
+type TrxCodesInfoType = []TrxInfoType
+
+// TrxInfoType Transaction codes info.
+type TrxInfoType struct {
+	// Articles The List of Articles defined for this transaction code, when using the Articles functionality.
+	Articles *[]ArticleInfoType `json:"articles,omitempty"`
+
+	// Description Transaction codes info.
+	Description *string `json:"description,omitempty"`
+
+	// HotelId Hotel context of the Transaction code.
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// PrintTrxReceipt Print receipt flag that tells whether the transaction receipt is to be printed or not. This is based on the transaction code.
+	PrintTrxReceipt *bool `json:"printTrxReceipt,omitempty"`
+
+	// RoutingInstructionsId This is the Routing Instruction Id attached with Reservation. It is only used for internal purpose. It should not be used by external vendor or consumer.
+	RoutingInstructionsId *float32 `json:"routingInstructionsId,omitempty"`
+
+	// TransactionCode Unique identifier for the Transaction code.
+	TransactionCode *string `json:"transactionCode,omitempty"`
+
+	// TransactionGroup Category of the transaction code.
+	TransactionGroup *string `json:"transactionGroup,omitempty"`
+
+	// TransactionSubGroup Sub category of the transaction code.
+	TransactionSubGroup *string `json:"transactionSubGroup,omitempty"`
+
+	// TrxServiceType Contains service type for transaction code.
+	TrxServiceType *string `json:"trxServiceType,omitempty"`
+
+	// UniversalProductCode Unique Universal product code of the transaction code.
+	UniversalProductCode *string `json:"universalProductCode,omitempty"`
+}
+
+// UniqueIDListType Unique Id that references an object uniquely in the system.
+type UniqueIDListType = []UniqueIDType
+
+// UniqueIDType An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+type UniqueIDType struct {
+	// Id A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
+	Id *string `json:"id,omitempty"`
+
+	// Type A reference to the type of object defined by the UniqueID element.
+	Type *string `json:"type,omitempty"`
 }
 
 // WarningType Used when a message has been successfully processed to report any warnings or business errors that occurred.
@@ -1061,6 +2712,9 @@ type WarningType struct {
 // WarningsType Used in conjunction with the Success element to define a business error.
 type WarningsType = []WarningType
 
+// YieldMarketCodeListType Yield Market Code for the rate plan code.
+type YieldMarketCodeListType = []string
+
 // N400 Complex type that contains error details for a REST call.
 type N400 = ExceptionDetailType
 
@@ -1069,6 +2723,21 @@ type N404 = ExceptionDetailType
 
 // N500 Complex type that contains error details for a REST call.
 type N500 = ExceptionDetailType
+
+// PostRatePlanApplicationJSONCharsetUTF8Body defines parameters for PostRatePlan.
+type PostRatePlanApplicationJSONCharsetUTF8Body = RatePlan
+
+// GetRatePlanParams defines parameters for GetRatePlan.
+type GetRatePlanParams struct {
+	// FetchInstructions Simple type for Rate plan codes instructions that can be used in requests for partial operations.
+	FetchInstructions *[]GetRatePlanParamsFetchInstructions `form:"fetchInstructions,omitempty" json:"fetchInstructions,omitempty"`
+}
+
+// GetRatePlanParamsFetchInstructions defines parameters for GetRatePlan.
+type GetRatePlanParamsFetchInstructions string
+
+// PostRatePlanSchedulesApplicationJSONCharsetUTF8Body defines parameters for PostRatePlanSchedules.
+type PostRatePlanSchedulesApplicationJSONCharsetUTF8Body = RatePlanSchedulesToCreate
 
 // GetPackagesParams defines parameters for GetPackages.
 type GetPackagesParams struct {
@@ -1133,6 +2802,12 @@ type GetPackagesParams struct {
 
 // GetPackagesParamsFetchInstructions defines parameters for GetPackages.
 type GetPackagesParamsFetchInstructions string
+
+// PostRatePlanApplicationJSONCharsetUTF8RequestBody defines body for PostRatePlan for application/json;charset=UTF-8 ContentType.
+type PostRatePlanApplicationJSONCharsetUTF8RequestBody = PostRatePlanApplicationJSONCharsetUTF8Body
+
+// PostRatePlanSchedulesApplicationJSONCharsetUTF8RequestBody defines body for PostRatePlanSchedules for application/json;charset=UTF-8 ContentType.
+type PostRatePlanSchedulesApplicationJSONCharsetUTF8RequestBody = PostRatePlanSchedulesApplicationJSONCharsetUTF8Body
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -1208,12 +2883,148 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 // The interface specification for the client above.
 type ClientInterface interface {
 
+	// PostRatePlanWithBody Create rate plans
+	//
+	// This API allows you to create Rate Plans for a given hotel ID. <p><strong>OperationId:</strong>postRatePlan</p>
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /rtp/v1/hotels/{hotelId}/ratePlans (the `PostRatePlan` operationId).
+	PostRatePlanWithBody(ctx context.Context, hotelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostRatePlanWithApplicationJSONCharsetUTF8Body Create rate plans
+	//
+	// This API allows you to create Rate Plans for a given hotel ID. <p><strong>OperationId:</strong>postRatePlan</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type.
+	//
+	// Corresponds with POST /rtp/v1/hotels/{hotelId}/ratePlans (the `PostRatePlan` operationId).
+	PostRatePlanWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, body PostRatePlanApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetRatePlan Get rate plan
+	//
+	// This API allows you to fetch Rate Plan for a given hotel id and Rate Plan Code. <p><strong>OperationId:</strong>getRatePlan</p>
+	//
+	// Corresponds with GET /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode} (the `GetRatePlan` operationId).
+	GetRatePlan(ctx context.Context, hotelId string, ratePlanCode string, params *GetRatePlanParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostRatePlanSchedulesWithBody Create rate plan schedules
+	//
+	// This API allows you to create Rate Plan pricing schedule. <p><strong>OperationId:</strong>postRatePlanSchedules</p>
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode}/schedules (the `PostRatePlanSchedules` operationId).
+	PostRatePlanSchedulesWithBody(ctx context.Context, hotelId string, ratePlanCode string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostRatePlanSchedulesWithApplicationJSONCharsetUTF8Body Create rate plan schedules
+	//
+	// This API allows you to create Rate Plan pricing schedule. <p><strong>OperationId:</strong>postRatePlanSchedules</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type.
+	//
+	// Corresponds with POST /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode}/schedules (the `PostRatePlanSchedules` operationId).
+	PostRatePlanSchedulesWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, ratePlanCode string, body PostRatePlanSchedulesApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetPackages Get packages
 	//
 	// This API allows you to fetch packages for a hotel id. <p><strong>OperationId:</strong>getPackages</p> <p>This API allows a time span of <strong>365</strong> days.</p>
 	//
 	// Corresponds with GET /rtp/v1/packages (the `GetPackages` operationId).
 	GetPackages(ctx context.Context, params *GetPackagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+// PostRatePlanWithBody Create rate plans
+//
+// This API allows you to create Rate Plans for a given hotel ID. <p><strong>OperationId:</strong>postRatePlan</p>
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /rtp/v1/hotels/{hotelId}/ratePlans (the `PostRatePlan` operationId).
+func (c *Client) PostRatePlanWithBody(ctx context.Context, hotelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostRatePlanRequestWithBody(c.Server, hotelId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostRatePlanWithApplicationJSONCharsetUTF8Body Create rate plans
+//
+// This API allows you to create Rate Plans for a given hotel ID. <p><strong>OperationId:</strong>postRatePlan</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type.
+//
+// Corresponds with POST /rtp/v1/hotels/{hotelId}/ratePlans (the `PostRatePlan` operationId).
+func (c *Client) PostRatePlanWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, body PostRatePlanApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostRatePlanRequestWithApplicationJSONCharsetUTF8Body(c.Server, hotelId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetRatePlan Get rate plan
+//
+// This API allows you to fetch Rate Plan for a given hotel id and Rate Plan Code. <p><strong>OperationId:</strong>getRatePlan</p>
+//
+// Corresponds with GET /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode} (the `GetRatePlan` operationId).
+func (c *Client) GetRatePlan(ctx context.Context, hotelId string, ratePlanCode string, params *GetRatePlanParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetRatePlanRequest(c.Server, hotelId, ratePlanCode, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostRatePlanSchedulesWithBody Create rate plan schedules
+//
+// This API allows you to create Rate Plan pricing schedule. <p><strong>OperationId:</strong>postRatePlanSchedules</p>
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode}/schedules (the `PostRatePlanSchedules` operationId).
+func (c *Client) PostRatePlanSchedulesWithBody(ctx context.Context, hotelId string, ratePlanCode string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostRatePlanSchedulesRequestWithBody(c.Server, hotelId, ratePlanCode, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostRatePlanSchedulesWithApplicationJSONCharsetUTF8Body Create rate plan schedules
+//
+// This API allows you to create Rate Plan pricing schedule. <p><strong>OperationId:</strong>postRatePlanSchedules</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type.
+//
+// Corresponds with POST /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode}/schedules (the `PostRatePlanSchedules` operationId).
+func (c *Client) PostRatePlanSchedulesWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, ratePlanCode string, body PostRatePlanSchedulesApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostRatePlanSchedulesRequestWithApplicationJSONCharsetUTF8Body(c.Server, hotelId, ratePlanCode, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 // GetPackages Get packages
@@ -1231,6 +3042,175 @@ func (c *Client) GetPackages(ctx context.Context, params *GetPackagesParams, req
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// NewPostRatePlanRequestWithApplicationJSONCharsetUTF8Body calls the generic PostRatePlan builder with application/json;charset=UTF-8 body
+func NewPostRatePlanRequestWithApplicationJSONCharsetUTF8Body(server string, hotelId string, body PostRatePlanApplicationJSONCharsetUTF8RequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostRatePlanRequestWithBody(server, hotelId, "application/json;charset=UTF-8", bodyReader)
+}
+
+// NewPostRatePlanRequestWithBody constructs an http.Request for the PostRatePlan method, with any body, and a specified content type
+func NewPostRatePlanRequestWithBody(server string, hotelId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "hotelId", hotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/rtp/v1/hotels/%s/ratePlans", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetRatePlanRequest constructs an http.Request for the GetRatePlan method
+func NewGetRatePlanRequest(server string, hotelId string, ratePlanCode string, params *GetRatePlanParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "hotelId", hotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "ratePlanCode", ratePlanCode, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/rtp/v1/hotels/%s/ratePlans/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.FetchInstructions != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fetchInstructions", *params.FetchInstructions, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPostRatePlanSchedulesRequestWithApplicationJSONCharsetUTF8Body calls the generic PostRatePlanSchedules builder with application/json;charset=UTF-8 body
+func NewPostRatePlanSchedulesRequestWithApplicationJSONCharsetUTF8Body(server string, hotelId string, ratePlanCode string, body PostRatePlanSchedulesApplicationJSONCharsetUTF8RequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostRatePlanSchedulesRequestWithBody(server, hotelId, ratePlanCode, "application/json;charset=UTF-8", bodyReader)
+}
+
+// NewPostRatePlanSchedulesRequestWithBody constructs an http.Request for the PostRatePlanSchedules method, with any body, and a specified content type
+func NewPostRatePlanSchedulesRequestWithBody(server string, hotelId string, ratePlanCode string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "hotelId", hotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "ratePlanCode", ratePlanCode, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/rtp/v1/hotels/%s/ratePlans/%s/schedules", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
 }
 
 // NewGetPackagesRequest constructs an http.Request for the GetPackages method
@@ -1559,6 +3539,51 @@ func WithBaseURL(baseURL string) ClientOption {
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
 
+	// PostRatePlanWithBodyWithResponse Create rate plans
+	//
+	// This API allows you to create Rate Plans for a given hotel ID. <p><strong>OperationId:</strong>postRatePlan</p>
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /rtp/v1/hotels/{hotelId}/ratePlans (the `PostRatePlan` operationId).
+	PostRatePlanWithBodyWithResponse(ctx context.Context, hotelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostRatePlanResponse, error)
+
+	// PostRatePlanWithApplicationJSONCharsetUTF8BodyWithResponse Create rate plans
+	//
+	// This API allows you to create Rate Plans for a given hotel ID. <p><strong>OperationId:</strong>postRatePlan</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /rtp/v1/hotels/{hotelId}/ratePlans (the `PostRatePlan` operationId).
+	PostRatePlanWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, body PostRatePlanApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostRatePlanResponse, error)
+
+	// GetRatePlanWithResponse Get rate plan
+	//
+	// This API allows you to fetch Rate Plan for a given hotel id and Rate Plan Code. <p><strong>OperationId:</strong>getRatePlan</p>
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode} (the `GetRatePlan` operationId).
+	GetRatePlanWithResponse(ctx context.Context, hotelId string, ratePlanCode string, params *GetRatePlanParams, reqEditors ...RequestEditorFn) (*GetRatePlanResponse, error)
+
+	// PostRatePlanSchedulesWithBodyWithResponse Create rate plan schedules
+	//
+	// This API allows you to create Rate Plan pricing schedule. <p><strong>OperationId:</strong>postRatePlanSchedules</p>
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode}/schedules (the `PostRatePlanSchedules` operationId).
+	PostRatePlanSchedulesWithBodyWithResponse(ctx context.Context, hotelId string, ratePlanCode string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostRatePlanSchedulesResponse, error)
+
+	// PostRatePlanSchedulesWithApplicationJSONCharsetUTF8BodyWithResponse Create rate plan schedules
+	//
+	// This API allows you to create Rate Plan pricing schedule. <p><strong>OperationId:</strong>postRatePlanSchedules</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode}/schedules (the `PostRatePlanSchedules` operationId).
+	PostRatePlanSchedulesWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, ratePlanCode string, body PostRatePlanSchedulesApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostRatePlanSchedulesResponse, error)
+
 	// GetPackagesWithResponse Get packages
 	//
 	// This API allows you to fetch packages for a hotel id. <p><strong>OperationId:</strong>getPackages</p> <p>This API allows a time span of <strong>365</strong> days.</p>
@@ -1567,6 +3592,215 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /rtp/v1/packages (the `GetPackages` operationId).
 	GetPackagesWithResponse(ctx context.Context, params *GetPackagesParams, reqEditors ...RequestEditorFn) (*GetPackagesResponse, error)
+}
+
+// PostRatePlanResponse201Headers the declared response headers of an HTTP 201 response for PostRatePlan
+type PostRatePlanResponse201Headers struct {
+	ContentLanguage *string
+	Location        *string
+}
+
+type PostRatePlanResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8201 the response for an HTTP 201 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8201 *Status
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers201 the parsed response headers for an HTTP 201 response
+	Headers201 *PostRatePlanResponse201Headers
+}
+
+// GetApplicationjsonCharsetUTF8201 returns the response for an HTTP 201 `application/json;charset=UTF-8` response
+func (r PostRatePlanResponse) GetApplicationjsonCharsetUTF8201() *Status {
+	return r.ApplicationjsonCharsetUTF8201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostRatePlanResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostRatePlanResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r PostRatePlanResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r PostRatePlanResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostRatePlanResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostRatePlanResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostRatePlanResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetRatePlanResponse200Headers the declared response headers of an HTTP 200 response for GetRatePlan
+type GetRatePlanResponse200Headers struct {
+	ContentLanguage *string
+}
+
+type GetRatePlanResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *RatePlanInfo
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetRatePlanResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r GetRatePlanResponse) GetApplicationjsonCharsetUTF8200() *RatePlanInfo {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetRatePlanResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetRatePlanResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetRatePlanResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetRatePlanResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetRatePlanResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetRatePlanResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetRatePlanResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// PostRatePlanSchedulesResponse201Headers the declared response headers of an HTTP 201 response for PostRatePlanSchedules
+type PostRatePlanSchedulesResponse201Headers struct {
+	ContentLanguage *string
+	Location        *string
+}
+
+type PostRatePlanSchedulesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8201 the response for an HTTP 201 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8201 *Status
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers201 the parsed response headers for an HTTP 201 response
+	Headers201 *PostRatePlanSchedulesResponse201Headers
+}
+
+// GetApplicationjsonCharsetUTF8201 returns the response for an HTTP 201 `application/json;charset=UTF-8` response
+func (r PostRatePlanSchedulesResponse) GetApplicationjsonCharsetUTF8201() *Status {
+	return r.ApplicationjsonCharsetUTF8201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostRatePlanSchedulesResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostRatePlanSchedulesResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r PostRatePlanSchedulesResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r PostRatePlanSchedulesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostRatePlanSchedulesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostRatePlanSchedulesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostRatePlanSchedulesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 // GetPackagesResponse200Headers the declared response headers of an HTTP 200 response for GetPackages
@@ -1638,6 +3872,81 @@ func (r GetPackagesResponse) ContentType() string {
 	return ""
 }
 
+// PostRatePlanWithBodyWithResponse Create rate plans
+//
+// This API allows you to create Rate Plans for a given hotel ID. <p><strong>OperationId:</strong>postRatePlan</p>
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /rtp/v1/hotels/{hotelId}/ratePlans (the `PostRatePlan` operationId).
+func (c *ClientWithResponses) PostRatePlanWithBodyWithResponse(ctx context.Context, hotelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostRatePlanResponse, error) {
+	rsp, err := c.PostRatePlanWithBody(ctx, hotelId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostRatePlanResponse(rsp)
+}
+
+// PostRatePlanWithApplicationJSONCharsetUTF8BodyWithResponse Create rate plans
+//
+// This API allows you to create Rate Plans for a given hotel ID. <p><strong>OperationId:</strong>postRatePlan</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /rtp/v1/hotels/{hotelId}/ratePlans (the `PostRatePlan` operationId).
+func (c *ClientWithResponses) PostRatePlanWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, body PostRatePlanApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostRatePlanResponse, error) {
+	rsp, err := c.PostRatePlanWithApplicationJSONCharsetUTF8Body(ctx, hotelId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostRatePlanResponse(rsp)
+}
+
+// GetRatePlanWithResponse Get rate plan
+//
+// This API allows you to fetch Rate Plan for a given hotel id and Rate Plan Code. <p><strong>OperationId:</strong>getRatePlan</p>
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode} (the `GetRatePlan` operationId).
+func (c *ClientWithResponses) GetRatePlanWithResponse(ctx context.Context, hotelId string, ratePlanCode string, params *GetRatePlanParams, reqEditors ...RequestEditorFn) (*GetRatePlanResponse, error) {
+	rsp, err := c.GetRatePlan(ctx, hotelId, ratePlanCode, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetRatePlanResponse(rsp)
+}
+
+// PostRatePlanSchedulesWithBodyWithResponse Create rate plan schedules
+//
+// This API allows you to create Rate Plan pricing schedule. <p><strong>OperationId:</strong>postRatePlanSchedules</p>
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode}/schedules (the `PostRatePlanSchedules` operationId).
+func (c *ClientWithResponses) PostRatePlanSchedulesWithBodyWithResponse(ctx context.Context, hotelId string, ratePlanCode string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostRatePlanSchedulesResponse, error) {
+	rsp, err := c.PostRatePlanSchedulesWithBody(ctx, hotelId, ratePlanCode, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostRatePlanSchedulesResponse(rsp)
+}
+
+// PostRatePlanSchedulesWithApplicationJSONCharsetUTF8BodyWithResponse Create rate plan schedules
+//
+// This API allows you to create Rate Plan pricing schedule. <p><strong>OperationId:</strong>postRatePlanSchedules</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode}/schedules (the `PostRatePlanSchedules` operationId).
+func (c *ClientWithResponses) PostRatePlanSchedulesWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, ratePlanCode string, body PostRatePlanSchedulesApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostRatePlanSchedulesResponse, error) {
+	rsp, err := c.PostRatePlanSchedulesWithApplicationJSONCharsetUTF8Body(ctx, hotelId, ratePlanCode, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostRatePlanSchedulesResponse(rsp)
+}
+
 // GetPackagesWithResponse Get packages
 //
 // This API allows you to fetch packages for a hotel id. <p><strong>OperationId:</strong>getPackages</p> <p>This API allows a time span of <strong>365</strong> days.</p>
@@ -1651,6 +3960,284 @@ func (c *ClientWithResponses) GetPackagesWithResponse(ctx context.Context, param
 		return nil, err
 	}
 	return ParseGetPackagesResponse(rsp)
+}
+
+// ParsePostRatePlanResponse parses an HTTP response from a PostRatePlanWithResponse call
+func ParsePostRatePlanResponse(rsp *http.Response) (*PostRatePlanResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostRatePlanResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 201:
+		var headers PostRatePlanResponse201Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		response.Headers201 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetRatePlanResponse parses an HTTP response from a GetRatePlanWithResponse call
+func ParseGetRatePlanResponse(rsp *http.Response) (*GetRatePlanResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetRatePlanResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RatePlanInfo
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetRatePlanResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParsePostRatePlanSchedulesResponse parses an HTTP response from a PostRatePlanSchedulesWithResponse call
+func ParsePostRatePlanSchedulesResponse(rsp *http.Response) (*PostRatePlanSchedulesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostRatePlanSchedulesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 201:
+		var headers PostRatePlanSchedulesResponse201Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		response.Headers201 = &headers
+	}
+
+	return response, nil
 }
 
 // ParseGetPackagesResponse parses an HTTP response from a GetPackagesWithResponse call

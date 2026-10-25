@@ -1,0 +1,46 @@
+{
+  "items": [
+    {
+      "code": "D1K",
+      "description": ""
+    },
+    {
+      "code": "D2T",
+      "description": ""
+    },
+    {
+      "code": "E1K",
+      "description": ""
+    },
+    {
+      "code": "E2T",
+      "description": ""
+    },
+    {
+      "code": "F1K",
+      "description": ""
+    },
+    {
+      "code": "F2T",
+      "description": ""
+    },
+    {
+      "code": "PM",
+      "description": ""
+    },
+    {
+      "code": "PX",
+      "description": ""
+    },
+    {
+      "code": "RD1",
+      "description": ""
+    },
+    {
+      "code": "RD2",
+      "description": ""
+    }
+  ],
+  "list": "roomTypes",
+  "source": "cloud"
+}

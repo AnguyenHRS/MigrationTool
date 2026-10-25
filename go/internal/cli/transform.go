@@ -16,13 +16,13 @@ import (
 	"oxi2ohip/internal/transform"
 )
 
-const transformUsage = "usage: oxi2ohip transform profile|reservation|block <file.xml>"
+const transformUsage = "usage: oxi2ohip transform profile|reservation|block|rate <file.xml>"
 
-// runTransform handles `transform profile|reservation|block <file.xml>`: it prints the create body
+// runTransform handles `transform profile|reservation|block|rate <file.xml>`: it prints the create body
 // on stdout and the problems on stderr. It never calls the cloud; codes resolve against
 // --catalogue. Exit 1 when a problem blocks posting.
 func runTransform(args []string, g *globals, stdout, stderr io.Writer) int {
-	if len(args) == 0 || (args[0] != "profile" && args[0] != "reservation" && args[0] != "block") {
+	if len(args) == 0 || (args[0] != "profile" && args[0] != "reservation" && args[0] != "block" && args[0] != "rate") {
 		fmt.Fprintln(stderr, transformUsage)
 		return exitError
 	}
@@ -31,6 +31,7 @@ func runTransform(args []string, g *globals, stdout, stderr io.Writer) int {
 	update := fs.Bool("update", false, "reservation: print the update body")
 	routing := fs.Bool("routing", false, "reservation: print the routing requests sent after the create")
 	grid := fs.Bool("grid", false, "block: print the room grid request sent after the create")
+	schedules := fs.Bool("schedules", false, "rate: print the schedules request sent after the create")
 	if err := fs.Parse(args[1:]); err != nil {
 		return exitError
 	}
@@ -54,6 +55,10 @@ func runTransform(args []string, g *globals, stdout, stderr io.Writer) int {
 	}
 	if *grid && kind != "block" {
 		fmt.Fprintln(stderr, "transform: --grid applies to blocks only")
+		return exitError
+	}
+	if *schedules && kind != "rate" {
+		fmt.Fprintln(stderr, "transform: --schedules applies to rates only")
 		return exitError
 	}
 	if *update {
@@ -104,6 +109,20 @@ func runTransform(args []string, g *globals, stdout, stderr io.Writer) int {
 			body = b.GridRequest(in.hotel, transform.BlockPlaceholder(transform.BlockCode(f.Block)))
 		default:
 			body = b
+		}
+	case kind == "rate" && f.Kind == oxi.KindRate:
+		opt := transform.RateOptions{Resolver: in.resolver, HotelID: in.hotel, BusinessDate: in.businessDate}
+		if *schedules {
+			// postRatePlanSchedules, sent after the create (decisions.md 2026-10-25).
+			var b *transform.RateSchedulesBody
+			if b, problems = transform.RateSchedules(f.Rate, opt); b != nil {
+				body = b
+			}
+		} else {
+			var b *transform.RatePlanBody
+			if b, problems = transform.RatePlanCreate(f.Rate, opt); b != nil {
+				body = b
+			}
 		}
 	default:
 		fmt.Fprintf(stderr, "transform: %s is a %s file, not a %s\n", file, f.Kind, kind)
@@ -209,6 +228,8 @@ func fileResort(f *oxi.File) string {
 		return f.Reservation.HotelCode
 	case f.Block != nil:
 		return f.Block.HotelCode
+	case f.Rate != nil:
+		return f.Rate.HotelCode
 	}
 	return ""
 }
