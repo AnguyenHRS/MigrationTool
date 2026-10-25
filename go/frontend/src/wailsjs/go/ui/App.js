@@ -10,6 +10,18 @@ export function AIAsk(arg1) {
   return window['go']['ui']['App']['AIAsk'](arg1);
 }
 
+export function AIChat() {
+  return window['go']['ui']['App']['AIChat']();
+}
+
+export function AIDock(arg1) {
+  return window['go']['ui']['App']['AIDock'](arg1);
+}
+
+export function AIDockOnClose() {
+  return window['go']['ui']['App']['AIDockOnClose']();
+}
+
 export function AIFiles() {
   return window['go']['ui']['App']['AIFiles']();
 }
@@ -26,8 +38,16 @@ export function AIOpenFile(arg1) {
   return window['go']['ui']['App']['AIOpenFile'](arg1);
 }
 
+export function AIPopOut() {
+  return window['go']['ui']['App']['AIPopOut']();
+}
+
 export function AIProposals() {
   return window['go']['ui']['App']['AIProposals']();
+}
+
+export function AIReclaim() {
+  return window['go']['ui']['App']['AIReclaim']();
 }
 
 export function AIRejectXMLChange(arg1) {
@@ -38,12 +58,20 @@ export function AIRemoveProposals(arg1, arg2) {
   return window['go']['ui']['App']['AIRemoveProposals'](arg1, arg2);
 }
 
+export function AIStartOpen() {
+  return window['go']['ui']['App']['AIStartOpen']();
+}
+
 export function AIStatus() {
   return window['go']['ui']['App']['AIStatus']();
 }
 
 export function AIStop() {
   return window['go']['ui']['App']['AIStop']();
+}
+
+export function AITakeOver() {
+  return window['go']['ui']['App']['AITakeOver']();
 }
 
 export function AIUnlockXML(arg1) {
@@ -126,10 +154,6 @@ export function MoveFiles(arg1, arg2, arg3) {
   return window['go']['ui']['App']['MoveFiles'](arg1, arg2, arg3);
 }
 
-export function OpenAssistantWindow() {
-  return window['go']['ui']['App']['OpenAssistantWindow']();
-}
-
 export function OpenFile(arg1, arg2) {
   return window['go']['ui']['App']['OpenFile'](arg1, arg2);
 }
@@ -188,6 +212,10 @@ export function SaveMapping(arg1, arg2) {
 
 export function SetAI(arg1) {
   return window['go']['ui']['App']['SetAI'](arg1);
+}
+
+export function SetAIStartOpen(arg1) {
+  return window['go']['ui']['App']['SetAIStartOpen'](arg1);
 }
 
 export function SetExportFolder(arg1) {

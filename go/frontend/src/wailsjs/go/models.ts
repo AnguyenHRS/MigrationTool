@@ -1,3 +1,26 @@
+export namespace agent {
+	
+	export class Event {
+	    input?: string;
+	    kind: string;
+	    text?: string;
+	    tool?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Event(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.input = source["input"];
+	        this.kind = source["kind"];
+	        this.text = source["text"];
+	        this.tool = source["tool"];
+	    }
+	}
+
+}
+
 export namespace catalogue {
 	
 	export class Item {
@@ -219,6 +242,7 @@ export namespace ui {
 	    }
 	}
 	export class AIStatus {
+	    away: boolean;
 	    clis: localcli.Found[];
 	    defaultModel: string;
 	    keySet: boolean;
@@ -233,6 +257,7 @@ export namespace ui {
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.away = source["away"];
 	        this.clis = this.convertValues(source["clis"], localcli.Found);
 	        this.defaultModel = source["defaultModel"];
 	        this.keySet = source["keySet"];
@@ -240,6 +265,42 @@ export namespace ui {
 	        this.provider = source["provider"];
 	        this.session = source["session"];
 	        this.xmlAccess = source["xmlAccess"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class ChatEntry {
+	    error?: string;
+	    role: string;
+	    steps: agent.Event[];
+	    text: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ChatEntry(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.error = source["error"];
+	        this.role = source["role"];
+	        this.steps = this.convertValues(source["steps"], agent.Event);
+	        this.text = source["text"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

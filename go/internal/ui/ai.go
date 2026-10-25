@@ -43,6 +43,7 @@ type AISettings struct {
 
 // AIStatus is what the screen shows about the connection. Fields are in sorted key order.
 type AIStatus struct {
+	Away         bool             `json:"away"`         // the conversation is in the other window (aihandoff.go)
 	CLIs         []localcli.Found `json:"clis"`         // Claude Code / Codex found on this PC
 	DefaultModel string           `json:"defaultModel"` // of the Claude API
 	KeySet       bool             `json:"keySet"`       // AI_API_KEY has a value (never the value)
@@ -62,6 +63,13 @@ type aiState struct {
 	session  string // runs/ai/<session>
 	clis     []localcli.Found
 	exe      string // the exe that serves MCP to a local CLI; "" = this exe (tests set the built app)
+
+	// Handover between the panel and the assistant's own window (aihandoff.go).
+	restore   json.RawMessage // a handed-over conversation, restored into the provider on the next question
+	away      bool            // the conversation is in the other window
+	startOpen bool            // open the panel at start (main.go)
+	start     func(args ...string) error
+	running   func(lockID string) bool
 }
 
 // ModeAssistant is the app started as the AI assistant's own window (`oxi2ohip-ui assistant`).
@@ -74,22 +82,6 @@ func (a *App) SetMode(m string) { a.mode = m }
 // Mode tells the front end what to show.
 func (a *App) Mode() string { return a.mode }
 
-// OpenAssistantWindow starts the AI assistant in a window of its own (a second process of this
-// exe; a second click brings that window forward). The main window keeps its own conversation.
-func (a *App) OpenAssistantWindow() error {
-	exe, err := os.Executable()
-	if err != nil {
-		return err
-	}
-	cmd := exec.Command(exe, "assistant")
-	cmd.Dir = a.root
-	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("opening the assistant window: %w", err)
-	}
-	go cmd.Wait() // reap it when that window closes
-	return nil
-}
-
 // AIStatus describes the connection; the CLIs are looked for once per app start.
 func (a *App) AIStatus() (AIStatus, error) {
 	a.ai.mu.Lock()
@@ -99,7 +91,7 @@ func (a *App) AIStatus() (AIStatus, error) {
 			a.ai.clis = []localcli.Found{}
 		}
 	}
-	st := AIStatus{CLIs: a.ai.clis, DefaultModel: claudeapi.DefaultModel, Model: a.ai.settings.Model, Provider: a.ai.settings.Provider, Session: a.ai.session, XMLAccess: a.ai.settings.XMLAccess}
+	st := AIStatus{Away: a.ai.away, CLIs: a.ai.clis, DefaultModel: claudeapi.DefaultModel, Model: a.ai.settings.Model, Provider: a.ai.settings.Provider, Session: a.ai.session, XMLAccess: a.ai.settings.XMLAccess}
 	a.ai.mu.Unlock()
 	if st.Provider == "" {
 		st.Provider = ProviderClaudeAPI
@@ -114,9 +106,7 @@ func (a *App) AIStatus() (AIStatus, error) {
 
 // SetAI saves the connection and starts a new conversation.
 func (a *App) SetAI(s AISettings) (AIStatus, error) {
-	switch s.Provider {
-	case ProviderClaudeAPI, ProviderClaudeCode, ProviderCodex:
-	default:
+	if !validProvider(s.Provider) {
 		return AIStatus{}, fmt.Errorf("unknown AI provider %q", s.Provider)
 	}
 	s.Model = strings.TrimSpace(s.Model)
@@ -124,7 +114,7 @@ func (a *App) SetAI(s AISettings) (AIStatus, error) {
 	a.ai.mu.Lock()
 	s.XMLAccess = a.ai.settings.XMLAccess // changed only by AIUnlockXML / AILockXML
 	a.ai.settings = s
-	a.ai.provider, a.ai.session = nil, ""
+	a.ai.provider, a.ai.session, a.ai.restore = nil, "", nil
 	a.ai.mu.Unlock()
 	err := a.saveState()
 	a.mu.Unlock()
@@ -158,7 +148,7 @@ func (a *App) setXMLAccess(on bool) (AIStatus, error) {
 	a.mu.Lock()
 	a.ai.mu.Lock()
 	a.ai.settings.XMLAccess = on
-	a.ai.provider, a.ai.session = nil, "" // the tool list changes: a new conversation
+	a.ai.provider, a.ai.session, a.ai.restore = nil, "", nil // the tool list changes: a new conversation
 	a.ai.mu.Unlock()
 	err := a.saveState()
 	a.mu.Unlock()
@@ -172,7 +162,7 @@ func (a *App) setXMLAccess(on bool) (AIStatus, error) {
 func (a *App) AINew() {
 	a.ai.mu.Lock()
 	defer a.ai.mu.Unlock()
-	a.ai.provider, a.ai.session = nil, ""
+	a.ai.provider, a.ai.session, a.ai.restore = nil, "", nil
 }
 
 // AIStop cancels the question being answered.
@@ -274,8 +264,13 @@ func (a *App) AIAsk(prompt string) error {
 		cancel()
 		return errors.New("the assistant is still answering")
 	}
+	if a.ai.away {
+		a.ai.mu.Unlock()
+		cancel()
+		return errors.New("the assistant is open in its own window: ask there, or bring it back here")
+	}
 	a.ai.busy, a.ai.cancel = true, cancel
-	provider, session, settings, clis := a.ai.provider, a.ai.session, a.ai.settings, a.ai.clis
+	provider, session, settings, clis, restore := a.ai.provider, a.ai.session, a.ai.settings, a.ai.clis, a.ai.restore
 	a.ai.mu.Unlock()
 	defer func() {
 		cancel()
@@ -284,15 +279,23 @@ func (a *App) AIAsk(prompt string) error {
 		a.ai.mu.Unlock()
 	}()
 	if provider == nil {
-		// Built without a lock held: it reads the app's paths (the app lock).
-		session = time.Now().Format("20060102-150405")
+		// Built without a lock held: it reads the app's paths (the app lock). A conversation handed
+		// over from the other window goes on in its own folder, from its saved state.
+		if session == "" {
+			session = time.Now().Format("20060102-150405")
+		}
 		p, err := a.newProvider(settings, clis, filepath.Join(a.aiDir(), session))
 		if err != nil {
 			return err
 		}
+		if hp, ok := p.(agent.Handoff); ok && restore != nil {
+			if err := hp.Restore(restore); err != nil {
+				return err
+			}
+		}
 		provider = p
 		a.ai.mu.Lock()
-		a.ai.provider, a.ai.session = p, session
+		a.ai.provider, a.ai.session, a.ai.restore = p, session, nil
 		a.ai.mu.Unlock()
 	}
 
