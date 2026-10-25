@@ -1,0 +1,23 @@
+<?xml version = '1.0' encoding = 'UTF-8'?><?Label EH|RAVR|1616|SUCCESS?>
+<Ravr xmlns="ravr.fidelio.2.0" rateCriteria="RATECODE" roomCriteria="ROOMTYPE" blockCriteria="BLOCKCODE">
+   <HotelReference>
+      <hotelCode>EH</hotelCode>
+   </HotelReference>
+   <rateCode>****allot_restr****</rateCode>
+   <blockCode>CTCPCANGDANA</blockCode>
+   <TimeSpan timeUnitType="DAY">
+      <startTime>2023-09-20T00:00:00.000</startTime>
+      <numberOfTimeUnits>2</numberOfTimeUnits>
+   </TimeSpan>
+   <days>2</days>
+   <DaysOfWeek>
+      <monday>1</monday>
+      <tuesday>1</tuesday>
+      <wednesday>1</wednesday>
+      <thursday>1</thursday>
+      <friday>1</friday>
+      <saturday>1</saturday>
+      <sunday>1</sunday>
+   </DaysOfWeek>
+   <currentRestrictionCode>S_OPEN</currentRestrictionCode>
+</Ravr>

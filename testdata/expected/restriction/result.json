@@ -1,0 +1,371 @@
+{
+  "blockRestrictions": [],
+  "restrictions": [],
+  "skipped": [
+    {
+      "file": "eh.ravr.1565.xml",
+      "label": 1565,
+      "reason": "clear: no earlier closing in this export on these dates; OPERA Cloud is not cleared"
+    },
+    {
+      "file": "eh.ravr.1566.xml",
+      "label": 1566,
+      "reason": "clear: no earlier closing in this export on these dates; OPERA Cloud is not cleared"
+    },
+    {
+      "file": "eh.ravr.1567.xml",
+      "label": 1567,
+      "reason": "clear: no earlier closing in this export on these dates; OPERA Cloud is not cleared"
+    },
+    {
+      "file": "eh.ravr.1568.xml",
+      "label": 1568,
+      "reason": "clear: no earlier closing in this export on these dates; OPERA Cloud is not cleared"
+    },
+    {
+      "file": "eh.ravr.1569.xml",
+      "label": 1569,
+      "reason": "clear: no earlier closing in this export on these dates; OPERA Cloud is not cleared"
+    },
+    {
+      "file": "eh.ravr.1570.xml",
+      "label": 1570,
+      "reason": "clear: no earlier closing in this export on these dates; OPERA Cloud is not cleared"
+    },
+    {
+      "file": "eh.ravr.1571.xml",
+      "label": 1571,
+      "reason": "clear: no earlier closing in this export on these dates; OPERA Cloud is not cleared"
+    },
+    {
+      "file": "eh.ravr.1572.xml",
+      "label": 1572,
+      "reason": "clear: no earlier closing in this export on these dates; OPERA Cloud is not cleared"
+    },
+    {
+      "file": "eh.ravr.1573.xml",
+      "label": 1573,
+      "reason": "clear: no earlier closing in this export on these dates; OPERA Cloud is not cleared"
+    },
+    {
+      "file": "eh.ravr.1574.xml",
+      "label": 1574,
+      "reason": "clear: no earlier closing in this export on these dates; OPERA Cloud is not cleared"
+    },
+    {
+      "file": "eh.ravr.1575.xml",
+      "label": 1575,
+      "reason": "clear: no earlier closing in this export on these dates; OPERA Cloud is not cleared"
+    },
+    {
+      "file": "eh.ravr.1576.xml",
+      "label": 1576,
+      "reason": "clear: no earlier closing in this export on these dates; OPERA Cloud is not cleared"
+    },
+    {
+      "file": "eh.ravr.1577.xml",
+      "label": 1577,
+      "reason": "clear: no earlier closing in this export on these dates; OPERA Cloud is not cleared"
+    },
+    {
+      "file": "eh.ravr.1578.xml",
+      "label": 1578,
+      "reason": "clear: no earlier closing in this export on these dates; OPERA Cloud is not cleared"
+    },
+    {
+      "file": "eh.ravr.1579.xml",
+      "label": 1579,
+      "reason": "clear: no earlier closing in this export on these dates; OPERA Cloud is not cleared"
+    },
+    {
+      "file": "eh.ravr.1580.xml",
+      "label": 1580,
+      "reason": "clear: no earlier closing in this export on these dates; OPERA Cloud is not cleared"
+    },
+    {
+      "file": "eh.ravr.1581.xml",
+      "label": 1581,
+      "reason": "clear: no earlier closing in this export on these dates; OPERA Cloud is not cleared"
+    },
+    {
+      "file": "eh.ravr.1582.xml",
+      "label": 1582,
+      "reason": "clear: no earlier closing in this export on these dates; OPERA Cloud is not cleared"
+    },
+    {
+      "file": "eh.ravr.1583.xml",
+      "label": 1583,
+      "reason": "clear: no earlier closing in this export on these dates; OPERA Cloud is not cleared"
+    },
+    {
+      "file": "eh.ravr.1584.xml",
+      "label": 1584,
+      "reason": "clear: no earlier closing in this export on these dates; OPERA Cloud is not cleared"
+    },
+    {
+      "file": "eh.ravr.1585.xml",
+      "label": 1585,
+      "reason": "clear: no earlier closing in this export on these dates; OPERA Cloud is not cleared"
+    },
+    {
+      "file": "eh.ravr.1586.xml",
+      "label": 1586,
+      "reason": "clear: no earlier closing in this export on these dates; OPERA Cloud is not cleared"
+    },
+    {
+      "file": "eh.ravr.1587.xml",
+      "label": 1587,
+      "reason": "clear: no earlier closing in this export on these dates; OPERA Cloud is not cleared"
+    },
+    {
+      "file": "eh.ravr.1588.xml",
+      "label": 1588,
+      "reason": "clear: no earlier closing in this export on these dates; OPERA Cloud is not cleared"
+    },
+    {
+      "file": "eh.ravr.1589.xml",
+      "label": 1589,
+      "reason": "clear: no earlier closing in this export on these dates; OPERA Cloud is not cleared"
+    },
+    {
+      "file": "eh.ravr.1590.xml",
+      "label": 1590,
+      "reason": "clear: no earlier closing in this export on these dates; OPERA Cloud is not cleared"
+    },
+    {
+      "file": "eh.ravr.1591.xml",
+      "label": 1591,
+      "reason": "clear: no earlier closing in this export on these dates; OPERA Cloud is not cleared"
+    },
+    {
+      "file": "eh.ravr.1592.xml",
+      "label": 1592,
+      "reason": "clear: no earlier closing in this export on these dates; OPERA Cloud is not cleared"
+    },
+    {
+      "file": "eh.ravr.1593.xml",
+      "label": 1593,
+      "reason": "clear: no earlier closing in this export on these dates; OPERA Cloud is not cleared"
+    },
+    {
+      "file": "eh.ravr.1594.xml",
+      "label": 1594,
+      "reason": "clear: no earlier closing in this export on these dates; OPERA Cloud is not cleared"
+    },
+    {
+      "file": "eh.ravr.1595.xml",
+      "label": 1595,
+      "reason": "clear: no earlier closing in this export on these dates; OPERA Cloud is not cleared"
+    },
+    {
+      "file": "eh.ravr.1596.xml",
+      "label": 1596,
+      "reason": "clear: no earlier closing in this export on these dates; OPERA Cloud is not cleared"
+    },
+    {
+      "file": "eh.ravr.1597.xml",
+      "label": 1597,
+      "reason": "clear: no earlier closing in this export on these dates; OPERA Cloud is not cleared"
+    },
+    {
+      "file": "eh.ravr.1598.xml",
+      "label": 1598,
+      "reason": "clear: no earlier closing in this export on these dates; OPERA Cloud is not cleared"
+    },
+    {
+      "file": "eh.ravr.1599.xml",
+      "label": 1599,
+      "reason": "clear: no earlier closing in this export on these dates; OPERA Cloud is not cleared"
+    },
+    {
+      "file": "eh.ravr.1600.xml",
+      "label": 1600,
+      "reason": "clear: no earlier closing in this export on these dates; OPERA Cloud is not cleared"
+    },
+    {
+      "file": "eh.ravr.1601.xml",
+      "label": 1601,
+      "reason": "clear: no earlier closing in this export on these dates; OPERA Cloud is not cleared"
+    },
+    {
+      "file": "eh.ravr.1602.xml",
+      "label": 1602,
+      "reason": "clear: no earlier closing in this export on these dates; OPERA Cloud is not cleared"
+    },
+    {
+      "file": "eh.ravr.1603.xml",
+      "label": 1603,
+      "reason": "clear: no earlier closing in this export on these dates; OPERA Cloud is not cleared"
+    },
+    {
+      "file": "eh.ravr.1604.xml",
+      "label": 1604,
+      "reason": "S_OPEN: meaning not confirmed; no effect"
+    },
+    {
+      "file": "eh.ravr.1605.xml",
+      "label": 1605,
+      "reason": "S_OPEN: meaning not confirmed; no effect"
+    },
+    {
+      "file": "eh.ravr.1606.xml",
+      "label": 1606,
+      "reason": "S_OPEN: meaning not confirmed; no effect"
+    },
+    {
+      "file": "eh.ravr.1607.xml",
+      "label": 1607,
+      "reason": "S_OPEN: meaning not confirmed; no effect"
+    },
+    {
+      "file": "eh.ravr.1608.xml",
+      "label": 1608,
+      "reason": "S_OPEN: meaning not confirmed; no effect"
+    },
+    {
+      "file": "eh.ravr.1609.xml",
+      "label": 1609,
+      "reason": "S_OPEN: meaning not confirmed; no effect"
+    },
+    {
+      "file": "eh.ravr.1610.xml",
+      "label": 1610,
+      "reason": "S_OPEN: meaning not confirmed; no effect"
+    },
+    {
+      "file": "eh.ravr.1611.xml",
+      "label": 1611,
+      "reason": "S_OPEN: meaning not confirmed; no effect"
+    },
+    {
+      "file": "eh.ravr.1612.xml",
+      "label": 1612,
+      "reason": "S_OPEN: meaning not confirmed; no effect"
+    },
+    {
+      "file": "eh.ravr.1613.xml",
+      "label": 1613,
+      "reason": "S_OPEN: meaning not confirmed; no effect"
+    },
+    {
+      "file": "eh.ravr.1614.xml",
+      "label": 1614,
+      "reason": "S_OPEN: meaning not confirmed; no effect"
+    },
+    {
+      "file": "eh.ravr.1615.xml",
+      "label": 1615,
+      "reason": "S_OPEN: meaning not confirmed; no effect"
+    },
+    {
+      "file": "eh.ravr.1616.xml",
+      "label": 1616,
+      "reason": "S_OPEN: meaning not confirmed; no effect"
+    },
+    {
+      "file": "eh.ravr.1617.xml",
+      "label": 1617,
+      "reason": "S_OPEN: meaning not confirmed; no effect"
+    },
+    {
+      "file": "eh.ravr.1618.xml",
+      "label": 1618,
+      "reason": "S_OPEN: meaning not confirmed; no effect"
+    },
+    {
+      "file": "eh.ravr.1619.xml",
+      "label": 1619,
+      "reason": "S_OPEN: meaning not confirmed; no effect"
+    },
+    {
+      "file": "eh.ravr.1620.xml",
+      "label": 1620,
+      "reason": "S_OPEN: meaning not confirmed; no effect"
+    },
+    {
+      "file": "eh.ravr.1621.xml",
+      "label": 1621,
+      "reason": "S_OPEN: meaning not confirmed; no effect"
+    },
+    {
+      "file": "eh.ravr.1622.xml",
+      "label": 1622,
+      "reason": "S_OPEN: meaning not confirmed; no effect"
+    },
+    {
+      "file": "eh.ravr.1623.xml",
+      "label": 1623,
+      "reason": "S_OPEN: meaning not confirmed; no effect"
+    },
+    {
+      "file": "eh.ravr.1624.xml",
+      "label": 1624,
+      "reason": "S_OPEN: meaning not confirmed; no effect"
+    },
+    {
+      "file": "eh.ravr.1625.xml",
+      "label": 1625,
+      "reason": "S_OPEN: meaning not confirmed; no effect"
+    },
+    {
+      "file": "eh.ravr.1626.xml",
+      "label": 1626,
+      "reason": "S_OPEN: meaning not confirmed; no effect"
+    },
+    {
+      "file": "eh.ravr.1627.xml",
+      "label": 1627,
+      "reason": "S_OPEN: meaning not confirmed; no effect"
+    },
+    {
+      "file": "eh.ravr.1628.xml",
+      "label": 1628,
+      "reason": "S_OPEN: meaning not confirmed; no effect"
+    },
+    {
+      "file": "eh.ravr.1629.xml",
+      "label": 1629,
+      "reason": "S_OPEN: meaning not confirmed; no effect"
+    },
+    {
+      "file": "eh.ravr.1630.xml",
+      "label": 1630,
+      "reason": "S_OPEN: meaning not confirmed; no effect"
+    },
+    {
+      "file": "eh.ravr.1631.xml",
+      "label": 1631,
+      "reason": "S_OPEN: meaning not confirmed; no effect"
+    },
+    {
+      "file": "eh.ravr.1632.xml",
+      "label": 1632,
+      "reason": "S_OPEN: meaning not confirmed; no effect"
+    },
+    {
+      "file": "eh.ravr.1633.xml",
+      "label": 1633,
+      "reason": "S_OPEN: meaning not confirmed; no effect"
+    },
+    {
+      "file": "eh.ravr.1634.xml",
+      "label": 1634,
+      "reason": "S_OPEN: meaning not confirmed; no effect"
+    },
+    {
+      "file": "eh.ravr.1635.xml",
+      "label": 1635,
+      "reason": "S_OPEN: meaning not confirmed; no effect"
+    },
+    {
+      "file": "eh.ravr.1636.xml",
+      "label": 1636,
+      "reason": "S_OPEN: meaning not confirmed; no effect"
+    },
+    {
+      "file": "eh.ravr.1637.xml",
+      "label": 1637,
+      "reason": "S_OPEN: meaning not confirmed; no effect"
+    }
+  ]
+}
