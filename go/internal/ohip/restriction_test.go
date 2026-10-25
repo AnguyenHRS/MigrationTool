@@ -15,7 +15,11 @@ import (
 func TestRestrictionCalls(t *testing.T) {
 	var got, posted []string
 	status := http.StatusOK
-	answer := `{"restrictionsByDateRange":{"restrictionSets":[{"restrictionControl":{"ratePlanCode":"BNB"},"restrictionStatus":{"code":"Closed"},"start":"2027-03-01","end":"2027-03-03","monday":true,"sunday":true},{"restrictionControl":{"house":true},"restrictionStatus":{"code":"ClosedForArrival"},"start":"2027-03-02","end":"2027-03-02"}]}}`
+	// The shape UAT answered (2026-10-25): restrictionsByDateRange twice; start/end cut to the
+	// query window, actualTimeSpan the restriction's own span.
+	answer := `{"restrictionsByDateRange":{"restrictionsByDateRange":{"restrictionSets":[` +
+		`{"restrictionControl":{"house":false,"ratePlanCode":"BNB"},"restrictionStatus":{"code":"Closed"},"actualTimeSpan":{"startDate":"2027-02-20","endDate":"2027-03-05"},"start":"2027-03-01","end":"2027-03-03","monday":true,"sunday":true},` +
+		`{"restrictionControl":{"house":true},"restrictionStatus":{"code":"ClosedForArrival"},"start":"2027-03-02","end":"2027-03-02"}],"hotelId":"AJM","hasMore":false}}}`
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		got = append(got, r.Method+" "+r.URL.Path+"?"+r.URL.Query().Encode()) // sorted parameters
 		if r.Method == http.MethodPost {
@@ -37,11 +41,11 @@ func TestRestrictionCalls(t *testing.T) {
 	if err != nil || len(hits) != 2 {
 		t.Fatalf("hits %+v err %v", hits, err)
 	}
-	if h := hits[0]; h.Code != "Closed" || h.RatePlanCode != "BNB" || h.House || h.Start != "2027-03-01" || h.End != "2027-03-03" ||
+	if h := hits[0]; h.Code != "Closed" || h.RatePlanCode != "BNB" || h.House || h.Start != "2027-02-20" || h.End != "2027-03-05" ||
 		h.Days != [7]bool{true, false, false, false, false, false, true} {
 		t.Errorf("first %+v", h)
 	}
-	if h := hits[1]; h.Code != "ClosedForArrival" || !h.House || h.RatePlanCode != "" {
+	if h := hits[1]; h.Code != "ClosedForArrival" || !h.House || h.RatePlanCode != "" || h.Start != "2027-03-02" || h.End != "2027-03-02" { // no actualTimeSpan: start/end
 		t.Errorf("second %+v", h)
 	}
 
@@ -96,7 +100,7 @@ func TestRestrictionWindows(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		windows = append(windows, q.Get("restrictionSearchCriteriaStartDate")+".."+q.Get("end"))
-		io.WriteString(w, `{"restrictionsByDateRange":{"restrictionSets":[{"restrictionControl":{"house":true},"restrictionStatus":{"code":"Closed"},"start":"2027-03-30","end":"2027-04-02"}]}}`)
+		io.WriteString(w, `{"restrictionsByDateRange":{"restrictionsByDateRange":{"restrictionSets":[{"restrictionControl":{"house":true},"restrictionStatus":{"code":"Closed"},"actualTimeSpan":{"startDate":"2027-03-30","endDate":"2027-04-02"},"start":"2027-03-30","end":"2027-04-02"}]}}}`)
 	}))
 	defer srv.Close()
 	c := newTestClient(t, srv.URL, stubTokens{})

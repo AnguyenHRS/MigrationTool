@@ -23,8 +23,8 @@ func TestRestrictionShow(t *testing.T) {
 	})
 	mux.HandleFunc("GET /par/v1/hotels/AJM/restrictions", func(w http.ResponseWriter, r *http.Request) {
 		rateParam = r.URL.Query().Get("ratePlanCode")
-		fmt.Fprint(w, `{"restrictionsByDateRange":{"restrictionSets":[{"restrictionControl":{"ratePlanCode":"BNB"},
-			"restrictionStatus":{"code":"Closed"},"start":"2027-03-01","end":"2027-03-02","monday":true}]}}`)
+		fmt.Fprint(w, `{"restrictionsByDateRange":{"restrictionsByDateRange":{"restrictionSets":[{"restrictionControl":{"ratePlanCode":"BNB"},
+			"restrictionStatus":{"code":"Closed"},"actualTimeSpan":{"startDate":"2027-03-01","endDate":"2027-03-02"},"start":"2027-03-01","end":"2027-03-02","monday":true}]}}}`)
 	})
 	mux.HandleFunc("GET /blk/v1/blocks", func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, `{"blockSummaries":{"blockInfo":[{"block":{"blockCode":"GRP1","hotelId":"AJM"},"blockIdList":[{"id":"9001","type":"Block"}]}]}}`)

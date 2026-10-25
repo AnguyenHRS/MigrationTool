@@ -64,20 +64,29 @@ func (c *Client) getRestrictions(ctx context.Context, from, to openapi_types.Dat
 	if ratePlanCode != "" {
 		params.RatePlanCode = &ratePlanCode
 	}
+	// The answer nests restrictionsByDateRange twice (fetchRestrictionsByDateRangeRSType, then
+	// restrictionsByDateRangeType; confirmed on UAT 2026-10-25). start/end are cut to the
+	// query window; actualTimeSpan is the restriction's own span.
 	var body struct {
-		RestrictionsByDateRange struct {
-			RestrictionSets []struct {
-				weekdays
-				RestrictionControl struct {
-					House        bool   `json:"house"`
-					RatePlanCode string `json:"ratePlanCode"`
-					RoomClass    string `json:"roomClass"`
-					RoomType     string `json:"roomType"`
-				} `json:"restrictionControl"`
-				RestrictionStatus restrictionStatus `json:"restrictionStatus"`
-				Start             string            `json:"start"`
-				End               string            `json:"end"`
-			} `json:"restrictionSets"`
+		Outer struct {
+			Inner struct {
+				RestrictionSets []struct {
+					weekdays
+					RestrictionControl struct {
+						House        bool   `json:"house"`
+						RatePlanCode string `json:"ratePlanCode"`
+						RoomClass    string `json:"roomClass"`
+						RoomType     string `json:"roomType"`
+					} `json:"restrictionControl"`
+					RestrictionStatus restrictionStatus `json:"restrictionStatus"`
+					ActualTimeSpan    struct {
+						StartDate string `json:"startDate"`
+						EndDate   string `json:"endDate"`
+					} `json:"actualTimeSpan"`
+					Start string `json:"start"`
+					End   string `json:"end"`
+				} `json:"restrictionSets"`
+			} `json:"restrictionsByDateRange"`
 		} `json:"restrictionsByDateRange"`
 	}
 	found, err := decodeOptional(op, &body)(c.par.GetRestrictionsByDateRange(ctx, c.cfg.HotelID, params))
@@ -85,9 +94,13 @@ func (c *Client) getRestrictions(ctx context.Context, from, to openapi_types.Dat
 		return nil, err
 	}
 	var out []RestrictionHit
-	for _, s := range body.RestrictionsByDateRange.RestrictionSets {
+	for _, s := range body.Outer.Inner.RestrictionSets {
 		rc := s.RestrictionControl
-		out = append(out, RestrictionHit{Code: s.RestrictionStatus.Code, Start: s.Start, End: s.End, Days: s.days(),
+		start, end := s.ActualTimeSpan.StartDate, s.ActualTimeSpan.EndDate
+		if start == "" || end == "" {
+			start, end = s.Start, s.End
+		}
+		out = append(out, RestrictionHit{Code: s.RestrictionStatus.Code, Start: start, End: end, Days: s.days(),
 			House: rc.House, RatePlanCode: rc.RatePlanCode, RoomClass: rc.RoomClass, RoomType: rc.RoomType})
 	}
 	return out, nil
@@ -121,6 +134,10 @@ func (c *Client) getBlockRestrictions(ctx context.Context, blockID string, from,
 				} `json:"restrictionDate"`
 				RoomType               string            `json:"roomType"`
 				BlockRestrictionStatus restrictionStatus `json:"blockRestrictionStatus"`
+				ActualTimeSpan         struct {
+					StartDate string `json:"startDate"`
+					EndDate   string `json:"endDate"`
+				} `json:"actualTimeSpan"`
 			} `json:"blockRestriction"`
 		} `json:"blockRestrictions"`
 	}
@@ -131,8 +148,11 @@ func (c *Client) getBlockRestrictions(ctx context.Context, blockID string, from,
 	var out []RestrictionHit
 	for _, r := range body.BlockRestrictions.BlockRestriction {
 		d := r.RestrictionDate
-		out = append(out, RestrictionHit{Code: r.BlockRestrictionStatus.Code, Start: d.TimeSpan.StartDate, End: d.TimeSpan.EndDate,
-			Days: d.days(), RoomType: r.RoomType})
+		start, end := r.ActualTimeSpan.StartDate, r.ActualTimeSpan.EndDate // the restriction's own span
+		if start == "" || end == "" {
+			start, end = d.TimeSpan.StartDate, d.TimeSpan.EndDate
+		}
+		out = append(out, RestrictionHit{Code: r.BlockRestrictionStatus.Code, Start: start, End: end, Days: d.days(), RoomType: r.RoomType})
 	}
 	return out, nil
 }

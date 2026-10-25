@@ -323,6 +323,23 @@ func (rp *replay) cutBefore(b *builder, businessDate string) {
 	}
 }
 
+// firstFile names the first file (in label order) whose closings are left on a scope, so a
+// problem of the scope's rate code points at a file.
+func (rp *replay) firstFile(kinds map[string]map[string]int) string {
+	first := -1
+	for _, byDate := range kinds {
+		for _, owner := range byDate {
+			if first < 0 || owner < first {
+				first = owner
+			}
+		}
+	}
+	if first < 0 {
+		return ""
+	}
+	return filepath.Base(rp.files[first].Path)
+}
+
 // restrictionMaxYears is how far after the business date OPERA Cloud takes restriction dates.
 const restrictionMaxYears = 5
 
@@ -355,7 +372,7 @@ func (rp *replay) build(b *builder, opt RestrictionOptions, out *RestrictionResu
 		sort.Strings(names)
 		var rates []string
 		if s.rate != "" {
-			c := b.code(mapRatePlan, "rateCode", s.rate, SeverityError)
+			c := b.code(mapRatePlan, rp.firstFile(kinds)+"/rateCode", s.rate, SeverityError)
 			if c == "" {
 				continue // the problem is reported; never a restriction on every rate instead
 			}
