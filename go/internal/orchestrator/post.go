@@ -48,6 +48,8 @@ type Cloud interface {
 	GetRatePlan(ctx context.Context, code string) (ohip.RatePlanHit, error)
 	CreateRatePlan(ctx context.Context, body []byte) error
 	CreateRatePlanSchedules(ctx context.Context, code string, body []byte) error
+	GetPackage(ctx context.Context, code string) (bool, error)
+	CreatePackage(ctx context.Context, code string, body []byte) error
 	UpdateReservation(ctx context.Context, reservationID string, body []byte) error
 
 	// Restrictions (phase 14c).
@@ -62,7 +64,8 @@ type PostOptions struct {
 	Profile     transform.ProfileOptions
 	Reservation transform.ReservationOptions // ProfileID is set from the store; HasToken must be set
 	Block       transform.BlockOptions       // ProfileID is set from the store
-	Rate        transform.RateOptions        // BaseRate is set from the store
+	Package     transform.PackageOptions     // ForecastGroups from the cloud
+	Rate        transform.RateOptions        // BaseRate and Package are set from the store
 	Restriction transform.RestrictionOptions // block IDs come from the store or the cloud
 	Token       TokenFunc                    // nil: no token file, so no card is posted
 	Workers     int
@@ -124,6 +127,7 @@ type PostResult struct {
 	BlockLinks   *BlockLinkCounts       // nil when the store has no block link
 	Blocks       *BlockCounts           // nil when the run has no block files
 	Rates        *RateCounts            // nil when the run has no rate files
+	Packages     *PackageCounts         // nil when the run has no package files
 	Restrictions *RestrictionPostCounts // nil when the run has no restriction files
 	// Files is each XML file of the run and its outcome (FileSuccess, FileFailed, FilePending),
 	// for sorting the export folder; written to files.json.
@@ -176,7 +180,9 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	}
 
 	hashes := fileHashes{}
-	recordFiles(ctx, opt, profiles, reservations, blocks, stays, rates, &hashes)
+	pkgs, pkgIssues := collectPackages(files)
+	res.Problems = append(res.Problems, pkgIssues...)
+	recordFiles(ctx, opt, profiles, reservations, blocks, stays, rates, pkgs, &hashes)
 	defer func() {
 		if err := opt.Store.UpdateFileStatuses(context.Background()); err != nil {
 			opt.Log("warning: file statuses not updated: %v", err)
@@ -198,11 +204,40 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		outcomes.note(profiles[i].file, r.ar)
 	}
 
+	// Packages, after the profiles, before the rates that reference them. A superseded version
+	// shares the outcome of the newest one, as for rates.
+	var pkgRun *packageRun
+	if len(pkgs) > 0 {
+		counts, presults, run := postPackages(ctx, pkgs, &hashes, opt)
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		res.Packages, pkgRun = &counts, run
+		for i, r := range presults {
+			res.Problems = append(res.Problems, r.problems...)
+			files := append([]string{pkgs[i].file}, pkgs[i].superseded...)
+			for j, f := range files {
+				switch r.profile {
+				case outNone: // every detail ended before the business date: set aside
+					outcomes.set(f, FileIgnore)
+				case outCreated, outMatched, outSkipped:
+					outcomes.set(f, FileSuccess)
+				default:
+					if j == 0 {
+						outcomes.note(f, r.profile)
+					} else {
+						outcomes.set(f, FilePending)
+					}
+				}
+			}
+		}
+	}
+
 	// Rates, after the profiles, before the blocks and reservations that use rate codes. A
 	// superseded version shares the outcome of the newest one: Success once it is in the
 	// cloud, else Pending (user, 2026-10-25).
 	if len(rates) > 0 {
-		counts, rresults := postRates(ctx, rates, &hashes, opt)
+		counts, rresults := postRates(ctx, rates, pkgRun, &hashes, opt)
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
@@ -406,7 +441,7 @@ func splitCancelled(all []reservationSource, opt transform.ReservationOptions) (
 // recordFiles adds every file of the run to the store's RawFile table (name, size, time and
 // SHA-256; never the content). A file is recorded once, under its own kind (a reservation file
 // that also holds embedded profiles is a Reservation file).
-func recordFiles(ctx context.Context, opt PostOptions, profiles []profileSource, reservations []reservationSource, blocks []blockSource, stays []staySource, rates []rateSource, hashes *fileHashes) {
+func recordFiles(ctx context.Context, opt PostOptions, profiles []profileSource, reservations []reservationSource, blocks []blockSource, stays []staySource, rates []rateSource, pkgs []packageSource, hashes *fileHashes) {
 	kinds := map[string]string{}
 	var order []string
 	add := func(file, kind string) {
@@ -435,7 +470,13 @@ func recordFiles(ctx context.Context, opt PostOptions, profiles []profileSource,
 			add(f, "Rate")
 		}
 	}
-	versions := map[string]string{"Profile": "profile.fidelio.5.0", "Reservation": "reservation.fidelio.5.0", "Allotment": "allotment.fidelio.6.0", "Stay": "stay.fidelio.3.0", "Rate": "rate.fidelio.6.0"}
+	for _, p := range pkgs {
+		add(p.file, "Package")
+		for _, f := range p.superseded {
+			add(f, "Package")
+		}
+	}
+	versions := map[string]string{"Profile": "profile.fidelio.5.0", "Reservation": "reservation.fidelio.5.0", "Allotment": "allotment.fidelio.6.0", "Stay": "stay.fidelio.3.0", "Rate": "rate.fidelio.6.0", "Package": "packages.fidelio.3.0"}
 	for _, f := range order {
 		info := store.FileInfo{Filename: f, Hash: hashes.of(f), Type: kinds[f], Version: versions[kinds[f]]}
 		if st, err := os.Stat(f); err == nil {

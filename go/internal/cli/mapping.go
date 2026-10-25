@@ -91,7 +91,7 @@ type ExportCode struct {
 // the records; no cloud call.
 func runMappingCodes(args []string, g *globals, stdout, stderr io.Writer) int {
 	fs := newFlagSet("mapping codes", g, stderr)
-	subfolders := fs.Bool("subfolders", false, "also the XML files of subfolders (never Success, Failed, Pending)")
+	subfolders := fs.Bool("subfolders", false, "also the XML files of subfolders (never Success, Failed, Pending, Ignore)")
 	if err := fs.Parse(args); err != nil {
 		return exitError
 	}
@@ -136,7 +136,7 @@ func runMappingCodes(args []string, g *globals, stdout, stderr io.Writer) int {
 	if ropt.HasToken == nil {
 		ropt.HasToken = func(string, string) bool { return false }
 	}
-	preflight.Offline(files, preflight.Options{Profile: profileOptions(in), Reservation: ropt, Block: blockOptions(in), Rate: rateOptions(in), Restriction: restrictionOptions(in)})
+	preflight.Offline(files, preflight.Options{Profile: profileOptions(in), Reservation: ropt, Block: blockOptions(in), Package: packageOptions(in), Rate: rateOptions(in), Restriction: restrictionOptions(in)})
 
 	out := map[string][]ExportCode{}
 	for file, codes := range counts {

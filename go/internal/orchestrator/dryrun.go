@@ -22,6 +22,7 @@ type Summary struct {
 	Cancels      int                `json:"cancels,omitempty"` // reservations to cancel (cancellationSync on)
 	Mode         string             `json:"mode"`
 	Out          string             `json:"out"`
+	Packages     *PackagePlanCounts `json:"packages,omitempty"` // only when the run has package files
 	Problems     ProblemCounts      `json:"problems"`
 	Profiles     Counts             `json:"profiles"`
 	Rates        *RatePlanCounts    `json:"rates,omitempty"` // only when the run has rate files
@@ -77,7 +78,7 @@ func WriteDryRun(p *Plan, runsDir string, now time.Time) (Summary, error) {
 	s := Summary{
 		Mode: "dry-run", Out: dir, Run: run, Requests: len(p.Requests),
 		Profiles: p.Profiles, Reservations: p.Reservations, Waiting: p.Waiting, Blocks: p.Blocks,
-		Cancels: cancelRequests(p.Requests), Stays: p.Stays, Rates: p.Rates, Restrictions: p.Restrictions,
+		Cancels: cancelRequests(p.Requests), Stays: p.Stays, Rates: p.Rates, Restrictions: p.Restrictions, Packages: p.Packages,
 	}
 	if s.Waiting == nil {
 		s.Waiting = []WaitingItem{}
@@ -145,6 +146,7 @@ type PostSummary struct {
 	Blocks       *BlockCounts           `json:"blocks,omitempty"`     // only when the run has block files
 	Mode         string                 `json:"mode"`
 	Out          string                 `json:"out"`
+	Packages     *PackageCounts         `json:"packages,omitempty"` // only when the run has package files
 	Problems     ProblemCounts          `json:"problems"`
 	Profiles     PostCounts             `json:"profiles"`
 	Rates        *RateCounts            `json:"rates,omitempty"` // only when the run has rate files
@@ -178,7 +180,7 @@ func WritePost(r *PostResult, dir, run string) (PostSummary, error) {
 	s := PostSummary{
 		ARAccounts: r.ARAccounts, Mode: "post", Out: dir, Profiles: r.Profiles,
 		Reservations: r.Reservations, Routing: r.Routing, Run: run, Shares: r.Shares, Blocks: r.Blocks,
-		CheckIns: r.CheckIns, BlockLinks: r.BlockLinks, Cancels: r.Cancels, Stays: r.Stays, Rates: r.Rates,
+		CheckIns: r.CheckIns, BlockLinks: r.BlockLinks, Cancels: r.Cancels, Stays: r.Stays, Rates: r.Rates, Packages: r.Packages,
 		Restrictions: r.Restrictions,
 	}
 	for _, i := range r.Problems {

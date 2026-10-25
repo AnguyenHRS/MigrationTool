@@ -40,6 +40,9 @@ type RateOptions struct {
 	// BaseRate gives the cloud code of the V5 base rate when the orchestrator knows it (the
 	// base is posted in the same run). Nil, or "" from it: hard rule 4 against the catalogue.
 	BaseRate func(v5 string) string
+	// Package gives the cloud code of a V5 package the tool creates (phase 15: done in the job
+	// store or posted in the same run). Nil, or "" from it: hard rule 4 against the catalogue.
+	Package func(v5 string) string
 }
 
 // RatePlanBody is the postRatePlan body.
@@ -305,7 +308,7 @@ func RatePlanCreate(x *oxi.RateHeader, opt RateOptions) (*RatePlanBody, []Proble
 	for _, rt := range b.rateCodes(mapRoomType, "roomTypeList", x.RoomTypes) {
 		p.RoomTypeList = append(p.RoomTypeList, RateRoomType{Code: rt})
 	}
-	p.RatePackages = b.ratePackages("packages", x.Packages)
+	p.RatePackages = b.ratePackages("packages", x.Packages, opt.Package)
 	p.Controls = b.rateControls(x)
 	p.Distribution = rateDistribution(x)
 	if base := b.rateBase(x, opt); base != "" {
@@ -343,7 +346,7 @@ func RateSchedules(x *oxi.RateHeader, opt RateOptions) (*RateSchedulesBody, []Pr
 			Monday: yes(d.Monday), Tuesday: yes(d.Tuesday), Wednesday: yes(d.Wednesday), Thursday: yes(d.Thursday),
 			Friday: yes(d.Friday), Saturday: yes(d.Saturday), Sunday: yes(d.Sunday),
 			RoomTypeList:         b.rateCodes(mapRoomType, field+"/roomTypeList", d.RoomTypes),
-			RateSchedulePackages: b.ratePackages(field+"/packages", d.Packages),
+			RateSchedulePackages: b.ratePackages(field+"/packages", d.Packages, opt.Package),
 		}
 		if n := b.optCount(field+"/freeChildren", d.FreeChildren); n != nil {
 			s.RateAmounts = &RateAmounts{MinimumChildrenForFreeStay: n}
@@ -494,8 +497,24 @@ func (b *builder) rateCodes(file, field string, v5 []string) []string {
 	return out
 }
 
-func (b *builder) ratePackages(field string, v5 []string) *RatePackages {
-	codes := b.rateCodes(mapPackage, field, v5)
+// ratePackages resolves the rate's packages: the orchestrator's code for a package the tool
+// creates (phase 15), else hard rule 4 through PackageProductMapping.
+func (b *builder) ratePackages(field string, v5 []string, created func(string) string) *RatePackages {
+	var codes []string
+	seen := map[string]bool{}
+	for _, v := range v5 {
+		c := ""
+		if created != nil {
+			c = created(trim(v))
+		}
+		if c == "" {
+			c = b.code(mapPackage, field, v, SeverityError)
+		}
+		if c != "" && !seen[c] {
+			seen[c] = true
+			codes = append(codes, c)
+		}
+	}
 	if len(codes) == 0 {
 		return nil
 	}

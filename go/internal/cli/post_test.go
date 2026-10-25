@@ -93,8 +93,8 @@ func flatSamples(t *testing.T) string {
 		t.Fatalf("samples: %v", err)
 	}
 	for _, f := range files {
-		if filepath.Base(filepath.Dir(f)) == "rate" {
-			continue // KIBKK1 rates: their codes are not in the shared catalogue (rate tests)
+		if k := filepath.Base(filepath.Dir(f)); k == "rate" || k == "package" {
+			continue // KIBKK1 rates, EH packages: their codes are not in the shared catalogue (own tests)
 		}
 		name := filepath.Base(filepath.Dir(f)) + "-" + filepath.Base(f)
 		if err := os.WriteFile(filepath.Join(out, name), mustReadFile(t, f), 0o644); err != nil {
@@ -104,9 +104,9 @@ func flatSamples(t *testing.T) string {
 	return out
 }
 
-// nonRateSamples is testdata/samples without samples/rate: the KIBKK1 rate codes are not in
-// the shared catalogue (another property's codes); the orchestrator and transform rate tests
-// resolve them with their own lists.
+// nonRateSamples is testdata/samples without samples/rate and samples/package: the KIBKK1 rate
+// codes and the EH transaction codes are not in the shared catalogue (another property's codes);
+// the orchestrator and transform tests resolve them with their own lists.
 func nonRateSamples(t *testing.T) string {
 	t.Helper()
 	out := t.TempDir()
@@ -116,7 +116,7 @@ func nonRateSamples(t *testing.T) string {
 	}
 	for _, f := range files {
 		kind := filepath.Base(filepath.Dir(f))
-		if kind == "rate" {
+		if kind == "rate" || kind == "package" {
 			continue
 		}
 		if err := os.MkdirAll(filepath.Join(out, kind), 0o755); err != nil {
@@ -129,8 +129,8 @@ func nonRateSamples(t *testing.T) string {
 	return out
 }
 
-// TestXMLFiles: the top level only, or with subfolders; Success, Failed and Pending (any case)
-// are never read.
+// TestXMLFiles: the top level only, or with subfolders; Success, Failed, Pending and Ignore
+// (any case) are never read.
 // TestPostDryRunRestrictions: the dry run of the synthetic closings (offline, so no business
 // date cut) writes their requests and the restriction counts; the block one waits for GRP1.
 func TestPostDryRunRestrictions(t *testing.T) {
@@ -168,7 +168,7 @@ func TestPostDryRunRestrictions(t *testing.T) {
 
 func TestXMLFiles(t *testing.T) {
 	dir := t.TempDir()
-	for _, f := range []string{"a.xml", "B.XML", "notes.txt", "Backup/c.xml", "Success/d.xml", "pending/e.xml", "Failed/x/f.xml", "deep/more/g.xml"} {
+	for _, f := range []string{"a.xml", "B.XML", "notes.txt", "Backup/c.xml", "Success/d.xml", "pending/e.xml", "Failed/x/f.xml", "IGNORE/h.xml", "deep/more/g.xml"} {
 		os.MkdirAll(filepath.Dir(filepath.Join(dir, f)), 0o755)
 		os.WriteFile(filepath.Join(dir, f), []byte("<x/>"), 0o644)
 	}

@@ -1,7 +1,9 @@
 package oxi
 
 import (
+	"bytes"
 	"encoding/xml"
+	"os"
 	"sort"
 )
 
@@ -89,4 +91,20 @@ func LatestPackages(files []PackageFile) (latest, superseded []PackageFile) {
 	sort.Slice(latest, func(i, j int) bool { return latest[i].Package.Code < latest[j].Package.Code })
 	sort.Slice(superseded, func(i, j int) bool { return superseded[i].Path < superseded[j].Path })
 	return latest, superseded
+}
+
+// IsPackageFile reports whether a file's root element is a V5 package, without parsing the
+// rest, so the orchestrator can pick package files out of a folder as it does restrictions.
+func IsPackageFile(path string) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	data, err := readAll(f)
+	if err != nil {
+		return false
+	}
+	root, err := rootElement(bytes.TrimPrefix(data, []byte("\xef\xbb\xbf")))
+	return err == nil && root.Local == "Package" && root.Space == PackageNS
 }

@@ -80,7 +80,7 @@ func runPost(ctx context.Context, args []string, g *globals, stdout, stderr io.W
 	}
 
 	plan, err := orchestrator.BuildPlan(ctx, files, orchestrator.Options{
-		Profile: profileOptions(in), Reservation: ropt, Block: blockOptions(in), Rate: rateOptions(in), Restriction: restrictionOptions(in), Workers: in.settings.Workers, Store: st,
+		Profile: profileOptions(in), Reservation: ropt, Block: blockOptions(in), Package: packageOptions(in), Rate: rateOptions(in), Restriction: restrictionOptions(in), Workers: in.settings.Workers, Store: st,
 	})
 	if err != nil {
 		fmt.Fprintln(stderr, "post:", err)
@@ -152,7 +152,7 @@ func runLivePost(ctx context.Context, files []string, g *globals, stdout, stderr
 		}
 	}
 	res, err := orchestrator.Post(ctx, files, orchestrator.PostOptions{
-		Profile: profileOptions(in), Reservation: ropt, Block: blockOptions(in), Rate: rateOptions(in), Token: token,
+		Profile: profileOptions(in), Reservation: ropt, Block: blockOptions(in), Package: packageOptions(in), Rate: rateOptions(in), Token: token,
 		Restriction: restrictionOptions(in),
 		Workers:     in.settings.Workers, Store: st, Cloud: client,
 		MatchFields: in.settings.ProfileMatchFields,
@@ -253,8 +253,9 @@ func (l *callLog) record(c ohip.Recorded) {
 
 // xmlFiles lists the .xml files under folder, sorted.
 // SortFolders are the subfolders an export folder's files are moved into after a post (the
-// desktop app does it): they are never read again, by any command.
-var SortFolders = []string{"Success", "Failed", "Pending"}
+// desktop app does it): they are never read again, by any command. Ignore holds files with
+// nothing left to migrate (packages that ended before the business date).
+var SortFolders = []string{"Success", "Failed", "Pending", "Ignore"}
 
 // IsSortFolder tells whether a folder name is one of SortFolders (any case).
 func IsSortFolder(name string) bool {
