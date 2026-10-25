@@ -1,0 +1,34 @@
+<?xml version = '1.0' encoding = 'UTF-8'?><?Label EH|PACKAGES|1533|SUCCESS?>
+<Package xmlns="packages.fidelio.3.0" packageAction="SYNCHRONIZE" calculationRule="A" postingRhythm="D" packageElement="ELEMENT" addToRateMode="INCLUDE">
+   <hotelCode>EH</hotelCode>
+   <packageCode>BF4$</packageCode>
+   <packageDescription>BF breakdown cost MissVN</packageDescription>
+   <printSeperately>0</printSeperately>
+   <addToRate>0</addToRate>
+   <departmentCode>2006</departmentCode>
+   <price>0</price>
+   <taxIncluded>0</taxIncluded>
+   <allowance>0</allowance>
+   <currencyCode>VND</currencyCode>
+   <sellSeparate>1</sellSeparate>
+   <postNextDay>0</postNextDay>
+   <PackageDetails>
+      <PackageDetail>
+         <startDate>2020-11-03T00:00:00.000</startDate>
+         <endDate>2020-11-30T00:00:00.000</endDate>
+         <price>92520</price>
+      </PackageDetail>
+      <PackageDetail>
+         <startDate>2020-12-01T00:00:00.000</startDate>
+         <endDate>2030-11-03T00:00:00.000</endDate>
+         <price>0</price>
+         <points>0</points>
+      </PackageDetail>
+   </PackageDetails>
+   <cateringPackage>0</cateringPackage>
+   <redemption>0</redemption>
+   <forecastNextDay>1</forecastNextDay>
+   <overrideFixedRate>0</overrideFixedRate>
+   <containsInactiveDetails>1</containsInactiveDetails>
+   <hasInvItems>0</hasInvItems>
+</Package>

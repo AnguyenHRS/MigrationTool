@@ -1,0 +1,29 @@
+<?xml version = '1.0' encoding = 'UTF-8'?><?Label EH|PACKAGES|1563|SUCCESS?>
+<Package xmlns="packages.fidelio.3.0" packageAction="SYNCHRONIZE" calculationRule="R" postingRhythm="A" packageElement="ELEMENT" addToRateMode="INCLUDE">
+   <hotelCode>EH</hotelCode>
+   <packageCode>MINIBAR</packageCode>
+   <packageDescription>Free Minibar Split for 05 items of soft drinks in can.</packageDescription>
+   <shortDescription>Free Minibar Split</shortDescription>
+   <printSeperately>0</printSeperately>
+   <addToRate>0</addToRate>
+   <departmentCode>5234</departmentCode>
+   <price>36363</price>
+   <taxIncluded>0</taxIncluded>
+   <allowance>0</allowance>
+   <currencyCode>VND</currencyCode>
+   <sellSeparate>1</sellSeparate>
+   <postNextDay>0</postNextDay>
+   <PackageDetails>
+      <PackageDetail>
+         <startDate>2018-10-22T00:00:00.000</startDate>
+         <endDate>2028-10-22T00:00:00.000</endDate>
+         <price>36363</price>
+      </PackageDetail>
+   </PackageDetails>
+   <cateringPackage>0</cateringPackage>
+   <redemption>0</redemption>
+   <forecastNextDay>0</forecastNextDay>
+   <overrideFixedRate>0</overrideFixedRate>
+   <containsInactiveDetails>1</containsInactiveDetails>
+   <hasInvItems>0</hasInvItems>
+</Package>

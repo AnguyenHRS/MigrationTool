@@ -1,0 +1,39 @@
+<?xml version = '1.0' encoding = 'UTF-8'?><?Label EH|PACKAGES|1538|SUCCESS?>
+<Package xmlns="packages.fidelio.3.0" packageAction="SYNCHRONIZE" calculationRule="A" postingRhythm="D" packageElement="ELEMENT" addToRateMode="COMBINED">
+   <hotelCode>EH</hotelCode>
+   <packageCode>BFADV</packageCode>
+   <packageDescription>Breakfast Advanced</packageDescription>
+   <shortDescription>BF ADV</shortDescription>
+   <forecastGroup>BKF</forecastGroup>
+   <printSeperately>0</printSeperately>
+   <addToRate>1</addToRate>
+   <departmentCode>2006</departmentCode>
+   <alternateDepartmentCodes>2000</alternateDepartmentCodes>
+   <alternateDepartmentCodes>4500</alternateDepartmentCodes>
+   <price>200000</price>
+   <posAllowance>500000</posAllowance>
+   <taxIncluded>0</taxIncluded>
+   <overageDepartmentCode>9029</overageDepartmentCode>
+   <overageTaxIncluded>0</overageTaxIncluded>
+   <allowance>1</allowance>
+   <profitDepartmentCode>7701</profitDepartmentCode>
+   <lossDepartmentCode>7700</lossDepartmentCode>
+   <currencyCode>VND</currencyCode>
+   <sellSeparate>1</sellSeparate>
+   <postNextDay>0</postNextDay>
+   <PackageDetails>
+      <PackageDetail>
+         <startDate>2023-08-30T00:00:00.000</startDate>
+         <endDate>2033-08-30T00:00:00.000</endDate>
+         <price>200000</price>
+         <posAllowance>500000</posAllowance>
+         <points>0</points>
+      </PackageDetail>
+   </PackageDetails>
+   <cateringPackage>0</cateringPackage>
+   <redemption>0</redemption>
+   <forecastNextDay>1</forecastNextDay>
+   <overrideFixedRate>0</overrideFixedRate>
+   <containsInactiveDetails>1</containsInactiveDetails>
+   <hasInvItems>0</hasInvItems>
+</Package>

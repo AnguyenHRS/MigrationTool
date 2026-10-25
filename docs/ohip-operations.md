@@ -40,6 +40,8 @@ docs/decisions.md). It refuses to run if an ID is not found or a row is marked (
 | rtp | POST | /rtp/v1/hotels/{hotelId}/ratePlans | postRatePlan | Create a rate plan from a V5 rate header (phase 13) |
 | rtp | GET | /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode}/schedules | getRatePlanSchedules | Read-back of a rate plan's schedules (`rate show`, phase 13c); read only |
 | rtp | POST | /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode}/schedules | postRatePlanSchedules | After `postRatePlan`: one schedule per V5 rate detail (advanced daily base rate + offset, room types, packages, weekdays) |
+| rtp | GET | /rtp/v1/hotels/{hotelId}/packages/{packageCode} | getPackage | Package exists? (phase 15: found = matched, nothing sent); read-back after create (`package show`) |
+| rtp | POST | /rtp/v1/hotels/{hotelId}/packages/{packageCode} | postPackage | Create a package from a V5 package export (phase 15): header, posting rules and one schedule per V5 package detail in one body |
 | csh | PUT | /csh/v1/hotels/{hotelId}/reservations/{reservationId}/routingInstructions/create | putRoutingInstructions | Routing after create: one call per payee + folio window, with the guest in `guestInfo` and the weekday flags (checked on UAT: routing in the create body and rsv `postRoutingInstructions` answer success but store nothing). Existing routing is read with getReservation (fetchInstructions=RoutingInstructions) |
 | par | POST | /par/v1/hotels/{hotelId}/restrictions | postRestriction | Hotel-level restriction from the V5 RAVR replay (phase 14): one closing per key and date range, rate codes and room types or classes, weekdays. Never `clearAllRestrictions` or `deleteRestriction` |
 | par | GET | /par/v1/hotels/{hotelId}/restrictions | getRestrictionsByDateRange | Duplicate check before `postRestriction` and read-back (phase 14) |
@@ -73,6 +75,7 @@ Not called (decided out of scope): `PUT /inv/v1/hotels/{hotelId}/sellLimits` and
 | rsvcfg | GET /rsv/config/v1/hotels/{hotelId}/alertCodes?fetchInactive= | getAlertCodes |
 | rsvcfg | GET /rsv/config/v1/depositpolicies, /rsv/config/v1/cancelpolicies | getDepositPolicy, getCancellationPolicy |
 | rtp | GET /rtp/v1/packages?hotelId=&limit= | getPackages |
+| rtp | GET /rtp/v1/hotels/{hotelId}/packageForecastGroups | getHotelPackageForecastGroups |
 | fofcfg | GET /fof/config/v1/revenueBucketTypes?hotelIds= | getRevenueBucketTypes |
 | fofcfg | GET /fof/config/v1/revenueBucketCodes?hotelIds= (bucket type PROFILE kept) | getRevenueBucketCodes |
 | blkcfg | GET /blk/config/v1/blockRateOverrideReasons, /blk/config/v1/blockStatusCodes/nextStatusCodes | getBlockRateOverrideReasons, getNextBlockStatusCodes |
