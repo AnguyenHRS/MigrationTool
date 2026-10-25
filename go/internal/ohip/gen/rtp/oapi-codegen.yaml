@@ -8,5 +8,6 @@ output-options:
   include-operation-ids:
     - getPackages
     - getRatePlan
+    - getRatePlanSchedules
     - postRatePlan
     - postRatePlanSchedules

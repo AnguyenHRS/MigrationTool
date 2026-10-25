@@ -73,6 +73,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return runMapping(ctx, cmdArgs, &g, stdout, stderr)
 	case "catalogue":
 		return runCatalogue(ctx, cmdArgs, &g, stdout, stderr)
+	case "rate":
+		return runRate(ctx, cmdArgs, &g, stdout, stderr)
 	case "post":
 		return runPost(ctx, cmdArgs, &g, stdout, stderr)
 	case "report":

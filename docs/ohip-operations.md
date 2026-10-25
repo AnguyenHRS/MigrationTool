@@ -38,6 +38,7 @@ docs/decisions.md). It refuses to run if an ID is not found or a row is marked (
 | blk | PUT | /blk/v1/hotels/{hotelId}/blocks/{blockId}/allocation | putBlockAllocation | After `postBlock`, before the status change: the room grid (`INITIAL`, one entry per night with rooms and rates per room type); `postBlock` stores the header only (UAT 2026-10-20), the grid shape checked on UAT 2026-10-22 |
 | rtp | GET | /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode} | getRatePlan | Rate plan exists? (phase 13: found = matched, nothing sent); read-back after create |
 | rtp | POST | /rtp/v1/hotels/{hotelId}/ratePlans | postRatePlan | Create a rate plan from a V5 rate header (phase 13) |
+| rtp | GET | /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode}/schedules | getRatePlanSchedules | Read-back of a rate plan's schedules (`rate show`, phase 13c); read only |
 | rtp | POST | /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode}/schedules | postRatePlanSchedules | After `postRatePlan`: one schedule per V5 rate detail (advanced daily base rate + offset, room types, packages, weekdays) |
 | csh | PUT | /csh/v1/hotels/{hotelId}/reservations/{reservationId}/routingInstructions/create | putRoutingInstructions | Routing after create: one call per payee + folio window, with the guest in `guestInfo` and the weekday flags (checked on UAT: routing in the create body and rsv `postRoutingInstructions` answer success but store nothing). Existing routing is read with getReservation (fetchInstructions=RoutingInstructions) |
 

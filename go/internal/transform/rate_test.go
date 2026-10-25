@@ -83,8 +83,8 @@ func TestRateSchedulesBusinessDate(t *testing.T) {
 		warnings     int
 	}{
 		{"", []string{"2022-11-01", "2025-11-15"}, 0},
-		{"2025-11-14", []string{"2022-11-01", "2025-11-15"}, 0}, // ends on the business date: kept
-		{"2025-11-20", []string{"2025-11-15"}, 1},
+		{"2025-11-14", []string{"2025-11-14", "2025-11-15"}, 1}, // ends on the business date: kept, its start moved to it
+		{"2025-11-20", []string{"2025-11-20"}, 2},               // first dropped, second starts at the business date
 		{"2028-01-01", nil, 2},
 	} {
 		opt.BusinessDate = tc.businessDate
@@ -270,5 +270,22 @@ func TestRateTargetCode(t *testing.T) {
 		if p.Field == "advBaseRateCode" {
 			t.Errorf("base rate reported: %+v", p)
 		}
+	}
+}
+
+// TestRateStartSellBusinessDate: a start sell date before the business date becomes the
+// business date; offline (no business date) the V5 date is kept.
+func TestRateStartSellBusinessDate(t *testing.T) {
+	opt := rateGoldenOptions(t)
+	x := rateSample(t, "197384125")
+	plan, ps := RatePlanCreate(x, opt)
+	if plan.RatePlan.PrimaryDetails.StartSellDate != "2010-02-17" || len(ps) != 0 {
+		t.Errorf("offline: %q %+v", plan.RatePlan.PrimaryDetails.StartSellDate, ps)
+	}
+	opt.BusinessDate = "2025-11-20"
+	plan, ps = RatePlanCreate(x, opt)
+	if d := plan.RatePlan.PrimaryDetails; d.StartSellDate != "2025-11-20" || d.EndSellDate != "2026-12-31" ||
+		len(ps) != 1 || ps[0].Field != "startSell" || ps[0].Severity != SeverityWarning {
+		t.Errorf("business date: %+v %+v", d, ps)
 	}
 }

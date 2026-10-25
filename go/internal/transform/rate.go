@@ -273,6 +273,13 @@ func RatePlanCreate(x *oxi.RateHeader, opt RateOptions) (*RatePlanBody, []Proble
 		Redemption: flag(x.Redemption), MembershipEligible: flag(x.Membership),
 		FloorAmount: b.amount("rateFloor", x.RateFloor),
 	}
+	// A rate that started selling in the past starts at the business date: OPERA Cloud wants the
+	// sell dates inside the rate category's dates (UAT 2026-10-25, INVALID_RATE_CATEGORY_FOR_DATE),
+	// and the nights before cannot be sold any more (user, 2026-10-25).
+	if sd := p.PrimaryDetails.StartSellDate; opt.BusinessDate != "" && sd != "" && sd < opt.BusinessDate {
+		b.ps.add(SeverityWarning, "startSell", sd, "rate starts selling before the business date; posted from "+opt.BusinessDate)
+		p.PrimaryDetails.StartSellDate = opt.BusinessDate
+	}
 	if c := (RateClassification{
 		RateCategory: b.code(mapRateCategory, "RateCategory/category", x.Category, SeverityError),
 		MarketCode:   b.code(mapMarket, "marketCode", x.MarketCode, SeverityError),
@@ -347,6 +354,12 @@ func RateSchedules(x *oxi.RateHeader, opt RateOptions) (*RateSchedulesBody, []Pr
 		if opt.BusinessDate != "" && s.End < opt.BusinessDate {
 			b.ps.add(SeverityWarning, field+"/endDate", "", "schedule ends before the business date "+opt.BusinessDate+"; not migrated")
 			continue
+		}
+		// A schedule that started in the past begins at the business date: the nights before
+		// it cannot be sold any more (user, 2026-10-25).
+		if opt.BusinessDate != "" && s.Start < opt.BusinessDate {
+			b.ps.add(SeverityWarning, field+"/startDate", s.Start, "schedule starts before the business date; posted from "+opt.BusinessDate)
+			s.Start = opt.BusinessDate
 		}
 		if base != "" {
 			s.AdvancedDailyBaseRatePlanCode = base

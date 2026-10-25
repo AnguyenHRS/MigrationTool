@@ -2087,6 +2087,49 @@ type RatePlanInfo struct {
 	Warnings *WarningsType `json:"warnings,omitempty"`
 }
 
+// RatePlanMasterInfoType The Rate plan info type is used primarily by rate plan schedules to get basic rate plan header details.
+type RatePlanMasterInfoType struct {
+	// AdvancedDailyBase Flag to identify if Rate Code is Advanced Daily Base Rate Code
+	AdvancedDailyBase *bool `json:"advancedDailyBase,omitempty"`
+
+	// BARRate Is rate plan code of BAR Rate type?
+	BARRate *bool `json:"bARRate,omitempty"`
+
+	// Complimentary Is rate plan code Complimentary?
+	Complimentary *bool `json:"complimentary,omitempty"`
+
+	// CurrencyCode Currency code used by the rate plan.
+	CurrencyCode *string `json:"currencyCode,omitempty"`
+
+	// Daily Is rate plan code a daily rate?
+	Daily *bool `json:"daily,omitempty"`
+
+	// FloorAmount An amount that act as Floor value for Rate Plan.
+	FloorAmount *float32 `json:"floorAmount,omitempty"`
+
+	// HotelId Hotel Code of the rate plan.
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// HouseUse Is rate plan code for House Use?
+	HouseUse       *bool                       `json:"houseUse,omitempty"`
+	PrimaryDetails *RatePlanPrimaryDetailsType `json:"primaryDetails,omitempty"`
+
+	// RatePlanBasedOnRates Rate plan type based on rates.
+	RatePlanBasedOnRates *RatePlanBasedOnRatesType `json:"ratePlanBasedOnRates,omitempty"`
+
+	// RatePlanCode Rate Plan Code of the rate plan.
+	RatePlanCode *string `json:"ratePlanCode,omitempty"`
+
+	// RateTiers Details for each rate tier.
+	RateTiers *RateTiersType `json:"rateTiers,omitempty"`
+
+	// RoomTypeList Details of each room type
+	RoomTypeList *RateRoomTypeListType `json:"roomTypeList,omitempty"`
+
+	// Tiered Is Rate plan tiered?
+	Tiered *bool `json:"tiered,omitempty"`
+}
+
 // RatePlanNoteType Details of the Rate Plan Approval Note
 type RatePlanNoteType struct {
 	// CreateDateTime Time stamp of the creation.
@@ -2245,6 +2288,48 @@ type RatePlanScheduleInfoType struct {
 	SchedulesDefined *bool `json:"schedulesDefined,omitempty"`
 }
 
+// RatePlanScheduleListType defines model for ratePlanScheduleListType.
+type RatePlanScheduleListType struct {
+	// Count Total number of rows returned
+	Count *int `json:"count,omitempty"`
+
+	// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+	HasMore *bool `json:"hasMore,omitempty"`
+
+	// HotelId Hotel code.
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// Limit Indicates maximum number of records a Web Service should return.
+	Limit *int `json:"limit,omitempty"`
+
+	// Offset Index or initial index of the set(page) being requested. If the index goes out of the bounds of the total set count then no data will be returned.
+	Offset *int `json:"offset,omitempty"`
+
+	// RatePlanCode Rate plan Code.
+	RatePlanCode *string `json:"ratePlanCode,omitempty"`
+
+	// RatePlanSchedule Rate plan schedule list.
+	RatePlanSchedule *[]RatePlanSchedulesType `json:"ratePlanSchedule,omitempty"`
+
+	// TotalPages Evaluated total page count based on the requested max fetch count.
+	TotalPages *int `json:"totalPages,omitempty"`
+
+	// TotalResults Total number of rows queried
+	TotalResults *int `json:"totalResults,omitempty"`
+}
+
+// RatePlanSchedulesInfo Response object to fetch rate plan schedules.
+type RatePlanSchedulesInfo struct {
+	Links *Links `json:"links,omitempty"`
+
+	// RatePlanMasterInfo The Rate plan info type is used primarily by rate plan schedules to get basic rate plan header details.
+	RatePlanMasterInfo   *RatePlanMasterInfoType   `json:"ratePlanMasterInfo,omitempty"`
+	RatePlanScheduleList *RatePlanScheduleListType `json:"ratePlanScheduleList,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
 // RatePlanSchedulesToCreate Request object to create rate plan schedules.
 type RatePlanSchedulesToCreate struct {
 	// HotelId Used for codes in the OPERA Code tables. Possible values of this pattern are 1, 101, 101.EQP, or 101.EQP.X.
@@ -2259,6 +2344,15 @@ type RatePlanSchedulesToCreate struct {
 
 	// Warnings Used in conjunction with the Success element to define a business error.
 	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
+// RatePlanSchedulesType defines model for ratePlanSchedulesType.
+type RatePlanSchedulesType struct {
+	// RatePlanScheduleDetail Details of rate plan schedule including room type list and days of week of the schedule.
+	RatePlanScheduleDetail *RatePlanScheduleDetailType `json:"ratePlanScheduleDetail,omitempty"`
+
+	// RatePlanScheduleId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	RatePlanScheduleId *UniqueIDType `json:"ratePlanScheduleId,omitempty"`
 }
 
 // RatePlanSellControlsType defines model for ratePlanSellControlsType.
@@ -2509,6 +2603,19 @@ type RateRoomTypeDetailType struct {
 // RateRoomTypeListType Details of each room type
 type RateRoomTypeListType = []RateRoomTypeDetailType
 
+// RateTierType Details for a single rate tier.
+type RateTierType struct {
+	// EndLOS The ending length of stay days. This is not a required field.
+	EndLOS *int `json:"endLOS,omitempty"`
+
+	// StartLOS The starting length of stay days. This is a required field.
+	StartLOS *int        `json:"startLOS,omitempty"`
+	TierID   *TierIDType `json:"tierID,omitempty"`
+}
+
+// RateTiersType Details for each rate tier.
+type RateTiersType = []RateTierType
+
 // RestrictionGroupType Casino restriction group assigned to this rate plan. Allowed values: A or B. Required when casinoComp is true.
 type RestrictionGroupType string
 
@@ -2736,6 +2843,37 @@ type GetRatePlanParams struct {
 // GetRatePlanParamsFetchInstructions defines parameters for GetRatePlan.
 type GetRatePlanParamsFetchInstructions string
 
+// GetRatePlanSchedulesParams defines parameters for GetRatePlanSchedules.
+type GetRatePlanSchedulesParams struct {
+	// ExcludeRatePlanPackage Exclude the List of Pricing Schedule Packages from the response.
+	ExcludeRatePlanPackage *bool `form:"excludeRatePlanPackage,omitempty" json:"excludeRatePlanPackage,omitempty"`
+	TierId                 *int  `form:"tierId,omitempty" json:"tierId,omitempty"`
+
+	// RatePlanScheduleId A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
+	RatePlanScheduleId *string `form:"ratePlanScheduleId,omitempty" json:"ratePlanScheduleId,omitempty"`
+
+	// RatePlanScheduleIdType A reference to the type of object defined by the UniqueID element. Refer to OpenTravel Code List Unique ID Type (UIT).
+	RatePlanScheduleIdType *string             `form:"ratePlanScheduleIdType,omitempty" json:"ratePlanScheduleIdType,omitempty"`
+	StartDate              *openapi_types.Date `form:"startDate,omitempty" json:"startDate,omitempty"`
+	EndDate                *openapi_types.Date `form:"endDate,omitempty" json:"endDate,omitempty"`
+	Duration               *string             `form:"duration,omitempty" json:"duration,omitempty"`
+
+	// RoomType Room Type.
+	RoomType *[]string `form:"roomType,omitempty" json:"roomType,omitempty"`
+
+	// RoomClass Room Class.
+	RoomClass *[]string `form:"roomClass,omitempty" json:"roomClass,omitempty"`
+
+	// Offset Index or initial index of the set(page) being requested. If the index goes out of the bounds of the total set count then no data will be returned.
+	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
+
+	// Limit Indicates maximum number of records a Web Service should return. When offset is sent, limit value cannot exceed 500.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// IncludeInactive Include inactive rate schedules in the fetch result.
+	IncludeInactive *bool `form:"includeInactive,omitempty" json:"includeInactive,omitempty"`
+}
+
 // PostRatePlanSchedulesApplicationJSONCharsetUTF8Body defines parameters for PostRatePlanSchedules.
 type PostRatePlanSchedulesApplicationJSONCharsetUTF8Body = RatePlanSchedulesToCreate
 
@@ -2908,6 +3046,13 @@ type ClientInterface interface {
 	// Corresponds with GET /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode} (the `GetRatePlan` operationId).
 	GetRatePlan(ctx context.Context, hotelId string, ratePlanCode string, params *GetRatePlanParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetRatePlanSchedules Get rate plan schedules
+	//
+	// This API allows you to fetch Rate Plan schedules. <p><strong>OperationId:</strong>getRatePlanSchedules</p> <p>This API allows a time span of <strong>365</strong> days.</p>
+	//
+	// Corresponds with GET /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode}/schedules (the `GetRatePlanSchedules` operationId).
+	GetRatePlanSchedules(ctx context.Context, hotelId string, ratePlanCode string, params *GetRatePlanSchedulesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// PostRatePlanSchedulesWithBody Create rate plan schedules
 	//
 	// This API allows you to create Rate Plan pricing schedule. <p><strong>OperationId:</strong>postRatePlanSchedules</p>
@@ -2979,6 +3124,23 @@ func (c *Client) PostRatePlanWithApplicationJSONCharsetUTF8Body(ctx context.Cont
 // Corresponds with GET /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode} (the `GetRatePlan` operationId).
 func (c *Client) GetRatePlan(ctx context.Context, hotelId string, ratePlanCode string, params *GetRatePlanParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetRatePlanRequest(c.Server, hotelId, ratePlanCode, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetRatePlanSchedules Get rate plan schedules
+//
+// This API allows you to fetch Rate Plan schedules. <p><strong>OperationId:</strong>getRatePlanSchedules</p> <p>This API allows a time span of <strong>365</strong> days.</p>
+//
+// Corresponds with GET /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode}/schedules (the `GetRatePlanSchedules` operationId).
+func (c *Client) GetRatePlanSchedules(ctx context.Context, hotelId string, ratePlanCode string, params *GetRatePlanSchedulesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetRatePlanSchedulesRequest(c.Server, hotelId, ratePlanCode, params)
 	if err != nil {
 		return nil, err
 	}
@@ -3136,6 +3298,206 @@ func NewGetRatePlanRequest(server string, hotelId string, ratePlanCode string, p
 		if params.FetchInstructions != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fetchInstructions", *params.FetchInstructions, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetRatePlanSchedulesRequest constructs an http.Request for the GetRatePlanSchedules method
+func NewGetRatePlanSchedulesRequest(server string, hotelId string, ratePlanCode string, params *GetRatePlanSchedulesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "hotelId", hotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "ratePlanCode", ratePlanCode, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/rtp/v1/hotels/%s/ratePlans/%s/schedules", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.ExcludeRatePlanPackage != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "excludeRatePlanPackage", *params.ExcludeRatePlanPackage, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.TierId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "tierId", *params.TierId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RatePlanScheduleId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "ratePlanScheduleId", *params.RatePlanScheduleId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RatePlanScheduleIdType != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "ratePlanScheduleIdType", *params.RatePlanScheduleIdType, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.StartDate != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "startDate", *params.StartDate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.EndDate != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "endDate", *params.EndDate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Duration != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "duration", *params.Duration, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RoomType != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "roomType", *params.RoomType, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RoomClass != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "roomClass", *params.RoomClass, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Offset != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IncludeInactive != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "includeInactive", *params.IncludeInactive, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -3566,6 +3928,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode} (the `GetRatePlan` operationId).
 	GetRatePlanWithResponse(ctx context.Context, hotelId string, ratePlanCode string, params *GetRatePlanParams, reqEditors ...RequestEditorFn) (*GetRatePlanResponse, error)
 
+	// GetRatePlanSchedulesWithResponse Get rate plan schedules
+	//
+	// This API allows you to fetch Rate Plan schedules. <p><strong>OperationId:</strong>getRatePlanSchedules</p> <p>This API allows a time span of <strong>365</strong> days.</p>
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode}/schedules (the `GetRatePlanSchedules` operationId).
+	GetRatePlanSchedulesWithResponse(ctx context.Context, hotelId string, ratePlanCode string, params *GetRatePlanSchedulesParams, reqEditors ...RequestEditorFn) (*GetRatePlanSchedulesResponse, error)
+
 	// PostRatePlanSchedulesWithBodyWithResponse Create rate plan schedules
 	//
 	// This API allows you to create Rate Plan pricing schedule. <p><strong>OperationId:</strong>postRatePlanSchedules</p>
@@ -3727,6 +4098,75 @@ func (r GetRatePlanResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetRatePlanResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetRatePlanSchedulesResponse200Headers the declared response headers of an HTTP 200 response for GetRatePlanSchedules
+type GetRatePlanSchedulesResponse200Headers struct {
+	ContentLanguage *string
+}
+
+type GetRatePlanSchedulesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *RatePlanSchedulesInfo
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetRatePlanSchedulesResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r GetRatePlanSchedulesResponse) GetApplicationjsonCharsetUTF8200() *RatePlanSchedulesInfo {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetRatePlanSchedulesResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetRatePlanSchedulesResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetRatePlanSchedulesResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetRatePlanSchedulesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetRatePlanSchedulesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetRatePlanSchedulesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetRatePlanSchedulesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -3915,6 +4355,21 @@ func (c *ClientWithResponses) GetRatePlanWithResponse(ctx context.Context, hotel
 		return nil, err
 	}
 	return ParseGetRatePlanResponse(rsp)
+}
+
+// GetRatePlanSchedulesWithResponse Get rate plan schedules
+//
+// This API allows you to fetch Rate Plan schedules. <p><strong>OperationId:</strong>getRatePlanSchedules</p> <p>This API allows a time span of <strong>365</strong> days.</p>
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode}/schedules (the `GetRatePlanSchedules` operationId).
+func (c *ClientWithResponses) GetRatePlanSchedulesWithResponse(ctx context.Context, hotelId string, ratePlanCode string, params *GetRatePlanSchedulesParams, reqEditors ...RequestEditorFn) (*GetRatePlanSchedulesResponse, error) {
+	rsp, err := c.GetRatePlanSchedules(ctx, hotelId, ratePlanCode, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetRatePlanSchedulesResponse(rsp)
 }
 
 // PostRatePlanSchedulesWithBodyWithResponse Create rate plan schedules
@@ -4133,6 +4588,96 @@ func ParseGetRatePlanResponse(rsp *http.Response) (*GetRatePlanResponse, error) 
 	switch {
 	case rsp.StatusCode == 200:
 		var headers GetRatePlanResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetRatePlanSchedulesResponse parses an HTTP response from a GetRatePlanSchedulesWithResponse call
+func ParseGetRatePlanSchedulesResponse(rsp *http.Response) (*GetRatePlanSchedulesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetRatePlanSchedulesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RatePlanSchedulesInfo
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetRatePlanSchedulesResponse200Headers
 		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {

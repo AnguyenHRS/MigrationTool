@@ -2323,6 +2323,67 @@
         },
         "type": "object"
       },
+      "ratePlanMasterInfoType": {
+        "description": "The Rate plan info type is used primarily by rate plan schedules to get basic rate plan header details.",
+        "properties": {
+          "advancedDailyBase": {
+            "description": "Flag to identify if Rate Code is Advanced Daily Base Rate Code",
+            "type": "boolean"
+          },
+          "bARRate": {
+            "description": "Is rate plan code of BAR Rate type?",
+            "type": "boolean"
+          },
+          "complimentary": {
+            "description": "Is rate plan code Complimentary?",
+            "type": "boolean"
+          },
+          "currencyCode": {
+            "description": "Currency code used by the rate plan.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "daily": {
+            "description": "Is rate plan code a daily rate?",
+            "type": "boolean"
+          },
+          "floorAmount": {
+            "description": "An amount that act as Floor value for Rate Plan.",
+            "type": "number"
+          },
+          "hotelId": {
+            "description": "Hotel Code of the rate plan.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "houseUse": {
+            "description": "Is rate plan code for House Use?",
+            "type": "boolean"
+          },
+          "primaryDetails": {
+            "$ref": "#/components/schemas/ratePlanPrimaryDetailsType"
+          },
+          "ratePlanBasedOnRates": {
+            "$ref": "#/components/schemas/ratePlanBasedOnRatesType"
+          },
+          "ratePlanCode": {
+            "description": "Rate Plan Code of the rate plan.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "rateTiers": {
+            "$ref": "#/components/schemas/rateTiersType"
+          },
+          "roomTypeList": {
+            "$ref": "#/components/schemas/rateRoomTypeListType"
+          },
+          "tiered": {
+            "description": "Is Rate plan tiered?",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "ratePlanNoteType": {
         "description": "Details of the Rate Plan Approval Note",
         "properties": {
@@ -2585,6 +2646,71 @@
         },
         "type": "object"
       },
+      "ratePlanScheduleListType": {
+        "properties": {
+          "count": {
+            "description": "Total number of rows returned",
+            "type": "integer"
+          },
+          "hasMore": {
+            "description": "Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.",
+            "type": "boolean"
+          },
+          "hotelId": {
+            "description": "Hotel code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "limit": {
+            "description": "Indicates maximum number of records a Web Service should return.",
+            "type": "integer"
+          },
+          "offset": {
+            "description": "Index or initial index of the set(page) being requested. If the index goes out of the bounds of the total set count then no data will be returned.",
+            "type": "integer"
+          },
+          "ratePlanCode": {
+            "description": "Rate plan Code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "ratePlanSchedule": {
+            "description": "Rate plan schedule list.",
+            "items": {
+              "$ref": "#/components/schemas/ratePlanSchedulesType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "totalPages": {
+            "description": "Evaluated total page count based on the requested max fetch count.",
+            "type": "integer"
+          },
+          "totalResults": {
+            "description": "Total number of rows queried",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "ratePlanSchedulesInfo": {
+        "description": "Response object to fetch rate plan schedules.",
+        "properties": {
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "ratePlanMasterInfo": {
+            "$ref": "#/components/schemas/ratePlanMasterInfoType"
+          },
+          "ratePlanScheduleList": {
+            "$ref": "#/components/schemas/ratePlanScheduleListType"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
       "ratePlanSchedulesToCreate": {
         "description": "Request object to create rate plan schedules.",
         "properties": {
@@ -2606,6 +2732,17 @@
           },
           "warnings": {
             "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "ratePlanSchedulesType": {
+        "properties": {
+          "ratePlanScheduleDetail": {
+            "$ref": "#/components/schemas/ratePlanScheduleDetailType"
+          },
+          "ratePlanScheduleId": {
+            "$ref": "#/components/schemas/uniqueID_Type"
           }
         },
         "type": "object"
@@ -2989,6 +3126,31 @@
           "$ref": "#/components/schemas/rateRoomTypeDetailType"
         },
         "maxItems": 4000,
+        "type": "array"
+      },
+      "rateTierType": {
+        "description": "Details for a single rate tier.",
+        "properties": {
+          "endLOS": {
+            "description": "The ending length of stay days. This is not a required field.",
+            "type": "integer"
+          },
+          "startLOS": {
+            "description": "The starting length of stay days. This is a required field.",
+            "type": "integer"
+          },
+          "tierID": {
+            "$ref": "#/components/schemas/tierIDType"
+          }
+        },
+        "type": "object"
+      },
+      "rateTiersType": {
+        "description": "Details for each rate tier.",
+        "items": {
+          "$ref": "#/components/schemas/rateTierType"
+        },
+        "maxItems": 5,
         "type": "array"
       },
       "restrictionGroupType": {
@@ -3610,6 +3772,203 @@
       }
     },
     "/rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode}/schedules": {
+      "get": {
+        "description": "This API allows you to fetch Rate Plan schedules. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetRatePlanSchedules\u003c/p\u003e \u003cp\u003eThis API allows a time span of \u003cstrong\u003e365\u003c/strong\u003e days.\u003c/p\u003e",
+        "operationId": "getRatePlanSchedules",
+        "parameters": [
+          {
+            "description": "Rate Plan Code.",
+            "in": "path",
+            "name": "ratePlanCode",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Unique ID that identifies a single hotel property.",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Exclude the List of Pricing Schedule Packages from the response.",
+            "in": "query",
+            "name": "excludeRatePlanPackage",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tierId",
+            "schema": {
+              "maximum": 5,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.",
+            "in": "query",
+            "name": "ratePlanScheduleId",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A reference to the type of object defined by the UniqueID element. Refer to OpenTravel Code List Unique ID Type (UIT).",
+            "in": "query",
+            "name": "ratePlanScheduleIdType",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "startDate",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "endDate",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "duration",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Room Type.",
+            "in": "query",
+            "name": "roomType",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Room Class.",
+            "in": "query",
+            "name": "roomClass",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Index or initial index of the set(page) being requested. If the index goes out of the bounds of the total set count then no data will be returned.",
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Indicates maximum number of records a Web Service should return. When offset is sent, limit value cannot exceed 500. ",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Include inactive rate schedules in the fetch result.",
+            "in": "query",
+            "name": "includeInactive",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/ratePlanSchedulesInfo"
+                }
+              }
+            },
+            "description": "Response object to fetch rate plan schedules.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "RatePlanSchedules not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Get rate plan schedules",
+        "tags": [
+          "RatePlan"
+        ]
+      },
       "post": {
         "description": "This API allows you to create Rate Plan pricing schedule. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003epostRatePlanSchedules\u003c/p\u003e",
         "operationId": "postRatePlanSchedules",

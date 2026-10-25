@@ -3,6 +3,7 @@ package ohip
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -61,4 +62,181 @@ func (c *Client) CreateRatePlan(ctx context.Context, body []byte) error {
 // CreateRatePlanSchedules posts the schedules of a rate plan.
 func (c *Client) CreateRatePlanSchedules(ctx context.Context, code string, body []byte) error {
 	return noContent("postRatePlanSchedules")(c.rtp.PostRatePlanSchedulesWithBody(ctx, c.cfg.HotelID, code, "application/json", bytes.NewReader(body)))
+}
+
+// RatePlanDetails is what `rate show` prints about a cloud rate plan: the flags that tell
+// whether it can be a parent rate (advancedDailyBase) and what was stored by a post. Field
+// names are those of rtp.json ratePlanType; only the ones read are decoded.
+type RatePlanDetails struct {
+	AdvancedDailyBase *bool                  `json:"advancedDailyBase,omitempty"`
+	AdvancedDailyRate *bool                  `json:"advancedDailyRate,omitempty"`
+	BasedOn           []RatePlanBasedOn      `json:"basedOn,omitempty"`
+	BaseType          string                 `json:"baseType,omitempty"`
+	Code              string                 `json:"code"`
+	CurrencyCode      string                 `json:"currencyCode,omitempty"`
+	Daily             *bool                  `json:"daily,omitempty"`
+	ExchangePosting   string                 `json:"exchangePosting,omitempty"`
+	SchedulesDefined  *bool                  `json:"schedulesDefined,omitempty"`
+	TotalSchedules    *int                   `json:"totalSchedules,omitempty"` // OPERA's totalResults
+	Schedules         []RatePlanScheduleRead `json:"schedules"`
+	StartSell         string                 `json:"startSellDate,omitempty"`
+	EndSell           string                 `json:"endSellDate,omitempty"`
+	SupressRate       *bool                  `json:"supressRate,omitempty"`
+}
+
+// RatePlanBasedOn is one ratePlanBasedOnRates entry: its type and parent rate code.
+type RatePlanBasedOn struct {
+	Parent string `json:"parent,omitempty"`
+	Type   string `json:"type,omitempty"`
+}
+
+// RatePlanScheduleRead is one schedule as getRatePlanSchedules returns it
+// (ratePlanScheduleDetailType); json.RawMessage keeps the sub-objects as OPERA sent them.
+type RatePlanScheduleRead struct {
+	AdvancedBaseRateOffset        json.RawMessage `json:"advancedBaseRateOffset,omitempty"`
+	AdvancedDailyBaseRatePlanCode string          `json:"advancedDailyBaseRatePlanCode,omitempty"`
+	End                           string          `json:"end,omitempty"`
+	RateAmounts                   json.RawMessage `json:"rateAmounts,omitempty"`
+	RateSchedulePackages          json.RawMessage `json:"rateSchedulePackages,omitempty"`
+	RoomTypeList                  []string        `json:"roomTypeList,omitempty"`
+	Start                         string          `json:"start,omitempty"`
+	Weekdays                      map[string]bool `json:"weekdays,omitempty"`
+}
+
+// Schedule pages of ReadRatePlan: the spec allows at most 500 rows per page with an offset;
+// 40 pages cover more than ten years of daily schedules.
+const (
+	rateSchedulePageSize = 500
+	rateSchedulePages    = 40
+)
+
+// ReadRatePlan reads a rate plan and its schedules (getRatePlan, getRatePlanSchedules). Nil
+// when the hotel has no such rate plan. Read only.
+func (c *Client) ReadRatePlan(ctx context.Context, code string) (*RatePlanDetails, error) {
+	var plan struct {
+		RatePlans []struct {
+			RatePlanCode      string `json:"ratePlanCode"`
+			AdvancedDailyBase *bool  `json:"advancedDailyBase"`
+			AdvancedDailyRate *bool  `json:"advancedDailyRate"`
+			Daily             *bool  `json:"daily"`
+			SupressRate       *bool  `json:"supressRate"`
+			PrimaryDetails    struct {
+				BaseType      string `json:"baseType"`
+				StartSellDate string `json:"startSellDate"`
+				EndSellDate   string `json:"endSellDate"`
+			} `json:"primaryDetails"`
+			TransactionDetails struct {
+				ExchangePosting string `json:"exchangePosting"`
+				CurrencyCode    string `json:"currencyCode"`
+			} `json:"transactionDetails"`
+			RatePlanBasedOnRates []struct {
+				BasedOnRatePlanType     string `json:"basedOnRatePlanType"`
+				AdvancedDynamicBaseRate struct {
+					BasedOnRatePlan string `json:"basedOnRatePlan"`
+				} `json:"advancedDynamicBaseRate"`
+				BaseRate struct {
+					BasedOnRatePlan string `json:"basedOnRatePlan"`
+				} `json:"baseRate"`
+				DynamicBaseRate struct {
+					DynamicBasedOnRatePlan string `json:"dynamicBasedOnRatePlan"`
+				} `json:"dynamicBaseRate"`
+			} `json:"ratePlanBasedOnRates"`
+			RatePlanScheduleInfo struct {
+				SchedulesDefined *bool `json:"schedulesDefined"`
+			} `json:"ratePlanScheduleInfo"`
+		} `json:"ratePlans"`
+	}
+	fetch := []rtp.GetRatePlanParamsFetchInstructions{"PrimaryDetails", "TransactionDetails", "RateControls", "Packages"}
+	err := decode("getRatePlan", &plan)(c.rtp.GetRatePlan(ctx, c.cfg.HotelID, code, &rtp.GetRatePlanParams{FetchInstructions: &fetch}))
+	var he *HTTPError
+	if errors.As(err, &he) && he.Status == http.StatusNotFound {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var out *RatePlanDetails
+	for _, p := range plan.RatePlans {
+		if !strings.EqualFold(p.RatePlanCode, code) {
+			continue
+		}
+		out = &RatePlanDetails{
+			Code: p.RatePlanCode, AdvancedDailyBase: p.AdvancedDailyBase, AdvancedDailyRate: p.AdvancedDailyRate,
+			Daily: p.Daily, SupressRate: p.SupressRate, BaseType: p.PrimaryDetails.BaseType,
+			StartSell: p.PrimaryDetails.StartSellDate, EndSell: p.PrimaryDetails.EndSellDate,
+			ExchangePosting: p.TransactionDetails.ExchangePosting, CurrencyCode: p.TransactionDetails.CurrencyCode, SchedulesDefined: p.RatePlanScheduleInfo.SchedulesDefined,
+			Schedules: []RatePlanScheduleRead{},
+		}
+		for _, b := range p.RatePlanBasedOnRates {
+			parent := b.AdvancedDynamicBaseRate.BasedOnRatePlan
+			if parent == "" {
+				parent = b.BaseRate.BasedOnRatePlan
+			}
+			if parent == "" {
+				parent = b.DynamicBaseRate.DynamicBasedOnRatePlan
+			}
+			out.BasedOn = append(out.BasedOn, RatePlanBasedOn{Type: b.BasedOnRatePlanType, Parent: parent})
+		}
+		break
+	}
+	if out == nil {
+		return nil, nil
+	}
+
+	// A daily rate has one schedule per day, so the schedules come in pages. The offset is
+	// taken as rows already read; a page that repeats the previous one ends the read, and
+	// totalResults shows whether everything was read.
+	seen := map[string]bool{}
+	for offset, page := 0, 0; page < rateSchedulePages; page++ {
+		var sched struct {
+			RatePlanScheduleList struct {
+				HasMore          *bool `json:"hasMore"`
+				TotalResults     *int  `json:"totalResults"`
+				RatePlanSchedule []struct {
+					RatePlanScheduleDetail struct {
+						RatePlanScheduleRead
+						Monday    bool `json:"monday"`
+						Tuesday   bool `json:"tuesday"`
+						Wednesday bool `json:"wednesday"`
+						Thursday  bool `json:"thursday"`
+						Friday    bool `json:"friday"`
+						Saturday  bool `json:"saturday"`
+						Sunday    bool `json:"sunday"`
+					} `json:"ratePlanScheduleDetail"`
+				} `json:"ratePlanSchedule"`
+			} `json:"ratePlanScheduleList"`
+		}
+		limit, off := rateSchedulePageSize, offset
+		err = decode("getRatePlanSchedules", &sched)(c.rtp.GetRatePlanSchedules(ctx, c.cfg.HotelID, out.Code,
+			&rtp.GetRatePlanSchedulesParams{Limit: &limit, Offset: &off}))
+		if errors.As(err, &he) && he.Status == http.StatusNotFound {
+			return out, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		l := sched.RatePlanScheduleList
+		if l.TotalResults != nil {
+			out.TotalSchedules = l.TotalResults
+		}
+		added := 0
+		for _, s := range l.RatePlanSchedule {
+			d := s.RatePlanScheduleDetail
+			r := d.RatePlanScheduleRead
+			key := r.Start + "|" + r.End + "|" + strings.Join(r.RoomTypeList, ",") + "|" + string(r.RateAmounts)
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			added++
+			r.Weekdays = map[string]bool{"monday": d.Monday, "tuesday": d.Tuesday, "wednesday": d.Wednesday,
+				"thursday": d.Thursday, "friday": d.Friday, "saturday": d.Saturday, "sunday": d.Sunday}
+			out.Schedules = append(out.Schedules, r)
+		}
+		if added == 0 || len(l.RatePlanSchedule) < limit || (l.HasMore != nil && !*l.HasMore) {
+			break
+		}
+		offset += len(l.RatePlanSchedule)
+	}
+	return out, nil
 }
