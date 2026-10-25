@@ -55,17 +55,21 @@ func (c *Client) CreatePackage(ctx context.Context, code string, body []byte) er
 	return noContent("postPackage")(c.rtp.PostPackageWithBody(ctx, c.cfg.HotelID, code, "application/json", bytes.NewReader(body)))
 }
 
+// forecastGroupsLimit is the most getHotelPackageForecastGroups returns per call: UAT refuses
+// more (2026-10-25: "The maximum limit for this API is 1000", OPERAWS-ODE09998).
+const forecastGroupsLimit = 1000
+
 // GetPackageForecastGroups returns the hotel's active package forecast group codes. Package
 // forecast groups have no mapping file, so this list decides whether a V5 group can be sent.
 func (c *Client) GetPackageForecastGroups(ctx context.Context) (map[string]bool, error) {
 	const op = "getHotelPackageForecastGroups"
-	params := &rtp.GetHotelPackageForecastGroupsParams{Limit: ptr(packagesLimit)}
+	params := &rtp.GetHotelPackageForecastGroupsParams{Limit: ptr(forecastGroupsLimit)}
 	var body rtp.HotelPackageForecastGroups
 	if err := decode(op, &body)(c.rtp.GetHotelPackageForecastGroups(ctx, c.cfg.HotelID, params)); err != nil {
 		return nil, err
 	}
 	if body.HasMore != nil && *body.HasMore {
-		return nil, fmt.Errorf("%s: more than %d forecast groups; the list would be incomplete", op, packagesLimit)
+		return nil, fmt.Errorf("%s: more than %d forecast groups; the list would be incomplete", op, forecastGroupsLimit)
 	}
 	out := map[string]bool{}
 	if body.HotelPackageForecastGroups != nil {

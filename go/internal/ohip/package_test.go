@@ -24,6 +24,10 @@ func TestPackageCalls(t *testing.T) {
 			posted = string(b)
 			w.WriteHeader(201)
 		case strings.HasSuffix(r.URL.Path, "/packageForecastGroups"):
+			if r.URL.Query().Get("limit") != "1000" {
+				w.WriteHeader(400) // UAT: "The maximum limit for this API is 1000"
+				return
+			}
 			io.WriteString(w, `{"hotelPackageForecastGroups":[{"code":"BKF"},{"code":"OLD","inactive":true},{"code":"DIN","inactive":false}]}`)
 		default:
 			w.WriteHeader(status)
