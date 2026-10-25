@@ -71,6 +71,17 @@ func (f *fakeCloud) CreateRatePlanSchedules(_ context.Context, code string, body
 // withDaily=false leaves the base rate DAILY out of the cloud.
 func rateResolver(t *testing.T, withDaily bool) transform.Resolver {
 	t.Helper()
+	drop := map[string]bool{}
+	if !withDaily {
+		drop["DAILY"] = true
+	}
+	return mergedResolver(t, drop, "rate-catalogue")
+}
+
+// mergedResolver resolves against the shared catalogue with the test-only lists of the named
+// transform/testdata folders merged in, leaving out their codes in drop.
+func mergedResolver(t *testing.T, drop map[string]bool, extraDirs ...string) transform.Resolver {
+	t.Helper()
 	set, err := mapping.Load("../../../mapping")
 	if err != nil {
 		t.Fatal(err)
@@ -97,13 +108,15 @@ func rateResolver(t *testing.T, withDaily bool) transform.Resolver {
 	for _, path := range files {
 		var l list
 		read(path, &l)
-		extra := filepath.Join("..", "transform", "testdata", "rate-catalogue", filepath.Base(path))
-		if _, err := os.Stat(extra); err == nil {
-			var x list
-			read(extra, &x)
-			for _, it := range x.Items {
-				if it.Code != "DAILY" || withDaily {
-					l.Items = append(l.Items, it)
+		for _, d := range extraDirs {
+			extra := filepath.Join("..", "transform", "testdata", d, filepath.Base(path))
+			if _, err := os.Stat(extra); err == nil {
+				var x list
+				read(extra, &x)
+				for _, it := range x.Items {
+					if !drop[it.Code] {
+						l.Items = append(l.Items, it)
+					}
 				}
 			}
 		}

@@ -10,6 +10,7 @@ import (
 
 	"oxi2ohip/internal/catalogue"
 	"oxi2ohip/internal/ohip"
+	"oxi2ohip/internal/oxi"
 	"oxi2ohip/internal/preflight"
 	"oxi2ohip/internal/store"
 )
@@ -88,7 +89,7 @@ func validate(ctx context.Context, folder string, offline, subfolders bool, g *g
 		// No token file: no card can be posted, so each one is reported (cli-contract.md).
 		ropt.HasToken = func(string, string) bool { return false }
 	}
-	opt := preflight.Options{Profile: profileOptions(in), Reservation: ropt, Block: blockOptions(in), Rate: rateOptions(in), Restriction: restrictionOptions(in)}
+	opt := preflight.Options{Profile: profileOptions(in), Reservation: ropt, Block: blockOptions(in), Package: packageOptions(in), Rate: rateOptions(in), Restriction: restrictionOptions(in)}
 	issues := preflight.Offline(files, opt)
 	if offline {
 		return issues, nil
@@ -136,5 +137,19 @@ func onlineInput(ctx context.Context, client *ohip.Client, g *globals, files []s
 		}
 	}
 	in.businessDate = date
+	if err == nil && hasPackageFiles(files) {
+		// Package forecast groups have no mapping file: the cloud list decides (decisions.md
+		// 2026-10-25). Read only when the run has packages.
+		in.forecastGroups, err = client.GetPackageForecastGroups(cctx)
+	}
 	return in, err
+}
+
+func hasPackageFiles(files []string) bool {
+	for _, f := range files {
+		if oxi.IsPackageFile(f) {
+			return true
+		}
+	}
+	return false
 }

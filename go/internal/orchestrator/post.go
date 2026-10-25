@@ -58,7 +58,7 @@ type PostOptions struct {
 	Profile     transform.ProfileOptions
 	Reservation transform.ReservationOptions // ProfileID is set from the store; HasToken must be set
 	Block       transform.BlockOptions       // ProfileID is set from the store
-	Package     transform.PackageOptions
+	Package     transform.PackageOptions     // ForecastGroups from the cloud
 	Rate        transform.RateOptions        // BaseRate and Package are set from the store
 	Token       TokenFunc                    // nil: no token file, so no card is posted
 	Workers     int

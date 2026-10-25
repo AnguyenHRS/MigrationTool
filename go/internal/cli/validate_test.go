@@ -112,6 +112,11 @@ func fakePreflightOHIP(t *testing.T, availableRooms int) (string, *[]string) {
 		record(r)
 		fmt.Fprint(w, `{"access_token":"tok","expires_in":3600}`)
 	})
+	// Package forecast groups (phase 15): DIN only, so the BFADV sample's BKF is unknown.
+	mux.HandleFunc("GET /rtp/v1/hotels/AJM/packageForecastGroups", func(w http.ResponseWriter, r *http.Request) {
+		record(r)
+		fmt.Fprint(w, `{"hotelPackageForecastGroups":[{"code":"DIN"}]}`)
+	})
 	mux.HandleFunc("GET /bof/v1/hotels/AJM/businessDate", func(w http.ResponseWriter, r *http.Request) {
 		record(r)
 		fmt.Fprint(w, `{"hotels":[{"hotelId":"AJM","businessDate":"2026-01-01"}]}`)

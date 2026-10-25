@@ -27,6 +27,7 @@ type Options struct {
 	Profile     transform.ProfileOptions
 	Reservation transform.ReservationOptions
 	Block       transform.BlockOptions
+	Package     transform.PackageOptions
 	Rate        transform.RateOptions
 	Restriction transform.RestrictionOptions
 }
@@ -61,6 +62,7 @@ func Offline(files []string, opt Options) []Issue {
 		s    *oxi.Stay
 	}
 	var rates []oxi.RateFile
+	var packages []oxi.PackageFile
 	var restrictions []oxi.RavrFile
 
 	for _, f := range files {
@@ -98,6 +100,13 @@ func Offline(files []string, opt Options) []Issue {
 		case oxi.KindRate:
 			entity, id = store.EntityRate, transform.RateCode(parsed.Rate)
 			rates = append(rates, oxi.RateFile{Path: f, Rate: parsed.Rate})
+		case oxi.KindPackage:
+			entity, id = store.EntityPackage, transform.PackageCode(parsed.Package)
+			if id == "" {
+				add(Issue{Entity: entity, File: f, Field: "packageCode", Problem: "package has no code", Severity: transform.SeverityError})
+			} else {
+				packages = append(packages, oxi.PackageFile{Path: f, Package: parsed.Package})
+			}
 		case oxi.KindBlock:
 			entity, id = store.EntityBlock, transform.BlockCode(parsed.Block)
 			blocks = append(blocks, struct {
@@ -171,9 +180,15 @@ func Offline(files []string, opt Options) []Issue {
 		_, ps := transform.Stay(s.s, sopt)
 		out = appendProblems(out, store.EntityStay, transform.StayID(s.s), s.file, ps)
 	}
+	// Packages: superseded versions and the transform problems. The rates of the same files may
+	// use these packages: they are created before the rates.
+	pkgIssues, pkgCode := orchestrator.CheckPackages(packages, opt.Package)
+	out = append(out, pkgIssues...)
 	// Rates: superseded versions, inactive rates (Failed in the post), a missing base rate
 	// (the rate waits) and the transform problems, as the post sees them.
-	out = append(out, orchestrator.CheckRates(rates, opt.Rate)...)
+	rateOpt := opt.Rate
+	rateOpt.Package = pkgCode
+	out = append(out, orchestrator.CheckRates(rates, rateOpt)...)
 	// Restrictions: the files are replayed as one export, as the post does; a block
 	// restriction whose block is not in the files waits unless the block is in the cloud.
 	inRun := map[string]bool{}

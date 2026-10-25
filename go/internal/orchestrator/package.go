@@ -18,6 +18,8 @@ import (
 // is posted; a package code already in the cloud is matched and nothing is sent; a rate
 // whose package is in the run but not created yet waits for it.
 
+const mapPackageProduct = "PackageProductMapping"
+
 // packageSource is one V5 package code to create, with the older versions it supersedes.
 type packageSource struct {
 	code       string // V5 package code (job store SrcID)
@@ -99,10 +101,10 @@ func (r *packageRun) lookup(st *store.Store) func(string) string {
 	}
 }
 
-// missing lists the rate's packages ("package:<V5 code>") that the run creates but that have
-// no cloud code yet: the rate waits for them. A package not in the run is left to the
-// transform (in the cloud or an error).
-func (r *packageRun) missing(x *oxi.RateHeader, st *store.Store) []string {
+// missing lists the rate's packages ("package:<V5 code>") that the run creates but that are
+// not in the cloud yet (neither done by the tool nor in the catalogue): the rate waits for
+// them. A package not in the run is left to the transform (in the cloud or an error).
+func (r *packageRun) missing(x *oxi.RateHeader, st *store.Store, res transform.Resolver) []string {
 	if r == nil {
 		return nil
 	}
@@ -114,6 +116,9 @@ func (r *packageRun) missing(x *oxi.RateHeader, st *store.Store) []string {
 			v = strings.TrimSpace(v)
 			if v == "" || seen[v] || !r.inRun[v] || have(v) != "" {
 				continue
+			}
+			if _, err := res.Code(mapPackageProduct, v); err == nil {
+				continue // the hotel has it already
 			}
 			seen[v] = true
 			out = append(out, "package:"+v)

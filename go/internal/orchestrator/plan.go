@@ -16,7 +16,7 @@ type Options struct {
 	Profile     transform.ProfileOptions
 	Reservation transform.ReservationOptions
 	Block       transform.BlockOptions       // ProfileID is filled by the orchestrator
-	Package     transform.PackageOptions
+	Package     transform.PackageOptions     // ForecastGroups only in online runs
 	Rate        transform.RateOptions        // BaseRate and Package are filled by the orchestrator
 	Restriction transform.RestrictionOptions // BlockID is filled by the orchestrator
 	Workers     int

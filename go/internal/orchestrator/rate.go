@@ -238,7 +238,7 @@ func planRates(ctx context.Context, p *Plan, rates []rateSource, pkgs *packageRu
 				Code: strings.ToUpper(strings.TrimSpace(r.rate.Status)), Severity: transform.SeverityError, Problem: inactiveRateProblem}})
 			continue
 		}
-		missing := append(missingBase(ctx, r.rate, opt.Rate, opt.Store, run), pkgs.missing(r.rate, opt.Store)...)
+		missing := append(missingBase(ctx, r.rate, opt.Rate, opt.Store, run), pkgs.missing(r.rate, opt.Store, opt.Rate.Resolver)...)
 		if len(missing) > 0 {
 			p.Rates.Waiting++
 			p.Waiting = append(p.Waiting, WaitingItem{File: r.file, Missing: missing, SrcID: r.code})
@@ -339,7 +339,7 @@ func postRate(ctx context.Context, src rateSource, pkgs *packageRun, hash string
 			}
 			return outFailed
 		}
-		if missing := append(missingBase(ctx, src.rate, p.ropt, st, nil), pkgs.missing(src.rate, st)...); len(missing) > 0 {
+		if missing := append(missingBase(ctx, src.rate, p.ropt, st, nil), pkgs.missing(src.rate, st, p.ropt.Resolver)...); len(missing) > 0 {
 			j, err := st.Enqueue(ctx, store.EntityRate, src.code, store.StepCreate, src.file, hash)
 			if err == nil && (j.Status == store.Pending || j.Status == store.Waiting) {
 				_, err = st.Wait(ctx, j, missing)

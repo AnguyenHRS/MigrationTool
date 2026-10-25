@@ -231,6 +231,8 @@ type transformInput struct {
 	loc      *time.Location
 	// businessDate is the hotel's cloud business date (YYYY-MM-DD); "" offline.
 	businessDate string
+	// forecastGroups is the hotel's package forecast group list; nil offline (not checked).
+	forecastGroups map[string]bool
 }
 
 func loadTransformInput(path string, g *globals, stderr io.Writer) (*oxi.File, transformInput, error) {
@@ -397,7 +399,7 @@ func restrictionOptions(in transformInput) transform.RestrictionOptions {
 // packageOptions are the package transformer options. The forecast groups come from the cloud
 // in online commands; offline the V5 group is sent unchecked.
 func packageOptions(in transformInput) transform.PackageOptions {
-	return transform.PackageOptions{Resolver: in.resolver, HotelID: in.hotel, BusinessDate: in.businessDate}
+	return transform.PackageOptions{Resolver: in.resolver, HotelID: in.hotel, BusinessDate: in.businessDate, ForecastGroups: in.forecastGroups}
 }
 
 // rateOptions are the rate transformer options; the orchestrator adds the base rates it posts.

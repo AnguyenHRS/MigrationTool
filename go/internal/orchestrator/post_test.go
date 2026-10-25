@@ -92,6 +92,10 @@ type fakeCloud struct {
 	rateBodies  []string        // every postRatePlan body
 	rateGets    int
 	rateErr     func(n int) (err error, lost bool)
+	packages    map[string]bool // package codes in the cloud
+	pkgBodies   []string        // every postPackage body
+	pkgGets     int
+	pkgErr      func(n int) (err error, lost bool)
 	schedBodies []string // "<code> <body>" per postRatePlanSchedules
 	schedErr    func(n int) (err error, lost bool)
 }
