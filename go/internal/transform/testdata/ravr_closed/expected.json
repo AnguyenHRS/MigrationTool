@@ -1,0 +1,113 @@
+{
+  "blockRestrictions": [
+    {
+      "createBlockRestriction": {
+        "blockId": {
+          "id": "{{block:GRP1}}",
+          "type": "Block"
+        },
+        "end": "2027-03-11",
+        "friday": true,
+        "hotelId": "EH",
+        "monday": true,
+        "restrictionStatus": {
+          "code": "Closed"
+        },
+        "saturday": true,
+        "start": "2027-03-10",
+        "sunday": true,
+        "thursday": true,
+        "tuesday": true,
+        "wednesday": true
+      }
+    }
+  ],
+  "restrictions": [
+    {
+      "restriction": {
+        "end": "2027-01-01",
+        "friday": true,
+        "hotelId": "EH",
+        "monday": true,
+        "restrictionStatus": {
+          "code": "Closed"
+        },
+        "saturday": true,
+        "start": "2027-01-01",
+        "sunday": true,
+        "thursday": true,
+        "tuesday": true,
+        "wednesday": true
+      }
+    },
+    {
+      "restriction": {
+        "end": "2027-03-02",
+        "friday": true,
+        "hotelId": "EH",
+        "monday": true,
+        "restrictionStatus": {
+          "code": "ClosedForArrival"
+        },
+        "saturday": true,
+        "start": "2027-03-02",
+        "sunday": true,
+        "thursday": true,
+        "tuesday": true,
+        "wednesday": true
+      }
+    },
+    {
+      "restriction": {
+        "end": "2027-03-01",
+        "friday": true,
+        "hotelId": "EH",
+        "monday": true,
+        "ratePlanCodes": [
+          "AAC"
+        ],
+        "restrictionStatus": {
+          "code": "Closed"
+        },
+        "saturday": true,
+        "start": "2027-03-01",
+        "sunday": true,
+        "thursday": true,
+        "tuesday": true,
+        "wednesday": true
+      }
+    },
+    {
+      "restriction": {
+        "end": "2027-03-03",
+        "friday": true,
+        "hotelId": "EH",
+        "monday": true,
+        "ratePlanCodes": [
+          "AAC"
+        ],
+        "restrictionStatus": {
+          "code": "Closed"
+        },
+        "saturday": true,
+        "start": "2027-03-03",
+        "sunday": true,
+        "thursday": true,
+        "tuesday": true,
+        "wednesday": true
+      }
+    }
+  ],
+  "skipped": [
+    {
+      "file": "eh.ravr.902.xml",
+      "label": 902,
+      "reason": "open: cancels the closing of label 900"
+    },
+    {
+      "file": "eh.ravr.904.xml",
+      "label": 904,
+      "reason": "clear: cancels the closing of label 901"
+    }
+  ]
+}

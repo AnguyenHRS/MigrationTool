@@ -36,6 +36,7 @@ func rootSchemas() map[string]*schemaNode {
 			"InventoryBlockNotification": schemaOf(reflect.TypeOf(Block{}), map[reflect.Type]*schemaNode{}),
 			"Stay":                       schemaOf(reflect.TypeOf(Stay{}), map[reflect.Type]*schemaNode{}),
 			"RateHeader":                 schemaOf(reflect.TypeOf(RateHeader{}), map[reflect.Type]*schemaNode{}),
+			"Ravr":                       schemaOf(reflect.TypeOf(Ravr{}), map[reflect.Type]*schemaNode{}),
 		}
 	})
 	return schemas

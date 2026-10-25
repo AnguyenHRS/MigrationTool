@@ -152,3 +152,36 @@ func TestTransformRate(t *testing.T) {
 		t.Errorf("--schedules on a profile: exit %d stderr %q", code, stderr.String())
 	}
 }
+
+// TestTransformRestriction: the sample folder is replayed as one export and prints the
+// signed-off result; --business-date is checked and limited to restrictions.
+func TestTransformRestriction(t *testing.T) {
+	args := transformKindArgs(t, "restriction", "")
+	args[len(args)-1] = strings.TrimSuffix(args[len(args)-1], "/")
+	var stdout, stderr bytes.Buffer
+	if code := run(context.Background(), args, &stdout, &stderr); code != exitOK {
+		t.Fatalf("exit code = %d; stderr: %s", code, stderr.String())
+	}
+	want, err := os.ReadFile("../../../testdata/expected/restriction/result.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(stdout.Bytes(), bytes.ReplaceAll(want, []byte("\r\n"), []byte("\n"))) {
+		t.Errorf("stdout differs from expected:\n%s", stdout.String())
+	}
+	if !strings.Contains(stderr.String(), "[S_OPEN]: meaning not confirmed") {
+		t.Errorf("stderr = %q", stderr.String())
+	}
+
+	for _, tc := range []struct {
+		kind, date string
+	}{{"restriction", "2027-13-01"}, {"rate", "2027-01-01"}} {
+		args := transformKindArgs(t, tc.kind, "x.xml")
+		args = append(args, "--business-date", tc.date)
+		stdout.Reset()
+		stderr.Reset()
+		if code := run(context.Background(), args, &stdout, &stderr); code != exitError || !strings.Contains(stderr.String(), "--business-date") {
+			t.Errorf("%s %s: exit %d, stderr %q", tc.kind, tc.date, code, stderr.String())
+		}
+	}
+}

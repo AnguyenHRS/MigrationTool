@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -16,13 +17,14 @@ import (
 	"oxi2ohip/internal/transform"
 )
 
-const transformUsage = "usage: oxi2ohip transform profile|reservation|block|rate <file.xml>"
+const transformUsage = "usage: oxi2ohip transform profile|reservation|block|rate <file.xml> | restriction <file.xml|folder>"
 
-// runTransform handles `transform profile|reservation|block|rate <file.xml>`: it prints the create body
+// runTransform handles `transform profile|reservation|block|rate <file.xml>` and
+// `transform restriction <file.xml|folder>`: it prints the create body
 // on stdout and the problems on stderr. It never calls the cloud; codes resolve against
 // --catalogue. Exit 1 when a problem blocks posting.
 func runTransform(args []string, g *globals, stdout, stderr io.Writer) int {
-	if len(args) == 0 || (args[0] != "profile" && args[0] != "reservation" && args[0] != "block" && args[0] != "rate") {
+	if len(args) == 0 || (args[0] != "profile" && args[0] != "reservation" && args[0] != "block" && args[0] != "rate" && args[0] != "restriction") {
 		fmt.Fprintln(stderr, transformUsage)
 		return exitError
 	}
@@ -32,6 +34,7 @@ func runTransform(args []string, g *globals, stdout, stderr io.Writer) int {
 	routing := fs.Bool("routing", false, "reservation: print the routing requests sent after the create")
 	grid := fs.Bool("grid", false, "block: print the room grid request sent after the create")
 	schedules := fs.Bool("schedules", false, "rate: print the schedules request sent after the create")
+	businessDate := fs.String("business-date", "", "restriction: leave out dates before this day (YYYY-MM-DD)")
 	if err := fs.Parse(args[1:]); err != nil {
 		return exitError
 	}
@@ -60,6 +63,13 @@ func runTransform(args []string, g *globals, stdout, stderr io.Writer) int {
 	if *schedules && kind != "rate" {
 		fmt.Fprintln(stderr, "transform: --schedules applies to rates only")
 		return exitError
+	}
+	if *businessDate != "" && kind != "restriction" {
+		fmt.Fprintln(stderr, "transform: --business-date applies to restrictions only")
+		return exitError
+	}
+	if kind == "restriction" {
+		return transformRestrictions(file, *businessDate, g, stdout, stderr)
 	}
 	if *update {
 		// Routing has its own calls (--routing) and rate-plan packages come with the rate
@@ -129,6 +139,21 @@ func runTransform(args []string, g *globals, stdout, stderr io.Writer) int {
 		return exitError
 	}
 
+	printProblems(stderr, problems)
+	if body == nil {
+		return exitProblems
+	}
+	if err := writeJSON(stdout, body); err != nil {
+		fmt.Fprintln(stderr, "transform:", err)
+		return exitError
+	}
+	if transform.HasErrors(problems) {
+		return exitProblems
+	}
+	return exitOK
+}
+
+func printProblems(stderr io.Writer, problems []transform.Problem) {
 	for _, p := range problems {
 		code := ""
 		if p.Code != "" {
@@ -136,10 +161,47 @@ func runTransform(args []string, g *globals, stdout, stderr io.Writer) int {
 		}
 		fmt.Fprintf(stderr, "%s: %s%s: %s\n", p.Severity, p.Field, code, p.Problem)
 	}
-	if body == nil {
-		return exitProblems
+}
+
+// transformRestrictions handles `transform restriction`: RAVR files are change events, so a
+// folder (the files directly in it) is replayed as a whole (decisions.md 2026-10-25). The
+// result is printed also when nothing is left to post.
+func transformRestrictions(path, businessDate string, g *globals, stdout, stderr io.Writer) int {
+	if businessDate != "" {
+		if _, err := time.Parse(time.DateOnly, businessDate); err != nil {
+			fmt.Fprintln(stderr, "transform: --business-date is not a YYYY-MM-DD date")
+			return exitError
+		}
 	}
-	if err := writeJSON(stdout, body); err != nil {
+	paths := []string{path}
+	if st, err := os.Stat(path); err == nil && st.IsDir() {
+		if paths, err = filepath.Glob(filepath.Join(path, "*.xml")); err != nil || len(paths) == 0 {
+			fmt.Fprintln(stderr, "transform: no .xml files in", path)
+			return exitError
+		}
+	}
+	var files []oxi.RavrFile
+	for _, p := range paths {
+		f, err := oxi.ParseFile(p)
+		if err != nil {
+			fmt.Fprintln(stderr, "transform:", err)
+			return exitError
+		}
+		if f.Kind != oxi.KindRestriction {
+			fmt.Fprintf(stderr, "transform: %s is a %s file, not a restriction\n", p, f.Kind)
+			return exitError
+		}
+		files = append(files, oxi.RavrFile{Path: p, Ravr: f.Restriction, Unknown: f.Unknown})
+	}
+	in, err := loadCommonInput(g, files[0].Ravr.HotelCode, stderr)
+	if err != nil {
+		fmt.Fprintln(stderr, "transform:", err)
+		return exitError
+	}
+	opt := transform.RestrictionOptions{Resolver: in.resolver, HotelID: in.hotel, BusinessDate: businessDate}
+	res, problems := transform.Restrictions(files, opt)
+	printProblems(stderr, problems)
+	if err := writeJSON(stdout, res); err != nil {
 		fmt.Fprintln(stderr, "transform:", err)
 		return exitError
 	}
@@ -230,6 +292,8 @@ func fileResort(f *oxi.File) string {
 		return f.Block.HotelCode
 	case f.Rate != nil:
 		return f.Rate.HotelCode
+	case f.Restriction != nil:
+		return f.Restriction.HotelCode
 	}
 	return ""
 }
