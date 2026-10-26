@@ -70,3 +70,64 @@ func TestSetRoomStatus(t *testing.T) {
 		t.Errorf("400: %v", err)
 	}
 }
+
+// TestOutOfOrderRanges: the reads go in 90-day windows (startDate, endDate) to the OOO or OOS
+// path; a range seen in two windows is kept once; 204 is an empty window; dates lose any time.
+func TestOutOfOrderRanges(t *testing.T) {
+	var calls []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls = append(calls, r.URL.Path+"?"+r.URL.RawQuery)
+		if r.URL.Query().Get("startDate") == "2026-03-01" {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		fmt.Fprint(w, `{"housekeepingRooms":{"room":[{"roomId":"0101","outOfOrder":[{"reasonCode":"RN","start":"2026-01-20","end":"2026-02-10T00:00:00","returnStatus":"Dirty"}]}]}}`)
+	}))
+	defer srv.Close()
+	c := newTestClient(t, srv.URL, stubTokens{})
+	got, err := c.OutOfOrderRanges(context.Background(), "OO", "2025-12-01", "2026-03-05")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []OutOfOrderRange{{Room: "0101", Kind: "OO", Reason: "RN", Start: "2026-01-20", End: "2026-02-10", ReturnStatus: "Dirty"}}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("ranges %v", got)
+	}
+	wantCalls := []string{
+		"/hsk/v1/hotels/AJM/rooms/outOfOrderRooms?startDate=2025-12-01&endDate=2026-02-28",
+		"/hsk/v1/hotels/AJM/rooms/outOfOrderRooms?startDate=2026-03-01&endDate=2026-03-05",
+	}
+	if fmt.Sprint(calls) != fmt.Sprint(wantCalls) {
+		t.Errorf("calls %v", calls)
+	}
+	calls = nil
+	if _, err := c.OutOfOrderRanges(context.Background(), "OS", "2025-12-01", "2025-12-02"); err != nil || len(calls) != 1 || calls[0][:43] != "/hsk/v1/hotels/AJM/rooms/outOfServiceRooms?" {
+		t.Errorf("OS read %v %v", calls, err)
+	}
+}
+
+// TestSetOutOfOrder: OO and OS go to their own POST path with the body as built.
+func TestSetOutOfOrder(t *testing.T) {
+	var got []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		got = append(got, r.Method+" "+r.URL.Path+" "+string(b))
+		w.WriteHeader(http.StatusCreated)
+	}))
+	defer srv.Close()
+	c := newTestClient(t, srv.URL, stubTokens{})
+	body, err := OutOfOrderBody([]string{"0101", "0102"}, "RN", "Dirty", "2025-12-01", "2025-12-03", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.SetOutOfOrder(context.Background(), "OO", body); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.SetOutOfOrder(context.Background(), "OS", body); err != nil {
+		t.Fatal(err)
+	}
+	b := `{"criteria":{"roomRangeList":{"roomIds":["0101","0102"],"roomOutOfOrder":{"reasonCode":"RN","returnStatus":"Dirty","start":"2025-12-01","end":"2025-12-03"}}}}`
+	if len(got) != 2 || got[0] != "POST /hsk/v1/hotels/AJM/rooms/outOfOrderRooms "+b || got[1] != "POST /hsk/v1/hotels/AJM/rooms/outOfServiceRooms "+b {
+		t.Errorf("calls %v", got)
+	}
+}

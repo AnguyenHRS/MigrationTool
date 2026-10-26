@@ -1372,6 +1372,183 @@
         },
         "type": "object"
       },
+      "roomRangeType": {
+        "properties": {
+          "fromRoomNumber": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "toRoomNumber": {
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "roomRepairOutOfOrder": {
+        "properties": {
+          "criteria": {
+            "description": "Criteria to set the room or a collection of rooms out of order. The criteria can include a collection of rooms or a range of rooms along with the date range.",
+            "properties": {
+              "roomRangeList": {
+                "properties": {
+                  "range": {
+                    "description": "Range information.",
+                    "properties": {
+                      "roomRange": {
+                        "$ref": "#/components/schemas/roomRangeType"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "roomIds": {
+                    "description": "Collection of room numbers to be process.",
+                    "items": {
+                      "maxLength": 20,
+                      "type": "string"
+                    },
+                    "maxItems": 4000,
+                    "type": "array"
+                  },
+                  "roomOutOfOrder": {
+                    "description": "Out Of Order and Out Of Service Room information.",
+                    "properties": {
+                      "end": {
+                        "description": "The ending value of the date range.",
+                        "format": "date",
+                        "type": "string"
+                      },
+                      "endTime": {
+                        "description": "The date and time until which the room is marked as OO/OS.",
+                        "format": "date-time",
+                        "type": "string"
+                      },
+                      "newDateRange": {
+                        "$ref": "#/components/schemas/dateRangeType"
+                      },
+                      "reasonCode": {
+                        "description": "Reason Code why the room is OO/OS.",
+                        "maxLength": 20,
+                        "type": "string"
+                      },
+                      "reasonDescription": {
+                        "description": "Reason Description why the room is OO/OS.",
+                        "maxLength": 80,
+                        "type": "string"
+                      },
+                      "repairRemarks": {
+                        "description": "Notes or Remarks on the OO/OS room",
+                        "maxLength": 2000,
+                        "type": "string"
+                      },
+                      "returnStatus": {
+                        "$ref": "#/components/schemas/housekeepingRoomStatusType"
+                      },
+                      "start": {
+                        "description": "The starting value of the date range.",
+                        "format": "date",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "roomRepairOutOfService": {
+        "properties": {
+          "criteria": {
+            "description": "Criteria to set the room or a collection of rooms out of service. The criteria can include a collection of rooms or a range of rooms along with the date range.",
+            "properties": {
+              "roomRangeList": {
+                "properties": {
+                  "range": {
+                    "description": "Range information.",
+                    "properties": {
+                      "roomRange": {
+                        "$ref": "#/components/schemas/roomRangeType"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "roomIds": {
+                    "description": "Collection of room numbers to be process.",
+                    "items": {
+                      "maxLength": 20,
+                      "type": "string"
+                    },
+                    "maxItems": 4000,
+                    "type": "array"
+                  },
+                  "roomOutOfOrder": {
+                    "description": "Out Of Order and Out Of Service Room information.",
+                    "properties": {
+                      "end": {
+                        "description": "The ending value of the date range.",
+                        "format": "date",
+                        "type": "string"
+                      },
+                      "endTime": {
+                        "description": "The date and time until which the room is marked as OO/OS.",
+                        "format": "date-time",
+                        "type": "string"
+                      },
+                      "newDateRange": {
+                        "$ref": "#/components/schemas/dateRangeType"
+                      },
+                      "reasonCode": {
+                        "description": "Reason Code why the room is OO/OS.",
+                        "maxLength": 20,
+                        "type": "string"
+                      },
+                      "reasonDescription": {
+                        "description": "Reason Description why the room is OO/OS.",
+                        "maxLength": 80,
+                        "type": "string"
+                      },
+                      "repairRemarks": {
+                        "description": "Notes or Remarks on the OO/OS room",
+                        "maxLength": 2000,
+                        "type": "string"
+                      },
+                      "returnStatus": {
+                        "$ref": "#/components/schemas/housekeepingRoomStatusType"
+                      },
+                      "start": {
+                        "description": "The starting value of the date range.",
+                        "format": "date",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
       "roomRoomType": {
         "description": "This type represents the primary room attributes.",
         "properties": {
@@ -1649,6 +1826,20 @@
         },
         "type": "object"
       },
+      "rooms": {
+        "properties": {
+          "housekeepingRooms": {
+            "$ref": "#/components/schemas/hotelRoomsType"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
       "roomsOutOfOrderType": {
         "description": "Date Range and reasons for a room being Out of Order/Out Of Service (If the room is OO/OS).",
         "items": {
@@ -1690,6 +1881,18 @@
           "Completed"
         ],
         "type": "string"
+      },
+      "status": {
+        "description": "Response Body.",
+        "properties": {
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
       },
       "stayDateInfoType": {
         "description": "Room attached with stay detail information",
@@ -2436,6 +2639,524 @@
           }
         },
         "summary": "Get housekeeping rooms overview",
+        "tags": [
+          "Housekeeping"
+        ]
+      }
+    },
+    "/hsk/v1/hotels/{hotelId}/rooms/outOfOrderRooms": {
+      "get": {
+        "description": "Use this API to get a list of rooms for a hotel that are Out of Order.  You can narrow down your results with search criteria such as Room class, Room Type, date range. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetOutOfOrderRooms\u003c/p\u003e \u003cp\u003eThis API allows a time span of \u003cstrong\u003e90\u003c/strong\u003e days.\u003c/p\u003e",
+        "operationId": "getOutOfOrderRooms",
+        "parameters": [
+          {
+            "description": "Hotel Code for which Out Of Order rooms needs to be fetched.",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The start date for which the out of order / out of service rooms are to be fetched.",
+            "in": "query",
+            "name": "startDate",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Room number to be Fetched.",
+            "in": "query",
+            "name": "roomId",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The end date for which the out of order / out of service rooms are to be fetched.",
+            "in": "query",
+            "name": "endDate",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The room type of out of order / out of service rooms to be fetched.",
+            "in": "query",
+            "name": "roomTypes",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "The room class of out of order / out of service rooms to be fetched.",
+            "in": "query",
+            "name": "roomClasses",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/rooms"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "OutOfOrderRooms not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Get Out of Order Rooms",
+        "tags": [
+          "Housekeeping"
+        ]
+      },
+      "post": {
+        "description": "This API allows you to initially set rooms to 'Out Of Order' housekeeping status and update existing outOfOrderRooms. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003epostOutOfOrderRooms\u003c/p\u003e",
+        "operationId": "postOutOfOrderRooms",
+        "parameters": [
+          {
+            "description": "Hotel Code of Room(s) which is to be set as Out Of Order.",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/roomRepairOutOfOrder"
+                  },
+                  {
+                    "example": {
+                      "criteria": {
+                        "roomRangeList": {
+                          "roomIds": [
+                            "1011",
+                            "1015"
+                          ],
+                          "roomOutOfOrder": {
+                            "end": "2020-11-30",
+                            "newDateRange": {
+                              "end": "2020-11-30",
+                              "start": "2020-11-30"
+                            },
+                            "reasonCode": "WIN",
+                            "reasonDescription": "Resolved",
+                            "repairRemarks": "Windows now fixed By John",
+                            "returnStatus": "PickUP",
+                            "start": "2020-11-30"
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "required": true,
+          "x-originalParamName": "roomRepairOutOfOrder"
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/status"
+                }
+              }
+            },
+            "description": "HATEOAS links which help the consumer to navigate to resources",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              },
+              "Location": {
+                "description": "Location of newly created resource",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Set multiple rooms to Out Of Order",
+        "tags": [
+          "Housekeeping"
+        ]
+      }
+    },
+    "/hsk/v1/hotels/{hotelId}/rooms/outOfServiceRooms": {
+      "get": {
+        "description": "Use this API to get a list of rooms for a hotel that are Out of Service.  You can narrow down your results with search criteria such as Room class, Room Type, date range. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetOutOfServiceRooms\u003c/p\u003e \u003cp\u003eThis API allows a time span of \u003cstrong\u003e90\u003c/strong\u003e days.\u003c/p\u003e",
+        "operationId": "getOutOfServiceRooms",
+        "parameters": [
+          {
+            "description": "Hotel Code for which Out Of Service rooms needs to be fetched.",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The start date for which the out of order / out of service rooms are to be fetched.",
+            "in": "query",
+            "name": "startDate",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Room number to be Fetched.",
+            "in": "query",
+            "name": "roomId",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The end date for which the out of order / out of service rooms are to be fetched.",
+            "in": "query",
+            "name": "endDate",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The room type of out of order / out of service rooms to be fetched.",
+            "in": "query",
+            "name": "roomTypes",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "The room class of out of order / out of service rooms to be fetched.",
+            "in": "query",
+            "name": "roomClasses",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/rooms"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "OutOfServiceRooms not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Get Out of Service Rooms",
+        "tags": [
+          "Housekeeping"
+        ]
+      },
+      "post": {
+        "description": "This API allows you to initially set rooms to 'Out Of Service' housekeeping status and update existing outOfServiceRooms. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003epostOutOfServiceRooms\u003c/p\u003e",
+        "operationId": "postOutOfServiceRooms",
+        "parameters": [
+          {
+            "description": "Hotel Code of Room(s) which is to be set as Out Of Service.",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/roomRepairOutOfService"
+                  },
+                  {
+                    "example": {
+                      "criteria": {
+                        "roomRangeList": {
+                          "roomIds": [
+                            "1008",
+                            "1017"
+                          ],
+                          "roomOutOfOrder": {
+                            "end": "2020-07-27",
+                            "newDateRange": {
+                              "end": "2020-07-27",
+                              "start": "2020-07-27"
+                            },
+                            "reasonCode": "WIN",
+                            "reasonDescription": "clean",
+                            "repairRemarks": "HHPRT5665",
+                            "returnStatus": "Clean",
+                            "start": "2020-07-27"
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "required": true,
+          "x-originalParamName": "roomRepairOutOfService"
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/status"
+                }
+              }
+            },
+            "description": "HATEOAS links which help the consumer to navigate to resources",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              },
+              "Location": {
+                "description": "Location of newly created resource",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Set multiple rooms to Out Of Service",
         "tags": [
           "Housekeeping"
         ]

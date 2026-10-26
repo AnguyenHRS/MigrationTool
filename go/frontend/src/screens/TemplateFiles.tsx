@@ -27,7 +27,7 @@ export default function TemplateFiles(props: { files: ui.MappingFile[]; exportFo
               The V5 codes of the loaded export <span className="mono">{props.exportFolder}</span> that a file does not list yet are added (Mapped to empty).
             </>
           ) : (
-            "No export is loaded: only the codes already in the files are listed (use Load V5 codes from XML first to add the export's codes)."
+            "No export is loaded: only the codes already in the files are listed (use Load V5 codes from export first to add the export's codes)."
           )}
         </p>
         <div className="row" style={{ marginBottom: 8 }}>

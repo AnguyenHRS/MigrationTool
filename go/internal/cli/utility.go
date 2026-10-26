@@ -19,7 +19,7 @@ import (
 	"oxi2ohip/internal/utility"
 )
 
-const utilityUsage = "usage: oxi2ohip utility check <kind> <file.csv> | utility post [--dry-run] <kind> <file.csv>  (kinds: room-status)"
+const utilityUsage = "usage: oxi2ohip utility check <kind> <file.csv> | utility post [--dry-run] <kind> <file.csv>  (kinds: room-status, ooo-oos)"
 
 // utilityRun is what `utility post` prints, with --dry-run and without. Fields are in sorted
 // key order.
@@ -40,7 +40,7 @@ type dryRunRequest struct {
 	Path      string          `json:"path"`
 }
 
-// runUtility handles the CSV utilities (phase 16a: room status):
+// runUtility handles the CSV utilities (phase 16a: room status; 16b: out of order / service):
 //   - `utility check <kind> <csv>`: parse the file and read OPERA Cloud (read-only transport);
 //     prints one result per line, exit 1 when a line has an error;
 //   - `utility post --dry-run <kind> <csv>`: the same check, then the planned requests in a run
@@ -74,10 +74,11 @@ func runUtility(ctx context.Context, args []string, g *globals, stdout, stderr i
 		return exitError
 	}
 	kind, path := pos[0], pos[1]
-	if kind != utility.KindRoomStatus {
-		return fail(fmt.Errorf("unknown kind %q (built so far: room-status)", kind))
+	columns, ok := utilityColumns[kind]
+	if !ok {
+		return fail(fmt.Errorf("unknown kind %q (built so far: room-status, ooo-oos)", kind))
 	}
-	rows, err := csvin.Load(path, utility.RoomStatusColumns)
+	rows, err := csvin.Load(path, columns)
 	if err != nil {
 		return fail(err)
 	}
@@ -113,11 +114,11 @@ func runUtility(ctx context.Context, args []string, g *globals, stdout, stderr i
 			return fail(err)
 		}
 	}
-	cloud, err := client.HousekeepingRooms(ctx)
-	if err != nil {
-		return fail(err)
+	var u utilityKind = &roomStatusKind{rows: rows, set: set, client: client, st: st}
+	if kind == utility.KindOutOfOrder {
+		u = &oooKind{rows: rows, set: set, client: client, st: st}
 	}
-	rs, err := utility.CheckRoomStatus(rows, set.File("RoomsMapping"), cloud, doneBefore(ctx, st))
+	rs, err := u.check(ctx)
 	if err != nil {
 		return fail(err)
 	}
@@ -139,10 +140,18 @@ func runUtility(ctx context.Context, args []string, g *globals, stdout, stderr i
 	out := utilityRun{Kind: kind, Mode: "dry-run", Out: dir, Run: run}
 	if live {
 		out.Mode = "post"
-		if out.Summary, err = postRoomStatus(ctx, client, st, path, rs); err != nil {
+		hash, err := utility.FileHash(path)
+		if err != nil {
 			return fail(err)
 		}
-	} else if out.Summary, err = planRoomStatus(dir, rs); err != nil {
+		abs, err := filepath.Abs(path)
+		if err != nil {
+			abs = path
+		}
+		if out.Summary, rs, err = u.post(ctx, abs, hash); err != nil {
+			return fail(err)
+		}
+	} else if out.Summary, err = u.plan(dir); err != nil {
 		return fail(err)
 	}
 	out.Rows = rs
@@ -176,50 +185,155 @@ func openUtilityStore(path string, live bool) (*store.Store, error) {
 	return st, err
 }
 
-// doneBefore tells whether an earlier run set a room to a status (a done job): a re-run never
-// sends it again, even when the hotel changed the room since.
-func doneBefore(ctx context.Context, st *store.Store) func(room, status string) bool {
-	if st == nil {
-		return nil
-	}
-	return func(room, status string) bool {
-		j, ok, err := st.Get(ctx, store.EntityRoomStatus, room, status)
-		return err == nil && ok && j.Status == store.Done
-	}
+// utilityColumns are the CSV columns each kind needs.
+var utilityColumns = map[string][]string{
+	utility.KindRoomStatus: utility.RoomStatusColumns,
+	utility.KindOutOfOrder: utility.OutOfOrderColumns,
 }
 
-// planRoomStatus writes one request file per status (requests/<seq>-roomStatus-<status>.json).
-func planRoomStatus(dir string, rs []utility.Result) (utility.Summary, error) {
-	sum := utility.PlanSummary(rs)
+// utilityKind is one CSV utility: check reads OPERA Cloud (read-only) and decides each line,
+// plan writes the requests of a dry run, post sends them and returns the lines' outcomes.
+type utilityKind interface {
+	check(ctx context.Context) ([]utility.Result, error)
+	plan(dir string) (utility.Summary, error)
+	post(ctx context.Context, file, hash string) (utility.Summary, []utility.Result, error)
+}
+
+// writeRequest writes one planned request file (requests/<seq>-<entity>-<name>.json).
+func writeRequest(dir string, seq int, entity, name, method, operation, path string, body []byte) error {
 	reqDir := filepath.Join(dir, "requests")
 	if err := os.MkdirAll(reqDir, 0o755); err != nil {
-		return sum, err
+		return err
 	}
-	for i, c := range utility.PlanRoomStatus(rs) {
-		body, err := ohip.RoomStatusBody(c.Rooms, c.Status)
-		if err != nil {
-			return sum, err
-		}
-		req := dryRunRequest{Body: body, Method: "PUT", Operation: "putRoomRelatedStatus", Path: "/hsk/v1/hotels/{hotelId}/rooms/status"}
-		name := fmt.Sprintf("%04d-%s-%s.json", i+1, store.EntityRoomStatus, c.Status)
-		if err := writeFileJSON(filepath.Join(reqDir, name), req); err != nil {
-			return sum, err
-		}
-	}
-	return sum, nil
+	req := dryRunRequest{Body: body, Method: method, Operation: operation, Path: path}
+	return writeFileJSON(filepath.Join(reqDir, fmt.Sprintf("%04d-%s-%s.json", seq, entity, name)), req)
 }
 
-// postRoomStatus sends the rows to OPERA Cloud; the run of the job store is already started.
-func postRoomStatus(ctx context.Context, client *ohip.Client, st *store.Store, path string, rs []utility.Result) (utility.Summary, error) {
-	hash, err := utility.FileHash(path)
+// roomStatusKind is the room-status utility (phase 16a).
+type roomStatusKind struct {
+	rows   []csvin.Row
+	set    *mapping.Set
+	client *ohip.Client
+	st     *store.Store
+	rs     []utility.Result
+}
+
+func (k *roomStatusKind) check(ctx context.Context) ([]utility.Result, error) {
+	cloud, err := k.client.HousekeepingRooms(ctx)
 	if err != nil {
-		return utility.Summary{}, err
+		return nil, err
 	}
-	abs, err := filepath.Abs(path)
+	// A room set by an earlier run (a done job) is never sent again, even when the hotel
+	// changed it since.
+	var earlier func(room, status string) bool
+	if k.st != nil {
+		earlier = func(room, status string) bool {
+			j, ok, err := k.st.Get(ctx, store.EntityRoomStatus, room, status)
+			return err == nil && ok && j.Status == store.Done
+		}
+	}
+	k.rs, err = utility.CheckRoomStatus(k.rows, k.set.File("RoomsMapping"), cloud, earlier)
+	return k.rs, err
+}
+
+// plan writes one request file per status (requests/<seq>-roomStatus-<status>.json).
+func (k *roomStatusKind) plan(dir string) (utility.Summary, error) {
+	for i, c := range utility.PlanRoomStatus(k.rs) {
+		body, err := ohip.RoomStatusBody(c.Rooms, c.Status)
+		if err != nil {
+			return utility.Summary{}, err
+		}
+		if err := writeRequest(dir, i+1, store.EntityRoomStatus, c.Status, "PUT", "putRoomRelatedStatus", "/hsk/v1/hotels/{hotelId}/rooms/status", body); err != nil {
+			return utility.Summary{}, err
+		}
+	}
+	return utility.PlanSummary(k.rs), nil
+}
+
+func (k *roomStatusKind) post(ctx context.Context, file, hash string) (utility.Summary, []utility.Result, error) {
+	sum, err := utility.PostRoomStatus(ctx, k.client, k.st, file, hash, k.rs)
+	return sum, k.rs, err
+}
+
+// oooKind is the out-of-order / out-of-service utility (phase 16b).
+type oooKind struct {
+	rows   []csvin.Row
+	set    *mapping.Set
+	client *ohip.Client
+	st     *store.Store
+	lines  []utility.OOORow
+}
+
+// check reads the business date, the OOO/OOS reasons and the rooms, then the cloud ranges of
+// both kinds over the export's dates.
+func (k *oooKind) check(ctx context.Context) ([]utility.Result, error) {
+	in := utility.OOOInput{Rooms: k.set.File("RoomsMapping"), Reasons: k.set.File(mapping.OutOfOrderReasonFile),
+		CloudRooms: map[string]bool{}, CloudReasons: map[string]bool{}}
+	var err error
+	if in.BusinessDate, err = k.client.GetBusinessDate(ctx); err != nil {
+		return nil, err
+	}
+	reasons, err := k.client.GetListOfValues(ctx, "OOSReasonsConfig")
 	if err != nil {
-		abs = path
+		return nil, err
 	}
-	return utility.PostRoomStatus(ctx, client, st, abs, hash, rs)
+	for _, r := range reasons {
+		in.CloudReasons[r.Code] = true
+	}
+	rooms, err := k.client.HousekeepingRooms(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for r := range rooms {
+		in.CloudRooms[r] = true
+	}
+	if k.st != nil {
+		in.Earlier = func(key, kind string) bool {
+			j, ok, err := k.st.Get(ctx, store.EntityOutOfOrder, key, kind)
+			return err == nil && ok && j.Status == store.Done
+		}
+	}
+	// A first pass gives the dates to read; the second compares with the cloud ranges.
+	first, err := utility.CheckOutOfOrder(k.rows, in)
+	if err != nil {
+		return nil, err
+	}
+	if start, end, ok := utility.SpanOf(first); ok {
+		for _, kind := range []string{"OO", "OS"} {
+			ranges, err := k.client.OutOfOrderRanges(ctx, kind, start, end)
+			if err != nil {
+				return nil, err
+			}
+			in.Ranges = append(in.Ranges, ranges...)
+		}
+	}
+	if k.lines, err = utility.CheckOutOfOrder(k.rows, in); err != nil {
+		return nil, err
+	}
+	return utility.Results(k.lines), nil
+}
+
+// plan writes one request file per call (requests/<seq>-outOfOrder-<kind>-<start>.json).
+func (k *oooKind) plan(dir string) (utility.Summary, error) {
+	for i, c := range utility.PlanOutOfOrder(k.lines) {
+		body, err := ohip.OutOfOrderBody(c.Rooms, c.Reason, c.ReturnStatus, c.Start, c.End, c.Remarks)
+		if err != nil {
+			return utility.Summary{}, err
+		}
+		op, path := "postOutOfOrderRooms", "/hsk/v1/hotels/{hotelId}/rooms/outOfOrderRooms"
+		if c.Kind == "OS" {
+			op, path = "postOutOfServiceRooms", "/hsk/v1/hotels/{hotelId}/rooms/outOfServiceRooms"
+		}
+		if err := writeRequest(dir, i+1, store.EntityOutOfOrder, c.Kind+"-"+c.Start, "POST", op, path, body); err != nil {
+			return utility.Summary{}, err
+		}
+	}
+	return utility.PlanSummary(utility.Results(k.lines)), nil
+}
+
+func (k *oooKind) post(ctx context.Context, file, hash string) (utility.Summary, []utility.Result, error) {
+	sum, err := utility.PostOutOfOrder(ctx, k.client, k.st, file, hash, k.lines)
+	return sum, utility.Results(k.lines), err
 }
 
 func writeFileJSON(path string, v any) error {

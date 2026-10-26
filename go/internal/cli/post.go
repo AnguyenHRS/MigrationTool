@@ -271,6 +271,11 @@ func IsSortFolder(name string) bool {
 // those below (validate and mapping codes with --subfolders). Post reads the top level only, so
 // files set aside in a subfolder are never posted (decisions.md 2026-10-23).
 func xmlFiles(folder string, subfolders bool) ([]string, error) {
+	return filesWithExt(folder, subfolders, ".xml")
+}
+
+// filesWithExt lists the files of folder with the extension (any case), as xmlFiles does.
+func filesWithExt(folder string, subfolders bool, ext string) ([]string, error) {
 	var out []string
 	err := filepath.WalkDir(folder, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -282,7 +287,7 @@ func xmlFiles(folder string, subfolders bool) ([]string, error) {
 			}
 			return nil
 		}
-		if !d.IsDir() && strings.EqualFold(filepath.Ext(path), ".xml") {
+		if !d.IsDir() && strings.EqualFold(filepath.Ext(path), ext) {
 			out = append(out, path)
 		}
 		return nil

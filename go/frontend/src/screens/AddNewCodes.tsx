@@ -5,7 +5,7 @@ import { FolderPicker, SubfolderBox } from '../components'
 
 const shownCodes = 40
 
-// Load V5 codes from XML: reads an export's XML files (offline) for the whole Mapping screen
+// Load V5 codes from export: reads an export's XML files and utility CSVs (offline) for the whole Mapping screen
 // (sidebar marks, export codes per file, preference pairs), then lists the V5 codes that go
 // nowhere today. Adding those as is (under the OPERA Cloud code of the same name) is a
 // separate, optional click that saves the files.
@@ -53,10 +53,10 @@ export default function AddNewCodes(props: {
     <div className="modal-back">
       <div className="modal wide">
         <h3>
-          Load <span className="tag v5">V5</span> codes from XML
+          Load <span className="tag v5">V5</span> codes from export
         </h3>
         <p className="sub">
-          Reads every XML file of the export (offline, nothing is changed yet) and marks, for each mapping file, the V5 codes it uses and whether they are mapped. Then every V5 code that its mapping
+          Reads every XML file of the export and its utility CSV files (room status, OOO/OOS) (offline, nothing is changed yet) and marks, for each mapping file, the V5 codes it uses and whether they are mapped. Then every V5 code that its mapping
           file does not list yet can be mapped <b>to the OPERA Cloud code of the same name</b>, so the mapping table shows all of them; change any of them there.
         </p>
         {props.readOnly && <div className="msg warn">This is the shared mapping/ folder, which is never changed. Make a working copy first; you can still preview.</div>}

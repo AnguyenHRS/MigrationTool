@@ -1253,6 +1253,106 @@ type RoomPersonsType struct {
 	HouseKeepingPersons *int `json:"houseKeepingPersons,omitempty"`
 }
 
+// RoomRangeType defines model for roomRangeType.
+type RoomRangeType struct {
+	FromRoomNumber *string `json:"fromRoomNumber,omitempty"`
+	ToRoomNumber   *string `json:"toRoomNumber,omitempty"`
+}
+
+// RoomRepairOutOfOrder defines model for roomRepairOutOfOrder.
+type RoomRepairOutOfOrder struct {
+	// Criteria Criteria to set the room or a collection of rooms out of order. The criteria can include a collection of rooms or a range of rooms along with the date range.
+	Criteria *struct {
+		RoomRangeList *struct {
+			// Range Range information.
+			Range *struct {
+				RoomRange *RoomRangeType `json:"roomRange,omitempty"`
+			} `json:"range,omitempty"`
+
+			// RoomIds Collection of room numbers to be process.
+			RoomIds *[]string `json:"roomIds,omitempty"`
+
+			// RoomOutOfOrder Out Of Order and Out Of Service Room information.
+			RoomOutOfOrder *struct {
+				// End The ending value of the date range.
+				End *openapi_types.Date `json:"end,omitempty"`
+
+				// EndTime The date and time until which the room is marked as OO/OS.
+				EndTime *time.Time `json:"endTime,omitempty"`
+
+				// NewDateRange Date Range with Start and End dates.
+				NewDateRange *DateRangeType `json:"newDateRange,omitempty"`
+
+				// ReasonCode Reason Code why the room is OO/OS.
+				ReasonCode *string `json:"reasonCode,omitempty"`
+
+				// ReasonDescription Reason Description why the room is OO/OS.
+				ReasonDescription *string `json:"reasonDescription,omitempty"`
+
+				// RepairRemarks Notes or Remarks on the OO/OS room
+				RepairRemarks *string `json:"repairRemarks,omitempty"`
+
+				// ReturnStatus Simple type for room status instructions to be used in requests for fetching housekeeping rooms. Valid status values are Clean, Dirty, Pickup, Inspected, OutOfOrder, OutOfService.
+				ReturnStatus *HousekeepingRoomStatusType `json:"returnStatus,omitempty"`
+
+				// Start The starting value of the date range.
+				Start *openapi_types.Date `json:"start,omitempty"`
+			} `json:"roomOutOfOrder,omitempty"`
+		} `json:"roomRangeList,omitempty"`
+	} `json:"criteria,omitempty"`
+	Links *Links `json:"links,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
+// RoomRepairOutOfService defines model for roomRepairOutOfService.
+type RoomRepairOutOfService struct {
+	// Criteria Criteria to set the room or a collection of rooms out of service. The criteria can include a collection of rooms or a range of rooms along with the date range.
+	Criteria *struct {
+		RoomRangeList *struct {
+			// Range Range information.
+			Range *struct {
+				RoomRange *RoomRangeType `json:"roomRange,omitempty"`
+			} `json:"range,omitempty"`
+
+			// RoomIds Collection of room numbers to be process.
+			RoomIds *[]string `json:"roomIds,omitempty"`
+
+			// RoomOutOfOrder Out Of Order and Out Of Service Room information.
+			RoomOutOfOrder *struct {
+				// End The ending value of the date range.
+				End *openapi_types.Date `json:"end,omitempty"`
+
+				// EndTime The date and time until which the room is marked as OO/OS.
+				EndTime *time.Time `json:"endTime,omitempty"`
+
+				// NewDateRange Date Range with Start and End dates.
+				NewDateRange *DateRangeType `json:"newDateRange,omitempty"`
+
+				// ReasonCode Reason Code why the room is OO/OS.
+				ReasonCode *string `json:"reasonCode,omitempty"`
+
+				// ReasonDescription Reason Description why the room is OO/OS.
+				ReasonDescription *string `json:"reasonDescription,omitempty"`
+
+				// RepairRemarks Notes or Remarks on the OO/OS room
+				RepairRemarks *string `json:"repairRemarks,omitempty"`
+
+				// ReturnStatus Simple type for room status instructions to be used in requests for fetching housekeeping rooms. Valid status values are Clean, Dirty, Pickup, Inspected, OutOfOrder, OutOfService.
+				ReturnStatus *HousekeepingRoomStatusType `json:"returnStatus,omitempty"`
+
+				// Start The starting value of the date range.
+				Start *openapi_types.Date `json:"start,omitempty"`
+			} `json:"roomOutOfOrder,omitempty"`
+		} `json:"roomRangeList,omitempty"`
+	} `json:"criteria,omitempty"`
+	Links *Links `json:"links,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
 // RoomRoomType This type represents the primary room attributes.
 type RoomRoomType struct {
 	// Building Building associated with the room.
@@ -1430,6 +1530,16 @@ type RoomTypeShortInfoType struct {
 	SmokingPreference *string `json:"smokingPreference,omitempty"`
 }
 
+// Rooms defines model for rooms.
+type Rooms struct {
+	// HousekeepingRooms Collection of Room record that contain Housekeeping and Out Of Order information.
+	HousekeepingRooms *HotelRoomsType `json:"housekeepingRooms,omitempty"`
+	Links             *Links          `json:"links,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
 // RoomsOutOfOrderType Date Range and reasons for a room being Out of Order/Out Of Service (If the room is OO/OS).
 type RoomsOutOfOrderType = []RoomOutOfOrderType
 
@@ -1450,6 +1560,14 @@ type ScheduledRoomMoveInfoType struct {
 
 // ServicingAttendantStatusType Possible values for the Status of a Servicing Attendant.
 type ServicingAttendantStatusType string
+
+// Status Response Body.
+type Status struct {
+	Links *Links `json:"links,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
 
 // StayDateInfoType Room attached with stay detail information
 type StayDateInfoType struct {
@@ -1736,6 +1854,136 @@ type GetHousekeepingOverviewParamsFetchInstructions string
 // GetHousekeepingOverviewParamsGuestServiceRequest defines parameters for GetHousekeepingOverview.
 type GetHousekeepingOverviewParamsGuestServiceRequest string
 
+// GetOutOfOrderRoomsParams defines parameters for GetOutOfOrderRooms.
+type GetOutOfOrderRoomsParams struct {
+	// StartDate The start date for which the out of order / out of service rooms are to be fetched.
+	StartDate openapi_types.Date `form:"startDate" json:"startDate"`
+
+	// RoomId Room number to be Fetched.
+	RoomId *string `form:"roomId,omitempty" json:"roomId,omitempty"`
+
+	// EndDate The end date for which the out of order / out of service rooms are to be fetched.
+	EndDate *openapi_types.Date `form:"endDate,omitempty" json:"endDate,omitempty"`
+
+	// RoomTypes The room type of out of order / out of service rooms to be fetched.
+	RoomTypes *[]string `form:"roomTypes,omitempty" json:"roomTypes,omitempty"`
+
+	// RoomClasses The room class of out of order / out of service rooms to be fetched.
+	RoomClasses *[]string `form:"roomClasses,omitempty" json:"roomClasses,omitempty"`
+}
+
+// PostOutOfOrderRoomsApplicationJSONCharsetUTF8Body defines parameters for PostOutOfOrderRooms.
+type PostOutOfOrderRoomsApplicationJSONCharsetUTF8Body struct {
+	// Criteria Criteria to set the room or a collection of rooms out of order. The criteria can include a collection of rooms or a range of rooms along with the date range.
+	Criteria *struct {
+		RoomRangeList *struct {
+			// Range Range information.
+			Range *struct {
+				RoomRange *RoomRangeType `json:"roomRange,omitempty"`
+			} `json:"range,omitempty"`
+
+			// RoomIds Collection of room numbers to be process.
+			RoomIds *[]string `json:"roomIds,omitempty"`
+
+			// RoomOutOfOrder Out Of Order and Out Of Service Room information.
+			RoomOutOfOrder *struct {
+				// End The ending value of the date range.
+				End *openapi_types.Date `json:"end,omitempty"`
+
+				// EndTime The date and time until which the room is marked as OO/OS.
+				EndTime *time.Time `json:"endTime,omitempty"`
+
+				// NewDateRange Date Range with Start and End dates.
+				NewDateRange *DateRangeType `json:"newDateRange,omitempty"`
+
+				// ReasonCode Reason Code why the room is OO/OS.
+				ReasonCode *string `json:"reasonCode,omitempty"`
+
+				// ReasonDescription Reason Description why the room is OO/OS.
+				ReasonDescription *string `json:"reasonDescription,omitempty"`
+
+				// RepairRemarks Notes or Remarks on the OO/OS room
+				RepairRemarks *string `json:"repairRemarks,omitempty"`
+
+				// ReturnStatus Simple type for room status instructions to be used in requests for fetching housekeeping rooms. Valid status values are Clean, Dirty, Pickup, Inspected, OutOfOrder, OutOfService.
+				ReturnStatus *HousekeepingRoomStatusType `json:"returnStatus,omitempty"`
+
+				// Start The starting value of the date range.
+				Start *openapi_types.Date `json:"start,omitempty"`
+			} `json:"roomOutOfOrder,omitempty"`
+		} `json:"roomRangeList,omitempty"`
+	} `json:"criteria,omitempty"`
+	Links *Links `json:"links,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
+// GetOutOfServiceRoomsParams defines parameters for GetOutOfServiceRooms.
+type GetOutOfServiceRoomsParams struct {
+	// StartDate The start date for which the out of order / out of service rooms are to be fetched.
+	StartDate openapi_types.Date `form:"startDate" json:"startDate"`
+
+	// RoomId Room number to be Fetched.
+	RoomId *string `form:"roomId,omitempty" json:"roomId,omitempty"`
+
+	// EndDate The end date for which the out of order / out of service rooms are to be fetched.
+	EndDate *openapi_types.Date `form:"endDate,omitempty" json:"endDate,omitempty"`
+
+	// RoomTypes The room type of out of order / out of service rooms to be fetched.
+	RoomTypes *[]string `form:"roomTypes,omitempty" json:"roomTypes,omitempty"`
+
+	// RoomClasses The room class of out of order / out of service rooms to be fetched.
+	RoomClasses *[]string `form:"roomClasses,omitempty" json:"roomClasses,omitempty"`
+}
+
+// PostOutOfServiceRoomsApplicationJSONCharsetUTF8Body defines parameters for PostOutOfServiceRooms.
+type PostOutOfServiceRoomsApplicationJSONCharsetUTF8Body struct {
+	// Criteria Criteria to set the room or a collection of rooms out of service. The criteria can include a collection of rooms or a range of rooms along with the date range.
+	Criteria *struct {
+		RoomRangeList *struct {
+			// Range Range information.
+			Range *struct {
+				RoomRange *RoomRangeType `json:"roomRange,omitempty"`
+			} `json:"range,omitempty"`
+
+			// RoomIds Collection of room numbers to be process.
+			RoomIds *[]string `json:"roomIds,omitempty"`
+
+			// RoomOutOfOrder Out Of Order and Out Of Service Room information.
+			RoomOutOfOrder *struct {
+				// End The ending value of the date range.
+				End *openapi_types.Date `json:"end,omitempty"`
+
+				// EndTime The date and time until which the room is marked as OO/OS.
+				EndTime *time.Time `json:"endTime,omitempty"`
+
+				// NewDateRange Date Range with Start and End dates.
+				NewDateRange *DateRangeType `json:"newDateRange,omitempty"`
+
+				// ReasonCode Reason Code why the room is OO/OS.
+				ReasonCode *string `json:"reasonCode,omitempty"`
+
+				// ReasonDescription Reason Description why the room is OO/OS.
+				ReasonDescription *string `json:"reasonDescription,omitempty"`
+
+				// RepairRemarks Notes or Remarks on the OO/OS room
+				RepairRemarks *string `json:"repairRemarks,omitempty"`
+
+				// ReturnStatus Simple type for room status instructions to be used in requests for fetching housekeeping rooms. Valid status values are Clean, Dirty, Pickup, Inspected, OutOfOrder, OutOfService.
+				ReturnStatus *HousekeepingRoomStatusType `json:"returnStatus,omitempty"`
+
+				// Start The starting value of the date range.
+				Start *openapi_types.Date `json:"start,omitempty"`
+			} `json:"roomOutOfOrder,omitempty"`
+		} `json:"roomRangeList,omitempty"`
+	} `json:"criteria,omitempty"`
+	Links *Links `json:"links,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
 // PutRoomRelatedStatusApplicationJSONCharsetUTF8Body defines parameters for PutRoomRelatedStatus.
 type PutRoomRelatedStatusApplicationJSONCharsetUTF8Body struct {
 	// HousekeepingRoomStatus Simple type for room status instructions to be used in requests for fetching housekeeping rooms. Valid status values are Clean, Dirty, Pickup, Inspected, OutOfOrder, OutOfService.
@@ -1755,6 +2003,12 @@ type PutRoomRelatedStatusApplicationJSONCharsetUTF8Body struct {
 	// Warnings Used in conjunction with the Success element to define a business error.
 	Warnings *WarningsType `json:"warnings,omitempty"`
 }
+
+// PostOutOfOrderRoomsApplicationJSONCharsetUTF8RequestBody defines body for PostOutOfOrderRooms for application/json;charset=UTF-8 ContentType.
+type PostOutOfOrderRoomsApplicationJSONCharsetUTF8RequestBody PostOutOfOrderRoomsApplicationJSONCharsetUTF8Body
+
+// PostOutOfServiceRoomsApplicationJSONCharsetUTF8RequestBody defines body for PostOutOfServiceRooms for application/json;charset=UTF-8 ContentType.
+type PostOutOfServiceRoomsApplicationJSONCharsetUTF8RequestBody PostOutOfServiceRoomsApplicationJSONCharsetUTF8Body
 
 // PutRoomRelatedStatusApplicationJSONCharsetUTF8RequestBody defines body for PutRoomRelatedStatus for application/json;charset=UTF-8 ContentType.
 type PutRoomRelatedStatusApplicationJSONCharsetUTF8RequestBody PutRoomRelatedStatusApplicationJSONCharsetUTF8Body
@@ -1840,6 +2094,56 @@ type ClientInterface interface {
 	// Corresponds with GET /hsk/v1/hotels/{hotelId}/housekeepingOverview (the `GetHousekeepingOverview` operationId).
 	GetHousekeepingOverview(ctx context.Context, hotelId string, params *GetHousekeepingOverviewParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetOutOfOrderRooms Get Out of Order Rooms
+	//
+	// Use this API to get a list of rooms for a hotel that are Out of Order.  You can narrow down your results with search criteria such as Room class, Room Type, date range. <p><strong>OperationId:</strong>getOutOfOrderRooms</p> <p>This API allows a time span of <strong>90</strong> days.</p>
+	//
+	// Corresponds with GET /hsk/v1/hotels/{hotelId}/rooms/outOfOrderRooms (the `GetOutOfOrderRooms` operationId).
+	GetOutOfOrderRooms(ctx context.Context, hotelId string, params *GetOutOfOrderRoomsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostOutOfOrderRoomsWithBody Set multiple rooms to Out Of Order
+	//
+	// This API allows you to initially set rooms to 'Out Of Order' housekeeping status and update existing outOfOrderRooms. <p><strong>OperationId:</strong>postOutOfOrderRooms</p>
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /hsk/v1/hotels/{hotelId}/rooms/outOfOrderRooms (the `PostOutOfOrderRooms` operationId).
+	PostOutOfOrderRoomsWithBody(ctx context.Context, hotelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostOutOfOrderRoomsWithApplicationJSONCharsetUTF8Body Set multiple rooms to Out Of Order
+	//
+	// This API allows you to initially set rooms to 'Out Of Order' housekeeping status and update existing outOfOrderRooms. <p><strong>OperationId:</strong>postOutOfOrderRooms</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type.
+	//
+	// Corresponds with POST /hsk/v1/hotels/{hotelId}/rooms/outOfOrderRooms (the `PostOutOfOrderRooms` operationId).
+	PostOutOfOrderRoomsWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, body PostOutOfOrderRoomsApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetOutOfServiceRooms Get Out of Service Rooms
+	//
+	// Use this API to get a list of rooms for a hotel that are Out of Service.  You can narrow down your results with search criteria such as Room class, Room Type, date range. <p><strong>OperationId:</strong>getOutOfServiceRooms</p> <p>This API allows a time span of <strong>90</strong> days.</p>
+	//
+	// Corresponds with GET /hsk/v1/hotels/{hotelId}/rooms/outOfServiceRooms (the `GetOutOfServiceRooms` operationId).
+	GetOutOfServiceRooms(ctx context.Context, hotelId string, params *GetOutOfServiceRoomsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostOutOfServiceRoomsWithBody Set multiple rooms to Out Of Service
+	//
+	// This API allows you to initially set rooms to 'Out Of Service' housekeeping status and update existing outOfServiceRooms. <p><strong>OperationId:</strong>postOutOfServiceRooms</p>
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /hsk/v1/hotels/{hotelId}/rooms/outOfServiceRooms (the `PostOutOfServiceRooms` operationId).
+	PostOutOfServiceRoomsWithBody(ctx context.Context, hotelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostOutOfServiceRoomsWithApplicationJSONCharsetUTF8Body Set multiple rooms to Out Of Service
+	//
+	// This API allows you to initially set rooms to 'Out Of Service' housekeeping status and update existing outOfServiceRooms. <p><strong>OperationId:</strong>postOutOfServiceRooms</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type.
+	//
+	// Corresponds with POST /hsk/v1/hotels/{hotelId}/rooms/outOfServiceRooms (the `PostOutOfServiceRooms` operationId).
+	PostOutOfServiceRoomsWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, body PostOutOfServiceRoomsApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// PutRoomRelatedStatusWithBody Update Housekeeping Room Status
 	//
 	// Use this API to update the housekeeping room status for multiple rooms.  Statuses typically include Inspected, Clean, Pickup or Dirty. <p><strong>OperationId:</strong>putRoomRelatedStatus</p>
@@ -1866,6 +2170,116 @@ type ClientInterface interface {
 // Corresponds with GET /hsk/v1/hotels/{hotelId}/housekeepingOverview (the `GetHousekeepingOverview` operationId).
 func (c *Client) GetHousekeepingOverview(ctx context.Context, hotelId string, params *GetHousekeepingOverviewParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetHousekeepingOverviewRequest(c.Server, hotelId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetOutOfOrderRooms Get Out of Order Rooms
+//
+// Use this API to get a list of rooms for a hotel that are Out of Order.  You can narrow down your results with search criteria such as Room class, Room Type, date range. <p><strong>OperationId:</strong>getOutOfOrderRooms</p> <p>This API allows a time span of <strong>90</strong> days.</p>
+//
+// Corresponds with GET /hsk/v1/hotels/{hotelId}/rooms/outOfOrderRooms (the `GetOutOfOrderRooms` operationId).
+func (c *Client) GetOutOfOrderRooms(ctx context.Context, hotelId string, params *GetOutOfOrderRoomsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetOutOfOrderRoomsRequest(c.Server, hotelId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostOutOfOrderRoomsWithBody Set multiple rooms to Out Of Order
+//
+// This API allows you to initially set rooms to 'Out Of Order' housekeeping status and update existing outOfOrderRooms. <p><strong>OperationId:</strong>postOutOfOrderRooms</p>
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /hsk/v1/hotels/{hotelId}/rooms/outOfOrderRooms (the `PostOutOfOrderRooms` operationId).
+func (c *Client) PostOutOfOrderRoomsWithBody(ctx context.Context, hotelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostOutOfOrderRoomsRequestWithBody(c.Server, hotelId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostOutOfOrderRoomsWithApplicationJSONCharsetUTF8Body Set multiple rooms to Out Of Order
+//
+// This API allows you to initially set rooms to 'Out Of Order' housekeeping status and update existing outOfOrderRooms. <p><strong>OperationId:</strong>postOutOfOrderRooms</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type.
+//
+// Corresponds with POST /hsk/v1/hotels/{hotelId}/rooms/outOfOrderRooms (the `PostOutOfOrderRooms` operationId).
+func (c *Client) PostOutOfOrderRoomsWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, body PostOutOfOrderRoomsApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostOutOfOrderRoomsRequestWithApplicationJSONCharsetUTF8Body(c.Server, hotelId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetOutOfServiceRooms Get Out of Service Rooms
+//
+// Use this API to get a list of rooms for a hotel that are Out of Service.  You can narrow down your results with search criteria such as Room class, Room Type, date range. <p><strong>OperationId:</strong>getOutOfServiceRooms</p> <p>This API allows a time span of <strong>90</strong> days.</p>
+//
+// Corresponds with GET /hsk/v1/hotels/{hotelId}/rooms/outOfServiceRooms (the `GetOutOfServiceRooms` operationId).
+func (c *Client) GetOutOfServiceRooms(ctx context.Context, hotelId string, params *GetOutOfServiceRoomsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetOutOfServiceRoomsRequest(c.Server, hotelId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostOutOfServiceRoomsWithBody Set multiple rooms to Out Of Service
+//
+// This API allows you to initially set rooms to 'Out Of Service' housekeeping status and update existing outOfServiceRooms. <p><strong>OperationId:</strong>postOutOfServiceRooms</p>
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /hsk/v1/hotels/{hotelId}/rooms/outOfServiceRooms (the `PostOutOfServiceRooms` operationId).
+func (c *Client) PostOutOfServiceRoomsWithBody(ctx context.Context, hotelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostOutOfServiceRoomsRequestWithBody(c.Server, hotelId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostOutOfServiceRoomsWithApplicationJSONCharsetUTF8Body Set multiple rooms to Out Of Service
+//
+// This API allows you to initially set rooms to 'Out Of Service' housekeeping status and update existing outOfServiceRooms. <p><strong>OperationId:</strong>postOutOfServiceRooms</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type.
+//
+// Corresponds with POST /hsk/v1/hotels/{hotelId}/rooms/outOfServiceRooms (the `PostOutOfServiceRooms` operationId).
+func (c *Client) PostOutOfServiceRoomsWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, body PostOutOfServiceRoomsApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostOutOfServiceRoomsRequestWithApplicationJSONCharsetUTF8Body(c.Server, hotelId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -2263,6 +2677,310 @@ func NewGetHousekeepingOverviewRequest(server string, hotelId string, params *Ge
 	return req, nil
 }
 
+// NewGetOutOfOrderRoomsRequest constructs an http.Request for the GetOutOfOrderRooms method
+func NewGetOutOfOrderRoomsRequest(server string, hotelId string, params *GetOutOfOrderRoomsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "hotelId", hotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/hsk/v1/hotels/%s/rooms/outOfOrderRooms", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "startDate", params.StartDate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.RoomId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "roomId", *params.RoomId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.EndDate != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "endDate", *params.EndDate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RoomTypes != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "roomTypes", *params.RoomTypes, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RoomClasses != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "roomClasses", *params.RoomClasses, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPostOutOfOrderRoomsRequestWithApplicationJSONCharsetUTF8Body calls the generic PostOutOfOrderRooms builder with application/json;charset=UTF-8 body
+func NewPostOutOfOrderRoomsRequestWithApplicationJSONCharsetUTF8Body(server string, hotelId string, body PostOutOfOrderRoomsApplicationJSONCharsetUTF8RequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostOutOfOrderRoomsRequestWithBody(server, hotelId, "application/json;charset=UTF-8", bodyReader)
+}
+
+// NewPostOutOfOrderRoomsRequestWithBody constructs an http.Request for the PostOutOfOrderRooms method, with any body, and a specified content type
+func NewPostOutOfOrderRoomsRequestWithBody(server string, hotelId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "hotelId", hotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/hsk/v1/hotels/%s/rooms/outOfOrderRooms", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetOutOfServiceRoomsRequest constructs an http.Request for the GetOutOfServiceRooms method
+func NewGetOutOfServiceRoomsRequest(server string, hotelId string, params *GetOutOfServiceRoomsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "hotelId", hotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/hsk/v1/hotels/%s/rooms/outOfServiceRooms", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "startDate", params.StartDate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.RoomId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "roomId", *params.RoomId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.EndDate != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "endDate", *params.EndDate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RoomTypes != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "roomTypes", *params.RoomTypes, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RoomClasses != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "roomClasses", *params.RoomClasses, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPostOutOfServiceRoomsRequestWithApplicationJSONCharsetUTF8Body calls the generic PostOutOfServiceRooms builder with application/json;charset=UTF-8 body
+func NewPostOutOfServiceRoomsRequestWithApplicationJSONCharsetUTF8Body(server string, hotelId string, body PostOutOfServiceRoomsApplicationJSONCharsetUTF8RequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostOutOfServiceRoomsRequestWithBody(server, hotelId, "application/json;charset=UTF-8", bodyReader)
+}
+
+// NewPostOutOfServiceRoomsRequestWithBody constructs an http.Request for the PostOutOfServiceRooms method, with any body, and a specified content type
+func NewPostOutOfServiceRoomsRequestWithBody(server string, hotelId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "hotelId", hotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/hsk/v1/hotels/%s/rooms/outOfServiceRooms", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewPutRoomRelatedStatusRequestWithApplicationJSONCharsetUTF8Body calls the generic PutRoomRelatedStatus builder with application/json;charset=UTF-8 body
 func NewPutRoomRelatedStatusRequestWithApplicationJSONCharsetUTF8Body(server string, hotelId string, body PutRoomRelatedStatusApplicationJSONCharsetUTF8RequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -2363,6 +3081,60 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /hsk/v1/hotels/{hotelId}/housekeepingOverview (the `GetHousekeepingOverview` operationId).
 	GetHousekeepingOverviewWithResponse(ctx context.Context, hotelId string, params *GetHousekeepingOverviewParams, reqEditors ...RequestEditorFn) (*GetHousekeepingOverviewResponse, error)
 
+	// GetOutOfOrderRoomsWithResponse Get Out of Order Rooms
+	//
+	// Use this API to get a list of rooms for a hotel that are Out of Order.  You can narrow down your results with search criteria such as Room class, Room Type, date range. <p><strong>OperationId:</strong>getOutOfOrderRooms</p> <p>This API allows a time span of <strong>90</strong> days.</p>
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /hsk/v1/hotels/{hotelId}/rooms/outOfOrderRooms (the `GetOutOfOrderRooms` operationId).
+	GetOutOfOrderRoomsWithResponse(ctx context.Context, hotelId string, params *GetOutOfOrderRoomsParams, reqEditors ...RequestEditorFn) (*GetOutOfOrderRoomsResponse, error)
+
+	// PostOutOfOrderRoomsWithBodyWithResponse Set multiple rooms to Out Of Order
+	//
+	// This API allows you to initially set rooms to 'Out Of Order' housekeeping status and update existing outOfOrderRooms. <p><strong>OperationId:</strong>postOutOfOrderRooms</p>
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /hsk/v1/hotels/{hotelId}/rooms/outOfOrderRooms (the `PostOutOfOrderRooms` operationId).
+	PostOutOfOrderRoomsWithBodyWithResponse(ctx context.Context, hotelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostOutOfOrderRoomsResponse, error)
+
+	// PostOutOfOrderRoomsWithApplicationJSONCharsetUTF8BodyWithResponse Set multiple rooms to Out Of Order
+	//
+	// This API allows you to initially set rooms to 'Out Of Order' housekeeping status and update existing outOfOrderRooms. <p><strong>OperationId:</strong>postOutOfOrderRooms</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /hsk/v1/hotels/{hotelId}/rooms/outOfOrderRooms (the `PostOutOfOrderRooms` operationId).
+	PostOutOfOrderRoomsWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, body PostOutOfOrderRoomsApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostOutOfOrderRoomsResponse, error)
+
+	// GetOutOfServiceRoomsWithResponse Get Out of Service Rooms
+	//
+	// Use this API to get a list of rooms for a hotel that are Out of Service.  You can narrow down your results with search criteria such as Room class, Room Type, date range. <p><strong>OperationId:</strong>getOutOfServiceRooms</p> <p>This API allows a time span of <strong>90</strong> days.</p>
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /hsk/v1/hotels/{hotelId}/rooms/outOfServiceRooms (the `GetOutOfServiceRooms` operationId).
+	GetOutOfServiceRoomsWithResponse(ctx context.Context, hotelId string, params *GetOutOfServiceRoomsParams, reqEditors ...RequestEditorFn) (*GetOutOfServiceRoomsResponse, error)
+
+	// PostOutOfServiceRoomsWithBodyWithResponse Set multiple rooms to Out Of Service
+	//
+	// This API allows you to initially set rooms to 'Out Of Service' housekeeping status and update existing outOfServiceRooms. <p><strong>OperationId:</strong>postOutOfServiceRooms</p>
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /hsk/v1/hotels/{hotelId}/rooms/outOfServiceRooms (the `PostOutOfServiceRooms` operationId).
+	PostOutOfServiceRoomsWithBodyWithResponse(ctx context.Context, hotelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostOutOfServiceRoomsResponse, error)
+
+	// PostOutOfServiceRoomsWithApplicationJSONCharsetUTF8BodyWithResponse Set multiple rooms to Out Of Service
+	//
+	// This API allows you to initially set rooms to 'Out Of Service' housekeeping status and update existing outOfServiceRooms. <p><strong>OperationId:</strong>postOutOfServiceRooms</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /hsk/v1/hotels/{hotelId}/rooms/outOfServiceRooms (the `PostOutOfServiceRooms` operationId).
+	PostOutOfServiceRoomsWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, body PostOutOfServiceRoomsApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostOutOfServiceRoomsResponse, error)
+
 	// PutRoomRelatedStatusWithBodyWithResponse Update Housekeeping Room Status
 	//
 	// Use this API to update the housekeeping room status for multiple rooms.  Statuses typically include Inspected, Clean, Pickup or Dirty. <p><strong>OperationId:</strong>putRoomRelatedStatus</p>
@@ -2445,6 +3217,284 @@ func (r GetHousekeepingOverviewResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetHousekeepingOverviewResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetOutOfOrderRoomsResponse200Headers the declared response headers of an HTTP 200 response for GetOutOfOrderRooms
+type GetOutOfOrderRoomsResponse200Headers struct {
+	ContentLanguage *string
+}
+
+type GetOutOfOrderRoomsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *Rooms
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetOutOfOrderRoomsResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r GetOutOfOrderRoomsResponse) GetApplicationjsonCharsetUTF8200() *Rooms {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetOutOfOrderRoomsResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetOutOfOrderRoomsResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetOutOfOrderRoomsResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetOutOfOrderRoomsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetOutOfOrderRoomsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetOutOfOrderRoomsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetOutOfOrderRoomsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// PostOutOfOrderRoomsResponse201Headers the declared response headers of an HTTP 201 response for PostOutOfOrderRooms
+type PostOutOfOrderRoomsResponse201Headers struct {
+	ContentLanguage *string
+	Location        *string
+}
+
+type PostOutOfOrderRoomsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8201 the response for an HTTP 201 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8201 *Status
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers201 the parsed response headers for an HTTP 201 response
+	Headers201 *PostOutOfOrderRoomsResponse201Headers
+}
+
+// GetApplicationjsonCharsetUTF8201 returns the response for an HTTP 201 `application/json;charset=UTF-8` response
+func (r PostOutOfOrderRoomsResponse) GetApplicationjsonCharsetUTF8201() *Status {
+	return r.ApplicationjsonCharsetUTF8201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostOutOfOrderRoomsResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostOutOfOrderRoomsResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r PostOutOfOrderRoomsResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r PostOutOfOrderRoomsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostOutOfOrderRoomsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostOutOfOrderRoomsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostOutOfOrderRoomsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetOutOfServiceRoomsResponse200Headers the declared response headers of an HTTP 200 response for GetOutOfServiceRooms
+type GetOutOfServiceRoomsResponse200Headers struct {
+	ContentLanguage *string
+}
+
+type GetOutOfServiceRoomsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *Rooms
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetOutOfServiceRoomsResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r GetOutOfServiceRoomsResponse) GetApplicationjsonCharsetUTF8200() *Rooms {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetOutOfServiceRoomsResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetOutOfServiceRoomsResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetOutOfServiceRoomsResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetOutOfServiceRoomsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetOutOfServiceRoomsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetOutOfServiceRoomsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetOutOfServiceRoomsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// PostOutOfServiceRoomsResponse201Headers the declared response headers of an HTTP 201 response for PostOutOfServiceRooms
+type PostOutOfServiceRoomsResponse201Headers struct {
+	ContentLanguage *string
+	Location        *string
+}
+
+type PostOutOfServiceRoomsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8201 the response for an HTTP 201 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8201 *Status
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers201 the parsed response headers for an HTTP 201 response
+	Headers201 *PostOutOfServiceRoomsResponse201Headers
+}
+
+// GetApplicationjsonCharsetUTF8201 returns the response for an HTTP 201 `application/json;charset=UTF-8` response
+func (r PostOutOfServiceRoomsResponse) GetApplicationjsonCharsetUTF8201() *Status {
+	return r.ApplicationjsonCharsetUTF8201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostOutOfServiceRoomsResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostOutOfServiceRoomsResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r PostOutOfServiceRoomsResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r PostOutOfServiceRoomsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostOutOfServiceRoomsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostOutOfServiceRoomsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostOutOfServiceRoomsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -2534,6 +3584,96 @@ func (c *ClientWithResponses) GetHousekeepingOverviewWithResponse(ctx context.Co
 		return nil, err
 	}
 	return ParseGetHousekeepingOverviewResponse(rsp)
+}
+
+// GetOutOfOrderRoomsWithResponse Get Out of Order Rooms
+//
+// Use this API to get a list of rooms for a hotel that are Out of Order.  You can narrow down your results with search criteria such as Room class, Room Type, date range. <p><strong>OperationId:</strong>getOutOfOrderRooms</p> <p>This API allows a time span of <strong>90</strong> days.</p>
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /hsk/v1/hotels/{hotelId}/rooms/outOfOrderRooms (the `GetOutOfOrderRooms` operationId).
+func (c *ClientWithResponses) GetOutOfOrderRoomsWithResponse(ctx context.Context, hotelId string, params *GetOutOfOrderRoomsParams, reqEditors ...RequestEditorFn) (*GetOutOfOrderRoomsResponse, error) {
+	rsp, err := c.GetOutOfOrderRooms(ctx, hotelId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetOutOfOrderRoomsResponse(rsp)
+}
+
+// PostOutOfOrderRoomsWithBodyWithResponse Set multiple rooms to Out Of Order
+//
+// This API allows you to initially set rooms to 'Out Of Order' housekeeping status and update existing outOfOrderRooms. <p><strong>OperationId:</strong>postOutOfOrderRooms</p>
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /hsk/v1/hotels/{hotelId}/rooms/outOfOrderRooms (the `PostOutOfOrderRooms` operationId).
+func (c *ClientWithResponses) PostOutOfOrderRoomsWithBodyWithResponse(ctx context.Context, hotelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostOutOfOrderRoomsResponse, error) {
+	rsp, err := c.PostOutOfOrderRoomsWithBody(ctx, hotelId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostOutOfOrderRoomsResponse(rsp)
+}
+
+// PostOutOfOrderRoomsWithApplicationJSONCharsetUTF8BodyWithResponse Set multiple rooms to Out Of Order
+//
+// This API allows you to initially set rooms to 'Out Of Order' housekeeping status and update existing outOfOrderRooms. <p><strong>OperationId:</strong>postOutOfOrderRooms</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /hsk/v1/hotels/{hotelId}/rooms/outOfOrderRooms (the `PostOutOfOrderRooms` operationId).
+func (c *ClientWithResponses) PostOutOfOrderRoomsWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, body PostOutOfOrderRoomsApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostOutOfOrderRoomsResponse, error) {
+	rsp, err := c.PostOutOfOrderRoomsWithApplicationJSONCharsetUTF8Body(ctx, hotelId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostOutOfOrderRoomsResponse(rsp)
+}
+
+// GetOutOfServiceRoomsWithResponse Get Out of Service Rooms
+//
+// Use this API to get a list of rooms for a hotel that are Out of Service.  You can narrow down your results with search criteria such as Room class, Room Type, date range. <p><strong>OperationId:</strong>getOutOfServiceRooms</p> <p>This API allows a time span of <strong>90</strong> days.</p>
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /hsk/v1/hotels/{hotelId}/rooms/outOfServiceRooms (the `GetOutOfServiceRooms` operationId).
+func (c *ClientWithResponses) GetOutOfServiceRoomsWithResponse(ctx context.Context, hotelId string, params *GetOutOfServiceRoomsParams, reqEditors ...RequestEditorFn) (*GetOutOfServiceRoomsResponse, error) {
+	rsp, err := c.GetOutOfServiceRooms(ctx, hotelId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetOutOfServiceRoomsResponse(rsp)
+}
+
+// PostOutOfServiceRoomsWithBodyWithResponse Set multiple rooms to Out Of Service
+//
+// This API allows you to initially set rooms to 'Out Of Service' housekeeping status and update existing outOfServiceRooms. <p><strong>OperationId:</strong>postOutOfServiceRooms</p>
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /hsk/v1/hotels/{hotelId}/rooms/outOfServiceRooms (the `PostOutOfServiceRooms` operationId).
+func (c *ClientWithResponses) PostOutOfServiceRoomsWithBodyWithResponse(ctx context.Context, hotelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostOutOfServiceRoomsResponse, error) {
+	rsp, err := c.PostOutOfServiceRoomsWithBody(ctx, hotelId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostOutOfServiceRoomsResponse(rsp)
+}
+
+// PostOutOfServiceRoomsWithApplicationJSONCharsetUTF8BodyWithResponse Set multiple rooms to Out Of Service
+//
+// This API allows you to initially set rooms to 'Out Of Service' housekeeping status and update existing outOfServiceRooms. <p><strong>OperationId:</strong>postOutOfServiceRooms</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /hsk/v1/hotels/{hotelId}/rooms/outOfServiceRooms (the `PostOutOfServiceRooms` operationId).
+func (c *ClientWithResponses) PostOutOfServiceRoomsWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, body PostOutOfServiceRoomsApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostOutOfServiceRoomsResponse, error) {
+	rsp, err := c.PostOutOfServiceRoomsWithApplicationJSONCharsetUTF8Body(ctx, hotelId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostOutOfServiceRoomsResponse(rsp)
 }
 
 // PutRoomRelatedStatusWithBodyWithResponse Update Housekeeping Room Status
@@ -2651,6 +3791,374 @@ func ParseGetHousekeepingOverviewResponse(rsp *http.Response) (*GetHousekeepingO
 			headers.ContentLanguage = &value
 		}
 		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetOutOfOrderRoomsResponse parses an HTTP response from a GetOutOfOrderRoomsWithResponse call
+func ParseGetOutOfOrderRoomsResponse(rsp *http.Response) (*GetOutOfOrderRoomsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetOutOfOrderRoomsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Rooms
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetOutOfOrderRoomsResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParsePostOutOfOrderRoomsResponse parses an HTTP response from a PostOutOfOrderRoomsWithResponse call
+func ParsePostOutOfOrderRoomsResponse(rsp *http.Response) (*PostOutOfOrderRoomsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostOutOfOrderRoomsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 201:
+		var headers PostOutOfOrderRoomsResponse201Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		response.Headers201 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetOutOfServiceRoomsResponse parses an HTTP response from a GetOutOfServiceRoomsWithResponse call
+func ParseGetOutOfServiceRoomsResponse(rsp *http.Response) (*GetOutOfServiceRoomsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetOutOfServiceRoomsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Rooms
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetOutOfServiceRoomsResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParsePostOutOfServiceRoomsResponse parses an HTTP response from a PostOutOfServiceRoomsWithResponse call
+func ParsePostOutOfServiceRoomsResponse(rsp *http.Response) (*PostOutOfServiceRoomsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostOutOfServiceRoomsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 201:
+		var headers PostOutOfServiceRoomsResponse201Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		response.Headers201 = &headers
 	}
 
 	return response, nil

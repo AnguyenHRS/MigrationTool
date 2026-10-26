@@ -393,7 +393,7 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
           disabled={busy}
           title="read the V5 codes of an export's XML files: mark what needs mapping, and optionally map the new ones as is"
         >
-          <span className="tag v5">V5</span> Load V5 codes from XML…
+          <span className="tag v5">V5</span> Load V5 codes from export…
         </button>
         <button className="b" onClick={() => runCheck(false)} disabled={busy} title="checks every mapping file against the OPERA Cloud lists (live)">
           Validate
@@ -575,7 +575,7 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
               </div>
               <div className="row" style={{ marginBottom: 10 }}>
                 <button className="b" onClick={() => setAddOpen(true)} disabled={busy}>
-                  <span className="tag v5">V5</span> Load V5 codes from XML…
+                  <span className="tag v5">V5</span> Load V5 codes from export…
                 </button>
                 <button className="b" onClick={refresh} disabled={busy}>
                   <span className="tag cloud">OPERA Cloud</span> Load codes from OPERA Cloud

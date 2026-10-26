@@ -73,7 +73,7 @@ confirmation numbers, rooms and account numbers.
 
 ### Mapping
 Rooms through `RoomsMapping.json`; payment methods through `PaymentTypesMapping.json`; OOO/OOS reasons
-through a new optional `OutOfOrderReasonsMapping.json` (cloud list: rmcfg `getOutOfOrderServiceReasons`).
+through the optional `OutOfOrderReasonsMapping.json` (cloud list: lov `getListOfValues` name `OOSReasonsConfig`; UAT HRSSG has 28 reasons, not RR).
 An unmapped code is an error before posting (hard rule 1). Adding the new file to `mapping/` and filling
 codes are the user's call.
 
@@ -109,7 +109,7 @@ the cloud = `Ignore` (warning: OPERA keeps its OOO status).
 Rows with the same type, reason, dates, return status and remark are grouped into one call.
 Rules: `COMPLETED_DATE` set or end before the business date = `Ignore`; start before it = moved to the
 business date (warning); remark cut at 2000 characters (warning); reason unmapped = error; an existing
-cloud range covering ours = `Done`. The spec example uses `"PickUP"`, the enum says `Pickup`: we send the enum.
+cloud range of the same kind and reason covering ours = `Done`; any other OO/OS range touching the dates = error (decisions.md 2026-10-26). The spec example uses `"PickUP"`, the enum says `Pickup`: we send the enum.
 
 ## 4. Deposit ledger (phase 16c)
 | | |
@@ -175,7 +175,7 @@ migration, phase 8a); OPEN ≤ 0 = `Ignore`; ACCOUNT_NAME is only shown, never s
 | Phase | Module | Operations |
 | --- | --- | --- |
 | 16a | hsk (new generated package) | `putRoomRelatedStatus`, `getHousekeepingOverview` |
-| 16b | hsk, rmcfg (new) | `postOutOfOrderRooms`, `postOutOfServiceRooms`, `getOutOfOrderRooms`, `getOutOfServiceRooms`, `getOutOfOrderServiceReasons` |
+| 16b | hsk | `postOutOfOrderRooms`, `postOutOfServiceRooms`, `getOutOfOrderRooms`, `getOutOfServiceRooms` (the reasons come from lov `getListOfValues` `OOSReasonsConfig`, already generated; rmcfg is not needed) |
 | 16c | csh | `postDepositPayment` (rsv `getHotelReservations`, `getReservation` already listed) |
 | 16d | csh | `postBillingCharges`, `postBillingPayment`, `getGuestsTransactions`, `getTransactionCodes` |
 | 16e | ars | `postAROldBalances`, `getInvoicesPayments` (`getAccounts` already listed) |

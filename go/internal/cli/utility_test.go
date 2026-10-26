@@ -156,3 +156,104 @@ func TestUtilityUsage(t *testing.T) {
 		}
 	}
 }
+
+// TestUtilityOutOfOrder: check reports the unmapped reason and reads only; the dry run plans one
+// POST; the post creates the range and reads it back; a re-post sends nothing.
+func TestUtilityOutOfOrder(t *testing.T) {
+	var mu sync.Mutex
+	var ranges []string // stored OO ranges, as JSON items
+	posts := 0
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /oauth/v1/tokens", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"access_token":"tok","expires_in":3600}`)
+	})
+	mux.HandleFunc("GET /bof/v1/hotels/AJM/businessDate", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"hotels":[{"hotelId":"AJM","businessDate":"2025-11-20"}]}`)
+	})
+	mux.HandleFunc("GET /lov/v1/listOfValues/OOSReasonsConfig", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"listOfValues":{"items":[{"code":"RN","description":"Renovation"},{"code":"OOO"}]}}`)
+	})
+	mux.HandleFunc("GET /hsk/v1/hotels/AJM/housekeepingOverview", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"housekeepingRoomInfo":{"hasMore":false,"housekeepingRooms":{"room":[{"roomId":"0101"},{"roomId":"0102"}]}}}`)
+	})
+	mux.HandleFunc("GET /hsk/v1/hotels/AJM/rooms/outOfOrderRooms", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		if len(ranges) == 0 {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		fmt.Fprintf(w, `{"housekeepingRooms":{"room":[%s]}}`, strings.Join(ranges, ","))
+	})
+	mux.HandleFunc("GET /hsk/v1/hotels/AJM/rooms/outOfServiceRooms", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})
+	mux.HandleFunc("POST /hsk/v1/hotels/AJM/rooms/outOfOrderRooms", func(w http.ResponseWriter, r *http.Request) {
+		var b struct {
+			Criteria struct {
+				RoomRangeList struct {
+					RoomIDs        []string
+					RoomOutOfOrder struct{ ReasonCode, ReturnStatus, Start, End string }
+				}
+			}
+		}
+		json.NewDecoder(r.Body).Decode(&b)
+		mu.Lock()
+		defer mu.Unlock()
+		posts++
+		o := b.Criteria.RoomRangeList.RoomOutOfOrder
+		for _, room := range b.Criteria.RoomRangeList.RoomIDs {
+			ranges = append(ranges, fmt.Sprintf(`{"roomId":%q,"outOfOrder":[{"reasonCode":%q,"start":%q,"end":%q,"returnStatus":%q}]}`, room, o.ReasonCode, o.Start, o.End, o.ReturnStatus))
+		}
+		w.WriteHeader(http.StatusCreated)
+	})
+	srv := httptest.NewTLSServer(mux)
+	t.Cleanup(srv.Close)
+	old := newHTTPClient
+	newHTTPClient = func() *http.Client { c := *srv.Client(); return &c }
+	t.Cleanup(func() { newHTTPClient = old })
+
+	env := writeEnv(t, srv.URL, "ALLOW_PRODUCTION=true\n")
+	dir := t.TempDir()
+	mapDir := t.TempDir()
+	os.WriteFile(filepath.Join(mapDir, "OutOfOrderReasonsMapping.json"), []byte(`{"defaultValue":"DEFAULT","migrateAsIs":false,"collection":{"RN":["RR"]}}`), 0o644)
+	storePath := filepath.Join(dir, "runs", "store.db")
+	base := []string{"--env", env, "--settings", filepath.Join(dir, "none.json"), "--mapping", mapDir, "--store", storePath, "utility"}
+	csv := filepath.Join(dir, "OO_OS.csv")
+	header := "RESORT,ROOM,REASON_CODE,BEGIN_DATE,END_DATE,ROOM_STATUS,RETURN_STATUS,REPAIR_REMARKS,COMPLETED_DATE\n"
+	runU := func(args ...string) (int, string, string) {
+		var stdout, stderr bytes.Buffer
+		code := run(context.Background(), append(append([]string{}, base...), args...), &stdout, &stderr)
+		return code, stdout.String(), stderr.String()
+	}
+
+	os.WriteFile(csv, []byte(header+"H,0101,RR,2025-12-01,2025-12-03,OO,DI,Repaint,\nH,0102,ZZ,2025-12-01,2025-12-03,OO,DI,,\n"), 0o644)
+	code, out, errOut := runU("check", "ooo-oos", csv)
+	if code != exitProblems || !strings.Contains(out, `reason \"ZZ\" is not in OPERA Cloud`) || !strings.Contains(out, `"target": "OO RN 2025-12-01..2025-12-03, returns Dirty"`) {
+		t.Fatalf("check exit %d: %s %s", code, out, errOut)
+	}
+
+	os.WriteFile(csv, []byte(header+"H,0101,RR,2025-12-01,2025-12-03,OO,DI,Repaint,\n"), 0o644)
+	code, out, errOut = runU("post", "--dry-run", "ooo-oos", csv)
+	var dry utilityRun
+	json.Unmarshal([]byte(out), &dry)
+	reqs, _ := filepath.Glob(filepath.Join(dry.Out, "requests", "*.json"))
+	if code != exitOK || dry.Summary.Changed != 1 || len(reqs) != 1 || posts != 0 {
+		t.Fatalf("dry run exit %d %+v %v posts %d: %s", code, dry.Summary, reqs, posts, errOut)
+	}
+	if b, _ := os.ReadFile(reqs[0]); !strings.Contains(string(b), `"operation": "postOutOfOrderRooms"`) || !strings.Contains(string(b), `"reasonCode": "RN"`) {
+		t.Errorf("request %s", b)
+	}
+
+	code, out, errOut = runU("post", "ooo-oos", csv)
+	var live utilityRun
+	json.Unmarshal([]byte(out), &live)
+	if code != exitOK || live.Summary.Changed != 1 || posts != 1 || live.Rows[0].Status != "Changed" {
+		t.Fatalf("post exit %d %+v posts %d: %s %s", code, live.Summary, posts, out, errOut)
+	}
+	code, out, _ = runU("post", "ooo-oos", csv)
+	json.Unmarshal([]byte(out), &live)
+	if code != exitOK || posts != 1 || live.Summary.Done != 1 {
+		t.Errorf("re-post exit %d %+v posts %d", code, live.Summary, posts)
+	}
+}

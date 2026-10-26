@@ -150,7 +150,15 @@ export default function AppShell() {
           <Planned title="AR ledger" phase="16e" what="Open AR invoices from the V5 AR-ledger export, posted as old balances on the AR accounts." />
         </div>
         <div hidden={screen !== 'Out of order / service'}>
-          <Planned title="Out of order / out of service" phase="16b" what="Room repairs from the V5 OOO/OOS export." />
+          <ScreenBoundary name="Out of order / service">
+            <Utility
+              active={screen === 'Out of order / service'}
+              kind="ooo-oos"
+              title="Out of order / out of service"
+              intro="Room repairs from the V5 OOO/OOS export (ROOM_STATUS OO or OS, REASON_CODE through OutOfOrderReasonsMapping, RETURN_STATUS CL, DI, IP, PU). A range completed in V5 or ended before the business date is left out; one starting earlier starts on the business date. Rooms with the same reason, dates, return status and remarks go in one call; each range is read back."
+              columns={{ cloud: 'OPERA Cloud room', target: 'Range' }}
+            />
+          </ScreenBoundary>
         </div>
         <div hidden={screen !== 'Room status'}>
           <ScreenBoundary name="Room status">

@@ -93,8 +93,9 @@ func TestRealDoc(t *testing.T) {
 	// 64 in 15 since 14 added par postRestriction, getRestrictionsByDateRange and blk
 	// postBlockRestriction, getBlockRestrictions; 67 since 15 added getPackage, postPackage and
 	// getHotelPackageForecastGroups; 69 in 16 since 16a added hsk getHousekeepingOverview and
-	// putRoomRelatedStatus.
-	if len(ops) != 69 || len(specs) != 16 {
-		t.Errorf("got %d operations in %d specs, want 69 in 16", len(ops), len(specs))
+	// putRoomRelatedStatus; 73 since 16b added getOutOfOrderRooms, getOutOfServiceRooms,
+	// postOutOfOrderRooms and postOutOfServiceRooms.
+	if len(ops) != 73 || len(specs) != 16 {
+		t.Errorf("got %d operations in %d specs, want 73 in 16", len(ops), len(specs))
 	}
 }

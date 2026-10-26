@@ -71,6 +71,10 @@ Not called (decided out of scope): `PUT /inv/v1/hotels/{hotelId}/sellLimits` and
 | --- | --- | --- | --- | --- |
 | hsk | GET | /hsk/v1/hotels/{hotelId}/housekeepingOverview | getHousekeepingOverview | Room status: read each room's housekeeping status first and read it back (phase 16a) |
 | hsk | PUT | /hsk/v1/hotels/{hotelId}/rooms/status | putRoomRelatedStatus | Room status: set the housekeeping status of a list of rooms, one call per status (phase 16a) |
+| hsk | GET | /hsk/v1/hotels/{hotelId}/rooms/outOfOrderRooms | getOutOfOrderRooms | OOO/OOS: read the out-of-order ranges first and read them back; startDate required, at most 90 days per call (phase 16b) |
+| hsk | GET | /hsk/v1/hotels/{hotelId}/rooms/outOfServiceRooms | getOutOfServiceRooms | OOO/OOS: the same for out-of-service ranges (phase 16b) |
+| hsk | POST | /hsk/v1/hotels/{hotelId}/rooms/outOfOrderRooms | postOutOfOrderRooms | OOO/OOS: set rooms out of order for a date range (reason, return status, remarks), one call per group (phase 16b) |
+| hsk | POST | /hsk/v1/hotels/{hotelId}/rooms/outOfServiceRooms | postOutOfServiceRooms | OOO/OOS: the same for out of service (phase 16b) |
 
 ## Reference data (loaded once per run)
 | Spec | Path | Operation ID |

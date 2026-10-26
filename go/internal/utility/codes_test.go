@@ -1,0 +1,23 @@
+package utility
+
+import (
+	"path/filepath"
+	"testing"
+)
+
+// TestExportCodes: the OOO/OOS sample gives its rooms and the reason RR; the room-status sample
+// its rooms; a ledger export is not a utility export (yet).
+func TestExportCodes(t *testing.T) {
+	dir := filepath.Join("..", "..", "..", "Newsamples", "Utilities")
+	c, ok, err := ExportCodes(filepath.Join(dir, "OO_OS.csv"))
+	if err != nil || !ok || c.Kind != KindOutOfOrder || c.Resort != "KORA" || c.Codes["OutOfOrderReasonsMapping"]["RR"] != 36 || len(c.Codes["RoomsMapping"]) != 36 {
+		t.Errorf("OO_OS: %+v %v %v", c, ok, err)
+	}
+	c, ok, err = ExportCodes(filepath.Join(dir, "Room_Status.csv"))
+	if err != nil || !ok || c.Kind != KindRoomStatus || len(c.Codes["RoomsMapping"]) != 40 || len(c.Codes) != 1 {
+		t.Errorf("Room_Status: %+v %v %v", c, ok, err)
+	}
+	if _, ok, err := ExportCodes(filepath.Join(dir, "AR_Ledger.csv")); ok || err != nil {
+		t.Errorf("AR ledger: %v %v", ok, err)
+	}
+}

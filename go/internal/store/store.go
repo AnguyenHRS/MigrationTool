@@ -53,6 +53,9 @@ const (
 	// EntityRoomStatus: a room's housekeeping status from the room-status utility (phase 16a);
 	// SrcID = cloud room number, Step = the status set (Clean, Dirty, ...), DstID = that status.
 	EntityRoomStatus = "roomStatus"
+	// EntityOutOfOrder: an out-of-order or out-of-service range from the OOO/OOS utility (phase
+	// 16b); SrcID = "<cloud room>|<V5 begin date>", Step = OO or OS, DstID = "<reason> <start>..<end>".
+	EntityOutOfOrder = "outOfOrder"
 	StepCreate       = "create"
 	StepARAccount    = "arAccount" // profile's AR account; DstID = cloud account ID
 	StepRouting      = "routing"   // reservation's routing instructions; DstID = cloud reservation ID
