@@ -78,36 +78,32 @@ func (c *Client) PostDeposit(ctx context.Context, reservationID string, body []b
 	return noContent("postDepositPayment")(c.csh.PostDepositPaymentWithBody(ctx, c.cfg.HotelID, reservationID, "application/json", bytes.NewReader(body)))
 }
 
-// DepositBody is the postDepositPayment body: the cashier, the cloud payment method, the amount
-// in its currency, folio window 1 and the reference and remark that tell it came from V5.
+// DepositBody is the postDepositPayment body, as the hotel's template (2026-10-26): the payment
+// method on folio view 1, updateReservationPaymentMethod false (the reservation keeps its own
+// method), the amount in its currency, the reference, the remark that tells it came from V5 and
+// the cashier. The hotel and the reservation are in the path only; hotelID and reservationID stay
+// in the signature for the callers.
 func DepositBody(hotelID, reservationID string, cashierID int, method string, amount float64, currency, reference, remark string) ([]byte, error) {
-	type id struct {
-		ID   string `json:"id"`
-		Type string `json:"type"`
-	}
 	type money struct {
 		Amount       float64 `json:"amount"`
 		CurrencyCode string  `json:"currencyCode"`
 	}
 	var b struct {
 		Criteria struct {
-			HotelID       string `json:"hotelId"`
-			ReservationID id     `json:"reservationId"`
-			PaymentMethod struct {
+			UpdateReservationPaymentMethod bool `json:"updateReservationPaymentMethod"`
+			PaymentMethod                  struct {
 				PaymentMethod string `json:"paymentMethod"`
+				FolioView     int    `json:"folioView"`
 			} `json:"paymentMethod"`
 			PostingAmount    money  `json:"postingAmount"`
 			PostingReference string `json:"postingReference"`
 			PostingRemark    string `json:"postingRemark,omitempty"`
-			FolioWindowNo    int    `json:"folioWindowNo"`
 			CashierID        int    `json:"cashierId"`
 		} `json:"criteria"`
 	}
-	b.Criteria.HotelID = hotelID
-	b.Criteria.ReservationID = id{reservationID, "Reservation"}
-	b.Criteria.PaymentMethod.PaymentMethod = method
-	b.Criteria.PostingAmount = money{amount, currency}
-	b.Criteria.PostingReference, b.Criteria.PostingRemark, b.Criteria.FolioWindowNo = reference, remark, 1
-	b.Criteria.CashierID = cashierID
+	c := &b.Criteria
+	c.PaymentMethod.PaymentMethod, c.PaymentMethod.FolioView = method, 1
+	c.PostingAmount = money{amount, currency}
+	c.PostingReference, c.PostingRemark, c.CashierID = reference, remark, cashierID
 	return json.Marshal(b)
 }

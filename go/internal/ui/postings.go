@@ -15,8 +15,9 @@ import (
 // the OPERA Cloud cashier and the payment method (the hotel's "deposit forward" method, so
 // migrated money can be traced). 0 and "" = not set. Fields are in sorted key order.
 type PostingSettings struct {
-	CashierID     int    `json:"cashierId"`
-	PaymentMethod string `json:"migrationPaymentMethod"`
+	CashierID       int    `json:"cashierId"`
+	PaymentMethod   string `json:"migrationPaymentMethod"`
+	TransactionCode string `json:"migrationTransactionCode"` // charges (guest ledger)
 }
 
 // PostingSettings reads them from the settings file.
@@ -32,6 +33,9 @@ func (a *App) PostingSettings() (PostingSettings, error) {
 	if s.MigrationPaymentMethod != nil {
 		p.PaymentMethod = *s.MigrationPaymentMethod
 	}
+	if s.MigrationTransactionCode != nil {
+		p.TransactionCode = *s.MigrationTransactionCode
+	}
 	return p, nil
 }
 
@@ -43,6 +47,7 @@ func (a *App) SetPostingSettings(p PostingSettings) (PostingSettings, error) {
 		return PostingSettings{}, errors.New("the cashier ID is a positive number")
 	}
 	p.PaymentMethod = strings.ToUpper(strings.TrimSpace(p.PaymentMethod))
+	p.TransactionCode = strings.TrimSpace(p.TransactionCode)
 	path := a.abs(a.paths.Settings)
 	raw, err := os.ReadFile(path)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -64,6 +69,7 @@ func (a *App) SetPostingSettings(p PostingSettings) (PostingSettings, error) {
 	}
 	set("cashierId", p.CashierID, p.CashierID == 0)
 	set("migrationPaymentMethod", p.PaymentMethod, p.PaymentMethod == "")
+	set("migrationTransactionCode", p.TransactionCode, p.TransactionCode == "")
 	out, err := json.MarshalIndent(keys, "", "  ")
 	if err != nil {
 		return PostingSettings{}, err

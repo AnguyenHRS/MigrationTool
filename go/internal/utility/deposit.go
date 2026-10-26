@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"sort"
 	"strconv"
 	"strings"
 
@@ -50,16 +49,11 @@ type DepositCloud interface {
 
 // DepositInput is what the deposit check needs besides the cloud calls.
 type DepositInput struct {
-	// PaymentMethod is settings migrationPaymentMethod: every deposit is posted with it (the
-	// V5 method only goes into the remark), so migrated money can be traced.
-	PaymentMethod string
-	CloudMethods  map[string]bool // the hotel's payment methods
-	BusinessDate  string
-	HotelID       string
-	CashierID     int            // settings cashierId (0 = not set)
-	Cashiers      map[int]string // the hotel's cashiers (getListOfValues Cashiers): ID -> name
-	Store         *store.Store   // nil: no job store yet (no earlier run, no migrated reservation)
-	Log           func(format string, a ...any)
+	PostingSetup // the cashier and the payment method every deposit uses
+	BusinessDate string
+	HotelID      string
+	Store        *store.Store // nil: no job store yet (no earlier run, no migrated reservation)
+	Log          func(format string, a ...any)
 }
 
 // CheckDeposits decides each line (docs/utilities-design.md §4, decisions.md 2026-10-26).
@@ -89,7 +83,7 @@ func CheckDeposits(ctx context.Context, rows []csvin.Row, in DepositInput, cloud
 			return nil, err
 		}
 		if r.Status == Ready {
-			checkPostingSettings(&r.Result, in)
+			in.check(&r.Result, true, false)
 		}
 		if looked++; looked%50 == 0 {
 			in.Log("deposit ledger: %d reservations read", looked)
@@ -141,12 +135,9 @@ func checkDepositLine(r *DepositRow, row csvin.Row, in DepositInput, seen map[st
 		r.Status, r.Severity, r.Problem = Ignore, "warning", "nothing paid in V5"
 		return false
 	}
-	if in.Store != nil {
-		j, ok, err := in.Store.Get(context.Background(), store.EntityDeposit, r.Key, store.StepDeposit)
-		if err == nil && ok && j.Status == store.Done {
-			r.Status, r.Reservation, r.Problem = Done, j.DstID, "posted by an earlier run"
-			return false
-		}
+	if j, ok := earlierDone(context.Background(), in.Store, store.EntityDeposit, r.Key, store.StepDeposit); ok {
+		r.Status, r.Reservation, r.Problem = Done, j.DstID, "posted by an earlier run"
+		return false
 	}
 	return true
 }
@@ -183,38 +174,9 @@ func checkDepositCloud(ctx context.Context, r *DepositRow, in DepositInput, clou
 	return nil
 }
 
-// checkPostingSettings makes a line that would be posted an error when the settings name no
-// cashier (OPERA refuses the payment: FOF00094 Invalid Cashier) or no payment method of the hotel;
-// the message lists the hotel's.
-func checkPostingSettings(r *Result, in DepositInput) {
-	if _, ok := in.Cashiers[in.CashierID]; !ok || in.CashierID == 0 {
-		cashierError(r, in)
-		return
-	}
-	if !in.CloudMethods[in.PaymentMethod] {
-		what := "settings migrationPaymentMethod is not set"
-		if in.PaymentMethod != "" {
-			what = fmt.Sprintf("settings migrationPaymentMethod %q is not a payment method of the hotel", in.PaymentMethod)
-		}
-		errorf(r, in.PaymentMethod, "%s; payment methods: %s", what, strings.Join(sortedKeys(in.CloudMethods), ", "))
-	}
-}
-
-func cashierError(r *Result, in DepositInput) {
-	ids := make([]int, 0, len(in.Cashiers))
-	for id := range in.Cashiers {
-		ids = append(ids, id)
-	}
-	sort.Ints(ids)
-	var list []string
-	for _, id := range ids {
-		list = append(list, fmt.Sprintf("%d %s", id, in.Cashiers[id]))
-	}
-	what := "settings cashierId is not set"
-	if in.CashierID != 0 {
-		what = fmt.Sprintf("settings cashierId %d is not a cashier of the hotel", in.CashierID)
-	}
-	errorf(r, "", "%s; cashiers: %s", what, strings.Join(list, ", "))
+// reservationFinder finds cloud reservations by an external reference (*ohip.Client).
+type reservationFinder interface {
+	FindReservations(ctx context.Context, extSystem, id string) ([]string, error)
 }
 
 // ambiguous is a V5 reservation ID found on several cloud reservations.
@@ -226,7 +188,7 @@ func (a ambiguous) Error() string {
 
 // findReservation is the cloud reservation of a V5 reservation: the job store's, else the one
 // with that PMSID; "" when neither has it.
-func findReservation(ctx context.Context, v5 string, st *store.Store, cloud DepositCloud) (string, error) {
+func findReservation(ctx context.Context, v5 string, st *store.Store, cloud reservationFinder) (string, error) {
 	if st != nil {
 		if id, ok, err := st.DstID(ctx, store.EntityReservation, v5); err != nil {
 			return "", err
@@ -303,7 +265,7 @@ func PostDeposits(ctx context.Context, cloud DepositCloud, st *store.Store, hote
 	for i := range rows {
 		r := &rows[i]
 		if r.Status == Done && r.Reservation != "" {
-			if err := closeInflight(ctx, st, r.Key, r.Reservation); err != nil {
+			if err := closeJob(ctx, st, store.EntityDeposit, r.Key, store.StepDeposit, r.Reservation); err != nil {
 				return sum, err
 			}
 		}
@@ -358,15 +320,4 @@ func PostDeposits(ctx context.Context, cloud DepositCloud, st *store.Store, hote
 		sum.Changed++
 	}
 	return sum, nil
-}
-
-// closeInflight marks done the inflight job of a line whose deposit the check found (an earlier
-// answer was lost).
-func closeInflight(ctx context.Context, st *store.Store, key, reservation string) error {
-	j, ok, err := st.Get(ctx, store.EntityDeposit, key, store.StepDeposit)
-	if err != nil || !ok || j.Status != store.Inflight {
-		return err
-	}
-	_, err = st.Done(ctx, j, reservation)
-	return err
 }

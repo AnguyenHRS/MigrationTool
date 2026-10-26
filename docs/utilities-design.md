@@ -139,14 +139,15 @@ reservation. Card payments (a card method) need a token as for reservations; wit
 | --- | --- |
 | CSV | `CONFIRMATION_NO, EXTERNAL_REFERENCE_TYPE, EXTERNAL_REFERENCE, CURRENCY, GUEST_BALANCE, FOLIO_VIEW, GUEST_FIRST_NAME, GUEST_NAME, ROOM, RESV_STATUS, COMPUTED_RESV_STATUS` (sample: 29 rows, 12 reservations, windows 1–4, 8 negative, all CHECKED IN, no RESORT column) |
 | Key | confirmation number + folio window |
-| Find reservation | as the deposit ledger; it must be `InHouse` in OPERA Cloud (folios exist only after check-in), in room `ROOM` (via RoomsMapping) |
+| Find reservation | by `RESV_NAME_ID` (job store, else PMSID) when the export has it, else the reservation in house in `ROOM` (via RoomsMapping; getHotelReservations roomId + searchType InHouse). Migrated reservations carry only PMSID/GUESTID (the V5 reservation ID), not the V5 confirmation number or the ORS reference. It must be `InHouse` (folios exist only after check-in) |
 | Read first | csh `getGuestsTransactions` `GET /csh/v1/hotels/{hotelId}/transactions` (`reservationList`, `windowNo`, `referenceNumberWildCard` = `MIG-GL*`) |
-| Balance > 0 | csh `postBillingCharges` `POST .../reservations/{reservationId}/charges`: `criteria.charges[]{transactionCode, price{amount, currencyCode}, postingQuantity: 1, folioWindowNo, postingReference, postingRemark}` |
+| Balance > 0 | csh `postBillingCharges` `POST .../reservations/{reservationId}/charges`: `criteria{charges{transactionCode, price{amount, currencyCode}, postingQuantity: 1, folioWindowNo, postingReference, postingRemark, usePackageAllowance: false, applyRoutingInstructions: false}, reservationId{idContext OPERA, id, type}, cashierId, hotelId, postIt: false}`; `charges` is one object, as the hotel's template (the spec's array gets HTTP 500 on UAT) |
 | Balance < 0 | csh `postBillingPayment` `POST .../reservations/{reservationId}/payments`: `criteria{paymentMethod{paymentMethod}, postingAmount{amount (absolute), currencyCode}, folioWindowNo, postingReference, action: "Billing"}` |
 
-User decision 2026-10-26: one charge transaction code and one payment method for every row, from
-settings (`guestLedgerChargeCode`, `guestLedgerPaymentMethod`), both checked against the cloud
-catalogue (csh `getTransactionCodes`, lov payment methods). Reference `MIG-GL <conf>/<window>`.
+User decisions 2026-10-26: charges use settings `migrationTransactionCode` (UAT: 9451 AR Balance
+Forward), credits the Migration postings payment method `migrationPaymentMethod`, both under
+`cashierId` (Connection screen); checked against getTransactionCodesLOV, getPaymentMethodsLOV and
+Cashiers. Reference `MIG-GL <conf>/<window>`.
 Rules: balance 0 = `Ignore`; not in house = error; the window must exist or be creatable (1–8).
 
 ## 6. AR ledger (phase 16e)

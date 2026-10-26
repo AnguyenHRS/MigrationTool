@@ -60,9 +60,13 @@ const (
 	// SrcID = V5 reservation ID (RESV_NAME_ID), Step = StepDeposit, DstID = cloud reservation ID.
 	EntityDeposit = "deposit"
 	StepDeposit   = "deposit"
-	StepCreate    = "create"
-	StepARAccount = "arAccount" // profile's AR account; DstID = cloud account ID
-	StepRouting   = "routing"   // reservation's routing instructions; DstID = cloud reservation ID
+	// EntityGuestLedger: a V5 guest-ledger window balance posted on its in-house reservation
+	// (phase 16d); SrcID = "<V5 confirmation>/<window>", Step = StepPosting, DstID = cloud reservation ID.
+	EntityGuestLedger = "guestLedger"
+	StepPosting       = "posting"
+	StepCreate        = "create"
+	StepARAccount     = "arAccount" // profile's AR account; DstID = cloud account ID
+	StepRouting       = "routing"   // reservation's routing instructions; DstID = cloud reservation ID
 	// StepCombineShare: the joining leg of a share is combined with its main leg (post-phase
 	// combineShares); job of the joining leg, DstID = cloud ID of the main leg.
 	StepCombineShare = "combineShare"

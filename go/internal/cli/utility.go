@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"oxi2ohip/internal/config"
@@ -21,7 +22,7 @@ import (
 	"oxi2ohip/internal/utility"
 )
 
-const utilityUsage = "usage: oxi2ohip utility check <kind> <file.csv> | utility post [--dry-run] <kind> <file.csv>  (kinds: room-status, ooo-oos, deposit-ledger)"
+const utilityUsage = "usage: oxi2ohip utility check <kind> <file.csv> | utility post [--dry-run] <kind> <file.csv>  (kinds: room-status, ooo-oos, deposit-ledger, guest-ledger)"
 
 // utilityRun is what `utility post` prints, with --dry-run and without. Fields are in sorted
 // key order.
@@ -42,7 +43,7 @@ type dryRunRequest struct {
 	Path      string          `json:"path"`
 }
 
-// runUtility handles the CSV utilities (phase 16a: room status; 16b: out of order / service; 16c: deposit ledger):
+// runUtility handles the CSV utilities (phase 16a: room status; 16b: out of order / service; 16c: deposit ledger; 16d: guest ledger):
 //   - `utility check <kind> <csv>`: parse the file and read OPERA Cloud (read-only transport);
 //     prints one result per line, exit 1 when a line has an error;
 //   - `utility post --dry-run <kind> <csv>`: the same check, then the planned requests in a run
@@ -78,7 +79,7 @@ func runUtility(ctx context.Context, args []string, g *globals, stdout, stderr i
 	kind, path := pos[0], pos[1]
 	columns, ok := utilityColumns[kind]
 	if !ok {
-		return fail(fmt.Errorf("unknown kind %q (built so far: room-status, ooo-oos, deposit-ledger)", kind))
+		return fail(fmt.Errorf("unknown kind %q (built so far: room-status, ooo-oos, deposit-ledger, guest-ledger)", kind))
 	}
 	rows, err := csvin.Load(path, columns)
 	if err != nil {
@@ -123,6 +124,8 @@ func runUtility(ctx context.Context, args []string, g *globals, stdout, stderr i
 		u = &oooKind{rows: rows, set: set, client: client, st: st}
 	case utility.KindDeposit:
 		u = &depositKind{rows: rows, set: set, client: client, st: st, stderr: stderr, settings: g.settings}
+	case utility.KindGuest:
+		u = &guestKind{rows: rows, set: set, client: client, st: st, stderr: stderr, settings: g.settings}
 	}
 	rs, err := u.check(ctx)
 	if err != nil {
@@ -196,6 +199,7 @@ var utilityColumns = map[string][]string{
 	utility.KindRoomStatus: utility.RoomStatusColumns,
 	utility.KindOutOfOrder: utility.OutOfOrderColumns,
 	utility.KindDeposit:    utility.DepositColumns,
+	utility.KindGuest:      utility.GuestColumns,
 }
 
 // utilityKind is one CSV utility: check reads OPERA Cloud (read-only) and decides each line,
@@ -366,38 +370,15 @@ type depositKind struct {
 // check reads the settings' cashier and payment method, the hotel's cashiers, business date and
 // payment methods, then each line's reservation.
 func (k *depositKind) check(ctx context.Context) ([]utility.Result, error) {
-	in := utility.DepositInput{CloudMethods: map[string]bool{},
-		HotelID: k.client.HotelID(), Store: k.st,
+	setup, err := loadPostingSetup(ctx, k.client, k.settings, false)
+	if err != nil {
+		return nil, err
+	}
+	k.cashier = setup.CashierID
+	in := utility.DepositInput{PostingSetup: setup, HotelID: k.client.HotelID(), Store: k.st,
 		Log: func(format string, a ...any) { fmt.Fprintf(k.stderr, format+"\n", a...) }}
-	settings, err := config.LoadSettings(k.settings)
-	if err != nil {
-		return nil, err
-	}
-	if settings.CashierID != nil {
-		k.cashier = *settings.CashierID
-	}
-	if settings.MigrationPaymentMethod != nil {
-		in.PaymentMethod = *settings.MigrationPaymentMethod
-	}
-	in.CashierID, in.Cashiers = k.cashier, map[int]string{}
-	cashiers, err := k.client.GetListOfValues(ctx, "Cashiers")
-	if err != nil {
-		return nil, err
-	}
-	for _, c := range cashiers {
-		if id, err := strconv.Atoi(c.Code); err == nil {
-			in.Cashiers[id] = c.Description
-		}
-	}
 	if in.BusinessDate, err = k.client.GetBusinessDate(ctx); err != nil {
 		return nil, err
-	}
-	methods, err := k.client.GetHotelLOV(ctx, "getPaymentMethodsLOV")
-	if err != nil {
-		return nil, err
-	}
-	for _, m := range methods {
-		in.CloudMethods[m.Code] = true
 	}
 	if k.lines, err = utility.CheckDeposits(ctx, k.rows, in, k.client); err != nil {
 		return nil, err
@@ -427,4 +408,113 @@ func (k *depositKind) plan(dir string) (utility.Summary, error) {
 func (k *depositKind) post(ctx context.Context, file, hash string) (utility.Summary, []utility.Result, error) {
 	sum, err := utility.PostDeposits(ctx, k.client, k.st, k.client.HotelID(), k.cashier, file, hash, k.lines)
 	return sum, utility.DepositResults(k.lines), err
+}
+
+// loadPostingSetup reads the settings every migration posting uses (cashier, payment method,
+// with codes the transaction code) and the hotel's lists they are checked against.
+func loadPostingSetup(ctx context.Context, client *ohip.Client, settingsPath string, codes bool) (utility.PostingSetup, error) {
+	p := utility.PostingSetup{Cashiers: map[int]string{}, CloudMethods: map[string]bool{}, CloudCodes: map[string]bool{}}
+	settings, err := config.LoadSettings(settingsPath)
+	if err != nil {
+		return p, err
+	}
+	if settings.CashierID != nil {
+		p.CashierID = *settings.CashierID
+	}
+	if settings.MigrationPaymentMethod != nil {
+		p.PaymentMethod = *settings.MigrationPaymentMethod
+	}
+	if settings.MigrationTransactionCode != nil {
+		p.TransactionCode = *settings.MigrationTransactionCode
+	}
+	cashiers, err := client.GetListOfValues(ctx, "Cashiers")
+	if err != nil {
+		return p, err
+	}
+	for _, c := range cashiers {
+		if id, err := strconv.Atoi(c.Code); err == nil {
+			p.Cashiers[id] = c.Description
+		}
+	}
+	methods, err := client.GetHotelLOV(ctx, "getPaymentMethodsLOV")
+	if err != nil {
+		return p, err
+	}
+	for _, m := range methods {
+		p.CloudMethods[m.Code] = true
+	}
+	if codes {
+		list, err := client.GetHotelLOV(ctx, "getTransactionCodesLOV")
+		if err != nil {
+			return p, err
+		}
+		for _, c := range list {
+			p.CloudCodes[c.Code] = true
+		}
+	}
+	return p, nil
+}
+
+// guestKind is the guest-ledger utility (phase 16d).
+type guestKind struct {
+	rows     []csvin.Row
+	set      *mapping.Set
+	client   *ohip.Client
+	st       *store.Store
+	stderr   io.Writer
+	settings string
+	setup    utility.PostingSetup
+	lines    []utility.GuestRow
+}
+
+// check reads the posting settings and lists and the hotel's rooms (for lines without
+// RESV_NAME_ID), then each reservation once.
+func (k *guestKind) check(ctx context.Context) ([]utility.Result, error) {
+	var err error
+	if k.setup, err = loadPostingSetup(ctx, k.client, k.settings, true); err != nil {
+		return nil, err
+	}
+	in := utility.GuestInput{PostingSetup: k.setup, Rooms: k.set.File("RoomsMapping"), CloudRooms: map[string]bool{},
+		HotelID: k.client.HotelID(), Store: k.st,
+		Log: func(format string, a ...any) { fmt.Fprintf(k.stderr, format+"\n", a...) }}
+	rooms, err := k.client.HousekeepingRooms(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for r := range rooms {
+		in.CloudRooms[r] = true
+	}
+	if k.lines, err = utility.CheckGuestLedger(ctx, k.rows, in, k.client); err != nil {
+		return nil, err
+	}
+	return utility.GuestResults(k.lines), nil
+}
+
+// plan writes one request file per line (requests/<seq>-guestLedger-<confirmation>-<window>.json).
+func (k *guestKind) plan(dir string) (utility.Summary, error) {
+	seq := 0
+	for _, r := range k.lines {
+		if r.Status != utility.Ready {
+			continue
+		}
+		op, body, err := utility.GuestBody(r, k.client.HotelID(), k.setup)
+		if err != nil {
+			return utility.Summary{}, err
+		}
+		path := "/csh/v1/hotels/{hotelId}/reservations/" + r.Reservation + "/charges"
+		if op == "postBillingPayment" {
+			path = "/csh/v1/hotels/{hotelId}/reservations/" + r.Reservation + "/payments"
+		}
+		seq++
+		name := strings.ReplaceAll(r.Key, "/", "-")
+		if err := writeRequest(dir, seq, store.EntityGuestLedger, name, "POST", op, path, body); err != nil {
+			return utility.Summary{}, err
+		}
+	}
+	return utility.GuestSummary(k.lines, true), nil
+}
+
+func (k *guestKind) post(ctx context.Context, file, hash string) (utility.Summary, []utility.Result, error) {
+	sum, err := utility.PostGuestLedger(ctx, k.client, k.st, k.client.HotelID(), k.setup, file, hash, k.lines)
+	return sum, utility.GuestResults(k.lines), err
 }

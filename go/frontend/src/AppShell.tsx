@@ -141,7 +141,15 @@ export default function AppShell() {
           </ScreenBoundary>
         </div>
         <div hidden={screen !== 'Guest ledger'}>
-          <Planned title="Guest ledger" phase="16d" what="Opening balances of in-house guests from the V5 guest-ledger export: a charge or a payment per folio window." />
+          <ScreenBoundary name="Guest ledger">
+            <Utility
+              active={screen === 'Guest ledger'}
+              kind="guest-ledger"
+              title="Guest ledger"
+              intro="Balances of in-house guests per folio window, from the V5 guest-ledger export (CONFIRMATION_NO, FOLIO_VIEW, GUEST_BALANCE, CURRENCY, ROOM, and RESV_NAME_ID when the report has it). A positive balance is posted as a charge with the Migration postings transaction code, a negative one as a payment with the Migration postings payment method, under its cashier. The reservation is found by RESV_NAME_ID, else as the one in house in ROOM; it must be in house. Each posting carries MIG-GL <confirmation>/<window> and is read back."
+              columns={{ cloud: 'OPERA Cloud reservation', target: 'Posting' }}
+            />
+          </ScreenBoundary>
         </div>
         <div hidden={screen !== 'Deposit ledger'}>
           <ScreenBoundary name="Deposit ledger">

@@ -31,7 +31,7 @@ docs/decisions.md). It refuses to run if an ID is not found or a row is marked (
 | ars | POST | /ars/v1/hotels/{hotelId}/accounts | postAccount | Create AR account (type DFT) |
 | rsv | POST | /rsv/v1/hotels/{hotelId}/reservations | postReservation | Create reservation (cards as tokens) |
 | rsv | GET | /rsv/v1/hotels/{hotelId}/reservations/{reservationId} | getReservation | Confirmation number, read before update; deposit ledger (16c): totalDepositPaid and currency (fetchInstructions TotalDepositPaid, RevenuesAndBalances) |
-| rsv | GET | /rsv/v1/hotels/{hotelId}/reservations | getHotelReservations | Duplicate check: externalReferenceIds=<V5 id>, externalSystemCodes=PMSID; deposit ledger (16c): the reservation of a V5 RESV_NAME_ID not in the job store |
+| rsv | GET | /rsv/v1/hotels/{hotelId}/reservations | getHotelReservations | Duplicate check: externalReferenceIds=<V5 id>, externalSystemCodes=PMSID; deposit ledger (16c): the reservation of a V5 RESV_NAME_ID not in the job store; guest ledger (16d): the same, or the reservation in house in a room (roomId, searchType InHouse) |
 | rsv | PUT | /rsv/v1/hotels/{hotelId}/reservations/{reservationId} | putReservation | Update: packages, block link (routing has its own call, below) |
 | blk | POST | /blk/v1/hotels/{hotelId}/block | postBlock | Create a block from a V5 allotment (phase 8d), after `getBlocks` by code found none |
 | blk | PUT | /blk/v1/hotels/{hotelId}/blocks/{blockId}/status | putBlockStatus | After `postBlock`: move the new block from its starting status (INQ) to the V5 status (e.g. DEF); checked on UAT 2026-10-20, a new block with DEF is refused (BLK01122) |
@@ -76,6 +76,9 @@ Not called (decided out of scope): `PUT /inv/v1/hotels/{hotelId}/sellLimits` and
 | hsk | POST | /hsk/v1/hotels/{hotelId}/rooms/outOfOrderRooms | postOutOfOrderRooms | OOO/OOS: set rooms out of order for a date range (reason, return status, remarks), one call per group (phase 16b) |
 | hsk | POST | /hsk/v1/hotels/{hotelId}/rooms/outOfServiceRooms | postOutOfServiceRooms | OOO/OOS: the same for out of service (phase 16b) |
 | csh | POST | /csh/v1/hotels/{hotelId}/reservations/{reservationId}/depositPayments | postDepositPayment | Deposit ledger: the deposit paid in V5 on a migrated reservation, one per V5 reservation (phase 16c) |
+| csh | POST | /csh/v1/hotels/{hotelId}/reservations/{reservationId}/charges | postBillingCharges | Guest ledger: a positive V5 window balance as one charge on its folio window (phase 16d) |
+| csh | POST | /csh/v1/hotels/{hotelId}/reservations/{reservationId}/payments | postBillingPayment | Guest ledger: a negative V5 window balance as one payment (credit) on its folio window (phase 16d) |
+| csh | GET | /csh/v1/hotels/{hotelId}/transactions | getGuestsTransactions | Guest ledger: the reservation's postings, to find a MIG-GL reference first and read it back (phase 16d) |
 
 ## Reference data (loaded once per run)
 | Spec | Path | Operation ID |

@@ -518,6 +518,7 @@ export namespace ui {
 	export class PostingSettings {
 	    cashierId: number;
 	    migrationPaymentMethod: string;
+	    migrationTransactionCode: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new PostingSettings(source);
@@ -527,6 +528,7 @@ export namespace ui {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.cashierId = source["cashierId"];
 	        this.migrationPaymentMethod = source["migrationPaymentMethod"];
+	        this.migrationTransactionCode = source["migrationTransactionCode"];
 	    }
 	}
 	export class Result {

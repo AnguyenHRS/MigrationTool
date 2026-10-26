@@ -18,6 +18,24 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AnonymizationStatusType.
+const (
+	AnonymizationStatusTypeAnonymized AnonymizationStatusType = "Anonymized"
+	AnonymizationStatusTypeRequested  AnonymizationStatusType = "Requested"
+)
+
+// Valid indicates whether the value is a known member of the AnonymizationStatusType enum.
+func (e AnonymizationStatusType) Valid() bool {
+	switch e {
+	case AnonymizationStatusTypeAnonymized:
+		return true
+	case AnonymizationStatusTypeRequested:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CardNumberTypeType.
 const (
 	CardNumber CardNumberTypeType = "CardNumber"
@@ -38,16 +56,16 @@ func (e CardNumberTypeType) Valid() bool {
 
 // Defines values for CardProcessingType.
 const (
-	Eft    CardProcessingType = "Eft"
-	Manual CardProcessingType = "Manual"
+	CardProcessingTypeEft    CardProcessingType = "Eft"
+	CardProcessingTypeManual CardProcessingType = "Manual"
 )
 
 // Valid indicates whether the value is a known member of the CardProcessingType enum.
 func (e CardProcessingType) Valid() bool {
 	switch e {
-	case Eft:
+	case CardProcessingTypeEft:
 		return true
-	case Manual:
+	case CardProcessingTypeManual:
 		return true
 	default:
 		return false
@@ -228,6 +246,63 @@ func (e ColorType) Valid() bool {
 	}
 }
 
+// Defines values for CommissionPayoutToType.
+const (
+	CommissionPayoutToTypeNone              CommissionPayoutToType = "None"
+	CommissionPayoutToTypeSource            CommissionPayoutToType = "Source"
+	CommissionPayoutToTypeTravelAgent       CommissionPayoutToType = "TravelAgent"
+	CommissionPayoutToTypeTravelAgentSource CommissionPayoutToType = "TravelAgentSource"
+)
+
+// Valid indicates whether the value is a known member of the CommissionPayoutToType enum.
+func (e CommissionPayoutToType) Valid() bool {
+	switch e {
+	case CommissionPayoutToTypeNone:
+		return true
+	case CommissionPayoutToTypeSource:
+		return true
+	case CommissionPayoutToTypeTravelAgent:
+		return true
+	case CommissionPayoutToTypeTravelAgentSource:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CommunicationStatusType.
+const (
+	CommunicationStatusTypeCancelled           CommunicationStatusType = "Cancelled"
+	CommunicationStatusTypeCompleted           CommunicationStatusType = "Completed"
+	CommunicationStatusTypeFailed              CommunicationStatusType = "Failed"
+	CommunicationStatusTypePending             CommunicationStatusType = "Pending"
+	CommunicationStatusTypePendingAvailability CommunicationStatusType = "PendingAvailability"
+	CommunicationStatusTypeReceived            CommunicationStatusType = "Received"
+	CommunicationStatusTypeSent                CommunicationStatusType = "Sent"
+)
+
+// Valid indicates whether the value is a known member of the CommunicationStatusType enum.
+func (e CommunicationStatusType) Valid() bool {
+	switch e {
+	case CommunicationStatusTypeCancelled:
+		return true
+	case CommunicationStatusTypeCompleted:
+		return true
+	case CommunicationStatusTypeFailed:
+		return true
+	case CommunicationStatusTypePending:
+		return true
+	case CommunicationStatusTypePendingAvailability:
+		return true
+	case CommunicationStatusTypeReceived:
+		return true
+	case CommunicationStatusTypeSent:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CompRoutingStatusType.
 const (
 	Comp     CompRoutingStatusType = "Comp"
@@ -251,19 +326,19 @@ func (e CompRoutingStatusType) Valid() bool {
 
 // Defines values for DepositCancelRevenueType.
 const (
-	All      DepositCancelRevenueType = "All"
-	Catering DepositCancelRevenueType = "Catering"
-	Rooms    DepositCancelRevenueType = "Rooms"
+	DepositCancelRevenueTypeAll      DepositCancelRevenueType = "All"
+	DepositCancelRevenueTypeCatering DepositCancelRevenueType = "Catering"
+	DepositCancelRevenueTypeRooms    DepositCancelRevenueType = "Rooms"
 )
 
 // Valid indicates whether the value is a known member of the DepositCancelRevenueType enum.
 func (e DepositCancelRevenueType) Valid() bool {
 	switch e {
-	case All:
+	case DepositCancelRevenueTypeAll:
 		return true
-	case Catering:
+	case DepositCancelRevenueTypeCatering:
 		return true
-	case Rooms:
+	case DepositCancelRevenueTypeRooms:
 		return true
 	default:
 		return false
@@ -282,6 +357,228 @@ func (e EmailTypeEmailFormat) Valid() bool {
 	case Html:
 		return true
 	case Text:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FiscalFolioInstruction.
+const (
+	FiscalFolioInstructionNew     FiscalFolioInstruction = "New"
+	FiscalFolioInstructionOffline FiscalFolioInstruction = "Offline"
+	FiscalFolioInstructionRetry   FiscalFolioInstruction = "Retry"
+	FiscalFolioInstructionVoid    FiscalFolioInstruction = "Void"
+)
+
+// Valid indicates whether the value is a known member of the FiscalFolioInstruction enum.
+func (e FiscalFolioInstruction) Valid() bool {
+	switch e {
+	case FiscalFolioInstructionNew:
+		return true
+	case FiscalFolioInstructionOffline:
+		return true
+	case FiscalFolioInstructionRetry:
+		return true
+	case FiscalFolioInstructionVoid:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FolioSplitType.
+const (
+	REVTRX FolioSplitType = "REVTRX"
+	TAXTRX FolioSplitType = "TAXTRX"
+)
+
+// Valid indicates whether the value is a known member of the FolioSplitType enum.
+func (e FolioSplitType) Valid() bool {
+	switch e {
+	case REVTRX:
+		return true
+	case TAXTRX:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FolioStatusType.
+const (
+	FolioStatusTypeCompress  FolioStatusType = "Compress"
+	FolioStatusTypeConverted FolioStatusType = "Converted"
+	FolioStatusTypeDeposit   FolioStatusType = "Deposit"
+	FolioStatusTypeInternal  FolioStatusType = "Internal"
+	FolioStatusTypeOk        FolioStatusType = "Ok"
+	FolioStatusTypeVoid      FolioStatusType = "Void"
+	FolioStatusTypeZero      FolioStatusType = "Zero"
+)
+
+// Valid indicates whether the value is a known member of the FolioStatusType enum.
+func (e FolioStatusType) Valid() bool {
+	switch e {
+	case FolioStatusTypeCompress:
+		return true
+	case FolioStatusTypeConverted:
+		return true
+	case FolioStatusTypeDeposit:
+		return true
+	case FolioStatusTypeInternal:
+		return true
+	case FolioStatusTypeOk:
+		return true
+	case FolioStatusTypeVoid:
+		return true
+	case FolioStatusTypeZero:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GuestHousekeepingServiceRequestType.
+const (
+	DoNotDisturb     GuestHousekeepingServiceRequestType = "DoNotDisturb"
+	MakeUpRoom       GuestHousekeepingServiceRequestType = "MakeUpRoom"
+	NoStatusSelected GuestHousekeepingServiceRequestType = "NoStatusSelected"
+)
+
+// Valid indicates whether the value is a known member of the GuestHousekeepingServiceRequestType enum.
+func (e GuestHousekeepingServiceRequestType) Valid() bool {
+	switch e {
+	case DoNotDisturb:
+		return true
+	case MakeUpRoom:
+		return true
+	case NoStatusSelected:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HotelInterfaceStatusType.
+const (
+	Other           HotelInterfaceStatusType = "Other"
+	RebootInitiated HotelInterfaceStatusType = "RebootInitiated"
+	Running         HotelInterfaceStatusType = "Running"
+	StartInitiated  HotelInterfaceStatusType = "StartInitiated"
+	StopInitiated   HotelInterfaceStatusType = "StopInitiated"
+	Stopped         HotelInterfaceStatusType = "Stopped"
+	Waiting         HotelInterfaceStatusType = "Waiting"
+)
+
+// Valid indicates whether the value is a known member of the HotelInterfaceStatusType enum.
+func (e HotelInterfaceStatusType) Valid() bool {
+	switch e {
+	case Other:
+		return true
+	case RebootInitiated:
+		return true
+	case Running:
+		return true
+	case StartInitiated:
+		return true
+	case StopInitiated:
+		return true
+	case Stopped:
+		return true
+	case Waiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HotelInterfaceTypeType.
+const (
+	HotelInterfaceTypeTypeBms HotelInterfaceTypeType = "Bms"
+	HotelInterfaceTypeTypeCas HotelInterfaceTypeType = "Cas"
+	HotelInterfaceTypeTypeCcw HotelInterfaceTypeType = "Ccw"
+	HotelInterfaceTypeTypeDls HotelInterfaceTypeType = "Dls"
+	HotelInterfaceTypeTypeEft HotelInterfaceTypeType = "Eft"
+	HotelInterfaceTypeTypeExp HotelInterfaceTypeType = "Exp"
+	HotelInterfaceTypeTypeMak HotelInterfaceTypeType = "Mak"
+	HotelInterfaceTypeTypeMbs HotelInterfaceTypeType = "Mbs"
+	HotelInterfaceTypeTypeMsc HotelInterfaceTypeType = "Msc"
+	HotelInterfaceTypeTypePbx HotelInterfaceTypeType = "Pbx"
+	HotelInterfaceTypeTypePos HotelInterfaceTypeType = "Pos"
+	HotelInterfaceTypeTypeSvs HotelInterfaceTypeType = "Svs"
+	HotelInterfaceTypeTypeTik HotelInterfaceTypeType = "Tik"
+	HotelInterfaceTypeTypeVid HotelInterfaceTypeType = "Vid"
+	HotelInterfaceTypeTypeVms HotelInterfaceTypeType = "Vms"
+	HotelInterfaceTypeTypeWww HotelInterfaceTypeType = "Www"
+	HotelInterfaceTypeTypeXml HotelInterfaceTypeType = "Xml"
+)
+
+// Valid indicates whether the value is a known member of the HotelInterfaceTypeType enum.
+func (e HotelInterfaceTypeType) Valid() bool {
+	switch e {
+	case HotelInterfaceTypeTypeBms:
+		return true
+	case HotelInterfaceTypeTypeCas:
+		return true
+	case HotelInterfaceTypeTypeCcw:
+		return true
+	case HotelInterfaceTypeTypeDls:
+		return true
+	case HotelInterfaceTypeTypeEft:
+		return true
+	case HotelInterfaceTypeTypeExp:
+		return true
+	case HotelInterfaceTypeTypeMak:
+		return true
+	case HotelInterfaceTypeTypeMbs:
+		return true
+	case HotelInterfaceTypeTypeMsc:
+		return true
+	case HotelInterfaceTypeTypePbx:
+		return true
+	case HotelInterfaceTypeTypePos:
+		return true
+	case HotelInterfaceTypeTypeSvs:
+		return true
+	case HotelInterfaceTypeTypeTik:
+		return true
+	case HotelInterfaceTypeTypeVid:
+		return true
+	case HotelInterfaceTypeTypeVms:
+		return true
+	case HotelInterfaceTypeTypeWww:
+		return true
+	case HotelInterfaceTypeTypeXml:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HousekeepingRoomStatusType.
+const (
+	Clean        HousekeepingRoomStatusType = "Clean"
+	Dirty        HousekeepingRoomStatusType = "Dirty"
+	Inspected    HousekeepingRoomStatusType = "Inspected"
+	OutOfOrder   HousekeepingRoomStatusType = "OutOfOrder"
+	OutOfService HousekeepingRoomStatusType = "OutOfService"
+	Pickup       HousekeepingRoomStatusType = "Pickup"
+)
+
+// Valid indicates whether the value is a known member of the HousekeepingRoomStatusType enum.
+func (e HousekeepingRoomStatusType) Valid() bool {
+	switch e {
+	case Clean:
+		return true
+	case Dirty:
+		return true
+	case Inspected:
+		return true
+	case OutOfOrder:
+		return true
+	case OutOfService:
+		return true
+	case Pickup:
 		return true
 	default:
 		return false
@@ -315,6 +612,90 @@ func (e InstanceLinkMethod) Valid() bool {
 	case POST:
 		return true
 	case PUT:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NameTypeType.
+const (
+	NameTypeTypeAgent    NameTypeType = "Agent"
+	NameTypeTypeCompany  NameTypeType = "Company"
+	NameTypeTypeContact  NameTypeType = "Contact"
+	NameTypeTypeEmployee NameTypeType = "Employee"
+	NameTypeTypeGroup    NameTypeType = "Group"
+	NameTypeTypeGuest    NameTypeType = "Guest"
+	NameTypeTypeHotel    NameTypeType = "Hotel"
+	NameTypeTypePurge    NameTypeType = "Purge"
+	NameTypeTypeSource   NameTypeType = "Source"
+)
+
+// Valid indicates whether the value is a known member of the NameTypeType enum.
+func (e NameTypeType) Valid() bool {
+	switch e {
+	case NameTypeTypeAgent:
+		return true
+	case NameTypeTypeCompany:
+		return true
+	case NameTypeTypeContact:
+		return true
+	case NameTypeTypeEmployee:
+		return true
+	case NameTypeTypeGroup:
+		return true
+	case NameTypeTypeGuest:
+		return true
+	case NameTypeTypeHotel:
+		return true
+	case NameTypeTypePurge:
+		return true
+	case NameTypeTypeSource:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PMSResStatusType.
+const (
+	PMSResStatusTypeCancelled       PMSResStatusType = "Cancelled"
+	PMSResStatusTypeCheckedOut      PMSResStatusType = "CheckedOut"
+	PMSResStatusTypeDueIn           PMSResStatusType = "DueIn"
+	PMSResStatusTypeDueOut          PMSResStatusType = "DueOut"
+	PMSResStatusTypeInHouse         PMSResStatusType = "InHouse"
+	PMSResStatusTypeNoShow          PMSResStatusType = "NoShow"
+	PMSResStatusTypePendingCheckout PMSResStatusType = "PendingCheckout"
+	PMSResStatusTypeRequested       PMSResStatusType = "Requested"
+	PMSResStatusTypeReserved        PMSResStatusType = "Reserved"
+	PMSResStatusTypeWaitlisted      PMSResStatusType = "Waitlisted"
+	PMSResStatusTypeWalkin          PMSResStatusType = "Walkin"
+)
+
+// Valid indicates whether the value is a known member of the PMSResStatusType enum.
+func (e PMSResStatusType) Valid() bool {
+	switch e {
+	case PMSResStatusTypeCancelled:
+		return true
+	case PMSResStatusTypeCheckedOut:
+		return true
+	case PMSResStatusTypeDueIn:
+		return true
+	case PMSResStatusTypeDueOut:
+		return true
+	case PMSResStatusTypeInHouse:
+		return true
+	case PMSResStatusTypeNoShow:
+		return true
+	case PMSResStatusTypePendingCheckout:
+		return true
+	case PMSResStatusTypeRequested:
+		return true
+	case PMSResStatusTypeReserved:
+		return true
+	case PMSResStatusTypeWaitlisted:
+		return true
+	case PMSResStatusTypeWalkin:
 		return true
 	default:
 		return false
@@ -453,6 +834,210 @@ func (e ReceiptType) Valid() bool {
 	}
 }
 
+// Defines values for ResAccessRestrictionType.
+const (
+	ResAccessRestrictionTypeCancel         ResAccessRestrictionType = "Cancel"
+	ResAccessRestrictionTypeChange         ResAccessRestrictionType = "Change"
+	ResAccessRestrictionTypeChangeOrCancel ResAccessRestrictionType = "ChangeOrCancel"
+)
+
+// Valid indicates whether the value is a known member of the ResAccessRestrictionType enum.
+func (e ResAccessRestrictionType) Valid() bool {
+	switch e {
+	case ResAccessRestrictionTypeCancel:
+		return true
+	case ResAccessRestrictionTypeChange:
+		return true
+	case ResAccessRestrictionTypeChangeOrCancel:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ResProfileTypeType.
+const (
+	ResProfileTypeTypeAddressee          ResProfileTypeType = "Addressee"
+	ResProfileTypeTypeBillingContact     ResProfileTypeType = "BillingContact"
+	ResProfileTypeTypeCompany            ResProfileTypeType = "Company"
+	ResProfileTypeTypeGroup              ResProfileTypeType = "Group"
+	ResProfileTypeTypeGuest              ResProfileTypeType = "Guest"
+	ResProfileTypeTypeReservationContact ResProfileTypeType = "ReservationContact"
+	ResProfileTypeTypeSource             ResProfileTypeType = "Source"
+	ResProfileTypeTypeTravelAgent        ResProfileTypeType = "TravelAgent"
+)
+
+// Valid indicates whether the value is a known member of the ResProfileTypeType enum.
+func (e ResProfileTypeType) Valid() bool {
+	switch e {
+	case ResProfileTypeTypeAddressee:
+		return true
+	case ResProfileTypeTypeBillingContact:
+		return true
+	case ResProfileTypeTypeCompany:
+		return true
+	case ResProfileTypeTypeGroup:
+		return true
+	case ResProfileTypeTypeGuest:
+		return true
+	case ResProfileTypeTypeReservationContact:
+		return true
+	case ResProfileTypeTypeSource:
+		return true
+	case ResProfileTypeTypeTravelAgent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReservationAllowedActionType.
+const (
+	ReservationAllowedActionTypeCancel                    ReservationAllowedActionType = "Cancel"
+	ReservationAllowedActionTypeDiscount                  ReservationAllowedActionType = "Discount"
+	ReservationAllowedActionTypeEnrollInProgress          ReservationAllowedActionType = "EnrollInProgress"
+	ReservationAllowedActionTypeEnrollToPrimaryMembership ReservationAllowedActionType = "EnrollToPrimaryMembership"
+	ReservationAllowedActionTypeFacilitySchedule          ReservationAllowedActionType = "FacilitySchedule"
+	ReservationAllowedActionTypeHouseKeeping              ReservationAllowedActionType = "HouseKeeping"
+	ReservationAllowedActionTypeMove                      ReservationAllowedActionType = "Move"
+	ReservationAllowedActionTypeNameChange                ReservationAllowedActionType = "NameChange"
+	ReservationAllowedActionTypeNoShow                    ReservationAllowedActionType = "NoShow"
+	ReservationAllowedActionTypePostCharge                ReservationAllowedActionType = "PostCharge"
+	ReservationAllowedActionTypePostToNoShowCancel        ReservationAllowedActionType = "PostToNoShowCancel"
+	ReservationAllowedActionTypePreCharge                 ReservationAllowedActionType = "PreCharge"
+	ReservationAllowedActionTypePreCheckIn                ReservationAllowedActionType = "PreCheckIn"
+	ReservationAllowedActionTypeUpsell                    ReservationAllowedActionType = "Upsell"
+)
+
+// Valid indicates whether the value is a known member of the ReservationAllowedActionType enum.
+func (e ReservationAllowedActionType) Valid() bool {
+	switch e {
+	case ReservationAllowedActionTypeCancel:
+		return true
+	case ReservationAllowedActionTypeDiscount:
+		return true
+	case ReservationAllowedActionTypeEnrollInProgress:
+		return true
+	case ReservationAllowedActionTypeEnrollToPrimaryMembership:
+		return true
+	case ReservationAllowedActionTypeFacilitySchedule:
+		return true
+	case ReservationAllowedActionTypeHouseKeeping:
+		return true
+	case ReservationAllowedActionTypeMove:
+		return true
+	case ReservationAllowedActionTypeNameChange:
+		return true
+	case ReservationAllowedActionTypeNoShow:
+		return true
+	case ReservationAllowedActionTypePostCharge:
+		return true
+	case ReservationAllowedActionTypePostToNoShowCancel:
+		return true
+	case ReservationAllowedActionTypePreCharge:
+		return true
+	case ReservationAllowedActionTypePreCheckIn:
+		return true
+	case ReservationAllowedActionTypeUpsell:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReservationRoomOwnershipType.
+const (
+	Owner    ReservationRoomOwnershipType = "Owner"
+	Referral ReservationRoomOwnershipType = "Referral"
+	Regular  ReservationRoomOwnershipType = "Regular"
+)
+
+// Valid indicates whether the value is a known member of the ReservationRoomOwnershipType enum.
+func (e ReservationRoomOwnershipType) Valid() bool {
+	switch e {
+	case Owner:
+		return true
+	case Referral:
+		return true
+	case Regular:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TurndownStatusType.
+const (
+	Compeleted  TurndownStatusType = "Compeleted"
+	NotRequired TurndownStatusType = "NotRequired"
+	Required    TurndownStatusType = "Required"
+)
+
+// Valid indicates whether the value is a known member of the TurndownStatusType enum.
+func (e TurndownStatusType) Valid() bool {
+	switch e {
+	case Compeleted:
+		return true
+	case NotRequired:
+		return true
+	case Required:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetGuestsTransactionsParamsCashieringTransactionType.
+const (
+	GetGuestsTransactionsParamsCashieringTransactionTypePayment GetGuestsTransactionsParamsCashieringTransactionType = "Payment"
+	GetGuestsTransactionsParamsCashieringTransactionTypeRevenue GetGuestsTransactionsParamsCashieringTransactionType = "Revenue"
+	GetGuestsTransactionsParamsCashieringTransactionTypeWrapper GetGuestsTransactionsParamsCashieringTransactionType = "Wrapper"
+)
+
+// Valid indicates whether the value is a known member of the GetGuestsTransactionsParamsCashieringTransactionType enum.
+func (e GetGuestsTransactionsParamsCashieringTransactionType) Valid() bool {
+	switch e {
+	case GetGuestsTransactionsParamsCashieringTransactionTypePayment:
+		return true
+	case GetGuestsTransactionsParamsCashieringTransactionTypeRevenue:
+		return true
+	case GetGuestsTransactionsParamsCashieringTransactionTypeWrapper:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetGuestsTransactionsParamsPostedTransactionType.
+const (
+	GetGuestsTransactionsParamsPostedTransactionTypeAll         GetGuestsTransactionsParamsPostedTransactionType = "All"
+	GetGuestsTransactionsParamsPostedTransactionTypeDirect      GetGuestsTransactionsParamsPostedTransactionType = "Direct"
+	GetGuestsTransactionsParamsPostedTransactionTypeNonBilled   GetGuestsTransactionsParamsPostedTransactionType = "NonBilled"
+	GetGuestsTransactionsParamsPostedTransactionTypePayments    GetGuestsTransactionsParamsPostedTransactionType = "Payments"
+	GetGuestsTransactionsParamsPostedTransactionTypeRouted      GetGuestsTransactionsParamsPostedTransactionType = "Routed"
+	GetGuestsTransactionsParamsPostedTransactionTypeTransferred GetGuestsTransactionsParamsPostedTransactionType = "Transferred"
+)
+
+// Valid indicates whether the value is a known member of the GetGuestsTransactionsParamsPostedTransactionType enum.
+func (e GetGuestsTransactionsParamsPostedTransactionType) Valid() bool {
+	switch e {
+	case GetGuestsTransactionsParamsPostedTransactionTypeAll:
+		return true
+	case GetGuestsTransactionsParamsPostedTransactionTypeDirect:
+		return true
+	case GetGuestsTransactionsParamsPostedTransactionTypeNonBilled:
+		return true
+	case GetGuestsTransactionsParamsPostedTransactionTypePayments:
+		return true
+	case GetGuestsTransactionsParamsPostedTransactionTypeRouted:
+		return true
+	case GetGuestsTransactionsParamsPostedTransactionTypeTransferred:
+		return true
+	default:
+		return false
+	}
+}
+
 // ARAccountShortInfoType Accounts Receivabales Account details type charged for batched posting.
 type ARAccountShortInfoType struct {
 	// AccountId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
@@ -490,6 +1075,27 @@ type AddressInfoType struct {
 
 	// Type A reference to the type of object defined by the UniqueID element.
 	Type *string `json:"type,omitempty"`
+}
+
+// AddressSearchType Address Details such as city, state, country, postal code etc.
+type AddressSearchType struct {
+	// CityName City (e.g., Dublin), town, or postal station (i.e., a postal service territory, often used in a military address).
+	CityName *string `json:"cityName,omitempty"`
+
+	// Country Code for a country or a nationality.
+	Country *CountryNameType `json:"country,omitempty"`
+
+	// ExcludeNoCity When true indicates that only profiles with city will be fetched.
+	ExcludeNoCity *bool `json:"excludeNoCity,omitempty"`
+
+	// PostalCode Post Office Code number.
+	PostalCode *string `json:"postalCode,omitempty"`
+
+	// State State or Province name (e.g., Texas).
+	State *string `json:"state,omitempty"`
+
+	// StreetAddress First Line of Street Address. For profile search it matches the first Address line.
+	StreetAddress *string `json:"streetAddress,omitempty"`
 }
 
 // AddressType Provides address information.
@@ -550,6 +1156,30 @@ type AddressType struct {
 
 	// UpdateReservations Indicates whether to update the reservations or not. If true and the address is primary, then all associated active reservations will be updated with the new primary address.
 	UpdateReservations *bool `json:"updateReservations,omitempty"`
+}
+
+// AdvanceCheckInType Information relating to Reservation's Advance Checked In state and Expected Time of Return
+type AdvanceCheckInType struct {
+	// AdvanceCheckedIn Indicates if the reservation is marked as Advance Checked In
+	AdvanceCheckedIn *bool `json:"advanceCheckedIn,omitempty"`
+
+	// ETRComments ETR Comments
+	ETRComments *string `json:"eTRComments,omitempty"`
+
+	// ExpectedReturnTime Expected Return Time. Uses the hotel's time zone.
+	ExpectedReturnTime *time.Time `json:"expectedReturnTime,omitempty"`
+}
+
+// AnonymizationStatusType Guest has been anonymized.
+type AnonymizationStatusType string
+
+// AnonymizationType Provides information about guest's anonymization status.
+type AnonymizationType struct {
+	// AnonymizationDate Date and Time when the guest was anonymized. Uses database time zone.
+	AnonymizationDate *time.Time `json:"anonymizationDate,omitempty"`
+
+	// AnonymizationStatus Guest has been anonymized.
+	AnonymizationStatus *AnonymizationStatusType `json:"anonymizationStatus,omitempty"`
 }
 
 // ArticleInfoType Information regarding an article.
@@ -624,6 +1254,102 @@ type AuthorizationRuleType struct {
 	Percent *float32 `json:"percent,omitempty"`
 }
 
+// AuthorizerInfoType Authorizer Information
+type AuthorizerInfoType struct {
+	// AuthorizerId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	AuthorizerId *UniqueIDType `json:"authorizerId,omitempty"`
+
+	// AuthorizerName Full name of the authorizer.
+	AuthorizerName *string `json:"authorizerName,omitempty"`
+
+	// AuthorizerRateCode Rate code of the authorizer.
+	AuthorizerRateCode *string `json:"authorizerRateCode,omitempty"`
+
+	// AuthorizerUserName Application user name of the authorizer
+	AuthorizerUserName *string `json:"authorizerUserName,omitempty"`
+
+	// InheritAuthorizerRateCode Indicates whether user has the choice to have reservation inherit rate code from the authorizer.
+	InheritAuthorizerRateCode *bool `json:"inheritAuthorizerRateCode,omitempty"`
+}
+
+// BackToBackResSequenceType Type object represents Back To Back Sequence Position and Total Count of Linked Back To Back Reservations ordered by consecutive Stay Dates.
+type BackToBackResSequenceType struct {
+	// Position Indicates the Sequence position of Back to Back Reservation.
+	Position *int `json:"position,omitempty"`
+
+	// TotalCount Indicates the total count of Back To Back Reservations in the group of Linked Reservations.
+	TotalCount *int `json:"totalCount,omitempty"`
+}
+
+// BasicEmailType Email address
+type BasicEmailType = string
+
+// BedTaxReportingType This stores the information for Bed Tax Reporting. Mainly used in Maldives.
+type BedTaxReportingType struct {
+	// TaxRegistrationNo Tax Registration Number for Maldives Bed Tax Reporting.
+	TaxRegistrationNo *float32 `json:"taxRegistrationNo,omitempty"`
+
+	// TaxableDays Number of days for which the Maldives tax is applicable.
+	TaxableDays *int `json:"taxableDays,omitempty"`
+
+	// VisaExpiryDate Visa Expiration Date used for Maldives Bed Tax Reporting
+	VisaExpiryDate *openapi_types.Date `json:"visaExpiryDate,omitempty"`
+
+	// VisaIssueDate Visa Issue Date used for Maldives Bed Tax Reporting.
+	VisaIssueDate *openapi_types.Date `json:"visaIssueDate,omitempty"`
+
+	// VisaNumber Visa number used for Maldives Bed Tax Reporting
+	VisaNumber *string `json:"visaNumber,omitempty"`
+}
+
+// BillingCharges Request to post a charge on a reservation's folio.
+type BillingCharges struct {
+	// Criteria Criteria type for posting charges.
+	Criteria *BillingChargesCriteriaType `json:"criteria,omitempty"`
+	Links    *Links                      `json:"links,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
+// BillingChargesCriteriaType Criteria type for posting charges.
+type BillingChargesCriteriaType struct {
+	// CashierId The Cashier ID of the Cashier who is currently processing the transaction(s).
+	CashierId *CashierId `json:"cashierId,omitempty"`
+
+	// Charges Information regarding the charges which have to be posted.
+	Charges *[]ChargeLongTrxCodeCriteriaType `json:"charges,omitempty"`
+
+	// HotelId Property where the charges are to be posted.
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// IncomeAuditDate Date of the Audit. This is used when postings are being created using the Income Audit functionality.
+	IncomeAuditDate *openapi_types.Date `json:"incomeAuditDate,omitempty"`
+
+	// PostIt Flag to indicate it is part of a PostIt Sale.
+	PostIt *bool `json:"postIt,omitempty"`
+
+	// ReservationId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	ReservationId *ReservationId `json:"reservationId,omitempty"`
+
+	// WelcomeOfferPosting Flag to indicate that current posting is a Welcome Offer Posting.
+	WelcomeOfferPosting *bool `json:"welcomeOfferPosting,omitempty"`
+}
+
+// BillingChargesDetails Response notifying if the posting of a charge to a reservation was successful.
+type BillingChargesDetails struct {
+	Links *Links `json:"links,omitempty"`
+
+	// Postings List of postings.
+	Postings *SummaryPostingsType `json:"postings,omitempty"`
+
+	// TrxCodesInfo List of Transaction codes info.
+	TrxCodesInfo *TrxCodesInfoType `json:"trxCodesInfo,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
 // BillingInstructionType Configured Billing Instruction which represents a set of Transaction Codes.
 type BillingInstructionType struct {
 	// BillingCode Unique identifier for the Billing Instruction.
@@ -641,6 +1367,144 @@ type BillingInstructionType struct {
 
 // BillingInstructionsType Set of Billing Instruction codes.
 type BillingInstructionsType = []BillingInstructionType
+
+// BillingPayment Request to post a payment on a reservation's folio.
+type BillingPayment struct {
+	// AdvanceDeposit Flag to indicate if the advance bill is being posted from deposits prior to check-in
+	AdvanceDeposit *bool `json:"advanceDeposit,omitempty"`
+
+	// Criteria Criteria for the payment information to be posted.
+	Criteria *struct {
+		// Action Advance Payment Action.
+		Action *PostPaymentActionType `json:"action,omitempty"`
+
+		// ApplyCCSurcharge Flag to indicate if Credit Card Surcharge has to be applied to this payment, when the functionality for Credit Card Surcharge is available.
+		ApplyCCSurcharge *bool `json:"applyCCSurcharge,omitempty"`
+
+		// ApplyCashSurcharge Flag to indicate if a cash surcharge amount can be included, when the functionality for Cash Surcharge is available.
+		ApplyCashSurcharge *bool `json:"applyCashSurcharge,omitempty"`
+
+		// ApplyCurrencyTaxes Flag to indicate if currency taxes need to be applied or not. For ex, in case of Chile, it depends upon nationality of the guest.
+		ApplyCurrencyTaxes *bool `json:"applyCurrencyTaxes,omitempty"`
+
+		// CashierId The Cashier ID of the Cashier who is currently processing the transaction(s).
+		CashierId *CashierId `json:"cashierId,omitempty"`
+
+		// ChangeDueAmount A monetary value expressed with a currency code.
+		ChangeDueAmount *CurrencyAmountType `json:"changeDueAmount,omitempty"`
+
+		// Comments User Defined Comments. Used for Deposit Payment postings.
+		Comments *string `json:"comments,omitempty"`
+
+		// CreditablePaymentTaxes Payment Tax record.
+		CreditablePaymentTaxes *PaymentTaxesType `json:"creditablePaymentTaxes,omitempty"`
+
+		// FiscalTerminalId Applicable for Fiscal Terminal. The ID of the terminal where the fiscal device is connected.
+		FiscalTerminalId *string `json:"fiscalTerminalId,omitempty"`
+		FolioWindowNo    *int    `json:"folioWindowNo,omitempty"`
+
+		// GenerateFiscalPayload Flag to indicate if a fiscal payload should be generated for the Payment.
+		GenerateFiscalPayload *bool `json:"generateFiscalPayload,omitempty"`
+
+		// HotelId Property code.
+		HotelId *string `json:"hotelId,omitempty"`
+
+		// InvoiceType Type of invoice specified in the originalInvoice field.
+		InvoiceType *string `json:"invoiceType,omitempty"`
+
+		// ManualPaymentTaxInfo Information regarding payments made which have Payment Tax.
+		ManualPaymentTaxInfo *PaymentTaxType `json:"manualPaymentTaxInfo,omitempty"`
+
+		// OriginalInvoice User-defined original invoice number.
+		OriginalInvoice *string `json:"originalInvoice,omitempty"`
+
+		// OriginalTransactionNo The unique identifier (transaction number) of the original payment being refunded.
+		OriginalTransactionNo *float32 `json:"originalTransactionNo,omitempty"`
+
+		// OverrideARCreditLimit Flag to override account receivable credit limit
+		OverrideARCreditLimit *bool `json:"overrideARCreditLimit,omitempty"`
+
+		// OverrideInsufficientCC Flag to allow a rebate by Credit Card
+		OverrideInsufficientCC *bool                        `json:"overrideInsufficientCC,omitempty"`
+		PaymentMethod          *CashieringPaymentMethodType `json:"paymentMethod,omitempty"`
+
+		// PostingAmount A monetary value expressed with a currency code.
+		PostingAmount *CurrencyAmountType `json:"postingAmount,omitempty"`
+
+		// PostingReference User-defined posting reference.
+		PostingReference *string `json:"postingReference,omitempty"`
+
+		// PostingRemark User-defined posting remark.
+		PostingRemark *string `json:"postingRemark,omitempty"`
+
+		// ReservationId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+		ReservationId *ReservationId `json:"reservationId,omitempty"`
+
+		// TerminalId Applicable for chip and pin. The ID of the terminal where the chip and pin device is connected and where the payment is made.
+		TerminalId *string `json:"terminalId,omitempty"`
+
+		// VATOffset Flag to indicate if currency taxes need to be applied or not. For ex, in case of Chile, it depends upon nationality of the guest.
+		VATOffset *bool `json:"vATOffset,omitempty"`
+	} `json:"criteria,omitempty"`
+	Links *Links `json:"links,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
+// BillingPrivilegesType This stores the information for Bed Tax Reporting. Mainly used in Maldives.
+type BillingPrivilegesType struct {
+	// AllowAutoCheckin Indicated if a new reservation should be created and automatically checked in whenever the room is checked out. Available for pseudo room types only.
+	AllowAutoCheckin *bool `json:"allowAutoCheckin,omitempty"`
+
+	// AutoSettlement Indicates if the is a candidate for auto folio settlement.
+	AutoSettlement *bool `json:"autoSettlement,omitempty"`
+
+	// AutoSettlementFreq The interval of days between each auto folio settlement.
+	AutoSettlementFreq *int `json:"autoSettlementFreq,omitempty"`
+
+	// AutoSettlementType The folio settlement type for auto folio settlement.
+	AutoSettlementType *string `json:"autoSettlementType,omitempty"`
+
+	// CreditLimitAutoPay Indicates if the reservation will be included in the Automatic Credit Limit Overages process and also be listed in the Credit Limit Overages screen results.
+	CreditLimitAutoPay *bool `json:"creditLimitAutoPay,omitempty"`
+
+	// DirectBillAuthorized If Direct bill is authorized this will hold User ID who authorized it.
+	DirectBillAuthorized *bool `json:"directBillAuthorized,omitempty"`
+
+	// FolioCloseDate Date when folio was closed. This works with PostStayCharging flag.
+	FolioCloseDate *openapi_types.Date `json:"folioCloseDate,omitempty"`
+
+	// PostStayCharging Indicates if the reservation has charging privileges after checkout.
+	PostStayCharging *bool `json:"postStayCharging,omitempty"`
+
+	// PostingRestriction Flag used by interface program during check in.
+	PostingRestriction *bool `json:"postingRestriction,omitempty"`
+
+	// PreStayCharging Indicates if the reservation has charging privileges before arrival.
+	PreStayCharging *bool `json:"preStayCharging,omitempty"`
+
+	// ScheduledCheckout Indicates if the guest is scheduled for automatic check out.
+	ScheduledCheckout *bool `json:"scheduledCheckout,omitempty"`
+
+	// ScheduledCheckoutTime Time of automatic check out if guest is schedule for automatic check out.
+	ScheduledCheckoutTime *openapi_types.Date `json:"scheduledCheckoutTime,omitempty"`
+
+	// VideoCheckout Indicates if the guest can do video checkout
+	VideoCheckout *bool `json:"videoCheckout,omitempty"`
+}
+
+// BlockIdList Unique Id that references an object uniquely in the system.
+type BlockIdList = []UniqueIDType
+
+// BookingTimeSpanType The booking time span of the reservation, only applicable when time increments are being used.
+type BookingTimeSpanType struct {
+	// EndDateTime The end time of the reservation booking. Uses the hotel's time zone.
+	EndDateTime *time.Time `json:"endDateTime,omitempty"`
+
+	// StartDateTime The start time of the reservation booking. Uses the hotel's time zone.
+	StartDateTime *time.Time `json:"startDateTime,omitempty"`
+}
 
 // CardNumberTypeType Simple type for indicating if credit card number is tokenized.
 type CardNumberTypeType string
@@ -699,8 +1563,70 @@ type CashieringPaymentMethodType struct {
 // CashieringTransactionTypeType Wrapper Transaction Type.
 type CashieringTransactionTypeType string
 
+// ChargeLongTrxCodeCriteriaType Criteria information for posting a charge.
+type ChargeLongTrxCodeCriteriaType struct {
+	// ApplyRoutingInstructions Apply room routing when making this posting.
+	ApplyRoutingInstructions *bool `json:"applyRoutingInstructions,omitempty"`
+
+	// ArrangementCode Corrected arrangement code from the package associated to this transaction.
+	ArrangementCode *string `json:"arrangementCode,omitempty"`
+
+	// ArticleCode Article ID.
+	ArticleCode *string `json:"articleCode,omitempty"`
+
+	// AutoPosting True indicates the Transaction Code is allowed to be posted automatically.
+	AutoPosting *bool    `json:"autoPosting,omitempty"`
+	CashierId   *float32 `json:"cashierId,omitempty"`
+
+	// CheckNumber Indicates the Cheque number.
+	CheckNumber *string `json:"checkNumber,omitempty"`
+
+	// Covers POS covers.Api will only accept numeric values for Covers and if decimal values are passed will be ignored and rounded
+	Covers *string `json:"covers,omitempty"`
+
+	// FinancialTransactionIdList Unique Id that references an object uniquely in the system.
+	FinancialTransactionIdList *UniqueIDListType `json:"financialTransactionIdList,omitempty"`
+	FolioWindowNo              *int              `json:"folioWindowNo,omitempty"`
+
+	// IncrementConsumableInvQty When an article is posted with a negative quantity, this attribute can be used to indicate if we want to increase Quantity In Stock value for that consumable inventory item.
+	IncrementConsumableInvQty *bool `json:"incrementConsumableInvQty,omitempty"`
+
+	// PostingQuantity Quantity to post to the folio.
+	PostingQuantity *int `json:"postingQuantity,omitempty"`
+
+	// PostingReference User-defined posting reference.
+	PostingReference *string `json:"postingReference,omitempty"`
+
+	// PostingRemark User-defined posting remark.
+	PostingRemark *string `json:"postingRemark,omitempty"`
+
+	// Price A monetary value expressed with a currency code.
+	Price *CurrencyAmountType `json:"price,omitempty"`
+
+	// TransactionCode Transaction Code to post.
+	TransactionCode *string `json:"transactionCode,omitempty"`
+
+	// UsePackageAllowance Use the applicable package allowance when making this posting.
+	UsePackageAllowance *bool `json:"usePackageAllowance,omitempty"`
+}
+
+// CodeDescriptionType This contains a generic code and description information.
+type CodeDescriptionType struct {
+	// Code Code.
+	Code *string `json:"code,omitempty"`
+
+	// Description description.
+	Description *string `json:"description,omitempty"`
+}
+
 // ColorType Color configuration type. This color configuration provides a visual category of entities.
 type ColorType string
+
+// CommissionPayoutToType defines model for commissionPayoutToType.
+type CommissionPayoutToType string
+
+// CommunicationStatusType Enum to denote the Status of Readiness messages sent to Guest Devices.
+type CommunicationStatusType string
 
 // CompAccountingType Authorizer Information
 type CompAccountingType struct {
@@ -1330,6 +2256,18 @@ type DetailPostingType struct {
 // DetailPostingsType Details of the transaction(Posting).
 type DetailPostingsType = []DetailPostingType
 
+// EmailInfoType Information on an email for the customer.
+type EmailInfoType struct {
+	// Email Information on an email for the customer.
+	Email *EmailType `json:"email,omitempty"`
+
+	// Id A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
+	Id *string `json:"id,omitempty"`
+
+	// Type A reference to the type of object defined by the UniqueID element.
+	Type *string `json:"type,omitempty"`
+}
+
 // EmailType Information on an email for the customer.
 type EmailType struct {
 	// CreateDateTime Time stamp of the creation. Uses database time zone.
@@ -1430,6 +2368,368 @@ type ExchangeAmounts struct {
 	DebitAmount *CurrencyAmountType `json:"debitAmount,omitempty"`
 }
 
+// ExchangeRateInfoType Exchange rate information of a currency.
+type ExchangeRateInfoType struct {
+	// CurrencyCode Description of currency Code.
+	CurrencyCode *string `json:"currencyCode,omitempty"`
+
+	// ExchangeRate Description of exchange rate.
+	ExchangeRate *float32 `json:"exchangeRate,omitempty"`
+}
+
+// FacilityCodeType Facility Housekeeping Code, its description and quantity.
+type FacilityCodeType struct {
+	// Code Facility code value.
+	Code *string `json:"code,omitempty"`
+
+	// Description Facility Code.
+	Description *string `json:"description,omitempty"`
+
+	// Quantity Signifies the quantity.
+	Quantity *int `json:"quantity,omitempty"`
+}
+
+// FacilityCodesType List of the facility codes.
+type FacilityCodesType = []FacilityCodeType
+
+// FacilityTaskType Information regarding facility task on a reservation.
+type FacilityTaskType struct {
+	// Date The Date on which the task is applicable.
+	Date *openapi_types.Date `json:"date,omitempty"`
+
+	// Supplies List of the facility codes.
+	Supplies *FacilityCodesType `json:"supplies,omitempty"`
+
+	// Task Information related to a Task Code. Task Codes are used to generate task sheets in Rooms Management.
+	Task *HousekeepingTaskCodeType `json:"task,omitempty"`
+}
+
+// FiscalFolioInstruction Action to generate Offline folio when no response is received from fiscal service.
+type FiscalFolioInstruction string
+
+// FiscalResponseType Provides information which is used for fiscal response processing.
+type FiscalResponseType struct {
+	// FolioSeqId Fiscal Folio sequence ID stored in queue table.
+	FolioSeqId *int `json:"folioSeqId,omitempty"`
+
+	// RetryFiscalPrinting Flag to do the retrieval process of fiscal printing or not.
+	RetryFiscalPrinting *bool `json:"retryFiscalPrinting,omitempty"`
+}
+
+// FolioSplitInfoType Containsts the folio split posting information.
+type FolioSplitInfoType struct {
+	// Balance A monetary value expressed with a currency code.
+	Balance *CurrencyAmountType `json:"balance,omitempty"`
+
+	// FolioSplitType Indicates the type of folio to be created on the window.
+	FolioSplitType *FolioSplitType `json:"folioSplitType,omitempty"`
+
+	// Payment A monetary value expressed with a currency code.
+	Payment *CurrencyAmountType `json:"payment,omitempty"`
+
+	// Revenue A monetary value expressed with a currency code.
+	Revenue *CurrencyAmountType `json:"revenue,omitempty"`
+
+	// TotalPostings Running total number of the transactions.
+	TotalPostings *int `json:"totalPostings,omitempty"`
+}
+
+// FolioSplitType Indicates the type of folio to be created on the window.
+type FolioSplitType string
+
+// FolioStatusType The Folio Status Example: DEPOSIT folio, VOID folio or the default OK folio status.
+type FolioStatusType string
+
+// FolioTextsType This stores the description for the type of tax calculation especially with tax exemption, etc.
+type FolioTextsType = []struct {
+	// Row Row number of the additional text.
+	Row *int `json:"row,omitempty"`
+
+	// Text Additional text field to display on the folio.
+	Text *string `json:"text,omitempty"`
+}
+
+// FolioType Represents a single page in a reservation's ledger which will contain transactions and payee information.
+type FolioType struct {
+	// AllowConvertFolioYn Flag to check Folio Conversion Allowed.
+	AllowConvertFolioYn *bool `json:"allowConvertFolioYn,omitempty"`
+
+	// End The ending value of the date range.
+	End *openapi_types.Date `json:"end,omitempty"`
+
+	// FiscalBillNo The Fiscal Bill number of this posting
+	FiscalBillNo *string `json:"fiscalBillNo,omitempty"`
+
+	// FolioAmount A monetary value expressed with a currency code.
+	FolioAmount *CurrencyAmountType `json:"folioAmount,omitempty"`
+
+	// FolioDate Date of Folio Generation.
+	FolioDate *openapi_types.Date `json:"folioDate,omitempty"`
+
+	// FolioNo Folio Number.
+	FolioNo *float32 `json:"folioNo,omitempty"`
+
+	// FolioNoWithPrefix The folio number with prefix value.
+	FolioNoWithPrefix *string `json:"folioNoWithPrefix,omitempty"`
+
+	// FolioSeqNo Unique sequence number. Used to identify the current folio tax record.
+	FolioSeqNo *float32 `json:"folioSeqNo,omitempty"`
+
+	// FolioStatus The Folio Status Example: DEPOSIT folio, VOID folio or the default OK folio status.
+	FolioStatus *FolioStatusType `json:"folioStatus,omitempty"`
+
+	// FolioTypeName The name of the Folio Type used for the Folio Number sequence.
+	FolioTypeName *string `json:"folioTypeName,omitempty"`
+
+	// InternalFolioWindowID Internal window ID which is unique to the reservation. This ID can only be used for reference.
+	InternalFolioWindowID *string `json:"internalFolioWindowID,omitempty"`
+
+	// InvoiceNo Invoice No after the folio is generated. Same invoice number may be referred in multiple folios
+	InvoiceNo *float32 `json:"invoiceNo,omitempty"`
+
+	// PayeeInfo Payee information.
+	PayeeInfo *PayeeInfoType `json:"payeeInfo,omitempty"`
+
+	// Postings List of postings.
+	Postings *SummaryPostingsType `json:"postings,omitempty"`
+
+	// RevisionNo Folio Revison number.
+	RevisionNo *float32 `json:"revisionNo,omitempty"`
+
+	// Start The starting value of the date range.
+	Start *openapi_types.Date `json:"start,omitempty"`
+}
+
+// FolioWindowExchangeAmounts Converted folio windows values for the Exchange Currency requested.
+type FolioWindowExchangeAmounts struct {
+	// Balance A monetary value expressed with a currency code.
+	Balance *CurrencyAmountType `json:"balance,omitempty"`
+
+	// Payment A monetary value expressed with a currency code.
+	Payment *CurrencyAmountType `json:"payment,omitempty"`
+
+	// Revenue A monetary value expressed with a currency code.
+	Revenue *CurrencyAmountType `json:"revenue,omitempty"`
+}
+
+// FolioWindowType A folio window view which holds the set of folios for a reservation.
+type FolioWindowType struct {
+	// AckBIRReceiptExists Flag to indicate if an Acknowledgement Receipt is generated for the folio window. Applicable only in the Philippines.
+	AckBIRReceiptExists *bool `json:"ackBIRReceiptExists,omitempty"`
+
+	// Balance A monetary value expressed with a currency code.
+	Balance *CurrencyAmountType `json:"balance,omitempty"`
+
+	// BillingSummary Flag to notify if the current folio return summary postings.
+	BillingSummary *bool `json:"billingSummary,omitempty"`
+
+	// CompAccountingInfo Authorizer Information
+	CompAccountingInfo *CompAccountingType `json:"compAccountingInfo,omitempty"`
+
+	// Confidential Flag indicating a billing window (2-8) as confidential. Applied only when Confidential Billing Window Opera Control is active.
+	Confidential *bool `json:"confidential,omitempty"`
+
+	// Count Total number of rows returned
+	Count *int `json:"count,omitempty"`
+
+	// DebitBalance A monetary value expressed with a currency code.
+	DebitBalance *CurrencyAmountType `json:"debitBalance,omitempty"`
+
+	// DebitPayment A monetary value expressed with a currency code.
+	DebitPayment *CurrencyAmountType `json:"debitPayment,omitempty"`
+
+	// DebitRevenue A monetary value expressed with a currency code.
+	DebitRevenue *CurrencyAmountType `json:"debitRevenue,omitempty"`
+
+	// EmptyFolio Flag to notify if the current folio has any postings.
+	EmptyFolio *bool `json:"emptyFolio,omitempty"`
+
+	// EmptyWindow Flag to notify if the entire window has any postings.
+	EmptyWindow *bool `json:"emptyWindow,omitempty"`
+
+	// Exchange Converted folio windows values for the Exchange Currency requested.
+	Exchange *FolioWindowExchangeAmounts `json:"exchange,omitempty"`
+
+	// FiscalFolioInstruction Action to generate Offline folio when no response is received from fiscal service.
+	FiscalFolioInstruction *FiscalFolioInstruction `json:"fiscalFolioInstruction,omitempty"`
+
+	// FiscalInvoicingCurrencyInfo Exchange rate information of a currency.
+	FiscalInvoicingCurrencyInfo *ExchangeRateInfoType `json:"fiscalInvoicingCurrencyInfo,omitempty"`
+
+	// FiscalResponseType Provides information which is used for fiscal response processing.
+	FiscalResponseType *FiscalResponseType `json:"fiscalResponseType,omitempty"`
+
+	// FolioSplitInfo Contains the folio split posting information.
+	FolioSplitInfo *[]FolioSplitInfoType `json:"folioSplitInfo,omitempty"`
+	FolioWindowNo  *int                  `json:"folioWindowNo,omitempty"`
+	Folios         *[]FolioType          `json:"folios,omitempty"`
+
+	// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+	HasMore *bool `json:"hasMore,omitempty"`
+
+	// InternalFolioWindowID Internal window ID which is unique to the reservation. This ID can only be used for reference.
+	InternalFolioWindowID *string `json:"internalFolioWindowID,omitempty"`
+
+	// Limit Indicates maximum number of records a Web Service should return.
+	Limit *int `json:"limit,omitempty"`
+
+	// OfficialBIRReceiptExists Flag to indicate if an Official Receipt is generated for the folio window. Applicable only in the Philippines.
+	OfficialBIRReceiptExists *bool `json:"officialBIRReceiptExists,omitempty"`
+
+	// Offset Index or initial index of the set(page) being requested. If the index goes out of the bounds of the total set count then no data will be returned.
+	Offset *int `json:"offset,omitempty"`
+
+	// PayeeInfo Payee information.
+	PayeeInfo *PayeeInfoType `json:"payeeInfo,omitempty"`
+
+	// Payment A monetary value expressed with a currency code.
+	Payment       *CurrencyAmountType           `json:"payment,omitempty"`
+	PaymentMethod *ReservationPaymentMethodType `json:"paymentMethod,omitempty"`
+
+	// PaymentsOnly Flag to indicate the window has only payment transactions
+	PaymentsOnly *bool `json:"paymentsOnly,omitempty"`
+
+	// ReceiptNo The receipt number of the transaction, if there is a receipt generated.
+	ReceiptNo *float32 `json:"receiptNo,omitempty"`
+
+	// Revenue A monetary value expressed with a currency code.
+	Revenue *CurrencyAmountType `json:"revenue,omitempty"`
+
+	// ServiceTypeInfo Details about service type postings.
+	ServiceTypeInfo *TransactionServiceTypesType `json:"serviceTypeInfo,omitempty"`
+
+	// SimpleFolio This flag signifies that generated Folio is Normal or Simple Folio. Certain countries of the World mandate a simple folio when the invoice amount is less than defined threshold.
+	SimpleFolio *bool `json:"simpleFolio,omitempty"`
+
+	// StoredFolioId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	StoredFolioId *UniqueIDType `json:"storedFolioId,omitempty"`
+
+	// StoredFolioName Name of the Stored Folio.
+	StoredFolioName *string `json:"storedFolioName,omitempty"`
+
+	// TaxFolioPostingExists Indicates whether a folio window has Tax Folio transaction codes or not.
+	TaxFolioPostingExists *bool `json:"taxFolioPostingExists,omitempty"`
+
+	// TotalPages Evaluated total page count based on the requested max fetch count.
+	TotalPages *int `json:"totalPages,omitempty"`
+
+	// TotalResults Total number of rows queried
+	TotalResults *int `json:"totalResults,omitempty"`
+
+	// TransactionNo Unique Transaction Identifier.
+	TransactionNo *float32 `json:"transactionNo,omitempty"`
+
+	// VATOffsetAmount A monetary value expressed with a currency code.
+	VATOffsetAmount *CurrencyAmountType `json:"vATOffsetAmount,omitempty"`
+}
+
+// GivenNameType Given name, first name or names
+type GivenNameType = string
+
+// GuestHousekeepingServiceRequestType Possible values for the Guest Service Status.
+type GuestHousekeepingServiceRequestType string
+
+// GuestLastStayInfoType Contains last stay related details of the guest.
+type GuestLastStayInfoType struct {
+	// LastStayDate Guest's last stay date.
+	LastStayDate *openapi_types.Date `json:"lastStayDate,omitempty"`
+
+	// LastStayRate A monetary value expressed with a currency code.
+	LastStayRate *CurrencyAmountType `json:"lastStayRate,omitempty"`
+
+	// LastStayRoom Room Number where the guest stayed.
+	LastStayRoom *string `json:"lastStayRoom,omitempty"`
+
+	// TotalStay The total number of previous stay of the guest.
+	TotalStay *int `json:"totalStay,omitempty"`
+}
+
+// GuestsTransactions Lists a summary of transactions of guests.
+type GuestsTransactions struct {
+	Links *Links `json:"links,omitempty"`
+
+	// ReservationFolioInformation Folio details for the requested reservation/s.
+	ReservationFolioInformation *[]ReservationFolioInfoType `json:"reservationFolioInformation,omitempty"`
+
+	// TrxCodesInfo List of Transaction codes info.
+	TrxCodesInfo *TrxCodesInfoType `json:"trxCodesInfo,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
+// HotelInterfaceStatusType Status of the Hotel Interface either STOPPED or RUNNING.
+type HotelInterfaceStatusType string
+
+// HotelInterfaceType defines model for hotelInterfaceType.
+type HotelInterfaceType struct {
+	// ActiveFlag Indicator if the Hotel Interface is active or not. This is different from the Interface Status, which is either STOPPED or RUNNING.
+	ActiveFlag *bool `json:"activeFlag,omitempty"`
+
+	// HotelId Hotel Code
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// InterfaceId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	InterfaceId *UniqueIDType `json:"interfaceId,omitempty"`
+
+	// InterfaceName Name of the Hotel Interface
+	InterfaceName *string `json:"interfaceName,omitempty"`
+
+	// InterfaceType XML Posting Interface
+	InterfaceType *HotelInterfaceTypeType `json:"interfaceType,omitempty"`
+
+	// Logo Hotel Interface Logo. On the database, this is also referred as DBF Logo. This is a three letter code followed by an underscore(_). This tells us which DBF files and log files with the prefix that IFC7 is going to create.
+	Logo *string `json:"logo,omitempty"`
+
+	// MachineName Unique machine name of the running IFC.
+	MachineName *string `json:"machineName,omitempty"`
+
+	// Status Status of the Hotel Interface either STOPPED or RUNNING.
+	Status *HotelInterfaceStatusType `json:"status,omitempty"`
+}
+
+// HotelInterfaceTypeType XML Posting Interface
+type HotelInterfaceTypeType string
+
+// HousekeepingRoomStatusType Simple type for room status instructions to be used in requests for fetching housekeeping rooms. Valid status values are Clean, Dirty, Pickup, Inspected, OutOfOrder, OutOfService.
+type HousekeepingRoomStatusType string
+
+// HousekeepingTaskCodeType Information related to a Task Code. Task Codes are used to generate task sheets in Rooms Management.
+type HousekeepingTaskCodeType struct {
+	// Code The Code for the task.
+	Code *string `json:"code,omitempty"`
+
+	// Description Description of the Task Code.
+	Description *string `json:"description,omitempty"`
+
+	// FacilityDepartureTask Indicates if this task code is the default departure task for Facility Tasks. This requires
+	FacilityDepartureTask *bool `json:"facilityDepartureTask,omitempty"`
+
+	// HotelId Property where this task code is configured.
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// Instructions Instructions for this Task Code.
+	Instructions *string `json:"instructions,omitempty"`
+
+	// LinenChange Indicates if a linen change is necessary.
+	LinenChange *bool `json:"linenChange,omitempty"`
+
+	// Sequence Ordering sequence for display.
+	Sequence *int `json:"sequence,omitempty"`
+}
+
+// IndicatorType Lamp indicator Type.
+type IndicatorType struct {
+	// Count Indicates number of occurrences of the indicator.
+	Count *int `json:"count,omitempty"`
+
+	// IndicatorName Name of the indicator.
+	IndicatorName *string `json:"indicatorName,omitempty"`
+}
+
+// IndicatorsType Collection of lamp indicators.
+type IndicatorsType = []IndicatorType
+
 // InstanceLink Metadata describing link description objects that MAY appear in the JSON instance representation.
 type InstanceLink struct {
 	// Href URI [RFC3986] or URI Template [RFC6570]. If the value is set to URI Template, then the "templated" property must be set to true.
@@ -1457,8 +2757,71 @@ type InstanceLink struct {
 // InstanceLinkMethod HTTP method for requesting the target of the link.
 type InstanceLinkMethod string
 
+// InterfaceRightsStatusType defines model for interfaceRightsStatusType.
+type InterfaceRightsStatusType struct {
+	// Category Category code of this interface right.
+	Category *string `json:"category,omitempty"`
+
+	// Description User defined description for an Interface Right.
+	Description *string `json:"description,omitempty"`
+
+	// Right Internal code for each allowed right of a Hotel Interface record.
+	Right *int `json:"right,omitempty"`
+
+	// StatusCode User defined code for an Interface Right.
+	StatusCode *string `json:"statusCode,omitempty"`
+}
+
 // Links defines model for links.
 type Links = []InstanceLink
+
+// MembershipInfoType The Membership object identifies the frequent customer reward program.
+type MembershipInfoType struct {
+	// AccountId The account identification number for this particular member in this particular program.
+	AccountId *string `json:"accountId,omitempty"`
+
+	// BonusCode The code or name of the bonus program. BonusCode can be used to indicate the level of membership (Gold Club, Platinum member, etc.)
+	BonusCode *string `json:"bonusCode,omitempty"`
+
+	// ExpireDate Indicates the end date of membership.
+	ExpireDate *openapi_types.Date `json:"expireDate,omitempty"`
+
+	// Inactive Indicates whether membership is active or inactive.
+	Inactive *bool `json:"inactive,omitempty"`
+
+	// MembershipId Membership ID (Unique ID from the memberships table).
+	MembershipId *float32 `json:"membershipId,omitempty"`
+
+	// MembershipLevel The code or name of the membership level and indicates the level of membership (Gold Club, Platinum member, etc.). This is same as the BonusCode.
+	MembershipLevel *string `json:"membershipLevel,omitempty"`
+
+	// MembershipLevelDesc The description of the Bonus Code.(Platinum for code P)
+	MembershipLevelDesc *string `json:"membershipLevelDesc,omitempty"`
+
+	// MembershipTypeDesc The description of the ProgramCode.(Delta Previlige for code DP)
+	MembershipTypeDesc *string `json:"membershipTypeDesc,omitempty"`
+
+	// NameOnCard Name to be displayed on the membership card.
+	NameOnCard *string `json:"nameOnCard,omitempty"`
+
+	// PlayerRanking Ranking assigned to the Player Profile by the Gaming system.
+	PlayerRanking *int `json:"playerRanking,omitempty"`
+
+	// PrimaryMembership Boolean indicator set to True indicates membership is a Primary Membership.
+	PrimaryMembership *bool `json:"primaryMembership,omitempty"`
+
+	// ProgramCode The code or name of the membership program ('Hertz', 'AAdvantage', etc.).
+	ProgramCode *string `json:"programCode,omitempty"`
+
+	// TotalAmountRedeemed Total amount that was redeemed so far through points.
+	TotalAmountRedeemed *float32 `json:"totalAmountRedeemed,omitempty"`
+}
+
+// NamePrefixType Salutation of honorific. (e.g., Mr. Mrs., Ms., Miss, Dr.)
+type NamePrefixType = string
+
+// NameTypeType defines model for nameTypeType.
+type NameTypeType string
 
 // OriginalReservationInfo Original Reservation Information
 type OriginalReservationInfo struct {
@@ -1477,6 +2840,9 @@ type OriginalReservationInfo struct {
 	// OriginalRoomNumber Room number of the original reservation the posting was made to.
 	OriginalRoomNumber *string `json:"originalRoomNumber,omitempty"`
 }
+
+// PMSResStatusType This reservation is in checked in status and the business date is past departure date. This could occur when ORS and PMS are in same environment.
+type PMSResStatusType string
 
 // PayeeInfoType Payee information.
 type PayeeInfoType struct {
@@ -1548,6 +2914,18 @@ type PaymentTaxType struct {
 // PaymentTaxesType Payment Tax record.
 type PaymentTaxesType = []PaymentTaxType
 
+// PhoneNumberType Phone number
+type PhoneNumberType = string
+
+// PointsType The Redeem Points contains the number of points required to book a room type.
+type PointsType struct {
+	// AwardsType Awards type for the award type rate code.
+	AwardsType *string `json:"awardsType,omitempty"`
+
+	// Points No of points required to book this Room Stay.
+	Points *int `json:"points,omitempty"`
+}
+
 // PolicyAmountPercentType Defines the percentage basis for calculating the fee amount or the amount.
 type PolicyAmountPercentType struct {
 	// Amount A monetary amount.
@@ -1586,6 +2964,20 @@ type PolicyDeadlineType struct {
 
 // PostPaymentActionType Advance Payment Action.
 type PostPaymentActionType string
+
+// PostedBillingPayment Response notifying if the posting of a payment to a reservation was successful.
+type PostedBillingPayment struct {
+	Links *Links `json:"links,omitempty"`
+
+	// Postings List of postings.
+	Postings *SummaryPostingsType `json:"postings,omitempty"`
+
+	// TrxCodesInfo List of Transaction codes info.
+	TrxCodesInfo *TrxCodesInfoType `json:"trxCodesInfo,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
 
 // PostingGroupType Transaction group information. Ever posting could represent a. Regular transaction b. Group header - has Group Id, Count, Descripton and Includes Group Memebers elements c. Group transaction - has SubGroupId element pointing to Group Header Id
 type PostingGroupType struct {
@@ -1668,6 +3060,39 @@ type ProfileId struct {
 // ProfileIdList Unique Id that references an object uniquely in the system.
 type ProfileIdList = []UniqueIDType
 
+// ProfileRestrictions defines model for profileRestrictions.
+type ProfileRestrictions struct {
+	// Reason Restriction reason associated with the current profile.
+	Reason *string `json:"reason,omitempty"`
+
+	// ReasonDescription Description of restriction reason associated with the current profile.
+	ReasonDescription *string `json:"reasonDescription,omitempty"`
+
+	// Restricted True indicates there are restrictions associated with the current profile.
+	Restricted *bool `json:"restricted,omitempty"`
+}
+
+// PromotionType Type to specify a rate promotion. Usually attached to a reservation to indicate a specific promotion is applied to the reservation.
+type PromotionType struct {
+	// CouponCode Promotion Coupon Code when promotion is setup to have a valid coupon code.
+	CouponCode *string `json:"couponCode,omitempty"`
+
+	// PromotionCode Promotion code associated with the rate plan.
+	PromotionCode *string `json:"promotionCode,omitempty"`
+
+	// PromotionName Promotion code Name associated with the rate plan.
+	PromotionName *string `json:"promotionName,omitempty"`
+}
+
+// QueueTextInfoType Information regarding the message sent to guest.
+type QueueTextInfoType struct {
+	// SentBy User name of the user who sent message.
+	SentBy *string `json:"sentBy,omitempty"`
+
+	// SentTime Time the text was last sent to the user. Uses database time zone.
+	SentTime *time.Time `json:"sentTime,omitempty"`
+}
+
 // ReceiptSummaryType Contains Receipt Details.
 type ReceiptSummaryType struct {
 	// CustomNumbers Custom Number.
@@ -1731,6 +3156,134 @@ type RedemptionType struct {
 	TransactionNo *float32 `json:"transactionNo,omitempty"`
 }
 
+// ResAccessRestrictionType Indicates any Updates/Changes on the reservation as well as Reservation Cancellation are not allowed.
+type ResAccessRestrictionType string
+
+// ResAccompanyGuestInfoType defines model for resAccompanyGuestInfoType.
+type ResAccompanyGuestInfoType struct {
+	// FirstName Given name, first name or names
+	FirstName *string `json:"firstName,omitempty"`
+
+	// FullName String representation of the full name
+	FullName *string `json:"fullName,omitempty"`
+
+	// LastName Family name, last name.
+	LastName *string `json:"lastName,omitempty"`
+
+	// ProfileIdList Unique Id that references an object uniquely in the system.
+	ProfileIdList *ProfileIdList `json:"profileIdList,omitempty"`
+
+	// RegistrationCardNo Unique identifier of the police registration card number.
+	RegistrationCardNo *string `json:"registrationCardNo,omitempty"`
+}
+
+// ResAccompanyGuestListType Collection of accompany guests
+type ResAccompanyGuestListType = []ResAccompanyGuestInfoType
+
+// ResAttachedProfileListType defines model for resAttachedProfileListType.
+type ResAttachedProfileListType = []ResAttachedProfileType
+
+// ResAttachedProfileType defines model for resAttachedProfileType.
+type ResAttachedProfileType struct {
+	// Name Attached profile name
+	Name *string `json:"name,omitempty"`
+
+	// ProfileIdList Unique Id that references an object uniquely in the system.
+	ProfileIdList          *ProfileIdList       `json:"profileIdList,omitempty"`
+	ProfileRestrictions    *ProfileRestrictions `json:"profileRestrictions,omitempty"`
+	ReservationProfileType *ResProfileTypeType  `json:"reservationProfileType,omitempty"`
+}
+
+// ResCashieringType Cashiering Information for the reservation.
+type ResCashieringType struct {
+	// BedTaxReporting This stores the information for Bed Tax Reporting. Mainly used in Maldives.
+	BedTaxReporting *BedTaxReportingType `json:"bedTaxReporting,omitempty"`
+
+	// BillingPrivileges This stores the information for Bed Tax Reporting. Mainly used in Maldives.
+	BillingPrivileges *BillingPrivilegesType `json:"billingPrivileges,omitempty"`
+
+	// CompAccounting Information regarding comp accounting on the reservation.
+	CompAccounting *ResCompAccountingType `json:"compAccounting,omitempty"`
+
+	// FinanciallyResponsible The guest from whom payment has to be recovered (direct guest).
+	FinanciallyResponsible *bool `json:"financiallyResponsible,omitempty"`
+
+	// FolioTexts This stores the description for the type of tax calculation especially with tax exemption, etc.
+	FolioTexts *FolioTextsType `json:"folioTexts,omitempty"`
+
+	// LastRoomAndTaxPostedDate Date of the last Room And Tax posting. Used primarily to know the date in case of Advance Billing.
+	LastRoomAndTaxPostedDate *openapi_types.Date `json:"lastRoomAndTaxPostedDate,omitempty"`
+
+	// PeriodicFolio Information regarding periodic folios set on the reservation.
+	PeriodicFolio *ResPeriodicFolioType `json:"periodicFolio,omitempty"`
+
+	// ProratedBilling In case of Appartment style billing indicates whether a prorated amount should be used for an Apartment Style Billing rate.
+	ProratedBilling *bool `json:"proratedBilling,omitempty"`
+
+	// ReservationPreConfiguredRoutingInstruction Instruction to attach Pre-Configured Routing Instructions to a Reservation.
+	ReservationPreConfiguredRoutingInstruction *ResPreConfiguredRoutingInstrType `json:"reservationPreConfiguredRoutingInstruction,omitempty"`
+
+	// RevenuesAndBalances Revenue and Balance Amount summary for the reservation.
+	RevenuesAndBalances *ResRevenueBalanceType `json:"revenuesAndBalances,omitempty"`
+
+	// ReverseAdvanceCheckInAllowed This attribute is to verify if reverse advance check-in is allowed for the reservation.
+	ReverseAdvanceCheckInAllowed *bool `json:"reverseAdvanceCheckInAllowed,omitempty"`
+
+	// ReverseCheckInAllowed This attribute is to verify if reverse check-in is allowed for the reservation.
+	ReverseCheckInAllowed *bool `json:"reverseCheckInAllowed,omitempty"`
+
+	// TaxType Provides information about the Tax Type.
+	TaxType *ReservationTaxTypeInfo `json:"taxType,omitempty"`
+
+	// TransactionsPosted Specifies whether reservation has a financial transaction associated with it.
+	TransactionsPosted *bool `json:"transactionsPosted,omitempty"`
+}
+
+// ResCommunicationType Communication details for a reservation.
+type ResCommunicationType struct {
+	// Emails List of email address for the customer.
+	Emails *struct {
+		// Count Total number of rows returned
+		Count *int `json:"count,omitempty"`
+
+		// EmailInfo Collection of Detailed information on an eMail address for the customer.
+		EmailInfo *[]EmailInfoType `json:"emailInfo,omitempty"`
+
+		// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+		HasMore *bool `json:"hasMore,omitempty"`
+
+		// TotalResults Total number of rows queried
+		TotalResults *int `json:"totalResults,omitempty"`
+	} `json:"emails,omitempty"`
+
+	// Telephones List of Telephone Number Information
+	Telephones *struct {
+		// Count Total number of rows returned
+		Count *int `json:"count,omitempty"`
+
+		// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+		HasMore *bool `json:"hasMore,omitempty"`
+
+		// TelephoneInfo Collection of Detailed information on telephone/fax for the customer.
+		TelephoneInfo *[]TelephoneInfoType `json:"telephoneInfo,omitempty"`
+
+		// TotalResults Total number of rows queried
+		TotalResults *int `json:"totalResults,omitempty"`
+	} `json:"telephones,omitempty"`
+}
+
+// ResCompAccountingType Information regarding comp accounting on the reservation.
+type ResCompAccountingType struct {
+	// Authorizer ID of the employee who will act as the host for this guest.
+	Authorizer *string `json:"authorizer,omitempty"`
+
+	// CompPostings Indicates if the Comp Billing/posting Exist
+	CompPostings *string `json:"compPostings,omitempty"`
+
+	// CompType Code used to identify the casino comp type and ranking of a guest.
+	CompType *string `json:"compType,omitempty"`
+}
+
 // ResDepositPolicyType A deposit policy attached with the reservation.
 type ResDepositPolicyType struct {
 	// AmountDue A monetary value expressed with a currency code.
@@ -1750,6 +3303,169 @@ type ResDepositPolicyType struct {
 
 	// RevenueType The type to indicate what revenue is to be used for calculating deposit/cancellation amounts.
 	RevenueType *DepositCancelRevenueType `json:"revenueType,omitempty"`
+}
+
+// ResExpectedTimesType Holds the Arrival and Departure Time Information
+type ResExpectedTimesType struct {
+	// ReservationExpectedArrivalTime Arrival Time. Uses the hotel's time zone.
+	ReservationExpectedArrivalTime *time.Time `json:"reservationExpectedArrivalTime,omitempty"`
+
+	// ReservationExpectedDepartureTime Departure Time. Uses the hotel's time zone.
+	ReservationExpectedDepartureTime *time.Time `json:"reservationExpectedDepartureTime,omitempty"`
+}
+
+// ResGuaranteeType Validations type record returned after Validations are done.
+type ResGuaranteeType struct {
+	// GuaranteeCode Guarantee Code.
+	GuaranteeCode *string `json:"guaranteeCode,omitempty"`
+
+	// OnHold Guarantee Code.
+	OnHold *bool `json:"onHold,omitempty"`
+
+	// ShortDescription Guarantee Code.
+	ShortDescription *string `json:"shortDescription,omitempty"`
+}
+
+// ResGuestExternalInfoType Specifies Company or Travel Agent profile using IATA or Corp. No.
+type ResGuestExternalInfoType struct {
+	// GivenName Given name, first name or names
+	GivenName *GivenNameType `json:"givenName,omitempty"`
+
+	// Surname Family name, last name.
+	Surname *SurnameType `json:"surname,omitempty"`
+}
+
+// ResGuestInfoType Specifies Company or Travel Agent profile using IATA or Corp. No.
+type ResGuestInfoType struct {
+	// AccompanyGuests Collection of accompany guests
+	AccompanyGuests *ResAccompanyGuestListType `json:"accompanyGuests,omitempty"`
+
+	// Address Address Details such as city, state, country, postal code etc.
+	Address *AddressSearchType `json:"address,omitempty"`
+
+	// AlternateFullName Altername full display name
+	AlternateFullName *string `json:"alternateFullName,omitempty"`
+
+	// AlternateGivenName Alternate given name, first name or names
+	AlternateGivenName *string `json:"alternateGivenName,omitempty"`
+
+	// AlternateSurname Alternate family name, last name.
+	AlternateSurname *string `json:"alternateSurname,omitempty"`
+
+	// Anonymization Provides information about guest's anonymization status.
+	Anonymization *AnonymizationType `json:"anonymization,omitempty"`
+
+	// BirthDate Date of birth
+	BirthDate *openapi_types.Date `json:"birthDate,omitempty"`
+
+	// Email Email address
+	Email *BasicEmailType `json:"email,omitempty"`
+
+	// ExternalInfo Specifies Company or Travel Agent profile using IATA or Corp. No.
+	ExternalInfo *ResGuestExternalInfoType `json:"externalInfo,omitempty"`
+
+	// FullName Full display name
+	FullName *string `json:"fullName,omitempty"`
+
+	// GivenName Given name, first name or names
+	GivenName *GivenNameType `json:"givenName,omitempty"`
+
+	// GuestLastStayInfo Contains last stay related details of the guest.
+	GuestLastStayInfo *GuestLastStayInfoType `json:"guestLastStayInfo,omitempty"`
+
+	// GuestRestricted True indicates there are restrictions associated with the current profile.
+	GuestRestricted *bool `json:"guestRestricted,omitempty"`
+
+	// GuestRestrictedCode Guest profile restricted reason code
+	GuestRestrictedCode *string `json:"guestRestrictedCode,omitempty"`
+
+	// GuestRestrictedReasonDesc Guest profile restricted reason description
+	GuestRestrictedReasonDesc *string `json:"guestRestrictedReasonDesc,omitempty"`
+
+	// Id A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
+	Id *string `json:"id,omitempty"`
+
+	// Language Language identification.
+	Language *string `json:"language,omitempty"`
+
+	// Membership The Membership object identifies the frequent customer reward program.
+	Membership *MembershipInfoType `json:"membership,omitempty"`
+
+	// MiddleName The middle name of the person name
+	MiddleName *string `json:"middleName,omitempty"`
+
+	// NamePrefix Salutation of honorific. (e.g., Mr. Mrs., Ms., Miss, Dr.)
+	NamePrefix *NamePrefixType `json:"namePrefix,omitempty"`
+
+	// NameSuffix Hold various name suffixes and letters (e.g. Jr., Sr., III, Ret., Esq.).
+	NameSuffix *string `json:"nameSuffix,omitempty"`
+
+	// NameTitle Degree or honors (e.g., Ph.D., M.D.)
+	NameTitle *string       `json:"nameTitle,omitempty"`
+	NameType  *NameTypeType `json:"nameType,omitempty"`
+
+	// Nationality Code for a country or a nationality.
+	Nationality *CountryNameType `json:"nationality,omitempty"`
+
+	// PhoneNumber Phone number
+	PhoneNumber *PhoneNumberType `json:"phoneNumber,omitempty"`
+
+	// RegistrationCardNo Unique identifier of the police registration card number.
+	RegistrationCardNo *string `json:"registrationCardNo,omitempty"`
+
+	// Surname Family name, last name.
+	Surname *SurnameType `json:"surname,omitempty"`
+
+	// SurnamePrefix e.g "van der", "von", "de"
+	SurnamePrefix *string `json:"surnamePrefix,omitempty"`
+
+	// Type A reference to the type of object defined by the UniqueID element.
+	Type *string `json:"type,omitempty"`
+
+	// Vip The supplier's ranking of the customer.
+	Vip *VIPType `json:"vip,omitempty"`
+}
+
+// ResHousekeepingType Holds housekeeping turndown service information for the room.
+type ResHousekeepingType struct {
+	// ExpectedServiceTime Expected Start Time for housekeeping task(s).
+	ExpectedServiceTime *string `json:"expectedServiceTime,omitempty"`
+
+	// FacilityTaskInfo Information regarding facility task on a reservation.
+	FacilityTaskInfo *FacilityTaskType `json:"facilityTaskInfo,omitempty"`
+
+	// Instructions Turndown instructions for the room.
+	Instructions *string `json:"instructions,omitempty"`
+
+	// LinenChange Indicates if a linen change is necessary.
+	LinenChange *bool `json:"linenChange,omitempty"`
+
+	// RoomStatus Simple type for room status instructions to be used in requests for fetching housekeeping rooms. Valid status values are Clean, Dirty, Pickup, Inspected, OutOfOrder, OutOfService.
+	RoomStatus *HousekeepingRoomStatusType `json:"roomStatus,omitempty"`
+
+	// ServiceTime This is the Turndown room service time.
+	ServiceTime *openapi_types.Date `json:"serviceTime,omitempty"`
+
+	// TurndownRequested Indicates whether guest wants turndown facility or not.
+	TurndownRequested *bool `json:"turndownRequested,omitempty"`
+}
+
+// ResMobileNotificationsType Contains the status of Room Ready and Key Ready messages.
+type ResMobileNotificationsType struct {
+	// CheckoutMessageReceived Indicates if the Mobile checkout message is received.
+	CheckoutMessageReceived *bool `json:"checkoutMessageReceived,omitempty"`
+
+	// ErrorMessage Error message when Mobile Notification has failed.
+	ErrorMessage *string `json:"errorMessage,omitempty"`
+
+	// KeyReady Enum to denote the Status of Readiness messages sent to Guest Devices.
+	KeyReady *CommunicationStatusType `json:"keyReady,omitempty"`
+
+	// RequiresAction Indicates if user action is required. The action could be for sending Room Ready or Key Ready Notification. It could also be for initiating Checkout
+	RequiresAction *bool `json:"requiresAction,omitempty"`
+
+	// RoomReady Enum to denote the Status of Readiness messages sent to Guest Devices.
+	RoomReady *CommunicationStatusType `json:"roomReady,omitempty"`
 }
 
 // ResPaymentCardType Information on a credit card for the customer.
@@ -1804,6 +3520,176 @@ type ResPaymentCardType struct {
 	Vcc *bool `json:"vcc,omitempty"`
 }
 
+// ResPeriodicFolioType Information regarding periodic folios set on the reservation.
+type ResPeriodicFolioType struct {
+	// Frequency Frequency in number of days when folios should be printed for this reservation.
+	Frequency *int `json:"frequency,omitempty"`
+
+	// LastFolioDate Latest date when a folio was printed using the "Periodic Batch Folios" option
+	LastFolioDate *openapi_types.Date `json:"lastFolioDate,omitempty"`
+
+	// LastSettlementDate Latest date when a direct bill settlement was automatically done using the "Direct Bill Batch Folios" option.
+	LastSettlementDate *openapi_types.Date `json:"lastSettlementDate,omitempty"`
+}
+
+// ResPreConfiguredRoutingInstrType Instruction to attach Pre-Configured Routing Instructions to a Reservation.
+type ResPreConfiguredRoutingInstrType struct {
+	// AuthorizerInfo Authorizer Information
+	AuthorizerInfo *AuthorizerInfoType `json:"authorizerInfo,omitempty"`
+	ProfileType    *ResProfileTypeType `json:"profileType,omitempty"`
+
+	// PromotionCode Promotion Code with attached Complimentary Routing.
+	PromotionCode *string `json:"promotionCode,omitempty"`
+
+	// RatePlanCode Rate Code with attached Routing Instruction.
+	RatePlanCode *string `json:"ratePlanCode,omitempty"`
+}
+
+// ResProfileTypeType defines model for resProfileTypeType.
+type ResProfileTypeType string
+
+// ResRevenueBalanceType Revenue and Balance Amount summary for the reservation.
+type ResRevenueBalanceType struct {
+	// Balance A monetary value expressed with a currency code.
+	Balance *CurrencyAmountType `json:"balance,omitempty"`
+
+	// CompBalance A monetary value expressed with a currency code.
+	CompBalance *CurrencyAmountType `json:"compBalance,omitempty"`
+
+	// FoodAndBevRevenue A monetary value expressed with a currency code.
+	FoodAndBevRevenue *CurrencyAmountType `json:"foodAndBevRevenue,omitempty"`
+
+	// NonRevenue A monetary value expressed with a currency code.
+	NonRevenue *CurrencyAmountType `json:"nonRevenue,omitempty"`
+
+	// OtherRevenue A monetary value expressed with a currency code.
+	OtherRevenue *CurrencyAmountType `json:"otherRevenue,omitempty"`
+
+	// RoomRevenue A monetary value expressed with a currency code.
+	RoomRevenue *CurrencyAmountType `json:"roomRevenue,omitempty"`
+
+	// TotalFixedCharge A monetary value expressed with a currency code.
+	TotalFixedCharge *CurrencyAmountType `json:"totalFixedCharge,omitempty"`
+
+	// TotalPayment A monetary value expressed with a currency code.
+	TotalPayment *CurrencyAmountType `json:"totalPayment,omitempty"`
+
+	// TotalRevenue A monetary value expressed with a currency code.
+	TotalRevenue *CurrencyAmountType `json:"totalRevenue,omitempty"`
+}
+
+// ResSharedGuestInfoType Contains information regarding the share reservation.
+type ResSharedGuestInfoType struct {
+	// FirstName Given name, first name or names
+	FirstName *string `json:"firstName,omitempty"`
+
+	// FullName String representation of the full name
+	FullName *string `json:"fullName,omitempty"`
+
+	// LastName Family name, last name.
+	LastName *string `json:"lastName,omitempty"`
+
+	// ProfileId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	ProfileId *ProfileId `json:"profileId,omitempty"`
+}
+
+// ResSharedGuestListType Collection of shared guest reservations.
+type ResSharedGuestListType = []ResSharedGuestInfoType
+
+// ReservationAllowedActionType Flag indicating whether the Enrollment is in progress or not for the Profile associated with this Reservation.
+type ReservationAllowedActionType string
+
+// ReservationAllowedActionsType Allowed action.
+type ReservationAllowedActionsType = []ReservationAllowedActionType
+
+// ReservationBlockType Key information about the block for a reservation.
+type ReservationBlockType struct {
+	// BlockIdList Unique Id that references an object uniquely in the system.
+	BlockIdList *BlockIdList `json:"blockIdList,omitempty"`
+
+	// BlockName The Name of the block that is attached to the reservation.
+	BlockName *string `json:"blockName,omitempty"`
+
+	// HotelId This is the HotelCode of the Block.
+	HotelId *string `json:"hotelId,omitempty"`
+}
+
+// ReservationDepositType Reservation Deposit Type.
+type ReservationDepositType struct {
+	// AmountOwed Deposit Amount Owed.
+	AmountOwed *float32 `json:"amountOwed,omitempty"`
+
+	// AmountPaid Deposit Amount Paid.
+	AmountPaid *float32 `json:"amountPaid,omitempty"`
+
+	// AmountRequired Deposit Amount Required.
+	AmountRequired *float32 `json:"amountRequired,omitempty"`
+
+	// DueDate Deposit Due Date.
+	DueDate *openapi_types.Date `json:"dueDate,omitempty"`
+
+	// HasOutstanding Resolves whether reservation has outstanding deposit.
+	HasOutstanding *bool `json:"hasOutstanding,omitempty"`
+
+	// HasPaid Resolves whether reservation has paid deposit.
+	HasPaid *bool `json:"hasPaid,omitempty"`
+
+	// PostingDate Deposit Posting Date.
+	PostingDate *openapi_types.Date `json:"postingDate,omitempty"`
+}
+
+// ReservationFolioInfoType Each folio will include summary and/or detailed information.
+type ReservationFolioInfoType struct {
+	// AutoCheckInAllowed Flag specifying that the reservation can be auto check in when Auto Checkin Pseudo Room parameter is active.
+	AutoCheckInAllowed *bool `json:"autoCheckInAllowed,omitempty"`
+
+	// CorrectionTrxExists Flag indicating if a folio window contains a correction trx. A correction trx indicates a pending required fiscal action over the folio window. Applicable only in Greece.
+	CorrectionTrxExists *bool `json:"correctionTrxExists,omitempty"`
+
+	// DeferredTaxesPosted Flag applicable only when ALLOW_DEFERRED_TAXES is ON for the resort. Set to true only when there are any unsettled transactions on any of the windows with the deferred tax entry posted. Set to false only when there are unsettled transactions on any of the windows without deferred tax entry.
+	DeferredTaxesPosted *string `json:"deferredTaxesPosted,omitempty"`
+
+	// FolioHistory Folio History element contains all generated folios
+	FolioHistory *[]FolioWindowType `json:"folioHistory,omitempty"`
+
+	// FolioWindows The Folio Window information of the reservation.
+	FolioWindows *[]FolioWindowType `json:"folioWindows,omitempty"`
+
+	// PostStayChargeAllowed Computed flag specifying that the reservation has met the criteria which allows charges to be posted after being checked-out.
+	PostStayChargeAllowed *bool `json:"postStayChargeAllowed,omitempty"`
+
+	// PostToNoShowCancelAllowed Flag specifying that the reservation can post if the reservation status was No Show or Cancelled.
+	PostToNoShowCancelAllowed *bool `json:"postToNoShowCancelAllowed,omitempty"`
+
+	// PreStayChargeAllowed Computed flag specifying that the reservation has met the criteria which allows charges to be posted before checking-in.
+	PreStayChargeAllowed *bool `json:"preStayChargeAllowed,omitempty"`
+
+	// ReservationInfo The Reservation class contains the current reservation being created or altered.
+	ReservationInfo *ReservationInfoType `json:"reservationInfo,omitempty"`
+
+	// RoomAndTaxPosted Flag to check if the room and tax are already posted.
+	RoomAndTaxPosted *bool `json:"roomAndTaxPosted,omitempty"`
+
+	// StampDutyExists Stamp Duty posted in at least one folio window.
+	StampDutyExists *bool `json:"stampDutyExists,omitempty"`
+}
+
+// ReservationFolioWindowType Folio window view which holds the set of folios for a reservation.
+type ReservationFolioWindowType struct {
+	// Balance A monetary value expressed with a currency code.
+	Balance       *CurrencyAmountType `json:"balance,omitempty"`
+	FolioWindowNo *int                `json:"folioWindowNo,omitempty"`
+
+	// PayeeInfo Payee information.
+	PayeeInfo *PayeeInfoType `json:"payeeInfo,omitempty"`
+
+	// PaymentMethod Payment Method Type
+	PaymentMethod *string `json:"paymentMethod,omitempty"`
+}
+
+// ReservationFolioWindowsType Collection of reservation folio windows.
+type ReservationFolioWindowsType = []ReservationFolioWindowType
+
 // ReservationId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
 type ReservationId struct {
 	// Id A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
@@ -1823,6 +3709,170 @@ type ReservationId struct {
 
 	// Url URL that identifies the location associated with the record identified by the UniqueID.
 	Url *string `json:"url,omitempty"`
+}
+
+// ReservationIdList Unique Id that references an object uniquely in the system.
+type ReservationIdList = []UniqueIDType
+
+// ReservationInfoType The Reservation class contains the current reservation being created or altered.
+type ReservationInfoType struct {
+	// AccessRestriction Indicates any Updates/Changes on the reservation as well as Reservation Cancellation are not allowed.
+	AccessRestriction *ResAccessRestrictionType `json:"accessRestriction,omitempty"`
+
+	// AdvanceCheckIn Information relating to Reservation's Advance Checked In state and Expected Time of Return
+	AdvanceCheckIn *AdvanceCheckInType `json:"advanceCheckIn,omitempty"`
+
+	// AllowMobileCheckout Flag containing true or false value for reservation to be eligible for self-checkout by guest using mobile device . Pass the 'true' or 'false' values when creating / modifying reservation to indicate whether a reservation is eligible for mobile checkout yes / no. Upon fetch, the current state of the flag will show true or false.
+	AllowMobileCheckout *bool `json:"allowMobileCheckout,omitempty"`
+
+	// AllowMobileViewFolio Attribute AllowMobileViewFolio is set to true when the reservation is eligible for viewing folio using mobile device.
+	AllowMobileViewFolio *bool `json:"allowMobileViewFolio,omitempty"`
+
+	// AllowedActions Allowed action.
+	AllowedActions   *ReservationAllowedActionsType `json:"allowedActions,omitempty"`
+	AttachedProfiles *ResAttachedProfileListType    `json:"attachedProfiles,omitempty"`
+
+	// CancellationInfo Information regarding why reservation has been/was cancelled.
+	CancellationInfo *struct {
+		Code *string `json:"code,omitempty"`
+
+		// Date Date when reservation was last cancelled.
+		Date        *openapi_types.Date `json:"date,omitempty"`
+		Description *string             `json:"description,omitempty"`
+	} `json:"cancellationInfo,omitempty"`
+
+	// Cashiering Cashiering Information for the reservation.
+	Cashiering         *ResCashieringType      `json:"cashiering,omitempty"`
+	CommissionPayoutTo *CommissionPayoutToType `json:"commissionPayoutTo,omitempty"`
+
+	// ComputedReservationStatus This reservation is in checked in status and the business date is past departure date. This could occur when ORS and PMS are in same environment.
+	ComputedReservationStatus *PMSResStatusType `json:"computedReservationStatus,omitempty"`
+
+	// CreateDateTime Time stamp of the creation. Uses database time zone.
+	CreateDateTime *time.Time `json:"createDateTime,omitempty"`
+
+	// CreatorId ID of creator. The creator could be a software system identifier or an identifier of an employee responsible for the creation.
+	CreatorId *string `json:"creatorId,omitempty"`
+
+	// Deposit Reservation Deposit Type.
+	Deposit *ReservationDepositType `json:"deposit,omitempty"`
+
+	// DisplayColor Color setting of the reservation.
+	DisplayColor        *string `json:"displayColor,omitempty"`
+	ExpectedServiceTime *string `json:"expectedServiceTime,omitempty"`
+
+	// GuestPreferredCurrency Currency code preferred by guest.
+	GuestPreferredCurrency *string `json:"guestPreferredCurrency,omitempty"`
+	HotelId                *string `json:"hotelId,omitempty"`
+
+	// HotelInterfaceStatusList Collection of Hotel Interfaces and rights, this is populated only when fetching interface status for rooms.
+	HotelInterfaceStatusList *[]ReservationInterfaceStatusType `json:"hotelInterfaceStatusList,omitempty"`
+	HotelName                *string                           `json:"hotelName,omitempty"`
+
+	// Housekeeping Holds housekeeping turndown service information for the room.
+	Housekeeping *ResHousekeepingType `json:"housekeeping,omitempty"`
+
+	// KeyCount Number of keys created for the reservation.
+	KeyCount *int `json:"keyCount,omitempty"`
+
+	// LastModifierId Identifies the last software system or person to modify a record.
+	LastModifierId *string `json:"lastModifierId,omitempty"`
+
+	// LastModifyDateTime Time stamp of last modification. Uses database time zone.
+	LastModifyDateTime *time.Time `json:"lastModifyDateTime,omitempty"`
+
+	// LastPrivacyPromptDate Last Privacy Prompt Date
+	LastPrivacyPromptDate *openapi_types.Date `json:"lastPrivacyPromptDate,omitempty"`
+
+	// MobileNotifications Contains the status of Room Ready and Key Ready messages.
+	MobileNotifications *ResMobileNotificationsType `json:"mobileNotifications,omitempty"`
+
+	// OpenFolio Returns true when reservation has an open folio.
+	OpenFolio *bool `json:"openFolio,omitempty"`
+
+	// OptedForCommunication Attribute OptedForCommunication is set to true when the guest has opted for receiving communicationsl related to the reservation.
+	OptedForCommunication *bool `json:"optedForCommunication,omitempty"`
+
+	// PaymentMethod Payment Method.
+	PaymentMethod *string `json:"paymentMethod,omitempty"`
+
+	// PreRegistered Defines if the reservation is pre-registered or not.
+	PreRegistered *bool `json:"preRegistered,omitempty"`
+
+	// PurgeDate Date an item will be purged from a database (e.g., from a live database to an archive).
+	PurgeDate *openapi_types.Date `json:"purgeDate,omitempty"`
+
+	// Queue Information regarding the Date, Duration and Priority of the reservation on Queue for Check in.
+	Queue *ReservationQueueInformationType `json:"queue,omitempty"`
+
+	// ReservationCommunication Communication details for a reservation.
+	ReservationCommunication *ResCommunicationType `json:"reservationCommunication,omitempty"`
+
+	// ReservationFolioWindows Collection of reservation folio windows.
+	ReservationFolioWindows *ReservationFolioWindowsType `json:"reservationFolioWindows,omitempty"`
+
+	// ReservationGuest Specifies Company or Travel Agent profile using IATA or Corp. No.
+	ReservationGuest *ResGuestInfoType `json:"reservationGuest,omitempty"`
+
+	// ReservationIdList Unique Id that references an object uniquely in the system.
+	ReservationIdList *ReservationIdList `json:"reservationIdList,omitempty"`
+
+	// ReservationIndicators Collection of lamp indicators.
+	ReservationIndicators    *IndicatorsType               `json:"reservationIndicators,omitempty"`
+	ReservationPaymentMethod *ReservationPaymentMethodType `json:"reservationPaymentMethod,omitempty"`
+
+	// ReservationStatus This reservation is in checked in status and the business date is past departure date. This could occur when ORS and PMS are in same environment.
+	ReservationStatus *PMSResStatusType `json:"reservationStatus,omitempty"`
+
+	// RevenuesAndBalances Revenue and Balance Amount summary for the reservation.
+	RevenuesAndBalances *ResRevenueBalanceType `json:"revenuesAndBalances,omitempty"`
+
+	// RoomStatus Simple type for room status instructions to be used in requests for fetching housekeeping rooms. Valid status values are Clean, Dirty, Pickup, Inspected, OutOfOrder, OutOfService.
+	RoomStatus *HousekeepingRoomStatusType `json:"roomStatus,omitempty"`
+
+	// RoomStay Details on the Room Stay including Guest Counts, Time Span of this Room Stay, pointers to Res Guests, guest Memberships, Comments and Special Requests pertaining to this particular Room Stay and finally financial information related to the Room Stay, including Guarantee, Deposit and Payment and Cancellation Penalties.
+	RoomStay *StayInfoType `json:"roomStay,omitempty"`
+
+	// RoomStayReservation Boolean True if this reservation is reserving rooms. False if it is only reserving services.
+	RoomStayReservation *bool `json:"roomStayReservation,omitempty"`
+
+	// SearchMatches List of Generic Name-Value-Pair Parameters used for super search matches.
+	SearchMatches *SearchMatchesType `json:"searchMatches,omitempty"`
+
+	// SharedGuests Collection of shared guest reservations.
+	SharedGuests *ResSharedGuestListType `json:"sharedGuests,omitempty"`
+
+	// SourceOfSale Point of Sale of reservation. Identifies the entity/channel who made the reservation.
+	SourceOfSale *SourceOfSaleType `json:"sourceOfSale,omitempty"`
+
+	// Specials Set of reservation preferences which belongs to the Specials group.
+	Specials *string `json:"specials,omitempty"`
+
+	// TaxType Provides information about the Tax Type.
+	TaxType *TaxTypeType `json:"taxType,omitempty"`
+
+	// TurndownInfo Turndown information for a reservation
+	TurndownInfo *ReservationTurndownInfoType `json:"turndownInfo,omitempty"`
+
+	// Waitlist Information regarding why reservation is being /has been waitlisted.
+	Waitlist *WaitlistResType `json:"waitlist,omitempty"`
+
+	// WalkInIndicator When true, indicates the reservation is for a guest that walks-in without a reservation. When false, the reservation is not a walk-in.
+	WalkInIndicator *bool `json:"walkInIndicator,omitempty"`
+
+	// WelcomeOffer This flag will determine wheather the reservation is eligible for Welcome Offer or not.
+	WelcomeOffer *bool `json:"welcomeOffer,omitempty"`
+}
+
+// ReservationInterfaceStatusType Hotel Interface Type for a reservation and status of the various services
+type ReservationInterfaceStatusType struct {
+	HotelInterface *HotelInterfaceType `json:"hotelInterface,omitempty"`
+
+	// InterfaceRights Contains a list of status/rights for the various services under this interface
+	InterfaceRights *[]InterfaceRightsStatusType `json:"interfaceRights,omitempty"`
+
+	// RoomExtension Identifier for the room extension
+	RoomExtension *string `json:"roomExtension,omitempty"`
 }
 
 // ReservationPaymentMethodType defines model for reservationPaymentMethodType.
@@ -1851,6 +3901,76 @@ type ReservationPaymentMethodType struct {
 	// PaymentCard Information on a credit card for the customer.
 	PaymentCard   *ResPaymentCardType `json:"paymentCard,omitempty"`
 	PaymentMethod *string             `json:"paymentMethod,omitempty"`
+}
+
+// ReservationQueueInformationType Information regarding the Date, Duration and Priority of the reservation on Queue for Check in.
+type ReservationQueueInformationType struct {
+	// AverageQueueTimeCurrentReservations The average time, in seconds, of the reservations currently in queue.
+	AverageQueueTimeCurrentReservations *int `json:"averageQueueTimeCurrentReservations,omitempty"`
+
+	// AverageQueueTimeToCheckIn The average time, in seconds, a reservation was on queue prior to Check-In.
+	AverageQueueTimeToCheckIn *int `json:"averageQueueTimeToCheckIn,omitempty"`
+
+	// GuestTextInfo Information regarding the message sent to guest.
+	GuestTextInfo *QueueTextInfoType `json:"guestTextInfo,omitempty"`
+
+	// Priority The Queue Priority given to this reservation.
+	Priority *int `json:"priority,omitempty"`
+
+	// QueueDate The Business date on which the reservation was due to arrive and is currently placed on Queue for Check In.
+	QueueDate *openapi_types.Date `json:"queueDate,omitempty"`
+
+	// TimeSpan Allows for a choice in description of the amount of time spanned by this type. EndDate specifies a specific date, while Duration provides a measure of time to add to the StartDate to yield end date.
+	TimeSpan *struct {
+		Duration *string `json:"duration,omitempty"`
+
+		// DurationInSeconds The total duration, in seconds, the reservation is on Queue.
+		DurationInSeconds *int                `json:"durationInSeconds,omitempty"`
+		EndDate           *openapi_types.Date `json:"endDate,omitempty"`
+		StartDate         *openapi_types.Date `json:"startDate,omitempty"`
+	} `json:"timeSpan,omitempty"`
+}
+
+// ReservationRoomOwnershipType Indicates if the assigned reservation room is an Owner/Referral or Regular room.
+type ReservationRoomOwnershipType string
+
+// ReservationTaxTypeInfo Provides information about the Tax Type.
+type ReservationTaxTypeInfo struct {
+	// Code Code of the Tax Type.
+	Code *string `json:"code,omitempty"`
+
+	// CollectingAgentTax A boolean flag for Collecting Agent Tax
+	CollectingAgentTax *bool `json:"collectingAgentTax,omitempty"`
+
+	// Description Description of the Tax Type.
+	Description *string `json:"description,omitempty"`
+
+	// HotelId Code of the Hotel.
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// MinimumLengthOfStay Minimun Length of Stay.
+	MinimumLengthOfStay *int `json:"minimumLengthOfStay,omitempty"`
+
+	// PrintAutoAdjust Print auto adjust information for this tax type on the tax exempt report.
+	PrintAutoAdjust *bool `json:"printAutoAdjust,omitempty"`
+
+	// ReportExemptDays Number of days after which the guest will be tax exempt. Only used for tax exempt report.
+	ReportExemptDays *int `json:"reportExemptDays,omitempty"`
+
+	// ReportTaxPercentage Tax percentage. Only used for tax exempt report.
+	ReportTaxPercentage *float32 `json:"reportTaxPercentage,omitempty"`
+
+	// TaxExemptNo Tax exempt number on the profile.
+	TaxExemptNo *string `json:"taxExemptNo,omitempty"`
+}
+
+// ReservationTurndownInfoType Turndown information for a reservation
+type ReservationTurndownInfoType struct {
+	// Allowed Indicates if turndown is allowed or not
+	Allowed *bool `json:"allowed,omitempty"`
+
+	// Status Simple type for turndown status instructions to be used in requests for fetching housekeeping rooms. Valid status values are Required, Not Required and Completed.
+	Status *TurndownStatusType `json:"status,omitempty"`
 }
 
 // ResvRoutingCriteriaType A routing info object can either be of type Folio OR of type Room with its corresponding object.
@@ -1982,6 +4102,152 @@ type RoutingInstructions struct {
 
 	// Warnings Used in conjunction with the Success element to define a business error.
 	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
+// SearchMatchType Search match indicating attribute and the matching value.
+type SearchMatchType struct {
+	// Attribute Search match attribute.
+	Attribute *string `json:"attribute,omitempty"`
+
+	// Value Search match value.
+	Value *string `json:"value,omitempty"`
+}
+
+// SearchMatchesType List of Generic Name-Value-Pair Parameters used for super search matches.
+type SearchMatchesType = []SearchMatchType
+
+// SourceOfSaleType Point of Sale of reservation. Identifies the entity/channel who made the reservation.
+type SourceOfSaleType struct {
+	// SourceCode The entity/channel who made the reservation.
+	SourceCode *string `json:"sourceCode,omitempty"`
+
+	// SourceType Type of entity/channel who made the reservation..
+	SourceType *string `json:"sourceType,omitempty"`
+}
+
+// StayInfoType Details on the Room Stay including Guest Counts, Time Span of this Room Stay, pointers to Res Guests, guest Memberships, Comments and Special Requests pertaining to this particular Room Stay and finally financial information related to the Room Stay, including Guarantee, Deposit and Payment and Cancellation Penalties.
+type StayInfoType struct {
+	// AdultCount A collection of Guest Counts associated with Room Stay.
+	AdultCount  *int                `json:"adultCount,omitempty"`
+	ArrivalDate *openapi_types.Date `json:"arrivalDate,omitempty"`
+
+	// AssignedByAI Represents the room was assigned by AI Room Assignment.
+	AssignedByAI *bool `json:"assignedByAI,omitempty"`
+
+	// BackToBack This attribute indicates if the linked reservation is marked as Back to Back or not.
+	BackToBack *bool `json:"backToBack,omitempty"`
+
+	// BackToBackGroupId This attribute represents a common identifier for a subgroup of linked reservations marked as Back to Back in a group of linked reservations.
+	BackToBackGroupId *string `json:"backToBackGroupId,omitempty"`
+
+	// BackToBackSequence Type object represents Back To Back Sequence Position and Total Count of Linked Back To Back Reservations ordered by consecutive Stay Dates.
+	BackToBackSequence *BackToBackResSequenceType `json:"backToBackSequence,omitempty"`
+
+	// Balance A monetary value expressed with a currency code.
+	Balance *CurrencyAmountType `json:"balance,omitempty"`
+
+	// BookingChannelCode Booking channel code
+	BookingChannelCode *string `json:"bookingChannelCode,omitempty"`
+
+	// BookingTimeSpan The booking time span of the reservation, only applicable when time increments are being used.
+	BookingTimeSpan *BookingTimeSpanType `json:"bookingTimeSpan,omitempty"`
+
+	// ChildCount A collection of Child Counts associated with Room Stay.
+	ChildCount *int `json:"childCount,omitempty"`
+
+	// CompBalance A monetary value expressed with a currency code.
+	CompBalance *CurrencyAmountType `json:"compBalance,omitempty"`
+
+	// ComponentRoomType True indicates room type is a component type.
+	ComponentRoomType *bool               `json:"componentRoomType,omitempty"`
+	DepartureDate     *openapi_types.Date `json:"departureDate,omitempty"`
+
+	// DepositPayments A monetary value expressed with a currency code.
+	DepositPayments *CurrencyAmountType `json:"depositPayments,omitempty"`
+
+	// ExpectedTimes Holds the Arrival and Departure Time Information
+	ExpectedTimes *ResExpectedTimesType `json:"expectedTimes,omitempty"`
+
+	// FixedRate True if the rate is a fixed rate, otherwise false
+	FixedRate *bool `json:"fixedRate,omitempty"`
+
+	// Guarantee Validations type record returned after Validations are done.
+	Guarantee *ResGuaranteeType `json:"guarantee,omitempty"`
+
+	// GuestServiceStatus Possible values for the Guest Service Status.
+	GuestServiceStatus *GuestHousekeepingServiceRequestType `json:"guestServiceStatus,omitempty"`
+
+	// HasExtendedStayRates Indicates if resertvation has a rate that is configured with a non-nightly posting interval.
+	HasExtendedStayRates *bool `json:"hasExtendedStayRates,omitempty"`
+
+	// LinkCode Party code
+	LinkCode *string `json:"linkCode,omitempty"`
+
+	// MarketCode Market code
+	MarketCode *string `json:"marketCode,omitempty"`
+
+	// MarketDescription Description of Market code
+	MarketDescription *string `json:"marketDescription,omitempty"`
+
+	// NumberOfRooms Room Id
+	NumberOfRooms *int `json:"numberOfRooms,omitempty"`
+
+	// OriginalTimeSpan Allows for a choice in description of the amount of time spanned by this type. EndDate specifies a specific date, while Duration provides a measure of time to add to the StartDate to yield end date.
+	OriginalTimeSpan *TimeSpanType `json:"originalTimeSpan,omitempty"`
+
+	// Points The Redeem Points contains the number of points required to book a room type.
+	Points *PointsType `json:"points,omitempty"`
+
+	// Promotion Type to specify a rate promotion. Usually attached to a reservation to indicate a specific promotion is applied to the reservation.
+	Promotion *PromotionType `json:"promotion,omitempty"`
+
+	// PseudoRoom True indicates as pseudo room type. This is usually used for a posting master reservation.
+	PseudoRoom *bool `json:"pseudoRoom,omitempty"`
+
+	// RateAmount A monetary value expressed with a currency code.
+	RateAmount *CurrencyAmountType `json:"rateAmount,omitempty"`
+
+	// RatePlanCode Rate plan code
+	RatePlanCode *string `json:"ratePlanCode,omitempty"`
+
+	// RateSuppressed Whether this rate should be suppressed from view
+	RateSuppressed *bool `json:"rateSuppressed,omitempty"`
+
+	// ReservationBlock Key information about the block for a reservation.
+	ReservationBlock *ReservationBlockType `json:"reservationBlock,omitempty"`
+
+	// RoomClass Room class code
+	RoomClass *string `json:"roomClass,omitempty"`
+
+	// RoomId Room Id
+	RoomId *string `json:"roomId,omitempty"`
+
+	// RoomNumberLocked When true, indicates a room number cannot be changed. When false, indicates a room number may be changed.
+	RoomNumberLocked *bool `json:"roomNumberLocked,omitempty"`
+
+	// RoomOwnershipType Indicates if the assigned reservation room is an Owner/Referral or Regular room.
+	RoomOwnershipType *ReservationRoomOwnershipType `json:"roomOwnershipType,omitempty"`
+
+	// RoomType Room type code
+	RoomType *string `json:"roomType,omitempty"`
+
+	// RoomTypeCharged Room type code that was charged
+	RoomTypeCharged *string `json:"roomTypeCharged,omitempty"`
+
+	// ScheduledCheckoutTime Indicates that this reservation is scheduled for automated check out.
+	ScheduledCheckoutTime *openapi_types.Date `json:"scheduledCheckoutTime,omitempty"`
+
+	// SourceCode Source of business
+	SourceCode *string `json:"sourceCode,omitempty"`
+
+	// SourceCodeDescription Description of the source of business.
+	SourceCodeDescription *string `json:"sourceCodeDescription,omitempty"`
+
+	// TotalAmount A monetary value expressed with a currency code.
+	TotalAmount *CurrencyAmountType `json:"totalAmount,omitempty"`
+
+	// UpgradedByAI Represents the room was assigned by AI Room Assignment.
+	UpgradedByAI *bool `json:"upgradedByAI,omitempty"`
 }
 
 // SummaryPostingType Posting details.
@@ -2155,6 +4421,87 @@ type SummaryPostingType struct {
 // SummaryPostingsType List of postings.
 type SummaryPostingsType = []SummaryPostingType
 
+// SurnameType Family name, last name.
+type SurnameType = string
+
+// TaxTypeType Provides information about the Tax Type.
+type TaxTypeType struct {
+	// Code Code of the Tax Type.
+	Code *string `json:"code,omitempty"`
+
+	// CollectingAgentTax A boolean flag for Collecting Agent Tax
+	CollectingAgentTax *bool `json:"collectingAgentTax,omitempty"`
+
+	// Description Description of the Tax Type.
+	Description *string `json:"description,omitempty"`
+
+	// HotelId Code of the Hotel.
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// MinimumLengthOfStay Minimun Length of Stay.
+	MinimumLengthOfStay *int `json:"minimumLengthOfStay,omitempty"`
+
+	// PrintAutoAdjust Print auto adjust information for this tax type on the tax exempt report.
+	PrintAutoAdjust *bool `json:"printAutoAdjust,omitempty"`
+
+	// ReportExemptDays Number of days after which the guest will be tax exempt. Only used for tax exempt report.
+	ReportExemptDays *int `json:"reportExemptDays,omitempty"`
+
+	// ReportTaxPercentage Tax percentage. Only used for tax exempt report.
+	ReportTaxPercentage *float32 `json:"reportTaxPercentage,omitempty"`
+}
+
+// TelephoneInfoType Information on a telephone number for the customer.
+type TelephoneInfoType struct {
+	// Id A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
+	Id *string `json:"id,omitempty"`
+
+	// Telephone Information on a telephone number for the customer.
+	Telephone *TelephoneType `json:"telephone,omitempty"`
+
+	// Type A reference to the type of object defined by the UniqueID element.
+	Type *string `json:"type,omitempty"`
+}
+
+// TelephoneType Information on a telephone number for the customer.
+type TelephoneType struct {
+	// CreateDateTime Time stamp of the creation. Uses database time zone.
+	CreateDateTime *time.Time `json:"createDateTime,omitempty"`
+
+	// CreatorId ID of creator. The creator could be a software system identifier or an identifier of an employee responsible for the creation.
+	CreatorId *string `json:"creatorId,omitempty"`
+
+	// Extension Extension to reach a specific party at the phone number.
+	Extension *string `json:"extension,omitempty"`
+
+	// LastModifierId Identifies the last software system or person to modify a record.
+	LastModifierId *string `json:"lastModifierId,omitempty"`
+
+	// LastModifyDateTime Time stamp of last modification. Uses database time zone.
+	LastModifyDateTime *time.Time `json:"lastModifyDateTime,omitempty"`
+
+	// OrderSequence Display Order sequence.
+	OrderSequence *float32 `json:"orderSequence,omitempty"`
+
+	// PhoneNumber Telephone number assigned to a single location.
+	PhoneNumber *string `json:"phoneNumber,omitempty"`
+
+	// PhoneTechType Indicates type of technology associated with this telephone number, such as Voice, Data, Fax, Pager, Mobile, TTY, etc.
+	PhoneTechType *string `json:"phoneTechType,omitempty"`
+
+	// PhoneUseType Describes the type of telephone number, in the context of its general use (e.g. Home, Business, Emergency Contact, Travel Arranger, Day, Evening).
+	PhoneUseType *string `json:"phoneUseType,omitempty"`
+
+	// PhoneUseTypeDescription Description of the PhoneUseType code
+	PhoneUseTypeDescription *string `json:"phoneUseTypeDescription,omitempty"`
+
+	// PrimaryInd When true, indicates a primary information.
+	PrimaryInd *bool `json:"primaryInd,omitempty"`
+
+	// PurgeDate Date an item will be purged from a database (e.g., from a live database to an archive).
+	PurgeDate *openapi_types.Date `json:"purgeDate,omitempty"`
+}
+
 // TimeSpanType Allows for a choice in description of the amount of time spanned by this type. EndDate specifies a specific date, while Duration provides a measure of time to add to the StartDate to yield end date.
 type TimeSpanType struct {
 	Duration  *string             `json:"duration,omitempty"`
@@ -2210,6 +4557,27 @@ type TransactionCurrencyExchangeInfoType struct {
 	ExchangeRate *CurrencyAmountType `json:"exchangeRate,omitempty"`
 }
 
+// TransactionServiceTypeType Containsts service type posting information.
+type TransactionServiceTypeType struct {
+	// Balance A monetary value expressed with a currency code.
+	Balance *CurrencyAmountType `json:"balance,omitempty"`
+
+	// Payment A monetary value expressed with a currency code.
+	Payment *CurrencyAmountType `json:"payment,omitempty"`
+
+	// Revenue A monetary value expressed with a currency code.
+	Revenue *CurrencyAmountType `json:"revenue,omitempty"`
+
+	// ServiceType This contains a generic code and description information.
+	ServiceType *CodeDescriptionType `json:"serviceType,omitempty"`
+
+	// TotalPostings Running total number of the service type.
+	TotalPostings *int `json:"totalPostings,omitempty"`
+}
+
+// TransactionServiceTypesType Details about service type postings.
+type TransactionServiceTypesType = []TransactionServiceTypeType
+
 // TrxCodesInfoType List of Transaction codes info.
 type TrxCodesInfoType = []TrxInfoType
 
@@ -2255,6 +4623,9 @@ type TrxInfoType struct {
 	UniversalProductCode *string `json:"universalProductCode,omitempty"`
 }
 
+// TurndownStatusType Simple type for turndown status instructions to be used in requests for fetching housekeeping rooms. Valid status values are Required, Not Required and Completed.
+type TurndownStatusType string
+
 // UniqueIDListType Unique Id that references an object uniquely in the system.
 type UniqueIDListType = []UniqueIDType
 
@@ -2274,6 +4645,36 @@ type UserInfoType struct {
 
 	// UserName Name of the Opera User
 	UserName *string `json:"userName,omitempty"`
+}
+
+// VIPType The supplier's ranking of the customer.
+type VIPType struct {
+	// VipCode VIP Code.
+	VipCode *string `json:"vipCode,omitempty"`
+
+	// VipDescription VIP Description.
+	VipDescription *string `json:"vipDescription,omitempty"`
+}
+
+// WaitlistResType Information regarding why reservation is being /has been waitlisted.
+type WaitlistResType struct {
+	// Description Description why the reservation is being /has been waitlisted.
+	Description *string `json:"description,omitempty"`
+
+	// PriorityCode Waitlist Priority Code.
+	PriorityCode *string `json:"priorityCode,omitempty"`
+
+	// PriorityDescription Waitlist priority Description.
+	PriorityDescription *string `json:"priorityDescription,omitempty"`
+
+	// ReasonCode Waitlist Reason Code.
+	ReasonCode *string `json:"reasonCode,omitempty"`
+
+	// ReasonDescription Waitlist Reason Description.
+	ReasonDescription *string `json:"reasonDescription,omitempty"`
+
+	// Telephone Guest telephone number.
+	Telephone *string `json:"telephone,omitempty"`
 }
 
 // WarningType Used when a message has been successfully processed to report any warnings or business errors that occurred.
@@ -2321,14 +4722,116 @@ type N404 = ExceptionDetailType
 // N500 Complex type that contains error details for a REST call.
 type N500 = ExceptionDetailType
 
+// PostBillingChargesApplicationJSONCharsetUTF8Body defines parameters for PostBillingCharges.
+type PostBillingChargesApplicationJSONCharsetUTF8Body = BillingCharges
+
 // PostDepositPaymentApplicationJSONCharsetUTF8Body defines parameters for PostDepositPayment.
 type PostDepositPaymentApplicationJSONCharsetUTF8Body = DepositPayment
+
+// PostBillingPaymentApplicationJSONCharsetUTF8Body defines parameters for PostBillingPayment.
+type PostBillingPaymentApplicationJSONCharsetUTF8Body = BillingPayment
 
 // PutRoutingInstructionsApplicationJSONCharsetUTF8Body defines parameters for PutRoutingInstructions.
 type PutRoutingInstructionsApplicationJSONCharsetUTF8Body = RoutingInstructions
 
+// GetGuestsTransactionsParams defines parameters for GetGuestsTransactions.
+type GetGuestsTransactionsParams struct {
+	// ReservationList A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
+	ReservationList []string `form:"reservationList" json:"reservationList"`
+
+	// IncludeGenerates Configuring this flag to be TRUE will return transactions that are auto generated like taxes.
+	IncludeGenerates *bool `form:"includeGenerates,omitempty" json:"includeGenerates,omitempty"`
+
+	// IncludeTransactionsWithARInvoiceNo Configuring this flag to be TRUE will return transactions that are included in an Accounts Receivable invoice.
+	IncludeTransactionsWithARInvoiceNo *bool `form:"includeTransactionsWithARInvoiceNo,omitempty" json:"includeTransactionsWithARInvoiceNo,omitempty"`
+
+	// IncludeTransactionsWithFolioNo Configuring this flag to be TRUE will return transactions that already belongs to a folio.
+	IncludeTransactionsWithFolioNo *bool `form:"includeTransactionsWithFolioNo,omitempty" json:"includeTransactionsWithFolioNo,omitempty"`
+
+	// IncludeTransactionsWithManualPostingOnly Configuring this flag to be TRUE will return transactions whose transaction codes have manual posting enabled, or when an adjustment code is attached to the transaction code, the adjustment code's manual posting is enabled.
+	IncludeTransactionsWithManualPostingOnly *bool `form:"includeTransactionsWithManualPostingOnly,omitempty" json:"includeTransactionsWithManualPostingOnly,omitempty"`
+
+	// IdContext Used to identify the source of the identifier (e.g., IATA, ABTA).
+	IdContext *[]string `form:"idContext,omitempty" json:"idContext,omitempty"`
+
+	// Type A reference to the type of object defined by the UniqueID element. Refer to OpenTravel Code List Unique ID Type (UIT).
+	Type *[]string `form:"type,omitempty" json:"type,omitempty"`
+
+	// TransactionNo Transaction number of the payment being corrected.
+	TransactionNo *[]float32 `form:"transactionNo,omitempty" json:"transactionNo,omitempty"`
+
+	// TransactionGroup Category of the transaction code to filter the result.
+	TransactionGroup *[]string `form:"transactionGroup,omitempty" json:"transactionGroup,omitempty"`
+
+	// TransactionSubGroup Sub category of the transaction code to filter the result.
+	TransactionSubGroup *[]string `form:"transactionSubGroup,omitempty" json:"transactionSubGroup,omitempty"`
+
+	// BillingCode Unique identifier for the Billing Instruction.
+	BillingCode *[]string `form:"billingCode,omitempty" json:"billingCode,omitempty"`
+
+	// BillingHotelId Hotel context of the Billing Instruction.
+	BillingHotelId *[]string `form:"billingHotelId,omitempty" json:"billingHotelId,omitempty"`
+
+	// Desc Billing Instruction code description.
+	Desc *[]string `form:"desc,omitempty" json:"desc,omitempty"`
+
+	// RoutingInstructionsId This is the Routing Instruction Id attached with Reservation. It is only used for internal purpose. It should not be used by external vendor or consumer.
+	RoutingInstructionsId *[]float32 `form:"routingInstructionsId,omitempty" json:"routingInstructionsId,omitempty"`
+
+	// TrxCodeWildCard Lookup string which will try to match an existing Transaction Code/s.
+	TrxCodeWildCard *string `form:"trxCodeWildCard,omitempty" json:"trxCodeWildCard,omitempty"`
+
+	// TrxDescriptionWildCard Lookup string which will try to match an existing Transaction Code's Description.
+	TrxDescriptionWildCard *string `form:"trxDescriptionWildCard,omitempty" json:"trxDescriptionWildCard,omitempty"`
+
+	// CheckNumberWildCard Lookup string which will try to match an existing Cheque number's code.
+	CheckNumberWildCard *string `form:"checkNumberWildCard,omitempty" json:"checkNumberWildCard,omitempty"`
+
+	// ReferenceNumberWildCard Filters the results for reference number.
+	ReferenceNumberWildCard *string `form:"referenceNumberWildCard,omitempty" json:"referenceNumberWildCard,omitempty"`
+
+	// SupplementWildCard Filter the results for supplement.
+	SupplementWildCard *string `form:"supplementWildCard,omitempty" json:"supplementWildCard,omitempty"`
+
+	// WindowNo Filters the result to only include transactions in this window number.
+	WindowNo *[]int `form:"windowNo,omitempty" json:"windowNo,omitempty"`
+
+	// CashieringTransactionType Wrapper Transaction Type.
+	CashieringTransactionType *[]GetGuestsTransactionsParamsCashieringTransactionType `form:"cashieringTransactionType,omitempty" json:"cashieringTransactionType,omitempty"`
+	StartDate                 *openapi_types.Date                                     `form:"startDate,omitempty" json:"startDate,omitempty"`
+	EndDate                   *openapi_types.Date                                     `form:"endDate,omitempty" json:"endDate,omitempty"`
+
+	// CashierId Cashier Id of the Cashier.
+	CashierId *float32  `form:"cashierId,omitempty" json:"cashierId,omitempty"`
+	Code      *[]string `form:"code,omitempty" json:"code,omitempty"`
+
+	// Commissionable Filters the result based on its commission property. Do not set this criteria if all transactions should be included whether or not they are commissionable.
+	Commissionable *bool `form:"commissionable,omitempty" json:"commissionable,omitempty"`
+
+	// ServiceRecoveryAllowed Filters the result which are allow for service recovery.
+	ServiceRecoveryAllowed *bool `form:"serviceRecoveryAllowed,omitempty" json:"serviceRecoveryAllowed,omitempty"`
+
+	// PostedTransactionType Returns only postings without bill number.
+	PostedTransactionType *[]GetGuestsTransactionsParamsPostedTransactionType `form:"postedTransactionType,omitempty" json:"postedTransactionType,omitempty"`
+
+	// BillingSummary Filters the result on transaction billing summary.
+	BillingSummary *bool `form:"billingSummary,omitempty" json:"billingSummary,omitempty"`
+}
+
+// GetGuestsTransactionsParamsCashieringTransactionType defines parameters for GetGuestsTransactions.
+type GetGuestsTransactionsParamsCashieringTransactionType string
+
+// GetGuestsTransactionsParamsPostedTransactionType defines parameters for GetGuestsTransactions.
+type GetGuestsTransactionsParamsPostedTransactionType string
+
+// PostBillingChargesApplicationJSONCharsetUTF8RequestBody defines body for PostBillingCharges for application/json;charset=UTF-8 ContentType.
+type PostBillingChargesApplicationJSONCharsetUTF8RequestBody = PostBillingChargesApplicationJSONCharsetUTF8Body
+
 // PostDepositPaymentApplicationJSONCharsetUTF8RequestBody defines body for PostDepositPayment for application/json;charset=UTF-8 ContentType.
 type PostDepositPaymentApplicationJSONCharsetUTF8RequestBody = PostDepositPaymentApplicationJSONCharsetUTF8Body
+
+// PostBillingPaymentApplicationJSONCharsetUTF8RequestBody defines body for PostBillingPayment for application/json;charset=UTF-8 ContentType.
+type PostBillingPaymentApplicationJSONCharsetUTF8RequestBody = PostBillingPaymentApplicationJSONCharsetUTF8Body
 
 // PutRoutingInstructionsApplicationJSONCharsetUTF8RequestBody defines body for PutRoutingInstructions for application/json;charset=UTF-8 ContentType.
 type PutRoutingInstructionsApplicationJSONCharsetUTF8RequestBody = PutRoutingInstructionsApplicationJSONCharsetUTF8Body
@@ -2407,6 +4910,24 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 // The interface specification for the client above.
 type ClientInterface interface {
 
+	// PostBillingChargesWithBody Post Charge to a folio
+	//
+	// You can use this API to post a charge to a folio window. <p><strong>OperationId:</strong>postBillingCharges</p>
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /csh/v1/hotels/{hotelId}/reservations/{reservationId}/charges (the `PostBillingCharges` operationId).
+	PostBillingChargesWithBody(ctx context.Context, hotelId string, reservationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostBillingChargesWithApplicationJSONCharsetUTF8Body Post Charge to a folio
+	//
+	// You can use this API to post a charge to a folio window. <p><strong>OperationId:</strong>postBillingCharges</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type.
+	//
+	// Corresponds with POST /csh/v1/hotels/{hotelId}/reservations/{reservationId}/charges (the `PostBillingCharges` operationId).
+	PostBillingChargesWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, reservationId string, body PostBillingChargesApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// PostDepositPaymentWithBody Create Deposit Payment
 	//
 	// You can use this API to create Deposit Payment. <p><strong>OperationId:</strong>postDepositPayment</p>
@@ -2425,6 +4946,24 @@ type ClientInterface interface {
 	// Corresponds with POST /csh/v1/hotels/{hotelId}/reservations/{reservationId}/depositPayments (the `PostDepositPayment` operationId).
 	PostDepositPaymentWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, reservationId string, body PostDepositPaymentApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// PostBillingPaymentWithBody Create Billing Payment
+	//
+	// You can use this API to create Billing Payment on the folio of a Reservation. <p><strong>OperationId:</strong>postBillingPayment</p>
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /csh/v1/hotels/{hotelId}/reservations/{reservationId}/payments (the `PostBillingPayment` operationId).
+	PostBillingPaymentWithBody(ctx context.Context, hotelId string, reservationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostBillingPaymentWithApplicationJSONCharsetUTF8Body Create Billing Payment
+	//
+	// You can use this API to create Billing Payment on the folio of a Reservation. <p><strong>OperationId:</strong>postBillingPayment</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type.
+	//
+	// Corresponds with POST /csh/v1/hotels/{hotelId}/reservations/{reservationId}/payments (the `PostBillingPayment` operationId).
+	PostBillingPaymentWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, reservationId string, body PostBillingPaymentApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// PutRoutingInstructionsWithBody Create routing instructions
 	//
 	// You can use this API to add routing instructions to a reservation. <p><strong>OperationId:</strong>putRoutingInstructions</p>
@@ -2442,6 +4981,51 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /csh/v1/hotels/{hotelId}/reservations/{reservationId}/routingInstructions/create (the `PutRoutingInstructions` operationId).
 	PutRoutingInstructionsWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, reservationId string, body PutRoutingInstructionsApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetGuestsTransactions Get Guests Transactions
+	//
+	// You can use this API to get  Guests Transactions. <p><strong>OperationId:</strong>getGuestsTransactions</p> <p>This API allows a time span of <strong>30</strong> days.</p>
+	//
+	// Corresponds with GET /csh/v1/hotels/{hotelId}/transactions (the `GetGuestsTransactions` operationId).
+	GetGuestsTransactions(ctx context.Context, hotelId string, params *GetGuestsTransactionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+// PostBillingChargesWithBody Post Charge to a folio
+//
+// You can use this API to post a charge to a folio window. <p><strong>OperationId:</strong>postBillingCharges</p>
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /csh/v1/hotels/{hotelId}/reservations/{reservationId}/charges (the `PostBillingCharges` operationId).
+func (c *Client) PostBillingChargesWithBody(ctx context.Context, hotelId string, reservationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostBillingChargesRequestWithBody(c.Server, hotelId, reservationId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostBillingChargesWithApplicationJSONCharsetUTF8Body Post Charge to a folio
+//
+// You can use this API to post a charge to a folio window. <p><strong>OperationId:</strong>postBillingCharges</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type.
+//
+// Corresponds with POST /csh/v1/hotels/{hotelId}/reservations/{reservationId}/charges (the `PostBillingCharges` operationId).
+func (c *Client) PostBillingChargesWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, reservationId string, body PostBillingChargesApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostBillingChargesRequestWithApplicationJSONCharsetUTF8Body(c.Server, hotelId, reservationId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 // PostDepositPaymentWithBody Create Deposit Payment
@@ -2472,6 +5056,44 @@ func (c *Client) PostDepositPaymentWithBody(ctx context.Context, hotelId string,
 // Corresponds with POST /csh/v1/hotels/{hotelId}/reservations/{reservationId}/depositPayments (the `PostDepositPayment` operationId).
 func (c *Client) PostDepositPaymentWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, reservationId string, body PostDepositPaymentApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPostDepositPaymentRequestWithApplicationJSONCharsetUTF8Body(c.Server, hotelId, reservationId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostBillingPaymentWithBody Create Billing Payment
+//
+// You can use this API to create Billing Payment on the folio of a Reservation. <p><strong>OperationId:</strong>postBillingPayment</p>
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /csh/v1/hotels/{hotelId}/reservations/{reservationId}/payments (the `PostBillingPayment` operationId).
+func (c *Client) PostBillingPaymentWithBody(ctx context.Context, hotelId string, reservationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostBillingPaymentRequestWithBody(c.Server, hotelId, reservationId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostBillingPaymentWithApplicationJSONCharsetUTF8Body Create Billing Payment
+//
+// You can use this API to create Billing Payment on the folio of a Reservation. <p><strong>OperationId:</strong>postBillingPayment</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type.
+//
+// Corresponds with POST /csh/v1/hotels/{hotelId}/reservations/{reservationId}/payments (the `PostBillingPayment` operationId).
+func (c *Client) PostBillingPaymentWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, reservationId string, body PostBillingPaymentApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostBillingPaymentRequestWithApplicationJSONCharsetUTF8Body(c.Server, hotelId, reservationId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -2520,6 +5142,77 @@ func (c *Client) PutRoutingInstructionsWithApplicationJSONCharsetUTF8Body(ctx co
 	return c.Client.Do(req)
 }
 
+// GetGuestsTransactions Get Guests Transactions
+//
+// You can use this API to get  Guests Transactions. <p><strong>OperationId:</strong>getGuestsTransactions</p> <p>This API allows a time span of <strong>30</strong> days.</p>
+//
+// Corresponds with GET /csh/v1/hotels/{hotelId}/transactions (the `GetGuestsTransactions` operationId).
+func (c *Client) GetGuestsTransactions(ctx context.Context, hotelId string, params *GetGuestsTransactionsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetGuestsTransactionsRequest(c.Server, hotelId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// NewPostBillingChargesRequestWithApplicationJSONCharsetUTF8Body calls the generic PostBillingCharges builder with application/json;charset=UTF-8 body
+func NewPostBillingChargesRequestWithApplicationJSONCharsetUTF8Body(server string, hotelId string, reservationId string, body PostBillingChargesApplicationJSONCharsetUTF8RequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostBillingChargesRequestWithBody(server, hotelId, reservationId, "application/json;charset=UTF-8", bodyReader)
+}
+
+// NewPostBillingChargesRequestWithBody constructs an http.Request for the PostBillingCharges method, with any body, and a specified content type
+func NewPostBillingChargesRequestWithBody(server string, hotelId string, reservationId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "hotelId", hotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "reservationId", reservationId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/csh/v1/hotels/%s/reservations/%s/charges", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewPostDepositPaymentRequestWithApplicationJSONCharsetUTF8Body calls the generic PostDepositPayment builder with application/json;charset=UTF-8 body
 func NewPostDepositPaymentRequestWithApplicationJSONCharsetUTF8Body(server string, hotelId string, reservationId string, body PostDepositPaymentApplicationJSONCharsetUTF8RequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -2555,6 +5248,60 @@ func NewPostDepositPaymentRequestWithBody(server string, hotelId string, reserva
 	}
 
 	operationPath := fmt.Sprintf("/csh/v1/hotels/%s/reservations/%s/depositPayments", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPostBillingPaymentRequestWithApplicationJSONCharsetUTF8Body calls the generic PostBillingPayment builder with application/json;charset=UTF-8 body
+func NewPostBillingPaymentRequestWithApplicationJSONCharsetUTF8Body(server string, hotelId string, reservationId string, body PostBillingPaymentApplicationJSONCharsetUTF8RequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostBillingPaymentRequestWithBody(server, hotelId, reservationId, "application/json;charset=UTF-8", bodyReader)
+}
+
+// NewPostBillingPaymentRequestWithBody constructs an http.Request for the PostBillingPayment method, with any body, and a specified content type
+func NewPostBillingPaymentRequestWithBody(server string, hotelId string, reservationId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "hotelId", hotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "reservationId", reservationId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/csh/v1/hotels/%s/reservations/%s/payments", pathParam0, pathParam1)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -2628,6 +5375,403 @@ func NewPutRoutingInstructionsRequestWithBody(server string, hotelId string, res
 	return req, nil
 }
 
+// NewGetGuestsTransactionsRequest constructs an http.Request for the GetGuestsTransactions method
+func NewGetGuestsTransactionsRequest(server string, hotelId string, params *GetGuestsTransactionsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "hotelId", hotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/csh/v1/hotels/%s/transactions", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.ReservationList != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "reservationList", params.ReservationList, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IncludeGenerates != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "includeGenerates", *params.IncludeGenerates, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IncludeTransactionsWithARInvoiceNo != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "includeTransactionsWithARInvoiceNo", *params.IncludeTransactionsWithARInvoiceNo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IncludeTransactionsWithFolioNo != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "includeTransactionsWithFolioNo", *params.IncludeTransactionsWithFolioNo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IncludeTransactionsWithManualPostingOnly != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "includeTransactionsWithManualPostingOnly", *params.IncludeTransactionsWithManualPostingOnly, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IdContext != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "idContext", *params.IdContext, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Type != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "type", *params.Type, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.TransactionNo != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "transactionNo", *params.TransactionNo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.TransactionGroup != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "transactionGroup", *params.TransactionGroup, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.TransactionSubGroup != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "transactionSubGroup", *params.TransactionSubGroup, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.BillingCode != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "billingCode", *params.BillingCode, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.BillingHotelId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "billingHotelId", *params.BillingHotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Desc != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "desc", *params.Desc, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RoutingInstructionsId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "routingInstructionsId", *params.RoutingInstructionsId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.TrxCodeWildCard != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "trxCodeWildCard", *params.TrxCodeWildCard, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.TrxDescriptionWildCard != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "trxDescriptionWildCard", *params.TrxDescriptionWildCard, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CheckNumberWildCard != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "checkNumberWildCard", *params.CheckNumberWildCard, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ReferenceNumberWildCard != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "referenceNumberWildCard", *params.ReferenceNumberWildCard, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.SupplementWildCard != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "supplementWildCard", *params.SupplementWildCard, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.WindowNo != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "windowNo", *params.WindowNo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CashieringTransactionType != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cashieringTransactionType", *params.CashieringTransactionType, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.StartDate != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "startDate", *params.StartDate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.EndDate != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "endDate", *params.EndDate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CashierId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cashierId", *params.CashierId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "number", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Code != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "code", *params.Code, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Commissionable != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "commissionable", *params.Commissionable, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ServiceRecoveryAllowed != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "serviceRecoveryAllowed", *params.ServiceRecoveryAllowed, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PostedTransactionType != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "postedTransactionType", *params.PostedTransactionType, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.BillingSummary != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "billingSummary", *params.BillingSummary, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 func (c *Client) applyEditors(ctx context.Context, req *http.Request, additionalEditors []RequestEditorFn) error {
 	for _, r := range c.RequestEditors {
 		if err := r(ctx, req); err != nil {
@@ -2672,6 +5816,24 @@ func WithBaseURL(baseURL string) ClientOption {
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
 
+	// PostBillingChargesWithBodyWithResponse Post Charge to a folio
+	//
+	// You can use this API to post a charge to a folio window. <p><strong>OperationId:</strong>postBillingCharges</p>
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /csh/v1/hotels/{hotelId}/reservations/{reservationId}/charges (the `PostBillingCharges` operationId).
+	PostBillingChargesWithBodyWithResponse(ctx context.Context, hotelId string, reservationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostBillingChargesResponse, error)
+
+	// PostBillingChargesWithApplicationJSONCharsetUTF8BodyWithResponse Post Charge to a folio
+	//
+	// You can use this API to post a charge to a folio window. <p><strong>OperationId:</strong>postBillingCharges</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /csh/v1/hotels/{hotelId}/reservations/{reservationId}/charges (the `PostBillingCharges` operationId).
+	PostBillingChargesWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, reservationId string, body PostBillingChargesApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostBillingChargesResponse, error)
+
 	// PostDepositPaymentWithBodyWithResponse Create Deposit Payment
 	//
 	// You can use this API to create Deposit Payment. <p><strong>OperationId:</strong>postDepositPayment</p>
@@ -2690,6 +5852,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /csh/v1/hotels/{hotelId}/reservations/{reservationId}/depositPayments (the `PostDepositPayment` operationId).
 	PostDepositPaymentWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, reservationId string, body PostDepositPaymentApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostDepositPaymentResponse, error)
 
+	// PostBillingPaymentWithBodyWithResponse Create Billing Payment
+	//
+	// You can use this API to create Billing Payment on the folio of a Reservation. <p><strong>OperationId:</strong>postBillingPayment</p>
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /csh/v1/hotels/{hotelId}/reservations/{reservationId}/payments (the `PostBillingPayment` operationId).
+	PostBillingPaymentWithBodyWithResponse(ctx context.Context, hotelId string, reservationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostBillingPaymentResponse, error)
+
+	// PostBillingPaymentWithApplicationJSONCharsetUTF8BodyWithResponse Create Billing Payment
+	//
+	// You can use this API to create Billing Payment on the folio of a Reservation. <p><strong>OperationId:</strong>postBillingPayment</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /csh/v1/hotels/{hotelId}/reservations/{reservationId}/payments (the `PostBillingPayment` operationId).
+	PostBillingPaymentWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, reservationId string, body PostBillingPaymentApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostBillingPaymentResponse, error)
+
 	// PutRoutingInstructionsWithBodyWithResponse Create routing instructions
 	//
 	// You can use this API to add routing instructions to a reservation. <p><strong>OperationId:</strong>putRoutingInstructions</p>
@@ -2707,6 +5887,85 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /csh/v1/hotels/{hotelId}/reservations/{reservationId}/routingInstructions/create (the `PutRoutingInstructions` operationId).
 	PutRoutingInstructionsWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, reservationId string, body PutRoutingInstructionsApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PutRoutingInstructionsResponse, error)
+
+	// GetGuestsTransactionsWithResponse Get Guests Transactions
+	//
+	// You can use this API to get  Guests Transactions. <p><strong>OperationId:</strong>getGuestsTransactions</p> <p>This API allows a time span of <strong>30</strong> days.</p>
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /csh/v1/hotels/{hotelId}/transactions (the `GetGuestsTransactions` operationId).
+	GetGuestsTransactionsWithResponse(ctx context.Context, hotelId string, params *GetGuestsTransactionsParams, reqEditors ...RequestEditorFn) (*GetGuestsTransactionsResponse, error)
+}
+
+// PostBillingChargesResponse201Headers the declared response headers of an HTTP 201 response for PostBillingCharges
+type PostBillingChargesResponse201Headers struct {
+	ContentLanguage *string
+	Location        *string
+}
+
+type PostBillingChargesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8201 the response for an HTTP 201 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8201 *BillingChargesDetails
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers201 the parsed response headers for an HTTP 201 response
+	Headers201 *PostBillingChargesResponse201Headers
+}
+
+// GetApplicationjsonCharsetUTF8201 returns the response for an HTTP 201 `application/json;charset=UTF-8` response
+func (r PostBillingChargesResponse) GetApplicationjsonCharsetUTF8201() *BillingChargesDetails {
+	return r.ApplicationjsonCharsetUTF8201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostBillingChargesResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostBillingChargesResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r PostBillingChargesResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r PostBillingChargesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostBillingChargesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostBillingChargesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostBillingChargesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 // PostDepositPaymentResponse201Headers the declared response headers of an HTTP 201 response for PostDepositPayment
@@ -2773,6 +6032,76 @@ func (r PostDepositPaymentResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PostDepositPaymentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// PostBillingPaymentResponse201Headers the declared response headers of an HTTP 201 response for PostBillingPayment
+type PostBillingPaymentResponse201Headers struct {
+	ContentLanguage *string
+	Location        *string
+}
+
+type PostBillingPaymentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8201 the response for an HTTP 201 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8201 *PostedBillingPayment
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers201 the parsed response headers for an HTTP 201 response
+	Headers201 *PostBillingPaymentResponse201Headers
+}
+
+// GetApplicationjsonCharsetUTF8201 returns the response for an HTTP 201 `application/json;charset=UTF-8` response
+func (r PostBillingPaymentResponse) GetApplicationjsonCharsetUTF8201() *PostedBillingPayment {
+	return r.ApplicationjsonCharsetUTF8201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostBillingPaymentResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostBillingPaymentResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r PostBillingPaymentResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r PostBillingPaymentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostBillingPaymentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostBillingPaymentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostBillingPaymentResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -2849,6 +6178,105 @@ func (r PutRoutingInstructionsResponse) ContentType() string {
 	return ""
 }
 
+// GetGuestsTransactionsResponse200Headers the declared response headers of an HTTP 200 response for GetGuestsTransactions
+type GetGuestsTransactionsResponse200Headers struct {
+	ContentLanguage *string
+}
+
+type GetGuestsTransactionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *GuestsTransactions
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetGuestsTransactionsResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r GetGuestsTransactionsResponse) GetApplicationjsonCharsetUTF8200() *GuestsTransactions {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetGuestsTransactionsResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetGuestsTransactionsResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetGuestsTransactionsResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetGuestsTransactionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetGuestsTransactionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetGuestsTransactionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetGuestsTransactionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// PostBillingChargesWithBodyWithResponse Post Charge to a folio
+//
+// You can use this API to post a charge to a folio window. <p><strong>OperationId:</strong>postBillingCharges</p>
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /csh/v1/hotels/{hotelId}/reservations/{reservationId}/charges (the `PostBillingCharges` operationId).
+func (c *ClientWithResponses) PostBillingChargesWithBodyWithResponse(ctx context.Context, hotelId string, reservationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostBillingChargesResponse, error) {
+	rsp, err := c.PostBillingChargesWithBody(ctx, hotelId, reservationId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostBillingChargesResponse(rsp)
+}
+
+// PostBillingChargesWithApplicationJSONCharsetUTF8BodyWithResponse Post Charge to a folio
+//
+// You can use this API to post a charge to a folio window. <p><strong>OperationId:</strong>postBillingCharges</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /csh/v1/hotels/{hotelId}/reservations/{reservationId}/charges (the `PostBillingCharges` operationId).
+func (c *ClientWithResponses) PostBillingChargesWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, reservationId string, body PostBillingChargesApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostBillingChargesResponse, error) {
+	rsp, err := c.PostBillingChargesWithApplicationJSONCharsetUTF8Body(ctx, hotelId, reservationId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostBillingChargesResponse(rsp)
+}
+
 // PostDepositPaymentWithBodyWithResponse Create Deposit Payment
 //
 // You can use this API to create Deposit Payment. <p><strong>OperationId:</strong>postDepositPayment</p>
@@ -2879,6 +6307,36 @@ func (c *ClientWithResponses) PostDepositPaymentWithApplicationJSONCharsetUTF8Bo
 	return ParsePostDepositPaymentResponse(rsp)
 }
 
+// PostBillingPaymentWithBodyWithResponse Create Billing Payment
+//
+// You can use this API to create Billing Payment on the folio of a Reservation. <p><strong>OperationId:</strong>postBillingPayment</p>
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /csh/v1/hotels/{hotelId}/reservations/{reservationId}/payments (the `PostBillingPayment` operationId).
+func (c *ClientWithResponses) PostBillingPaymentWithBodyWithResponse(ctx context.Context, hotelId string, reservationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostBillingPaymentResponse, error) {
+	rsp, err := c.PostBillingPaymentWithBody(ctx, hotelId, reservationId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostBillingPaymentResponse(rsp)
+}
+
+// PostBillingPaymentWithApplicationJSONCharsetUTF8BodyWithResponse Create Billing Payment
+//
+// You can use this API to create Billing Payment on the folio of a Reservation. <p><strong>OperationId:</strong>postBillingPayment</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /csh/v1/hotels/{hotelId}/reservations/{reservationId}/payments (the `PostBillingPayment` operationId).
+func (c *ClientWithResponses) PostBillingPaymentWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, reservationId string, body PostBillingPaymentApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostBillingPaymentResponse, error) {
+	rsp, err := c.PostBillingPaymentWithApplicationJSONCharsetUTF8Body(ctx, hotelId, reservationId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostBillingPaymentResponse(rsp)
+}
+
 // PutRoutingInstructionsWithBodyWithResponse Create routing instructions
 //
 // You can use this API to add routing instructions to a reservation. <p><strong>OperationId:</strong>putRoutingInstructions</p>
@@ -2907,6 +6365,115 @@ func (c *ClientWithResponses) PutRoutingInstructionsWithApplicationJSONCharsetUT
 		return nil, err
 	}
 	return ParsePutRoutingInstructionsResponse(rsp)
+}
+
+// GetGuestsTransactionsWithResponse Get Guests Transactions
+//
+// You can use this API to get  Guests Transactions. <p><strong>OperationId:</strong>getGuestsTransactions</p> <p>This API allows a time span of <strong>30</strong> days.</p>
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /csh/v1/hotels/{hotelId}/transactions (the `GetGuestsTransactions` operationId).
+func (c *ClientWithResponses) GetGuestsTransactionsWithResponse(ctx context.Context, hotelId string, params *GetGuestsTransactionsParams, reqEditors ...RequestEditorFn) (*GetGuestsTransactionsResponse, error) {
+	rsp, err := c.GetGuestsTransactions(ctx, hotelId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetGuestsTransactionsResponse(rsp)
+}
+
+// ParsePostBillingChargesResponse parses an HTTP response from a PostBillingChargesWithResponse call
+func ParsePostBillingChargesResponse(rsp *http.Response) (*PostBillingChargesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostBillingChargesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest BillingChargesDetails
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 201:
+		var headers PostBillingChargesResponse201Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		response.Headers201 = &headers
+	}
+
+	return response, nil
 }
 
 // ParsePostDepositPaymentResponse parses an HTTP response from a PostDepositPaymentWithResponse call
@@ -2983,6 +6550,100 @@ func ParsePostDepositPaymentResponse(rsp *http.Response) (*PostDepositPaymentRes
 	switch {
 	case rsp.StatusCode == 201:
 		var headers PostDepositPaymentResponse201Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		response.Headers201 = &headers
+	}
+
+	return response, nil
+}
+
+// ParsePostBillingPaymentResponse parses an HTTP response from a PostBillingPaymentWithResponse call
+func ParsePostBillingPaymentResponse(rsp *http.Response) (*PostBillingPaymentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostBillingPaymentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest PostedBillingPayment
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 201:
+		var headers PostBillingPaymentResponse201Headers
 		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -3090,6 +6751,96 @@ func ParsePutRoutingInstructionsResponse(rsp *http.Response) (*PutRoutingInstruc
 				return nil, err
 			}
 			headers.Location = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetGuestsTransactionsResponse parses an HTTP response from a GetGuestsTransactionsWithResponse call
+func ParseGetGuestsTransactionsResponse(rsp *http.Response) (*GetGuestsTransactionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetGuestsTransactionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest GuestsTransactions
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetGuestsTransactionsResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
 		}
 		response.Headers200 = &headers
 	}

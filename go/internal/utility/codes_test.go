@@ -21,6 +21,10 @@ func TestExportCodes(t *testing.T) {
 	if err != nil || !ok || c.Kind != KindDeposit || len(c.Codes) != 0 {
 		t.Errorf("Deposit_Ledger: %+v %v %v", c, ok, err)
 	}
+	c, ok, err = ExportCodes(filepath.Join(dir, "Guest_Ledger.csv"))
+	if err != nil || !ok || c.Kind != KindGuest || len(c.Codes["RoomsMapping"]) != 11 { // 12 reservations in 11 rooms
+		t.Errorf("Guest_Ledger: %+v %v %v", c, ok, err)
+	}
 	if _, ok, err := ExportCodes(filepath.Join(dir, "AR_Ledger.csv")); ok || err != nil {
 		t.Errorf("AR ledger: %v %v", ok, err)
 	}

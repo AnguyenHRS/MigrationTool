@@ -41,7 +41,7 @@ func TestDeposit(t *testing.T) {
 	if err := c.PostDeposit(context.Background(), "901", body); err != nil {
 		t.Fatal(err)
 	}
-	want := `POST /csh/v1/hotels/AJM/reservations/901/depositPayments? {"criteria":{"hotelId":"AJM","reservationId":{"id":"901","type":"Reservation"},"paymentMethod":{"paymentMethod":"CA"},"postingAmount":{"amount":147601.24,"currencyCode":"BTN"},"postingReference":"MIG-DEP 323443","postingRemark":"V5 deposit paid 2026-07-30","folioWindowNo":1,"cashierId":7}}`
+	want := `POST /csh/v1/hotels/AJM/reservations/901/depositPayments? {"criteria":{"updateReservationPaymentMethod":false,"paymentMethod":{"paymentMethod":"CA","folioView":1},"postingAmount":{"amount":147601.24,"currencyCode":"BTN"},"postingReference":"MIG-DEP 323443","postingRemark":"V5 deposit paid 2026-07-30","cashierId":7}}`
 	if got[1] != want {
 		t.Errorf("post\n%s\nwant\n%s", got[1], want)
 	}

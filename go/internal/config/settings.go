@@ -41,6 +41,9 @@ type Settings struct {
 	// MigrationPaymentMethod is the OPERA Cloud payment method of every migration posting (the
 	// hotel's "deposit forward" method, so migrated money can be traced); nil = not set.
 	MigrationPaymentMethod *string `json:"migrationPaymentMethod"`
+	// MigrationTransactionCode is the OPERA Cloud transaction code of migration charges (guest
+	// ledger: a positive window balance); nil = not set.
+	MigrationTransactionCode *string `json:"migrationTransactionCode"`
 }
 
 // Identity fields of the profile duplicate search (decisions.md 2026-10-09). The setting
