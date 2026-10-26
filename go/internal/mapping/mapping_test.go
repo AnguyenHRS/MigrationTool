@@ -17,9 +17,13 @@ func TestLoadRealMappingFolder(t *testing.T) {
 	if len(set.Problems) > 0 {
 		t.Errorf("load problems: %+v", set.Problems)
 	}
-	// 44 from the original tool, plus RoutingCodesMapping added in phase 5b.
-	if len(set.Files) != 45 {
-		t.Errorf("loaded %d files, want 45", len(set.Files))
+	// 44 from the original tool, plus RoutingCodesMapping added in phase 5b and
+	// OutOfOrderReasonsMapping (user decision 2026-10-26, for phase 16b).
+	if len(set.Files) != 46 {
+		t.Errorf("loaded %d files, want 46", len(set.Files))
+	}
+	if f := set.File(OutOfOrderReasonFile); f == nil || len(f.byV5) != 0 {
+		t.Error("OutOfOrderReasonsMapping not loaded, or not empty")
 	}
 	if f := set.File("PackageGroupsMapping.json"); f == nil {
 		t.Error("PackageGroupsMapping (starts with a BOM) not loaded")

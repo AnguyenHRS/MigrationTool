@@ -37,6 +37,7 @@ var Bindings = map[string]string{
 	"MarketCodesMapping":               ListMarketCodes,
 	"MembershipLevelsMapping":          ListMembershipLevels,
 	"MembershipTypesMapping":           ListMembershipTypes,
+	"OutOfOrderReasonsMapping":         "", // optional (decisions.md 2026-10-26); cloud list rmcfg getOutOfOrderServiceReasons comes with phase 16b
 	"PackageGroupsMapping":             "", // no matching cloud list
 	"PackageProductMapping":            ListPackages,
 	"PaymentTypesMapping":              ListPaymentMethods,

@@ -212,9 +212,10 @@ func TestMappingEditor(t *testing.T) {
 	p.Mapping = "runs/mapping-copy"
 	a.SetPaths(p)
 	files, _ := a.MappingFiles()
-	if len(files) != 3 || files[1].CloudCodes != 1 || files[1].V5Codes != 4 || files[1].Conflicts != 0 || files[1].Optional ||
+	if len(files) != 4 || files[1].CloudCodes != 1 || files[1].V5Codes != 4 || files[1].Conflicts != 0 || files[1].Optional ||
 		files[2].Name != mapping.PreferencePairFile+".json" || !files[2].Missing || !files[2].Optional ||
-		files[0].Name != mapping.CancellationReasonFile+".json" || !files[0].Missing || files[0].Optional {
+		files[0].Name != mapping.CancellationReasonFile+".json" || !files[0].Missing || files[0].Optional ||
+		files[3].Name != mapping.OutOfOrderReasonFile+".json" || !files[3].Missing || files[3].Optional {
 		t.Errorf("files %+v", files) // the optional files are listed though the folder lacks them; only the pair file lists exceptions
 	}
 	d, _ = a.ReadMapping("EmailTypesMapping.json")
@@ -254,7 +255,7 @@ func TestPreferencePairFile(t *testing.T) {
 	if err != nil || len(set.Problems) > 0 || strings.Join(set.File(mapping.PreferencePairFile).Collection["SMOKING|NS"], ",") != "SPE|NS" {
 		t.Fatalf("saved pair file: %v %v", err, set)
 	}
-	if files, _ := a.MappingFiles(); len(files) != 2 || files[1].Missing || !files[1].Optional || files[1].V5Codes != 1 {
+	if files, _ := a.MappingFiles(); len(files) != 3 || files[1].Missing || !files[1].Optional || files[1].V5Codes != 1 {
 		t.Errorf("files %+v", files)
 	}
 }
