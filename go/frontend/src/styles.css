@@ -46,6 +46,12 @@ body { background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, 'Se
 .nav button .n { color: var(--muted); width: 16px; }
 .nav button.active { background: var(--accent); color: var(--accent-text); }
 .nav button.active .n { color: inherit; }
+.nav .navtabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; padding: 2px; margin: 12px 0 6px; background: var(--chip); border-radius: 8px; }
+.nav .navtabs button { justify-content: center; padding: 6px 8px; font-weight: 600; color: var(--muted); }
+.nav .navtabs button.on { background: var(--panel); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.18); }
+.nav .ntag { margin-left: auto; font-size: 11px; color: var(--muted); }
+.nav button.active .ntag { color: inherit; }
+.badge.done { background: var(--chip); color: var(--text); }
 .nav .foot { margin-top: auto; color: var(--muted); font-size: 12px; padding: 0 8px; word-break: break-all; }
 
 main { overflow: auto; padding: 22px 26px 40px; min-width: 0; }

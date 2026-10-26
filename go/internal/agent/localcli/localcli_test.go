@@ -52,7 +52,7 @@ func TestAskClaude(t *testing.T) {
 	}
 	b, _ := os.ReadFile(log)
 	got := string(b)
-	for _, want := range []string{"\x00--strict-mcp-config\x00", "\x00--tools\x00WebSearch,WebFetch\x00", "\x00--allowedTools\x00mcp__oxi2ohip\x00WebSearch\x00WebFetch(domain:docs.oracle.com)\x00", "STDIN=how many mapping files?", "\x00--append-system-prompt\x00You are the AI assistant built into oxi2ohip"} {
+	for _, want := range []string{"\x00--strict-mcp-config\x00", "\x00--tools\x00WebSearch,WebFetch\x00", "\x00--allowedTools\x00mcp__oxi2ohip\x00WebSearch\x00WebFetch(domain:docs.oracle.com)\x00", "STDIN=how many mapping files?", "\x00--append-system-prompt\x00You are the AI assistant built into V5OC (oxi2ohip)"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("Claude Code call lacks %q", strings.ReplaceAll(want, "\x00", " "))
 		}

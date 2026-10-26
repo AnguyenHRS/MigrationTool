@@ -13,6 +13,7 @@ package gen
 //go:generate go tool oapi-codegen -config csh/oapi-codegen.yaml ../spec/csh.json
 //go:generate go tool oapi-codegen -config fof/oapi-codegen.yaml ../spec/fof.json
 //go:generate go tool oapi-codegen -config fofcfg/oapi-codegen.yaml ../spec/fofcfg.json
+//go:generate go tool oapi-codegen -config hsk/oapi-codegen.yaml ../spec/hsk.json
 //go:generate go tool oapi-codegen -config inv/oapi-codegen.yaml ../spec/inv.json
 //go:generate go tool oapi-codegen -config lov/oapi-codegen.yaml ../spec/lov.json
 //go:generate go tool oapi-codegen -config par/oapi-codegen.yaml ../spec/par.json

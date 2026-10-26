@@ -94,6 +94,10 @@ type App struct {
 	dryRun       map[string]string // folder -> fingerprint of the last clean dry run
 	dryCancel    map[string]bool   // folder -> the cancellationSync choice of that dry run
 	forced       map[string]bool   // folder -> that validate kept Failed or Ignore files (Gate.Forced)
+	group        string            // menu tab "oxi2ohip" or "utilities" (saved)
+	utilityFiles map[string]string // utility kind -> CSV file last chosen (saved)
+	// utility kind -> "<file>|<hash>" of its last check with no error (utility.go)
+	utilityChecked map[string]string
 
 	ai   aiState // the AI assistant (ai.go)
 	mode string  // "" or ModeAssistant (the assistant's own window)
@@ -123,10 +127,12 @@ func New(root string) *App {
 // uiState is what the app remembers between starts: the export folder and the paths (paths
 // only: the .env file's location, never its values). Fields are in sorted key order.
 type uiState struct {
-	ExportFolder string          `json:"exportFolder"`
-	Paths        *Paths          `json:"paths,omitempty"`
-	Subfolders   map[string]bool `json:"subfolders,omitempty"` // screen -> "Include subfolders"
-	AI           *AISettings     `json:"ai,omitempty"`
+	ExportFolder string            `json:"exportFolder"`
+	Paths        *Paths            `json:"paths,omitempty"`
+	Subfolders   map[string]bool   `json:"subfolders,omitempty"` // screen -> "Include subfolders"
+	AI           *AISettings       `json:"ai,omitempty"`
+	Group        string            `json:"group,omitempty"`   // menu tab
+	Utility      map[string]string `json:"utility,omitempty"` // utility kind -> CSV file
 }
 
 // statePath is runs/oxi2ohip-ui.json under the working folder (gitignored with runs/).
@@ -145,6 +151,7 @@ func (a *App) loadState() {
 	}
 	a.exportFolder = s.ExportFolder
 	a.subfolders = s.Subfolders
+	a.group, a.utilityFiles = s.Group, s.Utility
 	if s.AI != nil {
 		a.ai.settings = *s.AI
 	}
@@ -160,7 +167,8 @@ func (a *App) loadState() {
 func (a *App) saveState() error {
 	p := a.paths
 	ai := a.ai.settings
-	raw, err := json.MarshalIndent(uiState{ExportFolder: a.exportFolder, Paths: &p, Subfolders: a.subfolders, AI: &ai}, "", "  ")
+	raw, err := json.MarshalIndent(uiState{ExportFolder: a.exportFolder, Paths: &p, Subfolders: a.subfolders, AI: &ai,
+		Group: a.group, Utility: a.utilityFiles}, "", "  ")
 	if err != nil {
 		return err
 	}

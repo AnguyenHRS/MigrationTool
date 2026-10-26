@@ -91,6 +91,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return runTransform(cmdArgs, &g, stdout, stderr)
 	case "validate":
 		return runValidate(ctx, cmdArgs, &g, stdout, stderr)
+	case "utility":
+		return runUtility(ctx, cmdArgs, &g, stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "unknown command %q\n", cmd)
 		usage(stderr)
@@ -125,6 +127,7 @@ func usage(w io.Writer) {
 	fmt.Fprintln(w, "  validate <folder> [--offline]      list the problems of a folder; online also blocks and availability (read-only)")
 	fmt.Fprintln(w, "  post --dry-run <folder>            plan all requests into a run folder (no cloud calls)")
 	fmt.Fprintln(w, "  restriction show <start> <end> [--rate <code>] [--block <code>]  read the cloud restrictions (read-only)")
+	fmt.Fprintln(w, "  utility check|post [--dry-run] room-status <file.csv>  check or post a V5 room-status export (Utilities)")
 	fmt.Fprintln(w, "  report [--run <id> | --all]        job counts and error classes from the store, plus report.csv")
 	fmt.Fprintln(w, "  store import-legacy <data.db>       take over what the old tool already created (read-only on data.db)")
 	fmt.Fprintln(w, "  store export-legacy <data.db>       write oxi2ohip's records into the old tool's data.db (backup first)")

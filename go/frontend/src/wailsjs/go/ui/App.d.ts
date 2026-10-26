@@ -69,6 +69,8 @@ export function ExportLegacy(arg1:string):Promise<ui.Result>;
 
 export function FolderFiles(arg1:string,arg2:boolean):Promise<number>;
 
+export function Group():Promise<string>;
+
 export function ImportLegacy(arg1:string):Promise<ui.Result>;
 
 export function ImportMappingExcel(arg1:string,arg2:boolean):Promise<ui.ImportResult>;
@@ -80,6 +82,8 @@ export function MappingFiles():Promise<Array<ui.MappingFile>>;
 export function Mode():Promise<string>;
 
 export function MoveFiles(arg1:string,arg2:Array<string>,arg3:string):Promise<Array<string>>;
+
+export function OpenCSV(arg1:string,arg2:string):Promise<string>;
 
 export function OpenFile(arg1:string,arg2:string):Promise<string>;
 
@@ -115,14 +119,28 @@ export function SetAIStartOpen(arg1:boolean):Promise<void>;
 
 export function SetExportFolder(arg1:string):Promise<void>;
 
+export function SetGroup(arg1:string):Promise<void>;
+
 export function SetMode(arg1:string):Promise<void>;
 
 export function SetPaths(arg1:ui.Paths):Promise<ui.Paths>;
 
 export function SetSubfolders(arg1:string,arg2:boolean):Promise<void>;
 
+export function SetUtilityFile(arg1:string,arg2:string):Promise<void>;
+
 export function Subfolders(arg1:string):Promise<boolean>;
 
 export function TestConnection():Promise<ui.Result>;
+
+export function UtilityCheck(arg1:string,arg2:string):Promise<ui.Result>;
+
+export function UtilityDryRun(arg1:string,arg2:string):Promise<ui.Result>;
+
+export function UtilityFile(arg1:string):Promise<string>;
+
+export function UtilityPost(arg1:string,arg2:string):Promise<ui.Result>;
+
+export function UtilityPostReady(arg1:string,arg2:string):Promise<boolean>;
 
 export function Validate(arg1:string,arg2:boolean,arg3:boolean,arg4:boolean):Promise<ui.Result>;

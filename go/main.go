@@ -1,6 +1,7 @@
-// Command oxi2ohip-ui is the desktop app (phase 9): the five screens of the migration
-// (Connection, Validate XML, Mapping, Validate with mapping, Post) over the same commands as the
-// oxi2ohip CLI. Build it with `wails build` (see build.ps1); the CLI is cmd/oxi2ohip.
+// Command oxi2ohip-ui is the desktop app, shown as V5OC (phase 9; menu of phase 16a): Connection,
+// the migration screens (Validate XML, Mapping, Validate with mapping, Post) and the Utilities
+// tab (CSV tools), over the same commands as the oxi2ohip CLI. Build it with `wails build` (see
+// build.ps1); the CLI is cmd/oxi2ohip.
 package main
 
 import (
@@ -67,11 +68,11 @@ func main() {
 	// The conversation moves between the two windows (internal/ui/aihandoff.go): `assistant` with
 	// a handoff file continues it there; `dock` hands it back to the main window.
 	assistant := len(os.Args) > 1 && os.Args[1] == ui.ModeAssistant
-	title, width, height, minWidth, minHeight, lockID := "oxi2ohip", 1320, 860, 960, 640, ui.MainLockID
+	title, width, height, minWidth, minHeight, lockID := "V5OC", 1320, 860, 960, 640, ui.MainLockID
 	var winOpts *windows.Options
 	if assistant {
 		app.SetMode(ui.ModeAssistant)
-		title, width, height, minWidth, minHeight, lockID = "oxi2ohip - AI assistant", 560, 820, 380, 420, ui.AssistantLockID
+		title, width, height, minWidth, minHeight, lockID = "V5OC - AI assistant", 560, 820, 380, 420, ui.AssistantLockID
 		if dir, err := os.UserCacheDir(); err == nil {
 			winOpts = &windows.Options{WebviewUserDataPath: filepath.Join(dir, "oxi2ohip-ui-assistant")}
 		}
@@ -150,10 +151,14 @@ func main() {
 				return runtime.SaveFileDialog(ctx, runtime.SaveDialogOptions{Title: title, DefaultDirectory: dir, DefaultFilename: name, Filters: excel})
 			}
 			oldDB := []runtime.FileFilter{{DisplayName: "Old tool database (*.db)", Pattern: "*.db"}}
+			csv := []runtime.FileFilter{{DisplayName: "CSV export (*.csv)", Pattern: "*.csv"}}
 			app.PickOpenFile = func(title, dir, kind string) (string, error) {
 				filters := excel
-				if kind == "db" {
+				switch kind {
+				case "db":
 					filters = oldDB
+				case "csv":
+					filters = csv
 				}
 				return runtime.OpenFileDialog(ctx, runtime.OpenDialogOptions{Title: title, DefaultDirectory: dir, Filters: filters})
 			}

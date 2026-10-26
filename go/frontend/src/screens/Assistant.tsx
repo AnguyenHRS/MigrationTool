@@ -250,7 +250,7 @@ export default function Assistant(props: { onClose?: () => void; onPopOut?: () =
     <>
       {head}
       <p className="sub">
-        Reads your mapping, exports, problems and runs with oxi2ohip's own tools, masked (no card numbers, no names or contacts), explains them, and saves files you ask for (reports, CSVs) in this
+        Reads your mapping, exports, problems and runs with V5OC's own tools, masked (no card numbers, no names or contacts), explains them, and saves files you ask for (reports, CSVs) in this
         conversation's folder. It changes nothing else.
       </p>
       {msg && <div className={'msg ' + msg.kind}>{msg.text}</div>}
@@ -283,7 +283,7 @@ export default function Assistant(props: { onClose?: () => void; onPopOut?: () =
             <>
               <span>Found on this PC</span>
               <span className={cli ? 'mono' : 'badge err'}>
-                {cli ? `${cli.path} ${cli.version}` : `not found: install ${provider === 'codex' ? 'Codex' : 'Claude Code'} and sign in, then restart oxi2ohip`}
+                {cli ? `${cli.path} ${cli.version}` : `not found: install ${provider === 'codex' ? 'Codex' : 'Claude Code'} and sign in, then restart V5OC`}
               </span>
             </>
           )}

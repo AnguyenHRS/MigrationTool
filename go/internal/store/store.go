@@ -50,9 +50,12 @@ const (
 	// EntityRestriction: one replayed closing (phase 14); SrcID = its key
 	// ("hotel|<rate or *>|<code>|<start>..<end>" or "block:<code>|<code>|<start>..<end>").
 	EntityRestriction = "restriction"
-	StepCreate        = "create"
-	StepARAccount     = "arAccount" // profile's AR account; DstID = cloud account ID
-	StepRouting       = "routing"   // reservation's routing instructions; DstID = cloud reservation ID
+	// EntityRoomStatus: a room's housekeeping status from the room-status utility (phase 16a);
+	// SrcID = cloud room number, Step = the status set (Clean, Dirty, ...), DstID = that status.
+	EntityRoomStatus = "roomStatus"
+	StepCreate       = "create"
+	StepARAccount    = "arAccount" // profile's AR account; DstID = cloud account ID
+	StepRouting      = "routing"   // reservation's routing instructions; DstID = cloud reservation ID
 	// StepCombineShare: the joining leg of a share is combined with its main leg (post-phase
 	// combineShares); job of the joining leg, DstID = cloud ID of the main leg.
 	StepCombineShare = "combineShare"

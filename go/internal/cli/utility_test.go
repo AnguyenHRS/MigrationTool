@@ -1,0 +1,158 @@
+package cli
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+
+	"oxi2ohip/internal/store"
+)
+
+// fakeHousekeeping is an OPERA Cloud with rooms 0101-0103: the overview pages them, the PUT
+// sets their status. puts lists the PUT bodies.
+type fakeHousekeeping struct {
+	mu    sync.Mutex
+	rooms map[string]string
+	puts  []string
+}
+
+func newFakeHousekeeping(t *testing.T) (*fakeHousekeeping, string) {
+	f := &fakeHousekeeping{rooms: map[string]string{"0101": "Clean", "0102": "Clean", "0103": "OutOfOrder"}}
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /oauth/v1/tokens", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"access_token":"tok","expires_in":3600}`)
+	})
+	mux.HandleFunc("GET /hsk/v1/hotels/AJM/housekeepingOverview", func(w http.ResponseWriter, r *http.Request) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		var rooms []string
+		for id, st := range f.rooms {
+			rooms = append(rooms, fmt.Sprintf(`{"roomId":%q,"housekeeping":{"housekeepingRoomStatus":{"housekeepingRoomStatus":%q}}}`, id, st))
+		}
+		fmt.Fprintf(w, `{"housekeepingRoomInfo":{"hasMore":false,"housekeepingRooms":{"room":[%s]}}}`, strings.Join(rooms, ","))
+	})
+	mux.HandleFunc("PUT /hsk/v1/hotels/AJM/rooms/status", func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		var body struct {
+			RoomList []struct {
+				RoomID string `json:"roomId"`
+			} `json:"roomList"`
+			HousekeepingRoomStatus string `json:"housekeepingRoomStatus"`
+		}
+		json.Unmarshal(b, &body)
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		f.puts = append(f.puts, string(b))
+		for _, rm := range body.RoomList {
+			f.rooms[rm.RoomID] = body.HousekeepingRoomStatus
+		}
+		fmt.Fprint(w, `{}`)
+	})
+	srv := httptest.NewTLSServer(mux)
+	t.Cleanup(srv.Close)
+	old := newHTTPClient
+	// A copy per connect: connectWith wraps the transport, and the read-only check must not
+	// leave its wrapper on the client the live post gets.
+	newHTTPClient = func() *http.Client { c := *srv.Client(); return &c }
+	t.Cleanup(func() { newHTTPClient = old })
+	return f, srv.URL
+}
+
+// TestUtilityRoomStatus: check is read-only and reports the bad lines; the dry run writes one
+// request per status and changes nothing; the post sets the rooms and reads them back; a
+// re-post sends nothing.
+func TestUtilityRoomStatus(t *testing.T) {
+	f, url := newFakeHousekeeping(t)
+	env := writeEnv(t, url, "ALLOW_PRODUCTION=true\n")
+	dir := t.TempDir()
+	storePath := filepath.Join(dir, "runs", "store.db")
+	base := []string{"--env", env, "--settings", filepath.Join(dir, "none.json"), "--mapping", t.TempDir(), "--store", storePath, "utility"}
+	csv := filepath.Join(dir, "Room_Status.csv")
+	write := func(s string) {
+		if err := os.WriteFile(csv, []byte(s), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	runU := func(args ...string) (int, string, string) {
+		var stdout, stderr bytes.Buffer
+		code := run(context.Background(), append(append([]string{}, base...), args...), &stdout, &stderr)
+		return code, stdout.String(), stderr.String()
+	}
+
+	// Check: one unknown status code and one unknown room are errors; nothing is written.
+	write("RESORT,ROOM,ROOM_STATUS\nH,0101,DI\nH,0102,ZZ\nH,9999,DI\nH,0103,DI\n")
+	code, out, errOut := runU("check", "room-status", csv)
+	if code != exitProblems {
+		t.Fatalf("check exit %d; %s %s", code, out, errOut)
+	}
+	for _, want := range []string{`"status": "Ready"`, `ROOM_STATUS \"ZZ\" is not one of`, `room \"9999\" is not in OPERA Cloud`, `"status": "Ignore"`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("check output lacks %s:\n%s", want, out)
+		}
+	}
+	if _, err := os.Stat(storePath); !os.IsNotExist(err) {
+		t.Error("check created the job store")
+	}
+
+	// Dry run: one request per status, no PUT.
+	write("RESORT,ROOM,ROOM_STATUS\nH,0101,DI\nH,0102,IP\nH,0103,DI\n")
+	code, out, errOut = runU("post", "--dry-run", "room-status", csv)
+	if code != exitOK {
+		t.Fatalf("dry run exit %d; %s %s", code, out, errOut)
+	}
+	var dry utilityRun
+	if err := json.Unmarshal([]byte(out), &dry); err != nil {
+		t.Fatal(err)
+	}
+	reqs, _ := filepath.Glob(filepath.Join(dry.Out, "requests", "*.json"))
+	if dry.Summary.Changed != 2 || dry.Summary.Ignored != 1 || len(reqs) != 2 || len(f.puts) != 0 {
+		t.Errorf("dry run %+v, %d requests, %d puts", dry.Summary, len(reqs), len(f.puts))
+	}
+	if b, _ := os.ReadFile(reqs[0]); !strings.Contains(string(b), `"roomId": "0101"`) || !strings.Contains(string(b), `"housekeepingRoomStatus": "Dirty"`) {
+		t.Errorf("request %s", b)
+	}
+
+	// Post, then post again: the second run sends nothing.
+	code, out, errOut = runU("post", "room-status", csv)
+	if code != exitOK {
+		t.Fatalf("post exit %d; %s %s", code, out, errOut)
+	}
+	var live utilityRun
+	json.Unmarshal([]byte(out), &live)
+	if live.Summary.Changed != 2 || len(f.puts) != 2 || f.rooms["0101"] != "Dirty" || f.rooms["0102"] != "Inspected" {
+		t.Errorf("post %+v puts %v rooms %v", live.Summary, f.puts, f.rooms)
+	}
+	code, out, _ = runU("post", "room-status", csv)
+	json.Unmarshal([]byte(out), &live)
+	if code != exitOK || len(f.puts) != 2 || live.Summary.Done != 2 || live.Summary.Changed != 0 {
+		t.Errorf("re-post exit %d summary %+v puts %d", code, live.Summary, len(f.puts))
+	}
+	// The re-post's call log holds the token request and its one read (the overview); the PUTs
+	// stay with the first post.
+	st, err := store.OpenReadOnly(storePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	if n, err := st.CallCount(context.Background(), live.Run); err != nil || len(n) != 1 || n[200] != 2 || len(f.puts) != 2 {
+		t.Errorf("re-post calls %v %v", n, err)
+	}
+}
+
+func TestUtilityUsage(t *testing.T) {
+	for _, args := range [][]string{{"utility"}, {"utility", "check", "room-status"}, {"utility", "check", "--dry-run", "room-status", "x.csv"}} {
+		var stdout, stderr bytes.Buffer
+		if code := run(context.Background(), args, &stdout, &stderr); code != exitError || !strings.Contains(stderr.String(), "usage") {
+			t.Errorf("%v: exit %d %s", args, code, stderr.String())
+		}
+	}
+}

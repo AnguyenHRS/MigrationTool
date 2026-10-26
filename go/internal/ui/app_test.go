@@ -30,6 +30,7 @@ type fakeCLI struct {
 	files    string         // validate --files output; "" = derived from issues (fileOutcomes)
 	errors   int            // dry-run errors
 	codes    string         // mapping codes output
+	checkErr bool           // utility check finds an error (exit 1)
 }
 
 func (f *fakeCLI) run(_ context.Context, args []string, stdout, stderr io.Writer) int {
@@ -69,6 +70,12 @@ func (f *fakeCLI) run(_ context.Context, args []string, stdout, stderr io.Writer
 		fmt.Fprint(stdout, f.codes)
 	case "ping":
 		fmt.Fprint(stdout, "business date 2025-11-20\n")
+	case "utility":
+		if slices.Contains(args, "check") && f.checkErr {
+			fmt.Fprint(stdout, `[{"key":"0101","line":2,"status":"Error"}]`)
+			return 1
+		}
+		fmt.Fprint(stdout, `[]`)
 	}
 	return 0
 }

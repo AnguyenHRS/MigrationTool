@@ -130,6 +130,10 @@ export function FolderFiles(arg1, arg2) {
   return window['go']['ui']['App']['FolderFiles'](arg1, arg2);
 }
 
+export function Group() {
+  return window['go']['ui']['App']['Group']();
+}
+
 export function ImportLegacy(arg1) {
   return window['go']['ui']['App']['ImportLegacy'](arg1);
 }
@@ -152,6 +156,10 @@ export function Mode() {
 
 export function MoveFiles(arg1, arg2, arg3) {
   return window['go']['ui']['App']['MoveFiles'](arg1, arg2, arg3);
+}
+
+export function OpenCSV(arg1, arg2) {
+  return window['go']['ui']['App']['OpenCSV'](arg1, arg2);
 }
 
 export function OpenFile(arg1, arg2) {
@@ -222,6 +230,10 @@ export function SetExportFolder(arg1) {
   return window['go']['ui']['App']['SetExportFolder'](arg1);
 }
 
+export function SetGroup(arg1) {
+  return window['go']['ui']['App']['SetGroup'](arg1);
+}
+
 export function SetMode(arg1) {
   return window['go']['ui']['App']['SetMode'](arg1);
 }
@@ -234,12 +246,36 @@ export function SetSubfolders(arg1, arg2) {
   return window['go']['ui']['App']['SetSubfolders'](arg1, arg2);
 }
 
+export function SetUtilityFile(arg1, arg2) {
+  return window['go']['ui']['App']['SetUtilityFile'](arg1, arg2);
+}
+
 export function Subfolders(arg1) {
   return window['go']['ui']['App']['Subfolders'](arg1);
 }
 
 export function TestConnection() {
   return window['go']['ui']['App']['TestConnection']();
+}
+
+export function UtilityCheck(arg1, arg2) {
+  return window['go']['ui']['App']['UtilityCheck'](arg1, arg2);
+}
+
+export function UtilityDryRun(arg1, arg2) {
+  return window['go']['ui']['App']['UtilityDryRun'](arg1, arg2);
+}
+
+export function UtilityFile(arg1) {
+  return window['go']['ui']['App']['UtilityFile'](arg1);
+}
+
+export function UtilityPost(arg1, arg2) {
+  return window['go']['ui']['App']['UtilityPost'](arg1, arg2);
+}
+
+export function UtilityPostReady(arg1, arg2) {
+  return window['go']['ui']['App']['UtilityPostReady'](arg1, arg2);
 }
 
 export function Validate(arg1, arg2, arg3, arg4) {

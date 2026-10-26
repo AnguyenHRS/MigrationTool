@@ -6,14 +6,35 @@ import ValidateScreen from './screens/Validate'
 import Mapping from './screens/Mapping'
 import Post from './screens/Post'
 import Assistant from './screens/Assistant'
+import Utility, { Planned } from './screens/Utility'
 
-// The five screens of the migration, in working order (docs/build-plan.md phase 9). The AI
+// The menu (docs/utilities-design.md §1): Connection on top, then two tabs. oxi2ohip holds the
+// XML migration screens in working order (phase 9), Utilities the CSV tools (phase 16). The AI
 // assistant (phase 10) is a side panel on every screen, opened from the top right.
-const screens = ['Connection', 'Validate XML', 'Mapping', 'Validate with mapping', 'Post'] as const
-type Screen = (typeof screens)[number]
+const migration = ['Validate XML', 'Mapping', 'Validate with mapping', 'Post'] as const
+const utilities = ['Guest ledger', 'Deposit ledger', 'AR ledger', 'Out of order / service', 'Room status'] as const
+type Screen = 'Connection' | (typeof migration)[number] | (typeof utilities)[number]
+type Group = 'oxi2ohip' | 'utilities'
+const groups: { id: Group; title: string; screens: readonly Screen[] }[] = [
+  { id: 'oxi2ohip', title: 'oxi2ohip', screens: migration },
+  { id: 'utilities', title: 'Utilities', screens: utilities },
+]
+const tags: Partial<Record<Screen, string>> = { 'Out of order / service': 'OO/OS' }
 
 export default function AppShell() {
   const [screen, setScreen] = useState<Screen>('Connection')
+  const [group, setGroup] = useState<Group>('oxi2ohip')
+  // The screen last open in each tab: switching tab goes back to it.
+  const [lastIn, setLastIn] = useState<Record<Group, Screen>>({ oxi2ohip: 'Validate XML', utilities: 'Room status' })
+  const open = (s: Screen) => {
+    setScreen(s)
+    if (s !== 'Connection') setLastIn((l) => ({ ...l, [group]: s }))
+  }
+  const openTab = (g: Group) => {
+    setGroup(g)
+    setScreen(lastIn[g])
+    App.SetGroup(g).catch(() => undefined)
+  }
   const [folder, setFolder] = useState('') // the export folder, shared by validate and post
   const [root, setRoot] = useState('')
   const [loaded, setLoaded] = useState(false)
@@ -37,6 +58,7 @@ export default function AppShell() {
   useEffect(() => {
     App.Mode().then(setMode)
     App.Root().then(setRoot)
+    App.Group().then((g) => setGroup(g === 'utilities' ? 'utilities' : 'oxi2ohip'))
     App.ExportFolder()
       .then((f) => f && setFolder(f))
       .finally(() => setLoaded(true))
@@ -65,13 +87,26 @@ export default function AppShell() {
     // the screen shrinks instead of being covered. It never takes more than 60% of the window.
     <div className="shell" style={{ gridTemplateColumns: `${navW}px 6px minmax(0, 1fr)` + (aiOpen ? ` 6px min(${aiW}px, 60vw)` : '') }}>
       <nav className="nav">
-        <h1>oxi2ohip</h1>
-        {screens.map((s, i) => (
-          <button key={s} className={s === screen ? 'active' : ''} onClick={() => setScreen(s)}>
-            <span className="n">{i + 1}</span>
-            {s}
-          </button>
-        ))}
+        <h1>V5OC</h1>
+        <button className={screen === 'Connection' ? 'active' : ''} onClick={() => open('Connection')}>
+          Connection
+        </button>
+        <div className="navtabs" role="tablist" aria-label="Screen group">
+          {groups.map((g) => (
+            <button key={g.id} role="tab" aria-selected={group === g.id} className={group === g.id ? 'on' : ''} onClick={() => openTab(g.id)}>
+              {g.title}
+            </button>
+          ))}
+        </div>
+        {groups
+          .find((g) => g.id === group)!
+          .screens.map((s, i) => (
+            <button key={s} className={s === screen ? 'active' : ''} onClick={() => open(s)}>
+              {group === 'oxi2ohip' && <span className="n">{i + 1}</span>}
+              {s}
+              {tags[s] && <span className="ntag">{tags[s]}</span>}
+            </button>
+          ))}
         <div className="foot" title="Relative paths start here">
           {root}
         </div>
@@ -103,6 +138,29 @@ export default function AppShell() {
         <div hidden={screen !== 'Post'}>
           <ScreenBoundary name="Post">
             <Post active={screen === 'Post'} folder={folder} setFolder={setFolder} />
+          </ScreenBoundary>
+        </div>
+        <div hidden={screen !== 'Guest ledger'}>
+          <Planned title="Guest ledger" phase="16d" what="Opening balances of in-house guests from the V5 guest-ledger export: a charge or a payment per folio window." />
+        </div>
+        <div hidden={screen !== 'Deposit ledger'}>
+          <Planned title="Deposit ledger" phase="16c" what="Deposits already paid on future reservations, from the V5 deposit-ledger export." />
+        </div>
+        <div hidden={screen !== 'AR ledger'}>
+          <Planned title="AR ledger" phase="16e" what="Open AR invoices from the V5 AR-ledger export, posted as old balances on the AR accounts." />
+        </div>
+        <div hidden={screen !== 'Out of order / service'}>
+          <Planned title="Out of order / out of service" phase="16b" what="Room repairs from the V5 OOO/OOS export." />
+        </div>
+        <div hidden={screen !== 'Room status'}>
+          <ScreenBoundary name="Room status">
+            <Utility
+              active={screen === 'Room status'}
+              kind="room-status"
+              title="Room status"
+              intro="Housekeeping status per room from the V5 room-status export (RESORT, ROOM, ROOM_STATUS: CL, DI, IP, PU). Rooms go through RoomsMapping; a room already in its status, or out of order or out of service in OPERA Cloud, is left alone. One call per status, each room read back."
+              columns={{ cloud: 'OPERA Cloud room', target: 'Status' }}
+            />
           </ScreenBoundary>
         </div>
       </main>

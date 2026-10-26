@@ -66,6 +66,12 @@ Not called (decided out of scope): `PUT /inv/v1/hotels/{hotelId}/sellLimits` and
 | rsv | POST | /rsv/v1/hotels/{hotelId}/reservations/{reservationId}/shares | postCombineShareReservations | `combineShares` |
 | rsv | POST | /rsv/v1/hotels/{hotelId}/reservations/{reservationId}/cancellations | postCancelReservation | `cancellationSync` |
 
+## Utilities (CSV exports, docs/utilities-design.md)
+| Spec | Method | Path | Operation ID | Used for |
+| --- | --- | --- | --- | --- |
+| hsk | GET | /hsk/v1/hotels/{hotelId}/housekeepingOverview | getHousekeepingOverview | Room status: read each room's housekeeping status first and read it back (phase 16a) |
+| hsk | PUT | /hsk/v1/hotels/{hotelId}/rooms/status | putRoomRelatedStatus | Room status: set the housekeeping status of a list of rooms, one call per status (phase 16a) |
+
 ## Reference data (loaded once per run)
 | Spec | Path | Operation ID |
 | --- | --- | --- |
