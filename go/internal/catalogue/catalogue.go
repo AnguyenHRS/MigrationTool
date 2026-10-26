@@ -59,6 +59,7 @@ var fetchers = []struct {
 	{ListMembershipLevels, generic("MembershipLevels")}, // and per type, see levelsPerType
 	{ListMembershipTypes, generic("MembershipTypes")},
 	{ListNoteTypesReservation, noteTypes("RESERVATION")},
+	{ListOutOfOrderReasons, generic("OOSReasonsConfig")}, // phase 16b; rmcfg getOutOfOrderServiceReasons is not generated
 	{ListPackages, (*ohip.Client).GetPackages},
 	{ListPaymentMethods, hotelLOV("getPaymentMethodsLOV")},
 	{ListPaymentTypes, hotelLOV("getPaymentTypesLOV")},
