@@ -803,20 +803,125 @@ func (e GetAccountsParamsBalance) Valid() bool {
 
 // Defines values for GetAccountsParamsOrderType.
 const (
-	Asc  GetAccountsParamsOrderType = "Asc"
-	Desc GetAccountsParamsOrderType = "Desc"
+	GetAccountsParamsOrderTypeAsc  GetAccountsParamsOrderType = "Asc"
+	GetAccountsParamsOrderTypeDesc GetAccountsParamsOrderType = "Desc"
 )
 
 // Valid indicates whether the value is a known member of the GetAccountsParamsOrderType enum.
 func (e GetAccountsParamsOrderType) Valid() bool {
 	switch e {
-	case Asc:
+	case GetAccountsParamsOrderTypeAsc:
 		return true
-	case Desc:
+	case GetAccountsParamsOrderTypeDesc:
 		return true
 	default:
 		return false
 	}
+}
+
+// Defines values for GetInvoicesPaymentsParamsFetchInstructions.
+const (
+	Invoices GetInvoicesPaymentsParamsFetchInstructions = "Invoices"
+	Payments GetInvoicesPaymentsParamsFetchInstructions = "Payments"
+)
+
+// Valid indicates whether the value is a known member of the GetInvoicesPaymentsParamsFetchInstructions enum.
+func (e GetInvoicesPaymentsParamsFetchInstructions) Valid() bool {
+	switch e {
+	case Invoices:
+		return true
+	case Payments:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetInvoicesPaymentsParamsOrderBy.
+const (
+	OpenBalance     GetInvoicesPaymentsParamsOrderBy = "OpenBalance"
+	TransactionDate GetInvoicesPaymentsParamsOrderBy = "TransactionDate"
+)
+
+// Valid indicates whether the value is a known member of the GetInvoicesPaymentsParamsOrderBy enum.
+func (e GetInvoicesPaymentsParamsOrderBy) Valid() bool {
+	switch e {
+	case OpenBalance:
+		return true
+	case TransactionDate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetInvoicesPaymentsParamsSortOrder.
+const (
+	GetInvoicesPaymentsParamsSortOrderAsc  GetInvoicesPaymentsParamsSortOrder = "Asc"
+	GetInvoicesPaymentsParamsSortOrderDesc GetInvoicesPaymentsParamsSortOrder = "Desc"
+)
+
+// Valid indicates whether the value is a known member of the GetInvoicesPaymentsParamsSortOrder enum.
+func (e GetInvoicesPaymentsParamsSortOrder) Valid() bool {
+	switch e {
+	case GetInvoicesPaymentsParamsSortOrderAsc:
+		return true
+	case GetInvoicesPaymentsParamsSortOrderDesc:
+		return true
+	default:
+		return false
+	}
+}
+
+// ARAccountCriteriaType Criteria type for an AR Account.
+type ARAccountCriteriaType struct {
+	// AccountId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	AccountId *UniqueIDType `json:"accountId,omitempty"`
+
+	// AccountName Account Name for the AR Account.
+	AccountName *string `json:"accountName,omitempty"`
+
+	// AccountNo Account Number for the AR Account.
+	AccountNo *string `json:"accountNo,omitempty"`
+
+	// HotelId Property where the AR Account exists. This is required.
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// ProfileId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	ProfileId *ProfileId `json:"profileId,omitempty"`
+}
+
+// ARAccountInvoicesPaymentsType AR Account Invoices Information.
+type ARAccountInvoicesPaymentsType struct {
+	// AccountId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	AccountId *UniqueIDType `json:"accountId,omitempty"`
+
+	// AccountName Name of the AR Account.
+	AccountName *string `json:"accountName,omitempty"`
+
+	// AccountNo The Account Number for the Account.
+	AccountNo *string `json:"accountNo,omitempty"`
+
+	// HotelId Property where the Account exists.
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// Invoices A collection of AR Invoices.
+	Invoices *ARInvoicesType `json:"invoices,omitempty"`
+
+	// MonthEndCalcYN Month End Calculation.
+	MonthEndCalcYN *bool `json:"monthEndCalcYN,omitempty"`
+
+	// PaymentDueDays Number of days on which person can make payment.
+	PaymentDueDays *string `json:"paymentDueDays,omitempty"`
+
+	// Payments A collection of AR Payments.
+	Payments *ARPaymentsType `json:"payments,omitempty"`
+
+	// ProfileId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	ProfileId *ProfileId `json:"profileId,omitempty"`
+
+	// Summary Balance information for AR.
+	Summary *ARBalanceType `json:"summary,omitempty"`
 }
 
 // ARAccountShortInfoType Accounts Receivabales Account details type charged for batched posting.
@@ -977,6 +1082,9 @@ type ARAccountType struct {
 	// YearViewInfo Information regarding Year View balances for an account.
 	YearViewInfo *ARYearViewInfoType `json:"yearViewInfo,omitempty"`
 }
+
+// ARAccountsInvoicesPaymentsType Account Invoice information.
+type ARAccountsInvoicesPaymentsType = []ARAccountInvoicesPaymentsType
 
 // ARAccountsType Information regarding the AR Account.
 type ARAccountsType = []ARAccountType
@@ -1176,6 +1284,51 @@ type ARInvoiceType struct {
 // ARInvoicesType A collection of AR Invoices.
 type ARInvoicesType = []ARInvoiceType
 
+// AROldBalanceChargeType AR Old Balances Single Posting Type.
+type AROldBalanceChargeType struct {
+	// Amount A monetary value expressed with a currency code.
+	Amount *CurrencyAmountType `json:"amount,omitempty"`
+
+	// Date Date of the Posting.
+	Date *openapi_types.Date `json:"date,omitempty"`
+
+	// FiscalBillNo The Fiscal Bill number of this posting
+	FiscalBillNo *string `json:"fiscalBillNo,omitempty"`
+
+	// FolioNo The Folio number of this posting, if there was a Folio entered.
+	FolioNo *float32 `json:"folioNo,omitempty"`
+
+	// Paid A monetary value expressed with a currency code.
+	Paid *CurrencyAmountType `json:"paid,omitempty"`
+
+	// PostingReference User-defined posting reference.
+	PostingReference *string `json:"postingReference,omitempty"`
+
+	// PostingRemark User-defined Supplement.
+	PostingRemark *string `json:"postingRemark,omitempty"`
+
+	// TaxCodes Values of atmost 20 Taxes entered.
+	TaxCodes *ARTaxCodesType `json:"taxCodes,omitempty"`
+}
+
+// AROldBalancePostingType AR Old Balances Base Posting Type.
+type AROldBalancePostingType struct {
+	// AccountId Criteria type for an AR Account.
+	AccountId *ARAccountCriteriaType `json:"accountId,omitempty"`
+
+	// Aging Information regarding the aging balances for an account.
+	Aging *ARAgingInfoType `json:"aging,omitempty"`
+
+	// CashierId The Cashier ID of the Cashier who is currently processing the transaction(s).
+	CashierId *CashierId `json:"cashierId,omitempty"`
+
+	// Posting AR Old Balances Single Posting Type.
+	Posting *AROldBalanceChargeType `json:"posting,omitempty"`
+}
+
+// AROldBalancePostingsType Collections of Old Balance Postings
+type AROldBalancePostingsType = []AROldBalancePostingType
+
 // ARPaymentType Details of an AR Payment.
 type ARPaymentType struct {
 	// Age The Aging age of the payment.
@@ -1231,6 +1384,21 @@ type ARPaymentType struct {
 
 // ARPaymentsType A collection of AR Payments.
 type ARPaymentsType = []ARPaymentType
+
+// ARTaxCodeType AR Old Balances Single Posting Type - Tax and Transaction Code details.
+type ARTaxCodeType struct {
+	// TaxAmount A monetary value expressed with a currency code.
+	TaxAmount *CurrencyAmountType `json:"taxAmount,omitempty"`
+
+	// TaxCode Tax Code number
+	TaxCode *int `json:"taxCode,omitempty"`
+
+	// TransactionCode Transaction Code Value
+	TransactionCode *string `json:"transactionCode,omitempty"`
+}
+
+// ARTaxCodesType Values of atmost 20 Taxes entered.
+type ARTaxCodesType = []ARTaxCodeType
 
 // ARYearViewInfoType Information regarding Year View balances for an account.
 type ARYearViewInfoType struct {
@@ -1408,6 +1576,17 @@ type AnonymizationType struct {
 	AnonymizationStatus *AnonymizationStatusType `json:"anonymizationStatus,omitempty"`
 }
 
+// ArOldBalances Request to Post AR Old Balances
+type ArOldBalances struct {
+	Links *Links `json:"links,omitempty"`
+
+	// OldBalances Collections of Old Balance Postings
+	OldBalances *AROldBalancePostingsType `json:"oldBalances,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
 // ArticleInfoType Information regarding an article.
 type ArticleInfoType struct {
 	// ArticleCode Unique code of the article.
@@ -1551,6 +1730,9 @@ type CardProcessingType string
 
 // CardTypeType This is required for Credit Card Payment Methods. This indicates the type of Credit Card associated with this payment method.
 type CardTypeType string
+
+// CashierId The Cashier ID of the Cashier who is currently processing the transaction(s).
+type CashierId = float32
 
 // CashierInfoType Cashier information. Contains Id and Name details of the cashier.
 type CashierInfoType struct {
@@ -2070,6 +2252,37 @@ type InterfaceRightsStatusType struct {
 
 	// StatusCode User defined code for an Interface Right.
 	StatusCode *string `json:"statusCode,omitempty"`
+}
+
+// InvoicesPayments Response for the fetch invoice and payments details request.
+type InvoicesPayments struct {
+	// Count Total number of rows returned
+	Count *int `json:"count,omitempty"`
+
+	// Details Account Invoice information.
+	Details *ARAccountsInvoicesPaymentsType `json:"details,omitempty"`
+
+	// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+	HasMore *bool `json:"hasMore,omitempty"`
+
+	// Limit Indicates maximum number of records a Web Service should return.
+	Limit *int   `json:"limit,omitempty"`
+	Links *Links `json:"links,omitempty"`
+
+	// Offset Index or initial index of the set(page) being requested. If the index goes out of the bounds of the total set count then no data will be returned.
+	Offset *int `json:"offset,omitempty"`
+
+	// TotalPages Evaluated total page count based on the requested max fetch count.
+	TotalPages *int `json:"totalPages,omitempty"`
+
+	// TotalResults Total number of rows queried
+	TotalResults *int `json:"totalResults,omitempty"`
+
+	// TrxCodesInfo List of Transaction codes info.
+	TrxCodesInfo *TrxCodesInfoType `json:"trxCodesInfo,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
 }
 
 // Links defines model for links.
@@ -3275,6 +3488,9 @@ type TraceType struct {
 	Url *string `json:"url,omitempty"`
 }
 
+// TrxCodesInfoType List of Transaction codes info.
+type TrxCodesInfoType = []TrxInfoType
+
 // TrxInfoType Transaction codes info.
 type TrxInfoType struct {
 	// Articles The List of Articles defined for this transaction code, when using the Articles functionality.
@@ -3466,8 +3682,98 @@ type GetAccountsParamsOrderType string
 // PostAccountApplicationJSONCharsetUTF8Body defines parameters for PostAccount.
 type PostAccountApplicationJSONCharsetUTF8Body = AccountCriteria
 
+// GetInvoicesPaymentsParams defines parameters for GetInvoicesPayments.
+type GetInvoicesPaymentsParams struct {
+	// InclDetails Flag to indicate if Invoice Details are required.
+	InclDetails *bool `form:"inclDetails,omitempty" json:"inclDetails,omitempty"`
+
+	// InclZeroBalance Flag to indicate if Zero Balance Invoices are to be included.
+	InclZeroBalance *bool `form:"inclZeroBalance,omitempty" json:"inclZeroBalance,omitempty"`
+
+	// Limit Indicates maximum number of records a Web Service should return.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Offset Index or initial index of the set(page) being requested. If the index goes out of the bounds of the total set count then no data will be returned.
+	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
+
+	// HotelIds Property where the Accounts exist.
+	HotelIds *[]string `form:"hotelIds,omitempty" json:"hotelIds,omitempty"`
+
+	// End The ending value of the date range.
+	End *openapi_types.Date `form:"end,omitempty" json:"end,omitempty"`
+
+	// Start The starting value of the date range.
+	Start *openapi_types.Date `form:"start,omitempty" json:"start,omitempty"`
+
+	// GuestDisplayName Display Name for the guest.
+	GuestDisplayName *string `form:"guestDisplayName,omitempty" json:"guestDisplayName,omitempty"`
+
+	// Remark Filter for User-defined Invoice Supplement. The search is case-insensitive and supports % as wildcard character with right-side wildcard search by default. Examples: ABC or ABC% finds records that start with ABC, such as ABC, ABCDEF, and ABC123. %ABC or %ABC% finds records that contain ABC, such as ABC, ABC123, MYABC, and MYABC123.
+	Remark *string `form:"remark,omitempty" json:"remark,omitempty"`
+
+	// Reference Filter for User-defined Invoice Reference. The search is case-insensitive and supports % as wildcard character with right-side wildcard search by default. Examples: ABC or ABC% finds records that start with ABC, such as ABC, ABCDEF, and ABC123. %ABC or %ABC% finds records that contain ABC, such as ABC, ABC123, MYABC, and MYABC123.
+	Reference *string `form:"reference,omitempty" json:"reference,omitempty"`
+
+	// InvoiceNo invoice Number .
+	InvoiceNo *[]float32 `form:"invoiceNo,omitempty" json:"invoiceNo,omitempty"`
+
+	// AddresseeName Addressee Name filter. Works with the Addressee Functionality.
+	AddresseeName *string `form:"addresseeName,omitempty" json:"addresseeName,omitempty"`
+
+	// ReservationId A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
+	ReservationId *string `form:"reservationId,omitempty" json:"reservationId,omitempty"`
+
+	// ReservationIdContext Used to identify the source of the identifier (e.g., IATA, ABTA).
+	ReservationIdContext *string `form:"reservationIdContext,omitempty" json:"reservationIdContext,omitempty"`
+
+	// ReservationType A reference to the type of object defined by the UniqueID element.
+	ReservationType *string `form:"reservationType,omitempty" json:"reservationType,omitempty"`
+
+	// Printed Flag to check Invoice Statement is Printed.
+	Printed *bool `form:"printed,omitempty" json:"printed,omitempty"`
+
+	// UnBilled Flag to check Invoice is billed
+	UnBilled *bool `form:"unBilled,omitempty" json:"unBilled,omitempty"`
+
+	// FolioNo folio Number .
+	FolioNo *[]string `form:"folioNo,omitempty" json:"folioNo,omitempty"`
+
+	// FiscalBillNo Fiscal bill number of this transaction.
+	FiscalBillNo *string `form:"fiscalBillNo,omitempty" json:"fiscalBillNo,omitempty"`
+
+	// StatementNo The Statement number of this invoice.
+	StatementNo *float32 `form:"statementNo,omitempty" json:"statementNo,omitempty"`
+
+	// FetchInstructions Type of AR Invoice information to fetch the invoices or payments data.
+	FetchInstructions *[]GetInvoicesPaymentsParamsFetchInstructions `form:"fetchInstructions,omitempty" json:"fetchInstructions,omitempty"`
+
+	// CustomNumber Custom number
+	CustomNumber *string `form:"customNumber,omitempty" json:"customNumber,omitempty"`
+
+	// OrderBy This represents which information the data will be ordered.
+	OrderBy *GetInvoicesPaymentsParamsOrderBy `form:"orderBy,omitempty" json:"orderBy,omitempty"`
+
+	// SortOrder This represents how the invoice payments will be ordered
+	SortOrder *GetInvoicesPaymentsParamsSortOrder `form:"sortOrder,omitempty" json:"sortOrder,omitempty"`
+}
+
+// GetInvoicesPaymentsParamsFetchInstructions defines parameters for GetInvoicesPayments.
+type GetInvoicesPaymentsParamsFetchInstructions string
+
+// GetInvoicesPaymentsParamsOrderBy defines parameters for GetInvoicesPayments.
+type GetInvoicesPaymentsParamsOrderBy string
+
+// GetInvoicesPaymentsParamsSortOrder defines parameters for GetInvoicesPayments.
+type GetInvoicesPaymentsParamsSortOrder string
+
+// PostAROldBalancesApplicationJSONCharsetUTF8Body defines parameters for PostAROldBalances.
+type PostAROldBalancesApplicationJSONCharsetUTF8Body = ArOldBalances
+
 // PostAccountApplicationJSONCharsetUTF8RequestBody defines body for PostAccount for application/json;charset=UTF-8 ContentType.
 type PostAccountApplicationJSONCharsetUTF8RequestBody = PostAccountApplicationJSONCharsetUTF8Body
+
+// PostAROldBalancesApplicationJSONCharsetUTF8RequestBody defines body for PostAROldBalances for application/json;charset=UTF-8 ContentType.
+type PostAROldBalancesApplicationJSONCharsetUTF8RequestBody = PostAROldBalancesApplicationJSONCharsetUTF8Body
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -3567,6 +3873,31 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /ars/v1/hotels/{hotelId}/accounts (the `PostAccount` operationId).
 	PostAccountWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, body PostAccountApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetInvoicesPayments Get payment detail for account's invoices
+	//
+	// Use this API to get payment data for account receivable invoices. <p><strong>OperationId:</strong>getInvoicesPayments</p> <p>The maximum allowable limit for this API is <strong>50</strong>.</p>
+	//
+	// Corresponds with GET /ars/v1/invoicePayments/accounts/{accountId} (the `GetInvoicesPayments` operationId).
+	GetInvoicesPayments(ctx context.Context, accountId string, params *GetInvoicesPaymentsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostAROldBalancesWithBody Add old balances from external accounting systems
+	//
+	// Use this API to add old balances from external accounting systems into OPERA Accounts Receivable. <p><strong>OperationId:</strong>postAROldBalances</p>
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /ars/v1/oldBalances (the `PostAROldBalances` operationId).
+	PostAROldBalancesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostAROldBalancesWithApplicationJSONCharsetUTF8Body Add old balances from external accounting systems
+	//
+	// Use this API to add old balances from external accounting systems into OPERA Accounts Receivable. <p><strong>OperationId:</strong>postAROldBalances</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type.
+	//
+	// Corresponds with POST /ars/v1/oldBalances (the `PostAROldBalances` operationId).
+	PostAROldBalancesWithApplicationJSONCharsetUTF8Body(ctx context.Context, body PostAROldBalancesApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // GetAccounts Get given profile's account receivable detail
@@ -3614,6 +3945,61 @@ func (c *Client) PostAccountWithBody(ctx context.Context, hotelId string, conten
 // Corresponds with POST /ars/v1/hotels/{hotelId}/accounts (the `PostAccount` operationId).
 func (c *Client) PostAccountWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, body PostAccountApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPostAccountRequestWithApplicationJSONCharsetUTF8Body(c.Server, hotelId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetInvoicesPayments Get payment detail for account's invoices
+//
+// Use this API to get payment data for account receivable invoices. <p><strong>OperationId:</strong>getInvoicesPayments</p> <p>The maximum allowable limit for this API is <strong>50</strong>.</p>
+//
+// Corresponds with GET /ars/v1/invoicePayments/accounts/{accountId} (the `GetInvoicesPayments` operationId).
+func (c *Client) GetInvoicesPayments(ctx context.Context, accountId string, params *GetInvoicesPaymentsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetInvoicesPaymentsRequest(c.Server, accountId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostAROldBalancesWithBody Add old balances from external accounting systems
+//
+// Use this API to add old balances from external accounting systems into OPERA Accounts Receivable. <p><strong>OperationId:</strong>postAROldBalances</p>
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /ars/v1/oldBalances (the `PostAROldBalances` operationId).
+func (c *Client) PostAROldBalancesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostAROldBalancesRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostAROldBalancesWithApplicationJSONCharsetUTF8Body Add old balances from external accounting systems
+//
+// Use this API to add old balances from external accounting systems into OPERA Accounts Receivable. <p><strong>OperationId:</strong>postAROldBalances</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type.
+//
+// Corresponds with POST /ars/v1/oldBalances (the `PostAROldBalances` operationId).
+func (c *Client) PostAROldBalancesWithApplicationJSONCharsetUTF8Body(ctx context.Context, body PostAROldBalancesApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostAROldBalancesRequestWithApplicationJSONCharsetUTF8Body(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -3965,6 +4351,383 @@ func NewPostAccountRequestWithBody(server string, hotelId string, contentType st
 	return req, nil
 }
 
+// NewGetInvoicesPaymentsRequest constructs an http.Request for the GetInvoicesPayments method
+func NewGetInvoicesPaymentsRequest(server string, accountId string, params *GetInvoicesPaymentsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "accountId", accountId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/ars/v1/invoicePayments/accounts/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.InclDetails != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "inclDetails", *params.InclDetails, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.InclZeroBalance != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "inclZeroBalance", *params.InclZeroBalance, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Offset != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.HotelIds != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "hotelIds", *params.HotelIds, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.End != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "end", *params.End, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Start != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "start", *params.Start, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.GuestDisplayName != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "guestDisplayName", *params.GuestDisplayName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Remark != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "remark", *params.Remark, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Reference != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "reference", *params.Reference, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.InvoiceNo != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "invoiceNo", *params.InvoiceNo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AddresseeName != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "addresseeName", *params.AddresseeName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ReservationId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "reservationId", *params.ReservationId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ReservationIdContext != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "reservationIdContext", *params.ReservationIdContext, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ReservationType != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "reservationType", *params.ReservationType, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Printed != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "printed", *params.Printed, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.UnBilled != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "unBilled", *params.UnBilled, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.FolioNo != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "folioNo", *params.FolioNo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.FiscalBillNo != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fiscalBillNo", *params.FiscalBillNo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.StatementNo != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "statementNo", *params.StatementNo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "number", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.FetchInstructions != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fetchInstructions", *params.FetchInstructions, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CustomNumber != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "customNumber", *params.CustomNumber, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.OrderBy != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "orderBy", *params.OrderBy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.SortOrder != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "sortOrder", *params.SortOrder, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPostAROldBalancesRequestWithApplicationJSONCharsetUTF8Body calls the generic PostAROldBalances builder with application/json;charset=UTF-8 body
+func NewPostAROldBalancesRequestWithApplicationJSONCharsetUTF8Body(server string, body PostAROldBalancesApplicationJSONCharsetUTF8RequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostAROldBalancesRequestWithBody(server, "application/json;charset=UTF-8", bodyReader)
+}
+
+// NewPostAROldBalancesRequestWithBody constructs an http.Request for the PostAROldBalances method, with any body, and a specified content type
+func NewPostAROldBalancesRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/ars/v1/oldBalances")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 func (c *Client) applyEditors(ctx context.Context, req *http.Request, additionalEditors []RequestEditorFn) error {
 	for _, r := range c.RequestEditors {
 		if err := r(ctx, req); err != nil {
@@ -4035,6 +4798,33 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /ars/v1/hotels/{hotelId}/accounts (the `PostAccount` operationId).
 	PostAccountWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, body PostAccountApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostAccountResponse, error)
+
+	// GetInvoicesPaymentsWithResponse Get payment detail for account's invoices
+	//
+	// Use this API to get payment data for account receivable invoices. <p><strong>OperationId:</strong>getInvoicesPayments</p> <p>The maximum allowable limit for this API is <strong>50</strong>.</p>
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /ars/v1/invoicePayments/accounts/{accountId} (the `GetInvoicesPayments` operationId).
+	GetInvoicesPaymentsWithResponse(ctx context.Context, accountId string, params *GetInvoicesPaymentsParams, reqEditors ...RequestEditorFn) (*GetInvoicesPaymentsResponse, error)
+
+	// PostAROldBalancesWithBodyWithResponse Add old balances from external accounting systems
+	//
+	// Use this API to add old balances from external accounting systems into OPERA Accounts Receivable. <p><strong>OperationId:</strong>postAROldBalances</p>
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /ars/v1/oldBalances (the `PostAROldBalances` operationId).
+	PostAROldBalancesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostAROldBalancesResponse, error)
+
+	// PostAROldBalancesWithApplicationJSONCharsetUTF8BodyWithResponse Add old balances from external accounting systems
+	//
+	// Use this API to add old balances from external accounting systems into OPERA Accounts Receivable. <p><strong>OperationId:</strong>postAROldBalances</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /ars/v1/oldBalances (the `PostAROldBalances` operationId).
+	PostAROldBalancesWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, body PostAROldBalancesApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostAROldBalancesResponse, error)
 }
 
 // GetAccountsResponse200Headers the declared response headers of an HTTP 200 response for GetAccounts
@@ -4176,6 +4966,145 @@ func (r PostAccountResponse) ContentType() string {
 	return ""
 }
 
+// GetInvoicesPaymentsResponse200Headers the declared response headers of an HTTP 200 response for GetInvoicesPayments
+type GetInvoicesPaymentsResponse200Headers struct {
+	ContentLanguage *string
+}
+
+type GetInvoicesPaymentsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *InvoicesPayments
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetInvoicesPaymentsResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r GetInvoicesPaymentsResponse) GetApplicationjsonCharsetUTF8200() *InvoicesPayments {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetInvoicesPaymentsResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetInvoicesPaymentsResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetInvoicesPaymentsResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetInvoicesPaymentsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetInvoicesPaymentsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetInvoicesPaymentsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetInvoicesPaymentsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// PostAROldBalancesResponse201Headers the declared response headers of an HTTP 201 response for PostAROldBalances
+type PostAROldBalancesResponse201Headers struct {
+	ContentLanguage *string
+	Location        *string
+}
+
+type PostAROldBalancesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8201 the response for an HTTP 201 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8201 *Status
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers201 the parsed response headers for an HTTP 201 response
+	Headers201 *PostAROldBalancesResponse201Headers
+}
+
+// GetApplicationjsonCharsetUTF8201 returns the response for an HTTP 201 `application/json;charset=UTF-8` response
+func (r PostAROldBalancesResponse) GetApplicationjsonCharsetUTF8201() *Status {
+	return r.ApplicationjsonCharsetUTF8201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostAROldBalancesResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostAROldBalancesResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r PostAROldBalancesResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r PostAROldBalancesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostAROldBalancesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostAROldBalancesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostAROldBalancesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // GetAccountsWithResponse Get given profile's account receivable detail
 //
 // Use this API to search for AR Accounts for a given OPERA Profile id. API returns contain a list of AR Accounts and their AR information. <p><strong>OperationId:</strong>getAccounts</p> <p>The maximum allowable limit for this API is <strong>20</strong>.</p>
@@ -4219,6 +5148,51 @@ func (c *ClientWithResponses) PostAccountWithApplicationJSONCharsetUTF8BodyWithR
 		return nil, err
 	}
 	return ParsePostAccountResponse(rsp)
+}
+
+// GetInvoicesPaymentsWithResponse Get payment detail for account's invoices
+//
+// Use this API to get payment data for account receivable invoices. <p><strong>OperationId:</strong>getInvoicesPayments</p> <p>The maximum allowable limit for this API is <strong>50</strong>.</p>
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /ars/v1/invoicePayments/accounts/{accountId} (the `GetInvoicesPayments` operationId).
+func (c *ClientWithResponses) GetInvoicesPaymentsWithResponse(ctx context.Context, accountId string, params *GetInvoicesPaymentsParams, reqEditors ...RequestEditorFn) (*GetInvoicesPaymentsResponse, error) {
+	rsp, err := c.GetInvoicesPayments(ctx, accountId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetInvoicesPaymentsResponse(rsp)
+}
+
+// PostAROldBalancesWithBodyWithResponse Add old balances from external accounting systems
+//
+// Use this API to add old balances from external accounting systems into OPERA Accounts Receivable. <p><strong>OperationId:</strong>postAROldBalances</p>
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /ars/v1/oldBalances (the `PostAROldBalances` operationId).
+func (c *ClientWithResponses) PostAROldBalancesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostAROldBalancesResponse, error) {
+	rsp, err := c.PostAROldBalancesWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostAROldBalancesResponse(rsp)
+}
+
+// PostAROldBalancesWithApplicationJSONCharsetUTF8BodyWithResponse Add old balances from external accounting systems
+//
+// Use this API to add old balances from external accounting systems into OPERA Accounts Receivable. <p><strong>OperationId:</strong>postAROldBalances</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /ars/v1/oldBalances (the `PostAROldBalances` operationId).
+func (c *ClientWithResponses) PostAROldBalancesWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, body PostAROldBalancesApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostAROldBalancesResponse, error) {
+	rsp, err := c.PostAROldBalancesWithApplicationJSONCharsetUTF8Body(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostAROldBalancesResponse(rsp)
 }
 
 // ParseGetAccountsResponse parses an HTTP response from a GetAccountsWithResponse call
@@ -4385,6 +5359,190 @@ func ParsePostAccountResponse(rsp *http.Response) (*PostAccountResponse, error) 
 	switch {
 	case rsp.StatusCode == 201:
 		var headers PostAccountResponse201Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		response.Headers201 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetInvoicesPaymentsResponse parses an HTTP response from a GetInvoicesPaymentsWithResponse call
+func ParseGetInvoicesPaymentsResponse(rsp *http.Response) (*GetInvoicesPaymentsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetInvoicesPaymentsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest InvoicesPayments
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetInvoicesPaymentsResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParsePostAROldBalancesResponse parses an HTTP response from a PostAROldBalancesWithResponse call
+func ParsePostAROldBalancesResponse(rsp *http.Response) (*PostAROldBalancesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostAROldBalancesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 201:
+		var headers PostAROldBalancesResponse201Headers
 		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {

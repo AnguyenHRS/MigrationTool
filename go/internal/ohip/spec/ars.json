@@ -60,6 +60,78 @@
       }
     },
     "schemas": {
+      "aRAccountCriteriaType": {
+        "description": "Criteria type for an AR Account.",
+        "properties": {
+          "accountId": {
+            "$ref": "#/components/schemas/uniqueID_Type"
+          },
+          "accountName": {
+            "description": "Account Name for the AR Account.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "accountNo": {
+            "description": "Account Number for the AR Account.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "hotelId": {
+            "description": "Property where the AR Account exists. This is required.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "profileId": {
+            "$ref": "#/components/schemas/profileId"
+          }
+        },
+        "type": "object"
+      },
+      "aRAccountInvoicesPaymentsType": {
+        "description": "AR Account Invoices Information.",
+        "properties": {
+          "accountId": {
+            "$ref": "#/components/schemas/uniqueID_Type"
+          },
+          "accountName": {
+            "description": "Name of the AR Account.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "accountNo": {
+            "description": "The Account Number for the Account.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "hotelId": {
+            "description": "Property where the Account exists.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "invoices": {
+            "$ref": "#/components/schemas/aRInvoicesType"
+          },
+          "monthEndCalcYN": {
+            "description": "Month End Calculation.",
+            "type": "boolean"
+          },
+          "paymentDueDays": {
+            "description": "Number of days on which person can make payment.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "payments": {
+            "$ref": "#/components/schemas/aRPaymentsType"
+          },
+          "profileId": {
+            "$ref": "#/components/schemas/profileId"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/aRBalanceType"
+          }
+        },
+        "type": "object"
+      },
       "aRAccountShortInfoType": {
         "description": "Accounts Receivabales Account details type charged for batched posting.",
         "properties": {
@@ -295,6 +367,14 @@
           }
         },
         "type": "object"
+      },
+      "aRAccountsInvoicesPaymentsType": {
+        "description": "Account Invoice information.",
+        "items": {
+          "$ref": "#/components/schemas/aRAccountInvoicesPaymentsType"
+        },
+        "maxItems": 4000,
+        "type": "array"
       },
       "aRAccountsType": {
         "description": "Information regarding the AR Account.",
@@ -610,6 +690,72 @@
         "maxItems": 4000,
         "type": "array"
       },
+      "aROldBalanceChargeType": {
+        "description": "AR Old Balances Single Posting Type.",
+        "properties": {
+          "amount": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "date": {
+            "description": "Date of the Posting.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "fiscalBillNo": {
+            "description": "The Fiscal Bill number of this posting",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "folioNo": {
+            "description": "The Folio number of this posting, if there was a Folio entered.",
+            "type": "number"
+          },
+          "paid": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "postingReference": {
+            "description": "User-defined posting reference.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "postingRemark": {
+            "description": "User-defined Supplement.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "taxCodes": {
+            "$ref": "#/components/schemas/aRTaxCodesType"
+          }
+        },
+        "type": "object"
+      },
+      "aROldBalancePostingType": {
+        "description": "AR Old Balances Base Posting Type.",
+        "properties": {
+          "accountId": {
+            "$ref": "#/components/schemas/aRAccountCriteriaType"
+          },
+          "aging": {
+            "$ref": "#/components/schemas/aRAgingInfoType"
+          },
+          "cashierId": {
+            "$ref": "#/components/schemas/cashierId"
+          },
+          "posting": {
+            "$ref": "#/components/schemas/aROldBalanceChargeType"
+          }
+        },
+        "type": "object"
+      },
+      "aROldBalancePostingsType": {
+        "description": "Collections of Old Balance Postings",
+        "items": {
+          "$ref": "#/components/schemas/aROldBalancePostingType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
       "aRPaymentType": {
         "description": "Details of an AR Payment.",
         "properties": {
@@ -699,6 +845,34 @@
           "$ref": "#/components/schemas/aRPaymentType"
         },
         "maxItems": 4000,
+        "type": "array"
+      },
+      "aRTaxCodeType": {
+        "description": "AR Old Balances Single Posting Type - Tax and Transaction Code details.",
+        "properties": {
+          "taxAmount": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "taxCode": {
+            "description": "Tax Code number",
+            "maximum": 20,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "transactionCode": {
+            "description": "Transaction Code Value",
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "aRTaxCodesType": {
+        "description": "Values of atmost 20 Taxes entered.",
+        "items": {
+          "$ref": "#/components/schemas/aRTaxCodeType"
+        },
+        "maxItems": 20,
         "type": "array"
       },
       "aRYearViewInfoType": {
@@ -981,6 +1155,21 @@
         },
         "type": "object"
       },
+      "arOldBalances": {
+        "description": "Request to Post AR Old Balances",
+        "properties": {
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "oldBalances": {
+            "$ref": "#/components/schemas/aROldBalancePostingsType"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
       "articleInfoType": {
         "description": "Information regarding an article.",
         "properties": {
@@ -1233,6 +1422,10 @@
           "Cu"
         ],
         "type": "string"
+      },
+      "cashierId": {
+        "description": "The Cashier ID of the Cashier who is currently processing the transaction(s).",
+        "type": "number"
       },
       "cashierInfoType": {
         "description": "Cashier information. Contains Id and Name details of the cashier.",
@@ -2176,6 +2369,48 @@
             "description": "User defined code for an Interface Right.",
             "maxLength": 5,
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "invoicesPayments": {
+        "description": "Response for the fetch invoice and payments details request.",
+        "properties": {
+          "count": {
+            "description": "Total number of rows returned",
+            "type": "integer"
+          },
+          "details": {
+            "$ref": "#/components/schemas/aRAccountsInvoicesPaymentsType"
+          },
+          "hasMore": {
+            "description": "Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.",
+            "type": "boolean"
+          },
+          "limit": {
+            "description": "Indicates maximum number of records a Web Service should return.",
+            "type": "integer"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "offset": {
+            "description": "Index or initial index of the set(page) being requested. If the index goes out of the bounds of the total set count then no data will be returned.",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "Evaluated total page count based on the requested max fetch count.",
+            "type": "integer"
+          },
+          "totalResults": {
+            "description": "Total number of rows queried",
+            "type": "integer"
+          },
+          "trxCodesInfo": {
+            "$ref": "#/components/schemas/trxCodesInfoType"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
           }
         },
         "type": "object"
@@ -4126,6 +4361,14 @@
         },
         "type": "object"
       },
+      "trxCodesInfoType": {
+        "description": "List of Transaction codes info.",
+        "items": {
+          "$ref": "#/components/schemas/trxInfoType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
       "trxInfoType": {
         "description": "Transaction codes info.",
         "properties": {
@@ -4721,6 +4964,409 @@
           }
         },
         "summary": "Create an account receivable account",
+        "tags": [
+          "AccountsReceivables"
+        ]
+      }
+    },
+    "/ars/v1/invoicePayments/accounts/{accountId}": {
+      "get": {
+        "description": "Use this API to get payment data for account receivable invoices. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetInvoicesPayments\u003c/p\u003e \u003cp\u003eThe maximum allowable limit for this API is \u003cstrong\u003e50\u003c/strong\u003e.\u003c/p\u003e",
+        "operationId": "getInvoicesPayments",
+        "parameters": [
+          {
+            "description": "Unique ID of the account",
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Flag to indicate if Invoice Details are required.",
+            "in": "query",
+            "name": "inclDetails",
+            "schema": {
+              "default": "true",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Flag to indicate if Zero Balance Invoices are to be included.",
+            "in": "query",
+            "name": "inclZeroBalance",
+            "schema": {
+              "default": "true",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Indicates maximum number of records a Web Service should return.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Index or initial index of the set(page) being requested. If the index goes out of the bounds of the total set count then no data will be returned.",
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Property where the Accounts exist.",
+            "in": "query",
+            "name": "hotelIds",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "The ending value of the date range.",
+            "in": "query",
+            "name": "end",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The starting value of the date range.",
+            "in": "query",
+            "name": "start",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Display Name for the guest.",
+            "in": "query",
+            "name": "guestDisplayName",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Filter for User-defined Invoice Supplement. The search is case-insensitive and supports % as wildcard character with right-side wildcard search by default. Examples: ABC or ABC% finds records that start with ABC, such as ABC, ABCDEF, and ABC123. %ABC or %ABC% finds records that contain ABC, such as ABC, ABC123, MYABC, and MYABC123.",
+            "in": "query",
+            "name": "remark",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Filter for User-defined Invoice Reference. The search is case-insensitive and supports % as wildcard character with right-side wildcard search by default. Examples: ABC or ABC% finds records that start with ABC, such as ABC, ABCDEF, and ABC123. %ABC or %ABC% finds records that contain ABC, such as ABC, ABC123, MYABC, and MYABC123.",
+            "in": "query",
+            "name": "reference",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "invoice Number .",
+            "in": "query",
+            "name": "invoiceNo",
+            "schema": {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Addressee Name filter. Works with the Addressee Functionality.",
+            "in": "query",
+            "name": "addresseeName",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.",
+            "in": "query",
+            "name": "reservationId",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Used to identify the source of the identifier (e.g., IATA, ABTA).",
+            "in": "query",
+            "name": "reservationIdContext",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A reference to the type of object defined by the UniqueID element.",
+            "in": "query",
+            "name": "reservationType",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Flag to check Invoice Statement is Printed.",
+            "in": "query",
+            "name": "printed",
+            "schema": {
+              "default": "true",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Flag to check Invoice is billed",
+            "in": "query",
+            "name": "unBilled",
+            "schema": {
+              "default": "false",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "folio Number .",
+            "in": "query",
+            "name": "folioNo",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Fiscal bill number of this transaction.",
+            "in": "query",
+            "name": "fiscalBillNo",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The Statement number of this invoice.",
+            "in": "query",
+            "name": "statementNo",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "description": "Type of AR Invoice information to fetch the invoices or payments data.",
+            "in": "query",
+            "name": "fetchInstructions",
+            "schema": {
+              "items": {
+                "enum": [
+                  "Invoices",
+                  "Payments"
+                ],
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
+            }
+          },
+          {
+            "description": "Custom number",
+            "in": "query",
+            "name": "customNumber",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "This represents which information the data will be ordered.",
+            "in": "query",
+            "name": "orderBy",
+            "schema": {
+              "enum": [
+                "OpenBalance",
+                "TransactionDate"
+              ],
+              "type": "string",
+              "uniqueItems": true
+            }
+          },
+          {
+            "description": "This represents how the invoice payments will be ordered",
+            "in": "query",
+            "name": "sortOrder",
+            "schema": {
+              "enum": [
+                "Asc",
+                "Desc"
+              ],
+              "type": "string",
+              "uniqueItems": true
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/invoicesPayments"
+                }
+              }
+            },
+            "description": "Response for the fetch invoice and payments details request.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "InvoicesPayments not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Get payment detail for account's invoices",
+        "tags": [
+          "AccountsReceivables"
+        ]
+      }
+    },
+    "/ars/v1/oldBalances": {
+      "post": {
+        "description": "Use this API to add old balances from external accounting systems into OPERA Accounts Receivable. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003epostAROldBalances\u003c/p\u003e",
+        "operationId": "postAROldBalances",
+        "requestBody": {
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/arOldBalances"
+                  }
+                ]
+              }
+            }
+          },
+          "description": "Request to Post AR Old Balances",
+          "required": true,
+          "x-originalParamName": "arOldBalances"
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/status"
+                }
+              }
+            },
+            "description": "HATEOAS links which help the consumer to navigate to resources",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              },
+              "Location": {
+                "description": "Location of newly created resource",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Add old balances from external accounting systems",
         "tags": [
           "AccountsReceivables"
         ]

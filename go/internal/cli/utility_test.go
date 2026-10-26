@@ -475,3 +475,113 @@ func TestUtilityGuestLedger(t *testing.T) {
 		t.Errorf("re-post exit %d %+v posts %v", code, live.Summary, posts)
 	}
 }
+
+// TestUtilityARLedger: the AR ledger end to end against a fake OPERA Cloud: the dry run writes one
+// postAROldBalances request (the open part of the partly paid invoice; the account name from the
+// cloud, never the CSV's); the post sends it once and reads it back; a re-post sends nothing.
+func TestUtilityARLedger(t *testing.T) {
+	var mu sync.Mutex
+	var refs []string
+	posts := 0
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /oauth/v1/tokens", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"access_token":"tok","expires_in":3600}`)
+	})
+	mux.HandleFunc("GET /lov/v1/listOfValues/Cashiers", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"listOfValues":{"items":[{"code":"24","description":"DEMO"}]}}`)
+	})
+	mux.HandleFunc("GET /lov/v1/listOfValues/hotels/AJM/paymentMethods", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"listOfValues":{"items":[{"code":"CA"}]}}`)
+	})
+	mux.HandleFunc("GET /ars/v1/accounts", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("accountNo") != "CO001" {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		fmt.Fprint(w, `{"accountsDetails":[{"accountId":{"id":"4021","type":"AccountId"},"accountNo":"CO001","accountName":"Cloud Name","profileId":{"id":"77"}}]}`)
+	})
+	mux.HandleFunc("GET /ars/v1/invoicePayments/accounts/4021", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		var ps []string
+		for _, ref := range refs {
+			ps = append(ps, fmt.Sprintf(`{"reference":"[Folio No. :13190876] %s "}`, ref)) // as UAT stores it
+		}
+		if len(ps) == 0 {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		fmt.Fprintf(w, `{"details":[{"invoices":[%s]}]}`, strings.Join(ps, ","))
+	})
+	mux.HandleFunc("POST /ars/v1/oldBalances", func(w http.ResponseWriter, r *http.Request) {
+		var b struct {
+			OldBalances []struct {
+				Posting struct{ PostingReference string }
+			}
+		}
+		json.NewDecoder(r.Body).Decode(&b)
+		mu.Lock()
+		defer mu.Unlock()
+		posts++
+		refs = append(refs, b.OldBalances[0].Posting.PostingReference)
+		w.WriteHeader(http.StatusCreated)
+	})
+	srv := httptest.NewTLSServer(mux)
+	t.Cleanup(srv.Close)
+	old := newHTTPClient
+	newHTTPClient = func() *http.Client { c := *srv.Client(); return &c }
+	t.Cleanup(func() { newHTTPClient = old })
+
+	env := writeEnv(t, srv.URL, "ALLOW_PRODUCTION=true\n")
+	dir := t.TempDir()
+	settings := filepath.Join(dir, "settings.json")
+	os.WriteFile(settings, []byte(`{"cashierId": 24}`), 0o644)
+	base := []string{"--env", env, "--settings", settings, "--mapping", t.TempDir(), "--store", filepath.Join(dir, "runs", "store.db"), "utility"}
+	csv := filepath.Join(dir, "AR_Ledger.csv")
+	os.WriteFile(csv, []byte("RESORT,ACCOUNT_NO,ACCOUNT_NAME,TRX_DATE,INVOICE_NO,FOLIO_NO,AMOUNT,CURRENCY,OPEN\n"+
+		`AJM,CO001,"Csv,Name",2026-08-12,41100,13190876,20,SGD,10`+"\n"+`AJM,CO999,Later,2026-08-12,41101,13190877,5,SGD,5`+"\n"), 0o644)
+	runU := func(args ...string) (int, string, string) {
+		var stdout, stderr bytes.Buffer
+		code := run(context.Background(), append(append([]string{}, base...), args...), &stdout, &stderr)
+		return code, stdout.String(), stderr.String()
+	}
+	code, out, errOut := runU("post", "--dry-run", "ar-ledger", csv)
+	var dry utilityRun
+	json.Unmarshal([]byte(out), &dry)
+	reqs, _ := filepath.Glob(filepath.Join(dry.Out, "requests", "*.json"))
+	// CO999 is not in the cloud: waiting, so the exit code reports a problem.
+	if code != exitProblems || dry.Summary.Changed != 1 || dry.Summary.Waiting != 1 || len(reqs) != 1 || posts != 0 {
+		t.Fatalf("dry run exit %d %+v %v: %s %s", code, dry.Summary, reqs, out, errOut)
+	}
+	b, _ := os.ReadFile(reqs[0])
+	var req struct {
+		Body struct {
+			OldBalances []struct {
+				AccountID struct{ AccountName string }
+				Posting   struct {
+					PostingReference string
+					FolioNo          int64
+					Amount           struct{ Amount float64 }
+				}
+				CashierID int
+			}
+		}
+	}
+	json.Unmarshal(b, &req)
+	ob := req.Body.OldBalances
+	if len(ob) != 1 || ob[0].AccountID.AccountName != "Cloud Name" || ob[0].Posting.Amount.Amount != 10 ||
+		ob[0].Posting.PostingReference != "MIG-AR 41100" || ob[0].Posting.FolioNo != 13190876 || ob[0].CashierID != 24 {
+		t.Errorf("request %s", b)
+	}
+	code, out, errOut = runU("post", "ar-ledger", csv)
+	var live utilityRun
+	json.Unmarshal([]byte(out), &live)
+	if code != exitProblems || live.Summary.Changed != 1 || posts != 1 {
+		t.Fatalf("post exit %d %+v posts %d: %s %s", code, live.Summary, posts, out, errOut)
+	}
+	_, out, _ = runU("post", "ar-ledger", csv)
+	json.Unmarshal([]byte(out), &live)
+	if live.Summary.Done != 1 || live.Summary.Waiting != 1 || posts != 1 {
+		t.Errorf("re-post %+v posts %d", live.Summary, posts)
+	}
+}

@@ -64,9 +64,12 @@ const (
 	// (phase 16d); SrcID = "<V5 confirmation>/<window>", Step = StepPosting, DstID = cloud reservation ID.
 	EntityGuestLedger = "guestLedger"
 	StepPosting       = "posting"
-	StepCreate        = "create"
-	StepARAccount     = "arAccount" // profile's AR account; DstID = cloud account ID
-	StepRouting       = "routing"   // reservation's routing instructions; DstID = cloud reservation ID
+	// EntityARLedger: a V5 open invoice posted as an AR old balance (phase 16e); SrcID =
+	// "<account number>/<invoice number>", Step = StepPosting, DstID = cloud AR account ID.
+	EntityARLedger = "arLedger"
+	StepCreate     = "create"
+	StepARAccount  = "arAccount" // profile's AR account; DstID = cloud account ID
+	StepRouting    = "routing"   // reservation's routing instructions; DstID = cloud reservation ID
 	// StepCombineShare: the joining leg of a share is combined with its main leg (post-phase
 	// combineShares); job of the joining leg, DstID = cloud ID of the main leg.
 	StepCombineShare = "combineShare"

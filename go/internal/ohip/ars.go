@@ -12,31 +12,73 @@ type ARAccount struct {
 	ID        string
 	AccountNo string
 	ProfileID string
+	Name      string // accountName (AR ledger: sent with an old balance)
 }
 
 // FindARAccounts returns the hotel's AR accounts with this account number.
 // Operation getAccounts in docs/ohip-specs/property/v1/ars.json.
 func (c *Client) FindARAccounts(ctx context.Context, accountNo string) ([]ARAccount, error) {
+	nos := []string{accountNo}
+	accs, _, err := c.arAccountsPage(ctx, &ars.GetAccountsParams{AccountNo: &nos}, 0)
+	return accs, err
+}
+
+// arListLimit is the page size of getAccounts: UAT refuses more than 20 (HTTP 400
+// OPERAWS-ODE09998, 2026-10-26).
+const arListLimit = 20
+
+// ListARAccounts returns the hotel's AR accounts, page by page (getAccounts, read-only); accountNo
+// and name narrow the list when set (OPERA matches the name as it does in the AR search screen).
+func (c *Client) ListARAccounts(ctx context.Context, accountNo, name string) ([]ARAccount, error) {
+	var out []ARAccount
+	for offset := 0; ; offset += arListLimit {
+		p := &ars.GetAccountsParams{}
+		if accountNo != "" {
+			p.AccountNo = &[]string{accountNo}
+		}
+		if name != "" {
+			p.AccountName = &name
+		}
+		page, more, err := c.arAccountsPage(ctx, p, offset)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, page...)
+		// A page shorter than asked ends the list too: a server that leaves hasMore out cannot loop.
+		if !more || len(page) < arListLimit {
+			return out, nil
+		}
+	}
+}
+
+// arAccountsPage reads one page of getAccounts for the hotel; more is the answer's hasMore.
+func (c *Client) arAccountsPage(ctx context.Context, p *ars.GetAccountsParams, offset int) ([]ARAccount, bool, error) {
 	const op = "getAccounts"
-	hotels, nos, limit := []string{c.cfg.HotelID}, []string{accountNo}, searchLimit
+	hotels, limit := []string{c.cfg.HotelID}, arListLimit
+	p.HotelIds, p.Limit = &hotels, &limit
+	if offset > 0 {
+		p.Offset = &offset
+	}
 	var body struct {
 		AccountsDetails []struct {
-			AccountID *idEntry `json:"accountId"`
-			AccountNo string   `json:"accountNo"`
-			ProfileID *idEntry `json:"profileId"`
+			AccountID   *idEntry `json:"accountId"`
+			AccountNo   string   `json:"accountNo"`
+			AccountName string   `json:"accountName"`
+			ProfileID   *idEntry `json:"profileId"`
 		} `json:"accountsDetails"`
+		HasMore bool `json:"hasMore"`
 	}
-	resp, err := c.ars.GetAccounts(ctx, &ars.GetAccountsParams{HotelIds: &hotels, AccountNo: &nos, Limit: &limit})
+	resp, err := c.ars.GetAccounts(ctx, p)
 	if resp != nil && resp.StatusCode == 204 {
 		resp.Body.Close()
-		return nil, nil
+		return nil, false, nil
 	}
 	if err := decode(op, &body)(resp, err); err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	var out []ARAccount
 	for _, a := range body.AccountsDetails {
-		acc := ARAccount{AccountNo: a.AccountNo}
+		acc := ARAccount{AccountNo: a.AccountNo, Name: a.AccountName}
 		if a.AccountID != nil {
 			acc.ID = a.AccountID.ID
 		}
@@ -45,7 +87,7 @@ func (c *Client) FindARAccounts(ctx context.Context, accountNo string) ([]ARAcco
 		}
 		out = append(out, acc)
 	}
-	return out, nil
+	return out, body.HasMore, nil
 }
 
 // CreateARAccount posts an AR account body (JSON, built by transform.ARAccount) and

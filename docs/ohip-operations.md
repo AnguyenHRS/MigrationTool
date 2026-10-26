@@ -27,7 +27,7 @@ docs/decisions.md). It refuses to run if an ID is not found or a row is marked (
 | crm | GET | /crm/v1/stayRecord/{stayRecordId} | getStayRecordDetail | Read a posted stay record back |
 | crm | GET | /crm/v1/profileStatistics?reportType=ProfileStayRecords | getProfileStatistics | Duplicate check before a stay record is posted |
 | crm | PUT | /crm/v1/profiles/{profileId}/membershipType/{membershipType}/membershipId/{membershipId} | changeMembership | Masking test profiles on UAT: a membership card number (putProfile refuses to change it, CRM00052) |
-| ars | GET | /ars/v1/accounts?accountNo=&hotelId= | getAccounts | AR account exists? |
+| ars | GET | /ars/v1/accounts?accountNo=&hotelId= | getAccounts | AR account exists?; AR ledger (16e): the account's ID, profile ID and name; `ar accounts` lists the hotel's accounts (read-only); UAT refuses `limit` above 20 (OPERAWS-ODE09998) |
 | ars | POST | /ars/v1/hotels/{hotelId}/accounts | postAccount | Create AR account (type DFT) |
 | rsv | POST | /rsv/v1/hotels/{hotelId}/reservations | postReservation | Create reservation (cards as tokens) |
 | rsv | GET | /rsv/v1/hotels/{hotelId}/reservations/{reservationId} | getReservation | Confirmation number, read before update; deposit ledger (16c): totalDepositPaid and currency (fetchInstructions TotalDepositPaid, RevenuesAndBalances) |
@@ -79,6 +79,8 @@ Not called (decided out of scope): `PUT /inv/v1/hotels/{hotelId}/sellLimits` and
 | csh | POST | /csh/v1/hotels/{hotelId}/reservations/{reservationId}/charges | postBillingCharges | Guest ledger: a positive V5 window balance as one charge on its folio window (phase 16d) |
 | csh | POST | /csh/v1/hotels/{hotelId}/reservations/{reservationId}/payments | postBillingPayment | Guest ledger: a negative V5 window balance as one payment (credit) on its folio window (phase 16d) |
 | csh | GET | /csh/v1/hotels/{hotelId}/transactions | getGuestsTransactions | Guest ledger: the reservation's postings, to find a MIG-GL reference first and read it back (phase 16d) |
+| ars | POST | /ars/v1/oldBalances | postAROldBalances | AR ledger: a V5 open invoice as an AR old balance on its account, the hotel's template (phase 16e) |
+| ars | GET | /ars/v1/invoicePayments/accounts/{accountId} | getInvoicesPayments | AR ledger: every invoice of the account (pages of 50, zero balances included), to find a MIG-AR old balance first and read it back (phase 16e). UAT stores an old balance's reference as `[Folio No. :<folioNo>] <reference> `, so the `reference` filter (exact match) never finds it: read unfiltered, strip the prefix and spaces |
 
 ## Reference data (loaded once per run)
 | Spec | Path | Operation ID |

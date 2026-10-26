@@ -6,7 +6,7 @@ import ValidateScreen from './screens/Validate'
 import Mapping from './screens/Mapping'
 import Post from './screens/Post'
 import Assistant from './screens/Assistant'
-import Utility, { Planned } from './screens/Utility'
+import Utility from './screens/Utility'
 
 // The menu (docs/utilities-design.md §1): Connection on top, then two tabs. oxi2ohip holds the
 // XML migration screens in working order (phase 9), Utilities the CSV tools (phase 16). The AI
@@ -163,7 +163,15 @@ export default function AppShell() {
           </ScreenBoundary>
         </div>
         <div hidden={screen !== 'AR ledger'}>
-          <Planned title="AR ledger" phase="16e" what="Open AR invoices from the V5 AR-ledger export, posted as old balances on the AR accounts." />
+          <ScreenBoundary name="AR ledger">
+            <Utility
+              active={screen === 'AR ledger'}
+              kind="ar-ledger"
+              title="AR ledger"
+              intro="Open AR invoices from the V5 AR-ledger export (ACCOUNT_NO, INVOICE_NO, TRX_DATE, FOLIO_NO, CURRENCY, OPEN). Each invoice is posted as an old balance of its open amount on the AR account with that number, under the Migration postings cashier; the account's profile and name come from OPERA Cloud. An account not in OPERA Cloud yet waits; an open balance of 0 is skipped. Each old balance carries MIG-AR <invoice> and is read back."
+              columns={{ cloud: 'OPERA Cloud AR account', target: 'Old balance' }}
+            />
+          </ScreenBoundary>
         </div>
         <div hidden={screen !== 'Out of order / service'}>
           <ScreenBoundary name="Out of order / service">

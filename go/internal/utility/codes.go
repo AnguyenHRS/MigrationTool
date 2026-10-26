@@ -26,6 +26,7 @@ var codeColumns = []struct {
 	// The deposit ledger posts with the settings' payment method: it has no code to map.
 	{KindDeposit, DepositColumns, map[string]string{}},
 	{KindGuest, GuestColumns, map[string]string{"ROOM": "RoomsMapping"}},
+	{KindAR, ARColumns, map[string]string{}},
 	{KindRoomStatus, RoomStatusColumns, map[string]string{"ROOM": "RoomsMapping"}},
 }
 

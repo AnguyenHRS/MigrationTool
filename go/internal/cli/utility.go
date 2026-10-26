@@ -22,7 +22,7 @@ import (
 	"oxi2ohip/internal/utility"
 )
 
-const utilityUsage = "usage: oxi2ohip utility check <kind> <file.csv> | utility post [--dry-run] <kind> <file.csv>  (kinds: room-status, ooo-oos, deposit-ledger, guest-ledger)"
+const utilityUsage = "usage: oxi2ohip utility check <kind> <file.csv> | utility post [--dry-run] <kind> <file.csv>  (kinds: room-status, ooo-oos, deposit-ledger, guest-ledger, ar-ledger)"
 
 // utilityRun is what `utility post` prints, with --dry-run and without. Fields are in sorted
 // key order.
@@ -79,7 +79,7 @@ func runUtility(ctx context.Context, args []string, g *globals, stdout, stderr i
 	kind, path := pos[0], pos[1]
 	columns, ok := utilityColumns[kind]
 	if !ok {
-		return fail(fmt.Errorf("unknown kind %q (built so far: room-status, ooo-oos, deposit-ledger, guest-ledger)", kind))
+		return fail(fmt.Errorf("unknown kind %q (built so far: room-status, ooo-oos, deposit-ledger, guest-ledger, ar-ledger)", kind))
 	}
 	rows, err := csvin.Load(path, columns)
 	if err != nil {
@@ -126,6 +126,8 @@ func runUtility(ctx context.Context, args []string, g *globals, stdout, stderr i
 		u = &depositKind{rows: rows, set: set, client: client, st: st, stderr: stderr, settings: g.settings}
 	case utility.KindGuest:
 		u = &guestKind{rows: rows, set: set, client: client, st: st, stderr: stderr, settings: g.settings}
+	case utility.KindAR:
+		u = &arKind{rows: rows, client: client, st: st, stderr: stderr, settings: g.settings}
 	}
 	rs, err := u.check(ctx)
 	if err != nil {
@@ -200,6 +202,7 @@ var utilityColumns = map[string][]string{
 	utility.KindOutOfOrder: utility.OutOfOrderColumns,
 	utility.KindDeposit:    utility.DepositColumns,
 	utility.KindGuest:      utility.GuestColumns,
+	utility.KindAR:         utility.ARColumns,
 }
 
 // utilityKind is one CSV utility: check reads OPERA Cloud (read-only) and decides each line,
@@ -517,4 +520,54 @@ func (k *guestKind) plan(dir string) (utility.Summary, error) {
 func (k *guestKind) post(ctx context.Context, file, hash string) (utility.Summary, []utility.Result, error) {
 	sum, err := utility.PostGuestLedger(ctx, k.client, k.st, k.client.HotelID(), k.setup, file, hash, k.lines)
 	return sum, utility.GuestResults(k.lines), err
+}
+
+// arKind is the AR-ledger utility (phase 16e).
+type arKind struct {
+	rows     []csvin.Row
+	client   *ohip.Client
+	st       *store.Store
+	stderr   io.Writer
+	settings string
+	setup    utility.PostingSetup
+	lines    []utility.ARRow
+}
+
+// check reads the cashier settings and list, then each AR account once and its MIG-AR postings.
+func (k *arKind) check(ctx context.Context) ([]utility.Result, error) {
+	var err error
+	if k.setup, err = loadPostingSetup(ctx, k.client, k.settings, false); err != nil {
+		return nil, err
+	}
+	in := utility.ARInput{PostingSetup: k.setup, HotelID: k.client.HotelID(), Store: k.st,
+		Log: func(format string, a ...any) { fmt.Fprintf(k.stderr, format+"\n", a...) }}
+	if k.lines, err = utility.CheckARLedger(ctx, k.rows, in, k.client); err != nil {
+		return nil, err
+	}
+	return utility.ARResults(k.lines), nil
+}
+
+// plan writes one request file per line (requests/<seq>-arLedger-<account>-<invoice>.json).
+func (k *arKind) plan(dir string) (utility.Summary, error) {
+	seq := 0
+	for _, r := range k.lines {
+		if r.Status != utility.Ready {
+			continue
+		}
+		body, err := utility.ARBody(r, k.client.HotelID(), k.setup.CashierID)
+		if err != nil {
+			return utility.Summary{}, err
+		}
+		seq++
+		name := strings.ReplaceAll(r.Key, "/", "-")
+		if err := writeRequest(dir, seq, store.EntityARLedger, name, "POST", "postAROldBalances", "/ars/v1/oldBalances", body); err != nil {
+			return utility.Summary{}, err
+		}
+	}
+	return utility.ARSummary(k.lines, true), nil
+}
+
+func (k *arKind) post(ctx context.Context, file, hash string) (utility.Summary, []utility.Result, error) {
+	sum, err := utility.PostARLedger(ctx, k.client, k.st, k.client.HotelID(), k.setup.CashierID, file, hash, k.lines)
+	return sum, utility.ARResults(k.lines), err
 }

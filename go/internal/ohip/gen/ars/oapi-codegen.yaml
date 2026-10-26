@@ -7,4 +7,6 @@ output: ars/ars.gen.go
 output-options:
   include-operation-ids:
     - getAccounts
+    - getInvoicesPayments
+    - postAROldBalances
     - postAccount

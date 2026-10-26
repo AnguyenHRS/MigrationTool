@@ -95,8 +95,8 @@ func TestRealDoc(t *testing.T) {
 	// getHotelPackageForecastGroups; 69 in 16 since 16a added hsk getHousekeepingOverview and
 	// putRoomRelatedStatus; 73 since 16b added getOutOfOrderRooms, getOutOfServiceRooms,
 	// postOutOfOrderRooms and postOutOfServiceRooms; 74 since 16c added postDepositPayment; 77 since 16d added postBillingCharges,
-	// postBillingPayment and getGuestsTransactions.
-	if len(ops) != 77 || len(specs) != 16 {
-		t.Errorf("got %d operations in %d specs, want 77 in 16", len(ops), len(specs))
+	// postBillingPayment and getGuestsTransactions. 79 since 16e added postAROldBalances and getInvoicesPayments.
+	if len(ops) != 79 || len(specs) != 16 {
+		t.Errorf("got %d operations in %d specs, want 79 in 16", len(ops), len(specs))
 	}
 }
