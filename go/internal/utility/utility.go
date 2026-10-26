@@ -29,14 +29,16 @@ const (
 
 // Result is the outcome of one CSV line. Fields are in sorted key order.
 type Result struct {
-	Code     string `json:"code,omitempty"`    // the V5 value that caused the problem
-	Key      string `json:"key"`               // V5 key of the row (the room for room status)
-	Line     int    `json:"line"`              // line in the CSV file
-	Problem  string `json:"problem,omitempty"` // why it is not Ready
-	Room     string `json:"room,omitempty"`    // the cloud room
-	Severity string `json:"severity,omitempty"`
-	Status   string `json:"status"`
-	Target   string `json:"target,omitempty"` // the cloud value it gets (the housekeeping status)
+	Code    string `json:"code,omitempty"`    // the V5 value that caused the problem
+	Key     string `json:"key"`               // V5 key of the row (the room for room status)
+	Line    int    `json:"line"`              // line in the CSV file
+	Problem string `json:"problem,omitempty"` // why it is not Ready
+	// Reservation is the cloud reservation (deposit ledger).
+	Reservation string `json:"reservation,omitempty"`
+	Room        string `json:"room,omitempty"` // the cloud room
+	Severity    string `json:"severity,omitempty"`
+	Status      string `json:"status"`
+	Target      string `json:"target,omitempty"` // the cloud value it gets (the housekeeping status)
 }
 
 // Summary counts the outcomes of a dry run or a post. Fields are in sorted key order.
@@ -46,6 +48,7 @@ type Summary struct {
 	Failed  int `json:"failed"`
 	Ignored int `json:"ignored"`
 	Invalid int `json:"invalid"` // rows with an error, never sent
+	Waiting int `json:"waiting"` // rows whose record is not in OPERA Cloud yet (deposit ledger)
 }
 
 // count adds the check outcomes that need no call.

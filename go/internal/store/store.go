@@ -56,9 +56,13 @@ const (
 	// EntityOutOfOrder: an out-of-order or out-of-service range from the OOO/OOS utility (phase
 	// 16b); SrcID = "<cloud room>|<V5 begin date>", Step = OO or OS, DstID = "<reason> <start>..<end>".
 	EntityOutOfOrder = "outOfOrder"
-	StepCreate       = "create"
-	StepARAccount    = "arAccount" // profile's AR account; DstID = cloud account ID
-	StepRouting      = "routing"   // reservation's routing instructions; DstID = cloud reservation ID
+	// EntityDeposit: a V5 deposit posted on its migrated reservation (deposit ledger, phase 16c);
+	// SrcID = V5 reservation ID (RESV_NAME_ID), Step = StepDeposit, DstID = cloud reservation ID.
+	EntityDeposit = "deposit"
+	StepDeposit   = "deposit"
+	StepCreate    = "create"
+	StepARAccount = "arAccount" // profile's AR account; DstID = cloud account ID
+	StepRouting   = "routing"   // reservation's routing instructions; DstID = cloud reservation ID
 	// StepCombineShare: the joining leg of a share is combined with its main leg (post-phase
 	// combineShares); job of the joining leg, DstID = cloud ID of the main leg.
 	StepCombineShare = "combineShare"

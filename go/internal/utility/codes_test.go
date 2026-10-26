@@ -6,7 +6,7 @@ import (
 )
 
 // TestExportCodes: the OOO/OOS sample gives its rooms and the reason RR; the room-status sample
-// its rooms; a ledger export is not a utility export (yet).
+// its rooms; the deposit ledger is recognised but has no code to map; the AR ledger is not a utility export (yet).
 func TestExportCodes(t *testing.T) {
 	dir := filepath.Join("..", "..", "..", "Newsamples", "Utilities")
 	c, ok, err := ExportCodes(filepath.Join(dir, "OO_OS.csv"))
@@ -16,6 +16,10 @@ func TestExportCodes(t *testing.T) {
 	c, ok, err = ExportCodes(filepath.Join(dir, "Room_Status.csv"))
 	if err != nil || !ok || c.Kind != KindRoomStatus || len(c.Codes["RoomsMapping"]) != 40 || len(c.Codes) != 1 {
 		t.Errorf("Room_Status: %+v %v %v", c, ok, err)
+	}
+	c, ok, err = ExportCodes(filepath.Join(dir, "Deposit_Ledger.csv"))
+	if err != nil || !ok || c.Kind != KindDeposit || len(c.Codes) != 0 {
+		t.Errorf("Deposit_Ledger: %+v %v %v", c, ok, err)
 	}
 	if _, ok, err := ExportCodes(filepath.Join(dir, "AR_Ledger.csv")); ok || err != nil {
 		t.Errorf("AR ledger: %v %v", ok, err)

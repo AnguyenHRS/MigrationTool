@@ -93,6 +93,8 @@ export function Post(arg1:string,arg2:ui.PostChoice):Promise<ui.Result>;
 
 export function PostGate(arg1:string):Promise<ui.Gate>;
 
+export function PostingSettings():Promise<ui.PostingSettings>;
+
 export function ReadMapping(arg1:string):Promise<ui.MappingDoc>;
 
 export function RefreshCatalogue():Promise<ui.Result>;
@@ -124,6 +126,8 @@ export function SetGroup(arg1:string):Promise<void>;
 export function SetMode(arg1:string):Promise<void>;
 
 export function SetPaths(arg1:ui.Paths):Promise<ui.Paths>;
+
+export function SetPostingSettings(arg1:ui.PostingSettings):Promise<ui.PostingSettings>;
 
 export function SetSubfolders(arg1:string,arg2:boolean):Promise<void>;
 

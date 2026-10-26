@@ -6,4 +6,5 @@ generate:
 output: csh/csh.gen.go
 output-options:
   include-operation-ids:
+    - postDepositPayment
     - putRoutingInstructions

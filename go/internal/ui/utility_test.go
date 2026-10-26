@@ -64,3 +64,37 @@ func TestUtilityRemembered(t *testing.T) {
 		t.Errorf("not remembered: %q %q", b.Group(), b.UtilityFile("room-status"))
 	}
 }
+
+// TestPostingSettings: the cashier and the payment method are written into the settings file
+// with every other key kept; empty values remove their keys; a missing file is created.
+func TestPostingSettings(t *testing.T) {
+	a, _, root := testApp(t)
+	if p, err := a.PostingSettings(); err != nil || p != (PostingSettings{}) {
+		t.Fatalf("defaults %+v %v", p, err)
+	}
+	p, err := a.SetPostingSettings(PostingSettings{CashierID: 24, PaymentMethod: " ca "})
+	if err != nil || p != (PostingSettings{CashierID: 24, PaymentMethod: "CA"}) {
+		t.Fatalf("saved %+v %v", p, err)
+	}
+	raw, _ := os.ReadFile(filepath.Join(root, "settings.json"))
+	for _, want := range []string{`"workers": 2`, `"cancellationSync": true`, `"cashierId": 24`, `"migrationPaymentMethod": "CA"`} {
+		if !strings.Contains(string(raw), want) {
+			t.Errorf("settings lack %s:\n%s", want, raw)
+		}
+	}
+	if p, err := a.SetPostingSettings(PostingSettings{}); err != nil || p != (PostingSettings{}) || strings.Contains(readFile(t, root), "cashierId") {
+		t.Errorf("cleared %+v %v", p, err)
+	}
+	if _, err := a.SetPostingSettings(PostingSettings{CashierID: -1}); err == nil {
+		t.Error("negative cashier accepted")
+	}
+	os.Remove(filepath.Join(root, "settings.json"))
+	if _, err := a.SetPostingSettings(PostingSettings{CashierID: 7}); err != nil || !strings.Contains(readFile(t, root), `"cashierId": 7`) {
+		t.Errorf("new file: %v", err)
+	}
+}
+
+func readFile(t *testing.T, root string) string {
+	b, _ := os.ReadFile(filepath.Join(root, "settings.json"))
+	return string(b)
+}

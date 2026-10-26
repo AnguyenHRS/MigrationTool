@@ -285,6 +285,33 @@
         },
         "type": "object"
       },
+      "authorizationInfoType": {
+        "properties": {
+          "alternateTransRef": {
+            "description": "Alternate vendor transaction id for the authorization.",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "approvalAmount": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "approvalCode": {
+            "description": "The approval code authenticates the authorization.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "originalAuthSequence": {
+            "description": "Unique Authorization Sequence for the authorization and settlement.",
+            "type": "integer"
+          },
+          "vendorTranId": {
+            "description": "Vendor transaction id for the authorization.",
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "authorizationRuleType": {
         "description": "Configured rule for computing the amount to authorize.",
         "properties": {
@@ -378,6 +405,10 @@
         ],
         "type": "string"
       },
+      "cashierId": {
+        "description": "The Cashier ID of the Cashier who is currently processing the transaction(s).",
+        "type": "number"
+      },
       "cashierInfoType": {
         "description": "Cashier information. Contains Id and Name details of the cashier.",
         "properties": {
@@ -388,6 +419,61 @@
           "cashierName": {
             "description": "Cashier Name.",
             "maxLength": 2000,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "cashieringPaymentMethodType": {
+        "properties": {
+          "authorizationApproval": {
+            "$ref": "#/components/schemas/authorizationInfoType"
+          },
+          "authorizationRule": {
+            "$ref": "#/components/schemas/authorizationRuleType"
+          },
+          "balance": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "description": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "emailFolioInfo": {
+            "description": "Information on an email for the customer.",
+            "properties": {
+              "email": {
+                "$ref": "#/components/schemas/emailType"
+              },
+              "emailFolio": {
+                "type": "boolean"
+              },
+              "id": {
+                "description": "A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.",
+                "maxLength": 80,
+                "type": "string"
+              },
+              "type": {
+                "description": "A reference to the type of object defined by the UniqueID element.",
+                "maxLength": 40,
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "folioView": {
+            "type": "integer"
+          },
+          "paymentCard": {
+            "$ref": "#/components/schemas/resPaymentCardType"
+          },
+          "paymentMethod": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "track2Data": {
+            "description": "Track2 data for the card which would be sent to the CC vendor as part of the authorization.",
+            "maxLength": 200,
             "type": "string"
           }
         },
@@ -506,6 +592,14 @@
         },
         "type": "object"
       },
+      "compRedemptionsType": {
+        "description": "Information regarding Complimentary Bucket Redemption object.",
+        "items": {
+          "$ref": "#/components/schemas/redemptionType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
       "compRoutingRequestType": {
         "description": "Type for the details of a Comp Routing Request",
         "properties": {
@@ -595,6 +689,454 @@
             "format": "date",
             "maxLength": 8,
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "depositCancelRevenueType": {
+        "description": "The type to indicate what revenue is to be used for calculating deposit/cancellation amounts.",
+        "enum": [
+          "Rooms",
+          "Catering",
+          "All"
+        ],
+        "type": "string"
+      },
+      "depositPayment": {
+        "description": "Request to post a deposit payment to a reservation.",
+        "properties": {
+          "criteria": {
+            "$ref": "#/components/schemas/depositPaymentCriteriaType"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "depositPaymentCriteriaType": {
+        "description": "Criteria for posting a deposit payment to a reservation.",
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/postPaymentActionType"
+          },
+          "applyCCSurcharge": {
+            "description": "Flag to indicate if Credit Card Surcharge has to be applied to this payment, when the functionality for Credit Card Surcharge is available.",
+            "type": "boolean"
+          },
+          "applyCashSurcharge": {
+            "description": "Flag to indicate if a cash surcharge amount can be included, when the functionality for Cash Surcharge is available.",
+            "type": "boolean"
+          },
+          "applyCurrencyTaxes": {
+            "description": "Flag to indidcate if currency taxes need to be applied or not. For ex, in case of Chile, it depends upon nationality of the guest.",
+            "type": "boolean"
+          },
+          "associatedTrxNo": {
+            "description": "Transaction number of the payment being deposited.",
+            "type": "number"
+          },
+          "cashierId": {
+            "$ref": "#/components/schemas/cashierId"
+          },
+          "changeDueAmount": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "comments": {
+            "description": "User Defined Comments. Used for Deposit Payment postings.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "compRedemptions": {
+            "$ref": "#/components/schemas/compRedemptionsType"
+          },
+          "creditablePaymentTaxes": {
+            "$ref": "#/components/schemas/paymentTaxesType"
+          },
+          "depositPolicyId": {
+            "$ref": "#/components/schemas/uniqueID_Type"
+          },
+          "fiscalTerminalId": {
+            "description": "Applicable for Fiscal Terminal. The ID of the terminal where the fiscal device is connected.",
+            "type": "string"
+          },
+          "folioWindowNo": {
+            "type": "integer"
+          },
+          "generateFiscalPayload": {
+            "description": "Flag to indicate if a fiscal payload should be generated for the Payment.",
+            "type": "boolean"
+          },
+          "guaranteeCode": {
+            "description": "New guarantee code associated with reservation.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "hotelId": {
+            "description": "Property code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "manualPaymentTaxInfo": {
+            "$ref": "#/components/schemas/paymentTaxType"
+          },
+          "originalTransactionNo": {
+            "description": "The unique identifier (transaction number) of the original payment being refunded.",
+            "type": "number"
+          },
+          "overrideARCreditLimit": {
+            "description": "Flag to override account receivable credit limit",
+            "type": "boolean"
+          },
+          "overrideInsufficientCC": {
+            "description": "Flag to allow a rebate by Credit Card",
+            "type": "boolean"
+          },
+          "overrideInventoryCheck": {
+            "description": "Flag to indicate if the Inventory check has to be overridden when the guarantee code of the reservation is changed.",
+            "type": "boolean"
+          },
+          "paymentMethod": {
+            "$ref": "#/components/schemas/cashieringPaymentMethodType"
+          },
+          "postingAmount": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "postingReference": {
+            "description": "User-defined posting reference.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "postingRemark": {
+            "description": "User-defined posting remark.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "prepaidCardRedemptions": {
+            "$ref": "#/components/schemas/prepaidCardRedemptionsType"
+          },
+          "profileId": {
+            "$ref": "#/components/schemas/profileId"
+          },
+          "receiptType": {
+            "$ref": "#/components/schemas/receiptType"
+          },
+          "reservationId": {
+            "$ref": "#/components/schemas/reservationId"
+          },
+          "terminalId": {
+            "description": "Applicable for chip and pin. The ID of the terminal where the chip and pin device is connected and where the payment is made.",
+            "type": "string"
+          },
+          "updateReservationPaymentMethod": {
+            "description": "Flag to indicate if the payment method on the reservation, for Window 1, is to be updated with the payment method used for this deposit.",
+            "type": "boolean"
+          },
+          "vATOffset": {
+            "description": "Flag to indidcate if currency taxes need to be applied or not. For ex, in case of Chile, it depends upon nationality of the guest.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "depositPolicyType": {
+        "description": "Used to define the deposit policy, guarantees policy, and/or accepted forms of payment.",
+        "properties": {
+          "amountPercent": {
+            "$ref": "#/components/schemas/policyAmountPercentType"
+          },
+          "deadline": {
+            "$ref": "#/components/schemas/policyDeadlineType"
+          },
+          "depositReceiptNo": {
+            "description": "Receipt number associated with the deposit policy",
+            "type": "integer"
+          },
+          "depositReqReversed": {
+            "description": "Flag to indicate if deposit policy is reversed",
+            "type": "boolean"
+          },
+          "description": {
+            "description": "Text description of the Payment in a given language.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "formattedRule": {
+            "description": "Formatted Text Rule of the deposit policy.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "manual": {
+            "description": "Flag to indicate if the cancellation policy is manual.",
+            "type": "boolean"
+          },
+          "policyCode": {
+            "description": "Deposit Policy Code",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "transactionDate": {
+            "description": "Transaction Date associated with the deposit policy",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "typeOfCharges": {
+            "$ref": "#/components/schemas/depositCancelRevenueType"
+          }
+        },
+        "type": "object"
+      },
+      "depositPostingType": {
+        "description": "Posting details.",
+        "properties": {
+          "approvalCode": {
+            "description": "Approval code of the posting.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "approvalStatus": {
+            "description": "Approval status of the posting.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "arrangementCode": {
+            "description": "Corrected arrangement code from the package associated to this transaction.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "articleCode": {
+            "description": "Information regarding the Article(Using Articles Functionality) of this transaction.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "canAdjustInvoice": {
+            "description": "Indicator to determine if the transaction can be adjusted.",
+            "type": "boolean"
+          },
+          "cashierInfo": {
+            "$ref": "#/components/schemas/cashierInfoType"
+          },
+          "ccSettleRecordExists": {
+            "description": "Indicates if the posting has a credit card settlement record.",
+            "type": "boolean"
+          },
+          "checkCount": {
+            "description": "Check number count for the posting.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "checkNo": {
+            "description": "Check number for the posting.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "comments": {
+            "description": "User defined comments for the deposit.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "commissionable": {
+            "description": "Indicator to determine if the transaction is commissionable.",
+            "type": "boolean"
+          },
+          "compPostingsInfo": {
+            "$ref": "#/components/schemas/compPostingsType"
+          },
+          "compRedemptionCode": {
+            "description": "Comp redemption code assiciated to the transaction.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "creditAmount": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "customCharge": {
+            "description": "Flag to identify a Custom Charge.",
+            "type": "boolean"
+          },
+          "debitAmount": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "depositPolicy": {
+            "$ref": "#/components/schemas/resDepositPolicyType"
+          },
+          "depositTransactionId": {
+            "description": "Tax Service Accounting Codes used.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "exchange": {
+            "$ref": "#/components/schemas/exchangeAmounts"
+          },
+          "fbaCertificate": {
+            "description": "Flag indicates that the posting is Flexible Benefits Awards Certificate",
+            "type": "boolean"
+          },
+          "financialTransactionIdList": {
+            "$ref": "#/components/schemas/uniqueIDListType"
+          },
+          "folioNo": {
+            "description": "The Folio number of this posting, if there was a Folio already generated.",
+            "type": "number"
+          },
+          "folioTypeName": {
+            "description": "The name of the Folio Type used for the Folio Number sequence.",
+            "maxLength": 100,
+            "type": "string"
+          },
+          "groupTypeInfo": {
+            "$ref": "#/components/schemas/postingGroupType"
+          },
+          "paidOut": {
+            "description": "Indicates if this transaction is a paid out transaction.",
+            "type": "boolean"
+          },
+          "paymentMethod": {
+            "$ref": "#/components/schemas/reservationPaymentMethodType"
+          },
+          "postedAmount": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "postingDate": {
+            "description": "Date and time of posting.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "price": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "quantity": {
+            "description": "Indicates Quantity.",
+            "type": "number"
+          },
+          "rateCode": {
+            "description": "Rate code associated to this transaction.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "receiptNo": {
+            "description": "The receipt number of the transaction, if there is a receipt generated.",
+            "type": "number"
+          },
+          "receiptSummaryInfo": {
+            "$ref": "#/components/schemas/receiptSummaryType"
+          },
+          "reference": {
+            "description": "User-defined posting reference.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "referenceTransactionNo": {
+            "description": "Generate transaction number for the Posting.",
+            "type": "number"
+          },
+          "remark": {
+            "description": "Posting remarks.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "revenueDate": {
+            "description": "The date on which the transaction has its revenue effect.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "reversePaymentTransactionNo": {
+            "description": "Reverse payment transaction unique identifier.",
+            "type": "number"
+          },
+          "roundingDifferenceTrx": {
+            "description": "Indicator to determine if the posting was a posting for the Rounding Difference.",
+            "type": "boolean"
+          },
+          "serviceRecovery": {
+            "description": "Flag to indicates service recovery",
+            "type": "boolean"
+          },
+          "stampDuty": {
+            "description": "Flag to identify a Stamp Duty Transaction.",
+            "type": "boolean"
+          },
+          "taxInvoiceNo": {
+            "description": "Tax invoice number generated by payment tax.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "transactionAmount": {
+            "description": "The amount of the transaction.",
+            "type": "number"
+          },
+          "transactionCode": {
+            "description": "Billing Transaction Code.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "transactionDate": {
+            "description": "Transaction Date.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "transactionDescription": {
+            "description": "Billing Transaction Description.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "transactionNo": {
+            "description": "Unique Transaction Identifier.",
+            "type": "number"
+          },
+          "transactionType": {
+            "$ref": "#/components/schemas/cashieringTransactionTypeType"
+          },
+          "transferred": {
+            "description": "Indicates if the deposit was transferred either to a reservation or from a reservation.",
+            "type": "boolean"
+          },
+          "updateInfo": {
+            "description": "Update info associated to this transaction.",
+            "properties": {
+              "updateBy": {
+                "type": "string"
+              },
+              "updateDate": {
+                "format": "date",
+                "maxLength": 8,
+                "type": "string"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "depositPostingsType": {
+        "description": "A List of Deposit Payments.",
+        "items": {
+          "$ref": "#/components/schemas/depositPostingType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "depositedPayment": {
+        "description": "Response for the post deposit payment request.",
+        "properties": {
+          "deposits": {
+            "$ref": "#/components/schemas/depositPostingsType"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "trxCodesInfo": {
+            "$ref": "#/components/schemas/trxCodesInfoType"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
           }
         },
         "type": "object"
@@ -1199,6 +1741,157 @@
         },
         "type": "object"
       },
+      "paymentTax": {
+        "description": "The types of Payment Tax transactions.",
+        "enum": [
+          "Deposit",
+          "FrontOffice",
+          "CreditNote",
+          "CityLedger",
+          "AccountsReceivables",
+          "NonVat"
+        ],
+        "type": "string"
+      },
+      "paymentTaxType": {
+        "description": "Information regarding payments made which have Payment Tax.",
+        "properties": {
+          "amount": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "availableCredit": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "folioWindowNo": {
+            "type": "integer"
+          },
+          "nonTaxableAmount": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "paymentDate": {
+            "description": "The Payment Invoice date",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "paymentType": {
+            "$ref": "#/components/schemas/paymentTax"
+          },
+          "taxInvoiceNo": {
+            "description": "The Tax Invoice for this payment.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "taxableAmount": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "transactionCode": {
+            "description": "Billing Transaction Code of the Payment.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "transactionDate": {
+            "description": "Transaction Date of the Payment.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "transactionDescription": {
+            "description": "Billing Transaction Description.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "transactionNo": {
+            "description": "Unique Transaction Identifier.",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "paymentTaxesType": {
+        "description": "Payment Tax record.",
+        "items": {
+          "$ref": "#/components/schemas/paymentTaxType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "policyAmountPercentType": {
+        "description": "Defines the percentage basis for calculating the fee amount or the amount.",
+        "properties": {
+          "amount": {
+            "description": "A monetary amount.",
+            "type": "number"
+          },
+          "basisType": {
+            "$ref": "#/components/schemas/policyBasisTypeType"
+          },
+          "currencyCode": {
+            "description": "Provides a currency code to reflect the currency in which an amount may be expressed.",
+            "maxLength": 3,
+            "minLength": 3,
+            "type": "string"
+          },
+          "nights": {
+            "description": "The number of nights of the hotel stay that are used to calculate the fee amount.",
+            "type": "integer"
+          },
+          "percent": {
+            "description": "The percentage used to calculate the amount.",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "policyBasisTypeType": {
+        "description": "Full Amount.",
+        "enum": [
+          "FlatAmount",
+          "Percentage",
+          "Nights",
+          "NightPercentage",
+          "FullAmount"
+        ],
+        "type": "string"
+      },
+      "policyDeadlineType": {
+        "description": "Cancellation deadline, absolute or relative.",
+        "properties": {
+          "absoluteDeadline": {
+            "description": "Defines the absolute deadline. Either this or the offset attributes may be used. Uses the hotel's time zone.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "offsetDropTime": {
+            "description": "Time on offset day the cancellation penalties applies. Uses the hotel's time zone.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "offsetFromArrival": {
+            "description": "The number of days before arrival that allows cancellation without penalties.",
+            "type": "integer"
+          },
+          "offsetFromBookingDate": {
+            "description": "The number of days after booking deposit must be paid.",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "postPaymentActionType": {
+        "description": "Advance Payment Action.",
+        "enum": [
+          "Billing",
+          "Settlefolio",
+          "Deposit",
+          "Compredemption",
+          "Prepaidcardredemption",
+          "Advancepayment"
+        ],
+        "type": "string"
+      },
       "postingGroupType": {
         "description": "Transaction group information. Ever posting could represent a. Regular transaction b. Group header - has Group Id, Count, Descripton and Includes Group Memebers elements c. Group transaction - has SubGroupId element pointing to Group Header Id",
         "properties": {
@@ -1251,6 +1944,46 @@
         },
         "type": "object"
       },
+      "prepaidCardRedemptionType": {
+        "description": "Redemption information.",
+        "properties": {
+          "amount": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "cardNo": {
+            "description": "Prepaid card number.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "interfaceId": {
+            "$ref": "#/components/schemas/uniqueID_Type"
+          },
+          "pin": {
+            "description": "Prepaid card number.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "reference": {
+            "description": "Additional information regarding the redemption.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "transactionCode": {
+            "description": "The associated redemption transaction code.",
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "prepaidCardRedemptionsType": {
+        "description": "A prepaid redemption info object to be used for posting a payment.",
+        "items": {
+          "$ref": "#/components/schemas/prepaidCardRedemptionType"
+        },
+        "maxItems": 1000,
+        "type": "array"
+      },
       "profileId": {
         "description": "An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).",
         "properties": {
@@ -1292,6 +2025,145 @@
         },
         "maxItems": 4000,
         "type": "array"
+      },
+      "receiptSummaryType": {
+        "description": "Contains Receipt Details.",
+        "properties": {
+          "customNumbers": {
+            "description": "Custom Number.",
+            "items": {
+              "maxLength": 200,
+              "type": "string"
+            },
+            "maxItems": 5,
+            "type": "array"
+          },
+          "end": {
+            "description": "The ending value of the date range.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "payeeInfo": {
+            "$ref": "#/components/schemas/payeeInfoType"
+          },
+          "receiptAmount": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "receiptNo": {
+            "description": "Receipt Number.",
+            "type": "number"
+          },
+          "receiptType": {
+            "$ref": "#/components/schemas/receiptType"
+          },
+          "receiptTypeDescription": {
+            "description": "Receipt Type Description.",
+            "maxLength": 4000,
+            "type": "string"
+          },
+          "start": {
+            "description": "The starting value of the date range.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "taxInvoice": {
+            "description": "Tax Invoice Number of the Receipt.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "transactionNo": {
+            "description": "Transaction Number.",
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "receiptType": {
+        "description": "This contains the receipt type.",
+        "enum": [
+          "Payment",
+          "Deposit",
+          "Paidout",
+          "Transaction",
+          "CheckExchange",
+          "CurrencyExchangeCheck",
+          "CurrencyExchangeCash",
+          "DepositRequest",
+          "DepositRefundReceipt",
+          "Acknowledgement",
+          "ARPayment"
+        ],
+        "type": "string"
+      },
+      "redemptionType": {
+        "description": "Redemption information.",
+        "properties": {
+          "amount": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "approvalCode": {
+            "description": "Approval Code of the Complimentary Bucket Redemption.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "availableAmount": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "code": {
+            "description": "The associated redemption code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "description": {
+            "description": "Description of the Complimentary Bucket Redemption.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "supplement": {
+            "description": "Additional information regarding the redemption.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "transactionCode": {
+            "description": "Transaction code of the Complimentary Bucket Redemption.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "transactionNo": {
+            "description": "Transaction Number of the Complimentary Bucket Redemption.",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "resDepositPolicyType": {
+        "description": "A deposit policy attached with the reservation.",
+        "properties": {
+          "amountDue": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "amountPaid": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "comments": {
+            "description": "Comments attached with a deposit.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/depositPolicyType"
+          },
+          "policyId": {
+            "$ref": "#/components/schemas/uniqueID_Type"
+          },
+          "revenueType": {
+            "$ref": "#/components/schemas/depositCancelRevenueType"
+          }
+        },
+        "type": "object"
       },
       "resPaymentCardType": {
         "description": "Information on a credit card for the customer.",
@@ -2230,6 +3102,120 @@
   },
   "openapi": "3.0.3",
   "paths": {
+    "/csh/v1/hotels/{hotelId}/reservations/{reservationId}/depositPayments": {
+      "post": {
+        "description": "You can use this API to create Deposit Payment. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003epostDepositPayment\u003c/p\u003e",
+        "operationId": "postDepositPayment",
+        "parameters": [
+          {
+            "description": "Unique ID of the reservation",
+            "in": "path",
+            "name": "reservationId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Unique ID of the hotel",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/depositPayment"
+                  }
+                ]
+              }
+            }
+          },
+          "description": "Request to post a deposit payment to a reservation.",
+          "required": true,
+          "x-originalParamName": "depositPayment"
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/depositedPayment"
+                }
+              }
+            },
+            "description": "Response for the post deposit payment request.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              },
+              "Location": {
+                "description": "Location of newly created resource",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Create Deposit Payment",
+        "tags": [
+          "Cashiering"
+        ]
+      }
+    },
     "/csh/v1/hotels/{hotelId}/reservations/{reservationId}/routingInstructions/create": {
       "put": {
         "description": "You can use this API to add routing instructions to a reservation. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003eputRoutingInstructions\u003c/p\u003e",

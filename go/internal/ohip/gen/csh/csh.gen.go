@@ -131,19 +131,19 @@ func (e CardTypeType) Valid() bool {
 
 // Defines values for CashieringTransactionTypeType.
 const (
-	Payment CashieringTransactionTypeType = "Payment"
-	Revenue CashieringTransactionTypeType = "Revenue"
-	Wrapper CashieringTransactionTypeType = "Wrapper"
+	CashieringTransactionTypeTypePayment CashieringTransactionTypeType = "Payment"
+	CashieringTransactionTypeTypeRevenue CashieringTransactionTypeType = "Revenue"
+	CashieringTransactionTypeTypeWrapper CashieringTransactionTypeType = "Wrapper"
 )
 
 // Valid indicates whether the value is a known member of the CashieringTransactionTypeType enum.
 func (e CashieringTransactionTypeType) Valid() bool {
 	switch e {
-	case Payment:
+	case CashieringTransactionTypeTypePayment:
 		return true
-	case Revenue:
+	case CashieringTransactionTypeTypeRevenue:
 		return true
-	case Wrapper:
+	case CashieringTransactionTypeTypeWrapper:
 		return true
 	default:
 		return false
@@ -249,6 +249,27 @@ func (e CompRoutingStatusType) Valid() bool {
 	}
 }
 
+// Defines values for DepositCancelRevenueType.
+const (
+	All      DepositCancelRevenueType = "All"
+	Catering DepositCancelRevenueType = "Catering"
+	Rooms    DepositCancelRevenueType = "Rooms"
+)
+
+// Valid indicates whether the value is a known member of the DepositCancelRevenueType enum.
+func (e DepositCancelRevenueType) Valid() bool {
+	switch e {
+	case All:
+		return true
+	case Catering:
+		return true
+	case Rooms:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EmailTypeEmailFormat.
 const (
 	Html EmailTypeEmailFormat = "Html"
@@ -294,6 +315,138 @@ func (e InstanceLinkMethod) Valid() bool {
 	case POST:
 		return true
 	case PUT:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PaymentTax.
+const (
+	PaymentTaxAccountsReceivables PaymentTax = "AccountsReceivables"
+	PaymentTaxCityLedger          PaymentTax = "CityLedger"
+	PaymentTaxCreditNote          PaymentTax = "CreditNote"
+	PaymentTaxDeposit             PaymentTax = "Deposit"
+	PaymentTaxFrontOffice         PaymentTax = "FrontOffice"
+	PaymentTaxNonVat              PaymentTax = "NonVat"
+)
+
+// Valid indicates whether the value is a known member of the PaymentTax enum.
+func (e PaymentTax) Valid() bool {
+	switch e {
+	case PaymentTaxAccountsReceivables:
+		return true
+	case PaymentTaxCityLedger:
+		return true
+	case PaymentTaxCreditNote:
+		return true
+	case PaymentTaxDeposit:
+		return true
+	case PaymentTaxFrontOffice:
+		return true
+	case PaymentTaxNonVat:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PolicyBasisTypeType.
+const (
+	FlatAmount      PolicyBasisTypeType = "FlatAmount"
+	FullAmount      PolicyBasisTypeType = "FullAmount"
+	NightPercentage PolicyBasisTypeType = "NightPercentage"
+	Nights          PolicyBasisTypeType = "Nights"
+	Percentage      PolicyBasisTypeType = "Percentage"
+)
+
+// Valid indicates whether the value is a known member of the PolicyBasisTypeType enum.
+func (e PolicyBasisTypeType) Valid() bool {
+	switch e {
+	case FlatAmount:
+		return true
+	case FullAmount:
+		return true
+	case NightPercentage:
+		return true
+	case Nights:
+		return true
+	case Percentage:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PostPaymentActionType.
+const (
+	PostPaymentActionTypeAdvancepayment        PostPaymentActionType = "Advancepayment"
+	PostPaymentActionTypeBilling               PostPaymentActionType = "Billing"
+	PostPaymentActionTypeCompredemption        PostPaymentActionType = "Compredemption"
+	PostPaymentActionTypeDeposit               PostPaymentActionType = "Deposit"
+	PostPaymentActionTypePrepaidcardredemption PostPaymentActionType = "Prepaidcardredemption"
+	PostPaymentActionTypeSettlefolio           PostPaymentActionType = "Settlefolio"
+)
+
+// Valid indicates whether the value is a known member of the PostPaymentActionType enum.
+func (e PostPaymentActionType) Valid() bool {
+	switch e {
+	case PostPaymentActionTypeAdvancepayment:
+		return true
+	case PostPaymentActionTypeBilling:
+		return true
+	case PostPaymentActionTypeCompredemption:
+		return true
+	case PostPaymentActionTypeDeposit:
+		return true
+	case PostPaymentActionTypePrepaidcardredemption:
+		return true
+	case PostPaymentActionTypeSettlefolio:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReceiptType.
+const (
+	ReceiptTypeARPayment             ReceiptType = "ARPayment"
+	ReceiptTypeAcknowledgement       ReceiptType = "Acknowledgement"
+	ReceiptTypeCheckExchange         ReceiptType = "CheckExchange"
+	ReceiptTypeCurrencyExchangeCash  ReceiptType = "CurrencyExchangeCash"
+	ReceiptTypeCurrencyExchangeCheck ReceiptType = "CurrencyExchangeCheck"
+	ReceiptTypeDeposit               ReceiptType = "Deposit"
+	ReceiptTypeDepositRefundReceipt  ReceiptType = "DepositRefundReceipt"
+	ReceiptTypeDepositRequest        ReceiptType = "DepositRequest"
+	ReceiptTypePaidout               ReceiptType = "Paidout"
+	ReceiptTypePayment               ReceiptType = "Payment"
+	ReceiptTypeTransaction           ReceiptType = "Transaction"
+)
+
+// Valid indicates whether the value is a known member of the ReceiptType enum.
+func (e ReceiptType) Valid() bool {
+	switch e {
+	case ReceiptTypeARPayment:
+		return true
+	case ReceiptTypeAcknowledgement:
+		return true
+	case ReceiptTypeCheckExchange:
+		return true
+	case ReceiptTypeCurrencyExchangeCash:
+		return true
+	case ReceiptTypeCurrencyExchangeCheck:
+		return true
+	case ReceiptTypeDeposit:
+		return true
+	case ReceiptTypeDepositRefundReceipt:
+		return true
+	case ReceiptTypeDepositRequest:
+		return true
+	case ReceiptTypePaidout:
+		return true
+	case ReceiptTypePayment:
+		return true
+	case ReceiptTypeTransaction:
 		return true
 	default:
 		return false
@@ -441,6 +594,24 @@ type ArticlePostItType struct {
 	Color *ColorType `json:"color,omitempty"`
 }
 
+// AuthorizationInfoType defines model for authorizationInfoType.
+type AuthorizationInfoType struct {
+	// AlternateTransRef Alternate vendor transaction id for the authorization.
+	AlternateTransRef *string `json:"alternateTransRef,omitempty"`
+
+	// ApprovalAmount A monetary value expressed with a currency code.
+	ApprovalAmount *CurrencyAmountType `json:"approvalAmount,omitempty"`
+
+	// ApprovalCode The approval code authenticates the authorization.
+	ApprovalCode *string `json:"approvalCode,omitempty"`
+
+	// OriginalAuthSequence Unique Authorization Sequence for the authorization and settlement.
+	OriginalAuthSequence *int `json:"originalAuthSequence,omitempty"`
+
+	// VendorTranId Vendor transaction id for the authorization.
+	VendorTranId *string `json:"vendorTranId,omitempty"`
+}
+
 // AuthorizationRuleType Configured rule for computing the amount to authorize.
 type AuthorizationRuleType struct {
 	// Amount A monetary value expressed with a currency code.
@@ -480,6 +651,9 @@ type CardProcessingType string
 // CardTypeType This is required for Credit Card Payment Methods. This indicates the type of Credit Card associated with this payment method.
 type CardTypeType string
 
+// CashierId The Cashier ID of the Cashier who is currently processing the transaction(s).
+type CashierId = float32
+
 // CashierInfoType Cashier information. Contains Id and Name details of the cashier.
 type CashierInfoType struct {
 	// CashierId Cashier Id of the Cashier.
@@ -487,6 +661,39 @@ type CashierInfoType struct {
 
 	// CashierName Cashier Name.
 	CashierName *string `json:"cashierName,omitempty"`
+}
+
+// CashieringPaymentMethodType defines model for cashieringPaymentMethodType.
+type CashieringPaymentMethodType struct {
+	AuthorizationApproval *AuthorizationInfoType `json:"authorizationApproval,omitempty"`
+
+	// AuthorizationRule Configured rule for computing the amount to authorize.
+	AuthorizationRule *AuthorizationRuleType `json:"authorizationRule,omitempty"`
+
+	// Balance A monetary value expressed with a currency code.
+	Balance     *CurrencyAmountType `json:"balance,omitempty"`
+	Description *string             `json:"description,omitempty"`
+
+	// EmailFolioInfo Information on an email for the customer.
+	EmailFolioInfo *struct {
+		// Email Information on an email for the customer.
+		Email      *EmailType `json:"email,omitempty"`
+		EmailFolio *bool      `json:"emailFolio,omitempty"`
+
+		// Id A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
+		Id *string `json:"id,omitempty"`
+
+		// Type A reference to the type of object defined by the UniqueID element.
+		Type *string `json:"type,omitempty"`
+	} `json:"emailFolioInfo,omitempty"`
+	FolioView *int `json:"folioView,omitempty"`
+
+	// PaymentCard Information on a credit card for the customer.
+	PaymentCard   *ResPaymentCardType `json:"paymentCard,omitempty"`
+	PaymentMethod *string             `json:"paymentMethod,omitempty"`
+
+	// Track2Data Track2 data for the card which would be sent to the CC vendor as part of the authorization.
+	Track2Data *string `json:"track2Data,omitempty"`
 }
 
 // CashieringTransactionTypeType Wrapper Transaction Type.
@@ -543,6 +750,9 @@ type CompPostingsType struct {
 	Authorizer *string `json:"authorizer,omitempty"`
 }
 
+// CompRedemptionsType Information regarding Complimentary Bucket Redemption object.
+type CompRedemptionsType = []RedemptionType
+
 // CompRoutingRequestType Type for the details of a Comp Routing Request
 type CompRoutingRequestType struct {
 	Comments *string `json:"comments,omitempty"`
@@ -596,6 +806,317 @@ type DateRangeType struct {
 
 	// Start The starting value of the date range.
 	Start *openapi_types.Date `json:"start,omitempty"`
+}
+
+// DepositCancelRevenueType The type to indicate what revenue is to be used for calculating deposit/cancellation amounts.
+type DepositCancelRevenueType string
+
+// DepositPayment Request to post a deposit payment to a reservation.
+type DepositPayment struct {
+	// Criteria Criteria for posting a deposit payment to a reservation.
+	Criteria *DepositPaymentCriteriaType `json:"criteria,omitempty"`
+	Links    *Links                      `json:"links,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
+// DepositPaymentCriteriaType Criteria for posting a deposit payment to a reservation.
+type DepositPaymentCriteriaType struct {
+	// Action Advance Payment Action.
+	Action *PostPaymentActionType `json:"action,omitempty"`
+
+	// ApplyCCSurcharge Flag to indicate if Credit Card Surcharge has to be applied to this payment, when the functionality for Credit Card Surcharge is available.
+	ApplyCCSurcharge *bool `json:"applyCCSurcharge,omitempty"`
+
+	// ApplyCashSurcharge Flag to indicate if a cash surcharge amount can be included, when the functionality for Cash Surcharge is available.
+	ApplyCashSurcharge *bool `json:"applyCashSurcharge,omitempty"`
+
+	// ApplyCurrencyTaxes Flag to indidcate if currency taxes need to be applied or not. For ex, in case of Chile, it depends upon nationality of the guest.
+	ApplyCurrencyTaxes *bool `json:"applyCurrencyTaxes,omitempty"`
+
+	// AssociatedTrxNo Transaction number of the payment being deposited.
+	AssociatedTrxNo *float32 `json:"associatedTrxNo,omitempty"`
+
+	// CashierId The Cashier ID of the Cashier who is currently processing the transaction(s).
+	CashierId *CashierId `json:"cashierId,omitempty"`
+
+	// ChangeDueAmount A monetary value expressed with a currency code.
+	ChangeDueAmount *CurrencyAmountType `json:"changeDueAmount,omitempty"`
+
+	// Comments User Defined Comments. Used for Deposit Payment postings.
+	Comments *string `json:"comments,omitempty"`
+
+	// CompRedemptions Information regarding Complimentary Bucket Redemption object.
+	CompRedemptions *CompRedemptionsType `json:"compRedemptions,omitempty"`
+
+	// CreditablePaymentTaxes Payment Tax record.
+	CreditablePaymentTaxes *PaymentTaxesType `json:"creditablePaymentTaxes,omitempty"`
+
+	// DepositPolicyId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	DepositPolicyId *UniqueIDType `json:"depositPolicyId,omitempty"`
+
+	// FiscalTerminalId Applicable for Fiscal Terminal. The ID of the terminal where the fiscal device is connected.
+	FiscalTerminalId *string `json:"fiscalTerminalId,omitempty"`
+	FolioWindowNo    *int    `json:"folioWindowNo,omitempty"`
+
+	// GenerateFiscalPayload Flag to indicate if a fiscal payload should be generated for the Payment.
+	GenerateFiscalPayload *bool `json:"generateFiscalPayload,omitempty"`
+
+	// GuaranteeCode New guarantee code associated with reservation.
+	GuaranteeCode *string `json:"guaranteeCode,omitempty"`
+
+	// HotelId Property code.
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// ManualPaymentTaxInfo Information regarding payments made which have Payment Tax.
+	ManualPaymentTaxInfo *PaymentTaxType `json:"manualPaymentTaxInfo,omitempty"`
+
+	// OriginalTransactionNo The unique identifier (transaction number) of the original payment being refunded.
+	OriginalTransactionNo *float32 `json:"originalTransactionNo,omitempty"`
+
+	// OverrideARCreditLimit Flag to override account receivable credit limit
+	OverrideARCreditLimit *bool `json:"overrideARCreditLimit,omitempty"`
+
+	// OverrideInsufficientCC Flag to allow a rebate by Credit Card
+	OverrideInsufficientCC *bool `json:"overrideInsufficientCC,omitempty"`
+
+	// OverrideInventoryCheck Flag to indicate if the Inventory check has to be overridden when the guarantee code of the reservation is changed.
+	OverrideInventoryCheck *bool                        `json:"overrideInventoryCheck,omitempty"`
+	PaymentMethod          *CashieringPaymentMethodType `json:"paymentMethod,omitempty"`
+
+	// PostingAmount A monetary value expressed with a currency code.
+	PostingAmount *CurrencyAmountType `json:"postingAmount,omitempty"`
+
+	// PostingReference User-defined posting reference.
+	PostingReference *string `json:"postingReference,omitempty"`
+
+	// PostingRemark User-defined posting remark.
+	PostingRemark *string `json:"postingRemark,omitempty"`
+
+	// PrepaidCardRedemptions A prepaid redemption info object to be used for posting a payment.
+	PrepaidCardRedemptions *PrepaidCardRedemptionsType `json:"prepaidCardRedemptions,omitempty"`
+
+	// ProfileId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	ProfileId *ProfileId `json:"profileId,omitempty"`
+
+	// ReceiptType This contains the receipt type.
+	ReceiptType *ReceiptType `json:"receiptType,omitempty"`
+
+	// ReservationId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	ReservationId *ReservationId `json:"reservationId,omitempty"`
+
+	// TerminalId Applicable for chip and pin. The ID of the terminal where the chip and pin device is connected and where the payment is made.
+	TerminalId *string `json:"terminalId,omitempty"`
+
+	// UpdateReservationPaymentMethod Flag to indicate if the payment method on the reservation, for Window 1, is to be updated with the payment method used for this deposit.
+	UpdateReservationPaymentMethod *bool `json:"updateReservationPaymentMethod,omitempty"`
+
+	// VATOffset Flag to indidcate if currency taxes need to be applied or not. For ex, in case of Chile, it depends upon nationality of the guest.
+	VATOffset *bool `json:"vATOffset,omitempty"`
+}
+
+// DepositPolicyType Used to define the deposit policy, guarantees policy, and/or accepted forms of payment.
+type DepositPolicyType struct {
+	// AmountPercent Defines the percentage basis for calculating the fee amount or the amount.
+	AmountPercent *PolicyAmountPercentType `json:"amountPercent,omitempty"`
+
+	// Deadline Cancellation deadline, absolute or relative.
+	Deadline *PolicyDeadlineType `json:"deadline,omitempty"`
+
+	// DepositReceiptNo Receipt number associated with the deposit policy
+	DepositReceiptNo *int `json:"depositReceiptNo,omitempty"`
+
+	// DepositReqReversed Flag to indicate if deposit policy is reversed
+	DepositReqReversed *bool `json:"depositReqReversed,omitempty"`
+
+	// Description Text description of the Payment in a given language.
+	Description *string `json:"description,omitempty"`
+
+	// FormattedRule Formatted Text Rule of the deposit policy.
+	FormattedRule *string `json:"formattedRule,omitempty"`
+
+	// Manual Flag to indicate if the cancellation policy is manual.
+	Manual *bool `json:"manual,omitempty"`
+
+	// PolicyCode Deposit Policy Code
+	PolicyCode *string `json:"policyCode,omitempty"`
+
+	// TransactionDate Transaction Date associated with the deposit policy
+	TransactionDate *openapi_types.Date `json:"transactionDate,omitempty"`
+
+	// TypeOfCharges The type to indicate what revenue is to be used for calculating deposit/cancellation amounts.
+	TypeOfCharges *DepositCancelRevenueType `json:"typeOfCharges,omitempty"`
+}
+
+// DepositPostingType Posting details.
+type DepositPostingType struct {
+	// ApprovalCode Approval code of the posting.
+	ApprovalCode *string `json:"approvalCode,omitempty"`
+
+	// ApprovalStatus Approval status of the posting.
+	ApprovalStatus *string `json:"approvalStatus,omitempty"`
+
+	// ArrangementCode Corrected arrangement code from the package associated to this transaction.
+	ArrangementCode *string `json:"arrangementCode,omitempty"`
+
+	// ArticleCode Information regarding the Article(Using Articles Functionality) of this transaction.
+	ArticleCode *string `json:"articleCode,omitempty"`
+
+	// CanAdjustInvoice Indicator to determine if the transaction can be adjusted.
+	CanAdjustInvoice *bool `json:"canAdjustInvoice,omitempty"`
+
+	// CashierInfo Cashier information. Contains Id and Name details of the cashier.
+	CashierInfo *CashierInfoType `json:"cashierInfo,omitempty"`
+
+	// CcSettleRecordExists Indicates if the posting has a credit card settlement record.
+	CcSettleRecordExists *bool `json:"ccSettleRecordExists,omitempty"`
+
+	// CheckCount Check number count for the posting.
+	CheckCount *string `json:"checkCount,omitempty"`
+
+	// CheckNo Check number for the posting.
+	CheckNo *string `json:"checkNo,omitempty"`
+
+	// Comments User defined comments for the deposit.
+	Comments *string `json:"comments,omitempty"`
+
+	// Commissionable Indicator to determine if the transaction is commissionable.
+	Commissionable *bool `json:"commissionable,omitempty"`
+
+	// CompPostingsInfo Collection of comp postings.
+	CompPostingsInfo *CompPostingsType `json:"compPostingsInfo,omitempty"`
+
+	// CompRedemptionCode Comp redemption code assiciated to the transaction.
+	CompRedemptionCode *string `json:"compRedemptionCode,omitempty"`
+
+	// CreditAmount A monetary value expressed with a currency code.
+	CreditAmount *CurrencyAmountType `json:"creditAmount,omitempty"`
+
+	// CustomCharge Flag to identify a Custom Charge.
+	CustomCharge *bool `json:"customCharge,omitempty"`
+
+	// DebitAmount A monetary value expressed with a currency code.
+	DebitAmount *CurrencyAmountType `json:"debitAmount,omitempty"`
+
+	// DepositPolicy A deposit policy attached with the reservation.
+	DepositPolicy *ResDepositPolicyType `json:"depositPolicy,omitempty"`
+
+	// DepositTransactionId Tax Service Accounting Codes used.
+	DepositTransactionId *string `json:"depositTransactionId,omitempty"`
+
+	// Exchange Converted values for the Exchange Currency requested.
+	Exchange *ExchangeAmounts `json:"exchange,omitempty"`
+
+	// FbaCertificate Flag indicates that the posting is Flexible Benefits Awards Certificate
+	FbaCertificate *bool `json:"fbaCertificate,omitempty"`
+
+	// FinancialTransactionIdList Unique Id that references an object uniquely in the system.
+	FinancialTransactionIdList *UniqueIDListType `json:"financialTransactionIdList,omitempty"`
+
+	// FolioNo The Folio number of this posting, if there was a Folio already generated.
+	FolioNo *float32 `json:"folioNo,omitempty"`
+
+	// FolioTypeName The name of the Folio Type used for the Folio Number sequence.
+	FolioTypeName *string `json:"folioTypeName,omitempty"`
+
+	// GroupTypeInfo Transaction group information. Ever posting could represent a. Regular transaction b. Group header - has Group Id, Count, Descripton and Includes Group Memebers elements c. Group transaction - has SubGroupId element pointing to Group Header Id
+	GroupTypeInfo *PostingGroupType `json:"groupTypeInfo,omitempty"`
+
+	// PaidOut Indicates if this transaction is a paid out transaction.
+	PaidOut       *bool                         `json:"paidOut,omitempty"`
+	PaymentMethod *ReservationPaymentMethodType `json:"paymentMethod,omitempty"`
+
+	// PostedAmount A monetary value expressed with a currency code.
+	PostedAmount *CurrencyAmountType `json:"postedAmount,omitempty"`
+
+	// PostingDate Date and time of posting.
+	PostingDate *openapi_types.Date `json:"postingDate,omitempty"`
+
+	// Price A monetary value expressed with a currency code.
+	Price *CurrencyAmountType `json:"price,omitempty"`
+
+	// Quantity Indicates Quantity.
+	Quantity *float32 `json:"quantity,omitempty"`
+
+	// RateCode Rate code associated to this transaction.
+	RateCode *string `json:"rateCode,omitempty"`
+
+	// ReceiptNo The receipt number of the transaction, if there is a receipt generated.
+	ReceiptNo *float32 `json:"receiptNo,omitempty"`
+
+	// ReceiptSummaryInfo Contains Receipt Details.
+	ReceiptSummaryInfo *ReceiptSummaryType `json:"receiptSummaryInfo,omitempty"`
+
+	// Reference User-defined posting reference.
+	Reference *string `json:"reference,omitempty"`
+
+	// ReferenceTransactionNo Generate transaction number for the Posting.
+	ReferenceTransactionNo *float32 `json:"referenceTransactionNo,omitempty"`
+
+	// Remark Posting remarks.
+	Remark *string `json:"remark,omitempty"`
+
+	// RevenueDate The date on which the transaction has its revenue effect.
+	RevenueDate *openapi_types.Date `json:"revenueDate,omitempty"`
+
+	// ReversePaymentTransactionNo Reverse payment transaction unique identifier.
+	ReversePaymentTransactionNo *float32 `json:"reversePaymentTransactionNo,omitempty"`
+
+	// RoundingDifferenceTrx Indicator to determine if the posting was a posting for the Rounding Difference.
+	RoundingDifferenceTrx *bool `json:"roundingDifferenceTrx,omitempty"`
+
+	// ServiceRecovery Flag to indicates service recovery
+	ServiceRecovery *bool `json:"serviceRecovery,omitempty"`
+
+	// StampDuty Flag to identify a Stamp Duty Transaction.
+	StampDuty *bool `json:"stampDuty,omitempty"`
+
+	// TaxInvoiceNo Tax invoice number generated by payment tax.
+	TaxInvoiceNo *string `json:"taxInvoiceNo,omitempty"`
+
+	// TransactionAmount The amount of the transaction.
+	TransactionAmount *float32 `json:"transactionAmount,omitempty"`
+
+	// TransactionCode Billing Transaction Code.
+	TransactionCode *string `json:"transactionCode,omitempty"`
+
+	// TransactionDate Transaction Date.
+	TransactionDate *openapi_types.Date `json:"transactionDate,omitempty"`
+
+	// TransactionDescription Billing Transaction Description.
+	TransactionDescription *string `json:"transactionDescription,omitempty"`
+
+	// TransactionNo Unique Transaction Identifier.
+	TransactionNo *float32 `json:"transactionNo,omitempty"`
+
+	// TransactionType Wrapper Transaction Type.
+	TransactionType *CashieringTransactionTypeType `json:"transactionType,omitempty"`
+
+	// Transferred Indicates if the deposit was transferred either to a reservation or from a reservation.
+	Transferred *bool `json:"transferred,omitempty"`
+
+	// UpdateInfo Update info associated to this transaction.
+	UpdateInfo *struct {
+		UpdateBy   *string             `json:"updateBy,omitempty"`
+		UpdateDate *openapi_types.Date `json:"updateDate,omitempty"`
+	} `json:"updateInfo,omitempty"`
+}
+
+// DepositPostingsType A List of Deposit Payments.
+type DepositPostingsType = []DepositPostingType
+
+// DepositedPayment Response for the post deposit payment request.
+type DepositedPayment struct {
+	// Deposits A List of Deposit Payments.
+	Deposits *DepositPostingsType `json:"deposits,omitempty"`
+	Links    *Links               `json:"links,omitempty"`
+
+	// TrxCodesInfo List of Transaction codes info.
+	TrxCodesInfo *TrxCodesInfoType `json:"trxCodesInfo,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
 }
 
 // DetailPostingType Posting information of the transaction.
@@ -984,6 +1505,88 @@ type PayeeInfoType struct {
 	PayeeTaxNumber *string `json:"payeeTaxNumber,omitempty"`
 }
 
+// PaymentTax The types of Payment Tax transactions.
+type PaymentTax string
+
+// PaymentTaxType Information regarding payments made which have Payment Tax.
+type PaymentTaxType struct {
+	// Amount A monetary value expressed with a currency code.
+	Amount *CurrencyAmountType `json:"amount,omitempty"`
+
+	// AvailableCredit A monetary value expressed with a currency code.
+	AvailableCredit *CurrencyAmountType `json:"availableCredit,omitempty"`
+	FolioWindowNo   *int                `json:"folioWindowNo,omitempty"`
+
+	// NonTaxableAmount A monetary value expressed with a currency code.
+	NonTaxableAmount *CurrencyAmountType `json:"nonTaxableAmount,omitempty"`
+
+	// PaymentDate The Payment Invoice date
+	PaymentDate *openapi_types.Date `json:"paymentDate,omitempty"`
+
+	// PaymentType The types of Payment Tax transactions.
+	PaymentType *PaymentTax `json:"paymentType,omitempty"`
+
+	// TaxInvoiceNo The Tax Invoice for this payment.
+	TaxInvoiceNo *string `json:"taxInvoiceNo,omitempty"`
+
+	// TaxableAmount A monetary value expressed with a currency code.
+	TaxableAmount *CurrencyAmountType `json:"taxableAmount,omitempty"`
+
+	// TransactionCode Billing Transaction Code of the Payment.
+	TransactionCode *string `json:"transactionCode,omitempty"`
+
+	// TransactionDate Transaction Date of the Payment.
+	TransactionDate *openapi_types.Date `json:"transactionDate,omitempty"`
+
+	// TransactionDescription Billing Transaction Description.
+	TransactionDescription *string `json:"transactionDescription,omitempty"`
+
+	// TransactionNo Unique Transaction Identifier.
+	TransactionNo *float32 `json:"transactionNo,omitempty"`
+}
+
+// PaymentTaxesType Payment Tax record.
+type PaymentTaxesType = []PaymentTaxType
+
+// PolicyAmountPercentType Defines the percentage basis for calculating the fee amount or the amount.
+type PolicyAmountPercentType struct {
+	// Amount A monetary amount.
+	Amount *float32 `json:"amount,omitempty"`
+
+	// BasisType Full Amount.
+	BasisType *PolicyBasisTypeType `json:"basisType,omitempty"`
+
+	// CurrencyCode Provides a currency code to reflect the currency in which an amount may be expressed.
+	CurrencyCode *string `json:"currencyCode,omitempty"`
+
+	// Nights The number of nights of the hotel stay that are used to calculate the fee amount.
+	Nights *int `json:"nights,omitempty"`
+
+	// Percent The percentage used to calculate the amount.
+	Percent *float32 `json:"percent,omitempty"`
+}
+
+// PolicyBasisTypeType Full Amount.
+type PolicyBasisTypeType string
+
+// PolicyDeadlineType Cancellation deadline, absolute or relative.
+type PolicyDeadlineType struct {
+	// AbsoluteDeadline Defines the absolute deadline. Either this or the offset attributes may be used. Uses the hotel's time zone.
+	AbsoluteDeadline *time.Time `json:"absoluteDeadline,omitempty"`
+
+	// OffsetDropTime Time on offset day the cancellation penalties applies. Uses the hotel's time zone.
+	OffsetDropTime *time.Time `json:"offsetDropTime,omitempty"`
+
+	// OffsetFromArrival The number of days before arrival that allows cancellation without penalties.
+	OffsetFromArrival *int `json:"offsetFromArrival,omitempty"`
+
+	// OffsetFromBookingDate The number of days after booking deposit must be paid.
+	OffsetFromBookingDate *int `json:"offsetFromBookingDate,omitempty"`
+}
+
+// PostPaymentActionType Advance Payment Action.
+type PostPaymentActionType string
+
 // PostingGroupType Transaction group information. Ever posting could represent a. Regular transaction b. Group header - has Group Id, Count, Descripton and Includes Group Memebers elements c. Group transaction - has SubGroupId element pointing to Group Header Id
 type PostingGroupType struct {
 	// GroupCount Number of transactions in group.
@@ -1017,6 +1620,30 @@ type PostingsInfoType struct {
 	TrxCodesInfo *TrxCodesInfoType `json:"trxCodesInfo,omitempty"`
 }
 
+// PrepaidCardRedemptionType Redemption information.
+type PrepaidCardRedemptionType struct {
+	// Amount A monetary value expressed with a currency code.
+	Amount *CurrencyAmountType `json:"amount,omitempty"`
+
+	// CardNo Prepaid card number.
+	CardNo *string `json:"cardNo,omitempty"`
+
+	// InterfaceId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	InterfaceId *UniqueIDType `json:"interfaceId,omitempty"`
+
+	// Pin Prepaid card number.
+	Pin *string `json:"pin,omitempty"`
+
+	// Reference Additional information regarding the redemption.
+	Reference *string `json:"reference,omitempty"`
+
+	// TransactionCode The associated redemption transaction code.
+	TransactionCode *string `json:"transactionCode,omitempty"`
+}
+
+// PrepaidCardRedemptionsType A prepaid redemption info object to be used for posting a payment.
+type PrepaidCardRedemptionsType = []PrepaidCardRedemptionType
+
 // ProfileId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
 type ProfileId struct {
 	// Id A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
@@ -1040,6 +1667,90 @@ type ProfileId struct {
 
 // ProfileIdList Unique Id that references an object uniquely in the system.
 type ProfileIdList = []UniqueIDType
+
+// ReceiptSummaryType Contains Receipt Details.
+type ReceiptSummaryType struct {
+	// CustomNumbers Custom Number.
+	CustomNumbers *[]string `json:"customNumbers,omitempty"`
+
+	// End The ending value of the date range.
+	End *openapi_types.Date `json:"end,omitempty"`
+
+	// PayeeInfo Payee information.
+	PayeeInfo *PayeeInfoType `json:"payeeInfo,omitempty"`
+
+	// ReceiptAmount A monetary value expressed with a currency code.
+	ReceiptAmount *CurrencyAmountType `json:"receiptAmount,omitempty"`
+
+	// ReceiptNo Receipt Number.
+	ReceiptNo *float32 `json:"receiptNo,omitempty"`
+
+	// ReceiptType This contains the receipt type.
+	ReceiptType *ReceiptType `json:"receiptType,omitempty"`
+
+	// ReceiptTypeDescription Receipt Type Description.
+	ReceiptTypeDescription *string `json:"receiptTypeDescription,omitempty"`
+
+	// Start The starting value of the date range.
+	Start *openapi_types.Date `json:"start,omitempty"`
+
+	// TaxInvoice Tax Invoice Number of the Receipt.
+	TaxInvoice *string `json:"taxInvoice,omitempty"`
+
+	// TransactionNo Transaction Number.
+	TransactionNo *string `json:"transactionNo,omitempty"`
+}
+
+// ReceiptType This contains the receipt type.
+type ReceiptType string
+
+// RedemptionType Redemption information.
+type RedemptionType struct {
+	// Amount A monetary value expressed with a currency code.
+	Amount *CurrencyAmountType `json:"amount,omitempty"`
+
+	// ApprovalCode Approval Code of the Complimentary Bucket Redemption.
+	ApprovalCode *string `json:"approvalCode,omitempty"`
+
+	// AvailableAmount A monetary value expressed with a currency code.
+	AvailableAmount *CurrencyAmountType `json:"availableAmount,omitempty"`
+
+	// Code The associated redemption code.
+	Code *string `json:"code,omitempty"`
+
+	// Description Description of the Complimentary Bucket Redemption.
+	Description *string `json:"description,omitempty"`
+
+	// Supplement Additional information regarding the redemption.
+	Supplement *string `json:"supplement,omitempty"`
+
+	// TransactionCode Transaction code of the Complimentary Bucket Redemption.
+	TransactionCode *string `json:"transactionCode,omitempty"`
+
+	// TransactionNo Transaction Number of the Complimentary Bucket Redemption.
+	TransactionNo *float32 `json:"transactionNo,omitempty"`
+}
+
+// ResDepositPolicyType A deposit policy attached with the reservation.
+type ResDepositPolicyType struct {
+	// AmountDue A monetary value expressed with a currency code.
+	AmountDue *CurrencyAmountType `json:"amountDue,omitempty"`
+
+	// AmountPaid A monetary value expressed with a currency code.
+	AmountPaid *CurrencyAmountType `json:"amountPaid,omitempty"`
+
+	// Comments Comments attached with a deposit.
+	Comments *string `json:"comments,omitempty"`
+
+	// Policy Used to define the deposit policy, guarantees policy, and/or accepted forms of payment.
+	Policy *DepositPolicyType `json:"policy,omitempty"`
+
+	// PolicyId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	PolicyId *UniqueIDType `json:"policyId,omitempty"`
+
+	// RevenueType The type to indicate what revenue is to be used for calculating deposit/cancellation amounts.
+	RevenueType *DepositCancelRevenueType `json:"revenueType,omitempty"`
+}
 
 // ResPaymentCardType Information on a credit card for the customer.
 type ResPaymentCardType struct {
@@ -1610,8 +2321,14 @@ type N404 = ExceptionDetailType
 // N500 Complex type that contains error details for a REST call.
 type N500 = ExceptionDetailType
 
+// PostDepositPaymentApplicationJSONCharsetUTF8Body defines parameters for PostDepositPayment.
+type PostDepositPaymentApplicationJSONCharsetUTF8Body = DepositPayment
+
 // PutRoutingInstructionsApplicationJSONCharsetUTF8Body defines parameters for PutRoutingInstructions.
 type PutRoutingInstructionsApplicationJSONCharsetUTF8Body = RoutingInstructions
+
+// PostDepositPaymentApplicationJSONCharsetUTF8RequestBody defines body for PostDepositPayment for application/json;charset=UTF-8 ContentType.
+type PostDepositPaymentApplicationJSONCharsetUTF8RequestBody = PostDepositPaymentApplicationJSONCharsetUTF8Body
 
 // PutRoutingInstructionsApplicationJSONCharsetUTF8RequestBody defines body for PutRoutingInstructions for application/json;charset=UTF-8 ContentType.
 type PutRoutingInstructionsApplicationJSONCharsetUTF8RequestBody = PutRoutingInstructionsApplicationJSONCharsetUTF8Body
@@ -1690,6 +2407,24 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 // The interface specification for the client above.
 type ClientInterface interface {
 
+	// PostDepositPaymentWithBody Create Deposit Payment
+	//
+	// You can use this API to create Deposit Payment. <p><strong>OperationId:</strong>postDepositPayment</p>
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /csh/v1/hotels/{hotelId}/reservations/{reservationId}/depositPayments (the `PostDepositPayment` operationId).
+	PostDepositPaymentWithBody(ctx context.Context, hotelId string, reservationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostDepositPaymentWithApplicationJSONCharsetUTF8Body Create Deposit Payment
+	//
+	// You can use this API to create Deposit Payment. <p><strong>OperationId:</strong>postDepositPayment</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type.
+	//
+	// Corresponds with POST /csh/v1/hotels/{hotelId}/reservations/{reservationId}/depositPayments (the `PostDepositPayment` operationId).
+	PostDepositPaymentWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, reservationId string, body PostDepositPaymentApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// PutRoutingInstructionsWithBody Create routing instructions
 	//
 	// You can use this API to add routing instructions to a reservation. <p><strong>OperationId:</strong>putRoutingInstructions</p>
@@ -1707,6 +2442,44 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /csh/v1/hotels/{hotelId}/reservations/{reservationId}/routingInstructions/create (the `PutRoutingInstructions` operationId).
 	PutRoutingInstructionsWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, reservationId string, body PutRoutingInstructionsApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+// PostDepositPaymentWithBody Create Deposit Payment
+//
+// You can use this API to create Deposit Payment. <p><strong>OperationId:</strong>postDepositPayment</p>
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /csh/v1/hotels/{hotelId}/reservations/{reservationId}/depositPayments (the `PostDepositPayment` operationId).
+func (c *Client) PostDepositPaymentWithBody(ctx context.Context, hotelId string, reservationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostDepositPaymentRequestWithBody(c.Server, hotelId, reservationId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostDepositPaymentWithApplicationJSONCharsetUTF8Body Create Deposit Payment
+//
+// You can use this API to create Deposit Payment. <p><strong>OperationId:</strong>postDepositPayment</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type.
+//
+// Corresponds with POST /csh/v1/hotels/{hotelId}/reservations/{reservationId}/depositPayments (the `PostDepositPayment` operationId).
+func (c *Client) PostDepositPaymentWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, reservationId string, body PostDepositPaymentApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostDepositPaymentRequestWithApplicationJSONCharsetUTF8Body(c.Server, hotelId, reservationId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 // PutRoutingInstructionsWithBody Create routing instructions
@@ -1745,6 +2518,60 @@ func (c *Client) PutRoutingInstructionsWithApplicationJSONCharsetUTF8Body(ctx co
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// NewPostDepositPaymentRequestWithApplicationJSONCharsetUTF8Body calls the generic PostDepositPayment builder with application/json;charset=UTF-8 body
+func NewPostDepositPaymentRequestWithApplicationJSONCharsetUTF8Body(server string, hotelId string, reservationId string, body PostDepositPaymentApplicationJSONCharsetUTF8RequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostDepositPaymentRequestWithBody(server, hotelId, reservationId, "application/json;charset=UTF-8", bodyReader)
+}
+
+// NewPostDepositPaymentRequestWithBody constructs an http.Request for the PostDepositPayment method, with any body, and a specified content type
+func NewPostDepositPaymentRequestWithBody(server string, hotelId string, reservationId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "hotelId", hotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "reservationId", reservationId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/csh/v1/hotels/%s/reservations/%s/depositPayments", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
 }
 
 // NewPutRoutingInstructionsRequestWithApplicationJSONCharsetUTF8Body calls the generic PutRoutingInstructions builder with application/json;charset=UTF-8 body
@@ -1845,6 +2672,24 @@ func WithBaseURL(baseURL string) ClientOption {
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
 
+	// PostDepositPaymentWithBodyWithResponse Create Deposit Payment
+	//
+	// You can use this API to create Deposit Payment. <p><strong>OperationId:</strong>postDepositPayment</p>
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /csh/v1/hotels/{hotelId}/reservations/{reservationId}/depositPayments (the `PostDepositPayment` operationId).
+	PostDepositPaymentWithBodyWithResponse(ctx context.Context, hotelId string, reservationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostDepositPaymentResponse, error)
+
+	// PostDepositPaymentWithApplicationJSONCharsetUTF8BodyWithResponse Create Deposit Payment
+	//
+	// You can use this API to create Deposit Payment. <p><strong>OperationId:</strong>postDepositPayment</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /csh/v1/hotels/{hotelId}/reservations/{reservationId}/depositPayments (the `PostDepositPayment` operationId).
+	PostDepositPaymentWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, reservationId string, body PostDepositPaymentApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostDepositPaymentResponse, error)
+
 	// PutRoutingInstructionsWithBodyWithResponse Create routing instructions
 	//
 	// You can use this API to add routing instructions to a reservation. <p><strong>OperationId:</strong>putRoutingInstructions</p>
@@ -1862,6 +2707,76 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /csh/v1/hotels/{hotelId}/reservations/{reservationId}/routingInstructions/create (the `PutRoutingInstructions` operationId).
 	PutRoutingInstructionsWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, reservationId string, body PutRoutingInstructionsApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PutRoutingInstructionsResponse, error)
+}
+
+// PostDepositPaymentResponse201Headers the declared response headers of an HTTP 201 response for PostDepositPayment
+type PostDepositPaymentResponse201Headers struct {
+	ContentLanguage *string
+	Location        *string
+}
+
+type PostDepositPaymentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8201 the response for an HTTP 201 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8201 *DepositedPayment
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers201 the parsed response headers for an HTTP 201 response
+	Headers201 *PostDepositPaymentResponse201Headers
+}
+
+// GetApplicationjsonCharsetUTF8201 returns the response for an HTTP 201 `application/json;charset=UTF-8` response
+func (r PostDepositPaymentResponse) GetApplicationjsonCharsetUTF8201() *DepositedPayment {
+	return r.ApplicationjsonCharsetUTF8201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostDepositPaymentResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostDepositPaymentResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r PostDepositPaymentResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r PostDepositPaymentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostDepositPaymentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostDepositPaymentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostDepositPaymentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 // PutRoutingInstructionsResponse200Headers the declared response headers of an HTTP 200 response for PutRoutingInstructions
@@ -1934,6 +2849,36 @@ func (r PutRoutingInstructionsResponse) ContentType() string {
 	return ""
 }
 
+// PostDepositPaymentWithBodyWithResponse Create Deposit Payment
+//
+// You can use this API to create Deposit Payment. <p><strong>OperationId:</strong>postDepositPayment</p>
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /csh/v1/hotels/{hotelId}/reservations/{reservationId}/depositPayments (the `PostDepositPayment` operationId).
+func (c *ClientWithResponses) PostDepositPaymentWithBodyWithResponse(ctx context.Context, hotelId string, reservationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostDepositPaymentResponse, error) {
+	rsp, err := c.PostDepositPaymentWithBody(ctx, hotelId, reservationId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostDepositPaymentResponse(rsp)
+}
+
+// PostDepositPaymentWithApplicationJSONCharsetUTF8BodyWithResponse Create Deposit Payment
+//
+// You can use this API to create Deposit Payment. <p><strong>OperationId:</strong>postDepositPayment</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /csh/v1/hotels/{hotelId}/reservations/{reservationId}/depositPayments (the `PostDepositPayment` operationId).
+func (c *ClientWithResponses) PostDepositPaymentWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, reservationId string, body PostDepositPaymentApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostDepositPaymentResponse, error) {
+	rsp, err := c.PostDepositPaymentWithApplicationJSONCharsetUTF8Body(ctx, hotelId, reservationId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostDepositPaymentResponse(rsp)
+}
+
 // PutRoutingInstructionsWithBodyWithResponse Create routing instructions
 //
 // You can use this API to add routing instructions to a reservation. <p><strong>OperationId:</strong>putRoutingInstructions</p>
@@ -1962,6 +2907,100 @@ func (c *ClientWithResponses) PutRoutingInstructionsWithApplicationJSONCharsetUT
 		return nil, err
 	}
 	return ParsePutRoutingInstructionsResponse(rsp)
+}
+
+// ParsePostDepositPaymentResponse parses an HTTP response from a PostDepositPaymentWithResponse call
+func ParsePostDepositPaymentResponse(rsp *http.Response) (*PostDepositPaymentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostDepositPaymentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest DepositedPayment
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 201:
+		var headers PostDepositPaymentResponse201Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		response.Headers201 = &headers
+	}
+
+	return response, nil
 }
 
 // ParsePutRoutingInstructionsResponse parses an HTTP response from a PutRoutingInstructionsWithResponse call

@@ -178,6 +178,10 @@ export function PostGate(arg1) {
   return window['go']['ui']['App']['PostGate'](arg1);
 }
 
+export function PostingSettings() {
+  return window['go']['ui']['App']['PostingSettings']();
+}
+
 export function ReadMapping(arg1) {
   return window['go']['ui']['App']['ReadMapping'](arg1);
 }
@@ -240,6 +244,10 @@ export function SetMode(arg1) {
 
 export function SetPaths(arg1) {
   return window['go']['ui']['App']['SetPaths'](arg1);
+}
+
+export function SetPostingSettings(arg1) {
+  return window['go']['ui']['App']['SetPostingSettings'](arg1);
 }
 
 export function SetSubfolders(arg1, arg2) {

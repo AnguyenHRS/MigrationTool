@@ -257,3 +257,106 @@ func TestUtilityOutOfOrder(t *testing.T) {
 		t.Errorf("re-post exit %d %+v posts %d", code, live.Summary, posts)
 	}
 }
+
+// TestUtilityDeposit: the check maps CS, finds one reservation (PMSID) and reports the other as
+// waiting (exit 1); the dry run plans one POST; the post sends it and reads it back; a re-post
+// sends nothing.
+func TestUtilityDeposit(t *testing.T) {
+	var mu sync.Mutex
+	paid := 0.0
+	posts := 0
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /oauth/v1/tokens", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"access_token":"tok","expires_in":3600}`)
+	})
+	mux.HandleFunc("GET /bof/v1/hotels/AJM/businessDate", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"hotels":[{"hotelId":"AJM","businessDate":"2025-11-20"}]}`)
+	})
+	mux.HandleFunc("GET /lov/v1/listOfValues/Cashiers", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"listOfValues":{"items":[{"code":"7","description":"MIGRATION"}]}}`)
+	})
+	mux.HandleFunc("GET /lov/v1/listOfValues/hotels/AJM/paymentMethods", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"listOfValues":{"items":[{"code":"CA","description":"Cash"},{"code":"BK"}]}}`)
+	})
+	mux.HandleFunc("GET /rsv/v1/hotels/AJM/reservations", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("externalReferenceIds") != "111" {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		fmt.Fprint(w, `{"reservations":{"reservationInfo":[{"reservationIdList":[{"id":"901","type":"Reservation"}],"externalReferences":[{"id":"111","idContext":"PMSID"}]}]}}`)
+	})
+	mux.HandleFunc("GET /rsv/v1/hotels/AJM/reservations/901", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		fmt.Fprintf(w, `{"reservations":{"reservation":[{"roomStay":{"arrivalDate":"2025-12-01","total":{"currencyCode":"SGD"}},"cashiering":{"revenuesAndBalances":{"totalDepositPaid":{"amount":%v}}}}]}}`, paid)
+	})
+	mux.HandleFunc("POST /csh/v1/hotels/AJM/reservations/901/depositPayments", func(w http.ResponseWriter, r *http.Request) {
+		var b struct {
+			Criteria struct {
+				PostingAmount struct{ Amount float64 }
+				CashierID     int
+			}
+		}
+		json.NewDecoder(r.Body).Decode(&b)
+		mu.Lock()
+		defer mu.Unlock()
+		posts++
+		if b.Criteria.CashierID != 7 { // as UAT: no or another cashier is refused
+			w.WriteHeader(http.StatusBadRequest)
+			fmt.Fprint(w, `{"title":"Invalid Cashier","o:errorCode":"FOF00094"}`)
+			return
+		}
+		paid += b.Criteria.PostingAmount.Amount
+		w.WriteHeader(http.StatusCreated)
+	})
+	srv := httptest.NewTLSServer(mux)
+	t.Cleanup(srv.Close)
+	old := newHTTPClient
+	newHTTPClient = func() *http.Client { c := *srv.Client(); return &c }
+	t.Cleanup(func() { newHTTPClient = old })
+
+	env := writeEnv(t, srv.URL, "ALLOW_PRODUCTION=true\n")
+	dir := t.TempDir()
+	mapDir := t.TempDir()
+	settings := filepath.Join(dir, "settings.json")
+	os.WriteFile(settings, []byte(`{"cashierId": 7, "migrationPaymentMethod": "CA"}`), 0o644)
+	storePath := filepath.Join(dir, "runs", "store.db")
+	base := []string{"--env", env, "--settings", settings, "--mapping", mapDir, "--store", storePath, "utility"}
+	csv := filepath.Join(dir, "Deposit_Ledger.csv")
+	header := `"RESORT","RESV_NAME_ID","GUEST_NAME","ARRIVAL","CONFIRMATION_NO","CURRENCY","TOTAL_PAID_AMT","LAST_PAID_DATE","PAYMENT_METHOD"` + "\n"
+	runU := func(args ...string) (int, string, string) {
+		var stdout, stderr bytes.Buffer
+		code := run(context.Background(), append(append([]string{}, base...), args...), &stdout, &stderr)
+		return code, stdout.String(), stderr.String()
+	}
+
+	os.WriteFile(csv, []byte(header+`"H","111","Guest","01-DEC-25","C1","SGD","10","30-OCT-25","CS"`+"\n"+`"H","222","Guest","01-DEC-25","C2","SGD","5","","CS"`+"\n"), 0o644)
+	code, out, errOut := runU("check", "ooo-oos", csv)
+	if code != exitError {
+		t.Errorf("wrong kind accepted: %d %s", code, errOut)
+	}
+	code, out, errOut = runU("check", "deposit-ledger", csv)
+	if code != exitOK || !strings.Contains(out, `"status": "Waiting"`) || !strings.Contains(out, `"reservation": "901"`) || !strings.Contains(out, `"target": "CA 10.00 SGD"`) || strings.Contains(out, "Guest") {
+		t.Fatalf("check exit %d: %s %s", code, out, errOut)
+	}
+
+	code, out, errOut = runU("post", "--dry-run", "deposit-ledger", csv)
+	var dry utilityRun
+	json.Unmarshal([]byte(out), &dry)
+	reqs, _ := filepath.Glob(filepath.Join(dry.Out, "requests", "*.json"))
+	if code != exitProblems || dry.Summary.Changed != 1 || dry.Summary.Waiting != 1 || len(reqs) != 1 || posts != 0 {
+		t.Fatalf("dry run exit %d %+v %v posts %d: %s", code, dry.Summary, reqs, posts, errOut)
+	}
+
+	code, out, errOut = runU("post", "deposit-ledger", csv)
+	var live utilityRun
+	json.Unmarshal([]byte(out), &live)
+	if code != exitProblems || live.Summary.Changed != 1 || live.Summary.Waiting != 1 || posts != 1 || paid != 10 {
+		t.Fatalf("post exit %d %+v posts %d paid %v: %s %s", code, live.Summary, posts, paid, out, errOut)
+	}
+	code, out, _ = runU("post", "deposit-ledger", csv)
+	json.Unmarshal([]byte(out), &live)
+	if posts != 1 || live.Summary.Done != 1 || live.Summary.Waiting != 1 {
+		t.Errorf("re-post exit %d %+v posts %d", code, live.Summary, posts)
+	}
+}

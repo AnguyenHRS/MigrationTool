@@ -138,7 +138,7 @@ func runMappingCodes(args []string, g *globals, stdout, stderr io.Writer) int {
 			return fail(err)
 		}
 		if !ok {
-			fmt.Fprintf(stderr, "warning: %s is not a utility export (room status, OOO/OOS): skipped\n", filepath.Base(f))
+			fmt.Fprintf(stderr, "warning: %s is not a utility export (room status, OOO/OOS, deposit ledger): skipped\n", filepath.Base(f))
 			continue
 		}
 		csvCodes = append(csvCodes, c)

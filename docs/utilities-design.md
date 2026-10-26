@@ -115,8 +115,8 @@ cloud range of the same kind and reason covering ours = `Done`; any other OO/OS 
 | | |
 | --- | --- |
 | CSV | `RESORT, RESV_NAME_ID, GUEST_NAME, GUEST_FIRST_NAME, ROOM_TYPE, ARRIVAL, DEPARTURE, CONFIRMATION_NO, CURRENCY, TOTAL_DEPOSIT_AMT, TOTAL_PAID_AMT, LAST_PAID_DATE, PAYMENT_METHOD, EXTERNAL_REFERENCE_TYPE, EXTERNAL_REFERENCE` (sample: 758 rows, KORA, BTN, `CS` ×757, `BOBLU` ×1) |
-| Key | confirmation number |
-| Find reservation | rsv `getHotelReservations` `confirmationNumberList`; else `externalReferenceIds` + `externalSystemCodes` (`ORS`). The job store's reservation (by V5 ID `RESV_NAME_ID`) first when present |
+| Key | V5 reservation ID (`RESV_NAME_ID`) |
+| Find reservation | the job store's (by `RESV_NAME_ID`), else rsv `getHotelReservations` `externalReferenceIds` = `RESV_NAME_ID` with `externalSystemCodes` `PMSID` (migrated reservations carry it). The V5 CONFIRMATION_NO is not OPERA Cloud's; it only goes into the posting reference (phase 16c) |
 | Read first | rsv `getReservation` `fetchInstructions=TotalDepositPaid` (`totalDepositPaid` ≥ TOTAL_PAID_AMT = `Done`) |
 | Post | csh `postDepositPayment` `POST /csh/v1/hotels/{hotelId}/reservations/{reservationId}/depositPayments` |
 
@@ -127,9 +127,10 @@ cloud range of the same kind and reason covering ours = `Done`; any other OO/OS 
     "postingReference": "MIG-DEP 323443", "postingRemark": "V5 deposit paid 2026-07-30",
     "folioWindowNo": 1 } }
 ```
-Rules: payment method through PaymentTypesMapping (`CS`, `BOBLU` are not mapped today → error);
+Rules: the cashier and the payment method come from the settings (`cashierId`, `migrationPaymentMethod`: the hotel's "deposit forward" method; Connection screen, decisions.md 2026-10-26); the V5 method only goes into the remark;
 reservation not found = waits (posted later, after the reservation migration); arrival before the
-business date = `Ignore`; currency ≠ hotel currency = error; TOTAL_PAID_AMT 0 = `Ignore`. Only the
+business date = `Ignore`; currency ≠ the reservation's currency = error; TOTAL_PAID_AMT 0 = `Ignore`;
+a partial deposit already in OPERA Cloud = error (checked by hand, never topped up). Only the
 paid amount is posted; TOTAL_DEPOSIT_AMT (the request) comes from the deposit policy of the
 reservation. Card payments (a card method) need a token as for reservations; without one = error.
 

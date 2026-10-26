@@ -8,9 +8,10 @@ interface Row {
   key: string
   line: number
   problem?: string
+  reservation?: string
   room?: string
   severity?: string
-  status: 'Ready' | 'Error' | 'Done' | 'Ignore' | 'Changed' | 'Failed'
+  status: 'Ready' | 'Error' | 'Done' | 'Ignore' | 'Changed' | 'Failed' | 'Waiting'
   target?: string
 }
 interface Summary {
@@ -19,6 +20,7 @@ interface Summary {
   failed: number
   ignored: number
   invalid: number
+  waiting: number
 }
 // What `utility post` prints, with --dry-run and without.
 interface RunOut {
@@ -29,8 +31,8 @@ interface RunOut {
   summary: Summary
 }
 
-const badge: Record<Row['status'], string> = { Ready: 'ok', Changed: 'ok', Done: 'done', Ignore: 'warn', Error: 'err', Failed: 'err' }
-const order: Row['status'][] = ['Error', 'Failed', 'Ready', 'Changed', 'Done', 'Ignore']
+const badge: Record<Row['status'], string> = { Ready: 'ok', Changed: 'ok', Done: 'done', Ignore: 'warn', Waiting: 'warn', Error: 'err', Failed: 'err' }
+const order: Row['status'][] = ['Error', 'Failed', 'Ready', 'Changed', 'Waiting', 'Done', 'Ignore']
 
 // The shared screen of the Utilities tab (docs/utilities-design.md): pick the V5 CSV export,
 // Check (read-only), Dry run (planned requests), then Post after a confirm. Post opens only when
@@ -124,7 +126,7 @@ export default function Utility(props: { active: boolean; kind: string; title: s
   }, [rows])
   const shown = useMemo(
     () =>
-      (rows ?? []).filter((r) => filter === 'all' || (filter === 'problems' ? r.status === 'Error' || r.status === 'Failed' || r.status === 'Ignore' : r.status === 'Ready')),
+      (rows ?? []).filter((r) => filter === 'all' || (filter === 'problems' ? r.status === 'Error' || r.status === 'Failed' || r.status === 'Ignore' || r.status === 'Waiting' : r.status === 'Ready')),
     [rows, filter],
   )
   const toSend = counts.Ready ?? 0
@@ -198,7 +200,7 @@ export default function Utility(props: { active: boolean; kind: string; title: s
             <label className="check" style={{ marginRight: 0 }}>
               <select value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)} aria-label="Show">
                 <option value="all">All lines</option>
-                <option value="problems">Errors and ignored</option>
+                <option value="problems">Errors, waiting and ignored</option>
                 <option value="send">To send</option>
               </select>
             </label>
@@ -223,7 +225,7 @@ export default function Utility(props: { active: boolean; kind: string; title: s
                     </td>
                     <td>{r.line}</td>
                     <td className="mono">{r.key}</td>
-                    <td className="mono">{r.room ?? ''}</td>
+                    <td className="mono">{r.room ?? r.reservation ?? ''}</td>
                     <td>{r.target ?? ''}</td>
                     <td>{r.problem ?? ''}</td>
                   </tr>

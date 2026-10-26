@@ -515,6 +515,20 @@ export namespace ui {
 	        this.combineShares = source["combineShares"];
 	    }
 	}
+	export class PostingSettings {
+	    cashierId: number;
+	    migrationPaymentMethod: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new PostingSettings(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.cashierId = source["cashierId"];
+	        this.migrationPaymentMethod = source["migrationPaymentMethod"];
+	    }
+	}
 	export class Result {
 	    exitCode: number;
 	    log: string[];

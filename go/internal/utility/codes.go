@@ -10,7 +10,7 @@ import (
 // CSVCodes are the V5 codes a utility export uses, for `mapping codes` (the Mapping screen's
 // Load V5 codes): per mapping file (name without .json), each code and how many lines use it.
 type CSVCodes struct {
-	Kind   string // KindOutOfOrder, KindRoomStatus
+	Kind   string // KindOutOfOrder, KindDeposit, KindRoomStatus
 	Resort string // the RESORT of the first line ("" when none)
 	Codes  map[string]map[string]int
 }
@@ -23,6 +23,8 @@ var codeColumns = []struct {
 }{
 	// The OOO/OOS export has every room-status column too, so it is tried first.
 	{KindOutOfOrder, OutOfOrderColumns, map[string]string{"ROOM": "RoomsMapping", "REASON_CODE": mapping.OutOfOrderReasonFile}},
+	// The deposit ledger posts with the settings' payment method: it has no code to map.
+	{KindDeposit, DepositColumns, map[string]string{}},
 	{KindRoomStatus, RoomStatusColumns, map[string]string{"ROOM": "RoomsMapping"}},
 }
 

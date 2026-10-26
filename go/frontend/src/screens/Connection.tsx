@@ -149,6 +149,8 @@ export default function Connection() {
         )}
       </div>
 
+      <Postings />
+
       <OldToolDb />
 
       <div className="panel">
@@ -236,5 +238,70 @@ function EnvField(p: { k: string; type: string; locked: boolean; value: string; 
       <span className="mono">{p.k}</span>
       <input type={p.type} autoComplete="off" disabled={p.locked} value={p.value} placeholder={p.hint} onChange={(e) => p.onChange(e.target.value)} />
     </>
+  )
+}
+
+// Postings: the cashier and the payment method every migration posting uses (settings file,
+// phase 16c). The hotel's "deposit forward" method keeps migrated money traceable. The Check of
+// each utility tells whether OPERA Cloud has them, and lists the ones it has.
+function Postings() {
+  const [saved, setSaved] = useState<ui.PostingSettings>()
+  const [draft, setDraft] = useState<{ cashier: string; method: string }>()
+  const [msg, setMsg] = useState<{ kind: string; text: string }>()
+  useEffect(() => {
+    App.PostingSettings()
+      .then(setSaved)
+      .catch((e) => setMsg({ kind: 'err', text: errorText(e) }))
+  }, [])
+  const save = async () => {
+    if (!draft) return
+    const id = draft.cashier.trim() === '' ? 0 : Number(draft.cashier)
+    if (!Number.isSafeInteger(id) || id < 0) {
+      setMsg({ kind: 'err', text: 'The cashier ID is a number.' })
+      return
+    }
+    try {
+      setSaved(await App.SetPostingSettings({ cashierId: id, migrationPaymentMethod: draft.method } as ui.PostingSettings))
+      setDraft(undefined)
+      setMsg({ kind: 'ok', text: 'Saved in the settings file.' })
+    } catch (e) {
+      setMsg({ kind: 'err', text: errorText(e) })
+    }
+  }
+  const cashier = draft ? draft.cashier : saved?.cashierId ? String(saved.cashierId) : ''
+  const method = draft ? draft.method : (saved?.migrationPaymentMethod ?? '')
+  return (
+    <div className="panel">
+      <div className="row" style={{ marginBottom: 12 }}>
+        <h3 style={{ margin: 0 }}>Migration postings</h3>
+        <span className={'badge ' + (draft ? 'warn' : 'ok')}>{draft ? 'editing' : 'locked'}</span>
+        <span className="grow" />
+        {!draft ? (
+          <button className="b" onClick={() => setDraft({ cashier, method })} disabled={!saved}>
+            Edit
+          </button>
+        ) : (
+          <>
+            <button className="b primary" onClick={save}>
+              Save
+            </button>
+            <button className="b" onClick={() => setDraft(undefined)}>
+              Lock
+            </button>
+          </>
+        )}
+      </div>
+      {msg && <div className={'msg ' + msg.kind}>{msg.text}</div>}
+      <div className="grid2">
+        <label htmlFor="post-cashier">Cashier ID</label>
+        <input id="post-cashier" className="mono" inputMode="numeric" disabled={!draft} value={cashier} placeholder="not set" onChange={(e) => draft && setDraft({ ...draft, cashier: e.target.value })} />
+        <label htmlFor="post-method">Payment method</label>
+        <input id="post-method" className="mono" disabled={!draft} value={method} placeholder="not set (the hotel's deposit forward method)" onChange={(e) => draft && setDraft({ ...draft, method: e.target.value })} />
+      </div>
+      <p className="sub" style={{ margin: '10px 0 0' }}>
+        Every migration posting (deposit ledger, and later guest and AR ledgers) goes under this OPERA Cloud cashier and payment method, so migrated money can be traced. The utilities&apos; Check lists the
+        cashiers and payment methods OPERA Cloud has when one is missing or unknown.
+      </p>
+    </div>
   )
 }

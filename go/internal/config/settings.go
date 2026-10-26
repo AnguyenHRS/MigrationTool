@@ -35,6 +35,12 @@ type Settings struct {
 	ARAccountType               string   `json:"arAccountType"` // type of those accounts
 	ARAddressType               string   `json:"arAddressType"` // address type the accounts point at
 	ProfileMatchFields          []string `json:"profileMatchFields"`
+	// CashierID is the OPERA Cloud cashier the utilities post payments under (deposit ledger;
+	// UAT refuses a deposit without one: FOF00094 Invalid Cashier). nil = not set.
+	CashierID *int `json:"cashierId"`
+	// MigrationPaymentMethod is the OPERA Cloud payment method of every migration posting (the
+	// hotel's "deposit forward" method, so migrated money can be traced); nil = not set.
+	MigrationPaymentMethod *string `json:"migrationPaymentMethod"`
 }
 
 // Identity fields of the profile duplicate search (decisions.md 2026-10-09). The setting

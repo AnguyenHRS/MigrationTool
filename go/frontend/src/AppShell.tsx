@@ -144,7 +144,15 @@ export default function AppShell() {
           <Planned title="Guest ledger" phase="16d" what="Opening balances of in-house guests from the V5 guest-ledger export: a charge or a payment per folio window." />
         </div>
         <div hidden={screen !== 'Deposit ledger'}>
-          <Planned title="Deposit ledger" phase="16c" what="Deposits already paid on future reservations, from the V5 deposit-ledger export." />
+          <ScreenBoundary name="Deposit ledger">
+            <Utility
+              active={screen === 'Deposit ledger'}
+              kind="deposit-ledger"
+              title="Deposit ledger"
+              intro="Deposits already paid on future reservations, from the V5 deposit-ledger export (RESV_NAME_ID, ARRIVAL, CURRENCY, TOTAL_PAID_AMT, PAYMENT_METHOD through PaymentTypesMapping). Each reservation is found in the job store or by PMSID; one not migrated yet waits. A deposit OPERA Cloud already holds is not posted again; a partial one is an error to check by hand. One deposit payment per reservation, read back."
+              columns={{ cloud: 'OPERA Cloud reservation', target: 'Deposit' }}
+            />
+          </ScreenBoundary>
         </div>
         <div hidden={screen !== 'AR ledger'}>
           <Planned title="AR ledger" phase="16e" what="Open AR invoices from the V5 AR-ledger export, posted as old balances on the AR accounts." />

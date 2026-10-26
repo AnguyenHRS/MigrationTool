@@ -30,8 +30,8 @@ docs/decisions.md). It refuses to run if an ID is not found or a row is marked (
 | ars | GET | /ars/v1/accounts?accountNo=&hotelId= | getAccounts | AR account exists? |
 | ars | POST | /ars/v1/hotels/{hotelId}/accounts | postAccount | Create AR account (type DFT) |
 | rsv | POST | /rsv/v1/hotels/{hotelId}/reservations | postReservation | Create reservation (cards as tokens) |
-| rsv | GET | /rsv/v1/hotels/{hotelId}/reservations/{reservationId} | getReservation | Confirmation number, read before update |
-| rsv | GET | /rsv/v1/hotels/{hotelId}/reservations | getHotelReservations | Duplicate check: externalReferenceIds=<V5 id>, externalSystemCodes=PMSID |
+| rsv | GET | /rsv/v1/hotels/{hotelId}/reservations/{reservationId} | getReservation | Confirmation number, read before update; deposit ledger (16c): totalDepositPaid and currency (fetchInstructions TotalDepositPaid, RevenuesAndBalances) |
+| rsv | GET | /rsv/v1/hotels/{hotelId}/reservations | getHotelReservations | Duplicate check: externalReferenceIds=<V5 id>, externalSystemCodes=PMSID; deposit ledger (16c): the reservation of a V5 RESV_NAME_ID not in the job store |
 | rsv | PUT | /rsv/v1/hotels/{hotelId}/reservations/{reservationId} | putReservation | Update: packages, block link (routing has its own call, below) |
 | blk | POST | /blk/v1/hotels/{hotelId}/block | postBlock | Create a block from a V5 allotment (phase 8d), after `getBlocks` by code found none |
 | blk | PUT | /blk/v1/hotels/{hotelId}/blocks/{blockId}/status | putBlockStatus | After `postBlock`: move the new block from its starting status (INQ) to the V5 status (e.g. DEF); checked on UAT 2026-10-20, a new block with DEF is refused (BLK01122) |
@@ -75,6 +75,7 @@ Not called (decided out of scope): `PUT /inv/v1/hotels/{hotelId}/sellLimits` and
 | hsk | GET | /hsk/v1/hotels/{hotelId}/rooms/outOfServiceRooms | getOutOfServiceRooms | OOO/OOS: the same for out-of-service ranges (phase 16b) |
 | hsk | POST | /hsk/v1/hotels/{hotelId}/rooms/outOfOrderRooms | postOutOfOrderRooms | OOO/OOS: set rooms out of order for a date range (reason, return status, remarks), one call per group (phase 16b) |
 | hsk | POST | /hsk/v1/hotels/{hotelId}/rooms/outOfServiceRooms | postOutOfServiceRooms | OOO/OOS: the same for out of service (phase 16b) |
+| csh | POST | /csh/v1/hotels/{hotelId}/reservations/{reservationId}/depositPayments | postDepositPayment | Deposit ledger: the deposit paid in V5 on a migrated reservation, one per V5 reservation (phase 16c) |
 
 ## Reference data (loaded once per run)
 | Spec | Path | Operation ID |
