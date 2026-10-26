@@ -1,0 +1,18 @@
+// Hotel's working request for postDepositPayment (deposit ledger), received 2026-10-26.
+// POST {{HostName}}/csh/v1/hotels/{{RESORT}}/reservations/{{ReservationId}}/depositPayments
+{
+    "criteria": {
+        "updateReservationPaymentMethod": false,
+        "paymentMethod": {
+            "paymentMethod": "DB", //payment method for Deposit Ledger Balance
+            "folioView": "1"
+        },
+        "postingAmount": {
+            "amount": "{{TOTAL_PAID_AMT}}",
+            "currencyCode": "{{CURRENCY}}" //property currency
+        },
+        "postingReference": "{{DEPOSIT_REFERENCES}}",
+        //"comments": "",
+        "cashierId": {{cashierId}} //Cashier ID for OHIP
+    }
+}

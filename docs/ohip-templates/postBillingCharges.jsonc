@@ -1,0 +1,29 @@
+// Hotel's working request for postBillingCharges (guest ledger), received 2026-10-26.
+// POST {{HostName}}/csh/v1/hotels/{{RESORT}}/reservations/{{ReservationId}}/charges
+// Verified on UAT HRSSG 2026-10-26 (reservation 904976, transaction 4792032). Note: `charges` is ONE
+// object; the spec's array form got HTTP 500 OPERAWS-ODE09997 three times.
+{
+    "criteria": {
+        "charges": {
+            "postingQuantity": 1,
+            "usePackageAllowance": false,
+            "price": {
+                "amount": {{GUEST_BALANCE}},
+                "currencyCode": "{{CURRENCY}}"
+            },
+            "postingReference": "{{PostingReference}}",
+            "postingRemark": "{{PostingReference}}",
+            "folioWindowNo": {{FOLIO_VIEW}},
+            "transactionCode": 99902, //Guest Ledger Balance Transaction Code
+            "applyRoutingInstructions": false
+        },
+        "reservationId": {
+            "idContext": "OPERA",
+            "id": {{ReservationId}},
+            "type": "Reservation"
+        },
+        "cashierId": {{cashierId}}, //OHIP Cashier ID
+        "hotelId": "{{RESORT}}",
+        "postIt": false
+    }
+}

@@ -49,3 +49,6 @@ OHIP REST APIs, keeping all state in a local SQLite job store.
 - Prefer small, readable code over clever abstractions. Comment the "why", not the "what".
 - When unsure about OHIP behaviour, check the OpenAPI spec in docs/ohip-specs/ (if present)
   and say what you verified; do not guess field names.
+- The spec is not proof of a request's shape. Before the first UAT post of an OHIP write operation,
+  build the body from a working request: docs/ohip-templates/ or an Oracle Postman sample
+  (`python tools/ohip_op.py <operationId>`, `/ohip-op`); without one, ask the user for it.
