@@ -1,0 +1,43 @@
+// Hotel's working request for postAROldBalances (AR ledger), received 2026-10-26.
+// POST {{HostName}}/ars/v1/oldBalances
+// The open balance is posted as the amount and `paid` is left empty (the commented fields).
+{
+    "oldBalances": [
+        {
+            "accountId": {
+                "hotelId": "{{RESORT}}",
+                "profileId": {
+                    "type": "Profile",
+                    "idContext": "OPERA",
+                    "id": "{{ArProfileId}}"
+                },
+                "accountId": {
+                    "id": "{{ArAccountId}}",
+                    "type": "AccountId"
+                },
+                "accountNo": "{{ACCOUNT_NO}}",
+                "accountName": "{{ArAccountName}}"
+            },
+            "posting": {
+                "postingReference": "{{postingReference}}",
+                "postingRemark": "",
+                "date": "{{TRX_DATE}}",
+                "folioNo": {{FOLIO_NO}},
+                //"fiscalBillNo": "string",
+                "amount": {
+                    "amount": {{OPEN}},
+                    "currencyCode": "{{CURRENCY}}"
+                },
+                "taxCodes": [],
+                "paid": {
+                    //"amount": {{PAID}},
+                    //"currencyCode": "{{CURRENCY}}"
+                }
+            },
+            "aging": {},
+            "cashierId": {{cashierId}} //OHIP Cashier ID
+        }
+    ],
+    "links": [],
+    "warnings": []
+}

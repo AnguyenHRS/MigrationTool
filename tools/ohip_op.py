@@ -201,7 +201,12 @@ def templates(op_id: str, tdir: Path = TEMPLATES):
     out = []
     for f in sorted(tdir.glob(op_id + ".json*")):
         text = f.read_text(encoding="utf-8")
-        out.append((f, lenient_json(text), [ln[2:].strip() for ln in text.splitlines() if ln.strip().startswith("//")][:4]))
+        header = []  # the comment lines at the top of the file (source, verification), not later ones
+        for ln in text.splitlines():
+            if not ln.strip().startswith("//"):
+                break
+            header.append(ln.strip()[2:].strip())
+        out.append((f, lenient_json(text), header[:4]))
     return out
 
 
