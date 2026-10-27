@@ -8,27 +8,28 @@ type Reservation struct {
 	ReservationAction string   `xml:"mfReservationAction,attr,omitempty"`
 	ShareAction       string   `xml:"mfShareAction,attr,omitempty"`
 
-	ReservationID             string           `xml:"reservationID,omitempty" mask:"id"`
-	ReservationOriginatorCode string           `xml:"reservationOriginatorCode,omitempty"`
-	OriginalBookingDate       string           `xml:"originalBookingDate,omitempty"`
-	HotelCode                 string           `xml:"HotelReference>hotelCode,omitempty"`
-	StayDateRange             *TimeSpan        `xml:"StayDateRange"`
-	GuestCounts               []GuestCount     `xml:"GuestCounts>GuestCount"`
-	RoomStays                 []RoomStay       `xml:"RoomStays>RoomStay"`
-	ResGuests                 []ResGuest       `xml:"ResGuests>ResGuest"`
-	ResProfiles               []ResProfile     `xml:"ResProfiles>ResProfile"`
-	RateServices              []RateService    `xml:"RateServices>RateService"`
-	Services                  []Service        `xml:"Services>Service"` // stand-alone packages (phase 17b)
-	ServiceRPHs               string           `xml:"serviceRPHs,omitempty"`
-	ResComments               []ResComment     `xml:"ResComments>ResComment"`
-	ResCreditCards            []ResCreditCard  `xml:"ResCreditCards>ResCreditCard"`
-	SpecialRequests           []SpecialRequest `xml:"SpecialRequests>SpecialRequest"`
-	RoomRevenues              []RoomRevenue    `xml:"RoomRevenues>RoomRevenue"`
-	Udfs                      []Udf            `xml:"Udfs>Udf"` // reservation-level (RESERVATION_NAME); profile UDFs sit in Profile
-	Image                     *Image           `xml:"mfImage"`
-	LegNumbers                string           `xml:"mfLegNumbers,omitempty"`
-	Complementary             string           `xml:"mfcomplementary,omitempty"`
-	UpdateDate                string           `xml:"mfupdateDate,omitempty"`
+	ReservationID             string               `xml:"reservationID,omitempty" mask:"id"`
+	ReservationOriginatorCode string               `xml:"reservationOriginatorCode,omitempty"`
+	OriginalBookingDate       string               `xml:"originalBookingDate,omitempty"`
+	HotelCode                 string               `xml:"HotelReference>hotelCode,omitempty"`
+	StayDateRange             *TimeSpan            `xml:"StayDateRange"`
+	GuestCounts               []GuestCount         `xml:"GuestCounts>GuestCount"`
+	RoomStays                 []RoomStay           `xml:"RoomStays>RoomStay"`
+	ResGuests                 []ResGuest           `xml:"ResGuests>ResGuest"`
+	ResProfiles               []ResProfile         `xml:"ResProfiles>ResProfile"`
+	SelectedMemberships       []SelectedMembership `xml:"SelectedMemberships>SelectedMembership"` // phase 17k
+	RateServices              []RateService        `xml:"RateServices>RateService"`
+	Services                  []Service            `xml:"Services>Service"` // stand-alone packages (phase 17b)
+	ServiceRPHs               string               `xml:"serviceRPHs,omitempty"`
+	ResComments               []ResComment         `xml:"ResComments>ResComment"`
+	ResCreditCards            []ResCreditCard      `xml:"ResCreditCards>ResCreditCard"`
+	SpecialRequests           []SpecialRequest     `xml:"SpecialRequests>SpecialRequest"`
+	RoomRevenues              []RoomRevenue        `xml:"RoomRevenues>RoomRevenue"`
+	Udfs                      []Udf                `xml:"Udfs>Udf"` // reservation-level (RESERVATION_NAME); profile UDFs sit in Profile
+	Image                     *Image               `xml:"mfImage"`
+	LegNumbers                string               `xml:"mfLegNumbers,omitempty"`
+	Complementary             string               `xml:"mfcomplementary,omitempty"`
+	UpdateDate                string               `xml:"mfupdateDate,omitempty"`
 	// Cancellation of a reservation cancelled in V5 (RoomStay reservationStatusType CANCELED).
 	CancellationID       string `xml:"cancellationID,omitempty" mask:"id"`
 	CancellationDate     string `xml:"cancellationDate,omitempty"`
@@ -59,36 +60,37 @@ type GuestCount struct {
 }
 
 type RoomStay struct {
-	ReservationAction     string           `xml:"mfReservationAction,attr,omitempty"`
-	ShareAction           string           `xml:"mfShareAction,attr,omitempty"`
-	ReservationActionType string           `xml:"reservationActionType,attr,omitempty"`
-	ReservationStatusType string           `xml:"reservationStatusType,attr,omitempty"`
-	TimeSpan              *TimeSpan        `xml:"TimeSpan"`
-	GuestCounts           []GuestCount     `xml:"GuestCounts>GuestCount"`
-	RatePlans             []RatePlan       `xml:"RatePlans>RatePlan"`
-	GuaranteeInfo         *GuaranteeInfo   `xml:"GuaranteeInfo"`
-	PaymentInstructions   []PaymentInstr   `xml:"PaymentInstructions>PaymentInstruction"`
-	InventoryItems        []InventoryItem  `xml:"InventoryItems>InventoryItem"`
-	FixedCharges          []FixedCharge    `xml:"ReservationFixedCharges>ReservationFixedCharge"`
-	CancelPenalties       []CancelPenalty  `xml:"CancelPenalties>CancelPenalty"`
-	Alerts                []Alert          `xml:"ReservationAlerts>ReservationAlert"`
-	Traces                []Trace          `xml:"ReservationTraces>ReservationTrace"`
-	RouteToProfiles       []RouteToProfile `xml:"RouteToProfiles>RouteToProfile"`
-	MarketSegmentCode     string           `xml:"marketSegmentCode,omitempty"`
-	AsbProrated           string           `xml:"mfAsbProrated,omitempty"`
-	ChannelCode           string           `xml:"mfchannelCode,omitempty"`
-	ComplementaryCode     string           `xml:"mfcomplementaryCode,omitempty"`
-	ConfidentialRate      string           `xml:"mfconfidentialRate,omitempty"`
-	SourceCode            string           `xml:"mfsourceCode,omitempty"`
-	ResCommentRPHs        string           `xml:"resCommentRPHs,omitempty"`
-	ResGuestRPHs          string           `xml:"resGuestRPHs,omitempty"`
-	RoomID                string           `xml:"roomID,omitempty"`
-	RoomInventoryCode     string           `xml:"roomInventoryCode,omitempty"`
-	RoomStayRPH           string           `xml:"roomStayRPH,omitempty"`
-	SpecialRequestRPHs    string           `xml:"specialRequestRPHs,omitempty"`
-	ServiceRPHs           string           `xml:"serviceRPHs,omitempty"`        // links Services; one room stay per reservation, so not needed
-	InventoryBlockCode    string           `xml:"inventoryBlockCode,omitempty"` // not in samples
-	ShareCode             string           `xml:"mfshareCode,omitempty"`        // "<partner V5 reservation ID>.<leg>"
+	ReservationAction      string           `xml:"mfReservationAction,attr,omitempty"`
+	ShareAction            string           `xml:"mfShareAction,attr,omitempty"`
+	ReservationActionType  string           `xml:"reservationActionType,attr,omitempty"`
+	ReservationStatusType  string           `xml:"reservationStatusType,attr,omitempty"`
+	TimeSpan               *TimeSpan        `xml:"TimeSpan"`
+	GuestCounts            []GuestCount     `xml:"GuestCounts>GuestCount"`
+	RatePlans              []RatePlan       `xml:"RatePlans>RatePlan"`
+	GuaranteeInfo          *GuaranteeInfo   `xml:"GuaranteeInfo"`
+	PaymentInstructions    []PaymentInstr   `xml:"PaymentInstructions>PaymentInstruction"`
+	InventoryItems         []InventoryItem  `xml:"InventoryItems>InventoryItem"`
+	FixedCharges           []FixedCharge    `xml:"ReservationFixedCharges>ReservationFixedCharge"`
+	CancelPenalties        []CancelPenalty  `xml:"CancelPenalties>CancelPenalty"`
+	Alerts                 []Alert          `xml:"ReservationAlerts>ReservationAlert"`
+	Traces                 []Trace          `xml:"ReservationTraces>ReservationTrace"`
+	RouteToProfiles        []RouteToProfile `xml:"RouteToProfiles>RouteToProfile"`
+	MarketSegmentCode      string           `xml:"marketSegmentCode,omitempty"`
+	AsbProrated            string           `xml:"mfAsbProrated,omitempty"`
+	ChannelCode            string           `xml:"mfchannelCode,omitempty"`
+	ComplementaryCode      string           `xml:"mfcomplementaryCode,omitempty"`
+	ConfidentialRate       string           `xml:"mfconfidentialRate,omitempty"`
+	SourceCode             string           `xml:"mfsourceCode,omitempty"`
+	ResCommentRPHs         string           `xml:"resCommentRPHs,omitempty"`
+	ResGuestRPHs           string           `xml:"resGuestRPHs,omitempty"`
+	RoomID                 string           `xml:"roomID,omitempty"`
+	RoomInventoryCode      string           `xml:"roomInventoryCode,omitempty"`
+	RoomStayRPH            string           `xml:"roomStayRPH,omitempty"`
+	SpecialRequestRPHs     string           `xml:"specialRequestRPHs,omitempty"`
+	ServiceRPHs            string           `xml:"serviceRPHs,omitempty"`            // links Services; one room stay per reservation, so not needed
+	SelectedMembershipRPHs string           `xml:"selectedMembershipRPHs,omitempty"` // links SelectedMemberships (phase 17k)
+	InventoryBlockCode     string           `xml:"inventoryBlockCode,omitempty"`     // not in samples
+	ShareCode              string           `xml:"mfshareCode,omitempty"`            // "<partner V5 reservation ID>.<leg>"
 }
 
 type RatePlan struct {
@@ -261,6 +263,14 @@ type PaymentWindow struct {
 }
 
 // Reference is an external reservation reference (GUESTID, PMSID, SYNXIS2, ...).
+// SelectedMembership is the guest membership a V5 reservation is booked under (phase 17k).
+type SelectedMembership struct {
+	RPH         string `xml:"selectedMembershipRPH,omitempty"`
+	ProgramCode string `xml:"programCode,omitempty"`
+	AccountID   string `xml:"accountID,omitempty" mask:"id"`
+	Level       string `xml:"mfmembershipCategory,omitempty"`
+}
+
 type Reference struct {
 	Type            string `xml:"type,attr,omitempty"`
 	ReferenceNumber string `xml:"referenceNumber,attr,omitempty" mask:"id"`

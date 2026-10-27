@@ -452,6 +452,34 @@ func TestTransport(t *testing.T) {
 	}
 }
 
+// TestResMemberships (phase 17k): selected memberships are not sent (OPERA Cloud drops them);
+// one that is not on the guest profile gives a warning, a linked one on the profile nothing.
+func TestResMemberships(t *testing.T) {
+	opt := goldenReservationOptions(t)
+	run := func(rphs string, onGuest []oxi.Membership) []Problem {
+		x := minimalReservation()
+		x.SelectedMemberships = []oxi.SelectedMembership{{RPH: "0", ProgramCode: "ONYXREWARDS", AccountID: "100200300400500", Level: "SILVER"}}
+		x.RoomStays[0].SelectedMembershipRPHs = rphs
+		x.ResProfiles[0].Profile.Memberships = onGuest
+		b, ps := Reservation(x, opt)
+		if body := string(encode(t, b)); strings.Contains(body, "embership") {
+			t.Errorf("memberships must not be in the create body: %s", body)
+		}
+		return ps
+	}
+	const field = "SelectedMemberships/SelectedMembership[1]"
+	guest := []oxi.Membership{{ProgramCode: "ONYXREWARDS", AccountID: "100200300400500", LevelCode: "SILVER"}}
+	if ps := run("0", guest); findProblem(ps, field) != nil {
+		t.Errorf("a membership on the guest profile needs no warning: %+v", ps)
+	}
+	if pr := findProblem(run("0", nil), field); pr == nil || pr.Severity != SeverityWarning {
+		t.Error("a membership missing from the guest profile must give a warning")
+	}
+	if ps := run("1", nil); findProblem(ps, field) != nil {
+		t.Errorf("a membership the room stay does not link is not checked: %+v", ps)
+	}
+}
+
 // TestComplimentary (phase 17j): V5 mfcomplementary=1 marks the room rate complimentary.
 func TestComplimentary(t *testing.T) {
 	opt := goldenReservationOptions(t)

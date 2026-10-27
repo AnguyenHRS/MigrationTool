@@ -3,6 +3,7 @@ package transform
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -153,6 +154,7 @@ func Reservation(x *oxi.Reservation, opt ReservationOptions) (*ReservationBody, 
 	if resGuest != nil {
 		r.ReservationPaymentMethods = append(r.ReservationPaymentMethods, b.paymentWindows(resGuest.PaymentWindows, rid, opt)...)
 	}
+	b.checkMemberships(x, rs)
 	r.Comments = b.resComments(x.ResComments, opt.SkipSystemComments)
 	r.PreferenceCollection = b.resPreferences(x.SpecialRequests)
 	r.Alerts = b.alerts(rs.Alerts)
@@ -561,6 +563,33 @@ func (b *builder) paymentMethods(x *oxi.Reservation, rs *oxi.RoomStay, rid strin
 		pm.PaymentCard = b.card(card, rid, opt)
 	}
 	return []ResPaymentMethod{pm}
+}
+
+// checkMemberships: the V5 memberships a reservation is booked under are read, not sent
+// (phase 17k). OPERA Cloud drops reservationMemberships in the create body, with or without
+// membershipIdNo, and shows the guest profile's memberships on the reservation by itself (UAT
+// 918571, 918590). So only a selected membership missing from the guest profile, which would
+// be lost, is reported.
+func (b *builder) checkMemberships(x *oxi.Reservation, rs *oxi.RoomStay) {
+	linked := strings.FieldsFunc(rs.SelectedMembershipRPHs, func(r rune) bool { return r == ',' || r == ' ' })
+	var onGuest []oxi.Membership
+	for _, rp := range x.ResProfiles {
+		if rp.Profile != nil && strings.EqualFold(trim(rp.Profile.ProfileType), "GUEST") {
+			onGuest = rp.Profile.Memberships
+			break
+		}
+	}
+	for i, m := range x.SelectedMemberships {
+		if len(linked) > 0 && !slices.Contains(linked, trim(m.RPH)) {
+			continue
+		}
+		if !slices.ContainsFunc(onGuest, func(g oxi.Membership) bool {
+			return trim(g.AccountID) == trim(m.AccountID) && strings.EqualFold(trim(g.ProgramCode), trim(m.ProgramCode))
+		}) {
+			b.ps.add(SeverityWarning, fmt.Sprintf("SelectedMemberships/SelectedMembership[%d]", i+1), trim(m.ProgramCode),
+				"the reservation is booked under a membership that is not on its guest profile; OPERA Cloud shows only the guest's memberships, so it is not migrated")
+		}
+	}
 }
 
 // transport sends a V5 arrival or departure transport only when it holds more than the bare
