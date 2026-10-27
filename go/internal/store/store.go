@@ -156,6 +156,7 @@ type Store struct {
 	db       *sql.DB
 	readOnly bool
 	version  int // schema version of the file (a read-only store may be older)
+	unlock   func() error // frees the run lock of a writable store; nil when read-only
 
 	maskMu  sync.RWMutex
 	secrets []string // card tokens of the run, removed from every stored text (SetSecrets)
@@ -190,22 +191,29 @@ CREATE TABLE runs (
 );`
 
 // Open opens or creates the store at path. WAL with synchronous=FULL makes every committed
-// status change survive a killed process or a power cut.
+// status change survive a killed process or a power cut. It takes the store's run lock until
+// Close: a second writable Open (another post, the app and the CLI at once) fails with
+// ErrLocked instead of racing this run (read-only opens are not locked).
 func Open(path string) (*Store, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, fmt.Errorf("job store: %w", err)
 	}
+	unlock, err := runLock(path)
+	if err != nil {
+		return nil, err
+	}
 	db, err := sql.Open("sqlite", "file:"+filepath.ToSlash(path)+
 		"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=synchronous(FULL)")
 	if err != nil {
+		unlock()
 		return nil, fmt.Errorf("job store: %w", err)
 	}
 	// One connection: SQLite has one writer anyway, and it keeps the busy handling simple
 	// for the worker pool.
 	db.SetMaxOpenConns(1)
-	s := &Store{db: db}
+	s := &Store{db: db, unlock: unlock}
 	if err := s.migrate(); err != nil {
-		db.Close()
+		s.Close()
 		return nil, err
 	}
 	return s, nil
@@ -236,7 +244,17 @@ func OpenReadOnly(path string) (*Store, error) {
 	return s, nil
 }
 
-func (s *Store) Close() error { return s.db.Close() }
+// Close closes the database, then frees the run lock.
+func (s *Store) Close() error {
+	err := s.db.Close()
+	if s.unlock != nil {
+		if e := s.unlock(); err == nil {
+			err = e
+		}
+		s.unlock = nil
+	}
+	return err
+}
 
 func (s *Store) migrate() error {
 	var v int

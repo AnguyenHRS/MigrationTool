@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"oxi2ohip/internal/store"
 )
 
 // liveFake is a minimal OPERA Cloud for `post`: token, profile search/get/create and AR
@@ -171,6 +173,37 @@ func newLiveFake(t *testing.T) (*httptest.Server, *liveFake) {
 
 // TestPostLive: `post <folder>` creates a guest and a company with its AR account, prints
 // the summary, and a re-run writes nothing.
+// TestPostLiveRunLock: while another run holds the job store, a live post stops before any
+// write with "another run is using this job store", and a dry run still works.
+func TestPostLiveRunLock(t *testing.T) {
+	srv, fake := newLiveFake(t)
+	env := writeEnv(t, srv.URL, "ALLOW_PRODUCTION=true\n")
+	dir := t.TempDir()
+	in := filepath.Join(dir, "in")
+	os.MkdirAll(in, 0o755)
+	os.WriteFile(filepath.Join(in, "49463.xml"), mustReadFile(t, "../../../testdata/samples/profile/49463.xml"), 0o644)
+	storePath := filepath.Join(dir, "runs", "store.db")
+	held, err := store.Open(storePath) // the other run
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer held.Close()
+	settings := filepath.Join(dir, "settings.json")
+	os.WriteFile(settings, []byte(`{"hotelTimeZone": "Asia/Bangkok"}`), 0o644)
+	base := []string{"--env", env, "--settings", settings, "--store", storePath,
+		"--mapping", "../../../mapping", "--catalogue", "../../../testdata/catalogue"}
+	var stdout, stderr bytes.Buffer
+	code := run(context.Background(), append(base, "post", in), &stdout, &stderr)
+	if code != exitError || !strings.Contains(stderr.String(), "another run is using this job store") || len(fake.posts) != 0 {
+		t.Errorf("exit %d, %d writes; stderr %s", code, len(fake.posts), stderr.String())
+	}
+	stdout.Reset()
+	stderr.Reset()
+	if code := run(context.Background(), append(base, "post", "--dry-run", in), &stdout, &stderr); code != exitOK {
+		t.Errorf("dry run while the store is held: exit %d; stderr %s", code, stderr.String())
+	}
+}
+
 func TestPostLive(t *testing.T) {
 	srv, fake := newLiveFake(t)
 	env := writeEnv(t, srv.URL, "ALLOW_PRODUCTION=true\n")

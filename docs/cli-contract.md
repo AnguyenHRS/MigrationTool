@@ -49,6 +49,8 @@ Pending only after asking, also for files with errors in "Validate with mapping"
 
 ## Job store
 
+Run lock: a command that writes the store (live `post`, `utility post`, `store import-legacy`, and the app's Post) holds `<store>.lock` from opening the store until it ends; a second one on the same store stops before any write with "another run is using this job store … wait for it to finish" (exit 2). The operating system frees the lock when the process ends, also after a crash, so the file left behind never blocks. Read-only commands (`validate`, `post --dry-run`, `report`, `rate show`, `package show`, `restriction show`) are not locked.
+
 The job store (`--store`, SQLite, schema version 3: version 3 adds the `Stay` view) is the state of the migration; a version 1
 store is migrated in place by the next live `post` and keeps every job. Besides `jobs` (one row
 per V5 record and step: the source of truth for resume and duplicates) and `runs`, it has the
