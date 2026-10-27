@@ -70,6 +70,7 @@ type RoomStay struct {
 	PaymentInstructions   []PaymentInstr   `xml:"PaymentInstructions>PaymentInstruction"`
 	InventoryItems        []InventoryItem  `xml:"InventoryItems>InventoryItem"`
 	FixedCharges          []FixedCharge    `xml:"ReservationFixedCharges>ReservationFixedCharge"`
+	CancelPenalties       []CancelPenalty  `xml:"CancelPenalties>CancelPenalty"`
 	Alerts                []Alert          `xml:"ReservationAlerts>ReservationAlert"`
 	Traces                []Trace          `xml:"ReservationTraces>ReservationTrace"`
 	RouteToProfiles       []RouteToProfile `xml:"RouteToProfiles>RouteToProfile"`
@@ -137,6 +138,25 @@ type GuaranteeInfo struct {
 type AmountWithCancel struct {
 	Amount              *Amount `xml:"Amount"`
 	CancelIfNotReceived string  `xml:"cancelIfNotReceived,omitempty"`
+	DueDate             string  `xml:"dueDate,omitempty"` // PaymentDue only; not sent (decisions.md 2026-10-27)
+}
+
+// CancelPenalty is a V5 cancellation or deposit rule of the stay (mfRuleType CANCEL or
+// DEPOSIT). manualRule 0 = attached from the rate code: OPERA Cloud applies the rate plan's
+// policy instead (phase 17d, decisions.md 2026-10-27).
+type CancelPenalty struct {
+	RuleType         string  `xml:"mfRuleType,attr,omitempty"`
+	ManualRule       string  `xml:"manualRule,attr,omitempty"`
+	CancelByDate     string  `xml:"cancelByDate,omitempty"`
+	Amount           *Amount `xml:"Amount"`
+	RuleScope        string  `xml:"mfRuleScope,omitempty"`
+	Percentage       string  `xml:"mfPercentage,omitempty"`
+	CancelPercentDue string  `xml:"mfCancelPercentDue,omitempty"`
+	CancelRoomNights string  `xml:"mfCancelRoomNights,omitempty"`
+	RuleDescription  string  `xml:"mfRuleDescription,omitempty"`
+	RoomDeposit      string  `xml:"roomDeposit,omitempty"` // DEPOSIT rules: amounts V5 worked out; OPERA works out its own
+	ActivityDeposit  string  `xml:"activityDeposit,omitempty"`
+	RuleCode         string  `xml:"ruleCode,omitempty"`
 }
 
 type PaymentInstr struct {

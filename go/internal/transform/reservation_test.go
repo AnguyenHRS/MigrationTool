@@ -1,6 +1,7 @@
 package transform
 
 import (
+	"bytes"
 	"encoding/json"
 	"maps"
 	"reflect"
@@ -278,6 +279,43 @@ func TestReservationFixedCharges(t *testing.T) {
 			}
 			if pr := findProblem(ps, tc.problem); pr == nil || (pr.Severity == SeverityError) != tc.isError {
 				t.Errorf("want problem on %s (error %v): %+v", tc.problem, tc.isError, ps)
+			}
+		})
+	}
+}
+
+// TestReservationCancelPenalties: no V5 rule is sent (phase 17d). A rule from the rate code
+// changes nothing and is not reported; a manual one is a warning and the reservation still posts.
+func TestReservationCancelPenalties(t *testing.T) {
+	plain, _ := Reservation(minimalReservation(), goldenReservationOptions(t))
+	rule := func(typ, manual string) oxi.CancelPenalty {
+		return oxi.CancelPenalty{RuleType: typ, ManualRule: manual, RuleCode: "#1D1N+", CancelByDate: "2026-06-29T23:59:00.000",
+			Amount: &oxi.Amount{CurrencyCode: "MYR", ValueNum: "382.5"}}
+	}
+	for _, tc := range []struct {
+		name string
+		in   []oxi.CancelPenalty
+		want string // warning text, "" = no problem
+	}{
+		{"from the rate code", []oxi.CancelPenalty{rule("CANCEL", "0"), rule("DEPOSIT", "0")}, ""},
+		{"manual cancel", []oxi.CancelPenalty{rule("CANCEL", "1")}, "manual cancel rule not migrated (deadline 2026-06-29, amount 382.5 MYR): add it in OPERA Cloud"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			x := minimalReservation()
+			x.RoomStays[0].CancelPenalties = tc.in
+			b, ps := Reservation(x, goldenReservationOptions(t))
+			if !bytes.Equal(encode(t, b), encode(t, plain)) {
+				t.Errorf("the body changed:\n%s", encode(t, b))
+			}
+			if tc.want == "" {
+				if len(ps) > 0 {
+					t.Errorf("problems: %+v", ps)
+				}
+				return
+			}
+			pr := findProblem(ps, "RoomStay/CancelPenalties/CancelPenalty[1]")
+			if len(ps) != 1 || pr == nil || pr.Severity != SeverityWarning || pr.Code != "#1D1N+" || pr.Problem != tc.want {
+				t.Errorf("want one warning %q: %+v", tc.want, ps)
 			}
 		})
 	}

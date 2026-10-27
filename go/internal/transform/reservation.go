@@ -149,6 +149,7 @@ func Reservation(x *oxi.Reservation, opt ReservationOptions) (*ReservationBody, 
 	r.PreferenceCollection = b.resPreferences(x.SpecialRequests)
 	r.Alerts = b.alerts(rs.Alerts)
 	r.Traces = b.traces(rs.Traces, opt.BusinessDate)
+	b.cancelPenalties(rs.CancelPenalties)
 	r.InventoryItems = b.inventoryItems(rs.InventoryItems)
 	var fixed []FixedChargeRequest
 	if r.RoomStay != nil {
@@ -784,6 +785,24 @@ func (b *builder) serviceDates(f string, s *oxi.Service) (string, string) {
 	}
 	b.ps.add(SeverityError, f, trim(s.ServiceInventoryCode), "package has no dates")
 	return "", ""
+}
+
+// cancelPenalties sends no V5 cancellation or deposit rule (phase 17d, decisions.md
+// 2026-10-27): a rule V5 attached from the rate code (manualRule 0, every rule seen so far) is
+// left to OPERA Cloud, which applies the rate plan's policy on create; a manual rule is
+// reported so the hotel adds it by hand, until an export with one and a working request exist.
+func (b *builder) cancelPenalties(in []oxi.CancelPenalty) {
+	for i, c := range in {
+		if !yes(c.ManualRule) {
+			continue
+		}
+		amount := ""
+		if c.Amount != nil && trim(c.Amount.ValueNum) != "" {
+			amount = ", amount " + trim(c.Amount.ValueNum) + " " + trim(c.Amount.CurrencyCode)
+		}
+		b.ps.add(SeverityWarning, fmt.Sprintf("RoomStay/CancelPenalties/CancelPenalty[%d]", i+1), trim(c.RuleCode),
+			fmt.Sprintf("manual %s rule not migrated (deadline %s%s): add it in OPERA Cloud", strings.ToLower(trim(c.RuleType)), firstN(trim(c.CancelByDate), 10), amount))
+	}
 }
 
 // resUDFs puts the V5 reservation UDFs (read as profile UDFs are) before the stamps. A column
