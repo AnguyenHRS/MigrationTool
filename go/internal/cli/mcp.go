@@ -46,7 +46,13 @@ func toolEnv(root string, g globals) tools.Env {
 		}
 		return filepath.Join(root, p)
 	}
-	global := []string{"--env", abs(g.env), "--settings", abs(g.settings), "--mapping", abs(g.mapping), "--store", abs(g.store), "--tokens", abs(g.tokens)}
+	global := []string{"--env", abs(g.env), "--settings", abs(g.settings), "--mapping", abs(g.mapping), "--store", abs(g.store)}
+	// The default token file may be absent (UAT has none). Named as an absolute path it would
+	// count as given with --tokens, which must exist, and every tool reading an export failed
+	// with "open ...\tokens.csv". So it is passed only when it exists or was named explicitly.
+	if _, err := os.Stat(abs(g.tokens)); err == nil || g.tokens != defaultTokens {
+		global = append(global, "--tokens", abs(g.tokens))
+	}
 	if g.catalogue != "" {
 		global = append(global, "--catalogue", abs(g.catalogue))
 	}
