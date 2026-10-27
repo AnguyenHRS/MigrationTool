@@ -142,7 +142,7 @@ func fullBody(company bool) *ProfileBody {
 		Emails:               &Emails{EmailInfo: []EmailInfo{{Email{EmailAddress: "a@b.c", PrimaryInd: true, Type: "EMAIL"}}}},
 		PreferenceCollection: &PreferenceCollection{PreferenceType: []PreferenceGroup{{Preference: []Preference{{PreferenceValue: "NS"}}, PreferenceType: "SMOKING"}}},
 		ProfileMemberships: &ProfileMemberships{ProfileMembership: []Membership{{
-			ExpireDate: "2030-01-01", MembershipID: "1", MembershipLevel: "SILVER", MembershipType: "ONYXRWD", NameOnCard: "n", SignupDate: "2020-01-01",
+			ExpireDate: "2030-01-01", Inactive: true, MembershipID: "1", MembershipLevel: "SILVER", MembershipType: "ONYXRWD", NameOnCard: "n", SignupDate: "2020-01-01",
 		}}},
 		ProfileRestrictions: &ProfileRestrictions{Reason: "CASH", Restricted: true},
 		ProfileType:         "Guest",
@@ -153,20 +153,21 @@ func fullBody(company bool) *ProfileBody {
 	}
 	if company {
 		d.ProfileType = "Company"
-		d.Company = &Company{CompanyName: "c", CompanyName2: "c2", CompanyName3: "c3"}
+		d.Company = &Company{AlternateLanguage: "E", AlternateName: "a", BusinessTitle: "b", CompanyName: "c", CompanyName2: "c2", CompanyName3: "c3"}
 		d.CommissionInfoList = []CommissionInfo{{CommissionCode: "C", CurrencyCode: "THB"}}
 		d.RegisteredProperty = "AJM"
 		return &ProfileBody{CompanyDetails: d}
 	}
 	d.Customer = &Customer{
-		BirthDate: "1980-01-01", Gender: "Female", Language: "E", Nationality: "SG", VipStatus: "VIP1",
-		Identifications: &Identifications{IdentificationInfo: []IdentificationInfo{{Identification{IDNumber: "1", IDType: "PASSPORT"}}}},
-		PersonName:      []PersonName{{GivenName: "g", MiddleName: "m", NamePrefix: "Ms", NameTitle: "Ms", NameType: "Primary", Surname: "s"}},
+		BirthDate: "1980-01-01", BirthPlace: "Bangkok", Gender: "Female", Language: "E", Nationality: "SG", Profession: "p", VipStatus: "VIP1",
+		Identifications: &Identifications{IdentificationInfo: []IdentificationInfo{{Identification{IDNumber: "1", IDType: "PASSPORT", IssuedPlace: "Bangkok"}}}},
+		PersonName: []PersonName{{GivenName: "g", MiddleName: "m", NamePrefix: "Ms", NameTitle: "Ms", NameType: "Primary", Surname: "s"},
+			{EnvelopeGreeting: "Dear", GivenName: "g2", NameTitle: "t", NameType: "Alternate", Surname: "s2"}},
 	}
 	d.MailingActions = &MailingActions{Active: true}
 	d.MarkAsRecentlyAccessed = ptr(true)
 	d.MarkForHistory = ptr(true)
-	d.PrivacyInfo = &PrivacyInfo{AllowEmail: true}
+	d.PrivacyInfo = &PrivacyInfo{AllowEmail: true, OptInMarketResearch: ptr(true)}
 	d.RequestForHotel = "AJM"
 	return &ProfileBody{ProfileDetails: d}
 }

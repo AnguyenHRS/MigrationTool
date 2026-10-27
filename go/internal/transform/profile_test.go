@@ -276,6 +276,34 @@ func TestMemberships(t *testing.T) {
 	}
 }
 
+// TestMembershipInactive (phase 17h): a V5 membership with an mfInactiveDate on or before the
+// business date (or any, offline) is posted inactive; one dated later stays active.
+func TestMembershipInactive(t *testing.T) {
+	p := guest()
+	m := func(id, inactive string) oxi.Membership {
+		return oxi.Membership{ProgramCode: "ONYXREWARDS", AccountID: id, LevelCode: "SILVER", InactiveDate: inactive}
+	}
+	p.Memberships = []oxi.Membership{m("1", "2023-04-27T19:56:59.000"), m("2", "2025-11-20T00:00:00.000"), m("3", "2026-01-01T00:00:00.000"), m("4", "")}
+	for _, tc := range []struct {
+		business string
+		want     []bool
+	}{
+		{"2025-11-20", []bool{true, true, false, false}},
+		{"", []bool{true, true, true, false}},
+	} {
+		opt := goldenOptions(t)
+		opt.BusinessDate = tc.business
+		b, _ := Profile(p, opt)
+		var got []bool
+		for _, x := range b.ProfileDetails.ProfileMemberships.ProfileMembership {
+			got = append(got, x.Inactive)
+		}
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("business date %q: inactive %v, want %v", tc.business, got, tc.want)
+		}
+	}
+}
+
 // TestMembershipExpiry: with a business date, an expiry more than a year after it (V5 writes
 // 9999-12-31 for "never") is an error (CRM01371); within a year it is sent; offline (no business
 // date) it is not checked.
@@ -502,6 +530,67 @@ func TestProfileComments(t *testing.T) {
 	_, ps = Profile(p, goldenOptions(t))
 	if pr := findProblem(ps, "Comments/Comment[1]/commentType"); pr == nil || pr.Severity != SeverityError {
 		t.Errorf("an unmapped note type must be an error: %+v", ps)
+	}
+}
+
+// TestProfileDetailFields (phase 17h): profession, birthplace (from the primary document when
+// the profile has none), business title and name suffix reported not sent, the national name as an
+// Alternate personName, place of issue, market-research opt-in, an inactive membership; on an
+// account: business title, alternate name and language, and a warning for guests' documents.
+func TestProfileDetailFields(t *testing.T) {
+	p := guest()
+	p.CorporatePosition, p.Occupation = "Director", "Engineer"
+	p.IndividualName.NameSuffix = "2"
+	p.NationalName = &oxi.NationalName{NameLast: "Nakamura", NameFirst: "Ken", NameTitle: "Mr", Greeting: "Dear Ken"}
+	p.Documents = []oxi.Document{{DocNumber: "XX1234", DocumentCode: "PASSPORT", PlaceOfIssue: "Tokyo", PlaceOfBirth: "Osaka", PrimaryYN: "Y"}}
+	p.PrivacyOption = &oxi.PrivacyOption{AllowMarketResearch: "0"}
+	opt := goldenOptions(t)
+	opt.BusinessDate = "2025-11-20"
+	b, ps := Profile(p, opt)
+	if HasErrors(ps) {
+		t.Fatalf("problems: %+v", ps)
+	}
+	c := b.ProfileDetails.Customer
+	if c.Profession != "Engineer" || c.BirthPlace != "Osaka" {
+		t.Errorf("customer %+v", c)
+	}
+	for _, field := range []string{"IndividualName/nameSuffix", "corporatePosition"} {
+		if pr := findProblem(ps, field); pr == nil || pr.Severity != SeverityWarning {
+			t.Errorf("want a not-migrated warning on %s: %+v", field, ps)
+		}
+	}
+	if len(c.PersonName) != 2 || c.PersonName[1] != (PersonName{EnvelopeGreeting: "Dear Ken", GivenName: "Ken", NameTitle: "Mr", NameType: "Alternate", Surname: "Nakamura"}) {
+		t.Errorf("alternate name %+v", c.PersonName)
+	}
+	if c.Identifications == nil || c.Identifications.IdentificationInfo[0].Identification.IssuedPlace != "Tokyo" {
+		t.Errorf("identification %+v", c.Identifications)
+	}
+	if pi := b.ProfileDetails.PrivacyInfo; pi.OptInMarketResearch == nil || *pi.OptInMarketResearch {
+		t.Errorf("market research must be sent as false: %+v", pi)
+	}
+	p.PlaceOfBirth = "Kyoto" // the profile's own place of birth wins over the document's
+	if b, _ := Profile(p, opt); b.ProfileDetails.Customer.BirthPlace != "Kyoto" {
+		t.Errorf("birthPlace %q", b.ProfileDetails.Customer.BirthPlace)
+	}
+	p.PrivacyOption = nil
+	if b, _ := Profile(p, opt); b.ProfileDetails.PrivacyInfo.OptInMarketResearch != nil {
+		t.Error("no V5 flag must send no optInMarketResearch")
+	}
+
+	a := guest()
+	a.ProfileType = "TRAVEL"
+	a.IndividualName = &oxi.IndividualName{NameSur: "Sun Series"}
+	a.CorporatePosition, a.AlternateLanguage = "Manager", "E"
+	a.NationalName = &oxi.NationalName{CompanyName: "Sun Series Travel"}
+	a.Documents = []oxi.Document{{DocNumber: "XX1", DocumentCode: "P"}, {DocNumber: "XX2", DocumentCode: "P"}}
+	a.AllDocuments = a.Documents
+	b, ps = Profile(a, opt)
+	co := b.CompanyDetails.Company
+	if co.BusinessTitle != "Manager" || co.AlternateName != "Sun Series Travel" || co.AlternateLanguage == "" {
+		t.Errorf("company %+v", co)
+	}
+	if pr := findProblem(ps, "Documents/Document"); pr == nil || pr.Severity != SeverityWarning || !strings.HasPrefix(pr.Problem, "2 identity document(s)") {
+		t.Errorf("want one warning for 2 guests' documents: %+v", ps)
 	}
 }
 

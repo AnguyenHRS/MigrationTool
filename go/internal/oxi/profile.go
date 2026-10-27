@@ -27,6 +27,7 @@ type Profile struct {
 	PseudoProfile       string   `xml:"pseudoProfile,attr,omitempty"`
 	AnonymizationStatus string   `xml:"anonymizationStatus,attr,omitempty"`
 	ReplaceAddress      string   `xml:"replaceAddress,attr,omitempty"`
+	ProtectedBy         string   `xml:"protectedBy,attr,omitempty"` // CENTRAL in one export: read, not sent
 
 	CreatorCode            string           `xml:"creatorCode,omitempty"`
 	CreatedDate            string           `xml:"createdDate,omitempty"`
@@ -52,6 +53,12 @@ type Profile struct {
 	ResortSpecialRequests  []ProfileRequest `xml:"ResortSpecialRequests>SpecialRequest"`
 	ResortCommissions      []Commission     `xml:"ResortCommissions>ResortCommission"`
 	Keywords               []Keyword        `xml:"Keywords>Keyword"`
+	CorporatePosition      string           `xml:"corporatePosition,omitempty"`    // phase 17h: business title
+	Occupation             string           `xml:"mfOccupation,omitempty"`         // phase 17h: profession
+	PlaceOfBirth           string           `xml:"mfPlaceOfBirth,omitempty"`       // phase 17h
+	NationalName           *NationalName    `xml:"mfNationalName"`                 // phase 17h: alternate name
+	AlternateLanguage      string           `xml:"alternateLanguageIDs,omitempty"` // phase 17h
+	BlacklistMessage       string           `xml:"mfBlacklistMessage,omitempty"`   // always R in the exports: not sent
 	Comments               []ProfileComment `xml:"Comments>Comment"`
 	NegotiatedRates        []NegotiatedRate `xml:"ResortNegotiatedRates>NegotiatedRate"` // phase 17g
 	MfNegotiatedRates      []NegotiatedRate `xml:"mfNegotiatedRates>NegotiatedRate"`     // the same links again in every export
@@ -77,6 +84,16 @@ type Profile struct {
 
 // IndividualName holds the person or company name. nameSur is the company name for
 // CORPORATE, TRAVEL and GROUP profiles.
+// NationalName is the V5 alternate (national) name: person parts and, on accounts, the
+// company name.
+type NationalName struct {
+	NameLast    string `xml:"nameLast,omitempty"`
+	NameFirst   string `xml:"nameFirst,omitempty"`
+	NameTitle   string `xml:"nameTitle,omitempty"`
+	Greeting    string `xml:"greeting,omitempty"`
+	CompanyName string `xml:"companyName,omitempty"`
+}
+
 type IndividualName struct {
 	NameSur     string `xml:"nameSur,omitempty"`
 	NameFirst   string `xml:"nameFirst,omitempty"`
@@ -86,6 +103,7 @@ type IndividualName struct {
 	Name2       string `xml:"name2,omitempty"`
 	Name3       string `xml:"name3,omitempty"` // not in samples; V5 NAME3, the third account name line
 	NameOrdered string `xml:"nameOrdered,omitempty"`
+	NameSuffix  string `xml:"nameSuffix,omitempty"` // 1, 2 or 3 in the exports: reported, not sent (OPERA drops it)
 }
 
 type PostalAddress struct {
@@ -122,6 +140,10 @@ type Document struct {
 	DocumentCode string `xml:"documentCode,omitempty"`
 	PrimaryYN    string `xml:"mfPrimaryYN,omitempty"`
 	Nationality  string `xml:"nationality,omitempty"`
+	PlaceOfIssue string `xml:"placeOfIssue,omitempty"`
+	CountryCode  string `xml:"countryCode,omitempty"`   // only on agents' guest documents: not sent
+	Effective    string `xml:"effectiveDate,omitempty"` // likewise
+	PlaceOfBirth string `xml:"mfPlaceOfBirth,omitempty"`
 }
 
 type Membership struct {
@@ -135,6 +157,9 @@ type Membership struct {
 	EnrolledAt       string `xml:"enrolledAt,omitempty"`
 	EnrollmentSource string `xml:"enrollmentSource,omitempty"`
 	PointIndicator   string `xml:"pointIndicator,omitempty"`
+	InactiveDate     string `xml:"mfInactiveDate,attr,omitempty"` // inactive since (phase 17h)
+	EnrollmentCode   string `xml:"enrollmentCode,omitempty"`      // no OPERA list to check: not sent
+	MembershipStatus string `xml:"membershipStatus,omitempty"`    // MIGRATED in the exports: not sent
 }
 
 // CreditCard appears on profiles (CreditCards) and reservations (ResCreditCard).

@@ -148,18 +148,23 @@ type CommissionInfo struct {
 }
 
 type Company struct {
-	CompanyName  string `json:"companyName,omitempty"`
-	CompanyName2 string `json:"companyName2,omitempty"`
-	CompanyName3 string `json:"companyName3,omitempty"`
+	AlternateLanguage string `json:"alternateLanguage,omitempty"`
+	AlternateName     string `json:"alternateName,omitempty"`
+	BusinessTitle     string `json:"businessTitle,omitempty"`
+	CompanyName       string `json:"companyName,omitempty"`
+	CompanyName2      string `json:"companyName2,omitempty"`
+	CompanyName3      string `json:"companyName3,omitempty"`
 }
 
 type Customer struct {
 	BirthDate       string           `json:"birthDate,omitempty"`
+	BirthPlace      string           `json:"birthPlace,omitempty"`
 	Gender          string           `json:"gender,omitempty"`
 	Identifications *Identifications `json:"identifications,omitempty"`
 	Language        string           `json:"language,omitempty"`
 	Nationality     string           `json:"nationality,omitempty"`
 	PersonName      []PersonName     `json:"personName"`
+	Profession      string           `json:"profession,omitempty"`
 	VipStatus       string           `json:"vipStatus,omitempty"`
 }
 
@@ -172,17 +177,19 @@ type IdentificationInfo struct {
 }
 
 type Identification struct {
-	IDNumber string `json:"idNumber"`
-	IDType   string `json:"idType,omitempty"`
+	IDNumber    string `json:"idNumber"`
+	IDType      string `json:"idType,omitempty"`
+	IssuedPlace string `json:"issuedPlace,omitempty"`
 }
 
 type PersonName struct {
-	GivenName  string `json:"givenName,omitempty"`
-	MiddleName string `json:"middleName,omitempty"`
-	NamePrefix string `json:"namePrefix,omitempty"`
-	NameTitle  string `json:"nameTitle,omitempty"`
-	NameType   string `json:"nameType"`
-	Surname    string `json:"surname,omitempty"`
+	EnvelopeGreeting string `json:"envelopeGreeting,omitempty"`
+	GivenName        string `json:"givenName,omitempty"`
+	MiddleName       string `json:"middleName,omitempty"`
+	NamePrefix       string `json:"namePrefix,omitempty"`
+	NameTitle        string `json:"nameTitle,omitempty"`
+	NameType         string `json:"nameType"`
+	Surname          string `json:"surname,omitempty"`
 }
 
 type Emails struct {
@@ -223,6 +230,8 @@ type PrivacyInfo struct {
 	AllowSMS                 bool `json:"allowSMS"`
 	AutoEnrollLoyaltyProgram bool `json:"autoEnrollLoyaltyProgram"`
 	InfoFromThirdParty       bool `json:"infoFromThirdParty"`
+	// OptInMarketResearch is sent only when V5 has mfAllowMarketResearch (phase 17h).
+	OptInMarketResearch *bool `json:"optInMarketResearch,omitempty"`
 }
 
 type ProfileMemberships struct {

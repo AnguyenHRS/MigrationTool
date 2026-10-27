@@ -98,6 +98,16 @@ func Profile(p *oxi.Profile, opt ProfileOptions) (*ProfileBody, []Problem) {
 		b.privacy(p, d)
 	} else {
 		d.Company = b.company(name)
+		d.Company.BusinessTitle = b.textField("corporatePosition", p.CorporatePosition, 80)
+		if p.NationalName != nil {
+			d.Company.AlternateName = b.nameLine("mfNationalName/companyName", p.NationalName.CompanyName, SeverityWarning)
+		}
+		// An unmapped alternate language is left out with a warning: it must not block the account.
+		d.Company.AlternateLanguage = b.code(mapLanguage, "alternateLanguageIDs", p.AlternateLanguage, SeverityWarning)
+		if n := max(len(p.Documents), len(p.AllDocuments)); n > 0 { // the two lists repeat each other
+			// V5 keeps guests' passports on agents (up to 309 on one); they are not the account's (user decision).
+			b.ps.add(SeverityWarning, "Documents/Document", "", fmt.Sprintf("%d identity document(s) on an account profile are not migrated (guests' documents)", n))
+		}
 		d.RegisteredProperty = opt.HotelID
 		d.CommissionInfoList = b.commissions(p)
 	}
@@ -183,8 +193,66 @@ func (b *builder) customer(p *oxi.Profile, n *oxi.IndividualName) *Customer {
 		}},
 		VipStatus: b.code(mapVIP, "mfVipStatus", p.VipStatus, SeverityError),
 	}
+	// OPERA Cloud stores neither of these on a guest create (UAT 2026-10-27: businessTitle not
+	// returned, nameSuffix "2" stored empty), so they are reported, not sent (user decision).
+	if v := trim(n.NameSuffix); v != "" {
+		b.ps.add(SeverityWarning, "IndividualName/nameSuffix", v, "name suffix code not migrated (OPERA Cloud does not store the V5 code): set the suffix by hand")
+	}
+	if trim(p.CorporatePosition) != "" {
+		b.ps.add(SeverityWarning, "corporatePosition", "", "business title not migrated (OPERA Cloud does not store it on a guest through OHIP): add it by hand")
+	}
+	c.Profession = b.textField("mfOccupation", p.Occupation, 80)
+	c.BirthPlace = b.textField("mfPlaceOfBirth", birthPlace(p), 80)
+	if alt := b.alternateName(p.NationalName); alt != nil {
+		c.PersonName = append(c.PersonName, *alt)
+	}
 	c.Identifications = b.identifications(p)
 	return c
+}
+
+// birthPlace is the profile's V5 place of birth, else the one on its primary document, else
+// on its first document that has one.
+func birthPlace(p *oxi.Profile) string {
+	if v := trim(p.PlaceOfBirth); v != "" {
+		return v
+	}
+	docs := append(append([]oxi.Document{}, p.Documents...), p.AllDocuments...)
+	for _, d := range docs {
+		if yes(d.PrimaryYN) && trim(d.PlaceOfBirth) != "" {
+			return trim(d.PlaceOfBirth)
+		}
+	}
+	for _, d := range docs {
+		if trim(d.PlaceOfBirth) != "" {
+			return trim(d.PlaceOfBirth)
+		}
+	}
+	return ""
+}
+
+// alternateName is the V5 national name as a second personName (nameType Alternate), nil
+// when it has no surname and no given name.
+func (b *builder) alternateName(nn *oxi.NationalName) *PersonName {
+	if nn == nil || (trim(nn.NameLast) == "" && trim(nn.NameFirst) == "") {
+		return nil
+	}
+	return &PersonName{
+		EnvelopeGreeting: b.textField("mfNationalName/greeting", nn.Greeting, 80),
+		GivenName:        b.personName("mfNationalName/nameFirst", nn.NameFirst, SeverityWarning),
+		NameTitle:        b.personName("mfNationalName/nameTitle", nn.NameTitle, SeverityWarning),
+		NameType:         "Alternate",
+		Surname:          b.personName("mfNationalName/nameLast", nn.NameLast, SeverityWarning),
+	}
+}
+
+// textField returns a free-text value, or "" with a warning when it is longer than OHIP takes.
+func (b *builder) textField(field, v string, max int) string {
+	v = trim(v)
+	if utf8.RuneCountInString(v) > max {
+		b.ps.add(SeverityWarning, field, "", fmt.Sprintf("over %d characters, left out", max))
+		return ""
+	}
+	return v
 }
 
 func (b *builder) gender(v string) string {
@@ -250,8 +318,9 @@ func (b *builder) identifications(p *oxi.Profile) *Identifications {
 			continue
 		}
 		out = append(out, IdentificationInfo{Identification{
-			IDNumber: num,
-			IDType:   b.code(mapIDType, fmt.Sprintf("%s[%d]/documentCode", path, i+1), d.DocumentCode, SeverityError),
+			IDNumber:    num,
+			IDType:      b.code(mapIDType, fmt.Sprintf("%s[%d]/documentCode", path, i+1), d.DocumentCode, SeverityError),
+			IssuedPlace: b.textField(fmt.Sprintf("%s[%d]/placeOfIssue", path, i+1), d.PlaceOfIssue, 80),
 		}})
 	}
 	if len(out) == 0 {
@@ -272,6 +341,9 @@ func (b *builder) privacy(p *oxi.Profile, d *ProfileDetails) {
 		AllowPhone:         b.flag("PrivacyOption/mfAllowPhone", po.AllowPhone),
 		AllowSMS:           b.flag("PrivacyOption/mfAllowSMS", po.AllowSMS),
 		InfoFromThirdParty: b.flag("PrivacyOption/mfAllowThirdParty", po.AllowThirdParty),
+	}
+	if trim(po.AllowMarketResearch) != "" {
+		d.PrivacyInfo.OptInMarketResearch = ptr(b.flag("PrivacyOption/mfAllowMarketResearch", po.AllowMarketResearch))
 	}
 	d.MailingActions = &MailingActions{Active: b.flag("PrivacyOption/mfAllowMail", po.AllowMail)}
 	d.MarkForHistory = ptr(b.flag("PrivacyOption/mfAllowHistory", po.AllowHistory))
@@ -449,8 +521,13 @@ func (b *builder) memberships(in []oxi.Membership, businessDate string) *Profile
 			b.ps.add(SeverityError, f+"/expireDate", expire, "OPERA Cloud refuses a membership expiry more than 1 year after the business date "+businessDate+
 				" (CRM01371); fix the membership in V5 or the export")
 		}
+		inactive := false
+		if d := b.date(f+"/@mfInactiveDate", firstN(trim(m.InactiveDate), 10)); d != "" && (businessDate == "" || d <= businessDate) {
+			inactive = true // inactive in V5 since d (user decision)
+		}
 		out = append(out, Membership{
 			ExpireDate:      expire,
+			Inactive:        inactive,
 			MembershipID:    trim(m.AccountID),
 			MembershipLevel: level,
 			MembershipType:  typ,
