@@ -125,12 +125,23 @@ type PackageConsumption struct {
 }
 
 type ResGuestInfo struct {
-	Primary     bool        `json:"primary"`
-	ProfileInfo ProfileInfo `json:"profileInfo"`
+	ArrivalTransport   *TransportInfo `json:"arrivalTransport,omitempty"`
+	DepartureTransport *TransportInfo `json:"departureTransport,omitempty"`
+	Primary            bool           `json:"primary"`
+	ProfileInfo        ProfileInfo    `json:"profileInfo"`
 }
 
 type ProfileInfo struct {
 	ProfileIDList []IDRef `json:"profileIdList"`
+}
+
+// TransportInfo is rsv.json transportInfoType (phase 17j).
+type TransportInfo struct {
+	Comments           string `json:"comments,omitempty"`
+	DateTime           string `json:"dateTime,omitempty"`
+	TransportCode      string `json:"transportCode,omitempty"`
+	TransportationReqd *bool  `json:"transportationReqd,omitempty"`
+	Type               string `json:"type,omitempty"`
 }
 
 // ResBlock is roomRateType.reservationBlock (rsv.json): the cloud block of the reservation.
@@ -180,6 +191,7 @@ type ResGuarantee struct {
 type ResRoomRate struct {
 	ReservationBlock *ResBlock      `json:"reservationBlock,omitempty"`
 	Commissionable   bool           `json:"commissionable"`
+	Complimentary    bool           `json:"complimentary,omitempty"` // V5 mfcomplementary (phase 17j)
 	End              string         `json:"end"`
 	FixedRate        bool           `json:"fixedRate"`
 	GuestCounts      ResGuestCounts `json:"guestCounts"`

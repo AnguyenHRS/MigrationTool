@@ -102,25 +102,40 @@ type RatePlan struct {
 }
 
 type Rate struct {
-	RateBasisTimeUnitType string    `xml:"rateBasisTimeUnitType,attr,omitempty"`
-	ReservationActionType string    `xml:"reservationActionType,attr,omitempty"`
-	Amount                *Amount   `xml:"Amount"`
-	Discount              *Discount `xml:"Discount"`
-	TimeSpan              *TimeSpan `xml:"TimeSpan"`
-	Adults                string    `xml:"mfAdults,omitempty"`
-	Children              string    `xml:"mfChildren,omitempty"`
-	Children1             string    `xml:"mfChildren1,omitempty"`
-	Children2             string    `xml:"mfChildren2,omitempty"`
-	Children3             string    `xml:"mfChildren3,omitempty"`
-	Children4             string    `xml:"mfChildren4,omitempty"`
-	Children5             string    `xml:"mfChildren5,omitempty"`
-	Cribs                 string    `xml:"mfCribs,omitempty"`
-	ExtraBeds             string    `xml:"mfExtraBeds,omitempty"`
-	MarketCode            string    `xml:"mfMarketCode,omitempty"`
-	SourceCode            string    `xml:"mfsourceCode,omitempty"`
-	RateBasisUnits        string    `xml:"rateBasisUnits,omitempty"`
-	RateRPH               string    `xml:"rateRPH,omitempty"`
-	RateRoomType          string    `xml:"rateRoomType,omitempty"`
+	RateBasisTimeUnitType string     `xml:"rateBasisTimeUnitType,attr,omitempty"`
+	ReservationActionType string     `xml:"reservationActionType,attr,omitempty"`
+	Amount                *Amount    `xml:"Amount"`
+	Discount              *Discount  `xml:"Discount"`
+	TimeSpan              *TimeSpan  `xml:"TimeSpan"`
+	Adults                string     `xml:"mfAdults,omitempty"`
+	Children              string     `xml:"mfChildren,omitempty"`
+	Children1             string     `xml:"mfChildren1,omitempty"`
+	Children2             string     `xml:"mfChildren2,omitempty"`
+	Children3             string     `xml:"mfChildren3,omitempty"`
+	Children4             string     `xml:"mfChildren4,omitempty"`
+	Children5             string     `xml:"mfChildren5,omitempty"`
+	Cribs                 string     `xml:"mfCribs,omitempty"`
+	ExtraBeds             string     `xml:"mfExtraBeds,omitempty"`
+	MarketCode            string     `xml:"mfMarketCode,omitempty"`
+	SourceCode            string     `xml:"mfsourceCode,omitempty"`
+	RateBasisUnits        string     `xml:"rateBasisUnits,omitempty"`
+	RateRPH               string     `xml:"rateRPH,omitempty"`
+	RateRoomType          string     `xml:"rateRoomType,omitempty"`
+	ChildAges             []ChildAge `xml:"ReservationChildAges>ReservationChildAge"` // phase 17j
+}
+
+// ChildAge is one child's real age in V5 (ReservationChildAge/@childAge).
+type ChildAge struct {
+	Age string `xml:"childAge,attr,omitempty"`
+}
+
+// Transport is a V5 arrival or departure transport (phase 17j).
+type Transport struct {
+	Type     string `xml:"transportType,attr,omitempty"`
+	Time     string `xml:"transportTime,omitempty"`
+	ID       string `xml:"transportID,omitempty"`
+	Required string `xml:"mftransportRequired,omitempty"`
+	Location string `xml:"locationCode,omitempty"`
 }
 
 type Discount struct {
@@ -231,7 +246,10 @@ type ResGuest struct {
 	ProfileRPHs           string          `xml:"profileRPHs,omitempty"`
 	ResGuestRPH           string          `xml:"resGuestRPH,omitempty"`
 	ReservationID         string          `xml:"reservationID,omitempty" mask:"id"`
-	PaymentWindows        []PaymentWindow `xml:"PaymentWindows>PaymentWindow"` // phase 17i
+	PaymentWindows        []PaymentWindow `xml:"PaymentWindows>PaymentWindow"`             // phase 17i
+	ChildAges             []ChildAge      `xml:"ReservationChildAges>ReservationChildAge"` // phase 17j
+	ArrivalTransport      *Transport      `xml:"ArrivalTransport"`
+	DepartureTransport    *Transport      `xml:"DepartureTransport"`
 }
 
 // PaymentWindow is the payment method of a further V5 folio window (2 in the exports). Its

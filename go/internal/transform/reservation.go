@@ -63,6 +63,7 @@ const (
 	mapDepartment    = "DepartmentCodesMapping"
 	mapInvItem       = "InventoryItemCodesMapping"
 	mapRoom          = "RoomsMapping"
+	mapTransportType = "TransportTypesMapping"
 )
 
 // commentTitle is what the original tool sent for every reservation note; OXI has no title.
@@ -125,6 +126,10 @@ func Reservation(x *oxi.Reservation, opt ReservationOptions) (*ReservationBody, 
 	var resGuest *oxi.ResGuest
 	if len(x.ResGuests) > 0 {
 		resGuest = &x.ResGuests[0]
+		if len(r.ReservationGuests) > 0 {
+			r.ReservationGuests[0].ArrivalTransport = b.transport("ResGuest/ArrivalTransport", resGuest.ArrivalTransport)
+			r.ReservationGuests[0].DepartureTransport = b.transport("ResGuest/DepartureTransport", resGuest.DepartureTransport)
+		}
 		r.ExternalReferences = b.externalRefs(resGuest.References)
 		r.PreRegistered = yes(resGuest.PreRegistered)
 	}
@@ -336,6 +341,7 @@ func (b *builder) roomRate(x *oxi.Reservation, rs *oxi.RoomStay, arrival, depart
 		Start:          arrival,
 		StayProfiles:   stay,
 		SuppressRate:   true,
+		Complimentary:  yes(x.Complementary),
 		NumberOfUnits:  1,
 	}
 	if d, err := time.Parse(time.DateOnly, departure); err == nil {
@@ -374,7 +380,11 @@ func (b *builder) roomRate(x *oxi.Reservation, rs *oxi.RoomStay, arrival, depart
 		if len(plan.Rates) > 0 {
 			first := &plan.Rates[0]
 			rr.RoomTypeCharged = b.code(mapRoomType, "Rate/rateRoomType", firstSet(first.RateRoomType, rs.RoomInventoryCode), SeverityError)
-			rr.GuestCounts = b.guestCounts(first, opt.BucketAges)
+			var guestAges []oxi.ChildAge
+			if len(x.ResGuests) > 0 {
+				guestAges = x.ResGuests[0].ChildAges
+			}
+			rr.GuestCounts = b.guestCounts(first, opt.BucketAges, guestAges)
 		}
 	}
 	if len(rr.Rates.Rate) == 0 {
@@ -451,7 +461,7 @@ func (b *builder) money(field, v string) (Money, bool) {
 
 // guestCounts: adults and children from the rate; each child counted in mfChildren<n> gets
 // the age of bucket n (setting childBucketAges), since V5 exports counts, not ages.
-func (b *builder) guestCounts(r *oxi.Rate, bucketAges []int) ResGuestCounts {
+func (b *builder) guestCounts(r *oxi.Rate, bucketAges []int, guestAges []oxi.ChildAge) ResGuestCounts {
 	gc := ResGuestCounts{Adults: b.count("Rate/mfAdults", r.Adults), Children: b.count("Rate/mfChildren", r.Children)}
 	perBucket := []string{r.Children1, r.Children2, r.Children3, r.Children4, r.Children5}
 	for i, v := range perBucket {
@@ -473,7 +483,34 @@ func (b *builder) guestCounts(r *oxi.Rate, bucketAges []int) ResGuestCounts {
 		b.ps.add(SeverityWarning, "Rate/mfChildren", strconv.Itoa(gc.Children),
 			fmt.Sprintf("children per bucket add up to %d", len(gc.ChildAges)))
 	}
+	if ages, field := b.realAges(r.ChildAges, guestAges); len(ages) > 0 {
+		if len(ages) == gc.Children {
+			gc.ChildAges = ages // real V5 ages, not the ones assumed from the buckets (phase 17j)
+		} else {
+			b.ps.add(SeverityWarning, field, strconv.Itoa(len(ages)),
+				fmt.Sprintf("%d child age(s) for %d children: the V5 ages are not sent", len(ages), gc.Children))
+		}
+	}
 	return gc
+}
+
+// realAges returns the V5 child ages of the rate, else of the guest, with the field they came
+// from; an age that is not a whole number 0-17 is reported and the list is not used.
+func (b *builder) realAges(rate, guest []oxi.ChildAge) ([]ChildAge, string) {
+	in, field := rate, "Rate/ReservationChildAges"
+	if len(in) == 0 {
+		in, field = guest, "ResGuest/ReservationChildAges"
+	}
+	var out []ChildAge
+	for i, a := range in {
+		age, err := strconv.Atoi(trim(a.Age))
+		if err != nil || age < 0 || age > 17 {
+			b.ps.add(SeverityWarning, fmt.Sprintf("%s/ReservationChildAge[%d]/@childAge", field, i+1), trim(a.Age), "not a child age: the bucket ages are sent")
+			return nil, field
+		}
+		out = append(out, ChildAge{Age: age})
+	}
+	return out, field
 }
 
 func (b *builder) count(field, v string) int {
@@ -491,12 +528,21 @@ func (b *builder) count(field, v string) int {
 
 // clockTime: a V5 time is hotel local time; 00:00 means "no time" and is left out. The
 // original shifted these by +7 hours (decisions.md).
+// clockTime is a V5 time of day (expected arrival/departure, transport) as the hotel's local
+// clock time without a zone: OHIP reads these fields in the hotel's time zone, and an offset
+// made OPERA store the UTC clock time instead (14:00+07:00 read back as 07:00, UAT 915949).
 func (b *builder) clockTime(field, v string) string {
 	v = trim(v)
 	if v == "" || (len(v) >= 19 && v[11:19] == "00:00:00") {
 		return ""
 	}
-	return b.dateTime(field, v)
+	for _, layout := range v5DateTimeLayouts {
+		if t, err := time.Parse(layout, v); err == nil {
+			return t.Format("2006-01-02T15:04:05")
+		}
+	}
+	b.ps.add(SeverityWarning, field, v, "not a date-time, left out")
+	return ""
 }
 
 // paymentMethods: the payment method of the room stay, with the reservation's card as a
@@ -515,6 +561,31 @@ func (b *builder) paymentMethods(x *oxi.Reservation, rs *oxi.RoomStay, rid strin
 		pm.PaymentCard = b.card(card, rid, opt)
 	}
 	return []ResPaymentMethod{pm}
+}
+
+// transport sends a V5 arrival or departure transport only when it holds more than the bare
+// stay date V5 writes into almost every reservation (transportTime at 00:00): a transport ID
+// (flight), a type (TransportTypesMapping; unmapped = error), the required flag, a real time,
+// or the pickup location, sent as the comment (phase 17j).
+func (b *builder) transport(field string, t *oxi.Transport) *TransportInfo {
+	if t == nil {
+		return nil
+	}
+	out := TransportInfo{
+		Comments:      b.textField(field+"/locationCode", t.Location, 2000),
+		DateTime:      b.clockTime(field+"/transportTime", t.Time),
+		TransportCode: b.textField(field+"/transportID", t.ID, 20),
+	}
+	if trim(t.Type) != "" {
+		out.Type = b.code(mapTransportType, field+"/@transportType", t.Type, SeverityError)
+	}
+	if trim(t.Required) != "" {
+		out.TransportationReqd = ptr(b.flag(field+"/mftransportRequired", t.Required))
+	}
+	if out == (TransportInfo{}) {
+		return nil
+	}
+	return &out
 }
 
 // paymentWindows sends the payment methods of the further V5 folio windows (phase 17i) as

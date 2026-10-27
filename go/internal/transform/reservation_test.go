@@ -3,6 +3,7 @@ package transform
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"maps"
 	"reflect"
 	"regexp"
@@ -382,6 +383,88 @@ func TestChildAges(t *testing.T) {
 	}
 }
 
+// TestRealChildAges (phase 17j): the V5 child ages of the rate, else of the guest, replace the
+// ages assumed from the buckets when their number matches the children; otherwise, or with
+// an age that is not 0-17, the bucket ages stay and a warning says why.
+func TestRealChildAges(t *testing.T) {
+	opt := goldenReservationOptions(t)
+	tests := []struct {
+		name       string
+		rate, gst  []oxi.ChildAge
+		want       []int
+		warnPrefix string
+	}{
+		{"rate ages", []oxi.ChildAge{{Age: "4"}, {Age: "7"}}, nil, []int{4, 7}, ""},
+		{"guest ages", nil, []oxi.ChildAge{{Age: "6"}, {Age: "9"}}, []int{6, 9}, ""},
+		{"rate wins", []oxi.ChildAge{{Age: "4"}, {Age: "7"}}, []oxi.ChildAge{{Age: "1"}, {Age: "2"}}, []int{4, 7}, ""},
+		{"count differs", []oxi.ChildAge{{Age: "4"}}, nil, []int{9, 9}, "Rate/ReservationChildAges"},
+		{"not an age", []oxi.ChildAge{{Age: "4"}, {Age: "x"}}, nil, []int{9, 9}, "Rate/ReservationChildAges/ReservationChildAge[2]/@childAge"},
+	}
+	for _, tt := range tests {
+		x := minimalReservation()
+		rate := &x.RoomStays[0].RatePlans[0].Rates[0]
+		rate.Children, rate.Children1, rate.ChildAges = "2", "2", tt.rate
+		x.ResGuests[0].ChildAges = tt.gst
+		b, ps := Reservation(x, opt)
+		var got []int
+		for _, a := range resItem(t, b).RoomStay.RoomRates[0].GuestCounts.ChildAges {
+			got = append(got, a.Age)
+		}
+		if fmt.Sprint(got) != fmt.Sprint(tt.want) {
+			t.Errorf("%s: ages %v, want %v", tt.name, got, tt.want)
+		}
+		if pr := findProblem(ps, tt.warnPrefix); tt.warnPrefix != "" && (pr == nil || pr.Severity != SeverityWarning) {
+			t.Errorf("%s: want a warning on %s: %+v", tt.name, tt.warnPrefix, ps)
+		}
+		if tt.warnPrefix == "" && len(ps) > 0 {
+			t.Errorf("%s: unexpected problems %+v", tt.name, ps)
+		}
+	}
+}
+
+// TestTransport (phase 17j): a transport holding only the bare stay date is left out; a
+// flight, the required flag, a real time and the pickup location are sent; an unmapped
+// transport type is an error.
+func TestTransport(t *testing.T) {
+	opt := goldenReservationOptions(t)
+	run := func(arr, dep *oxi.Transport) (*ResGuestInfo, []Problem) {
+		x := minimalReservation()
+		x.ResGuests[0].ArrivalTransport, x.ResGuests[0].DepartureTransport = arr, dep
+		b, ps := Reservation(x, opt)
+		return &resItem(t, b).ReservationGuests[0], ps
+	}
+	g, ps := run(&oxi.Transport{Time: "2026-06-30T00:00:00.000", Required: ""}, &oxi.Transport{Time: "2026-07-02T00:00:00.000"})
+	if g.ArrivalTransport != nil || g.DepartureTransport != nil || len(ps) > 0 {
+		t.Errorf("bare dates must be left out: %+v %+v %+v", g.ArrivalTransport, g.DepartureTransport, ps)
+	}
+	g, ps = run(&oxi.Transport{Time: "2026-06-30T18:20:00.000", ID: "FD/321", Required: "1", Location: "1Van/3P+car"}, &oxi.Transport{Time: "2026-07-02T00:00:00.000", Required: "0"})
+	a, d := g.ArrivalTransport, g.DepartureTransport
+	if a == nil || a.TransportCode != "FD/321" || a.TransportationReqd == nil || !*a.TransportationReqd || a.Comments != "1Van/3P+car" ||
+		!strings.HasPrefix(a.DateTime, "2026-06-30T18:20:00") || HasErrors(ps) {
+		t.Errorf("arrival transport: %+v %+v", a, ps)
+	}
+	if d == nil || d.TransportationReqd == nil || *d.TransportationReqd || d.DateTime != "" {
+		t.Errorf("departure with only 'not required': %+v", d)
+	}
+	_, ps = run(&oxi.Transport{Type: "NOSUCH", ID: "TG207"}, nil)
+	if pr := findProblem(ps, "ResGuest/ArrivalTransport/@transportType"); pr == nil || pr.Severity != SeverityError {
+		t.Errorf("an unmapped transport type must be an error: %+v", ps)
+	}
+}
+
+// TestComplimentary (phase 17j): V5 mfcomplementary=1 marks the room rate complimentary.
+func TestComplimentary(t *testing.T) {
+	opt := goldenReservationOptions(t)
+	for v, want := range map[string]bool{"1": true, "0": false, "": false} {
+		x := minimalReservation()
+		x.Complementary = v
+		b, _ := Reservation(x, opt)
+		if got := resItem(t, b).RoomStay.RoomRates[0].Complimentary; got != want {
+			t.Errorf("mfcomplementary %q: complimentary %v", v, got)
+		}
+	}
+}
+
 func TestDefaultRatePlan(t *testing.T) {
 	opt := goldenReservationOptions(t)
 	x := minimalReservation()
@@ -443,7 +526,7 @@ func TestExpectedTimesAndComments(t *testing.T) {
 	opt.SkipSystemComments = true
 	b, ps := Reservation(x, opt)
 	r := resItem(t, b)
-	if et := r.RoomStay.ExpectedTimes; et == nil || et.ArrivalTime != "2026-06-30T15:00:00+07:00" || et.DepartureTime != "" {
+	if et := r.RoomStay.ExpectedTimes; et == nil || et.ArrivalTime != "2026-06-30T15:00:00" || et.DepartureTime != "" {
 		t.Errorf("times: %+v", et)
 	}
 	if len(r.Comments) != 1 {

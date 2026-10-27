@@ -262,7 +262,7 @@ func fullReservationBody() *ReservationBody {
 		ReservationStatus:         "Reserved",
 		RoomStay: &ResRoomStay{
 			ArrivalDate: "2026-01-01", BookingMedium: "SM", DepartureDate: "2026-01-02",
-			ExpectedTimes: &ResExpectedTimes{ArrivalTime: "2026-01-01T15:00:00+07:00", DepartureTime: "2026-01-02T11:00:00+07:00"},
+			ExpectedTimes: &ResExpectedTimes{ArrivalTime: "2026-01-01T15:00:00", DepartureTime: "2026-01-02T11:00:00"},
 			Guarantee:     &ResGuarantee{GuaranteeCode: "DPPD"},
 			RoomRates: []ResRoomRate{{
 				End: "2026-01-01", GuestCounts: ResGuestCounts{Adults: 2, ChildAges: []ChildAge{{Age: 9}}, Children: 1},

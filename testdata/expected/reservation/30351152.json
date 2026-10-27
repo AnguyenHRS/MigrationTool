@@ -75,7 +75,7 @@
           "bookingMedium": "SM",
           "departureDate": "2026-05-25",
           "expectedTimes": {
-            "reservationExpectedArrivalTime": "2026-05-24T15:00:00+07:00"
+            "reservationExpectedArrivalTime": "2026-05-24T15:00:00"
           },
           "guarantee": {
             "guaranteeCode": "DCCG"
