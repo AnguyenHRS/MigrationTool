@@ -80,6 +80,26 @@ type Profile struct {
 	ResortList             string           `xml:"ResortList,omitempty"`
 	MultiResortEntities    []MultiResortEnt `xml:"MultiResortEntities>MultiResortEntity"`
 	ResortARs              []ResortAR       `xml:"ResortARs>ResortAR"`
+	// Phase 17q: department is sent (CONTACT profiles); the rest has no OHIP field and is
+	// reported (decisions.md 2026-10-27).
+	Department     string          `xml:"department,omitempty"`
+	ContactFirst   string          `xml:"mfContactFirst,omitempty"`
+	ContactLast    string          `xml:"mfContactLast,omitempty"`
+	Certifications []Certification `xml:"ProfileCertifications>ProfileCertification"`
+	ProfRouting    []ProfRouting   `xml:"ProfRoutingInstructions>ProfRoutingInstruction"`
+}
+
+// Certification is a V5 profile certification (type and number); not migrated.
+type Certification struct {
+	Type string `xml:"certificationType,attr,omitempty"`
+	ID   string `xml:"certificationID,omitempty" mask:"id"`
+}
+
+// ProfRouting is a V5 profile routing instruction (a billing code per resort); not migrated.
+type ProfRouting struct {
+	RoutingCode  string `xml:"routingCode,attr,omitempty"`
+	InactiveDate string `xml:"mfInactiveDate,attr,omitempty"`
+	Resort       string `xml:"mfResort,omitempty"`
 }
 
 // IndividualName holds the person or company name. nameSur is the company name for
@@ -114,7 +134,8 @@ type PostalAddress struct {
 	Address4        string `xml:"address4,omitempty"` // not in samples
 	City            string `xml:"city,omitempty"`
 	PostalCode      string `xml:"postalCode,omitempty"`
-	StateCode       string `xml:"stateCode,omitempty"` // not in samples
+	PostalCodeExt   string `xml:"postalCodeExt,omitempty"` // appended to postalCode (phase 17q)
+	StateCode       string `xml:"stateCode,omitempty"`     // not in samples
 	CountryCode     string `xml:"countryCode,omitempty"`
 	PrimaryYN       string `xml:"mfPrimaryYN,omitempty"`
 	AddressLanguage string `xml:"mfAddressLanguage,omitempty"`
@@ -180,6 +201,7 @@ type ProfileRequest struct {
 	Type        string `xml:"mfSpecialRequestType,attr,omitempty"`
 	Resort      string `xml:"mfResort,omitempty"`
 	RequestCode string `xml:"requestCode,omitempty"`
+	Comments    string `xml:"requestComments,omitempty"` // sent as the preference description (phase 17q)
 }
 
 type Commission struct {
@@ -249,6 +271,7 @@ type ResortDatum struct {
 	Resort         string `xml:"mfResort,omitempty"`
 	ARNumber       string `xml:"mfARNumber,omitempty"`
 	SfaAttachments string `xml:"sfaAttachments,omitempty"`
+	PaymentMethod  string `xml:"paymentMethod,omitempty"` // AR agents' default: not migrated (phase 17q)
 }
 
 type MultiResortEnt struct {

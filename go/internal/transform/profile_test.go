@@ -403,6 +403,76 @@ func preferenceOptions(t *testing.T) ProfileOptions {
 	], "list": "preferences", "source": "cloud"}`)
 }
 
+// TestPreferenceComments (phase 17q): a V5 requestComments goes as the preference description;
+// the repeat in ResortSpecialRequests fills it when only the repeat has one.
+func TestPreferenceComments(t *testing.T) {
+	opt := preferenceOptions(t)
+	p := guest()
+	p.SpecialRequests = []oxi.ProfileRequest{{Type: "PRS", RequestCode: "NS", Comments: "Non smoking floor"}, {Type: "SPE", RequestCode: "EXB"}}
+	p.ResortSpecialRequests = []oxi.ProfileRequest{{Type: "PRS", RequestCode: "NS", Comments: "other"}, {Type: "SPE", RequestCode: "EXB", Comments: "Extra bed"}}
+	b, _ := Profile(p, opt)
+	got := string(encode(t, b.ProfileDetails.PreferenceCollection.PreferenceType))
+	want := string(encode(t, []PreferenceGroup{
+		{PreferenceType: "SMOKING", Preference: []Preference{{Description: "Non smoking floor", PreferenceValue: "NS"}}},
+		{PreferenceType: "SPECIALS", Preference: []Preference{{Description: "Extra bed", PreferenceValue: "EXB"}}},
+	}))
+	if got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+}
+
+// TestPostalCodeExtension (phase 17q): the extension is appended as <code>-<ext>; without a
+// code, or past 15 characters, the code alone is sent with a warning.
+func TestPostalCodeExtension(t *testing.T) {
+	opt := goldenOptions(t)
+	for _, tc := range []struct{ code, ext, want string }{
+		{"10115", "5867", "10115-5867"},
+		{"10115", "", "10115"},
+		{"", "5867", ""},
+		{"1234567890", "123456", "1234567890"},
+	} {
+		p := guest()
+		p.PostalAddresses = []oxi.PostalAddress{{AddressType: "HOME", City: "Berlin", PostalCode: tc.code, PostalCodeExt: tc.ext, CountryCode: "DE", AddressLanguage: "E"}}
+		b, ps := Profile(p, opt)
+		got := b.ProfileDetails.Addresses.AddressInfo[0].Address.PostalCode
+		warned := findProblem(ps, "PostalAddresses/PostalAddress[1]/postalCodeExt") != nil
+		if got != tc.want || warned != (tc.ext != "" && tc.want != tc.code+"-"+tc.ext) {
+			t.Errorf("%q+%q: got %q (warned %v), want %q", tc.code, tc.ext, got, warned, tc.want)
+		}
+	}
+}
+
+// TestDepartmentAndNotMigrated (phase 17q): a contact's department goes to companyInfo; the
+// contact name, certifications, profile routing and an account's default payment method are
+// reported, not sent.
+func TestDepartmentAndNotMigrated(t *testing.T) {
+	opt := goldenOptions(t)
+	p := company("CONTACT")
+	p.Department = "Hotelwesen/Hotelier"
+	b, ps := Profile(p, opt)
+	if ci := b.ProfileDetails.Customer.CompanyInfo; ci == nil || ci.Department != "Hotelwesen/Hotelier" || HasErrors(ps) {
+		t.Errorf("contact department: %+v %+v", ci, ps)
+	}
+	a := company("TRAVEL")
+	a.Department, a.ContactFirst, a.ContactLast = "Sales", "Ann", "Roberts"
+	a.Certifications = []oxi.Certification{{Type: "OTHER", ID: "814160240"}}
+	a.ProfRouting = []oxi.ProfRouting{{RoutingCode: "BB", Resort: "KIBKK1"}, {RoutingCode: "BB", Resort: "OGP"}}
+	a.ResortData = []oxi.ResortDatum{{Resort: "KIBKK1", PaymentMethod: "CL"}}
+	b, ps = Profile(a, opt)
+	if body := string(encode(t, b)); strings.Contains(body, "Roberts") || strings.Contains(body, "814160240") || strings.Contains(body, "Sales") {
+		t.Errorf("left-out data in the body: %s", body)
+	}
+	for _, f := range []string{"mfContactFirst", "department", "ProfileCertifications/ProfileCertification",
+		"ProfRoutingInstructions/ProfRoutingInstruction/@routingCode", "ResortData/ResortDatum[1]/paymentMethod"} {
+		if pr := findProblem(ps, f); pr == nil || pr.Severity != SeverityWarning {
+			t.Errorf("want a warning on %s: %+v", f, ps)
+		}
+	}
+	if pr := findProblem(ps, "ProfRoutingInstructions/ProfRoutingInstruction/@routingCode"); pr != nil && pr.Code != "BB" {
+		t.Errorf("routing codes listed once: %q", pr.Code)
+	}
+}
+
 // Known bugs 5 and 7: the group comes from the V5 type and must hold the code; no empty list.
 func TestPreferences(t *testing.T) {
 	opt := preferenceOptions(t)

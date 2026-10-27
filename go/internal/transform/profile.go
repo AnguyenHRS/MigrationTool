@@ -93,6 +93,9 @@ func Profile(p *oxi.Profile, opt ProfileOptions) (*ProfileBody, []Problem) {
 	}
 	if person {
 		d.Customer = b.customer(p, name)
+		if dept := b.textField("department", p.Department, 20); dept != "" {
+			d.Customer.CompanyInfo = &CompanyInfo{Department: dept} // phase 17q
+		}
 		d.RequestForHotel = opt.HotelID
 		d.MarkAsRecentlyAccessed = ptr(true)
 		b.privacy(p, d)
@@ -111,6 +114,8 @@ func Profile(p *oxi.Profile, opt ProfileOptions) (*ProfileBody, []Problem) {
 		d.RegisteredProperty = opt.HotelID
 		d.CommissionInfoList = b.commissions(p)
 	}
+
+	b.notMigrated(p, person)
 
 	d.CreatorID = trim(p.CreatorCode)
 	d.CreateDateTime = b.dateTime("createdDate", p.CreatedDate)
@@ -349,6 +354,54 @@ func (b *builder) privacy(p *oxi.Profile, d *ProfileDetails) {
 	d.MarkForHistory = ptr(b.flag("PrivacyOption/mfAllowHistory", po.AllowHistory))
 }
 
+// notMigrated reports the V5 profile data OPERA Cloud has no place for (user decisions,
+// decisions.md 2026-10-27), so it is visibly left out instead of silently.
+func (b *builder) notMigrated(p *oxi.Profile, person bool) {
+	if trim(p.ContactFirst) != "" || trim(p.ContactLast) != "" {
+		// The name itself stays out of the report (a person's name).
+		b.ps.add(SeverityWarning, "mfContactFirst", "", "contact name not migrated (no field on the profile); add a contact profile in OPERA Cloud if needed")
+	}
+	if !person && trim(p.Department) != "" {
+		b.ps.add(SeverityWarning, "department", trim(p.Department), "department on an account profile not migrated (no field)")
+	}
+	if n := len(p.Certifications); n > 0 {
+		b.ps.add(SeverityWarning, "ProfileCertifications/ProfileCertification", "", fmt.Sprintf("%d certification(s) not migrated (no matching OPERA Cloud field)", n))
+	}
+	var codes []string
+	for _, r := range p.ProfRouting {
+		if c := trim(r.RoutingCode); c != "" && !slices.Contains(codes, c) {
+			codes = append(codes, c)
+		}
+	}
+	if len(codes) > 0 {
+		b.ps.add(SeverityWarning, "ProfRoutingInstructions/ProfRoutingInstruction/@routingCode", strings.Join(codes, ","),
+			"profile routing instructions not migrated; set them up in OPERA Cloud")
+	}
+	for i, r := range p.ResortData {
+		if pm := trim(r.PaymentMethod); pm != "" {
+			b.ps.add(SeverityWarning, fmt.Sprintf("ResortData/ResortDatum[%d]/paymentMethod", i+1), pm, "default payment method of the account not migrated (no verified field)")
+		}
+	}
+}
+
+// postalCode is the V5 postal code with its extension appended as <code>-<ext> (ZIP+4 style;
+// OHIP has no extension field, decisions.md 2026-10-27). An extension without a code, or a
+// result longer than OHIP's 15 characters, keeps the code alone with a warning.
+func (b *builder) postalCode(f string, a oxi.PostalAddress) string {
+	code, ext := trim(a.PostalCode), trim(a.PostalCodeExt)
+	switch {
+	case ext == "":
+		return code
+	case code == "":
+		b.ps.add(SeverityWarning, f+"/postalCodeExt", ext, "postal code extension without a postal code: not migrated")
+		return code
+	case len(code)+1+len(ext) > 15:
+		b.ps.add(SeverityWarning, f+"/postalCodeExt", ext, "postal code with its extension is longer than 15 characters: the extension is not migrated")
+		return code
+	}
+	return code + "-" + ext
+}
+
 func (b *builder) addresses(in []oxi.PostalAddress) *Addresses {
 	var out []AddressInfo
 	for i, a := range in {
@@ -356,7 +409,7 @@ func (b *builder) addresses(in []oxi.PostalAddress) *Addresses {
 		addr := Address{
 			CityName:   trim(a.City),
 			Language:   b.code(mapLanguage, f+"/mfAddressLanguage", a.AddressLanguage, SeverityError),
-			PostalCode: trim(a.PostalCode),
+			PostalCode: b.postalCode(f, a),
 			PrimaryInd: yes(a.PrimaryYN),
 			State:      trim(a.StateCode),
 			Type:       b.code(mapAddressType, f+"/@addressType", a.AddressType, SeverityError),
@@ -567,6 +620,12 @@ func (b *builder) preferences(p *oxi.Profile) *PreferenceCollection {
 				continue
 			}
 			if seen[[2]string{group, code}] {
+				// The second list repeats the first; keep a comment only the repeat has.
+				for j, pr := range groups[index[group]].Preference {
+					if pr.PreferenceValue == code && pr.Description == "" {
+						groups[index[group]].Preference[j].Description = b.textField(f+"/requestComments", r.Comments, 2000)
+					}
+				}
 				continue
 			}
 			seen[[2]string{group, code}] = true
@@ -576,7 +635,7 @@ func (b *builder) preferences(p *oxi.Profile) *PreferenceCollection {
 				index[group] = at
 				groups = append(groups, PreferenceGroup{PreferenceType: group})
 			}
-			groups[at].Preference = append(groups[at].Preference, Preference{PreferenceValue: code})
+			groups[at].Preference = append(groups[at].Preference, Preference{Description: b.textField(f+"/requestComments", r.Comments, 2000), PreferenceValue: code})
 		}
 	}
 	if len(groups) == 0 {

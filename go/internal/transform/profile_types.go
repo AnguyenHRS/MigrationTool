@@ -159,6 +159,7 @@ type Company struct {
 type Customer struct {
 	BirthDate       string           `json:"birthDate,omitempty"`
 	BirthPlace      string           `json:"birthPlace,omitempty"`
+	CompanyInfo     *CompanyInfo     `json:"companyInfo,omitempty"`
 	Gender          string           `json:"gender,omitempty"`
 	Identifications *Identifications `json:"identifications,omitempty"`
 	Language        string           `json:"language,omitempty"`
@@ -166,6 +167,11 @@ type Customer struct {
 	PersonName      []PersonName     `json:"personName"`
 	Profession      string           `json:"profession,omitempty"`
 	VipStatus       string           `json:"vipStatus,omitempty"`
+}
+
+// CompanyInfo is crm.json companyInfoType: a contact's department (phase 17q).
+type CompanyInfo struct {
+	Department string `json:"department,omitempty"`
 }
 
 type Identifications struct {
@@ -221,6 +227,7 @@ type PreferenceGroup struct {
 }
 
 type Preference struct {
+	Description     string `json:"description,omitempty"` // V5 requestComments (phase 17q)
 	PreferenceValue string `json:"preferenceValue"`
 }
 
