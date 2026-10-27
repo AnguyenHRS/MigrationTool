@@ -111,14 +111,16 @@ func (c *Client) FindReservations(ctx context.Context, extSystem, id string) ([]
 	return out, nil
 }
 
-// RoutedFolio identifies one folio routing of a reservation: the payee and the folio window.
+// RoutedFolio identifies one routing of a reservation: a folio routing by its payee and folio
+// window, a room routing (to another reservation, phase 17l) by that reservation's ID.
 type RoutedFolio struct {
-	PayeeID string
-	Window  int
+	PayeeID       string
+	Window        int
+	ToReservation string
 }
 
-// ReservationRouting returns the folio routings a reservation has. Operation getReservation
-// in rsv.json with fetchInstructions=RoutingInstructions.
+// ReservationRouting returns the folio and room routings a reservation has. Operation
+// getReservation in rsv.json with fetchInstructions=RoutingInstructions.
 func (c *Client) ReservationRouting(ctx context.Context, reservationID string) ([]RoutedFolio, error) {
 	const op = "getReservation"
 	fetch := []rsv.GetReservationParamsFetchInstructions{rsv.GetReservationParamsFetchInstructionsRoutingInstructions}
@@ -132,6 +134,9 @@ func (c *Client) ReservationRouting(ctx context.Context, reservationID string) (
 							PayeeID idEntry `json:"payeeId"`
 						} `json:"payeeInfo"`
 					} `json:"folio"`
+					Room *struct {
+						ReservationNameID idEntry `json:"reservationNameId"`
+					} `json:"room"`
 				} `json:"routingInstructions"`
 			} `json:"reservation"`
 		} `json:"reservations"`
@@ -144,6 +149,9 @@ func (c *Client) ReservationRouting(ctx context.Context, reservationID string) (
 		for _, ri := range r.RoutingInstructions {
 			if ri.Folio != nil {
 				out = append(out, RoutedFolio{PayeeID: ri.Folio.PayeeInfo.PayeeID.ID, Window: ri.Folio.FolioWindowNo})
+			}
+			if ri.Room != nil && ri.Room.ReservationNameID.ID != "" {
+				out = append(out, RoutedFolio{ToReservation: ri.Room.ReservationNameID.ID})
 			}
 		}
 	}

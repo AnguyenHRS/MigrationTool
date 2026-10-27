@@ -127,6 +127,7 @@ type PostResult struct {
 	ARAccounts   ARCounts
 	Reservations ResCounts
 	Routing      ARCounts               // reservations with routing: posted, already there, failed, unfinished
+	RoomRouting  *RoomRoutingCounts     // reservations routing to another reservation (phase 17l); nil when none does
 	FixedCharges *ARCounts              // reservations with fixed charges (phase 17c); nil when none has any
 	Keywords     *ARCounts              // profiles with keywords (phase 17e); nil when none has any
 	Negotiated   *ARCounts              // profiles with negotiated rates (phase 17g); nil when none has any
@@ -389,6 +390,14 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		if _, past := transform.ReservationPast(j.src.res, opt.Reservation.BusinessDate); !past {
 			srcs = append(srcs, j.src)
 		}
+	}
+	// Room routing (phase 17l), before the shares: the target may be created later in the run.
+	if counts, issues := roomRoutings(ctx, srcs, &hashes, locks, opt); counts != (RoomRoutingCounts{}) {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		res.RoomRouting = &counts
+		res.Problems = append(res.Problems, issues...)
 	}
 	if opt.CombineShares {
 		counts, issues := combineShares(ctx, srcs, &hashes, opt)

@@ -564,6 +564,16 @@ func planReservation(ctx context.Context, src reservationSource, rid string, opt
 			Body: fc,
 		})
 	}
+	// Room routing to other reservations follows every create of the run (phase 17l); the
+	// target and its guest stay placeholders until the target is in the cloud.
+	for _, rq := range body.RoomRouting {
+		res.after = append(res.after, Request{
+			Entity: store.EntityReservation, SrcID: rid, File: src.file,
+			Operation: "putRoutingInstructions", Method: "PUT",
+			Path: "/csh/v1/hotels/" + opt.HotelID + "/reservations/" + transform.ReservationPlaceholder(rid) + "/routingInstructions/create",
+			Body: rq,
+		})
+	}
 	res.after = append(res.after, cancelReq...)
 	return res
 }

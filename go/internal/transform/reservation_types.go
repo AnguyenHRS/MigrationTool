@@ -19,6 +19,10 @@ type ReservationBody struct {
 	// FixedCharges are sent after the create with postFixedCharges, one request per V5 charge
 	// (phase 17c). Not part of the create body.
 	FixedCharges []FixedChargeRequest `json:"-"`
+	// RoomRouting routes billing codes to other reservations (phase 17l), sent with
+	// putRoutingInstructions after every reservation of the run is created. Not part of the
+	// create body.
+	RoomRouting []RoomRoutingRequest `json:"-"`
 }
 
 type ReservationList struct {
@@ -323,6 +327,31 @@ type RoutingCriteria struct {
 	Request                        struct{}     `json:"request"`
 	ReservationID                  IDRef        `json:"reservationId"`
 	RetrievePostingsForRoomRouting bool         `json:"retrievePostingsForRoomRouting"`
+}
+
+// RoomRoutingRequest is the body of putRoutingInstructions for routing to another reservation
+// (csh.json resvRoutingCriteriaType.room), in the shape of the user's working request
+// (2026-10-27): the target reservation and its guest profile, no room number.
+type RoomRoutingRequest struct {
+	Criteria RoomRoutingCriteria `json:"criteria"`
+	// Target is the V5 ID of the reservation the codes are routed to. Not sent.
+	Target string `json:"-"`
+}
+
+type RoomRoutingCriteria struct {
+	Comp                           struct{}    `json:"comp"`
+	HotelID                        string      `json:"hotelId"`
+	RefreshFolio                   bool        `json:"refreshFolio"`
+	Request                        struct{}    `json:"request"`
+	ReservationID                  IDRef       `json:"reservationId"`
+	RetrievePostingsForRoomRouting bool        `json:"retrievePostingsForRoomRouting"`
+	Room                           RoomRouting `json:"room"`
+}
+
+type RoomRouting struct {
+	GuestNameID       IDRef         `json:"guestNameId"`
+	Instructions      []RoutingRule `json:"instructions"`
+	ReservationNameID IDRef         `json:"reservationNameId"`
 }
 
 // RoutingTimeSpan is csh.json timeSpanType.

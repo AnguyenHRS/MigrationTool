@@ -56,6 +56,18 @@ func schemaOf(t reflect.Type, seen map[reflect.Type]*schemaNode) *schemaNode {
 		if !f.IsExported() || f.Name == "XMLName" {
 			continue
 		}
+		if f.Anonymous && f.Tag.Get("xml") == "" && f.Type.Kind() == reflect.Struct {
+			// encoding/xml promotes an embedded struct's fields (RouteToReservation embeds
+			// RouteToProfile): they belong to this element, not to a child.
+			emb := schemaOf(f.Type, seen)
+			for a := range emb.attrs {
+				n.attrs[a] = true
+			}
+			for c, node := range emb.children {
+				n.children[c] = node
+			}
+			continue
+		}
 		name, opts, _ := strings.Cut(f.Tag.Get("xml"), ",")
 		if name == "-" {
 			continue

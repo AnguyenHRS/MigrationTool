@@ -155,6 +155,7 @@ type PostSummary struct {
 	Rates        *RateCounts            `json:"rates,omitempty"` // only when the run has rate files
 	Reservations ResCounts              `json:"reservations"`
 	Restrictions *RestrictionPostCounts `json:"restrictions,omitempty"` // only when the run has restriction files
+	RoomRouting  *RoomRoutingCounts     `json:"roomRouting,omitempty"`  // only when a reservation routes to another
 	Routing      ARCounts               `json:"routing"`
 	Run          string                 `json:"run"`
 	Shares       *ShareCounts           `json:"shares,omitempty"` // only when combineShares is on
@@ -185,6 +186,7 @@ func WritePost(r *PostResult, dir, run string) (PostSummary, error) {
 		Reservations: r.Reservations, Routing: r.Routing, Run: run, Shares: r.Shares, Blocks: r.Blocks,
 		CheckIns: r.CheckIns, BlockLinks: r.BlockLinks, Cancels: r.Cancels, Stays: r.Stays, Rates: r.Rates, Packages: r.Packages,
 		Restrictions: r.Restrictions, FixedCharges: r.FixedCharges, Keywords: r.Keywords, Negotiated: r.Negotiated,
+		RoomRouting: r.RoomRouting,
 	}
 	for _, i := range r.Problems {
 		if i.Severity == transform.SeverityError {

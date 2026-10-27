@@ -307,6 +307,69 @@ func TestPostRouting(t *testing.T) {
 	}
 }
 
+// withRoomRouting copies samples 30081651 (routed) and 29525401 (the target) and makes the
+// first route RB to the second for its whole stay (phase 17l).
+func withRoomRouting(t *testing.T) []string {
+	t.Helper()
+	files := copyReservations(t, "30081651", "29525401")
+	raw := string(mustRead(t, files[0]))
+	rr := "<RouteToReservations><RouteToReservation code=\"RB\"><reservationID>29525401</reservationID><mfConfirmationLegNo>1</mfConfirmationLegNo>" +
+		"<creditLimit>0</creditLimit><compCovers>0</compCovers><routingPercent>0</routingPercent>" +
+		"<day1>1</day1><day2>1</day2><day3>1</day3><day4>1</day4><day5>1</day5><day6>1</day6><day7>1</day7>" +
+		"</RouteToReservation></RouteToReservations></RoomStay>"
+	if !strings.Contains(raw, "</RoomStay>") {
+		t.Fatal("sample has no room stay")
+	}
+	os.WriteFile(files[0], []byte(strings.Replace(raw, "</RoomStay>", rr, 1)), 0o644)
+	return files
+}
+
+// TestPostRoomRouting (phase 17l): after both reservations are created the routed one gets a
+// room routing to the target with the target's cloud ID and guest; a re-run sends nothing; a
+// target not in the run waits; a routing accepted but not stored fails on the read-back.
+func TestPostRoomRouting(t *testing.T) {
+	ctx := context.Background()
+	cloud := newFakeCloud()
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	files := withRoomRouting(t)
+	res, err := Post(ctx, files, postOptions(t, st, cloud))
+	if err != nil {
+		t.Fatal(err)
+	}
+	routed, _, _ := st.DstID(ctx, store.EntityReservation, "30081651")
+	target, _, _ := st.DstID(ctx, store.EntityReservation, "29525401")
+	if res.Reservations.Created != 2 || res.RoomRouting == nil || *res.RoomRouting != (RoomRoutingCounts{Created: 1}) ||
+		!slices.Contains(cloud.routing[routed], ohip.RoutedFolio{ToReservation: target}) || len(cloud.roomRoutingBodies) != 1 {
+		t.Fatalf("first run: %+v %+v, routing %v; problems %v", res.Reservations, res.RoomRouting, cloud.routing[routed], errorsOf(res.Problems))
+	}
+	if b := cloud.roomRoutingBodies[0]; strings.Contains(b, "{{") || !strings.Contains(b, `"guestNameId":{"id":"`+cloud.stays[target].Guest+`"`) {
+		t.Errorf("room routing body: %s", b)
+	}
+	again, _ := Post(ctx, files, postOptions(t, st, cloud))
+	if again.RoomRouting == nil || *again.RoomRouting != (RoomRoutingCounts{Existing: 1}) || len(cloud.roomRoutingBodies) != 1 {
+		t.Errorf("re-run: %+v, %d bodies", again.RoomRouting, len(cloud.roomRoutingBodies))
+	}
+
+	// The target is not in the run nor in the store: the routing waits.
+	cloud = newFakeCloud()
+	st = openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	res, _ = Post(ctx, files[:1], postOptions(t, st, cloud))
+	if res.Reservations.Created != 1 || res.RoomRouting == nil || *res.RoomRouting != (RoomRoutingCounts{Waiting: 1}) || len(cloud.roomRoutingBodies) != 0 ||
+		!hasProblem(res.Problems, "waits until it is posted") {
+		t.Errorf("target missing: %+v %+v", res.Reservations, res.RoomRouting)
+	}
+
+	// Accepted but not stored, as UAT did with other routing: a failure, never "done".
+	cloud = newFakeCloud()
+	cloud.routeDrop = true
+	st = openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	res, _ = Post(ctx, files, postOptions(t, st, cloud))
+	j, _, _ := st.Get(ctx, store.EntityReservation, "30081651", store.StepRoomRouting)
+	if res.RoomRouting == nil || res.RoomRouting.Failed != 1 || j.Status != store.Failed || !hasProblem(res.Problems, "accepted by OHIP but is not on") {
+		t.Errorf("dropped: %+v, job %+v", res.RoomRouting, j)
+	}
+}
+
 // withFixedCharge is a copy of sample 29525401 (2026-05-29, 3 nights) with one V5 fixed
 // charge: transaction 1034 (in mapping/), 100 a night for the first two nights.
 func withFixedCharge(t *testing.T) []string {

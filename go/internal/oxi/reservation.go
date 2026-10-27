@@ -60,37 +60,38 @@ type GuestCount struct {
 }
 
 type RoomStay struct {
-	ReservationAction      string           `xml:"mfReservationAction,attr,omitempty"`
-	ShareAction            string           `xml:"mfShareAction,attr,omitempty"`
-	ReservationActionType  string           `xml:"reservationActionType,attr,omitempty"`
-	ReservationStatusType  string           `xml:"reservationStatusType,attr,omitempty"`
-	TimeSpan               *TimeSpan        `xml:"TimeSpan"`
-	GuestCounts            []GuestCount     `xml:"GuestCounts>GuestCount"`
-	RatePlans              []RatePlan       `xml:"RatePlans>RatePlan"`
-	GuaranteeInfo          *GuaranteeInfo   `xml:"GuaranteeInfo"`
-	PaymentInstructions    []PaymentInstr   `xml:"PaymentInstructions>PaymentInstruction"`
-	InventoryItems         []InventoryItem  `xml:"InventoryItems>InventoryItem"`
-	FixedCharges           []FixedCharge    `xml:"ReservationFixedCharges>ReservationFixedCharge"`
-	CancelPenalties        []CancelPenalty  `xml:"CancelPenalties>CancelPenalty"`
-	Alerts                 []Alert          `xml:"ReservationAlerts>ReservationAlert"`
-	Traces                 []Trace          `xml:"ReservationTraces>ReservationTrace"`
-	RouteToProfiles        []RouteToProfile `xml:"RouteToProfiles>RouteToProfile"`
-	MarketSegmentCode      string           `xml:"marketSegmentCode,omitempty"`
-	AsbProrated            string           `xml:"mfAsbProrated,omitempty"`
-	ChannelCode            string           `xml:"mfchannelCode,omitempty"`
-	ComplementaryCode      string           `xml:"mfcomplementaryCode,omitempty"`
-	ConfidentialRate       string           `xml:"mfconfidentialRate,omitempty"`
-	SourceCode             string           `xml:"mfsourceCode,omitempty"`
-	ResCommentRPHs         string           `xml:"resCommentRPHs,omitempty"`
-	ResGuestRPHs           string           `xml:"resGuestRPHs,omitempty"`
-	RoomID                 string           `xml:"roomID,omitempty"`
-	RoomInventoryCode      string           `xml:"roomInventoryCode,omitempty"`
-	RoomStayRPH            string           `xml:"roomStayRPH,omitempty"`
-	SpecialRequestRPHs     string           `xml:"specialRequestRPHs,omitempty"`
-	ServiceRPHs            string           `xml:"serviceRPHs,omitempty"`            // links Services; one room stay per reservation, so not needed
-	SelectedMembershipRPHs string           `xml:"selectedMembershipRPHs,omitempty"` // links SelectedMemberships (phase 17k)
-	InventoryBlockCode     string           `xml:"inventoryBlockCode,omitempty"`     // not in samples
-	ShareCode              string           `xml:"mfshareCode,omitempty"`            // "<partner V5 reservation ID>.<leg>"
+	ReservationAction      string               `xml:"mfReservationAction,attr,omitempty"`
+	ShareAction            string               `xml:"mfShareAction,attr,omitempty"`
+	ReservationActionType  string               `xml:"reservationActionType,attr,omitempty"`
+	ReservationStatusType  string               `xml:"reservationStatusType,attr,omitempty"`
+	TimeSpan               *TimeSpan            `xml:"TimeSpan"`
+	GuestCounts            []GuestCount         `xml:"GuestCounts>GuestCount"`
+	RatePlans              []RatePlan           `xml:"RatePlans>RatePlan"`
+	GuaranteeInfo          *GuaranteeInfo       `xml:"GuaranteeInfo"`
+	PaymentInstructions    []PaymentInstr       `xml:"PaymentInstructions>PaymentInstruction"`
+	InventoryItems         []InventoryItem      `xml:"InventoryItems>InventoryItem"`
+	FixedCharges           []FixedCharge        `xml:"ReservationFixedCharges>ReservationFixedCharge"`
+	CancelPenalties        []CancelPenalty      `xml:"CancelPenalties>CancelPenalty"`
+	Alerts                 []Alert              `xml:"ReservationAlerts>ReservationAlert"`
+	Traces                 []Trace              `xml:"ReservationTraces>ReservationTrace"`
+	RouteToProfiles        []RouteToProfile     `xml:"RouteToProfiles>RouteToProfile"`
+	RouteToReservations    []RouteToReservation `xml:"RouteToReservations>RouteToReservation"` // phase 17l
+	MarketSegmentCode      string               `xml:"marketSegmentCode,omitempty"`
+	AsbProrated            string               `xml:"mfAsbProrated,omitempty"`
+	ChannelCode            string               `xml:"mfchannelCode,omitempty"`
+	ComplementaryCode      string               `xml:"mfcomplementaryCode,omitempty"`
+	ConfidentialRate       string               `xml:"mfconfidentialRate,omitempty"`
+	SourceCode             string               `xml:"mfsourceCode,omitempty"`
+	ResCommentRPHs         string               `xml:"resCommentRPHs,omitempty"`
+	ResGuestRPHs           string               `xml:"resGuestRPHs,omitempty"`
+	RoomID                 string               `xml:"roomID,omitempty"`
+	RoomInventoryCode      string               `xml:"roomInventoryCode,omitempty"`
+	RoomStayRPH            string               `xml:"roomStayRPH,omitempty"`
+	SpecialRequestRPHs     string               `xml:"specialRequestRPHs,omitempty"`
+	ServiceRPHs            string               `xml:"serviceRPHs,omitempty"`            // links Services; one room stay per reservation, so not needed
+	SelectedMembershipRPHs string               `xml:"selectedMembershipRPHs,omitempty"` // links SelectedMemberships (phase 17k)
+	InventoryBlockCode     string               `xml:"inventoryBlockCode,omitempty"`     // not in samples
+	ShareCode              string               `xml:"mfshareCode,omitempty"`            // "<partner V5 reservation ID>.<leg>"
 }
 
 type RatePlan struct {
@@ -233,6 +234,15 @@ type RouteToProfile struct {
 	Day6            string `xml:"day6,omitempty"`
 	Day7            string `xml:"day7,omitempty"`
 	RoutingPercent  string `xml:"routingPercent,omitempty"`
+}
+
+// RouteToReservation routes billing codes to another V5 reservation, e.g. a group's rooms to
+// their master (phase 17l). It has the code, dates, weekdays and limits of RouteToProfile;
+// folio and mfResortProfileID stay empty.
+type RouteToReservation struct {
+	RouteToProfile
+	ReservationID     string `xml:"reservationID,omitempty" mask:"id"`
+	ConfirmationLegNo string `xml:"mfConfirmationLegNo,omitempty"`
 }
 
 type ResGuest struct {

@@ -70,6 +70,9 @@ const (
 	StepCreate     = "create"
 	StepARAccount  = "arAccount" // profile's AR account; DstID = cloud account ID
 	StepRouting    = "routing"   // reservation's routing instructions; DstID = cloud reservation ID
+	// StepRoomRouting: a reservation's routing to other reservations (phase 17l, post-phase after
+	// every create); DstID = cloud reservation ID.
+	StepRoomRouting = "roomRouting"
 	// StepFixedCharges: a reservation's fixed charges posted with postFixedCharges and read back
 	// (phase 17c); DstID = cloud reservation ID.
 	StepFixedCharges = "fixedCharges"
@@ -158,7 +161,7 @@ func (j Job) NextAction() Action {
 type Store struct {
 	db       *sql.DB
 	readOnly bool
-	version  int // schema version of the file (a read-only store may be older)
+	version  int          // schema version of the file (a read-only store may be older)
 	unlock   func() error // frees the run lock of a writable store; nil when read-only
 
 	maskMu  sync.RWMutex

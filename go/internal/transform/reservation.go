@@ -136,6 +136,7 @@ func Reservation(x *oxi.Reservation, opt ReservationOptions) (*ReservationBody, 
 	}
 	r.RoomStay = b.roomStay(x, rs, resGuest, stay, opt)
 	routing := b.routing(rs.RouteToProfiles, r.RoomStay.ArrivalDate, r.RoomStay.DepartureDate, rid, guestID, opt)
+	roomRouting := b.roomRouting(rs.RouteToReservations, r.RoomStay.ArrivalDate, r.RoomStay.DepartureDate, rid, opt)
 	if code := trim(rs.InventoryBlockCode); code != "" && r.RoomStay != nil && len(r.RoomStay.RoomRates) > 0 {
 		// rsv.json roomRateType.reservationBlock. A block not in the cloud yet gives "": the
 		// reservation is posted without it and linked later (decisions.md 2026-10-22), never
@@ -168,7 +169,7 @@ func Reservation(x *oxi.Reservation, opt ReservationOptions) (*ReservationBody, 
 	}
 	r.UserDefinedFields = b.resUDFs(x.Udfs, udfStamps(opt, rid, guestID))
 
-	return &ReservationBody{Reservations: ReservationList{Reservation: []ReservationItem{r}}, Routing: routing, FixedCharges: fixed}, b.ps
+	return &ReservationBody{Reservations: ReservationList{Reservation: []ReservationItem{r}}, Routing: routing, FixedCharges: fixed, RoomRouting: roomRouting}, b.ps
 }
 
 // resProfiles splits the attached profiles: the guest goes to reservationGuests, companies,

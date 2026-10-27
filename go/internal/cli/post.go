@@ -180,6 +180,9 @@ func runLivePost(ctx context.Context, files []string, g *globals, stdout, stderr
 		r.Failed+r.Invalid+r.Unfinished+r.Waiting+summary.Routing.Failed+summary.Routing.Unfinished > 0 {
 		return exitProblems
 	}
+	if c := summary.RoomRouting; c != nil && c.Failed+c.Unfinished+c.Waiting > 0 {
+		return exitProblems
+	}
 	if s := summary.Shares; s != nil && s.Failed+s.Invalid+s.Unfinished+s.Waiting > 0 {
 		return exitProblems
 	}

@@ -17,6 +17,7 @@ type ReservationStay struct {
 	Status       string
 	Room         string
 	Confirmation string // the OPERA Cloud confirmation number ("" when the answer has none)
+	Guest        string // the primary guest's profile ID, else the first guest's ("" when none)
 }
 
 // GetReservationStay reads the status and the room of a cloud reservation (getReservation).
@@ -28,7 +29,13 @@ func (c *Client) GetReservationStay(ctx context.Context, reservationID string) (
 			Reservation []struct {
 				ReservationStatus string    `json:"reservationStatus"`
 				ReservationIDList []idEntry `json:"reservationIdList"`
-				RoomStay          struct {
+				ReservationGuests []struct {
+					Primary     bool `json:"primary"`
+					ProfileInfo struct {
+						ProfileIDList []idEntry `json:"profileIdList"`
+					} `json:"profileInfo"`
+				} `json:"reservationGuests"`
+				RoomStay struct {
 					CurrentRoomInfo struct {
 						RoomID string `json:"roomId"`
 					} `json:"currentRoomInfo"`
@@ -55,6 +62,14 @@ func (c *Client) GetReservationStay(ctx context.Context, reservationID string) (
 	for _, rr := range r.RoomStay.RoomRates {
 		if out.Room == "" {
 			out.Room = rr.RoomID
+		}
+	}
+	for _, g := range r.ReservationGuests {
+		if id := profileID(g.ProfileInfo.ProfileIDList); id != "" && (g.Primary || out.Guest == "") {
+			out.Guest = id
+			if g.Primary {
+				break
+			}
 		}
 	}
 	return out, nil

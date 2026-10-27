@@ -1,6 +1,7 @@
 package orchestrator
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -46,6 +47,8 @@ type fakeCloud struct {
 	routePosts int
 	routeErr   func(n int) (err error, lost bool)
 	routeDrop  bool // answer success but store nothing, as UAT did
+	// roomRoutingBodies are the room-routing bodies posted (phase 17l).
+	roomRoutingBodies []string
 
 	keywords map[string][]ohip.KeywordKey // cloud profile ID -> its keywords
 	kwPuts   int
@@ -62,8 +65,8 @@ type fakeCloud struct {
 	fixedErr   func(n int) (err error, lost bool)
 	fixedDrop  bool // answer success but store nothing
 
-	items      map[string]map[string]int // item code -> date -> available; nil = plenty of every item
-	itemReads  int
+	items     map[string]map[string]int // item code -> date -> available; nil = plenty of every item
+	itemReads int
 
 	shares      map[string][]string // cloud main reservation ID -> joined cloud IDs
 	shareBodies []string            // "<main ID> <body>" per combine call
@@ -627,6 +630,10 @@ func (f *fakeCloud) CreateReservation(_ context.Context, body []byte) (string, e
 				f.reservations[id] = e.ID
 			}
 		}
+		if len(r.ReservationGuests) > 0 && len(r.ReservationGuests[0].ProfileInfo.ProfileIDList) > 0 {
+			stay.Guest = r.ReservationGuests[0].ProfileInfo.ProfileIDList[0].ID
+			f.stays[id] = stay
+		}
 	}
 	return id, err
 }
@@ -778,6 +785,19 @@ func (f *fakeCloud) CreateRouting(_ context.Context, id string, body []byte) err
 		err, lost = f.routeErr(f.routePosts)
 	}
 	if err != nil && !lost {
+		return err
+	}
+	if bytes.Contains(body, []byte(`"room":`)) {
+		// Room routing (phase 17l): stored when the target exists and guestNameId is its guest.
+		var r transform.RoomRoutingRequest
+		if e := json.Unmarshal(body, &r); e != nil {
+			return e
+		}
+		rm := r.Criteria.Room
+		f.roomRoutingBodies = append(f.roomRoutingBodies, string(body))
+		if t, ok := f.stays[rm.ReservationNameID.ID]; ok && t.Guest == rm.GuestNameID.ID && r.Criteria.ReservationID.ID == id && len(rm.Instructions) > 0 && !f.routeDrop {
+			f.routing[id] = append(f.routing[id], ohip.RoutedFolio{ToReservation: rm.ReservationNameID.ID})
+		}
 		return err
 	}
 	var b transform.RoutingRequest

@@ -763,6 +763,76 @@ func TestRoutingRequestJSON(t *testing.T) {
 	}
 }
 
+// roomRow is a V5 routing row to another reservation, all weekdays, no limits.
+func roomRow(code, target, begin, end string) oxi.RouteToReservation {
+	r := oxi.RouteToReservation{ReservationID: target, ConfirmationLegNo: "1"}
+	r.RouteToProfile = routeRow(code, "", "", begin, end)
+	return r
+}
+
+// TestRoomRoutingJSON (phase 17l): routing to another reservation is one request per target in
+// the shape of the user's working request: room with the target's guest and reservation as
+// placeholders, the codes over the stay, and the same criteria as folio routing.
+func TestRoomRoutingJSON(t *testing.T) {
+	x := minimalReservation()
+	x.RoomStays[0].RouteToReservations = []oxi.RouteToReservation{roomRow("RB", "1664185", "", "")}
+	b, ps := Reservation(x, goldenReservationOptions(t))
+	if len(ps) > 0 || len(b.RoomRouting) != 1 || len(b.Routing) != 0 {
+		t.Fatalf("problems %+v, room routing %+v, folio routing %+v", ps, b.RoomRouting, b.Routing)
+	}
+	if b.RoomRouting[0].Target != "1664185" {
+		t.Errorf("target %q", b.RoomRouting[0].Target)
+	}
+	got, err := json.Marshal(b.RoomRouting[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"criteria":{"comp":{},"hotelId":"AJM","refreshFolio":true,"request":{},"reservationId":{"id":"{{reservation:100}}","type":"Reservation"},` +
+		`"retrievePostingsForRoomRouting":false,"room":{"guestNameId":{"id":"{{reservationGuest:1664185}}","type":"Profile"},` +
+		`"instructions":[{"billingInstructions":[{"billingCode":"RB"}],"duration":{"daily":false,"friday":true,"monday":true,"saturday":true,"sunday":true,"thursday":true,` +
+		`"timeSpan":{"endDate":"2026-07-02","startDate":"2026-06-30"},"tuesday":true,"wednesday":true}}],` +
+		`"reservationNameId":{"id":"{{reservation:1664185}}","type":"Reservation"}}}}`
+	if string(got) != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+}
+
+// TestRoomRoutingRows (phase 17l): rows to one target merge into one request; dated rows are
+// clipped to the stay; a self-route, a missing target, weekday limits and an unmapped code are
+// errors.
+func TestRoomRoutingRows(t *testing.T) {
+	opt := goldenReservationOptions(t)
+	run := func(rows ...oxi.RouteToReservation) ([]RoomRoutingRequest, []Problem) {
+		x := minimalReservation()
+		x.RoomStays[0].RouteToReservations = rows
+		b, ps := Reservation(x, opt)
+		return b.RoomRouting, ps
+	}
+	got, ps := run(roomRow("RB", "7", "", ""), roomRow("RO", "7", "2026-07-01", "2026-07-09"), roomRow("RB", "8", "", ""))
+	if len(got) != 2 || HasErrors(ps) || got[0].Target != "7" || got[1].Target != "8" || len(got[0].Criteria.Room.Instructions) != 2 {
+		t.Fatalf("two targets: %+v %+v", got, ps)
+	}
+	if span := got[0].Criteria.Room.Instructions[1].Duration.TimeSpan; span.StartDate != "2026-07-01" || span.EndDate != "2026-07-02" {
+		t.Errorf("dated row not clipped to the stay: %+v", span)
+	}
+	limited := roomRow("RB", "7", "", "")
+	limited.Day3 = "0"
+	for name, tc := range map[string]struct {
+		row   oxi.RouteToReservation
+		field string
+	}{
+		"self":      {roomRow("RB", "100", "", ""), "RouteToReservations/RouteToReservation[1]/reservationID"},
+		"no target": {roomRow("RB", "", "", ""), "RouteToReservations/RouteToReservation[1]/reservationID"},
+		"weekdays":  {limited, "RouteToReservations/RouteToReservation[1]/day3"},
+		"unmapped":  {roomRow("NOSUCH", "7", "", ""), "RouteToReservations/RouteToReservation[1]/@code"},
+	} {
+		got, ps := run(tc.row)
+		if pr := findProblem(ps, tc.field); len(got) != 0 || pr == nil || pr.Severity != SeverityError {
+			t.Errorf("%s: want an error on %s, nothing sent: %+v %+v", name, tc.field, got, ps)
+		}
+	}
+}
+
 // TestReservationAttachedTypes: V5 WHOLESALER and CONTACT are attached as Source and
 // ReservationContact (decisions.md 2026-10-16).
 func TestReservationAttachedTypes(t *testing.T) {

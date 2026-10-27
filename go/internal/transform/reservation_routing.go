@@ -210,7 +210,113 @@ func maxDate(a, b time.Time) time.Time {
 	return b
 }
 
+// roomRouting builds the routing of a room stay to other reservations (phase 17l), one request
+// per target with one instruction per billing code and date range, by the rules of routing:
+// an undated row covers the stay, dated rows are clipped to it and merged. The target and its
+// guest are placeholders the orchestrator fills once the target is in the cloud: OPERA wants
+// the target's guest profile as guestNameId (working request of 2026-10-27).
+func (b *builder) roomRouting(in []oxi.RouteToReservation, arrival, departure, rid string, opt ReservationOptions) []RoomRoutingRequest {
+	if len(in) == 0 {
+		return nil
+	}
+	from, err1 := time.Parse(time.DateOnly, arrival)
+	to, err2 := time.Parse(time.DateOnly, departure)
+	if err1 != nil || err2 != nil {
+		return nil // the stay dates are already reported
+	}
+	type target struct {
+		id    string
+		codes []string
+		whole map[string]bool
+		days  map[string]map[time.Time]bool
+	}
+	var targets []*target
+	byID := map[string]*target{}
+	for i, r := range in {
+		f := fmt.Sprintf("RouteToReservations/RouteToReservation[%d]", i+1)
+		if !b.routeRowSupported(f, r.RouteToProfile) {
+			continue
+		}
+		id := trim(r.ReservationID)
+		switch {
+		case id == "":
+			b.ps.add(SeverityError, f+"/reservationID", "", "routing has no target reservation")
+			continue
+		case id == rid:
+			b.ps.add(SeverityError, f+"/reservationID", id, "the reservation routes to itself")
+			continue
+		}
+		code := b.code(mapRouting, f+"/@code", r.Code, SeverityError)
+		if code == "" {
+			if trim(r.Code) == "" {
+				b.ps.add(SeverityError, f+"/@code", "", "routing has no billing code")
+			}
+			continue
+		}
+		t := byID[id]
+		if t == nil {
+			t = &target{id: id, whole: map[string]bool{}, days: map[string]map[time.Time]bool{}}
+			byID[id] = t
+			targets = append(targets, t)
+		}
+		if t.days[code] == nil {
+			t.days[code] = map[time.Time]bool{}
+			t.codes = append(t.codes, code)
+		}
+		if trim(r.BeginDate) == "" {
+			t.whole[code] = true
+			continue
+		}
+		begin, end, ok := b.routeDates(f, r.RouteToProfile)
+		if !ok {
+			continue
+		}
+		for d := maxDate(begin, from); !d.After(end) && !d.After(to); d = d.AddDate(0, 0, 1) {
+			t.days[code][d] = true
+		}
+	}
+	var out []RoomRoutingRequest
+	for _, t := range targets {
+		var rules []RoutingRule
+		for _, code := range t.codes {
+			spans := [][2]time.Time{{from, to}}
+			if !t.whole[code] {
+				spans = dayRanges(t.days[code])
+			}
+			if len(spans) == 0 {
+				b.ps.add(SeverityWarning, "RouteToReservations/RouteToReservation", code, "no routing row inside the stay "+arrival+".."+departure+"; code not routed")
+			}
+			for _, s := range spans {
+				rules = append(rules, RoutingRule{
+					BillingInstructions: []BillingInstruction{{BillingCode: code}},
+					Duration:            allDays(RoutingTimeSpan{EndDate: s[1].Format(time.DateOnly), StartDate: s[0].Format(time.DateOnly)}),
+				})
+			}
+		}
+		if len(rules) == 0 {
+			continue
+		}
+		out = append(out, RoomRoutingRequest{Target: t.id, Criteria: RoomRoutingCriteria{
+			HotelID:       opt.HotelID,
+			RefreshFolio:  true,
+			ReservationID: IDRef{ID: ReservationPlaceholder(rid), Type: "Reservation"},
+			Room: RoomRouting{
+				GuestNameID:       IDRef{ID: ReservationGuestPlaceholder(t.id), Type: "Profile"},
+				Instructions:      rules,
+				ReservationNameID: IDRef{ID: ReservationPlaceholder(t.id), Type: "Reservation"},
+			},
+		}})
+	}
+	return out
+}
+
 // ReservationPlaceholder stands for the cloud ID of a reservation that is not created yet.
 func ReservationPlaceholder(v5 string) string {
 	return "{{reservation:" + v5 + "}}"
+}
+
+// ReservationGuestPlaceholder stands for the cloud guest profile of a V5 reservation, read
+// from the cloud reservation once it exists.
+func ReservationGuestPlaceholder(v5 string) string {
+	return "{{reservationGuest:" + v5 + "}}"
 }
