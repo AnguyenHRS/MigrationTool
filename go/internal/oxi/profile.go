@@ -52,6 +52,8 @@ type Profile struct {
 	ResortSpecialRequests  []ProfileRequest `xml:"ResortSpecialRequests>SpecialRequest"`
 	ResortCommissions      []Commission     `xml:"ResortCommissions>ResortCommission"`
 	Keywords               []Keyword        `xml:"Keywords>Keyword"`
+	Comments               []ProfileComment `xml:"Comments>Comment"`
+	ResortComments         []ResortComment  `xml:"ResortComments>ResortComment"` // the same comments per resort (phase 17f)
 	Udfs                   []Udf            `xml:"Udfs>Udf"`
 	Resort                 string           `xml:"mfResort,omitempty"`
 	ResortProfileID        string           `xml:"mfResortProfileID,omitempty" mask:"id"`
@@ -156,6 +158,21 @@ type Commission struct {
 	Resort       string `xml:"mfResort,omitempty"`
 	PlanCode     string `xml:"commissionPlanCode,omitempty"`
 	CurrencyCode string `xml:"mfCommissionCurrencyCode,omitempty"`
+}
+
+// ProfileComment is a V5 profile note (phase 17f).
+type ProfileComment struct {
+	OriginatorCode string `xml:"commentOriginatorCode,omitempty"`
+	GuestViewable  string `xml:"guestViewable,omitempty"`
+	LastUpdated    string `xml:"lastUpdated,omitempty"`
+	Text           string `xml:"commentStr,omitempty"`
+	Type           string `xml:"commentType,omitempty"`
+	Title          string `xml:"commentTitle,omitempty"`
+}
+
+type ResortComment struct {
+	Resort  string         `xml:"mfResort,omitempty"` // read only: the run posts to one hotel
+	Comment ProfileComment `xml:"Comment"`
 }
 
 type Keyword struct {

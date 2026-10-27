@@ -69,10 +69,30 @@ func (b ProfileBody) Operation() string {
 	return "postProfile"
 }
 
+// ProfileComments is profileType.comments (commentInfo with one comment each; phase 17f).
+type ProfileComments struct {
+	CommentInfo []ProfileCommentInfo `json:"commentInfo"`
+}
+
+type ProfileCommentInfo struct {
+	Comment ProfileNote `json:"comment"`
+}
+
+// ProfileNote is crm.json commentType. internal is not sent: on UAT every profile note type
+// is internal and not overridable (InternalYn Y, OverrideInternal N), so the type decides.
+type ProfileNote struct {
+	CommentTitle   string      `json:"commentTitle,omitempty"`
+	CreateDateTime string      `json:"createDateTime,omitempty"`
+	CreatorID      string      `json:"creatorId,omitempty"`
+	Text           CommentText `json:"text"`
+	Type           string      `json:"type"`
+}
+
 // ProfileDetails serves both profileType (guest) and companyProfileType (company); the
 // transformer fills only the fields the type allows.
 type ProfileDetails struct {
 	Addresses              *Addresses            `json:"addresses,omitempty"`
+	Comments               *ProfileComments      `json:"comments,omitempty"`
 	CommissionInfoList     []CommissionInfo      `json:"commissionInfoList,omitempty"`
 	Company                *Company              `json:"company,omitempty"`
 	CreateDateTime         string                `json:"createDateTime,omitempty"`

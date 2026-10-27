@@ -471,6 +471,40 @@ func TestProfileKeywords(t *testing.T) {
 	}
 }
 
+// TestProfileComments (phase 17f): the notes of Comments and ResortComments are sent once;
+// the type goes through CommentTypeProfileMapping (PROPERTY -> ALL); empty texts are dropped;
+// an unmapped type is an error.
+func TestProfileComments(t *testing.T) {
+	p := guest()
+	note := oxi.ProfileComment{OriginatorCode: "*ORS*", GuestViewable: "1", LastUpdated: "2023-05-25T21:02:13.000", Text: "Prefers quiet room", Type: "PROPERTY", Title: "Contact"}
+	gen := oxi.ProfileComment{Text: "IATA 123", Type: "GEN", Title: "IATA"}
+	p.Comments = []oxi.ProfileComment{note, gen, {Text: " ", Type: "GEN"}}
+	p.ResortComments = []oxi.ResortComment{{Comment: note}, {Comment: oxi.ProfileComment{Text: "Only per resort", Type: "RES"}}}
+	b, ps := Profile(p, goldenOptions(t))
+	if len(ps) > 0 {
+		t.Fatalf("problems: %+v", ps)
+	}
+	got := b.ProfileDetails.Comments
+	if got == nil || len(got.CommentInfo) != 3 {
+		t.Fatalf("want 3 notes (the resort copy dropped, the resort-only one kept): %+v", got)
+	}
+	first := got.CommentInfo[0].Comment
+	if first.Type != "ALL" || first.Text.Value != "Prefers quiet room" || first.CommentTitle != "Contact" || first.CreatorID != "*ORS*" ||
+		!strings.HasPrefix(first.CreateDateTime, "2023-05-25T21:02:13") {
+		t.Errorf("first note %+v", first)
+	}
+	if got.CommentInfo[1].Comment.Type != "GEN" || got.CommentInfo[2].Comment.Type != "RES" || got.CommentInfo[2].Comment.Text.Value != "Only per resort" {
+		t.Errorf("notes %+v", got.CommentInfo)
+	}
+
+	p.Comments = []oxi.ProfileComment{{Text: "x", Type: "NOSUCH"}}
+	p.ResortComments = nil
+	_, ps = Profile(p, goldenOptions(t))
+	if pr := findProblem(ps, "Comments/Comment[1]/commentType"); pr == nil || pr.Severity != SeverityError {
+		t.Errorf("an unmapped note type must be an error: %+v", ps)
+	}
+}
+
 // TestPreferenceToGroup (decisions.md 2026-10-23): an explicit entry for the V5 code in
 // HotelPreferencesToGroupMapping moves it to another group than its type gives; the file's
 // default and same code never apply; a pair still wins over it.

@@ -20,7 +20,7 @@ var Bindings = map[string]string{
 	"CancellationReasonCodesMapping":   ListCancellationReasons, // optional (decisions.md 2026-10-24)
 	"ComissionCodesMapping":            ListCommissionCodes,
 	"CommentLocationTypesMapping":      "", // fixed OHIP values (RESERVATION, ACCOUNT, ...)
-	"CommentTypeProfileMapping":        "", // no profile note-type list found on UAT (PROFILE and Profile are empty)
+	"CommentTypeProfileMapping":        ListNoteTypesProfile, // department ACCOUNT (phase 17f; PROFILE and GUEST are empty on UAT)
 	"CommentTypesMapping":              ListNoteTypesReservation,
 	"DepartmentCodesMapping":           ListDepartments,
 	"DepositPolicyCodesMapping":        ListDepositPolicies,
@@ -86,6 +86,7 @@ const (
 	ListMarketCodes               = "marketCodes"
 	ListMembershipLevels          = "membershipLevels"
 	ListMembershipTypes           = "membershipTypes"
+	ListNoteTypesProfile          = "noteTypesProfile"
 	ListNoteTypesReservation      = "noteTypesReservation"
 	ListOutOfOrderReasons         = "outOfOrderReasons"
 	ListPackages                  = "packages"

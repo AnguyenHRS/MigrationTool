@@ -44,6 +44,7 @@ const (
 	mapPrefToGroup   = "HotelPreferencesToGroupMapping" // V5 code -> group, for a code that changes group
 	mapCommission    = "ComissionCodesMapping"          // sic: the original file name
 	mapKeywordType   = "KeywordTypesMapping"            // optional (decisions.md 2026-10-27)
+	mapCommentProf   = "CommentTypeProfileMapping"      // profile note types (phase 17f)
 	mapRestrictionRs = "ProfileRestrictionReasonsMapping"
 )
 
@@ -114,6 +115,7 @@ func Profile(p *oxi.Profile, opt ProfileOptions) (*ProfileBody, []Problem) {
 	d.ProfileRestrictions = b.restriction(p.Blacklist)
 	d.UserDefinedFields = b.udfs(p.Udfs)
 	keywords := b.keywords(p.Keywords)
+	d.Comments = b.profileComments(p)
 
 	if person {
 		return &ProfileBody{ProfileDetails: d, Keywords: keywords}, b.ps
@@ -539,6 +541,49 @@ func (b *builder) restriction(v string) *ProfileRestrictions {
 		return nil
 	}
 	return &ProfileRestrictions{Reason: reason, Restricted: true}
+}
+
+// profileComments sends the V5 profile notes once (phase 17f): Comments and ResortComments
+// hold the same notes in every export, so both are read and repeats (same type, title and
+// text) dropped. The note type goes through CommentTypeProfileMapping; an unmapped type is
+// an error, as for reservation comments (hard rule 1).
+func (b *builder) profileComments(p *oxi.Profile) *ProfileComments {
+	type src struct {
+		field string
+		c     oxi.ProfileComment
+	}
+	var in []src
+	for i, c := range p.Comments {
+		in = append(in, src{fmt.Sprintf("Comments/Comment[%d]", i+1), c})
+	}
+	for i, r := range p.ResortComments {
+		in = append(in, src{fmt.Sprintf("ResortComments/ResortComment[%d]/Comment", i+1), r.Comment})
+	}
+	var out []ProfileCommentInfo
+	seen := map[[3]string]bool{}
+	for _, s := range in {
+		text, title, typ := trim(s.c.Text), trim(s.c.Title), trim(s.c.Type)
+		key := [3]string{strings.ToUpper(typ), title, text}
+		if text == "" || seen[key] {
+			continue
+		}
+		seen[key] = true
+		code := b.code(mapCommentProf, s.field+"/commentType", typ, SeverityError)
+		if code == "" {
+			continue
+		}
+		out = append(out, ProfileCommentInfo{Comment: ProfileNote{
+			CommentTitle:   title,
+			CreateDateTime: b.dateTime(s.field+"/lastUpdated", s.c.LastUpdated),
+			CreatorID:      trim(s.c.OriginatorCode),
+			Text:           CommentText{Value: text},
+			Type:           code,
+		}})
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return &ProfileComments{CommentInfo: out}
 }
 
 // keywords resolves the V5 profile keywords for the putProfile sent after the create (OPERA

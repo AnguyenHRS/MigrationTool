@@ -136,6 +136,7 @@ func fullBody(company bool) *ProfileBody {
 			AddressLine: []string{"l1"}, CityName: "c", Country: &Country{Code: "TH", Value: "TH"},
 			Language: "E", PostalCode: "1", PrimaryInd: true, State: "s", Type: "HOME",
 		}}}},
+		Comments:             &ProfileComments{CommentInfo: []ProfileCommentInfo{{Comment: ProfileNote{CommentTitle: "t", CreateDateTime: "2026-01-01T00:00:00+07:00", CreatorID: "u", Text: CommentText{Value: "v"}, Type: "GEN"}}}},
 		CreateDateTime:       "2020-01-01T00:00:00+07:00",
 		CreatorID:            "u",
 		Emails:               &Emails{EmailInfo: []EmailInfo{{Email{EmailAddress: "a@b.c", PrimaryInd: true, Type: "EMAIL"}}}},
