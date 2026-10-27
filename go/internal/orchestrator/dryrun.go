@@ -140,12 +140,13 @@ func writeJSONFile(path string, v any) error {
 // PostSummary is what a live `post` prints and saves. Fields are in sorted key order.
 type PostSummary struct {
 	ARAccounts   ARCounts               `json:"arAccounts"`
-	BlockLinks   *BlockLinkCounts       `json:"blockLinks,omitempty"`   // only when the store has block links
-	Cancels      *CancelCounts          `json:"cancels,omitempty"`      // only when cancellationSync is on
-	CheckIns     *CheckInCounts         `json:"checkIns,omitempty"`     // only when checkIn is on
-	FixedCharges *ARCounts              `json:"fixedCharges,omitempty"` // only when a reservation has fixed charges
-	Keywords     *ARCounts              `json:"keywords,omitempty"`     // only when a profile has keywords
-	Blocks       *BlockCounts           `json:"blocks,omitempty"`       // only when the run has block files
+	BlockLinks   *BlockLinkCounts       `json:"blockLinks,omitempty"`      // only when the store has block links
+	Cancels      *CancelCounts          `json:"cancels,omitempty"`         // only when cancellationSync is on
+	CheckIns     *CheckInCounts         `json:"checkIns,omitempty"`        // only when checkIn is on
+	FixedCharges *ARCounts              `json:"fixedCharges,omitempty"`    // only when a reservation has fixed charges
+	Keywords     *ARCounts              `json:"keywords,omitempty"`        // only when a profile has keywords
+	Negotiated   *ARCounts              `json:"negotiatedRates,omitempty"` // only when a profile has negotiated rates
+	Blocks       *BlockCounts           `json:"blocks,omitempty"`          // only when the run has block files
 	Mode         string                 `json:"mode"`
 	Out          string                 `json:"out"`
 	Packages     *PackageCounts         `json:"packages,omitempty"` // only when the run has package files
@@ -183,7 +184,7 @@ func WritePost(r *PostResult, dir, run string) (PostSummary, error) {
 		ARAccounts: r.ARAccounts, Mode: "post", Out: dir, Profiles: r.Profiles,
 		Reservations: r.Reservations, Routing: r.Routing, Run: run, Shares: r.Shares, Blocks: r.Blocks,
 		CheckIns: r.CheckIns, BlockLinks: r.BlockLinks, Cancels: r.Cancels, Stays: r.Stays, Rates: r.Rates, Packages: r.Packages,
-		Restrictions: r.Restrictions, FixedCharges: r.FixedCharges, Keywords: r.Keywords,
+		Restrictions: r.Restrictions, FixedCharges: r.FixedCharges, Keywords: r.Keywords, Negotiated: r.Negotiated,
 	}
 	for _, i := range r.Problems {
 		if i.Severity == transform.SeverityError {

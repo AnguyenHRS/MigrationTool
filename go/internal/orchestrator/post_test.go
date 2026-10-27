@@ -52,6 +52,11 @@ type fakeCloud struct {
 	kwErr    func(n int) (err error, lost bool)
 	kwDrop   bool // answer 200 but store nothing, as UAT did with a "keyword" field
 
+	negotiated map[string][]ohip.NegotiatedKey // cloud profile ID -> its negotiated rates
+	negPosts   int
+	negErr     func(n int) (err error, lost bool)
+	negDrop    bool
+
 	fixed      map[string][]ohip.FixedChargeKey // cloud reservation ID -> its fixed charges
 	fixedPosts int
 	fixedErr   func(n int) (err error, lost bool)
@@ -624,6 +629,48 @@ func (f *fakeCloud) CreateReservation(_ context.Context, body []byte) (string, e
 		}
 	}
 	return id, err
+}
+
+func (f *fakeCloud) ProfileNegotiatedRates(_ context.Context, id string) ([]ohip.NegotiatedKey, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]ohip.NegotiatedKey(nil), f.negotiated[id]...), nil
+}
+
+func (f *fakeCloud) CreateNegotiatedRates(_ context.Context, body []byte) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.negPosts++
+	var err error
+	lost := false
+	if f.negErr != nil {
+		err, lost = f.negErr(f.negPosts)
+	}
+	if err != nil && !lost {
+		return err
+	}
+	var b transform.NegotiatedRatesBody
+	if e := json.Unmarshal(body, &b); e != nil {
+		return e
+	}
+	if f.negDrop {
+		return err
+	}
+	if f.negotiated == nil {
+		f.negotiated = map[string][]ohip.NegotiatedKey{}
+	}
+	for _, r := range b.NegotiatedRates {
+		for _, p := range r.NegotiatedProfile {
+			id := p.ProfileIDList[0].ID
+			if f.profiles[id] == nil {
+				continue
+			}
+			for _, i := range p.RateInfoList {
+				f.negotiated[id] = append(f.negotiated[id], ohip.NegotiatedKey{RatePlan: r.RatePlanCode, Start: i.NewTimeSpan.StartDate, End: i.NewTimeSpan.EndDate})
+			}
+		}
+	}
+	return err
 }
 
 func (f *fakeCloud) ProfileKeywords(_ context.Context, id string) ([]ohip.KeywordKey, error) {

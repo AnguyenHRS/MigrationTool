@@ -17,6 +17,9 @@ type ProfileBody struct {
 	// Keywords are added after the create with one putProfile (phase 17e): OPERA Cloud drops
 	// keywords in the create body. Not part of the create body.
 	Keywords []ProfileKeyword `json:"-"`
+	// NegotiatedRates link the profile to rate plans with postNegotiatedRates after the rates
+	// (phase 17g). Not part of the create body.
+	NegotiatedRates []NegotiatedLink `json:"-"`
 }
 
 // ProfileKeyword is one resolved profile keyword: cloud keyword type and V5 value.

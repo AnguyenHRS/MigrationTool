@@ -180,6 +180,9 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 		return nil, err
 	}
 
+	// Negotiated rates (phase 17g), after the rates they name, before the reservations.
+	p.Requests = append(p.Requests, planNegotiated(ctx, profiles, pres, rates, opt)...)
+
 	// Phase 2: blocks whose profiles all exist.
 	availableBlocks := map[string]bool{}
 	if len(blocks) > 0 {
@@ -438,6 +441,50 @@ func planBlock(ctx context.Context, src blockSource, opt transform.BlockOptions,
 		})
 	}
 	return res
+}
+
+// planNegotiated plans one postNegotiatedRates per profile with links: a profile planned in
+// this run as {{profile:<v5 id>}}, one done earlier by its cloud ID; invalid profiles are left
+// out. A rate plan of this run resolves to its target code.
+func planNegotiated(ctx context.Context, profiles []profileSource, pres []result, rates []rateSource, opt Options) []Request {
+	inRun := map[string]bool{}
+	for _, r := range rates {
+		inRun[r.code] = true
+	}
+	done := ratePlanCode(opt.Store)
+	created := func(v5 string) string {
+		if c := done(v5); c != "" {
+			return c
+		}
+		if inRun[v5] {
+			if c, err := transform.RateTargetCode(opt.Rate.Resolver, v5); err == nil {
+				return c
+			}
+		}
+		return ""
+	}
+	var out []Request
+	for i, src := range profiles {
+		if pres[i].req == nil && !pres[i].skipped {
+			continue
+		}
+		links, _ := transform.NegotiatedRates(src.profile, opt.Profile, created)
+		if len(links) == 0 {
+			continue
+		}
+		id := "{{profile:" + src.v5 + "}}"
+		if opt.Store != nil {
+			if c, ok, err := opt.Store.DstID(ctx, store.EntityProfile, src.v5); err == nil && ok {
+				id = c
+			}
+		}
+		out = append(out, Request{
+			Entity: store.EntityProfile, SrcID: src.v5, File: src.file,
+			Operation: "postNegotiatedRates", Method: "POST", Path: "/rtp/v1/hotels/" + opt.Profile.HotelID + "/negotiatedRates",
+			Body: transform.NewNegotiatedRatesBody(id, links),
+		})
+	}
+	return out
 }
 
 func planProfile(ctx context.Context, src profileSource, opt Options) result {

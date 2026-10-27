@@ -34,6 +34,8 @@ type Cloud interface {
 	ItemAvailability(ctx context.Context, start, end string, codes []string) (map[string]map[string]int, error)
 	ProfileKeywords(ctx context.Context, profileID string) ([]ohip.KeywordKey, error)
 	AddProfileKeywords(ctx context.Context, profileID string, body []byte) error
+	ProfileNegotiatedRates(ctx context.Context, profileID string) ([]ohip.NegotiatedKey, error)
+	CreateNegotiatedRates(ctx context.Context, body []byte) error
 	ReservationShares(ctx context.Context, reservationID string) ([]string, error)
 	CombineShares(ctx context.Context, mainID string, body []byte) error
 	FindBlocks(ctx context.Context, code string) ([]ohip.BlockHit, error)
@@ -127,6 +129,7 @@ type PostResult struct {
 	Routing      ARCounts               // reservations with routing: posted, already there, failed, unfinished
 	FixedCharges *ARCounts              // reservations with fixed charges (phase 17c); nil when none has any
 	Keywords     *ARCounts              // profiles with keywords (phase 17e); nil when none has any
+	Negotiated   *ARCounts              // profiles with negotiated rates (phase 17g); nil when none has any
 	Shares       *ShareCounts           // nil when the combineShares post-phase is off
 	CheckIns     *CheckInCounts         // nil when the checkIn post-phase is off
 	Cancels      *CancelCounts          // nil when the cancellationSync post-phase is off
@@ -164,6 +167,7 @@ type jobResult struct {
 	routing     outcome // reservation jobs only
 	fixed       outcome // reservation jobs only: its fixed charges (phase 17c)
 	keywords    outcome // profile jobs only: its keywords (phase 17e)
+	negotiated  outcome // profile jobs only: its negotiated rates (phase 17g)
 	problems    []Issue
 }
 
@@ -271,6 +275,19 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 					outcomes.set(f, FilePending)
 				}
 			}
+		}
+	}
+
+	// Negotiated rates (phase 17g), after the rates they name, before the reservations that
+	// may be booked on them.
+	if counts, nresults := postNegotiatedRates(ctx, profiles, &hashes, opt); counts != nil {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		res.Negotiated = counts
+		for i, r := range nresults {
+			res.Problems = append(res.Problems, r.problems...)
+			outcomes.note(profiles[i].file, r.negotiated)
 		}
 	}
 
@@ -574,7 +591,7 @@ func (p *poster) issue(severity, field, code, problem string) {
 
 func postProfile(ctx context.Context, src profileSource, hash string, locks *keyedLocks, opt PostOptions) jobResult {
 	ctx = store.WithJob(ctx, store.EntityProfile, src.v5, store.StepCreate)
-	p := &poster{opt: opt, src: src, out: jobResult{ar: outNone, keywords: outNone}}
+	p := &poster{opt: opt, src: src, out: jobResult{ar: outNone, keywords: outNone, negotiated: outNone}}
 	body, ps := transform.Profile(src.profile, opt.Profile)
 	for _, pr := range ps {
 		p.issue(pr.Severity, pr.Field, pr.Code, pr.Problem)

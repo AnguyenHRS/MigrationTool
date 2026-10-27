@@ -76,6 +76,9 @@ const (
 	// StepKeywords: a profile's keywords added with putProfile after the create and read back
 	// (phase 17e); DstID = cloud profile ID.
 	StepKeywords = "keywords"
+	// StepNegotiatedRates: a profile's negotiated rates posted with postNegotiatedRates after
+	// the rates and read back (phase 17g); DstID = cloud profile ID.
+	StepNegotiatedRates = "negotiatedRates"
 	// StepCombineShare: the joining leg of a share is combined with its main leg (post-phase
 	// combineShares); job of the joining leg, DstID = cloud ID of the main leg.
 	StepCombineShare = "combineShare"

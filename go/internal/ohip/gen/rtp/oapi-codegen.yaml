@@ -7,10 +7,12 @@ output: rtp/rtp.gen.go
 output-options:
   include-operation-ids:
     - getHotelPackageForecastGroups
+    - getNegotiatedRatesForGivenProfile
     - getPackage
     - getPackages
     - getRatePlan
     - getRatePlanSchedules
+    - postNegotiatedRates
     - postPackage
     - postRatePlan
     - postRatePlanSchedules

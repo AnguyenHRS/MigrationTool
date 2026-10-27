@@ -492,6 +492,60 @@ func TestPostKeywords(t *testing.T) {
 	}
 }
 
+// withNegotiatedRate is a copy of sample 28486651 whose Agoda agent (12963) has one V5
+// negotiated rate on AACB (in the test catalogue, so it resolves by its own code).
+func withNegotiatedRate(t *testing.T) []string {
+	t.Helper()
+	files := copyReservations(t, "28486651")
+	raw := string(mustRead(t, files[0]))
+	nr := "</Keywords><ResortNegotiatedRates><NegotiatedRate><mfResort>AJM</mfResort><rateCode>AACB</rateCode>" +
+		"<rateBeginDate>2026-01-01</rateBeginDate><rateEndDate>2026-12-31</rateEndDate></NegotiatedRate></ResortNegotiatedRates>"
+	if strings.Count(raw, "</Keywords>") != 1 {
+		t.Fatal("sample has not exactly one keyword list")
+	}
+	os.WriteFile(files[0], []byte(strings.Replace(raw, "</Keywords>", nr, 1)), 0o644)
+	return files
+}
+
+// TestPostNegotiatedRates (phase 17g): the agent's link is posted after the rates; a lost
+// answer is read, not sent again; a re-run sends nothing; a link answered 2xx but not stored
+// fails on the read-back.
+func TestPostNegotiatedRates(t *testing.T) {
+	ctx := context.Background()
+	cloud := newFakeCloud()
+	cloud.negErr = func(int) (error, bool) { return errors.New("context deadline exceeded"), true }
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	files := withNegotiatedRate(t)
+	res, _ := Post(ctx, files, postOptions(t, st, cloud))
+	agent, _, _ := st.DstID(ctx, store.EntityProfile, "12963")
+	want := []ohip.NegotiatedKey{{RatePlan: "AACB", Start: "2026-01-01", End: "2026-12-31"}}
+	if res.Negotiated == nil || *res.Negotiated != (ARCounts{Unfinished: 1}) || cloud.negPosts != 1 || !slices.Equal(cloud.negotiated[agent], want) {
+		t.Fatalf("lost answer: %+v, %d posts, links %v; %v", res.Negotiated, cloud.negPosts, cloud.negotiated, errorsOf(res.Problems))
+	}
+	res, _ = Post(ctx, files, postOptions(t, st, cloud))
+	cloud.negErr = nil
+	res, _ = Post(ctx, files, postOptions(t, st, cloud))
+	j, _, _ := st.Get(ctx, store.EntityProfile, "12963", store.StepNegotiatedRates)
+	if *res.Negotiated != (ARCounts{Existing: 1}) || cloud.negPosts != 1 || j.Status != store.Done || j.DstID != agent {
+		t.Errorf("re-runs: %+v, %d posts, job %+v", res.Negotiated, cloud.negPosts, j)
+	}
+
+	cloud = newFakeCloud()
+	cloud.negDrop = true
+	st = openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	res, _ = Post(ctx, withNegotiatedRate(t), postOptions(t, st, cloud))
+	if *res.Negotiated != (ARCounts{Failed: 1}) || !hasProblem(res.Problems, "accepted by OHIP but is not on profile") {
+		t.Errorf("not stored: %+v %v", res.Negotiated, errorsOf(res.Problems))
+	}
+
+	cloud = newFakeCloud()
+	st = openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	res, _ = Post(ctx, copyReservations(t, "28486651"), postOptions(t, st, cloud))
+	if res.Negotiated != nil || cloud.negPosts != 0 {
+		t.Errorf("no links: %+v, %d posts", res.Negotiated, cloud.negPosts)
+	}
+}
+
 // TestPostRoutingNotStored: seen on UAT. OHIP answers success to a routing it does not
 // store; the step reads the reservation back and fails instead of reporting it done.
 func TestPostRoutingNotStored(t *testing.T) {

@@ -53,7 +53,10 @@ type Profile struct {
 	ResortCommissions      []Commission     `xml:"ResortCommissions>ResortCommission"`
 	Keywords               []Keyword        `xml:"Keywords>Keyword"`
 	Comments               []ProfileComment `xml:"Comments>Comment"`
-	ResortComments         []ResortComment  `xml:"ResortComments>ResortComment"` // the same comments per resort (phase 17f)
+	NegotiatedRates        []NegotiatedRate `xml:"ResortNegotiatedRates>NegotiatedRate"` // phase 17g
+	MfNegotiatedRates      []NegotiatedRate `xml:"mfNegotiatedRates>NegotiatedRate"`     // the same links again in every export
+	PreferredRatePlanCodes []string         `xml:"preferredRatePlanCode"`                // the same rate codes again
+	ResortComments         []ResortComment  `xml:"ResortComments>ResortComment"`         // the same comments per resort (phase 17f)
 	Udfs                   []Udf            `xml:"Udfs>Udf"`
 	Resort                 string           `xml:"mfResort,omitempty"`
 	ResortProfileID        string           `xml:"mfResortProfileID,omitempty" mask:"id"`
@@ -158,6 +161,16 @@ type Commission struct {
 	Resort       string `xml:"mfResort,omitempty"`
 	PlanCode     string `xml:"commissionPlanCode,omitempty"`
 	CurrencyCode string `xml:"mfCommissionCurrencyCode,omitempty"`
+}
+
+// NegotiatedRate links the profile to a rate code it may book (phase 17g); dates inclusive,
+// an empty end is open.
+type NegotiatedRate struct {
+	Resort             string `xml:"mfResort,omitempty"`
+	RateCode           string `xml:"rateCode,omitempty"`
+	BeginDate          string `xml:"rateBeginDate,omitempty"`
+	EndDate            string `xml:"rateEndDate,omitempty"`
+	CommissionPlanCode string `xml:"commissionPlanCode,omitempty"`
 }
 
 // ProfileComment is a V5 profile note (phase 17f).

@@ -97,8 +97,9 @@ func TestRealDoc(t *testing.T) {
 	// postOutOfOrderRooms and postOutOfServiceRooms; 74 since 16c added postDepositPayment; 77 since 16d added postBillingCharges,
 	// postBillingPayment and getGuestsTransactions. 79 since 16e added postAROldBalances and getInvoicesPayments;
 	// 81 since 17c added postFixedCharges and getFixedCharges; 82 since inv getItemInventory (item
-	// codes and availability).
-	if len(ops) != 82 || len(specs) != 16 {
-		t.Errorf("got %d operations in %d specs, want 82 in 16", len(ops), len(specs))
+	// codes and availability); 83 since 17e added crmcfg getKeywordTypes; 85 since 17g added rtp
+	// postNegotiatedRates and getNegotiatedRatesForGivenProfile.
+	if len(ops) != 85 || len(specs) != 16 {
+		t.Errorf("got %d operations in %d specs, want 85 in 16", len(ops), len(specs))
 	}
 }

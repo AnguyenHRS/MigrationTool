@@ -804,6 +804,21 @@ func (e GetPackagesParamsFetchInstructions) Valid() bool {
 	}
 }
 
+// Defines values for GetNegotiatedRatesForGivenProfileParamsFetchInstructions.
+const (
+	Discounts GetNegotiatedRatesForGivenProfileParamsFetchInstructions = "Discounts"
+)
+
+// Valid indicates whether the value is a known member of the GetNegotiatedRatesForGivenProfileParamsFetchInstructions enum.
+func (e GetNegotiatedRatesForGivenProfileParamsFetchInstructions) Valid() bool {
+	switch e {
+	case Discounts:
+		return true
+	default:
+		return false
+	}
+}
+
 // AddtionalCodeInfoType Holds name of additional code information
 type AddtionalCodeInfoType = []struct {
 	Name *MasterInfoCodeDetailType `json:"name,omitempty"`
@@ -1431,6 +1446,37 @@ type NegotiatedRateType struct {
 	// RatePlanCode Rate plan code.
 	RatePlanCode *string `json:"ratePlanCode,omitempty"`
 }
+
+// NegotiatedRates Response object for fetching negotiated rates and profile discounts.
+type NegotiatedRates struct {
+	// Count Total number of rows returned
+	Count *int `json:"count,omitempty"`
+
+	// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+	HasMore *bool `json:"hasMore,omitempty"`
+
+	// Limit Indicates maximum number of records a Web Service should return.
+	Limit *int   `json:"limit,omitempty"`
+	Links *Links `json:"links,omitempty"`
+
+	// NegotiatedRates List of Negotiated rates to be maintained.
+	NegotiatedRates *NegotiatedRatesType `json:"negotiatedRates,omitempty"`
+
+	// Offset Index or initial index of the set(page) being requested. If the index goes out of the bounds of the total set count then no data will be returned.
+	Offset *int `json:"offset,omitempty"`
+
+	// TotalPages Evaluated total page count based on the requested max fetch count.
+	TotalPages *int `json:"totalPages,omitempty"`
+
+	// TotalResults Total number of rows queried
+	TotalResults *int `json:"totalResults,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
+// NegotiatedRatesType List of Negotiated rates to be maintained.
+type NegotiatedRatesType = []NegotiatedRateType
 
 // OccupantThresholdPricingType Definition for creating pricing for a rate schedule, based on occupants threshold level.
 type OccupantThresholdPricingType struct {
@@ -2919,6 +2965,9 @@ type N404 = ExceptionDetailType
 // N500 Complex type that contains error details for a REST call.
 type N500 = ExceptionDetailType
 
+// PostNegotiatedRatesApplicationJSONCharsetUTF8Body defines parameters for PostNegotiatedRates.
+type PostNegotiatedRatesApplicationJSONCharsetUTF8Body = NegotiatedRates
+
 // GetHotelPackageForecastGroupsParams defines parameters for GetHotelPackageForecastGroups.
 type GetHotelPackageForecastGroupsParams struct {
 	// HotelIds Hotel code.
@@ -3062,6 +3111,45 @@ type GetPackagesParams struct {
 // GetPackagesParamsFetchInstructions defines parameters for GetPackages.
 type GetPackagesParamsFetchInstructions string
 
+// GetNegotiatedRatesForGivenProfileParams defines parameters for GetNegotiatedRatesForGivenProfile.
+type GetNegotiatedRatesForGivenProfileParams struct {
+	// Limit Indicates maximum number of records a Web Service should return.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Offset Index or initial index of the set(page) being requested. If the index goes out of the bounds of the total set count then no data will be returned.
+	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
+
+	// StartDate Start Date.
+	StartDate *openapi_types.Date `form:"startDate,omitempty" json:"startDate,omitempty"`
+
+	// EndDate End Date.
+	EndDate *openapi_types.Date `form:"endDate,omitempty" json:"endDate,omitempty"`
+
+	// HotelCode Hotel code associated to the hotel
+	HotelCode *string `form:"hotelCode,omitempty" json:"hotelCode,omitempty"`
+
+	// HotelCodes Hotel code of negotiated rates to be searched.
+	HotelCodes *[]string `form:"hotelCodes,omitempty" json:"hotelCodes,omitempty"`
+
+	// RatePlanCode Rate Plan Code associated with the rate
+	RatePlanCode *string `form:"ratePlanCode,omitempty" json:"ratePlanCode,omitempty"`
+
+	// IncludeInactiveNegotiatedRates Inactive negotiated rates.
+	IncludeInactiveNegotiatedRates *bool `form:"includeInactiveNegotiatedRates,omitempty" json:"includeInactiveNegotiatedRates,omitempty"`
+
+	// FetchInstructionsLimit Indicates maximum number of records a Web Service should return.
+	FetchInstructionsLimit *int `form:"fetchInstructionsLimit,omitempty" json:"fetchInstructionsLimit,omitempty"`
+
+	// FetchInstructions Simple type for negotiated rates instructions that can be used in requests for partial operations.
+	FetchInstructions *[]GetNegotiatedRatesForGivenProfileParamsFetchInstructions `form:"fetchInstructions,omitempty" json:"fetchInstructions,omitempty"`
+}
+
+// GetNegotiatedRatesForGivenProfileParamsFetchInstructions defines parameters for GetNegotiatedRatesForGivenProfile.
+type GetNegotiatedRatesForGivenProfileParamsFetchInstructions string
+
+// PostNegotiatedRatesApplicationJSONCharsetUTF8RequestBody defines body for PostNegotiatedRates for application/json;charset=UTF-8 ContentType.
+type PostNegotiatedRatesApplicationJSONCharsetUTF8RequestBody = PostNegotiatedRatesApplicationJSONCharsetUTF8Body
+
 // PostPackageApplicationJSONCharsetUTF8RequestBody defines body for PostPackage for application/json;charset=UTF-8 ContentType.
 type PostPackageApplicationJSONCharsetUTF8RequestBody = PostPackageApplicationJSONCharsetUTF8Body
 
@@ -3144,6 +3232,24 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 
 // The interface specification for the client above.
 type ClientInterface interface {
+
+	// PostNegotiatedRatesWithBody Create negotiated rates
+	//
+	// This API allows you to create negotiated rate for a given profile. <p><strong>OperationId:</strong>postNegotiatedRates</p>
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /rtp/v1/hotels/{hotelId}/negotiatedRates (the `PostNegotiatedRates` operationId).
+	PostNegotiatedRatesWithBody(ctx context.Context, hotelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostNegotiatedRatesWithApplicationJSONCharsetUTF8Body Create negotiated rates
+	//
+	// This API allows you to create negotiated rate for a given profile. <p><strong>OperationId:</strong>postNegotiatedRates</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type.
+	//
+	// Corresponds with POST /rtp/v1/hotels/{hotelId}/negotiatedRates (the `PostNegotiatedRates` operationId).
+	PostNegotiatedRatesWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, body PostNegotiatedRatesApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetHotelPackageForecastGroups Get Hotel Package Forecast Groups
 	//
@@ -3233,6 +3339,51 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /rtp/v1/packages (the `GetPackages` operationId).
 	GetPackages(ctx context.Context, params *GetPackagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetNegotiatedRatesForGivenProfile Get negotiated rate details for given profile
+	//
+	// This API allows you to fetch negotiated Rates for a given profile. <p><strong>OperationId:</strong>getNegotiatedRatesForGivenProfile</p> <p>The maximum allowable limit for this API is <strong>500</strong>.</p> <p>This API allows a time span of <strong>90</strong> days.</p>
+	//
+	// Corresponds with GET /rtp/v1/profiles/{profileId}/negotiatedRates (the `GetNegotiatedRatesForGivenProfile` operationId).
+	GetNegotiatedRatesForGivenProfile(ctx context.Context, profileId string, params *GetNegotiatedRatesForGivenProfileParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+// PostNegotiatedRatesWithBody Create negotiated rates
+//
+// This API allows you to create negotiated rate for a given profile. <p><strong>OperationId:</strong>postNegotiatedRates</p>
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /rtp/v1/hotels/{hotelId}/negotiatedRates (the `PostNegotiatedRates` operationId).
+func (c *Client) PostNegotiatedRatesWithBody(ctx context.Context, hotelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostNegotiatedRatesRequestWithBody(c.Server, hotelId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostNegotiatedRatesWithApplicationJSONCharsetUTF8Body Create negotiated rates
+//
+// This API allows you to create negotiated rate for a given profile. <p><strong>OperationId:</strong>postNegotiatedRates</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type.
+//
+// Corresponds with POST /rtp/v1/hotels/{hotelId}/negotiatedRates (the `PostNegotiatedRates` operationId).
+func (c *Client) PostNegotiatedRatesWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, body PostNegotiatedRatesApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostNegotiatedRatesRequestWithApplicationJSONCharsetUTF8Body(c.Server, hotelId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 // GetHotelPackageForecastGroups Get Hotel Package Forecast Groups
@@ -3432,6 +3583,70 @@ func (c *Client) GetPackages(ctx context.Context, params *GetPackagesParams, req
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// GetNegotiatedRatesForGivenProfile Get negotiated rate details for given profile
+//
+// This API allows you to fetch negotiated Rates for a given profile. <p><strong>OperationId:</strong>getNegotiatedRatesForGivenProfile</p> <p>The maximum allowable limit for this API is <strong>500</strong>.</p> <p>This API allows a time span of <strong>90</strong> days.</p>
+//
+// Corresponds with GET /rtp/v1/profiles/{profileId}/negotiatedRates (the `GetNegotiatedRatesForGivenProfile` operationId).
+func (c *Client) GetNegotiatedRatesForGivenProfile(ctx context.Context, profileId string, params *GetNegotiatedRatesForGivenProfileParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetNegotiatedRatesForGivenProfileRequest(c.Server, profileId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// NewPostNegotiatedRatesRequestWithApplicationJSONCharsetUTF8Body calls the generic PostNegotiatedRates builder with application/json;charset=UTF-8 body
+func NewPostNegotiatedRatesRequestWithApplicationJSONCharsetUTF8Body(server string, hotelId string, body PostNegotiatedRatesApplicationJSONCharsetUTF8RequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostNegotiatedRatesRequestWithBody(server, hotelId, "application/json;charset=UTF-8", bodyReader)
+}
+
+// NewPostNegotiatedRatesRequestWithBody constructs an http.Request for the PostNegotiatedRates method, with any body, and a specified content type
+func NewPostNegotiatedRatesRequestWithBody(server string, hotelId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "hotelId", hotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/rtp/v1/hotels/%s/negotiatedRates", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
 }
 
 // NewGetHotelPackageForecastGroupsRequest constructs an http.Request for the GetHotelPackageForecastGroups method
@@ -4328,6 +4543,175 @@ func NewGetPackagesRequest(server string, params *GetPackagesParams) (*http.Requ
 	return req, nil
 }
 
+// NewGetNegotiatedRatesForGivenProfileRequest constructs an http.Request for the GetNegotiatedRatesForGivenProfile method
+func NewGetNegotiatedRatesForGivenProfileRequest(server string, profileId string, params *GetNegotiatedRatesForGivenProfileParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "profileId", profileId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/rtp/v1/profiles/%s/negotiatedRates", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Offset != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.StartDate != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "startDate", *params.StartDate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.EndDate != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "endDate", *params.EndDate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.HotelCode != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "hotelCode", *params.HotelCode, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.HotelCodes != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "hotelCodes", *params.HotelCodes, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RatePlanCode != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "ratePlanCode", *params.RatePlanCode, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IncludeInactiveNegotiatedRates != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "includeInactiveNegotiatedRates", *params.IncludeInactiveNegotiatedRates, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.FetchInstructionsLimit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fetchInstructionsLimit", *params.FetchInstructionsLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.FetchInstructions != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fetchInstructions", *params.FetchInstructions, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 func (c *Client) applyEditors(ctx context.Context, req *http.Request, additionalEditors []RequestEditorFn) error {
 	for _, r := range c.RequestEditors {
 		if err := r(ctx, req); err != nil {
@@ -4371,6 +4755,24 @@ func WithBaseURL(baseURL string) ClientOption {
 
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
+
+	// PostNegotiatedRatesWithBodyWithResponse Create negotiated rates
+	//
+	// This API allows you to create negotiated rate for a given profile. <p><strong>OperationId:</strong>postNegotiatedRates</p>
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /rtp/v1/hotels/{hotelId}/negotiatedRates (the `PostNegotiatedRates` operationId).
+	PostNegotiatedRatesWithBodyWithResponse(ctx context.Context, hotelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostNegotiatedRatesResponse, error)
+
+	// PostNegotiatedRatesWithApplicationJSONCharsetUTF8BodyWithResponse Create negotiated rates
+	//
+	// This API allows you to create negotiated rate for a given profile. <p><strong>OperationId:</strong>postNegotiatedRates</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /rtp/v1/hotels/{hotelId}/negotiatedRates (the `PostNegotiatedRates` operationId).
+	PostNegotiatedRatesWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, body PostNegotiatedRatesApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostNegotiatedRatesResponse, error)
 
 	// GetHotelPackageForecastGroupsWithResponse Get Hotel Package Forecast Groups
 	//
@@ -4470,6 +4872,85 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /rtp/v1/packages (the `GetPackages` operationId).
 	GetPackagesWithResponse(ctx context.Context, params *GetPackagesParams, reqEditors ...RequestEditorFn) (*GetPackagesResponse, error)
+
+	// GetNegotiatedRatesForGivenProfileWithResponse Get negotiated rate details for given profile
+	//
+	// This API allows you to fetch negotiated Rates for a given profile. <p><strong>OperationId:</strong>getNegotiatedRatesForGivenProfile</p> <p>The maximum allowable limit for this API is <strong>500</strong>.</p> <p>This API allows a time span of <strong>90</strong> days.</p>
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /rtp/v1/profiles/{profileId}/negotiatedRates (the `GetNegotiatedRatesForGivenProfile` operationId).
+	GetNegotiatedRatesForGivenProfileWithResponse(ctx context.Context, profileId string, params *GetNegotiatedRatesForGivenProfileParams, reqEditors ...RequestEditorFn) (*GetNegotiatedRatesForGivenProfileResponse, error)
+}
+
+// PostNegotiatedRatesResponse201Headers the declared response headers of an HTTP 201 response for PostNegotiatedRates
+type PostNegotiatedRatesResponse201Headers struct {
+	ContentLanguage *string
+	Location        *string
+}
+
+type PostNegotiatedRatesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8201 the response for an HTTP 201 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8201 *Status
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers201 the parsed response headers for an HTTP 201 response
+	Headers201 *PostNegotiatedRatesResponse201Headers
+}
+
+// GetApplicationjsonCharsetUTF8201 returns the response for an HTTP 201 `application/json;charset=UTF-8` response
+func (r PostNegotiatedRatesResponse) GetApplicationjsonCharsetUTF8201() *Status {
+	return r.ApplicationjsonCharsetUTF8201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostNegotiatedRatesResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostNegotiatedRatesResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r PostNegotiatedRatesResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r PostNegotiatedRatesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostNegotiatedRatesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostNegotiatedRatesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostNegotiatedRatesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 // GetHotelPackageForecastGroupsResponse200Headers the declared response headers of an HTTP 200 response for GetHotelPackageForecastGroups
@@ -5027,6 +5508,105 @@ func (r GetPackagesResponse) ContentType() string {
 	return ""
 }
 
+// GetNegotiatedRatesForGivenProfileResponse200Headers the declared response headers of an HTTP 200 response for GetNegotiatedRatesForGivenProfile
+type GetNegotiatedRatesForGivenProfileResponse200Headers struct {
+	ContentLanguage *string
+}
+
+type GetNegotiatedRatesForGivenProfileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *NegotiatedRates
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetNegotiatedRatesForGivenProfileResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r GetNegotiatedRatesForGivenProfileResponse) GetApplicationjsonCharsetUTF8200() *NegotiatedRates {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetNegotiatedRatesForGivenProfileResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetNegotiatedRatesForGivenProfileResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetNegotiatedRatesForGivenProfileResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetNegotiatedRatesForGivenProfileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetNegotiatedRatesForGivenProfileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetNegotiatedRatesForGivenProfileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetNegotiatedRatesForGivenProfileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// PostNegotiatedRatesWithBodyWithResponse Create negotiated rates
+//
+// This API allows you to create negotiated rate for a given profile. <p><strong>OperationId:</strong>postNegotiatedRates</p>
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /rtp/v1/hotels/{hotelId}/negotiatedRates (the `PostNegotiatedRates` operationId).
+func (c *ClientWithResponses) PostNegotiatedRatesWithBodyWithResponse(ctx context.Context, hotelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostNegotiatedRatesResponse, error) {
+	rsp, err := c.PostNegotiatedRatesWithBody(ctx, hotelId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostNegotiatedRatesResponse(rsp)
+}
+
+// PostNegotiatedRatesWithApplicationJSONCharsetUTF8BodyWithResponse Create negotiated rates
+//
+// This API allows you to create negotiated rate for a given profile. <p><strong>OperationId:</strong>postNegotiatedRates</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /rtp/v1/hotels/{hotelId}/negotiatedRates (the `PostNegotiatedRates` operationId).
+func (c *ClientWithResponses) PostNegotiatedRatesWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, body PostNegotiatedRatesApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostNegotiatedRatesResponse, error) {
+	rsp, err := c.PostNegotiatedRatesWithApplicationJSONCharsetUTF8Body(ctx, hotelId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostNegotiatedRatesResponse(rsp)
+}
+
 // GetHotelPackageForecastGroupsWithResponse Get Hotel Package Forecast Groups
 //
 // This API allows you to fetch package forecast groups. <p><strong>OperationId:</strong>getHotelPackageForecastGroups</p> <p>The maximum allowable limit for this API is <strong>1000</strong>.</p>
@@ -5190,6 +5770,115 @@ func (c *ClientWithResponses) GetPackagesWithResponse(ctx context.Context, param
 		return nil, err
 	}
 	return ParseGetPackagesResponse(rsp)
+}
+
+// GetNegotiatedRatesForGivenProfileWithResponse Get negotiated rate details for given profile
+//
+// This API allows you to fetch negotiated Rates for a given profile. <p><strong>OperationId:</strong>getNegotiatedRatesForGivenProfile</p> <p>The maximum allowable limit for this API is <strong>500</strong>.</p> <p>This API allows a time span of <strong>90</strong> days.</p>
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /rtp/v1/profiles/{profileId}/negotiatedRates (the `GetNegotiatedRatesForGivenProfile` operationId).
+func (c *ClientWithResponses) GetNegotiatedRatesForGivenProfileWithResponse(ctx context.Context, profileId string, params *GetNegotiatedRatesForGivenProfileParams, reqEditors ...RequestEditorFn) (*GetNegotiatedRatesForGivenProfileResponse, error) {
+	rsp, err := c.GetNegotiatedRatesForGivenProfile(ctx, profileId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetNegotiatedRatesForGivenProfileResponse(rsp)
+}
+
+// ParsePostNegotiatedRatesResponse parses an HTTP response from a PostNegotiatedRatesWithResponse call
+func ParsePostNegotiatedRatesResponse(rsp *http.Response) (*PostNegotiatedRatesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostNegotiatedRatesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 201:
+		var headers PostNegotiatedRatesResponse201Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		response.Headers201 = &headers
+	}
+
+	return response, nil
 }
 
 // ParseGetHotelPackageForecastGroupsResponse parses an HTTP response from a GetHotelPackageForecastGroupsWithResponse call
@@ -5911,6 +6600,96 @@ func ParseGetPackagesResponse(rsp *http.Response) (*GetPackagesResponse, error) 
 	switch {
 	case rsp.StatusCode == 200:
 		var headers GetPackagesResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetNegotiatedRatesForGivenProfileResponse parses an HTTP response from a GetNegotiatedRatesForGivenProfileWithResponse call
+func ParseGetNegotiatedRatesForGivenProfileResponse(rsp *http.Response) (*GetNegotiatedRatesForGivenProfileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetNegotiatedRatesForGivenProfileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest NegotiatedRates
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetNegotiatedRatesForGivenProfileResponse200Headers
 		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {

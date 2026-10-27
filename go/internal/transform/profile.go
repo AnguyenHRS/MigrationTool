@@ -115,12 +115,13 @@ func Profile(p *oxi.Profile, opt ProfileOptions) (*ProfileBody, []Problem) {
 	d.ProfileRestrictions = b.restriction(p.Blacklist)
 	d.UserDefinedFields = b.udfs(p.Udfs)
 	keywords := b.keywords(p.Keywords)
+	negotiated := b.negotiatedRates(p, opt.BusinessDate, nil)
 	d.Comments = b.profileComments(p)
 
 	if person {
-		return &ProfileBody{ProfileDetails: d, Keywords: keywords}, b.ps
+		return &ProfileBody{ProfileDetails: d, Keywords: keywords, NegotiatedRates: negotiated}, b.ps
 	}
-	return &ProfileBody{CompanyDetails: d, Keywords: keywords}, b.ps
+	return &ProfileBody{CompanyDetails: d, Keywords: keywords, NegotiatedRates: negotiated}, b.ps
 }
 
 // builder holds what the conversion helpers need and collects problems while one body is
