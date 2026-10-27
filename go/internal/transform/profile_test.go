@@ -3,6 +3,7 @@ package transform
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -434,6 +435,40 @@ func withFile(t *testing.T, opt ProfileOptions, name, defaultValue, collection s
 	set.Files[name] = loaded.Files[name]
 	opt.Resolver.Mapping = set
 	return opt
+}
+
+// TestProfileKeywords (phase 17e): keywords are not in the create body but listed for the
+// putProfile after it; the type goes through KeywordTypesMapping; an unmapped type leaves that
+// keyword out with a warning and the profile is still posted; empties and repeats are dropped.
+func TestProfileKeywords(t *testing.T) {
+	p := guest()
+	opt := withFile(t, goldenOptions(t), "KeywordTypesMapping", "DEFAULT", `{"V5MIG": ["KEY"], "MASTER_ACCOUNT": ["MASTER_ACCOUNT"]}`)
+	plain, _ := Profile(p, opt)
+	p.Keywords = []oxi.Keyword{
+		{Type: "KEY", Value: "BOO", Action: "UPDATE"},
+		{Type: "MASTER_ACCOUNT", Value: "VCHR", Action: "UPDATE", AllowUserUpdate: "0"},
+		{Type: "KEY", Value: "BOO"}, // repeat
+		{Type: "KEY", Value: " "},   // empty
+		{Type: "OTHER", Value: "X"}, // unmapped
+	}
+	b, ps := Profile(p, opt)
+	if string(encode(t, b)) != string(encode(t, plain)) {
+		t.Errorf("keywords must not be in the create body:\n%s", encode(t, b))
+	}
+	want := []ProfileKeyword{{Type: "V5MIG", Value: "BOO"}, {Type: "MASTER_ACCOUNT", Value: "VCHR"}}
+	if !reflect.DeepEqual(b.Keywords, want) {
+		t.Errorf("keywords = %+v, want %+v", b.Keywords, want)
+	}
+	if HasErrors(ps) {
+		t.Errorf("an unmapped keyword type must not block the profile: %+v", ps)
+	}
+	if pr := findProblem(ps, "Keywords/Keyword[5]/@type"); len(ps) != 1 || pr == nil || pr.Severity != SeverityWarning || pr.Code != "OTHER" {
+		t.Errorf("want one warning for OTHER: %+v", ps)
+	}
+	got := string(encode(t, NewKeywordsBody("7832567", want)))
+	if !strings.Contains(got, `"newKeyword": "VCHR"`) || strings.Contains(got, `"keyword": "`) || !strings.Contains(got, `"statusCode": "ACTIVE"`) || !strings.Contains(got, `"id": "7832567"`) {
+		t.Errorf("putProfile body not in the hotel's shape:\n%s", got)
+	}
 }
 
 // TestPreferenceToGroup (decisions.md 2026-10-23): an explicit entry for the V5 code in

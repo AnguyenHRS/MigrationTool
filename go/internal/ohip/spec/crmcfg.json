@@ -257,6 +257,54 @@
         },
         "type": "object"
       },
+      "keywordTypeType": {
+        "description": "Contains Common Master configuration detail.",
+        "properties": {
+          "code": {
+            "description": "Common Master unique code.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "description": {
+            "$ref": "#/components/schemas/translationTextType2000"
+          },
+          "displayOrder": {
+            "description": "Common Master record sequence number.",
+            "type": "number"
+          },
+          "managedBy": {
+            "$ref": "#/components/schemas/managedByOptions"
+          },
+          "masterSubKeyword": {
+            "description": "Indicates if the KEYWORD TYPE is to be copied from a Company Master to a Company Subsidiary.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "keywordTypesDetails": {
+        "description": "Response object for fetching Keyword Types.",
+        "properties": {
+          "keywordTypes": {
+            "$ref": "#/components/schemas/keywordTypesType"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "keywordTypesType": {
+        "description": "List of Keyword Types.",
+        "items": {
+          "$ref": "#/components/schemas/keywordTypeType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
       "links": {
         "items": {
           "$ref": "#/components/schemas/instanceLink"
@@ -551,6 +599,115 @@
         "summary": "Get preferences",
         "tags": [
           "ProfileConfiguration"
+        ]
+      }
+    },
+    "/crm/config/v1/keywordTypes": {
+      "get": {
+        "description": "Use this API to get Keyword Types. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetKeywordTypes\u003c/p\u003e",
+        "operationId": "getKeywordTypes",
+        "parameters": [
+          {
+            "description": "Determines wether to fetch inactive records or not.",
+            "in": "query",
+            "name": "fetchInactive",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Codes to be searched.",
+            "in": "query",
+            "name": "codes",
+            "schema": {
+              "items": {
+                "maxItems": 4000,
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "Wildcard search on the code.",
+            "in": "query",
+            "name": "wildCard",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Description of the code.",
+            "in": "query",
+            "name": "description",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/keywordTypesDetails"
+                }
+              }
+            },
+            "description": "Response object for fetching Keyword Types.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "KeywordTypes not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Get Keyword Types",
+        "tags": [
+          "ChainConfig"
         ]
       }
     },

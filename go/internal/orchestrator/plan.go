@@ -163,6 +163,7 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 			}
 			available[src.v5] = true
 			p.Requests = append(p.Requests, *r.req)
+			p.Requests = append(p.Requests, r.after...)
 		}
 	}
 
@@ -451,10 +452,21 @@ func planProfile(ctx context.Context, src profileSource, opt Options) result {
 	if body.Operation() == "postCompanyProfile" {
 		path = "/crm/v1/companies"
 	}
-	return result{problems: ps, req: &Request{
+	res := result{problems: ps, req: &Request{
 		Entity: store.EntityProfile, SrcID: src.v5, File: src.file,
 		Operation: body.Operation(), Method: "POST", Path: path, Body: body,
 	}}
+	// Keywords follow the create with one putProfile (phase 17e); the cloud ID is known only
+	// then, hence the placeholder.
+	if len(body.Keywords) > 0 {
+		id := "{{profile:" + src.v5 + "}}"
+		res.after = append(res.after, Request{
+			Entity: store.EntityProfile, SrcID: src.v5, File: src.file,
+			Operation: "putProfile", Method: "PUT", Path: "/crm/v1/profiles/" + id,
+			Body: transform.NewKeywordsBody(id, body.Keywords),
+		})
+	}
+	return res
 }
 
 func planReservation(ctx context.Context, src reservationSource, rid string, opt transform.ReservationOptions, st *store.Store) result {

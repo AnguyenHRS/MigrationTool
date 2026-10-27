@@ -73,6 +73,9 @@ const (
 	// StepFixedCharges: a reservation's fixed charges posted with postFixedCharges and read back
 	// (phase 17c); DstID = cloud reservation ID.
 	StepFixedCharges = "fixedCharges"
+	// StepKeywords: a profile's keywords added with putProfile after the create and read back
+	// (phase 17e); DstID = cloud profile ID.
+	StepKeywords = "keywords"
 	// StepCombineShare: the joining leg of a share is combined with its main leg (post-phase
 	// combineShares); job of the joining leg, DstID = cloud ID of the main leg.
 	StepCombineShare = "combineShare"

@@ -91,6 +91,7 @@ Not called (decided out of scope): `PUT /inv/v1/hotels/{hotelId}/sellLimits` and
 | bof | GET /bof/v1/hotels/{hotelId}/businessDate | getBusinessDate |
 | crmcfg | GET /crm/config/v1/hotels/{hotelId}/preferences | getPreferences |
 | crmcfg | GET /crm/config/v1/profileRestrictionReasons | getProfileRestrictionReasons |
+| crmcfg | GET /crm/config/v1/keywordTypes | getKeywordTypes |
 | rsvcfg | GET /rsv/config/v1/hotels/{hotelId}/alertCodes?fetchInactive= | getAlertCodes |
 | rsvcfg | GET /rsv/config/v1/depositpolicies, /rsv/config/v1/cancelpolicies | getDepositPolicy, getCancellationPolicy |
 | rtp | GET /rtp/v1/packages?hotelId=&limit= | getPackages |

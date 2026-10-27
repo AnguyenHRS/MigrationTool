@@ -47,6 +47,11 @@ type fakeCloud struct {
 	routeErr   func(n int) (err error, lost bool)
 	routeDrop  bool // answer success but store nothing, as UAT did
 
+	keywords map[string][]ohip.KeywordKey // cloud profile ID -> its keywords
+	kwPuts   int
+	kwErr    func(n int) (err error, lost bool)
+	kwDrop   bool // answer 200 but store nothing, as UAT did with a "keyword" field
+
 	fixed      map[string][]ohip.FixedChargeKey // cloud reservation ID -> its fixed charges
 	fixedPosts int
 	fixedErr   func(n int) (err error, lost bool)
@@ -619,6 +624,40 @@ func (f *fakeCloud) CreateReservation(_ context.Context, body []byte) (string, e
 		}
 	}
 	return id, err
+}
+
+func (f *fakeCloud) ProfileKeywords(_ context.Context, id string) ([]ohip.KeywordKey, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]ohip.KeywordKey(nil), f.keywords[id]...), nil
+}
+
+func (f *fakeCloud) AddProfileKeywords(_ context.Context, id string, body []byte) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.kwPuts++
+	var err error
+	lost := false
+	if f.kwErr != nil {
+		err, lost = f.kwErr(f.kwPuts)
+	}
+	if err != nil && !lost {
+		return err
+	}
+	var b transform.KeywordsBody
+	if e := json.Unmarshal(body, &b); e != nil {
+		return e
+	}
+	if f.profiles[id] == nil || f.kwDrop || len(b.ProfileIDList) != 1 || b.ProfileIDList[0].ID != id {
+		return err
+	}
+	if f.keywords == nil {
+		f.keywords = map[string][]ohip.KeywordKey{}
+	}
+	for _, k := range b.ProfileDetails.Keywords.Keyword {
+		f.keywords[id] = append(f.keywords[id], ohip.KeywordKey{Type: k.Type, Keyword: k.KeywordDetail.NewKeyword})
+	}
+	return err
 }
 
 func (f *fakeCloud) ItemAvailability(_ context.Context, start, end string, codes []string) (map[string]map[string]int, error) {

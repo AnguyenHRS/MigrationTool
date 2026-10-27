@@ -213,6 +213,23 @@ func TestFixedChargeKeysInSpec(t *testing.T) {
 	}
 }
 
+// TestKeywordsBodyInSpec: the putProfile keyword body (phase 17e) uses only keys of crm.json's
+// profile definition, in sorted order.
+func TestKeywordsBodyInSpec(t *testing.T) {
+	spec := loadSpec(t, "crm")
+	got := encode(t, NewKeywordsBody("1", []ProfileKeyword{{Type: "MASTER_ACCOUNT", Value: "VCHR"}}))
+	var v any
+	if err := json.Unmarshal(got, &v); err != nil {
+		t.Fatal(err)
+	}
+	if bad := spec.unknownKeys("profile", v, &schema{Ref: "#/definitions/profile"}); len(bad) > 0 {
+		t.Errorf("keys not in the spec: %v", bad)
+	}
+	if sorted := encode(t, v); string(sorted) != string(got) {
+		t.Errorf("struct field order is not sorted:\n%s", got)
+	}
+}
+
 func TestReservationStructKeysSorted(t *testing.T) {
 	got := encode(t, fullReservationBody())
 	var v any

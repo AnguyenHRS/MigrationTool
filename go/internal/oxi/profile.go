@@ -159,9 +159,10 @@ type Commission struct {
 }
 
 type Keyword struct {
-	Type   string `xml:"type,attr,omitempty"`
-	Value  string `xml:"value,attr,omitempty"`
-	Action string `xml:"action,attr,omitempty"`
+	Type            string `xml:"type,attr,omitempty"`
+	Value           string `xml:"value,attr,omitempty"`
+	Action          string `xml:"action,attr,omitempty"`
+	AllowUserUpdate string `xml:"allowUserUpdate,attr,omitempty"` // V5 sync flag, not sent
 }
 
 // Udf is a user-defined field; its elements live in the udf.fidelio.2.0 and

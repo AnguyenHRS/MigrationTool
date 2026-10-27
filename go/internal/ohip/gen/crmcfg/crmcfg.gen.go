@@ -191,6 +191,37 @@ type InstanceLink struct {
 // InstanceLinkMethod HTTP method for requesting the target of the link.
 type InstanceLinkMethod string
 
+// KeywordTypeType Contains Common Master configuration detail.
+type KeywordTypeType struct {
+	// Code Common Master unique code.
+	Code *string `json:"code,omitempty"`
+
+	// Description Contains Multiple translated texts and language codes.
+	Description *TranslationTextType2000 `json:"description,omitempty"`
+
+	// DisplayOrder Common Master record sequence number.
+	DisplayOrder *float32 `json:"displayOrder,omitempty"`
+
+	// ManagedBy Describes of the Configuration is Managed by Enterprise or Property.
+	ManagedBy *ManagedByOptions `json:"managedBy,omitempty"`
+
+	// MasterSubKeyword Indicates if the KEYWORD TYPE is to be copied from a Company Master to a Company Subsidiary.
+	MasterSubKeyword *bool `json:"masterSubKeyword,omitempty"`
+}
+
+// KeywordTypesDetails Response object for fetching Keyword Types.
+type KeywordTypesDetails struct {
+	// KeywordTypes List of Keyword Types.
+	KeywordTypes *KeywordTypesType `json:"keywordTypes,omitempty"`
+	Links        *Links            `json:"links,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
+// KeywordTypesType List of Keyword Types.
+type KeywordTypesType = []KeywordTypeType
+
 // Links defines model for links.
 type Links = []InstanceLink
 
@@ -296,6 +327,21 @@ type GetPreferencesParams struct {
 	CreatedByUserIds      *[]int    `form:"createdByUserIds,omitempty" json:"createdByUserIds,omitempty"`
 }
 
+// GetKeywordTypesParams defines parameters for GetKeywordTypes.
+type GetKeywordTypesParams struct {
+	// FetchInactive Determines wether to fetch inactive records or not.
+	FetchInactive *bool `form:"fetchInactive,omitempty" json:"fetchInactive,omitempty"`
+
+	// Codes Codes to be searched.
+	Codes *[]string `form:"codes,omitempty" json:"codes,omitempty"`
+
+	// WildCard Wildcard search on the code.
+	WildCard *string `form:"wildCard,omitempty" json:"wildCard,omitempty"`
+
+	// Description Description of the code.
+	Description *string `form:"description,omitempty" json:"description,omitempty"`
+}
+
 // GetProfileRestrictionReasonsParams defines parameters for GetProfileRestrictionReasons.
 type GetProfileRestrictionReasonsParams struct {
 	// FetchInactive Determines wether to fetch inactive records or not.
@@ -392,6 +438,13 @@ type ClientInterface interface {
 	// Corresponds with GET /crm/config/v1/hotels/{hotelId}/preferences (the `GetPreferences` operationId).
 	GetPreferences(ctx context.Context, hotelId string, params *GetPreferencesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetKeywordTypes Get Keyword Types
+	//
+	// Use this API to get Keyword Types. <p><strong>OperationId:</strong>getKeywordTypes</p>
+	//
+	// Corresponds with GET /crm/config/v1/keywordTypes (the `GetKeywordTypes` operationId).
+	GetKeywordTypes(ctx context.Context, params *GetKeywordTypesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetProfileRestrictionReasons Get Profile Restriction Reasons
 	//
 	// Use this API to get Profile Restriction Reasons. <p><strong>OperationId:</strong>getProfileRestrictionReasons</p>
@@ -407,6 +460,23 @@ type ClientInterface interface {
 // Corresponds with GET /crm/config/v1/hotels/{hotelId}/preferences (the `GetPreferences` operationId).
 func (c *Client) GetPreferences(ctx context.Context, hotelId string, params *GetPreferencesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetPreferencesRequest(c.Server, hotelId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetKeywordTypes Get Keyword Types
+//
+// Use this API to get Keyword Types. <p><strong>OperationId:</strong>getKeywordTypes</p>
+//
+// Corresponds with GET /crm/config/v1/keywordTypes (the `GetKeywordTypes` operationId).
+func (c *Client) GetKeywordTypes(ctx context.Context, params *GetKeywordTypesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetKeywordTypesRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -496,6 +566,96 @@ func NewGetPreferencesRequest(server string, hotelId string, params *GetPreferen
 		if params.CreatedByUserIds != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "createdByUserIds", *params.CreatedByUserIds, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetKeywordTypesRequest constructs an http.Request for the GetKeywordTypes method
+func NewGetKeywordTypesRequest(server string, params *GetKeywordTypesParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/crm/config/v1/keywordTypes")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.FetchInactive != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fetchInactive", *params.FetchInactive, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Codes != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "codes", *params.Codes, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.WildCard != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "wildCard", *params.WildCard, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Description != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description", *params.Description, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -662,6 +822,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /crm/config/v1/hotels/{hotelId}/preferences (the `GetPreferences` operationId).
 	GetPreferencesWithResponse(ctx context.Context, hotelId string, params *GetPreferencesParams, reqEditors ...RequestEditorFn) (*GetPreferencesResponse, error)
 
+	// GetKeywordTypesWithResponse Get Keyword Types
+	//
+	// Use this API to get Keyword Types. <p><strong>OperationId:</strong>getKeywordTypes</p>
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /crm/config/v1/keywordTypes (the `GetKeywordTypes` operationId).
+	GetKeywordTypesWithResponse(ctx context.Context, params *GetKeywordTypesParams, reqEditors ...RequestEditorFn) (*GetKeywordTypesResponse, error)
+
 	// GetProfileRestrictionReasonsWithResponse Get Profile Restriction Reasons
 	//
 	// Use this API to get Profile Restriction Reasons. <p><strong>OperationId:</strong>getProfileRestrictionReasons</p>
@@ -735,6 +904,75 @@ func (r GetPreferencesResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetPreferencesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetKeywordTypesResponse200Headers the declared response headers of an HTTP 200 response for GetKeywordTypes
+type GetKeywordTypesResponse200Headers struct {
+	ContentLanguage *string
+}
+
+type GetKeywordTypesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *KeywordTypesDetails
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetKeywordTypesResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r GetKeywordTypesResponse) GetApplicationjsonCharsetUTF8200() *KeywordTypesDetails {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetKeywordTypesResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetKeywordTypesResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetKeywordTypesResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetKeywordTypesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetKeywordTypesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetKeywordTypesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetKeywordTypesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -823,6 +1061,21 @@ func (c *ClientWithResponses) GetPreferencesWithResponse(ctx context.Context, ho
 		return nil, err
 	}
 	return ParseGetPreferencesResponse(rsp)
+}
+
+// GetKeywordTypesWithResponse Get Keyword Types
+//
+// Use this API to get Keyword Types. <p><strong>OperationId:</strong>getKeywordTypes</p>
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /crm/config/v1/keywordTypes (the `GetKeywordTypes` operationId).
+func (c *ClientWithResponses) GetKeywordTypesWithResponse(ctx context.Context, params *GetKeywordTypesParams, reqEditors ...RequestEditorFn) (*GetKeywordTypesResponse, error) {
+	rsp, err := c.GetKeywordTypes(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetKeywordTypesResponse(rsp)
 }
 
 // GetProfileRestrictionReasonsWithResponse Get Profile Restriction Reasons
@@ -917,6 +1170,96 @@ func ParseGetPreferencesResponse(rsp *http.Response) (*GetPreferencesResponse, e
 	switch {
 	case rsp.StatusCode == 200:
 		var headers GetPreferencesResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetKeywordTypesResponse parses an HTTP response from a GetKeywordTypesWithResponse call
+func ParseGetKeywordTypesResponse(rsp *http.Response) (*GetKeywordTypesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetKeywordTypesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest KeywordTypesDetails
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetKeywordTypesResponse200Headers
 		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {

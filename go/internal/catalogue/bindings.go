@@ -33,6 +33,7 @@ var Bindings = map[string]string{
 	"IdentificationTypesMapping":       ListIdentificationTypes,
 	"InventoryItemCodesMapping":        ListItemCodes,
 	"InventoryItemTypesMapping":        ListInvItemsClasses,
+	"KeywordTypesMapping":              ListKeywordTypes, // optional (decisions.md 2026-10-27)
 	"LanguageMappings":                 ListLanguageCodes,
 	"MarketCodesMapping":               ListMarketCodes,
 	"MembershipLevelsMapping":          ListMembershipLevels,
@@ -80,6 +81,7 @@ const (
 	ListIdentificationTypes       = "identificationTypes"
 	ListInvItemsClasses           = "invItemsClasses"
 	ListItemCodes                 = "itemCodes"
+	ListKeywordTypes              = "keywordTypes"
 	ListLanguageCodes             = "languageCodes"
 	ListMarketCodes               = "marketCodes"
 	ListMembershipLevels          = "membershipLevels"

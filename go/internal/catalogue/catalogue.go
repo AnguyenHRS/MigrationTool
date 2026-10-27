@@ -53,7 +53,8 @@ var fetchers = []struct {
 	{ListGuaranteeCodes, generic("GuaranteeCodes")},
 	{ListIdentificationTypes, generic("IdentificationTypes")},
 	{ListInvItemsClasses, hotelLOV("getInvItemsClassesLOV")},
-	{ListItemCodes, (*ohip.Client).GetItemCodes}, // item codes, not the LOV's item IDs (decisions.md 2026-10-26)
+	{ListItemCodes, (*ohip.Client).GetItemCodes},       // item codes, not the LOV's item IDs (decisions.md 2026-10-26)
+	{ListKeywordTypes, (*ohip.Client).GetKeywordTypes}, // phase 17e
 	{ListLanguageCodes, generic("LanguageCodes")},
 	{ListMarketCodes, generic("MarketCodes")},
 	{ListMembershipLevels, generic("MembershipLevels")}, // and per type, see levelsPerType

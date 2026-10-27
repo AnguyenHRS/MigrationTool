@@ -32,6 +32,8 @@ type Cloud interface {
 	ReservationFixedCharges(ctx context.Context, reservationID string) ([]ohip.FixedChargeKey, error)
 	CreateFixedCharge(ctx context.Context, reservationID string, body []byte) error
 	ItemAvailability(ctx context.Context, start, end string, codes []string) (map[string]map[string]int, error)
+	ProfileKeywords(ctx context.Context, profileID string) ([]ohip.KeywordKey, error)
+	AddProfileKeywords(ctx context.Context, profileID string, body []byte) error
 	ReservationShares(ctx context.Context, reservationID string) ([]string, error)
 	CombineShares(ctx context.Context, mainID string, body []byte) error
 	FindBlocks(ctx context.Context, code string) ([]ohip.BlockHit, error)
@@ -124,6 +126,7 @@ type PostResult struct {
 	Reservations ResCounts
 	Routing      ARCounts               // reservations with routing: posted, already there, failed, unfinished
 	FixedCharges *ARCounts              // reservations with fixed charges (phase 17c); nil when none has any
+	Keywords     *ARCounts              // profiles with keywords (phase 17e); nil when none has any
 	Shares       *ShareCounts           // nil when the combineShares post-phase is off
 	CheckIns     *CheckInCounts         // nil when the checkIn post-phase is off
 	Cancels      *CancelCounts          // nil when the cancellationSync post-phase is off
@@ -160,6 +163,7 @@ type jobResult struct {
 	profile, ar outcome
 	routing     outcome // reservation jobs only
 	fixed       outcome // reservation jobs only: its fixed charges (phase 17c)
+	keywords    outcome // profile jobs only: its keywords (phase 17e)
 	problems    []Issue
 }
 
@@ -207,8 +211,15 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		res.Problems = append(res.Problems, r.problems...)
 		res.Profiles.add(r.profile, profiles[i].embedded)
 		res.ARAccounts.add(r.ar)
+		if r.keywords != outNone {
+			if res.Keywords == nil {
+				res.Keywords = &ARCounts{}
+			}
+			res.Keywords.add(r.keywords)
+		}
 		outcomes.note(profiles[i].file, r.profile)
 		outcomes.note(profiles[i].file, r.ar)
+		outcomes.note(profiles[i].file, r.keywords)
 	}
 
 	// Packages, after the profiles, before the rates that reference them. A superseded version
@@ -563,7 +574,7 @@ func (p *poster) issue(severity, field, code, problem string) {
 
 func postProfile(ctx context.Context, src profileSource, hash string, locks *keyedLocks, opt PostOptions) jobResult {
 	ctx = store.WithJob(ctx, store.EntityProfile, src.v5, store.StepCreate)
-	p := &poster{opt: opt, src: src, out: jobResult{ar: outNone}}
+	p := &poster{opt: opt, src: src, out: jobResult{ar: outNone, keywords: outNone}}
 	body, ps := transform.Profile(src.profile, opt.Profile)
 	for _, pr := range ps {
 		p.issue(pr.Severity, pr.Field, pr.Code, pr.Problem)
@@ -609,6 +620,10 @@ func postProfile(ctx context.Context, src profileSource, hash string, locks *key
 			p.out.ar = p.arAccount(ctx, no, j.DstID, details, hash)
 			opt.Log("profile %s: AR account %s %s", src.v5, no, outcomeName(p.out.ar))
 		}
+	}
+	if j.Status == store.Done && len(body.Keywords) > 0 {
+		p.out.keywords = p.keywords(ctx, j.DstID, body.Keywords, hash)
+		opt.Log("profile %s: keywords %s", src.v5, outcomeName(p.out.keywords))
 	}
 	return p.out
 }

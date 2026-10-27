@@ -1,0 +1,28 @@
+// Hotel's working request for putProfile (add a profile keyword), from the hotel's Postman
+// pre-request script, received 2026-10-27. The script first finds the cloud profile with
+// GET /crm/v1/externalSystems/{{DATABASE_ID}}/profiles/{{DATABASE_NAME_ID}}, then:
+// PUT {{HostName}}/crm/v1/profiles/{{ProfileId}}
+// headers: Content-Type application/json, x-app-key, x-hotelid {{HotelId}}, Authorization Bearer
+// A keyword is added with keywordDetail.newKeyword only: no "keyword" field (in Oracle's sample
+// "keyword" is the existing value being changed, so a body with it adds nothing).
+{
+    "profileDetails": {
+        "keywords": {
+            "keyword": [
+                {
+                    "keywordDetail": {
+                        "newKeyword": "{{NAME_ID}}"
+                    },
+                    "type": "{{KeywordType}}" //the hotel's script uses <HotelId>_V5 to store the V5 NAME_ID
+                }
+            ]
+        },
+        "statusCode": "ACTIVE"
+    },
+    "profileIdList": [
+        {
+            "type": "Profile",
+            "id": "{{ProfileId}}"
+        }
+    ]
+}

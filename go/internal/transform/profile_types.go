@@ -14,6 +14,51 @@ package transform
 type ProfileBody struct {
 	CompanyDetails *ProfileDetails `json:"companyDetails,omitempty"`
 	ProfileDetails *ProfileDetails `json:"profileDetails,omitempty"`
+	// Keywords are added after the create with one putProfile (phase 17e): OPERA Cloud drops
+	// keywords in the create body. Not part of the create body.
+	Keywords []ProfileKeyword `json:"-"`
+}
+
+// ProfileKeyword is one resolved profile keyword: cloud keyword type and V5 value.
+type ProfileKeyword struct {
+	Type  string
+	Value string
+}
+
+// KeywordsBody is the putProfile body that adds keywords, in the hotel's working shape
+// (docs/ohip-templates/putProfile.jsonc): each keyword as keywordDetail.newKeyword with no
+// "keyword" field, which would ask OPERA to change an existing keyword instead (UAT
+// 2026-10-27). Nothing else of the profile is sent, and a partial PUT changed nothing else.
+type KeywordsBody struct {
+	ProfileDetails KeywordsDetails `json:"profileDetails"`
+	ProfileIDList  []IDRef         `json:"profileIdList"`
+}
+
+type KeywordsDetails struct {
+	Keywords   KeywordList `json:"keywords"`
+	StatusCode string      `json:"statusCode"`
+}
+
+type KeywordList struct {
+	Keyword []NewKeyword `json:"keyword"`
+}
+
+type NewKeyword struct {
+	KeywordDetail NewKeywordDetail `json:"keywordDetail"`
+	Type          string           `json:"type"`
+}
+
+type NewKeywordDetail struct {
+	NewKeyword string `json:"newKeyword"`
+}
+
+// NewKeywordsBody builds the putProfile body adding ks to cloud profile profileID.
+func NewKeywordsBody(profileID string, ks []ProfileKeyword) KeywordsBody {
+	b := KeywordsBody{ProfileDetails: KeywordsDetails{StatusCode: "ACTIVE"}, ProfileIDList: []IDRef{{ID: profileID, Type: "Profile"}}}
+	for _, k := range ks {
+		b.ProfileDetails.Keywords.Keyword = append(b.ProfileDetails.Keywords.Keyword, NewKeyword{KeywordDetail: NewKeywordDetail{NewKeyword: k.Value}, Type: k.Type})
+	}
+	return b
 }
 
 // Operation names the OHIP operation that takes this body.

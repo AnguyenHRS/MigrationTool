@@ -43,6 +43,7 @@ const (
 	mapPrefGroup     = "HotelPreferencesGroupMapping"   // V5 type -> group (decisions.md 2026-10-23)
 	mapPrefToGroup   = "HotelPreferencesToGroupMapping" // V5 code -> group, for a code that changes group
 	mapCommission    = "ComissionCodesMapping"          // sic: the original file name
+	mapKeywordType   = "KeywordTypesMapping"            // optional (decisions.md 2026-10-27)
 	mapRestrictionRs = "ProfileRestrictionReasonsMapping"
 )
 
@@ -112,11 +113,12 @@ func Profile(p *oxi.Profile, opt ProfileOptions) (*ProfileBody, []Problem) {
 	d.PreferenceCollection = b.preferences(p)
 	d.ProfileRestrictions = b.restriction(p.Blacklist)
 	d.UserDefinedFields = b.udfs(p.Udfs)
+	keywords := b.keywords(p.Keywords)
 
 	if person {
-		return &ProfileBody{ProfileDetails: d}, b.ps
+		return &ProfileBody{ProfileDetails: d, Keywords: keywords}, b.ps
 	}
-	return &ProfileBody{CompanyDetails: d}, b.ps
+	return &ProfileBody{CompanyDetails: d, Keywords: keywords}, b.ps
 }
 
 // builder holds what the conversion helpers need and collects problems while one body is
@@ -537,6 +539,27 @@ func (b *builder) restriction(v string) *ProfileRestrictions {
 		return nil
 	}
 	return &ProfileRestrictions{Reason: reason, Restricted: true}
+}
+
+// keywords resolves the V5 profile keywords for the putProfile sent after the create (OPERA
+// Cloud drops keywords in the create body; phase 17e). The type goes through
+// KeywordTypesMapping or the same code; an unmapped type leaves that keyword out with a warning
+// and the profile is still posted, as for commission codes (decisions.md 2026-10-27).
+func (b *builder) keywords(in []oxi.Keyword) []ProfileKeyword {
+	var out []ProfileKeyword
+	seen := map[ProfileKeyword]bool{}
+	for i, k := range in {
+		value := trim(k.Value)
+		if value == "" {
+			continue
+		}
+		typ := b.code(mapKeywordType, fmt.Sprintf("Keywords/Keyword[%d]/@type", i+1), k.Type, SeverityWarning)
+		if kw := (ProfileKeyword{Type: typ, Value: value}); typ != "" && !seen[kw] {
+			seen[kw] = true
+			out = append(out, kw)
+		}
+	}
+	return out
 }
 
 // udfs sends the character UDFs (UDFCnn). Numeric and date UDFs have not been seen in an

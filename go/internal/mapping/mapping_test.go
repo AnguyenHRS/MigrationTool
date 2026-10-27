@@ -19,8 +19,8 @@ func TestLoadRealMappingFolder(t *testing.T) {
 	}
 	// 44 from the original tool, plus RoutingCodesMapping added in phase 5b and
 	// OutOfOrderReasonsMapping (user decision 2026-10-26, for phase 16b).
-	if len(set.Files) != 46 {
-		t.Errorf("loaded %d files, want 46", len(set.Files))
+	if len(set.Files) != 47 {
+		t.Errorf("loaded %d files, want 47", len(set.Files))
 	}
 	if f := set.File(OutOfOrderReasonFile); f == nil || len(f.byV5) != 0 {
 		t.Error("OutOfOrderReasonsMapping not loaded, or not empty")

@@ -166,6 +166,9 @@ func (s *Server) Handler() http.Handler {
 	route("GET /lov/v1/listOfValues/departments/{dept}/noteTypes", func(r *http.Request) any {
 		return lovBody([]string{strings.ToUpper(r.PathValue("dept")[:3]), "GEN"})
 	})
+	route("GET /crm/config/v1/keywordTypes", func(*http.Request) any {
+		return map[string]any{"keywordTypes": []map[string]any{{"code": "MASTER_ACCOUNT", "description": map[string]any{"defaultText": "Corporate Agreement Account number"}}}}
+	})
 	route("GET /crm/config/v1/hotels/"+HotelID+"/preferences", func(*http.Request) any {
 		// NS is in two groups on purpose (known bug 5).
 		return map[string]any{"hotelPreferences": []map[string]any{

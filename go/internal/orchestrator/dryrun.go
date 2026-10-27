@@ -144,6 +144,7 @@ type PostSummary struct {
 	Cancels      *CancelCounts          `json:"cancels,omitempty"`      // only when cancellationSync is on
 	CheckIns     *CheckInCounts         `json:"checkIns,omitempty"`     // only when checkIn is on
 	FixedCharges *ARCounts              `json:"fixedCharges,omitempty"` // only when a reservation has fixed charges
+	Keywords     *ARCounts              `json:"keywords,omitempty"`     // only when a profile has keywords
 	Blocks       *BlockCounts           `json:"blocks,omitempty"`       // only when the run has block files
 	Mode         string                 `json:"mode"`
 	Out          string                 `json:"out"`
@@ -182,7 +183,7 @@ func WritePost(r *PostResult, dir, run string) (PostSummary, error) {
 		ARAccounts: r.ARAccounts, Mode: "post", Out: dir, Profiles: r.Profiles,
 		Reservations: r.Reservations, Routing: r.Routing, Run: run, Shares: r.Shares, Blocks: r.Blocks,
 		CheckIns: r.CheckIns, BlockLinks: r.BlockLinks, Cancels: r.Cancels, Stays: r.Stays, Rates: r.Rates, Packages: r.Packages,
-		Restrictions: r.Restrictions, FixedCharges: r.FixedCharges,
+		Restrictions: r.Restrictions, FixedCharges: r.FixedCharges, Keywords: r.Keywords,
 	}
 	for _, i := range r.Problems {
 		if i.Severity == transform.SeverityError {

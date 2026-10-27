@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"oxi2ohip/internal/mapping"
 	"oxi2ohip/internal/ohip"
 	"oxi2ohip/internal/store"
 )
@@ -427,6 +428,67 @@ func TestPostWaitsForItems(t *testing.T) {
 	res, _ = Post(ctx, append(two, other), postOptions(t, st, cloud))
 	if res.Reservations != (ResCounts{Created: 1, Waiting: 1}) || cloud.resCreates != 1 || cloud.items["BBC"]["2026-05-31"] != 0 {
 		t.Errorf("competing: %+v, %d creates, stock %v; %v", res.Reservations, cloud.resCreates, cloud.items, errorsOf(res.Problems))
+	}
+}
+
+// withKeywordMapping maps the V5 keyword type KEY to V5MIG for the test only (the shared
+// mapping/ leaves KeywordTypesMapping empty).
+func withKeywordMapping(t *testing.T, o PostOptions) PostOptions {
+	t.Helper()
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, mapping.KeywordTypeFile+".json"), []byte(`{"defaultValue": "DEFAULT", "migrateAsIs": false, "collection": {"V5MIG": ["KEY"]}}`), 0o644)
+	extra, err := mapping.Load(dir)
+	if err != nil || len(extra.Problems) > 0 {
+		t.Fatal(err, extra.Problems)
+	}
+	set := &mapping.Set{Files: map[string]*mapping.File{}}
+	for k, v := range o.Profile.Resolver.Mapping.Files {
+		set.Files[k] = v
+	}
+	set.Files[mapping.KeywordTypeFile] = extra.Files[mapping.KeywordTypeFile]
+	o.Profile.Resolver.Mapping = set
+	return o
+}
+
+// TestPostKeywords (phase 17e): the Agoda agent (12963, embedded in 28486651) has keyword
+// KEY=AGO...; it is added with one putProfile after the create; a lost answer is read, not sent
+// again; a re-run sends nothing; a keyword answered 200 but not stored fails on the read-back.
+func TestPostKeywords(t *testing.T) {
+	ctx := context.Background()
+	cloud := newFakeCloud()
+	cloud.kwErr = func(int) (error, bool) { return errors.New("context deadline exceeded"), true }
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	files := copyReservations(t, "28486651")
+	res, _ := Post(ctx, files, withKeywordMapping(t, postOptions(t, st, cloud)))
+	agent, _, _ := st.DstID(ctx, store.EntityProfile, "12963")
+	if res.Keywords == nil || *res.Keywords != (ARCounts{Unfinished: 1}) || cloud.kwPuts != 1 || len(cloud.keywords[agent]) != 1 || cloud.keywords[agent][0].Type != "V5MIG" {
+		t.Fatalf("lost answer: %+v, %d puts, keywords %v; %v", res.Keywords, cloud.kwPuts, cloud.keywords, errorsOf(res.Problems))
+	}
+	cloud.kwErr = nil
+	res, _ = Post(ctx, files, withKeywordMapping(t, postOptions(t, st, cloud)))
+	j, _, _ := st.Get(ctx, store.EntityProfile, "12963", store.StepKeywords)
+	if *res.Keywords != (ARCounts{Existing: 1}) || cloud.kwPuts != 1 || j.Status != store.Done || j.DstID != agent {
+		t.Errorf("after lost answer: %+v, %d puts, job %+v", res.Keywords, cloud.kwPuts, j)
+	}
+	res, _ = Post(ctx, files, withKeywordMapping(t, postOptions(t, st, cloud)))
+	if *res.Keywords != (ARCounts{Existing: 1}) || cloud.kwPuts != 1 {
+		t.Errorf("re-run: %+v, %d puts", res.Keywords, cloud.kwPuts)
+	}
+
+	cloud = newFakeCloud()
+	cloud.kwDrop = true
+	st = openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	res, _ = Post(ctx, copyReservations(t, "28486651"), withKeywordMapping(t, postOptions(t, st, cloud)))
+	if *res.Keywords != (ARCounts{Failed: 1}) || !hasProblem(res.Problems, "accepted by OHIP but is not on profile") {
+		t.Errorf("not stored: %+v %v", res.Keywords, errorsOf(res.Problems))
+	}
+
+	// Without the mapping KEY is unmapped (a warning): no keyword step at all.
+	cloud = newFakeCloud()
+	st = openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	res, _ = Post(ctx, copyReservations(t, "28486651"), postOptions(t, st, cloud))
+	if res.Keywords != nil || cloud.kwPuts != 0 {
+		t.Errorf("unmapped: %+v, %d puts", res.Keywords, cloud.kwPuts)
 	}
 }
 

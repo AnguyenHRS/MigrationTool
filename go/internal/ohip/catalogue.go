@@ -159,6 +159,25 @@ func (c *Client) GetProfileRestrictionReasons(ctx context.Context) ([]ListItem, 
 	return out, nil
 }
 
+// GetKeywordTypes returns the profile keyword types (crmcfg getKeywordTypes; phase 17e).
+func (c *Client) GetKeywordTypes(ctx context.Context) ([]ListItem, error) {
+	var body crmcfg.KeywordTypesDetails
+	if err := decode("getKeywordTypes", &body)(c.crmcfg.GetKeywordTypes(ctx, nil)); err != nil {
+		return nil, err
+	}
+	var out []ListItem
+	if body.KeywordTypes != nil {
+		for _, k := range *body.KeywordTypes {
+			var desc *string
+			if k.Description != nil {
+				desc = k.Description.DefaultText
+			}
+			out = appendItem(out, k.Code, desc, "")
+		}
+	}
+	return out, nil
+}
+
 // GetAlertCodes returns the hotel's alert codes.
 func (c *Client) GetAlertCodes(ctx context.Context) ([]ListItem, error) {
 	var body rsvcfg.AlertCodes

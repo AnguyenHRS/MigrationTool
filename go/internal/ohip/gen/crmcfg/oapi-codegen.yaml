@@ -6,5 +6,6 @@ generate:
 output: crmcfg/crmcfg.gen.go
 output-options:
   include-operation-ids:
+    - getKeywordTypes
     - getPreferences
     - getProfileRestrictionReasons
