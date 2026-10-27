@@ -51,9 +51,14 @@ type fakeCloud struct {
 	roomRoutingBodies []string
 
 	keywords map[string][]ohip.KeywordKey // cloud profile ID -> its keywords
-	kwPuts   int
-	kwErr    func(n int) (err error, lost bool)
-	kwDrop   bool // answer 200 but store nothing, as UAT did with a "keyword" field
+	// prefs: cloud profile ID -> its preferences (phase 17r); prefPosts counts postPreference.
+	prefs     map[string][]ohip.PreferenceKey
+	prefPosts int
+	prefBody  string
+	prefDrop  bool // answer success but store nothing
+	kwPuts    int
+	kwErr     func(n int) (err error, lost bool)
+	kwDrop    bool // answer 200 but store nothing, as UAT did with a "keyword" field
 
 	negotiated map[string][]ohip.NegotiatedKey // cloud profile ID -> its negotiated rates
 	negPosts   int
@@ -712,6 +717,37 @@ func (f *fakeCloud) AddProfileKeywords(_ context.Context, id string, body []byte
 		f.keywords[id] = append(f.keywords[id], ohip.KeywordKey{Type: k.Type, Keyword: k.KeywordDetail.NewKeyword})
 	}
 	return err
+}
+
+func (f *fakeCloud) ProfilePreferences(_ context.Context, id string) ([]ohip.PreferenceKey, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]ohip.PreferenceKey(nil), f.prefs[id]...), nil
+}
+
+// AddProfilePreferences stores the preferences of a postPreference body, as UAT does with
+// Oracle's sample shape (profileIdList one object).
+func (f *fakeCloud) AddProfilePreferences(_ context.Context, id string, body []byte) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.prefPosts++
+	f.prefBody = string(body)
+	var b transform.PreferencesBody
+	if e := json.Unmarshal(body, &b); e != nil {
+		return e
+	}
+	if f.profiles[id] == nil || b.ProfileIDList.ID != id || f.prefDrop {
+		return nil
+	}
+	if f.prefs == nil {
+		f.prefs = map[string][]ohip.PreferenceKey{}
+	}
+	for _, c := range b.PreferenceCollections {
+		for _, p := range c.Preference {
+			f.prefs[id] = append(f.prefs[id], ohip.PreferenceKey{Type: c.PreferenceType, Value: p.PreferenceValue})
+		}
+	}
+	return nil
 }
 
 func (f *fakeCloud) ItemAvailability(_ context.Context, start, end string, codes []string) (map[string]map[string]int, error) {

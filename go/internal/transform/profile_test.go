@@ -411,7 +411,7 @@ func TestPreferenceComments(t *testing.T) {
 	p.SpecialRequests = []oxi.ProfileRequest{{Type: "PRS", RequestCode: "NS", Comments: "Non smoking floor"}, {Type: "SPE", RequestCode: "EXB"}}
 	p.ResortSpecialRequests = []oxi.ProfileRequest{{Type: "PRS", RequestCode: "NS", Comments: "other"}, {Type: "SPE", RequestCode: "EXB", Comments: "Extra bed"}}
 	b, _ := Profile(p, opt)
-	got := string(encode(t, b.ProfileDetails.PreferenceCollection.PreferenceType))
+	got := string(encode(t, b.Preferences))
 	want := string(encode(t, []PreferenceGroup{
 		{PreferenceType: "SMOKING", Preference: []Preference{{Description: "Non smoking floor", PreferenceValue: "NS"}}},
 		{PreferenceType: "SPECIALS", Preference: []Preference{{Description: "Extra bed", PreferenceValue: "EXB"}}},
@@ -485,7 +485,7 @@ func TestPreferences(t *testing.T) {
 	}
 	p.ResortSpecialRequests = []oxi.ProfileRequest{{Type: "PRS", RequestCode: "NS"}} // duplicate
 	b, ps := Profile(p, opt)
-	got := b.ProfileDetails.PreferenceCollection.PreferenceType
+	got := b.Preferences
 	want := []PreferenceGroup{
 		{PreferenceType: "SMOKING", Preference: []Preference{{PreferenceValue: "NS"}}},
 		{PreferenceType: "SPECIALS", Preference: []Preference{{PreferenceValue: "EXB"}}},
@@ -503,7 +503,7 @@ func TestPreferences(t *testing.T) {
 		t.Errorf("preference problems: %+v", ps)
 	}
 
-	if b, _ := Profile(guest(), opt); b.ProfileDetails.PreferenceCollection != nil {
+	if b, _ := Profile(guest(), opt); b.Preferences != nil {
 		t.Error("empty preference collection sent")
 	}
 }
@@ -680,13 +680,13 @@ func TestPreferenceToGroup(t *testing.T) {
 		{PreferenceType: "SMOKING", Preference: []Preference{{PreferenceValue: "NS"}}},
 		{PreferenceType: "SPECIALS", Preference: []Preference{{PreferenceValue: "EXB"}}},
 	}
-	if got := b.ProfileDetails.PreferenceCollection.PreferenceType; HasErrors(ps) || string(encode(t, got)) != string(encode(t, want)) {
+	if got := b.Preferences; HasErrors(ps) || string(encode(t, got)) != string(encode(t, want)) {
 		t.Errorf("preferences %s; %+v", encode(t, got), ps)
 	}
 
 	// A pair wins: SPE|NS -> SMOKING|NS although ToGroup says SPECIALS (which lacks NS).
 	b, ps = Profile(p, withFile(t, withPairs(t, preferenceOptions(t), `{"SMOKING|NS": ["SPE|NS"]}`), "HotelPreferencesToGroupMapping", "", `{"SPECIALS": ["NS"]}`))
-	if got := b.ProfileDetails.PreferenceCollection.PreferenceType; len(got) == 0 || got[0].PreferenceType != "SMOKING" || HasErrors(ps) {
+	if got := b.Preferences; len(got) == 0 || got[0].PreferenceType != "SMOKING" || HasErrors(ps) {
 		t.Errorf("pair over ToGroup: %s; %+v", encode(t, got), ps)
 	}
 }
@@ -710,7 +710,7 @@ func TestPreferencePairs(t *testing.T) {
 
 	opt := withPairs(t, without, `{"SMOKING|NS": ["SPE|NS"], "SPECIALS|XX": ["FEA|XX"]}`)
 	b, ps := Profile(p, opt)
-	got := b.ProfileDetails.PreferenceCollection.PreferenceType
+	got := b.Preferences
 	want := []PreferenceGroup{
 		{PreferenceType: "SMOKING", Preference: []Preference{{PreferenceValue: "NS"}}},
 		{PreferenceType: "SPECIALS", Preference: []Preference{{PreferenceValue: "EXB"}}},

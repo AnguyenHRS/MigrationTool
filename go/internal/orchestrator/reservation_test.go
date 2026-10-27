@@ -555,6 +555,44 @@ func TestPostKeywords(t *testing.T) {
 	}
 }
 
+// TestPostPreferences (phase 17r): the guest of sample 29999901 has V5 preferences; they are
+// left out of the create body and posted once with postPreference after it, in Oracle's sample
+// shape; a re-run reads them and sends nothing; a post accepted but not stored fails.
+func TestPostPreferences(t *testing.T) {
+	ctx := context.Background()
+	cloud := newFakeCloud()
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	files := copyReservations(t, "29999901")
+	res, err := Post(ctx, files, postOptions(t, st, cloud))
+	if err != nil {
+		t.Fatal(err)
+	}
+	guest, _, _ := st.DstID(ctx, store.EntityProfile, "27576967")
+	if res.Preferences == nil || *res.Preferences != (ARCounts{Created: 1}) || cloud.prefPosts != 1 || len(cloud.prefs[guest]) == 0 {
+		t.Fatalf("first run: %+v, %d posts, prefs %v; %v", res.Preferences, cloud.prefPosts, cloud.prefs, errorsOf(res.Problems))
+	}
+	if !strings.Contains(cloud.prefBody, `"profileIdList":{"id":"`+guest+`","type":"Profile"}`) || !strings.Contains(cloud.prefBody, `"global":false`) {
+		t.Errorf("body not in the sample shape: %s", cloud.prefBody)
+	}
+	if raw := string(cloud.profiles[guest]); strings.Contains(raw, "preferenceCollection") {
+		t.Errorf("preferences still in the create body: %.300s", raw)
+	}
+	again, _ := Post(ctx, files, postOptions(t, st, cloud))
+	if again.Preferences == nil || *again.Preferences != (ARCounts{Existing: 1}) || cloud.prefPosts != 1 {
+		t.Errorf("re-run: %+v, %d posts", again.Preferences, cloud.prefPosts)
+	}
+
+	// Accepted but not stored (another profile ID in the body): a failure, never "done".
+	cloud = newFakeCloud()
+	st = openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	cloud.prefDrop = true
+	res, _ = Post(ctx, copyReservations(t, "29999901"), postOptions(t, st, cloud))
+	j, _, _ := st.Get(ctx, store.EntityProfile, "27576967", store.StepPreferences)
+	if res.Preferences == nil || res.Preferences.Failed != 1 || j.Status != store.Failed || !hasProblem(res.Problems, "accepted by OHIP but is not on profile") {
+		t.Errorf("dropped: %+v, job %+v", res.Preferences, j)
+	}
+}
+
 // withNegotiatedRate is a copy of sample 28486651 whose Agoda agent (12963) has one V5
 // negotiated rate on AACB (in the test catalogue, so it resolves by its own code).
 func withNegotiatedRate(t *testing.T) []string {

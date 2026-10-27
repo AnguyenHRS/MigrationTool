@@ -79,6 +79,9 @@ const (
 	// StepKeywords: a profile's keywords added with putProfile after the create and read back
 	// (phase 17e); DstID = cloud profile ID.
 	StepKeywords = "keywords"
+	// StepPreferences: a profile's preferences posted with postPreference after the create and
+	// read back (phase 17r); DstID = cloud profile ID.
+	StepPreferences = "preferences"
 	// StepNegotiatedRates: a profile's negotiated rates posted with postNegotiatedRates after
 	// the rates and read back (phase 17g); DstID = cloud profile ID.
 	StepNegotiatedRates = "negotiatedRates"

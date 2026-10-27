@@ -34,6 +34,8 @@ type Cloud interface {
 	ItemAvailability(ctx context.Context, start, end string, codes []string) (map[string]map[string]int, error)
 	ProfileKeywords(ctx context.Context, profileID string) ([]ohip.KeywordKey, error)
 	AddProfileKeywords(ctx context.Context, profileID string, body []byte) error
+	ProfilePreferences(ctx context.Context, profileID string) ([]ohip.PreferenceKey, error)
+	AddProfilePreferences(ctx context.Context, profileID string, body []byte) error
 	ProfileNegotiatedRates(ctx context.Context, profileID string) ([]ohip.NegotiatedKey, error)
 	CreateNegotiatedRates(ctx context.Context, body []byte) error
 	ReservationShares(ctx context.Context, reservationID string) ([]string, error)
@@ -130,6 +132,7 @@ type PostResult struct {
 	RoomRouting  *RoomRoutingCounts     // reservations routing to another reservation (phase 17l); nil when none does
 	FixedCharges *ARCounts              // reservations with fixed charges (phase 17c); nil when none has any
 	Keywords     *ARCounts              // profiles with keywords (phase 17e); nil when none has any
+	Preferences  *ARCounts              // profiles with preferences (phase 17r); nil when none has any
 	Negotiated   *ARCounts              // profiles with negotiated rates (phase 17g); nil when none has any
 	Shares       *ShareCounts           // nil when the combineShares post-phase is off
 	CheckIns     *CheckInCounts         // nil when the checkIn post-phase is off
@@ -168,6 +171,7 @@ type jobResult struct {
 	routing     outcome // reservation jobs only
 	fixed       outcome // reservation jobs only: its fixed charges (phase 17c)
 	keywords    outcome // profile jobs only: its keywords (phase 17e)
+	preferences outcome // profile jobs only: its preferences (phase 17r)
 	negotiated  outcome // profile jobs only: its negotiated rates (phase 17g)
 	problems    []Issue
 }
@@ -222,6 +226,13 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 			}
 			res.Keywords.add(r.keywords)
 		}
+		if r.preferences != outNone {
+			if res.Preferences == nil {
+				res.Preferences = &ARCounts{}
+			}
+			res.Preferences.add(r.preferences)
+		}
+		outcomes.note(profiles[i].file, r.preferences)
 		outcomes.note(profiles[i].file, r.profile)
 		outcomes.note(profiles[i].file, r.ar)
 		outcomes.note(profiles[i].file, r.keywords)
@@ -600,7 +611,7 @@ func (p *poster) issue(severity, field, code, problem string) {
 
 func postProfile(ctx context.Context, src profileSource, hash string, locks *keyedLocks, opt PostOptions) jobResult {
 	ctx = store.WithJob(ctx, store.EntityProfile, src.v5, store.StepCreate)
-	p := &poster{opt: opt, src: src, out: jobResult{ar: outNone, keywords: outNone, negotiated: outNone}}
+	p := &poster{opt: opt, src: src, out: jobResult{ar: outNone, keywords: outNone, negotiated: outNone, preferences: outNone}}
 	body, ps := transform.Profile(src.profile, opt.Profile)
 	for _, pr := range ps {
 		p.issue(pr.Severity, pr.Field, pr.Code, pr.Problem)
@@ -650,6 +661,10 @@ func postProfile(ctx context.Context, src profileSource, hash string, locks *key
 	if j.Status == store.Done && len(body.Keywords) > 0 {
 		p.out.keywords = p.keywords(ctx, j.DstID, body.Keywords, hash)
 		opt.Log("profile %s: keywords %s", src.v5, outcomeName(p.out.keywords))
+	}
+	if j.Status == store.Done && len(body.Preferences) > 0 {
+		p.out.preferences = p.preferences(ctx, j.DstID, body.Preferences, hash)
+		opt.Log("profile %s: preferences %s", src.v5, outcomeName(p.out.preferences))
 	}
 	return p.out
 }

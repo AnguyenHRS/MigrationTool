@@ -44,13 +44,13 @@ func TestPostDryRun(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &s); err != nil {
 		t.Fatalf("summary: %v\n%s", err, stdout.String())
 	}
-	if s.Mode != "dry-run" || filepath.Dir(s.Out) != filepath.Dir(storePath) || s.Requests != 157 || s.Profiles.Planned != 75 || s.Blocks.Planned != 3 || s.Profiles.Invalid != 0 || len(s.Waiting) != 5 || s.Problems.Errors != 0 {
+	if s.Mode != "dry-run" || filepath.Dir(s.Out) != filepath.Dir(storePath) || s.Requests != 159 || s.Profiles.Planned != 75 || s.Blocks.Planned != 3 || s.Profiles.Invalid != 0 || len(s.Waiting) != 5 || s.Problems.Errors != 0 {
 		t.Errorf("summary = %+v", s)
 	}
 	reqs, _ := filepath.Glob(filepath.Join(s.Out, "requests", "*.json"))
 	// 139 for profiles and reservations + 6 block profiles + 3 blocks with their grid and status
 	// change + 3 negotiated-rate links of block profiles (GCORB, GINEA, GGOVB; phase 17g).
-	if len(reqs) != 157 {
+	if len(reqs) != 159 { // 157 + 2 postPreference (phase 17r)
 		t.Errorf("%d request files", len(reqs))
 	}
 	for _, f := range []string{"summary.json", "problems.json"} {

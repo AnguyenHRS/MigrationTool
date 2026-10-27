@@ -126,17 +126,17 @@ func Profile(p *oxi.Profile, opt ProfileOptions) (*ProfileBody, []Problem) {
 	d.Telephones, d.URLs = b.phones(p.PhoneNumbers)
 	d.Emails = b.emails(p.ElectronicAddresses, p.PhoneNumbers)
 	d.ProfileMemberships = b.memberships(p.Memberships, opt.BusinessDate)
-	d.PreferenceCollection = b.preferences(p)
 	d.ProfileRestrictions = b.restriction(p.Blacklist)
 	d.UserDefinedFields = b.udfs(p.Udfs)
 	keywords := b.keywords(p.Keywords)
+	prefs := b.preferences(p)
 	negotiated := b.negotiatedRates(p, opt.BusinessDate, nil)
 	d.Comments = b.profileComments(p)
 
 	if person {
-		return &ProfileBody{ProfileDetails: d, Keywords: keywords, NegotiatedRates: negotiated}, b.ps
+		return &ProfileBody{ProfileDetails: d, Keywords: keywords, NegotiatedRates: negotiated, Preferences: prefs}, b.ps
 	}
-	return &ProfileBody{CompanyDetails: d, Keywords: keywords, NegotiatedRates: negotiated}, b.ps
+	return &ProfileBody{CompanyDetails: d, Keywords: keywords, NegotiatedRates: negotiated, Preferences: prefs}, b.ps
 }
 
 // builder holds what the conversion helpers need and collects problems while one body is
@@ -597,7 +597,7 @@ func (b *builder) memberships(in []oxi.Membership, businessDate string) *Profile
 // preferences resolves the group from the V5 request type and the code from the request
 // code. A code the catalogue lists in other groups only is an error: picking a group by the
 // code alone is how the original sent preferences to the wrong group (known bug 5).
-func (b *builder) preferences(p *oxi.Profile) *PreferenceCollection {
+func (b *builder) preferences(p *oxi.Profile) []PreferenceGroup {
 	type src struct {
 		path string
 		reqs []oxi.ProfileRequest
@@ -641,7 +641,7 @@ func (b *builder) preferences(p *oxi.Profile) *PreferenceCollection {
 	if len(groups) == 0 {
 		return nil // never an empty preference list (known bug 7)
 	}
-	return &PreferenceCollection{PreferenceType: groups}
+	return groups
 }
 
 // commissions reads ResortCommissions, or the top-level commission plan when there are none.

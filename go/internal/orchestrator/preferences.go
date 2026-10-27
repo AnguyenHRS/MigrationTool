@@ -1,0 +1,99 @@
+package orchestrator
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+
+	"oxi2ohip/internal/ohip"
+	"oxi2ohip/internal/store"
+	"oxi2ohip/internal/transform"
+)
+
+// preferences makes sure the profile has its V5 preferences (phase 17r). OPERA Cloud drops
+// preferenceCollection in the create body (UAT 2026-10-27), so they are added with one
+// postPreference in Oracle's sample shape. The profile's preferences are read first and those
+// already there (same group and code) are not sent again, so a lost answer or a re-run never
+// doubles one; after the post they are read back (a 2xx alone is not proof).
+func (p *poster) preferences(ctx context.Context, profileID string, want []transform.PreferenceGroup, hash string) outcome {
+	ctx = store.WithJob(ctx, store.EntityProfile, p.src.v5, store.StepPreferences)
+	st := p.opt.Store
+	const field = "SpecialRequests/SpecialRequest"
+	j, err := st.Enqueue(ctx, store.EntityProfile, p.src.v5, store.StepPreferences, p.src.file, hash)
+	if err != nil {
+		p.issue(transform.SeverityError, field, "", err.Error())
+		return outFailed
+	}
+	if j.Status == store.Done {
+		return outSkipped
+	}
+	if j, err = st.Begin(ctx, j); err != nil {
+		p.issue(transform.SeverityError, field, "", err.Error())
+		return outFailed
+	}
+	unknown := func(cause string) outcome {
+		cause = store.Scrub(cause)
+		p.issue(transform.SeverityError, field, "", cause+"; checked on the next run")
+		if _, err := st.Unknown(ctx, j, cause); err != nil {
+			p.issue(transform.SeverityError, field, "", err.Error())
+		}
+		return outUnfinished
+	}
+	fail := func(cause string) outcome {
+		p.issue(transform.SeverityError, field, "", cause)
+		if _, err := st.Fail(ctx, j, cause); err != nil {
+			p.issue(transform.SeverityError, field, "", err.Error())
+		}
+		return outFailed
+	}
+	// missing keeps, per group, the preferences the profile does not have yet.
+	missing := func(have []ohip.PreferenceKey) []transform.PreferenceGroup {
+		var out []transform.PreferenceGroup
+		for _, g := range want {
+			left := transform.PreferenceGroup{PreferenceType: g.PreferenceType}
+			for _, pr := range g.Preference {
+				if !slices.Contains(have, ohip.PreferenceKey{Type: g.PreferenceType, Value: pr.PreferenceValue}) {
+					left.Preference = append(left.Preference, pr)
+				}
+			}
+			if len(left.Preference) > 0 {
+				out = append(out, left)
+			}
+		}
+		return out
+	}
+	have, err := p.opt.Cloud.ProfilePreferences(ctx, profileID)
+	if err != nil {
+		return unknown("preferences: read profile " + profileID + ": " + err.Error())
+	}
+	send := missing(have)
+	if len(send) > 0 {
+		raw, err := json.Marshal(transform.NewPreferencesBody(profileID, p.opt.Profile.HotelID, send))
+		if err != nil {
+			return fail(err.Error())
+		}
+		switch err := p.opt.Cloud.AddProfilePreferences(ctx, profileID, raw); {
+		case err == nil:
+		case ohip.Definite(err) && !strings.Contains(err.Error(), recordLocked):
+			return fail(store.Scrub(err.Error()))
+		default:
+			return unknown(err.Error())
+		}
+		if have, err = p.opt.Cloud.ProfilePreferences(ctx, profileID); err != nil {
+			return unknown("preferences: read profile " + profileID + ": " + err.Error())
+		}
+		if left := missing(have); len(left) > 0 {
+			return fail(fmt.Sprintf("preference %s/%s was accepted by OHIP but is not on profile %s", left[0].PreferenceType, left[0].Preference[0].PreferenceValue, profileID))
+		}
+	}
+	if _, err := st.Done(ctx, j, profileID); err != nil {
+		p.issue(transform.SeverityError, field, "", err.Error())
+		return outFailed
+	}
+	if len(send) == 0 {
+		return outMatched
+	}
+	return outCreated
+}

@@ -20,6 +20,9 @@ type ProfileBody struct {
 	// NegotiatedRates link the profile to rate plans with postNegotiatedRates after the rates
 	// (phase 17g). Not part of the create body.
 	NegotiatedRates []NegotiatedLink `json:"-"`
+	// Preferences are added after the create with postPreference (phase 17r): OPERA Cloud drops
+	// preferenceCollection in the create body (UAT 2026-10-27). Not part of the create body.
+	Preferences []PreferenceGroup `json:"-"`
 }
 
 // ProfileKeyword is one resolved profile keyword: cloud keyword type and V5 value.
@@ -94,28 +97,27 @@ type ProfileNote struct {
 // ProfileDetails serves both profileType (guest) and companyProfileType (company); the
 // transformer fills only the fields the type allows.
 type ProfileDetails struct {
-	Addresses              *Addresses            `json:"addresses,omitempty"`
-	Comments               *ProfileComments      `json:"comments,omitempty"`
-	CommissionInfoList     []CommissionInfo      `json:"commissionInfoList,omitempty"`
-	Company                *Company              `json:"company,omitempty"`
-	CreateDateTime         string                `json:"createDateTime,omitempty"`
-	CreatorID              string                `json:"creatorId,omitempty"`
-	Customer               *Customer             `json:"customer,omitempty"`
-	Emails                 *Emails               `json:"emails,omitempty"`
-	MailingActions         *MailingActions       `json:"mailingActions,omitempty"`
-	MarkAsRecentlyAccessed *bool                 `json:"markAsRecentlyAccessed,omitempty"`
-	MarkForHistory         *bool                 `json:"markForHistory,omitempty"`
-	PreferenceCollection   *PreferenceCollection `json:"preferenceCollection,omitempty"`
-	PrivacyInfo            *PrivacyInfo          `json:"privacyInfo,omitempty"`
-	ProfileMemberships     *ProfileMemberships   `json:"profileMemberships,omitempty"`
-	ProfileRestrictions    *ProfileRestrictions  `json:"profileRestrictions,omitempty"`
-	ProfileType            string                `json:"profileType"`
-	RegisteredProperty     string                `json:"registeredProperty,omitempty"`
-	RequestForHotel        string                `json:"requestForHotel,omitempty"`
-	StatusCode             string                `json:"statusCode"`
-	Telephones             *Telephones           `json:"telephones,omitempty"`
-	URLs                   *URLs                 `json:"uRLs,omitempty"`
-	UserDefinedFields      *UserDefinedFields    `json:"userDefinedFields,omitempty"`
+	Addresses              *Addresses           `json:"addresses,omitempty"`
+	Comments               *ProfileComments     `json:"comments,omitempty"`
+	CommissionInfoList     []CommissionInfo     `json:"commissionInfoList,omitempty"`
+	Company                *Company             `json:"company,omitempty"`
+	CreateDateTime         string               `json:"createDateTime,omitempty"`
+	CreatorID              string               `json:"creatorId,omitempty"`
+	Customer               *Customer            `json:"customer,omitempty"`
+	Emails                 *Emails              `json:"emails,omitempty"`
+	MailingActions         *MailingActions      `json:"mailingActions,omitempty"`
+	MarkAsRecentlyAccessed *bool                `json:"markAsRecentlyAccessed,omitempty"`
+	MarkForHistory         *bool                `json:"markForHistory,omitempty"`
+	PrivacyInfo            *PrivacyInfo         `json:"privacyInfo,omitempty"`
+	ProfileMemberships     *ProfileMemberships  `json:"profileMemberships,omitempty"`
+	ProfileRestrictions    *ProfileRestrictions `json:"profileRestrictions,omitempty"`
+	ProfileType            string               `json:"profileType"`
+	RegisteredProperty     string               `json:"registeredProperty,omitempty"`
+	RequestForHotel        string               `json:"requestForHotel,omitempty"`
+	StatusCode             string               `json:"statusCode"`
+	Telephones             *Telephones          `json:"telephones,omitempty"`
+	URLs                   *URLs                `json:"uRLs,omitempty"`
+	UserDefinedFields      *UserDefinedFields   `json:"userDefinedFields,omitempty"`
 }
 
 type Addresses struct {
@@ -216,8 +218,37 @@ type MailingActions struct {
 	Active bool `json:"active"`
 }
 
-type PreferenceCollection struct {
-	PreferenceType []PreferenceGroup `json:"preferenceType"`
+// PreferencesBody is the postPreference body in Oracle's sample shape (Postman "post Preference
+// (v0)"): one entry per cloud group, each preference with its value, description, global false
+// and the hotel; profileIdList and hotels as the sample sends them, an object and a string.
+type PreferencesBody struct {
+	PreferenceCollections []PreferenceCollectionEntry `json:"preferenceCollections"`
+	ProfileIDList         IDRef                       `json:"profileIdList"`
+}
+
+type PreferenceCollectionEntry struct {
+	Preference     []PreferenceItem `json:"preference"`
+	PreferenceType string           `json:"preferenceType"`
+}
+
+type PreferenceItem struct {
+	Description     string `json:"description,omitempty"`
+	Global          bool   `json:"global"`
+	Hotels          string `json:"hotels"`
+	PreferenceValue string `json:"preferenceValue"`
+}
+
+// NewPreferencesBody is the postPreference body for groups (only the preferences to add).
+func NewPreferencesBody(profileID, hotelID string, groups []PreferenceGroup) PreferencesBody {
+	out := PreferencesBody{ProfileIDList: IDRef{ID: profileID, Type: "Profile"}}
+	for _, g := range groups {
+		e := PreferenceCollectionEntry{PreferenceType: g.PreferenceType}
+		for _, p := range g.Preference {
+			e.Preference = append(e.Preference, PreferenceItem{Description: p.Description, Hotels: hotelID, PreferenceValue: p.PreferenceValue})
+		}
+		out.PreferenceCollections = append(out.PreferenceCollections, e)
+	}
+	return out
 }
 
 // PreferenceGroup is one preferenceType entry: a cloud group and its preferences.

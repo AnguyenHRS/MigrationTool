@@ -513,6 +513,15 @@ func planProfile(ctx context.Context, src profileSource, opt Options) result {
 			Body: transform.NewKeywordsBody(id, body.Keywords),
 		})
 	}
+	// Preferences follow with one postPreference (phase 17r): OPERA drops them in the create.
+	if len(body.Preferences) > 0 {
+		id := "{{profile:" + src.v5 + "}}"
+		res.after = append(res.after, Request{
+			Entity: store.EntityProfile, SrcID: src.v5, File: src.file,
+			Operation: "postPreference", Method: "POST", Path: "/crm/v1/profiles/" + id + "/preferences",
+			Body: transform.NewPreferencesBody(id, opt.Profile.HotelID, body.Preferences),
+		})
+	}
 	return res
 }
 

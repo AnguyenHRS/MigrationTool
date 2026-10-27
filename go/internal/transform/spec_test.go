@@ -1,6 +1,7 @@
 package transform
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -136,11 +137,10 @@ func fullBody(company bool) *ProfileBody {
 			AddressLine: []string{"l1"}, CityName: "c", Country: &Country{Code: "TH", Value: "TH"},
 			Language: "E", PostalCode: "1", PrimaryInd: true, State: "s", Type: "HOME",
 		}}}},
-		Comments:             &ProfileComments{CommentInfo: []ProfileCommentInfo{{Comment: ProfileNote{CommentTitle: "t", CreateDateTime: "2026-01-01T00:00:00+07:00", CreatorID: "u", Text: CommentText{Value: "v"}, Type: "GEN"}}}},
-		CreateDateTime:       "2020-01-01T00:00:00+07:00",
-		CreatorID:            "u",
-		Emails:               &Emails{EmailInfo: []EmailInfo{{Email{EmailAddress: "a@b.c", PrimaryInd: true, Type: "EMAIL"}}}},
-		PreferenceCollection: &PreferenceCollection{PreferenceType: []PreferenceGroup{{Preference: []Preference{{PreferenceValue: "NS"}}, PreferenceType: "SMOKING"}}},
+		Comments:       &ProfileComments{CommentInfo: []ProfileCommentInfo{{Comment: ProfileNote{CommentTitle: "t", CreateDateTime: "2026-01-01T00:00:00+07:00", CreatorID: "u", Text: CommentText{Value: "v"}, Type: "GEN"}}}},
+		CreateDateTime: "2020-01-01T00:00:00+07:00",
+		CreatorID:      "u",
+		Emails:         &Emails{EmailInfo: []EmailInfo{{Email{EmailAddress: "a@b.c", PrimaryInd: true, Type: "EMAIL"}}}},
 		ProfileMemberships: &ProfileMemberships{ProfileMembership: []Membership{{
 			ExpireDate: "2030-01-01", Inactive: true, MembershipID: "1", MembershipLevel: "SILVER", MembershipType: "ONYXRWD", NameOnCard: "n", SignupDate: "2020-01-01",
 		}}},
@@ -229,6 +229,33 @@ func TestKeywordsBodyInSpec(t *testing.T) {
 	}
 	if sorted := encode(t, v); string(sorted) != string(got) {
 		t.Errorf("struct field order is not sorted:\n%s", got)
+	}
+}
+
+// TestPreferencesBodyInSpec: the postPreference body (phase 17r) uses only keys of crm.json's
+// preference definition, in sorted order. Its exact bytes follow Oracle's sample.
+func TestPreferencesBodyInSpec(t *testing.T) {
+	spec := loadSpec(t, "crm")
+	got := encode(t, NewPreferencesBody("7835060", "HRSSG", []PreferenceGroup{{PreferenceType: "SPECIALS",
+		Preference: []Preference{{Description: "Extra bed for child", PreferenceValue: "RWL"}, {PreferenceValue: "NS"}}}}))
+	var v map[string]any
+	if err := json.Unmarshal(got, &v); err != nil {
+		t.Fatal(err)
+	}
+	// profileIdList is one object, as Oracle's sample sends it (the spec says array); the rest
+	// is checked against the spec.
+	coll := map[string]any{"preferenceCollections": v["preferenceCollections"]}
+	if bad := spec.unknownKeys("preference", coll, &schema{Ref: "#/definitions/preference"}); len(bad) > 0 {
+		t.Errorf("keys not in the spec: %v", bad)
+	}
+	if sorted := encode(t, v); string(sorted) != string(got) {
+		t.Errorf("struct field order is not sorted:\n%s", got)
+	}
+	want := `{"preferenceCollections":[{"preference":[{"description":"Extra bed for child","global":false,"hotels":"HRSSG","preferenceValue":"RWL"},` +
+		`{"global":false,"hotels":"HRSSG","preferenceValue":"NS"}],"preferenceType":"SPECIALS"}],"profileIdList":{"id":"7835060","type":"Profile"}}`
+	var compact bytes.Buffer
+	if err := json.Compact(&compact, got); err != nil || compact.String() != want {
+		t.Errorf("got  %s\nwant %s", compact.String(), want)
 	}
 }
 
