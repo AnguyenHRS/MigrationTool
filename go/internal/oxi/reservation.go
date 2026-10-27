@@ -216,6 +216,8 @@ type Trace struct {
 	TraceDate       string `xml:"traceDate,omitempty"`
 	TraceDepartment string `xml:"traceDepartment,omitempty"`
 	TraceText       string `xml:"traceText,omitempty"`
+	Resolved        string `xml:"resolved,omitempty"`     // when the trace was resolved (phase 17p)
+	ResolvedUser    string `xml:"resolvedUser,omitempty"` // V5 user who resolved it
 }
 
 type RouteToProfile struct {

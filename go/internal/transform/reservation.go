@@ -343,7 +343,7 @@ func (b *builder) roomRate(x *oxi.Reservation, rs *oxi.RoomStay, arrival, depart
 		FixedRate:      true,
 		Start:          arrival,
 		StayProfiles:   stay,
-		SuppressRate:   true,
+		SuppressRate:   yes(rs.ConfidentialRate), // V5 mfconfidentialRate, as for rate plans (decisions.md 2026-10-27)
 		Complimentary:  yes(x.Complementary),
 		NumberOfUnits:  1,
 	}
@@ -535,8 +535,17 @@ func (b *builder) count(field, v string) int {
 // clock time without a zone: OHIP reads these fields in the hotel's time zone, and an offset
 // made OPERA store the UTC clock time instead (14:00+07:00 read back as 07:00, UAT 915949).
 func (b *builder) clockTime(field, v string) string {
+	if v = trim(v); v == "" || (len(v) >= 19 && v[11:19] == "00:00:00") {
+		return ""
+	}
+	return b.localDateTime(field, v)
+}
+
+// localDateTime is a V5 date-time as the hotel's local time without a zone, for OHIP fields
+// that read the hotel's time zone (expected times, transport, trace dates).
+func (b *builder) localDateTime(field, v string) string {
 	v = trim(v)
-	if v == "" || (len(v) >= 19 && v[11:19] == "00:00:00") {
+	if v == "" {
 		return ""
 	}
 	for _, layout := range v5DateTimeLayouts {
@@ -789,7 +798,9 @@ func (b *builder) traces(in []oxi.Trace, businessDate string) []ResTrace {
 	for i, t := range in {
 		f := fmt.Sprintf("ReservationTraces/ReservationTrace[%d]", i+1)
 		dept := b.code(mapDepartment, f+"/traceDepartment", t.TraceDepartment, SeverityError)
-		on := b.dateTime(f+"/traceDate", t.TraceDate)
+		// traceOn reads the hotel's time zone (rsv.json); an offset shifts it, as it did the
+		// expected times (decisions.md 2026-10-27).
+		on := b.localDateTime(f+"/traceDate", t.TraceDate)
 		if dept == "" || on == "" {
 			if trim(t.TraceDepartment) == "" {
 				b.ps.add(SeverityError, f+"/traceDepartment", "", "trace has no department")
@@ -802,9 +813,22 @@ func (b *builder) traces(in []oxi.Trace, businessDate string) []ResTrace {
 			b.ps.add(SeverityWarning, f+"/traceDate", "", "trace dated "+firstN(on, 10)+", before the business date "+businessDate+": not migrated")
 			continue
 		}
-		out = append(out, ResTrace{DepartmentID: dept, TimeInfo: TraceTimeInfo{TraceOn: on}, TraceText: trim(t.TraceText)})
+		out = append(out, ResTrace{DepartmentID: dept, ResolveInfo: b.traceResolve(f, t), TimeInfo: TraceTimeInfo{TraceOn: on}, TraceText: trim(t.TraceText)})
 	}
 	return out
+}
+
+// traceResolve is the resolved date and user of a trace resolved in V5 (phase 17p); nil for an
+// open trace. OHIP takes the date only; a resolver without a date is not sent.
+func (b *builder) traceResolve(f string, t oxi.Trace) *TraceResolve {
+	if trim(t.Resolved) == "" {
+		return nil
+	}
+	on := b.date(f+"/resolved", firstN(trim(t.Resolved), 10))
+	if on == "" {
+		return nil
+	}
+	return &TraceResolve{ResolvedBy: b.textField(f+"/resolvedUser", t.ResolvedUser, 40), ResolvedOn: on}
 }
 
 func (b *builder) inventoryItems(in []oxi.InventoryItem) *ResInventoryItems {

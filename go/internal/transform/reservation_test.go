@@ -480,6 +480,45 @@ func TestResMemberships(t *testing.T) {
 	}
 }
 
+// TestConfidentialRate (phase 17p): suppressRate follows V5 mfconfidentialRate.
+func TestConfidentialRate(t *testing.T) {
+	opt := goldenReservationOptions(t)
+	for v, want := range map[string]bool{"1": true, "0": false, "": false} {
+		x := minimalReservation()
+		x.RoomStays[0].ConfidentialRate = v
+		b, _ := Reservation(x, opt)
+		if got := resItem(t, b).RoomStay.RoomRates[0].SuppressRate; got != want {
+			t.Errorf("mfconfidentialRate %q: suppressRate %v", v, got)
+		}
+	}
+}
+
+// TestTraceResolved (phase 17p): a trace resolved in V5 carries resolveInfo with the date only
+// and the V5 user; an open trace has none; a bad date leaves it out with a warning.
+func TestTraceResolved(t *testing.T) {
+	opt := goldenReservationOptions(t)
+	run := func(tr oxi.Trace) (*TraceResolve, []Problem) {
+		x := minimalReservation()
+		tr.TraceDate, tr.TraceDepartment, tr.TraceText = "2026-06-30T10:00:00.000", "HK", "Setup Rollaway"
+		x.RoomStays[0].Traces = []oxi.Trace{tr}
+		b, ps := Reservation(x, opt)
+		traces := resItem(t, b).Traces
+		if len(traces) != 1 {
+			t.Fatalf("traces %+v %+v", traces, ps)
+		}
+		return traces[0].ResolveInfo, ps
+	}
+	if ri, ps := run(oxi.Trace{Resolved: "2026-06-30T17:55:00.000", ResolvedUser: "NALERD01"}); ri == nil || *ri != (TraceResolve{ResolvedBy: "NALERD01", ResolvedOn: "2026-06-30"}) || len(ps) > 0 {
+		t.Errorf("resolved: %+v %+v", ri, ps)
+	}
+	if ri, _ := run(oxi.Trace{}); ri != nil {
+		t.Errorf("open trace has resolveInfo %+v", ri)
+	}
+	if ri, ps := run(oxi.Trace{Resolved: "soon"}); ri != nil || findProblem(ps, "ReservationTraces/ReservationTrace[1]/resolved") == nil {
+		t.Errorf("bad date: %+v %+v", ri, ps)
+	}
+}
+
 // TestComplimentary (phase 17j): V5 mfcomplementary=1 marks the room rate complimentary.
 func TestComplimentary(t *testing.T) {
 	opt := goldenReservationOptions(t)

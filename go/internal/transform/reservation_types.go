@@ -255,8 +255,15 @@ type SourceOfSale struct {
 
 type ResTrace struct {
 	DepartmentID string        `json:"departmentId"`
+	ResolveInfo  *TraceResolve `json:"resolveInfo,omitempty"`
 	TimeInfo     TraceTimeInfo `json:"timeInfo"`
 	TraceText    string        `json:"traceText,omitempty"`
+}
+
+// TraceResolve is rsv.json traceResolveType: a trace resolved in V5 (phase 17p).
+type TraceResolve struct {
+	ResolvedBy string `json:"resolvedBy,omitempty"`
+	ResolvedOn string `json:"resolvedOn"`
 }
 
 type TraceTimeInfo struct {

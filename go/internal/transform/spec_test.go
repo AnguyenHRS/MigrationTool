@@ -273,7 +273,7 @@ func fullReservationBody() *ReservationBody {
 			}},
 		},
 		SourceOfSale:      &SourceOfSale{SourceCode: "AJM", SourceType: "PMS"},
-		Traces:            []ResTrace{{DepartmentID: "FO", TimeInfo: TraceTimeInfo{TraceOn: "2026-01-01T10:00:00+07:00"}, TraceText: "t"}},
+		Traces:            []ResTrace{{DepartmentID: "FO", TimeInfo: TraceTimeInfo{TraceOn: "2026-01-01T10:00:00"}, TraceText: "t"}},
 		UserDefinedFields: &UserDefinedFields{CharacterUDFs: []UDF{{Name: "UDFC14", Value: "AJM-1"}}},
 	}
 	return &ReservationBody{Reservations: ReservationList{Reservation: []ReservationItem{r}}}
