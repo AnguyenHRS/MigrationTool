@@ -2,6 +2,7 @@ package oxi
 
 import (
 	"encoding/xml"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -29,6 +30,30 @@ func withCheckDigit(prefix string) string {
 		}
 	}
 	panic("unreachable")
+}
+
+// TestPaymentWindowCardMasked (phase 17i, hard rule 2): the card of a V5 payment window is
+// masked at load like every other card; no digit but the last 4 survives anywhere.
+func TestPaymentWindowCardMasked(t *testing.T) {
+	pan := testPANs[2] // Amex, as on the windows in the exports
+	x := `<Reservation xmlns="reservation.fidelio.5.0"><reservationID>1</reservationID><ResGuests><ResGuest>` +
+		`<PaymentWindows><PaymentWindow folio="2"><mfPaymentMethod>AX</mfPaymentMethod>` +
+		`<CreditCard xmlns="profile.fidelio.5.0"><creditCardCode>AX</creditCardCode><creditCardNumber>` + pan + `</creditCardNumber>` +
+		`<creditCardExpire>2030-07-31</creditCardExpire></CreditCard></PaymentWindow></PaymentWindows></ResGuest></ResGuests></Reservation>`
+	r, err := ParseReservation(strings.NewReader(x))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := r.ResGuests[0].PaymentWindows
+	if len(w) != 1 || w[0].Folio != "2" || w[0].PaymentMethod != "AX" || w[0].CreditCard == nil {
+		t.Fatalf("window %+v", w)
+	}
+	if got := w[0].CreditCard.Number; got != "XXXXXXXXXXX0005" || w[0].CreditCard.Last4() != "0005" {
+		t.Errorf("card number %q, want it masked to the last 4", got)
+	}
+	if dump := fmt.Sprintf("%+v", *r); strings.Contains(dump, pan) || strings.Contains(dump, pan[:6]) {
+		t.Error("the full card number survived the parse")
+	}
 }
 
 func TestTestPANsAreValid(t *testing.T) {

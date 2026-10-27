@@ -321,6 +321,43 @@ func TestReservationCancelPenalties(t *testing.T) {
 	}
 }
 
+// TestPaymentWindows (phase 17i): a V5 payment window 2 becomes a second payment method with
+// folioView 2; its card goes as the token placeholder (left out with a warning without a
+// token); a window numbered 1 or repeated is reported, not sent; an unmapped method is an error.
+func TestPaymentWindows(t *testing.T) {
+	opt := goldenReservationOptions(t)
+	run := func(w []oxi.PaymentWindow, hasToken func(string, string) bool) ([]ResPaymentMethod, []Problem) {
+		x := minimalReservation()
+		x.ResGuests[0].PaymentWindows = w
+		o := opt
+		o.HasToken = hasToken
+		b, ps := Reservation(x, o)
+		return resItem(t, b).ReservationPaymentMethods, ps
+	}
+	card := &oxi.CreditCard{Code: "VA", Number: "XXXXXXXXXXXX1881", Expire: "2030-07-31"}
+	pms, ps := run([]oxi.PaymentWindow{{Folio: "2", PaymentMethod: "VA", CreditCard: card}}, nil)
+	if len(pms) != 2 || pms[0].FolioView != 1 || pms[1].FolioView != 2 || pms[1].PaymentMethod != "VA" || pms[1].PaymentCard == nil ||
+		pms[1].PaymentCard.CardNumber != "{{token:100:1881}}" || HasErrors(ps) {
+		t.Fatalf("window 2 with a card: %+v %+v", pms, ps)
+	}
+	pms, ps = run([]oxi.PaymentWindow{{Folio: "2", PaymentMethod: "VA", CreditCard: card}}, func(r, l string) bool { return l == "2087" })
+	if len(pms) != 2 || pms[1].PaymentCard != nil || findProblem(ps, "ResCreditCard/CreditCard") == nil {
+		t.Errorf("no token for the window-2 card: the method is sent without it, with a warning: %+v %+v", pms, ps)
+	}
+	pms, _ = run([]oxi.PaymentWindow{{Folio: "2", PaymentMethod: "CA"}}, nil)
+	if len(pms) != 2 || pms[1].PaymentMethod != "CA" || pms[1].PaymentCard != nil {
+		t.Errorf("cash on window 2: %+v", pms)
+	}
+	pms, ps = run([]oxi.PaymentWindow{{Folio: "1", PaymentMethod: "CA"}, {Folio: "2", PaymentMethod: "CA"}, {Folio: "2", PaymentMethod: "VA"}}, nil)
+	if len(pms) != 2 || findProblem(ps, "ResGuest/PaymentWindows/PaymentWindow[1]/@folio") == nil || findProblem(ps, "ResGuest/PaymentWindows/PaymentWindow[3]/@folio") == nil {
+		t.Errorf("window 1 and a repeated window 2 must be reported: %+v %+v", pms, ps)
+	}
+	_, ps = run([]oxi.PaymentWindow{{Folio: "2", PaymentMethod: "NOSUCH"}}, nil)
+	if pr := findProblem(ps, "ResGuest/PaymentWindows/PaymentWindow[1]/mfPaymentMethod"); pr == nil || pr.Severity != SeverityError {
+		t.Errorf("an unmapped window method must be an error: %+v", ps)
+	}
+}
+
 func TestChildAges(t *testing.T) {
 	opt := goldenReservationOptions(t)
 	x := minimalReservation()

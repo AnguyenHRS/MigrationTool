@@ -145,6 +145,9 @@ func Reservation(x *oxi.Reservation, opt ReservationOptions) (*ReservationBody, 
 		}
 	}
 	r.ReservationPaymentMethods = b.paymentMethods(x, rs, rid, opt)
+	if resGuest != nil {
+		r.ReservationPaymentMethods = append(r.ReservationPaymentMethods, b.paymentWindows(resGuest.PaymentWindows, rid, opt)...)
+	}
 	r.Comments = b.resComments(x.ResComments, opt.SkipSystemComments)
 	r.PreferenceCollection = b.resPreferences(x.SpecialRequests)
 	r.Alerts = b.alerts(rs.Alerts)
@@ -512,6 +515,37 @@ func (b *builder) paymentMethods(x *oxi.Reservation, rs *oxi.RoomStay, rid strin
 		pm.PaymentCard = b.card(card, rid, opt)
 	}
 	return []ResPaymentMethod{pm}
+}
+
+// paymentWindows sends the payment methods of the further V5 folio windows (phase 17i) as
+// more reservationPaymentMethods with their folioView; window 1 comes from the payment
+// instruction, so a V5 window numbered 1 (or not a number 2-8) is reported, not sent twice. A
+// card goes as the token placeholder only, like window 1's (hard rule 2).
+func (b *builder) paymentWindows(in []oxi.PaymentWindow, rid string, opt ReservationOptions) []ResPaymentMethod {
+	var out []ResPaymentMethod
+	seen := map[int]bool{1: true}
+	for i, w := range in {
+		f := fmt.Sprintf("ResGuest/PaymentWindows/PaymentWindow[%d]", i+1)
+		window, err := strconv.Atoi(trim(w.Folio))
+		if err != nil || window < 2 || window > 8 || seen[window] {
+			b.ps.add(SeverityWarning, f+"/@folio", trim(w.Folio), "payment window not migrated: window 1 comes from the payment instruction, and windows 2 to 8 once each")
+			continue
+		}
+		if trim(w.PaymentMethod) == "" {
+			continue
+		}
+		method := b.code(mapPaymentType, f+"/mfPaymentMethod", w.PaymentMethod, SeverityError)
+		if method == "" {
+			continue
+		}
+		seen[window] = true
+		pm := ResPaymentMethod{FolioView: window, PaymentMethod: method}
+		if w.CreditCard != nil && trim(w.CreditCard.Number) != "" {
+			pm.PaymentCard = b.card(w.CreditCard, rid, opt)
+		}
+		out = append(out, pm)
+	}
+	return out
 }
 
 // defaultPaymentMethod: OPERA Cloud needs a payment method on folio window 1 ("Payment

@@ -219,18 +219,27 @@ type RouteToProfile struct {
 }
 
 type ResGuest struct {
-	ReservationActionType string      `xml:"reservationActionType,attr,omitempty"`
-	InHouseTimeSpan       *TimeSpan   `xml:"InHouseTimeSpan"`
-	References            []Reference `xml:"ReservationReferences>ReservationReference"`
-	ArrivalTime           string      `xml:"arrivalTime,omitempty"`
-	DepartureTime         string      `xml:"departureTime,omitempty"`
-	CheckoutDate          string      `xml:"checkoutDate,omitempty"` // not in samples
-	CommissionPaidTo      string      `xml:"commissionPaidTo,omitempty"`
-	ConfirmationLegNo     string      `xml:"mfConfirmationLegNo,omitempty" mask:"id"`
-	PreRegistered         string      `xml:"preRegistered,omitempty"`
-	ProfileRPHs           string      `xml:"profileRPHs,omitempty"`
-	ResGuestRPH           string      `xml:"resGuestRPH,omitempty"`
-	ReservationID         string      `xml:"reservationID,omitempty" mask:"id"`
+	ReservationActionType string          `xml:"reservationActionType,attr,omitempty"`
+	InHouseTimeSpan       *TimeSpan       `xml:"InHouseTimeSpan"`
+	References            []Reference     `xml:"ReservationReferences>ReservationReference"`
+	ArrivalTime           string          `xml:"arrivalTime,omitempty"`
+	DepartureTime         string          `xml:"departureTime,omitempty"`
+	CheckoutDate          string          `xml:"checkoutDate,omitempty"` // not in samples
+	CommissionPaidTo      string          `xml:"commissionPaidTo,omitempty"`
+	ConfirmationLegNo     string          `xml:"mfConfirmationLegNo,omitempty" mask:"id"`
+	PreRegistered         string          `xml:"preRegistered,omitempty"`
+	ProfileRPHs           string          `xml:"profileRPHs,omitempty"`
+	ResGuestRPH           string          `xml:"resGuestRPH,omitempty"`
+	ReservationID         string          `xml:"reservationID,omitempty" mask:"id"`
+	PaymentWindows        []PaymentWindow `xml:"PaymentWindows>PaymentWindow"` // phase 17i
+}
+
+// PaymentWindow is the payment method of a further V5 folio window (2 in the exports). Its
+// card is a CreditCard, so the parser masks its number like every other card (hard rule 2).
+type PaymentWindow struct {
+	Folio         string      `xml:"folio,attr,omitempty"`
+	PaymentMethod string      `xml:"mfPaymentMethod,omitempty"`
+	CreditCard    *CreditCard `xml:"CreditCard"`
 }
 
 // Reference is an external reservation reference (GUESTID, PMSID, SYNXIS2, ...).
