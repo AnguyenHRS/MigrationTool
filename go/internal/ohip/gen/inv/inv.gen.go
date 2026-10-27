@@ -442,6 +442,21 @@ func (e GetInventoryStatisticsParamsParameterName) Valid() bool {
 	}
 }
 
+// DailyItemInventoryCountsListType Inventory counts for the given date.
+type DailyItemInventoryCountsListType = []DailyItemInventoryCountsType
+
+// DailyItemInventoryCountsType Inventory counts for the given date.
+type DailyItemInventoryCountsType struct {
+	// Available Available Item count.
+	Available *int `json:"available,omitempty"`
+
+	// Date Date of the item inventory.
+	Date *openapi_types.Date `json:"date,omitempty"`
+
+	// Total Total Item count.
+	Total *int `json:"total,omitempty"`
+}
+
 // ErrorInstance Complex type that contains error instance details for a REST call.
 type ErrorInstance struct {
 	// Detail Human-readable description specific to this occurrence of the problem.
@@ -524,6 +539,70 @@ type InstanceLinkMethod string
 // InventoryStatistics List of inventory statistics that is grouped by statistic date.
 type InventoryStatistics = []StatisticType
 
+// ItemInventory Return object to the request for information regarding items inventory/availability.
+type ItemInventory struct {
+	// ItemsInventory Items/Item pool with brief information and its Inventory counts for the given dates.
+	ItemsInventory *PoolItemInventoryCountsListType `json:"itemsInventory,omitempty"`
+	Links          *Links                           `json:"links,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
+// ItemInventoryCountsListType Provides item's brief information and a collection of Inventory counts for the given dates for the item.
+type ItemInventoryCountsListType = []ItemInventoryCountsType
+
+// ItemInventoryCountsType Basic information regarding an Item.
+type ItemInventoryCountsType struct {
+	// AvailabilityPeriod Defines a Time period with startDate time and an endDate time.
+	AvailabilityPeriod *TimeWindowType `json:"availabilityPeriod,omitempty"`
+
+	// Code Item Code.
+	Code *string `json:"code,omitempty"`
+
+	// DefaultDuration Define the default duration in days when booking the item.
+	DefaultDuration *int `json:"defaultDuration,omitempty"`
+
+	// Description Detail description of an item.
+	Description *string `json:"description,omitempty"`
+
+	// FixedCharge If true indicates that item has fixed charge when it is attached to a reservation.
+	FixedCharge *bool `json:"fixedCharge,omitempty"`
+
+	// Inventories Inventory counts for the given date.
+	Inventories *DailyItemInventoryCountsListType `json:"inventories,omitempty"`
+
+	// ItemHoldId ID reference for the hold Item
+	ItemHoldId *float32 `json:"itemHoldId,omitempty"`
+
+	// ItemPool Indicates if it is an item pool. Not applicable for Item within the Item Pool.
+	ItemPool *bool `json:"itemPool,omitempty"`
+
+	// Name Name of an item.
+	Name *string `json:"name,omitempty"`
+
+	// OutsideStay If true indicates that item could be held outside of the reservation stay days.
+	OutsideStay *bool `json:"outsideStay,omitempty"`
+
+	// Quantity Quantity of hold Item
+	Quantity *int `json:"quantity,omitempty"`
+
+	// RequiredForBooking If true indicates that item is required for the reservation.
+	RequiredForBooking *bool `json:"requiredForBooking,omitempty"`
+
+	// SellInEvent If true indicates that item can be sold in event.
+	SellInEvent *bool `json:"sellInEvent,omitempty"`
+
+	// SellInReservation If true indicates that item can be sold in reservation.
+	SellInReservation *bool `json:"sellInReservation,omitempty"`
+
+	// SellSeparate If true indicates that item is allowed to sell separately.
+	SellSeparate *bool `json:"sellSeparate,omitempty"`
+
+	// TimeSpan Allows for a choice in description of the amount of time spanned by this type. EndDate specifies a specific date, while Duration provides a measure of time to add to the StartDate to yield endDate date.
+	TimeSpan *TimeSpanType `json:"timeSpan,omitempty"`
+}
+
 // Links defines model for links.
 type Links = []InstanceLink
 
@@ -534,6 +613,63 @@ type NumericCategorySummaryType struct {
 
 	// Value The total count for the category in NumericCategoryCode.
 	Value *float32 `json:"value,omitempty"`
+}
+
+// PoolItemInventoryCountsListType Items/Item pool with brief information and its Inventory counts for the given dates.
+type PoolItemInventoryCountsListType = []PoolItemInventoryCountsType
+
+// PoolItemInventoryCountsType Basic information regarding an Item.
+type PoolItemInventoryCountsType struct {
+	// AvailabilityPeriod Defines a Time period with startDate time and an endDate time.
+	AvailabilityPeriod *TimeWindowType `json:"availabilityPeriod,omitempty"`
+
+	// Code Item Code.
+	Code *string `json:"code,omitempty"`
+
+	// DefaultDuration Define the default duration in days when booking the item.
+	DefaultDuration *int `json:"defaultDuration,omitempty"`
+
+	// Description Detail description of an item.
+	Description *string `json:"description,omitempty"`
+
+	// FixedCharge If true indicates that item has fixed charge when it is attached to a reservation.
+	FixedCharge *bool `json:"fixedCharge,omitempty"`
+
+	// Inventories Inventory counts for the given date.
+	Inventories *DailyItemInventoryCountsListType `json:"inventories,omitempty"`
+
+	// ItemHoldId ID reference for the hold Item
+	ItemHoldId *float32 `json:"itemHoldId,omitempty"`
+
+	// ItemPool Indicates if it is an item pool. Not applicable for Item within the Item Pool.
+	ItemPool *bool `json:"itemPool,omitempty"`
+
+	// Name Name of an item.
+	Name *string `json:"name,omitempty"`
+
+	// OutsideStay If true indicates that item could be held outside of the reservation stay days.
+	OutsideStay *bool `json:"outsideStay,omitempty"`
+
+	// PoolItems Provides item's brief information and a collection of Inventory counts for the given dates for the item.
+	PoolItems *ItemInventoryCountsListType `json:"poolItems,omitempty"`
+
+	// Quantity Quantity of hold Item
+	Quantity *int `json:"quantity,omitempty"`
+
+	// RequiredForBooking If true indicates that item is required for the reservation.
+	RequiredForBooking *bool `json:"requiredForBooking,omitempty"`
+
+	// SellInEvent If true indicates that item can be sold in event.
+	SellInEvent *bool `json:"sellInEvent,omitempty"`
+
+	// SellInReservation If true indicates that item can be sold in reservation.
+	SellInReservation *bool `json:"sellInReservation,omitempty"`
+
+	// SellSeparate If true indicates that item is allowed to sell separately.
+	SellSeparate *bool `json:"sellSeparate,omitempty"`
+
+	// TimeSpan Allows for a choice in description of the amount of time spanned by this type. EndDate specifies a specific date, while Duration provides a measure of time to add to the StartDate to yield endDate date.
+	TimeSpan *TimeSpanType `json:"timeSpan,omitempty"`
 }
 
 // RevenueCategorySummaryType This element has revenue amount data for its revenue category such as Room Revenue, Food and Beverage Revenue.
@@ -596,6 +732,58 @@ type StatisticType struct {
 	Statistics *[]StatisticCodeType `json:"statistics,omitempty"`
 }
 
+// TimeSpanType Allows for a choice in description of the amount of time spanned by this type. EndDate specifies a specific date, while Duration provides a measure of time to add to the StartDate to yield endDate date.
+type TimeSpanType struct {
+	Duration  *string             `json:"duration,omitempty"`
+	EndDate   *openapi_types.Date `json:"endDate,omitempty"`
+	StartDate *openapi_types.Date `json:"startDate,omitempty"`
+}
+
+// TimeWindowType Defines a Time period with startDate time and an endDate time.
+type TimeWindowType struct {
+	// EndTime End Time of the Time window.
+	EndTime *string `json:"endTime,omitempty"`
+
+	// StartTime Start Time of the Time window.
+	StartTime *string `json:"startTime,omitempty"`
+}
+
+// WarningType Used when a message has been successfully processed to report any warnings or business errors that occurred.
+type WarningType struct {
+	// Code If present, this refers to a table of coded values exchanged between applications to identify errors or warnings.
+	Code *string `json:"code,omitempty"`
+
+	// DocURL If present, this URL refers to an online description of the error that occurred.
+	DocURL *string `json:"docURL,omitempty"`
+
+	// Language Language identification.
+	Language *string `json:"language,omitempty"`
+
+	// RecordId If present, this attribute allows for batch processing and the identification of the record that failed amongst a group of records. This value may contain a concatenation of a unique failed transaction ID with specific record(s) associated with that transaction.
+	RecordId *string `json:"recordId,omitempty"`
+
+	// Rph Reference Place Holder used as an index for this warning.
+	Rph *string `json:"rph,omitempty"`
+
+	// ShortText An abbreviated version of the error in textual format.
+	ShortText *string `json:"shortText,omitempty"`
+
+	// Status If present, recommended values are those enumerated in the ErrorRS, (NotProcessed Incomplete Complete Unknown) however, the data type is designated as string data, recognizing that trading partners may identify additional status conditions not included in the enumeration.
+	Status *string `json:"status,omitempty"`
+
+	// Tag If present, this attribute may identify an unknown or misspelled tag that caused an error in processing. It is recommended that the Tag attribute use XPath notation to identify the location of a tag in the event that more than one tag of the same name is present in the document. Alternatively, the tag name alone can be used to identify missing data [Type=ReqFieldMissing].
+	Tag *string `json:"tag,omitempty"`
+
+	// Type The Warning element MUST contain the Type attribute that uses a recommended set of values to indicate the warning type. The validating XSD can expect to accept values that it has NOT been explicitly coded for and process them by using Type ="Unknown".
+	Type *string `json:"type,omitempty"`
+
+	// Value Property Value
+	Value *string `json:"value,omitempty"`
+}
+
+// WarningsType Used in conjunction with the Success element to define a business error.
+type WarningsType = []WarningType
+
 // N400 Complex type that contains error details for a REST call.
 type N400 = ExceptionDetailType
 
@@ -628,6 +816,48 @@ type GetInventoryStatisticsParamsReportCode string
 
 // GetInventoryStatisticsParamsParameterName defines parameters for GetInventoryStatistics.
 type GetInventoryStatisticsParamsParameterName string
+
+// GetItemInventoryParams defines parameters for GetItemInventory.
+type GetItemInventoryParams struct {
+	StartDate *openapi_types.Date `form:"startDate,omitempty" json:"startDate,omitempty"`
+	EndDate   *openapi_types.Date `form:"endDate,omitempty" json:"endDate,omitempty"`
+	Duration  *string             `form:"duration,omitempty" json:"duration,omitempty"`
+
+	// EndTime End Time of the Time window.
+	EndTime *string `form:"endTime,omitempty" json:"endTime,omitempty"`
+
+	// StartTime Start Time of the Time window.
+	StartTime *string `form:"startTime,omitempty" json:"startTime,omitempty"`
+
+	// ItemClass Item Class to filter the Items/Item Pools in the response.
+	ItemClass *string   `form:"itemClass,omitempty" json:"itemClass,omitempty"`
+	ItemPool  *[]string `form:"itemPool,omitempty" json:"itemPool,omitempty"`
+	ItemCode  *[]string `form:"itemCode,omitempty" json:"itemCode,omitempty"`
+
+	// DefaultDuration Define the default duration in days when booking the item.
+	DefaultDuration *int `form:"defaultDuration,omitempty" json:"defaultDuration,omitempty"`
+
+	// FixedCharge If true indicates that item has fixed charge when it is attached to a reservation.
+	FixedCharge *bool `form:"fixedCharge,omitempty" json:"fixedCharge,omitempty"`
+
+	// OutsideStay If true indicates that item could be held outside of the reservation stay days.
+	OutsideStay *bool `form:"outsideStay,omitempty" json:"outsideStay,omitempty"`
+
+	// RequiredForBooking If true indicates that item is required for the reservation.
+	RequiredForBooking *bool `form:"requiredForBooking,omitempty" json:"requiredForBooking,omitempty"`
+
+	// SellInEvent If true indicates that item can be sold in event.
+	SellInEvent *bool `form:"sellInEvent,omitempty" json:"sellInEvent,omitempty"`
+
+	// SellInReservation If true indicates that item can be sold in reservation.
+	SellInReservation *bool `form:"sellInReservation,omitempty" json:"sellInReservation,omitempty"`
+
+	// SellSeparate If true indicates that item is allowed to sell separately.
+	SellSeparate *bool `form:"sellSeparate,omitempty" json:"sellSeparate,omitempty"`
+
+	// WelcomeOffer When set to true will only return items that are Welcome Offer Eligible.
+	WelcomeOffer *bool `form:"welcomeOffer,omitempty" json:"welcomeOffer,omitempty"`
+}
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -709,6 +939,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /inv/v1/hotels/{hotelId}/inventoryStatistics (the `GetInventoryStatistics` operationId).
 	GetInventoryStatistics(ctx context.Context, hotelId string, params *GetInventoryStatisticsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetItemInventory Get item inventory
+	//
+	// This will fetch a hotels Item inventory for a specified date range that you can provided in the request. <p><strong>OperationId:</strong>getItemInventory</p> <p>This API allows a time span of <strong>90</strong> days.</p>
+	//
+	// Corresponds with GET /inv/v1/hotels/{hotelId}/itemInventory (the `GetItemInventory` operationId).
+	GetItemInventory(ctx context.Context, hotelId string, params *GetItemInventoryParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // GetInventoryStatistics Get a hotels Inventory Statistics
@@ -718,6 +955,23 @@ type ClientInterface interface {
 // Corresponds with GET /inv/v1/hotels/{hotelId}/inventoryStatistics (the `GetInventoryStatistics` operationId).
 func (c *Client) GetInventoryStatistics(ctx context.Context, hotelId string, params *GetInventoryStatisticsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetInventoryStatisticsRequest(c.Server, hotelId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetItemInventory Get item inventory
+//
+// This will fetch a hotels Item inventory for a specified date range that you can provided in the request. <p><strong>OperationId:</strong>getItemInventory</p> <p>This API allows a time span of <strong>90</strong> days.</p>
+//
+// Corresponds with GET /inv/v1/hotels/{hotelId}/itemInventory (the `GetItemInventory` operationId).
+func (c *Client) GetItemInventory(ctx context.Context, hotelId string, params *GetItemInventoryParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetItemInventoryRequest(c.Server, hotelId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -825,6 +1079,247 @@ func NewGetInventoryStatisticsRequest(server string, hotelId string, params *Get
 	return req, nil
 }
 
+// NewGetItemInventoryRequest constructs an http.Request for the GetItemInventory method
+func NewGetItemInventoryRequest(server string, hotelId string, params *GetItemInventoryParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "hotelId", hotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/inv/v1/hotels/%s/itemInventory", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.StartDate != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "startDate", *params.StartDate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.EndDate != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "endDate", *params.EndDate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Duration != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "duration", *params.Duration, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.EndTime != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "endTime", *params.EndTime, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.StartTime != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "startTime", *params.StartTime, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ItemClass != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "itemClass", *params.ItemClass, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ItemPool != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "itemPool", *params.ItemPool, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ItemCode != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "itemCode", *params.ItemCode, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DefaultDuration != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "defaultDuration", *params.DefaultDuration, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.FixedCharge != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fixedCharge", *params.FixedCharge, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.OutsideStay != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "outsideStay", *params.OutsideStay, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RequiredForBooking != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "requiredForBooking", *params.RequiredForBooking, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.SellInEvent != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "sellInEvent", *params.SellInEvent, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.SellInReservation != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "sellInReservation", *params.SellInReservation, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.SellSeparate != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "sellSeparate", *params.SellSeparate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.WelcomeOffer != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "welcomeOffer", *params.WelcomeOffer, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 func (c *Client) applyEditors(ctx context.Context, req *http.Request, additionalEditors []RequestEditorFn) error {
 	for _, r := range c.RequestEditors {
 		if err := r(ctx, req); err != nil {
@@ -877,6 +1372,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /inv/v1/hotels/{hotelId}/inventoryStatistics (the `GetInventoryStatistics` operationId).
 	GetInventoryStatisticsWithResponse(ctx context.Context, hotelId string, params *GetInventoryStatisticsParams, reqEditors ...RequestEditorFn) (*GetInventoryStatisticsResponse, error)
+
+	// GetItemInventoryWithResponse Get item inventory
+	//
+	// This will fetch a hotels Item inventory for a specified date range that you can provided in the request. <p><strong>OperationId:</strong>getItemInventory</p> <p>This API allows a time span of <strong>90</strong> days.</p>
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /inv/v1/hotels/{hotelId}/itemInventory (the `GetItemInventory` operationId).
+	GetItemInventoryWithResponse(ctx context.Context, hotelId string, params *GetItemInventoryParams, reqEditors ...RequestEditorFn) (*GetItemInventoryResponse, error)
 }
 
 // GetInventoryStatisticsResponse200Headers the declared response headers of an HTTP 200 response for GetInventoryStatistics
@@ -948,6 +1452,75 @@ func (r GetInventoryStatisticsResponse) ContentType() string {
 	return ""
 }
 
+// GetItemInventoryResponse200Headers the declared response headers of an HTTP 200 response for GetItemInventory
+type GetItemInventoryResponse200Headers struct {
+	ContentLanguage *string
+}
+
+type GetItemInventoryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *ItemInventory
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetItemInventoryResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r GetItemInventoryResponse) GetApplicationjsonCharsetUTF8200() *ItemInventory {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetItemInventoryResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetItemInventoryResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetItemInventoryResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetItemInventoryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetItemInventoryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetItemInventoryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetItemInventoryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // GetInventoryStatisticsWithResponse Get a hotels Inventory Statistics
 //
 // This will fetch a hotel's inventory statistics for a specified date range that you provided in the request.<p> <Strong>Note:</strong> This operation does not contain or return revenue data.</p> <p><strong>OperationId:</strong> getInventoryStatistics</p> <p>This API allows a time span of <strong>62</strong> days.</p>
@@ -961,6 +1534,21 @@ func (c *ClientWithResponses) GetInventoryStatisticsWithResponse(ctx context.Con
 		return nil, err
 	}
 	return ParseGetInventoryStatisticsResponse(rsp)
+}
+
+// GetItemInventoryWithResponse Get item inventory
+//
+// This will fetch a hotels Item inventory for a specified date range that you can provided in the request. <p><strong>OperationId:</strong>getItemInventory</p> <p>This API allows a time span of <strong>90</strong> days.</p>
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /inv/v1/hotels/{hotelId}/itemInventory (the `GetItemInventory` operationId).
+func (c *ClientWithResponses) GetItemInventoryWithResponse(ctx context.Context, hotelId string, params *GetItemInventoryParams, reqEditors ...RequestEditorFn) (*GetItemInventoryResponse, error) {
+	rsp, err := c.GetItemInventory(ctx, hotelId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetItemInventoryResponse(rsp)
 }
 
 // ParseGetInventoryStatisticsResponse parses an HTTP response from a GetInventoryStatisticsWithResponse call
@@ -1040,6 +1628,96 @@ func ParseGetInventoryStatisticsResponse(rsp *http.Response) (*GetInventoryStati
 	switch {
 	case rsp.StatusCode == 200:
 		var headers GetInventoryStatisticsResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetItemInventoryResponse parses an HTTP response from a GetItemInventoryWithResponse call
+func ParseGetItemInventoryResponse(rsp *http.Response) (*GetItemInventoryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetItemInventoryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ItemInventory
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetItemInventoryResponse200Headers
 		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {

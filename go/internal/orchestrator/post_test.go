@@ -47,6 +47,14 @@ type fakeCloud struct {
 	routeErr   func(n int) (err error, lost bool)
 	routeDrop  bool // answer success but store nothing, as UAT did
 
+	fixed      map[string][]ohip.FixedChargeKey // cloud reservation ID -> its fixed charges
+	fixedPosts int
+	fixedErr   func(n int) (err error, lost bool)
+	fixedDrop  bool // answer success but store nothing
+
+	items      map[string]map[string]int // item code -> date -> available; nil = plenty of every item
+	itemReads  int
+
 	shares      map[string][]string // cloud main reservation ID -> joined cloud IDs
 	shareBodies []string            // "<main ID> <body>" per combine call
 	sharePosts  int
@@ -575,6 +583,11 @@ func (f *fakeCloud) CreateReservation(_ context.Context, body []byte) (string, e
 	if e := json.Unmarshal(body, &b); e != nil {
 		return "", e
 	}
+	if needs, _, _ := transform.ItemNeeds(&b); f.items != nil {
+		for _, n := range needs { // like OPERA: the reservation's items are taken from the stock
+			f.items[n.Code][n.Date] -= n.Quantity
+		}
+	}
 	f.next++
 	id := fmt.Sprint(f.next)
 	if f.stays == nil {
@@ -606,6 +619,61 @@ func (f *fakeCloud) CreateReservation(_ context.Context, body []byte) (string, e
 		}
 	}
 	return id, err
+}
+
+func (f *fakeCloud) ItemAvailability(_ context.Context, start, end string, codes []string) (map[string]map[string]int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.itemReads++
+	out := map[string]map[string]int{}
+	for _, c := range codes {
+		if f.items != nil && f.items[c] == nil {
+			continue // not sellable on reservations
+		}
+		days := map[string]int{}
+		d, _ := time.Parse(time.DateOnly, start)
+		last, _ := time.Parse(time.DateOnly, end)
+		for ; !d.After(last); d = d.AddDate(0, 0, 1) {
+			days[d.Format(time.DateOnly)] = 99
+			if f.items != nil {
+				days[d.Format(time.DateOnly)] = f.items[c][d.Format(time.DateOnly)]
+			}
+		}
+		out[c] = days
+	}
+	return out, nil
+}
+
+func (f *fakeCloud) ReservationFixedCharges(_ context.Context, id string) ([]ohip.FixedChargeKey, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]ohip.FixedChargeKey(nil), f.fixed[id]...), nil
+}
+
+func (f *fakeCloud) CreateFixedCharge(_ context.Context, id string, body []byte) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.fixedPosts++
+	var err error
+	lost := false
+	if f.fixedErr != nil {
+		err, lost = f.fixedErr(f.fixedPosts)
+	}
+	if err != nil && !lost {
+		return err
+	}
+	var b transform.FixedChargeRequest
+	if e := json.Unmarshal(body, &b); e != nil {
+		return e
+	}
+	if _, ok := f.reservations[id]; !ok || f.fixedDrop {
+		return err
+	}
+	if f.fixed == nil {
+		f.fixed = map[string][]ohip.FixedChargeKey{}
+	}
+	f.fixed[id] = append(f.fixed[id], fixedChargeKey(b))
+	return err
 }
 
 func (f *fakeCloud) ReservationRouting(_ context.Context, id string) ([]ohip.RoutedFolio, error) {

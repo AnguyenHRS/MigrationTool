@@ -1,0 +1,164 @@
+{
+  "reservations": {
+    "reservation": [
+      {
+        "computedReservationStatus": "Reserved",
+        "externalReferences": [
+          {
+            "id": "10652SF121977",
+            "idContext": "GUESTID",
+            "idExtension": 1
+          },
+          {
+            "id": "4482781928",
+            "idContext": "OTA_REF"
+          },
+          {
+            "id": "1574686",
+            "idContext": "PMSID",
+            "idExtension": 1
+          },
+          {
+            "id": "10652SF121977",
+            "idContext": "SYNXIS2",
+            "idExtension": 1
+          }
+        ],
+        "hotelId": "AJM",
+        "overrideRoomOwnership": true,
+        "overrideRotationRoom": true,
+        "preRegistered": false,
+        "preferenceCollection": [
+          {
+            "preference": [
+              {
+                "description": "Non Smoking",
+                "preferenceValue": "NS"
+              }
+            ],
+            "preferenceType": "SPECIALS"
+          }
+        ],
+        "reservationGuests": [
+          {
+            "primary": true,
+            "profileInfo": {
+              "profileIdList": [
+                {
+                  "id": "{{profile:1721484}}",
+                  "type": "Profile"
+                }
+              ]
+            }
+          }
+        ],
+        "reservationPackages": [
+          {
+            "consumptionDetails": {
+              "defaultQuantity": 1
+            },
+            "endDate": "2025-07-04",
+            "packageCode": "TAX-AA2",
+            "startDate": "2025-07-03"
+          }
+        ],
+        "reservationPaymentMethods": [
+          {
+            "folioView": 1,
+            "paymentCard": {
+              "cardHolderName": "Maxime Loras",
+              "cardNumber": "{{token:1574686:5044}}",
+              "cardNumberLast4Digits": "5044",
+              "cardOrToken": "Token",
+              "expirationDate": "2026-09-30"
+            },
+            "paymentMethod": "VA"
+          }
+        ],
+        "reservationStatus": "Reserved",
+        "roomStay": {
+          "arrivalDate": "2025-07-03",
+          "bookingMedium": "SM",
+          "departureDate": "2025-07-05",
+          "guarantee": {
+            "guaranteeCode": "DPPD"
+          },
+          "roomRates": [
+            {
+              "commissionable": false,
+              "end": "2025-07-04",
+              "fixedRate": true,
+              "guestCounts": {
+                "adults": 2,
+                "children": 0
+              },
+              "marketCode": "OAPR",
+              "numberOfUnits": 1,
+              "pseudoRoom": false,
+              "ratePlanCode": "BDCAP2",
+              "rates": {
+                "rate": [
+                  {
+                    "base": {
+                      "amountBeforeTax": 270.3,
+                      "currencyCode": "MYR"
+                    },
+                    "discount": {
+                      "amount": 0.0
+                    },
+                    "end": "2025-07-03",
+                    "start": "2025-07-03"
+                  },
+                  {
+                    "base": {
+                      "amountBeforeTax": 355.3,
+                      "currencyCode": "MYR"
+                    },
+                    "discount": {
+                      "amount": 0.0
+                    },
+                    "end": "2025-07-04",
+                    "start": "2025-07-04"
+                  }
+                ]
+              },
+              "roomType": "SUAK",
+              "roomTypeCharged": "SUAK",
+              "sourceCode": "OTA",
+              "start": "2025-07-03",
+              "stayProfiles": [
+                {
+                  "profileIdList": [
+                    {
+                      "id": "{{profile:17464}}",
+                      "type": "Profile"
+                    }
+                  ],
+                  "reservationProfileType": "TravelAgent"
+                }
+              ],
+              "suppressRate": true
+            }
+          ]
+        },
+        "roomStayReservation": false,
+        "sourceOfSale": {
+          "sourceCode": "AJM",
+          "sourceType": "PMS"
+        },
+        "userDefinedFields": {
+          "characterUDFs": [
+            {
+              "name": "UDFC14",
+              "value": "AJM-1574686"
+            },
+            {
+              "name": "UDFC15",
+              "value": "AJM-1721484"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

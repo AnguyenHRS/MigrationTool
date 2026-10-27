@@ -375,3 +375,11 @@ func (p *packagePoster) settle(ctx context.Context, j store.Job, o outcome, caus
 	}
 	return o
 }
+
+// packageLookup gives a reservation the cloud code of a package the tool made: packages are
+// posted before the reservations, so a package of this run is in the job store by then (one
+// that failed leaves the reservation with an unknown package, an error).
+func packageLookup(st *store.Store) func(string) string {
+	var none *packageRun
+	return none.lookup(st)
+}

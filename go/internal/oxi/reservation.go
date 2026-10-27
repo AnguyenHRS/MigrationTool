@@ -18,10 +18,13 @@ type Reservation struct {
 	ResGuests                 []ResGuest       `xml:"ResGuests>ResGuest"`
 	ResProfiles               []ResProfile     `xml:"ResProfiles>ResProfile"`
 	RateServices              []RateService    `xml:"RateServices>RateService"`
+	Services                  []Service        `xml:"Services>Service"` // stand-alone packages (phase 17b)
+	ServiceRPHs               string           `xml:"serviceRPHs,omitempty"`
 	ResComments               []ResComment     `xml:"ResComments>ResComment"`
 	ResCreditCards            []ResCreditCard  `xml:"ResCreditCards>ResCreditCard"`
 	SpecialRequests           []SpecialRequest `xml:"SpecialRequests>SpecialRequest"`
 	RoomRevenues              []RoomRevenue    `xml:"RoomRevenues>RoomRevenue"`
+	Udfs                      []Udf            `xml:"Udfs>Udf"` // reservation-level (RESERVATION_NAME); profile UDFs sit in Profile
 	Image                     *Image           `xml:"mfImage"`
 	LegNumbers                string           `xml:"mfLegNumbers,omitempty"`
 	Complementary             string           `xml:"mfcomplementary,omitempty"`
@@ -66,6 +69,7 @@ type RoomStay struct {
 	GuaranteeInfo         *GuaranteeInfo   `xml:"GuaranteeInfo"`
 	PaymentInstructions   []PaymentInstr   `xml:"PaymentInstructions>PaymentInstruction"`
 	InventoryItems        []InventoryItem  `xml:"InventoryItems>InventoryItem"`
+	FixedCharges          []FixedCharge    `xml:"ReservationFixedCharges>ReservationFixedCharge"`
 	Alerts                []Alert          `xml:"ReservationAlerts>ReservationAlert"`
 	Traces                []Trace          `xml:"ReservationTraces>ReservationTrace"`
 	RouteToProfiles       []RouteToProfile `xml:"RouteToProfiles>RouteToProfile"`
@@ -81,6 +85,7 @@ type RoomStay struct {
 	RoomInventoryCode     string           `xml:"roomInventoryCode,omitempty"`
 	RoomStayRPH           string           `xml:"roomStayRPH,omitempty"`
 	SpecialRequestRPHs    string           `xml:"specialRequestRPHs,omitempty"`
+	ServiceRPHs           string           `xml:"serviceRPHs,omitempty"`        // links Services; one room stay per reservation, so not needed
 	InventoryBlockCode    string           `xml:"inventoryBlockCode,omitempty"` // not in samples
 	ShareCode             string           `xml:"mfshareCode,omitempty"`        // "<partner V5 reservation ID>.<leg>"
 }
@@ -139,6 +144,17 @@ type PaymentInstr struct {
 	PaymentMethod     string            `xml:"mfPaymentMethod,omitempty"`
 	PaymentDue        *AmountWithCancel `xml:"PaymentDue"`
 	ResCreditCardRPH  string            `xml:"resCreditCardRPH,omitempty"`
+}
+
+// FixedCharge is a V5 reservation fixed charge (phase 17c); beginDate..endDate inclusive.
+type FixedCharge struct {
+	TransactionCode string `xml:"transactionCode,omitempty"`
+	Quantity        string `xml:"quantity,omitempty"`
+	Price           string `xml:"price,omitempty"`
+	Frequency       string `xml:"frequency,omitempty"` // D in every sample
+	BeginDate       string `xml:"beginDate,omitempty"`
+	EndDate         string `xml:"endDate,omitempty"`
+	Supplement      string `xml:"supplement,omitempty"` // named in the reverse-engineering report, not in samples
 }
 
 type InventoryItem struct {

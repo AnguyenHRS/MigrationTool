@@ -1009,6 +1009,11 @@
         },
         "type": "object"
       },
+      "codeType": {
+        "description": "Used for codes in the OPERA Code tables. Possible values of this pattern are 1, 101, 101.EQP, or 101.EQP.X.",
+        "maxLength": 20,
+        "type": "string"
+      },
       "colorType": {
         "description": "Color configuration type. This color configuration provides a visual category of entities.",
         "enum": [
@@ -2268,6 +2273,168 @@
           }
         },
         "type": "object"
+      },
+      "fixedChargeDetailType": {
+        "description": "Fixed charge amount could be specified by flat fee or be a percentage of the rate amount.",
+        "properties": {
+          "article": {
+            "$ref": "#/components/schemas/codeDescriptionType"
+          },
+          "chargeAmount": {
+            "$ref": "#/components/schemas/currencyAmountType"
+          },
+          "percent": {
+            "description": "Percentage of the rate amount.",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number"
+          },
+          "quantity": {
+            "description": "Quantity of the product.",
+            "type": "integer"
+          },
+          "roomNights": {
+            "description": "Holds number of comp or cash room night to allocate.",
+            "type": "integer"
+          },
+          "supplement": {
+            "description": "Additional information regarding the fixed charge.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "transaction": {
+            "$ref": "#/components/schemas/codeDescriptionType"
+          }
+        },
+        "type": "object"
+      },
+      "fixedChargeFrequencyType": {
+        "description": "Yearly.",
+        "enum": [
+          "O",
+          "D",
+          "W",
+          "M",
+          "Q",
+          "Y"
+        ],
+        "type": "string"
+      },
+      "fixedChargeScheduleType": {
+        "description": "Holds schedule of fixed charge.",
+        "properties": {
+          "dateToExecute": {
+            "description": "Date of when to execute yearly fixed charge. Applicable when frequency is Yearly.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "dayToExecute": {
+            "description": "Day of when to execute fixed charge. Applicable when frequency is Daily or Weekly.",
+            "maxLength": 3,
+            "type": "string"
+          },
+          "end": {
+            "description": "The ending value of the date range.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "frequency": {
+            "$ref": "#/components/schemas/fixedChargeFrequencyType"
+          },
+          "start": {
+            "description": "The starting value of the date range.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "fixedChargeType": {
+        "description": "Holds fixed charge information.",
+        "properties": {
+          "charge": {
+            "$ref": "#/components/schemas/fixedChargeDetailType"
+          },
+          "id": {
+            "description": "A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "idContext": {
+            "description": "Used to identify the source of the identifier (e.g., IATA, ABTA).",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "idExtension": {
+            "description": "Additional identifying value assigned by the creating system.",
+            "type": "integer"
+          },
+          "instance": {
+            "description": "The identification of a record as it exists at a point in time. An instance is used in update messages where the sender must assure the server that the update sent refers to the most recent modification level of the object being updated.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/fixedChargeScheduleType"
+          },
+          "type": {
+            "description": "A reference to the type of object defined by the UniqueID element. Refer to OpenTravel Code List Unique ID Type (UIT).",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "url": {
+            "description": "URL that identifies the location associated with the record identified by the UniqueID.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "fixedCharges": {
+        "description": "Method to update fixed charges of a reservation.",
+        "properties": {
+          "fixedCharges": {
+            "$ref": "#/components/schemas/fixedChargesType"
+          },
+          "hotelId": {
+            "$ref": "#/components/schemas/codeType"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "reservationId": {
+            "$ref": "#/components/schemas/uniqueID_Type"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "fixedChargesDetails": {
+        "description": "Response that contains either the fixed charges list if fetch was successful or error(s) if not.",
+        "properties": {
+          "fixedCharges": {
+            "$ref": "#/components/schemas/fixedChargesType"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "fixedChargesType": {
+        "description": "Holds fixed charge detail.",
+        "items": {
+          "$ref": "#/components/schemas/fixedChargeType"
+        },
+        "maxItems": 4000,
+        "type": "array"
       },
       "folioSplitInfoType": {
         "description": "Containsts the folio split posting information.",
@@ -5056,6 +5223,18 @@
         },
         "type": "object"
       },
+      "status": {
+        "description": "Response Body.",
+        "properties": {
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
       "stayInfoType": {
         "description": "Details on the Room Stay including Guest Counts, Time Span of this Room Stay, pointers to Res Guests, guest Memberships, Comments and Special Requests pertaining to this particular Room Stay and finally financial information related to the Room Stay, including Guarantee, Deposit and Payment and Cancellation Penalties.",
         "properties": {
@@ -6221,6 +6400,229 @@
           }
         },
         "summary": "Create Deposit Payment",
+        "tags": [
+          "Cashiering"
+        ]
+      }
+    },
+    "/csh/v1/hotels/{hotelId}/reservations/{reservationId}/fixedCharges": {
+      "get": {
+        "description": "You can use this API to get fixed Charges for a reservation. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetFixedCharges\u003c/p\u003e",
+        "operationId": "getFixedCharges",
+        "parameters": [
+          {
+            "description": "Unique ID of the reservation",
+            "in": "path",
+            "name": "reservationId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Unique ID of the hotel",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Used to identify the source of the identifier (e.g., IATA, ABTA).",
+            "in": "query",
+            "name": "idContext",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A reference to the type of object defined by the UniqueID element. Refer to OpenTravel Code List Unique ID Type (UIT).",
+            "in": "query",
+            "name": "type",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/fixedChargesDetails"
+                }
+              }
+            },
+            "description": "Response that contains either the fixed charges list if fetch was successful or error(s) if not.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "FixedCharges not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Get Fixed Charges",
+        "tags": [
+          "Cashiering"
+        ]
+      },
+      "post": {
+        "description": "You can use this API to create a fixed Charge for a reservation. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003epostFixedCharges\u003c/p\u003e",
+        "operationId": "postFixedCharges",
+        "parameters": [
+          {
+            "description": "Unique ID of the reservation",
+            "in": "path",
+            "name": "reservationId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Unique ID of the hotel",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/fixedCharges"
+                  }
+                ]
+              }
+            }
+          },
+          "description": "Method to create fixed charges of a reservation.",
+          "required": true,
+          "x-originalParamName": "fixedCharges"
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/status"
+                }
+              }
+            },
+            "description": "HATEOAS links which help the consumer to navigate to resources",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              },
+              "Location": {
+                "description": "Location of newly created resource",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Create Fixed Charges",
         "tags": [
           "Cashiering"
         ]

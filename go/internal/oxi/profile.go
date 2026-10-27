@@ -167,9 +167,16 @@ type Keyword struct {
 // Udf is a user-defined field; its elements live in the udf.fidelio.2.0 and
 // udfdefinition.fidelio.2.0 namespaces.
 type Udf struct {
-	PmsTableName  string `xml:"UdfDefinition>pmsTableName,omitempty"`
-	PmsColumnName string `xml:"UdfDefinition>pmsColumnName,omitempty"`
-	Value         string `xml:"udfValue,omitempty"`
+	Definition UdfDefinition `xml:"UdfDefinition"`
+	Value      string        `xml:"udfValue,omitempty"`
+}
+
+// UdfDefinition names the V5 column. Reservation UDFs also carry module="RESERVATION",
+// read only so that validate does not report it as data left behind.
+type UdfDefinition struct {
+	Module        string `xml:"module,attr,omitempty"`
+	PmsTableName  string `xml:"pmsTableName,omitempty"`
+	PmsColumnName string `xml:"pmsColumnName,omitempty"`
 }
 
 type PrivacyOption struct {

@@ -29,6 +29,9 @@ type Cloud interface {
 	CreateReservation(ctx context.Context, body []byte) (string, error)
 	ReservationRouting(ctx context.Context, reservationID string) ([]ohip.RoutedFolio, error)
 	CreateRouting(ctx context.Context, reservationID string, body []byte) error
+	ReservationFixedCharges(ctx context.Context, reservationID string) ([]ohip.FixedChargeKey, error)
+	CreateFixedCharge(ctx context.Context, reservationID string, body []byte) error
+	ItemAvailability(ctx context.Context, start, end string, codes []string) (map[string]map[string]int, error)
 	ReservationShares(ctx context.Context, reservationID string) ([]string, error)
 	CombineShares(ctx context.Context, mainID string, body []byte) error
 	FindBlocks(ctx context.Context, code string) ([]ohip.BlockHit, error)
@@ -120,6 +123,7 @@ type PostResult struct {
 	ARAccounts   ARCounts
 	Reservations ResCounts
 	Routing      ARCounts               // reservations with routing: posted, already there, failed, unfinished
+	FixedCharges *ARCounts              // reservations with fixed charges (phase 17c); nil when none has any
 	Shares       *ShareCounts           // nil when the combineShares post-phase is off
 	CheckIns     *CheckInCounts         // nil when the checkIn post-phase is off
 	Cancels      *CancelCounts          // nil when the cancellationSync post-phase is off
@@ -155,6 +159,7 @@ const (
 type jobResult struct {
 	profile, ar outcome
 	routing     outcome // reservation jobs only
+	fixed       outcome // reservation jobs only: its fixed charges (phase 17c)
 	problems    []Issue
 }
 
@@ -325,8 +330,15 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		res.Problems = append(res.Problems, r.problems...)
 		res.Reservations.add(r.profile)
 		res.Routing.add(r.routing)
+		if r.fixed != outNone {
+			if res.FixedCharges == nil {
+				res.FixedCharges = &ARCounts{}
+			}
+			res.FixedCharges.add(r.fixed)
+		}
 		outcomes.note(jobs[i].src.file, r.profile)
 		outcomes.note(jobs[i].src.file, r.routing)
+		outcomes.note(jobs[i].src.file, r.fixed)
 	}
 
 	// Block links, after every block and reservation: reservations posted before their block

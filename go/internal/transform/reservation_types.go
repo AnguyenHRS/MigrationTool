@@ -16,6 +16,9 @@ type ReservationBody struct {
 	// the create: OPERA Cloud drops routing in the create body (checked on UAT 2026-10-10).
 	// Not part of the create body.
 	Routing []RoutingRequest `json:"-"`
+	// FixedCharges are sent after the create with postFixedCharges, one request per V5 charge
+	// (phase 17c). Not part of the create body.
+	FixedCharges []FixedChargeRequest `json:"-"`
 }
 
 type ReservationList struct {
@@ -35,6 +38,7 @@ type ReservationItem struct {
 	PreRegistered             bool                 `json:"preRegistered"`
 	PreferenceCollection      []ResPreferenceGroup `json:"preferenceCollection,omitempty"`
 	ReservationGuests         []ResGuestInfo       `json:"reservationGuests,omitempty"`
+	ReservationPackages       []ResPackage         `json:"reservationPackages,omitempty"`
 	ReservationPaymentMethods []ResPaymentMethod   `json:"reservationPaymentMethods,omitempty"`
 	ReservationStatus         string               `json:"reservationStatus,omitempty"`
 	RoomStay                  *ResRoomStay         `json:"roomStay,omitempty"`
@@ -104,6 +108,20 @@ type ResPreferenceGroup struct {
 type ResPreference struct {
 	Description     string `json:"description,omitempty"`
 	PreferenceValue string `json:"preferenceValue"`
+}
+
+// ResPackage is reservationPackageType: a stand-alone package (V5 Services). No ratePlanCode
+// (not part of a rate) and no price: OPERA Cloud prices it from the package (decisions.md
+// 2026-10-26).
+type ResPackage struct {
+	ConsumptionDetails PackageConsumption `json:"consumptionDetails"`
+	EndDate            string             `json:"endDate"`
+	PackageCode        string             `json:"packageCode"`
+	StartDate          string             `json:"startDate"`
+}
+
+type PackageConsumption struct {
+	DefaultQuantity int `json:"defaultQuantity"`
 }
 
 type ResGuestInfo struct {

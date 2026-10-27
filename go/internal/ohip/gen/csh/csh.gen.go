@@ -387,6 +387,36 @@ func (e FiscalFolioInstruction) Valid() bool {
 	}
 }
 
+// Defines values for FixedChargeFrequencyType.
+const (
+	D FixedChargeFrequencyType = "D"
+	M FixedChargeFrequencyType = "M"
+	O FixedChargeFrequencyType = "O"
+	Q FixedChargeFrequencyType = "Q"
+	W FixedChargeFrequencyType = "W"
+	Y FixedChargeFrequencyType = "Y"
+)
+
+// Valid indicates whether the value is a known member of the FixedChargeFrequencyType enum.
+func (e FixedChargeFrequencyType) Valid() bool {
+	switch e {
+	case D:
+		return true
+	case M:
+		return true
+	case O:
+		return true
+	case Q:
+		return true
+	case W:
+		return true
+	case Y:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FolioSplitType.
 const (
 	REVTRX FolioSplitType = "REVTRX"
@@ -1619,6 +1649,9 @@ type CodeDescriptionType struct {
 	Description *string `json:"description,omitempty"`
 }
 
+// CodeType Used for codes in the OPERA Code tables. Possible values of this pattern are 1, 101, 101.EQP, or 101.EQP.X.
+type CodeType = string
+
 // ColorType Color configuration type. This color configuration provides a visual category of entities.
 type ColorType string
 
@@ -2415,6 +2448,107 @@ type FiscalResponseType struct {
 	// RetryFiscalPrinting Flag to do the retrieval process of fiscal printing or not.
 	RetryFiscalPrinting *bool `json:"retryFiscalPrinting,omitempty"`
 }
+
+// FixedChargeDetailType Fixed charge amount could be specified by flat fee or be a percentage of the rate amount.
+type FixedChargeDetailType struct {
+	// Article This contains a generic code and description information.
+	Article *CodeDescriptionType `json:"article,omitempty"`
+
+	// ChargeAmount A monetary value expressed with a currency code.
+	ChargeAmount *CurrencyAmountType `json:"chargeAmount,omitempty"`
+
+	// Percent Percentage of the rate amount.
+	Percent *float32 `json:"percent,omitempty"`
+
+	// Quantity Quantity of the product.
+	Quantity *int `json:"quantity,omitempty"`
+
+	// RoomNights Holds number of comp or cash room night to allocate.
+	RoomNights *int `json:"roomNights,omitempty"`
+
+	// Supplement Additional information regarding the fixed charge.
+	Supplement *string `json:"supplement,omitempty"`
+
+	// Transaction This contains a generic code and description information.
+	Transaction *CodeDescriptionType `json:"transaction,omitempty"`
+}
+
+// FixedChargeFrequencyType Yearly.
+type FixedChargeFrequencyType string
+
+// FixedChargeScheduleType Holds schedule of fixed charge.
+type FixedChargeScheduleType struct {
+	// DateToExecute Date of when to execute yearly fixed charge. Applicable when frequency is Yearly.
+	DateToExecute *openapi_types.Date `json:"dateToExecute,omitempty"`
+
+	// DayToExecute Day of when to execute fixed charge. Applicable when frequency is Daily or Weekly.
+	DayToExecute *string `json:"dayToExecute,omitempty"`
+
+	// End The ending value of the date range.
+	End *openapi_types.Date `json:"end,omitempty"`
+
+	// Frequency Yearly.
+	Frequency *FixedChargeFrequencyType `json:"frequency,omitempty"`
+
+	// Start The starting value of the date range.
+	Start *openapi_types.Date `json:"start,omitempty"`
+}
+
+// FixedChargeType Holds fixed charge information.
+type FixedChargeType struct {
+	// Charge Fixed charge amount could be specified by flat fee or be a percentage of the rate amount.
+	Charge *FixedChargeDetailType `json:"charge,omitempty"`
+
+	// Id A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
+	Id *string `json:"id,omitempty"`
+
+	// IdContext Used to identify the source of the identifier (e.g., IATA, ABTA).
+	IdContext *string `json:"idContext,omitempty"`
+
+	// IdExtension Additional identifying value assigned by the creating system.
+	IdExtension *int `json:"idExtension,omitempty"`
+
+	// Instance The identification of a record as it exists at a point in time. An instance is used in update messages where the sender must assure the server that the update sent refers to the most recent modification level of the object being updated.
+	Instance *string `json:"instance,omitempty"`
+
+	// Schedule Holds schedule of fixed charge.
+	Schedule *FixedChargeScheduleType `json:"schedule,omitempty"`
+
+	// Type A reference to the type of object defined by the UniqueID element. Refer to OpenTravel Code List Unique ID Type (UIT).
+	Type *string `json:"type,omitempty"`
+
+	// Url URL that identifies the location associated with the record identified by the UniqueID.
+	Url *string `json:"url,omitempty"`
+}
+
+// FixedCharges Method to update fixed charges of a reservation.
+type FixedCharges struct {
+	// FixedCharges Holds fixed charge detail.
+	FixedCharges *FixedChargesType `json:"fixedCharges,omitempty"`
+
+	// HotelId Used for codes in the OPERA Code tables. Possible values of this pattern are 1, 101, 101.EQP, or 101.EQP.X.
+	HotelId *CodeType `json:"hotelId,omitempty"`
+	Links   *Links    `json:"links,omitempty"`
+
+	// ReservationId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	ReservationId *UniqueIDType `json:"reservationId,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
+// FixedChargesDetails Response that contains either the fixed charges list if fetch was successful or error(s) if not.
+type FixedChargesDetails struct {
+	// FixedCharges Holds fixed charge detail.
+	FixedCharges *FixedChargesType `json:"fixedCharges,omitempty"`
+	Links        *Links            `json:"links,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
+// FixedChargesType Holds fixed charge detail.
+type FixedChargesType = []FixedChargeType
 
 // FolioSplitInfoType Containsts the folio split posting information.
 type FolioSplitInfoType struct {
@@ -4125,6 +4259,14 @@ type SourceOfSaleType struct {
 	SourceType *string `json:"sourceType,omitempty"`
 }
 
+// Status Response Body.
+type Status struct {
+	Links *Links `json:"links,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
 // StayInfoType Details on the Room Stay including Guest Counts, Time Span of this Room Stay, pointers to Res Guests, guest Memberships, Comments and Special Requests pertaining to this particular Room Stay and finally financial information related to the Room Stay, including Guarantee, Deposit and Payment and Cancellation Penalties.
 type StayInfoType struct {
 	// AdultCount A collection of Guest Counts associated with Room Stay.
@@ -4728,6 +4870,18 @@ type PostBillingChargesApplicationJSONCharsetUTF8Body = BillingCharges
 // PostDepositPaymentApplicationJSONCharsetUTF8Body defines parameters for PostDepositPayment.
 type PostDepositPaymentApplicationJSONCharsetUTF8Body = DepositPayment
 
+// GetFixedChargesParams defines parameters for GetFixedCharges.
+type GetFixedChargesParams struct {
+	// IdContext Used to identify the source of the identifier (e.g., IATA, ABTA).
+	IdContext *string `form:"idContext,omitempty" json:"idContext,omitempty"`
+
+	// Type A reference to the type of object defined by the UniqueID element. Refer to OpenTravel Code List Unique ID Type (UIT).
+	Type *string `form:"type,omitempty" json:"type,omitempty"`
+}
+
+// PostFixedChargesApplicationJSONCharsetUTF8Body defines parameters for PostFixedCharges.
+type PostFixedChargesApplicationJSONCharsetUTF8Body = FixedCharges
+
 // PostBillingPaymentApplicationJSONCharsetUTF8Body defines parameters for PostBillingPayment.
 type PostBillingPaymentApplicationJSONCharsetUTF8Body = BillingPayment
 
@@ -4829,6 +4983,9 @@ type PostBillingChargesApplicationJSONCharsetUTF8RequestBody = PostBillingCharge
 
 // PostDepositPaymentApplicationJSONCharsetUTF8RequestBody defines body for PostDepositPayment for application/json;charset=UTF-8 ContentType.
 type PostDepositPaymentApplicationJSONCharsetUTF8RequestBody = PostDepositPaymentApplicationJSONCharsetUTF8Body
+
+// PostFixedChargesApplicationJSONCharsetUTF8RequestBody defines body for PostFixedCharges for application/json;charset=UTF-8 ContentType.
+type PostFixedChargesApplicationJSONCharsetUTF8RequestBody = PostFixedChargesApplicationJSONCharsetUTF8Body
 
 // PostBillingPaymentApplicationJSONCharsetUTF8RequestBody defines body for PostBillingPayment for application/json;charset=UTF-8 ContentType.
 type PostBillingPaymentApplicationJSONCharsetUTF8RequestBody = PostBillingPaymentApplicationJSONCharsetUTF8Body
@@ -4946,6 +5103,31 @@ type ClientInterface interface {
 	// Corresponds with POST /csh/v1/hotels/{hotelId}/reservations/{reservationId}/depositPayments (the `PostDepositPayment` operationId).
 	PostDepositPaymentWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, reservationId string, body PostDepositPaymentApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetFixedCharges Get Fixed Charges
+	//
+	// You can use this API to get fixed Charges for a reservation. <p><strong>OperationId:</strong>getFixedCharges</p>
+	//
+	// Corresponds with GET /csh/v1/hotels/{hotelId}/reservations/{reservationId}/fixedCharges (the `GetFixedCharges` operationId).
+	GetFixedCharges(ctx context.Context, hotelId string, reservationId string, params *GetFixedChargesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostFixedChargesWithBody Create Fixed Charges
+	//
+	// You can use this API to create a fixed Charge for a reservation. <p><strong>OperationId:</strong>postFixedCharges</p>
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /csh/v1/hotels/{hotelId}/reservations/{reservationId}/fixedCharges (the `PostFixedCharges` operationId).
+	PostFixedChargesWithBody(ctx context.Context, hotelId string, reservationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostFixedChargesWithApplicationJSONCharsetUTF8Body Create Fixed Charges
+	//
+	// You can use this API to create a fixed Charge for a reservation. <p><strong>OperationId:</strong>postFixedCharges</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type.
+	//
+	// Corresponds with POST /csh/v1/hotels/{hotelId}/reservations/{reservationId}/fixedCharges (the `PostFixedCharges` operationId).
+	PostFixedChargesWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, reservationId string, body PostFixedChargesApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// PostBillingPaymentWithBody Create Billing Payment
 	//
 	// You can use this API to create Billing Payment on the folio of a Reservation. <p><strong>OperationId:</strong>postBillingPayment</p>
@@ -5056,6 +5238,61 @@ func (c *Client) PostDepositPaymentWithBody(ctx context.Context, hotelId string,
 // Corresponds with POST /csh/v1/hotels/{hotelId}/reservations/{reservationId}/depositPayments (the `PostDepositPayment` operationId).
 func (c *Client) PostDepositPaymentWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, reservationId string, body PostDepositPaymentApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPostDepositPaymentRequestWithApplicationJSONCharsetUTF8Body(c.Server, hotelId, reservationId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetFixedCharges Get Fixed Charges
+//
+// You can use this API to get fixed Charges for a reservation. <p><strong>OperationId:</strong>getFixedCharges</p>
+//
+// Corresponds with GET /csh/v1/hotels/{hotelId}/reservations/{reservationId}/fixedCharges (the `GetFixedCharges` operationId).
+func (c *Client) GetFixedCharges(ctx context.Context, hotelId string, reservationId string, params *GetFixedChargesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetFixedChargesRequest(c.Server, hotelId, reservationId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostFixedChargesWithBody Create Fixed Charges
+//
+// You can use this API to create a fixed Charge for a reservation. <p><strong>OperationId:</strong>postFixedCharges</p>
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /csh/v1/hotels/{hotelId}/reservations/{reservationId}/fixedCharges (the `PostFixedCharges` operationId).
+func (c *Client) PostFixedChargesWithBody(ctx context.Context, hotelId string, reservationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostFixedChargesRequestWithBody(c.Server, hotelId, reservationId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostFixedChargesWithApplicationJSONCharsetUTF8Body Create Fixed Charges
+//
+// You can use this API to create a fixed Charge for a reservation. <p><strong>OperationId:</strong>postFixedCharges</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type.
+//
+// Corresponds with POST /csh/v1/hotels/{hotelId}/reservations/{reservationId}/fixedCharges (the `PostFixedCharges` operationId).
+func (c *Client) PostFixedChargesWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, reservationId string, body PostFixedChargesApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostFixedChargesRequestWithApplicationJSONCharsetUTF8Body(c.Server, hotelId, reservationId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -5248,6 +5485,140 @@ func NewPostDepositPaymentRequestWithBody(server string, hotelId string, reserva
 	}
 
 	operationPath := fmt.Sprintf("/csh/v1/hotels/%s/reservations/%s/depositPayments", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetFixedChargesRequest constructs an http.Request for the GetFixedCharges method
+func NewGetFixedChargesRequest(server string, hotelId string, reservationId string, params *GetFixedChargesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "hotelId", hotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "reservationId", reservationId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/csh/v1/hotels/%s/reservations/%s/fixedCharges", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.IdContext != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "idContext", *params.IdContext, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Type != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "type", *params.Type, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPostFixedChargesRequestWithApplicationJSONCharsetUTF8Body calls the generic PostFixedCharges builder with application/json;charset=UTF-8 body
+func NewPostFixedChargesRequestWithApplicationJSONCharsetUTF8Body(server string, hotelId string, reservationId string, body PostFixedChargesApplicationJSONCharsetUTF8RequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostFixedChargesRequestWithBody(server, hotelId, reservationId, "application/json;charset=UTF-8", bodyReader)
+}
+
+// NewPostFixedChargesRequestWithBody constructs an http.Request for the PostFixedCharges method, with any body, and a specified content type
+func NewPostFixedChargesRequestWithBody(server string, hotelId string, reservationId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "hotelId", hotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "reservationId", reservationId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/csh/v1/hotels/%s/reservations/%s/fixedCharges", pathParam0, pathParam1)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -5852,6 +6223,33 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /csh/v1/hotels/{hotelId}/reservations/{reservationId}/depositPayments (the `PostDepositPayment` operationId).
 	PostDepositPaymentWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, reservationId string, body PostDepositPaymentApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostDepositPaymentResponse, error)
 
+	// GetFixedChargesWithResponse Get Fixed Charges
+	//
+	// You can use this API to get fixed Charges for a reservation. <p><strong>OperationId:</strong>getFixedCharges</p>
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /csh/v1/hotels/{hotelId}/reservations/{reservationId}/fixedCharges (the `GetFixedCharges` operationId).
+	GetFixedChargesWithResponse(ctx context.Context, hotelId string, reservationId string, params *GetFixedChargesParams, reqEditors ...RequestEditorFn) (*GetFixedChargesResponse, error)
+
+	// PostFixedChargesWithBodyWithResponse Create Fixed Charges
+	//
+	// You can use this API to create a fixed Charge for a reservation. <p><strong>OperationId:</strong>postFixedCharges</p>
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /csh/v1/hotels/{hotelId}/reservations/{reservationId}/fixedCharges (the `PostFixedCharges` operationId).
+	PostFixedChargesWithBodyWithResponse(ctx context.Context, hotelId string, reservationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostFixedChargesResponse, error)
+
+	// PostFixedChargesWithApplicationJSONCharsetUTF8BodyWithResponse Create Fixed Charges
+	//
+	// You can use this API to create a fixed Charge for a reservation. <p><strong>OperationId:</strong>postFixedCharges</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /csh/v1/hotels/{hotelId}/reservations/{reservationId}/fixedCharges (the `PostFixedCharges` operationId).
+	PostFixedChargesWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, reservationId string, body PostFixedChargesApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostFixedChargesResponse, error)
+
 	// PostBillingPaymentWithBodyWithResponse Create Billing Payment
 	//
 	// You can use this API to create Billing Payment on the folio of a Reservation. <p><strong>OperationId:</strong>postBillingPayment</p>
@@ -6032,6 +6430,145 @@ func (r PostDepositPaymentResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PostDepositPaymentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetFixedChargesResponse200Headers the declared response headers of an HTTP 200 response for GetFixedCharges
+type GetFixedChargesResponse200Headers struct {
+	ContentLanguage *string
+}
+
+type GetFixedChargesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *FixedChargesDetails
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetFixedChargesResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r GetFixedChargesResponse) GetApplicationjsonCharsetUTF8200() *FixedChargesDetails {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetFixedChargesResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetFixedChargesResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetFixedChargesResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetFixedChargesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetFixedChargesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetFixedChargesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetFixedChargesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// PostFixedChargesResponse201Headers the declared response headers of an HTTP 201 response for PostFixedCharges
+type PostFixedChargesResponse201Headers struct {
+	ContentLanguage *string
+	Location        *string
+}
+
+type PostFixedChargesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8201 the response for an HTTP 201 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8201 *Status
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers201 the parsed response headers for an HTTP 201 response
+	Headers201 *PostFixedChargesResponse201Headers
+}
+
+// GetApplicationjsonCharsetUTF8201 returns the response for an HTTP 201 `application/json;charset=UTF-8` response
+func (r PostFixedChargesResponse) GetApplicationjsonCharsetUTF8201() *Status {
+	return r.ApplicationjsonCharsetUTF8201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostFixedChargesResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostFixedChargesResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r PostFixedChargesResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r PostFixedChargesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostFixedChargesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostFixedChargesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostFixedChargesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -6307,6 +6844,51 @@ func (c *ClientWithResponses) PostDepositPaymentWithApplicationJSONCharsetUTF8Bo
 	return ParsePostDepositPaymentResponse(rsp)
 }
 
+// GetFixedChargesWithResponse Get Fixed Charges
+//
+// You can use this API to get fixed Charges for a reservation. <p><strong>OperationId:</strong>getFixedCharges</p>
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /csh/v1/hotels/{hotelId}/reservations/{reservationId}/fixedCharges (the `GetFixedCharges` operationId).
+func (c *ClientWithResponses) GetFixedChargesWithResponse(ctx context.Context, hotelId string, reservationId string, params *GetFixedChargesParams, reqEditors ...RequestEditorFn) (*GetFixedChargesResponse, error) {
+	rsp, err := c.GetFixedCharges(ctx, hotelId, reservationId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetFixedChargesResponse(rsp)
+}
+
+// PostFixedChargesWithBodyWithResponse Create Fixed Charges
+//
+// You can use this API to create a fixed Charge for a reservation. <p><strong>OperationId:</strong>postFixedCharges</p>
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /csh/v1/hotels/{hotelId}/reservations/{reservationId}/fixedCharges (the `PostFixedCharges` operationId).
+func (c *ClientWithResponses) PostFixedChargesWithBodyWithResponse(ctx context.Context, hotelId string, reservationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostFixedChargesResponse, error) {
+	rsp, err := c.PostFixedChargesWithBody(ctx, hotelId, reservationId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostFixedChargesResponse(rsp)
+}
+
+// PostFixedChargesWithApplicationJSONCharsetUTF8BodyWithResponse Create Fixed Charges
+//
+// You can use this API to create a fixed Charge for a reservation. <p><strong>OperationId:</strong>postFixedCharges</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /csh/v1/hotels/{hotelId}/reservations/{reservationId}/fixedCharges (the `PostFixedCharges` operationId).
+func (c *ClientWithResponses) PostFixedChargesWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, reservationId string, body PostFixedChargesApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostFixedChargesResponse, error) {
+	rsp, err := c.PostFixedChargesWithApplicationJSONCharsetUTF8Body(ctx, hotelId, reservationId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostFixedChargesResponse(rsp)
+}
+
 // PostBillingPaymentWithBodyWithResponse Create Billing Payment
 //
 // You can use this API to create Billing Payment on the folio of a Reservation. <p><strong>OperationId:</strong>postBillingPayment</p>
@@ -6550,6 +7132,190 @@ func ParsePostDepositPaymentResponse(rsp *http.Response) (*PostDepositPaymentRes
 	switch {
 	case rsp.StatusCode == 201:
 		var headers PostDepositPaymentResponse201Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		response.Headers201 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetFixedChargesResponse parses an HTTP response from a GetFixedChargesWithResponse call
+func ParseGetFixedChargesResponse(rsp *http.Response) (*GetFixedChargesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetFixedChargesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FixedChargesDetails
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetFixedChargesResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParsePostFixedChargesResponse parses an HTTP response from a PostFixedChargesWithResponse call
+func ParsePostFixedChargesResponse(rsp *http.Response) (*PostFixedChargesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostFixedChargesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 201:
+		var headers PostFixedChargesResponse201Headers
 		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {

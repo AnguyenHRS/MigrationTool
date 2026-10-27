@@ -43,6 +43,9 @@ type ReservationOptions struct {
 	// Reserved when the cloud lacks it and cancelled by the post-phase (decisions.md
 	// 2026-10-24). Off: a cancelled reservation is an error.
 	CancellationSync bool
+	// Package gives the cloud code of a V5 package the tool creates (phase 15: done in the job
+	// store or planned in the same run). Nil, or "" from it: hard rule 4 against the catalogue.
+	Package func(v5 string) string
 }
 
 // Mapping files used by the reservation transformer (profile.go has the shared ones).
@@ -147,9 +150,14 @@ func Reservation(x *oxi.Reservation, opt ReservationOptions) (*ReservationBody, 
 	r.Alerts = b.alerts(rs.Alerts)
 	r.Traces = b.traces(rs.Traces, opt.BusinessDate)
 	r.InventoryItems = b.inventoryItems(rs.InventoryItems)
-	r.UserDefinedFields = udfStamps(opt, rid, guestID)
+	var fixed []FixedChargeRequest
+	if r.RoomStay != nil {
+		r.ReservationPackages = b.resPackages(x.Services, r.RoomStay.ArrivalDate, r.RoomStay.DepartureDate, opt.Package)
+		fixed = b.fixedCharges(rs.FixedCharges, r.RoomStay.ArrivalDate, r.RoomStay.DepartureDate)
+	}
+	r.UserDefinedFields = b.resUDFs(x.Udfs, udfStamps(opt, rid, guestID))
 
-	return &ReservationBody{Reservations: ReservationList{Reservation: []ReservationItem{r}}, Routing: routing}, b.ps
+	return &ReservationBody{Reservations: ReservationList{Reservation: []ReservationItem{r}}, Routing: routing, FixedCharges: fixed}, b.ps
 }
 
 // resProfiles splits the attached profiles: the guest goes to reservationGuests, companies,
@@ -706,6 +714,111 @@ func udfStamps(opt ReservationOptions, rid, guestID string) *UserDefinedFields {
 		return nil
 	}
 	return &UserDefinedFields{CharacterUDFs: u}
+}
+
+// resPackages sends the stand-alone V5 packages (Services; RateServices come with the rate
+// code, decisions.md 2026-10-09). V5 beginDate..endDate are inclusive consumption dates. They
+// are kept inside the posted stay (arrival, which for an in-house stay is the business date,
+// to departure): a package left with no date in the stay is not sent (warning).
+func (b *builder) resPackages(in []oxi.Service, arrival, departure string, created func(string) string) []ResPackage {
+	var out []ResPackage
+	for i, s := range in {
+		f := fmt.Sprintf("Services/Service[%d]", i+1)
+		v5 := trim(s.ServiceInventoryCode)
+		if v5 == "" {
+			b.ps.add(SeverityError, f+"/serviceInventoryCode", "", "package has no code")
+			continue
+		}
+		code := ""
+		if created != nil {
+			code = created(v5)
+		}
+		if code == "" {
+			code = b.code(mapPackage, f+"/serviceInventoryCode", v5, SeverityError)
+		}
+		start, end := b.serviceDates(f, &s)
+		if code == "" || start == "" || end == "" {
+			continue
+		}
+		if arrival != "" && start < arrival {
+			start = arrival
+		}
+		if departure != "" && end > departure {
+			b.ps.add(SeverityWarning, f+"/ServicePrices", end, "package ends after the departure "+departure+": ends on the departure")
+			end = departure
+		}
+		if start > end {
+			b.ps.add(SeverityWarning, f+"/ServicePrices", v5, "package has no date in the stay "+arrival+".."+departure+": not migrated")
+			continue
+		}
+		q := b.count(f+"/quantity", s.Quantity)
+		if q == 0 {
+			q = 1
+		}
+		out = append(out, ResPackage{PackageCode: code, StartDate: start, EndDate: end, ConsumptionDetails: PackageConsumption{DefaultQuantity: q}})
+	}
+	return out
+}
+
+// serviceDates: the first and last ServicePrice date. Only without them TimeSpan start +
+// numberOfTimeUnits is used; every sample has ServicePrices, and its unit count does not
+// always match their dates, so the dates win.
+func (b *builder) serviceDates(f string, s *oxi.Service) (string, string) {
+	var start, end string
+	for i, p := range s.ServicePrices {
+		pf := fmt.Sprintf("%s/ServicePrices/ServicePrice[%d]", f, i+1)
+		if d := b.date(pf+"/beginDate", firstN(trim(p.BeginDate), 10)); d != "" && (start == "" || d < start) {
+			start = d
+		}
+		if d := b.date(pf+"/endDate", firstN(trim(p.EndDate), 10)); d != "" && d > end {
+			end = d
+		}
+	}
+	if start != "" && end != "" {
+		return start, end
+	}
+	if s.TimeSpan != nil {
+		if t, n, ok := b.span(f+"/TimeSpan", s.TimeSpan); ok {
+			return t.Format(time.DateOnly), t.AddDate(0, 0, n).Format(time.DateOnly)
+		}
+	}
+	b.ps.add(SeverityError, f, trim(s.ServiceInventoryCode), "package has no dates")
+	return "", ""
+}
+
+// resUDFs puts the V5 reservation UDFs (read as profile UDFs are) before the stamps. A column
+// sent twice keeps its first value; a V5 value in a stamp column gives way to the stamp, since
+// the stamps trace cloud reservations back to V5 (decisions.md 2026-10-26).
+func (b *builder) resUDFs(in []oxi.Udf, stamps *UserDefinedFields) *UserDefinedFields {
+	stamped := map[string]bool{}
+	if stamps != nil {
+		for _, s := range stamps.CharacterUDFs {
+			stamped[s.Name] = true
+		}
+	}
+	var out []UDF
+	seen := map[string]bool{}
+	if v5 := b.udfs(in); v5 != nil {
+		for _, u := range v5.CharacterUDFs {
+			name := strings.ToUpper(u.Name)
+			switch {
+			case stamped[name]:
+				b.ps.add(SeverityWarning, "Udfs/Udf", u.Name, "V5 value left out: the column holds the tool's V5 ID stamp")
+			case seen[name]:
+				b.ps.add(SeverityWarning, "Udfs/Udf", u.Name, "column given twice: the first value is sent")
+			default:
+				seen[name] = true
+				out = append(out, UDF{Name: name, Value: u.Value})
+			}
+		}
+	}
+	if stamps != nil {
+		out = append(out, stamps.CharacterUDFs...)
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return &UserDefinedFields{CharacterUDFs: out}
 }
 
 func firstSet(vs ...string) string {

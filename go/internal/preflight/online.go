@@ -20,6 +20,7 @@ type Cloud interface {
 	GetBusinessDate(ctx context.Context) (string, error)
 	BlockExists(ctx context.Context, code string) (bool, error)
 	GetAvailability(ctx context.Context, from, to time.Time) (ohip.Availability, error)
+	ItemAvailability(ctx context.Context, start, end string, codes []string) (map[string]map[string]int, error)
 }
 
 // Entity of the availability findings: they belong to a night, not to one file.
@@ -33,6 +34,8 @@ type demand struct {
 	house     map[string]int                 // night -> rooms
 	roomTypes map[string]map[string]int      // room type -> night -> rooms
 	who       map[string]map[string][]string // "house" or room type -> night -> reservation IDs and "block <code>"
+	items     map[string]map[string]int      // inventory item code -> date -> quantity
+	itemWho   map[string]map[string][]string // inventory item code -> date -> reservation IDs
 }
 
 // blockLabel marks a block in demand.who (reservation IDs are listed bare).
@@ -63,7 +66,8 @@ func Online(ctx context.Context, files []string, opt Options, st *store.Store, c
 	blocks := map[string][]blockRes{} // block code -> the reservations using it
 	inRun := map[string]bool{}        // block codes created by this run (block files)
 	var restrictions []oxi.RavrFile
-	d := demand{house: map[string]int{}, roomTypes: map[string]map[string]int{}, who: map[string]map[string][]string{}}
+	d := demand{house: map[string]int{}, roomTypes: map[string]map[string]int{}, who: map[string]map[string][]string{},
+		items: map[string]map[string]int{}, itemWho: map[string]map[string][]string{}}
 	for _, f := range files {
 		f = filepath.ToSlash(f)
 		parsed, err := oxi.ParseFile(f)
@@ -151,6 +155,13 @@ func Online(ctx context.Context, files []string, opt Options, st *store.Store, c
 		}
 		out = append(out, short...)
 	}
+	if len(d.items) > 0 {
+		short, err := d.itemShortfalls(ctx, cloud)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, short...)
+	}
 	Sort(out)
 	return out, nil
 }
@@ -178,7 +189,71 @@ func (d demand) addReservation(rid string, r *oxi.Reservation, ropt transform.Re
 			d.add(rid, rr, bd)
 		}
 	}
+	needs, _, _ := transform.ItemNeeds(body)
+	for _, n := range needs {
+		if n.Date < bd {
+			continue
+		}
+		if d.items[n.Code] == nil {
+			d.items[n.Code], d.itemWho[n.Code] = map[string]int{}, map[string][]string{}
+		}
+		d.items[n.Code][n.Date] += n.Quantity
+		d.itemWho[n.Code][n.Date] = append(d.itemWho[n.Code][n.Date], rid)
+	}
 	return nil
+}
+
+// itemShortfalls reads the availability of the run's inventory items once and reports each
+// item and date where the run needs more than OPERA Cloud has: those reservations wait at the
+// post until it is available (decisions.md 2026-10-26), hence a warning.
+func (d demand) itemShortfalls(ctx context.Context, cloud Cloud) ([]Issue, error) {
+	var codes []string
+	start, end := "", ""
+	for c, days := range d.items {
+		codes = append(codes, c)
+		for day := range days {
+			if start == "" || day < start {
+				start = day
+			}
+			if day > end {
+				end = day
+			}
+		}
+	}
+	sort.Strings(codes)
+	have, err := cloud.ItemAvailability(ctx, start, end, codes)
+	if err != nil {
+		return nil, err
+	}
+	var out []Issue
+	for _, c := range codes {
+		days := make([]string, 0, len(d.items[c]))
+		for day := range d.items[c] {
+			days = append(days, day)
+		}
+		sort.Strings(days)
+		avail, listed := have[c]
+		for _, day := range days {
+			need := d.items[c][day]
+			if listed && avail[day] >= need {
+				continue
+			}
+			who := d.itemWho[c][day]
+			sort.Strings(who)
+			if len(who) > maxListed {
+				who = append(who[:maxListed], fmt.Sprintf("and %d more", len(d.itemWho[c][day])-maxListed))
+			}
+			msg := fmt.Sprintf("%s: the run needs %d of inventory item %s, the cloud has %d available; reservation(s) %s wait until it is", day, need, c, avail[day], strings.Join(who, ", "))
+			if !listed {
+				msg = fmt.Sprintf("%s: inventory item %s is not sellable on reservations in the cloud; reservation(s) %s wait", day, c, strings.Join(who, ", "))
+			}
+			out = append(out, Issue{Code: c, Entity: EntityAvailability, Field: "RoomStay/InventoryItems", Problem: msg, Severity: transform.SeverityWarning})
+			if !listed {
+				break // one finding per unsellable item is enough
+			}
+		}
+	}
+	return out, nil
 }
 
 // add counts one room rate's rooms on each of its nights (start..end, end = last night)

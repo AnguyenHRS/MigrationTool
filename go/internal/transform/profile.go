@@ -544,7 +544,7 @@ func (b *builder) restriction(v string) *ProfileRestrictions {
 func (b *builder) udfs(in []oxi.Udf) *UserDefinedFields {
 	var out []UDF
 	for i, u := range in {
-		col, val := trim(u.PmsColumnName), trim(u.Value)
+		col, val := trim(u.Definition.PmsColumnName), trim(u.Value)
 		if col == "" || val == "" {
 			continue
 		}

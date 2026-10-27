@@ -1,0 +1,555 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?Label OGP|RESERVATION|1323416|SUCCESS?>
+
+<Reservation xmlns="reservation.fidelio.5.0" mfShareAction="NA" mfReservationAction="SYNCH">
+   <HotelReference>
+      <hotelCode>OGP</hotelCode>
+   </HotelReference>
+   <reservationID>1580152</reservationID>
+   <reservationOriginatorCode>*SYNXIS2*</reservationOriginatorCode>
+   <mfLegNumbers>1</mfLegNumbers>
+   <originalBookingDate>2025-04-06T00:43:35.000</originalBookingDate>
+   <StayDateRange timeUnitType="DAY">
+      <startTime>2025-07-08T00:00:00.000</startTime>
+      <numberOfTimeUnits>5</numberOfTimeUnits>
+   </StayDateRange>
+   <GuestCounts>
+      <GuestCount>
+         <ageQualifyingCode>ADULT</ageQualifyingCode>
+         <mfCount>2</mfCount>
+      </GuestCount>
+      <GuestCount>
+         <ageQualifyingCode>CHILD</ageQualifyingCode>
+         <mfCount>1</mfCount>
+      </GuestCount>
+      <GuestCount>
+         <ageQualifyingCode>CHILDREN1</ageQualifyingCode>
+         <mfCount>1</mfCount>
+      </GuestCount>
+      <GuestCount>
+         <ageQualifyingCode>CHILDREN2</ageQualifyingCode>
+         <mfCount>0</mfCount>
+      </GuestCount>
+      <GuestCount>
+         <ageQualifyingCode>CHILDREN3</ageQualifyingCode>
+         <mfCount>0</mfCount>
+      </GuestCount>
+      <GuestCount>
+         <ageQualifyingCode>CHILDREN4</ageQualifyingCode>
+         <mfCount>0</mfCount>
+      </GuestCount>
+      <GuestCount>
+         <ageQualifyingCode>CHILDREN5</ageQualifyingCode>
+         <mfCount>0</mfCount>
+      </GuestCount>
+   </GuestCounts>
+   <ResComments>
+      <ResComment reservationActionType="SYNC">
+         <resCommentRPH>0</resCommentRPH>
+         <commentOriginatorCode>SYSTEM</commentOriginatorCode>
+         <guestViewable>1</guestViewable>
+         <comment>RATE_FIXED=YES</comment>
+         <mfcommentType>SYSTEM</mfcommentType>
+         <mfcommentDate>2025-07-02T15:19:46.000</mfcommentDate>
+      </ResComment>
+      <ResComment reservationActionType="SYNC">
+         <resCommentRPH>1</resCommentRPH>
+         <commentOriginatorCode>SYSTEM</commentOriginatorCode>
+         <guestViewable>1</guestViewable>
+         <comment>DISCOUNT_PERCENTAGE=0</comment>
+         <mfcommentType>SYSTEM</mfcommentType>
+         <mfcommentDate>2025-07-02T15:19:46.000</mfcommentDate>
+      </ResComment>
+      <ResComment reservationActionType="SYNC">
+         <resCommentRPH>2</resCommentRPH>
+         <commentOriginatorCode>SYSTEM</commentOriginatorCode>
+         <guestViewable>1</guestViewable>
+         <comment>PARTY=</comment>
+         <mfcommentType>SYSTEM</mfcommentType>
+         <mfcommentDate>2025-07-02T15:19:46.000</mfcommentDate>
+      </ResComment>
+      <ResComment reservationActionType="SYNC">
+         <resCommentRPH>3</resCommentRPH>
+         <commentOriginatorCode>SYSTEM</commentOriginatorCode>
+         <guestViewable>1</guestViewable>
+         <comment>HOTEL_DATE=2025-07-02</comment>
+         <mfcommentType>SYSTEM</mfcommentType>
+         <mfcommentDate>2025-07-02T15:19:46.000</mfcommentDate>
+      </ResComment>
+   </ResComments>
+   <ResCreditCards>
+      <ResCreditCard reservationActionType="SYNC">
+         <CreditCard xmlns="profile.fidelio.5.0">
+<creditCardCode>MC</creditCardCode>
+<creditCardHolderName>Bookingcom Agent</creditCardHolderName>
+<creditCardNumber>XXXXXXXXXXXX7307</creditCardNumber>
+<creditCardExpire>2026-07-31</creditCardExpire>
+<mfPrimaryYN>Y</mfPrimaryYN>
+</CreditCard>
+         <resCreditCardRPH>0</resCreditCardRPH>
+      </ResCreditCard>
+   </ResCreditCards>
+   <ResGuests>
+      <ResGuest reservationActionType="SYNC">
+         <resGuestRPH>0</resGuestRPH>
+         <profileRPHs>0, 1</profileRPHs>
+         <InHouseTimeSpan timeUnitType="DAY">
+            <startTime>2025-07-08T00:00:00.000</startTime>
+            <numberOfTimeUnits>5</numberOfTimeUnits>
+         </InHouseTimeSpan>
+         <arrivalTime>2025-07-08T00:00:00.000</arrivalTime>
+         <departureTime>2025-07-13T00:00:00.000</departureTime>
+         <reservationID>1580152</reservationID>
+         <mfConfirmationLegNo>1</mfConfirmationLegNo>
+         <ReservationReferences>
+            <ReservationReference type="GUESTID" referenceNumber="10652SF123386" legNumber="1"/>
+            <ReservationReference type="OTA_REF" referenceNumber="4465360973"/>
+            <ReservationReference type="PMSID" referenceNumber="1580152" legNumber="1"/>
+            <ReservationReference type="SYNXIS2" referenceNumber="10652SF123386" legNumber="1"/>
+         </ReservationReferences>
+         <ReservationChildAges>
+            <ReservationChildAge childAge="8"/>
+         </ReservationChildAges>
+         <preRegistered>0</preRegistered>
+         <commissionPaidTo>T</commissionPaidTo>
+      </ResGuest>
+   </ResGuests>
+   <ResProfiles>
+      <ResProfile>
+         <Profile xmlns="profile.fidelio.5.0" profileType="GUEST" gender="U" multiProperty="0" miniProfile="0" pseudoProfile="0" anonymizationStatus="UNDEFINED" replaceAddress="0">
+            <creatorCode>*SYNXIS2*</creatorCode>
+            <createdDate>2025-04-06T00:43:34.000</createdDate>
+            <lastUpdaterCode>*SYNXIS2*</lastUpdaterCode>
+            <lastUpdated>2025-04-06T00:43:34.000</lastUpdated>
+            <genericName>Pelletier</genericName>
+            <IndividualName>
+               <nameFirst>Marie-Claude</nameFirst>
+               <nameSur>Pelletier</nameSur>
+            </IndividualName>
+            <ElectronicAddresses>
+               <ElectronicAddress electronicAddressType="EMAIL">
+                  <eAddress>mpelle.132538@guest.booking.com</eAddress>
+                  <mfPrimaryYN>Y</mfPrimaryYN>
+                  <confirmation>0</confirmation>
+               </ElectronicAddress>
+            </ElectronicAddresses>
+            <PostalAddresses>
+               <PostalAddress addressType="HOME">
+                  <city>.</city>
+                  <countryCode>CA</countryCode>
+                  <mfPrimaryYN>Y</mfPrimaryYN>
+                  <cleansed>0</cleansed>
+               </PostalAddress>
+            </PostalAddresses>
+            <PhoneNumbers>
+               <PhoneNumber phoneNumberType="HOME">
+                  <phoneNumber>+1 514 898 7709</phoneNumber>
+                  <mfPrimaryYN>Y</mfPrimaryYN>
+                  <confirmation>0</confirmation>
+               </PhoneNumber>
+            </PhoneNumbers>
+            <SpecialRequests>
+               <SpecialRequest mfSpecialRequestType="SPE">
+                  <requestCode>NS</requestCode>
+                  <mfResort>OGP</mfResort>
+               </SpecialRequest>
+            </SpecialRequests>
+            <mfResort>OGP</mfResort>
+            <mfResortProfileID>1728466</mfResortProfileID>
+            <mfAllowMail>NO</mfAllowMail>
+            <mfAllowEMail>NO</mfAllowEMail>
+            <mfGuestPriv>NO</mfGuestPriv>
+            <SalesExtention/>
+            <PrivacyOption>
+               <mfAllowMail>N</mfAllowMail>
+               <mfAllowEMail>N</mfAllowEMail>
+               <mfAllowPhone>0</mfAllowPhone>
+               <mfAllowSMS>0</mfAllowSMS>
+               <mfAllowHistory>0</mfAllowHistory>
+            </PrivacyOption>
+            <ResortData>
+               <ResortDatum>
+                  <mfResort>OGP</mfResort>
+                  <sfaAttachments>0</sfaAttachments>
+               </ResortDatum>
+            </ResortData>
+            <sfaAttachments>0</sfaAttachments>
+            <ResortList>OGP</ResortList>
+            <MultiResortEntities>
+               <MultiResortEntity included="1">
+                  <entity>CREDIT_CARDS</entity>
+               </MultiResortEntity>
+               <MultiResortEntity included="1">
+                  <entity>RESORT_ARS</entity>
+               </MultiResortEntity>
+               <MultiResortEntity included="1">
+                  <entity>COMMENTS</entity>
+               </MultiResortEntity>
+               <MultiResortEntity included="1">
+                  <entity>PREFERENCES</entity>
+               </MultiResortEntity>
+               <MultiResortEntity included="1">
+                  <entity>NEGOTIATED_RATES</entity>
+               </MultiResortEntity>
+               <MultiResortEntity included="1">
+                  <entity>RESORT_NEG_RATES</entity>
+               </MultiResortEntity>
+               <MultiResortEntity included="1">
+                  <entity>RESORT_COMMISSIONS</entity>
+               </MultiResortEntity>
+               <MultiResortEntity included="1">
+                  <entity>CHANNEL_ACCESS_CODES</entity>
+               </MultiResortEntity>
+               <MultiResortEntity included="1">
+                  <entity>YIELD_ADJUSTMENTS</entity>
+               </MultiResortEntity>
+               <MultiResortEntity included="1">
+                  <entity>PSEUDO_CITY_CODES</entity>
+               </MultiResortEntity>
+               <MultiResortEntity included="0">
+                  <entity>RELATIONSHIPS</entity>
+               </MultiResortEntity>
+            </MultiResortEntities>
+            <ResortSpecialRequests>
+               <SpecialRequest mfSpecialRequestType="SPE">
+                  <requestCode>NS</requestCode>
+                  <mfResort>OGP</mfResort>
+               </SpecialRequest>
+            </ResortSpecialRequests>
+         </Profile>
+         <resProfileRPH>0</resProfileRPH>
+      </ResProfile>
+      <ResProfile>
+         <Profile xmlns="profile.fidelio.5.0" profileType="TRAVEL" gender="UNKNOWN" multiProperty="0" miniProfile="0" pseudoProfile="0" anonymizationStatus="UNDEFINED" replaceAddress="0">
+            <creatorCode>SUPAWADEE.NUA</creatorCode>
+            <createdDate>2013-11-18T13:40:56.000</createdDate>
+            <lastUpdaterCode>*SYNXIS2*</lastUpdaterCode>
+            <lastUpdated>2025-07-02T12:49:33.000</lastUpdated>
+            <genericName>Booking.com BV</genericName>
+            <IndividualName>
+               <nameSur>Booking.com BV</nameSur>
+            </IndividualName>
+            <PostalAddresses>
+               <PostalAddress addressType="BUSINESS">
+                  <address1>Rembrandt Square Office</address1>
+                  <address2>Herengracht 597</address2>
+                  <city>Amsterdam</city>
+                  <countryCode>NL</countryCode>
+                  <mfPrimaryYN>Y</mfPrimaryYN>
+                  <cleansed>0</cleansed>
+               </PostalAddress>
+            </PostalAddresses>
+            <mfResort>OGP</mfResort>
+            <mfResortProfileID>17464</mfResortProfileID>
+            <mfNameCode>TCBONTH2</mfNameCode>
+            <mfAllowMail>YES</mfAllowMail>
+            <mfAllowEMail>NO</mfAllowEMail>
+            <mfGuestPriv>NO</mfGuestPriv>
+            <mfAllowPhone>0</mfAllowPhone>
+            <mfAllowSMS>0</mfAllowSMS>
+            <Keywords>
+               <Keyword type="KEY" value="BOO" action="UPDATE"/>
+            </Keywords>
+            <SalesExtention/>
+            <PrivacyOption>
+               <mfAllowMail>Y</mfAllowMail>
+               <mfAllowEMail>N</mfAllowEMail>
+               <mfAllowPhone>0</mfAllowPhone>
+               <mfAllowSMS>0</mfAllowSMS>
+               <mfAllowHistory>1</mfAllowHistory>
+               <mfAllowMarketResearch>1</mfAllowMarketResearch>
+               <mfAllowThirdParty>1</mfAllowThirdParty>
+            </PrivacyOption>
+            <ResortData>
+               <ResortDatum>
+                  <mfResort>OGP</mfResort>
+               </ResortDatum>
+            </ResortData>
+            <ResortList>OGP</ResortList>
+            <MultiResortEntities>
+               <MultiResortEntity included="1">
+                  <entity>CREDIT_CARDS</entity>
+               </MultiResortEntity>
+               <MultiResortEntity included="1">
+                  <entity>RESORT_ARS</entity>
+               </MultiResortEntity>
+               <MultiResortEntity included="1">
+                  <entity>COMMENTS</entity>
+               </MultiResortEntity>
+               <MultiResortEntity included="1">
+                  <entity>PREFERENCES</entity>
+               </MultiResortEntity>
+               <MultiResortEntity included="1">
+                  <entity>NEGOTIATED_RATES</entity>
+               </MultiResortEntity>
+               <MultiResortEntity included="1">
+                  <entity>RESORT_NEG_RATES</entity>
+               </MultiResortEntity>
+               <MultiResortEntity included="1">
+                  <entity>RESORT_COMMISSIONS</entity>
+               </MultiResortEntity>
+               <MultiResortEntity included="1">
+                  <entity>CHANNEL_ACCESS_CODES</entity>
+               </MultiResortEntity>
+               <MultiResortEntity included="1">
+                  <entity>YIELD_ADJUSTMENTS</entity>
+               </MultiResortEntity>
+               <MultiResortEntity included="1">
+                  <entity>PSEUDO_CITY_CODES</entity>
+               </MultiResortEntity>
+               <MultiResortEntity included="0">
+                  <entity>RELATIONSHIPS</entity>
+               </MultiResortEntity>
+            </MultiResortEntities>
+         </Profile>
+         <resProfileRPH>1</resProfileRPH>
+      </ResProfile>
+   </ResProfiles>
+   <RoomStays>
+      <RoomStay mfShareAction="NA" mfReservationAction="SYNCH" reservationActionType="SYNC" reservationStatusType="RESERVED">
+         <roomStayRPH>0</roomStayRPH>
+         <roomInventoryCode>SUAK</roomInventoryCode>
+         <TimeSpan timeUnitType="DAY">
+            <startTime>2025-07-08T00:00:00.000</startTime>
+            <numberOfTimeUnits>5</numberOfTimeUnits>
+         </TimeSpan>
+         <GuestCounts>
+            <GuestCount>
+               <ageQualifyingCode>ADULT</ageQualifyingCode>
+               <mfCount>2</mfCount>
+            </GuestCount>
+            <GuestCount>
+               <ageQualifyingCode>CHILD</ageQualifyingCode>
+               <mfCount>1</mfCount>
+            </GuestCount>
+            <GuestCount>
+               <ageQualifyingCode>CHILDREN1</ageQualifyingCode>
+               <mfCount>1</mfCount>
+            </GuestCount>
+            <GuestCount>
+               <ageQualifyingCode>CHILDREN2</ageQualifyingCode>
+               <mfCount>0</mfCount>
+            </GuestCount>
+            <GuestCount>
+               <ageQualifyingCode>CHILDREN3</ageQualifyingCode>
+               <mfCount>0</mfCount>
+            </GuestCount>
+            <GuestCount>
+               <ageQualifyingCode>CHILDREN4</ageQualifyingCode>
+               <mfCount>0</mfCount>
+            </GuestCount>
+            <GuestCount>
+               <ageQualifyingCode>CHILDREN5</ageQualifyingCode>
+               <mfCount>0</mfCount>
+            </GuestCount>
+         </GuestCounts>
+         <RatePlans>
+            <RatePlan reservationActionType="SYNC">
+               <ratePlanRPH>0</ratePlanRPH>
+               <ratePlanCode>BDCLS1</ratePlanCode>
+               <TimeSpan timeUnitType="DAY">
+                  <startTime>2025-07-08T00:00:00.000</startTime>
+                  <numberOfTimeUnits>5</numberOfTimeUnits>
+               </TimeSpan>
+               <mfMarketCode>OAPR</mfMarketCode>
+               <Rates>
+                  <Rate reservationActionType="SYNC" rateBasisTimeUnitType="DAY">
+                     <rateRPH>0</rateRPH>
+                     <Amount currencyCode="MYR">
+                        <valueNum>246.4</valueNum>
+                     </Amount>
+                     <rateBasisUnits>1</rateBasisUnits>
+                     <TimeSpan timeUnitType="DAY">
+                        <startTime>2025-07-08T00:00:00.000</startTime>
+                        <numberOfTimeUnits>3</numberOfTimeUnits>
+                     </TimeSpan>
+                     <mfAdults>2</mfAdults>
+                     <mfChildren>1</mfChildren>
+                     <mfCribs>0</mfCribs>
+                     <mfExtraBeds>0</mfExtraBeds>
+                     <mfsourceCode>OTA</mfsourceCode>
+                     <mfMarketCode>OAPR</mfMarketCode>
+                     <Discount type="AMOUNT">
+                        <valueNum>0</valueNum>
+                     </Discount>
+                     <rateRoomType>SUAK</rateRoomType>
+                     <mfChildren1>1</mfChildren1>
+                     <mfChildren2>0</mfChildren2>
+                     <mfChildren3>0</mfChildren3>
+                     <mfChildren4>0</mfChildren4>
+                     <mfChildren5>0</mfChildren5>
+                     <ReservationChildAges>
+                        <ReservationChildAge childAge="8"/>
+                     </ReservationChildAges>
+                  </Rate>
+                  <Rate reservationActionType="SYNC" rateBasisTimeUnitType="DAY">
+                     <rateRPH>1</rateRPH>
+                     <Amount currencyCode="MYR">
+                        <valueNum>286.4</valueNum>
+                     </Amount>
+                     <rateBasisUnits>1</rateBasisUnits>
+                     <TimeSpan timeUnitType="DAY">
+                        <startTime>2025-07-11T00:00:00.000</startTime>
+                        <numberOfTimeUnits>2</numberOfTimeUnits>
+                     </TimeSpan>
+                     <mfAdults>2</mfAdults>
+                     <mfChildren>1</mfChildren>
+                     <mfCribs>0</mfCribs>
+                     <mfExtraBeds>0</mfExtraBeds>
+                     <mfsourceCode>OTA</mfsourceCode>
+                     <mfMarketCode>OAPR</mfMarketCode>
+                     <Discount type="AMOUNT">
+                        <valueNum>0</valueNum>
+                     </Discount>
+                     <rateRoomType>SUAK</rateRoomType>
+                     <mfChildren1>1</mfChildren1>
+                     <mfChildren2>0</mfChildren2>
+                     <mfChildren3>0</mfChildren3>
+                     <mfChildren4>0</mfChildren4>
+                     <mfChildren5>0</mfChildren5>
+                     <ReservationChildAges>
+                        <ReservationChildAge childAge="8"/>
+                     </ReservationChildAges>
+                  </Rate>
+               </Rates>
+               <mfsourceCode>OTA</mfsourceCode>
+            </RatePlan>
+         </RatePlans>
+         <marketSegmentCode>OAPR</marketSegmentCode>
+         <resGuestRPHs>0</resGuestRPHs>
+         <resCommentRPHs>0, 1, 2, 3</resCommentRPHs>
+         <specialRequestRPHs>0</specialRequestRPHs>
+         <GuaranteeInfo guaranteeType="NA">
+            <mfGuaranteeType>DPPD</mfGuaranteeType>
+         </GuaranteeInfo>
+         <PaymentInstructions>
+            <PaymentInstruction paymentMethodType="CREDITCARD">
+               <mfPaymentMethod>MC</mfPaymentMethod>
+               <resCreditCardRPH>0</resCreditCardRPH>
+               <PaymentDue>
+                  <Amount currencyCode="MYR">
+                     <valueNum>0</valueNum>
+                  </Amount>
+                  <cancelIfNotReceived>0</cancelIfNotReceived>
+               </PaymentDue>
+            </PaymentInstruction>
+         </PaymentInstructions>
+         <mfcomplementaryCode>SUAK</mfcomplementaryCode>
+         <mfsourceCode>OTA</mfsourceCode>
+         <mfchannelCode>SM</mfchannelCode>
+         <mfconfidentialRate>1</mfconfidentialRate>
+         <ReservationTraces>
+            <ReservationTrace>
+               <traceDepartment>HK</traceDepartment>
+               <traceDate>2025-07-08T10:40:00.000</traceDate>
+               <traceText>Setup Rollaway
+</traceText>
+            </ReservationTrace>
+         </ReservationTraces>
+         <ReservationAlerts>
+            <ReservationAlert reservationActionType="SYNC">
+               <alertCode>OTH</alertCode>
+               <alertDescription>Extra Bed on G/A 
+</alertDescription>
+               <alertArea>Reservation</alertArea>
+            </ReservationAlert>
+         </ReservationAlerts>
+         <InventoryItems>
+            <InventoryItem type="Housekeeping">
+               <item>EXB</item>
+               <quantity>1</quantity>
+               <beginDate>2025-07-08</beginDate>
+               <endDate>2025-07-12</endDate>
+               <beginDateTime>2025-07-08T00:01:00.000</beginDateTime>
+               <endDateTime>2025-07-12T23:59:00.000</endDateTime>
+            </InventoryItem>
+         </InventoryItems>
+         <ReservationFixedCharges>
+            <ReservationFixedCharge>
+               <transactionCode>1034</transactionCode>
+               <quantity>1</quantity>
+               <price>100</price>
+               <frequency>D</frequency>
+               <beginDate>2025-07-08</beginDate>
+               <endDate>2025-07-12</endDate>
+            </ReservationFixedCharge>
+         </ReservationFixedCharges>
+         <mfAsbProrated>0</mfAsbProrated>
+      </RoomStay>
+   </RoomStays>
+   <SpecialRequests>
+      <SpecialRequest reservationActionType="SYNC" mfSpecialRequestType="SPE">
+         <specialRequestRPH>0</specialRequestRPH>
+         <requestCode>NS</requestCode>
+         <requestComments>Non Smoking</requestComments>
+      </SpecialRequest>
+   </SpecialRequests>
+   <resCommentRPHs>0, 1, 2, 3</resCommentRPHs>
+   <resProfileRPHs>0, 1</resProfileRPHs>
+   <specialRequestRPHs>0</specialRequestRPHs>
+   <mfupdateDate>2025-04-07T13:43:21.000</mfupdateDate>
+   <mfcomplementary>0</mfcomplementary>
+   <mfImage>
+      <numRooms>1</numRooms>
+      <Describe>
+         <insertUser>*SYNXIS2*</insertUser>
+         <updateUser>STEPHANIE.SIM</updateUser>
+      </Describe>
+   </mfImage>
+   <RateServices>
+      <RateService>
+         <Service reservationActionType="SYNC" servicePricingType="NA" reservationStatusType="NA">
+            <serviceRPH>0</serviceRPH>
+            <serviceInventoryCode>TAX-AA1</serviceInventoryCode>
+            <ratePlanCode>BDCLS1</ratePlanCode>
+            <TimeSpan timeUnitType="DAY">
+               <startTime>2025-07-08T00:00:00.000</startTime>
+               <numberOfTimeUnits>5</numberOfTimeUnits>
+            </TimeSpan>
+            <Price currencyCode="MYR">
+               <valueNum>2</valueNum>
+            </Price>
+            <quantity>1</quantity>
+            <ServicePrices>
+               <ServicePrice>
+                  <beginDate>2025-07-08</beginDate>
+                  <endDate>2025-07-12</endDate>
+                  <unitPrice>2</unitPrice>
+               </ServicePrice>
+            </ServicePrices>
+         </Service>
+      </RateService>
+   </RateServices>
+   <RoomRevenues>
+      <RoomRevenue>
+         <stayDate>2025-07-08</stayDate>
+         <NetRoomRate currencyCode="MYR">
+            <valueNum>246.4</valueNum>
+         </NetRoomRate>
+      </RoomRevenue>
+      <RoomRevenue>
+         <stayDate>2025-07-09</stayDate>
+         <NetRoomRate currencyCode="MYR">
+            <valueNum>246.4</valueNum>
+         </NetRoomRate>
+      </RoomRevenue>
+      <RoomRevenue>
+         <stayDate>2025-07-10</stayDate>
+         <NetRoomRate currencyCode="MYR">
+            <valueNum>246.4</valueNum>
+         </NetRoomRate>
+      </RoomRevenue>
+      <RoomRevenue>
+         <stayDate>2025-07-11</stayDate>
+         <NetRoomRate currencyCode="MYR">
+            <valueNum>286.4</valueNum>
+         </NetRoomRate>
+      </RoomRevenue>
+      <RoomRevenue>
+         <stayDate>2025-07-12</stayDate>
+         <NetRoomRate currencyCode="MYR">
+            <valueNum>286.4</valueNum>
+         </NetRoomRate>
+      </RoomRevenue>
+   </RoomRevenues>
+</Reservation>

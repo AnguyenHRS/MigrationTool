@@ -2,6 +2,7 @@ package preflight
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -19,6 +20,8 @@ type fakeCloud struct {
 	avail        ohip.Availability
 	blockCalls   []string
 	availCalls   [][2]string
+	items        map[string]map[string]int // inventory item code -> date -> available
+	itemCalls    []string
 }
 
 func (f *fakeCloud) GetBusinessDate(context.Context) (string, error) { return f.businessDate, nil }
@@ -26,6 +29,17 @@ func (f *fakeCloud) GetBusinessDate(context.Context) (string, error) { return f.
 func (f *fakeCloud) BlockExists(_ context.Context, code string) (bool, error) {
 	f.blockCalls = append(f.blockCalls, code)
 	return f.blocks[code], nil
+}
+
+func (f *fakeCloud) ItemAvailability(_ context.Context, start, end string, codes []string) (map[string]map[string]int, error) {
+	f.itemCalls = append(f.itemCalls, start+".."+end+" "+strings.Join(codes, ","))
+	out := map[string]map[string]int{}
+	for _, c := range codes {
+		if days, ok := f.items[c]; ok {
+			out[c] = days
+		}
+	}
+	return out, nil
 }
 
 func (f *fakeCloud) GetAvailability(_ context.Context, from, to time.Time) (ohip.Availability, error) {
@@ -44,6 +58,48 @@ func booking(t *testing.T, dir, id, block string) string {
 	p := filepath.Join(dir, id+".xml")
 	writeFile(t, p, x)
 	return p
+}
+
+func readFile(t *testing.T, path string) string {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// TestOnlineItems: inventory items are summed over the run per date and read once; a date
+// where the run needs more than the cloud has, or an item not sellable on reservations, is a
+// warning naming the reservations (they wait at the post).
+func TestOnlineItems(t *testing.T) {
+	dir := t.TempDir()
+	withItem := func(p, code string) string {
+		x := strings.Replace(readFile(t, p), "</RoomStay>", "<InventoryItems><InventoryItem><item>"+code+"</item><quantity>1</quantity>"+
+			"<beginDate>2026-06-30</beginDate><endDate>2026-07-01</endDate></InventoryItem></InventoryItems></RoomStay>", 1)
+		writeFile(t, p, x)
+		return p
+	}
+	files := []string{withItem(booking(t, dir, "1", ""), "BBC"), withItem(booking(t, dir, "2", ""), "BBC"), booking(t, dir, "3", "")}
+	plenty := map[string]int{"2026-06-30": 50, "2026-07-01": 50}
+	cloud := &fakeCloud{businessDate: "2026-06-01", avail: ohip.Availability{House: plenty, RoomTypes: map[string]map[string]int{"SUAT": plenty}},
+		items: map[string]map[string]int{"BBC": {"2026-06-30": 1, "2026-07-01": 5}}}
+	is, err := Online(context.Background(), files, testOptions(t), nil, cloud)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(cloud.itemCalls, ";") != "2026-06-30..2026-07-01 BBC" {
+		t.Errorf("item availability asked for %v", cloud.itemCalls)
+	}
+	if len(is) != 1 || is[0].Severity != transform.SeverityWarning || is[0].Code != "BBC" ||
+		!strings.Contains(is[0].Problem, "2026-06-30: the run needs 2 of inventory item BBC, the cloud has 1 available; reservation(s) 1, 2 wait") {
+		t.Errorf("want BBC short on 2026-06-30 for 1 and 2: %+v", is)
+	}
+
+	cloud.items, cloud.itemCalls = map[string]map[string]int{}, nil // BBC not sellable on reservations
+	if is, _ = Online(context.Background(), files, testOptions(t), nil, cloud); len(is) != 1 || !strings.Contains(is[0].Problem, "not sellable on reservations") {
+		t.Errorf("not sellable: %+v", is)
+	}
 }
 
 // TestOnlineBlocks: a reservation whose block exists nowhere is a warning (posted without

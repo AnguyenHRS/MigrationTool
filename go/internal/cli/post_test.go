@@ -93,8 +93,8 @@ func flatSamples(t *testing.T) string {
 		t.Fatalf("samples: %v", err)
 	}
 	for _, f := range files {
-		if k := filepath.Base(filepath.Dir(f)); k == "rate" || k == "package" {
-			continue // KIBKK1 rates, EH packages: their codes are not in the shared catalogue (own tests)
+		if k := filepath.Base(filepath.Dir(f)); k == "rate" || k == "package" || k == "reservation-ogp" {
+			continue // KIBKK1 rates, EH packages, OGP reservations beyond the legacy set: their codes are not in the shared catalogue (own tests)
 		}
 		name := filepath.Base(filepath.Dir(f)) + "-" + filepath.Base(f)
 		if err := os.WriteFile(filepath.Join(out, name), mustReadFile(t, f), 0o644); err != nil {
@@ -116,7 +116,7 @@ func nonRateSamples(t *testing.T) string {
 	}
 	for _, f := range files {
 		kind := filepath.Base(filepath.Dir(f))
-		if kind == "rate" || kind == "package" {
+		if kind == "rate" || kind == "package" || kind == "reservation-ogp" {
 			continue
 		}
 		if err := os.MkdirAll(filepath.Join(out, kind), 0o755); err != nil {

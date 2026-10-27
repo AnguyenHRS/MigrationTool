@@ -1,0 +1,141 @@
+{
+  "reservations": {
+    "reservation": [
+      {
+        "alerts": [
+          {
+            "area": "Reservation",
+            "code": "OTH",
+            "description": "TTX on GA",
+            "global": false,
+            "printerNotification": false,
+            "screenNotification": true
+          }
+        ],
+        "computedReservationStatus": "Reserved",
+        "externalReferences": [
+          {
+            "id": "1422160",
+            "idContext": "GUESTID",
+            "idExtension": 1
+          },
+          {
+            "id": "1422160",
+            "idContext": "PMSID",
+            "idExtension": 1
+          },
+          {
+            "id": "10652SE111196",
+            "idContext": "SYNXIS2",
+            "idExtension": 1
+          }
+        ],
+        "hotelId": "AJM",
+        "overrideRoomOwnership": true,
+        "overrideRotationRoom": true,
+        "preRegistered": false,
+        "reservationGuests": [
+          {
+            "primary": true,
+            "profileInfo": {
+              "profileIdList": [
+                {
+                  "id": "{{profile:1559724}}",
+                  "type": "Profile"
+                }
+              ]
+            }
+          }
+        ],
+        "reservationPackages": [
+          {
+            "consumptionDetails": {
+              "defaultQuantity": 1
+            },
+            "endDate": "2025-08-02",
+            "packageCode": "TAX-AA2",
+            "startDate": "2025-08-01"
+          }
+        ],
+        "reservationPaymentMethods": [
+          {
+            "folioView": 1,
+            "paymentMethod": "CA"
+          }
+        ],
+        "reservationStatus": "Reserved",
+        "roomStay": {
+          "arrivalDate": "2025-08-01",
+          "bookingMedium": "EM",
+          "departureDate": "2025-08-03",
+          "guarantee": {
+            "guaranteeCode": "DPPD"
+          },
+          "roomRates": [
+            {
+              "commissionable": false,
+              "end": "2025-08-02",
+              "fixedRate": true,
+              "guestCounts": {
+                "adults": 2,
+                "children": 0
+              },
+              "marketCode": "WSTA",
+              "numberOfUnits": 1,
+              "pseudoRoom": false,
+              "ratePlanCode": "WSWSB",
+              "rates": {
+                "rate": [
+                  {
+                    "base": {
+                      "amountBeforeTax": 0.0,
+                      "currencyCode": "MYR"
+                    },
+                    "discount": {
+                      "amount": 0.0
+                    },
+                    "end": "2025-08-02",
+                    "start": "2025-08-01"
+                  }
+                ]
+              },
+              "roomType": "DXAK",
+              "roomTypeCharged": "SUAK",
+              "sourceCode": "DIR",
+              "start": "2025-08-01",
+              "stayProfiles": [
+                {
+                  "profileIdList": [
+                    {
+                      "id": "{{profile:1064725}}",
+                      "type": "Profile"
+                    }
+                  ],
+                  "reservationProfileType": "TravelAgent"
+                }
+              ],
+              "suppressRate": true
+            }
+          ]
+        },
+        "roomStayReservation": false,
+        "sourceOfSale": {
+          "sourceCode": "AJM",
+          "sourceType": "PMS"
+        },
+        "userDefinedFields": {
+          "characterUDFs": [
+            {
+              "name": "UDFC14",
+              "value": "AJM-1422160"
+            },
+            {
+              "name": "UDFC15",
+              "value": "AJM-1559724"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

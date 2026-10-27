@@ -61,6 +61,7 @@ type resPoster struct {
 	rid    string
 	tokens []string // tokens put into this job's request, removed from every error text
 	dstID  string   // cloud reservation ID once done
+	locks  *keyedLocks
 	out    jobResult
 }
 
@@ -83,7 +84,7 @@ func (p *resPoster) scrub(s string) string {
 // postReservation creates one reservation once every profile it needs has a cloud ID.
 // Profiles are never updated from a reservation (decisions.md 2026-10-09).
 func postReservation(ctx context.Context, src reservationSource, rid, hash string, locks *keyedLocks, opt PostOptions) jobResult {
-	p := &resPoster{opt: opt, src: src, rid: rid, out: jobResult{ar: outNone, routing: outNone}}
+	p := &resPoster{opt: opt, src: src, rid: rid, locks: locks, out: jobResult{ar: outNone, routing: outNone, fixed: outNone}}
 	// OPERA updates the guest profile when a reservation is made or changed; two calls for
 	// one guest at the same moment answer "being changed by another user" (seen on UAT).
 	defer locks.lock("guest|" + guestV5(src.res))()
@@ -97,6 +98,10 @@ func postReservation(ctx context.Context, src reservationSource, rid, hash strin
 		p.out.routing = p.routing(ctx, hash)
 		if p.out.routing != outNone {
 			opt.Log("reservation %s: routing %s", rid, outcomeName(p.out.routing))
+		}
+		p.out.fixed = p.fixedCharges(ctx, hash)
+		if p.out.fixed != outNone {
+			opt.Log("reservation %s: fixed charges %s", rid, outcomeName(p.out.fixed))
 		}
 	}
 	return p.out
@@ -126,6 +131,7 @@ func (p *resPoster) routing(ctx context.Context, hash string) outcome {
 	const field = "RouteToProfiles"
 	ropt := p.opt.Reservation
 	ropt.ProfileID, ropt.BlockID = profileID(st), blockID(st)
+	ropt.Package = packageLookup(st)
 	body, ps := transform.Reservation(p.src.res, ropt) // its problems are reported by the create
 	if body == nil || transform.HasErrors(ps) {
 		return outNone
@@ -273,6 +279,7 @@ func (p *resPoster) run(ctx context.Context, st *store.Store, hash string) outco
 
 	ropt := p.opt.Reservation
 	ropt.ProfileID, ropt.BlockID = profileID(st), laterBlockID(st, later)
+	ropt.Package = packageLookup(st)
 	body, ps := transform.Reservation(p.src.res, ropt)
 	for _, pr := range ps {
 		p.issue(pr.Severity, pr.Field, pr.Code, pr.Problem)
@@ -298,6 +305,21 @@ func (p *resPoster) run(ctx context.Context, st *store.Store, hash string) outco
 	if err != nil {
 		p.issue(transform.SeverityError, "", "", err.Error())
 		return outInvalid
+	}
+
+	// Inventory items (extra bed, crib) are checked against OPERA's availability under one
+	// run-wide lock held through the create, so the next reservation sees this one's items
+	// counted; a short item makes the reservation wait (decisions.md 2026-10-26).
+	if needs, start, end := transform.ItemNeeds(body); len(needs) > 0 && p.locks != nil {
+		defer p.locks.lock(itemsLock)()
+		short, err := p.shortItems(ctx, needs, start, end)
+		if err != nil {
+			p.issue(transform.SeverityError, "RoomStay/InventoryItems", "", "item availability: "+err.Error()+"; not posted, checked again on the next run")
+			return outFailed
+		}
+		if len(short) > 0 {
+			return p.waitForItems(ctx, hash, short)
+		}
 	}
 
 	j, err := st.Enqueue(ctx, store.EntityReservation, p.rid, store.StepCreate, p.src.file, hash)

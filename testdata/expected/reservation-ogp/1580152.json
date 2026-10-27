@@ -1,0 +1,192 @@
+{
+  "reservations": {
+    "reservation": [
+      {
+        "alerts": [
+          {
+            "area": "Reservation",
+            "code": "OTH",
+            "description": "Extra Bed on G/A",
+            "global": false,
+            "printerNotification": false,
+            "screenNotification": true
+          }
+        ],
+        "computedReservationStatus": "Reserved",
+        "externalReferences": [
+          {
+            "id": "10652SF123386",
+            "idContext": "GUESTID",
+            "idExtension": 1
+          },
+          {
+            "id": "4465360973",
+            "idContext": "OTA_REF"
+          },
+          {
+            "id": "1580152",
+            "idContext": "PMSID",
+            "idExtension": 1
+          },
+          {
+            "id": "10652SF123386",
+            "idContext": "SYNXIS2",
+            "idExtension": 1
+          }
+        ],
+        "hotelId": "AJM",
+        "inventoryItems": {
+          "item": [
+            {
+              "item": {
+                "code": "EXB"
+              },
+              "quantity": 1,
+              "timeSpan": {
+                "end": "2025-07-12",
+                "start": "2025-07-08"
+              }
+            }
+          ]
+        },
+        "overrideRoomOwnership": true,
+        "overrideRotationRoom": true,
+        "preRegistered": false,
+        "preferenceCollection": [
+          {
+            "preference": [
+              {
+                "description": "Non Smoking",
+                "preferenceValue": "NS"
+              }
+            ],
+            "preferenceType": "SPECIALS"
+          }
+        ],
+        "reservationGuests": [
+          {
+            "primary": true,
+            "profileInfo": {
+              "profileIdList": [
+                {
+                  "id": "{{profile:1728466}}",
+                  "type": "Profile"
+                }
+              ]
+            }
+          }
+        ],
+        "reservationPaymentMethods": [
+          {
+            "folioView": 1,
+            "paymentCard": {
+              "cardHolderName": "Bookingcom Agent",
+              "cardNumber": "{{token:1580152:7307}}",
+              "cardNumberLast4Digits": "7307",
+              "cardOrToken": "Token",
+              "expirationDate": "2026-07-31"
+            },
+            "paymentMethod": "MC"
+          }
+        ],
+        "reservationStatus": "Reserved",
+        "roomStay": {
+          "arrivalDate": "2025-07-08",
+          "bookingMedium": "SM",
+          "departureDate": "2025-07-13",
+          "guarantee": {
+            "guaranteeCode": "DPPD"
+          },
+          "roomRates": [
+            {
+              "commissionable": false,
+              "end": "2025-07-12",
+              "fixedRate": true,
+              "guestCounts": {
+                "adults": 2,
+                "childAges": [
+                  {
+                    "age": 9
+                  }
+                ],
+                "children": 1
+              },
+              "marketCode": "OAPR",
+              "numberOfUnits": 1,
+              "pseudoRoom": false,
+              "ratePlanCode": "BDCLS1",
+              "rates": {
+                "rate": [
+                  {
+                    "base": {
+                      "amountBeforeTax": 246.4,
+                      "currencyCode": "MYR"
+                    },
+                    "discount": {
+                      "amount": 0.0
+                    },
+                    "end": "2025-07-10",
+                    "start": "2025-07-08"
+                  },
+                  {
+                    "base": {
+                      "amountBeforeTax": 286.4,
+                      "currencyCode": "MYR"
+                    },
+                    "discount": {
+                      "amount": 0.0
+                    },
+                    "end": "2025-07-12",
+                    "start": "2025-07-11"
+                  }
+                ]
+              },
+              "roomType": "SUAK",
+              "roomTypeCharged": "SUAK",
+              "sourceCode": "OTA",
+              "start": "2025-07-08",
+              "stayProfiles": [
+                {
+                  "profileIdList": [
+                    {
+                      "id": "{{profile:17464}}",
+                      "type": "Profile"
+                    }
+                  ],
+                  "reservationProfileType": "TravelAgent"
+                }
+              ],
+              "suppressRate": true
+            }
+          ]
+        },
+        "roomStayReservation": false,
+        "sourceOfSale": {
+          "sourceCode": "AJM",
+          "sourceType": "PMS"
+        },
+        "traces": [
+          {
+            "departmentId": "HK",
+            "timeInfo": {
+              "traceOn": "2025-07-08T10:40:00+07:00"
+            },
+            "traceText": "Setup Rollaway"
+          }
+        ],
+        "userDefinedFields": {
+          "characterUDFs": [
+            {
+              "name": "UDFC14",
+              "value": "AJM-1580152"
+            },
+            {
+              "name": "UDFC15",
+              "value": "AJM-1728466"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

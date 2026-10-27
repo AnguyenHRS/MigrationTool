@@ -70,6 +70,9 @@ const (
 	StepCreate     = "create"
 	StepARAccount  = "arAccount" // profile's AR account; DstID = cloud account ID
 	StepRouting    = "routing"   // reservation's routing instructions; DstID = cloud reservation ID
+	// StepFixedCharges: a reservation's fixed charges posted with postFixedCharges and read back
+	// (phase 17c); DstID = cloud reservation ID.
+	StepFixedCharges = "fixedCharges"
 	// StepCombineShare: the joining leg of a share is combined with its main leg (post-phase
 	// combineShares); job of the joining leg, DstID = cloud ID of the main leg.
 	StepCombineShare = "combineShare"

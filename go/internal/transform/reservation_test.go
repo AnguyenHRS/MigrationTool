@@ -120,6 +120,169 @@ func TestReservationCardIsPlaceholderOnly(t *testing.T) {
 	}
 }
 
+func TestReservationUDFs(t *testing.T) {
+	udf := func(col, val string) oxi.Udf {
+		return oxi.Udf{Definition: oxi.UdfDefinition{PmsTableName: "RESERVATION_NAME", PmsColumnName: col}, Value: val}
+	}
+	for _, tc := range []struct {
+		name     string
+		in       []oxi.Udf
+		want     []UDF
+		problems []string // field codes of the expected warnings
+	}{
+		{"none: stamps only", nil, []UDF{{"UDFC14", "AJM-100"}, {"UDFC15", "AJM-500"}}, nil},
+		{"values before the stamps, empty ones skipped",
+			[]oxi.Udf{udf("UDFC23", "OTA"), udf("UDFC05", ""), udf("udfc04", "X")},
+			[]UDF{{"UDFC23", "OTA"}, {"UDFC04", "X"}, {"UDFC14", "AJM-100"}, {"UDFC15", "AJM-500"}}, nil},
+		{"stamp column wins",
+			[]oxi.Udf{udf("UDFC14", "V5"), udf("UDFC23", "OTA")},
+			[]UDF{{"UDFC23", "OTA"}, {"UDFC14", "AJM-100"}, {"UDFC15", "AJM-500"}}, []string{"UDFC14"}},
+		{"column twice keeps the first",
+			[]oxi.Udf{udf("UDFC23", "A"), udf("UDFC23", "B")},
+			[]UDF{{"UDFC23", "A"}, {"UDFC14", "AJM-100"}, {"UDFC15", "AJM-500"}}, []string{"UDFC23"}},
+		{"numeric UDF reported",
+			[]oxi.Udf{udf("UDFN01", "5")},
+			[]UDF{{"UDFC14", "AJM-100"}, {"UDFC15", "AJM-500"}}, []string{"UDFN01"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			x := minimalReservation()
+			x.Udfs = tc.in
+			b, ps := Reservation(x, goldenReservationOptions(t))
+			if got := resItem(t, b).UserDefinedFields.CharacterUDFs; !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("UDFs = %+v, want %+v", got, tc.want)
+			}
+			var codes []string
+			for _, p := range ps {
+				if p.Severity != SeverityWarning || !strings.HasPrefix(p.Field, "Udfs/Udf") {
+					t.Errorf("unexpected problem: %+v", p)
+				}
+				codes = append(codes, p.Code)
+			}
+			if !reflect.DeepEqual(codes, tc.problems) {
+				t.Errorf("warnings for %v, want %v (%+v)", codes, tc.problems, ps)
+			}
+		})
+	}
+}
+
+// The minimal stay is 2026-06-30..2026-07-02. BEV-1A maps to TAX-IAN (mapping/); TAX-AAN is in
+// the catalogue under its own code.
+func TestReservationPackages(t *testing.T) {
+	svc := func(code, begin, end, qty string) oxi.Service {
+		return oxi.Service{ServiceInventoryCode: code, Quantity: qty,
+			ServicePrices: []oxi.ServicePrice{{BeginDate: begin, EndDate: end, UnitPrice: "10"}}}
+	}
+	pkg := func(code, start, end string, q int) ResPackage {
+		return ResPackage{PackageCode: code, StartDate: start, EndDate: end, ConsumptionDetails: PackageConsumption{DefaultQuantity: q}}
+	}
+	for _, tc := range []struct {
+		name    string
+		in      []oxi.Service
+		created func(string) string
+		want    []ResPackage
+		problem string // field of the expected problem, "" = none
+		isError bool
+	}{
+		{"none", nil, nil, nil, "", false},
+		{"mapped, every night", []oxi.Service{svc("BEV-1A", "2026-06-30", "2026-07-01", "1")}, nil,
+			[]ResPackage{pkg("TAX-IAN", "2026-06-30", "2026-07-01", 1)}, "", false},
+		{"same code, quantity 2, departure day kept", []oxi.Service{svc("TAX-AAN", "2026-06-30", "2026-07-02", "2")}, nil,
+			[]ResPackage{pkg("TAX-AAN", "2026-06-30", "2026-07-02", 2)}, "", false},
+		{"made by the tool", []oxi.Service{svc("NEWPKG", "2026-06-30", "2026-07-01", "1")}, func(v string) string { return map[string]string{"NEWPKG": "NEWPKG"}[v] },
+			[]ResPackage{pkg("NEWPKG", "2026-06-30", "2026-07-01", 1)}, "", false},
+		{"unknown code", []oxi.Service{svc("ZZZ", "2026-06-30", "2026-07-01", "1")}, nil,
+			nil, "Services/Service[1]/serviceInventoryCode", true},
+		{"after the departure: cut", []oxi.Service{svc("TAX-AAN", "2026-06-30", "2026-07-05", "1")}, nil,
+			[]ResPackage{pkg("TAX-AAN", "2026-06-30", "2026-07-02", 1)}, "Services/Service[1]/ServicePrices", false},
+		{"outside the stay: left out", []oxi.Service{svc("TAX-AAN", "2026-07-03", "2026-07-04", "1")}, nil,
+			nil, "Services/Service[1]/ServicePrices", false},
+		{"dates from the time span", []oxi.Service{{ServiceInventoryCode: "TAX-AAN", Quantity: "1",
+			TimeSpan: &oxi.TimeSpan{StartTime: "2026-06-30T00:00:00.000", NumberOfTimeUnits: "1"}}}, nil,
+			[]ResPackage{pkg("TAX-AAN", "2026-06-30", "2026-07-01", 1)}, "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			x := minimalReservation()
+			x.Services = tc.in
+			opt := goldenReservationOptions(t)
+			opt.Package = tc.created
+			b, ps := Reservation(x, opt)
+			if got := resItem(t, b).ReservationPackages; !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("packages = %+v, want %+v", got, tc.want)
+			}
+			if tc.problem == "" {
+				if len(ps) > 0 {
+					t.Errorf("problems: %+v", ps)
+				}
+				return
+			}
+			if pr := findProblem(ps, tc.problem); pr == nil || (pr.Severity == SeverityError) != tc.isError {
+				t.Errorf("want problem on %s (error %v): %+v", tc.problem, tc.isError, ps)
+			}
+		})
+	}
+}
+
+// The minimal stay is 2026-06-30..2026-07-02; 1034 is a transaction code in mapping/ and the
+// catalogue.
+func TestReservationFixedCharges(t *testing.T) {
+	fc := func(code, price, freq, begin, end, qty string) oxi.FixedCharge {
+		return oxi.FixedCharge{TransactionCode: code, Price: price, Frequency: freq, BeginDate: begin, EndDate: end, Quantity: qty}
+	}
+	req := func(start, end string, amount Money, q int) FixedChargeRequest {
+		return FixedChargeRequest{FixedCharges: FixedCharge{
+			Charge:   FixedChargeDetail{ChargeAmount: FixedChargeAmount{Amount: amount}, Quantity: q, Transaction: CodeOnly{Code: "1034"}},
+			Schedule: FixedChargeSchedule{Start: start, End: end, Frequency: "D"},
+		}}
+	}
+	const f1 = "RoomStay/ReservationFixedCharges/ReservationFixedCharge[1]"
+	for _, tc := range []struct {
+		name    string
+		in      []oxi.FixedCharge
+		want    []FixedChargeRequest
+		problem string // field of the expected problem, "" = none
+		isError bool
+	}{
+		{"none", nil, nil, "", false},
+		{"daily in the stay", []oxi.FixedCharge{fc("1034", "100", "D", "2026-06-30", "2026-07-01", "1")},
+			[]FixedChargeRequest{req("2026-06-30", "2026-07-01", 100, 1)}, "", false},
+		{"quantity and cents", []oxi.FixedCharge{fc("1034", "74.07", "D", "2026-06-30", "2026-06-30", "2")},
+			[]FixedChargeRequest{req("2026-06-30", "2026-06-30", 74.07, 2)}, "", false},
+		{"after the departure: cut", []oxi.FixedCharge{fc("1034", "100", "D", "2026-06-29", "2026-07-09", "1")},
+			[]FixedChargeRequest{req("2026-06-30", "2026-07-02", 100, 1)}, f1 + "/endDate", false},
+		{"outside the stay: left out", []oxi.FixedCharge{fc("1034", "100", "D", "2026-07-05", "2026-07-06", "1")},
+			nil, f1, false},
+		{"unknown transaction code", []oxi.FixedCharge{fc("ZZZ9", "100", "D", "2026-06-30", "2026-07-01", "1")},
+			nil, f1 + "/transactionCode", true},
+		{"weekly not supported", []oxi.FixedCharge{fc("1034", "100", "W", "2026-06-30", "2026-07-01", "1")},
+			nil, f1 + "/frequency", true},
+		{"price not a number", []oxi.FixedCharge{fc("1034", "abc", "D", "2026-06-30", "2026-07-01", "1")},
+			nil, f1 + "/price", true},
+		{"no dates", []oxi.FixedCharge{fc("1034", "100", "D", "", "", "1")},
+			nil, f1, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			x := minimalReservation()
+			x.RoomStays[0].FixedCharges = tc.in
+			b, ps := Reservation(x, goldenReservationOptions(t))
+			if !reflect.DeepEqual(b.FixedCharges, tc.want) {
+				t.Errorf("fixed charges = %+v, want %+v", b.FixedCharges, tc.want)
+			}
+			if bytes := encode(t, b); strings.Contains(string(bytes), "fixedCharge") {
+				t.Error("fixed charges must not be in the create body")
+			}
+			if tc.problem == "" {
+				if len(ps) > 0 {
+					t.Errorf("problems: %+v", ps)
+				}
+				return
+			}
+			if pr := findProblem(ps, tc.problem); pr == nil || (pr.Severity == SeverityError) != tc.isError {
+				t.Errorf("want problem on %s (error %v): %+v", tc.problem, tc.isError, ps)
+			}
+		})
+	}
+}
+
 func TestChildAges(t *testing.T) {
 	opt := goldenReservationOptions(t)
 	x := minimalReservation()

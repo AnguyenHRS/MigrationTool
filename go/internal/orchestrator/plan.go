@@ -227,6 +227,7 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 	ropt := opt.Reservation
 	ropt.ProfileID = profileID(opt.Store)
 	ropt.BlockID = blockID(opt.Store)
+	ropt.Package = pkgRun.lookup(opt.Store) // packages planned in this run resolve to their code
 	type pending struct {
 		src   reservationSource
 		rid   string
@@ -493,6 +494,15 @@ func planReservation(ctx context.Context, src reservationSource, rid string, opt
 			Operation: "putRoutingInstructions", Method: "PUT",
 			Path: "/csh/v1/hotels/" + opt.HotelID + "/reservations/" + transform.ReservationPlaceholder(rid) + "/routingInstructions/create",
 			Body: rq,
+		})
+	}
+	// Fixed charges follow too, one postFixedCharges per V5 charge (phase 17c).
+	for _, fc := range body.FixedCharges {
+		res.after = append(res.after, Request{
+			Entity: store.EntityReservation, SrcID: rid, File: src.file,
+			Operation: "postFixedCharges", Method: "POST",
+			Path: "/csh/v1/hotels/" + opt.HotelID + "/reservations/" + transform.ReservationPlaceholder(rid) + "/fixedCharges",
+			Body: fc,
 		})
 	}
 	res.after = append(res.after, cancelReq...)

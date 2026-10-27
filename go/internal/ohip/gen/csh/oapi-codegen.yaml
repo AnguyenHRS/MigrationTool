@@ -6,8 +6,10 @@ generate:
 output: csh/csh.gen.go
 output-options:
   include-operation-ids:
+    - getFixedCharges
     - getGuestsTransactions
     - postBillingCharges
     - postBillingPayment
     - postDepositPayment
+    - postFixedCharges
     - putRoutingInstructions

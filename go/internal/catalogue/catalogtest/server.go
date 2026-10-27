@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 )
 
 // HotelID is the hotel the fake serves.
@@ -42,7 +43,6 @@ var LevelsOf = map[string][]string{"ONYXRWD": {"GOLD"}}
 var Hotel = map[string][]string{
 	"commissionCode":           {"10%"},
 	"invItemsClasses":          {"HK"},
-	"itemCodes":                {"CRIB"},
 	"paymentMethods":           {"CA", "VA"},
 	"paymentTypes":             {"CASH"},
 	"rateCategories":           {"BAR"},
@@ -54,6 +54,13 @@ var Hotel = map[string][]string{
 	"transactionCodes":         {"1000"},
 	"transportTypesHotel":      {"CAR"},
 }
+
+// ItemCodes are the inventory items sellable on reservations (inv getItemInventory with
+// sellInReservation=true), the source of the catalogue list itemCodes.
+var ItemCodes = []string{"CRIB"}
+
+// ItemsAvailable is the count of every item on every date the availability check reads.
+var ItemsAvailable = 99
 
 // InactiveMarketCode is returned with active=false and must not reach the catalogue.
 const InactiveMarketCode = "OLDMKT"
@@ -130,6 +137,29 @@ func (s *Server) Handler() http.Handler {
 	for list, codes := range Hotel {
 		route("GET /lov/v1/listOfValues/hotels/"+HotelID+"/"+list, func(*http.Request) any { return lovBody(codes) })
 	}
+	route("GET /inv/v1/hotels/"+HotelID+"/itemInventory", func(r *http.Request) any {
+		// With itemCode: those items, ItemsAvailable of each on every date (availability check);
+		// without: the items sellable on reservations (catalogue list itemCodes).
+		q := r.URL.Query()
+		if q.Get("sellInReservation") != "true" {
+			return map[string]any{} // as UAT: no items without it
+		}
+		codes := q["itemCode"]
+		if len(codes) == 0 {
+			codes = ItemCodes
+		}
+		var days []map[string]any
+		start, err1 := time.Parse(time.DateOnly, q.Get("startDate"))
+		end, err2 := time.Parse(time.DateOnly, q.Get("endDate"))
+		for d := start; err1 == nil && err2 == nil && !d.After(end); d = d.AddDate(0, 0, 1) {
+			days = append(days, map[string]any{"date": d.Format(time.DateOnly), "total": ItemsAvailable, "available": ItemsAvailable})
+		}
+		var items []map[string]any
+		for _, c := range codes {
+			items = append(items, map[string]any{"code": c, "name": c + " item", "inventories": days})
+		}
+		return map[string]any{"itemsInventory": items}
+	})
 	route("GET /lov/v1/listOfValues/hotels/"+HotelID+"/includeInactive/N/sourceGroups", func(*http.Request) any {
 		return lovBody([]string{"DIR"})
 	})

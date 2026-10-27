@@ -1,0 +1,20 @@
+[
+  {
+    "fixedCharges": {
+      "charge": {
+        "chargeAmount": {
+          "amount": 100.0
+        },
+        "quantity": 1,
+        "transaction": {
+          "code": "1034"
+        }
+      },
+      "schedule": {
+        "end": "2025-07-12",
+        "frequency": "D",
+        "start": "2025-07-08"
+      }
+    }
+  }
+]

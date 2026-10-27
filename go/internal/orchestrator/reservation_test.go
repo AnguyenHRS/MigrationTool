@@ -306,6 +306,130 @@ func TestPostRouting(t *testing.T) {
 	}
 }
 
+// withFixedCharge is a copy of sample 29525401 (2026-05-29, 3 nights) with one V5 fixed
+// charge: transaction 1034 (in mapping/), 100 a night for the first two nights.
+func withFixedCharge(t *testing.T) []string {
+	t.Helper()
+	files := copyReservations(t, "29525401")
+	raw := string(mustRead(t, files[0]))
+	fc := "<ReservationFixedCharges><ReservationFixedCharge><transactionCode>1034</transactionCode><quantity>1</quantity>" +
+		"<price>100</price><frequency>D</frequency><beginDate>2026-05-29</beginDate><endDate>2026-05-30</endDate>" +
+		"</ReservationFixedCharge></ReservationFixedCharges></RoomStay>"
+	if !strings.Contains(raw, "</RoomStay>") {
+		t.Fatal("sample has no room stay")
+	}
+	os.WriteFile(files[0], []byte(strings.Replace(raw, "</RoomStay>", fc, 1)), 0o644)
+	return files
+}
+
+// TestPostFixedCharges: the fixed charge is posted after the create; a lost answer is not sent
+// again (the reservation's fixed charges are read first); a re-run sends nothing; a rejection
+// fails the fixed-charge step only; a charge accepted but not stored fails on the read-back.
+func TestPostFixedCharges(t *testing.T) {
+	ctx := context.Background()
+	want := ohip.FixedChargeKey{Code: "1034", Start: "2026-05-29", End: "2026-05-30", Frequency: "D", Amount: 100}
+
+	cloud := newFakeCloud()
+	cloud.fixedErr = func(n int) (error, bool) { return errors.New("context deadline exceeded"), true }
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	files := withFixedCharge(t)
+	res, _ := Post(ctx, files, postOptions(t, st, cloud))
+	resID, _, _ := st.DstID(ctx, store.EntityReservation, "29525401")
+	if res.Reservations.Created != 1 || res.FixedCharges == nil || *res.FixedCharges != (ARCounts{Unfinished: 1}) || cloud.fixedPosts != 1 || !slices.Equal(cloud.fixed[resID], []ohip.FixedChargeKey{want}) {
+		t.Fatalf("lost answer: %+v %+v, %d posts, charges %v", res.Reservations, res.FixedCharges, cloud.fixedPosts, cloud.fixed[resID])
+	}
+	cloud.fixedErr = nil
+	res, _ = Post(ctx, files, postOptions(t, st, cloud))
+	j, _, _ := st.Get(ctx, store.EntityReservation, "29525401", store.StepFixedCharges)
+	if *res.FixedCharges != (ARCounts{Existing: 1}) || cloud.fixedPosts != 1 || j.Status != store.Done || j.DstID != resID {
+		t.Errorf("after lost answer: %+v, %d posts, job %+v", res.FixedCharges, cloud.fixedPosts, j)
+	}
+	res, _ = Post(ctx, files, postOptions(t, st, cloud))
+	if *res.FixedCharges != (ARCounts{Existing: 1}) || cloud.fixedPosts != 1 {
+		t.Errorf("re-run: %+v, %d posts", res.FixedCharges, cloud.fixedPosts)
+	}
+
+	cloud = newFakeCloud()
+	cloud.fixedErr = func(int) (error, bool) {
+		return &ohip.HTTPError{Op: "postFixedCharges", Status: 400, Detail: "Invalid transaction code"}, false
+	}
+	st = openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	res, _ = Post(ctx, withFixedCharge(t), postOptions(t, st, cloud))
+	if res.Reservations.Created != 1 || *res.FixedCharges != (ARCounts{Failed: 1}) || !hasProblem(res.Problems, "Invalid transaction code") {
+		t.Errorf("rejected: %+v %+v %v", res.Reservations, res.FixedCharges, errorsOf(res.Problems))
+	}
+
+	cloud = newFakeCloud()
+	cloud.fixedDrop = true
+	st = openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	res, _ = Post(ctx, withFixedCharge(t), postOptions(t, st, cloud))
+	if *res.FixedCharges != (ARCounts{Failed: 1}) || !hasProblem(res.Problems, "accepted by OHIP but is not on reservation") {
+		t.Errorf("not stored: %+v %v", res.FixedCharges, errorsOf(res.Problems))
+	}
+
+	// Without fixed charges the summary has none.
+	cloud = newFakeCloud()
+	st = openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	res, _ = Post(ctx, copyReservations(t, "29525401"), postOptions(t, st, cloud))
+	if res.FixedCharges != nil || cloud.fixedPosts != 0 {
+		t.Errorf("no fixed charges: %+v, %d posts", res.FixedCharges, cloud.fixedPosts)
+	}
+}
+
+// TestPostWaitsForItems: sample 30241901 takes inventory item BBC on 2026-05-31 and 06-01. A
+// short or unsellable item makes the reservation wait (nothing sent) until a run finds it
+// available; two reservations competing for the last one get it in turn, never both.
+func TestPostWaitsForItems(t *testing.T) {
+	ctx := context.Background()
+	stock := func(n int) map[string]map[string]int {
+		return map[string]map[string]int{"BBC": {"2026-05-31": n, "2026-06-01": n}}
+	}
+
+	cloud := newFakeCloud()
+	cloud.items = stock(1)
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	res, _ := Post(ctx, copyReservations(t, "30241901"), postOptions(t, st, cloud))
+	if res.Reservations.Created != 1 || cloud.items["BBC"]["2026-06-01"] != 0 || cloud.itemReads != 1 {
+		t.Fatalf("available: %+v, stock %v, %d reads; %v", res.Reservations, cloud.items, cloud.itemReads, errorsOf(res.Problems))
+	}
+
+	cloud = newFakeCloud()
+	cloud.items = map[string]map[string]int{"BBC": {"2026-05-31": 1, "2026-06-01": 0}}
+	st = openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	files := copyReservations(t, "30241901")
+	res, _ = Post(ctx, files, postOptions(t, st, cloud))
+	j, _, _ := st.Get(ctx, store.EntityReservation, "30241901", store.StepCreate)
+	if res.Reservations != (ResCounts{Waiting: 1}) || cloud.resCreates != 0 || j.Status != store.Waiting || !strings.Contains(j.WaitingOn, "item:BBC") ||
+		!hasProblem(res.Problems, "2026-06-01: 1 needed, 0 available") {
+		t.Fatalf("short: %+v, %d creates, job %+v; %v", res.Reservations, cloud.resCreates, j, res.Problems)
+	}
+	cloud.items = stock(1) // the hotel freed one
+	res, _ = Post(ctx, files, postOptions(t, st, cloud))
+	if res.Reservations.Created != 1 || cloud.resCreates != 1 {
+		t.Errorf("after stock came back: %+v, %d creates; %v", res.Reservations, cloud.resCreates, errorsOf(res.Problems))
+	}
+
+	cloud = newFakeCloud()
+	cloud.items = map[string]map[string]int{} // BBC not sellable on reservations
+	st = openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	res, _ = Post(ctx, copyReservations(t, "30241901"), postOptions(t, st, cloud))
+	if res.Reservations != (ResCounts{Waiting: 1}) || !hasProblem(res.Problems, "not sellable on reservations") {
+		t.Errorf("not sellable: %+v %v", res.Reservations, res.Problems)
+	}
+
+	// Two bookings, one BBC left: the lock makes the second see the first one's count.
+	cloud = newFakeCloud()
+	cloud.items = stock(1)
+	st = openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	two := copyReservations(t, "30241901")
+	other := filepath.Join(filepath.Dir(two[0]), "30241999.xml")
+	os.WriteFile(other, []byte(strings.ReplaceAll(string(mustRead(t, two[0])), "30241901", "30241999")), 0o644)
+	res, _ = Post(ctx, append(two, other), postOptions(t, st, cloud))
+	if res.Reservations != (ResCounts{Created: 1, Waiting: 1}) || cloud.resCreates != 1 || cloud.items["BBC"]["2026-05-31"] != 0 {
+		t.Errorf("competing: %+v, %d creates, stock %v; %v", res.Reservations, cloud.resCreates, cloud.items, errorsOf(res.Problems))
+	}
+}
+
 // TestPostRoutingNotStored: seen on UAT. OHIP answers success to a routing it does not
 // store; the step reads the reservation back and fails instead of reporting it done.
 func TestPostRoutingNotStored(t *testing.T) {

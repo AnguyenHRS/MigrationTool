@@ -7,3 +7,4 @@ output: inv/inv.gen.go
 output-options:
   include-operation-ids:
     - getInventoryStatistics
+    - getItemInventory

@@ -1,0 +1,121 @@
+{
+  "reservations": {
+    "reservation": [
+      {
+        "computedReservationStatus": "Reserved",
+        "externalReferences": [
+          {
+            "id": "1647909",
+            "idContext": "GUESTID",
+            "idExtension": 1
+          },
+          {
+            "id": "1647909",
+            "idContext": "PMSID",
+            "idExtension": 1
+          },
+          {
+            "id": "10652SF128886",
+            "idContext": "SYNXIS2",
+            "idExtension": 1
+          }
+        ],
+        "hotelId": "AJM",
+        "overrideRoomOwnership": true,
+        "overrideRotationRoom": true,
+        "preRegistered": false,
+        "reservationGuests": [
+          {
+            "primary": true,
+            "profileInfo": {
+              "profileIdList": [
+                {
+                  "id": "{{profile:1800977}}",
+                  "type": "Profile"
+                }
+              ]
+            }
+          }
+        ],
+        "reservationPaymentMethods": [
+          {
+            "folioView": 1,
+            "paymentMethod": "CA"
+          }
+        ],
+        "reservationStatus": "Reserved",
+        "roomStay": {
+          "arrivalDate": "2025-07-09",
+          "bookingMedium": "EM",
+          "departureDate": "2025-07-10",
+          "guarantee": {
+            "guaranteeCode": "HOLD"
+          },
+          "roomRates": [
+            {
+              "commissionable": false,
+              "end": "2025-07-09",
+              "fixedRate": true,
+              "guestCounts": {
+                "adults": 3,
+                "children": 0
+              },
+              "marketCode": "WSTA",
+              "numberOfUnits": 1,
+              "pseudoRoom": false,
+              "ratePlanCode": "WSWSB",
+              "rates": {
+                "rate": [
+                  {
+                    "base": {
+                      "amountBeforeTax": 293.0,
+                      "currencyCode": "MYR"
+                    },
+                    "discount": {
+                      "amount": 0.0
+                    },
+                    "end": "2025-07-09",
+                    "start": "2025-07-09"
+                  }
+                ]
+              },
+              "roomType": "SUAK",
+              "roomTypeCharged": "SUAK",
+              "sourceCode": "DIR",
+              "start": "2025-07-09",
+              "stayProfiles": [
+                {
+                  "profileIdList": [
+                    {
+                      "id": "{{profile:495215}}",
+                      "type": "Profile"
+                    }
+                  ],
+                  "reservationProfileType": "TravelAgent"
+                }
+              ],
+              "suppressRate": true
+            }
+          ]
+        },
+        "roomStayReservation": false,
+        "sourceOfSale": {
+          "sourceCode": "AJM",
+          "sourceType": "PMS"
+        },
+        "userDefinedFields": {
+          "characterUDFs": [
+            {
+              "name": "UDFC14",
+              "value": "AJM-1647909"
+            },
+            {
+              "name": "UDFC15",
+              "value": "AJM-1800977"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

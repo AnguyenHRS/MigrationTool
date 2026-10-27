@@ -191,6 +191,28 @@ func TestReservationKeysInSpec(t *testing.T) {
 	}
 }
 
+// TestFixedChargeKeysInSpec: the postFixedCharges body follows Oracle's Postman sample, which
+// sends `fixedCharges` as one object where csh.json declares an array; the object itself is
+// checked against fixedChargeType, and its keys must be in sorted order.
+func TestFixedChargeKeysInSpec(t *testing.T) {
+	spec := loadSpec(t, "csh")
+	full := FixedChargeRequest{FixedCharges: FixedCharge{
+		Charge:   FixedChargeDetail{ChargeAmount: FixedChargeAmount{Amount: 74.07}, Quantity: 1, Supplement: "s", Transaction: CodeOnly{Code: "1034"}},
+		Schedule: FixedChargeSchedule{End: "2026-01-02", Frequency: "D", Start: "2026-01-01"},
+	}}
+	got := encode(t, full)
+	var v map[string]any
+	if err := json.Unmarshal(got, &v); err != nil {
+		t.Fatal(err)
+	}
+	if bad := spec.unknownKeys("fixedCharges", v["fixedCharges"], &schema{Ref: "#/definitions/fixedChargeType"}); len(bad) > 0 {
+		t.Errorf("keys not in the spec: %v", bad)
+	}
+	if sorted := encode(t, v); string(sorted) != string(got) {
+		t.Errorf("struct field order is not sorted:\n%s", got)
+	}
+}
+
 func TestReservationStructKeysSorted(t *testing.T) {
 	got := encode(t, fullReservationBody())
 	var v any
@@ -216,6 +238,7 @@ func fullReservationBody() *ReservationBody {
 		InventoryItems:            &ResInventoryItems{Item: []ResInventoryItem{{Item: InventoryItemCode{Code: "BBC"}, Quantity: 1, TimeSpan: &DateRange{End: "2026-01-02", Start: "2026-01-01"}}}},
 		PreferenceCollection:      []ResPreferenceGroup{{Preference: []ResPreference{{Description: "d", PreferenceValue: "NS"}}, PreferenceType: "SPECIALS"}},
 		ReservationGuests:         []ResGuestInfo{{Primary: true, ProfileInfo: ProfileInfo{ProfileIDList: ref}}},
+		ReservationPackages:       []ResPackage{{ConsumptionDetails: PackageConsumption{DefaultQuantity: 1}, EndDate: "2026-01-01", PackageCode: "TAX-AAN", StartDate: "2026-01-01"}},
 		ReservationPaymentMethods: []ResPaymentMethod{{FolioView: 1, PaymentCard: &ResPaymentCard{CardHolderName: "h", CardNumber: TokenPlaceholder("1", "1111"), CardNumberLast4Digits: "1111", CardOrToken: "Token", ExpirationDate: "2030-01-31"}, PaymentMethod: "MC"}},
 		ReservationStatus:         "Reserved",
 		RoomStay: &ResRoomStay{
