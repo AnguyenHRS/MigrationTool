@@ -60,6 +60,53 @@ func TestMigrateV1(t *testing.T) {
 	}
 }
 
+// TestShareFlagsBothLegs: the joining leg is shared from its combineShare job on; the main leg
+// once the job is done and holds its cloud ID (phase 18a).
+func TestShareFlagsBothLegs(t *testing.T) {
+	ctx := context.Background()
+	st, err := Open(filepath.Join(t.TempDir(), "store.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	create := func(src, dst string) {
+		j, _ := st.Enqueue(ctx, EntityReservation, src, StepCreate, src+".xml", "h"+src)
+		j, _ = st.Begin(ctx, j)
+		st.Done(ctx, j, dst)
+	}
+	create("10", "900") // main
+	create("11", "901") // joining
+	create("12", "902") // not a share
+	flags := func() map[string][2]bool {
+		rows, err := st.db.Query(`SELECT SrcId, IsShared, CompleteCombineShare FROM Reservation`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rows.Close()
+		got := map[string][2]bool{}
+		for rows.Next() {
+			var src string
+			var shared, complete bool
+			if err := rows.Scan(&src, &shared, &complete); err != nil {
+				t.Fatal(err)
+			}
+			got[src] = [2]bool{shared, complete}
+		}
+		return got
+	}
+	j, _ := st.Enqueue(ctx, EntityReservation, "11", StepCombineShare, "11.xml", "h11")
+	j, _ = st.Begin(ctx, j)
+	if got := flags(); got["10"] != [2]bool{} || got["11"] != [2]bool{true, false} || got["12"] != [2]bool{} {
+		t.Errorf("in flight %v", got)
+	}
+	if _, err := st.Done(ctx, j, "900"); err != nil {
+		t.Fatal(err)
+	}
+	if got := flags(); got["10"] != [2]bool{true, true} || got["11"] != [2]bool{true, true} || got["12"] != [2]bool{} {
+		t.Errorf("done %v", got)
+	}
+}
+
 // TestEntityViews: the original column names and statuses; UpdateStatus is the worst later step;
 // Reservation carries the confirmation number and the share flags; RawFileId joins on file+hash.
 func TestEntityViews(t *testing.T) {

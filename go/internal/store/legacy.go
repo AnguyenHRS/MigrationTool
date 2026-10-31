@@ -102,7 +102,7 @@ func (s *Store) LegacyRows(ctx context.Context, entity string) ([]LegacyRow, err
 	case EntityProfile:
 		q = `SELECT SrcId, DstId, CreateDateTime, UpdateDateTime, CreateStatus, UpdateStatus, NULL, 0, 0 FROM Profile`
 	case EntityReservation:
-		q = `SELECT SrcId, DstId, CreateDateTime, UpdateDateTime, CreateStatus, UpdateStatus, DstConfirmationId, IsShared, CompleteCombineShare FROM Reservation`
+		q = `SELECT SrcId, DstId, CreateDateTime, UpdateDateTime, CreateStatus, UpdateStatus, DstConfirmationId, IsShared, CompleteCombineShare FROM (` + reservationSelect + `)`
 	default:
 		return nil, fmt.Errorf("entity %s is not shared with the old tool", entity)
 	}

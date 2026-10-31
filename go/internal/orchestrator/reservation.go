@@ -21,11 +21,12 @@ const PMSID = "PMSID"
 // ResCounts are the reservation outcomes of a run. Fields are in sorted key order.
 type ResCounts struct {
 	Created    int `json:"created"`
-	Failed     int `json:"failed"`         // this run, or earlier and the file is unchanged
-	Invalid    int `json:"invalid"`        // not posted: error problems
-	Matched    int `json:"matched"`        // a cloud reservation with this PMSID exists; its ID is used
-	Past       int `json:"past,omitempty"` // departs by the business date: not migrated
-	Skipped    int `json:"skipped"`        // done in an earlier run
+	Failed     int `json:"failed"`               // this run, or earlier and the file is unchanged
+	Invalid    int `json:"invalid"`              // not posted: error problems
+	Matched    int `json:"matched"`              // a cloud reservation with this PMSID exists; its ID is used
+	Past       int `json:"past,omitempty"`       // departs by the business date: not migrated
+	Skipped    int `json:"skipped"`              // done in an earlier run
+	Superseded int `json:"superseded,omitempty"` // older messages of a reservation, not posted (phase 18e)
 	Unfinished int `json:"unfinished"`
 	Waiting    int `json:"waiting"` // a profile it needs has no cloud ID yet
 }
@@ -252,7 +253,7 @@ func (p *resPoster) run(ctx context.Context, st *store.Store, hash string) outco
 		return outSkipped
 	}
 
-	if departure, past := transform.ReservationPast(p.src.res, p.opt.Reservation.BusinessDate); past {
+	if departure, past := transform.ReservationPast(p.src.res, p.opt.Reservation); past {
 		p.issue(transform.SeverityWarning, "RoomStay/TimeSpan/startTime", "", "reservation departs "+departure+
 			", on or before the business date "+p.opt.Reservation.BusinessDate+": the stay is over, not migrated (Ignore)")
 		return outPast

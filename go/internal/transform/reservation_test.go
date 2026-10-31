@@ -903,10 +903,10 @@ func TestReservationShare(t *testing.T) {
 	main.RoomStays[0].ShareCode, join.RoomStays[0].ShareCode = "7433003.1", " 7413747.1 "
 	join.RoomStays[0].RatePlans[0].Rates[0].Amount.ValueNum = "0"
 	main.RoomStays[0].RoomID, join.RoomStays[0].RoomID = "1209", "1209"
-	if sh, ok := Share(main); !ok || sh != (ShareLeg{Partner: "7433003", Leg: "1", Rated: true}) {
+	if sh, ok := Share(main); !ok || sh != (ShareLeg{Partner: "7433003", Leg: "1", Rated: true, Room: "1209"}) {
 		t.Errorf("main %+v %v", sh, ok)
 	}
-	if sh, ok := Share(join); !ok || sh != (ShareLeg{Partner: "7413747", Leg: "1"}) {
+	if sh, ok := Share(join); !ok || sh != (ShareLeg{Partner: "7413747", Leg: "1", Room: "1209"}) {
 		t.Errorf("join %+v %v", sh, ok)
 	}
 	opt := goldenReservationOptions(t)
@@ -1012,7 +1012,7 @@ func TestReservationPast(t *testing.T) {
 			x := minimalReservation()
 			x.RoomStays[0].ReservationStatusType = tc.status
 			x.ResProfiles = nil // a problem of its own, never reported for a past stay
-			dep, past := ReservationPast(x, tc.business)
+			dep, past := ReservationPast(x, ReservationOptions{BusinessDate: tc.business})
 			if past != tc.past || (past && dep != "2026-07-02") {
 				t.Fatalf("ReservationPast = %s, %v", dep, past)
 			}
@@ -1027,7 +1027,7 @@ func TestReservationPast(t *testing.T) {
 			}
 		})
 	}
-	if _, past := ReservationPast(&oxi.Reservation{}, "2026-08-15"); past {
+	if _, past := ReservationPast(&oxi.Reservation{}, ReservationOptions{BusinessDate: "2026-08-15"}); past {
 		t.Error("a reservation without a room stay is past")
 	}
 }

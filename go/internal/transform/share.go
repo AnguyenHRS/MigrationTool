@@ -14,6 +14,10 @@ type ShareLeg struct {
 	// Rated: the leg carries a rate amount. The rated leg is the main sharer; the other one
 	// (V5 rate code SHARE, amount 0) joins it.
 	Rated bool
+	Room  string // V5 room number (RoomStay/roomID), "" when none
+	// ShareRate: the leg's V5 rate code is SHARE. When neither leg carries an amount (a HOUSE
+	// or complimentary main leg), the SHARE leg is the one that joins.
+	ShareRate bool
 }
 
 // ShareDistributionEntire keeps the V5 amounts: the main leg carries the whole rate and the
@@ -58,8 +62,9 @@ func Share(x *oxi.Reservation) (ShareLeg, bool) {
 		return ShareLeg{}, false
 	}
 	partner, leg, _ := strings.Cut(code, ".")
-	sh := ShareLeg{Partner: trim(partner), Leg: trim(leg)}
+	sh := ShareLeg{Partner: trim(partner), Leg: trim(leg), Room: trim(rs.RoomID)}
 	for _, p := range rs.RatePlans {
+		sh.ShareRate = sh.ShareRate || strings.EqualFold(trim(p.RatePlanCode), ShareRatePlanCode)
 		for _, r := range p.Rates {
 			if r.Amount == nil {
 				continue
@@ -70,4 +75,141 @@ func Share(x *oxi.Reservation) (ShareLeg, bool) {
 		}
 	}
 	return sh, sh.Partner != ""
+}
+
+// ShareRatePlanCode is the V5 rate code of a joining share leg (amount 0), as V5 exports the
+// legs of a share before arrival; it goes through RatePlanMapping like any other code.
+const ShareRatePlanCode = "SHARE"
+
+// EmbeddedSharers splits an in-house share message (phase 18f). Once a share is checked in,
+// V5 (OXI FULL OPERA SHARES = NS/NU) sends one message for all its legs: each sharer is a
+// further ResGuest with its own reservationID, not listed in RoomStay/resGuestRPHs, its
+// profiles at its profileRPHs, and the rates on the main guest only. Each sharer becomes a V5
+// reservation of its own, as its pre-arrival message was: the main leg's room stay with its
+// own dates, 0 adults, rate code SHARE at 0, mfshareCode naming the main leg. Comments,
+// traces, alerts, routing, packages, fixed charges and items stay with the main leg. host is
+// x without the sharers and their profiles; with no sharer it is x itself.
+func EmbeddedSharers(x *oxi.Reservation) (host *oxi.Reservation, sharers []*oxi.Reservation, ps []Problem) {
+	if x == nil || len(x.RoomStays) == 0 || len(x.ResGuests) < 2 {
+		return x, nil, nil
+	}
+	b := &builder{}
+	mainID := trim(x.ReservationID)
+	rs := x.RoomStays[0]
+	onStay := map[string]bool{}
+	for _, r := range strings.Split(rs.ResGuestRPHs, ",") {
+		onStay[trim(r)] = true
+	}
+	var keepGuests, sharerGuests []oxi.ResGuest
+	for i, g := range x.ResGuests {
+		id := trim(g.ReservationID)
+		switch {
+		case i == 0 || id == "" || id == mainID:
+			keepGuests = append(keepGuests, g) // the main guest, or an accompanying guest
+		case onStay[trim(g.ResGuestRPH)]:
+			b.ps.add(SeverityWarning, "ResGuests/ResGuest/reservationID", id, "guest with its own reservation ID but on the room stay: not migrated as a sharer")
+			keepGuests = append(keepGuests, g)
+		default:
+			sharerGuests = append(sharerGuests, g)
+		}
+	}
+	if len(sharerGuests) == 0 {
+		return x, nil, b.ps
+	}
+	// profile looks a ResProfile up by its resProfileRPH, else by its position.
+	profile := func(rph string) (oxi.ResProfile, bool) {
+		for _, p := range x.ResProfiles {
+			if trim(p.ResProfileRPH) == rph {
+				return p, true
+			}
+		}
+		if n, err := strconv.Atoi(rph); err == nil && n >= 0 && n < len(x.ResProfiles) && trim(x.ResProfiles[n].ResProfileRPH) == "" {
+			return x.ResProfiles[n], true
+		}
+		return oxi.ResProfile{}, false
+	}
+	rphs := func(g oxi.ResGuest) []string {
+		var out []string
+		for _, r := range strings.Split(g.ProfileRPHs, ",") {
+			if r = trim(r); r != "" {
+				out = append(out, r)
+			}
+		}
+		return out
+	}
+	// pick copies the profiles of guests, renumbered from 0, and points each guest at its copies.
+	pick := func(guests []oxi.ResGuest) ([]oxi.ResGuest, []oxi.ResProfile) {
+		var profs []oxi.ResProfile
+		at := map[string]string{} // old RPH -> new RPH
+		out := make([]oxi.ResGuest, len(guests))
+		for i, g := range guests {
+			var mine []string
+			for _, r := range rphs(g) {
+				if _, ok := at[r]; !ok {
+					p, found := profile(r)
+					if !found {
+						b.ps.add(SeverityError, "ResGuests/ResGuest/profileRPHs", r, "guest names a profile that is not in ResProfiles")
+						continue
+					}
+					at[r] = strconv.Itoa(len(profs))
+					p.ResProfileRPH = at[r]
+					profs = append(profs, p)
+				}
+				mine = append(mine, at[r])
+			}
+			g.ProfileRPHs = strings.Join(mine, ", ")
+			out[i] = g
+		}
+		return out, profs
+	}
+
+	h := *x
+	h.ResGuests, h.ResProfiles = pick(keepGuests)
+	host = &h
+	for _, g := range sharerGuests {
+		id := trim(g.ReservationID)
+		g.ResGuestRPH = "0"
+		s := oxi.Reservation{
+			XMLName: x.XMLName, ReservationAction: x.ReservationAction, ShareAction: x.ShareAction, Label: x.Label,
+			ReservationID: id, ReservationOriginatorCode: x.ReservationOriginatorCode, OriginalBookingDate: x.OriginalBookingDate,
+			HotelCode: x.HotelCode, ResCreditCards: x.ResCreditCards, Image: x.Image,
+		}
+		s.ResGuests, s.ResProfiles = pick([]oxi.ResGuest{g})
+		span := g.InHouseTimeSpan
+		if span == nil {
+			span = rs.TimeSpan
+		}
+		zero := []oxi.GuestCount{{AgeQualifyingCode: "ADULT", Count: "0"}, {AgeQualifyingCode: "CHILD", Count: "0"}}
+		s.StayDateRange, s.GuestCounts = span, zero
+		stay := oxi.RoomStay{
+			ReservationAction: rs.ReservationAction, ShareAction: rs.ShareAction, ReservationActionType: rs.ReservationActionType,
+			ReservationStatusType: rs.ReservationStatusType, TimeSpan: span, GuestCounts: zero,
+			GuaranteeInfo: rs.GuaranteeInfo, PaymentInstructions: rs.PaymentInstructions,
+			MarketSegmentCode: rs.MarketSegmentCode, ChannelCode: rs.ChannelCode, SourceCode: rs.SourceCode,
+			ConfidentialRate: rs.ConfidentialRate, RoomID: rs.RoomID, RoomInventoryCode: rs.RoomInventoryCode,
+			RoomStayRPH: rs.RoomStayRPH, InventoryBlockCode: rs.InventoryBlockCode,
+			ResGuestRPHs: "0", ShareCode: mainID + ".1",
+		}
+		var currency string
+		if len(rs.RatePlans) > 0 && len(rs.RatePlans[0].Rates) > 0 && rs.RatePlans[0].Rates[0].Amount != nil {
+			currency = rs.RatePlans[0].Rates[0].Amount.CurrencyCode
+		}
+		plan := oxi.RatePlan{RatePlanCode: ShareRatePlanCode, TimeSpan: span, Rates: []oxi.Rate{{
+			RateBasisTimeUnitType: "DAY", Amount: &oxi.Amount{CurrencyCode: currency, ValueNum: "0"}, TimeSpan: span, Adults: "0", Children: "0",
+		}}}
+		if len(rs.RatePlans) > 0 {
+			plan.MarketCode, plan.SourceCode = rs.RatePlans[0].MarketCode, rs.RatePlans[0].SourceCode
+		}
+		stay.RatePlans = []oxi.RatePlan{plan}
+		s.RoomStays = []oxi.RoomStay{stay}
+		sharers = append(sharers, &s)
+	}
+	return host, sharers, b.ps
+}
+
+// ShareRoom maps a share's V5 room to the cloud room the legs are put in after the combine
+// (phase 18b). The joining leg is created without it, so its mapping problems are reported here.
+func ShareRoom(room string, opt ReservationOptions) (string, []Problem) {
+	b := &builder{res: opt.Resolver}
+	return b.code(mapRoom, "RoomStay/roomID", room, SeverityError), b.ps
 }

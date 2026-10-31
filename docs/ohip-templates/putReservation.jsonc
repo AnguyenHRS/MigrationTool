@@ -1,0 +1,46 @@
+// Oracle sample for putReservation, attach an accompanying guest (phase 18h). Not yet verified on UAT.
+// Source: hospitality-api-docs-main-updated-15Sep2026.zip, property collection, "Reservations (RSV) >
+// Put Reservation (update) > put Reservation -> attach an accompanying guest profile" (the workflow
+// "Add an Accompanying Guest to a Reservation" sends the same body). Saved with the user's OK 2026-10-31.
+// PUT {{HostName}}/rsv/v1/hotels/{{HotelId}}/reservations/{{ReservationId}}
+// The list is sent whole: the primary guest first, each accompanying guest with "primary": false.
+// Oracle's "remove an accompanying guest" sample is this body with only the first guest, so the
+// guest list replaces the reservation's (the spec's deltaUpdateOnAccompanyingGuests changes that).
+// Covers the accompanying-guest body only; the block-link putReservation body (blocklink.go) differs.
+{
+    "reservations": [
+        {
+            "reservationIdList": [
+                {
+                    "type": "Reservation",
+                    "id": "{{ReservationId}}"
+                }
+            ],
+            "reservationGuests": [
+                {
+                    "profileInfo": {
+                        "profileIdList": [
+                            {
+                                "type": "Profile",
+                                "id": "{{PrimaryProfileId}}"
+                            }
+                        ],
+                        "profile": {}
+                    }
+                },
+                {
+                    "profileInfo": {
+                        "profileIdList": [
+                            {
+                                "type": "Profile",
+                                "id": "{{AccompanyingProfileId}}"
+                            }
+                        ],
+                        "profile": {}
+                    },
+                    "primary": false
+                }
+            ]
+        }
+    ]
+}

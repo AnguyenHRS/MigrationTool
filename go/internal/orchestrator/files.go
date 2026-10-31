@@ -58,6 +58,20 @@ func (f fileOutcomes) note(file string, o outcome) {
 	}
 }
 
+// follow gives files superseded by file its outcome: Success or Ignore once it is settled, else
+// Pending (decisions.md 2026-10-25 for rates; phase 18e for reservations).
+func (f fileOutcomes) follow(file string, superseded []string) {
+	o := f[file]
+	for _, s := range superseded {
+		switch o {
+		case FileSuccess, FileIgnore:
+			f.set(s, o)
+		default:
+			f.set(s, FilePending)
+		}
+	}
+}
+
 // notePostPhases adds the steps run after the reservations (block link, share, check-in, cancel) from
 // the store, where each job ended: failed → Failed, not done → Pending.
 func (f fileOutcomes) notePostPhases(ctx context.Context, st *store.Store) {

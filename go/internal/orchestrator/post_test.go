@@ -97,6 +97,7 @@ type fakeCloud struct {
 
 	stays         map[string]ohip.ReservationStay // cloud reservation ID -> status and room
 	assignBodies  []string                        // "<reservation ID> <body>" per room assignment
+	assignErr     error                           // answer to every room assignment (nil = success)
 	checkInBodies []string                        // "<reservation ID> <body>" per check-in
 	checkInErr    func(n int) (err error, lost bool)
 	checkInDrop   bool                    // answer success but stay Reserved
@@ -179,6 +180,9 @@ func (f *fakeCloud) AssignRoom(_ context.Context, id string, body []byte) error 
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.assignBodies = append(f.assignBodies, id+" "+string(body))
+	if f.assignErr != nil {
+		return f.assignErr
+	}
 	var req transform.RoomAssignmentRequest
 	if err := json.Unmarshal(body, &req); err != nil {
 		return err

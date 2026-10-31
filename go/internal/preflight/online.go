@@ -66,6 +66,7 @@ func Online(ctx context.Context, files []string, opt Options, st *store.Store, c
 	blocks := map[string][]blockRes{} // block code -> the reservations using it
 	inRun := map[string]bool{}        // block codes created by this run (block files)
 	var restrictions []oxi.RavrFile
+	var resFiles []orchestrator.ReservationFile
 	d := demand{house: map[string]int{}, roomTypes: map[string]map[string]int{}, who: map[string]map[string][]string{},
 		items: map[string]map[string]int{}, itemWho: map[string]map[string][]string{}}
 	for _, f := range files {
@@ -86,7 +87,12 @@ func Online(ctx context.Context, files []string, opt Options, st *store.Store, c
 		if err != nil || parsed.Kind != oxi.KindReservation {
 			continue // parse errors are reported offline
 		}
-		r := parsed.Reservation
+		resFiles = append(resFiles, orchestrator.ReservationFile{Path: f, Reservation: parsed.Reservation})
+	}
+	// One message per reservation, as the post takes it (phase 18e); its warnings are offline's.
+	kept, _ := orchestrator.SelectReservations(resFiles)
+	for _, k := range kept {
+		f, r := k.Path, k.Reservation
 		rid := strings.TrimSpace(r.ReservationID)
 		if st != nil && rid != "" {
 			if _, done, err := st.DstID(ctx, store.EntityReservation, rid); err != nil {

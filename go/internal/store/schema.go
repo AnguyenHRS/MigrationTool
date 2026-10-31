@@ -74,13 +74,27 @@ CREATE VIEW Profile AS SELECT ` + entityColumns + `
 	FROM jobs j WHERE j.entity = 'profile' AND j.step = 'create';
 CREATE VIEW Allotment AS SELECT ` + entityColumns + `
 	FROM jobs j WHERE j.entity = 'block' AND j.step = 'create';
-CREATE VIEW Reservation AS SELECT ` + entityColumns + `,
-	NULLIF(j.dst_confirmation, '') AS DstConfirmationId,
-	EXISTS (SELECT 1 FROM jobs s WHERE s.entity = 'reservation' AND s.src_id = j.src_id AND s.step = 'combineShare') AS IsShared,
-	EXISTS (SELECT 1 FROM jobs s WHERE s.entity = 'reservation' AND s.src_id = j.src_id AND s.step = 'combineShare' AND s.status = 'done') AS CompleteCombineShare,
-	NULL AS HasRateAmountShare
-	FROM jobs j WHERE j.entity = 'reservation' AND j.step = 'create';
+` + reservationView
+
+// reservationView: a share's combineShare job belongs to the joining leg and holds the main
+// leg's cloud ID once done, so both legs read as shared, as in the original tool (phase 18a).
+const reservationView = `CREATE VIEW Reservation AS ` + reservationSelect + `;
 `
+
+// reservationSelect is also read directly by LegacyRows, so a read-only store of an older
+// version exports the current flags without an upgrade.
+const reservationSelect = `SELECT ` + entityColumns + `,
+	NULLIF(j.dst_confirmation, '') AS DstConfirmationId,
+	EXISTS (SELECT 1 FROM jobs s WHERE s.entity = 'reservation' AND s.step = 'combineShare'
+		AND (s.src_id = j.src_id OR (s.dst_id <> '' AND s.dst_id = j.dst_id))) AS IsShared,
+	EXISTS (SELECT 1 FROM jobs s WHERE s.entity = 'reservation' AND s.step = 'combineShare' AND s.status = 'done'
+		AND (s.src_id = j.src_id OR (s.dst_id <> '' AND s.dst_id = j.dst_id))) AS CompleteCombineShare,
+	NULL AS HasRateAmountShare
+	FROM jobs j WHERE j.entity = 'reservation' AND j.step = 'create'`
+
+// migrationV4 marks the main leg of a share as shared too (phase 18a).
+const migrationV4 = `DROP VIEW Reservation;
+` + reservationView
 
 // migrationV3 adds the Stay view: V5 stay history posted as stay records (phase 12). The
 // original tool had no stays.

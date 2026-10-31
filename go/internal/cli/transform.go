@@ -353,6 +353,9 @@ func baseReservationOptions(in transformInput) transform.ReservationOptions {
 	if s.DefaultRatePlanCode != nil {
 		opt.DefaultRatePlanCode = *s.DefaultRatePlanCode
 	}
+	if s.DueOutRatePlanCode != nil {
+		opt.DueOutRatePlanCode = *s.DueOutRatePlanCode
+	}
 	if s.DefaultPaymentMethod != nil {
 		opt.DefaultPaymentMethod = *s.DefaultPaymentMethod
 	}

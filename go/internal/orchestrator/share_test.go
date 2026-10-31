@@ -3,6 +3,7 @@ package orchestrator
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -12,6 +13,7 @@ import (
 	"oxi2ohip/internal/ohip"
 	"oxi2ohip/internal/oxi"
 	"oxi2ohip/internal/store"
+	"oxi2ohip/internal/transform"
 )
 
 var (
@@ -98,17 +100,68 @@ func TestShareCombine(t *testing.T) {
 	if !hasProblem(res.Problems, "room left out") {
 		t.Error("no warning for the joining leg's room")
 	}
+	// Phase 18b: the joining leg is put in the main leg's room after the combine, once.
+	room := cloud.stays[mainCloud].Room
+	if room == "" || cloud.stays[joinCloud].Room != room || len(cloud.assignBodies) != 1 || !strings.HasPrefix(cloud.assignBodies[0], joinCloud+" ") {
+		t.Errorf("rooms main %q join %q, assigns %v", room, cloud.stays[joinCloud].Room, cloud.assignBodies)
+	}
 
 	reads := cloud.shareReads
 	again, _ := Post(ctx, files, shareOptions(t, st, cloud))
-	if *again.Shares != (ShareCounts{Existing: 1}) || cloud.sharePosts != 1 || cloud.shareReads != reads {
-		t.Errorf("re-run %+v, %d posts, %d new reads", again.Shares, cloud.sharePosts, cloud.shareReads-reads)
+	if *again.Shares != (ShareCounts{Existing: 1}) || cloud.sharePosts != 1 || cloud.shareReads != reads || len(cloud.assignBodies) != 1 {
+		t.Errorf("re-run %+v, %d posts, %d new reads, %d assigns", again.Shares, cloud.sharePosts, cloud.shareReads-reads, len(cloud.assignBodies))
 	}
 
 	fresh := openStore(t, filepath.Join(dir, "b", "store.db"))
 	lost, _ := Post(ctx, files, shareOptions(t, fresh, cloud))
 	if lost.Reservations.Matched != 2 || *lost.Shares != (ShareCounts{Existing: 1}) || cloud.sharePosts != 1 {
 		t.Errorf("fresh store %+v %+v, %d posts", lost.Reservations, lost.Shares, cloud.sharePosts)
+	}
+}
+
+// TestShareRoomRejected: a refused room assignment fails the share step (the combine is
+// kept); the next run finds the share and assigns the room again, without a second combine.
+func TestShareRoomRejected(t *testing.T) {
+	ctx := context.Background()
+	cloud := newFakeCloud()
+	cloud.assignErr = &ohip.HTTPError{Op: "postRoomAssignment", Status: 400, Detail: "room not available"}
+	files := shareFiles(t, "30081651", "30081652")
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	res, _ := Post(ctx, files, shareOptions(t, st, cloud))
+	j, _, _ := st.Get(ctx, store.EntityReservation, "30081652", store.StepCombineShare)
+	if *res.Shares != (ShareCounts{Failed: 1}) || cloud.sharePosts != 1 || j.Status != store.Failed || !hasProblem(res.Problems, "room not available") {
+		t.Fatalf("%+v, %d posts, job %+v; %v", res.Shares, cloud.sharePosts, j, errorsOf(res.Problems))
+	}
+	cloud.assignErr = nil
+	res, _ = Post(ctx, files, shareOptions(t, st, cloud))
+	j, _, _ = st.Get(ctx, store.EntityReservation, "30081652", store.StepCombineShare)
+	if *res.Shares != (ShareCounts{Existing: 1}) || cloud.sharePosts != 1 || j.Status != store.Done {
+		t.Errorf("after fix %+v, %d posts, job %+v", res.Shares, cloud.sharePosts, j)
+	}
+}
+
+// TestShareStayOverPost: the main leg's stay is over, so it is not posted; the joining leg is
+// posted alone with its room and not combined (phase 18c).
+func TestShareStayOverPost(t *testing.T) {
+	cloud := newFakeCloud()
+	files := shareFiles(t, "30081651", "30081652")
+	// Both samples arrive 2026-06-13 for 2 nights; the main leg now departs on the business date.
+	b := strings.ReplaceAll(string(mustRead(t, files[0])), "2026-06-13", "2026-06-12")
+	b = regexp.MustCompile(`<numberOfTimeUnits>[^<]*</numberOfTimeUnits>`).ReplaceAllString(b, "<numberOfTimeUnits>1</numberOfTimeUnits>")
+	if err := os.WriteFile(files[0], []byte(b), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	o := shareOptions(t, openStore(t, filepath.Join(t.TempDir(), "store.db")), cloud)
+	o.Reservation.BusinessDate = "2026-06-13"
+	res, err := Post(context.Background(), files, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Shares == nil || *res.Shares != (ShareCounts{PartnerOver: 1}) || cloud.shareReads+cloud.sharePosts != 0 || !hasProblem(res.Problems, "stay is over") {
+		t.Fatalf("shares %+v, %d reads %d posts; %v", res.Shares, cloud.shareReads, cloud.sharePosts, res.Problems)
+	}
+	if len(cloud.resBodies) != 1 || !strings.Contains(cloud.resBodies[0], `"roomId"`) {
+		t.Errorf("joining leg not posted alone with its room: %v", cloud.resBodies)
 	}
 }
 
@@ -197,15 +250,85 @@ func TestPairShares(t *testing.T) {
 		{"both rated", []reservationSource{shareLeg("1", "2.1", "10"), shareLeg("2", "1.1", "10")}, 0, ShareCounts{Invalid: 1}, "both share legs"},
 		{"none rated", []reservationSource{shareLeg("1", "2.1", "0"), shareLeg("2", "1.1", "0")}, 0, ShareCounts{Invalid: 1}, "neither share leg"},
 		{"not shared", []reservationSource{shareLeg("1", "", "10")}, 0, ShareCounts{}, ""},
+		{"house main", []reservationSource{rateCode(shareLeg("1", "2.1", "0"), "HOUSE"), rateCode(shareLeg("2", "1.1", "0"), "SHARE")}, 1, ShareCounts{}, ""},
+		{"embedded, host unrated", []reservationSource{shareLeg("1", "29564511", "0"), embeddedIn(rateCode(shareLeg("2", "1.1", "0"), "SHARE"), "1")}, 1, ShareCounts{}, ""},
+		{"rooms differ", []reservationSource{inRoom(shareLeg("1", "2.1", "10"), "101"), inRoom(shareLeg("2", "1.1", "0"), "102")}, 0, ShareCounts{Invalid: 1}, "different rooms"},
+		{"one room", []reservationSource{inRoom(shareLeg("1", "2.1", "10"), "101"), shareLeg("2", "1.1", "0")}, 1, ShareCounts{}, ""},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			pairs, issues, c := pairShares(tc.legs)
-			if len(pairs) != tc.pairs || c != tc.want || (tc.issue != "" && !hasProblem(issues, tc.issue)) {
-				t.Errorf("%d pairs %+v %v", len(pairs), c, issues)
+			set := pairShares(tc.legs, transform.ReservationOptions{})
+			if len(set.pairs) != tc.pairs || set.counts != tc.want || (tc.issue != "" && !hasProblem(set.issues, tc.issue)) {
+				t.Errorf("%d pairs %+v %v", len(set.pairs), set.counts, set.issues)
 			}
-			if tc.name == "pair" && (pairs[0].mainID != "1" || pairs[0].joinID != "2") {
-				t.Errorf("main %s join %s", pairs[0].mainID, pairs[0].joinID)
+			if (tc.name == "pair" || tc.name == "house main" || tc.name == "embedded, host unrated") && (set.pairs[0].mainID != "1" || set.pairs[0].joinID != "2" || !set.keepRoom["1"] || set.keepRoom["2"]) {
+				t.Errorf("main %s join %s", set.pairs[0].mainID, set.pairs[0].joinID)
+			}
+			if tc.name == "one room" && set.pairs[0].room != "101" {
+				t.Errorf("share room %q", set.pairs[0].room)
+			}
+			if tc.name == "rooms differ" && (!set.keepRoom["1"] || !set.keepRoom["2"]) {
+				t.Errorf("keep room %v", set.keepRoom)
+			}
+		})
+	}
+}
+
+func rateCode(s reservationSource, code string) reservationSource {
+	s.res.RoomStays[0].RatePlans[0].RatePlanCode = code
+	return s
+}
+
+func embeddedIn(s reservationSource, host string) reservationSource {
+	s.embeddedIn = host
+	return s
+}
+
+func inRoom(s reservationSource, room string) reservationSource {
+	s.res.RoomStays[0].RoomID = room
+	return s
+}
+
+// dated gives a share leg its stay (arrival, nights).
+func dated(s reservationSource, arrival string, nights int) reservationSource {
+	s.res.RoomStays[0].TimeSpan = &oxi.TimeSpan{StartTime: arrival + "T00:00:00.000", NumberOfTimeUnits: fmt.Sprint(nights)}
+	return s
+}
+
+// TestPairSharesStayOver: a leg whose stay is over is not migrated; its partner is posted
+// alone with its room and counted partnerOver, not left waiting (phase 18c).
+func TestPairSharesStayOver(t *testing.T) {
+	const bd = "2025-11-20"
+	over := func(s reservationSource) reservationSource { return dated(s, "2025-11-18", 2) } // departs on the business date
+	stays := func(s reservationSource) reservationSource { return dated(s, "2025-11-18", 5) }
+	tests := []struct {
+		name  string
+		legs  []reservationSource
+		want  ShareCounts
+		keep  string
+		issue string
+	}{
+		{"main over", []reservationSource{over(shareLeg("1", "2.1", "10")), stays(shareLeg("2", "1.1", "0"))}, ShareCounts{PartnerOver: 1}, "2", "stay is over"},
+		{"joining over", []reservationSource{stays(shareLeg("1", "2.1", "10")), over(shareLeg("2", "1.1", "0"))}, ShareCounts{PartnerOver: 1}, "1", "stay is over"},
+		{"both over", []reservationSource{over(shareLeg("1", "2.1", "10")), over(shareLeg("2", "1.1", "0"))}, ShareCounts{}, "", ""},
+		{"over, partner missing", []reservationSource{over(shareLeg("1", "9.1", "10"))}, ShareCounts{}, "", ""},
+		{"both stay", []reservationSource{stays(shareLeg("1", "2.1", "10")), stays(shareLeg("2", "1.1", "0"))}, ShareCounts{}, "", ""},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			set := pairShares(tc.legs, transform.ReservationOptions{BusinessDate: bd})
+			wantPairs := 0
+			if tc.name == "both stay" {
+				wantPairs = 1
+			}
+			if len(set.pairs) != wantPairs || set.counts != tc.want || (tc.issue != "" && !hasProblem(set.issues, tc.issue)) {
+				t.Errorf("%d pairs %+v %v", len(set.pairs), set.counts, set.issues)
+			}
+			if tc.issue == "" && len(set.issues) > 0 {
+				t.Errorf("issues %v", set.issues)
+			}
+			if tc.keep != "" && !set.keepRoom[tc.keep] {
+				t.Errorf("keep room %v, want %s", set.keepRoom, tc.keep)
 			}
 		})
 	}

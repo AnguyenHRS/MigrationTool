@@ -24,6 +24,7 @@ type Settings struct {
 	ChildBucketAges             []int    `json:"childBucketAges"` // nil = each bucket's max
 	PseudoRoomTypes             []string `json:"pseudoRoomTypes"`
 	DefaultRatePlanCode         *string  `json:"defaultRatePlanCode"`
+	DueOutRatePlanCode          *string  `json:"dueOutRatePlanCode"`   // cloud rate of due-outs posted as day use (phase 18g); nil = Ignore
 	DefaultPaymentMethod        *string  `json:"defaultPaymentMethod"` // cloud code for reservations without one
 	UDFStampPrefix              *string  `json:"udfStampPrefix"`       // nil = hotel ID
 	LastNameAllCapitals         bool     `json:"lastNameAllCapitals"`
@@ -152,6 +153,9 @@ func (s Settings) Validate() error {
 	// Hard rule 1: a code is never sent as "". Leave the key out to mean "not set".
 	if s.DefaultRatePlanCode != nil && *s.DefaultRatePlanCode == "" {
 		errs = append(errs, errors.New("defaultRatePlanCode must not be empty; remove the key instead"))
+	}
+	if s.DueOutRatePlanCode != nil && *s.DueOutRatePlanCode == "" {
+		errs = append(errs, errors.New("dueOutRatePlanCode must not be empty; remove the key instead"))
 	}
 	if s.DefaultPaymentMethod != nil && *s.DefaultPaymentMethod == "" {
 		errs = append(errs, errors.New("defaultPaymentMethod must not be empty; remove the key instead"))

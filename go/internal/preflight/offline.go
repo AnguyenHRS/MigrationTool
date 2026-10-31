@@ -133,11 +133,27 @@ func OfflineFiles(files []string, opt Options) ([]Issue, Facts) {
 				Problem: "not read by the tool: this data is not migrated"})
 		}
 	}
+	// One message per reservation, as the post takes it (phase 18e).
+	{
+		in := make([]orchestrator.ReservationFile, len(reservations))
+		for i, r := range reservations {
+			in[i] = orchestrator.ReservationFile{Path: r.file, Reservation: r.r}
+		}
+		kept, issues := orchestrator.SelectReservations(in)
+		out = append(out, issues...)
+		reservations = reservations[:0]
+		for _, k := range kept {
+			reservations = append(reservations, struct {
+				file string
+				r    *oxi.Reservation
+			}{k.Path, k.Reservation})
+		}
+	}
 	// A profile only embedded in reservations is created from its first copy (decisions.md,
 	// 2026-10-09), so that copy is the one validated; the export copy always wins. A stay that
 	// is over is not posted, so its copies are not used (as in the post).
 	for _, r := range reservations {
-		if _, past := transform.ReservationPast(r.r, opt.Reservation.BusinessDate); past {
+		if _, past := transform.ReservationPast(r.r, opt.Reservation); past {
 			facts.Past[r.file] = true
 			continue
 		}

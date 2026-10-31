@@ -7,6 +7,9 @@ type Reservation struct {
 	XMLName           xml.Name `xml:"Reservation"`
 	ReservationAction string   `xml:"mfReservationAction,attr,omitempty"`
 	ShareAction       string   `xml:"mfShareAction,attr,omitempty"`
+	// Label is the OXI message number from <?Label hotel|RESERVATION|<n>|...?>; 0 when absent.
+	// An export can hold several messages of one reservation; the newest is posted (phase 18e).
+	Label int64 `xml:"-"`
 
 	ReservationID             string               `xml:"reservationID,omitempty" mask:"id"`
 	ReservationOriginatorCode string               `xml:"reservationOriginatorCode,omitempty"`

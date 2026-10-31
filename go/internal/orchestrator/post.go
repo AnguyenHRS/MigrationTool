@@ -190,9 +190,12 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	if opt.Log == nil {
 		opt.Log = func(string, ...any) {}
 	}
-	profiles, reservations, blocks, stays, rates, problems := collectSources(files, opt.Reservation.BusinessDate)
+	profiles, reservations, blocks, stays, rates, problems := collectSources(files, opt.Reservation)
 	res := &PostResult{Problems: problems}
 	outcomes := newFileOutcomes(files)
+	for _, r := range reservations {
+		res.Reservations.Superseded += len(r.superseded)
+	}
 	for _, p := range problems {
 		if p.Severity == transform.SeverityError {
 			outcomes.set(p.File, FilePending) // not readable or not usable: not posted
@@ -359,6 +362,15 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		seen[rid] = r.file
 		jobs = append(jobs, resJob{src: r, rid: rid})
 	}
+	var all []reservationSource
+	for _, j := range jobs {
+		all = append(all, j.src)
+	}
+	if opt.CombineShares {
+		// A joining leg that will not be combined keeps its room (phase 18b, 18c).
+		keep := pairShares(all, opt.Reservation).keepRoom
+		opt.Reservation.ShareKeepsRoom = func(rid string) bool { return keep[rid] }
+	}
 	rresults := make([]jobResult, len(jobs))
 	runPool(ctx, opt.Workers, len(jobs), func(ctx context.Context, i int) {
 		rresults[i] = postReservation(ctx, jobs[i].src, jobs[i].rid, hashes.of(jobs[i].src.file), locks, opt)
@@ -394,11 +406,11 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	res.Problems = append(res.Problems, issues...)
 
 	// Post-phases, after every reservation: a share needs both legs in the cloud, and a
-	// check-in comes after the share (the joining leg goes into the main leg's room). A stay
-	// that is over was never posted, so it has no share or check-in either.
+	// check-in comes after the share (the share step puts the joining leg in the room). A
+	// stay that is over was never posted, so it has no share or check-in either.
 	var srcs []reservationSource
 	for _, j := range jobs {
-		if _, past := transform.ReservationPast(j.src.res, opt.Reservation.BusinessDate); !past {
+		if _, past := transform.ReservationPast(j.src.res, opt.Reservation); !past {
 			srcs = append(srcs, j.src)
 		}
 	}
@@ -411,7 +423,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		res.Problems = append(res.Problems, issues...)
 	}
 	if opt.CombineShares {
-		counts, issues := combineShares(ctx, srcs, &hashes, opt)
+		counts, issues := combineShares(ctx, all, &hashes, opt) // a partner whose stay is over is reported
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
@@ -450,6 +462,10 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		}
 	}
 	outcomes.notePostPhases(ctx, opt.Store)
+	// Older messages of a reservation follow the one posted (phase 18e), as for rates.
+	for _, r := range append(reservations, cancelled...) {
+		outcomes.follow(r.file, r.superseded)
+	}
 	res.Files = outcomes.result()
 	return res, nil
 }
@@ -467,7 +483,7 @@ func splitCancelled(all []reservationSource, opt transform.ReservationOptions) (
 	first := map[string]string{} // V5 reservation ID -> its cancelled file
 	blocked := map[string]bool{} // V5 reservation IDs whose cancellation has errors
 	past := func(r reservationSource) bool {
-		_, p := transform.ReservationPast(r.res, opt.BusinessDate)
+		_, p := transform.ReservationPast(r.res, opt)
 		return p
 	}
 	for _, r := range all {
@@ -531,6 +547,9 @@ func recordFiles(ctx context.Context, opt PostOptions, profiles []profileSource,
 	}
 	for _, r := range reservations {
 		add(r.file, "Reservation")
+		for _, f := range r.superseded {
+			add(f, "Reservation")
+		}
 	}
 	for _, b := range blocks {
 		add(b.file, "Allotment")

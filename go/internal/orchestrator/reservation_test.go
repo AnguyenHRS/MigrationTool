@@ -242,14 +242,15 @@ func TestPostReservationWaits(t *testing.T) {
 	}
 }
 
-// TestPostReservationDuplicateFile: two files with one V5 reservation ID post it once.
+// TestPostReservationDuplicateFile: two files with one V5 reservation ID post it once; the
+// other is an older message of it (phase 18e: same label, the file name decides).
 func TestPostReservationDuplicateFile(t *testing.T) {
 	cloud := newFakeCloud()
 	files := copyReservations(t, "29525401")
 	dup := filepath.Join(t.TempDir(), "copy.xml")
 	os.WriteFile(dup, mustRead(t, files[0]), 0o644)
 	res, _ := Post(context.Background(), append(files, dup), postOptions(t, openStore(t, filepath.Join(t.TempDir(), "store.db")), cloud))
-	if res.Reservations.Created != 1 || res.Reservations.Invalid != 1 || cloud.resCreates != 1 {
+	if res.Reservations.Created != 1 || res.Reservations.Superseded != 1 || res.Reservations.Invalid != 0 || cloud.resCreates != 1 {
 		t.Errorf("%+v, %d creates", res.Reservations, cloud.resCreates)
 	}
 }

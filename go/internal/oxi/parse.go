@@ -147,6 +147,7 @@ func parseBytes(data []byte) (*File, error) {
 			return nil, err
 		}
 		maskStruct(&r)
+		r.Label = oxiLabel(data)
 		out = &File{Kind: KindReservation, Reservation: &r}
 	case root.Local == "InventoryBlockNotification" && root.Space == BlockNS:
 		var b Block
