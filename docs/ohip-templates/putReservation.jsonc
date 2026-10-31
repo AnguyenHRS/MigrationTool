@@ -1,4 +1,7 @@
-// Oracle sample for putReservation, attach an accompanying guest (phase 18h). Not yet verified on UAT.
+// Oracle sample for putReservation, attach an accompanying guest (phase 18h).
+// Verified on UAT 2026-10-31: HRSSG reservation 930796, this body with three guests (primary 7853431,
+// 7853473 already attached, 7838864 added) answered OK; getReservation then listed all three, the two
+// accompanying guests each with an own Reservation ID and "detached": false, the primary unchanged.
 // Source: hospitality-api-docs-main-updated-15Sep2026.zip, property collection, "Reservations (RSV) >
 // Put Reservation (update) > put Reservation -> attach an accompanying guest profile" (the workflow
 // "Add an Accompanying Guest to a Reservation" sends the same body). Saved with the user's OK 2026-10-31.
