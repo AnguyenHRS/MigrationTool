@@ -31,6 +31,10 @@ type ReservationOptions struct {
 	// HasToken reports whether the token file has a token for the card. Nil: no token file,
 	// the card keeps its placeholder. A card without a token is not posted (decisions.md).
 	HasToken func(reservationID, last4 string) bool
+	// HasCardNumber reports whether the export holds the card's full number (setting
+	// postCardNumbers, decisions.md 2026-10-31): a card without a token is then sent as the
+	// placeholder {{card:...}}, swapped for the number inside the HTTP request only. Nil: off.
+	HasCardNumber func(reservationID, last4 string) bool
 	// ShareRoomless leaves the room number out of the joining leg of a share (setting
 	// combineShares): both V5 legs hold the same room, which OPERA Cloud gives to one
 	// reservation only until they are shared; the share step assigns it after the combine.
@@ -644,7 +648,7 @@ func (b *builder) localDateTime(field, v string) string {
 }
 
 // paymentMethods: the payment method of the room stay, with the reservation's card as a
-// token placeholder. Cards are never sent as numbers (hard rule 2).
+// token or card-number placeholder (hard rule 2); the body never holds a card number.
 func (b *builder) paymentMethods(x *oxi.Reservation, rs *oxi.RoomStay, rid string, opt ReservationOptions) []ResPaymentMethod {
 	if len(rs.PaymentInstructions) == 0 || trim(rs.PaymentInstructions[0].PaymentMethod) == "" {
 		return b.defaultPaymentMethod(opt)
@@ -656,7 +660,10 @@ func (b *builder) paymentMethods(x *oxi.Reservation, rs *oxi.RoomStay, rid strin
 	}
 	pm := ResPaymentMethod{FolioView: 1, PaymentMethod: method}
 	if card := linkedCard(x.ResCreditCards, pi.ResCreditCardRPH); card != nil {
-		pm.PaymentCard = b.card(card, rid, opt)
+		var posted bool
+		if pm.PaymentCard, posted = b.card(card, rid, method, opt); !posted {
+			pm.PaymentMethod = b.cardlessMethod("PaymentInstruction/mfPaymentMethod", method, card, opt)
+		}
 	}
 	return []ResPaymentMethod{pm}
 }
@@ -737,7 +744,10 @@ func (b *builder) paymentWindows(in []oxi.PaymentWindow, rid string, opt Reserva
 		seen[window] = true
 		pm := ResPaymentMethod{FolioView: window, PaymentMethod: method}
 		if w.CreditCard != nil && trim(w.CreditCard.Number) != "" {
-			pm.PaymentCard = b.card(w.CreditCard, rid, opt)
+			var posted bool
+			if pm.PaymentCard, posted = b.card(w.CreditCard, rid, method, opt); !posted {
+				pm.PaymentMethod = b.cardlessMethod(f+"/mfPaymentMethod", method, w.CreditCard, opt)
+			}
 		}
 		out = append(out, pm)
 	}
@@ -777,24 +787,74 @@ func linkedCard(cards []oxi.ResCreditCard, rph string) *oxi.CreditCard {
 	return nil
 }
 
-func (b *builder) card(c *oxi.CreditCard, rid string, opt ReservationOptions) *ResPaymentCard {
+// card gives the card of a payment method in the order of decisions.md 2026-10-31: the
+// provider token, else the export's card number (setting postCardNumbers), else nothing
+// (posted false: the caller sends defaultPaymentMethod in place of the card method). method
+// is the cloud payment method of the card.
+func (b *builder) card(c *oxi.CreditCard, rid, method string, opt ReservationOptions) (*ResPaymentCard, bool) {
 	last4 := c.Last4()
 	if last4 == "" {
 		b.ps.add(SeverityWarning, "ResCreditCard/CreditCard/creditCardNumber", "", "card has no last 4 digits; not posted")
-		return nil
+		return nil, false
 	}
-	if opt.HasToken != nil && !opt.HasToken(rid, last4) {
-		b.ps.add(SeverityWarning, "ResCreditCard/CreditCard", "*"+last4, "no token in the token file; card not posted")
-		return nil
+	const field = "ResCreditCard/CreditCard"
+	if opt.HasToken == nil || opt.HasToken(rid, last4) {
+		return &ResPaymentCard{
+			CardHolderName:        trim(c.HolderName),
+			CardNumber:            TokenPlaceholder(rid, last4),
+			CardNumberLast4Digits: last4,
+			CardOrToken:           "Token",
+			ExpirationDate:        b.date("ResCreditCard/CreditCard/creditCardExpire", c.Expire),
+		}, true
 	}
-	return &ResPaymentCard{
-		CardHolderName:        trim(c.HolderName),
-		CardNumber:            TokenPlaceholder(rid, last4),
-		CardNumberLast4Digits: last4,
-		CardOrToken:           "Token",
-		ExpirationDate:        b.date("ResCreditCard/CreditCard/creditCardExpire", c.Expire),
+	if opt.HasCardNumber != nil && opt.HasCardNumber(rid, last4) {
+		// The shape of the hotel's working request (UAT HRSSG 2026-10-31): cardOrToken Token,
+		// cardType the payment method code, cardNumberMasked. With cardOrToken CardNumber and
+		// the spec's cardType (Va) OPERA Cloud answered 201 and stored no payment at all.
+		b.ps.add(SeverityWarning, field, "*"+last4, "no token in the token file: the card number from the export is sent (setting postCardNumbers)")
+		return &ResPaymentCard{
+			CardHolderName:   trim(c.HolderName),
+			CardNumber:       CardPlaceholder(rid, last4),
+			CardNumberMasked: "XXXXXXXXXXXX" + last4,
+			CardOrToken:      "Token",
+			CardType:         method,
+			ExpirationDate:   b.date("ResCreditCard/CreditCard/creditCardExpire", c.Expire),
+		}, true
 	}
+	b.ps.add(SeverityWarning, field, "*"+last4, "no token in the token file; card not posted")
+	return nil, false
 }
+
+// cardlessMethod: the V5 method of a card that is not posted. A card method without its card
+// makes OPERA Cloud refuse the check-in (FOF00073, UAT 2026-10-31), so defaultPaymentMethod
+// is sent in its place when it is set.
+func (b *builder) cardlessMethod(field, method string, c *oxi.CreditCard, opt ReservationOptions) string {
+	card := method
+	if l := c.Last4(); l != "" {
+		card += " *" + l
+	}
+	code := trim(opt.DefaultPaymentMethod)
+	if code == "" {
+		b.ps.add(SeverityWarning, field, method, "card "+card+" not posted: "+method+" is sent without a card, and OPERA Cloud needs a card to check in; set defaultPaymentMethod or add the card in OPERA Cloud")
+		return method
+	}
+	if inCloud := b.inCloud(mapPaymentType); inCloud != nil && !inCloud(code) {
+		b.ps.add(SeverityError, field, code, "defaultPaymentMethod is not in the cloud catalogue")
+		return method
+	}
+	b.ps.add(SeverityWarning, field, method, "card "+card+" not posted: defaultPaymentMethod "+code+" is sent in place of "+method+"; add the card in OPERA Cloud")
+	return code
+}
+
+// CardPlaceholder is the card number sent in a body for a card posted from the export; the
+// post swaps it for the number inside the HTTP request only, so no number reaches files,
+// logs or the store.
+func CardPlaceholder(reservationID, last4 string) string {
+	return "{{card:" + reservationID + ":" + last4 + "}}"
+}
+
+// CardPlaceholderPattern matches CardPlaceholder output.
+var CardPlaceholderPattern = regexp.MustCompile(`\{\{card:([^:}]+):(\d{4})\}\}`)
 
 // TokenPlaceholder is the card number sent in every body; phase 8 replaces it with the
 // provider token only inside the HTTP request, so no token reaches output files or logs.

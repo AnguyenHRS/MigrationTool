@@ -60,7 +60,7 @@ type resPoster struct {
 	opt    PostOptions
 	src    reservationSource
 	rid    string
-	tokens []string // tokens put into this job's request, removed from every error text
+	tokens []string // tokens and card numbers put into this job's request, removed from every error text
 	dstID  string   // cloud reservation ID once done
 	locks  *keyedLocks
 	out    jobResult
@@ -374,29 +374,41 @@ func hasPMSID(b *transform.ReservationBody, rid string) bool {
 	return false
 }
 
-// withTokens swaps every card placeholder for its provider token. The result is only ever
-// handed to the HTTP call; the tokens are remembered so error texts can be cleaned.
+// withTokens swaps every card placeholder for its provider token, and every card-number
+// placeholder for its number (setting postCardNumbers). The result is only ever handed to the
+// HTTP call; the values are remembered so error texts can be cleaned.
 func (p *resPoster) withTokens(raw []byte) ([]byte, error) {
-	var missing string
-	out := transform.TokenPlaceholderPattern.ReplaceAllFunc(raw, func(m []byte) []byte {
-		sub := transform.TokenPlaceholderPattern.FindSubmatch(m)
-		var tok string
-		ok := false
-		if p.opt.Token != nil {
-			tok, ok = p.opt.Token(string(sub[1]), string(sub[2]))
-		}
-		if !ok || tok == "" {
-			missing = string(sub[2])
-			return m
-		}
-		p.tokens = append(p.tokens, tok)
-		q, _ := json.Marshal(tok)
-		return q[1 : len(q)-1] // inside the quotes of the placeholder string
-	})
+	out, missing := p.swap(raw, transform.TokenPlaceholderPattern, p.opt.Token)
 	if missing != "" {
 		return nil, fmt.Errorf("no token for the card ending %s; not posted", missing)
 	}
+	out, missing = p.swap(out, transform.CardPlaceholderPattern, p.opt.CardNumber)
+	if missing != "" {
+		return nil, fmt.Errorf("no card number for the card ending %s; not posted", missing)
+	}
 	return out, nil
+}
+
+// swap replaces each match of a placeholder pattern (groups: reservation ID, last 4) with
+// the value lookup gives; missing names the last 4 of a card it could not fill.
+func (p *resPoster) swap(raw []byte, pattern *regexp.Regexp, lookup TokenFunc) ([]byte, string) {
+	var missing string
+	out := pattern.ReplaceAllFunc(raw, func(m []byte) []byte {
+		sub := pattern.FindSubmatch(m)
+		var v string
+		ok := false
+		if lookup != nil {
+			v, ok = lookup(string(sub[1]), string(sub[2]))
+		}
+		if !ok || v == "" {
+			missing = string(sub[2])
+			return m
+		}
+		p.tokens = append(p.tokens, v)
+		q, _ := json.Marshal(v)
+		return q[1 : len(q)-1] // inside the quotes of the placeholder string
+	})
+	return out, missing
 }
 
 // create runs search-then-create (PMSID) until the outcome is known or the verify budget is

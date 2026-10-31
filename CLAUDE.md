@@ -24,8 +24,13 @@ OHIP REST APIs, keeping all state in a local SQLite job store.
    error reported before posting, never a silent "".
 2. Mask card numbers at load: keep the last 4 digits only. Never write a full PAN to
    disk, logs, SQLite or test files. Never log request bodies that contain card data.
-   Cards are posted only as tokens from the provider token file (`--tokens`); never log or
-   commit tokens or the token file.
+   Cards are posted as tokens from the provider token file (`--tokens`); never log or
+   commit tokens or the token file. Exception (decisions.md 2026-10-31): with the setting
+   `postCardNumbers` on (switched on in the Connection screen with the day code), a card
+   without a token is sent with its number from the export, which exists only in memory and
+   only inside the live HTTP request (bodies and files hold the `{{card:...}}` placeholder).
+   On a UAT host the tool always sends the industry test number of the card type, never a
+   guest's card. Tests use industry test numbers only.
 3. Secrets come from `.env` only (see `.env.example`). Never print config with secrets.
    Never read `.env` yourself; ask the user if a value is needed.
 4. Mapping files keep the original format:

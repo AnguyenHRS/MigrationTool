@@ -16,7 +16,11 @@ import (
 // Settings are the non-secret behaviour options from docs/cli-contract.md.
 // Pointer fields have no default; nil means "not set".
 type Settings struct {
-	CheckIn                     bool     `json:"checkIn"`
+	CheckIn bool `json:"checkIn"`
+	// PostCardNumbers: a card without a token is sent with its full number from the export
+	// (decisions.md 2026-10-31); on a UAT host the test number of its type instead. Off by
+	// default; the Connection screen switches it on with the day code.
+	PostCardNumbers             bool     `json:"postCardNumbers"`
 	CombineShares               bool     `json:"combineShares"`
 	CancellationSync            bool     `json:"cancellationSync"`
 	UseDefaultMappingValue      bool     `json:"useDefaultMappingValue"`

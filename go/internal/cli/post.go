@@ -66,6 +66,11 @@ func runPost(ctx context.Context, args []string, g *globals, stdout, stderr io.W
 		fmt.Fprintln(stderr, "post:", err)
 		return exitError
 	}
+	// Card numbers are only looked up: the request files keep the {{card:...}} placeholder.
+	if _, err := withCardNumbers(&ropt, files, in.settings); err != nil {
+		fmt.Fprintln(stderr, "post:", err)
+		return exitError
+	}
 
 	// A dry run reads the job store when there is one and never creates or changes it.
 	st, err := store.OpenReadOnly(g.store)
@@ -142,6 +147,17 @@ func runLivePost(ctx context.Context, files []string, g *globals, stdout, stderr
 	ropt := baseReservationOptions(in)
 	// Only cards with a token are kept in the body; the token goes into the request alone.
 	ropt.HasToken = func(rid, last4 string) bool { _, ok := token(rid, last4); return ok }
+	cards, err := withCardNumbers(&ropt, files, in.settings)
+	if err != nil {
+		return fail(err)
+	}
+	st.SetSecrets(append(secrets, cards.Secrets()...)) // card numbers are masked like tokens
+	cardNumber := liveCardNumbers(cards, client.UAT())
+	if cards != nil {
+		// A card goes as a number only when one can be sent: on UAT, only card types that
+		// have a test number; any other card falls back to defaultPaymentMethod.
+		ropt.HasCardNumber = func(rid, last4 string) bool { _, ok := cardNumber(rid, last4); return ok }
+	}
 	if err := st.StartRun(ctx, run, "post"); err != nil {
 		return fail(err)
 	}
@@ -152,7 +168,7 @@ func runLivePost(ctx context.Context, files []string, g *globals, stdout, stderr
 		}
 	}
 	res, err := orchestrator.Post(ctx, files, orchestrator.PostOptions{
-		Profile: profileOptions(in), Reservation: ropt, Block: blockOptions(in), Package: packageOptions(in), Rate: rateOptions(in), Token: token,
+		Profile: profileOptions(in), Reservation: ropt, Block: blockOptions(in), Package: packageOptions(in), Rate: rateOptions(in), Token: token, CardNumber: cardNumber,
 		Restriction: restrictionOptions(in),
 		Workers:     in.settings.Workers, Store: st, Cloud: client,
 		MatchFields: in.settings.ProfileMatchFields,

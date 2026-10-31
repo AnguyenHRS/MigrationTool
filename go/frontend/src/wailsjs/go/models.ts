@@ -517,9 +517,11 @@ export namespace ui {
 	}
 	export class PostingSettings {
 	    cashierId: number;
+	    defaultPaymentMethod: string;
 	    dueOutRatePlanCode: string;
 	    migrationPaymentMethod: string;
 	    migrationTransactionCode: string;
+	    postCardNumbers: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new PostingSettings(source);
@@ -528,9 +530,11 @@ export namespace ui {
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.cashierId = source["cashierId"];
+	        this.defaultPaymentMethod = source["defaultPaymentMethod"];
 	        this.dueOutRatePlanCode = source["dueOutRatePlanCode"];
 	        this.migrationPaymentMethod = source["migrationPaymentMethod"];
 	        this.migrationTransactionCode = source["migrationTransactionCode"];
+	        this.postCardNumbers = source["postCardNumbers"];
 	    }
 	}
 	export class Result {

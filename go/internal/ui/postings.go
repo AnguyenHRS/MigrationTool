@@ -6,21 +6,30 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"time"
 
 	"oxi2ohip/internal/config"
 )
 
 // PostingSettings are the settings every migration posting uses (Connection screen, phase 16c):
 // the OPERA Cloud cashier and the payment method (the hotel's "deposit forward" method, so
-// migrated money can be traced), and the day-use rate of due-outs (phase 18g). 0 and "" = not
-// set. Fields are in sorted key order.
+// migrated money can be traced), the day-use rate of due-outs (phase 18g), the payment method
+// of reservations without one or whose card is not posted, and whether card numbers from the
+// export are posted (phase 18i). 0 and "" = not set. Fields are in sorted key order.
 type PostingSettings struct {
-	CashierID       int    `json:"cashierId"`
-	DueOutRate      string `json:"dueOutRatePlanCode"` // in-house stays departing on the business date; "" = Ignore
-	PaymentMethod   string `json:"migrationPaymentMethod"`
-	TransactionCode string `json:"migrationTransactionCode"` // charges (guest ledger)
+	CashierID            int    `json:"cashierId"`
+	DefaultPaymentMethod string `json:"defaultPaymentMethod"` // no payment method in V5, or the card is not posted
+	DueOutRate           string `json:"dueOutRatePlanCode"`   // in-house stays departing on the business date; "" = Ignore
+	PaymentMethod        string `json:"migrationPaymentMethod"`
+	TransactionCode      string `json:"migrationTransactionCode"` // charges (guest ledger)
+	// PostCardNumbers is read here; only SetPostCardNumbers changes it (with the day code).
+	PostCardNumbers bool `json:"postCardNumbers"`
 }
+
+// today is the system date the day code is computed from; tests replace it.
+var today = time.Now
 
 // PostingSettings reads them from the settings file.
 func (a *App) PostingSettings() (PostingSettings, error) {
@@ -32,6 +41,9 @@ func (a *App) PostingSettings() (PostingSettings, error) {
 	if s.CashierID != nil {
 		p.CashierID = *s.CashierID
 	}
+	if s.DefaultPaymentMethod != nil {
+		p.DefaultPaymentMethod = *s.DefaultPaymentMethod
+	}
 	if s.DueOutRatePlanCode != nil {
 		p.DueOutRate = *s.DueOutRatePlanCode
 	}
@@ -41,66 +53,99 @@ func (a *App) PostingSettings() (PostingSettings, error) {
 	if s.MigrationTransactionCode != nil {
 		p.TransactionCode = *s.MigrationTransactionCode
 	}
+	p.PostCardNumbers = s.PostCardNumbers
 	return p, nil
 }
 
 // SetPostingSettings writes them into the settings file, every other key kept as it is (the
-// file is created when missing); an empty value removes its key. The result is read back with
-// the strict settings loader, so a file the commands would refuse is never left behind.
+// file is created when missing); an empty value removes its key. postCardNumbers is left as
+// it is: SetPostCardNumbers changes it.
 func (a *App) SetPostingSettings(p PostingSettings) (PostingSettings, error) {
 	if p.CashierID < 0 {
 		return PostingSettings{}, errors.New("the cashier ID is a positive number")
 	}
 	p.PaymentMethod = strings.ToUpper(strings.TrimSpace(p.PaymentMethod))
+	p.DefaultPaymentMethod = strings.ToUpper(strings.TrimSpace(p.DefaultPaymentMethod))
 	p.TransactionCode = strings.TrimSpace(p.TransactionCode)
 	p.DueOutRate = strings.ToUpper(strings.TrimSpace(p.DueOutRate))
+	err := a.updateSettings(func(set func(key string, v any, empty bool)) {
+		set("cashierId", p.CashierID, p.CashierID == 0)
+		set("defaultPaymentMethod", p.DefaultPaymentMethod, p.DefaultPaymentMethod == "")
+		set("dueOutRatePlanCode", p.DueOutRate, p.DueOutRate == "")
+		set("migrationPaymentMethod", p.PaymentMethod, p.PaymentMethod == "")
+		set("migrationTransactionCode", p.TransactionCode, p.TransactionCode == "")
+	})
+	if err != nil {
+		return PostingSettings{}, err
+	}
+	return a.PostingSettings()
+}
+
+// SetPostCardNumbers switches the setting postCardNumbers (decisions.md 2026-10-31). Switching
+// it on asks for the day code, computed from the system date (year + month×3 + day×2), so
+// card numbers are not posted by a click alone; switching it off needs no code. A wrong code
+// changes nothing, and the right code is never shown.
+func (a *App) SetPostCardNumbers(on bool, code string) (PostingSettings, error) {
+	if on && strings.TrimSpace(code) != strconv.Itoa(dayCode(today())) {
+		return PostingSettings{}, errors.New("the code is not right; card numbers stay off")
+	}
+	err := a.updateSettings(func(set func(key string, v any, empty bool)) {
+		set("postCardNumbers", true, !on)
+	})
+	if err != nil {
+		return PostingSettings{}, err
+	}
+	return a.PostingSettings()
+}
+
+func dayCode(t time.Time) int {
+	return t.Year() + int(t.Month())*3 + t.Day()*2
+}
+
+// updateSettings changes keys of the settings file, every other key kept as it is (the file is
+// created when missing); set with empty true removes the key. The result is read back with the
+// strict settings loader, so a file the commands would refuse is never left behind.
+func (a *App) updateSettings(change func(set func(key string, v any, empty bool))) error {
 	path := a.abs(a.paths.Settings)
 	raw, err := os.ReadFile(path)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return PostingSettings{}, err
+		return err
 	}
 	keys := map[string]json.RawMessage{}
 	if len(raw) > 0 {
 		if err := json.Unmarshal(raw, &keys); err != nil {
-			return PostingSettings{}, fmt.Errorf("settings %s: %w", a.paths.Settings, err)
+			return fmt.Errorf("settings %s: %w", a.paths.Settings, err)
 		}
 	}
-	set := func(key string, v any, empty bool) {
+	change(func(key string, v any, empty bool) {
 		if empty {
 			delete(keys, key)
 			return
 		}
 		b, _ := json.Marshal(v)
 		keys[key] = b
-	}
-	set("cashierId", p.CashierID, p.CashierID == 0)
-	set("dueOutRatePlanCode", p.DueOutRate, p.DueOutRate == "")
-	set("migrationPaymentMethod", p.PaymentMethod, p.PaymentMethod == "")
-	set("migrationTransactionCode", p.TransactionCode, p.TransactionCode == "")
+	})
 	out, err := json.MarshalIndent(keys, "", "  ")
 	if err != nil {
-		return PostingSettings{}, err
+		return err
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return PostingSettings{}, err
+		return err
 	}
 	tmp, err := os.CreateTemp(filepath.Dir(path), ".settings-*.tmp")
 	if err != nil {
-		return PostingSettings{}, err
+		return err
 	}
 	defer os.Remove(tmp.Name())
 	if _, err := tmp.Write(append(out, '\n')); err != nil {
 		tmp.Close()
-		return PostingSettings{}, err
+		return err
 	}
 	if err := tmp.Close(); err != nil {
-		return PostingSettings{}, err
+		return err
 	}
 	if _, err := config.LoadSettings(tmp.Name()); err != nil {
-		return PostingSettings{}, fmt.Errorf("settings not saved: %w", err)
+		return fmt.Errorf("settings not saved: %w", err)
 	}
-	if err := os.Rename(tmp.Name(), path); err != nil {
-		return PostingSettings{}, err
-	}
-	return a.PostingSettings()
+	return os.Rename(tmp.Name(), path)
 }

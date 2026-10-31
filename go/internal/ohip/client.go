@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -119,6 +120,13 @@ func New(cfg config.Config, tokens TokenProvider, hc *http.Client) (*Client, err
 
 // HotelID is the configured hotel.
 func (c *Client) HotelID() string { return c.cfg.HotelID }
+
+// UAT reports whether the client talks to a UAT host (oc-test.com): a post then sends the
+// industry test number of a card type, never a real card number (decisions.md 2026-10-31).
+func (c *Client) UAT() bool {
+	u, err := url.Parse(c.cfg.OHIPURL)
+	return err == nil && config.IsUATHost(u.Hostname())
+}
 
 // addHeaders sets the headers cmd/specconv removed from every generated operation.
 func (c *Client) addHeaders(ctx context.Context, req *http.Request) error {

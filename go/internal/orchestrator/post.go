@@ -77,6 +77,10 @@ type PostOptions struct {
 	Rate        transform.RateOptions        // BaseRate and Package are set from the store
 	Restriction transform.RestrictionOptions // block IDs come from the store or the cloud
 	Token       TokenFunc                    // nil: no token file, so no card is posted
+	// CardNumber gives the number sent for a {{card:...}} placeholder (setting
+	// postCardNumbers): the export's number on a production host, the test number of the
+	// card type on UAT. Nil: no card number is sent.
+	CardNumber  TokenFunc
 	Workers     int
 	Store       *store.Store // read-write
 	Cloud       Cloud

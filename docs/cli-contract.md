@@ -71,7 +71,8 @@ the token file become `[token]`.
 CSV from the payment provider, UTF-8, header row:
 `reservationId,last4,expiry,token` (reservationId = V5 reservation id, expiry = `YYYY-MM`).
 The card is matched on reservationId + last4. A card with no match is not posted and
-`validate` reports it (severity `warning`). The file is gitignored and never logged.
+`validate` reports it (severity `warning`), unless `postCardNumbers` sends its number from
+the export. The file is gitignored and never logged.
 
 ## Settings file
 Non-secret JSON (secrets stay in `.env`). Unknown keys are an error.
@@ -87,7 +88,8 @@ Non-secret JSON (secrets stay in `.env`). Unknown keys are an error.
 | `pseudoRoomTypes` | list of string | `[]` | Room types flagged `pseudoRoom` |
 | `defaultRatePlanCode` | string | none | Used when the XML rate code is empty; must exist in the cloud |
 | `dueOutRatePlanCode` | string | none | Cloud rate code (e.g. `CUTOFF`) of in-house stays that depart on the business date: posted as a day use on it with the V5 amount of the last night, then checked in (phase 18g); must be a rate plan in the cloud. Not set: such stays are over (Ignore) |
-| `defaultPaymentMethod` | string | none | Cloud payment method for reservations without one in V5 (warning); must not be empty |
+| `defaultPaymentMethod` | string | none | Cloud payment method for reservations without one in V5 (warning), and in place of a card method whose card is not posted: no token and no card number (warning naming the V5 method and last 4); must not be empty. Connection screen: Migration postings |
+| `postCardNumbers` | bool | false | A card without a token is sent in the create with its full number from the export (`cardOrToken` `Token`, `cardType` = payment method code, `cardNumberMasked`; decisions.md 2026-10-31); request files and every stored text hold the placeholder `{{card:<rid>:<last4>}}` or the masked number. On a UAT host the industry test number of the card type is sent instead. Connection screen: switched on with the day code, off without one |
 | `udfStampPrefix` | string | hotel ID | Prefix of the UDFC14/UDFC15 stamps (`<prefix>-<id>`) |
 | `lastNameAllCapitals` | bool | false | Upper-case surnames |
 | `skipSystemComments` | bool | true | Drop SYSTEM comments |

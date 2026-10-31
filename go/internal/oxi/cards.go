@@ -1,0 +1,162 @@
+package oxi
+
+import (
+	"encoding/xml"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+)
+
+// CardVault holds the full card numbers of an export, read only when the setting
+// postCardNumbers is on (decisions.md 2026-10-31, hard rule 2). Parse* still masks every card,
+// so the numbers exist only here, in memory: the vault prints, formats and marshals as
+// [redacted], and a number leaves it only through Number, for the HTTP request.
+type CardVault struct {
+	cards map[cardKey]vaultCard
+}
+
+type cardKey struct{ reservationID, last4 string }
+
+type vaultCard struct {
+	number   string
+	cardType string // V5 creditCardCode (MC, VA, AX, ...)
+}
+
+const vaultRedacted = "[redacted]"
+
+func (*CardVault) String() string               { return vaultRedacted }
+func (*CardVault) GoString() string             { return vaultRedacted }
+func (*CardVault) MarshalJSON() ([]byte, error) { return []byte(`"` + vaultRedacted + `"`), nil }
+func (*CardVault) MarshalText() ([]byte, error) { return []byte(vaultRedacted), nil }
+func (*CardVault) Format(f fmt.State, _ rune)   { io.WriteString(f, vaultRedacted) }
+
+// ReadCardNumbers reads the full card numbers of the files. Only Luhn-valid numbers of 13 to
+// 19 digits are kept (a masked export has none); each is filed under every reservation ID of
+// its file, so a sharer built from a host message (phase 18f) finds the host's card too.
+func ReadCardNumbers(paths []string) (*CardVault, error) {
+	v := &CardVault{cards: map[cardKey]vaultCard{}}
+	for _, p := range paths {
+		if err := v.readFile(p); err != nil {
+			// The error names the file only: a decoder message could quote the number.
+			return nil, fmt.Errorf("card numbers of %s: the file cannot be read as XML", p)
+		}
+	}
+	return v, nil
+}
+
+func (v *CardVault) readFile(path string) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	d := xml.NewDecoder(f)
+	d.Strict = false
+	var ids []string
+	var cards []vaultCard
+	var cur *vaultCard // inside a CreditCard element
+	var field string   // element whose text is read
+	for {
+		tok, err := d.Token()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return err
+		}
+		switch t := tok.(type) {
+		case xml.StartElement:
+			switch name := t.Name.Local; {
+			case name == "CreditCard":
+				cur = &vaultCard{}
+			case name == "reservationID", cur != nil && (name == "creditCardNumber" || name == "creditCardCode"):
+				field = name
+			}
+		case xml.CharData:
+			s := strings.TrimSpace(string(t))
+			switch {
+			case field == "reservationID" && s != "":
+				ids = append(ids, s)
+			case field == "creditCardNumber":
+				cur.number += s
+			case field == "creditCardCode":
+				cur.cardType += s
+			}
+		case xml.EndElement:
+			field = ""
+			if t.Name.Local == "CreditCard" && cur != nil {
+				if fullCardNumber(cur.number) {
+					cards = append(cards, *cur)
+				}
+				cur = nil
+			}
+		}
+	}
+	for _, c := range cards {
+		for _, id := range ids {
+			v.cards[cardKey{id, c.number[len(c.number)-4:]}] = c
+		}
+	}
+	return nil
+}
+
+// fullCardNumber: 13 to 19 digits only, Luhn-valid.
+func fullCardNumber(s string) bool {
+	if len(s) < 13 || len(s) > 19 {
+		return false
+	}
+	pos := make([]int, len(s))
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+		pos[i] = i
+	}
+	return luhn([]byte(s), pos)
+}
+
+// Has tells whether the export holds the full number of the reservation's card.
+func (v *CardVault) Has(reservationID, last4 string) bool {
+	if v == nil {
+		return false
+	}
+	_, ok := v.cards[cardKey{reservationID, last4}]
+	return ok
+}
+
+// Number gives the full number and the V5 card type, for the HTTP request only: never print,
+// log or store it.
+func (v *CardVault) Number(reservationID, last4 string) (number, cardType string, ok bool) {
+	if v == nil {
+		return "", "", false
+	}
+	c, ok := v.cards[cardKey{reservationID, last4}]
+	return c.number, c.cardType, ok
+}
+
+// Len is the number of (reservation, card) entries.
+func (v *CardVault) Len() int {
+	if v == nil {
+		return 0
+	}
+	return len(v.cards)
+}
+
+// Secrets returns every number, only so that they can be masked in what is stored
+// (store.SetSecrets); never print or store the result.
+func (v *CardVault) Secrets() []string {
+	if v == nil {
+		return nil
+	}
+	seen := map[string]bool{}
+	var out []string
+	for _, c := range v.cards {
+		if !seen[c.number] {
+			seen[c.number] = true
+			out = append(out, c.number)
+		}
+	}
+	return out
+}

@@ -246,6 +246,10 @@ export function SetPaths(arg1) {
   return window['go']['ui']['App']['SetPaths'](arg1);
 }
 
+export function SetPostCardNumbers(arg1, arg2) {
+  return window['go']['ui']['App']['SetPostCardNumbers'](arg1, arg2);
+}
+
 export function SetPostingSettings(arg1) {
   return window['go']['ui']['App']['SetPostingSettings'](arg1);
 }

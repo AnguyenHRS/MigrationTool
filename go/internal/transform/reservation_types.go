@@ -169,8 +169,10 @@ type ResPaymentMethod struct {
 type ResPaymentCard struct {
 	CardHolderName        string `json:"cardHolderName,omitempty"`
 	CardNumber            string `json:"cardNumber"`
-	CardNumberLast4Digits string `json:"cardNumberLast4Digits"`
+	CardNumberLast4Digits string `json:"cardNumberLast4Digits,omitempty"` // token cards
+	CardNumberMasked      string `json:"cardNumberMasked,omitempty"`      // card-number cards
 	CardOrToken           string `json:"cardOrToken"`
+	CardType              string `json:"cardType,omitempty"` // card-number cards: the payment method code
 	ExpirationDate        string `json:"expirationDate,omitempty"`
 }
 

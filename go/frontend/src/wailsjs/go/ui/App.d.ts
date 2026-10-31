@@ -127,6 +127,8 @@ export function SetMode(arg1:string):Promise<void>;
 
 export function SetPaths(arg1:ui.Paths):Promise<ui.Paths>;
 
+export function SetPostCardNumbers(arg1:boolean,arg2:string):Promise<ui.PostingSettings>;
+
 export function SetPostingSettings(arg1:ui.PostingSettings):Promise<ui.PostingSettings>;
 
 export function SetSubfolders(arg1:string,arg2:boolean):Promise<void>;
