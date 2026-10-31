@@ -503,6 +503,7 @@ export namespace ui {
 	    cancellationSync: boolean;
 	    checkIn: boolean;
 	    combineShares: boolean;
+	    updateChangedRecords: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new PostChoice(source);
@@ -513,6 +514,7 @@ export namespace ui {
 	        this.cancellationSync = source["cancellationSync"];
 	        this.checkIn = source["checkIn"];
 	        this.combineShares = source["combineShares"];
+	        this.updateChangedRecords = source["updateChangedRecords"];
 	    }
 	}
 	export class PostingSettings {

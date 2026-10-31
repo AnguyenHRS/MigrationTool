@@ -34,7 +34,8 @@ type RateCounts struct {
 	Skipped    int `json:"skipped"` // done in an earlier run
 	Superseded int `json:"superseded"`
 	Unfinished int `json:"unfinished"`
-	Waiting    int `json:"waiting"` // its base rate does not exist yet
+	Updated    int `json:"updated,omitempty"` // in the cloud already, updated from a newer export (phase 19)
+	Waiting    int `json:"waiting"`           // its base rate does not exist yet
 }
 
 func (c *RateCounts) add(o outcome) {
@@ -43,6 +44,10 @@ func (c *RateCounts) add(o outcome) {
 		c.Created++
 	case outMatched:
 		c.Matched++
+	case outChanged: // set aside into UPDATE
+		c.Skipped++
+	case outUpdated:
+		c.Updated++
 	case outSkipped:
 		c.Skipped++
 	case outFailed:
@@ -320,8 +325,9 @@ func postRate(ctx context.Context, src rateSource, pkgs *packageRun, hash string
 			return p.fail(err)
 		}
 		if ok && j.Status == store.Done {
-			if j.FileHash != hash {
-				p.issue(transform.SeverityWarning, "", "", "export changed since the rate was posted (rate plan "+j.DstID+"); it is not updated")
+			// Phase 19d builds the rate update; until then a changed export is reported.
+			if o := updateChanged(ctx, opt, change{entity: store.EntityRate, srcID: src.code, file: src.file, fileHash: hash, label: "rate plan", created: j, issue: p.issue}); o == outChanged {
+				return o
 			}
 			if o := p.schedules(ctx, j.DstID); o == outFailed || o == outUnfinished {
 				return o

@@ -100,7 +100,7 @@ type fakeCloud struct {
 	assignErr     error                           // answer to every room assignment (nil = success)
 	checkInBodies []string                        // "<reservation ID> <body>" per check-in
 	checkInErr    func(n int) (err error, lost bool)
-	onCheckIn     func(id string) // called before the lock, so a test sees calls that overlap
+	onCheckIn     func(id string)         // called before the lock, so a test sees calls that overlap
 	checkInDrop   bool                    // answer success but stay Reserved
 	cancelBodies  []string                // "<reservation ID> <body>" per cancel
 	stayRecords   map[string]ohip.StayHit // stay record ID -> what it holds (Status: the guest)
@@ -1042,11 +1042,25 @@ func TestPostRejectedThenFixed(t *testing.T) {
 	if j, _, _ := st.Get(ctx, store.EntityProfile, "42467", store.StepCreate); res.Profiles.Created != 1 || cloud.creates != 3 || j.Status != store.Done || j.DstID == "" {
 		t.Errorf("after fix %+v, %d creates, job %+v", res.Profiles, cloud.creates, j)
 	}
-	// Done is never sent again; changed after it was done: only a warning, no update.
+	// Done is never sent again. A file that changed only cosmetically: with Update changed
+	// records = No it is set aside on its file hash alone (no transform, phase 19); with Yes it
+	// is the version in the cloud already, skipped without a word.
 	os.WriteFile(files[0], append(mustRead(t, files[0]), '\n'), 0o644)
 	res, _ = Post(ctx, files, postOptions(t, st, cloud))
-	if res.Profiles.Skipped != 1 || cloud.creates != 3 || !hasProblem(res.Problems, "export changed since the profile was posted") {
-		t.Errorf("changed after done %+v, %v", res.Profiles, res.Problems)
+	if res.Changed != 1 || res.Files[files[0]] != FileUpdate || cloud.creates != 3 {
+		t.Errorf("cosmetic change, No: %+v changed %d, %v", res.Profiles, res.Changed, res.Problems)
+	}
+	yes := postOptions(t, st, cloud)
+	yes.UpdateChanged = true
+	res, _ = Post(ctx, files, yes)
+	if res.Profiles.Skipped != 1 || res.Changed != 0 || res.Files[files[0]] != FileSuccess || cloud.creates != 3 || hasProblem(res.Problems, "export changed since the profile was posted") {
+		t.Errorf("cosmetic change, Yes: %+v, %v", res.Profiles, res.Problems)
+	}
+	// A real change with Update changed records = No: the file is set aside into UPDATE.
+	os.WriteFile(files[0], []byte(strings.Replace(string(mustRead(t, files[0])), "<nameSur>ZZ - Lost Interface Room", "<nameSur>ZZ - Lost Interface Room B", 1)), 0o644)
+	res, _ = Post(ctx, files, postOptions(t, st, cloud))
+	if res.Changed != 1 || res.Files[files[0]] != FileUpdate || cloud.creates != 3 || !hasProblem(res.Problems, "moved to UPDATE") {
+		t.Errorf("changed after done %+v changed %d, %v", res.Profiles, res.Changed, res.Problems)
 	}
 }
 

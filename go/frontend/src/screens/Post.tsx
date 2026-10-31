@@ -36,7 +36,7 @@ interface ReportOut {
 export default function Post(props: { active: boolean; folder: string; setFolder: (f: string) => void }) {
   const [dryMeta, setDryMeta] = useState<ResultMeta>()
   const [dryStale, setDryStale] = useState('')
-  const [choice, setChoice] = useState<ui.PostChoice>({ checkIn: false, combineShares: false, cancellationSync: false } as ui.PostChoice)
+  const [choice, setChoice] = useState<ui.PostChoice>({ checkIn: false, combineShares: false, cancellationSync: false, updateChangedRecords: false } as ui.PostChoice)
   const [dryCancel, setDryCancel] = useState<boolean>() // the cancel choice of the last dry run
   const [gate, setGate] = useState<ui.Gate>()
   const [dry, setDry] = useState<Result>()
@@ -57,6 +57,13 @@ export default function Post(props: { active: boolean; folder: string; setFolder
   // Log lines come from every command of the app; this screen keeps only those of its own runs.
   const listening = useRef(false)
   useEffect(() => EventsOn('log', (l: string) => listening.current && setLines((ls) => [...ls, l])), [])
+  // UpdateYN is shared with the Validate screen: read it each time this screen is shown.
+  useEffect(() => {
+    if (props.active)
+      App.UpdateChanged()
+        .then((v) => setChoice((c) => ({ ...c, updateChangedRecords: v }) as ui.PostChoice))
+        .catch(() => {})
+  }, [props.active])
   // A block body: newer WebView2 returns a Promise from scrollIntoView, which React would take
   // for the effect's cleanup and call ("n is not a function" after every post, 2026-10-23).
   useEffect(() => {
@@ -141,10 +148,13 @@ export default function Post(props: { active: boolean; folder: string; setFolder
       const done = (await App.MoveFiles(props.folder, of('Success'), 'Success')) ?? []
       const failed = (await App.MoveFiles(props.folder, of('Failed'), 'Failed')) ?? []
       const ignored = (await App.MoveFiles(props.folder, of('Ignore'), 'Ignore')) ?? []
+      // UpdateYN = No: files already in OPERA Cloud whose export changed, for a later batch.
+      const updates = (await App.MoveFiles(props.folder, of('Update'), 'UPDATE')) ?? []
       const waiting = of('Pending')
       setSorted(
         `${done.length} file${done.length === 1 ? '' : 's'} moved to Success, ${failed.length} to Failed` +
           (ignored.length ? `, ${ignored.length} to Ignore` : '') +
+          (updates.length ? `, ${updates.length} to UPDATE (changed, post them later with Update changed records)` : '') +
           (waiting.length ? `; ${waiting.length} not posted (Pending)` : '') +
           '.',
       )
@@ -180,6 +190,17 @@ export default function Post(props: { active: boolean; folder: string; setFolder
           <label className="check" title="Reservations cancelled in V5 are cancelled in OPERA Cloud (created first when it lacks them). Run the dry run again after changing it.">
             <input type="checkbox" checked={choice.cancellationSync} onChange={(e) => setChoice({ ...choice, cancellationSync: e.target.checked } as ui.PostChoice)} />
             Cancel reservations
+          </label>
+          <label className="check" title="Records already in OPERA Cloud whose export changed are updated with the whole record from V5, overwriting what the hotel changed in OPERA Cloud. Off: they are skipped with a warning.">
+            <input
+              type="checkbox"
+              checked={choice.updateChangedRecords}
+              onChange={(e) => {
+                setChoice({ ...choice, updateChangedRecords: e.target.checked } as ui.PostChoice)
+                App.SetUpdateChanged(e.target.checked).catch(() => {}) // shared with Validate
+              }}
+            />
+            Update changed records (UpdateYN)
           </label>
         </div>
         <div className="row" style={{ marginTop: 14 }}>
@@ -346,7 +367,7 @@ export default function Post(props: { active: boolean; folder: string; setFolder
                 <b>{fileCount ?? '?'}</b> XML file{fileCount === 1 ? '' : 's'} in the folder itself (<b>subfolders are not read</b>)
               </span>
               <span>Options</span>
-              <span>{[choice.checkIn && 'check-in', choice.combineShares && 'combine shares', choice.cancellationSync && 'cancel reservations'].filter(Boolean).join(', ') || 'none'}</span>
+              <span>{[choice.checkIn && 'check-in', choice.combineShares && 'combine shares', choice.cancellationSync && 'cancel reservations', choice.updateChangedRecords && 'update changed records'].filter(Boolean).join(', ') || 'none'}</span>
               <span>Dry run</span>
               <span>{countsLine(drySum)}</span>
               {choice.cancellationSync && (

@@ -60,6 +60,9 @@ type PostChoice struct {
 	CancellationSync bool `json:"cancellationSync"`
 	CheckIn          bool `json:"checkIn"`
 	CombineShares    bool `json:"combineShares"`
+	// UpdateChangedRecords updates the records already in OPERA Cloud whose export changed,
+	// with the whole record from V5 (phase 19).
+	UpdateChangedRecords bool `json:"updateChangedRecords"`
 }
 
 // Gate tells the Post screen whether a live post of a folder is allowed: only after a clean
@@ -85,17 +88,18 @@ type App struct {
 	PickOpenFile func(title, dir, kind string) (string, error) // kind "excel" or "db"
 	run          func(ctx context.Context, args []string, stdout, stderr io.Writer) int
 
-	mu           sync.Mutex
-	busy         bool
-	cancel       context.CancelFunc
-	exportFolder string            // the export folder last chosen (saved, see uiState)
-	subfolders   map[string]bool   // screen -> "Include subfolders" (saved)
-	validated    map[string]string // folder -> fingerprint of the last clean online validate
-	dryRun       map[string]string // folder -> fingerprint of the last clean dry run
-	dryCancel    map[string]bool   // folder -> the cancellationSync choice of that dry run
-	forced       map[string]bool   // folder -> that validate kept Failed or Ignore files (Gate.Forced)
-	group        string            // menu tab "oxi2ohip" or "utilities" (saved)
-	utilityFiles map[string]string // utility kind -> CSV file last chosen (saved)
+	mu            sync.Mutex
+	busy          bool
+	cancel        context.CancelFunc
+	exportFolder  string            // the export folder last chosen (saved, see uiState)
+	subfolders    map[string]bool   // screen -> "Include subfolders" (saved)
+	updateChanged bool              // UpdateYN of the Validate and Post screens (saved)
+	validated     map[string]string // folder -> fingerprint of the last clean online validate
+	dryRun        map[string]string // folder -> fingerprint of the last clean dry run
+	dryCancel     map[string]bool   // folder -> the cancellationSync choice of that dry run
+	forced        map[string]bool   // folder -> that validate kept Failed or Ignore files (Gate.Forced)
+	group         string            // menu tab "oxi2ohip" or "utilities" (saved)
+	utilityFiles  map[string]string // utility kind -> CSV file last chosen (saved)
 	// utility kind -> "<file>|<hash>" of its last check with no error (utility.go)
 	utilityChecked map[string]string
 
@@ -133,6 +137,9 @@ type uiState struct {
 	AI           *AISettings       `json:"ai,omitempty"`
 	Group        string            `json:"group,omitempty"`   // menu tab
 	Utility      map[string]string `json:"utility,omitempty"` // utility kind -> CSV file
+	// UpdateChanged is UpdateYN, the "Update changed records" box of the Validate and Post
+	// screens (one shared value, phase 19).
+	UpdateChanged bool `json:"updateChanged,omitempty"`
 }
 
 // statePath is runs/oxi2ohip-ui.json under the working folder (gitignored with runs/).
@@ -151,6 +158,7 @@ func (a *App) loadState() {
 	}
 	a.exportFolder = s.ExportFolder
 	a.subfolders = s.Subfolders
+	a.updateChanged = s.UpdateChanged
 	a.group, a.utilityFiles = s.Group, s.Utility
 	if s.AI != nil {
 		a.ai.settings = *s.AI
@@ -168,7 +176,7 @@ func (a *App) saveState() error {
 	p := a.paths
 	ai := a.ai.settings
 	raw, err := json.MarshalIndent(uiState{ExportFolder: a.exportFolder, Paths: &p, Subfolders: a.subfolders, AI: &ai,
-		Group: a.group, Utility: a.utilityFiles}, "", "  ")
+		Group: a.group, Utility: a.utilityFiles, UpdateChanged: a.updateChanged}, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -204,6 +212,23 @@ func (a *App) Subfolders(screen string) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.subfolders[screen]
+}
+
+// UpdateChanged is UpdateYN, shared by the Validate and Post screens (phase 19): Yes updates
+// the records already in OPERA Cloud whose export changed; No sets their files aside into
+// UPDATE, unvalidated, for a later batch.
+func (a *App) UpdateChanged() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.updateChanged
+}
+
+// SetUpdateChanged remembers UpdateYN.
+func (a *App) SetUpdateChanged(on bool) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.updateChanged = on
+	return a.saveState()
 }
 
 // SetSubfolders remembers a screen's "Include subfolders" box.
@@ -330,7 +355,8 @@ func (a *App) Validate(folder string, offline, subfolders, force bool) (Result, 
 	}
 	// Cancelled reservations are checked as the cancel post-phase will post them (their
 	// reason codes); whether they are posted is the Post screen's choice, checked by its dry run.
-	settings, cleanup, err := a.settingsWith(map[string]any{"cancellationSync": true})
+	// UpdateYN = No: files already in OPERA Cloud whose export changed are set aside (Update).
+	settings, cleanup, err := a.settingsWith(map[string]any{"cancellationSync": true, "updateChangedRecords": a.UpdateChanged()})
 	if err != nil {
 		return Result{}, err
 	}
@@ -1057,7 +1083,7 @@ func onOff(b bool) string {
 // runSettings writes a copy of the settings file with the Post screen's choice, next to the
 // store, and returns its path.
 func (a *App) runSettings(c PostChoice) (string, func(), error) {
-	return a.settingsWith(map[string]any{"checkIn": c.CheckIn, "combineShares": c.CombineShares, "cancellationSync": c.CancellationSync})
+	return a.settingsWith(map[string]any{"checkIn": c.CheckIn, "combineShares": c.CombineShares, "cancellationSync": c.CancellationSync, "updateChangedRecords": c.UpdateChangedRecords})
 }
 
 // settingsWith writes a copy of the settings file with these values, next to the store, and

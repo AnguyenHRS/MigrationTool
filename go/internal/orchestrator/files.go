@@ -17,10 +17,14 @@ const (
 	// ended before the business date, a reservation that departs by it; decisions.md
 	// 2026-10-25), so it is set aside, never posted.
 	FileIgnore = "Ignore"
+	// FileUpdate: a record of the file is in OPERA Cloud already and its export changed, while
+	// Update changed records is No (or the entity's update is not built): set aside into UPDATE
+	// for a later batch (phase 19).
+	FileUpdate = "Update"
 )
 
 // fileRank orders the outcomes: the worst of a file's records wins.
-var fileRank = map[string]int{FileIgnore: 0, FileSuccess: 0, FilePending: 1, FileFailed: 2}
+var fileRank = map[string]int{FileIgnore: 0, FileSuccess: 0, FileUpdate: 1, FilePending: 2, FileFailed: 3}
 
 // fileOutcomes folds every job outcome of a run into its source file.
 type fileOutcomes map[string]string
@@ -53,6 +57,8 @@ func (f fileOutcomes) note(file string, o outcome) {
 		f.set(file, FilePending)
 	case outPast:
 		f.set(file, FileIgnore)
+	case outChanged:
+		f.set(file, FileUpdate)
 	default:
 		f.set(file, FileSuccess)
 	}
@@ -64,7 +70,7 @@ func (f fileOutcomes) follow(file string, superseded []string) {
 	o := f[file]
 	for _, s := range superseded {
 		switch o {
-		case FileSuccess, FileIgnore:
+		case FileSuccess, FileIgnore, FileUpdate:
 			f.set(s, o)
 		default:
 			f.set(s, FilePending)

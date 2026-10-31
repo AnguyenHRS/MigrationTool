@@ -20,7 +20,11 @@ type Settings struct {
 	// PostCardNumbers: a card without a token is sent with its full number from the export
 	// (decisions.md 2026-10-31); on a UAT host the test number of its type instead. Off by
 	// default; the Connection screen switches it on with the day code.
-	PostCardNumbers             bool     `json:"postCardNumbers"`
+	PostCardNumbers bool `json:"postCardNumbers"`
+	// UpdateChangedRecords: a record already in OPERA Cloud whose export changed is updated
+	// with the whole record from V5 (phase 19, decisions.md 2026-10-31). Off by default, so a
+	// re-run of an old folder never overwrites what the hotel changed in OPERA Cloud.
+	UpdateChangedRecords        bool     `json:"updateChangedRecords"`
 	CombineShares               bool     `json:"combineShares"`
 	CancellationSync            bool     `json:"cancellationSync"`
 	UseDefaultMappingValue      bool     `json:"useDefaultMappingValue"`

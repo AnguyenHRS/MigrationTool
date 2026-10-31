@@ -7,13 +7,16 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"time"
 
 	"oxi2ohip/internal/catalogue"
 	"oxi2ohip/internal/ohip"
+	"oxi2ohip/internal/orchestrator"
 	"oxi2ohip/internal/oxi"
 	"oxi2ohip/internal/preflight"
 	"oxi2ohip/internal/store"
+	"oxi2ohip/internal/transform"
 )
 
 const validateUsage = "usage: oxi2ohip validate <folder> [--offline] [--subfolders] [--files <path>]"
@@ -29,7 +32,7 @@ func runValidate(ctx context.Context, args []string, g *globals, stdout, stderr 
 	fset := newFlagSet("validate", g, stderr)
 	offline := fset.Bool("offline", false, "skip the cloud checks (blocks, availability)")
 	subfolders := fset.Bool("subfolders", false, "also the XML files of subfolders (never Success, Failed, Pending, Ignore)")
-	filesOut := fset.String("files", "", "also write each file's outcome (Ready, Failed, Ignore) to this JSON file")
+	filesOut := fset.String("files", "", "also write each file's outcome (Ready, Failed, Ignore, Update) to this JSON file")
 	if err := fset.Parse(args); err != nil {
 		return exitError
 	}
@@ -112,13 +115,10 @@ func validate(ctx context.Context, folder string, offline, subfolders bool, g *g
 		return nil, nil, facts, err
 	}
 	opt := preflight.Options{Profile: profileOptions(in), Reservation: ropt, Block: blockOptions(in), Package: packageOptions(in), Rate: rateOptions(in), Restriction: restrictionOptions(in)}
-	issues, facts := preflight.OfflineFiles(files, opt)
-	if offline {
-		return issues, files, facts, nil
-	}
 
-	// Reservations already posted hold their rooms in the cloud already. Read-only: validate
-	// never creates or changes the job store.
+	// Read-only: validate never creates or changes the job store. Reservations already posted
+	// hold their rooms in the cloud already; and with Update changed records = No, files whose
+	// records are in the cloud and changed are set aside unvalidated (UPDATE, phase 19).
 	st, err := store.OpenReadOnly(g.store)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
@@ -128,9 +128,31 @@ func validate(ctx context.Context, folder string, offline, subfolders bool, g *g
 	default:
 		defer st.Close()
 	}
+	checked := files
+	var aside []preflight.Issue
+	if !in.settings.UpdateChangedRecords && st != nil {
+		changed := orchestrator.ChangedFiles(ctx, st, files, ropt)
+		facts.Changed = map[string]bool{}
+		checked = nil
+		for _, f := range files {
+			if why, ok := changed[f]; ok {
+				facts.Changed[filepath.ToSlash(f)] = true
+				aside = append(aside, preflight.Issue{File: f, Severity: transform.SeverityWarning, Problem: orchestrator.ChangedProblem(why)})
+			} else {
+				checked = append(checked, f)
+			}
+		}
+	}
+	issues, more := preflight.OfflineFiles(checked, opt)
+	facts.Past, facts.Groups = more.Past, more.Groups
+	issues = append(aside, issues...)
+	if offline {
+		preflight.Sort(issues)
+		return issues, files, facts, nil
+	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
-	online, err := preflight.Online(ctx, files, opt, st, client)
+	online, err := preflight.Online(ctx, checked, opt, st, client)
 	if err != nil {
 		return nil, nil, facts, err
 	}

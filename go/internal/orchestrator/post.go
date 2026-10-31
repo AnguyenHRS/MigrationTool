@@ -80,13 +80,16 @@ type PostOptions struct {
 	// CardNumber gives the number sent for a {{card:...}} placeholder (setting
 	// postCardNumbers): the export's number on a production host, the test number of the
 	// card type on UAT. Nil: no card number is sent.
-	CardNumber  TokenFunc
-	Workers     int
-	Store       *store.Store // read-write
-	Cloud       Cloud
-	MatchFields []string // settings profileMatchFields
-	ARAccounts  bool     // settings arAccounts
-	ARType      string   // settings arAccountType
+	CardNumber TokenFunc
+	// UpdateChanged (setting updateChangedRecords): records already in the cloud whose export
+	// changed are updated (phase 19); off: they are skipped with a warning.
+	UpdateChanged bool
+	Workers       int
+	Store         *store.Store // read-write
+	Cloud         Cloud
+	MatchFields   []string // settings profileMatchFields
+	ARAccounts    bool     // settings arAccounts
+	ARType        string   // settings arAccountType
 	// CombineShares runs the share post-phase (settings combineShares). Off: no share call.
 	CombineShares bool
 	// CheckIn runs the check-in post-phase (settings checkIn), after the shares. Off: no
@@ -111,12 +114,13 @@ var DefaultVerifyDelays = []time.Duration{5 * time.Second, 20 * time.Second}
 // PostCounts are the profile outcomes of a run. Fields are in sorted key order.
 type PostCounts struct {
 	Created          int `json:"created"`
-	Failed           int `json:"failed"`           // this run, or earlier and the file is unchanged
-	FromReservations int `json:"fromReservations"` // of created + matched: from an embedded copy
-	Invalid          int `json:"invalid"`          // not posted: error problems
-	Matched          int `json:"matched"`          // an identical cloud profile exists; its ID is used
-	Skipped          int `json:"skipped"`          // done in an earlier run
-	Unfinished       int `json:"unfinished"`       // outcome unknown; verified on the next run
+	Failed           int `json:"failed"`            // this run, or earlier and the file is unchanged
+	FromReservations int `json:"fromReservations"`  // of created + matched: from an embedded copy
+	Invalid          int `json:"invalid"`           // not posted: error problems
+	Matched          int `json:"matched"`           // an identical cloud profile exists; its ID is used
+	Skipped          int `json:"skipped"`           // done in an earlier run
+	Unfinished       int `json:"unfinished"`        // outcome unknown; verified on the next run
+	Updated          int `json:"updated,omitempty"` // in the cloud already, updated from a newer export (phase 19)
 }
 
 // ARCounts are the AR account outcomes of a run. Fields are in sorted key order.
@@ -147,6 +151,8 @@ type PostResult struct {
 	Rates        *RateCounts            // nil when the run has no rate files
 	Packages     *PackageCounts         // nil when the run has no package files
 	Restrictions *RestrictionPostCounts // nil when the run has no restriction files
+	// Changed is the number of files set aside into UPDATE (Update changed records = No).
+	Changed int
 	// Files is each XML file of the run and its outcome (FileSuccess, FileFailed, FilePending,
 	// FileIgnore),
 	// for sorting the export folder; written to files.json.
@@ -166,6 +172,8 @@ const (
 	outNone    // no AR account to make
 	outWaiting // reservation: a profile it needs has no cloud ID yet
 	outPast    // reservation: departs by the business date, not migrated (Ignore)
+	outUpdated // in the cloud already, updated from a newer export (phase 19)
+	outChanged // in the cloud already, export changed, not updated: the file goes to UPDATE
 )
 
 // jobResult is written by exactly one worker into its own slot. Reservation jobs use
@@ -194,9 +202,16 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	if opt.Log == nil {
 		opt.Log = func(string, ...any) {}
 	}
+	// Update changed records = No: files whose records are in the cloud already and changed
+	// are set aside (UPDATE) before anything is read or sent, for a later batch (phase 19).
+	files, changed := withoutChanged(ctx, opt, files)
 	profiles, reservations, blocks, stays, rates, problems := collectSources(files, opt.Reservation)
-	res := &PostResult{Problems: problems}
+	res := &PostResult{Problems: append(changedIssues(changed), problems...), Changed: len(changed)}
 	outcomes := newFileOutcomes(files)
+	for f := range changed {
+		outcomes[f] = FileUpdate
+		opt.Log("file %s: %s", f, ChangedProblem(changed[f]))
+	}
 	for _, r := range reservations {
 		res.Reservations.Superseded += len(r.superseded)
 	}
@@ -210,6 +225,18 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	pkgs, pkgIssues := collectPackages(files)
 	res.Problems = append(res.Problems, pkgIssues...)
 	recordFiles(ctx, opt, profiles, reservations, blocks, stays, rates, pkgs, &hashes)
+	if len(changed) > 0 {
+		// Files set aside are recorded too, so the old tool's RawFile view shows each such
+		// version as NotUpdated (parsed only, never transformed).
+		aside := make([]string, 0, len(changed))
+		for f := range changed {
+			aside = append(aside, f)
+		}
+		sort.Strings(aside)
+		ap, ar, ab, as, art, _ := collectSources(aside, opt.Reservation)
+		apk, _ := collectPackages(aside)
+		recordFiles(ctx, opt, ap, ar, ab, as, art, apk, &hashes)
+	}
 	defer func() {
 		if err := opt.Store.UpdateFileStatuses(context.Background()); err != nil {
 			opt.Log("warning: file statuses not updated: %v", err)
@@ -261,8 +288,10 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 				switch r.profile {
 				case outNone: // every detail ended before the business date: set aside
 					outcomes.set(f, FileIgnore)
-				case outCreated, outMatched, outSkipped:
+				case outCreated, outMatched, outSkipped, outUpdated:
 					outcomes.set(f, FileSuccess)
+				case outChanged:
+					outcomes.set(f, FileUpdate)
 				default:
 					if j == 0 {
 						outcomes.note(f, r.profile)
@@ -288,8 +317,10 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 			outcomes.note(rates[i].file, r.profile)
 			for _, f := range rates[i].superseded {
 				switch r.profile {
-				case outCreated, outMatched, outSkipped:
+				case outCreated, outMatched, outSkipped, outUpdated:
 					outcomes.set(f, FileSuccess)
+				case outChanged:
+					outcomes.set(f, FileUpdate)
 				default:
 					outcomes.set(f, FilePending)
 				}
@@ -591,6 +622,10 @@ func (c *PostCounts) add(o outcome, embedded bool) {
 		c.Created++
 	case outMatched:
 		c.Matched++
+	case outChanged: // set aside into UPDATE
+		c.Skipped++
+	case outUpdated:
+		c.Updated++
 	case outSkipped:
 		c.Skipped++
 	case outFailed:
@@ -658,10 +693,16 @@ func postProfile(ctx context.Context, src profileSource, hash string, locks *key
 	}
 	switch j.Status {
 	case store.Done:
-		p.out.profile = outSkipped
-		if j.FileHash != hash {
-			p.issue(transform.SeverityWarning, "", "", "export changed since the profile was posted (cloud ID "+j.DstID+"); it is not updated")
+		raw, err := json.Marshal(body)
+		if err != nil {
+			p.issue(transform.SeverityError, "", "", err.Error())
+			p.out.profile = outFailed
+			return p.out
 		}
+		p.out.profile = updateChanged(ctx, opt, change{
+			entity: store.EntityProfile, srcID: src.v5, file: src.file, fileHash: hash, label: "profile",
+			created: j, raw: raw, embedded: src.embedded, update: profileUpdater(opt), issue: p.issue,
+		})
 	default:
 		// Two V5 profiles with one identity must not search and create at the same time, or
 		// both would find nothing and create two cloud profiles. The second one then matches.
@@ -675,6 +716,9 @@ func postProfile(ctx context.Context, src profileSource, hash string, locks *key
 	}
 	opt.Log("profile %s: %s %s", src.v5, outcomeName(p.out.profile), j.DstID)
 
+	if p.out.profile == outChanged {
+		return p.out // the file goes to UPDATE: its other steps wait for that batch
+	}
 	if opt.ARAccounts && j.Status == store.Done {
 		if no := transform.ARNumber(src.profile); no != "" {
 			p.out.ar = p.arAccount(ctx, no, j.DstID, details, hash)
@@ -731,6 +775,7 @@ func (p *poster) createProfile(ctx context.Context, j store.Job, body *transform
 				return outFailed, ""
 			}
 			if try > 0 {
+				seedVersion(ctx, p.opt, store.EntityProfile, p.src.v5, p.src.file, raw, matches[0])
 				return outCreated, matches[0] // our own create, whose answer was lost
 			}
 			return outMatched, matches[0]
@@ -745,6 +790,7 @@ func (p *poster) createProfile(ctx context.Context, j store.Job, body *transform
 				p.issue(transform.SeverityError, "", "", err.Error())
 				return outFailed, ""
 			}
+			seedVersion(ctx, p.opt, store.EntityProfile, p.src.v5, p.src.file, raw, cloudID)
 			return outCreated, cloudID
 		case ohip.Definite(err):
 			return p.fail(ctx, j, err.Error()), ""
@@ -939,7 +985,7 @@ func (p *poster) unknownAR(ctx context.Context, j store.Job, accountNo, cause st
 }
 
 func outcomeName(o outcome) string {
-	return [...]string{"created", "matched", "skipped", "failed", "invalid", "unfinished", "none", "waiting", "past"}[o]
+	return [...]string{"created", "matched", "skipped", "failed", "invalid", "unfinished", "none", "waiting", "past", "updated", "changed"}[o]
 }
 
 // sleep waits d or until ctx ends; false when ctx ended.

@@ -28,7 +28,8 @@ type ResCounts struct {
 	Skipped    int `json:"skipped"`              // done in an earlier run
 	Superseded int `json:"superseded,omitempty"` // older messages of a reservation, not posted (phase 18e)
 	Unfinished int `json:"unfinished"`
-	Waiting    int `json:"waiting"` // a profile it needs has no cloud ID yet
+	Updated    int `json:"updated,omitempty"` // in the cloud already, updated from a newer export (phase 19)
+	Waiting    int `json:"waiting"`           // a profile it needs has no cloud ID yet
 }
 
 func (c *ResCounts) add(o outcome) {
@@ -37,6 +38,10 @@ func (c *ResCounts) add(o outcome) {
 		c.Created++
 	case outMatched:
 		c.Matched++
+	case outChanged: // set aside into UPDATE
+		c.Skipped++
+	case outUpdated:
+		c.Updated++
 	case outSkipped:
 		c.Skipped++
 	case outFailed:
@@ -91,7 +96,9 @@ func postReservation(ctx context.Context, src reservationSource, rid, hash strin
 	defer locks.lock("guest|" + guestV5(src.res))()
 	ctx = store.WithJob(ctx, store.EntityReservation, rid, store.StepCreate)
 	p.out.profile = p.run(ctx, opt.Store, hash)
-	if (p.out.profile == outCreated || p.out.profile == outMatched) && p.dstID != "" {
+	// A reservation already in the cloud (skipped or updated) runs them too, so a routing or
+	// fixed charge that failed before is tried again; a done step makes no call (phase 19).
+	if (p.out.profile == outCreated || p.out.profile == outMatched || p.out.profile == outSkipped || p.out.profile == outUpdated) && p.dstID != "" {
 		p.confirm(ctx)
 	}
 	opt.Log("reservation %s: %s %s", rid, outcomeName(p.out.profile), p.dstID)
@@ -242,15 +249,15 @@ func (p *resPoster) run(ctx context.Context, st *store.Store, hash string) outco
 		return outFailed
 	} else if ok && j.Status == store.Done {
 		p.dstID = j.DstID
-		if j.FileHash != hash && !p.cancelling() {
-			p.issue(transform.SeverityWarning, "", "", "export changed since the reservation was posted (cloud ID "+j.DstID+"); it is not updated")
-			// A failed block link is tried again when the export changed.
-			if l, ok, err := st.Get(ctx, store.EntityReservation, p.rid, store.StepBlockLink); err == nil && ok && l.Status == store.Failed {
-				code, _, _ := strings.Cut(l.FileHash, "|")
-				st.Enqueue(ctx, store.EntityReservation, p.rid, store.StepBlockLink, p.src.file, code+"|"+hash)
-			}
+		if j.FileHash == hash || p.cancelling() {
+			return outSkipped
 		}
-		return outSkipped
+		// A failed block link is tried again when the export changed.
+		if l, ok, err := st.Get(ctx, store.EntityReservation, p.rid, store.StepBlockLink); err == nil && ok && l.Status == store.Failed {
+			code, _, _ := strings.Cut(l.FileHash, "|")
+			st.Enqueue(ctx, store.EntityReservation, p.rid, store.StepBlockLink, p.src.file, code+"|"+hash)
+		}
+		return p.changed(ctx, st, j, hash)
 	}
 
 	if departure, past := transform.ReservationPast(p.src.res, p.opt.Reservation); past {
@@ -276,12 +283,7 @@ func (p *resPoster) run(ctx context.Context, st *store.Store, hash string) outco
 	}
 	// A block not in the cloud yet does not hold the reservation back: it is posted without
 	// the block and linked once the block is posted (decisions.md 2026-10-22).
-	later := missingBlocks(ctx, p.src.res, nil, st)
-
-	ropt := p.opt.Reservation
-	ropt.ProfileID, ropt.BlockID = profileID(st), laterBlockID(st, later)
-	ropt.Package = packageLookup(st)
-	body, ps := transform.Reservation(p.src.res, ropt)
+	body, ps, later := p.build(ctx, st)
 	for _, pr := range ps {
 		p.issue(pr.Severity, pr.Field, pr.Code, pr.Problem)
 	}
@@ -341,7 +343,49 @@ func (p *resPoster) run(ctx context.Context, st *store.Store, hash string) outco
 		p.issue(transform.SeverityError, "", "", err.Error())
 		return outFailed
 	}
-	return p.create(ctx, j, send)
+	o := p.create(ctx, j, send)
+	if o == outCreated {
+		// The body with its placeholders, never the request with tokens or card numbers.
+		seedVersion(ctx, p.opt, store.EntityReservation, p.rid, p.src.file, raw, p.dstID)
+	}
+	return o
+}
+
+// build transforms the reservation for this run: profile, block and package IDs come from the
+// store; later names the blocks not in the cloud yet (linked after their post).
+func (p *resPoster) build(ctx context.Context, st *store.Store) (*transform.ReservationBody, []transform.Problem, []string) {
+	later := missingBlocks(ctx, p.src.res, nil, st)
+	ropt := p.opt.Reservation
+	ropt.ProfileID, ropt.BlockID = profileID(st), laterBlockID(st, later)
+	ropt.Package = packageLookup(st)
+	body, ps := transform.Reservation(p.src.res, ropt)
+	return body, ps, later
+}
+
+// changed: the reservation is in the cloud and its export changed (phase 19). The new version
+// is transformed; an invalid one is reported and not sent.
+func (p *resPoster) changed(ctx context.Context, st *store.Store, created store.Job, hash string) outcome {
+	c := change{
+		entity: store.EntityReservation, srcID: p.rid, file: p.src.file, fileHash: hash,
+		label: "reservation", created: created, update: reservationUpdater(p.opt), issue: p.issue,
+	}
+	if p.opt.UpdateChanged && c.update != nil {
+		body, ps, _ := p.build(ctx, st)
+		if body == nil || transform.HasErrors(ps) {
+			for _, pr := range ps {
+				p.issue(pr.Severity, pr.Field, pr.Code, pr.Problem)
+			}
+			p.issue(transform.SeverityWarning, "", "", "export changed since the reservation was posted (cloud ID "+created.DstID+"); the new version is invalid, not updated")
+			return outSkipped
+		}
+		raw, err := json.Marshal(body)
+		if err != nil {
+			p.issue(transform.SeverityError, "", "", err.Error())
+			return outFailed
+		}
+		c.raw = raw
+	}
+	return updateChanged(ctx, p.opt, c)
 }
 
 // guestV5 is the V5 ID of the reservation's guest profile (the first GUEST, as in transform).

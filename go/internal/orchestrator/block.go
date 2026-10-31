@@ -33,7 +33,8 @@ type BlockCounts struct {
 	Past       int `json:"past"`    // ended before the business date: not migrated
 	Skipped    int `json:"skipped"` // done in an earlier run
 	Unfinished int `json:"unfinished"`
-	Waiting    int `json:"waiting"` // a profile it needs has no cloud ID yet, or the house lacks its rooms
+	Updated    int `json:"updated,omitempty"` // in the cloud already, updated from a newer export (phase 19)
+	Waiting    int `json:"waiting"`           // a profile it needs has no cloud ID yet, or the house lacks its rooms
 }
 
 func (c *BlockCounts) add(o outcome) {
@@ -42,6 +43,10 @@ func (c *BlockCounts) add(o outcome) {
 		c.Created++
 	case outMatched:
 		c.Matched++
+	case outChanged: // set aside into UPDATE
+		c.Skipped++
+	case outUpdated:
+		c.Updated++
 	case outSkipped:
 		c.Skipped++
 	case outFailed:
@@ -142,8 +147,9 @@ func postBlock(ctx context.Context, src blockSource, hash string, opt PostOption
 			p.issue(transform.SeverityError, "", "", err.Error())
 			return outFailed
 		} else if ok && j.Status == store.Done {
-			if j.FileHash != hash {
-				p.issue(transform.SeverityWarning, "", "", "export changed since the block was posted (cloud ID "+j.DstID+"); it is not updated")
+			// Phase 19e builds the block update; until then a changed export is reported.
+			if o := updateChanged(ctx, opt, change{entity: store.EntityBlock, srcID: src.code, file: src.file, fileHash: hash, label: "block", created: j, issue: p.issue}); o == outChanged {
+				return o
 			}
 			// A store from before the grid step has no grid job: the grid is set now. A failed
 			// grid is tried again when the export changed (Enqueue).

@@ -4,7 +4,8 @@ import { App, errorText } from '../api'
 // MoveSorted asks before the files of a validate go to the Failed and Ignore subfolders of the
 // export folder, naming each one and where it goes. Those folders are never read again (by post,
 // or by any command); a file moved back into the folder is validated and posted as any other.
-export default function MoveSorted(props: { folder: string; failed: string[]; ignore: string[]; onClose: () => void; onDone: (msg: string) => void }) {
+export default function MoveSorted(props: { folder: string; failed: string[]; ignore: string[]; update?: string[]; onClose: () => void; onDone: (msg: string) => void }) {
+  const update = props.update ?? []
   const [busy, setBusy] = useState(false)
   const name = (f: string) => f.replace(/^.*[\\/]/, '')
   const base = props.folder.replace(/[\\/]+$/, '')
@@ -14,7 +15,8 @@ export default function MoveSorted(props: { folder: string; failed: string[]; ig
     try {
       failed = (await App.MoveFiles(props.folder, props.failed, 'Failed')).length
       const ignored = (await App.MoveFiles(props.folder, props.ignore, 'Ignore')).length
-      props.onDone(`${failed} file${failed === 1 ? '' : 's'} moved to Failed, ${ignored} to Ignore.`)
+      const updates = update.length ? (await App.MoveFiles(props.folder, update, 'UPDATE')).length : 0
+      props.onDone(`${failed} file${failed === 1 ? '' : 's'} moved to Failed, ${ignored} to Ignore${updates ? `, ${updates} to UPDATE` : ''}.`)
     } catch (e) {
       // Some may have moved already: the screen validates again either way.
       props.onDone(`Moving stopped after ${failed} file${failed === 1 ? '' : 's'}: ${errorText(e)}`)
@@ -43,15 +45,16 @@ export default function MoveSorted(props: { folder: string; failed: string[]; ig
   return (
     <div className="modal-back">
       <div className="modal wide">
-        <h3>Move {props.failed.length + props.ignore.length} files out of the folder?</h3>
+        <h3>Move {props.failed.length + props.ignore.length + update.length} files out of the folder?</h3>
         <p className="sub">The post then reads only the files left in the folder (Ready). Validate runs again right after the move, as other files may depend on these.</p>
         {list('Failed', 'Failed', props.failed, 'These files have validation errors. Fix them in V5 or the mapping and move them back to post them.')}
         {list('Ignore', 'Ignore', props.ignore, 'Nothing in these files can be migrated any more: a package whose details all ended, or a reservation whose stay is over (departed by the business date, whatever its status).')}
+        {list('UPDATE', 'UPDATE', update, 'A record of these files is in OPERA Cloud already and its export changed. With Update changed records = No they are not validated: post them later in their own batch with Update changed records = Yes.')}
         <div className="row" style={{ justifyContent: 'flex-end', marginTop: 14 }}>
           <button className="b" onClick={props.onClose} disabled={busy}>
             Keep them here
           </button>
-          <button className="b primary" onClick={move} disabled={busy || props.failed.length + props.ignore.length === 0}>
+          <button className="b primary" onClick={move} disabled={busy || props.failed.length + props.ignore.length + update.length === 0}>
             {busy ? 'Moving…' : 'Move'}
           </button>
         </div>

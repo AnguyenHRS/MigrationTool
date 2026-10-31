@@ -5,8 +5,73 @@
 // headers: Content-Type application/json, x-app-key, x-hotelid {{HotelId}}, Authorization Bearer
 // A keyword is added with keywordDetail.newKeyword only: no "keyword" field (in Oracle's sample
 // "keyword" is the existing value being changed, so a body with it adds nothing).
+// Profile update (phase 19b), added with the user's OK 2026-10-31 from Oracle's property Postman
+// samples (hospitality-api-docs-main-updated-15Sep2026.zip, "Put Profile (update)": Put Profile,
+// update an existing address, add an address, add phone and email, remove an existing address/
+// phone). NOT yet verified on UAT; only the keyword part is the hotel's working request.
+// putProfile is a delta: sections not sent stay as they are. A sub-record (address, phone,
+// email) with content and its cloud "id" + "type" is updated in place; with content and no id
+// it is added; with "id" + "type" only (no content) it is REMOVED, so never send that unless a
+// removal is meant. orderSequence is a string in the samples (a number in the spec).
+// Keywords and preferences keep their own steps (OPERA drops preferences in this body, 17r).
 {
     "profileDetails": {
+        "customer": {
+            "personName": [
+                {
+                    "givenName": "{{GivenName}}",
+                    "surname": "{{Surname}}",
+                    "nameTitle": "{{Title}}",
+                    "nameType": "primary",
+                    "language": "E"
+                }
+            ]
+        },
+        "addresses": {
+            "addressInfo": [
+                {
+                    // update an existing address: its cloud id from getProfile
+                    "address": {
+                        "addressLine": ["{{Line1}}", "", "", ""],
+                        "cityName": "{{City}}",
+                        "postalCode": "{{PostalCode}}",
+                        "country": {"value": "{{CountryCode}}"},
+                        "language": "E",
+                        "primaryInd": true,
+                        "type": "HOME"
+                    },
+                    "id": "{{AddressId}}",
+                    "type": "Address"
+                }
+            ]
+        },
+        "telephones": {
+            "telephoneInfo": [
+                {
+                    // add a phone: no id
+                    "telephone": {
+                        "orderSequence": "1",
+                        "phoneNumber": "{{Phone}}",
+                        "phoneTechType": "PHONE",
+                        "phoneUseType": "HOME",
+                        "primaryInd": true
+                    }
+                }
+            ]
+        },
+        "emails": {
+            "emailInfo": [
+                {
+                    "email": {
+                        "emailAddress": "{{Email}}",
+                        "emailFormat": "HTML",
+                        "orderSequence": "2",
+                        "primaryInd": true,
+                        "type": "EMAIL"
+                    }
+                }
+            ]
+        },
         "keywords": {
             "keyword": [
                 {

@@ -258,6 +258,10 @@ export function SetSubfolders(arg1, arg2) {
   return window['go']['ui']['App']['SetSubfolders'](arg1, arg2);
 }
 
+export function SetUpdateChanged(arg1) {
+  return window['go']['ui']['App']['SetUpdateChanged'](arg1);
+}
+
 export function SetUtilityFile(arg1, arg2) {
   return window['go']['ui']['App']['SetUtilityFile'](arg1, arg2);
 }
@@ -268,6 +272,10 @@ export function Subfolders(arg1) {
 
 export function TestConnection() {
   return window['go']['ui']['App']['TestConnection']();
+}
+
+export function UpdateChanged() {
+  return window['go']['ui']['App']['UpdateChanged']();
 }
 
 export function UtilityCheck(arg1, arg2) {

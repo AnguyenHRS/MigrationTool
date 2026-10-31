@@ -109,6 +109,11 @@ const (
 	// 13); DstID = cloud rate plan code. Made before the create, so a crash cannot leave a plan
 	// without its schedules.
 	StepRateSchedules = "rateSchedules"
+	// StepUpdate: a record already in OPERA Cloud updated from a newer export (phase 19,
+	// setting updateChangedRecords); FileHash = hash of the transformed body now in the cloud
+	// (seeded at the create, so an export that changed only cosmetically sends nothing), DstID
+	// = the cloud ID.
+	StepUpdate = "update"
 )
 
 // Action is what the posting layer must do next with a job.
@@ -327,6 +332,53 @@ func (s *Store) Enqueue(ctx context.Context, entity, srcID, step, file, fileHash
 	}
 	j, _, err := s.Get(ctx, entity, srcID, step)
 	return j, err
+}
+
+// Requeue makes a job pending for a new version (phase 19): a new job is added as pending; an
+// existing done, failed or pending job with another hash becomes pending with that hash; the
+// same hash done stays done (that version is in the cloud). An inflight job is left inflight:
+// its answer was lost, so the caller reads the cloud before it sends anything again.
+func (s *Store) Requeue(ctx context.Context, entity, srcID, step, file, hash string) (Job, error) {
+	if s.readOnly {
+		return Job{}, errors.New("job store is read-only")
+	}
+	_, err := s.db.ExecContext(ctx, `
+		INSERT INTO jobs (entity, src_id, step, status, file, file_hash, updated_at, created_at)
+		VALUES (?, ?, ?, 'pending', ?, ?, ?, ?)
+		ON CONFLICT (entity, src_id, step) DO UPDATE SET
+			file = excluded.file,
+			status = CASE WHEN jobs.status = 'inflight' THEN jobs.status
+				WHEN jobs.status = 'done' AND jobs.file_hash = excluded.file_hash THEN jobs.status
+				ELSE 'pending' END,
+			last_error = CASE WHEN jobs.status = 'inflight' THEN jobs.last_error
+				WHEN jobs.status = 'done' AND jobs.file_hash = excluded.file_hash THEN jobs.last_error
+				ELSE '' END,
+			attempt = CASE WHEN jobs.file_hash = excluded.file_hash THEN jobs.attempt ELSE 0 END,
+			file_hash = CASE WHEN jobs.status = 'inflight' THEN jobs.file_hash ELSE excluded.file_hash END,
+			updated_at = excluded.updated_at`,
+		entity, srcID, step, file, hash, now(), now())
+	if err != nil {
+		return Job{}, fmt.Errorf("requeue %s %s: %w", entity, srcID, err)
+	}
+	j, _, err := s.Get(ctx, entity, srcID, step)
+	return j, err
+}
+
+// Seed records a job as done without a call (phase 19: the body hash of a record just created,
+// under StepUpdate); an existing job is left as it is.
+func (s *Store) Seed(ctx context.Context, entity, srcID, step, file, hash, dstID string) error {
+	if s.readOnly {
+		return errors.New("job store is read-only")
+	}
+	_, err := s.db.ExecContext(ctx, `
+		INSERT INTO jobs (entity, src_id, step, status, dst_id, file, file_hash, updated_at, created_at)
+		VALUES (?, ?, ?, 'done', ?, ?, ?, ?, ?)
+		ON CONFLICT (entity, src_id, step) DO NOTHING`,
+		entity, srcID, step, dstID, file, hash, now(), now())
+	if err != nil {
+		return fmt.Errorf("seed %s %s: %w", entity, srcID, err)
+	}
+	return nil
 }
 
 // Get returns a job; ok is false when it does not exist.

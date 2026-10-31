@@ -38,6 +38,7 @@ type PackageCounts struct {
 	Skipped    int `json:"skipped"` // done in an earlier run
 	Superseded int `json:"superseded"`
 	Unfinished int `json:"unfinished"`
+	Updated    int `json:"updated,omitempty"` // in the cloud already, updated from a newer export (phase 19)
 }
 
 func (c *PackageCounts) add(o outcome) {
@@ -46,6 +47,10 @@ func (c *PackageCounts) add(o outcome) {
 		c.Created++
 	case outMatched:
 		c.Matched++
+	case outChanged: // set aside into UPDATE
+		c.Skipped++
+	case outUpdated:
+		c.Updated++
 	case outSkipped:
 		c.Skipped++
 	case outFailed:
@@ -284,10 +289,8 @@ func postPackage(ctx context.Context, src packageSource, hash string, opt PostOp
 			return p.fail(err)
 		}
 		if ok && j.Status == store.Done {
-			if j.FileHash != hash {
-				p.issue(transform.SeverityWarning, "", "", "export changed since the package was posted (package "+j.DstID+"); it is not updated")
-			}
-			return outSkipped
+			// Phase 19e builds the package update; until then a changed export is reported.
+			return updateChanged(ctx, opt, change{entity: store.EntityPackage, srcID: src.code, file: src.file, fileHash: hash, label: "package", created: j, issue: p.issue})
 		}
 		body, ps := transform.Package(src.pkg, opt.Package)
 		for _, pr := range ps {

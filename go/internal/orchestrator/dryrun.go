@@ -20,6 +20,7 @@ const RunFolderLayout = "20060102-150405"
 type Summary struct {
 	Blocks       *Counts            `json:"blocks,omitempty"`  // only when the run has block files
 	Cancels      int                `json:"cancels,omitempty"` // reservations to cancel (cancellationSync on)
+	Changed      int                `json:"changed,omitempty"` // files set aside into UPDATE (Update changed records = No)
 	Mode         string             `json:"mode"`
 	Out          string             `json:"out"`
 	Packages     *PackagePlanCounts `json:"packages,omitempty"` // only when the run has package files
@@ -76,7 +77,7 @@ func WriteDryRun(p *Plan, runsDir string, now time.Time) (Summary, error) {
 		return Summary{}, err
 	}
 	s := Summary{
-		Mode: "dry-run", Out: dir, Run: run, Requests: len(p.Requests),
+		Mode: "dry-run", Out: dir, Run: run, Requests: len(p.Requests), Changed: p.Changed,
 		Profiles: p.Profiles, Reservations: p.Reservations, Waiting: p.Waiting, Blocks: p.Blocks,
 		Cancels: cancelRequests(p.Requests), Stays: p.Stays, Rates: p.Rates, Restrictions: p.Restrictions, Packages: p.Packages,
 	}
@@ -142,6 +143,7 @@ type PostSummary struct {
 	ARAccounts   ARCounts               `json:"arAccounts"`
 	BlockLinks   *BlockLinkCounts       `json:"blockLinks,omitempty"`      // only when the store has block links
 	Cancels      *CancelCounts          `json:"cancels,omitempty"`         // only when cancellationSync is on
+	Changed      int                    `json:"changed,omitempty"`         // files set aside into UPDATE (Update changed records = No, phase 19)
 	CheckIns     *CheckInCounts         `json:"checkIns,omitempty"`        // only when checkIn is on
 	FixedCharges *ARCounts              `json:"fixedCharges,omitempty"`    // only when a reservation has fixed charges
 	Keywords     *ARCounts              `json:"keywords,omitempty"`        // only when a profile has keywords
@@ -187,7 +189,7 @@ func WritePost(r *PostResult, dir, run string) (PostSummary, error) {
 		Reservations: r.Reservations, Routing: r.Routing, Run: run, Shares: r.Shares, Blocks: r.Blocks,
 		CheckIns: r.CheckIns, BlockLinks: r.BlockLinks, Cancels: r.Cancels, Stays: r.Stays, Rates: r.Rates, Packages: r.Packages,
 		Restrictions: r.Restrictions, FixedCharges: r.FixedCharges, Keywords: r.Keywords, Negotiated: r.Negotiated, Preferences: r.Preferences,
-		RoomRouting: r.RoomRouting,
+		RoomRouting: r.RoomRouting, Changed: r.Changed,
 	}
 	for _, i := range r.Problems {
 		if i.Severity == transform.SeverityError {

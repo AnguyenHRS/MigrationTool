@@ -14,13 +14,17 @@ const (
 	FileReady  = "Ready"  // no error: posted
 	FileFailed = "Failed" // at least one error of its own (or of another version of the record)
 	FileIgnore = "Ignore" // nothing left to migrate: a package or a stay that is over
+	// FileUpdate: a record of the file is in OPERA Cloud already and its export changed, with
+	// Update changed records = No: not validated, moved to UPDATE for a later batch (phase 19).
+	FileUpdate = "Update"
 )
 
 // Facts are what the issues alone do not tell: the files with nothing left to migrate and the
 // files that hold versions of one record. Paths use forward slashes, as the issues do.
 type Facts struct {
-	Past   map[string]bool
-	Groups [][]string // versions of one package or rate, the newest (posted) first
+	Past    map[string]bool
+	Groups  [][]string      // versions of one package or rate, the newest (posted) first
+	Changed map[string]bool // set aside, not validated (Update changed records = No)
 }
 
 // addPackages notes the package versions and the packages with no detail left after the
@@ -91,6 +95,8 @@ func FileOutcomes(files []string, issues []Issue, facts Facts) map[string]string
 	}
 	for f := range out {
 		switch {
+		case facts.Changed[f]:
+			out[f] = FileUpdate
 		case failed[f]:
 			out[f] = FileFailed
 		case facts.Past[f]:

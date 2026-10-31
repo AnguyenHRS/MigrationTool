@@ -133,11 +133,15 @@ export function SetPostingSettings(arg1:ui.PostingSettings):Promise<ui.PostingSe
 
 export function SetSubfolders(arg1:string,arg2:boolean):Promise<void>;
 
+export function SetUpdateChanged(arg1:boolean):Promise<void>;
+
 export function SetUtilityFile(arg1:string,arg2:string):Promise<void>;
 
 export function Subfolders(arg1:string):Promise<boolean>;
 
 export function TestConnection():Promise<ui.Result>;
+
+export function UpdateChanged():Promise<boolean>;
 
 export function UtilityCheck(arg1:string,arg2:string):Promise<ui.Result>;
 

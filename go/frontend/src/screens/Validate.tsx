@@ -3,7 +3,7 @@ import { App, errorText, failure, Issue, output, Result } from '../api'
 import { FolderPicker, IssueTable, Log, ResultFrom, ResultMeta, resultMeta, staleReason, SubfolderBox } from '../components'
 import MoveSorted from './MoveSorted'
 
-type Outcome = 'Ready' | 'Failed' | 'Ignore'
+type Outcome = 'Ready' | 'Failed' | 'Ignore' | 'Update'
 
 // Screens 2 and 4. Offline (screen 2): the XML files alone, no cloud call. Online (screen 4):
 // codes resolved with the mapping folder and the cloud catalogue, blocks and availability
@@ -16,6 +16,15 @@ export default function ValidateScreen(props: { online: boolean; active: boolean
   const [meta, setMeta] = useState<ResultMeta>()
   const [subfolders, setSubfolders] = useState(false)
   const [force, setForce] = useState(false)
+  // UpdateYN, shared with the Post screen: No sets files already in OPERA Cloud whose export
+  // changed aside (Update), unvalidated, for a later batch.
+  const [updateYN, setUpdateYN] = useState(false)
+  useEffect(() => {
+    if (props.active && props.online)
+      App.UpdateChanged()
+        .then(setUpdateYN)
+        .catch(() => {})
+  }, [props.active, props.online])
   const [ranForce, setRanForce] = useState(false) // the force of the shown result
   const [moving, setMoving] = useState(false)
   const [moved, setMoved] = useState('')
@@ -72,6 +81,19 @@ export default function ValidateScreen(props: { online: boolean; active: boolean
               Post all files anyway (keep Failed and Ignore files in the folder)
             </label>
           )}
+          {props.online && (
+            <label className="check" title="Yes: records already in OPERA Cloud whose export changed are validated and updated by the post. No: their files are not validated and go to UPDATE, to be posted later in their own batch with Yes. Shared with the Post screen.">
+              <input
+                type="checkbox"
+                checked={updateYN}
+                onChange={(e) => {
+                  setUpdateYN(e.target.checked)
+                  App.SetUpdateChanged(e.target.checked).catch(() => {})
+                }}
+              />
+              Update changed records (UpdateYN)
+            </label>
+          )}
         </div>
         {props.online && res && force !== ranForce && <div className="msg warn">Validate again to {force ? 'keep' : 'sort'} the Failed and Ignore files.</div>}
         {moved && <div className="msg ok">{moved}</div>}
@@ -103,6 +125,7 @@ export default function ValidateScreen(props: { online: boolean; active: boolean
           folder={props.folder}
           failed={sorting.top.filter((f) => f.outcome === 'Failed').map((f) => f.file)}
           ignore={sorting.top.filter((f) => f.outcome === 'Ignore').map((f) => f.file)}
+          update={sorting.top.filter((f) => f.outcome === 'Update').map((f) => f.file)}
           onClose={() => setMoving(false)}
           onDone={(msg) => {
             setMoving(false)
@@ -151,7 +174,9 @@ function sortFiles(files: Record<string, string> | undefined, issues: Issue[], f
         ? (own.find((i) => i.severity === 'error')?.problem ?? 'another version of this record has an error')
         : o === 'Ignore'
           ? (own.find((i) => /not migrated/.test(i.problem))?.problem ?? 'nothing left to migrate')
-          : ''
+          : o === 'Update'
+            ? (own.find((i) => /moved to UPDATE/.test(i.problem))?.problem ?? 'in OPERA Cloud already, export changed')
+            : ''
     top.push({ file, outcome: o as Outcome, reason: why })
   }
   top.sort((a, b) => a.outcome.localeCompare(b.outcome) || a.file.localeCompare(b.file))
@@ -170,10 +195,10 @@ function FilesPanel(p: {
 }) {
   const { top, below, unsorted } = p.sorting
   const count = (o: Outcome) => top.filter((f) => f.outcome === o).length
-  const out = count('Failed') + count('Ignore')
+  const out = count('Failed') + count('Ignore') + count('Update')
   const shown = useMemo(() => top.filter((f) => p.show === 'all' || f.outcome === p.show), [top, p.show])
   const name = (f: string) => f.replace(/^.*[\\/]/, '')
-  const badge = { Ready: 'ok', Failed: 'err', Ignore: 'warn' }
+  const badge = { Ready: 'ok', Failed: 'err', Ignore: 'warn', Update: 'warn' }
   if (unsorted)
     return (
       <div className="panel">
@@ -187,6 +212,7 @@ function FilesPanel(p: {
         <span className="badge ok">{count('Ready')} Ready</span>
         <span className="badge err">{count('Failed')} Failed</span>
         <span className="badge warn">{count('Ignore')} Ignore</span>
+        {count('Update') > 0 && <span className="badge warn">{count('Update')} Update</span>}
         {below > 0 && <span className="sub" style={{ margin: 0 }}>{below} in subfolders, not sorted</span>}
         <span className="grow" />
         <select value={p.show} onChange={(e) => p.setShow(e.target.value as 'all' | Outcome)}>
@@ -194,13 +220,14 @@ function FilesPanel(p: {
           <option value="Ready">Ready</option>
           <option value="Failed">Failed</option>
           <option value="Ignore">Ignore</option>
+          <option value="Update">Update</option>
         </select>
       </div>
       {p.subfolders && <div className="msg warn">With subfolders the files are listed but not sorted, and Post stays closed: the post reads the folder itself only. Validate without subfolders to sort.</div>}
       {!p.subfolders && !p.stale && out > 0 && !p.forced && (
         <div className="row" style={{ marginBottom: 8 }}>
           <button className="b primary" onClick={p.onMove}>
-            Move {count('Failed')} to Failed and {count('Ignore')} to Ignore…
+            Move {count('Failed')} to Failed, {count('Ignore')} to Ignore{count('Update') > 0 ? ` and ${count('Update')} to UPDATE` : ''}…
           </button>
           <span className="sub" style={{ margin: 0 }}>
             Post opens once only Ready files are left (validate runs again after the move).

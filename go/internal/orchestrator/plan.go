@@ -23,6 +23,9 @@ type Options struct {
 	// Store gives cloud IDs and finished jobs. Nil: nothing migrated yet. A dry run passes
 	// a read-only store, so planning never changes it.
 	Store *store.Store
+	// UpdateChanged (setting updateChangedRecords): off, files whose records are in the cloud
+	// already and changed are set aside (UPDATE), as the live post does (phase 19).
+	UpdateChanged bool
 }
 
 // Request is one planned OHIP call.
@@ -80,6 +83,7 @@ type Plan struct {
 	Restrictions *RestrictionCounts // nil when the run has no restriction files
 	Reservations Counts
 	Stays        *Counts // nil when the run has no stay files
+	Changed      int     // files set aside into UPDATE (Update changed records = No)
 }
 
 // profileSource is one profile to create: from the profile export, or the full copy
@@ -117,6 +121,12 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 	files = append([]string(nil), files...)
 	sort.Strings(files)
 	p := &Plan{}
+	if !opt.UpdateChanged {
+		changed := ChangedFiles(ctx, opt.Store, files, opt.Reservation)
+		files = notIn(files, changed)
+		p.Changed = len(changed)
+		p.Problems = append(p.Problems, changedIssues(changed)...)
+	}
 
 	profiles, reservations, blocks, stays, rates, problems := collectSources(files, opt.Reservation)
 	p.Problems = append(p.Problems, problems...)
