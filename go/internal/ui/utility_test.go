@@ -72,17 +72,17 @@ func TestPostingSettings(t *testing.T) {
 	if p, err := a.PostingSettings(); err != nil || p != (PostingSettings{}) {
 		t.Fatalf("defaults %+v %v", p, err)
 	}
-	p, err := a.SetPostingSettings(PostingSettings{CashierID: 24, PaymentMethod: " ca ", TransactionCode: " 9451 "})
-	if err != nil || p != (PostingSettings{CashierID: 24, PaymentMethod: "CA", TransactionCode: "9451"}) {
+	p, err := a.SetPostingSettings(PostingSettings{CashierID: 24, PaymentMethod: " ca ", TransactionCode: " 9451 ", DueOutRate: " cutoff "})
+	if err != nil || p != (PostingSettings{CashierID: 24, PaymentMethod: "CA", TransactionCode: "9451", DueOutRate: "CUTOFF"}) {
 		t.Fatalf("saved %+v %v", p, err)
 	}
 	raw, _ := os.ReadFile(filepath.Join(root, "settings.json"))
-	for _, want := range []string{`"workers": 2`, `"cancellationSync": true`, `"cashierId": 24`, `"migrationPaymentMethod": "CA"`, `"migrationTransactionCode": "9451"`} {
+	for _, want := range []string{`"workers": 2`, `"cancellationSync": true`, `"cashierId": 24`, `"migrationPaymentMethod": "CA"`, `"migrationTransactionCode": "9451"`, `"dueOutRatePlanCode": "CUTOFF"`} {
 		if !strings.Contains(string(raw), want) {
 			t.Errorf("settings lack %s:\n%s", want, raw)
 		}
 	}
-	if p, err := a.SetPostingSettings(PostingSettings{}); err != nil || p != (PostingSettings{}) || strings.Contains(readFile(t, root), "cashierId") {
+	if p, err := a.SetPostingSettings(PostingSettings{}); err != nil || p != (PostingSettings{}) || strings.Contains(readFile(t, root), "cashierId") || strings.Contains(readFile(t, root), "dueOutRatePlanCode") {
 		t.Errorf("cleared %+v %v", p, err)
 	}
 	if _, err := a.SetPostingSettings(PostingSettings{CashierID: -1}); err == nil {

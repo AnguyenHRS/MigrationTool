@@ -517,6 +517,7 @@ export namespace ui {
 	}
 	export class PostingSettings {
 	    cashierId: number;
+	    dueOutRatePlanCode: string;
 	    migrationPaymentMethod: string;
 	    migrationTransactionCode: string;
 	
@@ -527,6 +528,7 @@ export namespace ui {
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.cashierId = source["cashierId"];
+	        this.dueOutRatePlanCode = source["dueOutRatePlanCode"];
 	        this.migrationPaymentMethod = source["migrationPaymentMethod"];
 	        this.migrationTransactionCode = source["migrationTransactionCode"];
 	    }

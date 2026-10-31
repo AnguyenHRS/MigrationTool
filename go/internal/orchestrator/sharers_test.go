@@ -9,7 +9,10 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"oxi2ohip/internal/mapping"
 	"oxi2ohip/internal/store"
@@ -122,5 +125,51 @@ func TestPostEmbeddedSharers(t *testing.T) {
 	again, _ := Post(ctx, files, o)
 	if again.Reservations.Skipped != 3 || *again.Shares != (ShareCounts{Existing: 2}) || cloud.sharePosts != 2 {
 		t.Errorf("re-run %+v %+v, %d combines", again.Reservations, again.Shares, cloud.sharePosts)
+	}
+}
+
+// TestCheckInShareLegsInTurn: OPERA Cloud locks a share while one leg is checked in (UAT
+// probe 2026-10-31, OPERAWS-GEN01292), so the legs of one room are checked in one after the
+// other, the main leg first, even with several workers.
+func TestCheckInShareLegsInTurn(t *testing.T) {
+	ctx := context.Background()
+	cloud := newFakeCloud()
+	f := hostFile(t, "30081698", "30081699")
+	b := strings.Replace(string(mustRead(t, f)), `reservationStatusType="RESERVED"`, `reservationStatusType="INHOUSE"`, 1)
+	if err := os.WriteFile(f, []byte(b), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	o := shareOptions(t, st, cloud)
+	withShareRate(t, &o)
+	o.CheckIn = true
+	o.Reservation.BusinessDate = "2026-06-13"
+	o.Workers = 4
+	var inFlight, overlap atomic.Int32
+	var order []string
+	var mu sync.Mutex
+	cloud.onCheckIn = func(id string) {
+		if inFlight.Add(1) > 1 {
+			overlap.Add(1)
+		}
+		mu.Lock()
+		order = append(order, id)
+		mu.Unlock()
+		time.Sleep(20 * time.Millisecond)
+		inFlight.Add(-1)
+	}
+	res, err := Post(ctx, []string{f}, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.CheckIns == nil || *res.CheckIns != (CheckInCounts{Created: 3}) {
+		t.Fatalf("check-ins %+v; %v", res.CheckIns, errorsOf(res.Problems))
+	}
+	if overlap.Load() != 0 {
+		t.Errorf("%d check-ins of one room overlapped", overlap.Load())
+	}
+	mainCloud, _, _ := st.DstID(ctx, store.EntityReservation, "30081651")
+	if len(order) != 3 || order[0] != mainCloud {
+		t.Errorf("check-in order %v, main leg %s", order, mainCloud)
 	}
 }

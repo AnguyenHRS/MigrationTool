@@ -100,6 +100,7 @@ type fakeCloud struct {
 	assignErr     error                           // answer to every room assignment (nil = success)
 	checkInBodies []string                        // "<reservation ID> <body>" per check-in
 	checkInErr    func(n int) (err error, lost bool)
+	onCheckIn     func(id string) // called before the lock, so a test sees calls that overlap
 	checkInDrop   bool                    // answer success but stay Reserved
 	cancelBodies  []string                // "<reservation ID> <body>" per cancel
 	stayRecords   map[string]ohip.StayHit // stay record ID -> what it holds (Status: the guest)
@@ -269,6 +270,9 @@ func (f *fakeCloud) CancelReservation(_ context.Context, id string, body []byte)
 
 // CheckIn: like OPERA, the room in the body must be the reservation's.
 func (f *fakeCloud) CheckIn(_ context.Context, id string, body []byte) error {
+	if f.onCheckIn != nil {
+		f.onCheckIn(id)
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.checkInBodies = append(f.checkInBodies, id+" "+string(body))

@@ -3,6 +3,7 @@ package orchestrator
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 
 	"oxi2ohip/internal/ohip"
@@ -79,15 +80,47 @@ func checkIns(ctx context.Context, srcs []reservationSource, hashes *fileHashes,
 			jobs = append(jobs, job{s, rid, stay})
 		}
 	}
+	// The legs of a share are in one room, and OPERA Cloud locks the share while one leg is
+	// checked in ("being changed by user", OPERAWS-GEN01292; UAT probe 2026-10-31): the legs of
+	// a room go one after the other, the main leg first; rooms still run in parallel.
+	var rooms [][]int
+	byRoom := map[string]int{}
+	for i, j := range jobs {
+		g, ok := byRoom[j.stay.Room]
+		if !ok {
+			g = len(rooms)
+			byRoom[j.stay.Room] = g
+			rooms = append(rooms, nil)
+		}
+		rooms[g] = append(rooms[g], i)
+	}
+	for _, g := range rooms {
+		slices.SortStableFunc(g, func(a, b int) int { return mainLegFirst(jobs[a].src) - mainLegFirst(jobs[b].src) })
+	}
 	results := make([]jobResult, len(jobs))
-	runPool(ctx, opt.Workers, len(jobs), func(ctx context.Context, i int) {
-		results[i] = checkIn(ctx, jobs[i].src, jobs[i].rid, jobs[i].stay, hashes.of(jobs[i].src.file), opt)
+	runPool(ctx, opt.Workers, len(rooms), func(ctx context.Context, g int) {
+		for _, i := range rooms[g] {
+			results[i] = checkIn(ctx, jobs[i].src, jobs[i].rid, jobs[i].stay, hashes.of(jobs[i].src.file), opt)
+		}
 	})
 	for _, r := range results {
 		issues = append(issues, r.problems...)
 		counts.add(r.profile)
 	}
 	return counts, issues
+}
+
+// mainLegFirst orders the legs of one room: the main leg (0) before the legs that join it (1):
+// a sharer built from an in-house share message (phase 18f), or a two-file leg that carries no
+// amount, at rate SHARE when neither leg has one (the combine rule, share.go).
+func mainLegFirst(src reservationSource) int {
+	if src.embeddedIn != "" {
+		return 1
+	}
+	if leg, ok := transform.Share(src.res); ok && !leg.Rated && leg.ShareRate {
+		return 1
+	}
+	return 0
 }
 
 // checkIn reads the cloud reservation first (a lost answer or a re-run never checks in
