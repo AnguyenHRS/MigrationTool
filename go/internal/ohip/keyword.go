@@ -43,6 +43,17 @@ func (c *Client) ProfileKeywords(ctx context.Context, profileID string) ([]Keywo
 
 // AddProfileKeywords sends one keyword putProfile (transform.KeywordsBody).
 func (c *Client) AddProfileKeywords(ctx context.Context, profileID string, body []byte) error {
+	return c.putProfile(ctx, profileID, body)
+}
+
+// UpdateProfile sends one profile-update putProfile (transform.PutProfileBody, phase 19b):
+// either the whole V5 profile with the cloud ids of its sub-records, or the removal of
+// changed notes. The body is never logged.
+func (c *Client) UpdateProfile(ctx context.Context, profileID string, body []byte) error {
+	return c.putProfile(ctx, profileID, body)
+}
+
+func (c *Client) putProfile(ctx context.Context, profileID string, body []byte) error {
 	const op = "putProfile"
 	resp, err := c.crm.PutProfileWithBody(ctx, profileID, "application/json", bytes.NewReader(body))
 	if err != nil {

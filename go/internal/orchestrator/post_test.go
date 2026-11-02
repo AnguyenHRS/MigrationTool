@@ -128,6 +128,13 @@ type fakeCloud struct {
 	schedErr    func(n int) (err error, lost bool)
 
 	restr restrictionFake // restrictions (restriction_post_test.go)
+
+	// Profile updates (phase 19b, profile_update_test.go).
+	profilePuts      int
+	profilePutBodies []string
+	profilePutErr    func(n int) (err error, lost bool)
+	profilePutDrop   bool // answer 200 but store nothing
+	profileReads     int
 }
 
 func (f *fakeCloud) GetReservationRoomStay(_ context.Context, id string) (json.RawMessage, error) {
@@ -534,6 +541,7 @@ func (f *fakeCloud) CreateProfile(_ context.Context, op string, body []byte) (st
 			ai.(map[string]any)["id"] = fmt.Sprint("ADDR", i+1)
 		}
 	}
+	assignSubRecordIDs(m)
 	d, _ = json.Marshal(m)
 	f.next++
 	id := fmt.Sprint(f.next)

@@ -1,0 +1,653 @@
+package transform
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+)
+
+// Profile update (phase 19b, decisions.md 2026-10-31, user decisions 2026-11-02). A profile
+// already in OPERA Cloud whose export changed is sent again with putProfile, in the shape of
+// Oracle's "Put Profile (update)" samples (docs/ohip-templates/putProfile.jsonc). putProfile is a
+// delta and its sub-records decide by their cloud id:
+//   - content + id + type: updated in place;
+//   - content, no id: added (so a sub-record re-sent without its id is a duplicate);
+//   - id + type only: removed.
+// Hence every V5 address, phone, e-mail, URL and ID document carries the id of the cloud
+// record it replaces; one with no cloud counterpart is added; a cloud record V5 no longer has
+// is left (warning) and never sent id-only. Memberships are only added (putProfile refuses to
+// change a membership number, CRM00052, and re-posting one fails, known bug 4). A note with the
+// same type and title but new text is removed (id-only, its own PUT first) and added again.
+
+// PutProfileBody is the putProfile body of an update. A company goes under profileDetails too
+// (Oracle's "Put Company Profile" sample).
+type PutProfileBody struct {
+	ProfileDetails PutProfileDetails `json:"profileDetails"`
+	ProfileIDList  []IDRef           `json:"profileIdList"`
+}
+
+// PutProfileDetails is crm.json profileType as the update sends it: the create's
+// ProfileDetails with the sub-record lists carrying cloud ids. Left out: keywords and
+// preferences (own steps, 17e/17r), commissionInfoList (dropped by OPERA, 17m) and the
+// create's createDateTime/creatorId.
+type PutProfileDetails struct {
+	Addresses              *PutAddresses        `json:"addresses,omitempty"`
+	Comments               *PutComments         `json:"comments,omitempty"`
+	Company                *Company             `json:"company,omitempty"`
+	Customer               *PutCustomer         `json:"customer,omitempty"`
+	Emails                 *PutEmails           `json:"emails,omitempty"`
+	MailingActions         *MailingActions      `json:"mailingActions,omitempty"`
+	MarkAsRecentlyAccessed *bool                `json:"markAsRecentlyAccessed,omitempty"`
+	MarkForHistory         *bool                `json:"markForHistory,omitempty"`
+	PrivacyInfo            *PrivacyInfo         `json:"privacyInfo,omitempty"`
+	ProfileMemberships     *ProfileMemberships  `json:"profileMemberships,omitempty"`
+	ProfileRestrictions    *ProfileRestrictions `json:"profileRestrictions,omitempty"`
+	ProfileType            string               `json:"profileType,omitempty"`
+	RegisteredProperty     string               `json:"registeredProperty,omitempty"`
+	RequestForHotel        string               `json:"requestForHotel,omitempty"`
+	StatusCode             string               `json:"statusCode,omitempty"`
+	Telephones             *PutTelephones       `json:"telephones,omitempty"`
+	URLs                   *PutURLs             `json:"uRLs,omitempty"`
+	UserDefinedFields      *UserDefinedFields   `json:"userDefinedFields,omitempty"`
+}
+
+// PutCustomer is Customer with ID documents carrying their cloud ids.
+type PutCustomer struct {
+	BirthDate       string              `json:"birthDate,omitempty"`
+	BirthPlace      string              `json:"birthPlace,omitempty"`
+	CompanyInfo     *CompanyInfo        `json:"companyInfo,omitempty"`
+	Gender          string              `json:"gender,omitempty"`
+	Identifications *PutIdentifications `json:"identifications,omitempty"`
+	Language        string              `json:"language,omitempty"`
+	Nationality     string              `json:"nationality,omitempty"`
+	PersonName      []PersonName        `json:"personName"`
+	Profession      string              `json:"profession,omitempty"`
+	VipStatus       string              `json:"vipStatus,omitempty"`
+}
+
+type PutAddresses struct {
+	AddressInfo []PutAddressInfo `json:"addressInfo"`
+}
+
+type PutAddressInfo struct {
+	Address *Address `json:"address,omitempty"`
+	ID      string   `json:"id,omitempty"`
+	Type    string   `json:"type,omitempty"`
+}
+
+type PutTelephones struct {
+	TelephoneInfo []PutTelephoneInfo `json:"telephoneInfo"`
+}
+
+type PutTelephoneInfo struct {
+	ID        string     `json:"id,omitempty"`
+	Telephone *Telephone `json:"telephone,omitempty"`
+	Type      string     `json:"type,omitempty"`
+}
+
+type PutEmails struct {
+	EmailInfo []PutEmailInfo `json:"emailInfo"`
+}
+
+type PutEmailInfo struct {
+	Email *Email `json:"email,omitempty"`
+	ID    string `json:"id,omitempty"`
+	Type  string `json:"type,omitempty"`
+}
+
+type PutURLs struct {
+	URLInfo []PutURLInfo `json:"uRLInfo"`
+}
+
+type PutURLInfo struct {
+	ID   string `json:"id,omitempty"`
+	Type string `json:"type,omitempty"`
+	URL  *URL   `json:"url,omitempty"`
+}
+
+type PutIdentifications struct {
+	IdentificationInfo []PutIdentificationInfo `json:"identificationInfo"`
+}
+
+type PutIdentificationInfo struct {
+	ID             string          `json:"id,omitempty"`
+	Identification *Identification `json:"identification,omitempty"`
+	Type           string          `json:"type,omitempty"`
+}
+
+type PutComments struct {
+	CommentInfo []PutCommentInfo `json:"commentInfo"`
+}
+
+// PutCommentInfo is a note to add (Comment, no id) or to remove (id + type only).
+type PutCommentInfo struct {
+	Comment *ProfileNote `json:"comment,omitempty"`
+	ID      string       `json:"id,omitempty"`
+	Type    string       `json:"type,omitempty"`
+}
+
+// Sub-record kinds, for the read-back counts and messages.
+const (
+	KindAddress        = "address"
+	KindTelephone      = "phone"
+	KindEmail          = "e-mail"
+	KindURL            = "URL"
+	KindIdentification = "ID document"
+	KindMembership     = "membership"
+	KindComment        = "note"
+)
+
+var subKinds = []string{KindAddress, KindTelephone, KindEmail, KindURL, KindIdentification, KindMembership, KindComment}
+
+// CloudRecord is one sub-record of a cloud profile: its id and type as getProfile returns them
+// (sent back unchanged), its match key and its normalised content.
+type CloudRecord struct {
+	ID, Type, Key, Content string
+	Detail                 string // memberships: level and expiry, to report a change
+}
+
+// CloudProfile is what a profile update needs from getProfile.
+type CloudProfile struct {
+	Records                         map[string][]CloudRecord // kind -> records, in cloud order
+	Surname, GivenName, CompanyName string
+}
+
+// cloudDetails decodes the parts of getProfile's profileDetails the update reads.
+type cloudDetails struct {
+	Addresses struct {
+		AddressInfo []struct {
+			Address Address `json:"address"`
+			ID      string  `json:"id"`
+			Type    string  `json:"type"`
+		} `json:"addressInfo"`
+	} `json:"addresses"`
+	Comments struct {
+		CommentInfo []struct {
+			Comment ProfileNote `json:"comment"`
+			ID      string      `json:"id"`
+			Type    string      `json:"type"`
+		} `json:"commentInfo"`
+	} `json:"comments"`
+	Company  *Company `json:"company"`
+	Customer *struct {
+		Identifications struct {
+			IdentificationInfo []struct {
+				Identification Identification `json:"identification"`
+				ID             string         `json:"id"`
+				Type           string         `json:"type"`
+			} `json:"identificationInfo"`
+		} `json:"identifications"`
+		PersonName []PersonName `json:"personName"`
+	} `json:"customer"`
+	Emails struct {
+		EmailInfo []struct {
+			Email Email  `json:"email"`
+			ID    string `json:"id"`
+			Type  string `json:"type"`
+		} `json:"emailInfo"`
+	} `json:"emails"`
+	ProfileMemberships struct {
+		ProfileMembership []Membership `json:"profileMembership"`
+	} `json:"profileMemberships"`
+	Telephones struct {
+		TelephoneInfo []struct {
+			ID        string    `json:"id"`
+			Telephone Telephone `json:"telephone"`
+			Type      string    `json:"type"`
+		} `json:"telephoneInfo"`
+	} `json:"telephones"`
+	URLs struct {
+		URLInfo []struct {
+			ID   string `json:"id"`
+			Type string `json:"type"`
+			URL  URL    `json:"url"`
+		} `json:"uRLInfo"`
+	} `json:"uRLs"`
+}
+
+// ParseCloudProfile reads getProfile's profileDetails (ohip.Client.ProfileForUpdate).
+func ParseCloudProfile(raw json.RawMessage) (CloudProfile, error) {
+	var d cloudDetails
+	if err := json.Unmarshal(raw, &d); err != nil {
+		return CloudProfile{}, fmt.Errorf("profileDetails: %w", err)
+	}
+	c := CloudProfile{Records: map[string][]CloudRecord{}}
+	add := func(kind string, r CloudRecord) { c.Records[kind] = append(c.Records[kind], r) }
+	for _, a := range d.Addresses.AddressInfo {
+		add(KindAddress, CloudRecord{ID: a.ID, Type: idType(a.Type, a.Address.Type), Key: addressKey(a.Address), Content: addressContent(a.Address)})
+	}
+	for _, t := range d.Telephones.TelephoneInfo {
+		add(KindTelephone, CloudRecord{ID: t.ID, Type: idType(t.Type, t.Telephone.PhoneUseType, t.Telephone.PhoneTechType), Key: phoneKey(t.Telephone), Content: phoneContent(t.Telephone)})
+	}
+	for _, e := range d.Emails.EmailInfo {
+		add(KindEmail, CloudRecord{ID: e.ID, Type: idType(e.Type, e.Email.Type), Key: norm(e.Email.Type), Content: norm(e.Email.EmailAddress)})
+	}
+	for _, u := range d.URLs.URLInfo {
+		add(KindURL, CloudRecord{ID: u.ID, Type: idType(u.Type, u.URL.Type), Key: norm(u.URL.Type), Content: norm(u.URL.Value)})
+	}
+	if d.Customer != nil {
+		for _, i := range d.Customer.Identifications.IdentificationInfo {
+			// getProfile answers idNumber in full (idNumberMasked apart, UAT 2026-11-02), so the
+			// number decides which cloud document a V5 one replaces.
+			add(KindIdentification, CloudRecord{ID: i.ID, Type: i.Type, Key: norm(i.Identification.IDType), Content: norm(i.Identification.IDNumber)})
+		}
+		if n, ok := primaryName(d.Customer.PersonName); ok {
+			c.Surname, c.GivenName = n.Surname, n.GivenName
+		}
+	}
+	if d.Company != nil {
+		c.CompanyName = d.Company.CompanyName
+	}
+	for _, m := range d.ProfileMemberships.ProfileMembership {
+		add(KindMembership, CloudRecord{Key: norm(m.MembershipType), Content: norm(m.MembershipID), Detail: membershipDetail(m)})
+	}
+	for _, n := range d.Comments.CommentInfo {
+		add(KindComment, CloudRecord{ID: n.ID, Type: n.Type, Key: noteKey(n.Comment), Content: norm(n.Comment.Text.Value)})
+	}
+	return c, nil
+}
+
+// UpdateExpect is what the read-back after the update must find.
+type UpdateExpect struct {
+	Counts     map[string]int      // kind -> records after the update
+	Values     map[string][]string // kind -> key + content of every record sent
+	RemovedIDs []string            // notes that must be gone
+	Surname    string
+	GivenName  string
+	Company    string
+}
+
+// ProfileUpdate builds the update of create body b (as posted) against cloud profile c.
+// removals is the putProfile that removes changed notes, sent and read back first (nil when no
+// note changed); update is the whole profile.
+func ProfileUpdate(b *ProfileBody, c CloudProfile, profileID string) (removals *PutProfileBody, update PutProfileBody, want UpdateExpect, ps []Problem) {
+	var pr problems
+	d := b.ProfileDetails
+	if b.CompanyDetails != nil {
+		d = b.CompanyDetails
+	}
+	ids := []IDRef{{ID: profileID, Type: "Profile"}}
+	want = UpdateExpect{Counts: map[string]int{}, Values: map[string][]string{}}
+	for _, k := range subKinds {
+		want.Counts[k] = len(c.Records[k])
+	}
+	if d == nil {
+		return nil, PutProfileBody{ProfileIDList: ids}, want, pr
+	}
+	sent := func(kind, key, content string) { want.Values[kind] = append(want.Values[kind], key+"\x00"+content) }
+	// match pairs V5 records to cloud ones; unpaired cloud records are reported and left.
+	match := func(kind string, keys, contents []string) []int {
+		m, extra := pair(keys, contents, c.Records[kind])
+		for _, i := range extra {
+			pr.add(SeverityWarning, kind, "", fmt.Sprintf("the cloud profile has a %s (%s) that the V5 export no longer has; it is left as it is", kind, describe(c.Records[kind][i])))
+		}
+		for _, j := range m {
+			if j < 0 {
+				want.Counts[kind]++
+			}
+		}
+		return m
+	}
+
+	u := PutProfileDetails{
+		Company: d.Company, MailingActions: d.MailingActions, MarkAsRecentlyAccessed: d.MarkAsRecentlyAccessed,
+		MarkForHistory: d.MarkForHistory, PrivacyInfo: d.PrivacyInfo, ProfileRestrictions: d.ProfileRestrictions,
+		ProfileType: d.ProfileType, RegisteredProperty: d.RegisteredProperty, RequestForHotel: d.RequestForHotel,
+		StatusCode: d.StatusCode, UserDefinedFields: d.UserDefinedFields,
+	}
+	if d.Company != nil {
+		want.Company = d.Company.CompanyName
+	}
+
+	if d.Addresses != nil && len(d.Addresses.AddressInfo) > 0 {
+		var keys, contents []string
+		for _, a := range d.Addresses.AddressInfo {
+			keys, contents = append(keys, addressKey(a.Address)), append(contents, addressContent(a.Address))
+		}
+		u.Addresses = &PutAddresses{}
+		for i, j := range match(KindAddress, keys, contents) {
+			a := d.Addresses.AddressInfo[i].Address
+			e := PutAddressInfo{Address: &a}
+			if j >= 0 {
+				e.ID, e.Type = c.Records[KindAddress][j].ID, c.Records[KindAddress][j].Type
+			}
+			u.Addresses.AddressInfo = append(u.Addresses.AddressInfo, e)
+			sent(KindAddress, keys[i], contents[i])
+		}
+	} else {
+		match(KindAddress, nil, nil)
+	}
+
+	if d.Telephones != nil && len(d.Telephones.TelephoneInfo) > 0 {
+		var keys, contents []string
+		for _, t := range d.Telephones.TelephoneInfo {
+			keys, contents = append(keys, phoneKey(t.Telephone)), append(contents, phoneContent(t.Telephone))
+		}
+		u.Telephones = &PutTelephones{}
+		for i, j := range match(KindTelephone, keys, contents) {
+			t := d.Telephones.TelephoneInfo[i].Telephone
+			e := PutTelephoneInfo{Telephone: &t}
+			if j >= 0 {
+				e.ID, e.Type = c.Records[KindTelephone][j].ID, c.Records[KindTelephone][j].Type
+			}
+			u.Telephones.TelephoneInfo = append(u.Telephones.TelephoneInfo, e)
+			sent(KindTelephone, keys[i], contents[i])
+		}
+	} else {
+		match(KindTelephone, nil, nil)
+	}
+
+	if d.Emails != nil && len(d.Emails.EmailInfo) > 0 {
+		var keys, contents []string
+		for _, e := range d.Emails.EmailInfo {
+			keys, contents = append(keys, norm(e.Email.Type)), append(contents, norm(e.Email.EmailAddress))
+		}
+		u.Emails = &PutEmails{}
+		for i, j := range match(KindEmail, keys, contents) {
+			m := d.Emails.EmailInfo[i].Email
+			e := PutEmailInfo{Email: &m}
+			if j >= 0 {
+				e.ID, e.Type = c.Records[KindEmail][j].ID, c.Records[KindEmail][j].Type
+			}
+			u.Emails.EmailInfo = append(u.Emails.EmailInfo, e)
+			sent(KindEmail, keys[i], contents[i])
+		}
+	} else {
+		match(KindEmail, nil, nil)
+	}
+
+	if d.URLs != nil && len(d.URLs.URLInfo) > 0 {
+		var keys, contents []string
+		for _, x := range d.URLs.URLInfo {
+			keys, contents = append(keys, norm(x.URL.Type)), append(contents, norm(x.URL.Value))
+		}
+		u.URLs = &PutURLs{}
+		for i, j := range match(KindURL, keys, contents) {
+			x := d.URLs.URLInfo[i].URL
+			e := PutURLInfo{URL: &x}
+			if j >= 0 {
+				e.ID, e.Type = c.Records[KindURL][j].ID, c.Records[KindURL][j].Type
+			}
+			u.URLs.URLInfo = append(u.URLs.URLInfo, e)
+			sent(KindURL, keys[i], contents[i])
+		}
+	} else {
+		match(KindURL, nil, nil)
+	}
+
+	if d.Customer != nil {
+		cu := d.Customer
+		u.Customer = &PutCustomer{
+			BirthDate: cu.BirthDate, BirthPlace: cu.BirthPlace, CompanyInfo: cu.CompanyInfo, Gender: cu.Gender,
+			Language: cu.Language, Nationality: cu.Nationality, PersonName: cu.PersonName,
+			Profession: cu.Profession, VipStatus: cu.VipStatus,
+		}
+		if n, ok := primaryName(cu.PersonName); ok {
+			want.Surname, want.GivenName = n.Surname, n.GivenName
+		}
+		if cu.Identifications != nil && len(cu.Identifications.IdentificationInfo) > 0 {
+			var keys, contents []string
+			for _, x := range cu.Identifications.IdentificationInfo {
+				keys, contents = append(keys, norm(x.Identification.IDType)), append(contents, norm(x.Identification.IDNumber))
+			}
+			u.Customer.Identifications = &PutIdentifications{}
+			for i, j := range match(KindIdentification, keys, contents) {
+				x := cu.Identifications.IdentificationInfo[i].Identification
+				e := PutIdentificationInfo{Identification: &x}
+				if j >= 0 {
+					e.ID, e.Type = c.Records[KindIdentification][j].ID, c.Records[KindIdentification][j].Type
+				}
+				u.Customer.Identifications.IdentificationInfo = append(u.Customer.Identifications.IdentificationInfo, e)
+				sent(KindIdentification, keys[i], contents[i])
+			}
+		} else {
+			match(KindIdentification, nil, nil)
+		}
+	} else {
+		match(KindIdentification, nil, nil)
+	}
+
+	// Memberships: only new types are added; an existing one is never sent again.
+	var newMemberships []Membership
+	if d.ProfileMemberships != nil {
+		for i, m := range d.ProfileMemberships.ProfileMembership {
+			field := fmt.Sprintf("Memberships/Membership[%d]", i+1)
+			switch cm, how := findMembership(c.Records[KindMembership], m); how {
+			case "same":
+				if cm.Detail != membershipDetail(m) {
+					pr.add(SeverityWarning, field, m.MembershipType, "membership "+m.MembershipType+" changed in V5 (level or expiry); memberships already in the cloud are not updated")
+				}
+			case "other number":
+				pr.add(SeverityWarning, field, m.MembershipType, "membership "+m.MembershipType+" has another number in the cloud; putProfile cannot change a membership number (CRM00052), so it is not sent")
+			default:
+				newMemberships = append(newMemberships, m)
+				want.Counts[KindMembership]++
+				sent(KindMembership, norm(m.MembershipType), norm(m.MembershipID))
+			}
+		}
+	}
+	for _, cm := range c.Records[KindMembership] {
+		if !hasMembershipType(d, cm.Key) {
+			pr.add(SeverityWarning, KindMembership, "", "the cloud profile has a membership ("+cm.Key+") that the V5 export no longer has; it is left as it is")
+		}
+	}
+	if len(newMemberships) > 0 {
+		u.ProfileMemberships = &ProfileMemberships{ProfileMembership: newMemberships}
+	}
+
+	// Notes: same type + title and same text = not sent; new text = removed, then added again;
+	// no cloud note of that type + title = added.
+	var remove []PutCommentInfo
+	var notes []PutCommentInfo
+	var keys, contents []string
+	if d.Comments != nil {
+		for _, n := range d.Comments.CommentInfo {
+			keys, contents = append(keys, noteKey(n.Comment)), append(contents, norm(n.Comment.Text.Value))
+		}
+	}
+	m, extra := pair(keys, contents, c.Records[KindComment])
+	for _, j := range extra {
+		pr.add(SeverityWarning, KindComment, "", fmt.Sprintf("the cloud profile has a note (%s) that the V5 export no longer has; it is left as it is", describe(c.Records[KindComment][j])))
+	}
+	for i, j := range m {
+		if j >= 0 && c.Records[KindComment][j].Content == contents[i] {
+			continue // the same note is in the cloud
+		}
+		if j >= 0 {
+			old := c.Records[KindComment][j]
+			remove = append(remove, PutCommentInfo{ID: old.ID, Type: old.Type})
+			want.RemovedIDs = append(want.RemovedIDs, old.ID)
+			want.Counts[KindComment]--
+		}
+		note := d.Comments.CommentInfo[i].Comment
+		notes = append(notes, PutCommentInfo{Comment: &note})
+		want.Counts[KindComment]++
+		sent(KindComment, keys[i], contents[i])
+	}
+	if len(notes) > 0 {
+		u.Comments = &PutComments{CommentInfo: notes}
+	}
+	if len(remove) > 0 {
+		removals = &PutProfileBody{ProfileDetails: PutProfileDetails{Comments: &PutComments{CommentInfo: remove}}, ProfileIDList: ids}
+	}
+	return removals, PutProfileBody{ProfileDetails: u, ProfileIDList: ids}, want, pr
+}
+
+// CheckUpdate compares the read-back with what the update must have left; it lists every
+// difference (empty = stored as sent).
+func CheckUpdate(want UpdateExpect, got CloudProfile) []string {
+	var out []string
+	for _, k := range subKinds {
+		if n := len(got.Records[k]); n != want.Counts[k] {
+			out = append(out, fmt.Sprintf("%d %s records in the cloud, %d expected", n, k, want.Counts[k]))
+		}
+		for _, v := range want.Values[k] {
+			key, content, _ := strings.Cut(v, "\x00")
+			if !hasRecord(got.Records[k], key, content) {
+				out = append(out, fmt.Sprintf("%s %s not stored as sent", k, strings.TrimSpace(key)))
+			}
+		}
+	}
+	for _, id := range want.RemovedIDs {
+		for _, r := range got.Records[KindComment] {
+			if r.ID == id {
+				out = append(out, "note "+id+" not removed")
+			}
+		}
+	}
+	if want.Surname != "" && !strings.EqualFold(want.Surname, got.Surname) {
+		out = append(out, "surname not stored as sent")
+	}
+	if want.GivenName != "" && !strings.EqualFold(want.GivenName, got.GivenName) {
+		out = append(out, "given name not stored as sent")
+	}
+	if want.Company != "" && !strings.EqualFold(want.Company, got.CompanyName) {
+		out = append(out, "company name not stored as sent")
+	}
+	return out
+}
+
+// RemovedNotesGone checks the read-back after the removal PUT.
+func RemovedNotesGone(removals *PutProfileBody, got CloudProfile) []string {
+	var out []string
+	for _, n := range removals.ProfileDetails.Comments.CommentInfo {
+		for _, r := range got.Records[KindComment] {
+			if r.ID == n.ID {
+				out = append(out, "note "+n.ID+" not removed")
+			}
+		}
+	}
+	return out
+}
+
+// pair matches each V5 record to a cloud record with the same key: an identical one first,
+// then the remaining ones in order. It returns the cloud index per V5 record (-1: none) and
+// the cloud records no V5 record took.
+func pair(keys, contents []string, cloud []CloudRecord) ([]int, []int) {
+	m := make([]int, len(keys))
+	taken := make([]bool, len(cloud))
+	for i := range m {
+		m[i] = -1
+		for j, r := range cloud {
+			if !taken[j] && r.Key == keys[i] && r.Content == contents[i] {
+				m[i], taken[j] = j, true
+				break
+			}
+		}
+	}
+	for i := range m {
+		if m[i] >= 0 {
+			continue
+		}
+		for j, r := range cloud {
+			if !taken[j] && r.Key == keys[i] {
+				m[i], taken[j] = j, true
+				break
+			}
+		}
+	}
+	var extra []int
+	for j := range cloud {
+		if !taken[j] {
+			extra = append(extra, j)
+		}
+	}
+	return m, extra
+}
+
+func hasRecord(rs []CloudRecord, key, content string) bool {
+	for _, r := range rs {
+		if r.Key == key && (content == "" || r.Content == content) {
+			return true
+		}
+	}
+	return false
+}
+
+// findMembership: "same" (type and number in the cloud), "other number" (the type with
+// another number) or "" (a new type).
+func findMembership(cloud []CloudRecord, m Membership) (CloudRecord, string) {
+	how := ""
+	var hit CloudRecord
+	for _, r := range cloud {
+		if r.Key != norm(m.MembershipType) {
+			continue
+		}
+		if r.Content == norm(m.MembershipID) {
+			return r, "same"
+		}
+		hit, how = r, "other number"
+	}
+	return hit, how
+}
+
+func hasMembershipType(d *ProfileDetails, key string) bool {
+	if d.ProfileMemberships == nil {
+		return false
+	}
+	for _, m := range d.ProfileMemberships.ProfileMembership {
+		if norm(m.MembershipType) == key {
+			return true
+		}
+	}
+	return false
+}
+
+func membershipDetail(m Membership) string {
+	return norm(m.MembershipLevel) + "|" + norm(m.ExpireDate)
+}
+
+func primaryName(ns []PersonName) (PersonName, bool) {
+	for _, n := range ns {
+		if strings.EqualFold(n.NameType, "Primary") {
+			return n, true
+		}
+	}
+	if len(ns) > 0 {
+		return ns[0], true
+	}
+	return PersonName{}, false
+}
+
+func addressKey(a Address) string { return norm(a.Type) }
+
+// addressContent leaves the country out: the cloud may answer it as code or name.
+func addressContent(a Address) string {
+	var parts []string
+	for _, l := range a.AddressLine {
+		if s := norm(l); s != "" {
+			parts = append(parts, s)
+		}
+	}
+	return strings.Join(append(parts, norm(a.CityName), norm(a.PostalCode)), "|")
+}
+
+func phoneKey(t Telephone) string { return norm(t.PhoneTechType) + "|" + norm(t.PhoneUseType) }
+
+func phoneContent(t Telephone) string { return strings.Join(strings.Fields(t.PhoneNumber), "") }
+
+func noteKey(n ProfileNote) string { return norm(n.Type) + "|" + norm(n.CommentTitle) }
+
+// describe names a cloud record in a warning without its content (it may be personal data).
+func describe(r CloudRecord) string {
+	if r.ID != "" {
+		return "type " + strings.Trim(r.Key, "|") + ", cloud id " + r.ID
+	}
+	return "type " + strings.Trim(r.Key, "|")
+}
+
+// idType is the type sent with a cloud id: as getProfile answers it, else the record's own
+// type. UAT 2026-11-02 (profile 7833322): getProfile answered an e-mail with "type": "" and
+// putProfile refused the id without a type (OPERAWS-GEN00001 "Value ID Type cannot be empty");
+// for addresses and phones OPERA answers the record's own type (BUSINESS, FAX, MOBILE).
+func idType(answered string, own ...string) string {
+	for _, t := range append([]string{answered}, own...) {
+		if strings.TrimSpace(t) != "" {
+			return t
+		}
+	}
+	return ""
+}
+
+// norm compares text the way OPERA may give it back: case and runs of white space ignored.
+func norm(s string) string { return strings.ToLower(strings.Join(strings.Fields(s), " ")) }

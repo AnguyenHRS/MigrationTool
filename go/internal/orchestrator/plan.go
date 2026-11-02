@@ -2,6 +2,7 @@ package orchestrator
 
 import (
 	"context"
+	"encoding/json"
 	"sort"
 	"strings"
 
@@ -67,6 +68,7 @@ type Counts struct {
 	Planned          int `json:"planned"`
 	Skipped          int `json:"skipped"`              // already done in the job store
 	Superseded       int `json:"superseded,omitempty"` // reservations: older messages, not posted (phase 18e)
+	Updates          int `json:"updates,omitempty"`    // profiles: in the cloud, export changed, putProfile planned (phase 19b)
 	Waiting          int `json:"waiting"`
 }
 
@@ -172,6 +174,10 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 		case r.skipped:
 			p.Profiles.Skipped++
 			available[src.v5] = true
+			if len(r.after) > 0 {
+				p.Profiles.Updates++
+				p.Requests = append(p.Requests, r.after...)
+			}
 		case r.req == nil:
 			p.Profiles.Invalid++
 		default:
@@ -509,7 +515,11 @@ func planNegotiated(ctx context.Context, profiles []profileSource, pres []result
 
 func planProfile(ctx context.Context, src profileSource, opt Options) result {
 	if done, err := isDone(ctx, opt.Store, store.EntityProfile, src.v5); err != nil || done {
-		return result{skipped: done, err: err}
+		res := result{skipped: done, err: err}
+		if done && err == nil && opt.UpdateChanged && !src.embedded {
+			res.after, res.problems = planProfileUpdate(ctx, src, opt)
+		}
+		return res
 	}
 	body, ps := transform.Profile(src.profile, opt.Profile)
 	if body == nil || transform.HasErrors(ps) {
@@ -543,6 +553,34 @@ func planProfile(ctx context.Context, src profileSource, opt Options) result {
 		})
 	}
 	return res
+}
+
+// planProfileUpdate (phase 19b): a profile in the cloud whose export and body changed plans
+// its putProfile. The cloud ids are read only at post time, so the body is built against an
+// empty cloud profile (every sub-record shown without its id) and a warning says so.
+func planProfileUpdate(ctx context.Context, src profileSource, opt Options) ([]Request, []transform.Problem) {
+	created, ok, err := opt.Store.Get(ctx, store.EntityProfile, src.v5, store.StepCreate)
+	if err != nil || !ok || created.FileHash == (&fileHashes{}).of(src.file) {
+		return nil, nil
+	}
+	body, ps := transform.Profile(src.profile, opt.Profile)
+	if body == nil || transform.HasErrors(ps) {
+		return nil, append(ps, transform.Problem{Severity: transform.SeverityWarning,
+			Problem: "export changed since the profile was posted (cloud ID " + created.DstID + "); the new version is invalid, not updated"})
+	}
+	raw, err := json.Marshal(body)
+	if err != nil {
+		return nil, nil
+	}
+	if u, ok, err := opt.Store.Get(ctx, store.EntityProfile, src.v5, store.StepUpdate); err == nil && ok && u.Status == store.Done && u.FileHash == bodyHash(raw) {
+		return nil, nil // this version is in OPERA Cloud already
+	}
+	_, update, _, _ := transform.ProfileUpdate(body, transform.CloudProfile{}, created.DstID)
+	return []Request{{
+		Entity: store.EntityProfile, SrcID: src.v5, File: src.file,
+		Operation: "putProfile", Method: "PUT", Path: "/crm/v1/profiles/" + created.DstID, Body: update,
+	}}, append(ps, transform.Problem{Severity: transform.SeverityWarning, Problem: "export changed: profile " + created.DstID +
+		" is updated; the cloud ids of its sub-records (and any note removal) are read with getProfile at post time"})
 }
 
 func planReservation(ctx context.Context, src reservationSource, rid string, opt transform.ReservationOptions, st *store.Store) result {

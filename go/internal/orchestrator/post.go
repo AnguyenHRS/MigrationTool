@@ -34,6 +34,8 @@ type Cloud interface {
 	ItemAvailability(ctx context.Context, start, end string, codes []string) (map[string]map[string]int, error)
 	ProfileKeywords(ctx context.Context, profileID string) ([]ohip.KeywordKey, error)
 	AddProfileKeywords(ctx context.Context, profileID string, body []byte) error
+	ProfileForUpdate(ctx context.Context, id string) (json.RawMessage, error)
+	UpdateProfile(ctx context.Context, profileID string, body []byte) error
 	ProfilePreferences(ctx context.Context, profileID string) ([]ohip.PreferenceKey, error)
 	AddProfilePreferences(ctx context.Context, profileID string, body []byte) error
 	ProfileNegotiatedRates(ctx context.Context, profileID string) ([]ohip.NegotiatedKey, error)
@@ -701,7 +703,7 @@ func postProfile(ctx context.Context, src profileSource, hash string, locks *key
 		}
 		p.out.profile = updateChanged(ctx, opt, change{
 			entity: store.EntityProfile, srcID: src.v5, file: src.file, fileHash: hash, label: "profile",
-			created: j, raw: raw, embedded: src.embedded, update: profileUpdater(opt), issue: p.issue,
+			created: j, raw: raw, embedded: src.embedded, update: profileUpdater(opt, p.issue), issue: p.issue,
 		})
 	default:
 		// Two V5 profiles with one identity must not search and create at the same time, or

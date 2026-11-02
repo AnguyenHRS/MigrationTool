@@ -4,6 +4,10 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
 
 	"oxi2ohip/internal/ohip"
 	"oxi2ohip/internal/store"
@@ -82,7 +86,8 @@ func updateChanged(ctx context.Context, opt PostOptions, c change) outcome {
 	}
 	if err := c.update(ctx, c.created.DstID, c.raw); err != nil {
 		text := store.Scrub(err.Error())
-		if ohip.Definite(err) {
+		var rb readBackErr
+		if ohip.Definite(err) || errors.As(err, &rb) {
 			st.Fail(ctx, j, text)
 			c.issue(transform.SeverityError, "", "", c.label+" update: "+text)
 			return outFailed
@@ -98,6 +103,14 @@ func updateChanged(ctx context.Context, opt PostOptions, c change) outcome {
 	return outUpdated
 }
 
+// readBackErr: OHIP accepted the update but the read-back differs. That is a definite
+// failure (the job fails; the next post reads the cloud again), not a lost answer.
+type readBackErr struct{ text string }
+
+func (e readBackErr) Error() string { return e.text }
+
+func readBackError(text string) error { return readBackErr{text} }
+
 // seedVersion records the body of a record just created as the version in OPERA Cloud, so
 // the next export of it sends an update only when its content changed.
 func seedVersion(ctx context.Context, opt PostOptions, entity, srcID, file string, raw []byte, cloudID string) {
@@ -106,6 +119,63 @@ func seedVersion(ctx context.Context, opt PostOptions, entity, srcID, file strin
 	}
 }
 
-// The updates of phase 19b-e; nil until each is built, so a changed record is only reported.
-func profileUpdater(PostOptions) updateFunc     { return nil }
+// The updates of phase 19c-e; nil until each is built, so a changed record is only reported.
 func reservationUpdater(PostOptions) updateFunc { return nil }
+
+// profileUpdater (phase 19b): read the cloud profile, remove the notes whose text changed (own
+// PUT, read back), send the whole profile with the cloud ids of its sub-records, read back.
+// Every attempt starts from a fresh read, so a run after a failure or a lost answer carries the
+// ids of what the earlier one stored and never adds a sub-record twice.
+func profileUpdater(opt PostOptions, issue func(severity, field, code, problem string)) updateFunc {
+	return func(ctx context.Context, cloudID string, raw []byte) error {
+		var body transform.ProfileBody
+		if err := json.Unmarshal(raw, &body); err != nil {
+			return fmt.Errorf("profile body: %w", err)
+		}
+		read := func() (transform.CloudProfile, error) {
+			got, err := opt.Cloud.ProfileForUpdate(ctx, cloudID)
+			if err != nil {
+				return transform.CloudProfile{}, err
+			}
+			return transform.ParseCloudProfile(got)
+		}
+		cloud, err := read()
+		if err != nil {
+			return err
+		}
+		removals, update, want, ps := transform.ProfileUpdate(&body, cloud, cloudID)
+		for _, pr := range ps {
+			issue(pr.Severity, pr.Field, pr.Code, pr.Problem)
+		}
+		put := func(b transform.PutProfileBody) error {
+			data, err := json.Marshal(b)
+			if err != nil {
+				return err
+			}
+			return opt.Cloud.UpdateProfile(ctx, cloudID, data)
+		}
+		if removals != nil {
+			if err := put(*removals); err != nil {
+				return fmt.Errorf("note removal: %w", err)
+			}
+			after, err := read()
+			if err != nil {
+				return err
+			}
+			if diff := transform.RemovedNotesGone(removals, after); len(diff) > 0 {
+				return readBackError("putProfile accepted the note removal but " + strings.Join(diff, "; "))
+			}
+		}
+		if err := put(update); err != nil {
+			return err
+		}
+		after, err := read()
+		if err != nil {
+			return err
+		}
+		if diff := transform.CheckUpdate(want, after); len(diff) > 0 {
+			return readBackError("putProfile accepted the update but the read-back differs: " + strings.Join(diff, "; "))
+		}
+		return nil
+	}
+}

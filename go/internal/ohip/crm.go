@@ -139,6 +139,29 @@ func (c *Client) GetProfileDetails(ctx context.Context, id string) (json.RawMess
 	return body.ProfileDetails, nil
 }
 
+// ProfileForUpdate returns the profileDetails a profile update needs (phase 19b): the
+// sub-records with their cloud ids (addresses, phones, e-mails, URLs, IDs, memberships and
+// notes) and the names. The duplicate search keeps the lighter GetProfileDetails.
+func (c *Client) ProfileForUpdate(ctx context.Context, id string) (json.RawMessage, error) {
+	const op = "getProfile"
+	hotel := c.cfg.HotelID
+	fetch := []crm.GetProfileParamsFetchInstructions{
+		crm.GetProfileParamsFetchInstructionsAddress, crm.GetProfileParamsFetchInstructionsComment,
+		crm.GetProfileParamsFetchInstructionsCommunication, crm.GetProfileParamsFetchInstructionsMembership,
+		crm.GetProfileParamsFetchInstructionsProfile,
+	}
+	var body struct {
+		ProfileDetails json.RawMessage `json:"profileDetails"`
+	}
+	if err := decode(op, &body)(c.crm.GetProfile(ctx, id, &crm.GetProfileParams{HotelId: &hotel, FetchInstructions: &fetch})); err != nil {
+		return nil, err
+	}
+	if len(body.ProfileDetails) == 0 {
+		return nil, fmt.Errorf("%s %s: no profileDetails in the response", op, id)
+	}
+	return body.ProfileDetails, nil
+}
+
 // CreateProfile posts a create body (operation postProfile for guests, postCompanyProfile
 // for companies, agents and groups) and returns the new profile ID from the Location header.
 // The body is already JSON; it is never logged.

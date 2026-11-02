@@ -1,0 +1,249 @@
+package transform
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+)
+
+// cloudOf builds a cloud profile the way getProfile answers: fullBody's records with ids,
+// plus extras that V5 no longer has.
+func cloudOf(t *testing.T, raw string) CloudProfile {
+	t.Helper()
+	c, err := ParseCloudProfile(json.RawMessage(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+const cloudGuest = `{
+ "addresses":{"addressInfo":[{"address":{"addressLine":["old street"],"cityName":"c","postalCode":"1","type":"HOME"},"id":"A1","type":"Address"},
+                             {"address":{"addressLine":["x"],"type":"BUSINESS"},"id":"A2","type":"Address"}]},
+ "telephones":{"telephoneInfo":[{"id":"T1","telephone":{"phoneNumber":"1","phoneTechType":"PHONE","phoneUseType":"HOME"},"type":"Telephone"}]},
+ "uRLs":{"uRLInfo":[{"id":"U1","type":"URL","url":{"type":"WEB","value":"x"}}]},
+ "customer":{"identifications":{"identificationInfo":[{"id":"I1","identification":{"idNumber":"XXXX1","idType":"PASSPORT"},"type":"Identification"}]},
+             "personName":[{"nameType":"Primary","surname":"s","givenName":"g"}]},
+ "profileMemberships":{"profileMembership":[{"membershipId":"1","membershipLevel":"GOLD","membershipType":"ONYXRWD"}]},
+ "comments":{"commentInfo":[{"comment":{"commentTitle":"t","text":{"value":"v"},"type":"GEN"},"id":"N1","type":"Comment"}]}
+}`
+
+// TestProfileUpdateBody: every V5 sub-record carries the id of the cloud record it replaces,
+// one with no counterpart is added without an id, a cloud extra is left with a warning and
+// never sent id-only; keywords, preferences, commission and the create stamps are not sent.
+func TestProfileUpdateBody(t *testing.T) {
+	b := fullBody(false)
+	removals, u, want, ps := ProfileUpdate(b, cloudOf(t, cloudGuest), "900")
+	if removals != nil {
+		t.Errorf("no note changed, removals %+v", removals)
+	}
+	got := compact(t, u)
+	for _, s := range []string{
+		`"address":{"addressLine":["l1"]`, `"id":"A1","type":"Address"`, // HOME updated in place
+		`"id":"T1"`, `"id":"U1"`, `"id":"I1"`,
+		`"emailInfo":[{"email":{"emailAddress":"a@b.c","primaryInd":true,"type":"EMAIL"}}]`, // new: no id
+		`"profileIdList":[{"id":"900","type":"Profile"}]`,
+	} {
+		if !strings.Contains(got, s) {
+			t.Errorf("body lacks %s\n%s", s, got)
+		}
+	}
+	for _, s := range []string{`"A2"`, "N1", "profileMemberships", "comments", "createDateTime", "creatorId", "commissionInfoList", "keywords"} {
+		if strings.Contains(got, s) {
+			t.Errorf("body holds %s\n%s", s, got)
+		}
+	}
+	warned := func(sub string) bool {
+		for _, p := range ps {
+			if p.Severity == SeverityWarning && strings.Contains(p.Problem, sub) {
+				return true
+			}
+		}
+		return false
+	}
+	if !warned("address (type business, cloud id A2)") || HasErrors(ps) {
+		t.Errorf("problems %+v", ps)
+	}
+	if want.Counts[KindAddress] != 2 || want.Counts[KindEmail] != 1 || want.Counts[KindTelephone] != 1 || want.Counts[KindComment] != 1 {
+		t.Errorf("expected counts %v", want.Counts)
+	}
+
+	company := fullBody(true)
+	_, cu, _, _ := ProfileUpdate(company, CloudProfile{}, "901")
+	cg := compact(t, cu)
+	if !strings.HasPrefix(cg, `{"profileDetails":{`) || !strings.Contains(cg, `"companyName":"c"`) || strings.Contains(cg, "commissionInfoList") {
+		t.Errorf("company body %s", cg)
+	}
+}
+
+// TestProfileUpdateComments: same type + title and new text = removed (id only, own PUT) and
+// added again; the same text is not sent; a new title is added; a cloud-only note stays.
+func TestProfileUpdateComments(t *testing.T) {
+	note := func(title, text string) ProfileCommentInfo {
+		return ProfileCommentInfo{Comment: ProfileNote{CommentTitle: title, Text: CommentText{Value: text}, Type: "GEN"}}
+	}
+	cloud := cloudOf(t, `{"comments":{"commentInfo":[
+		{"comment":{"commentTitle":"a","text":{"value":"same"},"type":"GEN"},"id":"N1","type":"Comment"},
+		{"comment":{"commentTitle":"b","text":{"value":"old"},"type":"GEN"},"id":"N2","type":"Comment"},
+		{"comment":{"commentTitle":"z","text":{"value":"cloud only"},"type":"GEN"},"id":"N3","type":"Comment"}]}}`)
+	b := &ProfileBody{ProfileDetails: &ProfileDetails{ProfileType: "Guest", Comments: &ProfileComments{CommentInfo: []ProfileCommentInfo{
+		note("a", "same"), note("b", "new"), note("c", "added"),
+	}}}}
+	removals, u, want, ps := ProfileUpdate(b, cloud, "900")
+	if removals == nil || compact(t, removals) != `{"profileDetails":{"comments":{"commentInfo":[{"id":"N2","type":"Comment"}]}},"profileIdList":[{"id":"900","type":"Profile"}]}` {
+		t.Fatalf("removals %s", encode(t, removals))
+	}
+	got := compact(t, u.ProfileDetails.Comments)
+	if strings.Contains(got, `"same"`) || !strings.Contains(got, `"new"`) || !strings.Contains(got, `"added"`) || strings.Contains(got, `"id"`) {
+		t.Errorf("notes sent %s", got)
+	}
+	if want.Counts[KindComment] != 4 || len(want.RemovedIDs) != 1 || len(ps) != 1 || !strings.Contains(ps[0].Problem, "cloud id N3") {
+		t.Errorf("want %+v, problems %+v", want, ps)
+	}
+
+	// The read-back: the removed note gone, the new ones there.
+	after := cloudOf(t, `{"comments":{"commentInfo":[
+		{"comment":{"commentTitle":"a","text":{"value":"same"},"type":"GEN"},"id":"N1"},
+		{"comment":{"commentTitle":"z","text":{"value":"cloud only"},"type":"GEN"},"id":"N3"},
+		{"comment":{"commentTitle":"b","text":{"value":"New"},"type":"GEN"},"id":"N4"},
+		{"comment":{"commentTitle":"c","text":{"value":"added"},"type":"GEN"},"id":"N5"}]}}`)
+	if diff := CheckUpdate(want, after); len(diff) != 0 {
+		t.Errorf("read-back %v", diff)
+	}
+	if diff := RemovedNotesGone(removals, cloud); len(diff) != 1 {
+		t.Errorf("N2 still there must be reported: %v", diff)
+	}
+}
+
+// TestProfileUpdateMemberships: an existing membership is never sent again (a changed level
+// only warns), another number of the same type is not sent (CRM00052), a new type is added.
+func TestProfileUpdateMemberships(t *testing.T) {
+	cloud := cloudOf(t, `{"profileMemberships":{"profileMembership":[
+		{"membershipId":"1","membershipLevel":"GOLD","membershipType":"ONYXRWD"},
+		{"membershipId":"7","membershipType":"AIR"}]}}`)
+	b := &ProfileBody{ProfileDetails: &ProfileDetails{ProfileType: "Guest", ProfileMemberships: &ProfileMemberships{ProfileMembership: []Membership{
+		{MembershipID: "1", MembershipLevel: "SILVER", MembershipType: "ONYXRWD"},
+		{MembershipID: "8", MembershipType: "AIR"},
+		{MembershipID: "5", MembershipType: "NEW"},
+	}}}}
+	_, u, want, ps := ProfileUpdate(b, cloud, "900")
+	got := compact(t, u.ProfileDetails.ProfileMemberships)
+	if got != `{"profileMembership":[{"centralSetup":false,"inactive":false,"membershipId":"5","membershipType":"NEW"}]}` {
+		t.Errorf("memberships sent %s", got)
+	}
+	if want.Counts[KindMembership] != 3 || len(ps) != 2 || !strings.Contains(ps[0].Problem, "level or expiry") || !strings.Contains(ps[1].Problem, "CRM00052") {
+		t.Errorf("want %v, problems %+v", want.Counts, ps)
+	}
+}
+
+// TestProfileUpdateReadBack: a duplicate (one record more than expected) or a value not stored
+// is reported.
+func TestProfileUpdateReadBack(t *testing.T) {
+	b := &ProfileBody{ProfileDetails: &ProfileDetails{ProfileType: "Guest",
+		Telephones: &Telephones{TelephoneInfo: []TelephoneInfo{{Telephone{PhoneNumber: "2", PhoneTechType: "PHONE", PhoneUseType: "HOME"}}}}}}
+	cloud := cloudOf(t, `{"telephones":{"telephoneInfo":[{"id":"T1","telephone":{"phoneNumber":"1","phoneTechType":"PHONE","phoneUseType":"HOME"}}]}}`)
+	_, _, want, _ := ProfileUpdate(b, cloud, "900")
+	dup := cloudOf(t, `{"telephones":{"telephoneInfo":[{"id":"T1","telephone":{"phoneNumber":"1","phoneTechType":"PHONE","phoneUseType":"HOME"}},
+		{"id":"T2","telephone":{"phoneNumber":"2","phoneTechType":"PHONE","phoneUseType":"HOME"}}]}}`)
+	if diff := CheckUpdate(want, dup); len(diff) != 1 || !strings.Contains(diff[0], "2 phone records in the cloud, 1 expected") {
+		t.Errorf("duplicate: %v", diff)
+	}
+	if diff := CheckUpdate(want, cloud); len(diff) != 1 || !strings.Contains(diff[0], "not stored as sent") {
+		t.Errorf("old value: %v", diff)
+	}
+}
+
+// TestPutProfileBodyInSpec: the update and removal bodies use only keys of crm.json's profile
+// definition, in sorted order.
+func TestPutProfileBodyInSpec(t *testing.T) {
+	spec := loadSpec(t, "crm")
+	note := &ProfileComments{CommentInfo: []ProfileCommentInfo{{Comment: ProfileNote{CommentTitle: "t", Text: CommentText{Value: "new"}, Type: "GEN"}}}}
+	for _, company := range []bool{false, true} {
+		b := fullBody(company)
+		d := b.ProfileDetails
+		if company {
+			d = b.CompanyDetails
+		}
+		d.Comments = note
+		removals, u, _, _ := ProfileUpdate(b, cloudOf(t, cloudGuest), "900")
+		bodies := []any{u}
+		if removals != nil {
+			bodies = append(bodies, removals)
+		}
+		for _, body := range bodies {
+			got := encode(t, body)
+			var v any
+			if err := json.Unmarshal(got, &v); err != nil {
+				t.Fatal(err)
+			}
+			if bad := spec.unknownKeys("profile", v, &schema{Ref: "#/definitions/profile"}); len(bad) > 0 {
+				t.Errorf("company=%v: keys not in the spec: %v", company, bad)
+			}
+			if sorted := encode(t, v); string(sorted) != string(got) {
+				t.Errorf("company=%v: struct field order is not sorted:\n%s", company, got)
+			}
+		}
+	}
+}
+
+// compact is v as one-line JSON, for substring checks.
+func compact(t *testing.T, v any) string {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// TestProfileUpdateIDType: getProfile answered an e-mail's id entry with an empty type and
+// putProfile refused the id without one (UAT 2026-11-02); the record's own type is sent then.
+func TestProfileUpdateIDType(t *testing.T) {
+	cloud := cloudOf(t, `{"emails":{"emailInfo":[{"email":{"emailAddress":"old@x.y","type":"EMAIL"},"id":"12025173","type":""}]},
+		"telephones":{"telephoneInfo":[{"id":"12025171","telephone":{"phoneNumber":"1","phoneTechType":"PHONE","phoneUseType":"MOBILE"},"type":"MOBILE"}]}}`)
+	b := &ProfileBody{ProfileDetails: &ProfileDetails{ProfileType: "Guest",
+		Emails:     &Emails{EmailInfo: []EmailInfo{{Email{EmailAddress: "new@x.y", PrimaryInd: true, Type: "EMAIL"}}}},
+		Telephones: &Telephones{TelephoneInfo: []TelephoneInfo{{Telephone{PhoneNumber: "2", PhoneTechType: "PHONE", PhoneUseType: "MOBILE"}}}}}}
+	_, u, _, _ := ProfileUpdate(b, cloud, "7833322")
+	got := compact(t, u)
+	for _, want := range []string{`"id":"12025173","type":"EMAIL"`, `"id":"12025171","telephone":{"phoneNumber":"2","phoneTechType":"PHONE","phoneUseType":"MOBILE","primaryInd":false},"type":"MOBILE"`} {
+		if !strings.Contains(got, want) {
+			t.Errorf("body lacks %s\n%s", want, got)
+		}
+	}
+}
+
+// TestProfileUpdateIDDocuments: UAT 2026-11-02 (profile 7833322). The V5 passports came in
+// another order than the cloud's; paired by type alone, the update swapped two numbers and
+// OPERA dropped a passport. Paired by type and number, every document keeps its own cloud id
+// and the missing one is added.
+func TestProfileUpdateIDDocuments(t *testing.T) {
+	doc := func(typ, no string) IdentificationInfo {
+		return IdentificationInfo{Identification{IDNumber: no, IDType: typ}}
+	}
+	b := &ProfileBody{ProfileDetails: &ProfileDetails{ProfileType: "Guest", Customer: &Customer{
+		PersonName: []PersonName{{NameType: "Primary", Surname: "s"}},
+		Identifications: &Identifications{IdentificationInfo: []IdentificationInfo{
+			doc("ID", "U00750999"), doc("ID", "A32R81846"), doc("PASSPORT", "12115613563"), doc("PASSPORT", "U00750999"), doc("PASSPORT", "J10754237"),
+		}}}}}
+	cloud := cloudOf(t, `{"customer":{"personName":[{"nameType":"Primary","surname":"s"}],"identifications":{"identificationInfo":[
+		{"id":"84956","identification":{"idNumber":"U00750999","idNumberMasked":"XXXXXXX99","idType":"ID"},"type":"DocumentId"},
+		{"id":"84957","identification":{"idNumber":"A32R81846","idType":"ID"},"type":"DocumentId"},
+		{"id":"86315","identification":{"idNumber":"U00750999","idType":"PASSPORT"},"type":"DocumentId"},
+		{"id":"85000","identification":{"idNumber":"J10754237","idType":"PASSPORT"},"type":"DocumentId"}]}}}`)
+	_, u, want, ps := ProfileUpdate(b, cloud, "7833322")
+	var got []string
+	for _, e := range u.ProfileDetails.Customer.Identifications.IdentificationInfo {
+		got = append(got, e.ID+"="+e.Identification.IDNumber)
+	}
+	if strings.Join(got, " ") != "84956=U00750999 84957=A32R81846 =12115613563 86315=U00750999 85000=J10754237" {
+		t.Errorf("documents %v", got)
+	}
+	if want.Counts[KindIdentification] != 5 || len(ps) != 0 {
+		t.Errorf("want %v, problems %+v", want.Counts, ps)
+	}
+	// The state OPERA left after the swap is reported by the read-back.
+	if diff := CheckUpdate(want, cloud); len(diff) != 2 {
+		t.Errorf("read-back of the 4 documents: %v", diff)
+	}
+}
