@@ -143,6 +143,12 @@ func checkIn(ctx context.Context, src reservationSource, rid string, stay transf
 			issue(transform.SeverityWarning, "check-in waits until the reservation is posted")
 			return outWaiting
 		}
+		// A reservation whose export changed is checked in only with its new version in the
+		// cloud (phase 19c): its update failed or its answer was lost in this run.
+		if u, ok, err := st.Get(ctx, store.EntityReservation, rid, store.StepUpdate); err == nil && ok && u.Status != store.Done {
+			issue(transform.SeverityWarning, "check-in waits until the reservation update is done")
+			return outWaiting
+		}
 		j, err := st.Enqueue(ctx, store.EntityReservation, rid, store.StepCheckIn, src.file, hash)
 		if err != nil {
 			issue(transform.SeverityError, err.Error())
@@ -211,7 +217,7 @@ func checkIn(ctx context.Context, src reservationSource, rid string, stay transf
 		case !strings.EqualFold(have.Room, stay.Room):
 			return fail("cloud reservation " + cloudID + " holds room " + have.Room + ", V5 room " + stay.Room + ": not checked in")
 		}
-		raw, err := json.Marshal(transform.CheckInBody(stay.Room))
+		raw, err := json.Marshal(transform.CheckInBody(stay.Room, opt.CheckInIgnoreWarnings))
 		if err != nil {
 			return fail(err.Error())
 		}
@@ -224,6 +230,9 @@ func checkIn(ctx context.Context, src reservationSource, rid string, stay transf
 		}
 		if !strings.EqualFold(have.Status, statusInHouse) {
 			return fail("check-in accepted by OHIP but reservation " + cloudID + " is " + have.Status)
+		}
+		if opt.CheckInIgnoreWarnings {
+			issue(transform.SeverityWarning, "checked in with checkInIgnoreWarnings on: OPERA Cloud warnings (room status, payment) were not checked; review the reservation")
 		}
 		return done(outCreated)
 	}()

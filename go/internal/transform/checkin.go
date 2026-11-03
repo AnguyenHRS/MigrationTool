@@ -37,8 +37,9 @@ func CheckIn(x *oxi.Reservation, opt ReservationOptions) (CheckInStay, []Problem
 }
 
 // CheckInRequest is the postCheckIn body (fof.json reservation). roomId makes OPERA Cloud
-// check that the reservation holds that room; warnings are not ignored, so a warning stops
-// the check-in and is reported (decisions.md 2026-10-22).
+// check that the reservation holds that room. Warnings are not ignored by default, so a
+// warning stops the check-in and is reported (decisions.md 2026-10-22); the setting
+// checkInIgnoreWarnings sends ignoreWarnings true, as every Oracle sample does.
 type CheckInRequest struct {
 	Reservation CheckInCriteria `json:"reservation"`
 }
@@ -51,8 +52,8 @@ type CheckInCriteria struct {
 }
 
 // CheckInBody builds the check-in request for the V5 room.
-func CheckInBody(room string) CheckInRequest {
-	return CheckInRequest{Reservation: CheckInCriteria{RoomID: room}}
+func CheckInBody(room string, ignoreWarnings bool) CheckInRequest {
+	return CheckInRequest{Reservation: CheckInCriteria{RoomID: room, IgnoreWarnings: ignoreWarnings}}
 }
 
 // RoomAssignmentRequest is the postRoomAssignment body (fof.json room, criteria =
@@ -62,11 +63,28 @@ type RoomAssignmentRequest struct {
 }
 
 type RoomAssignmentCriteria struct {
-	HotelID string `json:"hotelId"`
-	RoomID  string `json:"roomId"`
+	HotelID              string               `json:"hotelId"`
+	RoomID               string               `json:"roomId"`
+	OverrideInstructions *RoomAssignOverrides `json:"overrideInstructions,omitempty"`
+}
+
+// RoomAssignOverrides are the postRoomAssignment overrides (fof.json overrideInstructions) the
+// room of a leg leaving a share needs: UAT refused 0106 with "sleep discrepancy … Verify room
+// occupancy" and "not next in the room rotation sequence" (2026-11-02).
+type RoomAssignOverrides struct {
+	OverrideRotationRoom bool `json:"overrideRotationRoom"`
+	SleepDiscrepantRoom  bool `json:"sleepDiscrepantRoom"`
 }
 
 // RoomAssignment builds the request that puts the reservation in the V5 room.
 func RoomAssignment(hotelID, room string) RoomAssignmentRequest {
 	return RoomAssignmentRequest{Criteria: RoomAssignmentCriteria{HotelID: hotelID, RoomID: room}}
+}
+
+// RoomAssignmentOverride is RoomAssignment past the sleep-discrepancy and room-rotation checks,
+// for the V5 room of an updated reservation that has no room in the cloud (phase 19c).
+func RoomAssignmentOverride(hotelID, room string) RoomAssignmentRequest {
+	r := RoomAssignment(hotelID, room)
+	r.Criteria.OverrideInstructions = &RoomAssignOverrides{OverrideRotationRoom: true, SleepDiscrepantRoom: true}
+	return r
 }

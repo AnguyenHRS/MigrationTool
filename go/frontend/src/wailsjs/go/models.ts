@@ -436,6 +436,7 @@ export namespace ui {
 	export class MappingFile {
 	    cloudChecked: boolean;
 	    cloudCodes: number;
+	    cloudFound: number;
 	    conflicts: number;
 	    missing: boolean;
 	    name: string;
@@ -451,6 +452,7 @@ export namespace ui {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.cloudChecked = source["cloudChecked"];
 	        this.cloudCodes = source["cloudCodes"];
+	        this.cloudFound = source["cloudFound"];
 	        this.conflicts = source["conflicts"];
 	        this.missing = source["missing"];
 	        this.name = source["name"];

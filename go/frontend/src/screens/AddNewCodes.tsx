@@ -98,7 +98,7 @@ export default function AddNewCodes(props: {
               ))}
             </div>
             <p className="sub" style={{ marginTop: 10 }}>
-              After mapping, codes that do not exist in OPERA Cloud (and those that took the default value, if the cloud lacks them) show "Not found", so they are easy to find and change.
+              After mapping, codes that do not exist in OPERA Cloud (and those that took the default value, if the cloud lacks them) are marked "Not found" (yellow, next to the code), so they are easy to find and change.
             </p>
             {props.unsaved && <div className="msg warn">Save or discard the changes to {props.unsaved} before mapping codes.</div>}
           </>

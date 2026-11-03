@@ -1,0 +1,236 @@
+package orchestrator
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+
+	"oxi2ohip/internal/store"
+	"oxi2ohip/internal/transform"
+)
+
+// Reservation update (phase 19c): a reservation in the cloud whose export changed is updated
+// with the whole V5 reservation (putReservation, ids carried over by
+// transform.ReservationUpdate), when it is still before arrival in the cloud. Its routing and
+// fixed charges are re-synced after it, and an in-house V5 reservation is checked in by the
+// check-in post-phase once the update is done.
+
+// scrubbedErr is an error whose text has this job's tokens and card numbers removed; errors.As
+// still finds the OHIP error inside, so a definite refusal stays definite.
+type scrubbedErr struct {
+	err  error
+	text string
+}
+
+func (e scrubbedErr) Error() string { return e.text }
+func (e scrubbedErr) Unwrap() error { return e.err }
+
+// reservationUpdate returns the update and the gate of one changed reservation. The gate's read
+// is reused by the first attempt of the update, so a run reads the reservation once before it
+// sends.
+func (p *resPoster) reservationUpdate() (updateFunc, func(context.Context, string) (string, error)) {
+	var first *transform.CloudReservation
+	read := func(ctx context.Context, cloudID string) (transform.CloudReservation, error) {
+		raw, err := p.opt.Cloud.ReservationForUpdate(ctx, cloudID)
+		if err != nil {
+			return transform.CloudReservation{}, err
+		}
+		return transform.ParseCloudReservation(raw)
+	}
+	gate := func(ctx context.Context, cloudID string) (string, error) {
+		c, err := read(ctx, cloudID)
+		if err != nil {
+			return "", err
+		}
+		first = &c
+		if !c.Updatable() {
+			return "status in OPERA Cloud is " + c.Status + "; only a reservation before arrival is updated", nil
+		}
+		return "", nil
+	}
+	update := func(ctx context.Context, cloudID string, raw []byte) error {
+		var body transform.ReservationBody
+		if err := json.Unmarshal(raw, &body); err != nil {
+			return fmt.Errorf("reservation body: %w", err)
+		}
+		var cloud transform.CloudReservation
+		if first != nil {
+			cloud, first = *first, nil
+		} else {
+			c, err := read(ctx, cloudID)
+			if err != nil {
+				return err
+			}
+			cloud = c
+		}
+		put, want, ps := transform.ReservationUpdate(&body, cloud, cloudID)
+		for _, pr := range ps {
+			p.issue(pr.Severity, pr.Field, pr.Code, pr.Problem)
+		}
+		if transform.HasErrors(ps) {
+			return readBackError("putReservation not sent: the update has errors")
+		}
+		send := func(put transform.PutReservationBody) error {
+			data, err := json.Marshal(put)
+			if err != nil {
+				return err
+			}
+			if m := leftProfile.Find(data); m != nil {
+				return readBackError("placeholder " + string(m) + " left in the update; not sent")
+			}
+			send, err := p.withTokens(data)
+			if err != nil {
+				return readBackError(err.Error())
+			}
+			if err := p.opt.Cloud.UpdateReservation(ctx, cloudID, send); err != nil {
+				return scrubbedErr{err, p.scrub(err.Error())}
+			}
+			return nil
+		}
+		// A leg leaving a share gets its new rate first, still in the shared room: OPERA prices
+		// the leg on its own when it leaves (a NORATE leg was refused, RSV01491).
+		v5Room := transform.PutRoom(put)
+		broken, err := p.breakChangedShare(ctx, cloudID, func() error {
+			transform.SetPutRoom(put, cloud.Room)
+			return send(put)
+		})
+		if err != nil {
+			return err
+		}
+		// A reservation without a room in the cloud (a leg that left a share, also when an
+		// earlier run broke the share and then failed) gets the rest without a room and its V5
+		// room assigned past the rotation and sleep checks, as the share break needs.
+		if broken || (cloud.Room == "" && v5Room != "" && len(p.v5Partners()) == 0) {
+			// The first step added the new notes and traces: read their ids, so the second
+			// step changes them instead of adding them again.
+			if broken {
+				if cloud, err = read(ctx, cloudID); err != nil {
+					return err
+				}
+				var ps []transform.Problem
+				if put, want, ps = transform.ReservationUpdate(&body, cloud, cloudID); transform.HasErrors(ps) {
+					return readBackError("putReservation after the share break not sent: the update has errors")
+				}
+			}
+			transform.SetPutRoom(put, "")
+			if err := send(put); err != nil {
+				return err
+			}
+			if v5Room != "" {
+				raw, err := json.Marshal(transform.RoomAssignmentOverride(p.opt.Reservation.HotelID, v5Room))
+				if err != nil {
+					return err
+				}
+				if err := p.opt.Cloud.AssignRoom(ctx, cloudID, raw); err != nil {
+					return scrubbedErr{err, "room " + v5Room + ": " + p.scrub(err.Error())}
+				}
+			}
+		} else if err := send(put); err != nil {
+			return err
+		}
+		after, err := read(ctx, cloudID)
+		if err != nil {
+			return err
+		}
+		if diff := transform.CheckReservationUpdate(want, after); len(diff) > 0 {
+			return readBackError("putReservation accepted the update but the read-back differs: " + strings.Join(diff, "; "))
+		}
+		return nil
+	}
+	return update, gate
+}
+
+// resync makes the routing and fixed-charge steps of a reservation just updated run again in
+// this call: they read the cloud and add what the new export has (a changed entry is
+// reported, never added next to the old one).
+func (p *resPoster) resync(ctx context.Context, hash string) {
+	st := p.opt.Store
+	for _, step := range []string{store.StepRouting, store.StepFixedCharges} {
+		if _, ok, err := st.Get(ctx, store.EntityReservation, p.rid, step); err == nil && ok {
+			if _, err := st.Requeue(ctx, store.EntityReservation, p.rid, step, p.src.file, hash); err != nil {
+				p.issue(transform.SeverityError, "", "", step+": "+err.Error())
+			}
+		}
+	}
+}
+
+// breakChangedShare separates the reservation from a share that is not the one V5 now has (user
+// decision 2026-11-02): the cloud share partner is another reservation than the V5 partner, or
+// V5 has no share any more. It runs inside the update, before the PUT, with combineShares on;
+// the combine post-phase then joins the new pair. The shares are read first, so a re-run or a
+// run after a lost answer never breaks twice; the two legs of a share may update at the same
+// moment, hence one lock for every break of the run.
+func (p *resPoster) breakChangedShare(ctx context.Context, cloudID string, before func() error) (bool, error) {
+	if !p.opt.CombineShares {
+		return false, nil
+	}
+	st := p.opt.Store
+	partners := p.v5Partners()
+	want := map[string]bool{} // their cloud IDs (a partner not posted yet has none)
+	for _, v5 := range partners {
+		if id, ok, err := st.DstID(ctx, store.EntityReservation, v5); err == nil && ok {
+			want[id] = true
+		}
+	}
+	partner := strings.Join(partners, ", ")
+	if p.locks != nil {
+		defer p.locks.lock("shares")()
+	}
+	have, err := p.opt.Cloud.ReservationShares(ctx, cloudID)
+	if err != nil {
+		return false, fmt.Errorf("shares: read reservation %s: %w", cloudID, err)
+	}
+	var other []string
+	for _, h := range have {
+		if !want[h] {
+			other = append(other, h)
+		}
+	}
+	if len(other) == 0 {
+		return false, nil
+	}
+	if err := before(); err != nil {
+		return false, err
+	}
+	if err := p.opt.Cloud.BreakShare(ctx, cloudID); err != nil {
+		return false, scrubbedErr{err, "share break: " + p.scrub(err.Error())}
+	}
+	if have, err = p.opt.Cloud.ReservationShares(ctx, cloudID); err != nil {
+		return false, fmt.Errorf("shares: read reservation %s: %w", cloudID, err)
+	}
+	if len(have) > 0 {
+		return false, readBackError("deleteShareReservation accepted but reservation " + cloudID + " still shares with " + strings.Join(have, ", "))
+	}
+	what := "V5 has no share any more"
+	if partner != "" {
+		what = "the V5 share partner is " + partner
+	}
+	p.issue(transform.SeverityWarning, shareField, partner, "share with "+strings.Join(other, ", ")+" broken ("+what+")")
+	// The combine job of this leg, if it joined the old share, runs again for the new pair; a
+	// leg with no V5 share any more has no new pair to join.
+	if partner == "" {
+		return true, nil
+	}
+	if _, ok, err := st.Get(ctx, store.EntityReservation, p.rid, store.StepCombineShare); err == nil && ok {
+		if _, err := st.Requeue(ctx, store.EntityReservation, p.rid, store.StepCombineShare, p.src.file, "break|"+cloudID); err != nil {
+			p.issue(transform.SeverityError, shareField, "", err.Error())
+		}
+	}
+	return true, nil
+}
+
+// v5Partners are the V5 share partners of the reservation: the main leg of an embedded sharer,
+// the sharers of an in-house share message's main leg, else the reservation mfshareCode names.
+func (p *resPoster) v5Partners() []string {
+	switch {
+	case p.src.embeddedIn != "":
+		return []string{p.src.embeddedIn}
+	case len(p.src.sharers) > 0:
+		return p.src.sharers
+	}
+	if sh, ok := transform.Share(p.src.res); ok {
+		return []string{sh.Partner}
+	}
+	return nil
+}

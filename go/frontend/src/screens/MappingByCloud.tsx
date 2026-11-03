@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { catalogue } from '../wailsjs/go/models'
-import { addCloud, addCodes, conflicts, Doc, parseCodes, removeCloud, removeV5, renameCloud, setCloud } from './mappingModel'
+import { addCloud, addCodes, conflicts, Doc, parseCodes, removeCloud, removeV5, setCloud } from './mappingModel'
 
 const page = 100
 
@@ -25,15 +25,19 @@ export default function MappingByCloud(props: {
   const [newCloud, setNewCloud] = useState('')
   const desc = useMemo(() => new Map(cloud.map((c) => [c.code, c.description])), [cloud])
   const conf = useMemo(() => conflicts(draft), [draft])
+  // A code missing from the cloud list is no OPERA Cloud code, so this view leaves it out; its V5
+  // codes are fixed in By V5 code (filter Not found).
+  const notFound = useMemo(() => (cloud.length ? draft.collection.filter((e) => !desc.has(e.cloud)) : []), [draft, cloud.length, desc])
   const list = useMemo(() => {
     const ql = q.toLowerCase()
     const used = (v5: string[]) => v5.reduce((s, c) => s + (exportCount.get(c) ?? 0), 0)
     return draft.collection
+      .filter((e) => !cloud.length || desc.has(e.cloud))
       .filter((e) => !emptyOnly || e.v5.length === 0)
       .filter((e) => !exportOnly || e.v5.some((c) => exportCount.has(c)))
       .filter((e) => !ql || e.cloud.toLowerCase().includes(ql) || e.v5.some((c) => c.toLowerCase().includes(ql)))
       .sort((a, b) => (sort === 'count' ? b.v5.length - a.v5.length : sort === 'export' ? used(b.v5) - used(a.v5) : 0) || a.cloud.localeCompare(b.cloud))
-  }, [draft, q, sort, emptyOnly, exportOnly, exportCount])
+  }, [draft, q, sort, emptyOnly, exportOnly, exportCount, cloud.length, desc])
   // A search that finds V5 codes opens the groups holding them (when there are few), so the
   // matching chips are seen at once; a group closed by hand stays closed until the search changes.
   const ql = q.trim().toLowerCase()
@@ -65,7 +69,9 @@ export default function MappingByCloud(props: {
         <input className="mono" list="cloud-codes" placeholder="new OPERA Cloud code" value={newCloud} onChange={(e) => setNewCloud(e.target.value)} disabled={readOnly} />
         <button
           className="b"
-          disabled={readOnly || !newCloud.trim()}
+          // Only a code of the cloud list: any other would be left out of this view at once.
+          disabled={readOnly || !newCloud.trim() || (cloud.length > 0 && !desc.has(newCloud.trim()))}
+          title={cloud.length > 0 && newCloud.trim() && !desc.has(newCloud.trim()) ? `${newCloud.trim()} is not in the OPERA Cloud list` : undefined}
           onClick={() => {
             props.onChange(addCloud(draft, newCloud), `${newCloud.trim()} added`)
             setOpen(newCloud.trim())
@@ -75,6 +81,12 @@ export default function MappingByCloud(props: {
           Add cloud code
         </button>
       </div>
+      {notFound.length > 0 && (
+        <p className="sub" style={{ margin: '0 0 8px' }}>
+          {notFound.length} code{notFound.length === 1 ? '' : 's'} of this file {notFound.length === 1 ? 'is' : 'are'} not in the OPERA Cloud list and not shown here (
+          {notFound.reduce((s, e) => s + e.v5.length, 0)} V5 codes): map them in By V5 code, filter Not found.
+        </p>
+      )}
       <div className="groups">
         {list.slice(0, limit).map((e) => (
           <Group
@@ -82,7 +94,6 @@ export default function MappingByCloud(props: {
             cloud={e.cloud}
             v5={e.v5}
             description={desc.get(e.cloud)}
-            unknown={cloud.length > 0 && !desc.has(e.cloud)}
             conflicts={conf}
             exportCount={exportCount}
             match={ql}
@@ -115,7 +126,6 @@ function Group(p: {
   cloud: string
   v5: string[]
   description?: string
-  unknown: boolean
   conflicts: Set<string>
   exportCount: Map<string, number>
   match: string // the screen's search, lower case; matching V5 codes are highlighted
@@ -127,8 +137,6 @@ function Group(p: {
 }) {
   const [q, setQ] = useState('')
   const [paste, setPaste] = useState('')
-  const [replaceWith, setReplaceWith] = useState('')
-  const missingTip = `${p.cloud} is not in the OPERA Cloud list; pick an OC Code`
   const [removing, setRemoving] = useState(false)
   const [moveTo, setMoveTo] = useState('')
   const shown = p.v5.filter((c) => !q || c.toLowerCase().includes(q.toLowerCase()))
@@ -145,13 +153,7 @@ function Group(p: {
     <div className={'group' + (p.open ? ' open' : '')}>
       <button className="group-head" onClick={() => p.setOpen(!p.open)}>
         <span className="caret">{p.open ? '▾' : '▸'}</span>
-        {p.unknown ? (
-          <span className="code notfound" title={missingTip}>
-            Not found
-          </span>
-        ) : (
-          <span className="code cloud">{p.cloud || '(empty)'}</span>
-        )}
+        <span className="code cloud">{p.cloud || '(empty)'}</span>
         <span className="sub" style={{ margin: 0 }}>
           {p.v5.length} V5 code{p.v5.length === 1 ? '' : 's'}
         </span>
@@ -168,14 +170,7 @@ function Group(p: {
           <div className="mapbox">
             <div className="v5box">
               <div className="caption">
-                {p.unknown ? (
-                  <>
-                    <b>
-                      {p.v5.length} V5 code{p.v5.length === 1 ? '' : 's'}
-                    </b>{' '}
-                    below {p.v5.length === 1 ? 'has' : 'have'} no OPERA Cloud code: pick an OC Code
-                  </>
-                ) : p.v5.length ? (
+                {p.v5.length ? (
                   <>
                     <b>
                       {p.v5.length} V5 code{p.v5.length === 1 ? '' : 's'}
@@ -220,36 +215,10 @@ function Group(p: {
             <span className="arrow" aria-hidden>
               →
             </span>
-            {p.unknown ? (
-              // The code is not in the OPERA Cloud list, so it is not shown: an empty field asks for a
-              // real one. Its V5 codes move there (merged when it exists); empty keeps the old code.
-              <div className="cloudside">
-                <input
-                  className="mono code-input missing"
-                  list="cloud-codes"
-                  placeholder="Not found"
-                  title={missingTip}
-                  value={replaceWith}
-                  onChange={(e) => setReplaceWith(e.target.value)}
-                  disabled={p.readOnly}
-                />
-                {!p.readOnly && (
-                  <button
-                    className="b"
-                    style={{ marginTop: 6 }}
-                    disabled={!replaceWith.trim()}
-                    onClick={() => p.onChange(renameCloud(p.draft, p.cloud, replaceWith), `${p.v5.length} V5 codes now go to ${replaceWith.trim()}`)}
-                  >
-                    Send as this OC Code
-                  </button>
-                )}
-              </div>
-            ) : (
-              <div className="cloudside">
-                <span className="code cloud">{p.cloud || '(empty)'}</span>
-                <div className="sub">OPERA Cloud{p.description ? ': ' + p.description : ''}</div>
-              </div>
-            )}
+            <div className="cloudside">
+              <span className="code cloud">{p.cloud || '(empty)'}</span>
+              <div className="sub">OPERA Cloud{p.description ? ': ' + p.description : ''}</div>
+            </div>
           </div>
           {!p.readOnly && (
             <>

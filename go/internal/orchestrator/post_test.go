@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -115,6 +116,13 @@ type fakeCloud struct {
 	linkBodies []string                   // "<reservation ID> <body>" per putReservation
 	linkErr    func(n int) (err error, lost bool)
 	linkDrop   bool // answer success but keep the old room stay
+	// resDocs: the cloud reservation as getReservation returns it (phase 19c), without the
+	// room stay and status (roomStays, stays); whole updates change it like OPERA.
+	shareBreaks int
+	breakErr    func(n int) (err error, lost bool)
+	resDocs     map[string]map[string]any
+	resReads    int
+	subIDs      int
 
 	ratePlans   map[string]bool // rate plan code -> schedules defined
 	rateBodies  []string        // every postRatePlan body
@@ -128,6 +136,8 @@ type fakeCloud struct {
 	schedErr    func(n int) (err error, lost bool)
 
 	restr restrictionFake // restrictions (restriction_post_test.go)
+
+	rateUpd rateUpdateFake // rate plans as OPERA keeps them (phase 19d, rate_update_test.go)
 
 	// Profile updates (phase 19b, profile_update_test.go).
 	profilePuts      int
@@ -168,7 +178,10 @@ func (f *fakeCloud) UpdateReservation(_ context.Context, id string, body []byte)
 		return &ohip.HTTPError{Op: "putReservation", Status: 400, Detail: "bad body"}
 	}
 	if !f.linkDrop {
-		f.roomStays[id] = b.Reservations[0].RoomStay
+		if len(b.Reservations[0].RoomStay) > 0 {
+			f.roomStays[id] = b.Reservations[0].RoomStay
+		}
+		f.applyResUpdate(id, body)
 	}
 	return err
 }
@@ -198,6 +211,17 @@ func (f *fakeCloud) AssignRoom(_ context.Context, id string, body []byte) error 
 	s := f.stays[id]
 	s.Room = req.Criteria.RoomID
 	f.stays[id] = s
+	// The nights of the room stay get the room too (getReservation roomRates).
+	var stay map[string]any
+	if json.Unmarshal(f.roomStays[id], &stay) == nil && stay != nil {
+		rates, _ := stay["roomRates"].([]any)
+		for _, r := range rates {
+			if rr, ok := r.(map[string]any); ok {
+				rr["roomId"] = req.Criteria.RoomID
+			}
+		}
+		f.roomStays[id], _ = json.Marshal(stay)
+	}
 	return nil
 }
 
@@ -455,7 +479,43 @@ func (f *fakeCloud) ReservationShares(_ context.Context, id string) ([]string, e
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.shareReads++
-	return append([]string(nil), f.shares[id]...), nil
+	// Like OPERA, either leg sees the other: the joins of a main leg, the main of a join leg.
+	out := append([]string(nil), f.shares[id]...)
+	for main, joins := range f.shares {
+		if main != id && slices.Contains(joins, id) {
+			out = append(out, main)
+		}
+	}
+	return out, nil
+}
+
+// BreakShare separates the reservation from every share (deleteShareReservation).
+func (f *fakeCloud) BreakShare(_ context.Context, id string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.shareBreaks++
+	if f.breakErr != nil {
+		if err, lost := f.breakErr(f.shareBreaks); err != nil && !lost {
+			return err
+		} else if err != nil {
+			f.breakShare(id) // done, answer lost
+			return err
+		}
+	}
+	f.breakShare(id)
+	return nil
+}
+
+func (f *fakeCloud) breakShare(id string) {
+	delete(f.shares, id)
+	for main, joins := range f.shares {
+		joins = slices.DeleteFunc(joins, func(j string) bool { return j == id })
+		if len(joins) == 0 {
+			delete(f.shares, main)
+		} else {
+			f.shares[main] = joins
+		}
+	}
 }
 
 func (f *fakeCloud) CombineShares(_ context.Context, mainID string, body []byte) error {
@@ -655,6 +715,7 @@ func (f *fakeCloud) CreateReservation(_ context.Context, body []byte) (string, e
 			stay.Guest = r.ReservationGuests[0].ProfileInfo.ProfileIDList[0].ID
 			f.stays[id] = stay
 		}
+		f.storeResDoc(id, r)
 	}
 	return id, err
 }

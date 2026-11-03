@@ -2452,6 +2452,22 @@ type RatePlanScheduleListType struct {
 	TotalResults *int `json:"totalResults,omitempty"`
 }
 
+// RatePlanSchedules Request object to change rate plan schedules.
+type RatePlanSchedules struct {
+	// HotelId Used for codes in the OPERA Code tables. Possible values of this pattern are 1, 101, 101.EQP, or 101.EQP.X.
+	HotelId *CodeType `json:"hotelId,omitempty"`
+	Links   *Links    `json:"links,omitempty"`
+
+	// RatePlanCode Used for codes in the OPERA Code tables. Possible values of this pattern are 1, 101, 101.EQP, or 101.EQP.X.
+	RatePlanCode *CodeType `json:"ratePlanCode,omitempty"`
+
+	// RatePlanScheduleList List of rate plan schedules to be updated.
+	RatePlanScheduleList *[]UpdateRatePlanSchedulesType `json:"ratePlanScheduleList,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
 // RatePlanSchedulesInfo Response object to fetch rate plan schedules.
 type RatePlanSchedulesInfo struct {
 	Links *Links `json:"links,omitempty"`
@@ -2917,6 +2933,18 @@ type UniqueIDType struct {
 	Type *string `json:"type,omitempty"`
 }
 
+// UpdateRatePlanSchedulesType defines model for updateRatePlanSchedulesType.
+type UpdateRatePlanSchedulesType struct {
+	// OriginalRatePlanScheduleDetail Details of rate plan schedule including room type list and days of week of the schedule.
+	OriginalRatePlanScheduleDetail *RatePlanScheduleDetailType `json:"originalRatePlanScheduleDetail,omitempty"`
+
+	// RatePlanScheduleDetail Details of rate plan schedule including room type list and days of week of the schedule.
+	RatePlanScheduleDetail *RatePlanScheduleDetailType `json:"ratePlanScheduleDetail,omitempty"`
+
+	// RatePlanScheduleId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	RatePlanScheduleId *UniqueIDType `json:"ratePlanScheduleId,omitempty"`
+}
+
 // WarningType Used when a message has been successfully processed to report any warnings or business errors that occurred.
 type WarningType struct {
 	// Code If present, this refers to a table of coded values exchanged between applications to identify errors or warnings.
@@ -3013,6 +3041,9 @@ type GetRatePlanParams struct {
 // GetRatePlanParamsFetchInstructions defines parameters for GetRatePlan.
 type GetRatePlanParamsFetchInstructions string
 
+// PutRatePlanApplicationJSONCharsetUTF8Body defines parameters for PutRatePlan.
+type PutRatePlanApplicationJSONCharsetUTF8Body = RatePlan
+
 // GetRatePlanSchedulesParams defines parameters for GetRatePlanSchedules.
 type GetRatePlanSchedulesParams struct {
 	// ExcludeRatePlanPackage Exclude the List of Pricing Schedule Packages from the response.
@@ -3046,6 +3077,9 @@ type GetRatePlanSchedulesParams struct {
 
 // PostRatePlanSchedulesApplicationJSONCharsetUTF8Body defines parameters for PostRatePlanSchedules.
 type PostRatePlanSchedulesApplicationJSONCharsetUTF8Body = RatePlanSchedulesToCreate
+
+// PutRatePlanSchedulesApplicationJSONCharsetUTF8Body defines parameters for PutRatePlanSchedules.
+type PutRatePlanSchedulesApplicationJSONCharsetUTF8Body = RatePlanSchedules
 
 // GetPackagesParams defines parameters for GetPackages.
 type GetPackagesParams struct {
@@ -3156,8 +3190,14 @@ type PostPackageApplicationJSONCharsetUTF8RequestBody = PostPackageApplicationJS
 // PostRatePlanApplicationJSONCharsetUTF8RequestBody defines body for PostRatePlan for application/json;charset=UTF-8 ContentType.
 type PostRatePlanApplicationJSONCharsetUTF8RequestBody = PostRatePlanApplicationJSONCharsetUTF8Body
 
+// PutRatePlanApplicationJSONCharsetUTF8RequestBody defines body for PutRatePlan for application/json;charset=UTF-8 ContentType.
+type PutRatePlanApplicationJSONCharsetUTF8RequestBody = PutRatePlanApplicationJSONCharsetUTF8Body
+
 // PostRatePlanSchedulesApplicationJSONCharsetUTF8RequestBody defines body for PostRatePlanSchedules for application/json;charset=UTF-8 ContentType.
 type PostRatePlanSchedulesApplicationJSONCharsetUTF8RequestBody = PostRatePlanSchedulesApplicationJSONCharsetUTF8Body
+
+// PutRatePlanSchedulesApplicationJSONCharsetUTF8RequestBody defines body for PutRatePlanSchedules for application/json;charset=UTF-8 ContentType.
+type PutRatePlanSchedulesApplicationJSONCharsetUTF8RequestBody = PutRatePlanSchedulesApplicationJSONCharsetUTF8Body
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -3308,6 +3348,24 @@ type ClientInterface interface {
 	// Corresponds with GET /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode} (the `GetRatePlan` operationId).
 	GetRatePlan(ctx context.Context, hotelId string, ratePlanCode string, params *GetRatePlanParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// PutRatePlanWithBody Change rate plan
+	//
+	// This API allows you to update Rate Plan information such as date range, linked room types, and rate controls for a given hotelID. There is a separate API to add or update the rate plan pricing schedule. <p><strong>OperationId:</strong>putRatePlan</p>
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode} (the `PutRatePlan` operationId).
+	PutRatePlanWithBody(ctx context.Context, hotelId string, ratePlanCode string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutRatePlanWithApplicationJSONCharsetUTF8Body Change rate plan
+	//
+	// This API allows you to update Rate Plan information such as date range, linked room types, and rate controls for a given hotelID. There is a separate API to add or update the rate plan pricing schedule. <p><strong>OperationId:</strong>putRatePlan</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type.
+	//
+	// Corresponds with PUT /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode} (the `PutRatePlan` operationId).
+	PutRatePlanWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, ratePlanCode string, body PutRatePlanApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetRatePlanSchedules Get rate plan schedules
 	//
 	// This API allows you to fetch Rate Plan schedules. <p><strong>OperationId:</strong>getRatePlanSchedules</p> <p>This API allows a time span of <strong>365</strong> days.</p>
@@ -3332,6 +3390,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode}/schedules (the `PostRatePlanSchedules` operationId).
 	PostRatePlanSchedulesWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, ratePlanCode string, body PostRatePlanSchedulesApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutRatePlanSchedulesWithBody Change rate plan schedules
+	//
+	// This API allows you to update Rate Plan schedules. <p><strong>OperationId:</strong>putRatePlanSchedules</p>
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode}/schedules (the `PutRatePlanSchedules` operationId).
+	PutRatePlanSchedulesWithBody(ctx context.Context, hotelId string, ratePlanCode string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutRatePlanSchedulesWithApplicationJSONCharsetUTF8Body Change rate plan schedules
+	//
+	// This API allows you to update Rate Plan schedules. <p><strong>OperationId:</strong>putRatePlanSchedules</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type.
+	//
+	// Corresponds with PUT /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode}/schedules (the `PutRatePlanSchedules` operationId).
+	PutRatePlanSchedulesWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, ratePlanCode string, body PutRatePlanSchedulesApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetPackages Get packages
 	//
@@ -3513,6 +3589,44 @@ func (c *Client) GetRatePlan(ctx context.Context, hotelId string, ratePlanCode s
 	return c.Client.Do(req)
 }
 
+// PutRatePlanWithBody Change rate plan
+//
+// This API allows you to update Rate Plan information such as date range, linked room types, and rate controls for a given hotelID. There is a separate API to add or update the rate plan pricing schedule. <p><strong>OperationId:</strong>putRatePlan</p>
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode} (the `PutRatePlan` operationId).
+func (c *Client) PutRatePlanWithBody(ctx context.Context, hotelId string, ratePlanCode string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutRatePlanRequestWithBody(c.Server, hotelId, ratePlanCode, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutRatePlanWithApplicationJSONCharsetUTF8Body Change rate plan
+//
+// This API allows you to update Rate Plan information such as date range, linked room types, and rate controls for a given hotelID. There is a separate API to add or update the rate plan pricing schedule. <p><strong>OperationId:</strong>putRatePlan</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type.
+//
+// Corresponds with PUT /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode} (the `PutRatePlan` operationId).
+func (c *Client) PutRatePlanWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, ratePlanCode string, body PutRatePlanApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutRatePlanRequestWithApplicationJSONCharsetUTF8Body(c.Server, hotelId, ratePlanCode, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetRatePlanSchedules Get rate plan schedules
 //
 // This API allows you to fetch Rate Plan schedules. <p><strong>OperationId:</strong>getRatePlanSchedules</p> <p>This API allows a time span of <strong>365</strong> days.</p>
@@ -3558,6 +3672,44 @@ func (c *Client) PostRatePlanSchedulesWithBody(ctx context.Context, hotelId stri
 // Corresponds with POST /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode}/schedules (the `PostRatePlanSchedules` operationId).
 func (c *Client) PostRatePlanSchedulesWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, ratePlanCode string, body PostRatePlanSchedulesApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPostRatePlanSchedulesRequestWithApplicationJSONCharsetUTF8Body(c.Server, hotelId, ratePlanCode, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutRatePlanSchedulesWithBody Change rate plan schedules
+//
+// This API allows you to update Rate Plan schedules. <p><strong>OperationId:</strong>putRatePlanSchedules</p>
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode}/schedules (the `PutRatePlanSchedules` operationId).
+func (c *Client) PutRatePlanSchedulesWithBody(ctx context.Context, hotelId string, ratePlanCode string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutRatePlanSchedulesRequestWithBody(c.Server, hotelId, ratePlanCode, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutRatePlanSchedulesWithApplicationJSONCharsetUTF8Body Change rate plan schedules
+//
+// This API allows you to update Rate Plan schedules. <p><strong>OperationId:</strong>putRatePlanSchedules</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type.
+//
+// Corresponds with PUT /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode}/schedules (the `PutRatePlanSchedules` operationId).
+func (c *Client) PutRatePlanSchedulesWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, ratePlanCode string, body PutRatePlanSchedulesApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutRatePlanSchedulesRequestWithApplicationJSONCharsetUTF8Body(c.Server, hotelId, ratePlanCode, body)
 	if err != nil {
 		return nil, err
 	}
@@ -4007,6 +4159,60 @@ func NewGetRatePlanRequest(server string, hotelId string, ratePlanCode string, p
 	return req, nil
 }
 
+// NewPutRatePlanRequestWithApplicationJSONCharsetUTF8Body calls the generic PutRatePlan builder with application/json;charset=UTF-8 body
+func NewPutRatePlanRequestWithApplicationJSONCharsetUTF8Body(server string, hotelId string, ratePlanCode string, body PutRatePlanApplicationJSONCharsetUTF8RequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutRatePlanRequestWithBody(server, hotelId, ratePlanCode, "application/json;charset=UTF-8", bodyReader)
+}
+
+// NewPutRatePlanRequestWithBody constructs an http.Request for the PutRatePlan method, with any body, and a specified content type
+func NewPutRatePlanRequestWithBody(server string, hotelId string, ratePlanCode string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "hotelId", hotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "ratePlanCode", ratePlanCode, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/rtp/v1/hotels/%s/ratePlans/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetRatePlanSchedulesRequest constructs an http.Request for the GetRatePlanSchedules method
 func NewGetRatePlanSchedulesRequest(server string, hotelId string, ratePlanCode string, params *GetRatePlanSchedulesParams) (*http.Request, error) {
 	var err error
@@ -4252,6 +4458,60 @@ func NewPostRatePlanSchedulesRequestWithBody(server string, hotelId string, rate
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPutRatePlanSchedulesRequestWithApplicationJSONCharsetUTF8Body calls the generic PutRatePlanSchedules builder with application/json;charset=UTF-8 body
+func NewPutRatePlanSchedulesRequestWithApplicationJSONCharsetUTF8Body(server string, hotelId string, ratePlanCode string, body PutRatePlanSchedulesApplicationJSONCharsetUTF8RequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutRatePlanSchedulesRequestWithBody(server, hotelId, ratePlanCode, "application/json;charset=UTF-8", bodyReader)
+}
+
+// NewPutRatePlanSchedulesRequestWithBody constructs an http.Request for the PutRatePlanSchedules method, with any body, and a specified content type
+func NewPutRatePlanSchedulesRequestWithBody(server string, hotelId string, ratePlanCode string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "hotelId", hotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "ratePlanCode", ratePlanCode, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/rtp/v1/hotels/%s/ratePlans/%s/schedules", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -4837,6 +5097,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode} (the `GetRatePlan` operationId).
 	GetRatePlanWithResponse(ctx context.Context, hotelId string, ratePlanCode string, params *GetRatePlanParams, reqEditors ...RequestEditorFn) (*GetRatePlanResponse, error)
 
+	// PutRatePlanWithBodyWithResponse Change rate plan
+	//
+	// This API allows you to update Rate Plan information such as date range, linked room types, and rate controls for a given hotelID. There is a separate API to add or update the rate plan pricing schedule. <p><strong>OperationId:</strong>putRatePlan</p>
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode} (the `PutRatePlan` operationId).
+	PutRatePlanWithBodyWithResponse(ctx context.Context, hotelId string, ratePlanCode string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutRatePlanResponse, error)
+
+	// PutRatePlanWithApplicationJSONCharsetUTF8BodyWithResponse Change rate plan
+	//
+	// This API allows you to update Rate Plan information such as date range, linked room types, and rate controls for a given hotelID. There is a separate API to add or update the rate plan pricing schedule. <p><strong>OperationId:</strong>putRatePlan</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode} (the `PutRatePlan` operationId).
+	PutRatePlanWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, ratePlanCode string, body PutRatePlanApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PutRatePlanResponse, error)
+
 	// GetRatePlanSchedulesWithResponse Get rate plan schedules
 	//
 	// This API allows you to fetch Rate Plan schedules. <p><strong>OperationId:</strong>getRatePlanSchedules</p> <p>This API allows a time span of <strong>365</strong> days.</p>
@@ -4863,6 +5141,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode}/schedules (the `PostRatePlanSchedules` operationId).
 	PostRatePlanSchedulesWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, ratePlanCode string, body PostRatePlanSchedulesApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostRatePlanSchedulesResponse, error)
+
+	// PutRatePlanSchedulesWithBodyWithResponse Change rate plan schedules
+	//
+	// This API allows you to update Rate Plan schedules. <p><strong>OperationId:</strong>putRatePlanSchedules</p>
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode}/schedules (the `PutRatePlanSchedules` operationId).
+	PutRatePlanSchedulesWithBodyWithResponse(ctx context.Context, hotelId string, ratePlanCode string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutRatePlanSchedulesResponse, error)
+
+	// PutRatePlanSchedulesWithApplicationJSONCharsetUTF8BodyWithResponse Change rate plan schedules
+	//
+	// This API allows you to update Rate Plan schedules. <p><strong>OperationId:</strong>putRatePlanSchedules</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode}/schedules (the `PutRatePlanSchedules` operationId).
+	PutRatePlanSchedulesWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, ratePlanCode string, body PutRatePlanSchedulesApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PutRatePlanSchedulesResponse, error)
 
 	// GetPackagesWithResponse Get packages
 	//
@@ -5300,6 +5596,76 @@ func (r GetRatePlanResponse) ContentType() string {
 	return ""
 }
 
+// PutRatePlanResponse200Headers the declared response headers of an HTTP 200 response for PutRatePlan
+type PutRatePlanResponse200Headers struct {
+	ContentLanguage *string
+	Location        *string
+}
+
+type PutRatePlanResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *Status
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *PutRatePlanResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r PutRatePlanResponse) GetApplicationjsonCharsetUTF8200() *Status {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PutRatePlanResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PutRatePlanResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r PutRatePlanResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r PutRatePlanResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutRatePlanResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutRatePlanResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutRatePlanResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // GetRatePlanSchedulesResponse200Headers the declared response headers of an HTTP 200 response for GetRatePlanSchedules
 type GetRatePlanSchedulesResponse200Headers struct {
 	ContentLanguage *string
@@ -5433,6 +5799,76 @@ func (r PostRatePlanSchedulesResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PostRatePlanSchedulesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// PutRatePlanSchedulesResponse200Headers the declared response headers of an HTTP 200 response for PutRatePlanSchedules
+type PutRatePlanSchedulesResponse200Headers struct {
+	ContentLanguage *string
+	Location        *string
+}
+
+type PutRatePlanSchedulesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *Status
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *PutRatePlanSchedulesResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r PutRatePlanSchedulesResponse) GetApplicationjsonCharsetUTF8200() *Status {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PutRatePlanSchedulesResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PutRatePlanSchedulesResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r PutRatePlanSchedulesResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r PutRatePlanSchedulesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutRatePlanSchedulesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutRatePlanSchedulesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutRatePlanSchedulesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -5712,6 +6148,36 @@ func (c *ClientWithResponses) GetRatePlanWithResponse(ctx context.Context, hotel
 	return ParseGetRatePlanResponse(rsp)
 }
 
+// PutRatePlanWithBodyWithResponse Change rate plan
+//
+// This API allows you to update Rate Plan information such as date range, linked room types, and rate controls for a given hotelID. There is a separate API to add or update the rate plan pricing schedule. <p><strong>OperationId:</strong>putRatePlan</p>
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode} (the `PutRatePlan` operationId).
+func (c *ClientWithResponses) PutRatePlanWithBodyWithResponse(ctx context.Context, hotelId string, ratePlanCode string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutRatePlanResponse, error) {
+	rsp, err := c.PutRatePlanWithBody(ctx, hotelId, ratePlanCode, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutRatePlanResponse(rsp)
+}
+
+// PutRatePlanWithApplicationJSONCharsetUTF8BodyWithResponse Change rate plan
+//
+// This API allows you to update Rate Plan information such as date range, linked room types, and rate controls for a given hotelID. There is a separate API to add or update the rate plan pricing schedule. <p><strong>OperationId:</strong>putRatePlan</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode} (the `PutRatePlan` operationId).
+func (c *ClientWithResponses) PutRatePlanWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, ratePlanCode string, body PutRatePlanApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PutRatePlanResponse, error) {
+	rsp, err := c.PutRatePlanWithApplicationJSONCharsetUTF8Body(ctx, hotelId, ratePlanCode, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutRatePlanResponse(rsp)
+}
+
 // GetRatePlanSchedulesWithResponse Get rate plan schedules
 //
 // This API allows you to fetch Rate Plan schedules. <p><strong>OperationId:</strong>getRatePlanSchedules</p> <p>This API allows a time span of <strong>365</strong> days.</p>
@@ -5755,6 +6221,36 @@ func (c *ClientWithResponses) PostRatePlanSchedulesWithApplicationJSONCharsetUTF
 		return nil, err
 	}
 	return ParsePostRatePlanSchedulesResponse(rsp)
+}
+
+// PutRatePlanSchedulesWithBodyWithResponse Change rate plan schedules
+//
+// This API allows you to update Rate Plan schedules. <p><strong>OperationId:</strong>putRatePlanSchedules</p>
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode}/schedules (the `PutRatePlanSchedules` operationId).
+func (c *ClientWithResponses) PutRatePlanSchedulesWithBodyWithResponse(ctx context.Context, hotelId string, ratePlanCode string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutRatePlanSchedulesResponse, error) {
+	rsp, err := c.PutRatePlanSchedulesWithBody(ctx, hotelId, ratePlanCode, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutRatePlanSchedulesResponse(rsp)
+}
+
+// PutRatePlanSchedulesWithApplicationJSONCharsetUTF8BodyWithResponse Change rate plan schedules
+//
+// This API allows you to update Rate Plan schedules. <p><strong>OperationId:</strong>putRatePlanSchedules</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode}/schedules (the `PutRatePlanSchedules` operationId).
+func (c *ClientWithResponses) PutRatePlanSchedulesWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, ratePlanCode string, body PutRatePlanSchedulesApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PutRatePlanSchedulesResponse, error) {
+	rsp, err := c.PutRatePlanSchedulesWithApplicationJSONCharsetUTF8Body(ctx, hotelId, ratePlanCode, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutRatePlanSchedulesResponse(rsp)
 }
 
 // GetPackagesWithResponse Get packages
@@ -6339,6 +6835,100 @@ func ParseGetRatePlanResponse(rsp *http.Response) (*GetRatePlanResponse, error) 
 	return response, nil
 }
 
+// ParsePutRatePlanResponse parses an HTTP response from a PutRatePlanWithResponse call
+func ParsePutRatePlanResponse(rsp *http.Response) (*PutRatePlanResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutRatePlanResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers PutRatePlanResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
 // ParseGetRatePlanSchedulesResponse parses an HTTP response from a GetRatePlanSchedulesWithResponse call
 func ParseGetRatePlanSchedulesResponse(rsp *http.Response) (*GetRatePlanSchedulesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -6518,6 +7108,100 @@ func ParsePostRatePlanSchedulesResponse(rsp *http.Response) (*PostRatePlanSchedu
 			headers.Location = &value
 		}
 		response.Headers201 = &headers
+	}
+
+	return response, nil
+}
+
+// ParsePutRatePlanSchedulesResponse parses an HTTP response from a PutRatePlanSchedulesWithResponse call
+func ParsePutRatePlanSchedulesResponse(rsp *http.Response) (*PutRatePlanSchedulesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutRatePlanSchedulesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers PutRatePlanSchedulesResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		response.Headers200 = &headers
 	}
 
 	return response, nil

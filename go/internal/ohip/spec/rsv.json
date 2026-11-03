@@ -12537,6 +12537,18 @@
         },
         "type": "object"
       },
+      "status": {
+        "description": "Response Body.",
+        "properties": {
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
       "stayFutureListType": {
         "description": "A collection of reservation history details attached to Profiles.",
         "properties": {
@@ -16719,6 +16731,134 @@
       }
     },
     "/rsv/v1/hotels/{hotelId}/reservations/{reservationId}/shares": {
+      "delete": {
+        "description": "This API can be used to separate the share reservations. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003edeleteShareReservation\u003c/p\u003e",
+        "operationId": "deleteShareReservation",
+        "parameters": [
+          {
+            "description": "Unique OPERA reservation ID which is used to find reservation from OPERA. This ID is a primary identification of a reservation in OPERA.",
+            "in": "path",
+            "name": "reservationId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Unique ID of the hotel where reservation is searched based on reservation ID.",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Indicate to Override the Room Inventory Check if applicable.",
+            "in": "query",
+            "name": "overrideInventoryCheck",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Indicate to Override the check on Maximum Room Occupancy if applicable.",
+            "in": "query",
+            "name": "overrideMaxOccupancyCheck",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Indicate to Override the check on Maximum Room Occupancy if applicable.",
+            "in": "query",
+            "name": "overrideRateAvailabilityCheck",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "After the break share operation, return the new list of Sharer Reservations.",
+            "in": "query",
+            "name": "returnShareReservations",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/status"
+                }
+              }
+            },
+            "description": "HATEOAS links which help the consumer to navigate to resources",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              },
+              "Location": {
+                "description": "Location of newly created resource",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Separate share Reservations",
+        "tags": [
+          "Reservation"
+        ]
+      },
       "post": {
         "description": "Combine share reservation for a given reservation id \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003epostCombineShareReservations\u003c/p\u003e",
         "operationId": "postCombineShareReservations",

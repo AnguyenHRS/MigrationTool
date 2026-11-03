@@ -10964,6 +10964,14 @@ type SourceOfSaleType struct {
 	SourceType *string `json:"sourceType,omitempty"`
 }
 
+// Status Response Body.
+type Status struct {
+	Links *Links `json:"links,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
 // StayFutureListType A collection of reservation history details attached to Profiles.
 type StayFutureListType struct {
 	// Count Total number of rows returned
@@ -12448,6 +12456,21 @@ type PostCancelReservationApplicationJSONCharsetUTF8Body struct {
 	Warnings *WarningsType `json:"warnings,omitempty"`
 }
 
+// DeleteShareReservationParams defines parameters for DeleteShareReservation.
+type DeleteShareReservationParams struct {
+	// OverrideInventoryCheck Indicate to Override the Room Inventory Check if applicable.
+	OverrideInventoryCheck *bool `form:"overrideInventoryCheck,omitempty" json:"overrideInventoryCheck,omitempty"`
+
+	// OverrideMaxOccupancyCheck Indicate to Override the check on Maximum Room Occupancy if applicable.
+	OverrideMaxOccupancyCheck *bool `form:"overrideMaxOccupancyCheck,omitempty" json:"overrideMaxOccupancyCheck,omitempty"`
+
+	// OverrideRateAvailabilityCheck Indicate to Override the check on Maximum Room Occupancy if applicable.
+	OverrideRateAvailabilityCheck *bool `form:"overrideRateAvailabilityCheck,omitempty" json:"overrideRateAvailabilityCheck,omitempty"`
+
+	// ReturnShareReservations After the break share operation, return the new list of Sharer Reservations.
+	ReturnShareReservations *bool `form:"returnShareReservations,omitempty" json:"returnShareReservations,omitempty"`
+}
+
 // PostCombineShareReservationsApplicationJSONCharsetUTF8Body defines parameters for PostCombineShareReservations.
 type PostCombineShareReservationsApplicationJSONCharsetUTF8Body = CombineShareReservations
 
@@ -12607,6 +12630,13 @@ type ClientInterface interface {
 	// Corresponds with POST /rsv/v1/hotels/{hotelId}/reservations/{reservationId}/cancellations (the `PostCancelReservation` operationId).
 	PostCancelReservationWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, reservationId string, body PostCancelReservationApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// DeleteShareReservation Separate share Reservations
+	//
+	// This API can be used to separate the share reservations. <p><strong>OperationId:</strong>deleteShareReservation</p>
+	//
+	// Corresponds with DELETE /rsv/v1/hotels/{hotelId}/reservations/{reservationId}/shares (the `DeleteShareReservation` operationId).
+	DeleteShareReservation(ctx context.Context, hotelId string, reservationId string, params *DeleteShareReservationParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// PostCombineShareReservationsWithBody Combine Share Reservations
 	//
 	// Combine share reservation for a given reservation id <p><strong>OperationId:</strong>postCombineShareReservations</p>
@@ -12765,6 +12795,23 @@ func (c *Client) PostCancelReservationWithBody(ctx context.Context, hotelId stri
 // Corresponds with POST /rsv/v1/hotels/{hotelId}/reservations/{reservationId}/cancellations (the `PostCancelReservation` operationId).
 func (c *Client) PostCancelReservationWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, reservationId string, body PostCancelReservationApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPostCancelReservationRequestWithApplicationJSONCharsetUTF8Body(c.Server, hotelId, reservationId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteShareReservation Separate share Reservations
+//
+// This API can be used to separate the share reservations. <p><strong>OperationId:</strong>deleteShareReservation</p>
+//
+// Corresponds with DELETE /rsv/v1/hotels/{hotelId}/reservations/{reservationId}/shares (the `DeleteShareReservation` operationId).
+func (c *Client) DeleteShareReservation(ctx context.Context, hotelId string, reservationId string, params *DeleteShareReservationParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteShareReservationRequest(c.Server, hotelId, reservationId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -15029,6 +15076,110 @@ func NewPostCancelReservationRequestWithBody(server string, hotelId string, rese
 	return req, nil
 }
 
+// NewDeleteShareReservationRequest constructs an http.Request for the DeleteShareReservation method
+func NewDeleteShareReservationRequest(server string, hotelId string, reservationId string, params *DeleteShareReservationParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "hotelId", hotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "reservationId", reservationId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/rsv/v1/hotels/%s/reservations/%s/shares", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.OverrideInventoryCheck != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "overrideInventoryCheck", *params.OverrideInventoryCheck, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.OverrideMaxOccupancyCheck != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "overrideMaxOccupancyCheck", *params.OverrideMaxOccupancyCheck, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.OverrideRateAvailabilityCheck != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "overrideRateAvailabilityCheck", *params.OverrideRateAvailabilityCheck, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ReturnShareReservations != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "returnShareReservations", *params.ReturnShareReservations, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewPostCombineShareReservationsRequestWithApplicationJSONCharsetUTF8Body calls the generic PostCombineShareReservations builder with application/json;charset=UTF-8 body
 func NewPostCombineShareReservationsRequestWithApplicationJSONCharsetUTF8Body(server string, hotelId string, reservationId string, body PostCombineShareReservationsApplicationJSONCharsetUTF8RequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -15200,6 +15351,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /rsv/v1/hotels/{hotelId}/reservations/{reservationId}/cancellations (the `PostCancelReservation` operationId).
 	PostCancelReservationWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, reservationId string, body PostCancelReservationApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostCancelReservationResponse, error)
+
+	// DeleteShareReservationWithResponse Separate share Reservations
+	//
+	// This API can be used to separate the share reservations. <p><strong>OperationId:</strong>deleteShareReservation</p>
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /rsv/v1/hotels/{hotelId}/reservations/{reservationId}/shares (the `DeleteShareReservation` operationId).
+	DeleteShareReservationWithResponse(ctx context.Context, hotelId string, reservationId string, params *DeleteShareReservationParams, reqEditors ...RequestEditorFn) (*DeleteShareReservationResponse, error)
 
 	// PostCombineShareReservationsWithBodyWithResponse Combine Share Reservations
 	//
@@ -15568,6 +15728,76 @@ func (r PostCancelReservationResponse) ContentType() string {
 	return ""
 }
 
+// DeleteShareReservationResponse200Headers the declared response headers of an HTTP 200 response for DeleteShareReservation
+type DeleteShareReservationResponse200Headers struct {
+	ContentLanguage *string
+	Location        *string
+}
+
+type DeleteShareReservationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *Status
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *DeleteShareReservationResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r DeleteShareReservationResponse) GetApplicationjsonCharsetUTF8200() *Status {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DeleteShareReservationResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeleteShareReservationResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r DeleteShareReservationResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteShareReservationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteShareReservationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteShareReservationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteShareReservationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // PostCombineShareReservationsResponse201Headers the declared response headers of an HTTP 201 response for PostCombineShareReservations
 type PostCombineShareReservationsResponse201Headers struct {
 	ContentLanguage *string
@@ -15758,6 +15988,21 @@ func (c *ClientWithResponses) PostCancelReservationWithApplicationJSONCharsetUTF
 		return nil, err
 	}
 	return ParsePostCancelReservationResponse(rsp)
+}
+
+// DeleteShareReservationWithResponse Separate share Reservations
+//
+// This API can be used to separate the share reservations. <p><strong>OperationId:</strong>deleteShareReservation</p>
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /rsv/v1/hotels/{hotelId}/reservations/{reservationId}/shares (the `DeleteShareReservation` operationId).
+func (c *ClientWithResponses) DeleteShareReservationWithResponse(ctx context.Context, hotelId string, reservationId string, params *DeleteShareReservationParams, reqEditors ...RequestEditorFn) (*DeleteShareReservationResponse, error) {
+	rsp, err := c.DeleteShareReservation(ctx, hotelId, reservationId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteShareReservationResponse(rsp)
 }
 
 // PostCombineShareReservationsWithBodyWithResponse Combine Share Reservations
@@ -16247,6 +16492,100 @@ func ParsePostCancelReservationResponse(rsp *http.Response) (*PostCancelReservat
 			headers.Location = &value
 		}
 		response.Headers201 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseDeleteShareReservationResponse parses an HTTP response from a DeleteShareReservationWithResponse call
+func ParseDeleteShareReservationResponse(rsp *http.Response) (*DeleteShareReservationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteShareReservationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers DeleteShareReservationResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		response.Headers200 = &headers
 	}
 
 	return response, nil

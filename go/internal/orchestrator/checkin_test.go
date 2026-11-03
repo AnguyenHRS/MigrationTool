@@ -253,3 +253,29 @@ func TestPostPastAnyStatus(t *testing.T) {
 		})
 	}
 }
+
+// TestCheckInIgnoreWarnings: with checkInIgnoreWarnings on, postCheckIn is sent with
+// ignoreWarnings true (the Oracle samples' body) and the check-in is reported as a warning.
+func TestCheckInIgnoreWarnings(t *testing.T) {
+	cloud := newFakeCloud()
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	o := checkInOptions(t, st, cloud, "2026-06-13")
+	o.CheckInIgnoreWarnings = true
+	res, err := Post(context.Background(), inHouseFile(t, "1209"), o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *res.CheckIns != (CheckInCounts{Created: 1}) || len(cloud.checkInBodies) != 1 {
+		t.Fatalf("check-ins %+v, %d bodies; %v", res.CheckIns, len(cloud.checkInBodies), errorsOf(res.Problems))
+	}
+	if b := cloud.checkInBodies[0]; !strings.Contains(b, `"ignoreWarnings":true`) || !strings.Contains(b, `"roomId":"1209"`) {
+		t.Errorf("check-in body %s", b)
+	}
+	found := false
+	for _, p := range res.Problems {
+		found = found || (p.Severity == "warning" && strings.Contains(p.Problem, "checkInIgnoreWarnings on"))
+	}
+	if !found {
+		t.Error("check-in with ignored warnings not reported")
+	}
+}

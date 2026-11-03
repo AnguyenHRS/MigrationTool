@@ -102,7 +102,19 @@ func postReservation(ctx context.Context, src reservationSource, rid, hash strin
 		p.confirm(ctx)
 	}
 	opt.Log("reservation %s: %s %s", rid, outcomeName(p.out.profile), p.dstID)
+	// A reservation whose update failed or is unfinished keeps its old routing and fixed
+	// charges until the update is done: they belong to the new version (UAT 2026-11-02: a
+	// routing was added to a share leg whose update had been refused).
 	if p.dstID != "" {
+		if u, ok, err := opt.Store.Get(ctx, store.EntityReservation, rid, store.StepUpdate); err == nil && ok && u.Status != store.Done {
+			p.issue(transform.SeverityWarning, "", "", "routing and fixed charges wait until the reservation update is done")
+			return p.out
+		}
+	}
+	if p.dstID != "" {
+		if p.out.profile == outUpdated {
+			p.resync(ctx, hash)
+		}
 		p.out.routing = p.routing(ctx, hash)
 		if p.out.routing != outNone {
 			opt.Log("reservation %s: routing %s", rid, outcomeName(p.out.routing))
@@ -173,12 +185,26 @@ func (p *resPoster) routing(ctx context.Context, hash string) outcome {
 	if err != nil {
 		return unknown("routing: read reservation " + p.dstID + ": " + err.Error())
 	}
+	// Folio routings only (room routings have their own step); a window routed to another
+	// payee in the cloud is a changed entry: reported, never added next to the old one.
+	var folios []ohip.RoutedFolio
+	for _, h := range have {
+		if h.PayeeID != "" && h.ToReservation == "" {
+			folios = append(folios, h)
+		}
+	}
+	keys := make([]ohip.RoutedFolio, len(reqs))
+	for i, rq := range reqs {
+		keys[i] = ohip.RoutedFolio{PayeeID: rq.Criteria.Folio.PayeeInfo.PayeeID.ID, Window: rq.Criteria.Folio.FolioWindowNo}
+	}
+	changed, extra := resyncKeys(keys, folios, func(k ohip.RoutedFolio) string { return fmt.Sprint(k.Window) })
+	for _, k := range extra {
+		p.issue(transform.SeverityWarning, field, k.PayeeID, fmt.Sprintf("routing to payee %s, folio window %d in OPERA Cloud is not in the V5 export; left as it is", k.PayeeID, k.Window))
+	}
 	posted := 0
-	for _, rq := range reqs {
+	for i, rq := range reqs {
 		rq.Criteria.ReservationID.ID = p.dstID
-		f := rq.Criteria.Folio
-		payee := f.PayeeInfo.PayeeID.ID
-		if slices.Contains(have, ohip.RoutedFolio{PayeeID: payee, Window: f.FolioWindowNo}) {
+		if slices.Contains(have, keys[i]) || changed[i] != nil {
 			continue
 		}
 		raw, err := json.Marshal(rq)
@@ -211,9 +237,9 @@ func (p *resPoster) routing(ctx context.Context, hash string) outcome {
 		if err != nil {
 			return unknown("routing: read reservation " + p.dstID + ": " + err.Error())
 		}
-		for _, rq := range reqs {
+		for i, rq := range reqs {
 			f := rq.Criteria.Folio
-			if !slices.Contains(have, ohip.RoutedFolio{PayeeID: f.PayeeInfo.PayeeID.ID, Window: f.FolioWindowNo}) {
+			if changed[i] == nil && !slices.Contains(have, keys[i]) {
 				cause := fmt.Sprintf("routing to payee %s, folio window %d was accepted by OHIP but is not on reservation %s", f.PayeeInfo.PayeeID.ID, f.FolioWindowNo, p.dstID)
 				p.issue(transform.SeverityError, field, "", cause)
 				if _, err := st.Fail(ctx, j, cause); err != nil {
@@ -222,6 +248,20 @@ func (p *resPoster) routing(ctx context.Context, hash string) outcome {
 				return outFailed
 			}
 		}
+	}
+	var diffs []string
+	for i, old := range changed {
+		if old != nil {
+			diffs = append(diffs, fmt.Sprintf("folio window %d routed to payee %s in OPERA Cloud, to %s in V5", keys[i].Window, old.PayeeID, keys[i].PayeeID))
+		}
+	}
+	if len(diffs) > 0 {
+		cause := strings.Join(diffs, "; ") + ": changed, not added (change it in OPERA Cloud by hand)"
+		p.issue(transform.SeverityError, field, "", cause)
+		if _, err := st.Fail(ctx, j, cause); err != nil {
+			p.issue(transform.SeverityError, field, "", err.Error())
+		}
+		return outFailed
 	}
 	if _, err := st.Done(ctx, j, p.dstID); err != nil {
 		p.issue(transform.SeverityError, field, "", err.Error())
@@ -367,9 +407,15 @@ func (p *resPoster) build(ctx context.Context, st *store.Store) (*transform.Rese
 func (p *resPoster) changed(ctx context.Context, st *store.Store, created store.Job, hash string) outcome {
 	c := change{
 		entity: store.EntityReservation, srcID: p.rid, file: p.src.file, fileHash: hash,
-		label: "reservation", created: created, update: reservationUpdater(p.opt), issue: p.issue,
+		label: "reservation", created: created, issue: p.issue,
 	}
-	if p.opt.UpdateChanged && c.update != nil {
+	c.update, c.gate = p.reservationUpdate()
+	if p.opt.UpdateChanged {
+		if departure, past := transform.ReservationPast(p.src.res, p.opt.Reservation); past {
+			p.issue(transform.SeverityWarning, "RoomStay/TimeSpan/startTime", "", "export changed since the reservation was posted (cloud ID "+created.DstID+
+				"); it is not updated (the V5 stay departs "+departure+", on or before the business date): the file goes to UPDATE")
+			return outChanged
+		}
 		body, ps, _ := p.build(ctx, st)
 		if body == nil || transform.HasErrors(ps) {
 			for _, pr := range ps {

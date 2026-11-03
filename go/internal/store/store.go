@@ -474,6 +474,12 @@ func (s *Store) Retry(ctx context.Context, j Job) (Job, error) {
 	return s.move(ctx, j, []Status{Failed}, Pending, "last_error = ''")
 }
 
+// Reopen makes a done job pending again, keeping its version, when the record in OPERA Cloud
+// no longer matches what that version sent (phase 19d: a rate schedule that lost its packages).
+func (s *Store) Reopen(ctx context.Context, j Job, cause string) (Job, error) {
+	return s.move(ctx, j, []Status{Done}, Pending, "last_error = ?", Scrub(cause))
+}
+
 // move changes the status only if the current one is in from, in one statement, so two
 // workers can never both move the same job.
 func (s *Store) move(ctx context.Context, j Job, from []Status, to Status, set string, args ...any) (Job, error) {

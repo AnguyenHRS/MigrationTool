@@ -68,7 +68,7 @@ type Counts struct {
 	Planned          int `json:"planned"`
 	Skipped          int `json:"skipped"`              // already done in the job store
 	Superseded       int `json:"superseded,omitempty"` // reservations: older messages, not posted (phase 18e)
-	Updates          int `json:"updates,omitempty"`    // profiles: in the cloud, export changed, putProfile planned (phase 19b)
+	Updates          int `json:"updates,omitempty"`    // in the cloud, export changed, putProfile / putReservation planned (phase 19b, 19c)
 	Waiting          int `json:"waiting"`
 }
 
@@ -104,6 +104,9 @@ type reservationSource struct {
 	// embeddedIn: a sharer built from an in-house share message, the V5 ID of the main leg
 	// whose message it came from (phase 18f); "" for a reservation of its own.
 	embeddedIn string
+	// sharers: on the main leg of an in-house share message, the V5 IDs of the sharers built
+	// from it; its mfshareCode is a share number, not a partner (phase 19c share check).
+	sharers []string
 }
 
 // result of one transform, written by exactly one worker into its own slot.
@@ -113,6 +116,7 @@ type result struct {
 	problems []transform.Problem
 	skipped  bool
 	past     bool // reservations: the stay is over, not planned (Ignore)
+	update   bool // in the cloud, export changed: an update is planned (phase 19b, 19c)
 	err      error
 }
 
@@ -282,6 +286,12 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 			o.BlockID = laterBlockID(opt.Store, todo[i].later)
 		}
 		rres[i] = planReservation(ctx, todo[i].src, todo[i].rid, o, opt.Store)
+		if rres[i].skipped && rres[i].err == nil && opt.UpdateChanged {
+			reqs, ps := planReservationUpdate(ctx, todo[i].src, todo[i].rid, o, opt.Store)
+			rres[i].after = append(reqs, rres[i].after...)
+			rres[i].problems = append(rres[i].problems, ps...)
+			rres[i].update = len(reqs) > 0
+		}
 	})
 	for i, t := range todo {
 		r := rres[i]
@@ -304,7 +314,10 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 			p.Reservations.Past++
 		case r.skipped:
 			p.Reservations.Skipped++
-			p.Requests = append(p.Requests, r.after...) // a cancel of a reservation already in the cloud
+			if r.update {
+				p.Reservations.Updates++
+			}
+			p.Requests = append(p.Requests, r.after...) // an update or a cancel of a reservation already in the cloud
 		case r.req == nil:
 			p.Reservations.Invalid++
 		default:
@@ -643,6 +656,48 @@ func planReservation(ctx context.Context, src reservationSource, rid string, opt
 	}
 	res.after = append(res.after, cancelReq...)
 	return res
+}
+
+// planReservationUpdate (phase 19c): a reservation in the cloud whose export and body changed
+// plans its putReservation, built against an empty cloud reservation: the cloud ids, the status
+// (only one before arrival is updated) and the room stay fields kept from the cloud are read
+// with getReservation at post time, and a warning says so. A reservation cancelled in V5 is the
+// cancel step's; one whose stay is over is not updated.
+func planReservationUpdate(ctx context.Context, src reservationSource, rid string, opt transform.ReservationOptions, st *store.Store) ([]Request, []transform.Problem) {
+	created, ok, err := st.Get(ctx, store.EntityReservation, rid, store.StepCreate)
+	if err != nil || !ok || created.Status != store.Done || created.FileHash == (&fileHashes{}).of(src.file) {
+		return nil, nil
+	}
+	if _, _, cancelling := transform.Cancel(src.res, opt); cancelling {
+		return nil, nil
+	}
+	what := "export changed since the reservation was posted (cloud ID " + created.DstID + ")"
+	if departure, past := transform.ReservationPast(src.res, opt); past {
+		return nil, []transform.Problem{{Severity: transform.SeverityWarning, Field: "RoomStay/TimeSpan/startTime",
+			Problem: what + "; it is not updated (the V5 stay departs " + departure + ", on or before the business date)"}}
+	}
+	body, ps := transform.Reservation(src.res, opt)
+	if body == nil || transform.HasErrors(ps) {
+		return nil, append(ps, transform.Problem{Severity: transform.SeverityWarning, Problem: what + "; the new version is invalid, not updated"})
+	}
+	raw, err := json.Marshal(body)
+	if err != nil {
+		return nil, nil
+	}
+	if u, ok, err := st.Get(ctx, store.EntityReservation, rid, store.StepUpdate); err == nil && ok && u.Status == store.Done && u.FileHash == bodyHash(raw) {
+		return nil, nil // this version is in OPERA Cloud already
+	}
+	put, _, ups := transform.ReservationUpdate(body, transform.CloudReservation{}, created.DstID)
+	for _, pr := range ups {
+		if pr.Severity == transform.SeverityError {
+			ps = append(ps, pr)
+		}
+	}
+	return []Request{{
+		Entity: store.EntityReservation, SrcID: rid, File: src.file,
+		Operation: "putReservation", Method: "PUT", Path: "/rsv/v1/hotels/" + opt.HotelID + "/reservations/" + created.DstID, Body: put,
+	}}, append(ps, transform.Problem{Severity: transform.SeverityWarning, Problem: what + ": reservation " + created.DstID +
+		" is updated if it is still before arrival; its status, the cloud ids of its notes, traces, alerts and packages and the room stay fields kept from the cloud are read with getReservation at post time; routing and fixed charges are compared again after it"})
 }
 
 // planCancel plans the postCancelReservation of a reservation cancelled in V5 (nothing for any

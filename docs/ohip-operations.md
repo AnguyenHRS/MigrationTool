@@ -40,6 +40,8 @@ docs/decisions.md). It refuses to run if an ID is not found or a row is marked (
 | rtp | POST | /rtp/v1/hotels/{hotelId}/ratePlans | postRatePlan | Create a rate plan from a V5 rate header (phase 13) |
 | rtp | GET | /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode}/schedules | getRatePlanSchedules | Read-back of a rate plan's schedules (`rate show`, phase 13c); read only |
 | rtp | POST | /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode}/schedules | postRatePlanSchedules | After `postRatePlan`: one schedule per V5 rate detail (advanced daily base rate + offset, room types, packages, weekdays) |
+| rtp | PUT | /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode} | putRatePlan | Rate update (phase 19d, `updateChangedRecords`): the whole V5 rate header, as Oracle's Postman sample "Update an existing Rate Plan" |
+| rtp | PUT | /rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode}/schedules | putRatePlanSchedules | Rate update (phase 19d): V5 details paired with the cloud schedules (same dates first, then by start order), each sent with its `ratePlanScheduleId` (`RateSetId`), as Oracle's sample "Update a Rate Plan Schedule", **without schedule packages** (UAT drops them, decisions.md 2026-11-03); extra V5 details go by `postRatePlanSchedules` |
 | rtp | POST | /rtp/v1/hotels/{hotelId}/negotiatedRates | postNegotiatedRates | Profile negotiated rates (phase 17g): after rates, before reservations; one call per profile with one entry per rate plan (`ratePlanCode`, `negotiatedProfile[].profileIdList`, `rateInfoList[].newTimeSpan`), as Oracle's Postman sample "post Negotiated Rates" |
 | rtp | GET | /rtp/v1/profiles/{profileId}/negotiatedRates | getNegotiatedRatesForGivenProfile | Duplicate check before `postNegotiatedRates` and read-back (phase 17g) |
 | rtp | GET | /rtp/v1/hotels/{hotelId}/packages/{packageCode} | getPackage | Package exists? (phase 15: found = matched, nothing sent); read-back after create (`package show`) |
@@ -69,6 +71,7 @@ Not called (decided out of scope): `PUT /inv/v1/hotels/{hotelId}/sellLimits` and
 | fof | POST | /fof/v1/hotels/{hotelId}/reservations/{reservationId}/roomAssignments | postRoomAssignment | `checkIn` |
 | fof | POST | /fof/v1/hotels/{hotelId}/reservations/{reservationId}/checkIns | postCheckIn | `checkIn` |
 | rsv | POST | /rsv/v1/hotels/{hotelId}/reservations/{reservationId}/shares | postCombineShareReservations | `combineShares` |
+| rsv | DELETE | /rsv/v1/hotels/{hotelId}/reservations/{reservationId}/shares | deleteShareReservation | `combineShares` + `updateChangedRecords`: break the share of a reservation whose V5 share partner changed (phase 19c), before the new combine |
 | rsv | POST | /rsv/v1/hotels/{hotelId}/reservations/{reservationId}/cancellations | postCancelReservation | `cancellationSync` |
 
 ## Utilities (CSV exports, docs/utilities-design.md)

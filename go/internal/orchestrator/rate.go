@@ -68,6 +68,7 @@ type RatePlanCounts struct {
 	Planned    int `json:"planned"`
 	Skipped    int `json:"skipped"`
 	Superseded int `json:"superseded"`
+	Updates    int `json:"updates,omitempty"` // in the cloud, export changed, putRatePlan planned (phase 19d)
 	Waiting    int `json:"waiting"`
 }
 
@@ -235,6 +236,17 @@ func planRates(ctx context.Context, p *Plan, rates []rateSource, pkgs *packageRu
 		} else if done {
 			p.Rates.Skipped++
 			run[r.code] = true
+			if opt.UpdateChanged {
+				o := opt.Rate
+				o.BaseRate = baseRateID(opt.Store, run, opt.Rate)
+				o.Package = pkgs.lookup(opt.Store)
+				reqs, ps := planRateUpdate(ctx, r, o, opt.Store)
+				p.addProblems(store.EntityRate, r.code, r.file, ps)
+				if len(reqs) > 0 {
+					p.Rates.Updates++
+					p.Requests = append(p.Requests, reqs...)
+				}
+			}
 			continue
 		}
 		if !transform.RateActive(r.rate) {
@@ -325,11 +337,32 @@ func postRate(ctx context.Context, src rateSource, pkgs *packageRun, hash string
 			return p.fail(err)
 		}
 		if ok && j.Status == store.Done {
-			// Phase 19d builds the rate update; until then a changed export is reported.
-			if o := updateChanged(ctx, opt, change{entity: store.EntityRate, srcID: src.code, file: src.file, fileHash: hash, label: "rate plan", created: j, issue: p.issue}); o == outChanged {
+			// Phase 19d: a changed export updates the rate plan (header and schedules).
+			c := change{entity: store.EntityRate, srcID: src.code, file: src.file, fileHash: hash, label: "rate plan", created: j, issue: p.issue}
+			if j.FileHash != hash && opt.UpdateChanged {
+				if c.raw = p.rateVersion(); c.raw == nil {
+					_, _, ps := rateBodies(src.rate, p.ropt)
+					for _, pr := range ps {
+						p.issue(pr.Severity, pr.Field, pr.Code, pr.Problem)
+					}
+					p.issue(transform.SeverityWarning, "", "", "export changed since the rate plan was posted (cloud ID "+j.DstID+"); the new version is invalid, not updated")
+					return outInvalid
+				}
+				if missing := pkgs.missing(src.rate, st, p.ropt.Resolver); len(missing) > 0 {
+					p.issue(transform.SeverityError, "packages", "", "rate plan update waits for "+strings.Join(missing, ", ")+"; tried again on the next run")
+					return outUnfinished
+				}
+				c.update = p.rateUpdater()
+				c.verify = p.rateVerify()
+			}
+			o := updateChanged(ctx, opt, c)
+			if o == outChanged || o == outFailed || o == outUnfinished {
 				return o
 			}
-			if o := p.schedules(ctx, j.DstID); o == outFailed || o == outUnfinished {
+			if so := p.schedules(ctx, j.DstID); so == outFailed || so == outUnfinished {
+				return so
+			}
+			if o == outUpdated {
 				return o
 			}
 			return outSkipped
@@ -384,6 +417,7 @@ func postRate(ctx context.Context, src rateSource, pkgs *packageRun, hash string
 		target := plan.RatePlan.RatePlanCode
 		o := p.create(ctx, j, target, raw, sched != nil)
 		if o == outCreated {
+			p.seedRateVersion(ctx, target)
 			if so := p.schedules(ctx, target); so == outFailed || so == outUnfinished {
 				return so
 			}

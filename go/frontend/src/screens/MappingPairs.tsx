@@ -260,16 +260,15 @@ export default function MappingPairs(props: {
 }
 
 // PairCode edits a pair's OPERA Cloud code, offering the codes of its group; applied on Enter or
-// when leaving the field. A pair missing from the cloud shows an empty yellow "Not found" field;
-// leaving it empty keeps the old code.
+// when leaving the field. A pair missing from the cloud keeps showing its code in a yellow field
+// (as the By V5 code view); leaving it empty keeps the old code.
 function PairCode(p: { group: string; value: string; missing: boolean; codes: { code: string; description: string }[]; readOnly: boolean; onCommit: (c: string) => void }) {
-  const shown = p.missing ? '' : p.value
-  const [v, setV] = useState(shown)
-  useEffect(() => setV(shown), [shown])
+  const [v, setV] = useState(p.value)
+  useEffect(() => setV(p.value), [p.value])
   const id = 'pair-codes-' + p.group.replace(/\W/g, '_')
   const commit = () => {
     if (v.trim() && v.trim() !== p.value) p.onCommit(v.trim())
-    else setV(shown)
+    else setV(p.value)
   }
   return (
     <>
@@ -277,7 +276,7 @@ function PairCode(p: { group: string; value: string; missing: boolean; codes: { 
         className={'mono code-input' + (p.missing ? ' missing' : '')}
         list={id}
         value={v}
-        placeholder={p.missing ? 'Not found' : 'OC Code'}
+        placeholder="OC Code"
         title={p.missing ? `${p.group}|${p.value} is not in the OPERA Cloud preferences; pick an OC Code of ${p.group}` : undefined}
         disabled={p.readOnly}
         onChange={(e) => setV(e.target.value)}

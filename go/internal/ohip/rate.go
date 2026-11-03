@@ -64,6 +64,17 @@ func (c *Client) CreateRatePlanSchedules(ctx context.Context, code string, body 
 	return noContent("postRatePlanSchedules")(c.rtp.PostRatePlanSchedulesWithBody(ctx, c.cfg.HotelID, code, "application/json", bytes.NewReader(body)))
 }
 
+// UpdateRatePlan sends the whole rate plan header (putRatePlan, phase 19d).
+func (c *Client) UpdateRatePlan(ctx context.Context, code string, body []byte) error {
+	return noContent("putRatePlan")(c.rtp.PutRatePlanWithBody(ctx, c.cfg.HotelID, code, "application/json", bytes.NewReader(body)))
+}
+
+// UpdateRatePlanSchedules changes schedules already in the cloud, each named by its
+// ratePlanScheduleId (putRatePlanSchedules, phase 19d).
+func (c *Client) UpdateRatePlanSchedules(ctx context.Context, code string, body []byte) error {
+	return noContent("putRatePlanSchedules")(c.rtp.PutRatePlanSchedulesWithBody(ctx, c.cfg.HotelID, code, "application/json", bytes.NewReader(body)))
+}
+
 // RatePlanDetails is what `rate show` prints about a cloud rate plan: the flags that tell
 // whether it can be a parent rate (advancedDailyBase) and what was stored by a post. Field
 // names are those of rtp.json ratePlanType; only the ones read are decoded.
@@ -93,6 +104,8 @@ type RatePlanBasedOn struct {
 // RatePlanScheduleRead is one schedule as getRatePlanSchedules returns it
 // (ratePlanScheduleDetailType); json.RawMessage keeps the sub-objects as OPERA sent them.
 type RatePlanScheduleRead struct {
+	// ID is ratePlanScheduleId.id (type RateSetId), the key putRatePlanSchedules needs.
+	ID                            string          `json:"id,omitempty"`
 	AdvancedBaseRateOffset        json.RawMessage `json:"advancedBaseRateOffset,omitempty"`
 	AdvancedDailyBaseRatePlanCode string          `json:"advancedDailyBaseRatePlanCode,omitempty"`
 	End                           string          `json:"end,omitempty"`
@@ -193,6 +206,9 @@ func (c *Client) ReadRatePlan(ctx context.Context, code string) (*RatePlanDetail
 				HasMore          *bool `json:"hasMore"`
 				TotalResults     *int  `json:"totalResults"`
 				RatePlanSchedule []struct {
+					RatePlanScheduleID struct {
+						ID string `json:"id"`
+					} `json:"ratePlanScheduleId"`
 					RatePlanScheduleDetail struct {
 						RatePlanScheduleRead
 						Monday    bool `json:"monday"`
@@ -223,7 +239,8 @@ func (c *Client) ReadRatePlan(ctx context.Context, code string) (*RatePlanDetail
 		for _, s := range l.RatePlanSchedule {
 			d := s.RatePlanScheduleDetail
 			r := d.RatePlanScheduleRead
-			key := r.Start + "|" + r.End + "|" + strings.Join(r.RoomTypeList, ",") + "|" + string(r.RateAmounts)
+			r.ID = s.RatePlanScheduleID.ID
+			key := r.ID + "|" + r.Start + "|" + r.End + "|" + strings.Join(r.RoomTypeList, ",") + "|" + string(r.RateAmounts)
 			if seen[key] {
 				continue
 			}

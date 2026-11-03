@@ -118,7 +118,11 @@ func prepareReservations(srcs []reservationSource) ([]reservationSource, []Issue
 			issues = append(issues, Issue{Code: p.Code, Entity: store.EntityReservation, Field: p.Field, File: s.file,
 				Problem: p.Problem, Severity: p.Severity, SrcID: strings.TrimSpace(s.res.ReservationID)})
 		}
-		all = append(all, reservationSource{file: s.file, res: host})
+		hs := reservationSource{file: s.file, res: host}
+		for _, sh := range sharers {
+			hs.sharers = append(hs.sharers, strings.TrimSpace(sh.ReservationID))
+		}
+		all = append(all, hs)
 		for _, sh := range sharers {
 			all = append(all, reservationSource{file: s.file, res: sh, embeddedIn: strings.TrimSpace(s.res.ReservationID)})
 		}

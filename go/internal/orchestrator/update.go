@@ -42,7 +42,15 @@ type change struct {
 	// embedded: a profile inside a reservation file, never updated (decisions.md 2026-10-10).
 	embedded bool
 	update   updateFunc // nil: not built yet
-	issue    func(severity, field, code, problem string)
+	// gate reads the cloud record before anything is queued; a reason means the record does
+	// not take an update (a reservation in house or checked out): nothing is sent, the file
+	// goes to UPDATE and no version is stored, so it is reported on every run.
+	gate func(ctx context.Context, cloudID string) (reason string, err error)
+	// verify, when set, checks a version recorded as sent against the cloud record; what it
+	// reports differs is sent again (phase 19d: OPERA accepted a schedule update but dropped
+	// its packages). Without it a recorded version is trusted.
+	verify func(ctx context.Context, cloudID string) (diff string, err error)
+	issue  func(severity, field, code, problem string)
 }
 
 // updateChanged: unchanged export or the same version already in the cloud = skipped; changed
@@ -56,7 +64,23 @@ func updateChanged(ctx context.Context, opt PostOptions, c change) outcome {
 	if c.raw != nil {
 		h = bodyHash(c.raw)
 		if u, ok, err := st.Get(ctx, c.entity, c.srcID, store.StepUpdate); err == nil && ok && u.Status == store.Done && u.FileHash == h {
-			return outSkipped // this version is in OPERA Cloud already
+			if c.verify == nil || !opt.UpdateChanged {
+				return outSkipped // this version is in OPERA Cloud already
+			}
+			diff, err := c.verify(ctx, c.created.DstID)
+			if err != nil {
+				c.issue(transform.SeverityError, "", "", c.label+" update: check of "+c.created.DstID+": "+store.Scrub(err.Error())+"; tried again on the next run")
+				return outUnfinished
+			}
+			if diff == "" {
+				return outSkipped
+			}
+			cause := "this version was sent, but OPERA Cloud differs (" + diff + "); sent again"
+			c.issue(transform.SeverityWarning, "", "", c.label+" "+c.created.DstID+": "+cause)
+			if _, err := st.Reopen(ctx, u, cause); err != nil {
+				c.issue(transform.SeverityError, "", "", err.Error())
+				return outFailed
+			}
 		}
 	}
 	what := "export changed since the " + c.label + " was posted (cloud ID " + c.created.DstID + ")"
@@ -70,6 +94,17 @@ func updateChanged(ctx context.Context, opt PostOptions, c change) outcome {
 	case c.update == nil || c.raw == nil:
 		c.issue(transform.SeverityWarning, "", "", what+"; it is not updated (updating a "+c.label+" is not built yet, phase 19): the file goes to UPDATE")
 		return outChanged
+	}
+	if c.gate != nil {
+		reason, err := c.gate(ctx, c.created.DstID)
+		if err != nil {
+			c.issue(transform.SeverityError, "", "", c.label+" update: read "+c.created.DstID+": "+store.Scrub(err.Error())+"; tried again on the next run")
+			return outUnfinished
+		}
+		if reason != "" {
+			c.issue(transform.SeverityWarning, "", "", what+"; it is not updated ("+reason+"): the file goes to UPDATE")
+			return outChanged
+		}
 	}
 	ctx = store.WithJob(ctx, c.entity, c.srcID, store.StepUpdate)
 	j, err := st.Requeue(ctx, c.entity, c.srcID, store.StepUpdate, c.file, h)
@@ -118,9 +153,6 @@ func seedVersion(ctx context.Context, opt PostOptions, entity, srcID, file strin
 		opt.Log("warning: %s %s: version not recorded: %v", entity, srcID, err)
 	}
 }
-
-// The updates of phase 19c-e; nil until each is built, so a changed record is only reported.
-func reservationUpdater(PostOptions) updateFunc { return nil }
 
 // profileUpdater (phase 19b): read the cloud profile, remove the notes whose text changed (own
 // PUT, read back), send the whole profile with the cloud ids of its sub-records, read back.

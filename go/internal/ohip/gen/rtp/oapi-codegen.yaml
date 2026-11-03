@@ -16,3 +16,5 @@ output-options:
     - postPackage
     - postRatePlan
     - postRatePlanSchedules
+    - putRatePlan
+    - putRatePlanSchedules

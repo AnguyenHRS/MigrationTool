@@ -405,8 +405,9 @@ func sameDir(file, dir string) bool {
 type MappingFile struct {
 	CloudChecked bool   `json:"cloudChecked"` // the catalogue snapshot holds the file's cloud list
 	CloudCodes   int    `json:"cloudCodes"`
-	Conflicts    int    `json:"conflicts"` // V5 codes under more than one cloud code
-	Missing      bool   `json:"missing"`   // an optional file the folder does not have yet (created on save)
+	CloudFound   int    `json:"cloudFound"` // cloud codes in the cloud list (all of them when the list is not known)
+	Conflicts    int    `json:"conflicts"`  // V5 codes under more than one cloud code
+	Missing      bool   `json:"missing"`    // an optional file the folder does not have yet (created on save)
 	Name         string `json:"name"`
 	NotInCloud   int    `json:"notInCloud"` // cloud codes with V5 codes that the cloud list lacks (validation errors)
 	Optional     bool   `json:"optional"`   // mapping.Exceptions: unmapped codes are normal, never added by AddExportCodes
@@ -430,7 +431,7 @@ func (a *App) MappingFiles() ([]MappingFile, error) {
 			out = append(out, MappingFile{Name: filepath.Base(p)})
 			continue
 		}
-		f := MappingFile{Name: filepath.Base(p), CloudCodes: len(d.Collection), Optional: isException(filepath.Base(p))}
+		f := MappingFile{Name: filepath.Base(p), CloudCodes: len(d.Collection), CloudFound: len(d.Collection), Optional: isException(filepath.Base(p))}
 		seen := map[string]int{}
 		for _, e := range d.Collection {
 			f.V5Codes += len(e.V5)
@@ -444,9 +445,13 @@ func (a *App) MappingFiles() ([]MappingFile, error) {
 		// fails validation and would be refused by OPERA Cloud.
 		if cat != nil && cat.KnowsList(f.Name) {
 			f.CloudChecked = true
+			f.CloudFound = 0
 			inCloud := cat.InCloud(f.Name)
 			for _, e := range d.Collection {
-				if strings.TrimSpace(e.Cloud) != "" && len(e.V5) > 0 && !inCloud(e.Cloud) {
+				// The list's X→Y counts only codes OPERA Cloud has, with or without V5 codes.
+				if inCloud(e.Cloud) {
+					f.CloudFound++
+				} else if strings.TrimSpace(e.Cloud) != "" && len(e.V5) > 0 {
 					f.NotInCloud++
 				}
 			}

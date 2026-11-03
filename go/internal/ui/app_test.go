@@ -679,7 +679,8 @@ func TestRunProblems(t *testing.T) {
 
 // TestMappingFilesNotInCloud: with a catalogue snapshot, a cloud code that has V5 codes but is
 // missing from the cloud list is counted; one without V5 codes is not; a file without a cloud
-// list is not checked.
+// list is not checked. CloudFound counts only the codes in the cloud list (every code when there
+// is no list).
 func TestMappingFilesNotInCloud(t *testing.T) {
 	a, _, root := testApp(t)
 	cat := filepath.Join(root, "catalogue")
@@ -707,10 +708,10 @@ func TestMappingFilesNotInCloud(t *testing.T) {
 	for _, f := range files {
 		got[f.Name] = f
 	}
-	if m := got["MarketCodesMapping.json"]; !m.CloudChecked || m.NotInCloud != 1 {
+	if m := got["MarketCodesMapping.json"]; !m.CloudChecked || m.NotInCloud != 1 || m.CloudCodes != 3 || m.CloudFound != 1 {
 		t.Errorf("market codes %+v", m)
 	}
-	if b := got["BookingMediumMapping.json"]; b.CloudChecked || b.NotInCloud != 0 {
+	if b := got["BookingMediumMapping.json"]; b.CloudChecked || b.NotInCloud != 0 || b.CloudFound != 1 {
 		t.Errorf("booking medium %+v", b)
 	}
 }

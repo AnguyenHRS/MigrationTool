@@ -17,6 +17,11 @@ import (
 // Pointer fields have no default; nil means "not set".
 type Settings struct {
 	CheckIn bool `json:"checkIn"`
+	// CheckInIgnoreWarnings sends postCheckIn with ignoreWarnings true, as the Oracle samples
+	// do: OPERA Cloud then checks in past its warnings (a Clean, not Inspected, room), which
+	// the screen would ask about. Off by default (decisions.md 2026-10-22: a warning stops the
+	// check-in); each check-in made with it on is reported.
+	CheckInIgnoreWarnings bool `json:"checkInIgnoreWarnings"`
 	// PostCardNumbers: a card without a token is sent with its full number from the export
 	// (decisions.md 2026-10-31); on a UAT host the test number of its type instead. Off by
 	// default; the Connection screen switches it on with the day code.

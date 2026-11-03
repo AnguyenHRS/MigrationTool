@@ -249,12 +249,24 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
     }
     return f.cloudChecked ? f.notInCloud : 0
   }
+  // found is the Y of the list's X→Y: the file's OPERA Cloud codes that are in the cloud list (a
+  // Not found code is no OPERA Cloud code); the open file follows its draft.
+  const found = (f: ui.MappingFile) => {
+    if (f.name === name && draft && doc?.cloud.length) {
+      const known = new Set(doc.cloud.map((c) => c.code))
+      return draft.collection.filter((e) => known.has(e.cloud)).length
+    }
+    return f.cloudFound ?? f.cloudCodes
+  }
   const aiCount = (file: string) => proposals.filter((p) => p.file === file).length
   // toMap is what a file must map before validation passes: its OPERA Cloud codes that are not
   // found plus the export's V5 codes that go nowhere (one status for both).
   const toMap = (f: ui.MappingFile) => notInCloud(f) + (need.get(f.name)?.unresolved ?? 0)
   const errFiles = files.filter((f) => toMap(f) > 0).length
   const warnFiles = files.filter((f) => toMap(f) === 0 && (need.get(f.name)?.unlisted ?? 0) > 0).length
+  const listed = files
+    .filter((f) => !fileQ || f.name.toLowerCase().includes(fileQ.toLowerCase()))
+    .filter((f) => !needOnly || (need.get(f.name)?.unlisted ?? 0) > 0 || notInCloud(f) > 0)
 
   // afterReset reloads the list and, when it was reset, the open file (its draft is gone).
   const afterReset = async (names: string[], removed: number) => {
@@ -338,11 +350,12 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
     if (!draft) return undefined
     const rs = rows(draft)
     const known = new Set(doc?.cloud.map((c) => c.code))
+    const unknown = doc?.cloud.length ? draft.collection.filter((e) => !known.has(e.cloud)).length : 0
     return {
       v5: new Set(rs.map((r) => r.v5)).size,
-      cloud: draft.collection.length,
+      cloud: draft.collection.length - unknown, // a Not found code is no OPERA Cloud code
       conflicts: conflicts(draft).size,
-      unknown: doc?.cloud.length ? draft.collection.filter((e) => !known.has(e.cloud)).length : 0,
+      unknown,
     }
   }, [draft, doc])
   const problems = (output<Problem[]>(check) ?? []).filter((p) => !name || p.file === name || !p.file)
@@ -468,7 +481,9 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
               RESET MAPPING
             </button>
           </div>
-          {(exported || errFiles > 0) && (
+          {/* Kept while "Needs mapping only" is ticked: mapping the last file hid this header with the
+              box still ticked, which left the list empty with no way to untick it. */}
+          {(exported || errFiles > 0 || needOnly) && (
             <div
               className="sub"
               style={{ margin: '0 0 6px' }}
@@ -493,10 +508,15 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
               </label>
             </div>
           )}
-          {files
-            .filter((f) => !fileQ || f.name.toLowerCase().includes(fileQ.toLowerCase()))
-            .filter((f) => !needOnly || (need.get(f.name)?.unlisted ?? 0) > 0 || notInCloud(f) > 0)
-            .map((f) => {
+          {listed.length === 0 && files.length > 0 && (
+            <p className="sub" style={{ margin: '6px 0' }}>
+              {needOnly ? 'No file needs mapping.' : 'No file matches.'}{' '}
+              <button className="b" onClick={() => (setNeedOnly(false), setFileQ(''))}>
+                Show all files
+              </button>
+            </p>
+          )}
+          {listed.map((f) => {
               const n = need.get(f.name)
               const missing = notInCloud(f)
               const errs = toMap(f)
@@ -523,14 +543,14 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
                   key={f.name}
                   className={'filerow' + (f.name === name ? ' active' : '') + mark}
                   onClick={() => open(f.name)}
-                  title={`${f.v5Codes} V5 codes → ${f.cloudCodes - missing} OPERA Cloud codes found in the cloud list${why}`}
+                  title={`${f.v5Codes} V5 codes → ${found(f)} OPERA Cloud codes found in the cloud list${why}`}
                 >
                   <span className="line">
                     <span>
                       {f.name.replace(/\.json$/, '')} {f.missing && <span className="badge">new</span>}
                     </span>
                     <small>
-                      {f.conflicts > 0 && <span className="badge err">{f.conflicts}</span>} {f.v5Codes}→{missing > 0 ? f.cloudCodes - missing || '' : f.cloudCodes}
+                      {f.conflicts > 0 && <span className="badge err">{f.conflicts}</span>} {f.v5Codes}→{found(f)}
                     </small>
                   </span>
                   {(errs > 0 || (n && n.unlisted > 0) || aiCount(f.name) > 0) && (
@@ -664,6 +684,7 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
                         setTarget={setTarget}
                         onChange={change}
                         catalogueLoaded={doc.cloud.length > 0}
+                        known={new Set(doc.cloud.map((c) => c.code))}
                       />
                     )}
                     <div className="tabs">

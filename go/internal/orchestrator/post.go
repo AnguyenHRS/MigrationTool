@@ -42,6 +42,7 @@ type Cloud interface {
 	CreateNegotiatedRates(ctx context.Context, body []byte) error
 	ReservationShares(ctx context.Context, reservationID string) ([]string, error)
 	CombineShares(ctx context.Context, mainID string, body []byte) error
+	BreakShare(ctx context.Context, reservationID string) error
 	FindBlocks(ctx context.Context, code string) ([]ohip.BlockHit, error)
 	CreateBlock(ctx context.Context, body []byte) (string, error)
 	ChangeBlockStatus(ctx context.Context, blockID string, body []byte) error
@@ -59,9 +60,13 @@ type Cloud interface {
 	GetRatePlan(ctx context.Context, code string) (ohip.RatePlanHit, error)
 	CreateRatePlan(ctx context.Context, body []byte) error
 	CreateRatePlanSchedules(ctx context.Context, code string, body []byte) error
+	UpdateRatePlan(ctx context.Context, code string, body []byte) error
+	UpdateRatePlanSchedules(ctx context.Context, code string, body []byte) error
+	ReadRatePlan(ctx context.Context, code string) (*ohip.RatePlanDetails, error)
 	GetPackage(ctx context.Context, code string) (bool, error)
 	CreatePackage(ctx context.Context, code string, body []byte) error
 	UpdateReservation(ctx context.Context, reservationID string, body []byte) error
+	ReservationForUpdate(ctx context.Context, reservationID string) (json.RawMessage, error)
 
 	// Restrictions (phase 14c).
 	GetRestrictions(ctx context.Context, start, end, ratePlanCode string) ([]ohip.RestrictionHit, error)
@@ -97,6 +102,9 @@ type PostOptions struct {
 	// CheckIn runs the check-in post-phase (settings checkIn), after the shares. Off: no
 	// check-in call. Needs Reservation.BusinessDate.
 	CheckIn bool
+	// CheckInIgnoreWarnings: postCheckIn with ignoreWarnings true (settings
+	// checkInIgnoreWarnings).
+	CheckInIgnoreWarnings bool
 	// CancellationSync runs the cancel post-phase (settings cancellationSync), last: a
 	// reservation cancelled in V5 is cancelled in the cloud. Off: no cancel call. Must match
 	// Reservation.CancellationSync.

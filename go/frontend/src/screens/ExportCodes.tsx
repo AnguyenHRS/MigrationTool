@@ -28,6 +28,7 @@ export default function ExportCodes(props: {
   setTarget: (c: string) => void
   onChange: (d: Doc, note?: string) => void
   catalogueLoaded: boolean
+  known: Set<string> // the file's OPERA Cloud list; a code outside it is marked Not found
 }) {
   const { draft, readOnly } = props
   const [onlyUnlisted, setOnlyUnlisted] = useState(true)
@@ -129,7 +130,18 @@ export default function ExportCodes(props: {
                     </td>
                     <td>{c.count}×</td>
                     <td>
-                      {now(c) ? <span className="code cloud">{now(c)}</span> : <span className="badge err">not mapped</span>}
+                      {!now(c) ? (
+                        <span className="badge err">not mapped</span>
+                      ) : props.catalogueLoaded && !props.known.has(now(c)) ? (
+                        <>
+                          <span className="code notfound" title={`${now(c)} is not in the OPERA Cloud list; map it to an OC Code`}>
+                            {now(c)}
+                          </span>{' '}
+                          <span className="badge warn">Not found</span>
+                        </>
+                      ) : (
+                        <span className="code cloud">{now(c)}</span>
+                      )}
                       {!listed(c) && ruleLabel[c.rule] && (
                         <span className="badge warn" title="not in this mapping file; it goes through by this rule. Map it explicitly if OPERA Cloud needs another code" style={{ marginLeft: 6 }}>
                           {ruleLabel[c.rule]}

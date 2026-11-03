@@ -167,21 +167,21 @@ export default function MappingByV5(props: {
 }
 
 // CloudField edits one row's cloud code; the change is applied on Enter or when leaving the field.
-// A code missing from the cloud list shows as an empty yellow field (the old code faint) so a real
-// one is picked; leaving it empty keeps the old code, nothing is deleted.
+// A code missing from the cloud list keeps showing the code it is sent as (yellow), never the
+// words "Not found" in its place: a V5 code mapped as itself (EXPCLS1 → EXPCLS1) read as mapped
+// to a code called "Not found". Leaving the field empty keeps the old code, nothing is deleted.
 function CloudField(p: { value: string; missing: boolean; readOnly: boolean; onCommit: (c: string) => void }) {
-  const shown = p.missing ? '' : p.value
-  const [v, setV] = useState(shown)
+  const [v, setV] = useState(p.value)
   const commit = () => {
     if (v.trim() && v.trim() !== p.value) p.onCommit(v.trim())
-    else setV(shown)
+    else setV(p.value)
   }
   return (
     <input
       className={'mono code-input' + (p.missing ? ' missing' : '')}
       list="cloud-codes"
       value={v}
-      placeholder={p.missing ? 'Not found' : undefined}
+      placeholder="OC Code"
       title={p.missing ? p.value + ' is not in the OPERA Cloud list; pick an OC Code' : undefined}
       disabled={p.readOnly}
       onChange={(e) => setV(e.target.value)}

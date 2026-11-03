@@ -68,9 +68,17 @@ func (p *resPoster) fixedCharges(ctx context.Context, hash string) outcome {
 	if err != nil {
 		return unknown("fixed charges: read reservation " + p.dstID + ": " + err.Error())
 	}
+	keys := make([]ohip.FixedChargeKey, len(reqs))
+	for i, rq := range reqs {
+		keys[i] = fixedChargeKey(rq)
+	}
+	changed, extra := resyncKeys(keys, have, func(k ohip.FixedChargeKey) string { return k.Code })
+	for _, k := range extra {
+		p.issue(transform.SeverityWarning, field, k.Code, fmt.Sprintf("fixed charge %s in OPERA Cloud is not in the V5 export; left as it is", fixedChargeText(k)))
+	}
 	posted := 0
-	for _, rq := range reqs {
-		if slices.Contains(have, fixedChargeKey(rq)) {
+	for i, rq := range reqs {
+		if slices.Contains(have, keys[i]) || changed[i] != nil {
 			continue
 		}
 		raw, err := json.Marshal(rq)
@@ -93,11 +101,22 @@ func (p *resPoster) fixedCharges(ctx context.Context, hash string) outcome {
 		if have, err = p.opt.Cloud.ReservationFixedCharges(ctx, p.dstID); err != nil {
 			return unknown("fixed charges: read reservation " + p.dstID + ": " + err.Error())
 		}
-		for _, rq := range reqs {
-			if k := fixedChargeKey(rq); !slices.Contains(have, k) {
+		for i, rq := range reqs {
+			if k := fixedChargeKey(rq); changed[i] == nil && !slices.Contains(have, k) {
 				return fail(fmt.Sprintf("fixed charge %s %s..%s (%v) was accepted by OHIP but is not on reservation %s", k.Code, k.Start, k.End, k.Amount, p.dstID))
 			}
 		}
+	}
+	// A changed charge is never added next to the old one (it would bill twice, and there is
+	// no delete): the hotel corrects it by hand; the step fails, so it is reported every run.
+	var diffs []string
+	for i, old := range changed {
+		if old != nil {
+			diffs = append(diffs, "fixed charge "+fixedChargeText(*old)+" in OPERA Cloud, "+fixedChargeText(keys[i])+" in V5")
+		}
+	}
+	if len(diffs) > 0 {
+		return fail(strings.Join(diffs, "; ") + ": changed, not added (change it in OPERA Cloud by hand)")
 	}
 	if _, err := st.Done(ctx, j, p.dstID); err != nil {
 		p.issue(transform.SeverityError, field, "", err.Error())
@@ -107,4 +126,43 @@ func (p *resPoster) fixedCharges(ctx context.Context, hash string) outcome {
 		return outMatched
 	}
 	return outCreated
+}
+
+func fixedChargeText(k ohip.FixedChargeKey) string {
+	return fmt.Sprintf("%s %s..%s %s %v", k.Code, k.Start, k.End, k.Frequency, k.Amount)
+}
+
+// resyncKeys compares what V5 wants with what the cloud has (phase 19c). changed[i] is the cloud
+// entry that want[i] replaces: same group (fixed charge code, routing folio window), other
+// values, not matched exactly by another V5 entry. extra are cloud entries V5 does not have.
+func resyncKeys[K comparable](want, have []K, group func(K) string) (changed []*K, extra []K) {
+	taken := make([]bool, len(have))
+	exact := make([]bool, len(want))
+	for i, w := range want {
+		for j, h := range have {
+			if !taken[j] && h == w {
+				taken[j], exact[i] = true, true
+				break
+			}
+		}
+	}
+	changed = make([]*K, len(want))
+	for i, w := range want {
+		if exact[i] {
+			continue
+		}
+		for j, h := range have {
+			if !taken[j] && group(h) == group(w) {
+				taken[j] = true
+				changed[i] = &have[j]
+				break
+			}
+		}
+	}
+	for j, h := range have {
+		if !taken[j] {
+			extra = append(extra, h)
+		}
+	}
+	return changed, extra
 }

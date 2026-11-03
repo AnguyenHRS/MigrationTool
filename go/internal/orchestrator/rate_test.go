@@ -45,6 +45,7 @@ func (f *fakeCloud) CreateRatePlan(_ context.Context, body []byte) error {
 		f.ratePlans = map[string]bool{}
 	}
 	f.ratePlans[b.RatePlan.RatePlanCode] = false
+	f.rateUpd.setPlan(b.RatePlan)
 	return err
 }
 
@@ -62,6 +63,9 @@ func (f *fakeCloud) CreateRatePlanSchedules(_ context.Context, code string, body
 	}
 	if _, ok := f.ratePlans[code]; ok {
 		f.ratePlans[code] = true
+	}
+	if e := f.rateUpd.addSchedules(code, body); e != nil {
+		return e
 	}
 	return err
 }

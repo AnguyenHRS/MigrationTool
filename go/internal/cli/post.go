@@ -174,11 +174,12 @@ func runLivePost(ctx context.Context, files []string, g *globals, stdout, stderr
 		Workers:     in.settings.Workers, Store: st, Cloud: client,
 		MatchFields: in.settings.ProfileMatchFields,
 		ARAccounts:  in.settings.ARAccounts, ARType: in.settings.ARAccountType,
-		CombineShares:    in.settings.CombineShares,
-		CheckIn:          in.settings.CheckIn,
-		UpdateChanged:    in.settings.UpdateChangedRecords,
-		CancellationSync: in.settings.CancellationSync,
-		Log:              logf,
+		CombineShares:         in.settings.CombineShares,
+		CheckIn:               in.settings.CheckIn,
+		CheckInIgnoreWarnings: in.settings.CheckInIgnoreWarnings,
+		UpdateChanged:         in.settings.UpdateChangedRecords,
+		CancellationSync:      in.settings.CancellationSync,
+		Log:                   logf,
 	})
 	if err != nil {
 		return fail(err)

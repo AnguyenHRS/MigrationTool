@@ -2830,6 +2830,31 @@
         },
         "type": "object"
       },
+      "ratePlanSchedules": {
+        "description": "Request object to change rate plan schedules.",
+        "properties": {
+          "hotelId": {
+            "$ref": "#/components/schemas/codeType"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "ratePlanCode": {
+            "$ref": "#/components/schemas/codeType"
+          },
+          "ratePlanScheduleList": {
+            "description": "List of rate plan schedules to be updated.",
+            "items": {
+              "$ref": "#/components/schemas/updateRatePlanSchedulesType"
+            },
+            "type": "array"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
       "ratePlanSchedulesInfo": {
         "description": "Response object to fetch rate plan schedules.",
         "properties": {
@@ -3589,6 +3614,20 @@
             "description": "A reference to the type of object defined by the UniqueID element.",
             "maxLength": 40,
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "updateRatePlanSchedulesType": {
+        "properties": {
+          "originalRatePlanScheduleDetail": {
+            "$ref": "#/components/schemas/ratePlanScheduleDetailType"
+          },
+          "ratePlanScheduleDetail": {
+            "$ref": "#/components/schemas/ratePlanScheduleDetailType"
+          },
+          "ratePlanScheduleId": {
+            "$ref": "#/components/schemas/uniqueID_Type"
           }
         },
         "type": "object"
@@ -4377,6 +4416,118 @@
         "tags": [
           "RatePlan"
         ]
+      },
+      "put": {
+        "description": "This API allows you to update Rate Plan information such as date range, linked room types, and rate controls for a given hotelID. There is a separate API to add or update the rate plan pricing schedule. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003eputRatePlan\u003c/p\u003e",
+        "operationId": "putRatePlan",
+        "parameters": [
+          {
+            "description": "Rate Plan Code.",
+            "in": "path",
+            "name": "ratePlanCode",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Unique ID that identifies a single hotel property.",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ratePlan"
+                  }
+                ]
+              }
+            }
+          },
+          "description": "Request object to change rate plan.",
+          "required": true,
+          "x-originalParamName": "ratePlan"
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/status"
+                }
+              }
+            },
+            "description": "Response Body.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              },
+              "Location": {
+                "description": "Location of newly created resource",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Change rate plan ",
+        "tags": [
+          "RatePlan"
+        ]
       }
     },
     "/rtp/v1/hotels/{hotelId}/ratePlans/{ratePlanCode}/schedules": {
@@ -4685,6 +4836,118 @@
           }
         },
         "summary": "Create rate plan schedules",
+        "tags": [
+          "RatePlan"
+        ]
+      },
+      "put": {
+        "description": "This API allows you to update Rate Plan schedules. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003eputRatePlanSchedules\u003c/p\u003e",
+        "operationId": "putRatePlanSchedules",
+        "parameters": [
+          {
+            "description": "Rate Plan Code.",
+            "in": "path",
+            "name": "ratePlanCode",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Unique ID that identifies a single hotel property.",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ratePlanSchedules"
+                  }
+                ]
+              }
+            }
+          },
+          "description": "Request object to change rate plan schedules.",
+          "required": true,
+          "x-originalParamName": "ratePlanSchedules"
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/status"
+                }
+              }
+            },
+            "description": "Response Body.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              },
+              "Location": {
+                "description": "Location of newly created resource",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Change rate plan schedules",
         "tags": [
           "RatePlan"
         ]

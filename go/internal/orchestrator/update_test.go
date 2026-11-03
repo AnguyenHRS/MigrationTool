@@ -150,18 +150,16 @@ func TestPostReservationChanged(t *testing.T) {
 		t.Fatal("sample changed")
 	}
 	os.WriteFile(files[0], []byte(strings.Replace(b, "</Reservation>", "<!-- newer export -->\n</Reservation>", 1)), 0o644)
-	// UpdateYN = No: the file is set aside before anything is read; Yes with the update not
-	// built yet: read, reported, set aside too. Either way it is not posted and goes to UPDATE.
-	for _, on := range []bool{false, true} {
-		opt := postOptions(t, st, cloud)
-		opt.UpdateChanged = on
-		res, _ := Post(ctx, files, opt)
-		want, skipped, changed := "moved to UPDATE", 0, 1
-		if on {
-			want, skipped, changed = "not built yet", 1, 0
-		}
-		if res.Reservations.Skipped != skipped || res.Changed != changed || res.Files[files[0]] != FileUpdate || cloud.resCreates != 1 || !hasProblem(res.Problems, want) {
-			t.Errorf("setting %v: %+v changed %d file %s %v", on, res.Reservations, res.Changed, res.Files[files[0]], res.Problems)
-		}
+	// UpdateYN = No: the file is set aside before anything is read and goes to UPDATE. Yes: the
+	// change is cosmetic, so the body is the version in the cloud and nothing is sent (19c).
+	opt := postOptions(t, st, cloud)
+	res, _ := Post(ctx, files, opt)
+	if res.Changed != 1 || res.Files[files[0]] != FileUpdate || cloud.resCreates != 1 || !hasProblem(res.Problems, "moved to UPDATE") {
+		t.Errorf("setting off: %+v changed %d file %s %v", res.Reservations, res.Changed, res.Files[files[0]], res.Problems)
+	}
+	opt.UpdateChanged = true
+	res, _ = Post(ctx, files, opt)
+	if res.Reservations.Skipped != 1 || res.Changed != 0 || res.Files[files[0]] == FileUpdate || len(cloud.linkBodies) != 0 || cloud.resReads != 0 {
+		t.Errorf("setting on: %+v changed %d file %s puts %d reads %d", res.Reservations, res.Changed, res.Files[files[0]], len(cloud.linkBodies), cloud.resReads)
 	}
 }

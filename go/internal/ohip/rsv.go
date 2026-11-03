@@ -267,3 +267,40 @@ func (c *Client) GetReservationRoomStay(ctx context.Context, reservationID strin
 func (c *Client) UpdateReservation(ctx context.Context, reservationID string, body []byte) error {
 	return noContent("putReservation")(c.rsv.PutReservationWithBody(ctx, c.cfg.HotelID, reservationID, "application/json", bytes.NewReader(body)))
 }
+
+// ReservationForUpdate returns a cloud reservation as getReservation sends it, with the parts
+// the update (phase 19c) carries ids over from or checks: comments, traces, alerts, packages,
+// preferences, payment methods, inventory items, fixed charges, routing and shares.
+func (c *Client) ReservationForUpdate(ctx context.Context, reservationID string) (json.RawMessage, error) {
+	const op = "getReservation"
+	fetch := []rsv.GetReservationParamsFetchInstructions{
+		rsv.GetReservationParamsFetchInstructionsReservation, rsv.GetReservationParamsFetchInstructionsComments,
+		rsv.GetReservationParamsFetchInstructionsTraces, rsv.GetReservationParamsFetchInstructionsAlerts,
+		rsv.GetReservationParamsFetchInstructionsPackages, rsv.GetReservationParamsFetchInstructionsPreferences,
+		rsv.GetReservationParamsFetchInstructionsReservationPaymentMethods, rsv.GetReservationParamsFetchInstructionsInventoryItems,
+		rsv.GetReservationParamsFetchInstructionsShares,
+	}
+	var body struct {
+		Reservations struct {
+			Reservation []json.RawMessage `json:"reservation"`
+		} `json:"reservations"`
+	}
+	if err := decode(op, &body)(c.rsv.GetReservation(ctx, c.cfg.HotelID, reservationID, &rsv.GetReservationParams{FetchInstructions: &fetch})); err != nil {
+		return nil, err
+	}
+	if len(body.Reservations.Reservation) == 0 {
+		return nil, fmt.Errorf("%s %s: no reservation in the answer", op, reservationID)
+	}
+	return body.Reservations.Reservation[0], nil
+}
+
+// BreakShare separates a reservation from its share (deleteShareReservation, rsv.json), as
+// Oracle's sample "Reservation Shares > delete Share Reservation" does: no body,
+// returnShareReservations=false. Phase 19c: a share whose V5 partner changed.
+func (c *Client) BreakShare(ctx context.Context, reservationID string) error {
+	// overrideRateAvailabilityCheck: without it UAT refused the break of a RACK/NORATE share with
+	// "No pricing schedule found for room type … on rate code …" (RSV01491, 2026-11-02).
+	no, yes := false, true
+	return noContent("deleteShareReservation")(c.rsv.DeleteShareReservation(ctx, c.cfg.HotelID, reservationID,
+		&rsv.DeleteShareReservationParams{ReturnShareReservations: &no, OverrideRateAvailabilityCheck: &yes}))
+}
