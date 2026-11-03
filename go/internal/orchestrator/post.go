@@ -49,6 +49,9 @@ type Cloud interface {
 	GetAvailability(ctx context.Context, from, to time.Time) (ohip.Availability, error)
 	SetBlockAllocation(ctx context.Context, blockID string, body []byte) error
 	BlockInventory(ctx context.Context, blockID string, arrival time.Time, nights int) (map[string]map[string]int, error)
+	ReadBlock(ctx context.Context, blockID string) (*ohip.BlockRead, error)
+	UpdateBlock(ctx context.Context, blockID string, body []byte) error
+	ShiftBlock(ctx context.Context, blockID string, body []byte) error
 	GetReservationStay(ctx context.Context, reservationID string) (ohip.ReservationStay, error)
 	AssignRoom(ctx context.Context, reservationID string, body []byte) error
 	CheckIn(ctx context.Context, reservationID string, body []byte) error
@@ -65,6 +68,8 @@ type Cloud interface {
 	ReadRatePlan(ctx context.Context, code string) (*ohip.RatePlanDetails, error)
 	GetPackage(ctx context.Context, code string) (bool, error)
 	CreatePackage(ctx context.Context, code string, body []byte) error
+	ReadPackage(ctx context.Context, code string) (json.RawMessage, error)
+	UpdatePackage(ctx context.Context, code string, body []byte) error
 	UpdateReservation(ctx context.Context, reservationID string, body []byte) error
 	ReservationForUpdate(ctx context.Context, reservationID string) (json.RawMessage, error)
 

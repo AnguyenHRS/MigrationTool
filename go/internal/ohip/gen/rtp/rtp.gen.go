@@ -3029,6 +3029,9 @@ type GetPackageParamsFetchInstructions string
 // PostPackageApplicationJSONCharsetUTF8Body defines parameters for PostPackage.
 type PostPackageApplicationJSONCharsetUTF8Body = PackageInfo
 
+// PutPackageApplicationJSONCharsetUTF8Body defines parameters for PutPackage.
+type PutPackageApplicationJSONCharsetUTF8Body = PackageInfo
+
 // PostRatePlanApplicationJSONCharsetUTF8Body defines parameters for PostRatePlan.
 type PostRatePlanApplicationJSONCharsetUTF8Body = RatePlan
 
@@ -3187,6 +3190,9 @@ type PostNegotiatedRatesApplicationJSONCharsetUTF8RequestBody = PostNegotiatedRa
 // PostPackageApplicationJSONCharsetUTF8RequestBody defines body for PostPackage for application/json;charset=UTF-8 ContentType.
 type PostPackageApplicationJSONCharsetUTF8RequestBody = PostPackageApplicationJSONCharsetUTF8Body
 
+// PutPackageApplicationJSONCharsetUTF8RequestBody defines body for PutPackage for application/json;charset=UTF-8 ContentType.
+type PutPackageApplicationJSONCharsetUTF8RequestBody = PutPackageApplicationJSONCharsetUTF8Body
+
 // PostRatePlanApplicationJSONCharsetUTF8RequestBody defines body for PostRatePlan for application/json;charset=UTF-8 ContentType.
 type PostRatePlanApplicationJSONCharsetUTF8RequestBody = PostRatePlanApplicationJSONCharsetUTF8Body
 
@@ -3322,6 +3328,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /rtp/v1/hotels/{hotelId}/packages/{packageCode} (the `PostPackage` operationId).
 	PostPackageWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, packageCode string, body PostPackageApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutPackageWithBody Change the package
+	//
+	// This API allows you to update a package. <p><strong>OperationId:</strong>putPackage</p>
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /rtp/v1/hotels/{hotelId}/packages/{packageCode} (the `PutPackage` operationId).
+	PutPackageWithBody(ctx context.Context, hotelId string, packageCode string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutPackageWithApplicationJSONCharsetUTF8Body Change the package
+	//
+	// This API allows you to update a package. <p><strong>OperationId:</strong>putPackage</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type.
+	//
+	// Corresponds with PUT /rtp/v1/hotels/{hotelId}/packages/{packageCode} (the `PutPackage` operationId).
+	PutPackageWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, packageCode string, body PutPackageApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PostRatePlanWithBody Create rate plans
 	//
@@ -3524,6 +3548,44 @@ func (c *Client) PostPackageWithBody(ctx context.Context, hotelId string, packag
 // Corresponds with POST /rtp/v1/hotels/{hotelId}/packages/{packageCode} (the `PostPackage` operationId).
 func (c *Client) PostPackageWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, packageCode string, body PostPackageApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPostPackageRequestWithApplicationJSONCharsetUTF8Body(c.Server, hotelId, packageCode, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutPackageWithBody Change the package
+//
+// This API allows you to update a package. <p><strong>OperationId:</strong>putPackage</p>
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /rtp/v1/hotels/{hotelId}/packages/{packageCode} (the `PutPackage` operationId).
+func (c *Client) PutPackageWithBody(ctx context.Context, hotelId string, packageCode string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutPackageRequestWithBody(c.Server, hotelId, packageCode, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutPackageWithApplicationJSONCharsetUTF8Body Change the package
+//
+// This API allows you to update a package. <p><strong>OperationId:</strong>putPackage</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type.
+//
+// Corresponds with PUT /rtp/v1/hotels/{hotelId}/packages/{packageCode} (the `PutPackage` operationId).
+func (c *Client) PutPackageWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, packageCode string, body PutPackageApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutPackageRequestWithApplicationJSONCharsetUTF8Body(c.Server, hotelId, packageCode, body)
 	if err != nil {
 		return nil, err
 	}
@@ -4035,6 +4097,60 @@ func NewPostPackageRequestWithBody(server string, hotelId string, packageCode st
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPutPackageRequestWithApplicationJSONCharsetUTF8Body calls the generic PutPackage builder with application/json;charset=UTF-8 body
+func NewPutPackageRequestWithApplicationJSONCharsetUTF8Body(server string, hotelId string, packageCode string, body PutPackageApplicationJSONCharsetUTF8RequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutPackageRequestWithBody(server, hotelId, packageCode, "application/json;charset=UTF-8", bodyReader)
+}
+
+// NewPutPackageRequestWithBody constructs an http.Request for the PutPackage method, with any body, and a specified content type
+func NewPutPackageRequestWithBody(server string, hotelId string, packageCode string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "hotelId", hotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "packageCode", packageCode, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/rtp/v1/hotels/%s/packages/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -5070,6 +5186,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /rtp/v1/hotels/{hotelId}/packages/{packageCode} (the `PostPackage` operationId).
 	PostPackageWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, packageCode string, body PostPackageApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostPackageResponse, error)
 
+	// PutPackageWithBodyWithResponse Change the package
+	//
+	// This API allows you to update a package. <p><strong>OperationId:</strong>putPackage</p>
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /rtp/v1/hotels/{hotelId}/packages/{packageCode} (the `PutPackage` operationId).
+	PutPackageWithBodyWithResponse(ctx context.Context, hotelId string, packageCode string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutPackageResponse, error)
+
+	// PutPackageWithApplicationJSONCharsetUTF8BodyWithResponse Change the package
+	//
+	// This API allows you to update a package. <p><strong>OperationId:</strong>putPackage</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /rtp/v1/hotels/{hotelId}/packages/{packageCode} (the `PutPackage` operationId).
+	PutPackageWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, packageCode string, body PutPackageApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PutPackageResponse, error)
+
 	// PostRatePlanWithBodyWithResponse Create rate plans
 	//
 	// This API allows you to create Rate Plans for a given hotel ID. <p><strong>OperationId:</strong>postRatePlan</p>
@@ -5451,6 +5585,76 @@ func (r PostPackageResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PostPackageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// PutPackageResponse200Headers the declared response headers of an HTTP 200 response for PutPackage
+type PutPackageResponse200Headers struct {
+	ContentLanguage *string
+	Location        *string
+}
+
+type PutPackageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *Status
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *PutPackageResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r PutPackageResponse) GetApplicationjsonCharsetUTF8200() *Status {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PutPackageResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PutPackageResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r PutPackageResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r PutPackageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutPackageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutPackageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutPackageResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -6103,6 +6307,36 @@ func (c *ClientWithResponses) PostPackageWithApplicationJSONCharsetUTF8BodyWithR
 	return ParsePostPackageResponse(rsp)
 }
 
+// PutPackageWithBodyWithResponse Change the package
+//
+// This API allows you to update a package. <p><strong>OperationId:</strong>putPackage</p>
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /rtp/v1/hotels/{hotelId}/packages/{packageCode} (the `PutPackage` operationId).
+func (c *ClientWithResponses) PutPackageWithBodyWithResponse(ctx context.Context, hotelId string, packageCode string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutPackageResponse, error) {
+	rsp, err := c.PutPackageWithBody(ctx, hotelId, packageCode, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutPackageResponse(rsp)
+}
+
+// PutPackageWithApplicationJSONCharsetUTF8BodyWithResponse Change the package
+//
+// This API allows you to update a package. <p><strong>OperationId:</strong>putPackage</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /rtp/v1/hotels/{hotelId}/packages/{packageCode} (the `PutPackage` operationId).
+func (c *ClientWithResponses) PutPackageWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, packageCode string, body PutPackageApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PutPackageResponse, error) {
+	rsp, err := c.PutPackageWithApplicationJSONCharsetUTF8Body(ctx, hotelId, packageCode, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutPackageResponse(rsp)
+}
+
 // PostRatePlanWithBodyWithResponse Create rate plans
 //
 // This API allows you to create Rate Plans for a given hotel ID. <p><strong>OperationId:</strong>postRatePlan</p>
@@ -6646,6 +6880,100 @@ func ParsePostPackageResponse(rsp *http.Response) (*PostPackageResponse, error) 
 			headers.Location = &value
 		}
 		response.Headers201 = &headers
+	}
+
+	return response, nil
+}
+
+// ParsePutPackageResponse parses an HTTP response from a PutPackageWithResponse call
+func ParsePutPackageResponse(rsp *http.Response) (*PutPackageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutPackageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers PutPackageResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		response.Headers200 = &headers
 	}
 
 	return response, nil

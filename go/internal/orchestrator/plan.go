@@ -68,7 +68,7 @@ type Counts struct {
 	Planned          int `json:"planned"`
 	Skipped          int `json:"skipped"`              // already done in the job store
 	Superseded       int `json:"superseded,omitempty"` // reservations: older messages, not posted (phase 18e)
-	Updates          int `json:"updates,omitempty"`    // in the cloud, export changed, putProfile / putReservation planned (phase 19b, 19c)
+	Updates          int `json:"updates,omitempty"`    // in the cloud, export changed, putProfile / putReservation / putBlock planned (phase 19b, 19c, 19e)
 	Waiting          int `json:"waiting"`
 }
 
@@ -232,6 +232,14 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 			r := planBlock(ctx, b, bopt, opt.Store)
 			if r.err != nil {
 				return nil, r.err
+			}
+			if r.skipped && opt.UpdateChanged {
+				reqs, ps := planBlockUpdate(ctx, b, bopt, opt.Store)
+				r.problems = append(r.problems, ps...)
+				if len(reqs) > 0 {
+					p.Blocks.Updates++
+					p.Requests = append(p.Requests, reqs...)
+				}
 			}
 			p.addProblems(store.EntityBlock, b.code, b.file, r.problems)
 			switch {

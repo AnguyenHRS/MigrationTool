@@ -1282,6 +1282,24 @@
         ],
         "type": "string"
       },
+      "blockChanged": {
+        "description": "Response object for change/modification of block details. This object contains the block details with unique identifiers for each block. Also Success,Warnings and Errors related to this operation.",
+        "properties": {
+          "blocks": {
+            "$ref": "#/components/schemas/blocksType"
+          },
+          "cateringEventsProcessedInfo": {
+            "$ref": "#/components/schemas/cateringEventsProcessedInfoList"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
       "blockClassificationType": {
         "description": "Simple type for block instructions to be used in requests for fetching blocks. Valid status values are MASTER_BLOCK, MASTER_TOUR, FIT_MASTER, MASTER_ALLOCATION, MASTER_ITINERARY, LEAD_MASTER, REGULAR_BOOKING, SUB_BLOCK, SUB_TOUR, FIT_CONTRACT, SUB_ALLOCATION, SUB_ITINERARY, LEAD.",
         "enum": [
@@ -1299,6 +1317,45 @@
           "Lead",
           "FitMaster",
           "Opportunity"
+        ],
+        "type": "string"
+      },
+      "blockDetailInstructionType": {
+        "description": "Type for block instructions that can be used in requests for partial operations.",
+        "enum": [
+          "AccessExclusions",
+          "Aliases",
+          "AlternateDates",
+          "Attachments",
+          "Block",
+          "BlockNextStatuses",
+          "BlockStatusHistory",
+          "CatNextStatuses",
+          "CatStatusHistory",
+          "CentralSalesLeads",
+          "Comments",
+          "DateProtect",
+          "ExternalReferences",
+          "GenericRateGrid",
+          "Header",
+          "Indicators",
+          "InventoryItems",
+          "Owners",
+          "Packages",
+          "Policies",
+          "PrimaryOwners",
+          "PrimaryProfiles",
+          "PrimaryRates",
+          "Profiles",
+          "RateGrid",
+          "RateProgram",
+          "Rates",
+          "Restrictions",
+          "SellMessages",
+          "Statistics",
+          "SummaryStatistics",
+          "Traces",
+          "WashSchedules"
         ],
         "type": "string"
       },
@@ -1808,6 +1865,336 @@
         },
         "maxItems": 4000,
         "type": "array"
+      },
+      "blockInstructionType": {
+        "description": "Extended Block object to hold additional instructions along with the block. This should be used during create/update operations on a block.",
+        "properties": {
+          "accessExclusions": {
+            "$ref": "#/components/schemas/blockAccessExclusionsType"
+          },
+          "alternateDates": {
+            "description": "Alternate Date information for the Block.",
+            "items": {
+              "$ref": "#/components/schemas/blockAlternateDateType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "attachments": {
+            "$ref": "#/components/schemas/attachmentsType"
+          },
+          "blockDetails": {
+            "$ref": "#/components/schemas/blockDetailsType"
+          },
+          "blockIdList": {
+            "$ref": "#/components/schemas/blockIdList"
+          },
+          "blockIndicators": {
+            "$ref": "#/components/schemas/indicatorsType"
+          },
+          "blockOwners": {
+            "$ref": "#/components/schemas/blockOwnersType"
+          },
+          "blockPackages": {
+            "description": "A Block Package represents a non-room product provided to guests. Block Pacakges may have associated inventory and charges.",
+            "items": {
+              "$ref": "#/components/schemas/blockPackageType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "blockProfiles": {
+            "description": "A collection of all the profiles associated to this block. Please note that during a change operation this performs a full overlay if the attribute FullOverlay is set to true. In a full overlay, all the profiles that should be associated to the block should be provided during a change operation. Any profiles not provided will be detached from this block. By default the full overlay is considered false if this tag is left blank. If values are provided for profiles, only the full overlay functionality is provided at this time.",
+            "properties": {
+              "blockProfile": {
+                "description": "The list of profiles associated with the block.",
+                "items": {
+                  "$ref": "#/components/schemas/blockProfilesType"
+                },
+                "maxItems": 4000,
+                "type": "array"
+              },
+              "fullOverlay": {
+                "description": "Indicates whether to perform a full overlay for the profiles. Currently only the Fulloverlay functionality is provided.",
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "blockSecurity": {
+            "description": "Block security information used for an external system. Only available if configured in OPERA Cloud.",
+            "properties": {
+              "advanceCancelDays": {
+                "description": "Number of days before the arrival date a reservation can be canceled without losing the deposit.",
+                "type": "number"
+              },
+              "allDescriptionDDSecured": {
+                "description": "All Description DD Secured.",
+                "type": "boolean"
+              },
+              "commissionableYn": {
+                "description": "Determines if Travel Agent commission will be paid on reservations booked through the HOLIDEX Plus TACP program.",
+                "type": "boolean"
+              },
+              "daysDepositRequired": {
+                "description": "Number of Days Deposit due to guarantee the guest booking.",
+                "type": "number"
+              },
+              "housingInformationSecured": {
+                "description": "Housing Information Secured.",
+                "type": "boolean"
+              },
+              "ratesSecuredfromAllDisplays": {
+                "description": "Rates Secured from All Displays.",
+                "type": "boolean"
+              },
+              "ratesSecuredfromGNR": {
+                "description": "Rates Secured from GNR.",
+                "type": "boolean"
+              },
+              "returnOneDayAtTimeYn": {
+                "description": "Return One Day at a time.",
+                "type": "boolean"
+              },
+              "securedFromDIdisplayYn": {
+                "description": "Secured from DI Display.",
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "blockStatistics": {
+            "$ref": "#/components/schemas/blockStatisticsType"
+          },
+          "catering": {
+            "$ref": "#/components/schemas/cateringType"
+          },
+          "comments": {
+            "description": "List of notes for the Block.",
+            "properties": {
+              "commentInfo": {
+                "items": {
+                  "$ref": "#/components/schemas/commentInfoType"
+                },
+                "maxItems": 4000,
+                "type": "array"
+              },
+              "count": {
+                "description": "Total number of rows returned",
+                "type": "integer"
+              },
+              "hasMore": {
+                "description": "Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.",
+                "type": "boolean"
+              },
+              "totalResults": {
+                "description": "Total number of rows queried",
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "createDateTime": {
+            "description": "Time stamp of the creation. Uses the hotel's time zone.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "creatorId": {
+            "description": "ID of creator. The creator could be a software system identifier or an identifier of an employee responsible for the creation.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "externalAttributes": {
+            "description": "Block attributes used for external systems. Only available if configured in OPERA Cloud.",
+            "properties": {
+              "eventType": {
+                "$ref": "#/components/schemas/eventTypeType"
+              },
+              "gIId": {
+                "description": "Group IATA number validated by an external system and block can't be saved unless confirmed that GIID is valid. Only available if configured in OPERA Cloud.",
+                "type": "string"
+              },
+              "housingProtected": {
+                "description": "Only available if configured in OPERA Cloud.",
+                "type": "boolean"
+              },
+              "rollEndDate": {
+                "description": "When this flag is set it will be used to roll Block End Date and Block Rate Program End Date in the night audit process. Only available if configured in OPERA Cloud.",
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "externalReferences": {
+            "$ref": "#/components/schemas/externalReferencesType"
+          },
+          "genericRoomAllocations": {
+            "description": "Generic Room Type Allocations for the Block.",
+            "properties": {
+              "count": {
+                "description": "Total number of rows returned",
+                "type": "integer"
+              },
+              "hasMore": {
+                "description": "Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.",
+                "type": "boolean"
+              },
+              "masterInfo": {
+                "$ref": "#/components/schemas/roomAllocationMasterInfoType"
+              },
+              "numberOfDays": {
+                "type": "number"
+              },
+              "roomAllocationType": {
+                "items": {
+                  "$ref": "#/components/schemas/roomAllocationTypeType"
+                },
+                "maxItems": 4000,
+                "type": "array"
+              },
+              "startDate": {
+                "format": "date",
+                "maxLength": 8,
+                "type": "string"
+              },
+              "totalResults": {
+                "description": "Total number of rows queried",
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "hotelId": {
+            "maxLength": 20,
+            "type": "string"
+          },
+          "inventoryItems": {
+            "$ref": "#/components/schemas/blockInventoryItemsType"
+          },
+          "lastModifierId": {
+            "description": "Identifies the last software system or person to modify a record.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "lastModifyDateTime": {
+            "description": "Time stamp of last modification. Uses the hotel's time zone.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "markAsRecentlyAccessed": {
+            "description": "Mark this block as recently accessed.",
+            "type": "boolean"
+          },
+          "masterBlockInfo": {
+            "$ref": "#/components/schemas/masterBlockInfoType"
+          },
+          "purgeDate": {
+            "description": "Date an item will be purged from a database (e.g., from a live database to an archive).",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "ratePrograms": {
+            "description": "Rate Program contains rate information required for block creation, like room pool, rate amount, market code, etc. Only available if configured in OPERA Cloud.",
+            "items": {
+              "$ref": "#/components/schemas/rateProgramType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "reservationDetails": {
+            "$ref": "#/components/schemas/blockReservationDetailsType"
+          },
+          "reservationPolicies": {
+            "description": "A list of reservation policies.",
+            "items": {
+              "$ref": "#/components/schemas/reservationPoliciesType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "responseInstructions": {
+            "description": "Collection of instructions to be returned as a set of block information.",
+            "properties": {
+              "confirmationOnly": {
+                "description": "If this value is set to TRUE, then the operation will only return for a Success or Failed flag.",
+                "type": "boolean"
+              },
+              "responseInstruction": {
+                "items": {
+                  "$ref": "#/components/schemas/blockDetailInstructionType"
+                },
+                "maxItems": 4000,
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
+          "restrictions": {
+            "$ref": "#/components/schemas/blockRestrictionsType"
+          },
+          "roomAllocations": {
+            "description": "Room Allocations for the Block.",
+            "properties": {
+              "count": {
+                "description": "Total number of rows returned",
+                "type": "integer"
+              },
+              "hasMore": {
+                "description": "Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.",
+                "type": "boolean"
+              },
+              "masterInfo": {
+                "$ref": "#/components/schemas/roomAllocationMasterInfoType"
+              },
+              "numberOfDays": {
+                "type": "number"
+              },
+              "roomAllocationType": {
+                "items": {
+                  "$ref": "#/components/schemas/roomAllocationTypeType"
+                },
+                "maxItems": 4000,
+                "type": "array"
+              },
+              "startDate": {
+                "format": "date",
+                "maxLength": 8,
+                "type": "string"
+              },
+              "totalResults": {
+                "description": "Total number of rows queried",
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "sellMessages": {
+            "$ref": "#/components/schemas/sellMessageConfigsType"
+          },
+          "statistics": {
+            "description": "Statistics summary information including Rooms Sold, Room Revenue, Food and Beverage Revenue, Average Room Rate,etc.",
+            "items": {
+              "$ref": "#/components/schemas/blockStatisticsSummaryType"
+            },
+            "maxItems": 3,
+            "type": "array"
+          },
+          "traces": {
+            "$ref": "#/components/schemas/blockTracesType"
+          },
+          "updateLinkedActivities": {
+            "description": "Indicates whether to update the linked activities or not. If true and primary block profile and owners information is updated, then all associated linked activities will be updated with the new information.",
+            "type": "boolean"
+          },
+          "userDefinedFields": {
+            "$ref": "#/components/schemas/userDefinedFieldsType"
+          },
+          "washSchedules": {
+            "$ref": "#/components/schemas/blockWashSchedulesType"
+          }
+        },
+        "type": "object"
       },
       "blockInventoryControlType": {
         "description": "Simple type for block inventory control values. This determines if it is a Non Elastic, Elastic or Sell Limits block.",
@@ -2730,6 +3117,40 @@
             "description": "The tour code that this block belongs to, if the block is a part of a tour series.",
             "maxLength": 20,
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "blockToBeChanged": {
+        "description": "Request object for change/modification of block details. This object contains modified block details with unique identifiers for each block. The standard optional Opera Context element is also included.",
+        "properties": {
+          "blocks": {
+            "description": "Provides detailed information of the block to be changed.",
+            "items": {
+              "$ref": "#/components/schemas/blockInstructionType"
+            },
+            "type": "array"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "blockToShift": {
+        "description": "Request object to shift business block starting date.",
+        "properties": {
+          "criteria": {
+            "$ref": "#/components/schemas/shiftBlockCriteriaType"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
           }
         },
         "type": "object"
@@ -10585,6 +11006,64 @@
         },
         "type": "object"
       },
+      "shiftBlockCriteriaType": {
+        "properties": {
+          "blockId": {
+            "$ref": "#/components/schemas/blockId"
+          },
+          "hotelId": {
+            "description": "Hotel code of the business block.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "ignorePreAllocatedRooms": {
+            "description": "When true, this will shift the block even if there are rooms pre-allocated.",
+            "type": "boolean"
+          },
+          "ignoreTraces": {
+            "description": "When true, this will shift the block even if there are active traces.",
+            "type": "boolean"
+          },
+          "newStartDate": {
+            "description": "New start date of the business block.",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "overbookAll": {
+            "description": "When true, this will overbook allocated rooms if needed.",
+            "type": "boolean"
+          },
+          "overrideEventsProcessingWarnings": {
+            "description": "Indicates whether to ignore any warning during applying the changes to the events associated with the current block.",
+            "type": "boolean"
+          },
+          "removeAlternateDates": {
+            "description": "When true, this will remove alternate dates for this block before shifting dates.",
+            "type": "boolean"
+          },
+          "validateAlternateDates": {
+            "description": "When true, this will validate alternate dates for this block before shifting dates.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "shiftedBlock": {
+        "description": "Response object for shift block operation.",
+        "properties": {
+          "cateringEventsProcessedInfo": {
+            "$ref": "#/components/schemas/cateringEventsProcessedInfoList"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
       "sourceCodeInfoType": {
         "properties": {
           "description": {
@@ -12609,6 +13088,347 @@
         ]
       }
     },
+    "/blk/v1/hotels/{hotelId}/blocks/{blockId}": {
+      "get": {
+        "description": "Use this API to retrieve a specific block.  You will need to know the blockID in the request; if you don't know it, please go ahead and use getBlocks API first.  The response will include detailed information about the block. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetBlock\u003c/p\u003e",
+        "operationId": "getBlock",
+        "parameters": [
+          {
+            "description": "Unique OPERA Block ID which is used to find a Block from OPERA. This ID is a primary identification of a Block in OPERA.",
+            "in": "path",
+            "name": "blockId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Hotel Id",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Mark this block as recently accessed.",
+            "in": "query",
+            "name": "markAsRecentlyAccessed",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Type for block instructions that can be used in requests for partial operations.",
+            "in": "query",
+            "name": "fetchInstructions",
+            "schema": {
+              "items": {
+                "enum": [
+                  "AccessExclusions",
+                  "Aliases",
+                  "AlternateDates",
+                  "Attachments",
+                  "Block",
+                  "BlockNextStatuses",
+                  "BlockStatusHistory",
+                  "CatNextStatuses",
+                  "CatStatusHistory",
+                  "CentralSalesLeads",
+                  "Comments",
+                  "DateProtect",
+                  "ExternalReferences",
+                  "GenericRateGrid",
+                  "Header",
+                  "Indicators",
+                  "InventoryItems",
+                  "Owners",
+                  "Packages",
+                  "Policies",
+                  "PrimaryOwners",
+                  "PrimaryProfiles",
+                  "PrimaryRates",
+                  "Profiles",
+                  "RateGrid",
+                  "RateProgram",
+                  "Rates",
+                  "Restrictions",
+                  "SellMessages",
+                  "Statistics",
+                  "SummaryStatistics",
+                  "Traces",
+                  "WashSchedules"
+                ],
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
+            }
+          },
+          {
+            "description": "Indicates whether to fetch only those room types that have rooms or rates allocated. If this flag is true then only those room types with rooms or rates allocated for the block are fetched. Only applicable to fetch instruction RateGrid.",
+            "in": "query",
+            "name": "fetchAllocatedRoomTypes",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Start Date for the rate grid data. Only applicable to fetch instruction RateGrid.",
+            "in": "query",
+            "name": "startDate",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Number of days to fetch for the rate grid data. Only applicable to fetch instruction RateGrid. If this query parameter is not provided, the API defaults to returning data for 7 days.",
+            "in": "query",
+            "name": "numberOfDays",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "description": "Simple type for block allocation used in room rate grid.",
+            "in": "query",
+            "name": "roomAllocationCriteria",
+            "schema": {
+              "items": {
+                "enum": [
+                  "Initial",
+                  "Actual",
+                  "Rates",
+                  "Pickup",
+                  "Contract",
+                  "Available",
+                  "Pickupperc",
+                  "Changes",
+                  "Released",
+                  "Houseavailability",
+                  "SellLimit",
+                  "AvailableSellLimit",
+                  "MasterAllocInitial",
+                  "Allocated",
+                  "SubAllocResv",
+                  "CutoffDate",
+                  "ForecastRooms",
+                  "ForecastRates",
+                  "ChildRates"
+                ],
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
+            }
+          },
+          {
+            "description": "The Room Types that need to be fetched for the rate room grid data. If these values are not provided, all room types for the block will be fetched.",
+            "in": "query",
+            "name": "roomTypes",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Indicates whether to fetch only those room types that have rooms allocated. If this flag is true then only those room types with rooms allocated for the block are fetched. Only applicable to fetch instruction RateGrid.",
+            "in": "query",
+            "name": "fetchRoomTypesWithInventory",
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/block"
+                }
+              }
+            },
+            "description": "It also contains Success,Warnings and Errors related to this operation.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "Block not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Get a Block By ID",
+        "tags": [
+          "Block"
+        ]
+      },
+      "put": {
+        "description": "Use this API to update an existing group block in OPERA Cloud. This API allows update of block header information, such as description, market segment, source code, rate code, and other details, but does not include updates for room grid or events, which have their own update API calls. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003eputBlock\u003c/p\u003e",
+        "operationId": "putBlock",
+        "parameters": [
+          {
+            "description": "Block Id",
+            "in": "path",
+            "name": "blockId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Hotel Id",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/blockToBeChanged"
+                  }
+                ]
+              }
+            }
+          },
+          "description": "Request object for change/modification of block details. This object contains modified block details with unique identifiers for each block. The standard optional Opera Context element is also included.",
+          "required": true,
+          "x-originalParamName": "blockToBeChanged"
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/blockChanged"
+                }
+              }
+            },
+            "description": "Response object for change/modification of block details. This object contains the block details with unique identifiers for each block. Also Success,Warnings and Errors related to this operation.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              },
+              "Location": {
+                "description": "Location of newly created resource",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Change a Block",
+        "tags": [
+          "Block"
+        ]
+      }
+    },
     "/blk/v1/hotels/{hotelId}/blocks/{blockId}/allocation": {
       "put": {
         "description": "Use this API to add block room type allocations and rates to a specified Block. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003eputBlockAllocation\u003c/p\u003e",
@@ -12982,6 +13802,120 @@
           }
         },
         "summary": "Get Block AvailaBility",
+        "tags": [
+          "Block"
+        ]
+      }
+    },
+    "/blk/v1/hotels/{hotelId}/blocks/{blockId}/shifts": {
+      "put": {
+        "description": "Use this API to move or shift the dates of a block in OPERA.  \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003eputBlockShift\u003c/p\u003e",
+        "operationId": "putBlockShift",
+        "parameters": [
+          {
+            "description": "Block Id",
+            "in": "path",
+            "name": "blockId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Hotel Id",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/blockToShift"
+                  }
+                ]
+              }
+            }
+          },
+          "description": "Request object to shift business block starting date.",
+          "required": true,
+          "x-originalParamName": "blockToShift"
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/shiftedBlock"
+                }
+              }
+            },
+            "description": "Response object for shift block operation.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              },
+              "Location": {
+                "description": "Location of newly created resource",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Shifts the Block start date",
         "tags": [
           "Block"
         ]

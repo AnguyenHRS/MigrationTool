@@ -70,6 +70,7 @@ type PackagePlanCounts struct {
 	Planned    int `json:"planned"`
 	Skipped    int `json:"skipped"`
 	Superseded int `json:"superseded"`
+	Updates    int `json:"updates,omitempty"` // in the cloud, export changed, putPackage planned (phase 19e)
 }
 
 // packageRun is what the rates need to know about the run's packages: which V5 codes the run
@@ -215,6 +216,14 @@ func planPackages(ctx context.Context, p *Plan, pkgs []packageSource, opt Option
 		} else if ok {
 			p.Packages.Skipped++
 			run.created[s.code] = id
+			if opt.UpdateChanged {
+				reqs, ps := planPackageUpdate(ctx, s, opt.Package, opt.Store)
+				p.addProblems(store.EntityPackage, s.code, s.file, ps)
+				if len(reqs) > 0 {
+					p.Packages.Updates++
+					p.Requests = append(p.Requests, reqs...)
+				}
+			}
 			continue
 		}
 		body, ps := transform.Package(s.pkg, opt.Package)
@@ -289,8 +298,17 @@ func postPackage(ctx context.Context, src packageSource, hash string, opt PostOp
 			return p.fail(err)
 		}
 		if ok && j.Status == store.Done {
-			// Phase 19e builds the package update; until then a changed export is reported.
-			return updateChanged(ctx, opt, change{entity: store.EntityPackage, srcID: src.code, file: src.file, fileHash: hash, label: "package", created: j, issue: p.issue})
+			// Phase 19e: a changed export updates the package (putPackage).
+			c := change{entity: store.EntityPackage, srcID: src.code, file: src.file, fileHash: hash, label: "package", created: j, issue: p.issue}
+			if j.FileHash != hash && opt.UpdateChanged {
+				if c.raw = p.packageVersion(); c.raw == nil {
+					_, _ = p.putBody(true) // reports the problems
+					p.issue(transform.SeverityWarning, "", "", "export changed since the package was posted ("+j.DstID+"); the new version is invalid, not updated")
+					return outInvalid
+				}
+				c.update, c.verify = p.packageUpdater(), p.packageVerify()
+			}
+			return updateChanged(ctx, opt, c)
 		}
 		body, ps := transform.Package(src.pkg, opt.Package)
 		for _, pr := range ps {
@@ -312,7 +330,11 @@ func postPackage(ctx context.Context, src packageSource, hash string, opt PostOp
 		if j.Status == store.Done {
 			return outSkipped
 		}
-		return p.create(ctx, j, body.PackageCode.Code, raw)
+		o := p.create(ctx, j, body.PackageCode.Code, raw)
+		if o == outCreated {
+			p.seedPackageVersion(ctx)
+		}
+		return o
 	}()
 	opt.Log("package %s: %s", src.code, outcomeName(p.out.profile))
 	return p.out

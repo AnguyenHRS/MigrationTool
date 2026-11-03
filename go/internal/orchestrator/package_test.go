@@ -41,6 +41,7 @@ func (f *fakeCloud) CreatePackage(_ context.Context, code string, body []byte) e
 		f.packages = map[string]bool{}
 	}
 	f.packages[code] = true
+	f.pkgUpd.set(code, b.PackageCode)
 	return err
 }
 

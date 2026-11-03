@@ -147,17 +147,36 @@ func postBlock(ctx context.Context, src blockSource, hash string, opt PostOption
 			p.issue(transform.SeverityError, "", "", err.Error())
 			return outFailed
 		} else if ok && j.Status == store.Done {
-			// Phase 19e builds the block update; until then a changed export is reported.
-			if o := updateChanged(ctx, opt, change{entity: store.EntityBlock, srcID: src.code, file: src.file, fileHash: hash, label: "block", created: j, issue: p.issue}); o == outChanged {
+			// Phase 19e: a changed export updates the block (shift, header, grid, status).
+			c := change{entity: store.EntityBlock, srcID: src.code, file: src.file, fileHash: hash, label: "block", created: j, issue: p.issue}
+			updating := j.FileHash != hash && opt.UpdateChanged
+			if updating {
+				if c.raw = p.blockVersion(); c.raw == nil {
+					p.transform() // reports the problems
+					p.issue(transform.SeverityWarning, "", "", "export changed since the block was posted (cloud ID "+j.DstID+"); the new version is invalid or ended, not updated")
+					return outInvalid
+				}
+				c.update, c.gate, c.verify = p.blockUpdater(), p.blockGate(), p.blockVerify()
+			}
+			o := updateChanged(ctx, opt, c)
+			if o == outChanged || o == outFailed || o == outUnfinished {
 				return o
 			}
 			// A store from before the grid step has no grid job: the grid is set now. A failed
-			// grid is tried again when the export changed (Enqueue).
-			if _, err := st.Enqueue(ctx, store.EntityBlock, src.code, store.StepBlockGrid, src.file, hash); err != nil {
+			// grid is tried again when the export changed (Enqueue); with updates on, the update
+			// above sends the grid, so the grid job keeps the hash of its own export.
+			gridHash := hash
+			if updating {
+				gridHash = j.FileHash
+			}
+			if _, err := st.Enqueue(ctx, store.EntityBlock, src.code, store.StepBlockGrid, src.file, gridHash); err != nil {
 				p.issue(transform.SeverityError, "", "", err.Error())
 				return outFailed
 			}
-			if o := p.steps(ctx, j.DstID, nil); o != outSkipped && o != outNone && o != outCreated {
+			if so := p.steps(ctx, j.DstID, nil); so != outSkipped && so != outNone && so != outCreated {
+				return so
+			}
+			if o == outUpdated {
 				return o
 			}
 			return outSkipped
@@ -208,6 +227,10 @@ func postBlock(ctx context.Context, src blockSource, hash string, opt PostOption
 			return outSkipped
 		}
 		o := p.create(ctx, j, raw, body.Next)
+		if o == outCreated {
+			id, _, _ := st.DstID(ctx, store.EntityBlock, src.code)
+			p.seedBlockVersion(ctx, id)
+		}
 		if o == outCreated || o == outMatched {
 			id, _, _ := st.DstID(ctx, store.EntityBlock, src.code)
 			if so := p.steps(ctx, id, body); so != outSkipped && so != outNone && so != outCreated {

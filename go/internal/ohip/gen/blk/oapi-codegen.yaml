@@ -6,10 +6,13 @@ generate:
 output: blk/blk.gen.go
 output-options:
   include-operation-ids:
+    - getBlock
     - getBlockAvailability
     - getBlockRestrictions
     - getBlocks
     - postBlock
     - postBlockRestriction
+    - putBlock
     - putBlockAllocation
+    - putBlockShift
     - putBlockStatus

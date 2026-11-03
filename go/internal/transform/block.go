@@ -321,7 +321,7 @@ func Block(x *oxi.Block, opt BlockOptions) (*BlockBody, []Problem) {
 	}
 	d := BlockDetails{
 		BlockCode:    code,
-		BlockName:    trim(x.Name),
+		BlockName:    b.blockName(x.Name),
 		BlockOrigin:  "PMS",
 		CurrencyCode: trim(x.CurrencyCode),
 		TimeSpan:     DateSpan{StartDate: start.Format(time.DateOnly), EndDate: start.AddDate(0, 0, nights).Format(time.DateOnly)},
@@ -372,6 +372,20 @@ func Block(x *oxi.Block, opt BlockOptions) (*BlockBody, []Problem) {
 		b.ps.add(SeverityWarning, "@mfBookingType", trim(x.BookingType), "block type not migrated (no mapping)")
 	}
 	return &BlockBody{Blocks: BlockList{BlockInfo: []BlockInfo{{Block: item}}}, Next: next, Grid: grid}, b.ps
+}
+
+// blockNameMax: OPERA Cloud keeps 40 characters of a block name although blk.json allows 2000;
+// UAT stored "East Design - Yeoh Eoh Si Association 19" for a 41-character name and answered
+// success (block 159564, 2026-11-03). The name is cut as OPERA would, with a warning.
+const blockNameMax = 40
+
+func (b *builder) blockName(v string) string {
+	v = trim(v)
+	if r := []rune(v); len(r) > blockNameMax {
+		b.ps.add(SeverityWarning, "inventoryBlockName", v, fmt.Sprintf("over %d characters: cut to %q (OPERA Cloud keeps %d)", blockNameMax, string(r[:blockNameMax]), blockNameMax))
+		return strings.TrimSpace(string(r[:blockNameMax]))
+	}
+	return v
 }
 
 // blockRates: the primary allotment rate code first, then the others; ratePlanCodes when the

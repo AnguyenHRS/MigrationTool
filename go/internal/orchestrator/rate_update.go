@@ -104,6 +104,9 @@ func (p *ratePoster) rateUpdater() updateFunc {
 // schedulesErr names the call that failed; errors.As still finds the OHIP error inside, so a
 // definite refusal stays definite.
 func schedulesErr(op string, err error) error {
+	if strings.HasPrefix(err.Error(), op+":") {
+		return err // the OHIP error names its call already
+	}
 	return wrapped{text: op + ": " + err.Error(), err: err}
 }
 

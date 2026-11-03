@@ -255,6 +255,117 @@ func (e BlockClassificationType) Valid() bool {
 	}
 }
 
+// Defines values for BlockDetailInstructionType.
+const (
+	BlockDetailInstructionTypeAccessExclusions   BlockDetailInstructionType = "AccessExclusions"
+	BlockDetailInstructionTypeAliases            BlockDetailInstructionType = "Aliases"
+	BlockDetailInstructionTypeAlternateDates     BlockDetailInstructionType = "AlternateDates"
+	BlockDetailInstructionTypeAttachments        BlockDetailInstructionType = "Attachments"
+	BlockDetailInstructionTypeBlock              BlockDetailInstructionType = "Block"
+	BlockDetailInstructionTypeBlockNextStatuses  BlockDetailInstructionType = "BlockNextStatuses"
+	BlockDetailInstructionTypeBlockStatusHistory BlockDetailInstructionType = "BlockStatusHistory"
+	BlockDetailInstructionTypeCatNextStatuses    BlockDetailInstructionType = "CatNextStatuses"
+	BlockDetailInstructionTypeCatStatusHistory   BlockDetailInstructionType = "CatStatusHistory"
+	BlockDetailInstructionTypeCentralSalesLeads  BlockDetailInstructionType = "CentralSalesLeads"
+	BlockDetailInstructionTypeComments           BlockDetailInstructionType = "Comments"
+	BlockDetailInstructionTypeDateProtect        BlockDetailInstructionType = "DateProtect"
+	BlockDetailInstructionTypeExternalReferences BlockDetailInstructionType = "ExternalReferences"
+	BlockDetailInstructionTypeGenericRateGrid    BlockDetailInstructionType = "GenericRateGrid"
+	BlockDetailInstructionTypeHeader             BlockDetailInstructionType = "Header"
+	BlockDetailInstructionTypeIndicators         BlockDetailInstructionType = "Indicators"
+	BlockDetailInstructionTypeInventoryItems     BlockDetailInstructionType = "InventoryItems"
+	BlockDetailInstructionTypeOwners             BlockDetailInstructionType = "Owners"
+	BlockDetailInstructionTypePackages           BlockDetailInstructionType = "Packages"
+	BlockDetailInstructionTypePolicies           BlockDetailInstructionType = "Policies"
+	BlockDetailInstructionTypePrimaryOwners      BlockDetailInstructionType = "PrimaryOwners"
+	BlockDetailInstructionTypePrimaryProfiles    BlockDetailInstructionType = "PrimaryProfiles"
+	BlockDetailInstructionTypePrimaryRates       BlockDetailInstructionType = "PrimaryRates"
+	BlockDetailInstructionTypeProfiles           BlockDetailInstructionType = "Profiles"
+	BlockDetailInstructionTypeRateGrid           BlockDetailInstructionType = "RateGrid"
+	BlockDetailInstructionTypeRateProgram        BlockDetailInstructionType = "RateProgram"
+	BlockDetailInstructionTypeRates              BlockDetailInstructionType = "Rates"
+	BlockDetailInstructionTypeRestrictions       BlockDetailInstructionType = "Restrictions"
+	BlockDetailInstructionTypeSellMessages       BlockDetailInstructionType = "SellMessages"
+	BlockDetailInstructionTypeStatistics         BlockDetailInstructionType = "Statistics"
+	BlockDetailInstructionTypeSummaryStatistics  BlockDetailInstructionType = "SummaryStatistics"
+	BlockDetailInstructionTypeTraces             BlockDetailInstructionType = "Traces"
+	BlockDetailInstructionTypeWashSchedules      BlockDetailInstructionType = "WashSchedules"
+)
+
+// Valid indicates whether the value is a known member of the BlockDetailInstructionType enum.
+func (e BlockDetailInstructionType) Valid() bool {
+	switch e {
+	case BlockDetailInstructionTypeAccessExclusions:
+		return true
+	case BlockDetailInstructionTypeAliases:
+		return true
+	case BlockDetailInstructionTypeAlternateDates:
+		return true
+	case BlockDetailInstructionTypeAttachments:
+		return true
+	case BlockDetailInstructionTypeBlock:
+		return true
+	case BlockDetailInstructionTypeBlockNextStatuses:
+		return true
+	case BlockDetailInstructionTypeBlockStatusHistory:
+		return true
+	case BlockDetailInstructionTypeCatNextStatuses:
+		return true
+	case BlockDetailInstructionTypeCatStatusHistory:
+		return true
+	case BlockDetailInstructionTypeCentralSalesLeads:
+		return true
+	case BlockDetailInstructionTypeComments:
+		return true
+	case BlockDetailInstructionTypeDateProtect:
+		return true
+	case BlockDetailInstructionTypeExternalReferences:
+		return true
+	case BlockDetailInstructionTypeGenericRateGrid:
+		return true
+	case BlockDetailInstructionTypeHeader:
+		return true
+	case BlockDetailInstructionTypeIndicators:
+		return true
+	case BlockDetailInstructionTypeInventoryItems:
+		return true
+	case BlockDetailInstructionTypeOwners:
+		return true
+	case BlockDetailInstructionTypePackages:
+		return true
+	case BlockDetailInstructionTypePolicies:
+		return true
+	case BlockDetailInstructionTypePrimaryOwners:
+		return true
+	case BlockDetailInstructionTypePrimaryProfiles:
+		return true
+	case BlockDetailInstructionTypePrimaryRates:
+		return true
+	case BlockDetailInstructionTypeProfiles:
+		return true
+	case BlockDetailInstructionTypeRateGrid:
+		return true
+	case BlockDetailInstructionTypeRateProgram:
+		return true
+	case BlockDetailInstructionTypeRates:
+		return true
+	case BlockDetailInstructionTypeRestrictions:
+		return true
+	case BlockDetailInstructionTypeSellMessages:
+		return true
+	case BlockDetailInstructionTypeStatistics:
+		return true
+	case BlockDetailInstructionTypeSummaryStatistics:
+		return true
+	case BlockDetailInstructionTypeTraces:
+		return true
+	case BlockDetailInstructionTypeWashSchedules:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BlockInventoryControlType.
 const (
 	BlockInventoryControlTypeElastic    BlockInventoryControlType = "Elastic"
@@ -2058,6 +2169,186 @@ func (e GetBlocksParamsAccessRestriction) Valid() bool {
 	}
 }
 
+// Defines values for GetBlockParamsFetchInstructions.
+const (
+	GetBlockParamsFetchInstructionsAccessExclusions   GetBlockParamsFetchInstructions = "AccessExclusions"
+	GetBlockParamsFetchInstructionsAliases            GetBlockParamsFetchInstructions = "Aliases"
+	GetBlockParamsFetchInstructionsAlternateDates     GetBlockParamsFetchInstructions = "AlternateDates"
+	GetBlockParamsFetchInstructionsAttachments        GetBlockParamsFetchInstructions = "Attachments"
+	GetBlockParamsFetchInstructionsBlock              GetBlockParamsFetchInstructions = "Block"
+	GetBlockParamsFetchInstructionsBlockNextStatuses  GetBlockParamsFetchInstructions = "BlockNextStatuses"
+	GetBlockParamsFetchInstructionsBlockStatusHistory GetBlockParamsFetchInstructions = "BlockStatusHistory"
+	GetBlockParamsFetchInstructionsCatNextStatuses    GetBlockParamsFetchInstructions = "CatNextStatuses"
+	GetBlockParamsFetchInstructionsCatStatusHistory   GetBlockParamsFetchInstructions = "CatStatusHistory"
+	GetBlockParamsFetchInstructionsCentralSalesLeads  GetBlockParamsFetchInstructions = "CentralSalesLeads"
+	GetBlockParamsFetchInstructionsComments           GetBlockParamsFetchInstructions = "Comments"
+	GetBlockParamsFetchInstructionsDateProtect        GetBlockParamsFetchInstructions = "DateProtect"
+	GetBlockParamsFetchInstructionsExternalReferences GetBlockParamsFetchInstructions = "ExternalReferences"
+	GetBlockParamsFetchInstructionsGenericRateGrid    GetBlockParamsFetchInstructions = "GenericRateGrid"
+	GetBlockParamsFetchInstructionsHeader             GetBlockParamsFetchInstructions = "Header"
+	GetBlockParamsFetchInstructionsIndicators         GetBlockParamsFetchInstructions = "Indicators"
+	GetBlockParamsFetchInstructionsInventoryItems     GetBlockParamsFetchInstructions = "InventoryItems"
+	GetBlockParamsFetchInstructionsOwners             GetBlockParamsFetchInstructions = "Owners"
+	GetBlockParamsFetchInstructionsPackages           GetBlockParamsFetchInstructions = "Packages"
+	GetBlockParamsFetchInstructionsPolicies           GetBlockParamsFetchInstructions = "Policies"
+	GetBlockParamsFetchInstructionsPrimaryOwners      GetBlockParamsFetchInstructions = "PrimaryOwners"
+	GetBlockParamsFetchInstructionsPrimaryProfiles    GetBlockParamsFetchInstructions = "PrimaryProfiles"
+	GetBlockParamsFetchInstructionsPrimaryRates       GetBlockParamsFetchInstructions = "PrimaryRates"
+	GetBlockParamsFetchInstructionsProfiles           GetBlockParamsFetchInstructions = "Profiles"
+	GetBlockParamsFetchInstructionsRateGrid           GetBlockParamsFetchInstructions = "RateGrid"
+	GetBlockParamsFetchInstructionsRateProgram        GetBlockParamsFetchInstructions = "RateProgram"
+	GetBlockParamsFetchInstructionsRates              GetBlockParamsFetchInstructions = "Rates"
+	GetBlockParamsFetchInstructionsRestrictions       GetBlockParamsFetchInstructions = "Restrictions"
+	GetBlockParamsFetchInstructionsSellMessages       GetBlockParamsFetchInstructions = "SellMessages"
+	GetBlockParamsFetchInstructionsStatistics         GetBlockParamsFetchInstructions = "Statistics"
+	GetBlockParamsFetchInstructionsSummaryStatistics  GetBlockParamsFetchInstructions = "SummaryStatistics"
+	GetBlockParamsFetchInstructionsTraces             GetBlockParamsFetchInstructions = "Traces"
+	GetBlockParamsFetchInstructionsWashSchedules      GetBlockParamsFetchInstructions = "WashSchedules"
+)
+
+// Valid indicates whether the value is a known member of the GetBlockParamsFetchInstructions enum.
+func (e GetBlockParamsFetchInstructions) Valid() bool {
+	switch e {
+	case GetBlockParamsFetchInstructionsAccessExclusions:
+		return true
+	case GetBlockParamsFetchInstructionsAliases:
+		return true
+	case GetBlockParamsFetchInstructionsAlternateDates:
+		return true
+	case GetBlockParamsFetchInstructionsAttachments:
+		return true
+	case GetBlockParamsFetchInstructionsBlock:
+		return true
+	case GetBlockParamsFetchInstructionsBlockNextStatuses:
+		return true
+	case GetBlockParamsFetchInstructionsBlockStatusHistory:
+		return true
+	case GetBlockParamsFetchInstructionsCatNextStatuses:
+		return true
+	case GetBlockParamsFetchInstructionsCatStatusHistory:
+		return true
+	case GetBlockParamsFetchInstructionsCentralSalesLeads:
+		return true
+	case GetBlockParamsFetchInstructionsComments:
+		return true
+	case GetBlockParamsFetchInstructionsDateProtect:
+		return true
+	case GetBlockParamsFetchInstructionsExternalReferences:
+		return true
+	case GetBlockParamsFetchInstructionsGenericRateGrid:
+		return true
+	case GetBlockParamsFetchInstructionsHeader:
+		return true
+	case GetBlockParamsFetchInstructionsIndicators:
+		return true
+	case GetBlockParamsFetchInstructionsInventoryItems:
+		return true
+	case GetBlockParamsFetchInstructionsOwners:
+		return true
+	case GetBlockParamsFetchInstructionsPackages:
+		return true
+	case GetBlockParamsFetchInstructionsPolicies:
+		return true
+	case GetBlockParamsFetchInstructionsPrimaryOwners:
+		return true
+	case GetBlockParamsFetchInstructionsPrimaryProfiles:
+		return true
+	case GetBlockParamsFetchInstructionsPrimaryRates:
+		return true
+	case GetBlockParamsFetchInstructionsProfiles:
+		return true
+	case GetBlockParamsFetchInstructionsRateGrid:
+		return true
+	case GetBlockParamsFetchInstructionsRateProgram:
+		return true
+	case GetBlockParamsFetchInstructionsRates:
+		return true
+	case GetBlockParamsFetchInstructionsRestrictions:
+		return true
+	case GetBlockParamsFetchInstructionsSellMessages:
+		return true
+	case GetBlockParamsFetchInstructionsStatistics:
+		return true
+	case GetBlockParamsFetchInstructionsSummaryStatistics:
+		return true
+	case GetBlockParamsFetchInstructionsTraces:
+		return true
+	case GetBlockParamsFetchInstructionsWashSchedules:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetBlockParamsRoomAllocationCriteria.
+const (
+	GetBlockParamsRoomAllocationCriteriaActual             GetBlockParamsRoomAllocationCriteria = "Actual"
+	GetBlockParamsRoomAllocationCriteriaAllocated          GetBlockParamsRoomAllocationCriteria = "Allocated"
+	GetBlockParamsRoomAllocationCriteriaAvailable          GetBlockParamsRoomAllocationCriteria = "Available"
+	GetBlockParamsRoomAllocationCriteriaAvailableSellLimit GetBlockParamsRoomAllocationCriteria = "AvailableSellLimit"
+	GetBlockParamsRoomAllocationCriteriaChanges            GetBlockParamsRoomAllocationCriteria = "Changes"
+	GetBlockParamsRoomAllocationCriteriaChildRates         GetBlockParamsRoomAllocationCriteria = "ChildRates"
+	GetBlockParamsRoomAllocationCriteriaContract           GetBlockParamsRoomAllocationCriteria = "Contract"
+	GetBlockParamsRoomAllocationCriteriaCutoffDate         GetBlockParamsRoomAllocationCriteria = "CutoffDate"
+	GetBlockParamsRoomAllocationCriteriaForecastRates      GetBlockParamsRoomAllocationCriteria = "ForecastRates"
+	GetBlockParamsRoomAllocationCriteriaForecastRooms      GetBlockParamsRoomAllocationCriteria = "ForecastRooms"
+	GetBlockParamsRoomAllocationCriteriaHouseavailability  GetBlockParamsRoomAllocationCriteria = "Houseavailability"
+	GetBlockParamsRoomAllocationCriteriaInitial            GetBlockParamsRoomAllocationCriteria = "Initial"
+	GetBlockParamsRoomAllocationCriteriaMasterAllocInitial GetBlockParamsRoomAllocationCriteria = "MasterAllocInitial"
+	GetBlockParamsRoomAllocationCriteriaPickup             GetBlockParamsRoomAllocationCriteria = "Pickup"
+	GetBlockParamsRoomAllocationCriteriaPickupperc         GetBlockParamsRoomAllocationCriteria = "Pickupperc"
+	GetBlockParamsRoomAllocationCriteriaRates              GetBlockParamsRoomAllocationCriteria = "Rates"
+	GetBlockParamsRoomAllocationCriteriaReleased           GetBlockParamsRoomAllocationCriteria = "Released"
+	GetBlockParamsRoomAllocationCriteriaSellLimit          GetBlockParamsRoomAllocationCriteria = "SellLimit"
+	GetBlockParamsRoomAllocationCriteriaSubAllocResv       GetBlockParamsRoomAllocationCriteria = "SubAllocResv"
+)
+
+// Valid indicates whether the value is a known member of the GetBlockParamsRoomAllocationCriteria enum.
+func (e GetBlockParamsRoomAllocationCriteria) Valid() bool {
+	switch e {
+	case GetBlockParamsRoomAllocationCriteriaActual:
+		return true
+	case GetBlockParamsRoomAllocationCriteriaAllocated:
+		return true
+	case GetBlockParamsRoomAllocationCriteriaAvailable:
+		return true
+	case GetBlockParamsRoomAllocationCriteriaAvailableSellLimit:
+		return true
+	case GetBlockParamsRoomAllocationCriteriaChanges:
+		return true
+	case GetBlockParamsRoomAllocationCriteriaChildRates:
+		return true
+	case GetBlockParamsRoomAllocationCriteriaContract:
+		return true
+	case GetBlockParamsRoomAllocationCriteriaCutoffDate:
+		return true
+	case GetBlockParamsRoomAllocationCriteriaForecastRates:
+		return true
+	case GetBlockParamsRoomAllocationCriteriaForecastRooms:
+		return true
+	case GetBlockParamsRoomAllocationCriteriaHouseavailability:
+		return true
+	case GetBlockParamsRoomAllocationCriteriaInitial:
+		return true
+	case GetBlockParamsRoomAllocationCriteriaMasterAllocInitial:
+		return true
+	case GetBlockParamsRoomAllocationCriteriaPickup:
+		return true
+	case GetBlockParamsRoomAllocationCriteriaPickupperc:
+		return true
+	case GetBlockParamsRoomAllocationCriteriaRates:
+		return true
+	case GetBlockParamsRoomAllocationCriteriaReleased:
+		return true
+	case GetBlockParamsRoomAllocationCriteriaSellLimit:
+		return true
+	case GetBlockParamsRoomAllocationCriteriaSubAllocResv:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetBlockAvailabilityParamsFetchAllocatedRoomType.
 const (
 	GetBlockAvailabilityParamsFetchAllocatedRoomTypeAllocated        GetBlockAvailabilityParamsFetchAllocatedRoomType = "Allocated"
@@ -2769,8 +3060,24 @@ type BlockAvailabilityType struct {
 // BlockCancellationTypeType Simple type for cancellation reasons which helps to decide type of cancellation.
 type BlockCancellationTypeType string
 
+// BlockChanged Response object for change/modification of block details. This object contains the block details with unique identifiers for each block. Also Success,Warnings and Errors related to this operation.
+type BlockChanged struct {
+	// Blocks A collection of Block objects or Unique IDs of Blocks.
+	Blocks *BlocksType `json:"blocks,omitempty"`
+
+	// CateringEventsProcessedInfo Status/Info of the processed events.
+	CateringEventsProcessedInfo *CateringEventsProcessedInfoList `json:"cateringEventsProcessedInfo,omitempty"`
+	Links                       *Links                           `json:"links,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
 // BlockClassificationType Simple type for block instructions to be used in requests for fetching blocks. Valid status values are MASTER_BLOCK, MASTER_TOUR, FIT_MASTER, MASTER_ALLOCATION, MASTER_ITINERARY, LEAD_MASTER, REGULAR_BOOKING, SUB_BLOCK, SUB_TOUR, FIT_CONTRACT, SUB_ALLOCATION, SUB_ITINERARY, LEAD.
 type BlockClassificationType string
+
+// BlockDetailInstructionType Type for block instructions that can be used in requests for partial operations.
+type BlockDetailInstructionType string
 
 // BlockDetailsType Information about the Block Details
 type BlockDetailsType struct {
@@ -3116,6 +3423,202 @@ type BlockId struct {
 
 // BlockIdList Unique Id that references an object uniquely in the system.
 type BlockIdList = []UniqueIDType
+
+// BlockInstructionType Extended Block object to hold additional instructions along with the block. This should be used during create/update operations on a block.
+type BlockInstructionType struct {
+	// AccessExclusions Access Exclusion information indicating the actions allowed under a HUB or hotel for which the access exclusion is set.
+	AccessExclusions *BlockAccessExclusionsType `json:"accessExclusions,omitempty"`
+
+	// AlternateDates Alternate Date information for the Block.
+	AlternateDates *[]BlockAlternateDateType `json:"alternateDates,omitempty"`
+
+	// Attachments Attachment List.
+	Attachments *AttachmentsType `json:"attachments,omitempty"`
+
+	// BlockDetails Information about the Block Details
+	BlockDetails *BlockDetailsType `json:"blockDetails,omitempty"`
+
+	// BlockIdList Unique Id that references an object uniquely in the system.
+	BlockIdList *BlockIdList `json:"blockIdList,omitempty"`
+
+	// BlockIndicators Collection of lamp indicators.
+	BlockIndicators *IndicatorsType `json:"blockIndicators,omitempty"`
+
+	// BlockOwners Contains a list of block owners.
+	BlockOwners *BlockOwnersType `json:"blockOwners,omitempty"`
+
+	// BlockPackages A Block Package represents a non-room product provided to guests. Block Pacakges may have associated inventory and charges.
+	BlockPackages *[]BlockPackageType `json:"blockPackages,omitempty"`
+
+	// BlockProfiles A collection of all the profiles associated to this block. Please note that during a change operation this performs a full overlay if the attribute FullOverlay is set to true. In a full overlay, all the profiles that should be associated to the block should be provided during a change operation. Any profiles not provided will be detached from this block. By default the full overlay is considered false if this tag is left blank. If values are provided for profiles, only the full overlay functionality is provided at this time.
+	BlockProfiles *struct {
+		// BlockProfile The list of profiles associated with the block.
+		BlockProfile *[]BlockProfilesType `json:"blockProfile,omitempty"`
+
+		// FullOverlay Indicates whether to perform a full overlay for the profiles. Currently only the Fulloverlay functionality is provided.
+		FullOverlay *bool `json:"fullOverlay,omitempty"`
+	} `json:"blockProfiles,omitempty"`
+
+	// BlockSecurity Block security information used for an external system. Only available if configured in OPERA Cloud.
+	BlockSecurity *struct {
+		// AdvanceCancelDays Number of days before the arrival date a reservation can be canceled without losing the deposit.
+		AdvanceCancelDays *float32 `json:"advanceCancelDays,omitempty"`
+
+		// AllDescriptionDDSecured All Description DD Secured.
+		AllDescriptionDDSecured *bool `json:"allDescriptionDDSecured,omitempty"`
+
+		// CommissionableYn Determines if Travel Agent commission will be paid on reservations booked through the HOLIDEX Plus TACP program.
+		CommissionableYn *bool `json:"commissionableYn,omitempty"`
+
+		// DaysDepositRequired Number of Days Deposit due to guarantee the guest booking.
+		DaysDepositRequired *float32 `json:"daysDepositRequired,omitempty"`
+
+		// HousingInformationSecured Housing Information Secured.
+		HousingInformationSecured *bool `json:"housingInformationSecured,omitempty"`
+
+		// RatesSecuredfromAllDisplays Rates Secured from All Displays.
+		RatesSecuredfromAllDisplays *bool `json:"ratesSecuredfromAllDisplays,omitempty"`
+
+		// RatesSecuredfromGNR Rates Secured from GNR.
+		RatesSecuredfromGNR *bool `json:"ratesSecuredfromGNR,omitempty"`
+
+		// ReturnOneDayAtTimeYn Return One Day at a time.
+		ReturnOneDayAtTimeYn *bool `json:"returnOneDayAtTimeYn,omitempty"`
+
+		// SecuredFromDIdisplayYn Secured from DI Display.
+		SecuredFromDIdisplayYn *bool `json:"securedFromDIdisplayYn,omitempty"`
+	} `json:"blockSecurity,omitempty"`
+	BlockStatistics *BlockStatisticsType `json:"blockStatistics,omitempty"`
+
+	// Catering Contains catering related information for the block.
+	Catering *CateringType `json:"catering,omitempty"`
+
+	// Comments List of notes for the Block.
+	Comments *struct {
+		CommentInfo *[]CommentInfoType `json:"commentInfo,omitempty"`
+
+		// Count Total number of rows returned
+		Count *int `json:"count,omitempty"`
+
+		// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+		HasMore *bool `json:"hasMore,omitempty"`
+
+		// TotalResults Total number of rows queried
+		TotalResults *int `json:"totalResults,omitempty"`
+	} `json:"comments,omitempty"`
+
+	// CreateDateTime Time stamp of the creation. Uses the hotel's time zone.
+	CreateDateTime *time.Time `json:"createDateTime,omitempty"`
+
+	// CreatorId ID of creator. The creator could be a software system identifier or an identifier of an employee responsible for the creation.
+	CreatorId *string `json:"creatorId,omitempty"`
+
+	// ExternalAttributes Block attributes used for external systems. Only available if configured in OPERA Cloud.
+	ExternalAttributes *struct {
+		// EventType Contract type.
+		EventType *EventTypeType `json:"eventType,omitempty"`
+
+		// GIId Group IATA number validated by an external system and block can't be saved unless confirmed that GIID is valid. Only available if configured in OPERA Cloud.
+		GIId *string `json:"gIId,omitempty"`
+
+		// HousingProtected Only available if configured in OPERA Cloud.
+		HousingProtected *bool `json:"housingProtected,omitempty"`
+
+		// RollEndDate When this flag is set it will be used to roll Block End Date and Block Rate Program End Date in the night audit process. Only available if configured in OPERA Cloud.
+		RollEndDate *bool `json:"rollEndDate,omitempty"`
+	} `json:"externalAttributes,omitempty"`
+
+	// ExternalReferences This type contains unique information of external reference.
+	ExternalReferences *ExternalReferencesType `json:"externalReferences,omitempty"`
+
+	// GenericRoomAllocations Generic Room Type Allocations for the Block.
+	GenericRoomAllocations *struct {
+		// Count Total number of rows returned
+		Count *int `json:"count,omitempty"`
+
+		// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+		HasMore            *bool                         `json:"hasMore,omitempty"`
+		MasterInfo         *RoomAllocationMasterInfoType `json:"masterInfo,omitempty"`
+		NumberOfDays       *float32                      `json:"numberOfDays,omitempty"`
+		RoomAllocationType *[]RoomAllocationTypeType     `json:"roomAllocationType,omitempty"`
+		StartDate          *openapi_types.Date           `json:"startDate,omitempty"`
+
+		// TotalResults Total number of rows queried
+		TotalResults *int `json:"totalResults,omitempty"`
+	} `json:"genericRoomAllocations,omitempty"`
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// InventoryItems Inventory item attached to a block.
+	InventoryItems *BlockInventoryItemsType `json:"inventoryItems,omitempty"`
+
+	// LastModifierId Identifies the last software system or person to modify a record.
+	LastModifierId *string `json:"lastModifierId,omitempty"`
+
+	// LastModifyDateTime Time stamp of last modification. Uses the hotel's time zone.
+	LastModifyDateTime *time.Time `json:"lastModifyDateTime,omitempty"`
+
+	// MarkAsRecentlyAccessed Mark this block as recently accessed.
+	MarkAsRecentlyAccessed *bool `json:"markAsRecentlyAccessed,omitempty"`
+
+	// MasterBlockInfo Basic information pertaining to the master block.
+	MasterBlockInfo *MasterBlockInfoType `json:"masterBlockInfo,omitempty"`
+
+	// PurgeDate Date an item will be purged from a database (e.g., from a live database to an archive).
+	PurgeDate *openapi_types.Date `json:"purgeDate,omitempty"`
+
+	// RatePrograms Rate Program contains rate information required for block creation, like room pool, rate amount, market code, etc. Only available if configured in OPERA Cloud.
+	RatePrograms *[]RateProgramType `json:"ratePrograms,omitempty"`
+
+	// ReservationDetails Contains reservation related information for the block.
+	ReservationDetails *BlockReservationDetailsType `json:"reservationDetails,omitempty"`
+
+	// ReservationPolicies A list of reservation policies.
+	ReservationPolicies *[]ReservationPoliciesType `json:"reservationPolicies,omitempty"`
+
+	// ResponseInstructions Collection of instructions to be returned as a set of block information.
+	ResponseInstructions *struct {
+		// ConfirmationOnly If this value is set to TRUE, then the operation will only return for a Success or Failed flag.
+		ConfirmationOnly    *bool                         `json:"confirmationOnly,omitempty"`
+		ResponseInstruction *[]BlockDetailInstructionType `json:"responseInstruction,omitempty"`
+	} `json:"responseInstructions,omitempty"`
+
+	// Restrictions List of restrictions belonging to a block.
+	Restrictions *BlockRestrictionsType `json:"restrictions,omitempty"`
+
+	// RoomAllocations Room Allocations for the Block.
+	RoomAllocations *struct {
+		// Count Total number of rows returned
+		Count *int `json:"count,omitempty"`
+
+		// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+		HasMore            *bool                         `json:"hasMore,omitempty"`
+		MasterInfo         *RoomAllocationMasterInfoType `json:"masterInfo,omitempty"`
+		NumberOfDays       *float32                      `json:"numberOfDays,omitempty"`
+		RoomAllocationType *[]RoomAllocationTypeType     `json:"roomAllocationType,omitempty"`
+		StartDate          *openapi_types.Date           `json:"startDate,omitempty"`
+
+		// TotalResults Total number of rows queried
+		TotalResults *int `json:"totalResults,omitempty"`
+	} `json:"roomAllocations,omitempty"`
+
+	// SellMessages The SellMessageConfigsType is the list of sell messages, each comprising of all the sell message attributes and other details.
+	SellMessages *SellMessageConfigsType `json:"sellMessages,omitempty"`
+
+	// Statistics Statistics summary information including Rooms Sold, Room Revenue, Food and Beverage Revenue, Average Room Rate,etc.
+	Statistics *[]BlockStatisticsSummaryType `json:"statistics,omitempty"`
+
+	// Traces List of Block traces.
+	Traces *BlockTracesType `json:"traces,omitempty"`
+
+	// UpdateLinkedActivities Indicates whether to update the linked activities or not. If true and primary block profile and owners information is updated, then all associated linked activities will be updated with the new information.
+	UpdateLinkedActivities *bool `json:"updateLinkedActivities,omitempty"`
+
+	// UserDefinedFields A common type used to hold user defined fields(UDFs). This type should be used to handle UDFs on RReservation, Profiles, etc.
+	UserDefinedFields *UserDefinedFieldsType `json:"userDefinedFields,omitempty"`
+
+	// WashSchedules Wash Schedule attached to the block, which allows to release inventory based on selected wash schedule type.
+	WashSchedules *BlockWashSchedulesType `json:"washSchedules,omitempty"`
+}
 
 // BlockInventoryControlType Simple type for block inventory control values. This determines if it is a Non Elastic, Elastic or Sell Limits block.
 type BlockInventoryControlType string
@@ -3703,6 +4206,25 @@ type BlockSummaryType struct {
 
 	// TourCode The tour code that this block belongs to, if the block is a part of a tour series.
 	TourCode *string `json:"tourCode,omitempty"`
+}
+
+// BlockToBeChanged Request object for change/modification of block details. This object contains modified block details with unique identifiers for each block. The standard optional Opera Context element is also included.
+type BlockToBeChanged struct {
+	// Blocks Provides detailed information of the block to be changed.
+	Blocks *[]BlockInstructionType `json:"blocks,omitempty"`
+	Links  *Links                  `json:"links,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
+// BlockToShift Request object to shift business block starting date.
+type BlockToShift struct {
+	Criteria *ShiftBlockCriteriaType `json:"criteria,omitempty"`
+	Links    *Links                  `json:"links,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
 }
 
 // BlockTotalAvailabilityInfoType Captures total room availability information for the block by room type for the entire stay.
@@ -8421,6 +8943,46 @@ type SetBlockGridInvType struct {
 	TwoPerson *int `json:"twoPerson,omitempty"`
 }
 
+// ShiftBlockCriteriaType defines model for shiftBlockCriteriaType.
+type ShiftBlockCriteriaType struct {
+	// BlockId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	BlockId *BlockId `json:"blockId,omitempty"`
+
+	// HotelId Hotel code of the business block.
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// IgnorePreAllocatedRooms When true, this will shift the block even if there are rooms pre-allocated.
+	IgnorePreAllocatedRooms *bool `json:"ignorePreAllocatedRooms,omitempty"`
+
+	// IgnoreTraces When true, this will shift the block even if there are active traces.
+	IgnoreTraces *bool `json:"ignoreTraces,omitempty"`
+
+	// NewStartDate New start date of the business block.
+	NewStartDate *openapi_types.Date `json:"newStartDate,omitempty"`
+
+	// OverbookAll When true, this will overbook allocated rooms if needed.
+	OverbookAll *bool `json:"overbookAll,omitempty"`
+
+	// OverrideEventsProcessingWarnings Indicates whether to ignore any warning during applying the changes to the events associated with the current block.
+	OverrideEventsProcessingWarnings *bool `json:"overrideEventsProcessingWarnings,omitempty"`
+
+	// RemoveAlternateDates When true, this will remove alternate dates for this block before shifting dates.
+	RemoveAlternateDates *bool `json:"removeAlternateDates,omitempty"`
+
+	// ValidateAlternateDates When true, this will validate alternate dates for this block before shifting dates.
+	ValidateAlternateDates *bool `json:"validateAlternateDates,omitempty"`
+}
+
+// ShiftedBlock Response object for shift block operation.
+type ShiftedBlock struct {
+	// CateringEventsProcessedInfo Status/Info of the processed events.
+	CateringEventsProcessedInfo *CateringEventsProcessedInfoList `json:"cateringEventsProcessedInfo,omitempty"`
+	Links                       *Links                           `json:"links,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
 // SourceCodeInfoType defines model for sourceCodeInfoType.
 type SourceCodeInfoType struct {
 	Description *string `json:"description,omitempty"`
@@ -9183,6 +9745,42 @@ type PostBlockRestrictionApplicationJSONCharsetUTF8Body = BlockRestriction
 // PostBlockApplicationJSONCharsetUTF8Body defines parameters for PostBlock.
 type PostBlockApplicationJSONCharsetUTF8Body = Block
 
+// GetBlockParams defines parameters for GetBlock.
+type GetBlockParams struct {
+	// MarkAsRecentlyAccessed Mark this block as recently accessed.
+	MarkAsRecentlyAccessed *bool `form:"markAsRecentlyAccessed,omitempty" json:"markAsRecentlyAccessed,omitempty"`
+
+	// FetchInstructions Type for block instructions that can be used in requests for partial operations.
+	FetchInstructions *[]GetBlockParamsFetchInstructions `form:"fetchInstructions,omitempty" json:"fetchInstructions,omitempty"`
+
+	// FetchAllocatedRoomTypes Indicates whether to fetch only those room types that have rooms or rates allocated. If this flag is true then only those room types with rooms or rates allocated for the block are fetched. Only applicable to fetch instruction RateGrid.
+	FetchAllocatedRoomTypes *bool `form:"fetchAllocatedRoomTypes,omitempty" json:"fetchAllocatedRoomTypes,omitempty"`
+
+	// StartDate Start Date for the rate grid data. Only applicable to fetch instruction RateGrid.
+	StartDate *openapi_types.Date `form:"startDate,omitempty" json:"startDate,omitempty"`
+
+	// NumberOfDays Number of days to fetch for the rate grid data. Only applicable to fetch instruction RateGrid. If this query parameter is not provided, the API defaults to returning data for 7 days.
+	NumberOfDays *float32 `form:"numberOfDays,omitempty" json:"numberOfDays,omitempty"`
+
+	// RoomAllocationCriteria Simple type for block allocation used in room rate grid.
+	RoomAllocationCriteria *[]GetBlockParamsRoomAllocationCriteria `form:"roomAllocationCriteria,omitempty" json:"roomAllocationCriteria,omitempty"`
+
+	// RoomTypes The Room Types that need to be fetched for the rate room grid data. If these values are not provided, all room types for the block will be fetched.
+	RoomTypes *[]string `form:"roomTypes,omitempty" json:"roomTypes,omitempty"`
+
+	// FetchRoomTypesWithInventory Indicates whether to fetch only those room types that have rooms allocated. If this flag is true then only those room types with rooms allocated for the block are fetched. Only applicable to fetch instruction RateGrid.
+	FetchRoomTypesWithInventory *bool `form:"fetchRoomTypesWithInventory,omitempty" json:"fetchRoomTypesWithInventory,omitempty"`
+}
+
+// GetBlockParamsFetchInstructions defines parameters for GetBlock.
+type GetBlockParamsFetchInstructions string
+
+// GetBlockParamsRoomAllocationCriteria defines parameters for GetBlock.
+type GetBlockParamsRoomAllocationCriteria string
+
+// PutBlockApplicationJSONCharsetUTF8Body defines parameters for PutBlock.
+type PutBlockApplicationJSONCharsetUTF8Body = BlockToBeChanged
+
 // PutBlockAllocationApplicationJSONCharsetUTF8Body defines parameters for PutBlockAllocation.
 type PutBlockAllocationApplicationJSONCharsetUTF8Body = Allocation
 
@@ -9248,6 +9846,9 @@ type GetBlockAvailabilityParams struct {
 // GetBlockAvailabilityParamsFetchAllocatedRoomType defines parameters for GetBlockAvailability.
 type GetBlockAvailabilityParamsFetchAllocatedRoomType string
 
+// PutBlockShiftApplicationJSONCharsetUTF8Body defines parameters for PutBlockShift.
+type PutBlockShiftApplicationJSONCharsetUTF8Body = BlockToShift
+
 // PutBlockStatusApplicationJSONCharsetUTF8Body defines parameters for PutBlockStatus.
 type PutBlockStatusApplicationJSONCharsetUTF8Body = BlockStatusToChange
 
@@ -9257,8 +9858,14 @@ type PostBlockRestrictionApplicationJSONCharsetUTF8RequestBody = PostBlockRestri
 // PostBlockApplicationJSONCharsetUTF8RequestBody defines body for PostBlock for application/json;charset=UTF-8 ContentType.
 type PostBlockApplicationJSONCharsetUTF8RequestBody = PostBlockApplicationJSONCharsetUTF8Body
 
+// PutBlockApplicationJSONCharsetUTF8RequestBody defines body for PutBlock for application/json;charset=UTF-8 ContentType.
+type PutBlockApplicationJSONCharsetUTF8RequestBody = PutBlockApplicationJSONCharsetUTF8Body
+
 // PutBlockAllocationApplicationJSONCharsetUTF8RequestBody defines body for PutBlockAllocation for application/json;charset=UTF-8 ContentType.
 type PutBlockAllocationApplicationJSONCharsetUTF8RequestBody = PutBlockAllocationApplicationJSONCharsetUTF8Body
+
+// PutBlockShiftApplicationJSONCharsetUTF8RequestBody defines body for PutBlockShift for application/json;charset=UTF-8 ContentType.
+type PutBlockShiftApplicationJSONCharsetUTF8RequestBody = PutBlockShiftApplicationJSONCharsetUTF8Body
 
 // PutBlockStatusApplicationJSONCharsetUTF8RequestBody defines body for PutBlockStatus for application/json;charset=UTF-8 ContentType.
 type PutBlockStatusApplicationJSONCharsetUTF8RequestBody = PutBlockStatusApplicationJSONCharsetUTF8Body
@@ -9389,6 +9996,31 @@ type ClientInterface interface {
 	// Corresponds with POST /blk/v1/hotels/{hotelId}/block (the `PostBlock` operationId).
 	PostBlockWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, body PostBlockApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetBlock Get a Block By ID
+	//
+	// Use this API to retrieve a specific block.  You will need to know the blockID in the request; if you don't know it, please go ahead and use getBlocks API first.  The response will include detailed information about the block. <p><strong>OperationId:</strong>getBlock</p>
+	//
+	// Corresponds with GET /blk/v1/hotels/{hotelId}/blocks/{blockId} (the `GetBlock` operationId).
+	GetBlock(ctx context.Context, hotelId string, blockId string, params *GetBlockParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutBlockWithBody Change a Block
+	//
+	// Use this API to update an existing group block in OPERA Cloud. This API allows update of block header information, such as description, market segment, source code, rate code, and other details, but does not include updates for room grid or events, which have their own update API calls. <p><strong>OperationId:</strong>putBlock</p>
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /blk/v1/hotels/{hotelId}/blocks/{blockId} (the `PutBlock` operationId).
+	PutBlockWithBody(ctx context.Context, hotelId string, blockId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutBlockWithApplicationJSONCharsetUTF8Body Change a Block
+	//
+	// Use this API to update an existing group block in OPERA Cloud. This API allows update of block header information, such as description, market segment, source code, rate code, and other details, but does not include updates for room grid or events, which have their own update API calls. <p><strong>OperationId:</strong>putBlock</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type.
+	//
+	// Corresponds with PUT /blk/v1/hotels/{hotelId}/blocks/{blockId} (the `PutBlock` operationId).
+	PutBlockWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, blockId string, body PutBlockApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// PutBlockAllocationWithBody Set Block Allocation
 	//
 	// Use this API to add block room type allocations and rates to a specified Block. <p><strong>OperationId:</strong>putBlockAllocation</p>
@@ -9413,6 +10045,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /blk/v1/hotels/{hotelId}/blocks/{blockId}/availability (the `GetBlockAvailability` operationId).
 	GetBlockAvailability(ctx context.Context, hotelId string, blockId string, params *GetBlockAvailabilityParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutBlockShiftWithBody Shifts the Block start date
+	//
+	// Use this API to move or shift the dates of a block in OPERA.  <p><strong>OperationId:</strong>putBlockShift</p>
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /blk/v1/hotels/{hotelId}/blocks/{blockId}/shifts (the `PutBlockShift` operationId).
+	PutBlockShiftWithBody(ctx context.Context, hotelId string, blockId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutBlockShiftWithApplicationJSONCharsetUTF8Body Shifts the Block start date
+	//
+	// Use this API to move or shift the dates of a block in OPERA.  <p><strong>OperationId:</strong>putBlockShift</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type.
+	//
+	// Corresponds with PUT /blk/v1/hotels/{hotelId}/blocks/{blockId}/shifts (the `PutBlockShift` operationId).
+	PutBlockShiftWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, blockId string, body PutBlockShiftApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PutBlockStatusWithBody Change the Status of a Block
 	//
@@ -9544,6 +10194,61 @@ func (c *Client) PostBlockWithApplicationJSONCharsetUTF8Body(ctx context.Context
 	return c.Client.Do(req)
 }
 
+// GetBlock Get a Block By ID
+//
+// Use this API to retrieve a specific block.  You will need to know the blockID in the request; if you don't know it, please go ahead and use getBlocks API first.  The response will include detailed information about the block. <p><strong>OperationId:</strong>getBlock</p>
+//
+// Corresponds with GET /blk/v1/hotels/{hotelId}/blocks/{blockId} (the `GetBlock` operationId).
+func (c *Client) GetBlock(ctx context.Context, hotelId string, blockId string, params *GetBlockParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetBlockRequest(c.Server, hotelId, blockId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutBlockWithBody Change a Block
+//
+// Use this API to update an existing group block in OPERA Cloud. This API allows update of block header information, such as description, market segment, source code, rate code, and other details, but does not include updates for room grid or events, which have their own update API calls. <p><strong>OperationId:</strong>putBlock</p>
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /blk/v1/hotels/{hotelId}/blocks/{blockId} (the `PutBlock` operationId).
+func (c *Client) PutBlockWithBody(ctx context.Context, hotelId string, blockId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutBlockRequestWithBody(c.Server, hotelId, blockId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutBlockWithApplicationJSONCharsetUTF8Body Change a Block
+//
+// Use this API to update an existing group block in OPERA Cloud. This API allows update of block header information, such as description, market segment, source code, rate code, and other details, but does not include updates for room grid or events, which have their own update API calls. <p><strong>OperationId:</strong>putBlock</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type.
+//
+// Corresponds with PUT /blk/v1/hotels/{hotelId}/blocks/{blockId} (the `PutBlock` operationId).
+func (c *Client) PutBlockWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, blockId string, body PutBlockApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutBlockRequestWithApplicationJSONCharsetUTF8Body(c.Server, hotelId, blockId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // PutBlockAllocationWithBody Set Block Allocation
 //
 // Use this API to add block room type allocations and rates to a specified Block. <p><strong>OperationId:</strong>putBlockAllocation</p>
@@ -9589,6 +10294,44 @@ func (c *Client) PutBlockAllocationWithApplicationJSONCharsetUTF8Body(ctx contex
 // Corresponds with GET /blk/v1/hotels/{hotelId}/blocks/{blockId}/availability (the `GetBlockAvailability` operationId).
 func (c *Client) GetBlockAvailability(ctx context.Context, hotelId string, blockId string, params *GetBlockAvailabilityParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetBlockAvailabilityRequest(c.Server, hotelId, blockId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutBlockShiftWithBody Shifts the Block start date
+//
+// Use this API to move or shift the dates of a block in OPERA.  <p><strong>OperationId:</strong>putBlockShift</p>
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /blk/v1/hotels/{hotelId}/blocks/{blockId}/shifts (the `PutBlockShift` operationId).
+func (c *Client) PutBlockShiftWithBody(ctx context.Context, hotelId string, blockId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutBlockShiftRequestWithBody(c.Server, hotelId, blockId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutBlockShiftWithApplicationJSONCharsetUTF8Body Shifts the Block start date
+//
+// Use this API to move or shift the dates of a block in OPERA.  <p><strong>OperationId:</strong>putBlockShift</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type.
+//
+// Corresponds with PUT /blk/v1/hotels/{hotelId}/blocks/{blockId}/shifts (the `PutBlockShift` operationId).
+func (c *Client) PutBlockShiftWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, blockId string, body PutBlockShiftApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutBlockShiftRequestWithApplicationJSONCharsetUTF8Body(c.Server, hotelId, blockId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -10722,6 +11465,212 @@ func NewPostBlockRequestWithBody(server string, hotelId string, contentType stri
 	return req, nil
 }
 
+// NewGetBlockRequest constructs an http.Request for the GetBlock method
+func NewGetBlockRequest(server string, hotelId string, blockId string, params *GetBlockParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "hotelId", hotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "blockId", blockId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/blk/v1/hotels/%s/blocks/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.MarkAsRecentlyAccessed != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "markAsRecentlyAccessed", *params.MarkAsRecentlyAccessed, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.FetchInstructions != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fetchInstructions", *params.FetchInstructions, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.FetchAllocatedRoomTypes != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fetchAllocatedRoomTypes", *params.FetchAllocatedRoomTypes, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.StartDate != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "startDate", *params.StartDate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.NumberOfDays != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "numberOfDays", *params.NumberOfDays, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "number", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RoomAllocationCriteria != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "roomAllocationCriteria", *params.RoomAllocationCriteria, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RoomTypes != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "roomTypes", *params.RoomTypes, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.FetchRoomTypesWithInventory != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fetchRoomTypesWithInventory", *params.FetchRoomTypesWithInventory, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutBlockRequestWithApplicationJSONCharsetUTF8Body calls the generic PutBlock builder with application/json;charset=UTF-8 body
+func NewPutBlockRequestWithApplicationJSONCharsetUTF8Body(server string, hotelId string, blockId string, body PutBlockApplicationJSONCharsetUTF8RequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutBlockRequestWithBody(server, hotelId, blockId, "application/json;charset=UTF-8", bodyReader)
+}
+
+// NewPutBlockRequestWithBody constructs an http.Request for the PutBlock method, with any body, and a specified content type
+func NewPutBlockRequestWithBody(server string, hotelId string, blockId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "hotelId", hotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "blockId", blockId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/blk/v1/hotels/%s/blocks/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewPutBlockAllocationRequestWithApplicationJSONCharsetUTF8Body calls the generic PutBlockAllocation builder with application/json;charset=UTF-8 body
 func NewPutBlockAllocationRequestWithApplicationJSONCharsetUTF8Body(server string, hotelId string, blockId string, body PutBlockAllocationApplicationJSONCharsetUTF8RequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -11060,6 +12009,60 @@ func NewGetBlockAvailabilityRequest(server string, hotelId string, blockId strin
 	return req, nil
 }
 
+// NewPutBlockShiftRequestWithApplicationJSONCharsetUTF8Body calls the generic PutBlockShift builder with application/json;charset=UTF-8 body
+func NewPutBlockShiftRequestWithApplicationJSONCharsetUTF8Body(server string, hotelId string, blockId string, body PutBlockShiftApplicationJSONCharsetUTF8RequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutBlockShiftRequestWithBody(server, hotelId, blockId, "application/json;charset=UTF-8", bodyReader)
+}
+
+// NewPutBlockShiftRequestWithBody constructs an http.Request for the PutBlockShift method, with any body, and a specified content type
+func NewPutBlockShiftRequestWithBody(server string, hotelId string, blockId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "hotelId", hotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "blockId", blockId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/blk/v1/hotels/%s/blocks/%s/shifts", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewPutBlockStatusRequestWithApplicationJSONCharsetUTF8Body calls the generic PutBlockStatus builder with application/json;charset=UTF-8 body
 func NewPutBlockStatusRequestWithApplicationJSONCharsetUTF8Body(server string, hotelId string, blockId string, body PutBlockStatusApplicationJSONCharsetUTF8RequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -11214,6 +12217,33 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /blk/v1/hotels/{hotelId}/block (the `PostBlock` operationId).
 	PostBlockWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, body PostBlockApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostBlockResponse, error)
 
+	// GetBlockWithResponse Get a Block By ID
+	//
+	// Use this API to retrieve a specific block.  You will need to know the blockID in the request; if you don't know it, please go ahead and use getBlocks API first.  The response will include detailed information about the block. <p><strong>OperationId:</strong>getBlock</p>
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /blk/v1/hotels/{hotelId}/blocks/{blockId} (the `GetBlock` operationId).
+	GetBlockWithResponse(ctx context.Context, hotelId string, blockId string, params *GetBlockParams, reqEditors ...RequestEditorFn) (*GetBlockResponse, error)
+
+	// PutBlockWithBodyWithResponse Change a Block
+	//
+	// Use this API to update an existing group block in OPERA Cloud. This API allows update of block header information, such as description, market segment, source code, rate code, and other details, but does not include updates for room grid or events, which have their own update API calls. <p><strong>OperationId:</strong>putBlock</p>
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /blk/v1/hotels/{hotelId}/blocks/{blockId} (the `PutBlock` operationId).
+	PutBlockWithBodyWithResponse(ctx context.Context, hotelId string, blockId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutBlockResponse, error)
+
+	// PutBlockWithApplicationJSONCharsetUTF8BodyWithResponse Change a Block
+	//
+	// Use this API to update an existing group block in OPERA Cloud. This API allows update of block header information, such as description, market segment, source code, rate code, and other details, but does not include updates for room grid or events, which have their own update API calls. <p><strong>OperationId:</strong>putBlock</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /blk/v1/hotels/{hotelId}/blocks/{blockId} (the `PutBlock` operationId).
+	PutBlockWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, blockId string, body PutBlockApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PutBlockResponse, error)
+
 	// PutBlockAllocationWithBodyWithResponse Set Block Allocation
 	//
 	// Use this API to add block room type allocations and rates to a specified Block. <p><strong>OperationId:</strong>putBlockAllocation</p>
@@ -11240,6 +12270,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /blk/v1/hotels/{hotelId}/blocks/{blockId}/availability (the `GetBlockAvailability` operationId).
 	GetBlockAvailabilityWithResponse(ctx context.Context, hotelId string, blockId string, params *GetBlockAvailabilityParams, reqEditors ...RequestEditorFn) (*GetBlockAvailabilityResponse, error)
+
+	// PutBlockShiftWithBodyWithResponse Shifts the Block start date
+	//
+	// Use this API to move or shift the dates of a block in OPERA.  <p><strong>OperationId:</strong>putBlockShift</p>
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /blk/v1/hotels/{hotelId}/blocks/{blockId}/shifts (the `PutBlockShift` operationId).
+	PutBlockShiftWithBodyWithResponse(ctx context.Context, hotelId string, blockId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutBlockShiftResponse, error)
+
+	// PutBlockShiftWithApplicationJSONCharsetUTF8BodyWithResponse Shifts the Block start date
+	//
+	// Use this API to move or shift the dates of a block in OPERA.  <p><strong>OperationId:</strong>putBlockShift</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /blk/v1/hotels/{hotelId}/blocks/{blockId}/shifts (the `PutBlockShift` operationId).
+	PutBlockShiftWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, blockId string, body PutBlockShiftApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PutBlockShiftResponse, error)
 
 	// PutBlockStatusWithBodyWithResponse Change the Status of a Block
 	//
@@ -11538,6 +12586,145 @@ func (r PostBlockResponse) ContentType() string {
 	return ""
 }
 
+// GetBlockResponse200Headers the declared response headers of an HTTP 200 response for GetBlock
+type GetBlockResponse200Headers struct {
+	ContentLanguage *string
+}
+
+type GetBlockResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *Block
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetBlockResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r GetBlockResponse) GetApplicationjsonCharsetUTF8200() *Block {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetBlockResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetBlockResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetBlockResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetBlockResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetBlockResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetBlockResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetBlockResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// PutBlockResponse200Headers the declared response headers of an HTTP 200 response for PutBlock
+type PutBlockResponse200Headers struct {
+	ContentLanguage *string
+	Location        *string
+}
+
+type PutBlockResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *BlockChanged
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *PutBlockResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r PutBlockResponse) GetApplicationjsonCharsetUTF8200() *BlockChanged {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PutBlockResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PutBlockResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r PutBlockResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r PutBlockResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutBlockResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutBlockResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutBlockResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // PutBlockAllocationResponse200Headers the declared response headers of an HTTP 200 response for PutBlockAllocation
 type PutBlockAllocationResponse200Headers struct {
 	ContentLanguage *string
@@ -11671,6 +12858,76 @@ func (r GetBlockAvailabilityResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetBlockAvailabilityResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// PutBlockShiftResponse200Headers the declared response headers of an HTTP 200 response for PutBlockShift
+type PutBlockShiftResponse200Headers struct {
+	ContentLanguage *string
+	Location        *string
+}
+
+type PutBlockShiftResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *ShiftedBlock
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *PutBlockShiftResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r PutBlockShiftResponse) GetApplicationjsonCharsetUTF8200() *ShiftedBlock {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PutBlockShiftResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PutBlockShiftResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r PutBlockShiftResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r PutBlockShiftResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutBlockShiftResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutBlockShiftResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutBlockShiftResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -11839,6 +13096,51 @@ func (c *ClientWithResponses) PostBlockWithApplicationJSONCharsetUTF8BodyWithRes
 	return ParsePostBlockResponse(rsp)
 }
 
+// GetBlockWithResponse Get a Block By ID
+//
+// Use this API to retrieve a specific block.  You will need to know the blockID in the request; if you don't know it, please go ahead and use getBlocks API first.  The response will include detailed information about the block. <p><strong>OperationId:</strong>getBlock</p>
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /blk/v1/hotels/{hotelId}/blocks/{blockId} (the `GetBlock` operationId).
+func (c *ClientWithResponses) GetBlockWithResponse(ctx context.Context, hotelId string, blockId string, params *GetBlockParams, reqEditors ...RequestEditorFn) (*GetBlockResponse, error) {
+	rsp, err := c.GetBlock(ctx, hotelId, blockId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetBlockResponse(rsp)
+}
+
+// PutBlockWithBodyWithResponse Change a Block
+//
+// Use this API to update an existing group block in OPERA Cloud. This API allows update of block header information, such as description, market segment, source code, rate code, and other details, but does not include updates for room grid or events, which have their own update API calls. <p><strong>OperationId:</strong>putBlock</p>
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /blk/v1/hotels/{hotelId}/blocks/{blockId} (the `PutBlock` operationId).
+func (c *ClientWithResponses) PutBlockWithBodyWithResponse(ctx context.Context, hotelId string, blockId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutBlockResponse, error) {
+	rsp, err := c.PutBlockWithBody(ctx, hotelId, blockId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutBlockResponse(rsp)
+}
+
+// PutBlockWithApplicationJSONCharsetUTF8BodyWithResponse Change a Block
+//
+// Use this API to update an existing group block in OPERA Cloud. This API allows update of block header information, such as description, market segment, source code, rate code, and other details, but does not include updates for room grid or events, which have their own update API calls. <p><strong>OperationId:</strong>putBlock</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /blk/v1/hotels/{hotelId}/blocks/{blockId} (the `PutBlock` operationId).
+func (c *ClientWithResponses) PutBlockWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, blockId string, body PutBlockApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PutBlockResponse, error) {
+	rsp, err := c.PutBlockWithApplicationJSONCharsetUTF8Body(ctx, hotelId, blockId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutBlockResponse(rsp)
+}
+
 // PutBlockAllocationWithBodyWithResponse Set Block Allocation
 //
 // Use this API to add block room type allocations and rates to a specified Block. <p><strong>OperationId:</strong>putBlockAllocation</p>
@@ -11882,6 +13184,36 @@ func (c *ClientWithResponses) GetBlockAvailabilityWithResponse(ctx context.Conte
 		return nil, err
 	}
 	return ParseGetBlockAvailabilityResponse(rsp)
+}
+
+// PutBlockShiftWithBodyWithResponse Shifts the Block start date
+//
+// Use this API to move or shift the dates of a block in OPERA.  <p><strong>OperationId:</strong>putBlockShift</p>
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /blk/v1/hotels/{hotelId}/blocks/{blockId}/shifts (the `PutBlockShift` operationId).
+func (c *ClientWithResponses) PutBlockShiftWithBodyWithResponse(ctx context.Context, hotelId string, blockId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutBlockShiftResponse, error) {
+	rsp, err := c.PutBlockShiftWithBody(ctx, hotelId, blockId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutBlockShiftResponse(rsp)
+}
+
+// PutBlockShiftWithApplicationJSONCharsetUTF8BodyWithResponse Shifts the Block start date
+//
+// Use this API to move or shift the dates of a block in OPERA.  <p><strong>OperationId:</strong>putBlockShift</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /blk/v1/hotels/{hotelId}/blocks/{blockId}/shifts (the `PutBlockShift` operationId).
+func (c *ClientWithResponses) PutBlockShiftWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, blockId string, body PutBlockShiftApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PutBlockShiftResponse, error) {
+	rsp, err := c.PutBlockShiftWithApplicationJSONCharsetUTF8Body(ctx, hotelId, blockId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutBlockShiftResponse(rsp)
 }
 
 // PutBlockStatusWithBodyWithResponse Change the Status of a Block
@@ -12282,6 +13614,190 @@ func ParsePostBlockResponse(rsp *http.Response) (*PostBlockResponse, error) {
 	return response, nil
 }
 
+// ParseGetBlockResponse parses an HTTP response from a GetBlockWithResponse call
+func ParseGetBlockResponse(rsp *http.Response) (*GetBlockResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetBlockResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Block
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetBlockResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParsePutBlockResponse parses an HTTP response from a PutBlockWithResponse call
+func ParsePutBlockResponse(rsp *http.Response) (*PutBlockResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutBlockResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BlockChanged
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers PutBlockResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
 // ParsePutBlockAllocationResponse parses an HTTP response from a PutBlockAllocationWithResponse call
 func ParsePutBlockAllocationResponse(rsp *http.Response) (*PutBlockAllocationResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -12459,6 +13975,100 @@ func ParseGetBlockAvailabilityResponse(rsp *http.Response) (*GetBlockAvailabilit
 				return nil, err
 			}
 			headers.ContentLanguage = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParsePutBlockShiftResponse parses an HTTP response from a PutBlockShiftWithResponse call
+func ParsePutBlockShiftResponse(rsp *http.Response) (*PutBlockShiftResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutBlockShiftResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ShiftedBlock
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers PutBlockShiftResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
 		}
 		response.Headers200 = &headers
 	}

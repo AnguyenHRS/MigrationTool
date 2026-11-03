@@ -137,7 +137,9 @@ type fakeCloud struct {
 
 	restr restrictionFake // restrictions (restriction_post_test.go)
 
-	rateUpd rateUpdateFake // rate plans as OPERA keeps them (phase 19d, rate_update_test.go)
+	rateUpd rateUpdateFake    // rate plans as OPERA keeps them (phase 19d, rate_update_test.go)
+	blkUpd  blockUpdateFake   // block headers and dates (phase 19e, block_update_test.go)
+	pkgUpd  packageUpdateFake // packages as OPERA keeps them (phase 19e, block_update_test.go)
 
 	// Profile updates (phase 19b, profile_update_test.go).
 	profilePuts      int
@@ -472,6 +474,7 @@ func (f *fakeCloud) CreateBlock(_ context.Context, body []byte) (string, error) 
 	}
 	f.blocks[id] = d.BlockCode
 	f.blockStatus[id] = d.BlockStatus.BookingStatus.Status.Code
+	f.blkUpd.setBlock(id, b.Blocks.BlockInfo[0].Block)
 	return id, err
 }
 
