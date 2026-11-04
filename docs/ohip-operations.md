@@ -23,6 +23,8 @@ docs/decisions.md). It refuses to run if an ID is not found or a row is marked (
 | crm | POST | /crm/v1/profiles/{profileId}/preferences | postPreference | Only when preferences were not sent on create |
 | crm | PUT | /crm/v1/profiles/{profileId}/cashieringDetails | changeProfileCashieringDetails | Profile routing codes |
 | crm | POST | /crm/v1/profiles/{profileId}/commissionAccount | postProfileCommissionAccount | Travel-agent commission account |
+| crm | GET | /crm/v1/profiles/{profileId}/relationships | getProfileRelationships | Profile relationships (phase 17s/17t): read the source profile's links before and after the post |
+| crm | POST | /crm/v1/profiles/{sourceProfileId}/relationships/{targetProfileId} | postProfileRelationship | Profile relationship: one link between two cloud profiles (OPERA keeps both sides) |
 | crm | POST | /crm/v1/stayRecord | postStayRecord | Stay history: one V5 Stay file as a stay record of its profile (phase 12) |
 | crm | GET | /crm/v1/stayRecord/{stayRecordId} | getStayRecordDetail | Read a posted stay record back |
 | crm | GET | /crm/v1/profileStatistics?reportType=ProfileStayRecords | getProfileStatistics | Duplicate check before a stay record is posted |
@@ -101,6 +103,7 @@ Not called (decided out of scope): `PUT /inv/v1/hotels/{hotelId}/sellLimits` and
 | crmcfg | GET /crm/config/v1/hotels/{hotelId}/preferences | getPreferences |
 | crmcfg | GET /crm/config/v1/profileRestrictionReasons | getProfileRestrictionReasons |
 | crmcfg | GET /crm/config/v1/keywordTypes | getKeywordTypes |
+| crmcfg | GET /crm/config/v1/relationships (no filter: the pairs fromType/fromCode ↔ toType/toCode; types COMPANY, TRAVEL_AGENT, S = source, D = individual) | getProfileRelationships |
 | rsvcfg | GET /rsv/config/v1/hotels/{hotelId}/alertCodes?fetchInactive= | getAlertCodes |
 | rsvcfg | GET /rsv/config/v1/depositpolicies, /rsv/config/v1/cancelpolicies | getDepositPolicy, getCancellationPolicy |
 | rtp | GET /rtp/v1/packages?hotelId=&limit= | getPackages |

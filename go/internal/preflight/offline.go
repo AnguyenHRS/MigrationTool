@@ -190,6 +190,18 @@ func OfflineFiles(files []string, opt Options) ([]Issue, Facts) {
 		ps = append(ps, nameProblems(s.p)...)
 		out = appendProblems(out, store.EntityProfile, s.v5, s.file, ps)
 	}
+	// Relationships (phase 17s) need the other profile too: one not in the export must be in
+	// the cloud from an earlier run, or the relationship waits.
+	for _, s := range profiles {
+		links, _ := transform.ProfileRelationships(s.p, opt.Profile)
+		for _, l := range links {
+			if _, ok := known[l.TargetV5]; !ok {
+				add(Issue{Entity: store.EntityProfile, SrcID: s.v5, File: s.file, Field: "Relationships", Code: l.TargetV5,
+					Severity: transform.SeverityWarning,
+					Problem:  "relationship " + l.Body.Relationship.SourceRelation + ": profile " + l.TargetV5 + " is not in this export; the relationship waits until that profile is posted (or was posted by an earlier run)"})
+			}
+		}
+	}
 	ropt := opt.Reservation
 	ropt.ProfileID = func(v5 string) string { return "{{profile:" + v5 + "}}" }
 	for _, r := range reservations {

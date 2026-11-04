@@ -4881,6 +4881,30 @@ type ProfileNameType struct {
 	NameType *PersonNameTypeType `json:"nameType,omitempty"`
 }
 
+// ProfileRelationship Request object for creating profile relationship.
+type ProfileRelationship struct {
+	// CopyInstructions Copy Instructions for a profile
+	CopyInstructions *CopyInstructionsType `json:"copyInstructions,omitempty"`
+	Links            *Links                `json:"links,omitempty"`
+
+	// Relationship Contains Criteria Information for a profile relationship.
+	Relationship *RelationshipCriteriaType `json:"relationship,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
+// ProfileRelationships defines model for profileRelationships.
+type ProfileRelationships struct {
+	Links *Links `json:"links,omitempty"`
+
+	// Relationships Contains details relationships related to a profile.
+	Relationships *RelationshipsSummary `json:"relationships,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
 // ProfileRestrictions defines model for profileRestrictions.
 type ProfileRestrictions struct {
 	// Reason Restriction reason associated with the current profile.
@@ -5626,6 +5650,30 @@ type RelationshipAddressType struct {
 	State *string `json:"state,omitempty"`
 }
 
+// RelationshipCriteriaType Contains Criteria Information for a profile relationship.
+type RelationshipCriteriaType struct {
+	// Primary Indicates if this relationship is the primary relationship.
+	Primary *bool `json:"primary,omitempty"`
+
+	// SourceProfileType The types of Profile handled by the web service.
+	SourceProfileType *ProfileTypeType `json:"sourceProfileType,omitempty"`
+
+	// SourceRelation Indicates the type of relationship the current profile(Source Profile) has with the related profile(Target Profile).
+	SourceRelation *string `json:"sourceRelation,omitempty"`
+
+	// SourceRelationDescription Displays the description of relationship the current profile(Source Profile) has with the related profile(Target Profile).This needs to be passed if the attribute primary is sent as true.
+	SourceRelationDescription *string `json:"sourceRelationDescription,omitempty"`
+
+	// TargetProfileType The types of Profile handled by the web service.
+	TargetProfileType *ProfileTypeType `json:"targetProfileType,omitempty"`
+
+	// TargetRelation Indicates the type of relationship the related profile(Target Profile) has with the current profile(Source Profile).
+	TargetRelation *string `json:"targetRelation,omitempty"`
+
+	// TargetRelationDescription Displays the description of relationship the related profile(Target Profile) has with the current profile(Source Profile).
+	TargetRelationDescription *string `json:"targetRelationDescription,omitempty"`
+}
+
 // RelationshipInfoSummaryType RelationshipInfoSummaryType contains information about the associations between and among individuals, companies, travel agents, groups, sources, and contact profiles.
 type RelationshipInfoSummaryType struct {
 	MasterAccountDetails *MasterAccountInfoType `json:"masterAccountDetails,omitempty"`
@@ -5740,6 +5788,21 @@ type RelationshipProfileType struct {
 
 	// URLs Web site address.
 	URLs *URLInfoType `json:"uRLs,omitempty"`
+}
+
+// RelationshipsSummary Contains details relationships related to a profile.
+type RelationshipsSummary struct {
+	// Count Total number of rows returned
+	Count *int `json:"count,omitempty"`
+
+	// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+	HasMore *bool `json:"hasMore,omitempty"`
+
+	// Relationship A collection of the profiles summary that have a relationship with this profile.
+	Relationship *[]RelationshipInfoSummaryType `json:"relationship,omitempty"`
+
+	// TotalResults Total number of rows queried
+	TotalResults *int `json:"totalResults,omitempty"`
 }
 
 // ResAccessRestrictionType Indicates any Updates/Changes on the reservation as well as Reservation Cancellation are not allowed.
@@ -8205,6 +8268,25 @@ type ChangeMembershipApplicationJSONCharsetUTF8Body = Membership
 // PostPreferenceApplicationJSONCharsetUTF8Body defines parameters for PostPreference.
 type PostPreferenceApplicationJSONCharsetUTF8Body = Preference
 
+// GetProfileRelationshipsParams defines parameters for GetProfileRelationships.
+type GetProfileRelationshipsParams struct {
+	// RelationshipPrimaryProfile Type of Profile to be fetched from OPERA.
+	RelationshipPrimaryProfile *bool `form:"relationshipPrimaryProfile,omitempty" json:"relationshipPrimaryProfile,omitempty"`
+}
+
+// PostProfileRelationshipApplicationJSONCharsetUTF8Body defines parameters for PostProfileRelationship.
+type PostProfileRelationshipApplicationJSONCharsetUTF8Body struct {
+	// CopyInstructions Copy Instructions for a profile
+	CopyInstructions *CopyInstructionsType `json:"copyInstructions,omitempty"`
+	Links            *Links                `json:"links,omitempty"`
+
+	// Relationship Contains Criteria Information for a profile relationship.
+	Relationship *RelationshipCriteriaType `json:"relationship,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
 // GetStayRecordDetailParams defines parameters for GetStayRecordDetail.
 type GetStayRecordDetailParams struct {
 	// FetchInstructions Fetch instructions that can be used to fetch required stay record details.
@@ -8234,6 +8316,9 @@ type ChangeMembershipApplicationJSONCharsetUTF8RequestBody = ChangeMembershipApp
 
 // PostPreferenceApplicationJSONCharsetUTF8RequestBody defines body for PostPreference for application/json;charset=UTF-8 ContentType.
 type PostPreferenceApplicationJSONCharsetUTF8RequestBody = PostPreferenceApplicationJSONCharsetUTF8Body
+
+// PostProfileRelationshipApplicationJSONCharsetUTF8RequestBody defines body for PostProfileRelationship for application/json;charset=UTF-8 ContentType.
+type PostProfileRelationshipApplicationJSONCharsetUTF8RequestBody PostProfileRelationshipApplicationJSONCharsetUTF8Body
 
 // PostStayRecordApplicationJSONCharsetUTF8RequestBody defines body for PostStayRecord for application/json;charset=UTF-8 ContentType.
 type PostStayRecordApplicationJSONCharsetUTF8RequestBody = StayRecordDetails
@@ -8460,6 +8545,31 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /crm/v1/profiles/{profileId}/preferences (the `PostPreference` operationId).
 	PostPreferenceWithApplicationJSONCharsetUTF8Body(ctx context.Context, profileId string, body PostPreferenceApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetProfileRelationships FetchProfileRelationships method provides the ability to retrieve a profile relationships for a profile based on the unique internal profile ID specified.
+	//
+	//  <p><strong>OperationId:</strong>getProfileRelationships</p>
+	//
+	// Corresponds with GET /crm/v1/profiles/{profileId}/relationships (the `GetProfileRelationships` operationId).
+	GetProfileRelationships(ctx context.Context, profileId string, params *GetProfileRelationshipsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostProfileRelationshipWithBody CreateProfileRelationship method provides the ability to create profile relationship based on the request criteria of SourceProfileID,TargetProfileID and SourceRelationType specified.
+	//
+	//  <p><strong>OperationId:</strong>postProfileRelationship</p>
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /crm/v1/profiles/{sourceProfileId}/relationships/{targetProfileId} (the `PostProfileRelationship` operationId).
+	PostProfileRelationshipWithBody(ctx context.Context, sourceProfileId string, targetProfileId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostProfileRelationshipWithApplicationJSONCharsetUTF8Body CreateProfileRelationship method provides the ability to create profile relationship based on the request criteria of SourceProfileID,TargetProfileID and SourceRelationType specified.
+	//
+	//  <p><strong>OperationId:</strong>postProfileRelationship</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type.
+	//
+	// Corresponds with POST /crm/v1/profiles/{sourceProfileId}/relationships/{targetProfileId} (the `PostProfileRelationship` operationId).
+	PostProfileRelationshipWithApplicationJSONCharsetUTF8Body(ctx context.Context, sourceProfileId string, targetProfileId string, body PostProfileRelationshipApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PostStayRecordWithBody This API facilitates uploading stage records to LCS.
 	//
@@ -8795,6 +8905,61 @@ func (c *Client) PostPreferenceWithBody(ctx context.Context, profileId string, c
 // Corresponds with POST /crm/v1/profiles/{profileId}/preferences (the `PostPreference` operationId).
 func (c *Client) PostPreferenceWithApplicationJSONCharsetUTF8Body(ctx context.Context, profileId string, body PostPreferenceApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPostPreferenceRequestWithApplicationJSONCharsetUTF8Body(c.Server, profileId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetProfileRelationships FetchProfileRelationships method provides the ability to retrieve a profile relationships for a profile based on the unique internal profile ID specified.
+//
+//	<p><strong>OperationId:</strong>getProfileRelationships</p>
+//
+// Corresponds with GET /crm/v1/profiles/{profileId}/relationships (the `GetProfileRelationships` operationId).
+func (c *Client) GetProfileRelationships(ctx context.Context, profileId string, params *GetProfileRelationshipsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetProfileRelationshipsRequest(c.Server, profileId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostProfileRelationshipWithBody CreateProfileRelationship method provides the ability to create profile relationship based on the request criteria of SourceProfileID,TargetProfileID and SourceRelationType specified.
+//
+//	<p><strong>OperationId:</strong>postProfileRelationship</p>
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /crm/v1/profiles/{sourceProfileId}/relationships/{targetProfileId} (the `PostProfileRelationship` operationId).
+func (c *Client) PostProfileRelationshipWithBody(ctx context.Context, sourceProfileId string, targetProfileId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostProfileRelationshipRequestWithBody(c.Server, sourceProfileId, targetProfileId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostProfileRelationshipWithApplicationJSONCharsetUTF8Body CreateProfileRelationship method provides the ability to create profile relationship based on the request criteria of SourceProfileID,TargetProfileID and SourceRelationType specified.
+//
+//	<p><strong>OperationId:</strong>postProfileRelationship</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type.
+//
+// Corresponds with POST /crm/v1/profiles/{sourceProfileId}/relationships/{targetProfileId} (the `PostProfileRelationship` operationId).
+func (c *Client) PostProfileRelationshipWithApplicationJSONCharsetUTF8Body(ctx context.Context, sourceProfileId string, targetProfileId string, body PostProfileRelationshipApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostProfileRelationshipRequestWithApplicationJSONCharsetUTF8Body(c.Server, sourceProfileId, targetProfileId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -10314,6 +10479,121 @@ func NewPostPreferenceRequestWithBody(server string, profileId string, contentTy
 	return req, nil
 }
 
+// NewGetProfileRelationshipsRequest constructs an http.Request for the GetProfileRelationships method
+func NewGetProfileRelationshipsRequest(server string, profileId string, params *GetProfileRelationshipsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "profileId", profileId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/crm/v1/profiles/%s/relationships", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.RelationshipPrimaryProfile != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "relationshipPrimaryProfile", *params.RelationshipPrimaryProfile, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPostProfileRelationshipRequestWithApplicationJSONCharsetUTF8Body calls the generic PostProfileRelationship builder with application/json;charset=UTF-8 body
+func NewPostProfileRelationshipRequestWithApplicationJSONCharsetUTF8Body(server string, sourceProfileId string, targetProfileId string, body PostProfileRelationshipApplicationJSONCharsetUTF8RequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostProfileRelationshipRequestWithBody(server, sourceProfileId, targetProfileId, "application/json;charset=UTF-8", bodyReader)
+}
+
+// NewPostProfileRelationshipRequestWithBody constructs an http.Request for the PostProfileRelationship method, with any body, and a specified content type
+func NewPostProfileRelationshipRequestWithBody(server string, sourceProfileId string, targetProfileId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "sourceProfileId", sourceProfileId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "targetProfileId", targetProfileId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/crm/v1/profiles/%s/relationships/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewPostStayRecordRequestWithApplicationJSONCharsetUTF8Body calls the generic PostStayRecord builder with application/json;charset=UTF-8 body
 func NewPostStayRecordRequestWithApplicationJSONCharsetUTF8Body(server string, body PostStayRecordApplicationJSONCharsetUTF8RequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -10613,6 +10893,33 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /crm/v1/profiles/{profileId}/preferences (the `PostPreference` operationId).
 	PostPreferenceWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, profileId string, body PostPreferenceApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostPreferenceResponse, error)
+
+	// GetProfileRelationshipsWithResponse FetchProfileRelationships method provides the ability to retrieve a profile relationships for a profile based on the unique internal profile ID specified.
+	//
+	//  <p><strong>OperationId:</strong>getProfileRelationships</p>
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /crm/v1/profiles/{profileId}/relationships (the `GetProfileRelationships` operationId).
+	GetProfileRelationshipsWithResponse(ctx context.Context, profileId string, params *GetProfileRelationshipsParams, reqEditors ...RequestEditorFn) (*GetProfileRelationshipsResponse, error)
+
+	// PostProfileRelationshipWithBodyWithResponse CreateProfileRelationship method provides the ability to create profile relationship based on the request criteria of SourceProfileID,TargetProfileID and SourceRelationType specified.
+	//
+	//  <p><strong>OperationId:</strong>postProfileRelationship</p>
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /crm/v1/profiles/{sourceProfileId}/relationships/{targetProfileId} (the `PostProfileRelationship` operationId).
+	PostProfileRelationshipWithBodyWithResponse(ctx context.Context, sourceProfileId string, targetProfileId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostProfileRelationshipResponse, error)
+
+	// PostProfileRelationshipWithApplicationJSONCharsetUTF8BodyWithResponse CreateProfileRelationship method provides the ability to create profile relationship based on the request criteria of SourceProfileID,TargetProfileID and SourceRelationType specified.
+	//
+	//  <p><strong>OperationId:</strong>postProfileRelationship</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /crm/v1/profiles/{sourceProfileId}/relationships/{targetProfileId} (the `PostProfileRelationship` operationId).
+	PostProfileRelationshipWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, sourceProfileId string, targetProfileId string, body PostProfileRelationshipApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostProfileRelationshipResponse, error)
 
 	// PostStayRecordWithBodyWithResponse This API facilitates uploading stage records to LCS.
 	//
@@ -11339,6 +11646,145 @@ func (r PostPreferenceResponse) ContentType() string {
 	return ""
 }
 
+// GetProfileRelationshipsResponse200Headers the declared response headers of an HTTP 200 response for GetProfileRelationships
+type GetProfileRelationshipsResponse200Headers struct {
+	ContentLanguage *string
+}
+
+type GetProfileRelationshipsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *ProfileRelationships
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetProfileRelationshipsResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r GetProfileRelationshipsResponse) GetApplicationjsonCharsetUTF8200() *ProfileRelationships {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetProfileRelationshipsResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetProfileRelationshipsResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetProfileRelationshipsResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetProfileRelationshipsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetProfileRelationshipsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetProfileRelationshipsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetProfileRelationshipsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// PostProfileRelationshipResponse201Headers the declared response headers of an HTTP 201 response for PostProfileRelationship
+type PostProfileRelationshipResponse201Headers struct {
+	ContentLanguage *string
+	Location        *string
+}
+
+type PostProfileRelationshipResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8201 the response for an HTTP 201 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8201 *Status
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers201 the parsed response headers for an HTTP 201 response
+	Headers201 *PostProfileRelationshipResponse201Headers
+}
+
+// GetApplicationjsonCharsetUTF8201 returns the response for an HTTP 201 `application/json;charset=UTF-8` response
+func (r PostProfileRelationshipResponse) GetApplicationjsonCharsetUTF8201() *Status {
+	return r.ApplicationjsonCharsetUTF8201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostProfileRelationshipResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostProfileRelationshipResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r PostProfileRelationshipResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r PostProfileRelationshipResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostProfileRelationshipResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostProfileRelationshipResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostProfileRelationshipResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // PostStayRecordResponse201Headers the declared response headers of an HTTP 201 response for PostStayRecord
 type PostStayRecordResponse201Headers struct {
 	ContentLanguage *string
@@ -11733,6 +12179,51 @@ func (c *ClientWithResponses) PostPreferenceWithApplicationJSONCharsetUTF8BodyWi
 		return nil, err
 	}
 	return ParsePostPreferenceResponse(rsp)
+}
+
+// GetProfileRelationshipsWithResponse FetchProfileRelationships method provides the ability to retrieve a profile relationships for a profile based on the unique internal profile ID specified.
+//
+//	<p><strong>OperationId:</strong>getProfileRelationships</p>
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /crm/v1/profiles/{profileId}/relationships (the `GetProfileRelationships` operationId).
+func (c *ClientWithResponses) GetProfileRelationshipsWithResponse(ctx context.Context, profileId string, params *GetProfileRelationshipsParams, reqEditors ...RequestEditorFn) (*GetProfileRelationshipsResponse, error) {
+	rsp, err := c.GetProfileRelationships(ctx, profileId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetProfileRelationshipsResponse(rsp)
+}
+
+// PostProfileRelationshipWithBodyWithResponse CreateProfileRelationship method provides the ability to create profile relationship based on the request criteria of SourceProfileID,TargetProfileID and SourceRelationType specified.
+//
+//	<p><strong>OperationId:</strong>postProfileRelationship</p>
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /crm/v1/profiles/{sourceProfileId}/relationships/{targetProfileId} (the `PostProfileRelationship` operationId).
+func (c *ClientWithResponses) PostProfileRelationshipWithBodyWithResponse(ctx context.Context, sourceProfileId string, targetProfileId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostProfileRelationshipResponse, error) {
+	rsp, err := c.PostProfileRelationshipWithBody(ctx, sourceProfileId, targetProfileId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostProfileRelationshipResponse(rsp)
+}
+
+// PostProfileRelationshipWithApplicationJSONCharsetUTF8BodyWithResponse CreateProfileRelationship method provides the ability to create profile relationship based on the request criteria of SourceProfileID,TargetProfileID and SourceRelationType specified.
+//
+//	<p><strong>OperationId:</strong>postProfileRelationship</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /crm/v1/profiles/{sourceProfileId}/relationships/{targetProfileId} (the `PostProfileRelationship` operationId).
+func (c *ClientWithResponses) PostProfileRelationshipWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, sourceProfileId string, targetProfileId string, body PostProfileRelationshipApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostProfileRelationshipResponse, error) {
+	rsp, err := c.PostProfileRelationshipWithApplicationJSONCharsetUTF8Body(ctx, sourceProfileId, targetProfileId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostProfileRelationshipResponse(rsp)
 }
 
 // PostStayRecordWithBodyWithResponse This API facilitates uploading stage records to LCS.
@@ -12688,6 +13179,190 @@ func ParsePostPreferenceResponse(rsp *http.Response) (*PostPreferenceResponse, e
 	switch {
 	case rsp.StatusCode == 201:
 		var headers PostPreferenceResponse201Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		response.Headers201 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetProfileRelationshipsResponse parses an HTTP response from a GetProfileRelationshipsWithResponse call
+func ParseGetProfileRelationshipsResponse(rsp *http.Response) (*GetProfileRelationshipsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetProfileRelationshipsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProfileRelationships
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetProfileRelationshipsResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParsePostProfileRelationshipResponse parses an HTTP response from a PostProfileRelationshipWithResponse call
+func ParsePostProfileRelationshipResponse(rsp *http.Response) (*PostProfileRelationshipResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostProfileRelationshipResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 201:
+		var headers PostProfileRelationshipResponse201Headers
 		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {

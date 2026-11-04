@@ -131,12 +131,13 @@ func Profile(p *oxi.Profile, opt ProfileOptions) (*ProfileBody, []Problem) {
 	keywords := b.keywords(p.Keywords)
 	prefs := b.preferences(p)
 	negotiated := b.negotiatedRates(p, opt.BusinessDate, nil)
+	links := b.relationships(p)
 	d.Comments = b.profileComments(p)
 
 	if person {
-		return &ProfileBody{ProfileDetails: d, Keywords: keywords, NegotiatedRates: negotiated, Preferences: prefs}, b.ps
+		return &ProfileBody{ProfileDetails: d, Keywords: keywords, NegotiatedRates: negotiated, Preferences: prefs, Relationships: links}, b.ps
 	}
-	return &ProfileBody{CompanyDetails: d, Keywords: keywords, NegotiatedRates: negotiated, Preferences: prefs}, b.ps
+	return &ProfileBody{CompanyDetails: d, Keywords: keywords, NegotiatedRates: negotiated, Preferences: prefs, Relationships: links}, b.ps
 }
 
 // builder holds what the conversion helpers need and collects problems while one body is

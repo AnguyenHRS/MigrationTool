@@ -201,7 +201,7 @@ func TestBindingsCoverAllMappingFiles(t *testing.T) {
 	if len(set.Files) < 44 || len(set.Problems) > 0 {
 		t.Fatalf("mapping/ has %d files, problems %v", len(set.Files), set.Problems)
 	}
-	known := map[string]bool{ListPreferenceGroups: true, ListPreferencePairs: true}
+	known := map[string]bool{ListPreferenceGroups: true, ListPreferencePairs: true, ListRelationships: true}
 	for _, n := range ListNames() {
 		known[n] = true
 	}

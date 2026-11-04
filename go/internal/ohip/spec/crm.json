@@ -5265,6 +5265,38 @@
         },
         "type": "object"
       },
+      "profileRelationship": {
+        "description": "Request object for creating profile relationship.",
+        "properties": {
+          "copyInstructions": {
+            "$ref": "#/components/schemas/copyInstructionsType"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "relationship": {
+            "$ref": "#/components/schemas/relationshipCriteriaType"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "profileRelationships": {
+        "properties": {
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "relationships": {
+            "$ref": "#/components/schemas/relationshipsSummary"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
       "profileRestrictions": {
         "properties": {
           "reason": {
@@ -6470,6 +6502,42 @@
         },
         "type": "object"
       },
+      "relationshipCriteriaType": {
+        "description": "Contains Criteria Information for a profile relationship.",
+        "properties": {
+          "primary": {
+            "description": "Indicates if this relationship is the primary relationship.",
+            "type": "boolean"
+          },
+          "sourceProfileType": {
+            "$ref": "#/components/schemas/profileTypeType"
+          },
+          "sourceRelation": {
+            "description": "Indicates the type of relationship the current profile(Source Profile) has with the related profile(Target Profile).",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "sourceRelationDescription": {
+            "description": "Displays the description of relationship the current profile(Source Profile) has with the related profile(Target Profile).This needs to be passed if the attribute primary is sent as true.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "targetProfileType": {
+            "$ref": "#/components/schemas/profileTypeType"
+          },
+          "targetRelation": {
+            "description": "Indicates the type of relationship the related profile(Target Profile) has with the current profile(Source Profile).",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "targetRelationDescription": {
+            "description": "Displays the description of relationship the related profile(Target Profile) has with the current profile(Source Profile).",
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "relationshipInfoSummaryType": {
         "description": "RelationshipInfoSummaryType contains information about the associations between and among individuals, companies, travel agents, groups, sources, and contact profiles.",
         "properties": {
@@ -6641,6 +6709,32 @@
           },
           "uRLs": {
             "$ref": "#/components/schemas/uRLInfoType"
+          }
+        },
+        "type": "object"
+      },
+      "relationshipsSummary": {
+        "description": "Contains details relationships related to a profile.",
+        "properties": {
+          "count": {
+            "description": "Total number of rows returned",
+            "type": "integer"
+          },
+          "hasMore": {
+            "description": "Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.",
+            "type": "boolean"
+          },
+          "relationship": {
+            "description": "A collection of the profiles summary that have a relationship with this profile.",
+            "items": {
+              "$ref": "#/components/schemas/relationshipInfoSummaryType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "totalResults": {
+            "description": "Total number of rows queried",
+            "type": "integer"
           }
         },
         "type": "object"
@@ -12222,6 +12316,223 @@
           }
         },
         "summary": "Add preferences to a profile",
+        "tags": [
+          "Profile"
+        ]
+      }
+    },
+    "/crm/v1/profiles/{profileId}/relationships": {
+      "get": {
+        "description": " \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetProfileRelationships\u003c/p\u003e",
+        "operationId": "getProfileRelationships",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profileId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Type of Profile to be fetched from OPERA.",
+            "in": "query",
+            "name": "relationshipPrimaryProfile",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/profileRelationships"
+                }
+              }
+            },
+            "description": "Response object for fetching profile relationships.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "ProfileRelationships not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "FetchProfileRelationships method provides the ability to retrieve a profile relationships for a profile based on the unique internal profile ID specified.",
+        "tags": [
+          "Profile"
+        ]
+      }
+    },
+    "/crm/v1/profiles/{sourceProfileId}/relationships/{targetProfileId}": {
+      "post": {
+        "description": " \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003epostProfileRelationship\u003c/p\u003e",
+        "operationId": "postProfileRelationship",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "targetProfileId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "sourceProfileId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/profileRelationship"
+                  },
+                  {
+                    "example": {
+                      "relationship": {
+                        "primary": "true",
+                        "profileType": "Guest",
+                        "sourceRelation": "FAMILY MEMBER",
+                        "sourceRelationDescription": "FAMILY MEMBER",
+                        "statusCode": "Active",
+                        "targetProfileType": "Guest",
+                        "targetRelation": "FAMILY HEAD",
+                        "targetRelationDescription": "FAMILY HEAD"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "description": "Request object for creating profile relationship.",
+          "required": true,
+          "x-originalParamName": "profileRelationship"
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/status"
+                }
+              }
+            },
+            "description": "HATEOAS links which help the consumer to navigate to resources",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              },
+              "Location": {
+                "description": "Location of newly created resource",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "CreateProfileRelationship method provides the ability to create profile relationship based on the request criteria of SourceProfileID,TargetProfileID and SourceRelationType specified.",
         "tags": [
           "Profile"
         ]

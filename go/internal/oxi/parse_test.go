@@ -229,3 +229,28 @@ func TestParseBlockAndWindows1252(t *testing.T) {
 		t.Errorf("a UTF-8 file was recoded: %v %v", f, err)
 	}
 }
+
+// TestParseProfileRelationships (phase 17s): a profile export with RELATIONSHIPS included has
+// the same relationship.fidelio.3.0 element as a block, with the other profile's type, name and
+// the relation's description; nothing of it is reported as unknown.
+func TestParseProfileRelationships(t *testing.T) {
+	doc := `<?xml version="1.0" encoding="UTF-8"?><Profile xmlns="profile.fidelio.5.0" profileType="CONTACT">` +
+		`<IndividualName><nameSur>Tester</nameSur></IndividualName>` +
+		`<Relationships><Relationship xmlns="relationship.fidelio.3.0" destinationSystem="ORS"><Relations><Relation relation="CONTACT">` +
+		`<relatedToObjectType>CORPORATE</relatedToObjectType><relatedToObjectSourceId>364835</relatedToObjectSourceId>` +
+		`<relatedToObjectDestId>161910575</relatedToObjectDestId><relatedToObjectInfo>Example Garment Factory</relatedToObjectInfo>` +
+		`<primaryRelation>1</primaryRelation><relationDescription>Employee</relationDescription>` +
+		`</Relation></Relations></Relationship></Relationships>` +
+		`<mfResortProfileID>364836</mfResortProfileID></Profile>`
+	f, err := parseBytes([]byte(doc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Relation{Relation: "CONTACT", RelatedType: "CORPORATE", RelatedSourceID: "364835", RelatedDestID: "161910575",
+		RelatedInfo: "Example Garment Factory", Primary: "1", Description: "Employee"}
+	p := f.Profile
+	if len(p.Relationships) != 1 || p.Relationships[0].DestinationSystem != "ORS" || len(p.Relationships[0].Relations) != 1 ||
+		p.Relationships[0].Relations[0] != want || len(f.Unknown) != 0 {
+		t.Errorf("relationships %+v unknown %v", p.Relationships, f.Unknown)
+	}
+}

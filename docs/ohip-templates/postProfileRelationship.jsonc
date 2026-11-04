@@ -1,0 +1,17 @@
+// Hotel's working request for postProfileRelationship, received 2026-11-04 (phase 17t).
+// POST {{HostName}}/crm/v1/profiles/{{SourceProfileId}}/relationships/{{TargetProfileId}}
+// Four fields only, no descriptions (Oracle's sample also sends sourceRelationDescription and
+// targetRelationDescription). sourceRelation is the source profile's own role (a contact:
+// CONTACT, Employee), targetRelation the other side of the pair in OPERA Cloud's configuration
+// (crmcfg GET /crm/config/v1/relationships; a company: ACCOUNT, Employer). targetProfileType is
+// profileTypeType (Guest, Contact, Company, Agent, Source). One post makes both sides.
+// The tool sends primary as "true"/"false" (Oracle's sample: "true"). Verified on UAT 2026-11-04
+// (HRSSG, profiles 7872938 -> 7873074): HTTP 201; OPERA fills in both descriptions itself.
+{
+    "relationship": {
+        "primary": "{{PRIMARY_YN}}",
+        "targetProfileType": "{{PROFILE_TYPE}}",
+        "sourceRelation": "{{SOURCE_RELATION}}",
+        "targetRelation": "{{TARGET_RELATION}}"
+    }
+}

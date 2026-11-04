@@ -211,6 +211,11 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 	// Negotiated rates (phase 17g), after the rates they name, before the reservations.
 	p.Requests = append(p.Requests, planNegotiated(ctx, profiles, pres, rates, opt)...)
 
+	// Profile relationships (phase 17s), once both profiles exist.
+	rels, relIssues := planRelationships(profiles, pres, available, opt)
+	p.Requests = append(p.Requests, rels...)
+	p.Problems = append(p.Problems, relIssues...)
+
 	// Phase 2: blocks whose profiles all exist.
 	availableBlocks := map[string]bool{}
 	if len(blocks) > 0 {
@@ -532,6 +537,36 @@ func planNegotiated(ctx context.Context, profiles []profileSource, pres []result
 		})
 	}
 	return out
+}
+
+// planRelationships plans one postProfileRelationship per relationship of the run's profiles
+// (phase 17s), one per pair as the post sends them (pickRelationships). Both profiles must be
+// created in this run or already done; a relationship whose other profile is neither waits for
+// it (warning) and is posted by a later run. Problems of the relations themselves were reported
+// with the profile.
+func planRelationships(profiles []profileSource, pres []result, available map[string]bool, opt Options) ([]Request, []Issue) {
+	var out []Request
+	var issues []Issue
+	id := profileID(opt.Store)
+	links := pickRelationships(profiles, func(i int) bool { return pres[i].req != nil || pres[i].skipped }, opt.Profile)
+	for _, r := range links {
+		src, l := r.src, r.link
+		if !available[l.TargetV5] {
+			issues = append(issues, Issue{
+				Entity: store.EntityProfile, SrcID: src.v5, File: src.file, Field: "Relationships", Code: l.TargetV5,
+				Severity: transform.SeverityWarning,
+				Problem:  "relationship " + l.Body.Relationship.SourceRelation + " waits for profile " + l.TargetV5 + ": not in this export and not posted yet",
+			})
+			continue
+		}
+		out = append(out, Request{
+			Entity: store.EntityProfile, SrcID: src.v5, File: src.file,
+			Operation: "postProfileRelationship", Method: "POST",
+			Path: "/crm/v1/profiles/" + id(src.v5) + "/relationships/" + id(l.TargetV5),
+			Body: l.Body,
+		})
+	}
+	return out, issues
 }
 
 func planProfile(ctx context.Context, src profileSource, opt Options) result {

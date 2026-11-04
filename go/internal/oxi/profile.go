@@ -53,6 +53,7 @@ type Profile struct {
 	ResortSpecialRequests  []ProfileRequest `xml:"ResortSpecialRequests>SpecialRequest"`
 	ResortCommissions      []Commission     `xml:"ResortCommissions>ResortCommission"`
 	Keywords               []Keyword        `xml:"Keywords>Keyword"`
+	Relationships          []Relationship   `xml:"Relationships>Relationship"`     // phase 17s: links to other profiles
 	CorporatePosition      string           `xml:"corporatePosition,omitempty"`    // phase 17h: business title
 	Occupation             string           `xml:"mfOccupation,omitempty"`         // phase 17h: profession
 	PlaceOfBirth           string           `xml:"mfPlaceOfBirth,omitempty"`       // phase 17h

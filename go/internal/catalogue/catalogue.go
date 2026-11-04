@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"strings"
 	"sync"
 
 	"oxi2ohip/internal/ohip"
@@ -69,6 +70,7 @@ var fetchers = []struct {
 	{ListPreferences, (*ohip.Client).GetPreferences},
 	{ListProfileRestrictionReasons, (*ohip.Client).GetProfileRestrictionReasons},
 	{ListRateCategories, hotelLOV("getRateCategoriesLOV")},
+	{ListRelationshipPairs, (*ohip.Client).GetRelationshipPairs}, // phase 17s
 	{ListRateClasses, hotelLOV("getResortRateClassesLOV")},
 	{ListRatePlans, hotelLOV("getRatePlansLOV")},
 	{ListReservationStatuses, hotelLOV("getReservationStatusesHotelLOV")},
@@ -210,6 +212,21 @@ func build(lists map[string][]Item, sources map[string]string) *Catalogue {
 	if len(pairs) > 0 {
 		c.lists[ListPreferencePairs], c.index[ListPreferencePairs] = pairs, pairIdx
 	}
+	// Each code of either side of a relationship pair, the cloud codes of
+	// ProfileRelationshipsMapping. Derived, never stored.
+	var rels []Item
+	relIdx := map[string]bool{}
+	for _, p := range c.RelationshipPairs() {
+		for _, it := range []Item{{Code: p.FromCode, Description: p.FromDescription}, {Code: p.ToCode, Description: p.ToDescription}} {
+			if !relIdx[it.Code] {
+				relIdx[it.Code] = true
+				rels = append(rels, it)
+			}
+		}
+	}
+	if len(rels) > 0 {
+		c.lists[ListRelationships], c.index[ListRelationships] = dedupe(rels), relIdx
+	}
 	for _, it := range c.lists[ListMembershipLevels] {
 		if it.Group != "" {
 			if c.levels[it.Group] == nil {
@@ -259,6 +276,28 @@ func (c *Catalogue) MembershipLevels(membershipType string) (levels []string, kn
 	}
 	sort.Strings(levels)
 	return levels, true
+}
+
+// RelationshipPair is one configured profile link: the relation code and description on each
+// side and the profile type of each side (COMPANY, TRAVEL_AGENT, S = source, D = individual).
+type RelationshipPair struct {
+	FromType, FromCode, FromDescription string
+	ToType, ToCode, ToDescription       string
+}
+
+// RelationshipPairs returns the configured profile links, in list order (nil when the
+// catalogue lacks the list, e.g. an older snapshot).
+func (c *Catalogue) RelationshipPairs() []RelationshipPair {
+	var out []RelationshipPair
+	for _, it := range c.lists[ListRelationshipPairs] {
+		k := strings.Split(it.Code, "|")
+		if len(k) != 4 {
+			continue
+		}
+		from, to, _ := strings.Cut(it.Description, "|")
+		out = append(out, RelationshipPair{FromType: k[0], FromCode: k[1], FromDescription: from, ToType: k[2], ToCode: k[3], ToDescription: to})
+	}
+	return out
 }
 
 // PreferenceGroups returns the groups a preference code belongs to (sorted). More than one

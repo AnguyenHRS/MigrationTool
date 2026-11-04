@@ -40,6 +40,8 @@ type Cloud interface {
 	AddProfilePreferences(ctx context.Context, profileID string, body []byte) error
 	ProfileNegotiatedRates(ctx context.Context, profileID string) ([]ohip.NegotiatedKey, error)
 	CreateNegotiatedRates(ctx context.Context, body []byte) error
+	ProfileRelationships(ctx context.Context, profileID string) ([]ohip.RelationshipKey, error)
+	AddProfileRelationship(ctx context.Context, sourceID, targetID string, body []byte) error
 	ReservationShares(ctx context.Context, reservationID string) ([]string, error)
 	CombineShares(ctx context.Context, mainID string, body []byte) error
 	BreakShare(ctx context.Context, reservationID string) error
@@ -148,28 +150,30 @@ type ARCounts struct {
 	Existing   int `json:"existing"` // already on the profile (this or an earlier run)
 	Failed     int `json:"failed"`
 	Unfinished int `json:"unfinished"`
+	Waiting    int `json:"waiting,omitempty"` // relationships: the other profile has no cloud ID yet
 }
 
 // PostResult is the outcome of a live post.
 type PostResult struct {
-	Profiles     PostCounts
-	ARAccounts   ARCounts
-	Reservations ResCounts
-	Routing      ARCounts               // reservations with routing: posted, already there, failed, unfinished
-	RoomRouting  *RoomRoutingCounts     // reservations routing to another reservation (phase 17l); nil when none does
-	FixedCharges *ARCounts              // reservations with fixed charges (phase 17c); nil when none has any
-	Keywords     *ARCounts              // profiles with keywords (phase 17e); nil when none has any
-	Preferences  *ARCounts              // profiles with preferences (phase 17r); nil when none has any
-	Negotiated   *ARCounts              // profiles with negotiated rates (phase 17g); nil when none has any
-	Shares       *ShareCounts           // nil when the combineShares post-phase is off
-	CheckIns     *CheckInCounts         // nil when the checkIn post-phase is off
-	Cancels      *CancelCounts          // nil when the cancellationSync post-phase is off
-	Stays        *ResCounts             // nil when the run has no stay files
-	BlockLinks   *BlockLinkCounts       // nil when the store has no block link
-	Blocks       *BlockCounts           // nil when the run has no block files
-	Rates        *RateCounts            // nil when the run has no rate files
-	Packages     *PackageCounts         // nil when the run has no package files
-	Restrictions *RestrictionPostCounts // nil when the run has no restriction files
+	Profiles      PostCounts
+	ARAccounts    ARCounts
+	Reservations  ResCounts
+	Routing       ARCounts               // reservations with routing: posted, already there, failed, unfinished
+	RoomRouting   *RoomRoutingCounts     // reservations routing to another reservation (phase 17l); nil when none does
+	FixedCharges  *ARCounts              // reservations with fixed charges (phase 17c); nil when none has any
+	Keywords      *ARCounts              // profiles with keywords (phase 17e); nil when none has any
+	Preferences   *ARCounts              // profiles with preferences (phase 17r); nil when none has any
+	Negotiated    *ARCounts              // profiles with negotiated rates (phase 17g); nil when none has any
+	Relationships *ARCounts              // profile relationships (phase 17t); nil when no profile has one
+	Shares        *ShareCounts           // nil when the combineShares post-phase is off
+	CheckIns      *CheckInCounts         // nil when the checkIn post-phase is off
+	Cancels       *CancelCounts          // nil when the cancellationSync post-phase is off
+	Stays         *ResCounts             // nil when the run has no stay files
+	BlockLinks    *BlockLinkCounts       // nil when the store has no block link
+	Blocks        *BlockCounts           // nil when the run has no block files
+	Rates         *RateCounts            // nil when the run has no rate files
+	Packages      *PackageCounts         // nil when the run has no package files
+	Restrictions  *RestrictionPostCounts // nil when the run has no restriction files
 	// Changed is the number of files set aside into UPDATE (Update changed records = No).
 	Changed int
 	// Files is each XML file of the run and its outcome (FileSuccess, FileFailed, FilePending,
@@ -358,6 +362,18 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		for i, r := range nresults {
 			res.Problems = append(res.Problems, r.problems...)
 			outcomes.note(profiles[i].file, r.negotiated)
+		}
+	}
+
+	// Profile relationships (phase 17t), once every profile of the run is done.
+	if counts, rresults := postRelationships(ctx, profiles, &hashes, opt); counts != nil {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		res.Relationships = counts
+		for _, r := range rresults {
+			res.Problems = append(res.Problems, r.problems...)
+			outcomes.note(r.file, r.out)
 		}
 	}
 
@@ -670,6 +686,8 @@ func (c *ARCounts) add(o outcome) {
 		c.Failed++
 	case outUnfinished:
 		c.Unfinished++
+	case outWaiting:
+		c.Waiting++
 	}
 }
 

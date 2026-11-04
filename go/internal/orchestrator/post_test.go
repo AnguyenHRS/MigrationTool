@@ -61,7 +61,11 @@ type fakeCloud struct {
 	kwErr     func(n int) (err error, lost bool)
 	kwDrop    bool // answer 200 but store nothing, as UAT did with a "keyword" field
 
-	negotiated map[string][]ohip.NegotiatedKey // cloud profile ID -> its negotiated rates
+	negotiated map[string][]ohip.NegotiatedKey   // cloud profile ID -> its negotiated rates
+	relations  map[string][]ohip.RelationshipKey // cloud profile ID -> its relationships (both sides, as OPERA)
+	relPosts   int
+	relErr     func(n int) (error, bool) // error for the nth postProfileRelationship; true: applied anyway (lost answer)
+	relDrop    bool                      // accept postProfileRelationship but store nothing
 	negPosts   int
 	negErr     func(n int) (err error, lost bool)
 	negDrop    bool
@@ -721,6 +725,40 @@ func (f *fakeCloud) CreateReservation(_ context.Context, body []byte) (string, e
 		f.storeResDoc(id, r)
 	}
 	return id, err
+}
+
+func (f *fakeCloud) ProfileRelationships(_ context.Context, id string) ([]ohip.RelationshipKey, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]ohip.RelationshipKey(nil), f.relations[id]...), nil
+}
+
+func (f *fakeCloud) AddProfileRelationship(_ context.Context, src, tgt string, body []byte) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.relPosts++
+	var err error
+	lost := false
+	if f.relErr != nil {
+		err, lost = f.relErr(f.relPosts)
+	}
+	if err != nil && !lost {
+		return err
+	}
+	var b transform.RelationshipBody
+	if e := json.Unmarshal(body, &b); e != nil {
+		return e
+	}
+	if f.relDrop || f.profiles[src] == nil || f.profiles[tgt] == nil {
+		return err
+	}
+	if f.relations == nil {
+		f.relations = map[string][]ohip.RelationshipKey{}
+	}
+	r := b.Relationship
+	f.relations[src] = append(f.relations[src], ohip.RelationshipKey{ProfileID: tgt, SourceRelation: r.SourceRelation, TargetRelation: r.TargetRelation})
+	f.relations[tgt] = append(f.relations[tgt], ohip.RelationshipKey{ProfileID: src, SourceRelation: r.TargetRelation, TargetRelation: r.SourceRelation})
+	return err
 }
 
 func (f *fakeCloud) ProfileNegotiatedRates(_ context.Context, id string) ([]ohip.NegotiatedKey, error) {

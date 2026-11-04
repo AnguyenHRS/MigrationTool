@@ -321,6 +321,95 @@
         ],
         "type": "string"
       },
+      "profileLinkInheritRates": {
+        "description": "Simple type for inherit rates",
+        "enum": [
+          "From",
+          "To"
+        ],
+        "type": "string"
+      },
+      "profileLinkType": {
+        "description": "ProfileLinksType for create, change and delete",
+        "properties": {
+          "defaultProfileLink": {
+            "description": "Relationship is default relationship or not",
+            "type": "boolean"
+          },
+          "fromCode": {
+            "description": "From code to process",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "fromDescription": {
+            "description": "The description about from relation",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "fromType": {
+            "description": "From type to process",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "globalProfileLink": {
+            "description": "Relationship is global relationship or not",
+            "type": "boolean"
+          },
+          "hasHierarchy": {
+            "description": "Determines whether this relationship is hierarchichal or not.",
+            "type": "boolean"
+          },
+          "inheritRates": {
+            "$ref": "#/components/schemas/profileLinkInheritRates"
+          },
+          "managedBy": {
+            "$ref": "#/components/schemas/managedByOptions"
+          },
+          "protected": {
+            "description": "Determines whether this code is protected from deleting. This is a read-only element and is only populated during the fetch operation.",
+            "type": "boolean"
+          },
+          "toCode": {
+            "description": "To code to process",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "toDescription": {
+            "description": "The description about to relation",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "toType": {
+            "description": "To type to process",
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "profileLinks": {
+        "description": "Response object for fetch profile links",
+        "properties": {
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "profileLinks": {
+            "$ref": "#/components/schemas/profileLinksType"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "profileLinksType": {
+        "description": "Holds the collection of profile link objects",
+        "items": {
+          "$ref": "#/components/schemas/profileLinkType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
       "profileRestrictionReasonType": {
         "description": "Contains Common Master configuration detail.",
         "properties": {
@@ -817,6 +906,95 @@
         "summary": "Get Profile Restriction Reasons",
         "tags": [
           "ChainConfig"
+        ]
+      }
+    },
+    "/crm/config/v1/relationships": {
+      "get": {
+        "description": "You can use this API to get profile relationships. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetProfileRelationships\u003c/p\u003e",
+        "operationId": "getProfileRelationships",
+        "parameters": [
+          {
+            "description": "From type to process",
+            "in": "query",
+            "name": "fromType",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "To type to process",
+            "in": "query",
+            "name": "toType",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/profileLinks"
+                }
+              }
+            },
+            "description": "Respose object for fetch profile links",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "ProfileRelationships not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Get profile relationships",
+        "tags": [
+          "ProfileConfiguration"
         ]
       }
     }

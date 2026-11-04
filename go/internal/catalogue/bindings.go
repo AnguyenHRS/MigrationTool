@@ -19,7 +19,7 @@ var Bindings = map[string]string{
 	"CancellationPolicyCodesMapping":   ListCancellationPolicies,
 	"CancellationReasonCodesMapping":   ListCancellationReasons, // optional (decisions.md 2026-10-24)
 	"ComissionCodesMapping":            ListCommissionCodes,
-	"CommentLocationTypesMapping":      "", // fixed OHIP values (RESERVATION, ACCOUNT, ...)
+	"CommentLocationTypesMapping":      "",                   // fixed OHIP values (RESERVATION, ACCOUNT, ...)
 	"CommentTypeProfileMapping":        ListNoteTypesProfile, // department ACCOUNT (phase 17f; PROFILE and GUEST are empty on UAT)
 	"CommentTypesMapping":              ListNoteTypesReservation,
 	"DepartmentCodesMapping":           ListDepartments,
@@ -43,6 +43,7 @@ var Bindings = map[string]string{
 	"PackageProductMapping":            ListPackages,
 	"PaymentTypesMapping":              ListPaymentMethods,
 	"PhoneMappings":                    ListPhoneTypes,
+	"ProfileRelationshipsMapping":      ListRelationships, // optional (phase 17s)
 	"ProfileRestrictionReasonsMapping": ListProfileRestrictionReasons,
 	"RateCategoriesMapping":            ListRateCategories,
 	"RateClassesMapping":               ListRateClasses,
@@ -64,7 +65,7 @@ var Bindings = map[string]string{
 // HotelPreferencesPairMapping, and, as "TYPE|CODE", its V5 value.
 func PreferencePair(group, code string) string { return group + "|" + code }
 
-// List names; each is one snapshot file <name>.json (preferencePairs excepted).
+// List names; each is one snapshot file <name>.json (preferencePairs and relationships excepted).
 const (
 	ListAddressTypes              = "addressTypes"
 	ListAlertCodes                = "alertCodes"
@@ -100,6 +101,8 @@ const (
 	ListRateCategories            = "rateCategories"
 	ListRateClasses               = "rateClasses"
 	ListRatePlans                 = "ratePlans"
+	ListRelationshipPairs         = "relationshipPairs" // crmcfg profile links, one item per pair (phase 17s)
+	ListRelationships             = "relationships"     // derived from relationshipPairs, never stored
 	ListReservationStatuses       = "reservationStatuses"
 	ListRevenueBucketCodes        = "revenueBucketCodes" // bucket type PROFILE only
 	ListRevenueBucketTypes        = "revenueBucketTypes"

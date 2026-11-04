@@ -1,0 +1,46 @@
+{
+  "items": [
+    {
+      "code": "COMPANY|ACCOUNT|D|CONTACT",
+      "description": "Employer|Employee"
+    },
+    {
+      "code": "COMPANY|C-MASTER|COMPANY|C-SUB",
+      "description": "Company Master|Company Subsidiary"
+    },
+    {
+      "code": "COMPANY|CLIENT|TRAVEL_AGENT|IMPLANT",
+      "description": "Client of|Implant for"
+    },
+    {
+      "code": "D|I-FAMILYHEAD|D|I-FAMILYMEMBER",
+      "description": "Family Head|Family Member"
+    },
+    {
+      "code": "D|PARENT|D|CHILD",
+      "description": "Parent|Child"
+    },
+    {
+      "code": "D|ZONA|D|MAZ",
+      "description": "Zona|Maz"
+    },
+    {
+      "code": "S|ACCOUNT|D|CONTACT",
+      "description": "Employer|Employee"
+    },
+    {
+      "code": "S|S-MASTER|S|S-SUB",
+      "description": "Source Master|Source Subsidiary"
+    },
+    {
+      "code": "TRAVEL_AGENT|ACCOUNT|D|CONTACT",
+      "description": "Employer|Employee"
+    },
+    {
+      "code": "TRAVEL_AGENT|T-MASTER|TRAVEL_AGENT|T-SUB",
+      "description": "Agent Master|Agent Subsidiary"
+    }
+  ],
+  "list": "relationshipPairs",
+  "source": "cloud"
+}

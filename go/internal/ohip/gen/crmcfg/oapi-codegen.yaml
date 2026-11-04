@@ -8,4 +8,5 @@ output-options:
   include-operation-ids:
     - getKeywordTypes
     - getPreferences
+    - getProfileRelationships
     - getProfileRestrictionReasons

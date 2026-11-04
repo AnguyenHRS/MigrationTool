@@ -169,6 +169,12 @@ func (s *Server) Handler() http.Handler {
 	route("GET /crm/config/v1/keywordTypes", func(*http.Request) any {
 		return map[string]any{"keywordTypes": []map[string]any{{"code": "MASTER_ACCOUNT", "description": map[string]any{"defaultText": "Corporate Agreement Account number"}}}}
 	})
+	route("GET /crm/config/v1/relationships", func(*http.Request) any {
+		return map[string]any{"profileLinks": []map[string]any{
+			{"fromType": "COMPANY", "fromCode": "ACCOUNT", "fromDescription": "Employer", "toType": "D", "toCode": "CONTACT", "toDescription": "Employee"},
+			{"fromType": "COMPANY", "fromCode": "C-MASTER", "fromDescription": "Company Master", "toType": "COMPANY", "toCode": "C-SUB", "toDescription": "Company Subsidiary"},
+		}}
+	})
 	route("GET /crm/config/v1/hotels/"+HotelID+"/preferences", func(*http.Request) any {
 		// NS is in two groups on purpose (known bug 5).
 		return map[string]any{"hotelPreferences": []map[string]any{

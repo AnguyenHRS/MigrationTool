@@ -17,42 +17,42 @@ type Block struct {
 	BookingType      string   `xml:"mfBookingType,attr,omitempty"`
 	SubAllotment     string   `xml:"subAllotment,attr,omitempty"`
 
-	HotelCode          string              `xml:"HotelReference>hotelCode,omitempty"`
-	Name               string              `xml:"inventoryBlockName,omitempty"`
-	Code               string              `xml:"inventoryBlockGroupingCode,omitempty"`
-	Codes              string              `xml:"inventoryBlockCodes,omitempty"` // e.g. RESVTYPE=DBLK
-	TimeSpan           *TimeSpan           `xml:"BlockTimeSpan"`
-	PriceViewable      string              `xml:"priceViewable,omitempty"`
-	PricePrintable     string              `xml:"pricePrintable,omitempty"`
-	Profiles           []Profile           `xml:"AssociatedProfiles>Profile"`
-	Grid               []BlockGridRow      `xml:"InventoryBlocks>InventoryBlock"`
-	RatePlanCodes      string              `xml:"ratePlanCodes,omitempty"`
-	MarketCode         string              `xml:"mfMarketCode,omitempty"`
-	SourceCode         string              `xml:"mfSourceCode,omitempty"`
-	ChannelCode        string              `xml:"mfChannelCode,omitempty"`
-	OriginatorCode     string              `xml:"mfBlockOriginatorCode,omitempty"`
-	CutoffDays         string              `xml:"mfCutoffDays,omitempty"`
-	ReservationType    string              `xml:"mfReservationType,omitempty"`
-	BookingStatus      string              `xml:"mfBookingStatus,omitempty"`
-	CurrencyCode       string              `xml:"mfCurrencyCode,omitempty"`
-	CateringFlag       string              `xml:"mfCateringFlag,omitempty"`
-	Udfs               []Udf               `xml:"Udfs>Udf"`
-	ContractFinalized  string              `xml:"Catering>contractFinalized,omitempty"`
-	Relationships      []BlockRelationship `xml:"Relationships>Relationship"`
-	Owner              string              `xml:"owner,omitempty"`
-	RateCodes          []BlockRateCode     `xml:"AllotmentRateCodes>AllotmentRateCode"`
-	ResortAllotmentID  string              `xml:"mfResortAllotmentId,omitempty" mask:"id"`
-	SyncContract       string              `xml:"syncContract,omitempty"`
-	AllowAltDates      string              `xml:"allowAlternateDates,omitempty"`
-	SfaAttachments     string              `xml:"sfaAttachments,omitempty"`
-	AgendaCurrencyCode string              `xml:"agendaCurrencyCode,omitempty"`
-	RateOverride       string              `xml:"rateOverride,omitempty"`
-	Classification     string              `xml:"allotmentClassification,omitempty"`
-	NonCompete         string              `xml:"nonCompete,omitempty"`
-	RateGuaranteed     string              `xml:"rateGuaranteed,omitempty"`
-	RateProtection     string              `xml:"rateProtection,omitempty"`
-	RemoteOwners       []BlockRemoteOwner  `xml:"RemoteOwners>RemoteOwner"`
-	Entity             *BlockEntity        `xml:"AllotmentEntity"`
+	HotelCode          string             `xml:"HotelReference>hotelCode,omitempty"`
+	Name               string             `xml:"inventoryBlockName,omitempty"`
+	Code               string             `xml:"inventoryBlockGroupingCode,omitempty"`
+	Codes              string             `xml:"inventoryBlockCodes,omitempty"` // e.g. RESVTYPE=DBLK
+	TimeSpan           *TimeSpan          `xml:"BlockTimeSpan"`
+	PriceViewable      string             `xml:"priceViewable,omitempty"`
+	PricePrintable     string             `xml:"pricePrintable,omitempty"`
+	Profiles           []Profile          `xml:"AssociatedProfiles>Profile"`
+	Grid               []BlockGridRow     `xml:"InventoryBlocks>InventoryBlock"`
+	RatePlanCodes      string             `xml:"ratePlanCodes,omitempty"`
+	MarketCode         string             `xml:"mfMarketCode,omitempty"`
+	SourceCode         string             `xml:"mfSourceCode,omitempty"`
+	ChannelCode        string             `xml:"mfChannelCode,omitempty"`
+	OriginatorCode     string             `xml:"mfBlockOriginatorCode,omitempty"`
+	CutoffDays         string             `xml:"mfCutoffDays,omitempty"`
+	ReservationType    string             `xml:"mfReservationType,omitempty"`
+	BookingStatus      string             `xml:"mfBookingStatus,omitempty"`
+	CurrencyCode       string             `xml:"mfCurrencyCode,omitempty"`
+	CateringFlag       string             `xml:"mfCateringFlag,omitempty"`
+	Udfs               []Udf              `xml:"Udfs>Udf"`
+	ContractFinalized  string             `xml:"Catering>contractFinalized,omitempty"`
+	Relationships      []Relationship     `xml:"Relationships>Relationship"`
+	Owner              string             `xml:"owner,omitempty"`
+	RateCodes          []BlockRateCode    `xml:"AllotmentRateCodes>AllotmentRateCode"`
+	ResortAllotmentID  string             `xml:"mfResortAllotmentId,omitempty" mask:"id"`
+	SyncContract       string             `xml:"syncContract,omitempty"`
+	AllowAltDates      string             `xml:"allowAlternateDates,omitempty"`
+	SfaAttachments     string             `xml:"sfaAttachments,omitempty"`
+	AgendaCurrencyCode string             `xml:"agendaCurrencyCode,omitempty"`
+	RateOverride       string             `xml:"rateOverride,omitempty"`
+	Classification     string             `xml:"allotmentClassification,omitempty"`
+	NonCompete         string             `xml:"nonCompete,omitempty"`
+	RateGuaranteed     string             `xml:"rateGuaranteed,omitempty"`
+	RateProtection     string             `xml:"rateProtection,omitempty"`
+	RemoteOwners       []BlockRemoteOwner `xml:"RemoteOwners>RemoteOwner"`
+	Entity             *BlockEntity       `xml:"AllotmentEntity"`
 }
 
 // BlockGridRow is one room type on one night of the block grid.
@@ -78,22 +78,27 @@ type BlockGridRow struct {
 	FixedRate     string `xml:"fixedRate,omitempty"`
 }
 
-// BlockRelationship groups the block's relations (sourceSystem OPERA, destinationSystem ORS).
-type BlockRelationship struct {
-	SourceSystem      string          `xml:"sourceSystem,attr,omitempty"`
-	DestinationSystem string          `xml:"destinationSystem,attr,omitempty"`
-	Relations         []BlockRelation `xml:"Relations>Relation"`
+// Relationship groups the relations of a block or a profile (relationship.fidelio.3.0;
+// sourceSystem OPERA or absent, destinationSystem ORS).
+type Relationship struct {
+	SourceSystem      string     `xml:"sourceSystem,attr,omitempty"`
+	DestinationSystem string     `xml:"destinationSystem,attr,omitempty"`
+	Relations         []Relation `xml:"Relations>Relation"`
 }
 
-// BlockRelation links the block to a profile (relatedToObjectSourceId = V5 profile ID).
-type BlockRelation struct {
-	Relation        string `xml:"relation,attr,omitempty"` // AGENT, COMPANY, ...
+// Relation links the block or profile to a profile (relatedToObjectSourceId = V5 profile ID).
+// relatedToObjectDestId is the ORS ID of that profile, not an OPERA Cloud ID.
+type Relation struct {
+	Relation        string `xml:"relation,attr,omitempty"` // block: AGENT, ACCOUNT; profile: CONTACT, C-MASTER, ...
 	SourceID        string `xml:"objectSourceId,omitempty" mask:"id"`
 	DestID          string `xml:"objectDestId,omitempty"`
-	RelatedType     string `xml:"relatedToObjectType,omitempty"` // TRAVEL_AGENT, COMPANY
+	RelatedType     string `xml:"relatedToObjectType,omitempty"` // TRAVEL_AGENT, COMPANY, CORPORATE, ...
 	RelatedSourceID string `xml:"relatedToObjectSourceId,omitempty" mask:"id"`
+	RelatedDestID   string `xml:"relatedToObjectDestId,omitempty" mask:"id"` // profiles only (ORS ID)
+	RelatedInfo     string `xml:"relatedToObjectInfo,omitempty"`             // profiles only: the other profile's name
 	Primary         string `xml:"primaryRelation,omitempty"`
 	DefaultPrint    string `xml:"defaultPrint,omitempty"`
+	Description     string `xml:"relationDescription,omitempty"` // profiles only: "Employee", ...
 }
 
 type BlockRateCode struct {

@@ -23,6 +23,9 @@ type ProfileBody struct {
 	// Preferences are added after the create with postPreference (phase 17r): OPERA Cloud drops
 	// preferenceCollection in the create body (UAT 2026-10-27). Not part of the create body.
 	Preferences []PreferenceGroup `json:"-"`
+	// Relationships link the profile to other profiles with postProfileRelationship after all
+	// profiles (phase 17s). Not part of the create body.
+	Relationships []ProfileLink `json:"-"`
 }
 
 // ProfileKeyword is one resolved profile keyword: cloud keyword type and V5 value.

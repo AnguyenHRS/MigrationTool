@@ -9,6 +9,7 @@ output-options:
     - changeMembership
     - changeProfileCashieringDetails
     - getProfile
+    - getProfileRelationships
     - getProfileStatistics
     - getProfiles
     - getStayRecordDetail
@@ -16,5 +17,6 @@ output-options:
     - postPreference
     - postProfile
     - postProfileCommissionAccount
+    - postProfileRelationship
     - postStayRecord
     - putProfile
