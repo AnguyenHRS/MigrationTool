@@ -23,6 +23,10 @@ type blockUpdateFake struct {
 	shifts      []string // every putBlockShift body
 	keepName    bool     // accept putBlock but keep the old block name
 	refuseShift bool     // like UAT with active reservations: BLK11043
+	// refuseLinked: BLK11043 while a reservation of the fake is in the block (phase 19f).
+	refuseLinked bool
+	extraRes     []ohip.BlockReservation // listed in the block, not held by the fake
+	searches     int                     // getHotelReservations by block
 }
 
 func (b *blockUpdateFake) setBlock(id string, item transform.BlockItem) {
@@ -82,7 +86,7 @@ func (f *fakeCloud) ShiftBlock(_ context.Context, id string, body []byte) error 
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.blkUpd.shifts = append(f.blkUpd.shifts, string(body))
-	if f.blkUpd.refuseShift {
+	if f.blkUpd.refuseShift || (f.blkUpd.refuseLinked && f.linkedToBlock(id)) {
 		return &ohip.HTTPError{Op: "putBlockShift", Status: 400, Detail: "Block contains active reservations. Cannot be moved.; BLK11043"}
 	}
 	var b transform.BlockShiftBody
@@ -280,6 +284,14 @@ func TestPlanBlockUpdate(t *testing.T) {
 	if got := strings.Join(ops(p.Requests), ","); got != "putBlock TST130626X" || p.Blocks.Updates != 1 || !strings.HasSuffix(p.Requests[0].Path, "/blocks/"+id) {
 		t.Errorf("requests %s counts %+v", got, p.Blocks)
 	}
+	// Phase 19f: the dry run says what a refused shift leads to.
+	found := false
+	for _, pr := range p.Problems {
+		found = found || strings.Contains(pr.Problem, "takes them out of the block (putReservation), shifts it, updates each from its export and links it back")
+	}
+	if !found {
+		t.Errorf("no block shift warning: %+v", p.Problems)
+	}
 }
 
 // packageUpdateFake keeps each package as OPERA does: header and schedules.
@@ -430,7 +442,7 @@ func TestPostBlockShiftRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Blocks.Updated != 1 || !hasProblem(res.Problems, "the block holds active reservations: OPERA Cloud does not shift it (2026-06-13 to 2026-06-15); unlink its reservations, post the block, then link them back") {
+	if res.Blocks.Updated != 1 || !hasProblem(res.Problems, "the block holds active reservations: OPERA Cloud does not shift it (2026-06-13 to 2026-06-15) and OPERA Cloud lists no active reservation in the block; unlink its reservations, post the block, then link them back") {
 		t.Fatalf("counts %+v problems %+v", res.Blocks, res.Problems)
 	}
 	if len(cloud.blkUpd.puts) != 1 || !strings.Contains(cloud.blkUpd.puts[0], `"blockName":"Test Group B"`) || cloud.blkUpd.start[id] != "2026-06-13" {

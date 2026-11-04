@@ -235,8 +235,11 @@ func ParseCloudReservation(raw json.RawMessage) (CloudReservation, error) {
 // Updatable tells whether a cloud reservation takes an update: before arrival only
 // (Reserved; UAT shows new reservations as Requested). In house, checked out, cancelled or
 // no-show: nothing is sent.
-func (c CloudReservation) Updatable() bool {
-	switch strings.ToLower(c.Status) {
+func (c CloudReservation) Updatable() bool { return UpdatableStatus(c.Status) }
+
+// UpdatableStatus: a reservation in this cloud status is before arrival and takes an update.
+func UpdatableStatus(status string) bool {
+	switch strings.ToLower(status) {
 	case "reserved", "requested", "waitlisted":
 		return true
 	}

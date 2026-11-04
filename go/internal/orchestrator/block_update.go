@@ -40,8 +40,12 @@ func (p *blockPoster) readBlock(ctx context.Context, blockID string) (transform.
 	if b == nil {
 		return transform.CloudBlock{}, invalidUpdateErr("block " + blockID + " is not in OPERA Cloud any more")
 	}
+	return cloudBlockOf(b), nil
+}
+
+func cloudBlockOf(b *ohip.BlockRead) transform.CloudBlock {
 	return transform.CloudBlock{Start: b.Start, End: b.End, Status: b.Status, Name: b.Name, Market: b.Market, Source: b.Source,
-		Currency: b.Currency, CutOffDays: b.CutOffDays, InventoryControl: b.InventoryControl, RatePlans: b.RatePlans}, nil
+		Currency: b.Currency, CutOffDays: b.CutOffDays, InventoryControl: b.InventoryControl, RatePlans: b.RatePlans}
 }
 
 // blockGate: a block that ended before the business date is history and takes no update.
@@ -102,15 +106,19 @@ func (p *blockPoster) blockUpdater() updateFunc {
 		}
 		if plan.Shift != nil {
 			err := send("putBlockShift", plan.Shift, p.opt.Cloud.ShiftBlock)
-			switch {
-			case activeReservations(err):
+			if activeReservations(err) {
 				// UAT 2026-11-03: OPERA Cloud refuses to shift a block that holds active
-				// reservations (BLK11043), whatever their dates. The rest of the update is sent;
-				// the shift is tried again on the next post (the dates still differ).
-				p.issue(transform.SeverityWarning, "BlockTimeSpan", plan.Shift.Criteria.NewStartDate, "the block holds active reservations: OPERA Cloud does not shift it ("+
-					cloud.Start+" to "+plan.Shift.Criteria.NewStartDate+"); unlink its reservations, post the block, then link them back")
-				plan.KeepDates(body, cloud)
-			case err != nil:
+				// reservations (BLK11043), whatever their dates. Phase 19f takes them out of
+				// the block and shifts it when all of them move with it; otherwise the rest of
+				// the update is sent and the shift is tried again on the next post.
+				var reason string
+				if reason, err = p.shiftWithReservations(ctx, blockID, cloud, plan); err == nil && reason != "" {
+					p.issue(transform.SeverityWarning, "BlockTimeSpan", plan.Shift.Criteria.NewStartDate, "the block holds active reservations: OPERA Cloud does not shift it ("+
+						cloud.Start+" to "+plan.Shift.Criteria.NewStartDate+") and "+reason+"; unlink its reservations, post the block, then link them back")
+					plan.KeepDates(body, cloud)
+				}
+			}
+			if err != nil {
 				return err
 			}
 		}
@@ -246,5 +254,8 @@ func planBlockUpdate(ctx context.Context, src blockSource, opt transform.BlockOp
 		Entity: store.EntityBlock, SrcID: src.code, File: src.file,
 		Operation: "putBlock", Method: "PUT", Path: "/blk/v1/hotels/" + opt.HotelID + "/blocks/" + created.DstID, Body: plan.Header,
 	}}, append(ps, transform.Problem{Severity: transform.SeverityWarning, Problem: "export changed: block " + created.DstID +
-		" is updated; getBlock at post time decides the shift (putBlockShift), the grid (putBlockAllocation, only in the start status) and the status (putBlockStatus)"})
+		" is updated; getBlock at post time decides the shift (putBlockShift), the grid (putBlockAllocation, only in the start status) and the status (putBlockStatus)"},
+		transform.Problem{Severity: transform.SeverityWarning, Problem: "if OPERA Cloud refuses the shift of block " + created.DstID +
+			" because it holds reservations (BLK11043), the post takes them out of the block (putReservation), shifts it, updates each from its export and links it back; " +
+			"only when every active reservation of the block was posted by this tool and its export in the same run is in the block and inside the new dates"})
 }

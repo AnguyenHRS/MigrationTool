@@ -52,6 +52,7 @@ type Cloud interface {
 	ReadBlock(ctx context.Context, blockID string) (*ohip.BlockRead, error)
 	UpdateBlock(ctx context.Context, blockID string, body []byte) error
 	ShiftBlock(ctx context.Context, blockID string, body []byte) error
+	BlockReservations(ctx context.Context, blockID string) ([]ohip.BlockReservation, error)
 	GetReservationStay(ctx context.Context, reservationID string) (ohip.ReservationStay, error)
 	AssignRoom(ctx context.Context, reservationID string, body []byte) error
 	CheckIn(ctx context.Context, reservationID string, body []byte) error
@@ -96,12 +97,15 @@ type PostOptions struct {
 	// UpdateChanged (setting updateChangedRecords): records already in the cloud whose export
 	// changed are updated (phase 19); off: they are skipped with a warning.
 	UpdateChanged bool
-	Workers       int
-	Store         *store.Store // read-write
-	Cloud         Cloud
-	MatchFields   []string // settings profileMatchFields
-	ARAccounts    bool     // settings arAccounts
-	ARType        string   // settings arAccountType
+	// runReservations are this run's reservation exports by V5 ID, set by Post: a block shift
+	// moves the block's reservations only when their exports are in the run (phase 19f).
+	runReservations map[string]reservationSource
+	Workers         int
+	Store           *store.Store // read-write
+	Cloud           Cloud
+	MatchFields     []string // settings profileMatchFields
+	ARAccounts      bool     // settings arAccounts
+	ARType          string   // settings arAccountType
 	// CombineShares runs the share post-phase (settings combineShares). Off: no share call.
 	CombineShares bool
 	// CheckIn runs the check-in post-phase (settings checkIn), after the shares. Off: no
@@ -227,6 +231,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		outcomes[f] = FileUpdate
 		opt.Log("file %s: %s", f, ChangedProblem(changed[f]))
 	}
+	opt.runReservations = runReservationsOf(reservations)
 	for _, r := range reservations {
 		res.Reservations.Superseded += len(r.superseded)
 	}

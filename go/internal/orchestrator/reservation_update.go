@@ -54,6 +54,14 @@ func (p *resPoster) reservationUpdate() (updateFunc, func(context.Context, strin
 		if err := json.Unmarshal(raw, &body); err != nil {
 			return fmt.Errorf("reservation body: %w", err)
 		}
+		// A block link still to make (the reservation was taken out of its block for a block
+		// shift, phase 19f, or its block came later): the update moves the reservation without
+		// the block, and the block link step adds it after.
+		if j, ok, err := p.opt.Store.Get(ctx, store.EntityReservation, p.rid, store.StepBlockLink); err != nil {
+			return err
+		} else if ok && j.Status != store.Done && body.DropBlock() {
+			p.issue(transform.SeverityWarning, blockLinkField, "", "updated without its block: the block link step links it after the update")
+		}
 		var cloud transform.CloudReservation
 		if first != nil {
 			cloud, first = *first, nil

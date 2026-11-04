@@ -5,9 +5,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
+	"strings"
 
 	"oxi2ohip/internal/ohip/gen/blk"
+	"oxi2ohip/internal/ohip/gen/rsv"
 )
 
 // Block and package update (phase 19e): putBlock (header fields), putBlockShift (start date
@@ -122,4 +125,58 @@ func (c *Client) ShiftBlock(ctx context.Context, blockID string, body []byte) er
 // adjustOverlappingRange, as Oracle's sample "put Package".
 func (c *Client) UpdatePackage(ctx context.Context, code string, body []byte) error {
 	return noContent("putPackage")(c.rtp.PutPackageWithBody(ctx, c.cfg.HotelID, code, "application/json", bytes.NewReader(body)))
+}
+
+// BlockReservation is one reservation linked to a block (getHotelReservations by blockIds).
+type BlockReservation struct {
+	ID     string // cloud reservation ID
+	Status string // reservationStatus
+}
+
+// blockReservationPages bounds the search: 20 results a page (searchLimit), so up to 1,000.
+const blockReservationPages = 50
+
+// BlockReservations lists the reservations of a block (getHotelReservations with blockIds),
+// page by page. Phase 19f: OPERA Cloud does not shift a block that holds reservations
+// (BLK11043), so the tool unlinks its own first.
+func (c *Client) BlockReservations(ctx context.Context, blockID string) ([]BlockReservation, error) {
+	const op = "getHotelReservations"
+	ids, limit := []string{blockID}, searchLimit
+	var out []BlockReservation
+	for page := 0; page < blockReservationPages; page++ {
+		offset := page * limit
+		p := &rsv.GetHotelReservationsParams{BlockIds: &ids, Limit: &limit, Offset: &offset}
+		var body struct {
+			Reservations *struct {
+				ReservationInfo []struct {
+					ReservationIDList []idEntry `json:"reservationIdList"`
+					ReservationStatus string    `json:"reservationStatus"`
+				} `json:"reservationInfo"`
+				HasMore bool `json:"hasMore"`
+			} `json:"reservations"`
+		}
+		resp, err := c.rsv.GetHotelReservations(ctx, c.cfg.HotelID, p)
+		if resp != nil && resp.StatusCode == http.StatusNoContent {
+			resp.Body.Close()
+			return out, nil
+		}
+		if err := decode(op, &body)(resp, err); err != nil {
+			return nil, err
+		}
+		if body.Reservations == nil {
+			return out, nil
+		}
+		for _, ri := range body.Reservations.ReservationInfo {
+			for _, e := range ri.ReservationIDList {
+				if strings.EqualFold(e.Type, "Reservation") && e.ID != "" {
+					out = append(out, BlockReservation{ID: e.ID, Status: ri.ReservationStatus})
+					break
+				}
+			}
+		}
+		if !body.Reservations.HasMore && len(body.Reservations.ReservationInfo) < limit {
+			return out, nil
+		}
+	}
+	return nil, fmt.Errorf("%s: block %s has more than %d reservations", op, blockID, blockReservationPages*searchLimit)
 }

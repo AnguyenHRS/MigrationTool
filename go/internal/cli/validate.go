@@ -157,6 +157,15 @@ func validate(ctx context.Context, folder string, offline, subfolders bool, g *g
 		return nil, nil, facts, err
 	}
 	issues = append(issues, online...)
+	if in.settings.UpdateChangedRecords {
+		// Phase 19f: a block the post will shift needs the exports of the reservations it holds
+		// in the same run (the post's own check, so the two never disagree).
+		shifts, err := orchestrator.CheckBlockShifts(ctx, client, st, checked, ropt, opt.Block)
+		if err != nil {
+			return nil, nil, facts, err
+		}
+		issues = append(issues, shifts...)
+	}
 	preflight.Sort(issues)
 	return issues, files, facts, nil
 }
