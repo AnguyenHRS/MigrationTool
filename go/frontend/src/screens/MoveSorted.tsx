@@ -49,7 +49,7 @@ export default function MoveSorted(props: { folder: string; failed: string[]; ig
         <p className="sub">The post then reads only the files left in the folder (Ready). Validate runs again right after the move, as other files may depend on these.</p>
         {list('Failed', 'Failed', props.failed, 'These files have validation errors. Fix them in V5 or the mapping and move them back to post them.')}
         {list('Ignore', 'Ignore', props.ignore, 'Nothing in these files can be migrated any more: a package whose details all ended, or a reservation whose stay is over (departed by the business date, whatever its status).')}
-        {list('UPDATE', 'UPDATE', update, 'A record of these files is in OPERA Cloud already and its export changed. With Update changed records = No they are not validated: post them later in their own batch with Update changed records = Yes.')}
+        {list('UPDATE', 'UPDATE', update, 'Already in OPERA Cloud and changed in V5. Post them later with Update changed records on.')}
         <div className="row" style={{ justifyContent: 'flex-end', marginTop: 14 }}>
           <button className="b" onClick={props.onClose} disabled={busy}>
             Keep them here

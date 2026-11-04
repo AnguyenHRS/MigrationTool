@@ -1032,7 +1032,7 @@ func (a *App) PostGate(folder string) Gate {
 	case err != nil:
 		g.Reason = err.Error()
 	case !g.Validated:
-		g.Reason = "run Validate with mapping (online) on this folder first, without subfolders, and move its Failed and Ignore files out (or keep them with Post all files anyway)"
+		g.Reason = "run Validate with mapping (online) on this folder first, without subfolders, and move its Failed and Ignore files out (or tick Post all files)"
 	case !g.DryRun:
 		g.Reason = "run a dry run of this folder first, without errors"
 	}

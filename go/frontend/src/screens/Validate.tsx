@@ -76,13 +76,13 @@ export default function ValidateScreen(props: { online: boolean; active: boolean
           </button>
           <SubfolderBox screen={props.online ? 'validateMapping' : 'validate'} value={subfolders} onChange={setSubfolders} />
           {props.online && (
-            <label className="check" title="The Failed and Ignore files stay in the folder and go to the post. The post still refuses every record with an error (it never sends an unmapped code), and a stay or package that is over ends in Ignore after the post.">
+            <label className="check" title="Failed and Ignore files stay in the folder for the post. Records with errors are still not sent.">
               <input type="checkbox" checked={force} onChange={(e) => setForce(e.target.checked)} />
-              Post all files anyway (keep Failed and Ignore files in the folder)
+              Post all files
             </label>
           )}
           {props.online && (
-            <label className="check" title="Yes: records already in OPERA Cloud whose export changed are validated and updated by the post. No: their files are not validated and go to UPDATE, to be posted later in their own batch with Yes. Shared with the Post screen.">
+            <label className="check" title="On: records already in OPERA Cloud are updated. Off: their files go to UPDATE for later. Same setting on the Post screen (UpdateYN).">
               <input
                 type="checkbox"
                 checked={updateYN}
@@ -91,7 +91,7 @@ export default function ValidateScreen(props: { online: boolean; active: boolean
                   App.SetUpdateChanged(e.target.checked).catch(() => {})
                 }}
               />
-              Update changed records (UpdateYN)
+              Update changed records
             </label>
           )}
         </div>

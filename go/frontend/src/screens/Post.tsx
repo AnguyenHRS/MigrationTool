@@ -154,7 +154,7 @@ export default function Post(props: { active: boolean; folder: string; setFolder
       setSorted(
         `${done.length} file${done.length === 1 ? '' : 's'} moved to Success, ${failed.length} to Failed` +
           (ignored.length ? `, ${ignored.length} to Ignore` : '') +
-          (updates.length ? `, ${updates.length} to UPDATE (changed, post them later with Update changed records)` : '') +
+          (updates.length ? `, ${updates.length} to UPDATE (post later with Update changed records on)` : '') +
           (waiting.length ? `; ${waiting.length} not posted (Pending)` : '') +
           '.',
       )
@@ -191,7 +191,7 @@ export default function Post(props: { active: boolean; folder: string; setFolder
             <input type="checkbox" checked={choice.cancellationSync} onChange={(e) => setChoice({ ...choice, cancellationSync: e.target.checked } as ui.PostChoice)} />
             Cancel reservations
           </label>
-          <label className="check" title="Records already in OPERA Cloud whose export changed are updated with the whole record from V5, overwriting what the hotel changed in OPERA Cloud. Off: they are skipped with a warning.">
+          <label className="check" title="On: records already in OPERA Cloud are updated from V5 (overwrites changes made in OPERA Cloud). Off: they are skipped. Same setting on the Validate screen (UpdateYN).">
             <input
               type="checkbox"
               checked={choice.updateChangedRecords}
@@ -200,7 +200,7 @@ export default function Post(props: { active: boolean; folder: string; setFolder
                 App.SetUpdateChanged(e.target.checked).catch(() => {}) // shared with Validate
               }}
             />
-            Update changed records (UpdateYN)
+            Update changed records
           </label>
         </div>
         <div className="row" style={{ marginTop: 14 }}>
@@ -244,8 +244,7 @@ export default function Post(props: { active: boolean; folder: string; setFolder
         )}
         {gate?.forced && (
           <div className="msg warn">
-            Post all files anyway: the Failed and Ignore files of Validate with mapping are still in the folder. The post refuses every record with an error, and a stay or package that is over
-            ends in Ignore after the post.
+            Post all files is on: Failed and Ignore files are still in the folder. Records with errors are not sent.
           </div>
         )}
         {err && <div className="msg err">{err}</div>}
