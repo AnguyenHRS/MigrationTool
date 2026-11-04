@@ -179,11 +179,11 @@ export default function Post(props: { active: boolean; folder: string; setFolder
       <div className="panel">
         <FolderPicker label="Export folder" value={props.folder} onChange={props.setFolder} />
         <div className="row" style={{ marginTop: 14 }}>
-          <label className="check">
+          <label className="check" title="Tick to check in the in-house guests, in their V5 room. Leave off to post them as reserved only.">
             <input type="checkbox" checked={choice.checkIn} onChange={(e) => setChoice({ ...choice, checkIn: e.target.checked } as ui.PostChoice)} />
             Room assignment + check-in
           </label>
-          <label className="check">
+          <label className="check" title="Tick to join V5 shared reservations into one room share. Leave off to post them as separate reservations.">
             <input type="checkbox" checked={choice.combineShares} onChange={(e) => setChoice({ ...choice, combineShares: e.target.checked } as ui.PostChoice)} />
             Combine shares
           </label>
