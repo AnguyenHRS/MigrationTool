@@ -2446,6 +2446,48 @@ type AwardId struct {
 	Type *string `json:"type,omitempty"`
 }
 
+// BankAccountType Bank account information like Account ID, Bank Name, Currency, etc.
+type BankAccountType struct {
+	// BankAccountId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	BankAccountId *UniqueIDType `json:"bankAccountId,omitempty"`
+
+	// BankAccountNo Account number at the bank.
+	BankAccountNo *string `json:"bankAccountNo,omitempty"`
+
+	// BankCode Unique code of the bank account.
+	BankCode *string `json:"bankCode,omitempty"`
+
+	// BankName Name of the bank account.
+	BankName *string `json:"bankName,omitempty"`
+
+	// BranchCode Code for the branch of the bank.
+	BranchCode *string `json:"branchCode,omitempty"`
+
+	// CheckFormat Type of format for Payment Method.
+	CheckFormat *string `json:"checkFormat,omitempty"`
+
+	// Currency This contains a generic code and description information.
+	Currency *CodeDescriptionType `json:"currency,omitempty"`
+
+	// CurrentCheckNo Current check no of the bank account.
+	CurrentCheckNo *float32 `json:"currentCheckNo,omitempty"`
+
+	// Default Whether this bank account is to be the default in case no bank account is associated with the travel agent or source.
+	Default *bool `json:"default,omitempty"`
+
+	// HotelId Property of the bank account.
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// HotelName Property name of the bank account.
+	HotelName *string `json:"hotelName,omitempty"`
+
+	// LinkedToProfile Whether this bank account is associated with the travel agent or source.
+	LinkedToProfile *bool `json:"linkedToProfile,omitempty"`
+
+	// PaymentMethod This contains a generic code and description information.
+	PaymentMethod *CommissionPaymentMethodType `json:"paymentMethod,omitempty"`
+}
+
 // BasicEmailType Email address
 type BasicEmailType = string
 
@@ -2704,6 +2746,18 @@ type CommentType struct {
 
 	// TypeDescription Comment type Description.
 	TypeDescription *string `json:"typeDescription,omitempty"`
+}
+
+// CommissionPaymentMethodType This contains a generic code and description information.
+type CommissionPaymentMethodType struct {
+	// Code Code.
+	Code *string `json:"code,omitempty"`
+
+	// Description description.
+	Description *string `json:"description,omitempty"`
+
+	// Format Payment format if the payment method is EFT.
+	Format *string `json:"format,omitempty"`
 }
 
 // CommissionPaymentMethods Check
@@ -4624,6 +4678,32 @@ type ProfileCommissionAccountCriteriaType struct {
 
 	// ValidatePending Used in CRUD operations. When set to true, proceed validating pending commissions
 	ValidatePending *bool `json:"validatePending,omitempty"`
+}
+
+// ProfileCommissionAccountInfo Response object for fetching profile commission detail.
+type ProfileCommissionAccountInfo struct {
+	Links *Links `json:"links,omitempty"`
+
+	// ProfileCommissionAccountInfoList Profile commission info which contains bank account and commission code details.
+	ProfileCommissionAccountInfoList *ProfileCommissionAccountInfoListType `json:"profileCommissionAccountInfoList,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
+// ProfileCommissionAccountInfoListType Profile commission info which contains bank account and commission code details.
+type ProfileCommissionAccountInfoListType = []ProfileCommissionAccountInfoType
+
+// ProfileCommissionAccountInfoType Profile commission info which contains bank account and commission code details
+type ProfileCommissionAccountInfoType struct {
+	// BankAccount Bank account information like Account ID, Bank Name, Currency, etc.
+	BankAccount *BankAccountType `json:"bankAccount,omitempty"`
+
+	// CommissionCode This contains a generic code and description information.
+	CommissionCode *CodeDescriptionType `json:"commissionCode,omitempty"`
+
+	// ProfileId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	ProfileId *ProfileId `json:"profileId,omitempty"`
 }
 
 // ProfileCommissionType This is the preconfigured routing instruction type.
@@ -8259,8 +8339,52 @@ type PutProfileApplicationJSONCharsetUTF8Body struct {
 // ChangeProfileCashieringDetailsApplicationJSONCharsetUTF8Body defines parameters for ChangeProfileCashieringDetails.
 type ChangeProfileCashieringDetailsApplicationJSONCharsetUTF8Body = ProfileCashieringDetails
 
+// DeleteProfileCommissionAccountParams defines parameters for DeleteProfileCommissionAccount.
+type DeleteProfileCommissionAccountParams struct {
+	// ValidatePending Used in CRUD operations. When set to true, proceed validating pending commissions
+	ValidatePending *bool `form:"validatePending,omitempty" json:"validatePending,omitempty"`
+
+	// HotelId Hotel code from which the profile bank account and code belongs to
+	HotelId *string `form:"hotelId,omitempty" json:"hotelId,omitempty"`
+
+	// ProfileIdExtension Additional identifying value assigned by the creating system.
+	ProfileIdExtension *int `form:"profileIdExtension,omitempty" json:"profileIdExtension,omitempty"`
+
+	// ProfileContext Used to identify the source of the identifier (e.g., IATA, ABTA).
+	ProfileContext *string `form:"profileContext,omitempty" json:"profileContext,omitempty"`
+
+	// ProfileType A reference to the type of object defined by the UniqueID element.
+	ProfileType *string `form:"profileType,omitempty" json:"profileType,omitempty"`
+
+	// BankAccountId A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
+	BankAccountId *string `form:"bankAccountId,omitempty" json:"bankAccountId,omitempty"`
+
+	// BankAccountIdExtension Additional identifying value assigned by the creating system.
+	BankAccountIdExtension *int `form:"bankAccountIdExtension,omitempty" json:"bankAccountIdExtension,omitempty"`
+
+	// BankAccountIdContext Used to identify the source of the identifier (e.g., IATA, ABTA).
+	BankAccountIdContext *string `form:"bankAccountIdContext,omitempty" json:"bankAccountIdContext,omitempty"`
+
+	// BankAccountIdType A reference to the type of object defined by the UniqueID element.
+	BankAccountIdType *string `form:"bankAccountIdType,omitempty" json:"bankAccountIdType,omitempty"`
+
+	// CommissionCode Code.
+	CommissionCode *string `form:"commissionCode,omitempty" json:"commissionCode,omitempty"`
+
+	// Description description.
+	Description *string `form:"description,omitempty" json:"description,omitempty"`
+}
+
+// GetProfileCommissionAccountParams defines parameters for GetProfileCommissionAccount.
+type GetProfileCommissionAccountParams struct {
+	HotelIds *[]string `form:"hotelIds,omitempty" json:"hotelIds,omitempty"`
+}
+
 // PostProfileCommissionAccountApplicationJSONCharsetUTF8Body defines parameters for PostProfileCommissionAccount.
 type PostProfileCommissionAccountApplicationJSONCharsetUTF8Body = ProfileCommissionAccount
+
+// SetProfileCommissionAccountApplicationJSONCharsetUTF8Body defines parameters for SetProfileCommissionAccount.
+type SetProfileCommissionAccountApplicationJSONCharsetUTF8Body = ProfileCommissionAccount
 
 // ChangeMembershipApplicationJSONCharsetUTF8Body defines parameters for ChangeMembership.
 type ChangeMembershipApplicationJSONCharsetUTF8Body = Membership
@@ -8310,6 +8434,9 @@ type ChangeProfileCashieringDetailsApplicationJSONCharsetUTF8RequestBody = Chang
 
 // PostProfileCommissionAccountApplicationJSONCharsetUTF8RequestBody defines body for PostProfileCommissionAccount for application/json;charset=UTF-8 ContentType.
 type PostProfileCommissionAccountApplicationJSONCharsetUTF8RequestBody = PostProfileCommissionAccountApplicationJSONCharsetUTF8Body
+
+// SetProfileCommissionAccountApplicationJSONCharsetUTF8RequestBody defines body for SetProfileCommissionAccount for application/json;charset=UTF-8 ContentType.
+type SetProfileCommissionAccountApplicationJSONCharsetUTF8RequestBody = SetProfileCommissionAccountApplicationJSONCharsetUTF8Body
 
 // ChangeMembershipApplicationJSONCharsetUTF8RequestBody defines body for ChangeMembership for application/json;charset=UTF-8 ContentType.
 type ChangeMembershipApplicationJSONCharsetUTF8RequestBody = ChangeMembershipApplicationJSONCharsetUTF8Body
@@ -8492,6 +8619,20 @@ type ClientInterface interface {
 	// Corresponds with PUT /crm/v1/profiles/{profileId}/cashieringDetails (the `ChangeProfileCashieringDetails` operationId).
 	ChangeProfileCashieringDetailsWithApplicationJSONCharsetUTF8Body(ctx context.Context, profileId string, body ChangeProfileCashieringDetailsApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// DeleteProfileCommissionAccount Delete a commission account from a profile
+	//
+	// Delete a Commission Account from a specified profile. <p><strong>OperationId:</strong>deleteProfileCommissionAccount</p>
+	//
+	// Corresponds with DELETE /crm/v1/profiles/{profileId}/commissionAccount (the `DeleteProfileCommissionAccount` operationId).
+	DeleteProfileCommissionAccount(ctx context.Context, profileId string, params *DeleteProfileCommissionAccountParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetProfileCommissionAccount Get commission account on a profile
+	//
+	// Retrieve Commission Account details from a specified profile. <p><strong>OperationId:</strong>getProfileCommissionAccount</p>
+	//
+	// Corresponds with GET /crm/v1/profiles/{profileId}/commissionAccount (the `GetProfileCommissionAccount` operationId).
+	GetProfileCommissionAccount(ctx context.Context, profileId string, params *GetProfileCommissionAccountParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// PostProfileCommissionAccountWithBody Add a commission account on a profile
 	//
 	// Add a commission account on a profile.  You can only add commission accounts onto a Travel Agent or Source Profile type in OPERA Cloud. <p><strong>OperationId:</strong>postProfileCommissionAccount</p>
@@ -8509,6 +8650,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /crm/v1/profiles/{profileId}/commissionAccount (the `PostProfileCommissionAccount` operationId).
 	PostProfileCommissionAccountWithApplicationJSONCharsetUTF8Body(ctx context.Context, profileId string, body PostProfileCommissionAccountApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetProfileCommissionAccountWithBody Set profile commission account
+	//
+	// Apply a commission account to an existing profile. You can add commission accounts to Travel Agent profile types. <p><strong>OperationId:</strong>setProfileCommissionAccount</p>
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /crm/v1/profiles/{profileId}/commissionAccount (the `SetProfileCommissionAccount` operationId).
+	SetProfileCommissionAccountWithBody(ctx context.Context, profileId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetProfileCommissionAccountWithApplicationJSONCharsetUTF8Body Set profile commission account
+	//
+	// Apply a commission account to an existing profile. You can add commission accounts to Travel Agent profile types. <p><strong>OperationId:</strong>setProfileCommissionAccount</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type.
+	//
+	// Corresponds with PUT /crm/v1/profiles/{profileId}/commissionAccount (the `SetProfileCommissionAccount` operationId).
+	SetProfileCommissionAccountWithApplicationJSONCharsetUTF8Body(ctx context.Context, profileId string, body SetProfileCommissionAccountApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ChangeMembershipWithBody Change membership information on a profile
 	//
@@ -8801,6 +8960,40 @@ func (c *Client) ChangeProfileCashieringDetailsWithApplicationJSONCharsetUTF8Bod
 	return c.Client.Do(req)
 }
 
+// DeleteProfileCommissionAccount Delete a commission account from a profile
+//
+// Delete a Commission Account from a specified profile. <p><strong>OperationId:</strong>deleteProfileCommissionAccount</p>
+//
+// Corresponds with DELETE /crm/v1/profiles/{profileId}/commissionAccount (the `DeleteProfileCommissionAccount` operationId).
+func (c *Client) DeleteProfileCommissionAccount(ctx context.Context, profileId string, params *DeleteProfileCommissionAccountParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteProfileCommissionAccountRequest(c.Server, profileId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetProfileCommissionAccount Get commission account on a profile
+//
+// Retrieve Commission Account details from a specified profile. <p><strong>OperationId:</strong>getProfileCommissionAccount</p>
+//
+// Corresponds with GET /crm/v1/profiles/{profileId}/commissionAccount (the `GetProfileCommissionAccount` operationId).
+func (c *Client) GetProfileCommissionAccount(ctx context.Context, profileId string, params *GetProfileCommissionAccountParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetProfileCommissionAccountRequest(c.Server, profileId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // PostProfileCommissionAccountWithBody Add a commission account on a profile
 //
 // Add a commission account on a profile.  You can only add commission accounts onto a Travel Agent or Source Profile type in OPERA Cloud. <p><strong>OperationId:</strong>postProfileCommissionAccount</p>
@@ -8829,6 +9022,44 @@ func (c *Client) PostProfileCommissionAccountWithBody(ctx context.Context, profi
 // Corresponds with POST /crm/v1/profiles/{profileId}/commissionAccount (the `PostProfileCommissionAccount` operationId).
 func (c *Client) PostProfileCommissionAccountWithApplicationJSONCharsetUTF8Body(ctx context.Context, profileId string, body PostProfileCommissionAccountApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPostProfileCommissionAccountRequestWithApplicationJSONCharsetUTF8Body(c.Server, profileId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetProfileCommissionAccountWithBody Set profile commission account
+//
+// Apply a commission account to an existing profile. You can add commission accounts to Travel Agent profile types. <p><strong>OperationId:</strong>setProfileCommissionAccount</p>
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /crm/v1/profiles/{profileId}/commissionAccount (the `SetProfileCommissionAccount` operationId).
+func (c *Client) SetProfileCommissionAccountWithBody(ctx context.Context, profileId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetProfileCommissionAccountRequestWithBody(c.Server, profileId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetProfileCommissionAccountWithApplicationJSONCharsetUTF8Body Set profile commission account
+//
+// Apply a commission account to an existing profile. You can add commission accounts to Travel Agent profile types. <p><strong>OperationId:</strong>setProfileCommissionAccount</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type.
+//
+// Corresponds with PUT /crm/v1/profiles/{profileId}/commissionAccount (the `SetProfileCommissionAccount` operationId).
+func (c *Client) SetProfileCommissionAccountWithApplicationJSONCharsetUTF8Body(ctx context.Context, profileId string, body SetProfileCommissionAccountApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetProfileCommissionAccountRequestWithApplicationJSONCharsetUTF8Body(c.Server, profileId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -10324,6 +10555,248 @@ func NewChangeProfileCashieringDetailsRequestWithBody(server string, profileId s
 	return req, nil
 }
 
+// NewDeleteProfileCommissionAccountRequest constructs an http.Request for the DeleteProfileCommissionAccount method
+func NewDeleteProfileCommissionAccountRequest(server string, profileId string, params *DeleteProfileCommissionAccountParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "profileId", profileId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/crm/v1/profiles/%s/commissionAccount", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.ValidatePending != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "validatePending", *params.ValidatePending, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.HotelId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "hotelId", *params.HotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ProfileIdExtension != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "profileIdExtension", *params.ProfileIdExtension, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ProfileContext != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "profileContext", *params.ProfileContext, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ProfileType != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "profileType", *params.ProfileType, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.BankAccountId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "bankAccountId", *params.BankAccountId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.BankAccountIdExtension != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "bankAccountIdExtension", *params.BankAccountIdExtension, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.BankAccountIdContext != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "bankAccountIdContext", *params.BankAccountIdContext, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.BankAccountIdType != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "bankAccountIdType", *params.BankAccountIdType, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CommissionCode != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "commissionCode", *params.CommissionCode, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Description != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description", *params.Description, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetProfileCommissionAccountRequest constructs an http.Request for the GetProfileCommissionAccount method
+func NewGetProfileCommissionAccountRequest(server string, profileId string, params *GetProfileCommissionAccountParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "profileId", profileId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/crm/v1/profiles/%s/commissionAccount", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.HotelIds != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "hotelIds", *params.HotelIds, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewPostProfileCommissionAccountRequestWithApplicationJSONCharsetUTF8Body calls the generic PostProfileCommissionAccount builder with application/json;charset=UTF-8 body
 func NewPostProfileCommissionAccountRequestWithApplicationJSONCharsetUTF8Body(server string, profileId string, body PostProfileCommissionAccountApplicationJSONCharsetUTF8RequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -10362,6 +10835,53 @@ func NewPostProfileCommissionAccountRequestWithBody(server string, profileId str
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewSetProfileCommissionAccountRequestWithApplicationJSONCharsetUTF8Body calls the generic SetProfileCommissionAccount builder with application/json;charset=UTF-8 body
+func NewSetProfileCommissionAccountRequestWithApplicationJSONCharsetUTF8Body(server string, profileId string, body SetProfileCommissionAccountApplicationJSONCharsetUTF8RequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetProfileCommissionAccountRequestWithBody(server, profileId, "application/json;charset=UTF-8", bodyReader)
+}
+
+// NewSetProfileCommissionAccountRequestWithBody constructs an http.Request for the SetProfileCommissionAccount method, with any body, and a specified content type
+func NewSetProfileCommissionAccountRequestWithBody(server string, profileId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "profileId", profileId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/crm/v1/profiles/%s/commissionAccount", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -10840,6 +11360,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /crm/v1/profiles/{profileId}/cashieringDetails (the `ChangeProfileCashieringDetails` operationId).
 	ChangeProfileCashieringDetailsWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, profileId string, body ChangeProfileCashieringDetailsApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*ChangeProfileCashieringDetailsResponse, error)
 
+	// DeleteProfileCommissionAccountWithResponse Delete a commission account from a profile
+	//
+	// Delete a Commission Account from a specified profile. <p><strong>OperationId:</strong>deleteProfileCommissionAccount</p>
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /crm/v1/profiles/{profileId}/commissionAccount (the `DeleteProfileCommissionAccount` operationId).
+	DeleteProfileCommissionAccountWithResponse(ctx context.Context, profileId string, params *DeleteProfileCommissionAccountParams, reqEditors ...RequestEditorFn) (*DeleteProfileCommissionAccountResponse, error)
+
+	// GetProfileCommissionAccountWithResponse Get commission account on a profile
+	//
+	// Retrieve Commission Account details from a specified profile. <p><strong>OperationId:</strong>getProfileCommissionAccount</p>
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /crm/v1/profiles/{profileId}/commissionAccount (the `GetProfileCommissionAccount` operationId).
+	GetProfileCommissionAccountWithResponse(ctx context.Context, profileId string, params *GetProfileCommissionAccountParams, reqEditors ...RequestEditorFn) (*GetProfileCommissionAccountResponse, error)
+
 	// PostProfileCommissionAccountWithBodyWithResponse Add a commission account on a profile
 	//
 	// Add a commission account on a profile.  You can only add commission accounts onto a Travel Agent or Source Profile type in OPERA Cloud. <p><strong>OperationId:</strong>postProfileCommissionAccount</p>
@@ -10857,6 +11395,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /crm/v1/profiles/{profileId}/commissionAccount (the `PostProfileCommissionAccount` operationId).
 	PostProfileCommissionAccountWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, profileId string, body PostProfileCommissionAccountApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostProfileCommissionAccountResponse, error)
+
+	// SetProfileCommissionAccountWithBodyWithResponse Set profile commission account
+	//
+	// Apply a commission account to an existing profile. You can add commission accounts to Travel Agent profile types. <p><strong>OperationId:</strong>setProfileCommissionAccount</p>
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /crm/v1/profiles/{profileId}/commissionAccount (the `SetProfileCommissionAccount` operationId).
+	SetProfileCommissionAccountWithBodyWithResponse(ctx context.Context, profileId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetProfileCommissionAccountResponse, error)
+
+	// SetProfileCommissionAccountWithApplicationJSONCharsetUTF8BodyWithResponse Set profile commission account
+	//
+	// Apply a commission account to an existing profile. You can add commission accounts to Travel Agent profile types. <p><strong>OperationId:</strong>setProfileCommissionAccount</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /crm/v1/profiles/{profileId}/commissionAccount (the `SetProfileCommissionAccount` operationId).
+	SetProfileCommissionAccountWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, profileId string, body SetProfileCommissionAccountApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*SetProfileCommissionAccountResponse, error)
 
 	// ChangeMembershipWithBodyWithResponse Change membership information on a profile
 	//
@@ -11436,6 +11992,145 @@ func (r ChangeProfileCashieringDetailsResponse) ContentType() string {
 	return ""
 }
 
+// DeleteProfileCommissionAccountResponse200Headers the declared response headers of an HTTP 200 response for DeleteProfileCommissionAccount
+type DeleteProfileCommissionAccountResponse200Headers struct {
+	ContentLanguage *string
+	Location        *string
+}
+
+type DeleteProfileCommissionAccountResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *Status
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *DeleteProfileCommissionAccountResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r DeleteProfileCommissionAccountResponse) GetApplicationjsonCharsetUTF8200() *Status {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DeleteProfileCommissionAccountResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeleteProfileCommissionAccountResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r DeleteProfileCommissionAccountResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteProfileCommissionAccountResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteProfileCommissionAccountResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteProfileCommissionAccountResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteProfileCommissionAccountResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetProfileCommissionAccountResponse200Headers the declared response headers of an HTTP 200 response for GetProfileCommissionAccount
+type GetProfileCommissionAccountResponse200Headers struct {
+	ContentLanguage *string
+}
+
+type GetProfileCommissionAccountResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *ProfileCommissionAccountInfo
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetProfileCommissionAccountResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r GetProfileCommissionAccountResponse) GetApplicationjsonCharsetUTF8200() *ProfileCommissionAccountInfo {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetProfileCommissionAccountResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetProfileCommissionAccountResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetProfileCommissionAccountResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetProfileCommissionAccountResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetProfileCommissionAccountResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetProfileCommissionAccountResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetProfileCommissionAccountResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // PostProfileCommissionAccountResponse201Headers the declared response headers of an HTTP 201 response for PostProfileCommissionAccount
 type PostProfileCommissionAccountResponse201Headers struct {
 	ContentLanguage *string
@@ -11500,6 +12195,76 @@ func (r PostProfileCommissionAccountResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PostProfileCommissionAccountResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// SetProfileCommissionAccountResponse200Headers the declared response headers of an HTTP 200 response for SetProfileCommissionAccount
+type SetProfileCommissionAccountResponse200Headers struct {
+	ContentLanguage *string
+	Location        *string
+}
+
+type SetProfileCommissionAccountResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *Status
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *SetProfileCommissionAccountResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r SetProfileCommissionAccountResponse) GetApplicationjsonCharsetUTF8200() *Status {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SetProfileCommissionAccountResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r SetProfileCommissionAccountResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r SetProfileCommissionAccountResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r SetProfileCommissionAccountResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetProfileCommissionAccountResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetProfileCommissionAccountResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetProfileCommissionAccountResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -12091,6 +12856,36 @@ func (c *ClientWithResponses) ChangeProfileCashieringDetailsWithApplicationJSONC
 	return ParseChangeProfileCashieringDetailsResponse(rsp)
 }
 
+// DeleteProfileCommissionAccountWithResponse Delete a commission account from a profile
+//
+// Delete a Commission Account from a specified profile. <p><strong>OperationId:</strong>deleteProfileCommissionAccount</p>
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /crm/v1/profiles/{profileId}/commissionAccount (the `DeleteProfileCommissionAccount` operationId).
+func (c *ClientWithResponses) DeleteProfileCommissionAccountWithResponse(ctx context.Context, profileId string, params *DeleteProfileCommissionAccountParams, reqEditors ...RequestEditorFn) (*DeleteProfileCommissionAccountResponse, error) {
+	rsp, err := c.DeleteProfileCommissionAccount(ctx, profileId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteProfileCommissionAccountResponse(rsp)
+}
+
+// GetProfileCommissionAccountWithResponse Get commission account on a profile
+//
+// Retrieve Commission Account details from a specified profile. <p><strong>OperationId:</strong>getProfileCommissionAccount</p>
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /crm/v1/profiles/{profileId}/commissionAccount (the `GetProfileCommissionAccount` operationId).
+func (c *ClientWithResponses) GetProfileCommissionAccountWithResponse(ctx context.Context, profileId string, params *GetProfileCommissionAccountParams, reqEditors ...RequestEditorFn) (*GetProfileCommissionAccountResponse, error) {
+	rsp, err := c.GetProfileCommissionAccount(ctx, profileId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetProfileCommissionAccountResponse(rsp)
+}
+
 // PostProfileCommissionAccountWithBodyWithResponse Add a commission account on a profile
 //
 // Add a commission account on a profile.  You can only add commission accounts onto a Travel Agent or Source Profile type in OPERA Cloud. <p><strong>OperationId:</strong>postProfileCommissionAccount</p>
@@ -12119,6 +12914,36 @@ func (c *ClientWithResponses) PostProfileCommissionAccountWithApplicationJSONCha
 		return nil, err
 	}
 	return ParsePostProfileCommissionAccountResponse(rsp)
+}
+
+// SetProfileCommissionAccountWithBodyWithResponse Set profile commission account
+//
+// Apply a commission account to an existing profile. You can add commission accounts to Travel Agent profile types. <p><strong>OperationId:</strong>setProfileCommissionAccount</p>
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /crm/v1/profiles/{profileId}/commissionAccount (the `SetProfileCommissionAccount` operationId).
+func (c *ClientWithResponses) SetProfileCommissionAccountWithBodyWithResponse(ctx context.Context, profileId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetProfileCommissionAccountResponse, error) {
+	rsp, err := c.SetProfileCommissionAccountWithBody(ctx, profileId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetProfileCommissionAccountResponse(rsp)
+}
+
+// SetProfileCommissionAccountWithApplicationJSONCharsetUTF8BodyWithResponse Set profile commission account
+//
+// Apply a commission account to an existing profile. You can add commission accounts to Travel Agent profile types. <p><strong>OperationId:</strong>setProfileCommissionAccount</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /crm/v1/profiles/{profileId}/commissionAccount (the `SetProfileCommissionAccount` operationId).
+func (c *ClientWithResponses) SetProfileCommissionAccountWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, profileId string, body SetProfileCommissionAccountApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*SetProfileCommissionAccountResponse, error) {
+	rsp, err := c.SetProfileCommissionAccountWithApplicationJSONCharsetUTF8Body(ctx, profileId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetProfileCommissionAccountResponse(rsp)
 }
 
 // ChangeMembershipWithBodyWithResponse Change membership information on a profile
@@ -12917,6 +13742,190 @@ func ParseChangeProfileCashieringDetailsResponse(rsp *http.Response) (*ChangePro
 	return response, nil
 }
 
+// ParseDeleteProfileCommissionAccountResponse parses an HTTP response from a DeleteProfileCommissionAccountWithResponse call
+func ParseDeleteProfileCommissionAccountResponse(rsp *http.Response) (*DeleteProfileCommissionAccountResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteProfileCommissionAccountResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers DeleteProfileCommissionAccountResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetProfileCommissionAccountResponse parses an HTTP response from a GetProfileCommissionAccountWithResponse call
+func ParseGetProfileCommissionAccountResponse(rsp *http.Response) (*GetProfileCommissionAccountResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetProfileCommissionAccountResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProfileCommissionAccountInfo
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetProfileCommissionAccountResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
 // ParsePostProfileCommissionAccountResponse parses an HTTP response from a PostProfileCommissionAccountWithResponse call
 func ParsePostProfileCommissionAccountResponse(rsp *http.Response) (*PostProfileCommissionAccountResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -13006,6 +14015,100 @@ func ParsePostProfileCommissionAccountResponse(rsp *http.Response) (*PostProfile
 			headers.Location = &value
 		}
 		response.Headers201 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseSetProfileCommissionAccountResponse parses an HTTP response from a SetProfileCommissionAccountWithResponse call
+func ParseSetProfileCommissionAccountResponse(rsp *http.Response) (*SetProfileCommissionAccountResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetProfileCommissionAccountResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers SetProfileCommissionAccountResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		response.Headers200 = &headers
 	}
 
 	return response, nil

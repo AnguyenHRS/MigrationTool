@@ -68,6 +68,7 @@ func PreferencePair(group, code string) string { return group + "|" + code }
 // List names; each is one snapshot file <name>.json (preferencePairs and relationships excepted).
 const (
 	ListAddressTypes              = "addressTypes"
+	ListBankAccounts              = "bankAccounts" // code = bank account ID; no mapping file (setting commissionBankAccount)
 	ListAlertCodes                = "alertCodes"
 	ListBlockOwners               = "blockOwners"
 	ListBlockRateOverrideReasons  = "blockRateOverrideReasons"

@@ -1059,6 +1059,68 @@
         },
         "type": "object"
       },
+      "bankAccountType": {
+        "description": "Bank account information like Account ID, Bank Name, Currency, etc.",
+        "properties": {
+          "bankAccountId": {
+            "$ref": "#/components/schemas/uniqueID_Type"
+          },
+          "bankAccountNo": {
+            "description": "Account number at the bank.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "bankCode": {
+            "description": "Unique code of the bank account.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "bankName": {
+            "description": "Name of the bank account.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "branchCode": {
+            "description": "Code for the branch of the bank.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "checkFormat": {
+            "description": "Type of format for Payment Method.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/codeDescriptionType"
+          },
+          "currentCheckNo": {
+            "description": "Current check no of the bank account.",
+            "type": "number"
+          },
+          "default": {
+            "description": "Whether this bank account is to be the default in case no bank account is associated with the travel agent or source.",
+            "type": "boolean"
+          },
+          "hotelId": {
+            "description": "Property of the bank account.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "hotelName": {
+            "description": "Property name of the bank account.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "linkedToProfile": {
+            "description": "Whether this bank account is associated with the travel agent or source.",
+            "type": "boolean"
+          },
+          "paymentMethod": {
+            "$ref": "#/components/schemas/commissionPaymentMethodType"
+          }
+        },
+        "type": "object"
+      },
       "basicEmailType": {
         "description": "Email address",
         "maxLength": 2000,
@@ -1551,6 +1613,27 @@
           "typeDescription": {
             "description": "Comment type Description.",
             "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "commissionPaymentMethodType": {
+        "description": "This contains a generic code and description information.",
+        "properties": {
+          "code": {
+            "description": "Code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "description": {
+            "description": "description.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "format": {
+            "description": "Payment format if the payment method is EFT.",
+            "maxLength": 3,
             "type": "string"
           }
         },
@@ -4847,6 +4930,44 @@
           "validatePending": {
             "description": "Used in CRUD operations. When set to true, proceed validating pending commissions",
             "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "profileCommissionAccountInfo": {
+        "description": "Response object for fetching profile commission detail.",
+        "properties": {
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "profileCommissionAccountInfoList": {
+            "$ref": "#/components/schemas/profileCommissionAccountInfoListType"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "profileCommissionAccountInfoListType": {
+        "description": "Profile commission info which contains bank account and commission code details.",
+        "items": {
+          "$ref": "#/components/schemas/profileCommissionAccountInfoType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
+      "profileCommissionAccountInfoType": {
+        "description": "Profile commission info which contains bank account and commission code details",
+        "properties": {
+          "bankAccount": {
+            "$ref": "#/components/schemas/bankAccountType"
+          },
+          "commissionCode": {
+            "$ref": "#/components/schemas/codeDescriptionType"
+          },
+          "profileId": {
+            "$ref": "#/components/schemas/profileId"
           }
         },
         "type": "object"
@@ -11996,6 +12117,270 @@
       }
     },
     "/crm/v1/profiles/{profileId}/commissionAccount": {
+      "delete": {
+        "description": "Delete a Commission Account from a specified profile. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003edeleteProfileCommissionAccount\u003c/p\u003e",
+        "operationId": "deleteProfileCommissionAccount",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profileId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Used in CRUD operations. When set to true, proceed validating pending commissions",
+            "in": "query",
+            "name": "validatePending",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Hotel code from which the profile bank account and code belongs to",
+            "in": "query",
+            "name": "hotelId",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Additional identifying value assigned by the creating system.",
+            "in": "query",
+            "name": "profileIdExtension",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Used to identify the source of the identifier (e.g., IATA, ABTA).",
+            "in": "query",
+            "name": "profileContext",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A reference to the type of object defined by the UniqueID element.",
+            "in": "query",
+            "name": "profileType",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.",
+            "in": "query",
+            "name": "bankAccountId",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Additional identifying value assigned by the creating system.",
+            "in": "query",
+            "name": "bankAccountIdExtension",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Used to identify the source of the identifier (e.g., IATA, ABTA).",
+            "in": "query",
+            "name": "bankAccountIdContext",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A reference to the type of object defined by the UniqueID element.",
+            "in": "query",
+            "name": "bankAccountIdType",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Code.",
+            "in": "query",
+            "name": "commissionCode",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "description.",
+            "in": "query",
+            "name": "description",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/status"
+                }
+              }
+            },
+            "description": "HATEOAS links which help the consumer to navigate to resources",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              },
+              "Location": {
+                "description": "Location of newly created resource",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Delete a commission account from a profile",
+        "tags": [
+          "Profile"
+        ]
+      },
+      "get": {
+        "description": "Retrieve Commission Account details from a specified profile. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetProfileCommissionAccount\u003c/p\u003e",
+        "operationId": "getProfileCommissionAccount",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profileId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "hotelIds",
+            "schema": {
+              "items": {
+                "maxItems": 4000,
+                "type": "string"
+              },
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/profileCommissionAccountInfo"
+                }
+              }
+            },
+            "description": "Response object for fetching profile commission detail.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "ProfileCommissionAccount not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Get commission account on a profile",
+        "tags": [
+          "Profile"
+        ]
+      },
       "post": {
         "description": "Add a commission account on a profile.  You can only add commission accounts onto a Travel Agent or Source Profile type in OPERA Cloud. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003epostProfileCommissionAccount\u003c/p\u003e",
         "operationId": "postProfileCommissionAccount",
@@ -12092,6 +12477,106 @@
           }
         },
         "summary": "Add a commission account on a profile",
+        "tags": [
+          "Profile"
+        ]
+      },
+      "put": {
+        "description": "Apply a commission account to an existing profile. You can add commission accounts to Travel Agent profile types. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003esetProfileCommissionAccount\u003c/p\u003e",
+        "operationId": "setProfileCommissionAccount",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profileId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/profileCommissionAccount"
+                  }
+                ]
+              }
+            }
+          },
+          "description": "Request object for updating profile commission detail.",
+          "required": true,
+          "x-originalParamName": "profileCommissionAccount"
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/status"
+                }
+              }
+            },
+            "description": "Response Body.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              },
+              "Location": {
+                "description": "Location of newly created resource",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Set profile commission account",
         "tags": [
           "Profile"
         ]

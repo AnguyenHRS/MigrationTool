@@ -169,6 +169,9 @@ func (s *Server) Handler() http.Handler {
 	route("GET /crm/config/v1/keywordTypes", func(*http.Request) any {
 		return map[string]any{"keywordTypes": []map[string]any{{"code": "MASTER_ACCOUNT", "description": map[string]any{"defaultText": "Corporate Agreement Account number"}}}}
 	})
+	route("GET /lov/v1/listOfValues/hotels/"+HotelID+"/bankAccounts", func(*http.Request) any {
+		return lovBody([]string{"44331"})
+	})
 	route("GET /crm/config/v1/relationships", func(*http.Request) any {
 		return map[string]any{"profileLinks": []map[string]any{
 			{"fromType": "COMPANY", "fromCode": "ACCOUNT", "fromDescription": "Employer", "toType": "D", "toCode": "CONTACT", "toDescription": "Employee"},

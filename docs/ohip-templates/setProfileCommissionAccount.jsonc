@@ -1,0 +1,24 @@
+// Request for setProfileCommissionAccount from the user, 2026-11-04 (phase 17m): a GENERIC EXAMPLE,
+// not a request the hotel has run; NOT yet verified on UAT. Same shape as Oracle's Postman sample
+// "set Profile Commission Account".
+// PUT {gateway}/crm/v1/profiles/{profileId}/commissionAccount
+// The POST on the same path (postProfileCommissionAccount) was refused on UAT 2026-10-27 with
+// HTTP 400 "Request cannot be empty" (no bankAccountId sent).
+// bankAccountId: the hotel's bank account ID (lov getBankAccountsLOV "code"); V5 has none, so the
+// tool sends the setting commissionBankAccount. commissionCode: the cloud code (ComissionCodesMapping).
+// UAT HRSSG 2026-11-04 (agent 7834471, 10P, bank account 44331): this PUT answered HTTP 400
+// "Profile commission account not found." (it changes an existing account only); the POST with the
+// same body answered HTTP 500, with bank account 44331 and with 44332.
+// UAT 2026-11-05: VERIFIED FOR UPDATE. The user added 10P / 44331 to 7834471 by hand; this PUT (type
+// "BankAccount", validatePending false) changed it to 15P, read back with getProfileCommissionAccount.
+// OPERA stores bankAccountId.type "BankAccountId". The PUT does NOT change the bank account: with
+// 44332 it answered 2xx and the account stayed 44331 (2026-11-05). Creating an account: postProfileCommissionAccount.jsonc (verified 2026-11-05).
+{
+  "criteria": {
+    "hotelId": "HOTELCODE",
+    "profileId": { "id": "12345", "type": "Profile" },
+    "bankAccountId": { "id": "BANKACCT1", "type": "BankAccount" },
+    "commissionCode": { "code": "COMM10" },
+    "validatePending": false
+  }
+}

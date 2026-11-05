@@ -599,6 +599,16 @@ func planProfile(ctx context.Context, src profileSource, opt Options) result {
 			Body: transform.NewKeywordsBody(id, body.Keywords),
 		})
 	}
+	// The commission account follows with one postProfileCommissionAccount (phase 17m): OPERA
+	// drops commissionInfoList in the create, and a new profile has no account to PUT.
+	if c := body.CommissionAccount; c != nil {
+		id := "{{profile:" + src.v5 + "}}"
+		res.after = append(res.after, Request{
+			Entity: store.EntityProfile, SrcID: src.v5, File: src.file,
+			Operation: "postProfileCommissionAccount", Method: "POST", Path: "/crm/v1/profiles/" + id + "/commissionAccount",
+			Body: transform.NewAddCommissionAccountBody(opt.Profile.HotelID, id, *c),
+		})
+	}
 	// Preferences follow with one postPreference (phase 17r): OPERA drops them in the create.
 	if len(body.Preferences) > 0 {
 		id := "{{profile:" + src.v5 + "}}"

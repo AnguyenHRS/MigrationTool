@@ -1,0 +1,19 @@
+// deleteProfileCommissionAccount: removes a profile's commission account (query only, no body).
+// VERIFIED on UAT HRSSG 2026-11-05 (phase 17m): agent 7834471, 15P / bank account 44331; accepted,
+// then postProfileCommissionAccount added 15P / 44332, read back, a re-run sent nothing.
+// Used to change the bank account: the PUT answers 2xx but does not change it.
+// Every value comes from getProfileCommissionAccount: profileType / profileContext from its
+// profileId (type, idContext), bankAccountId / bankAccountIdType from bankAccount.bankAccountId,
+// hotelId from bankAccount.hotelId, commissionCode from commissionCode.code.
+// Without profileType and profileContext: HTTP 400 "Profile commission account not found."
+// (with or without bankAccountIdType and validatePending); without hotelId: HTTP 400
+// "Invalid Webservice Request" (OPERAWS-GEN00005).
+//
+// DELETE {gateway}/crm/v1/profiles/{profileId}/commissionAccount
+//   ?hotelId=HRSSG
+//   &profileType=Profile
+//   &profileContext=OPERA
+//   &bankAccountId=44331
+//   &bankAccountIdType=BankAccountId
+//   &commissionCode=15P
+{}

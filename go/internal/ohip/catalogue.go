@@ -66,6 +66,8 @@ func (c *Client) GetHotelLOV(ctx context.Context, operationID string) ([]ListIte
 	switch operationID {
 	case "getCommissionCodeLOV":
 		call = func() error { return d(l.GetCommissionCodeLOV(ctx, h, nil)) }
+	case "getBankAccountsLOV":
+		call = func() error { return d(l.GetBankAccountsLOV(ctx, h, nil)) }
 	case "getInvItemsClassesLOV":
 		call = func() error { return d(l.GetInvItemsClassesLOV(ctx, h, nil)) }
 	case "getItemCodesLOV":

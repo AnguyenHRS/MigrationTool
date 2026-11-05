@@ -1,0 +1,18 @@
+// postProfileCommissionAccount: adds a commission account (travel agent or source profiles only).
+// POST {gateway}/crm/v1/profiles/{profileId}/commissionAccount
+// VERIFIED on UAT HRSSG 2026-11-05 (phase 17m): agent 7832585, code 10P, bank account 44331;
+// accepted, read back with getProfileCommissionAccount, a re-run sent nothing.
+// Built from the values getProfileCommissionAccount returns for an account added in the OPERA Cloud
+// screen: profileId with idContext OPERA, bankAccountId type "BankAccountId", no validatePending.
+// The PUT's body (type "BankAccount", validatePending false, no idContext) got HTTP 500 on this POST
+// (2026-11-04), so the two operations keep their own bodies.
+// bankAccountId: the setting commissionBankAccount (lov getBankAccountsLOV code; V5 has none).
+// commissionCode: the cloud code (ComissionCodesMapping).
+{
+  "criteria": {
+    "hotelId": "HOTELCODE",
+    "profileId": { "id": "12345", "type": "Profile", "idContext": "OPERA" },
+    "bankAccountId": { "id": "BANKACCT1", "type": "BankAccountId" },
+    "commissionCode": { "code": "COMM10" }
+  }
+}

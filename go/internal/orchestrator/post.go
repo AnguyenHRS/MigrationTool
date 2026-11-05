@@ -42,6 +42,10 @@ type Cloud interface {
 	CreateNegotiatedRates(ctx context.Context, body []byte) error
 	ProfileRelationships(ctx context.Context, profileID string) ([]ohip.RelationshipKey, error)
 	AddProfileRelationship(ctx context.Context, sourceID, targetID string, body []byte) error
+	ProfileCommissionAccounts(ctx context.Context, profileID string) ([]ohip.CommissionAccountKey, error)
+	AddProfileCommissionAccount(ctx context.Context, profileID string, body []byte) error
+	SetProfileCommissionAccount(ctx context.Context, profileID string, body []byte) error
+	DeleteProfileCommissionAccount(ctx context.Context, profileID string, k ohip.CommissionAccountKey) error
 	ReservationShares(ctx context.Context, reservationID string) ([]string, error)
 	CombineShares(ctx context.Context, mainID string, body []byte) error
 	BreakShare(ctx context.Context, reservationID string) error
@@ -164,6 +168,7 @@ type PostResult struct {
 	Keywords      *ARCounts              // profiles with keywords (phase 17e); nil when none has any
 	Preferences   *ARCounts              // profiles with preferences (phase 17r); nil when none has any
 	Negotiated    *ARCounts              // profiles with negotiated rates (phase 17g); nil when none has any
+	Commissions   *ARCounts              // travel-agent commission accounts (phase 17m); nil when none is sent
 	Relationships *ARCounts              // profile relationships (phase 17t); nil when no profile has one
 	Shares        *ShareCounts           // nil when the combineShares post-phase is off
 	CheckIns      *CheckInCounts         // nil when the checkIn post-phase is off
@@ -208,6 +213,7 @@ type jobResult struct {
 	keywords    outcome // profile jobs only: its keywords (phase 17e)
 	preferences outcome // profile jobs only: its preferences (phase 17r)
 	negotiated  outcome // profile jobs only: its negotiated rates (phase 17g)
+	commission  outcome // profile jobs only: its commission account (phase 17m)
 	problems    []Issue
 }
 
@@ -290,6 +296,13 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 			}
 			res.Preferences.add(r.preferences)
 		}
+		if r.commission != outNone {
+			if res.Commissions == nil {
+				res.Commissions = &ARCounts{}
+			}
+			res.Commissions.add(r.commission)
+		}
+		outcomes.note(profiles[i].file, r.commission)
 		outcomes.note(profiles[i].file, r.preferences)
 		outcomes.note(profiles[i].file, r.profile)
 		outcomes.note(profiles[i].file, r.ar)
@@ -707,7 +720,7 @@ func (p *poster) issue(severity, field, code, problem string) {
 
 func postProfile(ctx context.Context, src profileSource, hash string, locks *keyedLocks, opt PostOptions) jobResult {
 	ctx = store.WithJob(ctx, store.EntityProfile, src.v5, store.StepCreate)
-	p := &poster{opt: opt, src: src, out: jobResult{ar: outNone, keywords: outNone, negotiated: outNone, preferences: outNone}}
+	p := &poster{opt: opt, src: src, out: jobResult{ar: outNone, keywords: outNone, negotiated: outNone, preferences: outNone, commission: outNone}}
 	body, ps := transform.Profile(src.profile, opt.Profile)
 	for _, pr := range ps {
 		p.issue(pr.Severity, pr.Field, pr.Code, pr.Problem)
@@ -770,6 +783,10 @@ func postProfile(ctx context.Context, src profileSource, hash string, locks *key
 	if j.Status == store.Done && len(body.Preferences) > 0 {
 		p.out.preferences = p.preferences(ctx, j.DstID, body.Preferences, hash)
 		opt.Log("profile %s: preferences %s", src.v5, outcomeName(p.out.preferences))
+	}
+	if j.Status == store.Done && body.CommissionAccount != nil {
+		p.out.commission = p.commissionAccount(ctx, j.DstID, *body.CommissionAccount, hash)
+		opt.Log("profile %s: commission account %s %s", src.v5, body.CommissionAccount.Code, outcomeName(p.out.commission))
 	}
 	return p.out
 }

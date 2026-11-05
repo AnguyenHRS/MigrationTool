@@ -27,6 +27,9 @@ type ProfileOptions struct {
 	// BusinessDate (YYYY-MM-DD) is the hotel's cloud business date, "" offline. A membership
 	// that expires more than a year after it is an error: OPERA Cloud refuses it (CRM01371).
 	BusinessDate string
+	// CommissionBankAccount is the hotel's cloud bank account ID sent with every commission
+	// account (setting commissionBankAccount, phase 17m); "" = commissions are not sent.
+	CommissionBankAccount string
 }
 
 // Mapping file names (without .json) used by the profile transformer.
@@ -86,6 +89,7 @@ func Profile(p *oxi.Profile, opt ProfileOptions) (*ProfileBody, []Problem) {
 	}
 	d := &ProfileDetails{ProfileType: pt, StatusCode: "Active"}
 	person := IndividualProfile(p.ProfileType) // guest or contact: a customer with a person name
+	var commission *CommissionAccount          // accounts only (phase 17m)
 
 	name := p.IndividualName
 	if name == nil {
@@ -113,6 +117,7 @@ func Profile(p *oxi.Profile, opt ProfileOptions) (*ProfileBody, []Problem) {
 		}
 		d.RegisteredProperty = opt.HotelID
 		d.CommissionInfoList = b.commissions(p)
+		commission = b.commissionAccount(d.CommissionInfoList, opt)
 	}
 
 	b.notMigrated(p, person)
@@ -137,7 +142,7 @@ func Profile(p *oxi.Profile, opt ProfileOptions) (*ProfileBody, []Problem) {
 	if person {
 		return &ProfileBody{ProfileDetails: d, Keywords: keywords, NegotiatedRates: negotiated, Preferences: prefs, Relationships: links}, b.ps
 	}
-	return &ProfileBody{CompanyDetails: d, Keywords: keywords, NegotiatedRates: negotiated, Preferences: prefs, Relationships: links}, b.ps
+	return &ProfileBody{CompanyDetails: d, Keywords: keywords, NegotiatedRates: negotiated, Preferences: prefs, Relationships: links, CommissionAccount: commission}, b.ps
 }
 
 // builder holds what the conversion helpers need and collects problems while one body is

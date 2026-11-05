@@ -29,17 +29,20 @@ type Settings struct {
 	// UpdateChangedRecords: a record already in OPERA Cloud whose export changed is updated
 	// with the whole record from V5 (phase 19, decisions.md 2026-10-31). Off by default, so a
 	// re-run of an old folder never overwrites what the hotel changed in OPERA Cloud.
-	UpdateChangedRecords        bool     `json:"updateChangedRecords"`
-	CombineShares               bool     `json:"combineShares"`
-	CancellationSync            bool     `json:"cancellationSync"`
-	UseDefaultMappingValue      bool     `json:"useDefaultMappingValue"`
-	ChildBuckets                [][]int  `json:"childBuckets"`
-	ChildBucketAges             []int    `json:"childBucketAges"` // nil = each bucket's max
-	PseudoRoomTypes             []string `json:"pseudoRoomTypes"`
-	DefaultRatePlanCode         *string  `json:"defaultRatePlanCode"`
-	DueOutRatePlanCode          *string  `json:"dueOutRatePlanCode"`   // cloud rate of due-outs posted as day use (phase 18g); nil = Ignore
-	DefaultPaymentMethod        *string  `json:"defaultPaymentMethod"` // cloud code for reservations without one
-	UDFStampPrefix              *string  `json:"udfStampPrefix"`       // nil = hotel ID
+	UpdateChangedRecords   bool     `json:"updateChangedRecords"`
+	CombineShares          bool     `json:"combineShares"`
+	CancellationSync       bool     `json:"cancellationSync"`
+	UseDefaultMappingValue bool     `json:"useDefaultMappingValue"`
+	ChildBuckets           [][]int  `json:"childBuckets"`
+	ChildBucketAges        []int    `json:"childBucketAges"` // nil = each bucket's max
+	PseudoRoomTypes        []string `json:"pseudoRoomTypes"`
+	DefaultRatePlanCode    *string  `json:"defaultRatePlanCode"`
+	DueOutRatePlanCode     *string  `json:"dueOutRatePlanCode"`   // cloud rate of due-outs posted as day use (phase 18g); nil = Ignore
+	DefaultPaymentMethod   *string  `json:"defaultPaymentMethod"` // cloud code for reservations without one
+	// CommissionBankAccount is the hotel's cloud bank account ID (lov getBankAccountsLOV) of every
+	// travel-agent commission account (phase 17m): V5 has no bank account. nil = commissions not sent.
+	CommissionBankAccount       *string  `json:"commissionBankAccount"`
+	UDFStampPrefix              *string  `json:"udfStampPrefix"` // nil = hotel ID
 	LastNameAllCapitals         bool     `json:"lastNameAllCapitals"`
 	SkipSystemComments          bool     `json:"skipSystemComments"`
 	ArrivalDepartureToLocalTime bool     `json:"arrivalDepartureToLocalTime"`
@@ -169,6 +172,9 @@ func (s Settings) Validate() error {
 	}
 	if s.DueOutRatePlanCode != nil && *s.DueOutRatePlanCode == "" {
 		errs = append(errs, errors.New("dueOutRatePlanCode must not be empty; remove the key instead"))
+	}
+	if s.CommissionBankAccount != nil && *s.CommissionBankAccount == "" {
+		errs = append(errs, errors.New("commissionBankAccount must not be empty; remove the key instead"))
 	}
 	if s.DefaultPaymentMethod != nil && *s.DefaultPaymentMethod == "" {
 		errs = append(errs, errors.New("defaultPaymentMethod must not be empty; remove the key instead"))

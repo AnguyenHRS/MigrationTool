@@ -22,7 +22,10 @@ docs/decisions.md). It refuses to run if an ID is not found or a row is marked (
 | crm | PUT | /crm/v1/profiles/{profileId} | putProfile | Update existing profile |
 | crm | POST | /crm/v1/profiles/{profileId}/preferences | postPreference | Only when preferences were not sent on create |
 | crm | PUT | /crm/v1/profiles/{profileId}/cashieringDetails | changeProfileCashieringDetails | Profile routing codes |
-| crm | POST | /crm/v1/profiles/{profileId}/commissionAccount | postProfileCommissionAccount | Travel-agent commission account |
+| crm | POST | /crm/v1/profiles/{profileId}/commissionAccount | postProfileCommissionAccount | Add the travel-agent commission account when the agent has none at the hotel (phase 17m; body `docs/ohip-templates/postProfileCommissionAccount.jsonc`, verified on UAT 2026-11-05) |
+| crm | PUT | /crm/v1/profiles/{profileId}/commissionAccount | setProfileCommissionAccount | Change the commission code of an agent's existing account at the hotel (phase 17m); it does not change the bank account |
+| crm | DELETE | /crm/v1/profiles/{profileId}/commissionAccount?hotelId=&bankAccountId=&bankAccountIdType=&commissionCode=&validatePending= | deleteProfileCommissionAccount | Remove the agent's commission account when its bank account must change: the PUT does not change it, so delete, then POST (phase 17m, the user's request 2026-11-05). Verified on UAT 2026-11-05 with profileType and profileContext (`docs/ohip-templates/deleteProfileCommissionAccount.jsonc`) |
+| crm | GET | /crm/v1/profiles/{profileId}/commissionAccount?hotelIds= | getProfileCommissionAccount | Read the commission account before and after the POST or PUT (`profileCommissionAccountInfoList`) |
 | crm | GET | /crm/v1/profiles/{profileId}/relationships | getProfileRelationships | Profile relationships (phase 17s/17t): read the source profile's links before and after the post |
 | crm | POST | /crm/v1/profiles/{sourceProfileId}/relationships/{targetProfileId} | postProfileRelationship | Profile relationship: one link between two cloud profiles (OPERA keeps both sides) |
 | crm | POST | /crm/v1/stayRecord | postStayRecord | Stay history: one V5 Stay file as a stay record of its profile (phase 12) |
@@ -124,6 +127,7 @@ Not called (decided out of scope): `PUT /inv/v1/hotels/{hotelId}/sellLimits` and
 | lov | GET /lov/v1/listOfValues/hotels/{hotelId}/itemCodes | getItemCodesLOV |
 | lov | GET /lov/v1/listOfValues/hotels/{hotelId}/transportTypesHotel | getTransportTypesHotelLOV |
 | lov | GET /lov/v1/listOfValues/hotels/{hotelId}/commissionCode | getCommissionCodeLOV |
+| lov | GET /lov/v1/listOfValues/hotels/{hotelId}/bankAccounts (code = bank account ID; flexfields BankName, AccountNo, Currency) | getBankAccountsLOV |
 | lov | GET /lov/v1/listOfValues/hotels/{hotelId}/includeInactive/N/sourceGroups (spec allows `Y`/`N` only; use `N`, not `False`) | getSourceGroupsLOV |
 | lov | GET /lov/v1/listOfValues/{name} with name = MarketCodes, SourceCodes, PhoneTypes, LanguageCodes, IdentificationTypes, MembershipTypes, MembershipLevels, Origins, BlockOwners, Departments, AddressTypes, GuaranteeCodes, VIPStatuses, CommunicationTypeEmail, CancellationReasons (all in the spec's `name` enum); MembershipLevels is also read per membership type with `parameterName=MembershipType&parameterValue=<type>` | getListOfValues |
 | lov | GET /lov/v1/listOfValues/departments/RESERVATION/noteTypes (upper case: `Reservation`, as the original tool sent it, returns an empty list on UAT) | getNoteTypesLOV |

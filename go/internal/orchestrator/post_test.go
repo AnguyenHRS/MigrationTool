@@ -61,14 +61,20 @@ type fakeCloud struct {
 	kwErr     func(n int) (err error, lost bool)
 	kwDrop    bool // answer 200 but store nothing, as UAT did with a "keyword" field
 
-	negotiated map[string][]ohip.NegotiatedKey   // cloud profile ID -> its negotiated rates
-	relations  map[string][]ohip.RelationshipKey // cloud profile ID -> its relationships (both sides, as OPERA)
-	relPosts   int
-	relErr     func(n int) (error, bool) // error for the nth postProfileRelationship; true: applied anyway (lost answer)
-	relDrop    bool                      // accept postProfileRelationship but store nothing
-	negPosts   int
-	negErr     func(n int) (err error, lost bool)
-	negDrop    bool
+	negotiated  map[string][]ohip.NegotiatedKey        // cloud profile ID -> its negotiated rates
+	commissions map[string][]ohip.CommissionAccountKey // cloud profile ID -> its commission accounts
+	commPuts    int                                    // commission account POSTs and PUTs
+	commSet     []bool                                 // per call: true = the PUT
+	commDels    []ohip.CommissionAccountKey            // deleteProfileCommissionAccount calls
+	commErr     func(n int) (error, bool)              // error for the nth setProfileCommissionAccount; true: applied anyway
+	commDrop    bool                                   // accept setProfileCommissionAccount but store nothing
+	relations   map[string][]ohip.RelationshipKey      // cloud profile ID -> its relationships (both sides, as OPERA)
+	relPosts    int
+	relErr      func(n int) (error, bool) // error for the nth postProfileRelationship; true: applied anyway (lost answer)
+	relDrop     bool                      // accept postProfileRelationship but store nothing
+	negPosts    int
+	negErr      func(n int) (err error, lost bool)
+	negDrop     bool
 
 	fixed      map[string][]ohip.FixedChargeKey // cloud reservation ID -> its fixed charges
 	fixedPosts int
@@ -725,6 +731,73 @@ func (f *fakeCloud) CreateReservation(_ context.Context, body []byte) (string, e
 		f.storeResDoc(id, r)
 	}
 	return id, err
+}
+
+func (f *fakeCloud) ProfileCommissionAccounts(_ context.Context, id string) ([]ohip.CommissionAccountKey, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]ohip.CommissionAccountKey(nil), f.commissions[id]...), nil
+}
+
+// AddProfileCommissionAccount and SetProfileCommissionAccount keep one account per hotel, as
+// OPERA: the POST adds it, the PUT changes an existing one and is refused without one.
+func (f *fakeCloud) AddProfileCommissionAccount(ctx context.Context, id string, body []byte) error {
+	return f.commissionAccount(id, body, false)
+}
+
+func (f *fakeCloud) SetProfileCommissionAccount(ctx context.Context, id string, body []byte) error {
+	return f.commissionAccount(id, body, true)
+}
+
+func (f *fakeCloud) commissionAccount(id string, body []byte, set bool) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.commPuts++
+	if set && len(f.commissions[id]) == 0 {
+		return &ohip.HTTPError{Op: "setProfileCommissionAccount", Status: 400, Detail: "Profile commission account not found."}
+	}
+	if !set && len(f.commissions[id]) > 0 {
+		return &ohip.HTTPError{Op: "postProfileCommissionAccount", Status: 400, Detail: "commission account exists"}
+	}
+	f.commSet = append(f.commSet, set)
+	var err error
+	lost := false
+	if f.commErr != nil {
+		err, lost = f.commErr(f.commPuts)
+	}
+	if err != nil && !lost {
+		return err
+	}
+	var b transform.CommissionAccountBody
+	if e := json.Unmarshal(body, &b); e != nil {
+		return e
+	}
+	if f.commDrop || f.profiles[id] == nil || b.Criteria.ProfileID.ID != id {
+		return err
+	}
+	if f.commissions == nil {
+		f.commissions = map[string][]ohip.CommissionAccountKey{}
+	}
+	c := b.Criteria
+	if set {
+		// As on UAT: the PUT changes the code and keeps the bank account.
+		f.commissions[id][0].Code = c.CommissionCode.Code
+		return err
+	}
+	f.commissions[id] = []ohip.CommissionAccountKey{{HotelID: c.HotelID, BankAccount: c.BankAccountID.ID, Code: c.CommissionCode.Code}}
+	return err
+}
+
+func (f *fakeCloud) DeleteProfileCommissionAccount(_ context.Context, id string, k ohip.CommissionAccountKey) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.commDels = append(f.commDels, k)
+	n := len(f.commissions[id])
+	f.commissions[id] = slices.DeleteFunc(f.commissions[id], func(a ohip.CommissionAccountKey) bool { return a == k })
+	if len(f.commissions[id]) == n {
+		return &ohip.HTTPError{Op: "deleteProfileCommissionAccount", Status: 404, Detail: "not found"}
+	}
+	return nil
 }
 
 func (f *fakeCloud) ProfileRelationships(_ context.Context, id string) ([]ohip.RelationshipKey, error) {

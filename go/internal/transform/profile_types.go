@@ -26,6 +26,9 @@ type ProfileBody struct {
 	// Relationships link the profile to other profiles with postProfileRelationship after all
 	// profiles (phase 17s). Not part of the create body.
 	Relationships []ProfileLink `json:"-"`
+	// CommissionAccount is set on the account with setProfileCommissionAccount after the create
+	// (phase 17m): OPERA Cloud drops commissionInfoList in the create body. Not part of it.
+	CommissionAccount *CommissionAccount `json:"-"`
 }
 
 // ProfileKeyword is one resolved profile keyword: cloud keyword type and V5 value.

@@ -88,6 +88,9 @@ const (
 	// StepRelationships: one profile relationship posted with postProfileRelationship after all
 	// profiles (phase 17t). SrcID is "<source V5 ID>><target V5 ID>"; DstID the two cloud IDs.
 	StepRelationships = "relationships"
+	// StepCommissionAccount: a travel agent's commission account set with
+	// setProfileCommissionAccount after the create (phase 17m); DstID = the cloud profile ID.
+	StepCommissionAccount = "commissionAccount"
 	// StepCombineShare: the joining leg of a share is combined with its main leg (post-phase
 	// combineShares); job of the joining leg, DstID = cloud ID of the main leg.
 	StepCombineShare = "combineShare"

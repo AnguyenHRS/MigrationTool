@@ -33,7 +33,7 @@ func ratePlanCode(st *store.Store) func(string) string {
 func postNegotiatedRates(ctx context.Context, profiles []profileSource, hashes *fileHashes, opt PostOptions) (*ARCounts, []jobResult) {
 	results := make([]jobResult, len(profiles))
 	runPool(ctx, opt.Workers, len(profiles), func(ctx context.Context, i int) {
-		results[i] = jobResult{ar: outNone, keywords: outNone, negotiated: outNone, preferences: outNone}
+		results[i] = jobResult{ar: outNone, keywords: outNone, negotiated: outNone, preferences: outNone, commission: outNone}
 		src := profiles[i]
 		if len(src.profile.NegotiatedRates)+len(src.profile.MfNegotiatedRates) == 0 {
 			return

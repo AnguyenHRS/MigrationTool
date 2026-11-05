@@ -2504,6 +2504,19 @@ type GetNoteTypesLOVParams struct {
 	ExcludeCodes   *[]string `form:"excludeCodes,omitempty" json:"excludeCodes,omitempty"`
 }
 
+// GetBankAccountsLOVParams defines parameters for GetBankAccountsLOV.
+type GetBankAccountsLOVParams struct {
+	// IncludeInactiveFlag Only useful for LOVs that support toggle of inactive records inclusion. When set to true, inactive records will be included.
+	IncludeInactiveFlag *bool `form:"includeInactiveFlag,omitempty" json:"includeInactiveFlag,omitempty"`
+
+	// ParameterName Name of the parameter.
+	ParameterName *[]string `form:"parameterName,omitempty" json:"parameterName,omitempty"`
+
+	// ParameterValue Value of the parameter.
+	ParameterValue *[]string `form:"parameterValue,omitempty" json:"parameterValue,omitempty"`
+	ExcludeCodes   *[]string `form:"excludeCodes,omitempty" json:"excludeCodes,omitempty"`
+}
+
 // GetCommissionCodeLOVParams defines parameters for GetCommissionCodeLOV.
 type GetCommissionCodeLOVParams struct {
 	// IncludeInactiveFlag Only useful for LOVs that support toggle of inactive records inclusion. When set to true, inactive records will be included.
@@ -2786,6 +2799,13 @@ type ClientInterface interface {
 	// Corresponds with GET /lov/v1/listOfValues/departments/{departmentType}/noteTypes (the `GetNoteTypesLOV` operationId).
 	GetNoteTypesLOV(ctx context.Context, departmentType string, params *GetNoteTypesLOVParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetBankAccountsLOV Return list of values for hotel bank accounts
+	//
+	// Use this API to return the list of values for bank accounts for a specific property based on search criteria such as hotelId, includeInactiveFlag, parameterName, parameterValue. <p><strong>OperationId:</strong>getBankAccountsLOV</p>
+	//
+	// Corresponds with GET /lov/v1/listOfValues/hotels/{hotelId}/bankAccounts (the `GetBankAccountsLOV` operationId).
+	GetBankAccountsLOV(ctx context.Context, hotelId string, params *GetBankAccountsLOVParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetCommissionCodeLOV Return list of values for hotel commission codes
 	//
 	// Use this API to return the list of values for commission codes for a specific property based on search criteria such as hotelId, includeInactiveFlag, parameterName, parameterValue. <p><strong>OperationId:</strong>getCommissionCodeLOV</p>
@@ -2899,6 +2919,23 @@ type ClientInterface interface {
 // Corresponds with GET /lov/v1/listOfValues/departments/{departmentType}/noteTypes (the `GetNoteTypesLOV` operationId).
 func (c *Client) GetNoteTypesLOV(ctx context.Context, departmentType string, params *GetNoteTypesLOVParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetNoteTypesLOVRequest(c.Server, departmentType, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetBankAccountsLOV Return list of values for hotel bank accounts
+//
+// Use this API to return the list of values for bank accounts for a specific property based on search criteria such as hotelId, includeInactiveFlag, parameterName, parameterValue. <p><strong>OperationId:</strong>getBankAccountsLOV</p>
+//
+// Corresponds with GET /lov/v1/listOfValues/hotels/{hotelId}/bankAccounts (the `GetBankAccountsLOV` operationId).
+func (c *Client) GetBankAccountsLOV(ctx context.Context, hotelId string, params *GetBankAccountsLOVParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetBankAccountsLOVRequest(c.Server, hotelId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -3181,6 +3218,103 @@ func NewGetNoteTypesLOVRequest(server string, departmentType string, params *Get
 	}
 
 	operationPath := fmt.Sprintf("/lov/v1/listOfValues/departments/%s/noteTypes", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.IncludeInactiveFlag != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "includeInactiveFlag", *params.IncludeInactiveFlag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ParameterName != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "parameterName", *params.ParameterName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ParameterValue != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "parameterValue", *params.ParameterValue, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ExcludeCodes != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "excludeCodes", *params.ExcludeCodes, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetBankAccountsLOVRequest constructs an http.Request for the GetBankAccountsLOV method
+func NewGetBankAccountsLOVRequest(server string, hotelId string, params *GetBankAccountsLOVParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "hotelId", hotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/lov/v1/listOfValues/hotels/%s/bankAccounts", pathParam0)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -4776,6 +4910,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /lov/v1/listOfValues/departments/{departmentType}/noteTypes (the `GetNoteTypesLOV` operationId).
 	GetNoteTypesLOVWithResponse(ctx context.Context, departmentType string, params *GetNoteTypesLOVParams, reqEditors ...RequestEditorFn) (*GetNoteTypesLOVResponse, error)
 
+	// GetBankAccountsLOVWithResponse Return list of values for hotel bank accounts
+	//
+	// Use this API to return the list of values for bank accounts for a specific property based on search criteria such as hotelId, includeInactiveFlag, parameterName, parameterValue. <p><strong>OperationId:</strong>getBankAccountsLOV</p>
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /lov/v1/listOfValues/hotels/{hotelId}/bankAccounts (the `GetBankAccountsLOV` operationId).
+	GetBankAccountsLOVWithResponse(ctx context.Context, hotelId string, params *GetBankAccountsLOVParams, reqEditors ...RequestEditorFn) (*GetBankAccountsLOVResponse, error)
+
 	// GetCommissionCodeLOVWithResponse Return list of values for hotel commission codes
 	//
 	// Use this API to return the list of values for commission codes for a specific property based on search criteria such as hotelId, includeInactiveFlag, parameterName, parameterValue. <p><strong>OperationId:</strong>getCommissionCodeLOV</p>
@@ -4975,6 +5118,75 @@ func (r GetNoteTypesLOVResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetNoteTypesLOVResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetBankAccountsLOVResponse200Headers the declared response headers of an HTTP 200 response for GetBankAccountsLOV
+type GetBankAccountsLOVResponse200Headers struct {
+	ContentLanguage *string
+}
+
+type GetBankAccountsLOVResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *ListOfValues
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetBankAccountsLOVResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r GetBankAccountsLOVResponse) GetApplicationjsonCharsetUTF8200() *ListOfValues {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetBankAccountsLOVResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetBankAccountsLOVResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetBankAccountsLOVResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetBankAccountsLOVResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetBankAccountsLOVResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetBankAccountsLOVResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetBankAccountsLOVResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -6031,6 +6243,21 @@ func (c *ClientWithResponses) GetNoteTypesLOVWithResponse(ctx context.Context, d
 	return ParseGetNoteTypesLOVResponse(rsp)
 }
 
+// GetBankAccountsLOVWithResponse Return list of values for hotel bank accounts
+//
+// Use this API to return the list of values for bank accounts for a specific property based on search criteria such as hotelId, includeInactiveFlag, parameterName, parameterValue. <p><strong>OperationId:</strong>getBankAccountsLOV</p>
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /lov/v1/listOfValues/hotels/{hotelId}/bankAccounts (the `GetBankAccountsLOV` operationId).
+func (c *ClientWithResponses) GetBankAccountsLOVWithResponse(ctx context.Context, hotelId string, params *GetBankAccountsLOVParams, reqEditors ...RequestEditorFn) (*GetBankAccountsLOVResponse, error) {
+	rsp, err := c.GetBankAccountsLOV(ctx, hotelId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetBankAccountsLOVResponse(rsp)
+}
+
 // GetCommissionCodeLOVWithResponse Return list of values for hotel commission codes
 //
 // Use this API to return the list of values for commission codes for a specific property based on search criteria such as hotelId, includeInactiveFlag, parameterName, parameterValue. <p><strong>OperationId:</strong>getCommissionCodeLOV</p>
@@ -6333,6 +6560,96 @@ func ParseGetNoteTypesLOVResponse(rsp *http.Response) (*GetNoteTypesLOVResponse,
 	switch {
 	case rsp.StatusCode == 200:
 		var headers GetNoteTypesLOVResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetBankAccountsLOVResponse parses an HTTP response from a GetBankAccountsLOVWithResponse call
+func ParseGetBankAccountsLOVResponse(rsp *http.Response) (*GetBankAccountsLOVResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetBankAccountsLOVResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ListOfValues
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetBankAccountsLOVResponse200Headers
 		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {

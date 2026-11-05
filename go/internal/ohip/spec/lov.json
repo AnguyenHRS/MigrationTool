@@ -492,6 +492,131 @@
         ]
       }
     },
+    "/lov/v1/listOfValues/hotels/{hotelId}/bankAccounts": {
+      "get": {
+        "description": "Use this API to return the list of values for bank accounts for a specific property based on search criteria such as hotelId, includeInactiveFlag, parameterName, parameterValue. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetBankAccountsLOV\u003c/p\u003e",
+        "operationId": "getBankAccountsLOV",
+        "parameters": [
+          {
+            "description": "Value of the parameter 'hotelId' which is required to fetch BankAccounts LOV",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only useful for LOVs that support toggle of inactive records inclusion. When set to true, inactive records will be included.",
+            "in": "query",
+            "name": "includeInactiveFlag",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Name of the parameter.",
+            "in": "query",
+            "name": "parameterName",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "Value of the parameter.",
+            "in": "query",
+            "name": "parameterValue",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "excludeCodes",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/listOfValues"
+                }
+              }
+            },
+            "description": "",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "BankAccountsLOV not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Return list of values for hotel bank accounts",
+        "tags": [
+          "LOV"
+        ]
+      }
+    },
     "/lov/v1/listOfValues/hotels/{hotelId}/commissionCode": {
       "get": {
         "description": "Use this API to return the list of values for commission codes for a specific property based on search criteria such as hotelId, includeInactiveFlag, parameterName, parameterValue. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetCommissionCodeLOV\u003c/p\u003e",

@@ -296,6 +296,9 @@ func profileOptions(in transformInput) transform.ProfileOptions {
 	if in.settings.ARAccounts {
 		opt.ARAddressType = in.settings.ARAddressType
 	}
+	if in.settings.CommissionBankAccount != nil {
+		opt.CommissionBankAccount = *in.settings.CommissionBankAccount
+	}
 	return opt
 }
 

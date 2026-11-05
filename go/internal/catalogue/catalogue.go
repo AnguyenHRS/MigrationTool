@@ -41,6 +41,7 @@ var fetchers = []struct {
 	fetch func(*ohip.Client, context.Context) ([]ohip.ListItem, error)
 }{
 	{ListAddressTypes, generic("AddressTypes")},
+	{ListBankAccounts, hotelLOV("getBankAccountsLOV")}, // commission bank accounts (phase 17m)
 	{ListAlertCodes, (*ohip.Client).GetAlertCodes},
 	{ListBlockOwners, generic("BlockOwners")},
 	{ListBlockRateOverrideReasons, (*ohip.Client).GetBlockRateOverrideReasons},
