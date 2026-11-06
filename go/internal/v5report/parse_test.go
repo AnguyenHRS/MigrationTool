@@ -227,3 +227,30 @@ func TestReadPDF(t *testing.T) {
 		t.Error("a file that is not a PDF was read")
 	}
 }
+
+// TestParseTextKeys: test data uses letters in its keys (UAT16E1, UATTEST16C); they are read, a key
+// with a space is refused, and the footer's "1 of 2" under the key column is still ignored.
+func TestParseTextKeys(t *testing.T) {
+	ls := []Line{
+		ln(1, 745, 263, "Guest Ledger"),
+		ln(1, 714, 24, "Room No.", 87, "Name", 305, "Conf. No.", 542, "Balance"),
+		ln(1, 678, 24, "0101", 87, "Guest A", 305, "UAT16D", 553, "0.00"),
+		ln(1, 664, 24, "0102", 87, "Guest B", 305, "DEMO-7", 553, "25.00"),
+		ln(1, 179, 382, "Grand Total", 530, "25.00"),
+		ln(1, 27, 14, "Filter", 306, "1 of 1", 451, "guest_ledger"),
+	}
+	rep, err := Parse(KindGuest, ls)
+	if err != nil || len(rep.Entries) != 2 || rep.Entries[0].Key != "UAT16D" || rep.Entries[1].Key != "DEMO-7" {
+		t.Fatalf("%+v %v", rep, err)
+	}
+	ls[3] = ln(1, 664, 24, "0102", 87, "Guest B", 305, "DEMO 7", 553, "25.00")
+	if _, err := Parse(KindGuest, ls); err == nil || !strings.Contains(err.Error(), `"DEMO 7" is not a confirmation number`) {
+		t.Errorf("key with a space: %v", err)
+	}
+	ar := arLines("1,500.00")
+	ar[9] = ln(1, 403, 9, "Guest C", 116, "UAT16E1", 196, "131602", 223, "12/08/26", 295, "1,000.00", 709, "1,000.00")
+	rep, err = Parse(KindAR, ar)
+	if err != nil || rep.Entries[2].Key != "UAT16E1" {
+		t.Errorf("AR text invoice: %v %+v", err, rep)
+	}
+}

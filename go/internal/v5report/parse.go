@@ -57,7 +57,9 @@ const column = 4
 var (
 	amountRe = regexp.MustCompile(`^\(?-?\s*[\d,]*\d\.\d{2}\s*-?\)?$`)
 	dateRe   = regexp.MustCompile(`^\d{2}/\d{2}/\d{2}$`)
-	digitsRe = regexp.MustCompile(`^\d+$`)
+	// keyRe is an invoice or confirmation number: V5 prints digits; letters and "-" are taken too
+	// (test data such as UAT16E1), spaces are not (the footer's "1 of 2" sits under the key column).
+	keyRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]*$`)
 )
 
 // norm is a cell's text for matching headers and labels: lower case, no spaces.
@@ -231,13 +233,13 @@ func (p *parser) line(l Line, h page) error {
 		return nil // a section name ("Checked-In") or the page footer
 	}
 	if !hasAmount {
-		if digitsRe.MatchString(key) {
+		if keyRe.MatchString(key) {
 			return fmt.Errorf("page %d: confirmation %s has no balance", l.Page, key)
 		}
 		return nil // the footer's "1 of 2" sits under the key column
 	}
-	if !digitsRe.MatchString(key) {
-		return fmt.Errorf("page %d: confirmation number %q is not a number", l.Page, key)
+	if !keyRe.MatchString(key) {
+		return fmt.Errorf("page %d: confirmation number %q is not a confirmation number", l.Page, key)
 	}
 	p.add(Entry{Key: key, Cents: cents, Page: l.Page})
 	return nil
@@ -256,8 +258,8 @@ func (p *parser) arLine(l Line, h page, key string, keyOK bool, cents int64, has
 	}
 	e := Entry{Account: p.account, Cents: cents, Page: l.Page}
 	if keyOK {
-		if !digitsRe.MatchString(key) {
-			return fmt.Errorf("page %d: invoice number %q on account %s is not a number", l.Page, key, p.account)
+		if !keyRe.MatchString(key) {
+			return fmt.Errorf("page %d: invoice number %q on account %s is not an invoice number", l.Page, key, p.account)
 		}
 		e.Key = key
 	}

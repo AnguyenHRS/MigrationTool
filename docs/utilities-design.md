@@ -188,7 +188,9 @@ Cloud now holds the same balances. `utility compare <kind> <csv> <report.pdf>` (
 
 The PDF draws each column as its own text block, so the rows are rebuilt from glyph positions
 (`internal/v5report`, library `github.com/ledongthuc/pdf`): one baseline is one line, a gap starts a
-cell, a cell belongs to the column whose header it sits under. Name columns are never read. A
+cell, a cell belongs to the column whose header it sits under. Name columns are never read. Invoice
+and confirmation numbers are digits in V5; letters and `-` are taken too (UAT test data such as
+`UAT16E1`), a space is not. A
 report whose lines do not add up to a printed total is refused. The dates are read as dd/mm/yy (the
 samples' format) and only break a tie. The reports print no currency: the CSV's currencies are
 shown. Real samples stay in `Newsamples/` (not in git, they hold guest names); tests use masked
