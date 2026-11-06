@@ -31,6 +31,8 @@ type ARRow struct {
 	Cents     int64 // OPEN in cents
 	Currency  string
 	Reference string // MIG-AR <invoice number>
+	// CloudCents is the amount of the line's MIG-AR old balance in OPERA Cloud (nil: none read).
+	CloudCents *int64
 }
 
 func (r ARRow) amount() float64 { return float64(r.Cents) / 100 }
@@ -48,6 +50,9 @@ type ARInput struct {
 	HotelID      string
 	Store        *store.Store
 	Log          func(format string, a ...any)
+	// Verify is the comparison with a V5 report (phase 16f): lines posted by an earlier run are
+	// read in OPERA Cloud too, and the posting settings are not checked (nothing is posted).
+	Verify bool
 }
 
 // arAccount is one looked-up account, shared by the lines of one account number.
@@ -55,7 +60,7 @@ type arAccount struct {
 	account ohip.ARAccount
 	problem string
 	waiting string
-	refs    map[string]bool // references of the account's invoices, read once (nil = not read yet)
+	refs    map[string]int64 // references of the account's invoices and their amounts in cents, read once (nil = not read yet)
 }
 
 // hasARPosting tells whether an AR account has an invoice with this reference (as sent).
@@ -150,7 +155,7 @@ func checkARLine(r *ARRow, row csvin.Row, in ARInput, seen map[string]int) bool 
 	if j, ok := earlierDone(context.Background(), in.Store, store.EntityARLedger, r.Key, store.StepPosting); ok {
 		r.Status, r.Problem = Done, "posted by an earlier run"
 		r.Account.ID = j.DstID
-		return false
+		return in.Verify
 	}
 	return true
 }
@@ -189,13 +194,18 @@ func applyAR(ctx context.Context, r *ARRow, a *arAccount, in ARInput, cloud ARCl
 		if err != nil {
 			return err
 		}
-		a.refs = map[string]bool{}
+		a.refs = map[string]int64{}
 		for _, p := range ps {
-			a.refs[p.Reference] = true
+			a.refs[p.Reference] += int64(math.Round(p.Amount * 100))
 		}
 	}
-	if a.refs[r.Reference] {
+	if c, ok := a.refs[r.Reference]; ok {
 		r.Status, r.Problem = Done, "OPERA Cloud already has "+r.Reference
+		r.CloudCents = &c
+		return nil
+	}
+	if in.Verify {
+		r.Status, r.Problem = Ready, "" // a job may say posted, but OPERA Cloud does not have it
 		return nil
 	}
 	in.check(&r.Result, false, false)

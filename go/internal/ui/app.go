@@ -85,7 +85,7 @@ type App struct {
 	Emit         func(event string, data any)
 	PickFolder   func(title, start string) (string, error)
 	PickSaveFile func(title, dir, name string) (string, error) // an Excel workbook to write
-	PickOpenFile func(title, dir, kind string) (string, error) // kind "excel" or "db"
+	PickOpenFile func(title, dir, kind string) (string, error) // kind "excel", "db", "csv" or "pdf"
 	run          func(ctx context.Context, args []string, stdout, stderr io.Writer) int
 
 	mu            sync.Mutex
@@ -100,6 +100,7 @@ type App struct {
 	forced        map[string]bool   // folder -> that validate kept Failed or Ignore files (Gate.Forced)
 	group         string            // menu tab "oxi2ohip" or "utilities" (saved)
 	utilityFiles  map[string]string // utility kind -> CSV file last chosen (saved)
+	reportFiles   map[string]string // ledger kind -> V5 report PDF last chosen (saved)
 	// utility kind -> "<file>|<hash>" of its last check with no error (utility.go)
 	utilityChecked map[string]string
 
@@ -136,6 +137,7 @@ type uiState struct {
 	Subfolders   map[string]bool   `json:"subfolders,omitempty"` // screen -> "Include subfolders"
 	AI           *AISettings       `json:"ai,omitempty"`
 	Group        string            `json:"group,omitempty"`   // menu tab
+	Reports      map[string]string `json:"reports,omitempty"` // ledger kind -> V5 report PDF
 	Utility      map[string]string `json:"utility,omitempty"` // utility kind -> CSV file
 	// UpdateChanged is UpdateYN, the "Update changed records" box of the Validate and Post
 	// screens (one shared value, phase 19).
@@ -159,7 +161,7 @@ func (a *App) loadState() {
 	a.exportFolder = s.ExportFolder
 	a.subfolders = s.Subfolders
 	a.updateChanged = s.UpdateChanged
-	a.group, a.utilityFiles = s.Group, s.Utility
+	a.group, a.utilityFiles, a.reportFiles = s.Group, s.Utility, s.Reports
 	if s.AI != nil {
 		a.ai.settings = *s.AI
 	}
@@ -176,7 +178,7 @@ func (a *App) saveState() error {
 	p := a.paths
 	ai := a.ai.settings
 	raw, err := json.MarshalIndent(uiState{ExportFolder: a.exportFolder, Paths: &p, Subfolders: a.subfolders, AI: &ai,
-		Group: a.group, Utility: a.utilityFiles, UpdateChanged: a.updateChanged}, "", "  ")
+		Group: a.group, Reports: a.reportFiles, Utility: a.utilityFiles, UpdateChanged: a.updateChanged}, "", "  ")
 	if err != nil {
 		return err
 	}

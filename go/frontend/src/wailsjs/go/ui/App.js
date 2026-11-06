@@ -166,6 +166,10 @@ export function OpenFile(arg1, arg2) {
   return window['go']['ui']['App']['OpenFile'](arg1, arg2);
 }
 
+export function OpenPDF(arg1, arg2, arg3) {
+  return window['go']['ui']['App']['OpenPDF'](arg1, arg2, arg3);
+}
+
 export function Paths() {
   return window['go']['ui']['App']['Paths']();
 }
@@ -266,6 +270,10 @@ export function SetUtilityFile(arg1, arg2) {
   return window['go']['ui']['App']['SetUtilityFile'](arg1, arg2);
 }
 
+export function SetUtilityReport(arg1, arg2) {
+  return window['go']['ui']['App']['SetUtilityReport'](arg1, arg2);
+}
+
 export function Subfolders(arg1) {
   return window['go']['ui']['App']['Subfolders'](arg1);
 }
@@ -282,6 +290,10 @@ export function UtilityCheck(arg1, arg2) {
   return window['go']['ui']['App']['UtilityCheck'](arg1, arg2);
 }
 
+export function UtilityCompare(arg1, arg2, arg3) {
+  return window['go']['ui']['App']['UtilityCompare'](arg1, arg2, arg3);
+}
+
 export function UtilityDryRun(arg1, arg2) {
   return window['go']['ui']['App']['UtilityDryRun'](arg1, arg2);
 }
@@ -296,6 +308,10 @@ export function UtilityPost(arg1, arg2) {
 
 export function UtilityPostReady(arg1, arg2) {
   return window['go']['ui']['App']['UtilityPostReady'](arg1, arg2);
+}
+
+export function UtilityReport(arg1) {
+  return window['go']['ui']['App']['UtilityReport'](arg1);
 }
 
 export function Validate(arg1, arg2, arg3, arg4) {

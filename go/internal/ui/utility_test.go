@@ -98,3 +98,30 @@ func readFile(t *testing.T, root string) string {
 	b, _ := os.ReadFile(filepath.Join(root, "settings.json"))
 	return string(b)
 }
+
+// TestUtilityCompare: the compare gets the kind and both absolute paths, needs a report, and the
+// report of each ledger comes back on the next start.
+func TestUtilityCompare(t *testing.T) {
+	a, f, root := testApp(t)
+	if _, err := a.UtilityCompare("ar-ledger", "in/AR_Ledger.csv", ""); err == nil {
+		t.Error("compare without a report")
+	}
+	if _, err := a.UtilityCompare("ar-ledger", "in/AR_Ledger.csv", "in/AR Aging.pdf"); err != nil {
+		t.Fatal(err)
+	}
+	last := f.calls[len(f.calls)-1]
+	if !slices.Contains(last, "compare") || !slices.Contains(last, filepath.Join(root, "in", "AR_Ledger.csv")) || !slices.Contains(last, filepath.Join(root, "in", "AR Aging.pdf")) {
+		t.Errorf("compare args %v", last)
+	}
+	if err := a.SetUtilityReport("ar-ledger", "in/AR Aging.pdf"); err != nil {
+		t.Fatal(err)
+	}
+	if b := New(root); b.UtilityReport("ar-ledger") != "in/AR Aging.pdf" || b.UtilityReport("deposit-ledger") != "" {
+		t.Errorf("report not remembered: %q", b.UtilityReport("ar-ledger"))
+	}
+	var kind string
+	a.PickOpenFile = func(_, _, k string) (string, error) { kind = k; return "x.pdf", nil }
+	if p, err := a.OpenPDF("V5 report", "", "in/AR_Ledger.csv"); err != nil || p != "x.pdf" || kind != "pdf" {
+		t.Errorf("open pdf %q %v %q", p, err, kind)
+	}
+}

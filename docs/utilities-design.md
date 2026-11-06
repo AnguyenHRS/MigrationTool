@@ -175,6 +175,25 @@ not `postInvoice`: the invoice keeps its V5 date, folio number, amount and paid 
 migration, phase 8a); OPEN ≤ 0 = `Ignore`; ACCOUNT_NAME is only shown, never sent. The spec gives
 `posting.date` `format: date` with `maxLength: 8`, as for other dates: the format is checked on UAT.
 
+### 6a. Check against the V5 reports (phase 16f)
+The hotel's printed V5 reports prove that the export holds everything V5 shows and that OPERA
+Cloud now holds the same balances. `utility compare <kind> <csv> <report.pdf>` (Utilities screens:
+"V5 report" + "Compare with V5 report") is read-only.
+
+| Report | Line key | Amount | Match to the CSV | Match to OPERA Cloud |
+| --- | --- | --- | --- | --- |
+| AR Detailed Aging | account number (group header) + invoice number | `Total` (open, all aging buckets) | `ACCOUNT_NO` + `INVOICE_NO` → `OPEN`; a line without invoice number (`*AR Payment CL`) by account and amount, the post date breaking a tie | the MIG-AR old balance's amount |
+| Deposit Ledger | Conf.No. | Deposit Balance (printed as a credit, `- n`) | `CONFIRMATION_NO` → `TOTAL_PAID_AMT` | `totalDepositPaid` |
+| Guest Ledger | Conf. No. | Balance (all windows) | `CONFIRMATION_NO` → sum of `GUEST_BALANCE` | sum of the MIG-GL postings |
+
+The PDF draws each column as its own text block, so the rows are rebuilt from glyph positions
+(`internal/v5report`, library `github.com/ledongthuc/pdf`): one baseline is one line, a gap starts a
+cell, a cell belongs to the column whose header it sits under. Name columns are never read. A
+report whose lines do not add up to a printed total is refused. The dates are read as dd/mm/yy (the
+samples' format) and only break a tie. The reports print no currency: the CSV's currencies are
+shown. Real samples stay in `Newsamples/` (not in git, they hold guest names); tests use masked
+lines and a tiny generated PDF.
+
 ## 7. OHIP operations to add (docs/ohip-operations.md, per phase, after user approval)
 | Phase | Module | Operations |
 | --- | --- | --- |

@@ -152,6 +152,7 @@ func main() {
 			}
 			oldDB := []runtime.FileFilter{{DisplayName: "Old tool database (*.db)", Pattern: "*.db"}}
 			csv := []runtime.FileFilter{{DisplayName: "CSV export (*.csv)", Pattern: "*.csv"}}
+			report := []runtime.FileFilter{{DisplayName: "V5 report (*.pdf)", Pattern: "*.pdf"}}
 			app.PickOpenFile = func(title, dir, kind string) (string, error) {
 				filters := excel
 				switch kind {
@@ -159,6 +160,8 @@ func main() {
 					filters = oldDB
 				case "csv":
 					filters = csv
+				case "pdf":
+					filters = report
 				}
 				return runtime.OpenFileDialog(ctx, runtime.OpenDialogOptions{Title: title, DefaultDirectory: dir, Filters: filters})
 			}

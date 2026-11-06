@@ -34,6 +34,42 @@ interface RunOut {
 const badge: Record<Row['status'], string> = { Ready: 'ok', Changed: 'ok', Done: 'done', Ignore: 'warn', Waiting: 'warn', Error: 'err', Failed: 'err' }
 const order: Row['status'][] = ['Error', 'Failed', 'Ready', 'Changed', 'Waiting', 'Done', 'Ignore']
 
+// One line of `utility compare` (utility.CompareRow in Go): a V5 report line, or a CSV line not on
+// the report. Amounts are signed as the report prints them.
+interface CmpRow {
+  account?: string
+  cloud?: string
+  cloudId?: string
+  csv?: string
+  date?: string
+  key: string
+  lines?: number[]
+  page?: number
+  problem?: string
+  report?: string
+  status: string
+}
+interface CmpTotal {
+  account?: string
+  cloud: string
+  csv: string
+  printed?: string
+  report: string
+}
+interface CmpOut {
+  currencies?: string[]
+  out: string
+  rows: CmpRow[]
+  summary: Record<string, number>
+  totals: CmpTotal[]
+}
+const cmpOrder = ['Error', 'Missing in CSV', 'CSV differs', 'Cloud differs', 'Only in CSV', 'Not in OPERA Cloud', 'Ignored', 'Match']
+const cmpBadge = (s: string) => (s === 'Match' ? 'ok' : s === 'Ignored' || s === 'Not in OPERA Cloud' ? 'warn' : 'err')
+// The ledgers that have a V5 report to compare with.
+const reportTitle: Record<string, string> = { 'ar-ledger': 'AR Detailed Aging', 'deposit-ledger': 'Deposit Ledger', 'guest-ledger': 'Guest Ledger' }
+// Thousands separators for the amounts ("-1892573.53" -> "-1,892,573.53").
+const money = (s?: string) => (s ? s.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : '')
+
 // The shared screen of the Utilities tab (docs/utilities-design.md): pick the V5 CSV export,
 // Check (read-only), Dry run (planned requests), then Post after a confirm. Post opens only when
 // the last check of the same file found no error (checked again in Go).
@@ -51,6 +87,10 @@ export default function Utility(props: { active: boolean; kind: string; title: s
   const [err, setErr] = useState('')
   const [lines, setLines] = useState<string[]>([])
   const logEnd = useRef<HTMLDivElement>(null)
+  const ledger = props.kind in reportTitle
+  const [report, setReport] = useState('')
+  const [cmp, setCmp] = useState<CmpOut>()
+  const [cmpFilter, setCmpFilter] = useState<'all' | 'diff'>('diff')
 
   const listening = useRef(false)
   useEffect(() => EventsOn('log', (l: string) => listening.current && setLines((ls) => [...ls, l])), [])
@@ -58,16 +98,21 @@ export default function Utility(props: { active: boolean; kind: string; title: s
     logEnd.current?.scrollIntoView({ block: 'nearest' })
   }, [lines])
   useEffect(() => {
-    App.UtilityFile(props.kind)
-      .then((f) => f && setFile(f))
-      .finally(() => setLoaded(true))
+    Promise.all([App.UtilityFile(props.kind).then((f) => f && setFile(f)), ledger ? App.UtilityReport(props.kind).then((f) => f && setReport(f)) : undefined]).finally(() =>
+      setLoaded(true),
+    )
   }, [props.kind])
-  // The file is remembered half a second after the last change, as the export folder is.
+  // The files are remembered half a second after the last change, as the export folder is.
   useEffect(() => {
     if (!loaded) return
     const t = setTimeout(() => App.SetUtilityFile(props.kind, file).catch(() => undefined), 500)
     return () => clearTimeout(t)
   }, [file, loaded, props.kind])
+  useEffect(() => {
+    if (!loaded || !ledger) return
+    const t = setTimeout(() => App.SetUtilityReport(props.kind, report).catch(() => undefined), 500)
+    return () => clearTimeout(t)
+  }, [report, loaded, props.kind])
   const refreshReady = async () => setReady(file ? await App.UtilityPostReady(props.kind, file).catch(() => false) : false)
   useEffect(() => {
     if (!props.active) return
@@ -98,6 +143,7 @@ export default function Utility(props: { active: boolean; kind: string; title: s
       setRows(output<Row[]>(r) ?? [])
       setLast(undefined)
       setLastLabel('Check')
+      setCmp(undefined)
     })
   const run = (label: string, f: () => Promise<Result>) =>
     step(label, f, (r) => {
@@ -105,7 +151,21 @@ export default function Utility(props: { active: boolean; kind: string; title: s
       setRows(o?.rows ?? [])
       setLast(o)
       setLastLabel(label)
+      setCmp(undefined)
     })
+  const compare = () =>
+    step('Comparing', () => App.UtilityCompare(props.kind, file, report), (r) => {
+      setCmp(output<CmpOut>(r))
+      setRows(undefined)
+    })
+  const browseReport = async () => {
+    try {
+      const p = await App.OpenPDF(reportTitle[props.kind] + ' report (PDF)', report, file)
+      if (p) setReport(p)
+    } catch (e) {
+      setErr(errorText(e))
+    }
+  }
   const post = () => {
     setConfirming(false)
     run('Post', () => App.UtilityPost(props.kind, file))
@@ -130,6 +190,8 @@ export default function Utility(props: { active: boolean; kind: string; title: s
     [rows, filter],
   )
   const toSend = counts.Ready ?? 0
+  const cmpShown = (cmp?.rows ?? []).filter((r) => cmpFilter === 'all' || (r.status !== 'Match' && r.status !== 'Ignored'))
+  const keyName = props.kind === 'ar-ledger' ? 'Invoice' : 'Confirmation'
 
   return (
     <>
@@ -143,6 +205,15 @@ export default function Utility(props: { active: boolean; kind: string; title: s
             Browse…
           </button>
         </div>
+        {ledger && (
+          <div className="row" style={{ marginTop: 8 }}>
+            <span style={{ minWidth: 120 }}>V5 report</span>
+            <input className="grow mono" value={report} onChange={(e) => setReport(e.target.value)} placeholder={reportTitle[props.kind] + ' report (.pdf)'} />
+            <button className="b" onClick={browseReport}>
+              Browse…
+            </button>
+          </div>
+        )}
         <div className="row" style={{ marginTop: 14 }}>
           <button className="b primary" onClick={check} disabled={!!busy || !file}>
             Check
@@ -153,6 +224,11 @@ export default function Utility(props: { active: boolean; kind: string; title: s
           <button className="b danger" onClick={() => setConfirming(true)} disabled={!!busy || !ready}>
             Post to OPERA Cloud…
           </button>
+          {ledger && (
+            <button className="b" onClick={compare} disabled={!!busy || !file || !report} title="Compares each line of the V5 report with the CSV file and with OPERA Cloud. Reads only.">
+              Compare with V5 report
+            </button>
+          )}
           {busy && (
             <>
               <span className="sub" style={{ margin: 0 }}>
@@ -231,6 +307,101 @@ export default function Utility(props: { active: boolean; kind: string; title: s
                   </tr>
                 ))}
               </tbody>
+      {cmp && (
+        <div className="panel">
+          <div className="row" style={{ marginBottom: 10 }}>
+            <h3 style={{ margin: 0 }}>Compare with {reportTitle[props.kind]}</h3>
+            {cmpOrder
+              .filter((s) => cmp.summary[s])
+              .map((s) => (
+                <span key={s} className={'badge ' + cmpBadge(s)}>
+                  {s} {cmp.summary[s]}
+                </span>
+              ))}
+            <span className="sub mono" style={{ margin: 0 }}>
+              {cmp.currencies?.join(' ')} · {cmp.out}
+            </span>
+          </div>
+          <div className="tablewrap" style={{ marginBottom: 12 }}>
+            <table>
+              <thead>
+                <tr>
+                  <th>Total</th>
+                  <th className="num">Printed on report</th>
+                  <th className="num">Report lines</th>
+                  <th className="num">CSV</th>
+                  <th className="num">OPERA Cloud</th>
+                </tr>
+              </thead>
+              <tbody>
+                {cmp.totals.map((t) => (
+                  <tr key={t.account ?? ''}>
+                    <td className="mono">{t.account ? 'Account ' + t.account : <b>All</b>}</td>
+                    <td className="mono num">{money(t.printed)}</td>
+                    <td className={'mono num' + (t.printed && t.printed !== t.report ? ' bad' : '')}>{money(t.report)}</td>
+                    <td className={'mono num' + (t.csv !== t.report ? ' bad' : '')}>{money(t.csv)}</td>
+                    <td className={'mono num' + (t.cloud !== t.report ? ' bad' : '')}>{money(t.cloud)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="row" style={{ marginBottom: 10 }}>
+            <span className="sub" style={{ margin: 0 }}>
+              Amounts as the report prints them. Results also in compare.csv in the run folder.
+            </span>
+            <span className="grow" />
+            <label className="check" style={{ marginRight: 0 }}>
+              <select value={cmpFilter} onChange={(e) => setCmpFilter(e.target.value as typeof cmpFilter)} aria-label="Show">
+                <option value="diff">Differences</option>
+                <option value="all">All lines</option>
+              </select>
+            </label>
+          </div>
+          <div className="tablewrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Status</th>
+                  {props.kind === 'ar-ledger' && <th>Account</th>}
+                  <th>{keyName}</th>
+                  <th>Page</th>
+                  <th className="num">Report</th>
+                  <th className="num">CSV</th>
+                  <th className="num">OPERA Cloud</th>
+                  <th>CSV line</th>
+                  <th>Problem</th>
+                </tr>
+              </thead>
+              <tbody>
+                {cmpShown.map((r, i) => (
+                  <tr key={i}>
+                    <td>
+                      <span className={'badge ' + cmpBadge(r.status)}>{r.status}</span>
+                    </td>
+                    {props.kind === 'ar-ledger' && <td className="mono">{r.account}</td>}
+                    <td className="mono">{r.key || r.date}</td>
+                    <td>{r.page ?? ''}</td>
+                    <td className="mono num">{money(r.report)}</td>
+                    <td className="mono num">{money(r.csv)}</td>
+                    <td className="mono num">{money(r.cloud)}</td>
+                    <td>{r.lines?.join(', ')}</td>
+                    <td>{r.problem ?? ''}</td>
+                  </tr>
+                ))}
+                {cmpShown.length === 0 && (
+                  <tr>
+                    <td colSpan={9} className="sub">
+                      No differences.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
             </table>
           </div>
         </div>
@@ -254,14 +425,11 @@ export default function Utility(props: { active: boolean; kind: string; title: s
                 <b>{toSend}</b> line{toSend === 1 ? '' : 's'} (from the last {lastLabel.toLowerCase() || 'check'}); lines already right are not sent
               </span>
             </div>
-            <p className="sub" style={{ marginTop: 14 }}>
-              Each change is read back from OPERA Cloud. A line set by an earlier run is not sent again.
-            </p>
-            <div className="row" style={{ justifyContent: 'flex-end' }}>
+            <div className="row" style={{ justifyContent: 'flex-end', marginTop: 14 }}>
               <button className="b" onClick={() => setConfirming(false)}>
                 Cancel
               </button>
-              <button className="b danger" onClick={post}>
+              <button className="b danger" onClick={post} title="Each change is read back from OPERA Cloud. A line set by an earlier run is not sent again.">
                 Post now
               </button>
             </div>

@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"encoding/csv"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -20,9 +21,10 @@ import (
 	"oxi2ohip/internal/orchestrator"
 	"oxi2ohip/internal/store"
 	"oxi2ohip/internal/utility"
+	"oxi2ohip/internal/v5report"
 )
 
-const utilityUsage = "usage: oxi2ohip utility check <kind> <file.csv> | utility post [--dry-run] <kind> <file.csv>  (kinds: room-status, ooo-oos, deposit-ledger, guest-ledger, ar-ledger)"
+const utilityUsage = "usage: oxi2ohip utility check <kind> <file.csv> | utility post [--dry-run] <kind> <file.csv> | utility compare <ledger kind> <file.csv> <V5 report.pdf>  (kinds: room-status, ooo-oos, deposit-ledger, guest-ledger, ar-ledger)"
 
 // utilityRun is what `utility post` prints, with --dry-run and without. Fields are in sorted
 // key order.
@@ -54,6 +56,9 @@ func runUtility(ctx context.Context, args []string, g *globals, stdout, stderr i
 	fail := func(err error) int {
 		fmt.Fprintln(stderr, "utility:", err)
 		return exitError
+	}
+	if len(args) > 0 && args[0] == "compare" {
+		return runUtilityCompare(ctx, args[1:], g, stdout, stderr)
 	}
 	if len(args) == 0 || (args[0] != "check" && args[0] != "post") {
 		fmt.Fprintln(stderr, utilityUsage)
@@ -118,17 +123,7 @@ func runUtility(ctx context.Context, args []string, g *globals, stdout, stderr i
 			return fail(err)
 		}
 	}
-	var u utilityKind = &roomStatusKind{rows: rows, set: set, client: client, st: st}
-	switch kind {
-	case utility.KindOutOfOrder:
-		u = &oooKind{rows: rows, set: set, client: client, st: st}
-	case utility.KindDeposit:
-		u = &depositKind{rows: rows, set: set, client: client, st: st, stderr: stderr, settings: g.settings}
-	case utility.KindGuest:
-		u = &guestKind{rows: rows, set: set, client: client, st: st, stderr: stderr, settings: g.settings}
-	case utility.KindAR:
-		u = &arKind{rows: rows, client: client, st: st, stderr: stderr, settings: g.settings}
-	}
+	u := newUtilityKind(kind, rows, set, client, st, stderr, g.settings, false)
 	rs, err := u.check(ctx)
 	if err != nil {
 		return fail(err)
@@ -181,6 +176,166 @@ func runUtility(ctx context.Context, args []string, g *globals, stdout, stderr i
 		return exitProblems
 	}
 	return exitOK
+}
+
+// newUtilityKind is the utility of a kind; verify is the comparison with a V5 report (ledger
+// kinds only: OPERA Cloud is read for every line and the posting settings are not checked).
+func newUtilityKind(kind string, rows []csvin.Row, set *mapping.Set, client *ohip.Client, st *store.Store, stderr io.Writer, settings string, verify bool) utilityKind {
+	switch kind {
+	case utility.KindOutOfOrder:
+		return &oooKind{rows: rows, set: set, client: client, st: st}
+	case utility.KindDeposit:
+		return &depositKind{rows: rows, set: set, client: client, st: st, stderr: stderr, settings: settings, verify: verify}
+	case utility.KindGuest:
+		return &guestKind{rows: rows, set: set, client: client, st: st, stderr: stderr, settings: settings, verify: verify}
+	case utility.KindAR:
+		return &arKind{rows: rows, client: client, st: st, stderr: stderr, settings: settings, verify: verify}
+	}
+	return &roomStatusKind{rows: rows, set: set, client: client, st: st}
+}
+
+// utilityComparison is what `utility compare` prints. Fields are in sorted key order.
+type utilityComparison struct {
+	Currencies []string               `json:"currencies,omitempty"`
+	Kind       string                 `json:"kind"`
+	Out        string                 `json:"out"`    // the run folder
+	Report     string                 `json:"report"` // the report file
+	Rows       []utility.CompareRow   `json:"rows"`
+	Summary    map[string]int         `json:"summary"`
+	Totals     []utility.CompareTotal `json:"totals"`
+}
+
+// runUtilityCompare is `utility compare <ledger kind> <csv> <report.pdf>` (phase 16f): it reads
+// the V5 report, checks the export as `utility check` does (read-only, OPERA Cloud read for every
+// line), and matches each report line with its export line and what OPERA Cloud holds. It writes
+// compare.json and compare.csv in a run folder and exits 1 when a line does not match.
+func runUtilityCompare(ctx context.Context, args []string, g *globals, stdout, stderr io.Writer) int {
+	fail := func(err error) int {
+		fmt.Fprintln(stderr, "utility compare:", err)
+		return exitError
+	}
+	fs := newFlagSet("utility compare", g, stderr)
+	if err := fs.Parse(args); err != nil {
+		return exitError
+	}
+	pos := fs.Args()
+	if len(pos) >= 3 { // flags may also follow the files
+		if err := fs.Parse(pos[3:]); err != nil {
+			return exitError
+		}
+		pos = pos[:3]
+	}
+	if len(pos) != 3 || fs.NArg() != 0 {
+		fmt.Fprintln(stderr, utilityUsage)
+		return exitError
+	}
+	kind, path, reportPath := pos[0], pos[1], pos[2]
+	if kind != utility.KindAR && kind != utility.KindDeposit && kind != utility.KindGuest {
+		return fail(fmt.Errorf("kind %q has no V5 report to compare with (ledger kinds: ar-ledger, deposit-ledger, guest-ledger)", kind))
+	}
+	// The report first: a report that does not add up stops before any OPERA Cloud call.
+	rep, err := v5report.Load(kind, reportPath)
+	if err != nil {
+		return fail(err)
+	}
+	rows, err := csvin.Load(path, utilityColumns[kind])
+	if err != nil {
+		return fail(err)
+	}
+	set, err := mapping.Load(g.mapping)
+	if err != nil {
+		return fail(err)
+	}
+	calls := &callLog{stderr: stderr}
+	client, err := connectWith(g, true, calls.record, stderr)
+	if err != nil {
+		return fail(err)
+	}
+	st, err := openUtilityStore(g.store, false)
+	if err != nil {
+		return fail(err)
+	}
+	if st != nil {
+		defer st.Close()
+	}
+	ctx, cancel := context.WithTimeout(ctx, 60*time.Minute)
+	defer cancel()
+	u := newUtilityKind(kind, rows, set, client, st, stderr, g.settings, true)
+	if _, err := u.check(ctx); err != nil {
+		return fail(err)
+	}
+	var c utility.Comparison
+	switch k := u.(type) {
+	case *arKind:
+		c, err = utility.CompareAR(rep, k.lines)
+	case *depositKind:
+		c, err = utility.CompareDeposits(rep, k.lines)
+	case *guestKind:
+		c, err = utility.CompareGuest(rep, k.lines)
+	}
+	if err != nil {
+		return fail(err)
+	}
+	dir, _, err := orchestrator.NewRunFolder(filepath.Dir(g.store), time.Now())
+	if err != nil {
+		return fail(err)
+	}
+	abs, err := filepath.Abs(reportPath)
+	if err != nil {
+		abs = reportPath
+	}
+	out := utilityComparison{Currencies: c.Currencies, Kind: kind, Out: dir, Report: abs, Rows: c.Rows, Summary: c.Summary, Totals: c.Totals}
+	if out.Rows == nil {
+		out.Rows = []utility.CompareRow{}
+	}
+	if err := writeFileJSON(filepath.Join(dir, "compare.json"), out); err != nil {
+		return fail(err)
+	}
+	if err := writeCompareCSV(filepath.Join(dir, "compare.csv"), c); err != nil {
+		return fail(err)
+	}
+	if err := writeJSON(stdout, out); err != nil {
+		return fail(err)
+	}
+	if c.HasDifferences() {
+		return exitProblems
+	}
+	return exitOK
+}
+
+// writeCompareCSV writes the rows of a comparison, then the totals (no names: the reports' names
+// are never read).
+func writeCompareCSV(path string, c utility.Comparison) error {
+	f, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	w := csv.NewWriter(f)
+	w.Write([]string{"status", "account", "key", "date", "page", "report", "csv", "cloud", "cloud_id", "csv_lines", "problem"})
+	for _, r := range c.Rows {
+		var lines []string
+		for _, l := range r.Lines {
+			lines = append(lines, strconv.Itoa(l))
+		}
+		page := ""
+		if r.Page > 0 {
+			page = strconv.Itoa(r.Page)
+		}
+		w.Write([]string{r.Status, r.Account, r.Key, r.Date, page, r.Report, r.CSV, r.Cloud, r.CloudID, strings.Join(lines, " "), r.Problem})
+	}
+	for _, t := range c.Totals {
+		label := "TOTAL"
+		if t.Account != "" {
+			label = "ACCOUNT TOTAL"
+		}
+		w.Write([]string{label, t.Account, "", "", "", t.Report, t.CSV, t.Cloud, "", "", "printed " + t.Printed})
+	}
+	w.Flush()
+	if err := w.Error(); err != nil {
+		f.Close()
+		return err
+	}
+	return f.Close()
 }
 
 // openUtilityStore opens the job store for a live post; a check or dry run reads it when it
@@ -368,17 +523,21 @@ type depositKind struct {
 	settings string // the settings file (cashierId)
 	cashier  int
 	lines    []utility.DepositRow
+	verify   bool // a comparison with the V5 report (utility compare)
 }
 
 // check reads the settings' cashier and payment method, the hotel's cashiers, business date and
 // payment methods, then each line's reservation.
 func (k *depositKind) check(ctx context.Context) ([]utility.Result, error) {
-	setup, err := loadPostingSetup(ctx, k.client, k.settings, false)
-	if err != nil {
-		return nil, err
+	var setup utility.PostingSetup
+	var err error
+	if !k.verify { // a comparison posts nothing: no posting settings needed
+		if setup, err = loadPostingSetup(ctx, k.client, k.settings, false); err != nil {
+			return nil, err
+		}
 	}
 	k.cashier = setup.CashierID
-	in := utility.DepositInput{PostingSetup: setup, HotelID: k.client.HotelID(), Store: k.st,
+	in := utility.DepositInput{PostingSetup: setup, HotelID: k.client.HotelID(), Store: k.st, Verify: k.verify,
 		Log: func(format string, a ...any) { fmt.Fprintf(k.stderr, format+"\n", a...) }}
 	if in.BusinessDate, err = k.client.GetBusinessDate(ctx); err != nil {
 		return nil, err
@@ -468,17 +627,20 @@ type guestKind struct {
 	settings string
 	setup    utility.PostingSetup
 	lines    []utility.GuestRow
+	verify   bool
 }
 
 // check reads the posting settings and lists and the hotel's rooms (for lines without
 // RESV_NAME_ID), then each reservation once.
 func (k *guestKind) check(ctx context.Context) ([]utility.Result, error) {
 	var err error
-	if k.setup, err = loadPostingSetup(ctx, k.client, k.settings, true); err != nil {
-		return nil, err
+	if !k.verify {
+		if k.setup, err = loadPostingSetup(ctx, k.client, k.settings, true); err != nil {
+			return nil, err
+		}
 	}
 	in := utility.GuestInput{PostingSetup: k.setup, Rooms: k.set.File("RoomsMapping"), CloudRooms: map[string]bool{},
-		HotelID: k.client.HotelID(), Store: k.st,
+		HotelID: k.client.HotelID(), Store: k.st, Verify: k.verify,
 		Log: func(format string, a ...any) { fmt.Fprintf(k.stderr, format+"\n", a...) }}
 	rooms, err := k.client.HousekeepingRooms(ctx)
 	if err != nil {
@@ -531,15 +693,18 @@ type arKind struct {
 	settings string
 	setup    utility.PostingSetup
 	lines    []utility.ARRow
+	verify   bool
 }
 
 // check reads the cashier settings and list, then each AR account once and its MIG-AR postings.
 func (k *arKind) check(ctx context.Context) ([]utility.Result, error) {
 	var err error
-	if k.setup, err = loadPostingSetup(ctx, k.client, k.settings, false); err != nil {
-		return nil, err
+	if !k.verify {
+		if k.setup, err = loadPostingSetup(ctx, k.client, k.settings, false); err != nil {
+			return nil, err
+		}
 	}
-	in := utility.ARInput{PostingSetup: k.setup, HotelID: k.client.HotelID(), Store: k.st,
+	in := utility.ARInput{PostingSetup: k.setup, HotelID: k.client.HotelID(), Store: k.st, Verify: k.verify,
 		Log: func(format string, a ...any) { fmt.Fprintf(k.stderr, format+"\n", a...) }}
 	if k.lines, err = utility.CheckARLedger(ctx, k.rows, in, k.client); err != nil {
 		return nil, err

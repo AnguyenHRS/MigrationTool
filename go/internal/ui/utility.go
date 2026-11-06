@@ -73,6 +73,49 @@ func (a *App) OpenCSV(title, current string) (string, error) {
 	return a.PickOpenFile(title, dir, "csv")
 }
 
+// UtilityCompare compares a ledger's CSV export and OPERA Cloud with the V5 report of the same
+// ledger (phase 16f, `utility compare`; read-only, never posts).
+func (a *App) UtilityCompare(kind, csv, report string) (Result, error) {
+	if report == "" {
+		return Result{}, errors.New("choose the V5 report (PDF) first")
+	}
+	return a.command(context.Background(), nil, "utility", "compare", kind, a.abs(csv), a.abs(report))
+}
+
+// OpenPDF opens a file dialog for a V5 report, in the folder of the current report or else of
+// the CSV file (empty result when cancelled).
+func (a *App) OpenPDF(title, current, csv string) (string, error) {
+	if a.PickOpenFile == nil {
+		return "", errors.New("no file dialog")
+	}
+	dir := a.abs(filepath.Dir(a.paths.Store))
+	switch {
+	case current != "":
+		dir = filepath.Dir(a.abs(current))
+	case csv != "":
+		dir = filepath.Dir(a.abs(csv))
+	}
+	return a.PickOpenFile(title, dir, "pdf")
+}
+
+// UtilityReport is the V5 report last chosen for a ledger (remembered between starts).
+func (a *App) UtilityReport(kind string) string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.reportFiles[kind]
+}
+
+// SetUtilityReport remembers the V5 report of a ledger.
+func (a *App) SetUtilityReport(kind, path string) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.reportFiles == nil {
+		a.reportFiles = map[string]string{}
+	}
+	a.reportFiles[kind] = path
+	return a.saveState()
+}
+
 // UtilityFile is the CSV file last chosen for a utility (remembered between starts).
 func (a *App) UtilityFile(kind string) string {
 	a.mu.Lock()

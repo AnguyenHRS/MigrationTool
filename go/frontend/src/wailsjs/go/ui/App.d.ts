@@ -87,6 +87,8 @@ export function OpenCSV(arg1:string,arg2:string):Promise<string>;
 
 export function OpenFile(arg1:string,arg2:string):Promise<string>;
 
+export function OpenPDF(arg1:string,arg2:string,arg3:string):Promise<string>;
+
 export function Paths():Promise<ui.Paths>;
 
 export function Post(arg1:string,arg2:ui.PostChoice):Promise<ui.Result>;
@@ -137,6 +139,8 @@ export function SetUpdateChanged(arg1:boolean):Promise<void>;
 
 export function SetUtilityFile(arg1:string,arg2:string):Promise<void>;
 
+export function SetUtilityReport(arg1:string,arg2:string):Promise<void>;
+
 export function Subfolders(arg1:string):Promise<boolean>;
 
 export function TestConnection():Promise<ui.Result>;
@@ -145,6 +149,8 @@ export function UpdateChanged():Promise<boolean>;
 
 export function UtilityCheck(arg1:string,arg2:string):Promise<ui.Result>;
 
+export function UtilityCompare(arg1:string,arg2:string,arg3:string):Promise<ui.Result>;
+
 export function UtilityDryRun(arg1:string,arg2:string):Promise<ui.Result>;
 
 export function UtilityFile(arg1:string):Promise<string>;
@@ -152,5 +158,7 @@ export function UtilityFile(arg1:string):Promise<string>;
 export function UtilityPost(arg1:string,arg2:string):Promise<ui.Result>;
 
 export function UtilityPostReady(arg1:string,arg2:string):Promise<boolean>;
+
+export function UtilityReport(arg1:string):Promise<string>;
 
 export function Validate(arg1:string,arg2:boolean,arg3:boolean,arg4:boolean):Promise<ui.Result>;

@@ -228,3 +228,6 @@ details.panel > summary { cursor: pointer; list-style: revert; }
 .splitter:hover::after, .splitter:focus-visible::after, body.resizing .splitter::after { background: var(--accent); }
 .mapping > .splitter { align-self: stretch; }
 body.resizing { cursor: col-resize; user-select: none; }
+/* Amount columns of the V5 report comparison (Utility screen). */
+th.num, td.num { text-align: right; white-space: nowrap; }
+td.bad { color: var(--error); font-weight: 600; }

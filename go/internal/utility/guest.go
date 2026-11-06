@@ -32,6 +32,8 @@ type GuestRow struct {
 	Cents       int64  // the V5 balance in cents: > 0 a charge, < 0 a credit
 	Currency    string
 	Reference   string // MIG-GL <confirmation>/<window>
+	// CloudCents is the line's MIG-GL posting in OPERA Cloud, signed as the V5 balance (nil: none read).
+	CloudCents *int64
 }
 
 func (r GuestRow) amount() float64 { return math.Abs(float64(r.Cents)) / 100 }
@@ -55,6 +57,9 @@ type GuestInput struct {
 	HotelID      string
 	Store        *store.Store
 	Log          func(format string, a ...any)
+	// Verify is the comparison with a V5 report (phase 16f): lines posted by an earlier run are
+	// read in OPERA Cloud too, and the posting settings are not checked (nothing is posted).
+	Verify bool
 }
 
 // guestReservation is one looked-up reservation, shared by the lines of one confirmation.
@@ -63,7 +68,7 @@ type guestReservation struct {
 	problem  string // set: every line of the reservation is in error
 	waiting  string // set: not in OPERA Cloud yet
 	currency string
-	postings map[string]bool // MIG-GL references already posted
+	postings map[string]int64 // MIG-GL references already posted, their amounts in cents (unsigned)
 }
 
 // CheckGuestLedger decides each line (docs/utilities-design.md §5, decisions.md 2026-10-26): bad
@@ -143,7 +148,10 @@ func checkGuestLine(r *GuestRow, row csvin.Row, in GuestInput, seen map[string]i
 	}
 	if j, ok := earlierDone(context.Background(), in.Store, store.EntityGuestLedger, r.Key, store.StepPosting); ok {
 		r.Status, r.Reservation, r.Problem = Done, j.DstID, "posted by an earlier run"
-		return false
+		if in.Verify {
+			r.Status, r.Problem = Ready, "" // decided by what OPERA Cloud holds
+		}
+		return in.Verify
 	}
 	return true
 }
@@ -206,9 +214,10 @@ func lookupGuest(ctx context.Context, row csvin.Row, in GuestInput, cloud GuestC
 	if err != nil {
 		return nil, err
 	}
-	g.postings = map[string]bool{}
+	g.postings = map[string]int64{}
 	for _, p := range ps {
-		g.postings[p.Reference] = true
+		// Charges and payments come back with OPERA's own sign; the line's sign says which it is.
+		g.postings[p.Reference] += int64(math.Round(math.Abs(p.Amount) * 100))
 	}
 	return g, nil
 }
@@ -223,10 +232,17 @@ func applyGuest(r *GuestRow, g *guestReservation, in GuestInput) {
 		r.Status, r.Severity, r.Problem = Waiting, "warning", g.waiting
 	case g.currency != "" && !strings.EqualFold(g.currency, r.Currency):
 		errorf(&r.Result, r.Currency, "currency %s, the reservation is in %s", r.Currency, g.currency)
-	case g.postings[r.Reference]:
-		r.Status, r.Problem = Done, "OPERA Cloud already has "+r.Reference
 	default:
-		in.check(&r.Result, r.Cents < 0, r.Cents > 0)
+		c, posted := g.postings[r.Reference]
+		switch {
+		case posted:
+			if r.Cents < 0 {
+				c = -c
+			}
+			r.Status, r.Problem, r.CloudCents = Done, "OPERA Cloud already has "+r.Reference, &c
+		case !in.Verify:
+			in.check(&r.Result, r.Cents < 0, r.Cents > 0)
+		}
 	}
 }
 

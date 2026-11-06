@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"oxi2ohip/internal/store"
+	"oxi2ohip/internal/v5report/v5reporttest"
 )
 
 // fakeHousekeeping is an OPERA Cloud with rooms 0101-0103: the overview pages them, the PUT
@@ -583,5 +584,106 @@ func TestUtilityARLedger(t *testing.T) {
 	json.Unmarshal([]byte(out), &live)
 	if live.Summary.Done != 1 || live.Summary.Waiting != 1 || posts != 1 {
 		t.Errorf("re-post %+v posts %d", live.Summary, posts)
+	}
+}
+
+// TestUtilityCompareAR: `utility compare` reads the V5 report, checks the export read-only and
+// prints each report line with what the export and OPERA Cloud hold; a report that does not add
+// up is refused before any OPERA Cloud call.
+func TestUtilityCompareAR(t *testing.T) {
+	var mu sync.Mutex
+	calls := 0
+	mux := http.NewServeMux()
+	count := func(h http.HandlerFunc) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			mu.Lock()
+			calls++
+			mu.Unlock()
+			h(w, r)
+		}
+	}
+	mux.HandleFunc("POST /oauth/v1/tokens", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"access_token":"tok","expires_in":3600}`)
+	})
+	mux.HandleFunc("GET /ars/v1/accounts", count(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("accountNo") != "CO001" {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		fmt.Fprint(w, `{"accountsDetails":[{"accountId":{"id":"4021","type":"AccountId"},"accountNo":"CO001","accountName":"Cloud Name","profileId":{"id":"77"}}]}`)
+	}))
+	mux.HandleFunc("GET /ars/v1/invoicePayments/accounts/4021", count(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"details":[{"invoices":[{"reference":"[Folio No. :1] MIG-AR 41100 ","amount":{"amount":10}}]}]}`)
+	}))
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("unexpected call %s %s", r.Method, r.URL.Path) // nothing is posted
+		w.WriteHeader(http.StatusNotFound)
+	})
+	srv := httptest.NewTLSServer(mux)
+	t.Cleanup(srv.Close)
+	old := newHTTPClient
+	newHTTPClient = func() *http.Client { c := *srv.Client(); return &c }
+	t.Cleanup(func() { newHTTPClient = old })
+
+	env := writeEnv(t, srv.URL, "ALLOW_PRODUCTION=true\n")
+	dir := t.TempDir()
+	settings := filepath.Join(dir, "settings.json")
+	os.WriteFile(settings, []byte(`{}`), 0o644) // no cashier: a comparison posts nothing
+	csvPath := filepath.Join(dir, "AR_Ledger.csv")
+	os.WriteFile(csvPath, []byte("RESORT,ACCOUNT_NO,ACCOUNT_NAME,TRX_DATE,INVOICE_NO,FOLIO_NO,AMOUNT,CURRENCY,OPEN\n"+
+		"AJM,CO001,A,2026-08-12,41100,1,10,THB,10\nAJM,CO001,A,2026-08-12,41101,2,5,THB,5\nAJM,CO999,B,2026-08-12,41102,3,7,THB,7\n"), 0o644)
+	report := func(grand string) string {
+		p := filepath.Join(t.TempDir(), "AR Detailed Aging.pdf")
+		err := v5reporttest.WritePDF(p, []v5reporttest.Text{
+			{X: 332, Y: 550, S: "AR Detailed Aging"},
+			{X: 9, Y: 511, S: "Guest Name"}, {X: 116, Y: 511, S: "Invoice No."}, {X: 223, Y: 511, S: "Post Date"}, {X: 500, Y: 511, S: "Total"},
+			{X: 7, Y: 477, S: "Name One"}, {X: 116, Y: 477, S: "CO001"},
+			{X: 9, Y: 461, S: "Guest A"}, {X: 116, Y: 461, S: "41100"}, {X: 223, Y: 461, S: "12/08/26"}, {X: 500, Y: 461, S: "10.00"},
+			{X: 9, Y: 448, S: "Guest B"}, {X: 116, Y: 448, S: "41101"}, {X: 223, Y: 448, S: "12/08/26"}, {X: 500, Y: 448, S: "6.00"},
+			{X: 185, Y: 433, S: "Total"}, {X: 500, Y: 433, S: "16.00"},
+			{X: 7, Y: 418, S: "Name Two"}, {X: 116, Y: 418, S: "CO999"},
+			{X: 9, Y: 403, S: "Guest C"}, {X: 116, Y: 403, S: "41102"}, {X: 223, Y: 403, S: "12/08/26"}, {X: 500, Y: 403, S: "7.00"},
+			{X: 185, Y: 390, S: "Total"}, {X: 500, Y: 390, S: "7.00"},
+			{X: 185, Y: 370, S: "Grand Total"}, {X: 500, Y: 370, S: grand},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	runU := func(args ...string) (int, string, string) {
+		var stdout, stderr bytes.Buffer
+		base := []string{"--env", env, "--settings", settings, "--mapping", t.TempDir(), "--store", filepath.Join(dir, "runs", "store.db"), "utility", "compare"}
+		code := run(context.Background(), append(base, args...), &stdout, &stderr)
+		return code, stdout.String(), stderr.String()
+	}
+	code, out, errOut := runU("ar-ledger", csvPath, report("23.00"))
+	var got utilityComparison
+	json.Unmarshal([]byte(out), &got)
+	status := map[string]string{}
+	for _, r := range got.Rows {
+		status[r.Key] = r.Status + "|" + r.Report + "|" + r.CSV + "|" + r.Cloud
+	}
+	want := map[string]string{"41100": "Match|10.00|10.00|10.00", "41101": "CSV differs|6.00|5.00|", "41102": "Not in OPERA Cloud|7.00|7.00|"}
+	if code != exitProblems || fmt.Sprint(status) != fmt.Sprint(want) {
+		t.Fatalf("exit %d rows %v: %s %s", code, status, out, errOut)
+	}
+	if last := got.Totals[len(got.Totals)-1]; last.Printed != "23.00" || last.CSV != "22.00" || last.Cloud != "10.00" {
+		t.Errorf("totals %+v", got.Totals)
+	}
+	b, err := os.ReadFile(filepath.Join(got.Out, "compare.csv"))
+	if err != nil || !strings.Contains(string(b), "CSV differs,CO001,41101") || strings.Contains(string(b), "Guest") {
+		t.Errorf("compare.csv %v:\n%s", err, b)
+	}
+	before := calls
+	code, _, errOut = runU("ar-ledger", csvPath, report("24.00"))
+	if code != exitError || !strings.Contains(errOut, "report not read completely") || calls != before {
+		t.Errorf("bad report: exit %d calls %d->%d %s", code, before, calls, errOut)
+	}
+	if code, _, errOut = runU("room-status", csvPath, report("23.00")); code != exitError || !strings.Contains(errOut, "no V5 report") {
+		t.Errorf("room-status: exit %d %s", code, errOut)
+	}
+	if code, _, _ = runU("ar-ledger", csvPath); code != exitError {
+		t.Errorf("missing report: exit %d", code)
 	}
 }

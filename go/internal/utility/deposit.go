@@ -35,6 +35,10 @@ type DepositRow struct {
 	Currency    string
 	Reference   string // MIG-DEP <V5 confirmation>
 	Remark      string
+	// Confirmation is the V5 confirmation number, the key of the V5 Deposit Ledger report.
+	Confirmation string
+	// CloudCents is the deposit paid on the cloud reservation (nil: reservation not read).
+	CloudCents *int64
 }
 
 // amount is the posted amount (cents to units).
@@ -54,6 +58,10 @@ type DepositInput struct {
 	HotelID      string
 	Store        *store.Store // nil: no job store yet (no earlier run, no migrated reservation)
 	Log          func(format string, a ...any)
+	// Verify is the comparison with a V5 report (phase 16f): lines posted by an earlier run are
+	// read in OPERA Cloud too, a partial deposit is read rather than refused, and the posting
+	// settings are not checked (nothing is posted).
+	Verify bool
 }
 
 // CheckDeposits decides each line (docs/utilities-design.md §4, decisions.md 2026-10-26).
@@ -82,7 +90,7 @@ func CheckDeposits(ctx context.Context, rows []csvin.Row, in DepositInput, cloud
 		if err := checkDepositCloud(ctx, &r, in, cloud); err != nil {
 			return nil, err
 		}
-		if r.Status == Ready {
+		if r.Status == Ready && !in.Verify {
 			in.check(&r.Result, true, false)
 		}
 		if looked++; looked%50 == 0 {
@@ -98,6 +106,7 @@ func checkDepositLine(r *DepositRow, row csvin.Row, in DepositInput, seen map[st
 	arrival, errA := parseDate(row.Get("ARRIVAL"))
 	cents, errC := parseCents(row.Get("TOTAL_PAID_AMT"))
 	r.Cents, r.Currency = cents, strings.ToUpper(row.Get("CURRENCY"))
+	r.Confirmation = row.Get("CONFIRMATION_NO")
 	switch {
 	case r.Key == "":
 		errorf(&r.Result, "", "RESV_NAME_ID is empty")
@@ -137,7 +146,10 @@ func checkDepositLine(r *DepositRow, row csvin.Row, in DepositInput, seen map[st
 	}
 	if j, ok := earlierDone(context.Background(), in.Store, store.EntityDeposit, r.Key, store.StepDeposit); ok {
 		r.Status, r.Reservation, r.Problem = Done, j.DstID, "posted by an earlier run"
-		return false
+		if in.Verify {
+			r.Status, r.Problem = Ready, "" // decided by what OPERA Cloud holds
+		}
+		return in.Verify
 	}
 	return true
 }
@@ -163,9 +175,12 @@ func checkDepositCloud(ctx context.Context, r *DepositRow, in DepositInput, clou
 		return err
 	}
 	paid := int64(math.Round(d.Paid * 100))
+	r.CloudCents = &paid
 	switch {
 	case d.Currency != "" && !strings.EqualFold(d.Currency, r.Currency):
 		errorf(&r.Result, r.Currency, "currency %s, the reservation is in %s", r.Currency, d.Currency)
+	case in.Verify && paid > 0:
+		r.Status, r.Problem = Done, fmt.Sprintf("OPERA Cloud has a deposit of %.2f", d.Paid)
 	case paid >= r.Cents:
 		r.Status, r.Problem = Done, fmt.Sprintf("OPERA Cloud already has a deposit of %.2f", d.Paid)
 	case paid > 0:
