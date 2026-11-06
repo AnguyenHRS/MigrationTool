@@ -120,6 +120,9 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
       setDoc(d)
       setDraft(structuredClone(d.doc))
       setFiles(await App.MappingFiles())
+      // The export marks hold each code's rule from when the export was read: without a reload,
+      // the saved codes count as going nowhere again as soon as another file is opened.
+      if (exported) await loadExport()
       setMsg({ kind: 'ok', text: name + ' saved.' + (d.note ? ' ' + d.note + '.' : '') })
     } catch (e) {
       setMsg({ kind: 'err', text: errorText(e) })
@@ -148,6 +151,7 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
             },
       )
       await loadFiles()
+      if (exported) await loadExport() // "same code" depends on the cloud lists
       if (name && !dirty) await open(name)
     } catch (e) {
       setMsg({ kind: 'err', text: errorText(e) })
@@ -277,6 +281,7 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
       setDoc(d)
       setDraft(structuredClone(d.doc))
     }
+    if (exported) await loadExport() // the removed codes go nowhere now
     setMsg({
       kind: 'ok',
       text: `${names.length} file${names.length === 1 ? '' : 's'} reset; ${removed} V5 code mappings removed.`,
