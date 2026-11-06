@@ -2,8 +2,11 @@ package ui
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"path/filepath"
+	"strconv"
+	"strings"
 
 	"oxi2ohip/internal/utility"
 )
@@ -12,8 +15,29 @@ import (
 // `utility check|post [--dry-run] <kind> <csv>`. Post is refused unless the last check of the
 // same kind found no error in the same file content, as the main post needs a clean validate.
 
-// UtilityCheck checks a CSV file against OPERA Cloud (read-only); a check with no error opens
-// the post for that file as it is now.
+// ledgerKinds post line by line: their post opens after any check of the file that found a
+// Ready line, so lines in error or waiting do not hold back the good ones ("Post all ready", or
+// one line). Room status and OOO/OOS post only after a check with no error.
+var ledgerKinds = map[string]bool{"ar-ledger": true, "deposit-ledger": true, "guest-ledger": true}
+
+// hasReady tells whether a check's output has a line that would be posted.
+func hasReady(out json.RawMessage) bool {
+	var rows []struct {
+		Status string `json:"status"`
+	}
+	if json.Unmarshal(out, &rows) != nil {
+		return false
+	}
+	for _, r := range rows {
+		if r.Status == utility.Ready {
+			return true
+		}
+	}
+	return false
+}
+
+// UtilityCheck checks a CSV file against OPERA Cloud (read-only); a check with no error (a
+// ledger: with a Ready line) opens the post for that file as it is now.
 func (a *App) UtilityCheck(kind, csv string) (Result, error) {
 	path := a.abs(csv)
 	r, err := a.command(context.Background(), nil, "utility", "check", kind, path)
@@ -26,7 +50,11 @@ func (a *App) UtilityCheck(kind, csv string) (Result, error) {
 		a.utilityChecked = map[string]string{}
 	}
 	delete(a.utilityChecked, kind)
-	if r.ExitCode == 0 {
+	open := r.ExitCode == 0
+	if ledgerKinds[kind] {
+		open = r.ExitCode != 2 && hasReady(r.Output) // exit 2: the check stopped
+	}
+	if open {
 		if h, err := utility.FileHash(path); err == nil {
 			a.utilityChecked[kind] = path + "|" + h
 		}
@@ -52,12 +80,27 @@ func (a *App) UtilityPostReady(kind, csv string) bool {
 	return a.utilityChecked[kind] == path+"|"+h
 }
 
-// UtilityPost posts a CSV file to OPERA Cloud; refused unless UtilityPostReady.
-func (a *App) UtilityPost(kind, csv string) (Result, error) {
+// UtilityPost posts a CSV file to OPERA Cloud; refused unless UtilityPostReady. For a ledger,
+// lines picks the CSV lines to post (empty: every Ready line).
+func (a *App) UtilityPost(kind, csv string, lines []int) (Result, error) {
 	if !a.UtilityPostReady(kind, csv) {
+		if ledgerKinds[kind] {
+			return Result{}, errors.New("post refused: check the file first (the last check found no Ready line, or the file changed since)")
+		}
 		return Result{}, errors.New("post refused: check the file first (the last check found errors, or the file changed since)")
 	}
-	return a.command(context.Background(), []string{"--verbose"}, "utility", "post", kind, a.abs(csv))
+	args := []string{"utility", "post", kind, a.abs(csv)}
+	if len(lines) > 0 {
+		if !ledgerKinds[kind] {
+			return Result{}, errors.New("posting chosen lines is for the ledgers only")
+		}
+		s := make([]string, len(lines))
+		for i, n := range lines {
+			s[i] = strconv.Itoa(n)
+		}
+		args = append(args, "--lines", strings.Join(s, ","))
+	}
+	return a.command(context.Background(), []string{"--verbose"}, args...)
 }
 
 // OpenCSV opens a file dialog for a CSV export, in the folder of the current file when there

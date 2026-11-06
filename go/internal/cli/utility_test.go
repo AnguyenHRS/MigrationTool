@@ -687,3 +687,103 @@ func TestUtilityCompareAR(t *testing.T) {
 		t.Errorf("missing report: exit %d", code)
 	}
 }
+
+// TestUtilityPostLines: a ledger post sends its Ready lines even when other lines are in error
+// or wait; --lines sends only the chosen lines; a chosen line that is not Ready stops the post
+// with nothing sent; --lines is for the ledger kinds only.
+func TestUtilityPostLines(t *testing.T) {
+	var mu sync.Mutex
+	var refs []string
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /oauth/v1/tokens", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"access_token":"tok","expires_in":3600}`)
+	})
+	mux.HandleFunc("GET /lov/v1/listOfValues/Cashiers", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"listOfValues":{"items":[{"code":"24","description":"DEMO"}]}}`)
+	})
+	mux.HandleFunc("GET /lov/v1/listOfValues/hotels/AJM/paymentMethods", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"listOfValues":{"items":[{"code":"CA"}]}}`)
+	})
+	mux.HandleFunc("GET /ars/v1/accounts", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("accountNo") != "CO001" {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		fmt.Fprint(w, `{"accountsDetails":[{"accountId":{"id":"4021","type":"AccountId"},"accountNo":"CO001","accountName":"Cloud Name","profileId":{"id":"77"}}]}`)
+	})
+	mux.HandleFunc("GET /ars/v1/invoicePayments/accounts/4021", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		var ps []string
+		for _, ref := range refs {
+			ps = append(ps, fmt.Sprintf(`{"reference":"[Folio No. :1] %s "}`, ref))
+		}
+		if len(ps) == 0 {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		fmt.Fprintf(w, `{"details":[{"invoices":[%s]}]}`, strings.Join(ps, ","))
+	})
+	mux.HandleFunc("POST /ars/v1/oldBalances", func(w http.ResponseWriter, r *http.Request) {
+		var b struct {
+			OldBalances []struct {
+				Posting struct{ PostingReference string }
+			}
+		}
+		json.NewDecoder(r.Body).Decode(&b)
+		mu.Lock()
+		defer mu.Unlock()
+		refs = append(refs, b.OldBalances[0].Posting.PostingReference)
+		w.WriteHeader(http.StatusCreated)
+	})
+	srv := httptest.NewTLSServer(mux)
+	t.Cleanup(srv.Close)
+	old := newHTTPClient
+	newHTTPClient = func() *http.Client { c := *srv.Client(); return &c }
+	t.Cleanup(func() { newHTTPClient = old })
+
+	env := writeEnv(t, srv.URL, "ALLOW_PRODUCTION=true\n")
+	dir := t.TempDir()
+	settings := filepath.Join(dir, "settings.json")
+	os.WriteFile(settings, []byte(`{"cashierId": 24}`), 0o644)
+	csvPath := filepath.Join(dir, "AR_Ledger.csv")
+	// Line 2 Ready, line 3 Ready, line 4 Error (negative open balance), line 5 waits (account not in OC).
+	os.WriteFile(csvPath, []byte("RESORT,ACCOUNT_NO,ACCOUNT_NAME,TRX_DATE,INVOICE_NO,FOLIO_NO,AMOUNT,CURRENCY,OPEN\n"+
+		"AJM,CO001,A,2026-08-12,41100,1,10,SGD,10\nAJM,CO001,A,2026-08-12,41101,2,5,SGD,5\n"+
+		"AJM,CO001,A,2026-08-12,41102,3,5,SGD,-5\nAJM,CO999,B,2026-08-12,41103,4,7,SGD,7\n"), 0o644)
+	runU := func(args ...string) (int, string, string) {
+		var stdout, stderr bytes.Buffer
+		base := []string{"--env", env, "--settings", settings, "--mapping", t.TempDir(), "--store", filepath.Join(dir, "runs", "store.db"), "utility"}
+		code := run(context.Background(), append(base, args...), &stdout, &stderr)
+		return code, stdout.String(), stderr.String()
+	}
+	sent := func() string { mu.Lock(); defer mu.Unlock(); return strings.Join(refs, ",") }
+
+	if code, _, errOut := runU("post", "ar-ledger", csvPath, "--lines", "4"); code != exitError || !strings.Contains(errOut, "line 4 is Error") || sent() != "" {
+		t.Fatalf("error line chosen: exit %d sent %q: %s", code, sent(), errOut)
+	}
+	code, out, errOut := runU("post", "ar-ledger", csvPath, "--lines", "3")
+	var got utilityRun
+	json.Unmarshal([]byte(out), &got)
+	if code != exitProblems || sent() != "MIG-AR 41101" || got.Summary.Changed != 1 || got.Summary.Invalid != 1 || got.Summary.Waiting != 1 {
+		t.Fatalf("one line: exit %d sent %q %+v: %s", code, sent(), got.Summary, errOut)
+	}
+	if got.Rows[0].Status != "Ignore" || !strings.Contains(got.Rows[0].Problem, "not selected") {
+		t.Errorf("line 2 %+v", got.Rows[0])
+	}
+	// Post all ready: the error and the waiting line do not stop line 2; line 3 is done.
+	code, out, _ = runU("post", "ar-ledger", csvPath)
+	json.Unmarshal([]byte(out), &got)
+	if sent() != "MIG-AR 41101,MIG-AR 41100" || got.Summary.Changed != 1 || got.Summary.Done != 1 {
+		t.Errorf("all ready: exit %d sent %q %+v", code, sent(), got.Summary)
+	}
+	if code, _, errOut := runU("post", "ar-ledger", csvPath, "--lines", "x"); code != exitError || !strings.Contains(errOut, "CSV line numbers") {
+		t.Errorf("bad --lines: %d %s", code, errOut)
+	}
+	if code, _, errOut := runU("post", "room-status", csvPath, "--lines", "2"); code != exitError || !strings.Contains(errOut, "--lines is for the ledger kinds") {
+		t.Errorf("room-status --lines: %d %s", code, errOut)
+	}
+	if code, _, _ := runU("check", "ar-ledger", csvPath, "--lines", "2"); code != exitError {
+		t.Errorf("check --lines: %d", code)
+	}
+}

@@ -155,7 +155,7 @@ export function UtilityDryRun(arg1:string,arg2:string):Promise<ui.Result>;
 
 export function UtilityFile(arg1:string):Promise<string>;
 
-export function UtilityPost(arg1:string,arg2:string):Promise<ui.Result>;
+export function UtilityPost(arg1:string,arg2:string,arg3:Array<number>):Promise<ui.Result>;
 
 export function UtilityPostReady(arg1:string,arg2:string):Promise<boolean>;
 

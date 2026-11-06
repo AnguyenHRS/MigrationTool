@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -67,6 +68,7 @@ func runUtility(ctx context.Context, args []string, g *globals, stdout, stderr i
 	sub := args[0]
 	fs := newFlagSet("utility "+sub, g, stderr)
 	dryRun := fs.Bool("dry-run", false, "post: write the planned requests instead of posting")
+	onlyLines := fs.String("lines", "", "post, ledger kinds: only these CSV line numbers (e.g. 3,5); every other line is left out")
 	if err := fs.Parse(args[1:]); err != nil {
 		return exitError
 	}
@@ -77,7 +79,7 @@ func runUtility(ctx context.Context, args []string, g *globals, stdout, stderr i
 		}
 		pos = pos[:2]
 	}
-	if len(pos) != 2 || fs.NArg() != 0 || (sub == "check" && *dryRun) {
+	if len(pos) != 2 || fs.NArg() != 0 || (sub == "check" && (*dryRun || *onlyLines != "")) {
 		fmt.Fprintln(stderr, utilityUsage)
 		return exitError
 	}
@@ -85,6 +87,13 @@ func runUtility(ctx context.Context, args []string, g *globals, stdout, stderr i
 	columns, ok := utilityColumns[kind]
 	if !ok {
 		return fail(fmt.Errorf("unknown kind %q (built so far: room-status, ooo-oos, deposit-ledger, guest-ledger, ar-ledger)", kind))
+	}
+	selected, err := parseLines(*onlyLines)
+	if err != nil {
+		return fail(err)
+	}
+	if selected != nil && kind != utility.KindAR && kind != utility.KindDeposit && kind != utility.KindGuest {
+		return fail(fmt.Errorf("--lines is for the ledger kinds (ar-ledger, deposit-ledger, guest-ledger), not %s", kind))
 	}
 	rows, err := csvin.Load(path, columns)
 	if err != nil {
@@ -136,6 +145,12 @@ func runUtility(ctx context.Context, args []string, g *globals, stdout, stderr i
 			return exitProblems
 		}
 		return exitOK
+	}
+	if selected != nil {
+		// Only the chosen lines are sent; a chosen line that is not Ready stops everything.
+		if rs, err = u.(lineSelector).only(selected); err != nil {
+			return fail(err)
+		}
 	}
 
 	if !live {
@@ -336,6 +351,95 @@ func writeCompareCSV(path string, c utility.Comparison) error {
 		return err
 	}
 	return f.Close()
+}
+
+// parseLines reads `--lines 3,5` (nil when empty).
+func parseLines(s string) (map[int]bool, error) {
+	if strings.TrimSpace(s) == "" {
+		return nil, nil
+	}
+	sel := map[int]bool{}
+	for _, f := range strings.Split(s, ",") {
+		n, err := strconv.Atoi(strings.TrimSpace(f))
+		if err != nil || n < 2 {
+			return nil, fmt.Errorf("--lines %q: CSV line numbers (2 or more, the header is line 1), separated by commas", s)
+		}
+		sel[n] = true
+	}
+	return sel, nil
+}
+
+// lineSelector is a ledger kind that can post only some of its lines (`--lines`).
+type lineSelector interface {
+	only(sel map[int]bool) ([]utility.Result, error)
+}
+
+// selectLines leaves out every Ready line that is not chosen (Ignore, "not selected"); a chosen
+// line that is missing or not Ready is an error, so nothing is posted.
+func selectLines(rows []*utility.Result, sel map[int]bool) error {
+	byLine := map[int]*utility.Result{}
+	for _, r := range rows {
+		byLine[r.Line] = r
+	}
+	var lines []int
+	for n := range sel {
+		lines = append(lines, n)
+	}
+	sort.Ints(lines)
+	for _, n := range lines {
+		r, ok := byLine[n]
+		switch {
+		case !ok:
+			return fmt.Errorf("line %d is not a line of the file: nothing posted", n)
+		case r.Status != utility.Ready:
+			p := ""
+			if r.Problem != "" {
+				p = " (" + r.Problem + ")"
+			}
+			return fmt.Errorf("line %d is %s%s, not Ready: nothing posted", n, r.Status, p)
+		}
+	}
+	for _, r := range rows {
+		if r.Status == utility.Ready && !sel[r.Line] {
+			r.Status, r.Severity, r.Problem = utility.Ignore, "warning", "not selected: only lines "+joinInts(lines)+" are posted"
+		}
+	}
+	return nil
+}
+
+func joinInts(ns []int) string {
+	s := make([]string, len(ns))
+	for i, n := range ns {
+		s[i] = strconv.Itoa(n)
+	}
+	return strings.Join(s, ", ")
+}
+
+func (k *depositKind) only(sel map[int]bool) ([]utility.Result, error) {
+	rows := make([]*utility.Result, len(k.lines))
+	for i := range k.lines {
+		rows[i] = &k.lines[i].Result
+	}
+	err := selectLines(rows, sel)
+	return utility.DepositResults(k.lines), err
+}
+
+func (k *guestKind) only(sel map[int]bool) ([]utility.Result, error) {
+	rows := make([]*utility.Result, len(k.lines))
+	for i := range k.lines {
+		rows[i] = &k.lines[i].Result
+	}
+	err := selectLines(rows, sel)
+	return utility.GuestResults(k.lines), err
+}
+
+func (k *arKind) only(sel map[int]bool) ([]utility.Result, error) {
+	rows := make([]*utility.Result, len(k.lines))
+	for i := range k.lines {
+		rows[i] = &k.lines[i].Result
+	}
+	err := selectLines(rows, sel)
+	return utility.ARResults(k.lines), err
 }
 
 // openUtilityStore opens the job store for a live post; a check or dry run reads it when it

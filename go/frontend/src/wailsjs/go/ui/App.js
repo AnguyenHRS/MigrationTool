@@ -302,8 +302,8 @@ export function UtilityFile(arg1) {
   return window['go']['ui']['App']['UtilityFile'](arg1);
 }
 
-export function UtilityPost(arg1, arg2) {
-  return window['go']['ui']['App']['UtilityPost'](arg1, arg2);
+export function UtilityPost(arg1, arg2, arg3) {
+  return window['go']['ui']['App']['UtilityPost'](arg1, arg2, arg3);
 }
 
 export function UtilityPostReady(arg1, arg2) {

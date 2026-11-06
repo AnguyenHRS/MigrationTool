@@ -166,9 +166,16 @@ export default function Utility(props: { active: boolean; kind: string; title: s
       setErr(errorText(e))
     }
   }
+  // oneLine is the line a row's Post button chose (ledgers); undefined = every Ready line.
+  const [oneLine, setOneLine] = useState<Row>()
   const post = () => {
     setConfirming(false)
-    run('Post', () => App.UtilityPost(props.kind, file))
+    const lines = oneLine ? [oneLine.line] : []
+    run(oneLine ? 'Post line ' + oneLine.line : 'Post', () => App.UtilityPost(props.kind, file, lines))
+  }
+  const askPost = (r?: Row) => {
+    setOneLine(r)
+    setConfirming(true)
   }
   const browse = async () => {
     try {
@@ -221,9 +228,20 @@ export default function Utility(props: { active: boolean; kind: string; title: s
           <button className="b" onClick={() => run('Dry run', () => App.UtilityDryRun(props.kind, file))} disabled={!!busy || !file}>
             Dry run
           </button>
-          <button className="b danger" onClick={() => setConfirming(true)} disabled={!!busy || !ready} title="Post opens after a check of this file with no error.">
-            Post to OPERA Cloud…
-          </button>
+          {ledger ? (
+            <button
+              className="b danger"
+              onClick={() => askPost()}
+              disabled={!!busy || !ready || !toSend}
+              title="Posts every Ready line of the last check; lines in error or waiting are not sent. Opens after a check of this file."
+            >
+              Post all ready{toSend ? ' (' + toSend + ')' : ''}…
+            </button>
+          ) : (
+            <button className="b danger" onClick={() => askPost()} disabled={!!busy || !ready} title="Post opens after a check of this file with no error.">
+              Post to OPERA Cloud…
+            </button>
+          )}
           {ledger && (
             <button className="b" onClick={compare} disabled={!!busy || !file || !report} title="Compares each line of the V5 report with the CSV file and with OPERA Cloud. Reads only.">
               Compare with V5 report
@@ -286,6 +304,7 @@ export default function Utility(props: { active: boolean; kind: string; title: s
                   <th>{props.columns.cloud}</th>
                   <th>{props.columns.target}</th>
                   <th>Problem</th>
+                  {ledger && <th />}
                 </tr>
               </thead>
               <tbody>
@@ -299,6 +318,15 @@ export default function Utility(props: { active: boolean; kind: string; title: s
                     <td className="mono">{r.room ?? r.reservation ?? ''}</td>
                     <td>{r.target ?? ''}</td>
                     <td>{r.problem ?? ''}</td>
+                    {ledger && (
+                      <td>
+                        {r.status === 'Ready' && (
+                          <button className="b small" onClick={() => askPost(r)} disabled={!!busy || !ready} title="Posts only this line, then reads it back.">
+                            Post
+                          </button>
+                        )}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -405,7 +433,7 @@ export default function Utility(props: { active: boolean; kind: string; title: s
       {confirming && (
         <div className="modal-back">
           <div className="modal wide">
-            <h3>Post to OPERA Cloud?</h3>
+            <h3>{oneLine ? 'Post line ' + oneLine.line + ' to OPERA Cloud?' : 'Post to OPERA Cloud?'}</h3>
             <div className="grid2 kv">
               <span>Host</span>
               <span className="mono">
@@ -415,10 +443,30 @@ export default function Utility(props: { active: boolean; kind: string; title: s
               <span className="mono">{env?.hotelId}</span>
               <span>File</span>
               <span className="mono">{file}</span>
-              <span>To send</span>
-              <span>
-                <b>{toSend}</b> line{toSend === 1 ? '' : 's'} (from the last {lastLabel.toLowerCase() || 'check'}); lines already right are not sent
-              </span>
+              {oneLine ? (
+                <>
+                  <span>Line</span>
+                  <span>
+                    <b>{oneLine.line}</b> <span className="mono">{oneLine.key}</span>
+                  </span>
+                  <span>Posting</span>
+                  <span>{oneLine.target ?? ''}</span>
+                  <span>{props.columns.cloud}</span>
+                  <span className="mono">{oneLine.room ?? oneLine.reservation ?? ''}</span>
+                </>
+              ) : (
+                <>
+                  <span>To send</span>
+                  <span>
+                    <b>{toSend}</b> line{toSend === 1 ? '' : 's'} (from the last {lastLabel.toLowerCase() || 'check'}); lines already right are not sent
+                    {ledger && (counts.Error || counts.Waiting) ? (
+                      <>
+                        ; not sent: {counts.Error ?? 0} in error, {counts.Waiting ?? 0} waiting
+                      </>
+                    ) : null}
+                  </span>
+                </>
+              )}
             </div>
             <div className="row" style={{ justifyContent: 'flex-end', marginTop: 14 }}>
               <button className="b" onClick={() => setConfirming(false)}>
