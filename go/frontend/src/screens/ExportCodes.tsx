@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { addAsIs, addCodes, Doc } from './mappingModel'
+import { Info } from '../components'
 
 // ExportCode is one V5 code an export uses for a mapping file (oxi2ohip mapping codes).
 export interface ExportCode {
@@ -61,6 +62,9 @@ export default function ExportCodes(props: {
         <span className="sub">
           ({props.codes.length} codes, {unlisted} not in this file, {unmapped} of them not resolved, from <span className="mono">{props.folder}</span>)
         </span>
+        {!props.catalogueLoaded && unmapped > 0 && (
+          <Info text='"Not mapped" is offline: a code that also exists in OPERA Cloud under the same name still goes through. Load OPERA Cloud codes to check.' />
+        )}
       </h3>
       {props.codes.length === 0 ? (
         <p className="sub" style={{ margin: 0 }}>
@@ -104,11 +108,6 @@ export default function ExportCodes(props: {
               Map {picked.size} as is
             </button>
           </div>
-          {!props.catalogueLoaded && unmapped > 0 && (
-            <p className="sub" style={{ margin: '0 0 8px' }}>
-              "Not mapped" is offline: a code that also exists in OPERA Cloud under the same name still goes through. Load OPERA Cloud codes to check.
-            </p>
-          )}
           <div className="tablewrap">
             <table className="maptable">
               <thead>

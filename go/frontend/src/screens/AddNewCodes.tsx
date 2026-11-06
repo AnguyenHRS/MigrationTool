@@ -97,9 +97,6 @@ export default function AddNewCodes(props: {
                 </div>
               ))}
             </div>
-            <p className="sub" style={{ marginTop: 10 }}>
-              After mapping, codes that do not exist in OPERA Cloud (and those that took the default value, if the cloud lacks them) are marked "Not found" (yellow, next to the code), so they are easy to find and change.
-            </p>
             {props.unsaved && <div className="msg warn">Save or discard the changes to {props.unsaved} before mapping codes.</div>}
           </>
         )}
@@ -107,7 +104,12 @@ export default function AddNewCodes(props: {
           <button className="b" onClick={props.onClose}>
             Close
           </button>
-          <button className="b primary" onClick={add} disabled={busy || props.readOnly || !!props.unsaved || !total}>
+          <button
+            className="b primary"
+            onClick={add}
+            disabled={busy || props.readOnly || !!props.unsaved || !total}
+            title='After mapping, codes that do not exist in OPERA Cloud (and those that took the default value, if the cloud lacks them) are marked "Not found" (yellow, next to the code), so they are easy to find and change.'
+          >
             Map {total} code{total === 1 ? '' : 's'} in {preview?.length ?? 0} file{preview?.length === 1 ? '' : 's'}
           </button>
         </div>

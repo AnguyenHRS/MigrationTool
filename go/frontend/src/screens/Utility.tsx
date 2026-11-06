@@ -221,7 +221,7 @@ export default function Utility(props: { active: boolean; kind: string; title: s
           <button className="b" onClick={() => run('Dry run', () => App.UtilityDryRun(props.kind, file))} disabled={!!busy || !file}>
             Dry run
           </button>
-          <button className="b danger" onClick={() => setConfirming(true)} disabled={!!busy || !ready}>
+          <button className="b danger" onClick={() => setConfirming(true)} disabled={!!busy || !ready} title="Post opens after a check of this file with no error.">
             Post to OPERA Cloud…
           </button>
           {ledger && (
@@ -238,11 +238,6 @@ export default function Utility(props: { active: boolean; kind: string; title: s
                 Stop
               </button>
             </>
-          )}
-          {!busy && file && !ready && (
-            <span className="sub" style={{ margin: 0 }}>
-              Post opens after a check of this file with no error.
-            </span>
           )}
         </div>
         {err && <div className="msg err">{err}</div>}
@@ -307,6 +302,11 @@ export default function Utility(props: { active: boolean; kind: string; title: s
                   </tr>
                 ))}
               </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {cmp && (
         <div className="panel">
           <div className="row" style={{ marginBottom: 10 }}>
@@ -397,11 +397,6 @@ export default function Utility(props: { active: boolean; kind: string; title: s
                   </tr>
                 )}
               </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
             </table>
           </div>
         </div>

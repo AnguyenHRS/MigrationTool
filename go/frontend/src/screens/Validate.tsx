@@ -226,12 +226,9 @@ function FilesPanel(p: {
       {p.subfolders && <div className="msg warn">With subfolders the files are listed but not sorted, and Post stays closed: the post reads the folder itself only. Validate without subfolders to sort.</div>}
       {!p.subfolders && !p.stale && out > 0 && !p.forced && (
         <div className="row" style={{ marginBottom: 8 }}>
-          <button className="b primary" onClick={p.onMove}>
+          <button className="b primary" onClick={p.onMove} title="Post opens once only Ready files are left (validate runs again after the move).">
             Move {count('Failed')} to Failed, {count('Ignore')} to Ignore{count('Update') > 0 ? ` and ${count('Update')} to UPDATE` : ''}…
           </button>
-          <span className="sub" style={{ margin: 0 }}>
-            Post opens once only Ready files are left (validate runs again after the move).
-          </span>
         </div>
       )}
       {!p.subfolders && p.forced && out > 0 && (

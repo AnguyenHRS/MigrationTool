@@ -109,7 +109,7 @@ type App struct {
 }
 
 // sharedMapping is the repository's shared mapping folder, which the editor never writes
-// (hard rule 8); the hotel works on a copy (e.g. runs/mapping-uat-ogp).
+// (hard rule 8); the hotel works on a copy (e.g. runs/mapping-uat-HRSSG).
 const sharedMapping = "mapping"
 
 // New returns the app for a working folder with the CLI's default paths.
@@ -519,7 +519,7 @@ func (a *App) ReadMapping(name string) (MappingDoc, error) {
 // mapping/ folder is refused.
 func (a *App) SaveMapping(name string, edited mapping.Doc) (MappingDoc, error) {
 	if a.isShared() {
-		return MappingDoc{}, errors.New("the shared mapping/ folder is read-only; choose a copy (e.g. runs/mapping-uat-ogp)")
+		return MappingDoc{}, errors.New("the shared mapping/ folder is read-only; choose a copy (e.g. runs/mapping-uat-HRSSG)")
 	}
 	path, err := a.mappingPath(name)
 	if err != nil {

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { App } from '../api'
 import { catalogue } from '../wailsjs/go/models'
+import { Info } from '../components'
 import { ExportCode } from './ExportCodes'
 import { Doc, removeV5, setCloud } from './mappingModel'
 
@@ -81,16 +82,14 @@ export default function MappingPairs(props: {
 
   return (
     <>
-      <p className="sub" style={{ marginTop: 0 }}>
-        A V5 preference (type and code) sent to an OPERA Cloud group and code other than its V5 type gives. Every other preference follows <span className="mono">HotelPreferencesGroupMapping</span>{' '}
-        (V5 type → group), <span className="mono">HotelPreferencesToGroupMapping</span> (a V5 code that changes group) and <span className="mono">HotelPreferencesMapping</span> (code). Saving also
-        writes the group change of each code to <span className="mono">HotelPreferencesToGroupMapping</span>.
-      </p>
       <div className="tablewrap">
         <table>
           <thead>
             <tr>
-              <th className="v5head">V5 type</th>
+              <th className="v5head">
+                V5 type
+                <Info text="A V5 preference (type and code) sent to an OPERA Cloud group and code other than its V5 type gives. Every other preference follows HotelPreferencesGroupMapping (V5 type → group), HotelPreferencesToGroupMapping (a V5 code that changes group) and HotelPreferencesMapping (code). Saving also writes the group change of each code to HotelPreferencesToGroupMapping." />
+              </th>
               <th className="v5head">V5 code</th>
               <th style={{ width: 40 }} />
               <th className="ochead">OC Group</th>

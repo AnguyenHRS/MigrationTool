@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { AI_DONE, App, errorText, EventsOn } from '../api'
 import { tools, ui } from '../wailsjs/go/models'
 import { Quit } from '../wailsjs/runtime/runtime'
+import { Info } from '../components'
+
+const acceptHelp = 'Accept: the app copies the file to its Backup folder, then changes only this value.'
 
 interface AIEvent {
   input?: string
@@ -306,10 +309,14 @@ export default function Assistant(props: { onClose?: () => void; onPopOut?: () =
           <button className="b primary" onClick={saveConnection} disabled={busy}>
             Save connection
           </button>
-          <button className="b" onClick={() => ask('Test: list my mapping files with list_mapping_files and tell me how many there are, in one sentence.')} disabled={busy || !ready}>
+          <button
+            className="b"
+            onClick={() => ask('Test: list my mapping files with list_mapping_files and tell me how many there are, in one sentence.')}
+            disabled={busy || !ready}
+            title={provider === 'codex' ? 'Codex support is not tried yet on a PC with Codex.' : undefined}
+          >
             Test
           </button>
-          {provider === 'codex' && <span className="sub">Codex support is not tried yet on a PC with Codex.</span>}
         </div>
       </details>
 
@@ -323,7 +330,6 @@ export default function Assistant(props: { onClose?: () => void; onPopOut?: () =
           </button>
         </div>
         <div className="chat">
-          {chat.length === 0 && <div className="sub">For example: "Which mapping files have codes that go nowhere in runs\Migration\Success?" or "Explain the problems of the last dry run."</div>}
           {chat.map((e, i) => (
             <div key={i} className={'chatmsg ' + e.role}>
               {e.steps.map((s, k) =>
@@ -347,10 +353,10 @@ export default function Assistant(props: { onClose?: () => void; onPopOut?: () =
         {changes.length > 0 && (
           <div className="ai-changes">
             <div className="row">
-              <b>✦ File changes to review ({changes.length})</b>
-              <span className="sub" style={{ margin: 0 }}>
-                Accept: the app copies the file to its Backup folder, then changes only this value.
-              </span>
+              <b>
+                ✦ File changes to review ({changes.length})
+                <Info text={acceptHelp} />
+              </b>
             </div>
             {changes.map((c) => (
               <div key={c.id} className="ai-change">
@@ -364,7 +370,7 @@ export default function Assistant(props: { onClose?: () => void; onPopOut?: () =
                   <span className="sub mono grow" title={c.file}>
                     {c.file}
                   </span>
-                  <button className="b primary small" onClick={() => accept(c)}>
+                  <button className="b primary small" onClick={() => accept(c)} title={acceptHelp}>
                     Accept
                   </button>
                   <button className="b small" onClick={() => reject(c)}>
@@ -393,7 +399,7 @@ export default function Assistant(props: { onClose?: () => void; onPopOut?: () =
             className="grow"
             rows={2}
             value={question}
-            placeholder={ready ? 'Ask the assistant (Enter sends, Shift+Enter for a new line)' : 'Set up the connection first'}
+            placeholder={ready ? 'Ask the assistant, e.g. "Explain the problems of the last dry run." (Enter sends, Shift+Enter for a new line)' : 'Set up the connection first'}
             disabled={!ready}
             onChange={(e) => setQuestion(e.target.value)}
             onKeyDown={(e) => {

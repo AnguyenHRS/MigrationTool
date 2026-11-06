@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { App, errorText, failure, output, Result } from '../api'
+import { Info } from '../components'
 
 interface Counts {
   conflicts: number
@@ -51,11 +52,10 @@ export default function OldToolDb() {
 
   return (
     <div className="panel">
-      <h3 style={{ marginTop: 0 }}>Old tool database</h3>
-      <p className="sub" style={{ marginTop: 0 }}>
-        Share what is already migrated with the old tool's <span className="mono">data.db</span>, so no profile or reservation is created twice in OPERA Cloud. Only V5 and OPERA Cloud IDs, statuses
-        and confirmation numbers are shared; the old file's XML content and call bodies (card data) are never read. Blocks are not shared (the old tool keys them by number). Close the old tool first.
-      </p>
+      <h3 style={{ marginTop: 0 }}>
+        Old tool database
+        <Info text="Share what is already migrated with the old tool's data.db, so no profile or reservation is created twice in OPERA Cloud. Only V5 and OPERA Cloud IDs, statuses and confirmation numbers are shared; the old file's XML content and call bodies (card data) are never read. Blocks are not shared (the old tool keys them by number). Close the old tool first." />
+      </h3>
       <div className="row">
         <button
           className="b"

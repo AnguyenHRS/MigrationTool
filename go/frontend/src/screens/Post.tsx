@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { App, errorText, EventsOn, failure, Issue, output, Result, askAI } from '../api'
 import { config, ui } from '../wailsjs/go/models'
-import { FolderPicker, IssueTable, Log, ResultFrom, ResultMeta, resultMeta, staleReason } from '../components'
+import { FolderPicker, Info, IssueTable, Log, ResultFrom, ResultMeta, resultMeta, staleReason } from '../components'
 import MovePending from './MovePending'
 import { sameFolder } from './Validate'
 
@@ -278,7 +278,8 @@ export default function Post(props: { active: boolean; folder: string; setFolder
         <div className="panel">
           <div className="row" style={{ marginBottom: 8 }}>
             <h3 style={{ margin: 0 }}>
-              Problems of the {problems.of.toLowerCase()} <span className="sub">(why a record failed, waits or was left out)</span>
+              Problems of the {problems.of.toLowerCase()}
+              <Info text="Why a record failed, waits or was left out." />
             </h3>
             <span className="grow" />
             {problems.run && (

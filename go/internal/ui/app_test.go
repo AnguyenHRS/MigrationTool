@@ -466,12 +466,12 @@ func TestRemembered(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := a.Paths()
-	p.Mapping, p.Settings = "runs/mapping-copy", "runs/settings-ogp.json"
+	p.Mapping, p.Settings = "runs/mapping-copy", "runs/settings-HRSSG.json"
 	if _, err := a.SetPaths(p); err != nil {
 		t.Fatal(err)
 	}
 	b := New(root)
-	if b.ExportFolder() != "D:/exports/ogp" || b.Paths().Mapping != "runs/mapping-copy" || b.Paths().Settings != "runs/settings-ogp.json" {
+	if b.ExportFolder() != "D:/exports/ogp" || b.Paths().Mapping != "runs/mapping-copy" || b.Paths().Settings != "runs/settings-HRSSG.json" {
 		t.Errorf("not remembered: %q %+v", b.ExportFolder(), b.Paths())
 	}
 	raw, _ := os.ReadFile(filepath.Join(root, "runs", "oxi2ohip-ui.json"))

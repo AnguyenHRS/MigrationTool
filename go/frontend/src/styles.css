@@ -59,6 +59,7 @@ main { overflow: auto; padding: 22px 26px 40px; min-width: 0; }
 main > div > * > :first-child { margin-right: 84px; }
 main h2 { margin: 0 0 4px; font-size: 20px; }
 .sub { color: var(--muted); margin: 0 0 18px; }
+.info { cursor: help; color: var(--muted); margin-left: 6px; font-weight: normal; font-size: 14px; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
 .panel h3 { margin: 0 0 12px; font-size: 15px; }
 .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }

@@ -184,6 +184,16 @@ export function IssueTable({ issues }: { issues: Issue[] }) {
   )
 }
 
+// Info is a hover-only help mark next to a heading: the screens keep one main explanation
+// under the title and put every other explanation here, so the page stays short.
+export function Info({ text }: { text: string }) {
+  return (
+    <span className="info" title={text}>
+      ⓘ
+    </span>
+  )
+}
+
 // Log shows a command's stderr lines.
 export function Log({ lines }: { lines: string[] }) {
   if (!lines.length) return null

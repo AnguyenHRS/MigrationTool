@@ -1,4 +1,7 @@
 import { tools } from '../wailsjs/go/models'
+import { Info } from '../components'
+
+const acceptHelp = 'Accept puts them into this file; press Save to keep them.'
 
 // AISuggestions shows the assistant's mapping suggestions for the open file (phase 10b). Accept
 // puts a suggestion into the draft (the file changes only on Save); Reject drops it. Either way
@@ -16,14 +19,14 @@ export default function AISuggestions(props: {
   return (
     <div className="panel ai-suggest">
       <div className="row" style={{ marginBottom: 6 }}>
-        <h3 style={{ margin: 0 }}>✦ AI suggestions ({proposals.length})</h3>
-        <span className="sub" style={{ margin: 0 }}>
-          Accept puts them into this file; press Save to keep them.
-        </span>
+        <h3 style={{ margin: 0 }}>
+          ✦ AI suggestions ({proposals.length})
+          <Info text={acceptHelp} />
+        </h3>
         <span className="grow" />
         {!props.readOnly && (
           <>
-            <button className="b primary" onClick={() => props.onAccept(proposals)}>
+            <button className="b primary" onClick={() => props.onAccept(proposals)} title={acceptHelp}>
               Accept all
             </button>
             <button className="b" onClick={() => props.onReject(proposals)}>
@@ -60,7 +63,7 @@ export default function AISuggestions(props: {
                   <td style={{ whiteSpace: 'nowrap' }}>
                     {!props.readOnly && (
                       <>
-                        <button className="b small" onClick={() => props.onAccept([p])} disabled={now === p.cloud}>
+                        <button className="b small" onClick={() => props.onAccept([p])} disabled={now === p.cloud} title={acceptHelp}>
                           Accept
                         </button>{' '}
                         <button className="b small" onClick={() => props.onReject([p])}>
