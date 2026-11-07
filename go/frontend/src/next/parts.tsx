@@ -80,16 +80,18 @@ export function HotelBar(props: { hotel: ui.HotelCard; tab: HotelTab; onTab: (t:
 export interface Step {
   label: string
   note: React.ReactNode
+  done: boolean // the step is really finished (a clean test, check or dry run), not just passed
 }
 
-// StepBar is the guided migration's step bar: numbered steps, a check mark on the ones before
-// the current step, the current one outlined.
+// StepBar is the guided migration's step bar: numbered steps, a check mark on the ones that are
+// done (user decision after 20c: a step passed but not done keeps its number, so the tick never
+// contradicts its status pill), the current one outlined.
 export function StepBar(props: { steps: Step[]; current: number; onPick: (i: number) => void }) {
   return (
     <nav className="n-steps" aria-label="Migration steps">
       <ol>
         {props.steps.map((s, i) => {
-          const done = i < props.current
+          const done = s.done
           return (
             <li key={s.label}>
               <button

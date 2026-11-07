@@ -159,7 +159,18 @@ export default function NextShell(props: { onOldLayout: (open?: Screen) => void 
     !m.folder ? <Pill tone="idle">No folder</Pill> : gate?.dryRun ? <Pill tone="ok">Dry run clean</Pill> : <Pill tone="idle">Dry run needed</Pill>,
     gate && !gate.reason ? <Pill tone="ok">Ready to post</Pill> : <Pill tone="idle">Not ready</Pill>,
   ]
-  const bar: Step[] = stepLabels.map((label, i) => ({ label, note: notes[i] }))
+  // A tick only for a step that is done: Connect after a good test, Check and Review from the
+  // two halves of the Post gate (saved per hotel, closed again by any change), Map after a
+  // mapping check without problems. Connect and Map are not saved: after a restart they need
+  // a new test or check. Post gets its own in 20d.
+  const done = [
+    m.test?.exitCode === 0 && !hotel?.problem,
+    !!m.folder && !!gate?.validated,
+    mapNote(m).tone === 'ok',
+    !!m.folder && !!gate?.dryRun,
+    false,
+  ]
+  const bar: Step[] = stepLabels.map((label, i) => ({ label, note: notes[i], done: done[i] }))
   const page = tab === 'migration' ? steps[step] : tabs[tab]
   const tabLabel = hotelTabs.find((t) => t.id === tab)!.label
 
