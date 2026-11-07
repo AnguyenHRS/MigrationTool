@@ -2,6 +2,7 @@ package orchestrator
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"time"
 
@@ -89,9 +90,26 @@ func linkBlocks(ctx context.Context, opt PostOptions) (*BlockLinkCounts, []Issue
 	if len(todo) == 0 {
 		return nil, nil, nil
 	}
+	// Each link changes its block's pickup, so OPERA locks the block while one is sent: links to
+	// the same block go one after another (UAT answered "Record is locked; GEN09996" to the 4th
+	// of 4 sent at once, 2026-11-06). Different blocks still go in parallel.
+	var groups [][]int
+	byBlock := map[string]int{}
+	for i, j := range todo {
+		code, _, _ := strings.Cut(j.FileHash, "|")
+		g, ok := byBlock[code]
+		if !ok {
+			g = len(groups)
+			byBlock[code] = g
+			groups = append(groups, nil)
+		}
+		groups[g] = append(groups[g], i)
+	}
 	results := make([]jobResult, len(todo))
-	runPool(ctx, opt.Workers, len(todo), func(ctx context.Context, i int) {
-		results[i] = linkBlock(ctx, todo[i], opt)
+	runPool(ctx, opt.Workers, len(groups), func(ctx context.Context, g int) {
+		for _, i := range groups[g] {
+			results[i] = linkBlock(ctx, todo[i], opt)
+		}
 	})
 	counts := &BlockLinkCounts{}
 	var issues []Issue
@@ -178,24 +196,33 @@ func linkBlock(ctx context.Context, j store.Job, opt PostOptions) jobResult {
 			return o
 		}
 
-		stay, err := opt.Cloud.GetReservationRoomStay(ctx, cloudID)
-		if err != nil {
-			return unknown("block link: read reservation " + cloudID + ": " + err.Error())
-		}
-		if transform.RoomStayInBlock(stay, blockCloud) {
-			return done(outMatched)
-		}
-		raw, err := transform.BlockLinkBody(opt.Reservation.HotelID, cloudID, stay, blockCloud)
-		if err != nil {
-			return fail("block link: " + err.Error())
-		}
-		err = opt.Cloud.UpdateReservation(ctx, cloudID, raw)
-		switch {
-		case err == nil:
-		case ohip.Definite(err) && !strings.Contains(err.Error(), recordLocked):
-			return fail(err.Error())
-		default:
-			return unknown(err.Error())
+		var stay json.RawMessage
+		for try := 0; ; try++ {
+			// Read before each send: a re-run, or a retry after a lock, never links twice.
+			if stay, err = opt.Cloud.GetReservationRoomStay(ctx, cloudID); err != nil {
+				return unknown("block link: read reservation " + cloudID + ": " + err.Error())
+			}
+			if transform.RoomStayInBlock(stay, blockCloud) {
+				if try > 0 {
+					return done(outCreated) // a locked answer that was stored after all
+				}
+				return done(outMatched)
+			}
+			raw, err := transform.BlockLinkBody(opt.Reservation.HotelID, cloudID, stay, blockCloud)
+			if err != nil {
+				return fail("block link: " + err.Error())
+			}
+			err = opt.Cloud.UpdateReservation(ctx, cloudID, raw)
+			if err == nil {
+				break
+			}
+			if ohip.Definite(err) && !isLocked(err) {
+				return fail(err.Error())
+			}
+			// Locked or no answer: wait and try again in this run while the delays last.
+			if try >= len(opt.VerifyDelays) || !sleep(ctx, opt.VerifyDelays[try]) {
+				return unknown(err.Error())
+			}
 		}
 		// A 2xx is not proof (UAT answered success to routing it did not store): read it back.
 		if stay, err = opt.Cloud.GetReservationRoomStay(ctx, cloudID); err != nil {

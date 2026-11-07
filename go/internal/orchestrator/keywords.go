@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
-	"strings"
 
 	"oxi2ohip/internal/ohip"
 	"oxi2ohip/internal/store"
@@ -70,7 +69,7 @@ func (p *poster) keywords(ctx context.Context, profileID string, want []transfor
 		}
 		switch err := p.opt.Cloud.AddProfileKeywords(ctx, profileID, raw); {
 		case err == nil:
-		case ohip.Definite(err) && !strings.Contains(err.Error(), recordLocked):
+		case ohip.Definite(err) && !isLocked(err):
 			return fail(store.Scrub(err.Error()))
 		default:
 			return unknown(err.Error())

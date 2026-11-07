@@ -219,7 +219,7 @@ func (p *resPoster) routing(ctx context.Context, hash string) outcome {
 		switch {
 		case err == nil:
 			posted++
-		case ohip.Definite(err) && !strings.Contains(err.Error(), recordLocked):
+		case ohip.Definite(err) && !isLocked(err):
 			cause := p.scrub(err.Error())
 			p.issue(transform.SeverityError, field, "", cause)
 			if _, err := st.Fail(ctx, j, cause); err != nil {
@@ -444,9 +444,25 @@ func guestV5(r *oxi.Reservation) string {
 	return ""
 }
 
-// recordLocked is OPERA's "This Reservation or the guest profile is being changed by another
-// user": nothing was created and the same request works a moment later.
-const recordLocked = "OPERAWS-GEN00041"
+// lockedCodes are OPERA's answers for a record another request is changing: nothing was
+// changed and the same request works a moment later. GEN00041 is "This Reservation or the guest
+// profile is being changed by another user"; GEN09996 "Record is locked" came from UAT on
+// 2026-11-06 when four reservations were linked to the same block at once.
+var lockedCodes = []string{"OPERAWS-GEN00041", "GEN09996", "Record is locked"}
+
+// isLocked reports a definite answer that only means "locked, try again".
+func isLocked(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := err.Error()
+	for _, c := range lockedCodes {
+		if strings.Contains(msg, c) {
+			return true
+		}
+	}
+	return false
+}
 
 var (
 	leftProfile     = regexp.MustCompile(`\{\{(profile|block):[^}]*\}\}`)
@@ -540,7 +556,7 @@ func (p *resPoster) create(ctx context.Context, j store.Job, body []byte) outcom
 			}
 			p.dstID = id
 			return outCreated
-		case ohip.Definite(err) && !(strings.Contains(err.Error(), recordLocked) && try < len(p.opt.VerifyDelays)):
+		case ohip.Definite(err) && !(isLocked(err) && try < len(p.opt.VerifyDelays)):
 			return p.fail(ctx, j, err.Error())
 		}
 		if j, err = st.Unknown(ctx, j, p.scrub(err.Error())); err != nil {

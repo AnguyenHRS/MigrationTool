@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
-	"strings"
 
 	"oxi2ohip/internal/ohip"
 	"oxi2ohip/internal/store"
@@ -118,7 +117,7 @@ func (p *poster) negotiatedRates(ctx context.Context, profileID string, want []t
 		}
 		switch err := p.opt.Cloud.CreateNegotiatedRates(ctx, raw); {
 		case err == nil:
-		case ohip.Definite(err) && !strings.Contains(err.Error(), recordLocked):
+		case ohip.Definite(err) && !isLocked(err):
 			return fail(store.Scrub(err.Error()))
 		default:
 			return unknown(err.Error())

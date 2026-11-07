@@ -275,7 +275,7 @@ func combinePair(ctx context.Context, pr sharePair, hash string, opt PostOptions
 			}
 			switch err := opt.Cloud.AssignRoom(ctx, cloudID, raw); {
 			case err == nil:
-			case ohip.Definite(err) && !strings.Contains(err.Error(), recordLocked):
+			case ohip.Definite(err) && !isLocked(err):
 				return fail("share room " + room + ": " + err.Error()), false
 			default:
 				return unknown("share room " + room + ": " + err.Error()), false
@@ -313,7 +313,7 @@ func combinePair(ctx context.Context, pr sharePair, hash string, opt PostOptions
 		err = opt.Cloud.CombineShares(ctx, mainCloud, raw)
 		switch {
 		case err == nil:
-		case ohip.Definite(err) && !strings.Contains(err.Error(), recordLocked):
+		case ohip.Definite(err) && !isLocked(err):
 			return fail(err.Error())
 		default:
 			return unknown(err.Error())

@@ -635,9 +635,16 @@ func TestPostNegotiatedRates(t *testing.T) {
 	cloud = newFakeCloud()
 	cloud.negDrop = true
 	st = openStore(t, filepath.Join(t.TempDir(), "store.db"))
-	res, _ = Post(ctx, withNegotiatedRate(t), postOptions(t, st, cloud))
+	nfiles := withNegotiatedRate(t)
+	res, _ = Post(ctx, nfiles, postOptions(t, st, cloud))
 	if *res.Negotiated != (ARCounts{Failed: 1}) || !hasProblem(res.Problems, "accepted by OHIP but is not on profile") {
 		t.Errorf("not stored: %+v %v", res.Negotiated, errorsOf(res.Problems))
+	}
+	// The agent is embedded in the reservation file: its failed negotiated rates do not make
+	// the file Failed (decisions.md 2026-11-06); it is Pending only because the reservation
+	// waits for another profile of this sample (4052972).
+	if res.Files[nfiles[0]] != FilePending || !hasProblem(res.Problems, "waits for profile(s) without a cloud ID: 4052972") {
+		t.Errorf("file %v, reservations %+v; %v", res.Files, res.Reservations, res.Problems)
 	}
 
 	cloud = newFakeCloud()

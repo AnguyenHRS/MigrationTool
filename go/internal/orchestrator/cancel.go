@@ -167,7 +167,7 @@ func cancel(ctx context.Context, src reservationSource, rid string, c transform.
 		number, err := opt.Cloud.CancelReservation(ctx, cloudID, raw)
 		switch {
 		case err == nil:
-		case ohip.Definite(err) && !strings.Contains(err.Error(), recordLocked):
+		case ohip.Definite(err) && !isLocked(err):
 			return fail(err.Error())
 		default:
 			return unknown(err.Error())

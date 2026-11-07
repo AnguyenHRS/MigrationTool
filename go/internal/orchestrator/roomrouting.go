@@ -167,7 +167,7 @@ func roomRoute(ctx context.Context, src reservationSource, rid string, reqs []tr
 			switch {
 			case err == nil:
 				posted++
-			case ohip.Definite(err) && !strings.Contains(err.Error(), recordLocked):
+			case ohip.Definite(err) && !isLocked(err):
 				return fail(err.Error())
 			default:
 				// Lost answer or record locked: the next run reads the routing before posting.

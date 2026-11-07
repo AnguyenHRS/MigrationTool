@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
-	"strings"
 
 	"oxi2ohip/internal/ohip"
 	"oxi2ohip/internal/store"
@@ -92,7 +91,7 @@ func (p *poster) commissionAccount(ctx context.Context, profileID string, want t
 		}
 		switch err := p.opt.Cloud.DeleteProfileCommissionAccount(ctx, profileID, k); {
 		case err == nil:
-		case ohip.Definite(err) && !strings.Contains(err.Error(), recordLocked):
+		case ohip.Definite(err) && !isLocked(err):
 			return fail("commission account " + k.Code + " (bank account " + k.BankAccount + "): delete before the new bank account: " + store.Scrub(err.Error()))
 		default:
 			return unknown("commission account " + k.Code + " (bank account " + k.BankAccount + "): delete: " + err.Error())
@@ -104,7 +103,7 @@ func (p *poster) commissionAccount(ctx context.Context, profileID string, want t
 	}
 	switch err := send(ctx, profileID, raw); {
 	case err == nil:
-	case ohip.Definite(err) && !strings.Contains(err.Error(), recordLocked):
+	case ohip.Definite(err) && !isLocked(err):
 		return fail(store.Scrub(err.Error()))
 	default:
 		return unknown(err.Error())

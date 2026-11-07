@@ -191,7 +191,7 @@ func checkIn(ctx context.Context, src reservationSource, rid string, stay transf
 			switch {
 			case err == nil:
 				return 0, true
-			case ohip.Definite(err) && !strings.Contains(err.Error(), recordLocked):
+			case ohip.Definite(err) && !isLocked(err):
 				return fail(err.Error()), false
 			default:
 				return unknown(err.Error()), false

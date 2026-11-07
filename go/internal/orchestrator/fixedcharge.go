@@ -89,7 +89,7 @@ func (p *resPoster) fixedCharges(ctx context.Context, hash string) outcome {
 		switch {
 		case err == nil:
 			posted++
-		case ohip.Definite(err) && !strings.Contains(err.Error(), recordLocked):
+		case ohip.Definite(err) && !isLocked(err):
 			return fail(p.scrub(err.Error()))
 		default:
 			// Lost answer or record locked: the next run reads the fixed charges before posting.

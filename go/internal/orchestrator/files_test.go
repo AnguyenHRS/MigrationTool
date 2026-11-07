@@ -11,7 +11,8 @@ import (
 )
 
 // TestFileOutcomes: every file of a run gets one outcome, the worst of its records: a posted
-// reservation (with its embedded profiles) is Success; one whose routing is refused is Failed;
+// reservation (with its embedded profiles) is Success; one whose routing is refused is Pending
+// (the reservation is in the cloud, only an extra step failed, decisions.md 2026-11-06);
 // one posted before its block, its link waiting, is Pending; a file that cannot be read is
 // Pending; a re-run of a done file is Success.
 func TestFileOutcomes(t *testing.T) {
@@ -29,7 +30,7 @@ func TestFileOutcomes(t *testing.T) {
 		t.Fatalf("files %v", res.Files)
 	}
 	// The routing of 29525401 is refused; 30081651's goes through.
-	if res.Files[files[1]] != FileFailed || res.Files[files[0]] != FileSuccess {
+	if res.Files[files[1]] != FilePending || res.Files[files[0]] != FileSuccess || !hasProblem(res.Problems, "Overlapping instructions") {
 		t.Errorf("files %v; %v", res.Files, errorsOf(res.Problems))
 	}
 	again, _ := Post(ctx, files[:1], postOptions(t, st, cloud))

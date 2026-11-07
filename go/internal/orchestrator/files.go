@@ -64,6 +64,18 @@ func (f fileOutcomes) note(file string, o outcome) {
 	}
 }
 
+// noteStep records the outcome of an extra step of a record that is in the cloud (AR account,
+// keywords, preferences, negotiated rates, commission, relationships, routing, fixed charges):
+// a failed step makes the file Pending, not Failed, since its own record was created
+// (decisions.md 2026-11-06). Its error stays in the run's problems and the store retries it.
+func (f fileOutcomes) noteStep(file string, o outcome) {
+	if o == outFailed {
+		f.set(file, FilePending)
+		return
+	}
+	f.note(file, o)
+}
+
 // follow gives files superseded by file its outcome: Success or Ignore once it is settled, else
 // Pending (decisions.md 2026-10-25 for rates; phase 18e for reservations).
 func (f fileOutcomes) follow(file string, superseded []string) {
@@ -79,7 +91,9 @@ func (f fileOutcomes) follow(file string, superseded []string) {
 }
 
 // notePostPhases adds the steps run after the reservations (block link, share, check-in, cancel) from
-// the store, where each job ended: failed → Failed, not done → Pending.
+// the store, where each job ended: done → Success, anything else → Pending. A failed block
+// link, share or check-in is an extra step of a reservation that was created (decisions.md
+// 2026-11-06); a failed cancel is the file's own action and stays Failed.
 func (f fileOutcomes) notePostPhases(ctx context.Context, st *store.Store) {
 	jobs, err := st.Jobs(ctx, time.Time{}, time.Time{})
 	if err != nil {
@@ -93,7 +107,11 @@ func (f fileOutcomes) notePostPhases(ctx context.Context, st *store.Store) {
 		case store.Done:
 			f.set(j.File, FileSuccess)
 		case store.Failed:
-			f.set(j.File, FileFailed)
+			if j.Step == store.StepCancel {
+				f.set(j.File, FileFailed)
+			} else {
+				f.set(j.File, FilePending)
+			}
 		default:
 			f.set(j.File, FilePending)
 		}

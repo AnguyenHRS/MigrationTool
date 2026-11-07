@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
-	"strings"
 
 	"oxi2ohip/internal/ohip"
 	"oxi2ohip/internal/store"
@@ -185,7 +184,7 @@ func (p *poster) relationship(ctx context.Context, l relLink, hash string) outco
 	}
 	switch err := p.opt.Cloud.AddProfileRelationship(ctx, sourceID, targetID, raw); {
 	case err == nil:
-	case ohip.Definite(err) && !strings.Contains(err.Error(), recordLocked):
+	case ohip.Definite(err) && !isLocked(err):
 		return fail(store.Scrub(err.Error()))
 	default:
 		return unknown(err.Error())

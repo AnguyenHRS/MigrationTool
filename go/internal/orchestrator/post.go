@@ -302,11 +302,18 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 			}
 			res.Commissions.add(r.commission)
 		}
-		outcomes.note(profiles[i].file, r.commission)
-		outcomes.note(profiles[i].file, r.preferences)
-		outcomes.note(profiles[i].file, r.profile)
-		outcomes.note(profiles[i].file, r.ar)
-		outcomes.note(profiles[i].file, r.keywords)
+		// A profile embedded in a reservation or block file is not that file's own record: its
+		// create only makes the file wait, and its extra steps do not touch the file's outcome
+		// (decisions.md 2026-11-06); their errors stay in the problems.
+		f := profiles[i].file
+		if profiles[i].embedded {
+			outcomes.noteStep(f, r.profile)
+			continue
+		}
+		outcomes.note(f, r.profile)
+		for _, o := range []outcome{r.commission, r.preferences, r.ar, r.keywords} {
+			outcomes.noteStep(f, o)
+		}
 	}
 
 	// Packages, after the profiles, before the rates that reference them. A superseded version
@@ -374,7 +381,9 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		res.Negotiated = counts
 		for i, r := range nresults {
 			res.Problems = append(res.Problems, r.problems...)
-			outcomes.note(profiles[i].file, r.negotiated)
+			if !profiles[i].embedded {
+				outcomes.noteStep(profiles[i].file, r.negotiated)
+			}
 		}
 	}
 
@@ -386,7 +395,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		res.Relationships = counts
 		for _, r := range rresults {
 			res.Problems = append(res.Problems, r.problems...)
-			outcomes.note(r.file, r.out)
+			outcomes.noteStep(r.file, r.out)
 		}
 	}
 
@@ -473,8 +482,8 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 			res.FixedCharges.add(r.fixed)
 		}
 		outcomes.note(jobs[i].src.file, r.profile)
-		outcomes.note(jobs[i].src.file, r.routing)
-		outcomes.note(jobs[i].src.file, r.fixed)
+		outcomes.noteStep(jobs[i].src.file, r.routing)
+		outcomes.noteStep(jobs[i].src.file, r.fixed)
 	}
 
 	// Block links, after every block and reservation: reservations posted before their block
