@@ -85,6 +85,8 @@ export function LogClientError(arg1:string,arg2:string):Promise<void>;
 
 export function MappingFiles():Promise<Array<ui.MappingFile>>;
 
+export function MappingShared():Promise<boolean>;
+
 export function Mode():Promise<string>;
 
 export function MoveFiles(arg1:string,arg2:Array<string>,arg3:string):Promise<Array<string>>;

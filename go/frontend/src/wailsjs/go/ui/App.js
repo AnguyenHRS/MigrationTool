@@ -162,6 +162,10 @@ export function MappingFiles() {
   return window['go']['ui']['App']['MappingFiles']();
 }
 
+export function MappingShared() {
+  return window['go']['ui']['App']['MappingShared']();
+}
+
 export function Mode() {
   return window['go']['ui']['App']['Mode']();
 }

@@ -40,6 +40,9 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
   const [doc, setDoc] = useState<ui.MappingDoc>()
   const [draft, setDraft] = useState<Doc>()
   const [paths, setPaths] = useState<ui.Paths>()
+  // shared: the folder is the repository's shared mapping/ (read-only), as Go decides it. A
+  // hotel's own hotels/<key>/mapping is not, although its name ends in "mapping" too.
+  const [shared, setShared] = useState(false)
   const [view, setViewState] = useState<View>(savedView())
   const [target, setTarget] = useState('')
   const [msg, setMsg] = useState<{ kind: string; text: string }>()
@@ -190,6 +193,11 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
     load()
     window.addEventListener(AI_DONE, load)
     return () => window.removeEventListener(AI_DONE, load)
+  }, [paths?.mapping])
+  useEffect(() => {
+    App.MappingShared()
+      .then(setShared)
+      .catch(() => setShared(false))
   }, [paths?.mapping])
   const fileProposals = proposals.filter((p) => p.file === name)
   const acceptProposals = async (list: tools.Proposal[]) => {
@@ -393,7 +401,7 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
         Folder <span className="mono">{paths?.mapping}</span> (change it on the Connection screen). {readOnly && <span className="badge warn">shared folder: read-only</span>}
       </p>
       {msg && <div className={'msg ' + msg.kind}>{msg.text}</div>}
-      {(readOnly || (!doc && paths && /(^|[\\/])mapping[\\/]?$/.test(paths.mapping))) && (
+      {(readOnly || (!doc && shared)) && (
         <div className="msg warn">
           <div>
             This is the shared <b>mapping/</b> folder, which the tool never changes. Make a working copy to edit (all files are copied as they are).
@@ -467,7 +475,7 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
           setSubfolders={setSubfolders}
           folder={props.folder}
           setFolder={props.setFolder}
-          readOnly={!!paths && /(^|[\\/])mapping[\\/]?$/.test(paths.mapping)}
+          readOnly={shared}
           onLoad={loadExport}
           unsaved={dirty ? name : ''}
           onClose={() => setAddOpen(false)}
@@ -476,10 +484,10 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
       )}
       {templateOpen && <TemplateFiles files={files} exportFolder={exported?.folder ?? ''} onClose={() => setTemplateOpen(false)} onCreate={createTemplate} />}
       {importPath && (
-        <ExcelImport path={importPath} readOnly={!!paths && /(^|[\\/])mapping[\\/]?$/.test(paths.mapping)} unsaved={dirty ? name : ''} onClose={() => setImportPath('')} onDone={afterImport} />
+        <ExcelImport path={importPath} readOnly={shared} unsaved={dirty ? name : ''} onClose={() => setImportPath('')} onDone={afterImport} />
       )}
       {resetOpen && (
-        <ResetMapping files={files.filter((f) => !f.missing)} readOnly={!!paths && /(^|[\\/])mapping[\\/]?$/.test(paths.mapping)} onClose={() => setResetOpen(false)} onDone={afterReset} />
+        <ResetMapping files={files.filter((f) => !f.missing)} readOnly={shared} onClose={() => setResetOpen(false)} onDone={afterReset} />
       )}
       <div className="mapping" style={{ gridTemplateColumns: `${filesW}px 6px minmax(0, 1fr)` }}>
         <div className="panel files">

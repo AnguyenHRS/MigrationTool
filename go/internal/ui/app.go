@@ -928,6 +928,15 @@ func (a *App) mappingPath(name string) (string, error) {
 	return filepath.Join(a.abs(a.paths.Mapping), name), nil
 }
 
+// MappingShared tells the Mapping screen whether the mapping folder in use is the repository's
+// shared mapping/ (read-only, hard rule 8). The page used to guess it from the folder's name,
+// which also locked every hotel's own hotels/<key>/mapping (fixed after 20c).
+func (a *App) MappingShared() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.isShared()
+}
+
 func (a *App) isShared() bool {
 	m, err1 := filepath.Abs(a.abs(a.paths.Mapping))
 	s, err2 := filepath.Abs(filepath.Join(a.root, sharedMapping))

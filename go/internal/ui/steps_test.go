@@ -47,3 +47,24 @@ func TestPendingFiles(t *testing.T) {
 		t.Error("a subfolder file counted as in the folder")
 	}
 }
+
+// TestMappingShared: only the repository's own mapping/ is the shared, read-only folder; a
+// hotel's hotels/<key>/mapping (whose name also ends in "mapping") and a working copy are not.
+func TestMappingShared(t *testing.T) {
+	a, _, root := testApp(t)
+	for _, c := range []struct {
+		mapping string
+		want    bool
+	}{
+		{"mapping", true},
+		{filepath.Join(root, "mapping"), true},
+		{filepath.Join("hotels", "HRSSG-UAT", "mapping"), false},
+		{filepath.Join(root, "hotels", "HRSSG-PRD", "mapping"), false},
+		{filepath.Join("runs", "mapping-uat-HRSSG"), false},
+	} {
+		a.paths.Mapping = c.mapping
+		if got := a.MappingShared(); got != c.want {
+			t.Errorf("%s: shared %v, want %v", c.mapping, got, c.want)
+		}
+	}
+}
