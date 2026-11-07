@@ -1,7 +1,7 @@
 // The new layout's shell (phase 20a, decisions.md 2026-11-06), shown while the saved "New layout"
 // switch is on: header with the environment badge, hotel bar, step bar, the screen with its help
-// card, and the AI assistant as a side panel. The steps' own screens come in 20c-20h; until then
-// each step says which phase builds it and opens the matching current screen.
+// card, and the AI assistant as a side panel. Steps 1-4 are built (20c); the others still say
+// which phase builds them and open the matching current screen.
 import { useEffect, useState } from 'react'
 import { App, EventsOn } from '../api'
 import type { ui } from '../wailsjs/go/models'
@@ -10,6 +10,11 @@ import Assistant from '../screens/Assistant'
 import type { Screen } from '../AppShell'
 import { HotelBar, Pill, StepBar, hotelTabs, type HotelTab, type Step } from './parts'
 import { AddHotel, Credentials, Home, SystemBadge } from './Hotels'
+import { useMigration } from './steps/migration'
+import Connect from './steps/Connect'
+import Check from './steps/Check'
+import MapStep, { mapNote } from './steps/Map'
+import Review from './steps/Review'
 import './fonts'
 import './next.css'
 
@@ -28,28 +33,28 @@ const steps: Page[] = [
   {
     title: 'Connect to OPERA Cloud',
     text: 'Check that the tool can reach the hotel in OPERA Cloud. Nothing is sent yet.',
-    help: 'Test the link to the hotel in OPERA Cloud. The green UAT badge means you are on the test system; production shows a red badge.',
+    help: 'Test the link to the hotel in OPERA Cloud. The green UAT badge means you are on the test system; production shows a red badge. More options holds the posting settings (cashier, payment methods, transaction code, day-use rate), the card-number switch (behind the day code) and the old tool database. Hover a button to see what it does.',
     phase: '20c',
     old: 'Connection',
   },
   {
     title: 'Check the V5 files',
     text: 'Read the V5 export and list what would stop a record.',
-    help: 'The tool reads the V5 export and lists what would stop a record. Each problem has a button that takes you to the fix.',
+    help: 'Check offline first (the files alone, no cloud call), then online (the mapping and the OPERA Cloud lists, read-only). The online check sorts each file: move Failed and Ignore files out, or tick Post all files to keep them. Explain asks the AI assistant about a problem. A clean online check opens the first half of the Post gate.',
     phase: '20c',
     old: 'Validate XML',
   },
   {
     title: 'Map the codes',
     text: 'Pick the OPERA Cloud code for each V5 code.',
-    help: 'Pick the OPERA Cloud code for each V5 code. Use Excel to let the hotel fill the codes, then read it back.',
+    help: 'Pick the OPERA Cloud code for each V5 code: by V5 code, by cloud code or as pairs. Load V5 codes from the export to see what this export needs. Use Excel to let the hotel fill the codes, then read it back. Validate checks every file against the OPERA Cloud lists; check the files again afterwards.',
     phase: '20c',
     old: 'Mapping',
   },
   {
     title: 'Review the dry run',
     text: 'See exactly what will be sent and what will be left out.',
-    help: 'This is a dry run: it shows exactly what will be sent and what will be left out. Nothing reaches OPERA Cloud yet.',
+    help: 'Choose the post options, then run the dry run: it shows exactly what will be sent and what will be left out, with the reason. Nothing reaches OPERA Cloud yet. A clean dry run opens the second half of the Post gate; changing the files, the mapping or the settings closes it again.',
     phase: '20c',
     old: 'Post',
   },
@@ -101,6 +106,7 @@ export default function NextShell(props: { onOldLayout: (open?: Screen) => void 
   const [tab, setTab] = useState<HotelTab>('migration')
   const [aiOpen, setAiOpen] = useState(false)
   const [aiW, setAiW] = useStoredSize('ai', 520, 320, 1000)
+  const m = useMigration(hotel?.key)
 
   // The selected hotel; none (no hotel yet, or its folder gone) opens Home.
   const loadHotel = async (): Promise<ui.HotelCard | undefined> => {
@@ -141,12 +147,19 @@ export default function NextShell(props: { onOldLayout: (open?: Screen) => void 
     if (hotel?.problem) return <Pill tone="bad">Refused</Pill>
     if (!env.exists) return <Pill tone="bad">No .env file</Pill>
     if (env.problems.length > 0) return <Pill tone="bad">{env.problems.length === 1 ? '1 problem' : env.problems.length + ' problems'}</Pill>
+    if (m.test) return m.test.exitCode === 0 ? <Pill tone="ok">Connected</Pill> : <Pill tone="bad">Test failed</Pill>
     return <Pill tone="idle">Not tested</Pill>
   }
-  const bar: Step[] = stepLabels.map((label, i) => ({
-    label,
-    note: i === 0 ? connectNote() : <Pill tone="idle">Not started</Pill>,
-  }))
+  // Steps 2 and 4 read the hotel's Post gate for the export folder, so they survive a restart.
+  const gate = m.gate
+  const notes: React.ReactNode[] = [
+    connectNote(),
+    !m.folder ? <Pill tone="idle">No folder</Pill> : gate?.validated ? <Pill tone="ok">Checked</Pill> : <Pill tone="idle">Check needed</Pill>,
+    <Pill tone={mapNote(m).tone}>{mapNote(m).text}</Pill>,
+    !m.folder ? <Pill tone="idle">No folder</Pill> : gate?.dryRun ? <Pill tone="ok">Dry run clean</Pill> : <Pill tone="idle">Dry run needed</Pill>,
+    gate && !gate.reason ? <Pill tone="ok">Ready to post</Pill> : <Pill tone="idle">Not ready</Pill>,
+  ]
+  const bar: Step[] = stepLabels.map((label, i) => ({ label, note: notes[i] }))
   const page = tab === 'migration' ? steps[step] : tabs[tab]
   const tabLabel = hotelTabs.find((t) => t.id === tab)!.label
 
@@ -201,6 +214,23 @@ export default function NextShell(props: { onOldLayout: (open?: Screen) => void 
             <ScreenBoundary name={'New layout: ' + (tab === 'migration' ? stepLabels[step] : tabLabel)}>
               {tab === 'credentials' ? (
                 <Credentials onSaved={loadHotel} />
+              ) : tab === 'migration' && step < 4 ? (
+                // Steps 1-4 stay mounted (hidden when not shown), so a result is still there
+                // after a visit to another step, as in the current layout.
+                <>
+                  <div className="n-stepbody" hidden={step !== 0}>
+                    <Connect m={m} hotel={hotel} onCredentials={() => setTab('credentials')} onNext={() => setStep(1)} />
+                  </div>
+                  <div className="n-stepbody" hidden={step !== 1}>
+                    <Check m={m} active={step === 1} onMap={() => setStep(2)} onNext={() => setStep(3)} />
+                  </div>
+                  <div className="n-stepbody" hidden={step !== 2}>
+                    <MapStep m={m} onBack={() => setStep(1)} onNext={() => setStep(3)} />
+                  </div>
+                  <div className="n-stepbody" hidden={step !== 3}>
+                    <Review m={m} active={step === 3} onCheck={() => setStep(1)} onNext={() => setStep(4)} />
+                  </div>
+                </>
               ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                 <h1>{page.title}</h1>

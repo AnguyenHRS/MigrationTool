@@ -99,6 +99,8 @@ export function OpenPDF(arg1:string,arg2:string,arg3:string):Promise<string>;
 
 export function Paths():Promise<ui.Paths>;
 
+export function PendingFiles(arg1:string):Promise<Array<string>>;
+
 export function Post(arg1:string,arg2:ui.PostChoice):Promise<ui.Result>;
 
 export function PostGate(arg1:string):Promise<ui.Gate>;

@@ -6,14 +6,14 @@ import MovePending from './MovePending'
 import { sameFolder } from './Validate'
 
 type Counts = Record<string, number>
-interface Summary {
+export interface Summary {
   problems?: { errors: number; warnings: number }
   run?: string
   out?: string
   [section: string]: unknown
 }
 // troubleshootPrompt hands a run to the assistant (phase 10c).
-function troubleshootPrompt(run: string, folder: string): string {
+export function troubleshootPrompt(run: string, folder: string): string {
   return (
     `Troubleshoot run ${run}` +
     (folder ? ` (export folder ${folder})` : '') +
@@ -397,7 +397,7 @@ export default function Post(props: { active: boolean; folder: string; setFolder
   )
 }
 
-function countsLine(s?: Summary): string {
+export function countsLine(s?: Summary): string {
   if (!s) return '—'
   const part = (k: string) => {
     const c = s[k] as Counts | undefined
@@ -407,7 +407,7 @@ function countsLine(s?: Summary): string {
 }
 
 // SummaryPanel shows each count section of a dry-run or post summary as a small table.
-function SummaryPanel({ title, s }: { title: string; s: Summary }) {
+export function SummaryPanel({ title, s }: { title: string; s: Summary }) {
   const sections = Object.entries(s).filter(([, v]) => v && typeof v === 'object' && !Array.isArray(v)) as [string, Counts][]
   return (
     <div className="panel">

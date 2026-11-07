@@ -127,3 +127,54 @@
 .next .n-paths div { display: grid; grid-template-columns: minmax(0, 120px) minmax(0, 1fr); gap: 12px; }
 .next .n-paths dt { color: var(--n-muted); font-size: 13px; }
 .next .n-paths dd { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+
+/* Migration steps 1-4 (phase 20c). */
+.next .n-stepbody { display: flex; flex-direction: column; gap: 16px; }
+.next .n-stepbody[hidden] { display: none; }
+.next .n-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.next .n-card h2, .next .n-stage h2 { margin: 0; font-size: 17px; font-weight: 600; }
+.next .n-card > p { margin: 0; color: var(--n-muted); font-size: 14px; }
+.next .n-stage { align-items: stretch; }
+.next .n-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding-top: 4px; }
+.next .n-more { padding: 0; gap: 0; align-items: stretch; }
+.next .n-disclose { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 0 24px; background: none; border: 0; font-size: 15px; font-weight: 600; color: var(--n-text); cursor: pointer; text-align: left; }
+.next .n-more > .n-old { padding: 0 24px 24px; }
+.next .n-opts { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.next .n-check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; min-height: 32px; cursor: pointer; }
+.next .n-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 12px; }
+.next .n-tile { background: var(--n-panel); border: 1px solid var(--n-line); border-radius: var(--n-r-l); padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; font-size: 14px; color: var(--n-text-2); }
+.next .n-tile-n { font-size: 24px; font-weight: 600; color: var(--n-text); }
+.next .n-tile.ok { box-shadow: inset 0 3px 0 var(--n-ok-dot); }
+.next .n-tile.warn { box-shadow: inset 0 3px 0 #b45309; }
+.next .n-tile.bad { box-shadow: inset 0 3px 0 var(--n-prod); }
+
+/* The current layout's parts reused inside the steps (.n-old: posting settings, old tool
+   database, file sorting, problem lists, the whole Mapping screen in step 3). They keep their
+   own classes; here their tokens take the new layout's light values, whatever the system's
+   dark mode, so they sit on the new ground without a dark panel. */
+.next .n-main {
+  color-scheme: light;
+  --bg: var(--n-ground);
+  --panel: var(--n-panel);
+  --text: var(--n-text);
+  --muted: var(--n-muted);
+  --line: var(--n-line);
+  --accent: var(--n-accent);
+  --accent-text: #ffffff;
+  --error: #b42318;
+  --error-bg: var(--n-bad-bg);
+  --warn: var(--n-warn-text);
+  --warn-bg: var(--n-warn-bg);
+  --ok: var(--n-ok-text);
+  --ok-bg: var(--n-ok-bg);
+  --chip: var(--n-chip);
+  --v5: #eceff3; --v5-text: #3d4655; --cloud-bg: #e3ecff; --cloud-text: #1d47a8; --v5-head: #fff3c4; --v5-head-text: #6b5300;
+}
+.next .n-old { font-size: 14px; min-width: 0; }
+.next .n-old .panel { border-radius: var(--n-r-l); border-color: var(--n-line); }
+.next .n-old .panel h3 { font-size: 16px; font-weight: 600; }
+.next .n-old button.b { min-height: 32px; border-radius: var(--n-r-s); }
+.next .n-old .sub { color: var(--n-muted); }
+.next .n-old .msg { border-radius: var(--n-r-s); }
+.next .n-old p { margin: 0 0 12px; }
+.next .n-map main, .next .n-map > div { min-width: 0; }

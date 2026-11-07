@@ -249,7 +249,7 @@ function EnvField(p: { k: string; type: string; locked: boolean; value: string; 
 // Postings: the cashier and the payment method every migration posting uses (settings file,
 // phase 16c). The hotel's "deposit forward" method keeps migrated money traceable. The Check of
 // each utility tells whether OPERA Cloud has them, and lists the ones it has.
-function Postings() {
+export function Postings() {
   const [saved, setSaved] = useState<ui.PostingSettings>()
   const [draft, setDraft] = useState<{ cashier: string; method: string; code: string; dueOut: string; defaultPm: string }>()
   const [msg, setMsg] = useState<{ kind: string; text: string }>()

@@ -190,6 +190,10 @@ export function Paths() {
   return window['go']['ui']['App']['Paths']();
 }
 
+export function PendingFiles(arg1) {
+  return window['go']['ui']['App']['PendingFiles'](arg1);
+}
+
 export function Post(arg1, arg2) {
   return window['go']['ui']['App']['Post'](arg1, arg2);
 }

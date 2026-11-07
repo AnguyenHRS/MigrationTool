@@ -3,7 +3,7 @@ import { App, errorText, failure, Issue, output, Result } from '../api'
 import { FolderPicker, IssueTable, Log, ResultFrom, ResultMeta, resultMeta, staleReason, SubfolderBox } from '../components'
 import MoveSorted from './MoveSorted'
 
-type Outcome = 'Ready' | 'Failed' | 'Ignore' | 'Update'
+export type Outcome = 'Ready' | 'Failed' | 'Ignore' | 'Update'
 
 // Screens 2 and 4. Offline (screen 2): the XML files alone, no cloud call. Online (screen 4):
 // codes resolved with the mapping folder and the cloud catalogue, blocks and availability
@@ -140,12 +140,12 @@ export default function ValidateScreen(props: { online: boolean; active: boolean
   )
 }
 
-interface SortedFile {
+export interface SortedFile {
   file: string
   outcome: Outcome
   reason: string
 }
-interface Sorting {
+export interface Sorting {
   top: SortedFile[] // directly in the folder: what the post reads, and what can be moved
   below: number // in subfolders: shown in the issues, never moved
   unsorted: boolean // an error names no file (availability, catalogue): nothing is sorted
@@ -153,7 +153,7 @@ interface Sorting {
 
 // sortFiles reads the outcome of each file (Result.files) with the reason to show: its first
 // error, or the warning that says why nothing is left to migrate.
-function sortFiles(files: Record<string, string> | undefined, issues: Issue[], folder: string): Sorting {
+export function sortFiles(files: Record<string, string> | undefined, issues: Issue[], folder: string): Sorting {
   const norm = (s: string) => s.replace(/\\/g, '/').toLowerCase()
   const byFile = new Map<string, Issue[]>()
   for (const i of issues) {
@@ -183,7 +183,7 @@ function sortFiles(files: Record<string, string> | undefined, issues: Issue[], f
   return { top, below, unsorted: !files || Object.keys(files).length === 0 }
 }
 
-function FilesPanel(p: {
+export function FilesPanel(p: {
   sorting: Sorting
   show: 'all' | Outcome
   setShow: (s: 'all' | Outcome) => void

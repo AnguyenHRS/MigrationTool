@@ -33,7 +33,8 @@ function savedView(): View {
 // OPERA Cloud code a V5 code from the export is sent as. Two views of the same file: by V5 code
 // (one row per V5 code, bulk changes) and by OPERA Cloud code (one row per cloud code with its
 // count). Saving keeps the file's own format; the shared mapping/ folder is read-only.
-export default function Mapping(props: { folder: string; setFolder: (f: string) => void }) {
+// onCheck (new layout, phase 20c) gets each mapping check's result, for the Map step's summary.
+export default function Mapping(props: { folder: string; setFolder: (f: string) => void; onCheck?: (r: Result) => void }) {
   const [files, setFiles] = useState<ui.MappingFile[]>([])
   const [name, setName] = useState('')
   const [doc, setDoc] = useState<ui.MappingDoc>()
@@ -132,7 +133,9 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
     setBusy(true)
     setCheck(undefined)
     try {
-      setCheck(await App.CheckMapping(offline))
+      const r = await App.CheckMapping(offline)
+      setCheck(r)
+      props.onCheck?.(r)
     } catch (e) {
       setMsg({ kind: 'err', text: errorText(e) })
     }
