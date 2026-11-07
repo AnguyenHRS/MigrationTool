@@ -47,6 +47,8 @@ export function AIXMLChanges():Promise<Array<tools.XMLChange>>;
 
 export function AddExportCodes(arg1:string,arg2:boolean,arg3:boolean):Promise<Array<ui.NewCodes>>;
 
+export function AddHotel(arg1:ui.AddHotelRequest):Promise<ui.HotelCard>;
+
 export function Browse(arg1:string,arg2:string):Promise<string>;
 
 export function Cancel():Promise<void>;
@@ -70,6 +72,10 @@ export function ExportLegacy(arg1:string):Promise<ui.Result>;
 export function FolderFiles(arg1:string,arg2:boolean):Promise<number>;
 
 export function Group():Promise<string>;
+
+export function Hotel():Promise<ui.HotelCard>;
+
+export function Hotels():Promise<Array<ui.HotelCard>>;
 
 export function ImportLegacy(arg1:string):Promise<ui.Result>;
 
@@ -119,6 +125,8 @@ export function SaveFile(arg1:string,arg2:string):Promise<string>;
 
 export function SaveMapping(arg1:string,arg2:mapping.Doc):Promise<ui.MappingDoc>;
 
+export function SelectHotel(arg1:string):Promise<ui.HotelCard>;
+
 export function SetAI(arg1:ui.AISettings):Promise<ui.AIStatus>;
 
 export function SetAIStartOpen(arg1:boolean):Promise<void>;
@@ -144,6 +152,8 @@ export function SetUpdateChanged(arg1:boolean):Promise<void>;
 export function SetUtilityFile(arg1:string,arg2:string):Promise<void>;
 
 export function SetUtilityReport(arg1:string,arg2:string):Promise<void>;
+
+export function SetupHotels():Promise<void>;
 
 export function Subfolders(arg1:string):Promise<boolean>;
 

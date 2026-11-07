@@ -119,6 +119,19 @@ func UpdateEnv(path string, values map[string]string) error {
 		return nil
 	}
 
+	return writeKeys(path, set)
+}
+
+// SetAllowProduction writes ALLOW_PRODUCTION=true into the .env file at path (created when
+// missing), keeping every other line. Only the desktop app's "Production system" box of a new
+// -PRD hotel calls it (decisions.md 2026-11-07 (10)); UpdateEnv refuses the key.
+func SetAllowProduction(path string) error {
+	return writeKeys(path, map[string]string{keyAllowProd: "true"})
+}
+
+// writeKeys sets already quoted values in the .env file at path and keeps every other line,
+// comment and order as it is.
+func writeKeys(path string, set map[string]string) error {
 	raw, err := os.ReadFile(path)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("env file: %w", err)
@@ -195,3 +208,9 @@ func quoteEnv(v string) (string, error) {
 
 // IsSecretKey tells whether a key's value must never be shown.
 func IsSecretKey(k string) bool { return secretKeys[k] }
+
+// Names of the .env keys the desktop app's hotel screens check (phase 20b).
+const (
+	KeyURL     = keyURL
+	KeyHotelID = keyHotelID
+)

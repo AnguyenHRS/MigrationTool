@@ -5,6 +5,8 @@
 *.db
 *.db-journal
 runs/
+# hotel workspaces (phase 20b): each holds a .env, a token file and a job store
+hotels/
 logs/
 tokens*.csv
 # unmasked exports handed over for analysis (guest PII); masked copies go to testdata/

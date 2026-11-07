@@ -34,8 +34,10 @@ export default function Connection() {
   const [test, setTest] = useState<Result>()
   const [msg, setMsg] = useState<{ kind: string; text: string }>()
   const [busy, setBusy] = useState(false)
+  const [hotel, setHotel] = useState('') // the selected hotel's folder; its paths are fixed (phase 20b)
 
   const load = async () => {
+    setHotel((await App.Hotel()).key)
     setPaths(await App.Paths())
     setEnv(await App.EnvStatus())
   }
@@ -116,7 +118,11 @@ export default function Connection() {
           <h3 style={{ margin: 0 }}>Files</h3>
           <span className={'badge ' + (pathDraft ? 'warn' : 'ok')}>{pathDraft ? 'editing' : 'locked'}</span>
           <span className="grow" />
-          {!pathDraft ? (
+          {hotel ? (
+            <span className="sub" title="Every file of a hotel lives in its own folder. Switch hotels on Home in the new layout.">
+              Fixed by the hotel folder {hotel}
+            </span>
+          ) : !pathDraft ? (
             <button className="b" onClick={() => paths && setPathDraft({ ...paths } as ui.Paths)}>
               Edit
             </button>

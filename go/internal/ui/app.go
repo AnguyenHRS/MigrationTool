@@ -106,6 +106,12 @@ type App struct {
 
 	newLayout bool // the "New layout" switch (layout.go, saved)
 
+	// Hotel workspaces (hotels.go). Before SetupHotels (and in the tests of the screens) the
+	// app works on the paths of the working folder, as before 20b.
+	hotelsOn bool
+	hotel    *Hotel // the selected hotel; nil = none
+	switches int    // bumped on every hotel switch, so a result is never filed under the next hotel
+
 	ai   aiState // the AI assistant (ai.go)
 	mode string  // "" or ModeAssistant (the assistant's own window)
 }
@@ -179,8 +185,12 @@ func (a *App) loadState() {
 	}
 }
 
-// saveState writes the remembered folder and paths; the caller holds a.mu.
+// saveState writes the remembered folder and paths; the caller holds a.mu. With hotel
+// workspaces it writes the app-wide and the hotel's state files instead (hotels.go).
 func (a *App) saveState() error {
+	if a.hotelsOn {
+		return a.saveHotelsState()
+	}
 	p := a.paths
 	ai := a.ai.settings
 	raw, err := json.MarshalIndent(uiState{ExportFolder: a.exportFolder, Paths: &p, Subfolders: a.subfolders, AI: &ai,
@@ -263,11 +273,27 @@ func (a *App) SetExportFolder(folder string) error {
 func (a *App) Root() string { return a.root }
 
 // Paths returns the current paths.
-func (a *App) Paths() Paths { return a.paths }
+func (a *App) Paths() Paths {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.paths
+}
+
+var errPathsFixed = errors.New("the paths are fixed by the hotel folder; switch hotels on Home")
+
+// pathsFixed tells whether the paths come from the hotel folder (hotel workspaces on).
+func (a *App) pathsFixed() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.hotelsOn
+}
 
 // SetPaths changes the paths. A catalogue folder must hold a snapshot (or be empty). The Post
 // gate fingerprints the files behind the paths, so a change that matters closes it again.
 func (a *App) SetPaths(p Paths) (Paths, error) {
+	if a.pathsFixed() {
+		return a.Paths(), errPathsFixed
+	}
 	if p.Catalogue != "" && !isSnapshot(a.abs(p.Catalogue)) {
 		return a.Paths(), fmt.Errorf("%s is not a catalogue snapshot: use Load cloud lists on the Mapping screen, or leave it empty", p.Catalogue)
 	}
@@ -330,13 +356,26 @@ func (a *App) abs(p string) string {
 
 // EnvStatus describes the .env file without a credential value.
 func (a *App) EnvStatus() (config.EnvStatus, error) {
-	return config.ReadEnvStatus(a.abs(a.paths.Env))
+	a.mu.Lock()
+	on, h, p := a.hotelsOn, a.hotel, a.paths
+	a.mu.Unlock()
+	if on && h == nil {
+		return config.EnvStatus{Set: map[string]bool{}, Problems: []string{}}, errors.New("no hotel selected: pick or add a hotel on Home")
+	}
+	st, err := config.ReadEnvStatus(a.abs(p.Env))
+	if on {
+		st = hotelEnvStatus(*h, st)
+	}
+	return st, err
 }
 
 // SaveEnv writes the given connection keys (empty values are left as they are) and returns the
 // new status. The values are never logged or returned.
 func (a *App) SaveEnv(values map[string]string) (config.EnvStatus, error) {
-	if err := config.UpdateEnv(a.abs(a.paths.Env), values); err != nil {
+	if err := a.checkHotelValues(values); err != nil {
+		return config.EnvStatus{}, err
+	}
+	if err := config.UpdateEnv(a.abs(a.Paths().Env), values); err != nil {
 		return config.EnvStatus{}, err
 	}
 	return a.EnvStatus()
@@ -381,6 +420,7 @@ func (a *App) Validate(folder string, offline, subfolders, force bool) (Result, 
 		defer os.Remove(outcomes)
 		args = append(args, "--files", outcomes)
 	}
+	gen := a.switchCount()
 	r, err := a.command(context.Background(), []string{"--settings", settings}, args...)
 	if err != nil || offline {
 		return r, err
@@ -396,9 +436,12 @@ func (a *App) Validate(folder string, offline, subfolders, force bool) (Result, 
 			ready = false
 		}
 	}
-	a.mark(a.validated, folder, ok && (ready || force))
+	a.mark(gen, func() map[string]string { return a.validated }, folder, ok && (ready || force))
 	a.mu.Lock()
-	a.forced[a.abs(folder)] = ok && !ready && force
+	if a.switches == gen {
+		a.forced[a.abs(folder)] = ok && !ready && force
+		a.saveState()
+	}
 	a.mu.Unlock()
 	return r, nil
 }
@@ -676,6 +719,9 @@ func touched(group string, before, after map[string]map[string]bool) bool {
 // mapping/ folder (read-only, hard rule 8) is never edited. An existing, non-empty folder is
 // refused rather than overwritten.
 func (a *App) CopyMapping(name string) (Paths, error) {
+	if a.pathsFixed() {
+		return a.Paths(), errors.New("a hotel works on its own mapping folder; a new hotel copies another hotel's mapping in Add hotel")
+	}
 	name = strings.TrimSpace(name)
 	if !copyName.MatchString(name) {
 		return a.Paths(), fmt.Errorf("name %q: use letters, digits, - and _ only", name)
@@ -862,6 +908,9 @@ func sortedKeys[V any](m map[string]V) []string {
 // snapshot for the editor and the offline checks.
 func (a *App) RefreshCatalogue() (Result, error) {
 	dir := filepath.Join(filepath.Dir(a.paths.Store), "catalogue-ui")
+	if a.pathsFixed() {
+		dir = filepath.Join(filepath.Dir(a.Paths().Env), "catalogue") // the hotel folder's own
+	}
 	r, err := a.command(context.Background(), nil, "catalogue", "snapshot", "--out", a.abs(dir))
 	if err == nil && r.ExitCode == cli.ExitOK {
 		a.mu.Lock()
@@ -895,6 +944,7 @@ func (a *App) DryRun(folder string, choice PostChoice) (Result, error) {
 		return Result{}, err
 	}
 	defer cleanup()
+	gen := a.switchCount()
 	r, err := a.command(context.Background(), []string{"--settings", settings}, "post", "--dry-run", a.abs(folder))
 	if err != nil {
 		return r, err
@@ -907,9 +957,12 @@ func (a *App) DryRun(folder string, choice PostChoice) (Result, error) {
 	a.mu.Unlock()
 	// Kept Failed files have errors in the dry run too; the post refuses those records.
 	clean := r.ExitCode != cli.ExitError && json.Unmarshal(r.Output, &s) == nil && (s.Problems.Errors == 0 || forced)
-	a.mark(a.dryRun, folder, clean)
+	a.mark(gen, func() map[string]string { return a.dryRun }, folder, clean)
 	a.mu.Lock()
-	a.dryCancel[a.abs(folder)] = choice.CancellationSync
+	if a.switches == gen {
+		a.dryCancel[a.abs(folder)] = choice.CancellationSync
+		a.saveState()
+	}
 	a.mu.Unlock()
 	return r, nil
 }
@@ -1124,15 +1177,30 @@ func (a *App) settingsWith(values map[string]any) (string, func(), error) {
 	return f.Name(), func() { os.Remove(f.Name()) }, nil
 }
 
-func (a *App) mark(m map[string]string, folder string, clean bool) {
+// mark records (or clears) a folder's fingerprint in one half of the Post gate and saves it, so
+// the gate survives a restart. A result that comes back after a hotel switch (gen differs) is
+// dropped: it was made with the other hotel's mapping, settings and .env.
+func (a *App) mark(gen int, gate func() map[string]string, folder string, clean bool) {
 	fp, err := a.fingerprint(folder)
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if a.switches != gen {
+		return
+	}
+	defer a.saveState()
+	m := gate()
 	if clean && err == nil {
 		m[a.abs(folder)] = fp
 	} else {
 		delete(m, a.abs(folder))
 	}
+}
+
+// switchCount is the number of hotel switches so far (see mark).
+func (a *App) switchCount() int {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.switches
 }
 
 // fingerprint hashes what a post depends on: the folder's XML files, the mapping folder, the
@@ -1191,6 +1259,9 @@ func (a *App) globalArgs(p Paths) []string {
 }
 
 func (a *App) command(ctx context.Context, extra []string, args ...string) (Result, error) {
+	if err := a.hotelGuard(); err != nil {
+		return Result{}, err
+	}
 	a.mu.Lock()
 	if a.busy {
 		a.mu.Unlock()

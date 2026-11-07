@@ -59,6 +59,7 @@ func (a *App) UtilityCheck(kind, csv string) (Result, error) {
 			a.utilityChecked[kind] = path + "|" + h
 		}
 	}
+	a.saveState() // the post stays open after a restart while the file is unchanged
 	return r, nil
 }
 

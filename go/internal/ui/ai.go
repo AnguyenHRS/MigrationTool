@@ -21,6 +21,7 @@ import (
 	"oxi2ohip/internal/agent/localcli"
 	"oxi2ohip/internal/agent/mask"
 	"oxi2ohip/internal/agent/tools"
+	"oxi2ohip/internal/cli"
 	"oxi2ohip/internal/config"
 )
 
@@ -188,6 +189,9 @@ func (a *App) toolEnv() tools.Env {
 		Root: a.root, MappingDir: a.abs(p.Mapping), CatalogueDir: a.abs(p.Catalogue), RunsDir: filepath.Dir(a.abs(p.Store)),
 		EnvFile: a.abs(p.Env), StorePath: a.abs(p.Store), ExportFolder: a.abs(export), XMLAccess: xmlAccess,
 		Run: func(ctx context.Context, args []string) ([]byte, string, int) {
+			if err := a.hotelGuard(); err != nil {
+				return nil, err.Error(), cli.ExitError
+			}
 			var out, errb bytes.Buffer
 			code := run(ctx, append(append([]string{}, global...), args...), &out, &errb)
 			return out.Bytes(), errb.String(), code
@@ -197,6 +201,10 @@ func (a *App) toolEnv() tools.Env {
 
 // newProvider builds the chosen connection for a new conversation in dir.
 func (a *App) newProvider(s AISettings, clis []localcli.Found, dir string) (agent.Provider, error) {
+	// The assistant's tools run commands of this hotel: a .env that does not fit it stops them.
+	if err := a.hotelGuard(); err != nil {
+		return nil, err
+	}
 	env := a.toolEnv()
 	env.OutDir = dir // save_file writes into the conversation's folder only
 	a.mu.Lock()

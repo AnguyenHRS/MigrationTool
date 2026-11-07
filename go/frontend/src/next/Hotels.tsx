@@ -1,0 +1,349 @@
+// Hotel workspaces in the new layout (phase 20b, decisions.md 2026-11-07): Home with a card per
+// hotel folder, Add hotel, and the selected hotel's OHIP credentials. Every file of a hotel
+// lives in hotels/<HotelID>-UAT or hotels/<HotelID>-PRD; the screens never see a secret value,
+// only whether each key is set.
+import { useEffect, useState } from 'react'
+import { App, errorText, Result } from '../api'
+import type { config, ui } from '../wailsjs/go/models'
+import { Pill } from './parts'
+
+// SystemBadge says which system a hotel folder is for: green UAT, red PRODUCTION.
+export function SystemBadge(props: { production: boolean }) {
+  return props.production ? (
+    <span className="n-env prod" title="This hotel's production system: posts reach the live hotel">
+      PRODUCTION
+    </span>
+  ) : (
+    <span className="n-env uat" title="This hotel's UAT (test) system">
+      <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+        <circle cx="6" cy="6" r="5" fill="var(--n-ok-dot)" />
+      </svg>
+      UAT · test system
+    </span>
+  )
+}
+
+function Message(props: { msg?: { kind: 'ok' | 'err'; text: string } }) {
+  if (!props.msg) return null
+  return (
+    <div className={'n-msg ' + props.msg.kind} role={props.msg.kind === 'err' ? 'alert' : 'status'}>
+      {props.msg.text}
+    </div>
+  )
+}
+
+// credentialsNote is the card's one-line state of the .env.
+function credentialsNote(c: ui.HotelCard): React.ReactNode {
+  if (c.problem) return <Pill tone="bad">Refused</Pill>
+  const keys = ['OHIP_URL', 'OHIP_CLIENT_ID', 'OHIP_CLIENT_SECRET', 'OHIP_APP_KEY', 'OHIP_ENTERPRISE_ID']
+  const missing = keys.filter((k) => !c.env.set?.[k]).length
+  if (missing > 0) return <Pill tone="warn">{missing === 1 ? '1 key missing' : missing + ' keys missing'}</Pill>
+  return <Pill tone="ok">Credentials set</Pill>
+}
+
+// Home lists the hotel folders; picking one opens its migration.
+export function Home(props: { onOpened: () => void; onAdd: () => void }) {
+  const [hotels, setHotels] = useState<ui.HotelCard[]>()
+  const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string }>()
+  const [busy, setBusy] = useState('')
+
+  useEffect(() => {
+    App.Hotels()
+      .then(setHotels)
+      .catch((e) => setMsg({ kind: 'err', text: errorText(e) }))
+  }, [])
+
+  const open = async (key: string) => {
+    setBusy(key)
+    setMsg(undefined)
+    try {
+      await App.SelectHotel(key)
+      props.onOpened()
+    } catch (e) {
+      setMsg({ kind: 'err', text: errorText(e) })
+    }
+    setBusy('')
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between' }}>
+        <h1>Hotels</h1>
+        <button type="button" className="n-btn primary" onClick={props.onAdd}>
+          Add hotel
+        </button>
+      </div>
+      <p>Each hotel has its own folder for each system: its connection, mapping, job store and run files. The UAT and production systems of a hotel never share them.</p>
+      <Message msg={msg} />
+      {hotels && hotels.length === 0 && (
+        <section className="n-card">
+          <p>No hotel yet. Add the first one.</p>
+        </section>
+      )}
+      <div className="n-cards">
+        {hotels?.map((h) => (
+          <section key={h.key} className={'n-card n-hotel-card' + (h.selected ? ' selected' : '')} aria-label={'Hotel ' + h.key}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+              <span className="mono" style={{ fontSize: 18 }}>
+                {h.hotelId}
+              </span>
+              <SystemBadge production={h.production} />
+            </div>
+            <div className="n-dim mono" title={h.env.url || 'No OPERA Cloud address yet'}>
+              {h.env.host || 'No address yet'}
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {credentialsNote(h)}
+              {h.selected && <Pill tone="idle">Open now</Pill>}
+            </div>
+            {h.problem && <p className="n-bad-text">{h.problem}</p>}
+            <button type="button" className="n-btn" disabled={!!busy} onClick={() => open(h.key)}>
+              {busy === h.key ? 'Opening…' : h.selected ? 'Continue' : 'Open'}
+            </button>
+          </section>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+// AddHotel creates a hotel folder. Production needs the Hotel ID typed again; the mapping is
+// copied from another hotel, never from the shared mapping folder.
+export function AddHotel(props: { onDone: (key: string) => void; onCancel: () => void }) {
+  const [hotels, setHotels] = useState<ui.HotelCard[]>([])
+  const [id, setId] = useState('')
+  const [prod, setProd] = useState(false)
+  const [confirmId, setConfirmId] = useState('')
+  const [from, setFrom] = useState('')
+  const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string }>()
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    App.Hotels()
+      .then((h) => {
+        setHotels(h)
+        setFrom((h.find((x) => x.selected) ?? h[0])?.key ?? '')
+      })
+      .catch((e) => setMsg({ kind: 'err', text: errorText(e) }))
+  }, [])
+
+  const hotelId = id.trim().toUpperCase()
+  const ready = hotelId !== '' && (!prod || confirmId.trim().toUpperCase() === hotelId) && (hotels.length === 0 || from !== '')
+  const save = async () => {
+    setBusy(true)
+    setMsg(undefined)
+    try {
+      const c = await App.AddHotel({ hotelId, production: prod, confirmId, mappingFrom: from })
+      await App.SelectHotel(c.key)
+      props.onDone(c.key)
+    } catch (e) {
+      setMsg({ kind: 'err', text: errorText(e) })
+    }
+    setBusy(false)
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <h1>Add hotel</h1>
+      <p>A new folder for one hotel and one system. Enter its OHIP keys on the next screen.</p>
+      <Message msg={msg} />
+      <section className="n-card n-form">
+        <label>
+          <span>OPERA Cloud Hotel ID</span>
+          <input className="mono" value={id} onChange={(e) => setId(e.target.value)} placeholder="e.g. HRSSG" autoFocus />
+        </label>
+        <label className="n-check">
+          <input type="checkbox" checked={prod} onChange={(e) => (setProd(e.target.checked), setConfirmId(''))} />
+          <span>Production system</span>
+        </label>
+        {prod && (
+          <div className="n-prod-warn" role="note">
+            <strong>Posts to this hotel reach the live system and cannot be undone.</strong>
+            <label>
+              <span>Type the Hotel ID again to confirm</span>
+              <input className="mono" value={confirmId} onChange={(e) => setConfirmId(e.target.value)} />
+            </label>
+          </div>
+        )}
+        {hotels.length > 0 && (
+          <label>
+            <span>Copy the mapping from</span>
+            <select value={from} onChange={(e) => setFrom(e.target.value)}>
+              {hotels.map((h) => (
+                <option key={h.key} value={h.key}>
+                  {h.key}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <p className="n-dim">
+          Folder: <span className="mono">hotels/{(hotelId || 'HOTELID') + (prod ? '-PRD' : '-UAT')}</span>. Only the mapping files are copied: no keys, tokens or settings.
+        </p>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button type="button" className={'n-btn primary' + (prod ? ' danger' : '')} disabled={!ready || busy} onClick={save}>
+            {busy ? 'Adding…' : prod ? 'Add production hotel' : 'Add hotel'}
+          </button>
+          <button type="button" className="n-btn" onClick={props.onCancel}>
+            Cancel
+          </button>
+        </div>
+      </section>
+    </div>
+  )
+}
+
+const keys: { key: string; label: string; secret: boolean }[] = [
+  { key: 'OHIP_URL', label: 'OPERA Cloud address', secret: false },
+  { key: 'OHIP_ENTERPRISE_ID', label: 'Enterprise ID', secret: false },
+  { key: 'OHIP_SCOPE', label: 'Scope (optional)', secret: false },
+  { key: 'OHIP_CLIENT_ID', label: 'Client ID', secret: true },
+  { key: 'OHIP_CLIENT_SECRET', label: 'Client secret', secret: true },
+  { key: 'OHIP_APP_KEY', label: 'Application key', secret: true },
+]
+
+function plainValue(env: config.EnvStatus | undefined, k: string): string {
+  switch (k) {
+    case 'OHIP_URL':
+      return env?.url ?? ''
+    case 'OHIP_ENTERPRISE_ID':
+      return env?.enterpriseId ?? ''
+    case 'OHIP_SCOPE':
+      return env?.scope ?? ''
+  }
+  return ''
+}
+
+// Credentials is the selected hotel's .env: plain values shown, secrets write-only, the
+// system and the paths read-only (fixed by the folder).
+export function Credentials(props: { onSaved: () => void }) {
+  const [hotel, setHotel] = useState<ui.HotelCard>()
+  const [draft, setDraft] = useState<Record<string, string>>({})
+  const [test, setTest] = useState<Result>()
+  const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string }>()
+  const [busy, setBusy] = useState(false)
+
+  const load = async () => {
+    const h = await App.Hotel()
+    setHotel(h)
+    const d: Record<string, string> = {}
+    keys.forEach((k) => (d[k.key] = k.secret ? '' : plainValue(h.env, k.key)))
+    setDraft(d)
+  }
+  useEffect(() => {
+    load().catch((e) => setMsg({ kind: 'err', text: errorText(e) }))
+  }, [])
+
+  const changes = (): Record<string, string> => {
+    const out: Record<string, string> = {}
+    keys.forEach(({ key, secret }) => {
+      const v = (draft[key] ?? '').trim()
+      if (secret ? v !== '' : v !== plainValue(hotel?.env, key)) out[key] = draft[key]
+    })
+    return out
+  }
+  const changed = Object.keys(changes()).length > 0
+  const save = async () => {
+    setBusy(true)
+    setMsg(undefined)
+    try {
+      await App.SaveEnv(changes())
+      await load()
+      setMsg({ kind: 'ok', text: 'Saved. The keys are not shown again.' })
+      props.onSaved()
+    } catch (e) {
+      setMsg({ kind: 'err', text: errorText(e) })
+    }
+    setBusy(false)
+  }
+  const runTest = async () => {
+    setBusy(true)
+    setTest(undefined)
+    setMsg(undefined)
+    try {
+      setTest(await App.TestConnection())
+    } catch (e) {
+      setMsg({ kind: 'err', text: errorText(e) })
+    }
+    setBusy(false)
+  }
+
+  if (!hotel) return <Message msg={msg} />
+  const env = hotel.env
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <h1>OHIP credentials</h1>
+      <p>This hotel's OPERA Cloud address and OHIP keys. The keys stay in the hotel's .env file; the screen only shows which ones are set.</p>
+      <Message msg={msg} />
+      {hotel.problem && <div className="n-msg err">{hotel.problem}</div>}
+      {(env.problems ?? []).length > 0 && (
+        <div className="n-msg err">
+          {env.problems.map((p) => (
+            <div key={p}>{p}</div>
+          ))}
+        </div>
+      )}
+      <section className="n-card n-form">
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+          <span>Hotel</span>
+          <span className="mono">{hotel.hotelId}</span>
+          <SystemBadge production={hotel.production} />
+        </div>
+        <label className="n-check" title="The system is chosen when the hotel is added. For the other system, add the hotel again on Home.">
+          <input type="checkbox" checked={hotel.production} disabled />
+          <span>Production system (set when the hotel was added)</span>
+        </label>
+        {keys.map(({ key, label, secret }) => (
+          <label key={key}>
+            <span>
+              {label}
+              {secret && <span className="n-dim">{env.set?.[key] ? ' · set' : ' · not set'}</span>}
+            </span>
+            <input
+              className="mono"
+              type={secret ? 'password' : 'text'}
+              autoComplete="off"
+              placeholder={secret ? (env.set?.[key] ? 'set: type to replace' : 'not set') : key === 'OHIP_URL' ? (hotel.production ? 'https://…' : 'https://….oc-test.com') : ''}
+              value={draft[key] ?? ''}
+              onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
+            />
+          </label>
+        ))}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          <button type="button" className="n-btn primary" disabled={!changed || busy} onClick={save}>
+            Save
+          </button>
+          <button type="button" className="n-btn" disabled={busy || changed} onClick={runTest} title={changed ? 'Save first' : 'Get a token and read the business date'}>
+            {busy ? 'Working…' : 'Test connection'}
+          </button>
+        </div>
+        {test && (
+          <div className={'n-msg ' + (test.exitCode === 0 ? 'ok' : 'err')}>
+            {test.exitCode === 0 ? 'Connected: ' + (test.text || '').trim() : test.log[test.log.length - 1] || 'The test failed'}
+          </div>
+        )}
+      </section>
+      <section className="n-card">
+        <strong>Files of this hotel</strong>
+        <p>Fixed by the hotel folder.</p>
+        <dl className="n-paths">
+          {(
+            [
+              ['.env file', hotel.paths.env],
+              ['Settings', hotel.paths.settings],
+              ['Mapping', hotel.paths.mapping],
+              ['Catalogue', hotel.paths.catalogue || 'not loaded yet (Load cloud lists)'],
+              ['Job store', hotel.paths.store],
+              ['Token file', hotel.paths.tokens],
+            ] as const
+          ).map(([k, v]) => (
+            <div key={k}>
+              <dt>{k}</dt>
+              <dd className="mono">{v}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    </div>
+  )
+}

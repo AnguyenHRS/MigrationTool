@@ -4,11 +4,12 @@
 // each step says which phase builds it and opens the matching current screen.
 import { useEffect, useState } from 'react'
 import { App, EventsOn } from '../api'
-import type { config } from '../wailsjs/go/models'
+import type { ui } from '../wailsjs/go/models'
 import { ScreenBoundary, Splitter, useStoredSize } from '../components'
 import Assistant from '../screens/Assistant'
 import type { Screen } from '../AppShell'
-import { EnvBadge, HotelBar, Pill, StepBar, hotelTabs, type HotelTab, type Step } from './parts'
+import { HotelBar, Pill, StepBar, hotelTabs, type HotelTab, type Step } from './parts'
+import { AddHotel, Credentials, Home, SystemBadge } from './Hotels'
 import './fonts'
 import './next.css'
 
@@ -19,6 +20,9 @@ interface Page {
   phase: string // the phase that builds it
   old: Screen // the current screen that does the job meanwhile
 }
+
+// View is the hotel-level place: Home (hotel cards), Add hotel, or one hotel's screens.
+type View = 'home' | 'add' | 'hotel'
 
 const steps: Page[] = [
   {
@@ -91,17 +95,33 @@ const tabs: Record<Exclude<HotelTab, 'migration'>, Page> = {
 }
 
 export default function NextShell(props: { onOldLayout: (open?: Screen) => void }) {
-  const [env, setEnv] = useState<config.EnvStatus>()
+  const [hotel, setHotel] = useState<ui.HotelCard>()
+  const [view, setView] = useState<View>()
   const [step, setStep] = useState(0)
   const [tab, setTab] = useState<HotelTab>('migration')
   const [aiOpen, setAiOpen] = useState(false)
   const [aiW, setAiW] = useStoredSize('ai', 520, 320, 1000)
 
+  // The selected hotel; none (no hotel yet, or its folder gone) opens Home.
+  const loadHotel = async (): Promise<ui.HotelCard | undefined> => {
+    try {
+      const h = await App.Hotel()
+      setHotel(h.key ? h : undefined)
+      return h.key ? h : undefined
+    } catch {
+      return undefined
+    }
+  }
   useEffect(() => {
-    App.EnvStatus()
-      .then(setEnv)
-      .catch(() => undefined)
+    loadHotel().then((h) => setView(h ? 'hotel' : 'home'))
   }, [])
+  const opened = async () => {
+    await loadHotel()
+    setTab('migration')
+    setStep(0)
+    setView('hotel')
+  }
+  const env = hotel?.env
   // Same hooks as the current shell: a screen hands a question to the assistant (askAI), and a
   // conversation docked back from the assistant's own window opens the panel.
   useEffect(() => {
@@ -118,6 +138,7 @@ export default function NextShell(props: { onOldLayout: (open?: Screen) => void 
 
   const connectNote = (): React.ReactNode => {
     if (!env) return <Pill tone="idle">Reading…</Pill>
+    if (hotel?.problem) return <Pill tone="bad">Refused</Pill>
     if (!env.exists) return <Pill tone="bad">No .env file</Pill>
     if (env.problems.length > 0) return <Pill tone="bad">{env.problems.length === 1 ? '1 problem' : env.problems.length + ' problems'}</Pill>
     return <Pill tone="idle">Not tested</Pill>
@@ -139,11 +160,11 @@ export default function NextShell(props: { onOldLayout: (open?: Screen) => void 
             </div>
             <div>
               <div className="n-title">OPERA V5 to OPERA Cloud migration</div>
-              <div className="n-sub">{env?.hotelId ? 'Hotel ' + env.hotelId : 'No hotel set'}</div>
+              <div className="n-sub">{view === 'hotel' && hotel ? 'Hotel ' + hotel.key : 'Hotels'}</div>
             </div>
           </div>
           <div className="n-actions">
-            <EnvBadge env={env} />
+            {view === 'hotel' && hotel && <SystemBadge production={hotel.production} />}
             <button type="button" className={'n-btn' + (aiOpen ? ' on' : '')} aria-pressed={aiOpen} onClick={() => setAiOpen(!aiOpen)}>
               AI assistant
             </button>
@@ -152,11 +173,35 @@ export default function NextShell(props: { onOldLayout: (open?: Screen) => void 
             </button>
           </div>
         </header>
-        <HotelBar env={env} tab={tab} onTab={setTab} />
-        {tab === 'migration' && <StepBar steps={bar} current={step} onPick={setStep} />}
+        {view === 'hotel' && hotel && (
+          <>
+            <HotelBar hotel={hotel} tab={tab} onTab={setTab} onSwitch={() => setView('home')} />
+            {tab === 'migration' && <StepBar steps={bar} current={step} onPick={setStep} />}
+          </>
+        )}
+        {view === 'home' && (
+          <HotelPlace
+            name="Hotels"
+            help="Open a hotel to work on its migration. A red PRODUCTION badge marks a hotel's live system; its UAT system is a separate hotel with its own files."
+          >
+            <Home onOpened={opened} onAdd={() => setView('add')} />
+          </HotelPlace>
+        )}
+        {view === 'add' && (
+          <HotelPlace
+            name="Add hotel"
+            help="Use the OPERA Cloud Hotel ID. Tick Production system only for the live hotel: you type the Hotel ID again to confirm, and that hotel then shows a red PRODUCTION badge on every screen."
+          >
+            <AddHotel onDone={opened} onCancel={() => setView('home')} />
+          </HotelPlace>
+        )}
+        {view === 'hotel' && hotel && (
         <div className="n-body">
           <main className="n-main">
             <ScreenBoundary name={'New layout: ' + (tab === 'migration' ? stepLabels[step] : tabLabel)}>
+              {tab === 'credentials' ? (
+                <Credentials onSaved={loadHotel} />
+              ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                 <h1>{page.title}</h1>
                 <p>{page.text}</p>
@@ -168,6 +213,7 @@ export default function NextShell(props: { onOldLayout: (open?: Screen) => void 
                   </button>
                 </section>
               </div>
+              )}
             </ScreenBoundary>
           </main>
           <aside className="n-help" aria-label="Help">
@@ -176,6 +222,7 @@ export default function NextShell(props: { onOldLayout: (open?: Screen) => void 
             <p>{page.help}</p>
           </aside>
         </div>
+        )}
       </div>
       {aiOpen && <Splitter value={aiW} onChange={(n) => setAiW(Math.min(n, window.innerWidth * 0.6))} def={520} panel="after" label="Resize the AI assistant" />}
       {/* Mounted once and only hidden, so the conversation survives closing the panel. */}
@@ -183,6 +230,22 @@ export default function NextShell(props: { onOldLayout: (open?: Screen) => void 
         <ScreenBoundary name="AI assistant">
           <Assistant onClose={() => setAiOpen(false)} onPopOut={() => setAiOpen(false)} />
         </ScreenBoundary>
+      </aside>
+    </div>
+  )
+}
+
+// HotelPlace is a hotel-level screen (Home, Add hotel) with its help card.
+function HotelPlace(props: { name: string; help: string; children: React.ReactNode }) {
+  return (
+    <div className="n-body">
+      <main className="n-main">
+        <ScreenBoundary name={'New layout: ' + props.name}>{props.children}</ScreenBoundary>
+      </main>
+      <aside className="n-help" aria-label="Help">
+        <span className="n-help-kicker">This screen</span>
+        <strong>{props.name}</strong>
+        <p>{props.help}</p>
       </aside>
     </div>
   )

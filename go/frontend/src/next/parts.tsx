@@ -1,5 +1,5 @@
 // Small parts of the new layout (phase 20a): status pill, environment badge, hotel bar, step bar.
-import type { config } from '../wailsjs/go/models'
+import type { config, ui } from '../wailsjs/go/models'
 
 export type Tone = 'ok' | 'warn' | 'bad' | 'idle'
 
@@ -46,17 +46,19 @@ export const hotelTabs: { id: HotelTab; label: string }[] = [
   { id: 'credentials', label: 'OHIP credentials' },
 ]
 
-// HotelBar shows the hotel being worked on and its tabs. Until 20b there is one hotel: the
-// current setup, named after the Hotel ID in its .env file.
-export function HotelBar(props: { env?: config.EnvStatus; tab: HotelTab; onTab: (t: HotelTab) => void }) {
-  const id = props.env?.hotelId || '—'
+// HotelBar shows the hotel being worked on (its folder, <HotelID>-UAT or -PRD), its tabs and
+// the way back to Home.
+export function HotelBar(props: { hotel: ui.HotelCard; tab: HotelTab; onTab: (t: HotelTab) => void; onSwitch: () => void }) {
   return (
     <nav className="n-hotel" aria-label="Hotel">
       <div className="n-hotel-id">
         <span className="n-hotel-code" aria-hidden="true">
-          {id.slice(0, 3)}
+          {props.hotel.hotelId.slice(0, 3)}
         </span>
-        <span style={{ fontWeight: 600, fontSize: 15 }}>{props.env?.hotelId ? 'Hotel ' + id : 'No hotel set'}</span>
+        <span style={{ fontWeight: 600, fontSize: 15 }}>{'Hotel ' + props.hotel.key}</span>
+        <button type="button" className="n-btn" onClick={props.onSwitch} title="Back to the list of hotels">
+          Switch hotel
+        </button>
       </div>
       <div className="n-tabs">
         {hotelTabs.map((t) => (

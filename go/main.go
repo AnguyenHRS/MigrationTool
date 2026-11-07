@@ -60,6 +60,14 @@ func main() {
 	}
 	root := ui.FindRoot(start)
 	app := ui.New(root)
+	// Hotel workspaces (phase 20b): the first start copies the current setup into
+	// hotels/HRSSG-UAT; every start then works on the selected hotel's folder. Done before the
+	// AI handover below, which reads the selected hotel's runs/ai.
+	if !bindingsBuild {
+		if err := app.SetupHotels(); err != nil {
+			log.Printf("hotel workspaces: %v", err)
+		}
+	}
 
 	// `oxi2ohip-ui assistant`: the AI assistant in a window of its own (phase 10), started by the
 	// main window's expand button. Wails v2 has one window per process, so it is a second process

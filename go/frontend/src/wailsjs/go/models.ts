@@ -285,6 +285,24 @@ export namespace ui {
 		    return a;
 		}
 	}
+	export class AddHotelRequest {
+	    confirmId: string;
+	    hotelId: string;
+	    mappingFrom: string;
+	    production: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new AddHotelRequest(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.confirmId = source["confirmId"];
+	        this.hotelId = source["hotelId"];
+	        this.mappingFrom = source["mappingFrom"];
+	        this.production = source["production"];
+	    }
+	}
 	export class ChatEntry {
 	    error?: string;
 	    role: string;
@@ -338,6 +356,70 @@ export namespace ui {
 	        this.reason = source["reason"];
 	        this.validated = source["validated"];
 	    }
+	}
+	export class Paths {
+	    catalogue: string;
+	    env: string;
+	    mapping: string;
+	    settings: string;
+	    store: string;
+	    tokens: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Paths(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.catalogue = source["catalogue"];
+	        this.env = source["env"];
+	        this.mapping = source["mapping"];
+	        this.settings = source["settings"];
+	        this.store = source["store"];
+	        this.tokens = source["tokens"];
+	    }
+	}
+	export class HotelCard {
+	    env: config.EnvStatus;
+	    hotelId: string;
+	    key: string;
+	    paths: Paths;
+	    problem: string;
+	    production: boolean;
+	    selected: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new HotelCard(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.env = this.convertValues(source["env"], config.EnvStatus);
+	        this.hotelId = source["hotelId"];
+	        this.key = source["key"];
+	        this.paths = this.convertValues(source["paths"], Paths);
+	        this.problem = source["problem"];
+	        this.production = source["production"];
+	        this.selected = source["selected"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	export class ImportChange {
 	    added: number;
@@ -479,28 +561,7 @@ export namespace ui {
 	        this.unresolved = source["unresolved"];
 	    }
 	}
-	export class Paths {
-	    catalogue: string;
-	    env: string;
-	    mapping: string;
-	    settings: string;
-	    store: string;
-	    tokens: string;
 	
-	    static createFrom(source: any = {}) {
-	        return new Paths(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.catalogue = source["catalogue"];
-	        this.env = source["env"];
-	        this.mapping = source["mapping"];
-	        this.settings = source["settings"];
-	        this.store = source["store"];
-	        this.tokens = source["tokens"];
-	    }
-	}
 	export class PostChoice {
 	    cancellationSync: boolean;
 	    checkIn: boolean;

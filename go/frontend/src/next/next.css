@@ -105,3 +105,25 @@
 
 /* AI side panel: the assistant keeps the current look (its own tokens), next to the screen. */
 .next .n-ai { color-scheme: light dark; min-width: 0; min-height: 0; overflow: auto; border-left: 1px solid var(--n-line); background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, 'Segoe UI', sans-serif; padding: 14px; }
+
+/* Hotel workspaces (phase 20b): Home cards, the Add hotel and credentials forms. */
+.next .n-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 16px; }
+.next .n-hotel-card { padding: 20px; gap: 10px; }
+.next .n-hotel-card.selected { border: 2px solid var(--n-accent); padding: 19px; }
+.next .n-dim { color: var(--n-muted); font-size: 13px; overflow-wrap: anywhere; }
+.next .n-bad-text { color: var(--n-bad-text) !important; font-size: 13px; }
+.next .n-form { align-items: stretch; max-width: 640px; }
+.next .n-form label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; font-weight: 600; }
+.next .n-form label.n-check { flex-direction: row; align-items: center; gap: 8px; }
+.next .n-form input:not([type="checkbox"]), .next .n-form select { min-height: 36px; border: 1px solid var(--n-line-strong); border-radius: var(--n-r-s); padding: 0 10px; font-size: 14px; background: var(--n-panel); color: var(--n-text); font-weight: 400; }
+.next .n-form input:disabled { opacity: 0.7; }
+.next .n-prod-warn { border: 2px solid var(--n-prod); border-radius: var(--n-r-m); background: var(--n-bad-bg); color: var(--n-bad-text); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.next .n-btn.primary.danger { background: var(--n-prod); border-color: var(--n-prod); }
+.next .n-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.next .n-msg { border-radius: var(--n-r-s); padding: 10px 12px; font-size: 14px; overflow-wrap: anywhere; }
+.next .n-msg.ok { background: var(--n-ok-bg); color: var(--n-ok-text); }
+.next .n-msg.err { background: var(--n-bad-bg); color: var(--n-bad-text); }
+.next .n-paths { margin: 0; display: grid; gap: 8px; width: 100%; }
+.next .n-paths div { display: grid; grid-template-columns: minmax(0, 120px) minmax(0, 1fr); gap: 12px; }
+.next .n-paths dt { color: var(--n-muted); font-size: 13px; }
+.next .n-paths dd { margin: 0; font-size: 13px; overflow-wrap: anywhere; }

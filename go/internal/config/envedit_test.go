@@ -81,3 +81,26 @@ func TestUpdateEnv(t *testing.T) {
 		t.Errorf("new file %q", b)
 	}
 }
+
+// TestSetAllowProduction: the production lock is written (and only there) by SetAllowProduction,
+// keeping the other lines; UpdateEnv refuses the key.
+func TestSetAllowProduction(t *testing.T) {
+	path := filepath.Join(t.TempDir(), ".env")
+	os.WriteFile(path, []byte("# hotel\nOHIP_HOTEL_ID=H\nALLOW_PRODUCTION=false\n"), 0o600)
+	if err := UpdateEnv(path, map[string]string{keyAllowProd: "true"}); err == nil {
+		t.Error("UpdateEnv wrote the production lock")
+	}
+	if err := SetAllowProduction(path); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(path); string(b) != "# hotel\nOHIP_HOTEL_ID=H\nALLOW_PRODUCTION=true\n" {
+		t.Errorf("env %q", b)
+	}
+	fresh := filepath.Join(t.TempDir(), ".env")
+	if err := SetAllowProduction(fresh); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := ReadEnvStatus(fresh); !st.AllowProduction {
+		t.Error("lock not read back")
+	}
+}

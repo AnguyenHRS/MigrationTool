@@ -86,6 +86,10 @@ export function AddExportCodes(arg1, arg2, arg3) {
   return window['go']['ui']['App']['AddExportCodes'](arg1, arg2, arg3);
 }
 
+export function AddHotel(arg1) {
+  return window['go']['ui']['App']['AddHotel'](arg1);
+}
+
 export function Browse(arg1, arg2) {
   return window['go']['ui']['App']['Browse'](arg1, arg2);
 }
@@ -132,6 +136,14 @@ export function FolderFiles(arg1, arg2) {
 
 export function Group() {
   return window['go']['ui']['App']['Group']();
+}
+
+export function Hotel() {
+  return window['go']['ui']['App']['Hotel']();
+}
+
+export function Hotels() {
+  return window['go']['ui']['App']['Hotels']();
 }
 
 export function ImportLegacy(arg1) {
@@ -230,6 +242,10 @@ export function SaveMapping(arg1, arg2) {
   return window['go']['ui']['App']['SaveMapping'](arg1, arg2);
 }
 
+export function SelectHotel(arg1) {
+  return window['go']['ui']['App']['SelectHotel'](arg1);
+}
+
 export function SetAI(arg1) {
   return window['go']['ui']['App']['SetAI'](arg1);
 }
@@ -280,6 +296,10 @@ export function SetUtilityFile(arg1, arg2) {
 
 export function SetUtilityReport(arg1, arg2) {
   return window['go']['ui']['App']['SetUtilityReport'](arg1, arg2);
+}
+
+export function SetupHotels() {
+  return window['go']['ui']['App']['SetupHotels']();
 }
 
 export function Subfolders(arg1) {
