@@ -1,0 +1,107 @@
+/* The new layout (phase 20a): tokens and shell from the mock-up (decisions.md 2026-11-06).
+   Everything is scoped under .next and the tokens carry an --n- prefix, so the current screens
+   and the AI assistant (which keep their own tokens from styles.css) look exactly as before.
+   Light only for now, like the mock-up. */
+.next {
+  --n-ground: #f4f7f7;
+  --n-panel: #ffffff;
+  --n-text: #1c2526;
+  --n-text-2: #33413f;
+  --n-muted: #56676a;
+  --n-line: #dbe4e3;
+  --n-line-strong: #c5d1d0;
+  --n-chip: #e8eeed;
+  --n-accent: #0f766e;
+  --n-accent-hover: #115e59;
+  --n-accent-soft: #f0fdfa;
+  --n-accent-tint: #e6f2f1;
+  --n-ok-bg: #dcfce7;
+  --n-ok-text: #14532d;
+  --n-ok-line: #86efac;
+  --n-ok-dot: #15803d;
+  --n-warn-bg: #fef3c7;
+  --n-warn-text: #713f12;
+  --n-bad-bg: #fee2e2;
+  --n-bad-text: #7f1d1d;
+  --n-prod: #b91c1c;
+  --n-r-s: 8px;
+  --n-r-m: 10px;
+  --n-r-l: 12px;
+  --n-sans: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
+  --n-mono: 'IBM Plex Mono', ui-monospace, Consolas, monospace;
+
+  color-scheme: light;
+  height: 100%;
+  display: grid;
+  overflow: hidden;
+  background: var(--n-ground);
+  color: var(--n-text);
+  font: 15px/1.45 var(--n-sans);
+}
+.next button, .next input, .next select { font-family: inherit; }
+.next a { color: var(--n-accent); }
+.next a:hover { color: var(--n-accent-hover); }
+.next :is(button, input, select, a):focus-visible { outline: 2px solid var(--n-accent); outline-offset: 2px; }
+.next .mono { font-family: var(--n-mono); font-weight: 500; }
+
+/* Column 1: header, hotel tabs, step bar and the screen; the AI panel takes columns 2-3. */
+.next .n-col { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: auto; }
+
+/* Header */
+.next .n-head { background: var(--n-panel); border-bottom: 1px solid var(--n-line); padding: 12px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; justify-content: space-between; }
+.next .n-brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.next .n-logo { width: 32px; height: 32px; flex: none; border-radius: var(--n-r-s); background: var(--n-accent); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 14px; }
+.next .n-title { font-weight: 600; font-size: 16px; }
+.next .n-sub { font-size: 13px; color: var(--n-muted); overflow-wrap: anywhere; }
+.next .n-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.next .n-btn { min-height: 36px; border: 1px solid var(--n-line); border-radius: var(--n-r-s); padding: 0 12px; font-size: 14px; color: var(--n-text); background: var(--n-panel); cursor: pointer; }
+.next .n-btn:hover { border-color: var(--n-line-strong); }
+.next .n-btn.on { background: var(--n-accent-soft); border-color: var(--n-accent); color: var(--n-accent); font-weight: 600; }
+.next .n-btn.primary { background: var(--n-accent); border-color: var(--n-accent); color: #fff; font-weight: 600; }
+.next .n-btn.primary:hover { background: var(--n-accent-hover); }
+
+/* Environment badge */
+.next .n-env { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 600; border: 1px solid; }
+.next .n-env.uat { background: var(--n-ok-bg); color: var(--n-ok-text); border-color: var(--n-ok-line); }
+.next .n-env.prod { background: var(--n-prod); color: #fff; border-color: var(--n-prod); }
+.next .n-env.unknown { background: var(--n-chip); color: var(--n-text-2); border-color: var(--n-line-strong); }
+
+/* Hotel bar */
+.next .n-hotel { background: var(--n-panel); border-bottom: 1px solid var(--n-line); padding: 0 24px; display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px 24px; }
+.next .n-hotel-id { display: flex; align-items: center; gap: 10px; padding: 10px 0; }
+.next .n-hotel-code { min-width: 32px; height: 32px; padding: 0 4px; border-radius: var(--n-r-s); background: var(--n-accent-tint); color: var(--n-accent); display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 12px; }
+.next .n-tabs { display: flex; flex-wrap: wrap; align-items: stretch; gap: 4px; }
+.next .n-tab { display: inline-flex; align-items: center; gap: 8px; padding: 0 14px; min-height: 48px; font-size: 14px; background: none; border: 0; color: var(--n-text-2); cursor: pointer; }
+.next .n-tab[aria-current='page'] { color: var(--n-text); font-weight: 600; box-shadow: inset 0 -3px 0 var(--n-accent); }
+
+/* Status pills */
+.next .n-pill { display: inline-block; align-self: flex-start; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.next .n-pill.ok { background: var(--n-ok-bg); color: var(--n-ok-text); }
+.next .n-pill.warn { background: var(--n-warn-bg); color: var(--n-warn-text); }
+.next .n-pill.bad { background: var(--n-bad-bg); color: var(--n-bad-text); }
+.next .n-pill.idle { background: var(--n-chip); color: var(--n-text-2); }
+
+/* Step bar */
+.next .n-steps { background: var(--n-panel); border-bottom: 1px solid var(--n-line); padding: 12px 24px; }
+.next .n-steps ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.next .n-steps li { flex: 1 1 160px; }
+.next .n-step { width: 100%; min-height: 52px; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: var(--n-r-m); cursor: pointer; text-align: left; color: var(--n-text); background: var(--n-panel); border: 1px solid var(--n-line); }
+.next .n-step[aria-current='step'] { background: var(--n-accent-soft); border: 2px solid var(--n-accent); padding: 7px 11px; }
+.next .n-dot { width: 28px; height: 28px; flex: none; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 13px; background: var(--n-chip); color: var(--n-text-2); }
+.next .n-step[aria-current='step'] .n-dot, .next .n-step.done .n-dot { background: var(--n-accent); color: #fff; }
+.next .n-step-text { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.next .n-step-label { font-weight: 600; font-size: 14px; }
+
+/* Screen area: content and the help card */
+.next .n-body { flex: 1; display: flex; flex-wrap: wrap; gap: 24px; padding: 24px; max-width: 1280px; width: 100%; margin: 0 auto; align-items: flex-start; }
+.next main.n-main { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 16px; padding: 0; overflow: visible; }
+.next main.n-main > div > * > :first-child { margin-right: 0; } /* styles.css leaves room for the old AI button */
+.next .n-main h1 { margin: 0; font-size: 22px; font-weight: 600; }
+.next .n-main p { margin: 0; color: var(--n-muted); }
+.next .n-card { background: var(--n-panel); border: 1px solid var(--n-line); border-radius: var(--n-r-l); padding: 24px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+.next .n-help { flex: 1 1 240px; min-width: 0; background: var(--n-panel); border: 1px solid var(--n-line); border-radius: var(--n-r-l); padding: 20px; display: flex; flex-direction: column; gap: 10px; }
+.next .n-help-kicker { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--n-muted); font-weight: 600; }
+.next .n-help p { margin: 0; font-size: 14px; color: var(--n-text-2); }
+
+/* AI side panel: the assistant keeps the current look (its own tokens), next to the screen. */
+.next .n-ai { color-scheme: light dark; min-width: 0; min-height: 0; overflow: auto; border-left: 1px solid var(--n-line); background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, 'Segoe UI', sans-serif; padding: 14px; }

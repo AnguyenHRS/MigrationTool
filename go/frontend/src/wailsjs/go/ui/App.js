@@ -158,6 +158,10 @@ export function MoveFiles(arg1, arg2, arg3) {
   return window['go']['ui']['App']['MoveFiles'](arg1, arg2, arg3);
 }
 
+export function NewLayout() {
+  return window['go']['ui']['App']['NewLayout']();
+}
+
 export function OpenCSV(arg1, arg2) {
   return window['go']['ui']['App']['OpenCSV'](arg1, arg2);
 }
@@ -244,6 +248,10 @@ export function SetGroup(arg1) {
 
 export function SetMode(arg1) {
   return window['go']['ui']['App']['SetMode'](arg1);
+}
+
+export function SetNewLayout(arg1) {
+  return window['go']['ui']['App']['SetNewLayout'](arg1);
 }
 
 export function SetPaths(arg1) {

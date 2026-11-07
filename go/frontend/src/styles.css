@@ -52,6 +52,8 @@ body { background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, 'Se
 .nav .ntag { margin-left: auto; font-size: 11px; color: var(--muted); }
 .nav button.active .ntag { color: inherit; }
 .badge.done { background: var(--chip); color: var(--text); }
+.nav button.newlayout { margin-top: auto; justify-content: center; border: 1px solid var(--line); color: var(--muted); font-size: 13px; padding: 6px 10px; }
+.nav button.newlayout + .foot { margin-top: 8px; }
 .nav .foot { margin-top: auto; color: var(--muted); font-size: 12px; padding: 0 8px; word-break: break-all; }
 
 main { overflow: auto; padding: 22px 26px 40px; min-width: 0; }

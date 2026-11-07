@@ -83,6 +83,8 @@ export function Mode():Promise<string>;
 
 export function MoveFiles(arg1:string,arg2:Array<string>,arg3:string):Promise<Array<string>>;
 
+export function NewLayout():Promise<boolean>;
+
 export function OpenCSV(arg1:string,arg2:string):Promise<string>;
 
 export function OpenFile(arg1:string,arg2:string):Promise<string>;
@@ -126,6 +128,8 @@ export function SetExportFolder(arg1:string):Promise<void>;
 export function SetGroup(arg1:string):Promise<void>;
 
 export function SetMode(arg1:string):Promise<void>;
+
+export function SetNewLayout(arg1:boolean):Promise<void>;
 
 export function SetPaths(arg1:ui.Paths):Promise<ui.Paths>;
 

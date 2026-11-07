@@ -104,6 +104,8 @@ type App struct {
 	// utility kind -> "<file>|<hash>" of its last check with no error (utility.go)
 	utilityChecked map[string]string
 
+	newLayout bool // the "New layout" switch (layout.go, saved)
+
 	ai   aiState // the AI assistant (ai.go)
 	mode string  // "" or ModeAssistant (the assistant's own window)
 }
@@ -142,6 +144,9 @@ type uiState struct {
 	// UpdateChanged is UpdateYN, the "Update changed records" box of the Validate and Post
 	// screens (one shared value, phase 19).
 	UpdateChanged bool `json:"updateChanged,omitempty"`
+	// NewLayout is the "New layout" switch (phase 20a). It is app-wide: phase 20b keeps it in
+	// the app-wide part when the state file is split per hotel.
+	NewLayout bool `json:"newLayout,omitempty"`
 }
 
 // statePath is runs/oxi2ohip-ui.json under the working folder (gitignored with runs/).
@@ -161,6 +166,7 @@ func (a *App) loadState() {
 	a.exportFolder = s.ExportFolder
 	a.subfolders = s.Subfolders
 	a.updateChanged = s.UpdateChanged
+	a.newLayout = s.NewLayout
 	a.group, a.utilityFiles, a.reportFiles = s.Group, s.Utility, s.Reports
 	if s.AI != nil {
 		a.ai.settings = *s.AI
@@ -178,7 +184,8 @@ func (a *App) saveState() error {
 	p := a.paths
 	ai := a.ai.settings
 	raw, err := json.MarshalIndent(uiState{ExportFolder: a.exportFolder, Paths: &p, Subfolders: a.subfolders, AI: &ai,
-		Group: a.group, Reports: a.reportFiles, Utility: a.utilityFiles, UpdateChanged: a.updateChanged}, "", "  ")
+		Group: a.group, Reports: a.reportFiles, Utility: a.utilityFiles, UpdateChanged: a.updateChanged,
+		NewLayout: a.newLayout}, "", "  ")
 	if err != nil {
 		return err
 	}

@@ -1,0 +1,189 @@
+// The new layout's shell (phase 20a, decisions.md 2026-11-06), shown while the saved "New layout"
+// switch is on: header with the environment badge, hotel bar, step bar, the screen with its help
+// card, and the AI assistant as a side panel. The steps' own screens come in 20c-20h; until then
+// each step says which phase builds it and opens the matching current screen.
+import { useEffect, useState } from 'react'
+import { App, EventsOn } from '../api'
+import type { config } from '../wailsjs/go/models'
+import { ScreenBoundary, Splitter, useStoredSize } from '../components'
+import Assistant from '../screens/Assistant'
+import type { Screen } from '../AppShell'
+import { EnvBadge, HotelBar, Pill, StepBar, hotelTabs, type HotelTab, type Step } from './parts'
+import './fonts'
+import './next.css'
+
+interface Page {
+  title: string
+  text: string
+  help: string
+  phase: string // the phase that builds it
+  old: Screen // the current screen that does the job meanwhile
+}
+
+const steps: Page[] = [
+  {
+    title: 'Connect to OPERA Cloud',
+    text: 'Check that the tool can reach the hotel in OPERA Cloud. Nothing is sent yet.',
+    help: 'Test the link to the hotel in OPERA Cloud. The green UAT badge means you are on the test system; production shows a red badge.',
+    phase: '20c',
+    old: 'Connection',
+  },
+  {
+    title: 'Check the V5 files',
+    text: 'Read the V5 export and list what would stop a record.',
+    help: 'The tool reads the V5 export and lists what would stop a record. Each problem has a button that takes you to the fix.',
+    phase: '20c',
+    old: 'Validate XML',
+  },
+  {
+    title: 'Map the codes',
+    text: 'Pick the OPERA Cloud code for each V5 code.',
+    help: 'Pick the OPERA Cloud code for each V5 code. Use Excel to let the hotel fill the codes, then read it back.',
+    phase: '20c',
+    old: 'Mapping',
+  },
+  {
+    title: 'Review the dry run',
+    text: 'See exactly what will be sent and what will be left out.',
+    help: 'This is a dry run: it shows exactly what will be sent and what will be left out. Nothing reaches OPERA Cloud yet.',
+    phase: '20c',
+    old: 'Post',
+  },
+  {
+    title: 'Post to OPERA Cloud',
+    text: 'Send the records to OPERA Cloud.',
+    help: 'Posting cannot be undone. Post one record first, check it in OPERA Cloud, then post the rest.',
+    phase: '20d',
+    old: 'Post',
+  },
+]
+const stepLabels = ['Connect', 'Check files', 'Map codes', 'Review', 'Post']
+
+const tabs: Record<Exclude<HotelTab, 'migration'>, Page> = {
+  tracking: {
+    title: 'Reservation tracking',
+    text: 'Follow every V5 reservation into OPERA Cloud.',
+    help: 'Compares the V5 files with the job store, offline. OPERA Cloud is read only when you click Refresh.',
+    phase: '20f',
+    old: 'Post',
+  },
+  availability: {
+    title: 'Availability balance',
+    text: 'Compare availability per room type and night between V5 and OPERA Cloud.',
+    help: 'Each difference is explained by one cause per room night. The monitor never posts.',
+    phase: '20g',
+    old: 'Post',
+  },
+  post: {
+    title: 'Post migration',
+    text: 'Ledgers, out of order rooms and room status from the V5 CSV exports.',
+    help: 'Each utility checks its CSV, runs a dry run, then posts and reads back every line.',
+    phase: '20e',
+    old: 'Guest ledger',
+  },
+  credentials: {
+    title: 'OHIP credentials',
+    text: "This hotel's OPERA Cloud address and OHIP keys.",
+    help: 'The keys stay in the .env file; the screen only shows which ones are set.',
+    phase: '20b',
+    old: 'Connection',
+  },
+}
+
+export default function NextShell(props: { onOldLayout: (open?: Screen) => void }) {
+  const [env, setEnv] = useState<config.EnvStatus>()
+  const [step, setStep] = useState(0)
+  const [tab, setTab] = useState<HotelTab>('migration')
+  const [aiOpen, setAiOpen] = useState(false)
+  const [aiW, setAiW] = useStoredSize('ai', 520, 320, 1000)
+
+  useEffect(() => {
+    App.EnvStatus()
+      .then(setEnv)
+      .catch(() => undefined)
+  }, [])
+  // Same hooks as the current shell: a screen hands a question to the assistant (askAI), and a
+  // conversation docked back from the assistant's own window opens the panel.
+  useEffect(() => {
+    const open = () => setAiOpen(true)
+    window.addEventListener('ai-ask', open)
+    return () => window.removeEventListener('ai-ask', open)
+  }, [])
+  useEffect(() => {
+    App.AIStartOpen()
+      .then((o) => o && setAiOpen(true))
+      .catch(() => undefined)
+    return EventsOn('ai-handoff', (show: boolean) => show && setAiOpen(true))
+  }, [])
+
+  const connectNote = (): React.ReactNode => {
+    if (!env) return <Pill tone="idle">Reading…</Pill>
+    if (!env.exists) return <Pill tone="bad">No .env file</Pill>
+    if (env.problems.length > 0) return <Pill tone="bad">{env.problems.length === 1 ? '1 problem' : env.problems.length + ' problems'}</Pill>
+    return <Pill tone="idle">Not tested</Pill>
+  }
+  const bar: Step[] = stepLabels.map((label, i) => ({
+    label,
+    note: i === 0 ? connectNote() : <Pill tone="idle">Not started</Pill>,
+  }))
+  const page = tab === 'migration' ? steps[step] : tabs[tab]
+  const tabLabel = hotelTabs.find((t) => t.id === tab)!.label
+
+  return (
+    <div className="next" style={{ gridTemplateColumns: 'minmax(0, 1fr)' + (aiOpen ? ` 6px min(${aiW}px, 60vw)` : '') }}>
+      <div className="n-col">
+        <header className="n-head">
+          <div className="n-brand">
+            <div className="n-logo" aria-hidden="true">
+              V5
+            </div>
+            <div>
+              <div className="n-title">OPERA V5 to OPERA Cloud migration</div>
+              <div className="n-sub">{env?.hotelId ? 'Hotel ' + env.hotelId : 'No hotel set'}</div>
+            </div>
+          </div>
+          <div className="n-actions">
+            <EnvBadge env={env} />
+            <button type="button" className={'n-btn' + (aiOpen ? ' on' : '')} aria-pressed={aiOpen} onClick={() => setAiOpen(!aiOpen)}>
+              AI assistant
+            </button>
+            <button type="button" className="n-btn" onClick={() => props.onOldLayout()} title="Show the current screens (you can come back any time)">
+              Back to current layout
+            </button>
+          </div>
+        </header>
+        <HotelBar env={env} tab={tab} onTab={setTab} />
+        {tab === 'migration' && <StepBar steps={bar} current={step} onPick={setStep} />}
+        <div className="n-body">
+          <main className="n-main">
+            <ScreenBoundary name={'New layout: ' + (tab === 'migration' ? stepLabels[step] : tabLabel)}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                <h1>{page.title}</h1>
+                <p>{page.text}</p>
+                <section className="n-card">
+                  <Pill tone="warn">Built in phase {page.phase}</Pill>
+                  <p>This screen is not in the new layout yet. The current layout does the same job.</p>
+                  <button type="button" className="n-btn primary" onClick={() => props.onOldLayout(page.old)}>
+                    Open {page.old} in the current layout
+                  </button>
+                </section>
+              </div>
+            </ScreenBoundary>
+          </main>
+          <aside className="n-help" aria-label="Help">
+            <span className="n-help-kicker">{tab === 'migration' ? 'This step' : 'This screen'}</span>
+            <strong>{tab === 'migration' ? stepLabels[step] : tabLabel}</strong>
+            <p>{page.help}</p>
+          </aside>
+        </div>
+      </div>
+      {aiOpen && <Splitter value={aiW} onChange={(n) => setAiW(Math.min(n, window.innerWidth * 0.6))} def={520} panel="after" label="Resize the AI assistant" />}
+      {/* Mounted once and only hidden, so the conversation survives closing the panel. */}
+      <aside className="n-ai" hidden={!aiOpen} aria-label="AI assistant">
+        <ScreenBoundary name="AI assistant">
+          <Assistant onClose={() => setAiOpen(false)} onPopOut={() => setAiOpen(false)} />
+        </ScreenBoundary>
+      </aside>
+    </div>
+  )
+}

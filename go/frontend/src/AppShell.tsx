@@ -13,7 +13,7 @@ import Utility from './screens/Utility'
 // assistant (phase 10) is a side panel on every screen, opened from the top right.
 const migration = ['Validate XML', 'Mapping', 'Validate with mapping', 'Post'] as const
 const utilities = ['Guest ledger', 'Deposit ledger', 'AR ledger', 'Out of order / service', 'Room status'] as const
-type Screen = 'Connection' | (typeof migration)[number] | (typeof utilities)[number]
+export type Screen = 'Connection' | (typeof migration)[number] | (typeof utilities)[number]
 type Group = 'oxi2ohip' | 'utilities'
 const groups: { id: Group; title: string; screens: readonly Screen[] }[] = [
   { id: 'oxi2ohip', title: 'oxi2ohip', screens: migration },
@@ -21,11 +21,17 @@ const groups: { id: Group; title: string; screens: readonly Screen[] }[] = [
 ]
 const tags: Partial<Record<Screen, string>> = { 'Out of order / service': 'OO/OS' }
 
-export default function AppShell() {
-  const [screen, setScreen] = useState<Screen>('Connection')
-  const [group, setGroup] = useState<Group>('oxi2ohip')
+// initial is the screen to open first (the new layout opens a current screen through it);
+// onNewLayout turns the saved "New layout" switch on (phase 20a).
+export default function AppShell(props: { initial?: Screen; onNewLayout?: () => void }) {
+  const initialGroup = groups.find((g) => g.screens.includes(props.initial!))?.id
+  const [screen, setScreen] = useState<Screen>(props.initial ?? 'Connection')
+  const [group, setGroup] = useState<Group>(initialGroup ?? 'oxi2ohip')
   // The screen last open in each tab: switching tab goes back to it.
-  const [lastIn, setLastIn] = useState<Record<Group, Screen>>({ oxi2ohip: 'Validate XML', utilities: 'Room status' })
+  const [lastIn, setLastIn] = useState<Record<Group, Screen>>({
+    oxi2ohip: initialGroup === 'oxi2ohip' ? props.initial! : 'Validate XML',
+    utilities: initialGroup === 'utilities' ? props.initial! : 'Room status',
+  })
   const open = (s: Screen) => {
     setScreen(s)
     if (s !== 'Connection') setLastIn((l) => ({ ...l, [group]: s }))
@@ -58,7 +64,9 @@ export default function AppShell() {
   useEffect(() => {
     App.Mode().then(setMode)
     App.Root().then(setRoot)
-    App.Group().then((g) => setGroup(g === 'utilities' ? 'utilities' : 'oxi2ohip'))
+    // A screen opened from the new layout picks its own tab.
+    if (initialGroup) App.SetGroup(initialGroup).catch(() => undefined)
+    else App.Group().then((g) => setGroup(g === 'utilities' ? 'utilities' : 'oxi2ohip'))
     App.ExportFolder()
       .then((f) => f && setFolder(f))
       .finally(() => setLoaded(true))
@@ -107,6 +115,11 @@ export default function AppShell() {
               {tags[s] && <span className="ntag">{tags[s]}</span>}
             </button>
           ))}
+        {props.onNewLayout && (
+          <button className="newlayout" onClick={props.onNewLayout} title="Show the new layout (you can come back any time)">
+            Try the new layout
+          </button>
+        )}
         <div className="foot" title="Relative paths start here">
           {root}
         </div>
