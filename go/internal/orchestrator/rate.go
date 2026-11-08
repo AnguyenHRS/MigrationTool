@@ -293,10 +293,16 @@ func postRates(ctx context.Context, rates []rateSource, pkgs *packageRun, hashes
 	var counts RateCounts
 	results := make([]jobResult, len(rates))
 	for i, r := range rates {
+		ControlFrom(ctx).wait(ctx) // a paused post holds the next rate back
 		if ctx.Err() != nil {
 			break
 		}
-		results[i] = postRate(ctx, r, pkgs, hashes.of(r.file), opt)
+		if opt.closed(r.file) {
+			results[i] = notSentResult()
+		} else {
+			results[i] = postRate(ctx, r, pkgs, hashes.of(r.file), opt)
+		}
+		opt.event("rate", r.code, r.file, results[i].profile)
 		counts.add(results[i].profile)
 		counts.Superseded += len(r.superseded)
 	}
@@ -432,6 +438,9 @@ func postRate(ctx context.Context, src rateSource, pkgs *packageRun, hash string
 // is spent. A rate plan found on the first read is the hotel's (matched, nothing more is
 // sent) unless this tool made the schedules job before an earlier create: then it is ours.
 func (p *ratePoster) create(ctx context.Context, j store.Job, target string, body []byte, hasSchedules bool) outcome {
+	if !p.opt.take(ctx, p.src.file) {
+		return outNotSent // post --limit used up, or stopped: the next run sends it
+	}
 	st := p.opt.Store
 	var err error
 	for try := 0; ; try++ {

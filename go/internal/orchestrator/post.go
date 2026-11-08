@@ -129,6 +129,13 @@ type PostOptions struct {
 	VerifyDelays []time.Duration
 	// Log receives one line per finished job (V5 ID, outcome, cloud ID; never a body).
 	Log func(format string, args ...any)
+	// Limit (post --limit, phase 20d): at most Limit files have their own records written
+	// (created, updated or cancelled), in plan order; 0 = no limit. With a limit the records
+	// go one at a time (plan order), and a profile inside a reservation or block file is never
+	// created: the reservation uses profiles posted from profile files and waits for them.
+	Limit int
+	// gate is set by Post from Limit and the context's Control.
+	gate *recordGate
 }
 
 // DefaultVerifyDelays: wait before searching for a create whose answer was lost, so the
@@ -181,6 +188,12 @@ type PostResult struct {
 	Restrictions  *RestrictionPostCounts // nil when the run has no restriction files
 	// Changed is the number of files set aside into UPDATE (Update changed records = No).
 	Changed int
+	// Limit is the post --limit of the run (0: none); NotSent counts per kind the records kept
+	// back by the limit or a stop (nothing sent; the next run takes them). Stopped: the user
+	// stopped the run, so the post-phases were left for the next run.
+	Limit   int
+	NotSent map[string]int
+	Stopped bool
 	// Files is each XML file of the run and its outcome (FileSuccess, FileFailed, FilePending,
 	// FileIgnore),
 	// for sorting the export folder; written to files.json.
@@ -202,6 +215,7 @@ const (
 	outPast    // reservation: departs by the business date, not migrated (Ignore)
 	outUpdated // in the cloud already, updated from a newer export (phase 19)
 	outChanged // in the cloud already, export changed, not updated: the file goes to UPDATE
+	outNotSent // kept back by post --limit or a stop: nothing sent, the next run takes it (phase 20d)
 )
 
 // jobResult is written by exactly one worker into its own slot. Reservation jobs use
@@ -231,11 +245,16 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	if opt.Log == nil {
 		opt.Log = func(string, ...any) {}
 	}
+	opt.gate = newRecordGate(ControlFrom(ctx), opt.Limit)
+	if opt.Limit > 0 {
+		opt.Workers = 1 // "the first n records in plan order" needs them one at a time
+	}
 	// Update changed records = No: files whose records are in the cloud already and changed
 	// are set aside (UPDATE) before anything is read or sent, for a later batch (phase 19).
 	files, changed := withoutChanged(ctx, opt, files)
 	profiles, reservations, blocks, stays, rates, problems := collectSources(files, opt.Reservation)
-	res := &PostResult{Problems: append(changedIssues(changed), problems...), Changed: len(changed)}
+	res := &PostResult{Problems: append(changedIssues(changed), problems...), Changed: len(changed), Limit: opt.Limit}
+	defer func() { res.Stopped = opt.gate.stopped() }()
 	outcomes := newFileOutcomes(files)
 	for f := range changed {
 		outcomes[f] = FileUpdate
@@ -275,7 +294,14 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	locks := &keyedLocks{}
 	results := make([]jobResult, len(profiles))
 	runPool(ctx, opt.Workers, len(profiles), func(ctx context.Context, i int) {
-		results[i] = postProfile(ctx, profiles[i], hashes.of(profiles[i].file), locks, opt)
+		if opt.closed(profiles[i].file) {
+			results[i] = notSentResult()
+		} else {
+			results[i] = postProfile(ctx, profiles[i], hashes.of(profiles[i].file), locks, opt)
+		}
+		if !profiles[i].embedded {
+			opt.event("profile", profiles[i].v5, profiles[i].file, results[i].profile)
+		}
 	})
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -283,6 +309,9 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	for i, r := range results {
 		res.Problems = append(res.Problems, r.problems...)
 		res.Profiles.add(r.profile, profiles[i].embedded)
+		if !profiles[i].embedded {
+			res.notSent("profiles", r.profile)
+		}
 		res.ARAccounts.add(r.ar)
 		if r.keywords != outNone {
 			if res.Keywords == nil {
@@ -327,6 +356,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		res.Packages, pkgRun = &counts, run
 		for i, r := range presults {
 			res.Problems = append(res.Problems, r.problems...)
+			res.notSent("packages", r.profile)
 			files := append([]string{pkgs[i].file}, pkgs[i].superseded...)
 			for j, f := range files {
 				switch r.profile {
@@ -337,7 +367,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 				case outChanged:
 					outcomes.set(f, FileUpdate)
 				default:
-					if j == 0 {
+					if j == 0 || r.profile == outNotSent {
 						outcomes.note(f, r.profile)
 					} else {
 						outcomes.set(f, FilePending)
@@ -358,6 +388,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		res.Rates = &counts
 		for i, r := range rresults {
 			res.Problems = append(res.Problems, r.problems...)
+			res.notSent("rates", r.profile)
 			outcomes.note(rates[i].file, r.profile)
 			for _, f := range rates[i].superseded {
 				switch r.profile {
@@ -373,8 +404,10 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	}
 
 	// Negotiated rates (phase 17g), after the rates they name, before the reservations that
-	// may be booked on them.
-	if counts, nresults := postNegotiatedRates(ctx, profiles, &hashes, opt); counts != nil {
+	// may be booked on them. After a stop they wait for the next run, as every post-phase.
+	if opt.gate.stopped() {
+		// nothing: the extra steps of the profiles already in the cloud are tried next run
+	} else if counts, nresults := postNegotiatedRates(ctx, profiles, &hashes, opt); counts != nil {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
@@ -388,7 +421,9 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	}
 
 	// Profile relationships (phase 17t), once every profile of the run is done.
-	if counts, rresults := postRelationships(ctx, profiles, &hashes, opt); counts != nil {
+	if opt.gate.stopped() {
+		// left for the next run
+	} else if counts, rresults := postRelationships(ctx, profiles, &hashes, opt); counts != nil {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
@@ -404,7 +439,12 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	if len(blocks) > 0 {
 		bresults := make([]jobResult, len(blocks))
 		runPool(ctx, opt.Workers, len(blocks), func(ctx context.Context, i int) {
-			bresults[i] = postBlock(ctx, blocks[i], hashes.of(blocks[i].file), opt)
+			if opt.closed(blocks[i].file) {
+				bresults[i] = notSentResult()
+			} else {
+				bresults[i] = postBlock(ctx, blocks[i], hashes.of(blocks[i].file), opt)
+			}
+			opt.event("block", blocks[i].code, blocks[i].file, bresults[i].profile)
 		})
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -413,6 +453,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		for i, r := range bresults {
 			res.Problems = append(res.Problems, r.problems...)
 			res.Blocks.add(r.profile)
+			res.notSent("blocks", r.profile)
 			outcomes.note(blocks[i].file, r.profile)
 		}
 	}
@@ -466,7 +507,12 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	}
 	rresults := make([]jobResult, len(jobs))
 	runPool(ctx, opt.Workers, len(jobs), func(ctx context.Context, i int) {
-		rresults[i] = postReservation(ctx, jobs[i].src, jobs[i].rid, hashes.of(jobs[i].src.file), locks, opt)
+		if opt.closed(jobs[i].src.file) {
+			rresults[i] = notSentResult()
+		} else {
+			rresults[i] = postReservation(ctx, jobs[i].src, jobs[i].rid, hashes.of(jobs[i].src.file), locks, opt)
+		}
+		opt.event("reservation", jobs[i].rid, jobs[i].src.file, rresults[i].profile)
 	})
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -474,6 +520,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	for i, r := range rresults {
 		res.Problems = append(res.Problems, r.problems...)
 		res.Reservations.add(r.profile)
+		res.notSent("reservations", r.profile)
 		res.Routing.add(r.routing)
 		if r.fixed != outNone {
 			if res.FixedCharges == nil {
@@ -488,15 +535,20 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 
 	// Block links, after every block and reservation: reservations posted before their block
 	// existed get it now (decisions.md 2026-10-22).
-	links, issues, err := linkBlocks(ctx, opt)
-	if err != nil {
-		return nil, err
+	// After a stop every post-phase (block links, room routing, shares, check-ins) waits for the
+	// next run: the user asked for nothing new to start (phase 20d).
+	stopped := opt.gate.stopped()
+	if !stopped {
+		links, issues, err := linkBlocks(ctx, opt)
+		if err != nil {
+			return nil, err
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		res.BlockLinks = links
+		res.Problems = append(res.Problems, issues...)
 	}
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	res.BlockLinks = links
-	res.Problems = append(res.Problems, issues...)
 
 	// Post-phases, after every reservation: a share needs both legs in the cloud, and a
 	// check-in comes after the share (the share step puts the joining leg in the room). A
@@ -508,14 +560,16 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		}
 	}
 	// Room routing (phase 17l), before the shares: the target may be created later in the run.
-	if counts, issues := roomRoutings(ctx, srcs, &hashes, locks, opt); counts != (RoomRoutingCounts{}) {
+	if stopped {
+		// left for the next run
+	} else if counts, issues := roomRoutings(ctx, srcs, &hashes, locks, opt); counts != (RoomRoutingCounts{}) {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
 		res.RoomRouting = &counts
 		res.Problems = append(res.Problems, issues...)
 	}
-	if opt.CombineShares {
+	if opt.CombineShares && !stopped {
 		counts, issues := combineShares(ctx, all, &hashes, opt) // a partner whose stay is over is reported
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -523,7 +577,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		res.Shares = &counts
 		res.Problems = append(res.Problems, issues...)
 	}
-	if opt.CheckIn {
+	if opt.CheckIn && !stopped {
 		counts, issues := checkIns(ctx, srcs, &hashes, opt)
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -539,6 +593,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		res.Cancels = &counts
 		for _, r := range results {
 			res.Problems = append(res.Problems, r.problems...)
+			res.notSent("cancels", r.profile)
 			outcomes.note(r.file, r.profile)
 		}
 	}
@@ -551,6 +606,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		res.Stays = &counts
 		for i, r := range results {
 			res.Problems = append(res.Problems, r.problems...)
+			res.notSent("stays", r.profile)
 			outcomes.note(stays[i].file, r.profile)
 		}
 	}
@@ -674,6 +730,17 @@ func recordFiles(ctx context.Context, opt PostOptions, profiles []profileSource,
 	}
 }
 
+// notSent counts a record of kind kept back by the limit or a stop.
+func (r *PostResult) notSent(kind string, o outcome) {
+	if o != outNotSent {
+		return
+	}
+	if r.NotSent == nil {
+		r.NotSent = map[string]int{}
+	}
+	r.NotSent[kind]++
+}
+
 func (c *PostCounts) add(o outcome, embedded bool) {
 	switch o {
 	case outCreated:
@@ -730,6 +797,17 @@ func (p *poster) issue(severity, field, code, problem string) {
 func postProfile(ctx context.Context, src profileSource, hash string, locks *keyedLocks, opt PostOptions) jobResult {
 	ctx = store.WithJob(ctx, store.EntityProfile, src.v5, store.StepCreate)
 	p := &poster{opt: opt, src: src, out: jobResult{ar: outNone, keywords: outNone, negotiated: outNone, preferences: outNone, commission: outNone}}
+	if src.embedded && opt.Limit > 0 {
+		// Post X records (phase 20d): a reservation or block uses only profiles posted from
+		// profile files (user, 2026-11-07); its own copy of the profile sends nothing.
+		if j, ok, err := opt.Store.Get(ctx, store.EntityProfile, src.v5, store.StepCreate); err == nil && ok && j.Status == store.Done {
+			p.out.profile = outSkipped
+		} else {
+			p.out.profile = outNotSent
+			p.issue(transform.SeverityWarning, "", "", "profile inside the file not created: with a record limit, reservations use profiles posted from profile files")
+		}
+		return p.out
+	}
 	body, ps := transform.Profile(src.profile, opt.Profile)
 	for _, pr := range ps {
 		p.issue(pr.Severity, pr.Field, pr.Code, pr.Problem)
@@ -814,6 +892,9 @@ func profileDetails(b *transform.ProfileBody) *transform.ProfileDetails {
 // createProfile runs search-then-create until the outcome is known or the verify budget is
 // spent. It returns the outcome and, when done, the cloud ID.
 func (p *poster) createProfile(ctx context.Context, j store.Job, body *transform.ProfileBody, d *transform.ProfileDetails) (outcome, string) {
+	if !p.opt.take(ctx, p.src.file) {
+		return outNotSent, "" // post --limit used up, or stopped: the next run sends it
+	}
 	st := p.opt.Store
 	raw, err := json.Marshal(body)
 	if err != nil {
@@ -1049,7 +1130,7 @@ func (p *poster) unknownAR(ctx context.Context, j store.Job, accountNo, cause st
 }
 
 func outcomeName(o outcome) string {
-	return [...]string{"created", "matched", "skipped", "failed", "invalid", "unfinished", "none", "waiting", "past", "updated", "changed"}[o]
+	return [...]string{"created", "matched", "skipped", "failed", "invalid", "unfinished", "none", "waiting", "past", "updated", "changed", "notSent"}[o]
 }
 
 // sleep waits d or until ctx ends; false when ctx ended.

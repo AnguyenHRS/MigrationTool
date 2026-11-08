@@ -47,7 +47,12 @@ func postStays(ctx context.Context, stays []staySource, hashes *fileHashes, opt 
 	var counts ResCounts
 	results := make([]jobResult, len(stays))
 	runPool(ctx, opt.Workers, len(stays), func(ctx context.Context, i int) {
-		results[i] = postStay(ctx, stays[i], hashes.of(stays[i].file), opt)
+		if opt.closed(stays[i].file) {
+			results[i] = notSentResult()
+		} else {
+			results[i] = postStay(ctx, stays[i], hashes.of(stays[i].file), opt)
+		}
+		opt.event("stay", stays[i].id, stays[i].file, results[i].profile)
 	})
 	for _, r := range results {
 		counts.add(r.profile)
@@ -99,6 +104,9 @@ func postStay(ctx context.Context, src staySource, hash string, opt PostOptions)
 		if m := leftProfile.Find(raw); m != nil {
 			issue(transform.SeverityError, "", "", "placeholder "+string(m)+" left in the body; not posted")
 			return outInvalid
+		}
+		if !opt.take(ctx, src.file) {
+			return outNotSent // post --limit used up, or stopped: the next run sends it
 		}
 		j, err := st.Enqueue(ctx, store.EntityStay, src.id, store.StepCreate, src.file, hash)
 		if err == nil && j.Status == store.Waiting {

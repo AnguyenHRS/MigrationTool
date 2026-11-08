@@ -25,7 +25,7 @@ import (
 	"oxi2ohip/internal/v5report"
 )
 
-const utilityUsage = "usage: oxi2ohip utility check <kind> <file.csv> | utility post [--dry-run] <kind> <file.csv> | utility compare <ledger kind> <file.csv> <V5 report.pdf>  (kinds: room-status, ooo-oos, deposit-ledger, guest-ledger, ar-ledger)"
+const utilityUsage = "usage: oxi2ohip utility check <kind> <file.csv> | utility post [--dry-run] <kind> <file.csv> | utility compare <kind> <file.csv> <V5 report>  (report: .pdf for the ledgers, the Room Status .txt for room-status and ooo-oos; kinds: room-status, ooo-oos, deposit-ledger, guest-ledger, ar-ledger)"
 
 // utilityRun is what `utility post` prints, with --dry-run and without. Fields are in sorted
 // key order.
@@ -193,12 +193,13 @@ func runUtility(ctx context.Context, args []string, g *globals, stdout, stderr i
 	return exitOK
 }
 
-// newUtilityKind is the utility of a kind; verify is the comparison with a V5 report (ledger
-// kinds only: OPERA Cloud is read for every line and the posting settings are not checked).
+// newUtilityKind is the utility of a kind; verify is the comparison with a V5 report (ledgers:
+// OPERA Cloud is read for every line and the posting settings are not checked; OO/OS: the cloud
+// ranges of the business date are read too).
 func newUtilityKind(kind string, rows []csvin.Row, set *mapping.Set, client *ohip.Client, st *store.Store, stderr io.Writer, settings string, verify bool) utilityKind {
 	switch kind {
 	case utility.KindOutOfOrder:
-		return &oooKind{rows: rows, set: set, client: client, st: st}
+		return &oooKind{rows: rows, set: set, client: client, st: st, verify: verify}
 	case utility.KindDeposit:
 		return &depositKind{rows: rows, set: set, client: client, st: st, stderr: stderr, settings: settings, verify: verify}
 	case utility.KindGuest:
@@ -245,17 +246,34 @@ func runUtilityCompare(ctx context.Context, args []string, g *globals, stdout, s
 		return exitError
 	}
 	kind, path, reportPath := pos[0], pos[1], pos[2]
-	if kind != utility.KindAR && kind != utility.KindDeposit && kind != utility.KindGuest {
-		return fail(fmt.Errorf("kind %q has no V5 report to compare with (ledger kinds: ar-ledger, deposit-ledger, guest-ledger)", kind))
+	rooms := kind == utility.KindOutOfOrder || kind == utility.KindRoomStatus
+	if kind != utility.KindAR && kind != utility.KindDeposit && kind != utility.KindGuest && !rooms {
+		return fail(fmt.Errorf("unknown kind %q (kinds: room-status, ooo-oos, deposit-ledger, guest-ledger, ar-ledger)", kind))
 	}
-	// The report first: a report that does not add up stops before any OPERA Cloud call.
-	rep, err := v5report.Load(kind, reportPath)
+	// The report first: a report that does not add up, or of another hotel than the export,
+	// stops before any OPERA Cloud call.
+	var rep *v5report.Report
+	var roomLines []v5report.RoomLine
+	var err error
+	if rooms {
+		if strings.EqualFold(filepath.Ext(reportPath), ".pdf") {
+			return fail(errors.New("room status and OO/OS are checked against the Room Status report as delimited data (.txt), not the PDF"))
+		}
+		roomLines, err = v5report.ReadRoomStatus(reportPath)
+	} else {
+		rep, err = v5report.Load(kind, reportPath)
+	}
 	if err != nil {
 		return fail(err)
 	}
 	rows, err := csvin.Load(path, utilityColumns[kind])
 	if err != nil {
 		return fail(err)
+	}
+	if rooms {
+		if err := sameResort(roomLines, rows); err != nil {
+			return fail(err)
+		}
 	}
 	set, err := mapping.Load(g.mapping)
 	if err != nil {
@@ -287,6 +305,10 @@ func runUtilityCompare(ctx context.Context, args []string, g *globals, stdout, s
 		c, err = utility.CompareDeposits(rep, k.lines)
 	case *guestKind:
 		c, err = utility.CompareGuest(rep, k.lines)
+	case *roomStatusKind:
+		c = utility.CompareRoomStatus(roomLines, k.rs, k.set.File("RoomsMapping"), k.cloud)
+	case *oooKind:
+		c = utility.CompareOutOfOrder(roomLines, k.lines, k.in)
 	}
 	if err != nil {
 		return fail(err)
@@ -339,6 +361,10 @@ func writeCompareCSV(path string, c utility.Comparison) error {
 		w.Write([]string{r.Status, r.Account, r.Key, r.Date, page, r.Report, r.CSV, r.Cloud, r.CloudID, strings.Join(lines, " "), r.Problem})
 	}
 	for _, t := range c.Totals {
+		if t.Label != "" { // room kinds: rooms per status
+			w.Write([]string{"STATUS TOTAL", "", t.Label, "", "", t.Report, t.CSV, t.Cloud, "", "", ""})
+			continue
+		}
 		label := "TOTAL"
 		if t.Account != "" {
 			label = "ACCOUNT TOTAL"
@@ -489,6 +515,7 @@ type roomStatusKind struct {
 	client *ohip.Client
 	st     *store.Store
 	rs     []utility.Result
+	cloud  map[string]ohip.RoomHK // the rooms as read by the check (utility compare)
 }
 
 func (k *roomStatusKind) check(ctx context.Context) ([]utility.Result, error) {
@@ -496,6 +523,7 @@ func (k *roomStatusKind) check(ctx context.Context) ([]utility.Result, error) {
 	if err != nil {
 		return nil, err
 	}
+	k.cloud = cloud
 	// A room set by an earlier run (a done job) is never sent again, even when the hotel
 	// changed it since.
 	var earlier func(room, status string) bool
@@ -535,6 +563,8 @@ type oooKind struct {
 	client *ohip.Client
 	st     *store.Store
 	lines  []utility.OOORow
+	in     utility.OOOInput // as read by the check (utility compare)
+	verify bool             // a comparison with the V5 report: the business date's ranges are read too
 }
 
 // check reads the business date, the OOO/OOS reasons and the rooms, then the cloud ranges of
@@ -571,7 +601,17 @@ func (k *oooKind) check(ctx context.Context) ([]utility.Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	if start, end, ok := utility.SpanOf(first); ok {
+	start, end, ok := utility.SpanOf(first)
+	if k.verify { // the report is a snapshot of the business date: rooms only on it need their range
+		if !ok || in.BusinessDate < start {
+			start = in.BusinessDate
+		}
+		if !ok || in.BusinessDate > end {
+			end = in.BusinessDate
+		}
+		ok = true
+	}
+	if ok {
 		for _, kind := range []string{"OO", "OS"} {
 			ranges, err := k.client.OutOfOrderRanges(ctx, kind, start, end)
 			if err != nil {
@@ -583,6 +623,7 @@ func (k *oooKind) check(ctx context.Context) ([]utility.Result, error) {
 	if k.lines, err = utility.CheckOutOfOrder(k.rows, in); err != nil {
 		return nil, err
 	}
+	k.in = in
 	return utility.Results(k.lines), nil
 }
 
@@ -839,4 +880,21 @@ func (k *arKind) plan(dir string) (utility.Summary, error) {
 func (k *arKind) post(ctx context.Context, file, hash string) (utility.Summary, []utility.Result, error) {
 	sum, err := utility.PostARLedger(ctx, k.client, k.st, k.client.HotelID(), k.setup.CashierID, file, hash, k.lines)
 	return sum, utility.ARResults(k.lines), err
+}
+
+// sameResort refuses a Room Status report of another hotel than the export (RESORT).
+func sameResort(report []v5report.RoomLine, rows []csvin.Row) error {
+	rep, exp := "", ""
+	if len(report) > 0 {
+		rep = report[0].Resort
+	}
+	for _, r := range rows {
+		if exp = r.Get("RESORT"); exp != "" {
+			break
+		}
+	}
+	if rep != "" && exp != "" && !strings.EqualFold(rep, exp) {
+		return fmt.Errorf("the report is of hotel %s, the export of hotel %s", rep, exp)
+	}
+	return nil
 }

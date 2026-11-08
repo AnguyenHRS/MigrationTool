@@ -36,11 +36,13 @@ type CompareRow struct {
 }
 
 // CompareTotal is the sum of one AR account, or of the whole report (Account ""): as printed,
-// as read from the report lines, in the export and in OPERA Cloud. Fields are in sorted key order.
+// as read from the report lines, in the export and in OPERA Cloud. For room status and OO/OS it
+// is the number of rooms with one status (Label). Fields are in sorted key order.
 type CompareTotal struct {
 	Account string `json:"account,omitempty"`
 	Cloud   string `json:"cloud"`
 	CSV     string `json:"csv"`
+	Label   string `json:"label,omitempty"` // room kinds: the status counted (CL, DI, IP, PU, OO, OS)
 	Printed string `json:"printed,omitempty"`
 	Report  string `json:"report"`
 }

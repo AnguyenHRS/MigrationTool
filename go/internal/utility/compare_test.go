@@ -71,7 +71,8 @@ func TestCompareAR(t *testing.T) {
 	if !c.HasDifferences() || c.Summary[Match] != 3 || c.Summary[OnlyInCSV] != 1 || fmt.Sprint(c.Currencies) != "[THB]" {
 		t.Errorf("summary %v %v", c.Summary, c.Currencies)
 	}
-	wantTotals := "[{TI267 152271.54 152271.54 152271.54 152271.54} {CO001 1250.00 2499.00 2700.00 2700.00} { 153521.54 154770.54 154971.54 154971.54}]"
+	// Fields: account, cloud, CSV, label (empty for the ledgers), printed, report.
+	wantTotals := "[{TI267 152271.54 152271.54  152271.54 152271.54} {CO001 1250.00 2499.00  2700.00 2700.00} { 153521.54 154770.54  154971.54 154971.54}]"
 	if got := fmt.Sprint(c.Totals); got != wantTotals {
 		t.Errorf("totals\n%s\nwant\n%s", got, wantTotals)
 	}

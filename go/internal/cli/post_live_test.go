@@ -368,3 +368,47 @@ func TestPostLiveReservation(t *testing.T) {
 		t.Errorf("re-run exit %d %+v, %d writes", code, s, len(fake.posts))
 	}
 }
+
+// TestPostLiveLimit: `post --limit 1` creates the first profile file in plan order (11214
+// before 49463) and reports the other as not sent; the next run creates it; a dry run
+// refuses the flag.
+func TestPostLiveLimit(t *testing.T) {
+	srv, fake := newLiveFake(t)
+	env := writeEnv(t, srv.URL, "ALLOW_PRODUCTION=true\n")
+	dir := t.TempDir()
+	in := filepath.Join(dir, "in")
+	os.MkdirAll(in, 0o755)
+	for _, id := range []string{"49463", "11214"} {
+		os.WriteFile(filepath.Join(in, id+".xml"), mustReadFile(t, "../../../testdata/samples/profile/"+id+".xml"), 0o644)
+	}
+	settings := filepath.Join(dir, "settings.json")
+	os.WriteFile(settings, []byte(`{"hotelTimeZone": "Asia/Bangkok", "workers": 2}`), 0o644)
+	base := []string{"--env", env, "--settings", settings, "--store", filepath.Join(dir, "runs", "store.db"),
+		"--mapping", "../../../mapping", "--catalogue", "../../../testdata/catalogue"}
+	type summary struct {
+		Limit    int
+		NotSent  map[string]int
+		Profiles struct{ Created, Skipped int }
+	}
+	post := func(args ...string) (summary, int, string) {
+		var stdout, stderr bytes.Buffer
+		code := run(context.Background(), append(append([]string{}, base...), args...), &stdout, &stderr)
+		var s summary
+		json.Unmarshal(stdout.Bytes(), &s)
+		return s, code, stderr.String()
+	}
+	if _, code, stderr := post("post", "--dry-run", "--limit", "1", in); code != exitError || !strings.Contains(stderr, "--limit") {
+		t.Errorf("dry run with --limit: exit %d, %s", code, stderr)
+	}
+	s, code, stderr := post("post", "--limit", "1", in)
+	if code != exitOK || s.Limit != 1 || s.Profiles.Created != 1 || s.NotSent["profiles"] != 1 {
+		t.Fatalf("first run exit %d %+v; %s", code, s, stderr)
+	}
+	if got := strings.Join(fake.posts, ","); got != "POST /crm/v1/companies,POST /ars/v1/hotels/AJM/accounts" {
+		t.Errorf("writes %s: want the company 11214 and its AR account (its own extra step) only", got)
+	}
+	s, code, stderr = post("post", "--limit", "1", in)
+	if code != exitOK || s.Profiles.Created != 1 || s.Profiles.Skipped != 1 || s.NotSent != nil {
+		t.Errorf("second run exit %d %+v; %s", code, s, stderr)
+	}
+}

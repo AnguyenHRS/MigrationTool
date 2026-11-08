@@ -1,7 +1,8 @@
 // The new layout's shell (phase 20a, decisions.md 2026-11-06), shown while the saved "New layout"
 // switch is on: header with the environment badge, hotel bar, step bar, the screen with its help
-// card, and the AI assistant as a side panel. Steps 1-4 are built (20c); the others still say
-// which phase builds them and open the matching current screen.
+// card, and the AI assistant as a side panel. Steps 1-5 (20c, 20d) and the Post migration tab
+// (20e) are built; the other tabs still say which phase builds them and open the matching
+// current screen.
 import { useEffect, useState } from 'react'
 import { App, EventsOn } from '../api'
 import type { ui } from '../wailsjs/go/models'
@@ -15,6 +16,10 @@ import Connect from './steps/Connect'
 import Check from './steps/Check'
 import MapStep, { mapNote } from './steps/Map'
 import Review from './steps/Review'
+import PostStep from './steps/Post'
+import Overview from './post/Overview'
+import UtilityStep from './post/UtilityStep'
+import { utilityList } from '../utilities'
 import './fonts'
 import './next.css'
 
@@ -61,7 +66,7 @@ const steps: Page[] = [
   {
     title: 'Post to OPERA Cloud',
     text: 'Send the records to OPERA Cloud.',
-    help: 'Posting cannot be undone. Post one record first, check it in OPERA Cloud, then post the rest.',
+    help: 'Posting cannot be undone. Type the hotel code and the number of records (1 the first time), check the record in OPERA Cloud, then post more. Records go in the order of the dry run; each file counts as one record, with its own steps. Pause holds the next records; Stop lets the records being sent finish and starts nothing new. After a post the files are sorted, so Check and Review run again before the next one. The results list each error class with its fix; ✦ AI causes writes an error report.',
     phase: '20d',
     old: 'Post',
   },
@@ -86,7 +91,7 @@ const tabs: Record<Exclude<HotelTab, 'migration'>, Page> = {
   post: {
     title: 'Post migration',
     text: 'Ledgers, out of order rooms and room status from the V5 CSV exports.',
-    help: 'Each utility checks its CSV, runs a dry run, then posts and reads back every line.',
+    help: 'Each utility checks its V5 CSV export (read-only), runs a dry run, then posts after a confirm and reads back every line. A line already in OPERA Cloud is never sent again. Ledger lines whose reservation or AR account is not in OPERA Cloud yet wait: check them again after the main post, and only the ones ready then are posted. Check against V5 report compares with the printed V5 report (the ledgers, PDF) or the Room Status report saved as delimited data (room status and OO/OS, .txt, taken as printed on the business date). It only reads.',
     phase: '20e',
     old: 'Guest ledger',
   },
@@ -107,6 +112,28 @@ export default function NextShell(props: { onOldLayout: (open?: Screen) => void 
   const [aiOpen, setAiOpen] = useState(false)
   const [aiW, setAiW] = useStoredSize('ai', 520, 320, 1000)
   const m = useMigration(hotel?.key)
+  // Post migration: the utility open ('' = the overview), the ones opened so far (kept mounted,
+  // so a result survives going back to the overview) and the overview's cards.
+  const [util, setUtil] = useState('')
+  const [opened, setOpened] = useState<string[]>([])
+  const [cards, setCards] = useState<ui.UtilityCard[]>()
+  const loadCards = () =>
+    App.UtilityOverview()
+      .then(setCards)
+      .catch(() => setCards([]))
+  useEffect(() => {
+    if (view === 'hotel' && tab === 'post' && !util) loadCards()
+  }, [view, tab, util, hotel?.key])
+  // Another hotel has its own files: its utilities start again from the overview.
+  useEffect(() => {
+    setUtil('')
+    setOpened([])
+    setCards(undefined)
+  }, [hotel?.key])
+  const openUtil = (kind: string) => {
+    setOpened((o) => (o.includes(kind) ? o : [...o, kind]))
+    setUtil(kind)
+  }
 
   // The selected hotel; none (no hotel yet, or its folder gone) opens Home.
   const loadHotel = async (): Promise<ui.HotelCard | undefined> => {
@@ -121,7 +148,7 @@ export default function NextShell(props: { onOldLayout: (open?: Screen) => void 
   useEffect(() => {
     loadHotel().then((h) => setView(h ? 'hotel' : 'home'))
   }, [])
-  const opened = async () => {
+  const hotelOpened = async () => {
     await loadHotel()
     setTab('migration')
     setStep(0)
@@ -157,22 +184,24 @@ export default function NextShell(props: { onOldLayout: (open?: Screen) => void 
     !m.folder ? <Pill tone="idle">No folder</Pill> : gate?.validated ? <Pill tone="ok">Checked</Pill> : <Pill tone="idle">Check needed</Pill>,
     <Pill tone={mapNote(m).tone}>{mapNote(m).text}</Pill>,
     !m.folder ? <Pill tone="idle">No folder</Pill> : gate?.dryRun ? <Pill tone="ok">Dry run clean</Pill> : <Pill tone="idle">Dry run needed</Pill>,
-    gate && !gate.reason ? <Pill tone="ok">Ready to post</Pill> : <Pill tone="idle">Not ready</Pill>,
+    m.post?.done ? <Pill tone="ok">Posted</Pill> : gate && !gate.reason ? <Pill tone="ok">Ready to post</Pill> : m.post?.lastPost ? <Pill tone="warn">More to post</Pill> : <Pill tone="idle">Not ready</Pill>,
   ]
   // A tick only for a step that is done: Connect after a good test, Check and Review from the
   // two halves of the Post gate (saved per hotel, closed again by any change), Map after a
   // mapping check without problems. Connect and Map are not saved: after a restart they need
-  // a new test or check. Post gets its own in 20d.
+  // a new test or check. Post when the folder's last post left nothing failed, waiting,
+  // unfinished or not sent (saved with the hotel, phase 20d).
   const done = [
     m.test?.exitCode === 0 && !hotel?.problem,
     !!m.folder && !!gate?.validated,
     mapNote(m).tone === 'ok',
     !!m.folder && !!gate?.dryRun,
-    false,
+    !!m.folder && !!m.post?.done,
   ]
   const bar: Step[] = stepLabels.map((label, i) => ({ label, note: notes[i], done: done[i] }))
   const page = tab === 'migration' ? steps[step] : tabs[tab]
   const tabLabel = hotelTabs.find((t) => t.id === tab)!.label
+  const utilInfo = tab === 'post' ? utilityList.find((u) => u.kind === util) : undefined
 
   return (
     <div className="next" style={{ gridTemplateColumns: 'minmax(0, 1fr)' + (aiOpen ? ` 6px min(${aiW}px, 60vw)` : '') }}>
@@ -208,7 +237,7 @@ export default function NextShell(props: { onOldLayout: (open?: Screen) => void 
             name="Hotels"
             help="Open a hotel to work on its migration. A red PRODUCTION badge marks a hotel's live system; its UAT system is a separate hotel with its own files."
           >
-            <Home onOpened={opened} onAdd={() => setView('add')} />
+            <Home onOpened={hotelOpened} onAdd={() => setView('add')} />
           </HotelPlace>
         )}
         {view === 'add' && (
@@ -216,7 +245,7 @@ export default function NextShell(props: { onOldLayout: (open?: Screen) => void 
             name="Add hotel"
             help="Use the OPERA Cloud Hotel ID. Tick Production system only for the live hotel: you type the Hotel ID again to confirm, and that hotel then shows a red PRODUCTION badge on every screen."
           >
-            <AddHotel onDone={opened} onCancel={() => setView('home')} />
+            <AddHotel onDone={hotelOpened} onCancel={() => setView('home')} />
           </HotelPlace>
         )}
         {view === 'hotel' && hotel && (
@@ -225,8 +254,21 @@ export default function NextShell(props: { onOldLayout: (open?: Screen) => void 
             <ScreenBoundary name={'New layout: ' + (tab === 'migration' ? stepLabels[step] : tabLabel)}>
               {tab === 'credentials' ? (
                 <Credentials onSaved={loadHotel} />
-              ) : tab === 'migration' && step < 4 ? (
-                // Steps 1-4 stay mounted (hidden when not shown), so a result is still there
+              ) : tab === 'post' ? (
+                <>
+                  <div className="n-stepbody" hidden={!!util}>
+                    <Overview cards={cards} onOpen={openUtil} />
+                  </div>
+                  {utilityList
+                    .filter((u) => opened.includes(u.kind))
+                    .map((u) => (
+                      <div key={u.kind} className="n-stepbody" hidden={util !== u.kind}>
+                        <UtilityStep u={u} hotelId={hotel?.hotelId ?? ''} active={util === u.kind} onBack={() => setUtil('')} onChanged={loadCards} />
+                      </div>
+                    ))}
+                </>
+              ) : tab === 'migration' && step < 5 ? (
+                // Steps 1-5 stay mounted (hidden when not shown), so a result is still there
                 // after a visit to another step, as in the current layout.
                 <>
                   <div className="n-stepbody" hidden={step !== 0}>
@@ -240,6 +282,9 @@ export default function NextShell(props: { onOldLayout: (open?: Screen) => void 
                   </div>
                   <div className="n-stepbody" hidden={step !== 3}>
                     <Review m={m} active={step === 3} onCheck={() => setStep(1)} onNext={() => setStep(4)} />
+                  </div>
+                  <div className="n-stepbody" hidden={step !== 4}>
+                    <PostStep m={m} hotelId={hotel?.hotelId ?? ''} active={step === 4} onCheck={() => setStep(1)} onReview={() => setStep(3)} />
                   </div>
                 </>
               ) : (
@@ -259,7 +304,7 @@ export default function NextShell(props: { onOldLayout: (open?: Screen) => void 
           </main>
           <aside className="n-help" aria-label="Help">
             <span className="n-help-kicker">{tab === 'migration' ? 'This step' : 'This screen'}</span>
-            <strong>{tab === 'migration' ? stepLabels[step] : tabLabel}</strong>
+            <strong>{tab === 'migration' ? stepLabels[step] : utilInfo ? utilInfo.title : tabLabel}</strong>
             <p>{page.help}</p>
           </aside>
         </div>

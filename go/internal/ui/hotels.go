@@ -84,13 +84,14 @@ type appState struct {
 // hotelState is a hotel's runs/oxi2ohip-ui.json: its screens' choices and its Post gate, so
 // the step bar survives a restart. Fields are in sorted key order.
 type hotelState struct {
-	ExportFolder   string            `json:"exportFolder"`
-	Gate           gateState         `json:"gate"`
-	Reports        map[string]string `json:"reports,omitempty"`
-	Subfolders     map[string]bool   `json:"subfolders,omitempty"`
-	UpdateChanged  bool              `json:"updateChanged,omitempty"`
-	Utility        map[string]string `json:"utility,omitempty"`
-	UtilityChecked map[string]string `json:"utilityChecked,omitempty"`
+	ExportFolder   string                 `json:"exportFolder"`
+	Gate           gateState              `json:"gate"`
+	Reports        map[string]string      `json:"reports,omitempty"`
+	Subfolders     map[string]bool        `json:"subfolders,omitempty"`
+	UpdateChanged  bool                   `json:"updateChanged,omitempty"`
+	Utility        map[string]string      `json:"utility,omitempty"`
+	UtilityChecked map[string]string      `json:"utilityChecked,omitempty"`
+	UtilityWaiting map[string]waitingFile `json:"utilityWaiting,omitempty"`
 }
 
 // gateState is the Post gate of one hotel: per export folder, the fingerprints of its last
@@ -100,6 +101,10 @@ type gateState struct {
 	DryRun    map[string]string `json:"dryRun,omitempty"`
 	Forced    map[string]bool   `json:"forced,omitempty"`
 	Validated map[string]string `json:"validated,omitempty"`
+	// Run folders (not fingerprints) of the last dry run and the last Step 5 post of each
+	// folder, for the progress totals and the results screen after a restart (phase 20d).
+	DryOut   map[string]string `json:"dryOut,omitempty"`
+	LastPost map[string]string `json:"lastPost,omitempty"`
 }
 
 func (a *App) hotelsPath(elem ...string) string {
@@ -165,7 +170,9 @@ func (a *App) useHotel(h Hotel) {
 	a.switches++
 	a.exportFolder, a.subfolders, a.updateChanged = "", nil, false
 	a.utilityFiles, a.reportFiles, a.utilityChecked = nil, nil, nil
+	a.utilityWaiting, a.recheck = nil, nil
 	a.validated, a.dryRun, a.dryCancel, a.forced = map[string]string{}, map[string]string{}, map[string]bool{}, map[string]bool{}
+	a.dryOut, a.lastPost = map[string]string{}, map[string]string{}
 	if h.HotelID == "" {
 		a.hotel, a.paths = nil, Paths{}
 		return
@@ -179,7 +186,8 @@ func (a *App) useHotel(h Hotel) {
 	}
 	a.exportFolder, a.subfolders, a.updateChanged = s.ExportFolder, s.Subfolders, s.UpdateChanged
 	a.utilityFiles, a.reportFiles, a.utilityChecked = s.Utility, s.Reports, s.UtilityChecked
-	for m, saved := range map[*map[string]string]map[string]string{&a.validated: s.Gate.Validated, &a.dryRun: s.Gate.DryRun} {
+	a.utilityWaiting = s.UtilityWaiting
+	for m, saved := range map[*map[string]string]map[string]string{&a.validated: s.Gate.Validated, &a.dryRun: s.Gate.DryRun, &a.dryOut: s.Gate.DryOut, &a.lastPost: s.Gate.LastPost} {
 		if saved != nil {
 			*m = saved
 		}
@@ -212,7 +220,8 @@ func (a *App) saveHotelsState() error {
 	return writeJSON(a.hotelStatePath(), hotelState{
 		ExportFolder: a.exportFolder, Subfolders: a.subfolders, UpdateChanged: a.updateChanged,
 		Utility: a.utilityFiles, Reports: a.reportFiles, UtilityChecked: a.utilityChecked,
-		Gate: gateState{Validated: a.validated, DryRun: a.dryRun, DryCancel: a.dryCancel, Forced: a.forced},
+		UtilityWaiting: a.utilityWaiting,
+		Gate:           gateState{Validated: a.validated, DryRun: a.dryRun, DryCancel: a.dryCancel, Forced: a.forced, DryOut: a.dryOut, LastPost: a.lastPost},
 	})
 }
 

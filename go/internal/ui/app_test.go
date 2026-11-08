@@ -32,6 +32,7 @@ type fakeCLI struct {
 	codes    string         // mapping codes output
 	checkErr bool           // utility check finds an error (exit 1)
 	checkOut string         // utility check output instead (exit 1 when it has an Error line)
+	postOut  string         // utility post output instead (phase 20e: the rows a post leaves)
 }
 
 func (f *fakeCLI) run(_ context.Context, args []string, stdout, stderr io.Writer) int {
@@ -72,6 +73,10 @@ func (f *fakeCLI) run(_ context.Context, args []string, stdout, stderr io.Writer
 	case "ping":
 		fmt.Fprint(stdout, "business date 2025-11-20\n")
 	case "utility":
+		if slices.Contains(args, "post") && f.postOut != "" {
+			fmt.Fprint(stdout, f.postOut)
+			return 0
+		}
 		if slices.Contains(args, "check") && f.checkOut != "" {
 			fmt.Fprint(stdout, f.checkOut)
 			if strings.Contains(f.checkOut, `"Error"`) {

@@ -10,8 +10,10 @@ import (
 // runPool calls task(i) for i in [0, n) with at most workers calls running at once and
 // waits for all of them. Each index is handled by exactly one worker. Tasks write their
 // result into their own slot, so the caller's output order never depends on timing.
-// A cancelled context stops handing out new indexes.
+// A cancelled context stops handing out new indexes; a paused post (Control) holds them back
+// until it is resumed or stopped.
 func runPool(ctx context.Context, workers, n int, task func(ctx context.Context, i int)) {
+	ctrl := ControlFrom(ctx)
 	if workers < 1 {
 		workers = 1
 	}
@@ -27,6 +29,7 @@ func runPool(ctx context.Context, workers, n int, task func(ctx context.Context,
 		}()
 	}
 	for i := 0; i < n; i++ {
+		ctrl.wait(ctx)
 		select {
 		case next <- i:
 		case <-ctx.Done():

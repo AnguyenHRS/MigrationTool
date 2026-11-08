@@ -1,6 +1,7 @@
 // The state the migration steps share (phase 20c): the export folder, the hotel's Post gate for
-// that folder, the last connection test and mapping check, and the post options chosen in
-// Review (Step 5 posts with the same ones). The step bar is drawn from it.
+// that folder, the last connection test and mapping check, the post options chosen in Review
+// (Step 5 posts with the same ones) and the folder's last dry run and post (20d). The step bar
+// is drawn from it.
 import { useEffect, useState } from 'react'
 import { App, Result } from '../../api'
 import { ui } from '../../wailsjs/go/models'
@@ -18,6 +19,8 @@ export interface Migration {
   setChoice: React.Dispatch<React.SetStateAction<ui.PostChoice>>
   dryCancel?: boolean // the Cancel reservations choice of the last dry run
   setDryCancel: (b?: boolean) => void
+  post?: ui.PostState // the folder's last dry run and Step 5 post (saved with the hotel)
+  refreshPost: () => Promise<void>
 }
 
 export function useMigration(hotelKey: string | undefined): Migration {
@@ -28,6 +31,7 @@ export function useMigration(hotelKey: string | undefined): Migration {
   const [mapCheck, setMapCheck] = useState<Result>()
   const [choice, setChoice] = useState<ui.PostChoice>({ checkIn: false, combineShares: false, cancellationSync: false, updateChangedRecords: false } as ui.PostChoice)
   const [dryCancel, setDryCancel] = useState<boolean>()
+  const [post, setPost] = useState<ui.PostState>()
 
   // Another hotel: its own saved folder and UpdateYN, and nothing of the last hotel's results.
   useEffect(() => {
@@ -36,6 +40,7 @@ export function useMigration(hotelKey: string | undefined): Migration {
     setMapCheck(undefined)
     setDryCancel(undefined)
     setGate(undefined)
+    setPost(undefined)
     if (!hotelKey) return
     App.ExportFolder()
       .then((f) => setFolder(f ?? ''))
@@ -64,9 +69,23 @@ export function useMigration(hotelKey: string | undefined): Migration {
       setGate(undefined)
     }
   }
+  const refreshPost = async () => {
+    if (!folder) {
+      setPost(undefined)
+      return
+    }
+    try {
+      setPost(await App.PostState(folder))
+    } catch {
+      setPost(undefined)
+    }
+  }
   useEffect(() => {
-    if (loaded) refreshGate()
+    if (loaded) {
+      refreshGate()
+      refreshPost()
+    }
   }, [folder, loaded])
 
-  return { folder, setFolder, gate, refreshGate, test, setTest, mapCheck, setMapCheck, choice, setChoice, dryCancel, setDryCancel }
+  return { folder, setFolder, gate, refreshGate, test, setTest, mapCheck, setMapCheck, choice, setChoice, dryCancel, setDryCancel, post, refreshPost }
 }

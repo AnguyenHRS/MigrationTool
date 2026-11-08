@@ -520,6 +520,9 @@ func (p *resPoster) swap(raw []byte, pattern *regexp.Regexp, lookup TokenFunc) (
 // create runs search-then-create (PMSID) until the outcome is known or the verify budget is
 // spent, as for profiles: a lost answer is verified, never re-sent blindly.
 func (p *resPoster) create(ctx context.Context, j store.Job, body []byte) outcome {
+	if !p.opt.take(ctx, p.src.file) {
+		return outNotSent // post --limit used up, or stopped: the next run sends it
+	}
 	st := p.opt.Store
 	var err error
 	for try := 0; ; try++ {

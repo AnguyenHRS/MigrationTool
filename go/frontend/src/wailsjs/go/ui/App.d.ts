@@ -99,13 +99,23 @@ export function OpenFile(arg1:string,arg2:string):Promise<string>;
 
 export function OpenPDF(arg1:string,arg2:string,arg3:string):Promise<string>;
 
+export function OpenReport(arg1:string,arg2:string,arg3:string,arg4:string):Promise<string>;
+
+export function OpenRunFolder(arg1:string):Promise<void>;
+
 export function Paths():Promise<ui.Paths>;
+
+export function PausePost():Promise<void>;
 
 export function PendingFiles(arg1:string):Promise<Array<string>>;
 
 export function Post(arg1:string,arg2:ui.PostChoice):Promise<ui.Result>;
 
 export function PostGate(arg1:string):Promise<ui.Gate>;
+
+export function PostRecords(arg1:string,arg2:ui.PostChoice,arg3:number,arg4:string):Promise<ui.Result>;
+
+export function PostState(arg1:string):Promise<ui.PostState>;
 
 export function PostingSettings():Promise<ui.PostingSettings>;
 
@@ -116,6 +126,8 @@ export function RefreshCatalogue():Promise<ui.Result>;
 export function Report(arg1:string):Promise<ui.Result>;
 
 export function ResetMapping(arg1:Array<string>):Promise<number>;
+
+export function ResumePost():Promise<void>;
 
 export function Root():Promise<string>;
 
@@ -159,6 +171,8 @@ export function SetUtilityReport(arg1:string,arg2:string):Promise<void>;
 
 export function SetupHotels():Promise<void>;
 
+export function StopPost():Promise<void>;
+
 export function Subfolders(arg1:string):Promise<boolean>;
 
 export function TestConnection():Promise<ui.Result>;
@@ -173,10 +187,20 @@ export function UtilityDryRun(arg1:string,arg2:string):Promise<ui.Result>;
 
 export function UtilityFile(arg1:string):Promise<string>;
 
+export function UtilityOverview():Promise<Array<ui.UtilityCard>>;
+
 export function UtilityPost(arg1:string,arg2:string,arg3:Array<number>):Promise<ui.Result>;
+
+export function UtilityPostConfirmed(arg1:string,arg2:string,arg3:Array<number>,arg4:string):Promise<ui.Result>;
 
 export function UtilityPostReady(arg1:string,arg2:string):Promise<boolean>;
 
+export function UtilityPostWaiting(arg1:string,arg2:string,arg3:Array<number>,arg4:string):Promise<ui.Result>;
+
+export function UtilityRecheckWaiting(arg1:string,arg2:string):Promise<ui.Recheck>;
+
 export function UtilityReport(arg1:string):Promise<string>;
+
+export function UtilityWaiting(arg1:string,arg2:string):Promise<Array<ui.WaitingLine>>;
 
 export function Validate(arg1:string,arg2:boolean,arg3:boolean,arg4:boolean):Promise<ui.Result>;

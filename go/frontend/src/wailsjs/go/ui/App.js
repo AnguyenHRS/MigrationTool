@@ -190,8 +190,20 @@ export function OpenPDF(arg1, arg2, arg3) {
   return window['go']['ui']['App']['OpenPDF'](arg1, arg2, arg3);
 }
 
+export function OpenReport(arg1, arg2, arg3, arg4) {
+  return window['go']['ui']['App']['OpenReport'](arg1, arg2, arg3, arg4);
+}
+
+export function OpenRunFolder(arg1) {
+  return window['go']['ui']['App']['OpenRunFolder'](arg1);
+}
+
 export function Paths() {
   return window['go']['ui']['App']['Paths']();
+}
+
+export function PausePost() {
+  return window['go']['ui']['App']['PausePost']();
 }
 
 export function PendingFiles(arg1) {
@@ -204,6 +216,14 @@ export function Post(arg1, arg2) {
 
 export function PostGate(arg1) {
   return window['go']['ui']['App']['PostGate'](arg1);
+}
+
+export function PostRecords(arg1, arg2, arg3, arg4) {
+  return window['go']['ui']['App']['PostRecords'](arg1, arg2, arg3, arg4);
+}
+
+export function PostState(arg1) {
+  return window['go']['ui']['App']['PostState'](arg1);
 }
 
 export function PostingSettings() {
@@ -224,6 +244,10 @@ export function Report(arg1) {
 
 export function ResetMapping(arg1) {
   return window['go']['ui']['App']['ResetMapping'](arg1);
+}
+
+export function ResumePost() {
+  return window['go']['ui']['App']['ResumePost']();
 }
 
 export function Root() {
@@ -310,6 +334,10 @@ export function SetupHotels() {
   return window['go']['ui']['App']['SetupHotels']();
 }
 
+export function StopPost() {
+  return window['go']['ui']['App']['StopPost']();
+}
+
 export function Subfolders(arg1) {
   return window['go']['ui']['App']['Subfolders'](arg1);
 }
@@ -338,16 +366,36 @@ export function UtilityFile(arg1) {
   return window['go']['ui']['App']['UtilityFile'](arg1);
 }
 
+export function UtilityOverview() {
+  return window['go']['ui']['App']['UtilityOverview']();
+}
+
 export function UtilityPost(arg1, arg2, arg3) {
   return window['go']['ui']['App']['UtilityPost'](arg1, arg2, arg3);
+}
+
+export function UtilityPostConfirmed(arg1, arg2, arg3, arg4) {
+  return window['go']['ui']['App']['UtilityPostConfirmed'](arg1, arg2, arg3, arg4);
 }
 
 export function UtilityPostReady(arg1, arg2) {
   return window['go']['ui']['App']['UtilityPostReady'](arg1, arg2);
 }
 
+export function UtilityPostWaiting(arg1, arg2, arg3, arg4) {
+  return window['go']['ui']['App']['UtilityPostWaiting'](arg1, arg2, arg3, arg4);
+}
+
+export function UtilityRecheckWaiting(arg1, arg2) {
+  return window['go']['ui']['App']['UtilityRecheckWaiting'](arg1, arg2);
+}
+
 export function UtilityReport(arg1) {
   return window['go']['ui']['App']['UtilityReport'](arg1);
+}
+
+export function UtilityWaiting(arg1, arg2) {
+  return window['go']['ui']['App']['UtilityWaiting'](arg1, arg2);
 }
 
 export function Validate(arg1, arg2, arg3, arg4) {

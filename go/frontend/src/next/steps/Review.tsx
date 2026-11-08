@@ -63,6 +63,7 @@ export default function Review(props: { m: Migration; active: boolean; onCheck: 
     listening.current = false
     setBusy(false)
     await refreshGate()
+    await props.m.refreshPost() // Step 5 takes its totals from this dry run
   }
   const loadProblems = async (runFolder?: string) => {
     if (!runFolder) {

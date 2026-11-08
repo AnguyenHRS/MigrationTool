@@ -26,7 +26,7 @@ func TestExportCodes(t *testing.T) {
 		t.Errorf("Guest_Ledger: %+v %v %v", c, ok, err)
 	}
 	c, ok, err = ExportCodes(filepath.Join(dir, "AR_Ledger.csv"))
-	if err != nil || !ok || c.Kind != KindAR || c.Resort != "PURI" || len(c.Codes) != 0 {
+	if err != nil || !ok || c.Kind != KindAR || c.Resort != "HRSSG" || len(c.Codes) != 0 {
 		t.Errorf("AR_Ledger: %+v %v %v", c, ok, err)
 	}
 }

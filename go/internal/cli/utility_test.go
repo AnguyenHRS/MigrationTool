@@ -680,7 +680,7 @@ func TestUtilityCompareAR(t *testing.T) {
 	if code != exitError || !strings.Contains(errOut, "report not read completely") || calls != before {
 		t.Errorf("bad report: exit %d calls %d->%d %s", code, before, calls, errOut)
 	}
-	if code, _, errOut = runU("room-status", csvPath, report("23.00")); code != exitError || !strings.Contains(errOut, "no V5 report") {
+	if code, _, errOut = runU("room-status", csvPath, report("23.00")); code != exitError || !strings.Contains(errOut, "not the PDF") {
 		t.Errorf("room-status: exit %d %s", code, errOut)
 	}
 	if code, _, _ = runU("ar-ledger", csvPath); code != exitError {

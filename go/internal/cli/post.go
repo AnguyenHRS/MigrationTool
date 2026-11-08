@@ -21,7 +21,7 @@ import (
 	"oxi2ohip/internal/tokens"
 )
 
-const postUsage = "usage: oxi2ohip post [--dry-run] <folder>"
+const postUsage = "usage: oxi2ohip post [--dry-run | --limit <n>] <folder>"
 
 // runPost handles `post [--dry-run] <folder>`. With --dry-run it plans every request of the
 // folder into a run folder next to the job store and prints the summary; exit 1 when
@@ -29,6 +29,7 @@ const postUsage = "usage: oxi2ohip post [--dry-run] <folder>"
 func runPost(ctx context.Context, args []string, g *globals, stdout, stderr io.Writer) int {
 	fset := newFlagSet("post", g, stderr)
 	dryRun := fset.Bool("dry-run", false, "write the planned requests instead of posting")
+	limit := fset.Int("limit", 0, "post at most n records (files), in plan order; the next run continues")
 	if err := fset.Parse(args); err != nil {
 		return exitError
 	}
@@ -53,8 +54,12 @@ func runPost(ctx context.Context, args []string, g *globals, stdout, stderr io.W
 		fmt.Fprintf(stderr, "post: no .xml files in %s\n", folder)
 		return exitError
 	}
+	if *limit < 0 || (*limit > 0 && *dryRun) {
+		fmt.Fprintln(stderr, "post: --limit takes a number of at least 1, and only for a live post")
+		return exitError
+	}
 	if !*dryRun {
-		return runLivePost(ctx, files, g, stdout, stderr)
+		return runLivePost(ctx, files, *limit, g, stdout, stderr)
 	}
 	in, err := loadCommonInput(g, firstResort(files), stderr)
 	if err != nil {
@@ -111,7 +116,7 @@ func runPost(ctx context.Context, args []string, g *globals, stdout, stderr io.W
 // each with its AR account, then its reservations, resolving codes against the live
 // catalogue unless --catalogue is given. It prints the summary; exit 1 when anything failed,
 // was invalid, waits or is unfinished.
-func runLivePost(ctx context.Context, files []string, g *globals, stdout, stderr io.Writer) int {
+func runLivePost(ctx context.Context, files []string, limit int, g *globals, stdout, stderr io.Writer) int {
 	fail := func(err error) int {
 		fmt.Fprintln(stderr, "post:", err)
 		return exitError
@@ -180,6 +185,7 @@ func runLivePost(ctx context.Context, files []string, g *globals, stdout, stderr
 		UpdateChanged:         in.settings.UpdateChangedRecords,
 		CancellationSync:      in.settings.CancellationSync,
 		Log:                   logf,
+		Limit:                 limit,
 	})
 	if err != nil {
 		return fail(err)

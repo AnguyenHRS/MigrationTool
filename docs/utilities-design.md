@@ -196,6 +196,22 @@ samples' format) and only break a tie. The reports print no currency: the CSV's 
 shown. Real samples stay in `Newsamples/` (not in git, they hold guest names); tests use masked
 lines and a tiny generated PDF.
 
+### 6b. Room status and OO/OS against the V5 Room Status report (phase 20e)
+`utility compare room-status|ooo-oos <csv> <Room_Status.txt>` (read-only; screens: "V5 report (TXT)" +
+"Check against V5 report"). The report is the V5 Room Status report saved as delimited data: tab-separated,
+a header line, one line per room and section. Only `QUERY_TYPE` ALL is read (BLOCKED and DUE OUT repeat
+rooms); the `LOGO` line and the empty end are skipped. It prints no date: it is taken as printed on the
+hotel's business date (decisions.md 2026-11-08). A report of another RESORT than the export is refused.
+
+| Utility | Rows | Report | CSV | OPERA Cloud |
+| --- | --- | --- | --- | --- |
+| Room status | every report room, and CSV lines not on the report | `ROOM_STATUS` | `ROOM_STATUS` | housekeeping status (`getHousekeepingOverview`) as V5 code |
+| OO/OS | rooms OO or OS on the business date in any source | `ROOM_STATUS` OO or OS | a range not completed covering the date | an OO/OS range covering the date |
+
+Room status: a report room OO or OS is `Ignored` (the OO/OS utility compares it); a cloud room kept out of
+order is `Cloud differs`. OO/OS: only the kind is compared (the report has no reason or dates); a CSV range
+starting later is `Ignored`. Totals: rooms per status on the report, in the CSV and in OPERA Cloud.
+
 ## 7. OHIP operations to add (docs/ohip-operations.md, per phase, after user approval)
 | Phase | Module | Operations |
 | --- | --- | --- |

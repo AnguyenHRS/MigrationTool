@@ -106,6 +106,9 @@ func updateChanged(ctx context.Context, opt PostOptions, c change) outcome {
 			return outChanged
 		}
 	}
+	if !opt.take(ctx, c.file) {
+		return outNotSent // an update uses a slot like a create (user, 2026-11-07)
+	}
 	ctx = store.WithJob(ctx, c.entity, c.srcID, store.StepUpdate)
 	j, err := st.Requeue(ctx, c.entity, c.srcID, store.StepUpdate, c.file, h)
 	if err != nil {

@@ -259,10 +259,16 @@ func postPackages(ctx context.Context, pkgs []packageSource, hashes *fileHashes,
 	run := newPackageRun(pkgs)
 	results := make([]jobResult, len(pkgs))
 	for i, s := range pkgs {
+		ControlFrom(ctx).wait(ctx) // a paused post holds the next package back
 		if ctx.Err() != nil {
 			break
 		}
-		results[i] = postPackage(ctx, s, hashes.of(s.file), opt)
+		if opt.closed(s.file) {
+			results[i] = notSentResult()
+		} else {
+			results[i] = postPackage(ctx, s, hashes.of(s.file), opt)
+		}
+		opt.event("package", s.code, s.file, results[i].profile)
 		counts.add(results[i].profile)
 		counts.Superseded += len(s.superseded)
 	}
@@ -344,6 +350,9 @@ func postPackage(ctx context.Context, src packageSource, hash string, opt PostOp
 // spent. A package found on the first read is the hotel's (matched) unless the job was left
 // inflight by an earlier run, whose create answer was lost: then it is ours.
 func (p *packagePoster) create(ctx context.Context, j store.Job, target string, body []byte) outcome {
+	if !p.opt.take(ctx, p.src.file) {
+		return outNotSent // post --limit used up, or stopped: the next run sends it
+	}
 	st := p.opt.Store
 	ours := j.Status == store.Inflight
 	var err error

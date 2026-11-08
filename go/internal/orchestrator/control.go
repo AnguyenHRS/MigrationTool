@@ -1,0 +1,182 @@
+package orchestrator
+
+import (
+	"context"
+	"sync"
+)
+
+// Control lets the desktop app pause or stop a live post (phase 20d). It is checked only
+// before a record is handed to a worker and before a record's first write, never in the
+// middle of one: a request already sent always gets its answer, its outcome is stored and the
+// record's own extra steps (AR account, routing, fixed charges...) run to the end.
+type Control struct {
+	mu      sync.Mutex
+	paused  bool
+	stopped bool
+	wake    chan struct{} // closed and replaced on every change, to wake the waiters
+	// Event receives one line per finished record (kind, V5 ID, file, outcome); nil: none.
+	// Called from the workers, so it must be safe for concurrent use.
+	Event func(Event)
+}
+
+// Event is one finished record of a live post, for the progress screen. Never a body.
+type Event struct {
+	Kind    string `json:"kind"` // profile, package, rate, block, reservation, cancel, stay
+	Outcome string `json:"outcome"`
+	File    string `json:"file"`
+	SrcID   string `json:"srcId"`
+}
+
+// NewControl returns a running (not paused, not stopped) control.
+func NewControl() *Control { return &Control{wake: make(chan struct{})} }
+
+func (c *Control) change(f func()) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	f()
+	close(c.wake)
+	c.wake = make(chan struct{})
+}
+
+// Pause holds every record not started yet; the ones running finish.
+func (c *Control) Pause() { c.change(func() { c.paused = true }) }
+
+// Resume lets a paused post go on.
+func (c *Control) Resume() { c.change(func() { c.paused = false }) }
+
+// Stop: no record starts any more (also when paused); the ones running finish, the rest are
+// not sent and the post-phases wait for the next run. The run still ends with its summary.
+func (c *Control) Stop() { c.change(func() { c.stopped = true }) }
+
+// Paused and Stopped report the state (a nil control is never either).
+func (c *Control) Paused() bool {
+	if c == nil {
+		return false
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.paused
+}
+
+func (c *Control) Stopped() bool {
+	if c == nil {
+		return false
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.stopped
+}
+
+// wait blocks while the post is paused, until it is resumed or stopped or ctx ends.
+func (c *Control) wait(ctx context.Context) {
+	if c == nil {
+		return
+	}
+	for {
+		c.mu.Lock()
+		paused, stopped, wake := c.paused, c.stopped, c.wake
+		c.mu.Unlock()
+		if !paused || stopped {
+			return
+		}
+		select {
+		case <-wake:
+		case <-ctx.Done():
+			return
+		}
+	}
+}
+
+type controlKey struct{}
+
+// WithControl carries a control to the live post started with ctx (the CLI's post runs in the
+// app's process, so the app reaches the orchestrator through the context).
+func WithControl(ctx context.Context, c *Control) context.Context {
+	return context.WithValue(ctx, controlKey{}, c)
+}
+
+// ControlFrom is the control WithControl put in ctx (nil when none).
+func ControlFrom(ctx context.Context) *Control {
+	c, _ := ctx.Value(controlKey{}).(*Control)
+	return c
+}
+
+// recordGate decides, before a record's first write, whether it may be sent: it waits while
+// paused, refuses after a stop, and with a limit (post --limit) lets at most limit files' own
+// records be written. Each file counts once: its records, superseded versions and its cancel
+// share the file's slot (user, 2026-11-07).
+type recordGate struct {
+	ctrl  *Control
+	limit int
+	mu    sync.Mutex
+	taken map[string]bool
+}
+
+func newRecordGate(ctrl *Control, limit int) *recordGate {
+	return &recordGate{ctrl: ctrl, limit: limit, taken: map[string]bool{}}
+}
+
+// take reports whether the record of file may be written now, taking the file's slot.
+func (g *recordGate) take(ctx context.Context, file string) bool {
+	if g == nil {
+		return true
+	}
+	g.ctrl.wait(ctx)
+	if g.ctrl.Stopped() || ctx.Err() != nil {
+		return false
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.taken[file] {
+		return true
+	}
+	if g.limit > 0 && len(g.taken) >= g.limit {
+		return false
+	}
+	g.taken[file] = true
+	return true
+}
+
+// closed: nothing more will be written (stopped, or every slot used by other files). A record
+// handed out now is not even read from the cloud: it is not sent.
+func (g *recordGate) closed(file string) bool {
+	if g == nil {
+		return false
+	}
+	if g.ctrl.Stopped() {
+		return true
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.limit > 0 && len(g.taken) >= g.limit && !g.taken[file]
+}
+
+// stopped: the user stopped the post.
+func (g *recordGate) stopped() bool { return g != nil && g.ctrl.Stopped() }
+
+// used is the number of files whose records were let through.
+func (g *recordGate) used() int {
+	if g == nil {
+		return 0
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return len(g.taken)
+}
+
+// take and event are the PostOptions' view of the gate and the control.
+func (o PostOptions) take(ctx context.Context, file string) bool { return o.gate.take(ctx, file) }
+
+func (o PostOptions) closed(file string) bool { return o.gate.closed(file) }
+
+func (o PostOptions) event(kind, srcID, file string, out outcome) {
+	if o.gate == nil || o.gate.ctrl == nil || o.gate.ctrl.Event == nil {
+		return
+	}
+	o.gate.ctrl.Event(Event{Kind: kind, SrcID: srcID, File: file, Outcome: outcomeName(out)})
+}
+
+// notSentResult is the result of a record the gate kept back: nothing read or sent.
+func notSentResult() jobResult {
+	return jobResult{profile: outNotSent, ar: outNone, routing: outNone, fixed: outNone, keywords: outNone, preferences: outNone, negotiated: outNone, commission: outNone}
+}

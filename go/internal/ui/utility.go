@@ -50,6 +50,7 @@ func (a *App) UtilityCheck(kind, csv string) (Result, error) {
 		a.utilityChecked = map[string]string{}
 	}
 	delete(a.utilityChecked, kind)
+	a.rememberWaiting(kind, path, r.Output)
 	open := r.ExitCode == 0
 	if ledgerKinds[kind] {
 		open = r.ExitCode != 2 && hasReady(r.Output) // exit 2: the check stopped
@@ -101,7 +102,14 @@ func (a *App) UtilityPost(kind, csv string, lines []int) (Result, error) {
 		}
 		args = append(args, "--lines", strings.Join(s, ","))
 	}
-	return a.command(context.Background(), []string{"--verbose"}, args...)
+	r, err := a.command(context.Background(), []string{"--verbose"}, args...)
+	if err == nil {
+		a.mu.Lock()
+		a.rememberWaiting(kind, a.abs(csv), r.Output) // the lines the post left waiting
+		a.saveState()
+		a.mu.Unlock()
+	}
+	return r, err
 }
 
 // OpenCSV opens a file dialog for a CSV export, in the folder of the current file when there
@@ -117,8 +125,8 @@ func (a *App) OpenCSV(title, current string) (string, error) {
 	return a.PickOpenFile(title, dir, "csv")
 }
 
-// UtilityCompare compares a ledger's CSV export and OPERA Cloud with the V5 report of the same
-// ledger (phase 16f, `utility compare`; read-only, never posts).
+// UtilityCompare compares a utility's CSV export and OPERA Cloud with its V5 report (phase 16f
+// for the ledgers, 20e for room status and OO/OS; `utility compare`; read-only, never posts).
 func (a *App) UtilityCompare(kind, csv, report string) (Result, error) {
 	if report == "" {
 		return Result{}, errors.New("choose the V5 report (PDF) first")
@@ -129,6 +137,20 @@ func (a *App) UtilityCompare(kind, csv, report string) (Result, error) {
 // OpenPDF opens a file dialog for a V5 report, in the folder of the current report or else of
 // the CSV file (empty result when cancelled).
 func (a *App) OpenPDF(title, current, csv string) (string, error) {
+	return a.openReport(title, current, csv, "pdf")
+}
+
+// OpenReport opens a file dialog for the V5 report of a utility: the Room Status report as
+// delimited data (.txt) for room status and OO/OS (phase 20e), the printed PDF for the ledgers.
+func (a *App) OpenReport(kind, title, current, csv string) (string, error) {
+	ext := "pdf"
+	if kind == "room-status" || kind == "ooo-oos" {
+		ext = "txt"
+	}
+	return a.openReport(title, current, csv, ext)
+}
+
+func (a *App) openReport(title, current, csv, ext string) (string, error) {
 	if a.PickOpenFile == nil {
 		return "", errors.New("no file dialog")
 	}
@@ -139,7 +161,7 @@ func (a *App) OpenPDF(title, current, csv string) (string, error) {
 	case csv != "":
 		dir = filepath.Dir(a.abs(csv))
 	}
-	return a.PickOpenFile(title, dir, "pdf")
+	return a.PickOpenFile(title, dir, ext)
 }
 
 // UtilityReport is the V5 report last chosen for a ledger (remembered between starts).

@@ -98,11 +98,17 @@ type App struct {
 	dryRun        map[string]string // folder -> fingerprint of the last clean dry run
 	dryCancel     map[string]bool   // folder -> the cancellationSync choice of that dry run
 	forced        map[string]bool   // folder -> that validate kept Failed or Ignore files (Gate.Forced)
+	dryOut        map[string]string // folder -> run folder of its last dry run (Step 5 totals)
+	lastPost      map[string]string // folder -> run folder of its last post from Step 5
+	post          *postCtl          // the Step 5 post running now (post.go)
 	group         string            // menu tab "oxi2ohip" or "utilities" (saved)
 	utilityFiles  map[string]string // utility kind -> CSV file last chosen (saved)
 	reportFiles   map[string]string // ledger kind -> V5 report PDF last chosen (saved)
 	// utility kind -> "<file>|<hash>" of its last check with no error (utility.go)
 	utilityChecked map[string]string
+	// ledger kind -> its CSV file's Waiting lines from the last check or post (saved, phase 20e)
+	utilityWaiting map[string]waitingFile
+	recheck        map[string]recheckGate // ledger kind -> the last "check the waiting lines again"
 
 	newLayout bool // the "New layout" switch (layout.go, saved)
 
@@ -132,6 +138,8 @@ func New(root string) *App {
 		dryRun:    map[string]string{},
 		dryCancel: map[string]bool{},
 		forced:    map[string]bool{},
+		dryOut:    map[string]string{},
+		lastPost:  map[string]string{},
 	}
 	a.loadState()
 	return a
@@ -967,9 +975,14 @@ func (a *App) DryRun(folder string, choice PostChoice) (Result, error) {
 	// Kept Failed files have errors in the dry run too; the post refuses those records.
 	clean := r.ExitCode != cli.ExitError && json.Unmarshal(r.Output, &s) == nil && (s.Problems.Errors == 0 || forced)
 	a.mark(gen, func() map[string]string { return a.dryRun }, folder, clean)
+	var out struct{ Out string }
+	json.Unmarshal(r.Output, &out)
 	a.mu.Lock()
 	if a.switches == gen {
 		a.dryCancel[a.abs(folder)] = choice.CancellationSync
+		if out.Out != "" {
+			a.dryOut[a.abs(folder)] = out.Out
+		}
 		a.saveState()
 	}
 	a.mu.Unlock()
@@ -1113,6 +1126,12 @@ func (a *App) PostGate(folder string) Gate {
 // Post runs the live post of a folder. It is refused unless PostGate allows it; the choice
 // overrides the settings file for this run only. Each log line is sent as a "log" event.
 func (a *App) Post(folder string, choice PostChoice) (Result, error) {
+	return a.livePost(context.Background(), folder, choice, nil)
+}
+
+// livePost is the gated live post of the old Post screen and Step 5 (extra: post flags such as
+// --limit; ctx may carry the Step 5 control).
+func (a *App) livePost(ctx context.Context, folder string, choice PostChoice, extra []string) (Result, error) {
 	if g := a.PostGate(folder); g.Reason != "" {
 		return Result{}, errors.New("live post refused: " + g.Reason)
 	}
@@ -1128,7 +1147,8 @@ func (a *App) Post(folder string, choice PostChoice) (Result, error) {
 		return Result{}, err
 	}
 	defer cleanup()
-	return a.command(context.Background(), []string{"--settings", settings, "--verbose"}, "post", a.abs(folder))
+	args := append(append([]string{"post"}, extra...), a.abs(folder))
+	return a.command(ctx, []string{"--settings", settings, "--verbose"}, args...)
 }
 
 // Report summarises a run of the job store (latest post when run is "").

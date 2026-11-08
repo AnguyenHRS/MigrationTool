@@ -47,13 +47,13 @@ func (f fileOutcomes) set(file, outcome string) {
 	}
 }
 
-// note records one job outcome: failed → Failed; invalid, waiting, unfinished → Pending; a
+// note records one job outcome: failed → Failed; invalid, waiting, unfinished, not sent → Pending; a
 // past stay → Ignore; the rest (created, matched, skipped, nothing to do) → Success.
 func (f fileOutcomes) note(file string, o outcome) {
 	switch o {
 	case outFailed:
 		f.set(file, FileFailed)
-	case outInvalid, outWaiting, outUnfinished:
+	case outInvalid, outWaiting, outUnfinished, outNotSent:
 		f.set(file, FilePending)
 	case outPast:
 		f.set(file, FileIgnore)

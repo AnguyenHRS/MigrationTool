@@ -6,6 +6,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"time"
 
 	"oxi2ohip/internal/csvin"
 	"oxi2ohip/internal/ohip"
@@ -116,7 +117,7 @@ func CheckARLedger(ctx context.Context, rows []csvin.Row, in ARInput, cloud ARCl
 func checkARLine(r *ARRow, row csvin.Row, in ARInput, seen map[string]int) bool {
 	no, inv := row.Get("ACCOUNT_NO"), row.Get("INVOICE_NO")
 	r.Key = no + "/" + inv
-	date, errD := parseDate(row.Get("TRX_DATE"))
+	date, errD := parseARDate(row.Get("TRX_DATE"))
 	folio, errF := strconv.ParseInt(row.Get("FOLIO_NO"), 10, 64)
 	open := row.Get("OPEN")
 	cents, errO := parseSignedCents(open)
@@ -305,4 +306,17 @@ func PostARLedger(ctx context.Context, cloud ARCloud, st *store.Store, hotelID s
 		sum.Changed++
 	}
 	return sum, nil
+}
+
+// parseARDate reads TRX_DATE as parseDate does, and also as M/D/YYYY (7/22/2026): the AR export
+// saved again from Excel writes its dates so (user, 2026-11-08). The year has four digits, so the
+// form never mixes with DD-MON-YY.
+func parseARDate(s string) (string, error) {
+	if d, err := parseDate(s); err == nil {
+		return d, nil
+	}
+	if t, err := time.Parse("1/2/2006", strings.TrimSpace(s)); err == nil {
+		return t.Format(time.DateOnly), nil
+	}
+	return "", fmt.Errorf("%q is not a date (YYYY-MM-DD, DD-MON-YY or M/D/YYYY)", strings.TrimSpace(s))
 }

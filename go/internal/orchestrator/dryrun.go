@@ -148,8 +148,10 @@ type PostSummary struct {
 	CheckIns      *CheckInCounts         `json:"checkIns,omitempty"`           // only when checkIn is on
 	FixedCharges  *ARCounts              `json:"fixedCharges,omitempty"`       // only when a reservation has fixed charges
 	Keywords      *ARCounts              `json:"keywords,omitempty"`           // only when a profile has keywords
+	Limit         int                    `json:"limit,omitempty"`              // post --limit (phase 20d)
 	Preferences   *ARCounts              `json:"preferences,omitempty"`        // only when a profile has preferences
 	Negotiated    *ARCounts              `json:"negotiatedRates,omitempty"`    // only when a profile has negotiated rates
+	NotSent       map[string]int         `json:"notSent,omitempty"`            // records kept back by --limit or a stop, per kind
 	Relationships *ARCounts              `json:"relationships,omitempty"`      // only when a profile has relationships (phase 17t)
 	Blocks        *BlockCounts           `json:"blocks,omitempty"`             // only when the run has block files
 	Mode          string                 `json:"mode"`
@@ -163,8 +165,9 @@ type PostSummary struct {
 	RoomRouting   *RoomRoutingCounts     `json:"roomRouting,omitempty"`  // only when a reservation routes to another
 	Routing       ARCounts               `json:"routing"`
 	Run           string                 `json:"run"`
-	Shares        *ShareCounts           `json:"shares,omitempty"` // only when combineShares is on
-	Stays         *ResCounts             `json:"stays,omitempty"`  // only when the run has stay files
+	Shares        *ShareCounts           `json:"shares,omitempty"`  // only when combineShares is on
+	Stays         *ResCounts             `json:"stays,omitempty"`   // only when the run has stay files
+	Stopped       bool                   `json:"stopped,omitempty"` // the user stopped the run; post-phases left for the next run
 }
 
 // NewRunFolder creates <runsDir>/<yyyyMMdd-HHmmss> (with -2, -3, ... when it exists).
@@ -192,6 +195,7 @@ func WritePost(r *PostResult, dir, run string) (PostSummary, error) {
 		CheckIns: r.CheckIns, BlockLinks: r.BlockLinks, Cancels: r.Cancels, Stays: r.Stays, Rates: r.Rates, Packages: r.Packages,
 		Restrictions: r.Restrictions, FixedCharges: r.FixedCharges, Keywords: r.Keywords, Negotiated: r.Negotiated, Preferences: r.Preferences,
 		RoomRouting: r.RoomRouting, Changed: r.Changed, Relationships: r.Relationships, Commissions: r.Commissions,
+		Limit: r.Limit, NotSent: r.NotSent, Stopped: r.Stopped,
 	}
 	for _, i := range r.Problems {
 		if i.Severity == transform.SeverityError {

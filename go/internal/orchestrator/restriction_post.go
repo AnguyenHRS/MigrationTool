@@ -159,6 +159,9 @@ func postRestrictions(ctx context.Context, files []oxi.RavrFile, hashes *fileHas
 }
 
 // restrictionPoster carries one restriction job's context.
+// restrictionSlot is the post --limit slot of the restriction replay (one record).
+const restrictionSlot = "|restrictions|" // no file has this name
+
 type restrictionPoster struct {
 	opt    PostOptions
 	it     restrictionItem
@@ -281,6 +284,10 @@ func (p *restrictionPoster) scope() (code, rate, start, end string, days [7]bool
 // covering restriction on the first read of a job never sent before is the hotel's (matched);
 // after a create whose answer was lost, in this run or an earlier one, it is ours.
 func (p *restrictionPoster) create(ctx context.Context, j store.Job, blockID string, body []byte) outcome {
+	// The restriction files are replayed as one export, so they share one slot.
+	if !p.opt.take(ctx, restrictionSlot) {
+		return outNotSent
+	}
 	st, cloud := p.opt.Store, p.opt.Cloud
 	code, rate, start, end, days := p.scope()
 	sentBefore := j.Status == store.Inflight // an earlier run's create had no answer

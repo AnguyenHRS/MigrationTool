@@ -274,6 +274,9 @@ func (p *blockPoster) steps(ctx context.Context, blockID string, body *transform
 // create runs search-then-create (getBlocks by code) until the outcome is known or the
 // verify budget is spent, as for profiles and reservations.
 func (p *blockPoster) create(ctx context.Context, j store.Job, body []byte, next *transform.BlockStatusChange) outcome {
+	if !p.opt.take(ctx, p.src.file) {
+		return outNotSent // post --limit used up, or stopped: the next run sends it
+	}
 	st := p.opt.Store
 	var err error
 	for try := 0; ; try++ {

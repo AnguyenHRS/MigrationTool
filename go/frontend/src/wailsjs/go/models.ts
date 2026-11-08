@@ -477,6 +477,40 @@ export namespace ui {
 		    return a;
 		}
 	}
+	export class LastRun {
+	    mode: string;
+	    run: string;
+	    summary: Record<string, number>;
+	
+	    static createFrom(source: any = {}) {
+	        return new LastRun(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.mode = source["mode"];
+	        this.run = source["run"];
+	        this.summary = source["summary"];
+	    }
+	}
+	export class LineStatus {
+	    key: string;
+	    line: number;
+	    problem?: string;
+	    status: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new LineStatus(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.key = source["key"];
+	        this.line = source["line"];
+	        this.problem = source["problem"];
+	        this.status = source["status"];
+	    }
+	}
 	export class MappingDoc {
 	    cloud: catalogue.Item[];
 	    doc?: mapping.Doc;
@@ -580,6 +614,22 @@ export namespace ui {
 	        this.updateChangedRecords = source["updateChangedRecords"];
 	    }
 	}
+	export class PostState {
+	    dryRun?: Record<string, any>;
+	    lastPost?: Record<string, any>;
+	    done: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new PostState(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.dryRun = source["dryRun"];
+	        this.lastPost = source["lastPost"];
+	        this.done = source["done"];
+	    }
+	}
 	export class PostingSettings {
 	    cashierId: number;
 	    defaultPaymentMethod: string;
@@ -620,6 +670,99 @@ export namespace ui {
 	        this.output = source["output"];
 	        this.text = source["text"];
 	        this.files = source["files"];
+	    }
+	}
+	export class Recheck {
+	    nowReady: LineStatus[];
+	    other: LineStatus[];
+	    result: Result;
+	    stillWaiting: LineStatus[];
+	
+	    static createFrom(source: any = {}) {
+	        return new Recheck(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.nowReady = this.convertValues(source["nowReady"], LineStatus);
+	        this.other = this.convertValues(source["other"], LineStatus);
+	        this.result = this.convertValues(source["result"], Result);
+	        this.stillWaiting = this.convertValues(source["stillWaiting"], LineStatus);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	export class UtilityCard {
+	    file: string;
+	    kind: string;
+	    last?: LastRun;
+	    compare?: LastRun;
+	    postOpen: boolean;
+	    report?: string;
+	    waiting: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new UtilityCard(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.file = source["file"];
+	        this.kind = source["kind"];
+	        this.last = this.convertValues(source["last"], LastRun);
+	        this.compare = this.convertValues(source["compare"], LastRun);
+	        this.postOpen = source["postOpen"];
+	        this.report = source["report"];
+	        this.waiting = source["waiting"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class WaitingLine {
+	    key: string;
+	    line: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new WaitingLine(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.key = source["key"];
+	        this.line = source["line"];
 	    }
 	}
 

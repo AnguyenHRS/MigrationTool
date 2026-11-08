@@ -88,7 +88,12 @@ func cancels(ctx context.Context, srcs []reservationSource, hashes *fileHashes, 
 	}
 	results := make([]jobResult, len(jobs))
 	runPool(ctx, opt.Workers, len(jobs), func(ctx context.Context, i int) {
-		results[i] = cancel(ctx, jobs[i].src, jobs[i].rid, jobs[i].c, hashes.of(jobs[i].src.file), opt)
+		if opt.closed(jobs[i].src.file) {
+			results[i] = notSentResult()
+		} else {
+			results[i] = cancel(ctx, jobs[i].src, jobs[i].rid, jobs[i].c, hashes.of(jobs[i].src.file), opt)
+		}
+		opt.event("cancel", jobs[i].rid, jobs[i].src.file, results[i].profile)
 	})
 	for i, r := range results {
 		counts.add(r.profile)
@@ -118,6 +123,9 @@ func cancel(ctx context.Context, src reservationSource, rid string, c transform.
 		}
 		if j.Status == store.Done {
 			return outSkipped
+		}
+		if !opt.take(ctx, src.file) {
+			return outNotSent // a cancel uses a slot like a create (user, 2026-11-07)
 		}
 		if j, err = st.Begin(ctx, j); err != nil {
 			issue(transform.SeverityError, err.Error())
