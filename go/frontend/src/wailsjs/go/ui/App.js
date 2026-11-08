@@ -182,6 +182,10 @@ export function OpenCSV(arg1, arg2) {
   return window['go']['ui']['App']['OpenCSV'](arg1, arg2);
 }
 
+export function OpenExtract(arg1, arg2) {
+  return window['go']['ui']['App']['OpenExtract'](arg1, arg2);
+}
+
 export function OpenFile(arg1, arg2) {
   return window['go']['ui']['App']['OpenFile'](arg1, arg2);
 }
@@ -318,6 +322,10 @@ export function SetSubfolders(arg1, arg2) {
   return window['go']['ui']['App']['SetSubfolders'](arg1, arg2);
 }
 
+export function SetTrackingFiles(arg1, arg2) {
+  return window['go']['ui']['App']['SetTrackingFiles'](arg1, arg2);
+}
+
 export function SetUpdateChanged(arg1) {
   return window['go']['ui']['App']['SetUpdateChanged'](arg1);
 }
@@ -344,6 +352,18 @@ export function Subfolders(arg1) {
 
 export function TestConnection() {
   return window['go']['ui']['App']['TestConnection']();
+}
+
+export function Tracking(arg1, arg2) {
+  return window['go']['ui']['App']['Tracking'](arg1, arg2);
+}
+
+export function TrackingFiles() {
+  return window['go']['ui']['App']['TrackingFiles']();
+}
+
+export function TrackingRefresh(arg1, arg2) {
+  return window['go']['ui']['App']['TrackingRefresh'](arg1, arg2);
 }
 
 export function UpdateChanged() {

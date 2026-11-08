@@ -163,6 +163,8 @@ func main() {
 			report := []runtime.FileFilter{{DisplayName: "V5 report (*.pdf)", Pattern: "*.pdf"}}
 			// The Room Status report as delimited data, for room status and OO/OS (phase 20e).
 			roomReport := []runtime.FileFilter{{DisplayName: "V5 Room Status report (*.txt)", Pattern: "*.txt"}}
+			// The V5 future reservations extract of reservation tracking (phase 20f).
+			extract := []runtime.FileFilter{{DisplayName: "V5 future reservations extract (*.xlsx, *.csv)", Pattern: "*.xlsx;*.csv"}}
 			app.PickOpenFile = func(title, dir, kind string) (string, error) {
 				filters := excel
 				switch kind {
@@ -174,6 +176,8 @@ func main() {
 					filters = report
 				case "txt":
 					filters = roomReport
+				case "extract":
+					filters = extract
 				}
 				return runtime.OpenFileDialog(ctx, runtime.OpenDialogOptions{Title: title, DefaultDirectory: dir, Filters: filters})
 			}

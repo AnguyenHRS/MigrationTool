@@ -95,6 +95,8 @@ export function NewLayout():Promise<boolean>;
 
 export function OpenCSV(arg1:string,arg2:string):Promise<string>;
 
+export function OpenExtract(arg1:string,arg2:string):Promise<string>;
+
 export function OpenFile(arg1:string,arg2:string):Promise<string>;
 
 export function OpenPDF(arg1:string,arg2:string,arg3:string):Promise<string>;
@@ -163,6 +165,8 @@ export function SetPostingSettings(arg1:ui.PostingSettings):Promise<ui.PostingSe
 
 export function SetSubfolders(arg1:string,arg2:boolean):Promise<void>;
 
+export function SetTrackingFiles(arg1:string,arg2:string):Promise<void>;
+
 export function SetUpdateChanged(arg1:boolean):Promise<void>;
 
 export function SetUtilityFile(arg1:string,arg2:string):Promise<void>;
@@ -176,6 +180,12 @@ export function StopPost():Promise<void>;
 export function Subfolders(arg1:string):Promise<boolean>;
 
 export function TestConnection():Promise<ui.Result>;
+
+export function Tracking(arg1:string,arg2:string):Promise<ui.Result>;
+
+export function TrackingFiles():Promise<Array<string>>;
+
+export function TrackingRefresh(arg1:string,arg2:string):Promise<ui.Result>;
 
 export function UpdateChanged():Promise<boolean>;
 

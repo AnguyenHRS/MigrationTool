@@ -1,7 +1,7 @@
 // The new layout's shell (phase 20a, decisions.md 2026-11-06), shown while the saved "New layout"
 // switch is on: header with the environment badge, hotel bar, step bar, the screen with its help
-// card, and the AI assistant as a side panel. Steps 1-5 (20c, 20d) and the Post migration tab
-// (20e) are built; the other tabs still say which phase builds them and open the matching
+// card, and the AI assistant as a side panel. Steps 1-5 (20c, 20d), the Post migration tab
+// (20e) and Reservation tracking (20f) are built; the other tabs still say which phase builds them and open the matching
 // current screen.
 import { useEffect, useState } from 'react'
 import { App, EventsOn } from '../api'
@@ -19,6 +19,7 @@ import Review from './steps/Review'
 import PostStep from './steps/Post'
 import Overview from './post/Overview'
 import UtilityStep from './post/UtilityStep'
+import Tracking, { type Link } from './tracking/Tracking'
 import { utilityList } from '../utilities'
 import './fonts'
 import './next.css'
@@ -77,7 +78,7 @@ const tabs: Record<Exclude<HotelTab, 'migration'>, Page> = {
   tracking: {
     title: 'Reservation tracking',
     text: 'Follow every V5 reservation into OPERA Cloud.',
-    help: 'Compares the V5 files with the job store, offline. OPERA Cloud is read only when you click Refresh.',
+    help: 'Choose the V5 future reservations extract (.xlsx or .csv; the guest columns are not read). Compare puts it next to the job store and the last read-back of OPERA Cloud, offline. Read back again reads OPERA Cloud for the arrival dates of the extract (read-only) and saves it. Each reservation that needs attention says what to do and links to the step that does it: this screen never changes OPERA Cloud. An older extract shows what V5 added, changed and cancelled since; those changes reach OPERA Cloud through a new OXI export.',
     phase: '20f',
     old: 'Post',
   },
@@ -130,6 +131,18 @@ export default function NextShell(props: { onOldLayout: (open?: Screen) => void 
     setOpened([])
     setCards(undefined)
   }, [hotel?.key])
+  // Reservation tracking stays mounted once opened (its result survives a visit elsewhere).
+  const [trackOpened, setTrackOpened] = useState(false)
+  useEffect(() => {
+    if (tab === 'tracking') setTrackOpened(true)
+  }, [tab])
+  useEffect(() => setTrackOpened(false), [hotel?.key])
+  const goStep: Record<Exclude<Link, 'cloud'>, number> = { check: 1, map: 2, review: 3, post: 4 }
+  const go = (l: Link) => {
+    if (l === 'cloud') return
+    setTab('migration')
+    setStep(goStep[l])
+  }
   const openUtil = (kind: string) => {
     setOpened((o) => (o.includes(kind) ? o : [...o, kind]))
     setUtil(kind)
@@ -252,7 +265,12 @@ export default function NextShell(props: { onOldLayout: (open?: Screen) => void 
         <div className="n-body">
           <main className="n-main">
             <ScreenBoundary name={'New layout: ' + (tab === 'migration' ? stepLabels[step] : tabLabel)}>
-              {tab === 'credentials' ? (
+              {trackOpened && (
+                <div className="n-stepbody" hidden={tab !== 'tracking'}>
+                  <Tracking key={hotel.key} active={tab === 'tracking'} onGo={go} onAvailability={() => setTab('availability')} />
+                </div>
+              )}
+              {tab === 'tracking' ? null : tab === 'credentials' ? (
                 <Credentials onSaved={loadHotel} />
               ) : tab === 'post' ? (
                 <>
