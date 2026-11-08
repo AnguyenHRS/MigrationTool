@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// TestReadbackMigrationV5: a version 4 store opens as version 5 with its jobs kept and an empty
+// TestReadbackMigrationV5: a version 4 store opens at the current version with its jobs kept and an empty
 // read-back; read-only, the version 4 store has no read-back and is not changed.
 func TestReadbackMigrationV5(t *testing.T) {
 	ctx := context.Background()
@@ -38,7 +38,7 @@ func TestReadbackMigrationV5(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	if st.version != 5 {
+	if st.version != schemaVersion {
 		t.Errorf("version %d", st.version)
 	}
 	if id, ok, _ := st.DstID(ctx, EntityReservation, "7900001"); !ok || id != "5001" {

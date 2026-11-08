@@ -85,7 +85,7 @@ type App struct {
 	Emit         func(event string, data any)
 	PickFolder   func(title, start string) (string, error)
 	PickSaveFile func(title, dir, name string) (string, error) // an Excel workbook to write
-	PickOpenFile func(title, dir, kind string) (string, error) // kind "excel", "db", "csv", "pdf", "txt" or "extract"
+	PickOpenFile func(title, dir, kind string) (string, error) // kind "excel", "db", "csv", "pdf", "txt", "extract" or "avail"
 	run          func(ctx context.Context, args []string, stdout, stderr io.Writer) int
 
 	mu            sync.Mutex

@@ -1,7 +1,7 @@
 // The new layout's shell (phase 20a, decisions.md 2026-11-06), shown while the saved "New layout"
 // switch is on: header with the environment badge, hotel bar, step bar, the screen with its help
 // card, and the AI assistant as a side panel. Steps 1-5 (20c, 20d), the Post migration tab
-// (20e) and Reservation tracking (20f) are built; the other tabs still say which phase builds them and open the matching
+// (20e), Reservation tracking (20f) and Availability balance (20g1) are built; the other tabs still say which phase builds them and open the matching
 // current screen.
 import { useEffect, useState } from 'react'
 import { App, EventsOn } from '../api'
@@ -20,6 +20,7 @@ import PostStep from './steps/Post'
 import Overview from './post/Overview'
 import UtilityStep from './post/UtilityStep'
 import Tracking, { type Link } from './tracking/Tracking'
+import Availability from './availability/Availability'
 import { utilityList } from '../utilities'
 import './fonts'
 import './next.css'
@@ -85,8 +86,8 @@ const tabs: Record<Exclude<HotelTab, 'migration'>, Page> = {
   availability: {
     title: 'Availability balance',
     text: 'Compare availability per room type and night between V5 and OPERA Cloud.',
-    help: 'Each difference is explained by one cause per room night. The monitor never posts.',
-    phase: '20g',
+    help: 'Choose the V5 availability report saved as delimited data (detail_avail*.txt). Compare puts it next to the last read of OPERA Cloud availability, offline. Read back again reads the business date and the rooms available per room type for the nights of the report from OPERA Cloud (read-only) and saves it. V5 room types go through the room type mapping; several V5 types mapped to one cloud type are added up. OPERA Cloud counts overbooking, so a different overbooking setup shows as a difference. Nights before the business date are left out. This screen never changes OPERA Cloud.',
+    phase: '20g1',
     old: 'Post',
   },
   post: {
@@ -137,6 +138,12 @@ export default function NextShell(props: { onOldLayout: (open?: Screen) => void 
     if (tab === 'tracking') setTrackOpened(true)
   }, [tab])
   useEffect(() => setTrackOpened(false), [hotel?.key])
+  // Availability balance likewise.
+  const [availOpened, setAvailOpened] = useState(false)
+  useEffect(() => {
+    if (tab === 'availability') setAvailOpened(true)
+  }, [tab])
+  useEffect(() => setAvailOpened(false), [hotel?.key])
   const goStep: Record<Exclude<Link, 'cloud'>, number> = { check: 1, map: 2, review: 3, post: 4 }
   const go = (l: Link) => {
     if (l === 'cloud') return
@@ -270,7 +277,12 @@ export default function NextShell(props: { onOldLayout: (open?: Screen) => void 
                   <Tracking key={hotel.key} active={tab === 'tracking'} onGo={go} onAvailability={() => setTab('availability')} />
                 </div>
               )}
-              {tab === 'tracking' ? null : tab === 'credentials' ? (
+              {availOpened && (
+                <div className="n-stepbody" hidden={tab !== 'availability'}>
+                  <Availability key={hotel.key} active={tab === 'availability'} onMap={() => go('map')} onTracking={() => setTab('tracking')} />
+                </div>
+              )}
+              {tab === 'tracking' || tab === 'availability' ? null : tab === 'credentials' ? (
                 <Credentials onSaved={loadHotel} />
               ) : tab === 'post' ? (
                 <>

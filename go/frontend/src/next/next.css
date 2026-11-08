@@ -209,3 +209,10 @@
 .next .n-kind.k-cancel { background: #fce7f3; color: #831843; }
 .next .n-next { display: flex; flex-direction: column; gap: 4px; background: var(--n-accent-soft); border: 1px solid var(--n-line); border-radius: var(--n-r-m); padding: 12px; font-size: 14px; }
 @media (max-width: 640px) { .next .n-stage-row { grid-template-columns: minmax(0, 1fr) 64px; } .next .n-stage-track { grid-column: 1 / -1; grid-row: 2; } }
+
+/* Availability balance (phase 20g1): the per-night grid. */
+.next .n-avgrid th, .next .n-avgrid td { padding: 6px 8px; text-align: right; white-space: nowrap; }
+.next .n-avgrid th:first-child { text-align: left; position: sticky; left: 0; background: var(--n-panel); }
+.next .n-avgrid td.av-diff { background: var(--n-bad-bg); color: var(--n-bad-text); font-weight: 600; }
+.next .n-avgrid td.av-unread { color: var(--n-muted); }
+.next .n-chip.n-chip-bad { border-color: var(--n-bad-text); }

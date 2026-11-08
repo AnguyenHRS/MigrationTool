@@ -19,7 +19,8 @@ import (
 	"oxi2ohip/internal/v5extract"
 )
 
-const monitorUsage = "usage: oxi2ohip monitor reservations <extract.xlsx|.csv> [--refresh] [--since <older extract>]"
+const monitorUsage = "usage: oxi2ohip monitor reservations <extract.xlsx|.csv> [--refresh] [--since <older extract>]\n" +
+	"       oxi2ohip monitor availability <report.txt> [--refresh] [--from YYYY-MM-DD] [--to YYYY-MM-DD]"
 
 // trackingOutput is the command's JSON: the tracking plus where it was written.
 type trackingOutput struct {
@@ -37,6 +38,9 @@ func runMonitor(ctx context.Context, args []string, g *globals, stdout, stderr i
 	fail := func(err error) int {
 		fmt.Fprintln(stderr, "monitor:", err)
 		return exitError
+	}
+	if len(args) > 0 && args[0] == "availability" {
+		return runMonitorAvailability(ctx, args[1:], g, stdout, stderr)
 	}
 	if len(args) == 0 || args[0] != "reservations" {
 		fmt.Fprintln(stderr, monitorUsage)
