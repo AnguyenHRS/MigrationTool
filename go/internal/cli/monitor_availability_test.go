@@ -161,3 +161,51 @@ func TestMonitorAvailabilityUsage(t *testing.T) {
 		}
 	}
 }
+
+// TestMonitorAvailabilityBalance: with the extract the command adds the balance and the V5 check
+// and writes balance.csv (no guest data); --room-types without the extract is refused.
+func TestMonitorAvailabilityBalance(t *testing.T) {
+	old := newHTTPClient
+	newHTTPClient = func() *http.Client { return &http.Client{Transport: noNetwork{t}} }
+	t.Cleanup(func() { newHTTPClient = old })
+	dir := t.TempDir()
+	extract := filepath.Join(dir, "futures.csv")
+	os.WriteFile(extract, []byte("RESV_NAME_ID,CONFIRMATION_NO,RESV_STATUS,ARRIVAL,DEPARTURE,RATE_CODE,BLOCK_CODE,ROOM_CATEGORY_LABEL,BOOKED_ROOM_CATEGORY_LABEL,GUEST_NAME,ROOM\n"+
+		"1,C1,RESERVED,30-NOV-26,02-DEC-26,BAR,,KGB,KGB,[GUEST-1],\n"+
+		"2,C2,PROSPECT,30-NOV-26,01-DEC-26,BAR,,TWB,TWB,[GUEST-2],\n"), 0o644)
+	storePath := filepath.Join(dir, "runs", "store.db")
+	code, _, errOut := runAvailabilityCmd(t, filepath.Join(dir, "absent.env"), storePath, extract, "--room-types", "../v5avail/testdata/Room_type.txt")
+	if code != exitProblems {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	var out struct {
+		Balance struct {
+			Known   struct{ RoomTypes bool }
+			V5Check struct{ Cells, Explained int }
+		}
+		RoomTypes []struct{ Code string } // the comparison's cloud room types, not an input path
+		Inputs    struct{ Extract, RoomTypes string }
+		Out       string
+	}
+	var stdout, stderr bytes.Buffer
+	availabilityToday = func() string { return "2026-11-08" }
+	run(context.Background(), []string{"--env", filepath.Join(dir, "absent.env"), "--settings", filepath.Join(dir, "none.json"), "--mapping", filepath.Join(dir, "none"),
+		"--store", storePath, "monitor", "availability", "--room-types", "../v5avail/testdata/Room_type.txt", availFixture, extract}, &stdout, &stderr)
+	if err := json.Unmarshal(stdout.Bytes(), &out); err != nil {
+		t.Fatalf("%v: %s %s", err, stdout.String(), stderr.String())
+	}
+	// Fixture rooms KGB 5, TWB 3, KGA 4; report 5/3/2 then -2/0/4. Reservation 1 takes KGB both
+	// nights (5−1 = 4 and 4 ≠ 5, −2), PROSPECT none: TWB 3 = 3, KGA 4 ≠ 2 then = 4.
+	if !out.Balance.Known.RoomTypes || out.Balance.V5Check.Cells != 6 || out.Balance.V5Check.Explained != 2 ||
+		out.Inputs.Extract == "" || out.Inputs.RoomTypes == "" || len(out.RoomTypes) != 3 {
+		t.Errorf("balance %+v", out)
+	}
+	b, err := os.ReadFile(filepath.Join(out.Out, "balance.csv"))
+	if err != nil || strings.Contains(string(b), "GUEST") || !strings.Contains(string(b), "v5check") {
+		t.Errorf("balance.csv %v\n%s", err, b)
+	}
+	stdout.Reset()
+	if code := run(context.Background(), []string{"--store", storePath, "monitor", "availability", availFixture, "--room-types", "x.txt"}, &stdout, &stderr); code != exitError {
+		t.Errorf("--room-types without the extract: exit %d", code)
+	}
+}

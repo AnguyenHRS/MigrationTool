@@ -31,6 +31,7 @@ type Reservation struct {
 	BlockCode      string `json:"blockCode,omitempty"`
 	RoomType       string `json:"roomType,omitempty"`       // ROOM_CATEGORY_LABEL, the room type held
 	BookedRoomType string `json:"bookedRoomType,omitempty"` // BOOKED_ROOM_CATEGORY_LABEL, the one charged
+	Room           string `json:"room,omitempty"`           // ROOM, when assigned (shares hold the same room)
 }
 
 // Columns the extract must have (by header name, any order).
@@ -38,7 +39,7 @@ var Columns = []string{"RESV_NAME_ID", "CONFIRMATION_NO", "RESV_STATUS", "ARRIVA
 	"RATE_CODE", "BLOCK_CODE", "ROOM_CATEGORY_LABEL", "BOOKED_ROOM_CATEGORY_LABEL"}
 
 // optional columns read when present; every other column (the guest ones) is skipped.
-var optional = []string{"RESORT"}
+var optional = []string{"RESORT", "ROOM"}
 
 // bom starts the first header cell of a CSV saved by Excel as UTF-8.
 const bom = "\xef\xbb\xbf"
@@ -215,7 +216,7 @@ func build(line int, rec []string, col map[string]int, excel bool) (Reservation,
 		return Reservation{}, false, nil
 	}
 	r := Reservation{
-		Line: line, Resort: get("RESORT"), ID: number(id), Confirmation: number(get("CONFIRMATION_NO")),
+		Line: line, Resort: get("RESORT"), Room: get("ROOM"), ID: number(id), Confirmation: number(get("CONFIRMATION_NO")),
 		Status: strings.ToUpper(get("RESV_STATUS")), RateCode: get("RATE_CODE"), BlockCode: get("BLOCK_CODE"),
 		RoomType: get("ROOM_CATEGORY_LABEL"), BookedRoomType: get("BOOKED_ROOM_CATEGORY_LABEL"),
 	}

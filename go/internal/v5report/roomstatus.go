@@ -22,6 +22,7 @@ type RoomLine struct {
 	Room     string // ROOM (the V5 room, spaces trimmed)
 	Status   string // ROOM_STATUS: CL, DI, IP, PU, OO or OS
 	FOStatus string // FO_STATUS: OCC or VAC
+	RoomType string // ROOM_TYPE, when the report has it (the availability balance counts out of order rooms per type)
 }
 
 // roomStatusColumns are the columns the reader needs; the others are not read.
@@ -80,6 +81,9 @@ func ParseRoomStatus(r io.Reader) ([]RoomLine, error) {
 		l := RoomLine{Line: n, Resort: get("RESORT"), Room: get("ROOM"), Status: strings.ToUpper(get("ROOM_STATUS"))}
 		if i, ok := col["FO_STATUS"]; ok {
 			l.FOStatus = strings.TrimSpace(f[i])
+		}
+		if i, ok := col["ROOM_TYPE"]; ok {
+			l.RoomType = strings.TrimSpace(f[i])
 		}
 		if l.Room == "" {
 			return nil, fmt.Errorf("line %d: ROOM is empty", n)

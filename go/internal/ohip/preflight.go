@@ -93,6 +93,19 @@ func (c *Client) CreateBlock(ctx context.Context, body []byte) (string, error) {
 type Availability struct {
 	House     map[string]int
 	RoomTypes map[string]map[string]int // room type -> night -> rooms
+	// Details are the other figures of each room type and night, read in the same call for the
+	// availability balance (phase 20g2): what makes up AvailableRooms in OPERA Cloud.
+	Details map[string]map[string]RoomNight
+}
+
+// RoomNight holds the inventory codes behind one room type's AvailableRooms on one night
+// (checked on UAT 2026-11-09: AvailableRooms = SellLimitRooms − RoomsSold, the sell limit is
+// PhysicalRooms − OutOfOrderRooms + OverBookingRooms, and RoomsSold includes BlkDeductNpu).
+type RoomNight struct {
+	Physical    int // PhysicalRooms
+	OutOfOrder  int // OutOfOrderRooms
+	Overbooking int // OverBookingRooms
+	BlockNPU    int // BlkDeductNpu: rooms of deducting blocks not picked up
 }
 
 // availabilityMaxDays: getInventoryStatistics "allows a time span of 62 days" (inv.json).
@@ -109,10 +122,18 @@ const (
 	availableRooms = "AvailableRooms"
 )
 
+// detailCodes are the inventory codes stored in RoomNight.
+var detailCodes = map[string]func(*RoomNight) *int{
+	"PhysicalRooms":    func(r *RoomNight) *int { return &r.Physical },
+	"OutOfOrderRooms":  func(r *RoomNight) *int { return &r.OutOfOrder },
+	"OverBookingRooms": func(r *RoomNight) *int { return &r.Overbooking },
+	"BlkDeductNpu":     func(r *RoomNight) *int { return &r.BlockNPU },
+}
+
 // GetAvailability returns the availability for the nights from..to (inclusive), asking in
 // windows of at most 62 days. Operation getInventoryStatistics in inv.json.
 func (c *Client) GetAvailability(ctx context.Context, from, to time.Time) (Availability, error) {
-	out := Availability{House: map[string]int{}, RoomTypes: map[string]map[string]int{}}
+	out := Availability{House: map[string]int{}, RoomTypes: map[string]map[string]int{}, Details: map[string]map[string]RoomNight{}}
 	for start := from; !start.After(to); start = start.AddDate(0, 0, availabilityMaxDays) {
 		end := start.AddDate(0, 0, availabilityMaxDays-1)
 		if end.After(to) {
@@ -127,8 +148,9 @@ func (c *Client) GetAvailability(ctx context.Context, from, to time.Time) (Avail
 
 func (c *Client) availabilityWindow(ctx context.Context, start, end time.Time, out Availability) error {
 	op := fmt.Sprintf("getInventoryStatistics %s..%s", start.Format(time.DateOnly), end.Format(time.DateOnly))
-	names := []inv.GetInventoryStatisticsParamsParameterName{inv.HouseAvailRoomsYN, inv.RoomAvailRoomsYN}
-	values := []string{"Y", "Y"}
+	names := []inv.GetInventoryStatisticsParamsParameterName{inv.HouseAvailRoomsYN, inv.RoomAvailRoomsYN,
+		inv.RoomPhysicalRoomsYN, inv.RoomOOOYN, inv.RoomOverBookingYN, inv.RoomBlkDeductNpuYN}
+	values := []string{"Y", "Y", "Y", "Y", "Y", "Y"}
 	params := &inv.GetInventoryStatisticsParams{
 		ReportCode:     inv.RoomsAvailabilitySummary,
 		DateRangeStart: openapi_types.Date{Time: start},
@@ -149,6 +171,7 @@ func (c *Client) availabilityWindow(ctx context.Context, start, end time.Time, o
 				continue
 			}
 			var nights map[string]int
+			var details map[string]RoomNight
 			switch *st.StatCategoryCode {
 			case statHouse:
 				if *st.StatCode != c.cfg.HotelID {
@@ -160,6 +183,10 @@ func (c *Client) availabilityWindow(ctx context.Context, start, end time.Time, o
 					out.RoomTypes[*st.StatCode] = map[string]int{}
 				}
 				nights = out.RoomTypes[*st.StatCode]
+				if out.Details[*st.StatCode] == nil {
+					out.Details[*st.StatCode] = map[string]RoomNight{}
+				}
+				details = out.Details[*st.StatCode]
 			default:
 				continue
 			}
@@ -167,10 +194,21 @@ func (c *Client) availabilityWindow(ctx context.Context, start, end time.Time, o
 				if day.StatisticDate == nil || day.Inventory == nil {
 					continue
 				}
+				night := day.StatisticDate.Format(time.DateOnly)
+				var d RoomNight
 				for _, n := range *day.Inventory {
-					if n.Code != nil && *n.Code == availableRooms && n.Value != nil {
-						nights[day.StatisticDate.Format(time.DateOnly)] = int(math.Round(float64(*n.Value)))
+					if n.Code == nil || n.Value == nil {
+						continue
 					}
+					v := int(math.Round(float64(*n.Value)))
+					if *n.Code == availableRooms {
+						nights[night] = v
+					} else if f, ok := detailCodes[*n.Code]; ok {
+						*f(&d) = v
+					}
+				}
+				if details != nil {
+					details[night] = d
 				}
 			}
 		}

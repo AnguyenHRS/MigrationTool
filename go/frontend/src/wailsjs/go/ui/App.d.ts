@@ -49,11 +49,11 @@ export function AddExportCodes(arg1:string,arg2:boolean,arg3:boolean):Promise<Ar
 
 export function AddHotel(arg1:ui.AddHotelRequest):Promise<ui.HotelCard>;
 
-export function Availability(arg1:string):Promise<ui.Result>;
+export function Availability(arg1:ui.AvailabilityFiles):Promise<ui.Result>;
 
-export function AvailabilityFile():Promise<string>;
+export function AvailabilityInputs():Promise<ui.AvailabilityFiles>;
 
-export function AvailabilityRefresh(arg1:string):Promise<ui.Result>;
+export function AvailabilityRefresh(arg1:ui.AvailabilityFiles):Promise<ui.Result>;
 
 export function Browse(arg1:string,arg2:string):Promise<string>;
 
@@ -99,7 +99,7 @@ export function MoveFiles(arg1:string,arg2:Array<string>,arg3:string):Promise<Ar
 
 export function NewLayout():Promise<boolean>;
 
-export function OpenAvailabilityReport(arg1:string):Promise<string>;
+export function OpenAvailabilityInput(arg1:string,arg2:string):Promise<string>;
 
 export function OpenCSV(arg1:string,arg2:string):Promise<string>;
 
@@ -157,7 +157,7 @@ export function SetAI(arg1:ui.AISettings):Promise<ui.AIStatus>;
 
 export function SetAIStartOpen(arg1:boolean):Promise<void>;
 
-export function SetAvailabilityFile(arg1:string):Promise<void>;
+export function SetAvailabilityInputs(arg1:ui.AvailabilityFiles):Promise<void>;
 
 export function SetExportFolder(arg1:string):Promise<void>;
 

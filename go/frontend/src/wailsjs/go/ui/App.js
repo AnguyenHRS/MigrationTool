@@ -94,8 +94,8 @@ export function Availability(arg1) {
   return window['go']['ui']['App']['Availability'](arg1);
 }
 
-export function AvailabilityFile() {
-  return window['go']['ui']['App']['AvailabilityFile']();
+export function AvailabilityInputs() {
+  return window['go']['ui']['App']['AvailabilityInputs']();
 }
 
 export function AvailabilityRefresh(arg1) {
@@ -190,8 +190,8 @@ export function NewLayout() {
   return window['go']['ui']['App']['NewLayout']();
 }
 
-export function OpenAvailabilityReport(arg1) {
-  return window['go']['ui']['App']['OpenAvailabilityReport'](arg1);
+export function OpenAvailabilityInput(arg1, arg2) {
+  return window['go']['ui']['App']['OpenAvailabilityInput'](arg1, arg2);
 }
 
 export function OpenCSV(arg1, arg2) {
@@ -306,8 +306,8 @@ export function SetAIStartOpen(arg1) {
   return window['go']['ui']['App']['SetAIStartOpen'](arg1);
 }
 
-export function SetAvailabilityFile(arg1) {
-  return window['go']['ui']['App']['SetAvailabilityFile'](arg1);
+export function SetAvailabilityInputs(arg1) {
+  return window['go']['ui']['App']['SetAvailabilityInputs'](arg1);
 }
 
 export function SetExportFolder(arg1) {

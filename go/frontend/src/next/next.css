@@ -216,3 +216,6 @@
 .next .n-avgrid td.av-diff { background: var(--n-bad-bg); color: var(--n-bad-text); font-weight: 600; }
 .next .n-avgrid td.av-unread { color: var(--n-muted); }
 .next .n-chip.n-chip-bad { border-color: var(--n-bad-text); }
+.next .n-avgrid td.av-click { cursor: pointer; }
+.next .n-avgrid td.av-on { outline: 2px solid var(--n-accent); outline-offset: -2px; }
+.next .av-cell { background: var(--n-accent-soft); }

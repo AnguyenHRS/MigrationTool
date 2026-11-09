@@ -361,6 +361,9 @@ func (c *Client) GetBlockRateOverrideReasons(ctx context.Context) ([]ListItem, e
 }
 
 // GetBlockStatusCodes returns the block status codes (master list of getNextBlockStatusCodes).
+// Group holds the status's room status type as configured for the chain (DeductInv, Actual,
+// NonDeductInv, Inquiry, ...): the availability balance (phase 20g2) reads from it which blocks
+// take rooms from availability (UAT HRSSG 2026-11-09: DEF DeductInv, ACT Actual, the rest not).
 func (c *Client) GetBlockStatusCodes(ctx context.Context) ([]ListItem, error) {
 	var body blkcfg.NextBlockStatusCodeDetails
 	if err := decode("getNextBlockStatusCodes", &body)(c.blkcfg.GetNextBlockStatusCodes(ctx, nil)); err != nil {
@@ -370,7 +373,11 @@ func (c *Client) GetBlockStatusCodes(ctx context.Context) ([]ListItem, error) {
 	if body.BlockStatusCodeMasterList != nil {
 		for _, s := range *body.BlockStatusCodeMasterList {
 			if s.Status != nil {
-				out = appendItem(out, s.Status.Code, s.Status.Description, "")
+				group := ""
+				if s.RoomStatusType != nil {
+					group = string(*s.RoomStatusType)
+				}
+				out = appendItem(out, s.Status.Code, s.Status.Description, group)
 			}
 		}
 	}

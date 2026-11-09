@@ -48,7 +48,8 @@ func statsBody(nights []string, house, dxkb int) string {
 	var hs, rs []string
 	for _, n := range nights {
 		hs = append(hs, fmt.Sprintf(`{"statisticDate":%q,"inventory":[{"code":"PhysicalRooms","value":107},{"code":"AvailableRooms","value":%d},{"code":"AvailableRoomsExcludingOverbooking","value":1}]}`, n, house))
-		rs = append(rs, fmt.Sprintf(`{"statisticDate":%q,"inventory":[{"code":"SequenceId","value":3},{"code":"AvailableRooms","value":%d}]}`, n, dxkb))
+		rs = append(rs, fmt.Sprintf(`{"statisticDate":%q,"inventory":[{"code":"SequenceId","value":3},{"code":"AvailableRooms","value":%d},`+
+			`{"code":"PhysicalRooms","value":10},{"code":"OutOfOrderRooms","value":1},{"code":"OverBookingRooms","value":2},{"code":"BlkDeductNpu","value":3},{"code":"RoomsSold","value":4}]}`, n, dxkb))
 	}
 	return `[{"hotelName":"x","reportCode":"RoomsAvailabilitySummary","statistics":[
 	  {"statCategoryCode":"HotelCode","statCode":"AJM","statisticDate":[` + strings.Join(hs, ",") + `]},
@@ -89,8 +90,9 @@ func TestGetAvailability(t *testing.T) {
 		if got := [2]string{q.Get("dateRangeStart"), q.Get("dateRangeEnd")}; got != wantWindows[i] {
 			t.Errorf("window %d = %v, want %v", i, got, wantWindows[i])
 		}
-		// Without these flags the report has no availability figures (UAT probe).
-		if names, vals := q["parameterName"], q["parameterValue"]; strings.Join(names, ",") != "HouseAvailRoomsYN,RoomAvailRoomsYN" || strings.Join(vals, ",") != "Y,Y" {
+		// Without these flags the report has no availability figures (UAT probe); the room type
+		// details are asked in the same call (phase 20g2).
+		if names, vals := q["parameterName"], q["parameterValue"]; strings.Join(names, ",") != "HouseAvailRoomsYN,RoomAvailRoomsYN,RoomPhysicalRoomsYN,RoomOOOYN,RoomOverBookingYN,RoomBlkDeductNpuYN" || strings.Join(vals, ",") != "Y,Y,Y,Y,Y,Y" {
 			t.Errorf("flags %v = %v", names, vals)
 		}
 	}
@@ -99,6 +101,9 @@ func TestGetAvailability(t *testing.T) {
 	}
 	if len(a.RoomTypes) != 1 || a.RoomTypes["DXKB"]["2026-08-02"] != 4 {
 		t.Errorf("room types: %v", a.RoomTypes["DXKB"]["2026-08-02"])
+	}
+	if d := a.Details["DXKB"]["2026-08-02"]; d != (RoomNight{Physical: 10, OutOfOrder: 1, Overbooking: 2, BlockNPU: 3}) || len(a.Details["DXKB"]) != 100 {
+		t.Errorf("details %+v", d)
 	}
 }
 

@@ -27,6 +27,15 @@ CREATE TABLE availability_ranges (
 	business_date TEXT NOT NULL DEFAULT ''
 );`
 
+// migrationV7 adds what makes up AvailableRooms (phase 20g2). detail is 1 when the row was read
+// with them; rows saved by 20g1 keep 0 and their figures are unknown until the next Refresh.
+const migrationV7 = `
+ALTER TABLE availability_readback ADD COLUMN detail INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE availability_readback ADD COLUMN physical INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE availability_readback ADD COLUMN out_of_order INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE availability_readback ADD COLUMN overbooking INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE availability_readback ADD COLUMN block_npu INTEGER NOT NULL DEFAULT 0;`
+
 // CloudAvailability is OPERA Cloud's AvailableRooms (overbooking included) of one cloud room
 // type on one night, as the last Refresh read it.
 type CloudAvailability struct {
@@ -34,6 +43,12 @@ type CloudAvailability struct {
 	RoomType  string `json:"roomType"`
 	Available int    `json:"available"`
 	ReadAt    string `json:"readAt"`
+	// Detail tells whether the figures below were read (phase 20g2; a 20g1 row has none).
+	Detail      bool `json:"detail"`
+	Physical    int  `json:"physical"`
+	OutOfOrder  int  `json:"outOfOrder"`
+	Overbooking int  `json:"overbooking"`
+	BlockNPU    int  `json:"blockNpu"` // rooms of deducting blocks not picked up
 }
 
 // AvailabilityRange is one Refresh: the nights it read, when, and the hotel's business date then.
@@ -64,8 +79,9 @@ func (s *Store) ReplaceAvailability(ctx context.Context, from, to, run, business
 	}
 	at := now()
 	for _, r := range rows {
-		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO availability_readback (night, room_type, available, read_at)
-			VALUES (?,?,?,?)`, r.Night, r.RoomType, r.Available, at); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO availability_readback (night, room_type, available, read_at,
+			detail, physical, out_of_order, overbooking, block_npu) VALUES (?,?,?,?,?,?,?,?,?)`,
+			r.Night, r.RoomType, r.Available, at, r.Detail, r.Physical, r.OutOfOrder, r.Overbooking, r.BlockNPU); err != nil {
 			return fmt.Errorf("availability read-back %s %s: %w", r.RoomType, r.Night, err)
 		}
 	}
@@ -81,7 +97,11 @@ func (s *Store) CloudAvailabilities(ctx context.Context) ([]CloudAvailability, e
 	if s.version < 6 {
 		return nil, nil
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT night, room_type, available, read_at FROM availability_readback ORDER BY night, room_type`)
+	cols := "night, room_type, available, read_at"
+	if s.version >= 7 {
+		cols += ", detail, physical, out_of_order, overbooking, block_npu"
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT `+cols+` FROM availability_readback ORDER BY night, room_type`)
 	if err != nil {
 		return nil, fmt.Errorf("availability read-back: %w", err)
 	}
@@ -89,7 +109,11 @@ func (s *Store) CloudAvailabilities(ctx context.Context) ([]CloudAvailability, e
 	var out []CloudAvailability
 	for rows.Next() {
 		var r CloudAvailability
-		if err := rows.Scan(&r.Night, &r.RoomType, &r.Available, &r.ReadAt); err != nil {
+		dest := []any{&r.Night, &r.RoomType, &r.Available, &r.ReadAt}
+		if s.version >= 7 {
+			dest = append(dest, &r.Detail, &r.Physical, &r.OutOfOrder, &r.Overbooking, &r.BlockNPU)
+		}
+		if err := rows.Scan(dest...); err != nil {
 			return nil, fmt.Errorf("availability read-back: %w", err)
 		}
 		out = append(out, r)

@@ -120,30 +120,8 @@ const none = "—"
 
 // Track compares the extract with the job store and the read-back.
 func Track(in Input) Tracking {
-	creates, shares := map[string]store.Job{}, map[string]store.Job{}
-	byDst := map[string]string{} // cloud ID → V5 ID
-	for _, j := range in.Jobs {
-		if j.Entity != store.EntityReservation {
-			continue
-		}
-		switch j.Step {
-		case store.StepCreate:
-			creates[j.SrcID] = j
-			if j.DstID != "" {
-				byDst[j.DstID] = j.SrcID
-			}
-		case store.StepCombineShare:
-			shares[j.SrcID] = j
-		}
-	}
-	rbByDst, rbByPMS := map[string]store.Readback{}, map[string]store.Readback{}
-	for _, r := range in.Readback {
-		rbByDst[r.DstID] = r
-		if r.PMSID != "" {
-			rbByPMS[r.PMSID] = r
-		}
-	}
-
+	l := newLinker(in.Jobs, in.Readback)
+	creates, shares := l.creates, l.shares
 	t := Tracking{Ranges: in.Ranges, Rows: []Row{}, Resorts: []string{}}
 	t.Summary.ByKind = map[string]int{KindMissing: 0, KindDiffers: 0, KindShare: 0, KindExtra: 0, KindCancelled: 0}
 	inExtract := map[string]bool{}
@@ -172,11 +150,7 @@ func Track(in Input) Tracking {
 		}
 	}
 	for _, r := range in.Extract {
-		job, hasJob := creates[r.ID]
-		rb, hasRB := rbByPMS[r.ID]
-		if !hasRB && hasJob && job.DstID != "" {
-			rb, hasRB = rbByDst[job.DstID]
-		}
+		job, hasJob, rb, hasRB := l.find(r.ID)
 		posted := (hasJob && job.Status == store.Done) || hasRB
 		if cancelled(r.Status) {
 			t.Summary.CancelledInV5++
@@ -231,10 +205,7 @@ func Track(in Input) Tracking {
 		if !active(rb.Status) || (t.FirstArrival != "" && rb.Arrival < t.FirstArrival) {
 			continue
 		}
-		src := byDst[rb.DstID]
-		if src == "" {
-			src = rb.PMSID
-		}
+		src := l.source(rb)
 		if src != "" && inExtract[src] {
 			continue
 		}

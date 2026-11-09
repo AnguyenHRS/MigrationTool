@@ -86,8 +86,8 @@ const tabs: Record<Exclude<HotelTab, 'migration'>, Page> = {
   availability: {
     title: 'Availability balance',
     text: 'Compare availability per room type and night between V5 and OPERA Cloud.',
-    help: 'Choose the V5 availability report saved as delimited data (detail_avail*.txt). Compare puts it next to the last read of OPERA Cloud availability, offline. Read back again reads the business date and the rooms available per room type for the nights of the report from OPERA Cloud (read-only) and saves it. V5 room types go through the room type mapping; several V5 types mapped to one cloud type are added up. OPERA Cloud counts overbooking, so a different overbooking setup shows as a difference. Nights before the business date are left out. This screen never changes OPERA Cloud.',
-    phase: '20g1',
+    help: 'Choose the V5 availability report saved as delimited data (detail_avail*.txt). Compare puts it next to the last read of OPERA Cloud availability, offline. Read back again reads the business date and the rooms available per room type from OPERA Cloud (read-only) and saves it. V5 room types go through the room type mapping. OPERA Cloud counts overbooking, so a different overbooking setup shows as a difference. Add the V5 future reservations extract to see why each night differs: hotel causes first (rooms, out of order, overbooking, blocks), then each reservation under its first problem; the rest is not explained. The Room Type and Room Status reports and the V5 block files add the hotel causes. Read the reservations back in Reservation tracking first. This screen never changes OPERA Cloud.',
+    phase: '20g',
     old: 'Post',
   },
   post: {
@@ -279,7 +279,7 @@ export default function NextShell(props: { onOldLayout: (open?: Screen) => void 
               )}
               {availOpened && (
                 <div className="n-stepbody" hidden={tab !== 'availability'}>
-                  <Availability key={hotel.key} active={tab === 'availability'} onMap={() => go('map')} onTracking={() => setTab('tracking')} />
+                  <Availability key={hotel.key} active={tab === 'availability'} onMap={() => go('map')} onTracking={() => setTab('tracking')} onPost={() => go('post')} />
                 </div>
               )}
               {tab === 'tracking' || tab === 'availability' ? null : tab === 'credentials' ? (

@@ -20,7 +20,7 @@ import (
 )
 
 const monitorUsage = "usage: oxi2ohip monitor reservations <extract.xlsx|.csv> [--refresh] [--since <older extract>]\n" +
-	"       oxi2ohip monitor availability <report.txt> [--refresh] [--from YYYY-MM-DD] [--to YYYY-MM-DD]"
+	"       oxi2ohip monitor availability <report.txt> [<extract>] [--room-types f] [--room-status f] [--blocks dir] [--refresh] [--from YYYY-MM-DD] [--to YYYY-MM-DD]"
 
 // trackingOutput is the command's JSON: the tracking plus where it was written.
 type trackingOutput struct {

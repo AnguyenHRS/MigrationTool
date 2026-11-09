@@ -24,7 +24,7 @@ func TestParseRoomStatus(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []RoomLine{{Line: 2, Resort: "H1", Room: "0201", Status: "IP", FOStatus: "OCC"}, {Line: 3, Resort: "H1", Room: "0202", Status: "OO", FOStatus: "VAC"}}
+	want := []RoomLine{{Line: 2, Resort: "H1", Room: "0201", Status: "IP", FOStatus: "OCC", RoomType: "KGB"}, {Line: 3, Resort: "H1", Room: "0202", Status: "OO", FOStatus: "VAC", RoomType: "KGB"}}
 	if len(got) != 2 || got[0] != want[0] || got[1] != want[1] {
 		t.Errorf("got %+v", got)
 	}

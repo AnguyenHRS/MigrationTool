@@ -239,6 +239,18 @@ func build(lists map[string][]Item, sources map[string]string) *Catalogue {
 	return c
 }
 
+// BlockStatusType is the room status type OPERA Cloud configures for a block status code
+// (DeductInv, Actual, NonDeductInv, Inquiry, ...); "" when the snapshot does not hold it (a
+// snapshot written before phase 20g2, or a status not in the list).
+func (c *Catalogue) BlockStatusType(code string) string {
+	for _, it := range c.lists[ListBlockStatuses] {
+		if it.Code == code {
+			return it.Group
+		}
+	}
+	return ""
+}
+
 // Source tells where a list came from (SourceCloud or SourceMapping).
 func (c *Catalogue) Source(list string) string { return c.sources[list] }
 

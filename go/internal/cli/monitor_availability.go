@@ -24,9 +24,20 @@ import (
 // availabilityOutput is the command's JSON: the comparison plus where it was written.
 type availabilityOutput struct {
 	monitor.AvailabilityResult
-	Report string `json:"report"`
-	Out    string `json:"out"`
-	Run    string `json:"run,omitempty"` // the Refresh's run in the job store (its HttpRequest rows)
+	Report  string           `json:"report"`
+	Out     string           `json:"out"`
+	Run     string           `json:"run,omitempty"` // the Refresh's run in the job store (its HttpRequest rows)
+	Balance *monitor.Balance `json:"balance,omitempty"`
+	Inputs  *balanceInputs   `json:"inputs,omitempty"` // the balance's V5 files (phase 20g2)
+}
+
+// balanceInputs are the balance's V5 files, absolute paths; empty when not given. Apart from the
+// comparison's fields, whose "roomTypes" is the list of cloud room types.
+type balanceInputs struct {
+	Extract    string `json:"extract"`
+	RoomTypes  string `json:"roomTypes,omitempty"`
+	RoomStatus string `json:"roomStatus,omitempty"`
+	Blocks     string `json:"blocks,omitempty"`
 }
 
 // availabilityToday is the business date used before any Refresh (a test sets it).
@@ -35,7 +46,9 @@ var availabilityToday = monitor.Today
 // runMonitorAvailability handles `monitor availability` (phase 20g1): the V5 availability
 // report against OPERA Cloud's AvailableRooms per cloud room type and night, from the saved
 // read-back. Offline unless --refresh: then the business date and getInventoryStatistics are
-// read through a read-only client (GETs only) and saved first. It never posts.
+// read through a read-only client (GETs only) and saved first. It never posts. With the V5
+// future reservations extract (phase 20g2) it also explains each difference (the balance);
+// --room-types, --room-status and --blocks add the hotel-level causes and the V5 check.
 func runMonitorAvailability(ctx context.Context, args []string, g *globals, stdout, stderr io.Writer) int {
 	fail := func(err error) int {
 		fmt.Fprintln(stderr, "monitor:", err)
@@ -45,19 +58,25 @@ func runMonitorAvailability(ctx context.Context, args []string, g *globals, stdo
 	refresh := fs.Bool("refresh", false, "read OPERA Cloud availability first (GETs only) and save it")
 	from := fs.String("from", "", "first night to compare (YYYY-MM-DD)")
 	to := fs.String("to", "", "last night to compare (YYYY-MM-DD)")
-	if err := fs.Parse(args); err != nil {
-		return exitError
-	}
-	pos := fs.Args()
-	if len(pos) >= 1 { // flags may also follow the report
-		if err := fs.Parse(pos[1:]); err != nil {
+	roomTypes := fs.String("room-types", "", "the V5 Room Type report (Room_type.txt): rooms per room type")
+	roomStatus := fs.String("room-status", "", "the V5 Room Status report (Room_Status.txt): out of order rooms")
+	blocks := fs.String("blocks", "", "a folder of V5 OXI block files: the block grids")
+	var pos []string // the report and the extract; flags may come before, between or after them
+	for rest := args; ; {
+		if err := fs.Parse(rest); err != nil {
 			return exitError
 		}
-		pos = pos[:1]
+		if fs.NArg() == 0 {
+			break
+		}
+		pos, rest = append(pos, fs.Arg(0)), fs.Args()[1:]
 	}
-	if len(pos) != 1 || fs.NArg() != 0 {
+	if len(pos) < 1 || len(pos) > 2 {
 		fmt.Fprintln(stderr, monitorUsage)
 		return exitError
+	}
+	if len(pos) == 1 && (*roomTypes != "" || *roomStatus != "" || *blocks != "") {
+		return fail(errors.New("--room-types, --room-status and --blocks need the V5 future reservations extract"))
 	}
 	for _, d := range []string{*from, *to} {
 		if _, err := time.Parse(time.DateOnly, d); d != "" && err != nil {
@@ -111,6 +130,16 @@ func runMonitorAvailability(ctx context.Context, args []string, g *globals, stdo
 		}
 	}
 	res := monitor.CompareAvailability(in)
+	var bal *monitor.Balance
+	var bin balanceFiles
+	if len(pos) == 2 {
+		bin = balanceFiles{Extract: pos[1], RoomTypes: *roomTypes, RoomStatus: *roomStatus, Blocks: *blocks}
+		b, err := balance(ctx, g, in, res, bin)
+		if err != nil {
+			return fail(err)
+		}
+		bal = &b
+	}
 	dir, _, err := orchestrator.NewRunFolder(filepath.Dir(g.store), time.Now())
 	if err != nil {
 		return fail(err)
@@ -119,17 +148,25 @@ func runMonitorAvailability(ctx context.Context, args []string, g *globals, stdo
 	if err != nil {
 		abs = pos[0]
 	}
-	out := availabilityOutput{AvailabilityResult: res, Report: abs, Out: dir, Run: run}
+	out := availabilityOutput{AvailabilityResult: res, Report: abs, Out: dir, Run: run, Balance: bal}
+	if bal != nil {
+		out.Inputs = &balanceInputs{Extract: absPath(bin.Extract), RoomTypes: absPath(bin.RoomTypes), RoomStatus: absPath(bin.RoomStatus), Blocks: absPath(bin.Blocks)}
+	}
 	if err := writeFileJSON(filepath.Join(dir, "availability.json"), out); err != nil {
 		return fail(err)
 	}
 	if err := writeAvailabilityCSV(filepath.Join(dir, "availability.csv"), res); err != nil {
 		return fail(err)
 	}
+	if bal != nil {
+		if err := writeBalanceCSV(filepath.Join(dir, "balance.csv"), *bal); err != nil {
+			return fail(err)
+		}
+	}
 	if err := writeJSON(stdout, out); err != nil {
 		return fail(err)
 	}
-	if res.NeedsAttention() {
+	if res.NeedsAttention() || (bal != nil && (bal.NotExplained > 0 || (bal.V5Check != nil && bal.V5Check.Remainder > 0))) {
 		return exitProblems
 	}
 	return exitOK
@@ -187,7 +224,11 @@ func refreshAvailability(ctx context.Context, g *globals, rep *v5avail.Report, f
 	var rows []store.CloudAvailability
 	for rt, nights := range avail.RoomTypes {
 		for night, n := range nights {
-			rows = append(rows, store.CloudAvailability{Night: night, RoomType: rt, Available: n})
+			row := store.CloudAvailability{Night: night, RoomType: rt, Available: n}
+			if d, ok := avail.Details[rt][night]; ok {
+				row.Detail, row.Physical, row.OutOfOrder, row.Overbooking, row.BlockNPU = true, d.Physical, d.OutOfOrder, d.Overbooking, d.BlockNPU
+			}
+			rows = append(rows, row)
 		}
 	}
 	if err := st.ReplaceAvailability(ctx, first, last, run, bd, rows); err != nil {

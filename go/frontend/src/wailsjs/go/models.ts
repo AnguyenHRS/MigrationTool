@@ -303,6 +303,26 @@ export namespace ui {
 	        this.production = source["production"];
 	    }
 	}
+	export class AvailabilityFiles {
+	    report: string;
+	    extract: string;
+	    roomTypes: string;
+	    roomStatus: string;
+	    blocks: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new AvailabilityFiles(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.report = source["report"];
+	        this.extract = source["extract"];
+	        this.roomTypes = source["roomTypes"];
+	        this.roomStatus = source["roomStatus"];
+	        this.blocks = source["blocks"];
+	    }
+	}
 	export class ChatEntry {
 	    error?: string;
 	    role: string;

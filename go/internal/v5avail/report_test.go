@@ -75,3 +75,37 @@ func TestSampleReport(t *testing.T) {
 		t.Error("KGB on 2023-09-01 is not -8")
 	}
 }
+
+// TestReadRoomTypes: rooms per V5 room type; pseudo types and meeting rooms flagged; the trailer skipped.
+func TestReadRoomTypes(t *testing.T) {
+	rts, err := LoadRoomTypes("testdata/Room_type.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []RoomType{{"KGB", 5, false}, {"TWB", 3, false}, {"KGA", 4, false}, {"CATERING", 32, true}, {"PM", 101, true}}
+	if len(rts) != len(want) {
+		t.Fatalf("got %+v", rts)
+	}
+	for i := range want {
+		if rts[i] != want[i] {
+			t.Errorf("%d = %+v, want %+v", i, rts[i], want[i])
+		}
+	}
+	for name, in := range map[string]string{"empty": "", "no rooms column": "LABEL\tX\nKGB\t1\n", "twice": "LABEL\tNUMBER_ROOMS\nKGB\t1\nKGB\t2\n"} {
+		if _, err := ParseRoomTypes(strings.NewReader(in)); err == nil {
+			t.Errorf("%s accepted", name)
+		}
+	}
+	if _, err := os.Stat("../../../Newsamples/Reports/Room_type.txt"); err == nil {
+		rts, err := LoadRoomTypes("../../../Newsamples/Reports/Room_type.txt")
+		real := 0
+		for _, rt := range rts {
+			if !rt.Pseudo {
+				real += rt.Rooms
+			}
+		}
+		if err != nil || real != 356 {
+			t.Errorf("sample: %d rooms %v", real, err)
+		}
+	}
+}
