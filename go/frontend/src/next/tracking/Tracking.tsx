@@ -6,7 +6,7 @@
 // does it (changes reach OPERA Cloud through a new OXI export).
 import { useEffect, useRef, useState } from 'react'
 import { App, errorText, EventsOn, failure, output, Result } from '../../api'
-import { Pill, type Tone } from '../parts'
+import { Hint, Part, Pill, Split, type Tone } from '../parts'
 
 type Kind = 'missing' | 'differs' | 'share' | 'extra' | 'cancelled'
 export type Link = 'post' | 'map' | 'review' | 'check' | 'cloud'
@@ -168,36 +168,26 @@ export default function Tracking(props: { active: boolean; onGo: (link: Link) =>
   const rows = (t?.rows ?? []).filter((r) => filter === 'all' || r.kind === filter)
   const selected = rows[Math.min(sel, rows.length - 1)]
 
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div className="n-row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxWidth: 720 }}>
-          <h1>Reservation tracking</h1>
-          <p>Every future reservation from the V5 extract, followed until it is in OPERA Cloud with the same dates, room type, block and status.</p>
-        </div>
+  // The V5 files, in the side bar (Split).
+  const sideBar = (
+    <>
+      <div className="n-side-file">
+        <span className="n-side-label">V5 extract</span>
+        <span className={extract ? 'mono' : 'n-dim'} title={extract}>
+          {extract ? base(extract) : 'No extract chosen'}
+        </span>
         <div className="n-row">
-          <span className="n-dim">{lastRead ? 'OPERA Cloud read ' + readTime(lastRead.readAt) : 'OPERA Cloud not read yet'}</span>
-          <button type="button" className="n-btn" disabled={!extract || !!busy} onClick={refresh} title="Read every reservation arriving in the extract's dates from OPERA Cloud (GETs only), save it, then compare. Nothing is sent.">
-            Read back again
-          </button>
-        </div>
-      </div>
-
-      <section className="n-card" style={{ alignItems: 'stretch' }}>
-        <div className="n-row">
-          <span style={{ fontWeight: 600, minWidth: 150 }}>V5 extract</span>
-          <span className="mono" style={{ overflowWrap: 'anywhere', flex: 1 }} title={extract}>
-            {extract ? base(extract) : 'No extract chosen'}
-          </span>
           <button type="button" className="n-btn" disabled={!!busy} onClick={() => pick(extract, setExtract, 'V5 future reservations extract')}>
             Choose…
           </button>
         </div>
+      </div>
+      <div className="n-side-file">
+        <span className="n-side-label">Older extract</span>
+        <span className={since ? 'mono' : 'n-dim'} title={since}>
+          {since ? base(since) : 'None (optional)'}
+        </span>
         <div className="n-row">
-          <span style={{ fontWeight: 600, minWidth: 150 }}>Older extract</span>
-          <span className="mono" style={{ overflowWrap: 'anywhere', flex: 1 }} title={since}>
-            {since ? base(since) : 'None (optional: what changed in V5 since then)'}
-          </span>
           <button type="button" className="n-btn" disabled={!!busy} onClick={() => pick(since, setSince, 'Older V5 future reservations extract')}>
             Choose…
           </button>
@@ -207,130 +197,164 @@ export default function Tracking(props: { active: boolean; onGo: (link: Link) =>
             </button>
           )}
         </div>
-        <div className="n-row">
-          <button type="button" className="n-btn primary" disabled={!extract || !!busy} onClick={compare} title="Compare the extract with the job store and the saved read-back. No cloud call.">
-            {busy || 'Compare'}
-          </button>
-          {t && <span className="n-dim">Arrivals {stay({ arrival: t.firstArrival, departure: t.lastArrival })}{t.resorts.length ? ' · resort ' + t.resorts.join(', ') : ''} · files in {base(t.out)}</span>}
+      </div>
+      <button type="button" className="n-btn primary" disabled={!extract || !!busy} onClick={compare} title="Compare the extract with the job store and the saved read-back. No cloud call.">
+        {busy || 'Compare'}
+      </button>
+      {t && (
+        <div className="n-dim n-side-meta">
+          <span>Arrivals {stay({ arrival: t.firstArrival, departure: t.lastArrival })}</span>
+          {t.resorts.length > 0 && <span>Resort {t.resorts.join(', ')}</span>}
+          <span title={t.out}>Files in {base(t.out)}</span>
         </div>
-        {err && <div className="n-msg err">{err}</div>}
-        {busy && lines.length > 0 && <div className="n-dim mono">{lines[lines.length - 1]}</div>}
-      </section>
+      )}
+      {err && <div className="n-msg err">{err}</div>}
+      {busy && lines.length > 0 && <div className="n-dim mono">{lines[lines.length - 1]}</div>}
+    </>
+  )
 
-      {t && s && (
-        <>
-          <section className="n-card" style={{ alignItems: 'stretch' }} aria-label="Where every reservation is">
-            <h2>Where every reservation is</h2>
-            <Stages s={s} />
-            <p>
-              {s.needAttention === 0
-                ? 'Nothing needs attention.'
-                : n(s.needAttention) + ' need attention: ' + kindOrder.filter((k) => s.byKind[k] > 0).map((k) => n(s.byKind[k]) + ' ' + kindText[k]).join(', ') + '. Each one changes the room type balance, so it also shows on '}
-              {s.needAttention > 0 && (
-                <>
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div className="n-row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxWidth: 720 }}>
+          <h1>Reservation tracking<Hint text="Every future reservation from the V5 extract, followed until it is in OPERA Cloud with the same dates, room type, block and status." /></h1>
+        </div>
+        <div className="n-row">
+          <span className="n-dim">{lastRead ? 'OPERA Cloud read ' + readTime(lastRead.readAt) : 'OPERA Cloud not read yet'}</span>
+          <button type="button" className="n-btn" disabled={!extract || !!busy} onClick={refresh} title="Read every reservation arriving in the extract's dates from OPERA Cloud (GETs only), save it, then compare. Nothing is sent.">
+            Read back again
+          </button>
+        </div>
+      </div>
+
+      <Split id="tracking" title="V5 files" hint="The V5 future reservations extract (.xlsx or .csv; the guest columns are not read) is required. An older extract shows what V5 added, changed and cancelled since then. The files are remembered for this hotel." side={sideBar}>
+        {!t && !busy && (
+          <section className="n-card">
+            <p className="n-dim">Choose the V5 future reservations extract in V5 files, then Compare.</p>
+          </section>
+        )}
+        {t && s && (
+          <>
+            <Part
+              id="tr-where"
+              title="Where every reservation is"
+              hint="In the V5 extract: its reservations that are not cancelled. Posted: created in OPERA Cloud by the tool. Read back, no discrepancy: found in OPERA Cloud with the same arrival, departure, room type, rate code, block and status. Need attention: not posted, different, share not joined, only in OPERA Cloud, or cancelled in V5 but still active in OPERA Cloud. Each one changes the room type balance, so it also shows on Availability balance."
+              summary={<Pill tone={s.needAttention ? 'bad' : 'ok'}>{s.needAttention ? n(s.needAttention) + ' need attention' : 'Nothing needs attention'}</Pill>}
+            >
+              <Stages s={s} />
+              <p>
+                {s.needAttention === 0
+                  ? 'Nothing needs attention.'
+                  : n(s.needAttention) + ' need attention: ' + kindOrder.filter((k) => s.byKind[k] > 0).map((k) => n(s.byKind[k]) + ' ' + kindText[k]).join(', ') + '. '}
+                {s.needAttention > 0 && (
                   <a href="#" onClick={(e) => (e.preventDefault(), props.onAvailability())}>
                     Availability balance
                   </a>
-                  .
-                </>
-              )}
-            </p>
-            {s.notReadBack > 0 && (
-              <p>
-                {n(s.notReadBack)} posted reservation{s.notReadBack === 1 ? '' : 's'} not read back yet: their arrival dates were not in a Refresh. Read back again to check them.
+                )}
               </p>
-            )}
-            {s.cancelledInV5 > 0 && <p>The extract also lists {n(s.cancelledInV5)} cancelled reservation{s.cancelledInV5 === 1 ? '' : 's'}; only those still active in OPERA Cloud need attention.</p>}
-          </section>
+              {s.notReadBack > 0 && (
+                <p>
+                  {n(s.notReadBack)} posted reservation{s.notReadBack === 1 ? '' : 's'} not read back yet
+                  <Hint text="Their arrival dates were not in a Refresh. Read back again to check them." />
+                </p>
+              )}
+              {s.cancelledInV5 > 0 && <p>{n(s.cancelledInV5)} cancelled in V5</p>}
+            </Part>
 
-          <section className="n-card" style={{ alignItems: 'stretch' }} aria-label="V5 is still taking bookings">
-            <h2>V5 is still taking bookings</h2>
-            {t.since ? (
-              <>
-                <p>Since the older extract ({base(since)}), this one has changes to bring across:</p>
-                <div className="n-row">
-                  <Pill tone="ok">{n(t.since.new.length)} new</Pill>
-                  <Pill tone="warn">{n(t.since.changed.length)} changed</Pill>
-                  <Pill tone="bad">{n(t.since.cancelled.length)} cancelled</Pill>
-                </div>
-                <SinceList since={t.since} />
-                <p>The monitor only reports them. They reach OPERA Cloud through a new OXI export from V5: put it in the migration folder, then Check and Post (changed reservations with Update changed records on, cancellations with Cancellation sync on).</p>
-                <div className="n-row">
-                  <button type="button" className="n-btn" onClick={() => props.onGo('check')}>
-                    Go to Step 2 Check
+            <Part
+              id="tr-since"
+              title="V5 is still taking bookings"
+              hint="Choose an older extract to see what V5 added, changed and cancelled since then. The monitor only reports them. They reach OPERA Cloud through a new OXI export from V5: put it in the migration folder, then Check and Post (changed reservations with Update changed records on, cancellations with Cancellation sync on)."
+              summary={t.since ? n(t.since.new.length) + ' new · ' + n(t.since.changed.length) + ' changed · ' + n(t.since.cancelled.length) + ' cancelled' : 'No older extract'}
+            >
+              {t.since ? (
+                <>
+                  <p>Since {base(since)}:</p>
+                  <div className="n-row">
+                    <Pill tone="ok">{n(t.since.new.length)} new</Pill>
+                    <Pill tone="warn">{n(t.since.changed.length)} changed</Pill>
+                    <Pill tone="bad">{n(t.since.cancelled.length)} cancelled</Pill>
+                  </div>
+                  <SinceList since={t.since} />
+                  <div className="n-row">
+                    <button type="button" className="n-btn" onClick={() => props.onGo('check')}>
+                      Go to Step 2 Check
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <p className="n-dim">No older extract chosen.</p>
+              )}
+            </Part>
+
+            <Part id="tr-months" title="By arrival month" hint="Red = needs attention. Arrivals soonest first matter most." summary={n(t.months.length) + ' months'}>
+              <Months months={t.months} />
+            </Part>
+
+            <Part
+              id="tr-attention"
+              title="Need attention"
+              hint="Pick a reservation to compare V5 with OPERA Cloud field by field and see the next step."
+              summary={n(s.needAttention)}
+            >
+              <div className="n-row" role="group" aria-label="Filter">
+                {(['all', ...kindOrder] as const).map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    className={'n-chip' + (filter === k ? ' on' : '')}
+                    aria-pressed={filter === k}
+                    onClick={() => {
+                      setFilter(k)
+                      setSel(0)
+                    }}
+                  >
+                    {k === 'all' ? 'All ' + n(s.needAttention) : kinds[k] + ' ' + n(s.byKind[k] ?? 0)}
                   </button>
-                </div>
-              </>
-            ) : (
-              <p>Choose an older extract above to see what V5 added, changed and cancelled since then.</p>
-            )}
-          </section>
-
-          <section className="n-card" style={{ alignItems: 'stretch' }} aria-label="By arrival month">
-            <h2>By arrival month</h2>
-            <p>Red = needs attention. Arrivals soonest first matter most.</p>
-            <Months months={t.months} />
-          </section>
-
-          <section className="n-card" style={{ alignItems: 'stretch' }} aria-label="Need attention">
-            <h2>Need attention</h2>
-            <div className="n-row" role="group" aria-label="Filter">
-              {(['all', ...kindOrder] as const).map((k) => (
-                <button
-                  key={k}
-                  type="button"
-                  className={'n-chip' + (filter === k ? ' on' : '')}
-                  aria-pressed={filter === k}
-                  onClick={() => {
-                    setFilter(k)
-                    setSel(0)
-                  }}
-                >
-                  {k === 'all' ? 'All ' + n(s.needAttention) : kinds[k] + ' ' + n(s.byKind[k] ?? 0)}
-                </button>
-              ))}
-            </div>
-            {rows.length === 0 ? (
-              <p>Nothing here.</p>
-            ) : (
-              <div className="n-tablebox">
-                <table className="n-table">
-                  <thead>
-                    <tr>
-                      <th>V5 conf.</th>
-                      <th>OPERA Cloud conf.</th>
-                      <th>Stay</th>
-                      <th>Room type</th>
-                      <th>Issue</th>
-                      <th>Next step</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((r, i) => (
-                      <tr key={r.kind + (r.v5Id ?? '') + (r.ocId ?? '')} className={r === selected ? 'sel' : ''} onClick={() => setSel(i)}>
-                        <td className="mono">
-                          <button type="button" className="n-linkbtn" onClick={() => setSel(i)} aria-label={'Compare ' + (r.v5Confirmation || r.v5Id || r.ocConfirmation)}>
-                            {r.v5Confirmation || r.v5Id || '—'}
-                          </button>
-                        </td>
-                        <td className="mono">{r.ocConfirmation || r.ocId || '—'}</td>
-                        <td style={{ whiteSpace: 'nowrap' }}>{stay(r)}</td>
-                        <td className="mono">{r.roomType || '—'}</td>
-                        <td>
-                          <span className={'n-kind ' + kindTone[r.kind]}>{kinds[r.kind]}</span> {r.issue}
-                        </td>
-                        <td>{r.link === 'cloud' ? 'In OPERA Cloud' : linkLabel[r.link].replace('Go to ', '')}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                ))}
               </div>
-            )}
-          </section>
+              {rows.length === 0 ? (
+                <p>Nothing here.</p>
+              ) : (
+                <div className="n-tablebox">
+                  <table className="n-table">
+                    <thead>
+                      <tr>
+                        <th>V5 conf.</th>
+                        <th>OPERA Cloud conf.</th>
+                        <th>Stay</th>
+                        <th>Room type</th>
+                        <th>Issue</th>
+                        <th>Next step</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((r, i) => (
+                        <tr key={r.kind + (r.v5Id ?? '') + (r.ocId ?? '')} className={r === selected ? 'sel' : ''} onClick={() => setSel(i)}>
+                          <td className="mono">
+                            <button type="button" className="n-linkbtn" onClick={() => setSel(i)} aria-label={'Compare ' + (r.v5Confirmation || r.v5Id || r.ocConfirmation)}>
+                              {r.v5Confirmation || r.v5Id || '—'}
+                            </button>
+                          </td>
+                          <td className="mono">{r.ocConfirmation || r.ocId || '—'}</td>
+                          <td style={{ whiteSpace: 'nowrap' }}>{stay(r)}</td>
+                          <td className="mono">{r.roomType || '—'}</td>
+                          <td>
+                            <span className={'n-kind ' + kindTone[r.kind]}>{kinds[r.kind]}</span> {r.issue}
+                          </td>
+                          <td>{r.link === 'cloud' ? 'In OPERA Cloud' : linkLabel[r.link].replace('Go to ', '')}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Part>
 
-          {selected && <Compare r={selected} onGo={props.onGo} onAvailability={props.onAvailability} />}
-        </>
-      )}
+            {selected && <Compare r={selected} onGo={props.onGo} onAvailability={props.onAvailability} />}
+          </>
+        )}
+      </Split>
     </div>
   )
 }
@@ -422,13 +446,11 @@ function Compare(props: { r: Row; onGo: (l: Link) => void; onAvailability: () =>
   const r = props.r
   const tone: Tone = r.kind === 'extra' ? 'idle' : r.kind === 'differs' || r.kind === 'share' ? 'warn' : 'bad'
   return (
-    <section className="n-card" style={{ alignItems: 'stretch' }} aria-label="Compare">
-      <div className="n-row" style={{ justifyContent: 'space-between' }}>
-        <h2>
-          Compare {r.v5Confirmation || r.v5Id || r.ocConfirmation || r.ocId} · {stay(r)}
-        </h2>
-        <span className={'n-kind ' + kindTone[r.kind]}>{kinds[r.kind]}</span>
-      </div>
+    <Part
+      id="tr-compare"
+      title={'Compare ' + (r.v5Confirmation || r.v5Id || r.ocConfirmation || r.ocId) + ' · ' + stay(r)}
+      summary={<span className={'n-kind ' + kindTone[r.kind]}>{kinds[r.kind]}</span>}
+    >
       <div className="n-tablebox">
         <table className="n-table">
           <thead>
@@ -473,6 +495,6 @@ function Compare(props: { r: Row; onGo: (l: Link) => void; onAvailability: () =>
           See the effect on availability
         </button>
       </div>
-    </section>
+    </Part>
   )
 }

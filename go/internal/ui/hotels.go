@@ -37,10 +37,11 @@ var hotelIDPattern = regexp.MustCompile(`^[A-Z0-9][A-Z0-9_-]{0,19}$`)
 
 // Hotel is hotel.json: which hotel and system a folder is for. Fields are in sorted key order.
 type Hotel struct {
-	Created     string `json:"created"`
-	HotelID     string `json:"hotelId"`
-	MappingFrom string `json:"mappingFrom"` // the hotel (or, for the first copy, the folder) the mapping came from
-	Production  bool   `json:"production"`
+	Completed   *Completion `json:"completed,omitempty"` // "Mark migration complete" (phase 20h)
+	Created     string      `json:"created"`
+	HotelID     string      `json:"hotelId"`
+	MappingFrom string      `json:"mappingFrom"` // the hotel (or, for the first copy, the folder) the mapping came from
+	Production  bool        `json:"production"`
 }
 
 // Key is the hotel's folder name, <HotelID>-UAT or <HotelID>-PRD.
@@ -56,13 +57,17 @@ func hotelKey(id string, production bool) string {
 // HotelCard is what Home and the credentials screen show of a hotel: no secret value, only
 // which keys are set (config.EnvStatus). Problem says why its commands are refused ("" = none).
 type HotelCard struct {
-	Env        config.EnvStatus `json:"env"`
-	HotelID    string           `json:"hotelId"`
-	Key        string           `json:"key"`
-	Paths      Paths            `json:"paths"` // fixed by the folder, shown read-only
-	Problem    string           `json:"problem"`
-	Production bool             `json:"production"`
-	Selected   bool             `json:"selected"`
+	// Completed is the "migration complete" mark; PostedSinceComplete: a live post started
+	// after it, so Verify should run again (the mark stays, phase 20h).
+	Completed           *Completion      `json:"completed,omitempty"`
+	PostedSinceComplete bool             `json:"postedSinceComplete"`
+	Env                 config.EnvStatus `json:"env"`
+	HotelID             string           `json:"hotelId"`
+	Key                 string           `json:"key"`
+	Paths               Paths            `json:"paths"` // fixed by the folder, shown read-only
+	Problem             string           `json:"problem"`
+	Production          bool             `json:"production"`
+	Selected            bool             `json:"selected"`
 }
 
 // AddHotelRequest is the Add hotel form.
@@ -79,6 +84,7 @@ type appState struct {
 	Group     string      `json:"group,omitempty"` // menu tab
 	Hotel     string      `json:"hotel"`           // the selected hotel's key; "" = none
 	NewLayout bool        `json:"newLayout,omitempty"`
+	Layout    string      `json:"layout,omitempty"` // "old" or "new"; absent = new (phase 20h)
 }
 
 // hotelState is a hotel's runs/oxi2ohip-ui.json: its screens' choices and its Post gate, so
@@ -151,7 +157,7 @@ func (a *App) loadAppState() {
 	if raw, err := os.ReadFile(a.hotelsPath(appStateFile)); err == nil {
 		json.Unmarshal(raw, &s)
 	}
-	a.newLayout, a.group = s.NewLayout, s.Group
+	a.newLayout, a.group = s.Layout != "old", s.Group
 	if s.AI != nil {
 		a.ai.settings = *s.AI
 	}
@@ -205,7 +211,7 @@ func (a *App) hotelStatePath() string {
 
 // saveHotelsState writes hotels/app.json and the selected hotel's state; the caller holds a.mu.
 func (a *App) saveHotelsState() error {
-	s := appState{Group: a.group, NewLayout: a.newLayout}
+	s := appState{Group: a.group, NewLayout: a.newLayout, Layout: layoutName(a.newLayout)}
 	ai := a.ai.settings
 	s.AI = &ai
 	if a.hotel != nil {
@@ -450,6 +456,10 @@ func (a *App) Hotel() HotelCard {
 func (a *App) card(h Hotel, selected string) HotelCard {
 	p := hotelPaths(a.hotelsPath(h.Key()))
 	c := HotelCard{HotelID: h.HotelID, Key: h.Key(), Production: h.Production, Selected: h.Key() == selected, Paths: p}
+	if h.Completed != nil {
+		c.Completed = h.Completed
+		c.PostedSinceComplete = postedSince(h.Completed, latestPostIn(p.Store))
+	}
 	env, err := config.ReadEnvStatus(p.Env)
 	c.Env = hotelEnvStatus(h, env)
 	if err != nil {

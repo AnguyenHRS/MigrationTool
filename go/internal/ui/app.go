@@ -140,6 +140,7 @@ func New(root string) *App {
 		forced:    map[string]bool{},
 		dryOut:    map[string]string{},
 		lastPost:  map[string]string{},
+		newLayout: true, // the default since phase 20h
 	}
 	a.loadState()
 	return a
@@ -161,6 +162,16 @@ type uiState struct {
 	// NewLayout is the "New layout" switch (phase 20a). It is app-wide: phase 20b keeps it in
 	// the app-wide part when the state file is split per hotel.
 	NewLayout bool `json:"newLayout,omitempty"`
+	// Layout is "old" or "new" (phase 20h: the new layout is the default, so a state saved
+	// before, without this key, opens the new layout; only "Back to current layout" saves old).
+	Layout string `json:"layout,omitempty"`
+}
+
+func layoutName(on bool) string {
+	if on {
+		return "new"
+	}
+	return "old"
 }
 
 // statePath is runs/oxi2ohip-ui.json under the working folder (gitignored with runs/).
@@ -180,7 +191,7 @@ func (a *App) loadState() {
 	a.exportFolder = s.ExportFolder
 	a.subfolders = s.Subfolders
 	a.updateChanged = s.UpdateChanged
-	a.newLayout = s.NewLayout
+	a.newLayout = s.Layout != "old"
 	a.group, a.utilityFiles, a.reportFiles = s.Group, s.Utility, s.Reports
 	if s.AI != nil {
 		a.ai.settings = *s.AI
@@ -203,7 +214,7 @@ func (a *App) saveState() error {
 	ai := a.ai.settings
 	raw, err := json.MarshalIndent(uiState{ExportFolder: a.exportFolder, Paths: &p, Subfolders: a.subfolders, AI: &ai,
 		Group: a.group, Reports: a.reportFiles, Utility: a.utilityFiles, UpdateChanged: a.updateChanged,
-		NewLayout: a.newLayout}, "", "  ")
+		NewLayout: a.newLayout, Layout: layoutName(a.newLayout)}, "", "  ")
 	if err != nil {
 		return err
 	}

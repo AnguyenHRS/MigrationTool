@@ -10,15 +10,14 @@ import { FolderPicker, IssueTable, Log, ResultFrom, ResultMeta, resultMeta, stal
 import { FilesPanel, Outcome, sortFiles } from '../../screens/Validate'
 import MoveSorted from '../../screens/MoveSorted'
 import MovePending from '../../screens/MovePending'
-import { Pill } from '../parts'
+import { Hint, Pill } from '../parts'
 import type { Migration } from './migration'
 
 export default function Check(props: { m: Migration; active: boolean; onMap: () => void; onNext: () => void }) {
   const { folder, setFolder, gate, refreshGate } = props.m
   return (
     <>
-      <h1>Check the V5 files</h1>
-      <p>Read the V5 export and list what would stop a record. First offline (the files alone), then online (with the mapping and the OPERA Cloud lists). Nothing is sent.</p>
+      <h1>Check the V5 files<Hint text="Read the V5 export and list what would stop a record. First offline (the files alone), then online (with the mapping and the OPERA Cloud lists). Nothing is sent." /></h1>
       <section className="n-card n-form" style={{ maxWidth: 'none' }}>
         <div className="n-old" style={{ width: '100%' }}>
           <FolderPicker label="Export folder" value={folder} onChange={setFolder} />
@@ -98,14 +97,18 @@ function Stage(props: { m: Migration; online: boolean; active: boolean; onChecke
   return (
     <section className="n-card n-stage">
       <div className="n-row" style={{ width: '100%' }}>
-        <h2>{props.online ? '2. Online check (mapping and OPERA Cloud)' : '1. Offline check (the files alone)'}</h2>
+        <h2>
+          {props.online ? '2. Online check (mapping and OPERA Cloud)' : '1. Offline check (the files alone)'}
+          <Hint
+            text={
+              props.online
+                ? 'Every code resolved through the mapping and checked against the OPERA Cloud lists; blocks and room availability checked. Read-only. Each file is then Ready, Failed, Ignore or Update.'
+                : 'Parses every OXI file of the folder and checks names, dates, child ages and cards. No cloud call.'
+            }
+          />
+        </h2>
         <Pill tone={tone}>{note}</Pill>
       </div>
-      <p>
-        {props.online
-          ? 'Every code resolved through the mapping and checked against the OPERA Cloud lists; blocks and room availability checked. Read-only. Each file is then Ready, Failed, Ignore or Update.'
-          : 'Parses every OXI file of the folder and checks names, dates, child ages and cards. No cloud call.'}
-      </p>
       <div className="n-row n-old">
         <button
           type="button"
@@ -213,12 +216,14 @@ function PendingCard(props: { folder: string; active: boolean }) {
   if (!files.length && !msg) return null
   return (
     <section className="n-card">
-      <h2>Files waiting from the last post</h2>
+      <h2>
+        Files waiting from the last post
+        <Hint text="A record failed validation, waits for a profile, block or block link, or its answer is still checked. In Pending they are not read again; move them back to post them." />
+      </h2>
       {files.length > 0 && (
         <>
           <p>
-            The last post of this folder did not finish {files.length} file{files.length === 1 ? '' : 's'}: a record failed validation, waits for a profile, block or block link, or its answer is
-            still checked. In Pending they are not read again; move them back to post them.
+            {files.length} file{files.length === 1 ? '' : 's'} not finished by the last post.
           </p>
           <button type="button" className="n-btn" onClick={() => setMoving(true)} title="Moves them into the Pending subfolder of the export folder">
             Move {files.length} file{files.length === 1 ? '' : 's'} to Pending…

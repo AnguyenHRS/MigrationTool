@@ -174,6 +174,49 @@ export namespace mapping {
 
 }
 
+export namespace monitor {
+	
+	export class GateCheck {
+	    id: string;
+	    label: string;
+	    pass: boolean;
+	    detail: string;
+	    link?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new GateCheck(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.label = source["label"];
+	        this.pass = source["pass"];
+	        this.detail = source["detail"];
+	        this.link = source["link"];
+	    }
+	}
+	export class LeftOut {
+	    kind: string;
+	    v5Id: string;
+	    file?: string;
+	    reason: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new LeftOut(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.kind = source["kind"];
+	        this.v5Id = source["v5Id"];
+	        this.file = source["file"];
+	        this.reason = source["reason"];
+	    }
+	}
+
+}
+
 export namespace tools {
 	
 	export class Proposal {
@@ -359,6 +402,22 @@ export namespace ui {
 		    return a;
 		}
 	}
+	export class Completion {
+	    at: string;
+	    lastPost?: string;
+	    summary: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Completion(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.at = source["at"];
+	        this.lastPost = source["lastPost"];
+	        this.summary = source["summary"];
+	    }
+	}
 	export class Gate {
 	    dryRun: boolean;
 	    forced: boolean;
@@ -400,6 +459,8 @@ export namespace ui {
 	    }
 	}
 	export class HotelCard {
+	    completed?: Completion;
+	    postedSinceComplete: boolean;
 	    env: config.EnvStatus;
 	    hotelId: string;
 	    key: string;
@@ -414,6 +475,8 @@ export namespace ui {
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.completed = this.convertValues(source["completed"], Completion);
+	        this.postedSinceComplete = source["postedSinceComplete"];
 	        this.env = this.convertValues(source["env"], config.EnvStatus);
 	        this.hotelId = source["hotelId"];
 	        this.key = source["key"];
@@ -751,6 +814,54 @@ export namespace ui {
 	        this.postOpen = source["postOpen"];
 	        this.report = source["report"];
 	        this.waiting = source["waiting"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class VerifyResult {
+	    checks: monitor.GateCheck[];
+	    leftOut: monitor.LeftOut[];
+	    complete: boolean;
+	    extract: string;
+	    report: string;
+	    posted: number;
+	    lastPost?: string;
+	    completed?: Completion;
+	    postedSinceComplete: boolean;
+	    log: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new VerifyResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.checks = this.convertValues(source["checks"], monitor.GateCheck);
+	        this.leftOut = this.convertValues(source["leftOut"], monitor.LeftOut);
+	        this.complete = source["complete"];
+	        this.extract = source["extract"];
+	        this.report = source["report"];
+	        this.posted = source["posted"];
+	        this.lastPost = source["lastPost"];
+	        this.completed = this.convertValues(source["completed"], Completion);
+	        this.postedSinceComplete = source["postedSinceComplete"];
+	        this.log = source["log"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

@@ -4,7 +4,7 @@
 // mapping check). Above it, the result of the last mapping check for the step bar.
 import { failure, output } from '../../api'
 import Mapping from '../../screens/Mapping'
-import { Pill } from '../parts'
+import { Hint, Pill } from '../parts'
 import type { Migration } from './migration'
 
 interface Problem {
@@ -24,8 +24,7 @@ export default function MapStep(props: { m: Migration; onBack: () => void; onNex
   const note = mapNote(props.m)
   return (
     <>
-      <h1>Map the codes</h1>
-      <p>Pick the OPERA Cloud code for each V5 code. Use Excel to let the hotel fill the codes, then read it back. Validate checks every mapping file against the OPERA Cloud lists.</p>
+      <h1>Map the codes<Hint text="Pick the OPERA Cloud code for each V5 code. Use Excel to let the hotel fill the codes, then read it back. Validate checks every mapping file against the OPERA Cloud lists." /></h1>
       <div className="n-row">
         <span className="n-dim">Last mapping check:</span>
         <Pill tone={note.tone}>{note.text}</Pill>

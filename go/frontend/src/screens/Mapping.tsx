@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AI_DONE, App, askAI, errorText, failure, output, Result } from '../api'
 import { mapping, ui } from '../wailsjs/go/models'
 import { Log, Splitter, useStoredSize } from '../components'
@@ -49,6 +49,10 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
   const [check, setCheck] = useState<Result>()
   const [busy, setBusy] = useState(false)
   const [fileQ, setFileQ] = useState('')
+  // The file list shows 10 files at a time and scrolls for the rest (user, 2026-11-09). Rows
+  // differ in height (a status line), so the box is cut at the top of the 11th row.
+  const listRef = useRef<HTMLDivElement>(null)
+  const [listMax, setListMax] = useState<number>()
   const [copyName, setCopyName] = useState('')
   const [subfolders, setSubfolders] = useState(false)
   const [resetOpen, setResetOpen] = useState(false)
@@ -282,6 +286,10 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
   const listed = files
     .filter((f) => !fileQ || f.name.toLowerCase().includes(fileQ.toLowerCase()))
     .filter((f) => !needOnly || (need.get(f.name)?.unlisted ?? 0) > 0 || notInCloud(f) > 0)
+  useLayoutEffect(() => {
+    const rows = listRef.current?.children
+    setListMax(rows && rows.length > 10 ? (rows[10] as HTMLElement).offsetTop : undefined)
+  })
 
   // afterReset reloads the list and, when it was reset, the open file (its draft is gone).
   const afterReset = async (names: string[], removed: number) => {
@@ -532,6 +540,7 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
               </button>
             </p>
           )}
+          <div ref={listRef} className="filelist" style={{ maxHeight: listMax }}>
           {listed.map((f) => {
               const n = need.get(f.name)
               const missing = notInCloud(f)
@@ -583,6 +592,7 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
                 </button>
               )
             })}
+          </div>
         </div>
         <Splitter value={filesW} onChange={setFilesW} def={260} panel="before" label="Resize the file list" />
         <div style={{ minWidth: 0 }}>

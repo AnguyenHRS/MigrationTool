@@ -1,4 +1,5 @@
 // Small parts of the new layout (phase 20a): status pill, environment badge, hotel bar, step bar.
+import { useEffect, useState } from 'react'
 import type { config, ui } from '../wailsjs/go/models'
 
 export type Tone = 'ok' | 'warn' | 'bad' | 'idle'
@@ -48,7 +49,7 @@ export const hotelTabs: { id: HotelTab; label: string }[] = [
 
 // HotelBar shows the hotel being worked on (its folder, <HotelID>-UAT or -PRD), its tabs and
 // the way back to Home.
-export function HotelBar(props: { hotel: ui.HotelCard; tab: HotelTab; onTab: (t: HotelTab) => void; onSwitch: () => void }) {
+export function HotelBar(props: { hotel: ui.HotelCard; tab: HotelTab; onTab: (t: HotelTab) => void; onSwitch: () => void; help?: Record<HotelTab, string> }) {
   return (
     <nav className="n-hotel" aria-label="Hotel">
       <div className="n-hotel-id">
@@ -68,6 +69,7 @@ export function HotelBar(props: { hotel: ui.HotelCard; tab: HotelTab; onTab: (t:
             className="n-tab"
             aria-current={props.tab === t.id ? 'page' : undefined}
             onClick={() => props.onTab(t.id)}
+            title={props.help?.[t.id]}
           >
             {t.label}
           </button>
@@ -81,6 +83,7 @@ export interface Step {
   label: string
   note: React.ReactNode
   done: boolean // the step is really finished (a clean test, check or dry run), not just passed
+  help?: string // hover text of the step button
 }
 
 // StepBar is the guided migration's step bar: numbered steps, a check mark on the ones that are
@@ -99,6 +102,7 @@ export function StepBar(props: { steps: Step[]; current: number; onPick: (i: num
                 className={'n-step' + (done ? ' done' : '')}
                 aria-current={i === props.current ? 'step' : undefined}
                 onClick={() => props.onPick(i)}
+                title={s.help}
               >
                 <span className="n-dot" aria-hidden="true">
                   {done ? '✓' : i + 1}
@@ -113,5 +117,125 @@ export function StepBar(props: { steps: Step[]; current: number; onPick: (i: num
         })}
       </ol>
     </nav>
+  )
+}
+
+// Hint is a small ⓘ next to a heading or a value: the explanation shows on hover (and to
+// screen readers), so the screens keep only short text (user, 2026-11-09).
+export function Hint(props: { text: string }) {
+  return (
+    <span className="n-hint" title={props.text} aria-label={props.text} role="img" tabIndex={0}>
+      ⓘ
+    </span>
+  )
+}
+
+// useStored is an on/off choice kept on this computer (a part's or a side bar's state); it
+// still works when the browser storage is not available.
+function useStored(key: string, def: boolean): [boolean, (v: boolean) => void] {
+  const [v, setV] = useState(() => {
+    try {
+      const x = localStorage.getItem(key)
+      return x === null ? def : x === '1'
+    } catch {
+      return def
+    }
+  })
+  const set = (nv: boolean) => {
+    setV(nv)
+    try {
+      localStorage.setItem(key, nv ? '1' : '0')
+    } catch {
+      // not remembered
+    }
+  }
+  return [v, set]
+}
+
+// Part is a card that minimizes to one line (its title, a summary and its actions), expands
+// again, or fills the window (⛶; Esc or the button goes back) (user, 2026-11-09). Open or
+// minimized is kept per part on this computer.
+export function Part(props: {
+  id: string
+  title: React.ReactNode
+  hint?: string
+  summary?: React.ReactNode
+  actions?: React.ReactNode
+  children: React.ReactNode
+}) {
+  const [open, setOpen] = useStored('n-part:' + props.id, true)
+  const [full, setFull] = useState(false)
+  useEffect(() => {
+    if (!full) return
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setFull(false)
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  }, [full])
+  const shown = open || full
+  return (
+    <section className={'n-card n-part' + (shown ? '' : ' closed') + (full ? ' full' : '')}>
+      <div className="n-part-head">
+        <button
+          type="button"
+          className="n-part-toggle"
+          aria-expanded={shown}
+          disabled={full}
+          onClick={() => setOpen(!open)}
+          title={open ? 'Minimize to one line' : 'Expand'}
+        >
+          <span className="n-part-caret" aria-hidden="true">
+            {shown ? '▾' : '▸'}
+          </span>
+          <h2>{props.title}</h2>
+        </button>
+        {props.hint && <Hint text={props.hint} />}
+        {props.summary && <span className="n-part-sum">{props.summary}</span>}
+        <div className="n-row n-part-actions">
+          {props.actions}
+          <button
+            type="button"
+            className="n-btn n-part-full"
+            aria-pressed={full}
+            aria-label={full ? 'Leave full screen' : 'Full screen'}
+            title={full ? 'Leave full screen (Esc)' : 'Full screen'}
+            onClick={() => setFull(!full)}
+          >
+            {full ? '✕' : '⛶'}
+          </button>
+        </div>
+      </div>
+      {shown && props.children}
+    </section>
+  )
+}
+
+// Split is a screen with a side bar on the right (the V5 files): the bar collapses to a thin
+// tab at the side, so the parts get the whole width, and opens again from the tab. Kept per
+// screen on this computer.
+export function Split(props: { id: string; title: string; hint?: string; side: React.ReactNode; children: React.ReactNode }) {
+  const [open, setOpen] = useStored('n-side:' + props.id, true)
+  return (
+    <div className={'n-split' + (open ? '' : ' side-closed')}>
+      <div className="n-split-main">{props.children}</div>
+      <aside className="n-side" aria-label={props.title}>
+        {open ? (
+          <section className="n-card">
+            <div className="n-part-head">
+              <h2>{props.title}</h2>
+              {props.hint && <Hint text={props.hint} />}
+              <button type="button" className="n-btn n-part-actions" aria-label={'Collapse ' + props.title + ' to the side'} title="Collapse to the side" onClick={() => setOpen(false)}>
+                ▸
+              </button>
+            </div>
+            {props.side}
+          </section>
+        ) : (
+          <button type="button" className="n-side-tab" aria-label={'Show ' + props.title} title={'Show ' + props.title} onClick={() => setOpen(true)}>
+            <span aria-hidden="true">◂</span>
+            <span className="n-side-vert">{props.title}</span>
+          </button>
+        )}
+      </aside>
+    </div>
   )
 }

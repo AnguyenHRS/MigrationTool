@@ -219,3 +219,61 @@
 .next .n-avgrid td.av-click { cursor: pointer; }
 .next .n-avgrid td.av-on { outline: 2px solid var(--n-accent); outline-offset: -2px; }
 .next .av-cell { background: var(--n-accent-soft); }
+/* Hover explanations (Hint): a small ⓘ instead of paragraphs of text. */
+.next .n-hint { display: inline-flex; align-items: center; justify-content: center; margin-left: 6px; font-size: 14px; font-weight: 400; color: var(--n-muted); cursor: help; vertical-align: middle; }
+.next .n-hint:hover, .next .n-hint:focus-visible { color: var(--n-text); }
+/* Part: a card that minimizes to one line. */
+.next .n-part { align-items: stretch; }
+.next .n-part.closed { padding-top: 12px; padding-bottom: 12px; }
+.next .n-part-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.next .n-part-toggle { display: inline-flex; align-items: center; gap: 8px; background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; text-align: left; }
+.next .n-part-toggle h2 { margin: 0; }
+.next .n-part-caret { width: 14px; color: var(--n-muted); }
+.next .n-part-sum { color: var(--n-muted); font-size: 14px; }
+.next .n-part-actions { margin-left: auto; }
+
+/* Per night grid in the layout of OPERA Cloud's Property Availability. */
+.next .n-ocbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; }
+.next .n-ocbar select, .next .n-ocbar input { height: 32px; }
+.next .n-ocgrid { border-collapse: collapse; font-size: 13px; }
+.next .n-ocgrid th, .next .n-ocgrid td { padding: 4px 6px; white-space: nowrap; text-align: center; }
+.next .n-ocgrid thead th { color: var(--n-accent); font-weight: 600; line-height: 1.2; }
+.next .n-ocgrid thead th small { display: block; font-weight: 600; }
+.next .n-ocgrid .oc-name { text-align: left; position: sticky; left: 0; background: var(--n-panel); z-index: 1; }
+.next .n-ocgrid .oc-label { text-align: left; font-weight: 600; position: sticky; left: 0; }
+.next .n-ocgrid .oc-wkend { background: var(--n-line); }
+.next .n-ocgrid tr.oc-house th, .next .n-ocgrid tr.oc-house td { background: var(--n-line); font-weight: 600; }
+.next .n-ocgrid tr.oc-sub th, .next .n-ocgrid tr.oc-sub td { font-size: 12px; color: var(--n-muted); }
+.next .n-ocgrid tbody tr { border-top: 1px solid var(--n-line); }
+.next .n-ocgrid .oc-exp { width: 20px; height: 20px; padding: 0; border: 1px solid var(--n-muted); border-radius: 3px; background: var(--n-panel); color: var(--n-text); font: 600 13px/1 inherit; cursor: pointer; }
+.next .n-ocgrid td.oc-val.av-click { color: var(--n-accent); text-decoration: underline; cursor: pointer; }
+.next .n-ocgrid td.oc-neg { color: var(--n-prod); }
+.next .n-ocgrid td.av-diff { background: var(--n-bad-bg); color: var(--n-bad-text); font-weight: 600; }
+.next .n-ocgrid td.av-unread { color: var(--n-muted); }
+.next .n-ocgrid td.av-on { outline: 2px solid var(--n-accent); outline-offset: -2px; }
+
+/* A screen with its V5 files in a side bar (Availability balance, Reservation tracking). */
+.next .n-split { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+.next .n-split-main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.next .n-side { position: sticky; top: 16px; min-width: 0; }
+.next .n-side .n-card { padding: 16px; align-items: stretch; gap: 14px; }
+.next .n-side-file { display: flex; flex-direction: column; gap: 4px; padding-bottom: 12px; border-bottom: 1px solid var(--n-line); }
+.next .n-side-file > span { overflow-wrap: anywhere; font-size: 13px; }
+.next .n-side-label { font-weight: 600; }
+.next .n-side-meta { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+@media (max-width: 1000px) {
+  .next .n-split { grid-template-columns: minmax(0, 1fr); }
+  .next .n-side { position: static; order: -1; }
+}
+/* Full screen part and the side bar collapsed to a tab. */
+.next .n-part.full { position: fixed; inset: 0; z-index: 50; border-radius: 0; overflow: auto; padding: 24px; }
+.next .n-part.full .n-tablebox { max-height: none !important; }
+.next .n-part-full { min-width: 36px; padding: 0 8px; }
+.next .n-split.side-closed { grid-template-columns: minmax(0, 1fr) 36px; }
+.next .n-side-tab { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 36px; padding: 10px 0; background: var(--n-panel); border: 1px solid var(--n-line); border-radius: var(--n-r-l); color: var(--n-text); font: inherit; font-weight: 600; cursor: pointer; }
+.next .n-side-vert { writing-mode: vertical-rl; }
+@media (max-width: 1000px) {
+  .next .n-split.side-closed { grid-template-columns: minmax(0, 1fr); }
+  .next .n-side-tab { flex-direction: row; width: auto; padding: 8px 12px; }
+  .next .n-side-vert { writing-mode: horizontal-tb; }
+}

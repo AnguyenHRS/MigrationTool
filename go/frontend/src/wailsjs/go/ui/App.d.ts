@@ -93,6 +93,8 @@ export function MappingFiles():Promise<Array<ui.MappingFile>>;
 
 export function MappingShared():Promise<boolean>;
 
+export function MarkComplete(arg1:string):Promise<ui.HotelCard>;
+
 export function Mode():Promise<string>;
 
 export function MoveFiles(arg1:string,arg2:Array<string>,arg3:string):Promise<Array<string>>;
@@ -224,3 +226,7 @@ export function UtilityReport(arg1:string):Promise<string>;
 export function UtilityWaiting(arg1:string,arg2:string):Promise<Array<ui.WaitingLine>>;
 
 export function Validate(arg1:string,arg2:boolean,arg3:boolean,arg4:boolean):Promise<ui.Result>;
+
+export function Verify():Promise<ui.VerifyResult>;
+
+export function VerifyRefresh():Promise<ui.VerifyResult>;

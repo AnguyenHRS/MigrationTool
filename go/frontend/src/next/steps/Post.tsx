@@ -9,8 +9,9 @@ import { App, askAI, errorText, EventsOn, failure, Issue, output, Result } from 
 import { IssueTable } from '../../components'
 import { Summary, SummaryPanel, troubleshootPrompt } from '../../screens/Post'
 import { sameFolder } from '../../screens/Validate'
-import { Pill } from '../parts'
+import { Hint, Pill } from '../parts'
 import type { Migration } from './migration'
+import type { ui } from '../../wailsjs/go/models'
 
 type Counts = Record<string, number>
 interface PostEvent {
@@ -76,7 +77,40 @@ export function fixFor(cls: string): string | undefined {
   return fixes.find((f) => f.keys.some((k) => c.includes(k)) || (f.re && f.re.test(c)))?.fix
 }
 
-export default function Post(props: { m: Migration; hotelId: string; active: boolean; onCheck: () => void; onReview: () => void }) {
+// CompletionBanner is the mock-up's completion line on the results (phase 20h): the hotel's
+// mark, or what Step 6 Verify found open the last time it ran.
+function CompletionBanner(props: { hotel: ui.HotelCard; verified?: ui.VerifyResult; onVerify: () => void }) {
+  const c = props.hotel.completed
+  if (c && !props.hotel.postedSinceComplete) return <div className="n-msg ok">Migration complete: {c.summary}.</div>
+  const open = props.verified?.checks.filter((x) => !x.pass).map((x) => x.label)
+  return (
+    <section className="n-card" aria-label="Migration complete check">
+      <div className="n-row" style={{ width: '100%' }}>
+        <div style={{ flex: '1 1 320px' }}>
+          <strong>
+            {c ? 'Posted again after the migration was marked complete' : 'Migration not complete yet'}
+            <Hint text="Complete means every future reservation is posted, every V5 booking is found in the extract file, OPERA Cloud availability matches V5, and OPERA Cloud was read after the last post." />
+          </strong>
+          {open && open.length > 0 && <div className="n-dim">Open: {open.join('; ')}</div>}
+        </div>
+        <button type="button" className="n-btn" onClick={props.onVerify} title="Step 6: the completion checks">
+          Open Verify
+        </button>
+      </div>
+    </section>
+  )
+}
+
+export default function Post(props: {
+  m: Migration
+  hotel: ui.HotelCard
+  verified?: ui.VerifyResult
+  active: boolean
+  onCheck: () => void
+  onReview: () => void
+  onVerify: () => void
+}) {
+  const hotelId = props.hotel.hotelId
   const { folder, choice, gate, refreshGate, post, refreshPost, dryCancel } = props.m
   const [code, setCode] = useState('')
   const [count, setCount] = useState('1')
@@ -102,7 +136,7 @@ export default function Post(props: { m: Migration; hotelId: string; active: boo
 
   const n = Number(count)
   const countOK = Number.isInteger(n) && n >= 1
-  const codeOK = code.trim().toUpperCase() === props.hotelId.toUpperCase()
+  const codeOK = code.trim().toUpperCase() === hotelId.toUpperCase()
   const cancelDiffers = dryCancel !== undefined && dryCancel !== choice.cancellationSync
   const canPost = !!gate && !gate.reason && countOK && codeOK && !busy && !cancelDiffers
   const dry = post?.dryRun as Record<string, unknown> | undefined
@@ -217,8 +251,7 @@ export default function Post(props: { m: Migration; hotelId: string; active: boo
 
   return (
     <>
-      <h1>Post to OPERA Cloud</h1>
-      <p>Send the records to OPERA Cloud. Posting cannot be undone: post one record first, check it in OPERA Cloud, then post the rest.</p>
+      <h1>Post to OPERA Cloud<Hint text="Send the records to OPERA Cloud. Posting cannot be undone: post one record first, check it in OPERA Cloud, then post the rest." /></h1>
 
       <section className="n-card n-form">
         <h2>Confirm</h2>
@@ -242,8 +275,8 @@ export default function Post(props: { m: Migration; hotelId: string; active: boo
           <input className="mono" type="number" min={1} step={1} value={count} onChange={(e) => setCount(e.target.value)} disabled={busy} style={{ maxWidth: 140 }} />
         </label>
         <label title="Type the OPERA Cloud Hotel ID of this hotel to confirm the post.">
-          <span>Type the hotel code {props.hotelId} to confirm</span>
-          <input className="mono" value={code} onChange={(e) => setCode(e.target.value)} disabled={busy} placeholder={props.hotelId} />
+          <span>Type the hotel code {hotelId} to confirm</span>
+          <input className="mono" value={code} onChange={(e) => setCode(e.target.value)} disabled={busy} placeholder={hotelId} />
         </label>
         <div className="n-row">
           <button type="button" className="n-btn primary" onClick={start} disabled={!canPost} title={gate?.reason || (!codeOK ? 'Type the hotel code first' : !countOK ? 'A whole number of at least 1' : 'Sends the records to OPERA Cloud')}>
@@ -291,7 +324,8 @@ export default function Post(props: { m: Migration; hotelId: string; active: boo
           </div>
           {!busy && notSentTotal > 0 && (
             <p className="n-dim">
-              {notSentTotal} record{notSentTotal === 1 ? '' : 's'} not sent yet{sum?.stopped ? ' (stopped)' : ''}: the next post goes on with them. Check and Review run again first.
+              {notSentTotal} record{notSentTotal === 1 ? '' : 's'} not sent yet{sum?.stopped ? ' (stopped)' : ''}
+              <Hint text="The next post goes on with them. Check and Review run again first." />
             </p>
           )}
           {busy && lines.length > 0 && <pre className="log n-old" style={{ width: '100%', maxHeight: 180, overflow: 'auto' }}>{lines.slice(-12).join('\n')}</pre>}
@@ -300,6 +334,7 @@ export default function Post(props: { m: Migration; hotelId: string; active: boo
 
       {!busy && sum && (
         <>
+          <CompletionBanner hotel={props.hotel} verified={props.verified} onVerify={props.onVerify} />
           {sorted && <div className="n-msg ok">{sorted}</div>}
           <section className="n-card">
             <div className="n-row" style={{ width: '100%' }}>
@@ -380,6 +415,9 @@ export default function Post(props: { m: Migration; hotelId: string; active: boo
       <footer className="n-foot">
         <button type="button" className="n-btn" onClick={props.onReview} title="Step 4: the dry run">
           Back: Review
+        </button>
+        <button type="button" className="n-btn primary" onClick={props.onVerify} title="Step 6: check that the migration is complete">
+          Next: Verify
         </button>
       </footer>
     </>

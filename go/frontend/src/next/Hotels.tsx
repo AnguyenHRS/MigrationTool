@@ -5,7 +5,7 @@
 import { useEffect, useState } from 'react'
 import { App, errorText, Result } from '../api'
 import type { config, ui } from '../wailsjs/go/models'
-import { Pill } from './parts'
+import { Hint, Pill } from './parts'
 
 // SystemBadge says which system a hotel folder is for: green UAT, red PRODUCTION.
 export function SystemBadge(props: { production: boolean }) {
@@ -41,6 +41,15 @@ function credentialsNote(c: ui.HotelCard): React.ReactNode {
   return <Pill tone="ok">Credentials set</Pill>
 }
 
+// migrationNote is the card's migration state: the "migration complete" mark of Step 6 Verify
+// (phase 20h), flagged when a post started after it.
+export function migrationNote(c: ui.HotelCard): React.ReactNode {
+  if (!c.completed) return <Pill tone="idle">Migration not complete</Pill>
+  const day = new Date(c.completed.at).toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' })
+  if (c.postedSinceComplete) return <Pill tone="warn">{'Complete ' + day + ' · posted again since, verify again'}</Pill>
+  return <Pill tone="ok">{'Migration complete ' + day}</Pill>
+}
+
 // Home lists the hotel folders; picking one opens its migration.
 export function Home(props: { onOpened: () => void; onAdd: () => void }) {
   const [hotels, setHotels] = useState<ui.HotelCard[]>()
@@ -68,12 +77,14 @@ export function Home(props: { onOpened: () => void; onAdd: () => void }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between' }}>
-        <h1>Hotels</h1>
+        <h1>
+          Hotels
+          <Hint text="Open a hotel to work on its migration. Each hotel has its own folder for each system: its connection, mapping, job store and run files. The UAT and production systems of a hotel never share them; a red PRODUCTION badge marks the live system." />
+        </h1>
         <button type="button" className="n-btn primary" onClick={props.onAdd}>
           Add hotel
         </button>
       </div>
-      <p>Each hotel has its own folder for each system: its connection, mapping, job store and run files. The UAT and production systems of a hotel never share them.</p>
       <Message msg={msg} />
       {hotels && hotels.length === 0 && (
         <section className="n-card">
@@ -94,6 +105,7 @@ export function Home(props: { onOpened: () => void; onAdd: () => void }) {
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               {credentialsNote(h)}
+              {migrationNote(h)}
               {h.selected && <Pill tone="idle">Open now</Pill>}
             </div>
             {h.problem && <p className="n-bad-text">{h.problem}</p>}
@@ -144,8 +156,7 @@ export function AddHotel(props: { onDone: (key: string) => void; onCancel: () =>
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <h1>Add hotel</h1>
-      <p>A new folder for one hotel and one system. Enter its OHIP keys on the next screen.</p>
+      <h1>Add hotel<Hint text="A new folder for one hotel and one system. Enter its OHIP keys on the next screen." /></h1>
       <Message msg={msg} />
       <section className="n-card n-form">
         <label>
@@ -178,7 +189,8 @@ export function AddHotel(props: { onDone: (key: string) => void; onCancel: () =>
           </label>
         )}
         <p className="n-dim">
-          Folder: <span className="mono">hotels/{(hotelId || 'HOTELID') + (prod ? '-PRD' : '-UAT')}</span>. Only the mapping files are copied: no keys, tokens or settings.
+          Folder: <span className="mono">hotels/{(hotelId || 'HOTELID') + (prod ? '-PRD' : '-UAT')}</span>
+          <Hint text="Only the mapping files are copied: no keys, tokens or settings. Tick Production system only for the live hotel: you type the Hotel ID again to confirm, and that hotel then shows a red PRODUCTION badge on every screen." />
         </p>
         <div style={{ display: 'flex', gap: 8 }}>
           <button type="button" className={'n-btn primary' + (prod ? ' danger' : '')} disabled={!ready || busy} onClick={save}>
@@ -272,8 +284,7 @@ export function Credentials(props: { onSaved: () => void }) {
   const env = hotel.env
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <h1>OHIP credentials</h1>
-      <p>This hotel's OPERA Cloud address and OHIP keys. The keys stay in the hotel's .env file; the screen only shows which ones are set.</p>
+      <h1>OHIP credentials<Hint text="This hotel's OPERA Cloud address and OHIP keys. The keys stay in the hotel's .env file; the screen only shows which ones are set." /></h1>
       <Message msg={msg} />
       {hotel.problem && <div className="n-msg err">{hotel.problem}</div>}
       {(env.problems ?? []).length > 0 && (
@@ -324,8 +335,10 @@ export function Credentials(props: { onSaved: () => void }) {
         )}
       </section>
       <section className="n-card">
-        <strong>Files of this hotel</strong>
-        <p>Fixed by the hotel folder.</p>
+        <strong>
+          Files of this hotel
+          <Hint text="Fixed by the hotel folder." />
+        </strong>
         <dl className="n-paths">
           {(
             [

@@ -33,6 +33,8 @@ type fakeCLI struct {
 	checkErr bool           // utility check finds an error (exit 1)
 	checkOut string         // utility check output instead (exit 1 when it has an Error line)
 	postOut  string         // utility post output instead (phase 20e: the rows a post leaves)
+	tracking string         // monitor reservations output (phase 20h)
+	avail    string         // monitor availability output (phase 20h)
 }
 
 func (f *fakeCLI) run(_ context.Context, args []string, stdout, stderr io.Writer) int {
@@ -68,6 +70,12 @@ func (f *fakeCLI) run(_ context.Context, args []string, stdout, stderr io.Writer
 		}
 		fmt.Fprintln(stderr, "reservation 1: created 900")
 		fmt.Fprint(stdout, `{"mode":"post"}`)
+	case "monitor":
+		if slices.Contains(args, "reservations") {
+			fmt.Fprint(stdout, cmp.Or(f.tracking, "{}"))
+		} else {
+			fmt.Fprint(stdout, cmp.Or(f.avail, "{}"))
+		}
 	case "mapping":
 		fmt.Fprint(stdout, f.codes)
 	case "ping":

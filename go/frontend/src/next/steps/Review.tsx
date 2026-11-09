@@ -7,7 +7,7 @@ import { App, askAI, errorText, EventsOn, failure, Issue, output, Result } from 
 import { ui } from '../../wailsjs/go/models'
 import { IssueTable, ResultFrom, ResultMeta, resultMeta, staleReason } from '../../components'
 import { Summary, SummaryPanel, troubleshootPrompt } from '../../screens/Post'
-import { Pill } from '../parts'
+import { Hint, Pill } from '../parts'
 import type { Migration } from './migration'
 
 type Counts = Record<string, number>
@@ -82,8 +82,7 @@ export default function Review(props: { m: Migration; active: boolean; onCheck: 
 
   return (
     <>
-      <h1>Review the dry run</h1>
-      <p>See exactly what will be sent and what will be left out. The dry run plans every request without a cloud call: nothing reaches OPERA Cloud yet.</p>
+      <h1>Review the dry run<Hint text="See exactly what will be sent and what will be left out. The dry run plans every request without a cloud call: nothing reaches OPERA Cloud yet." /></h1>
       <section className="n-card">
         <h2>Post options</h2>
         <div className="n-opts">

@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { App, errorText, EventsOn, failure, output, Result } from '../../api'
 import type { config, ui } from '../../wailsjs/go/models'
 import { badge, CmpOut, cmpBadge, cmpOrder, cmpValue, ledgerKinds, money, order, reportExt, reportTitle, roomReport, Row, RunOut, UtilityInfo } from '../../utilities'
-import { Pill } from '../parts'
+import { Hint, Pill } from '../parts'
 
 // What the confirm is for: every Ready line, one line, or the waiting lines now ready.
 type Ask = { what: 'all' } | { what: 'line'; row: Row } | { what: 'waiting'; lines: number[] }
@@ -184,8 +184,10 @@ export default function UtilityStep(props: { u: UtilityInfo; hotelId: string; ac
           ← All utilities
         </button>
       </div>
-      <h1>{title}</h1>
-      <p>{props.u.intro}</p>
+      <h1>
+        {title}
+        <Hint text={props.u.intro} />
+      </h1>
 
       <section className="n-card n-form" style={{ maxWidth: 'none' }}>
         <label>
@@ -253,11 +255,13 @@ export default function UtilityStep(props: { u: UtilityInfo; hotelId: string; ac
 
       {ledger && file && (waiting.length > 0 || recheck) && (
         <section className="n-card">
-          <h2>Waiting lines</h2>
+          <h2>
+            Waiting lines
+            <Hint text={`The ${whatWaits} is not in OPERA Cloud yet. Once it is (after the main post), check the lines again; only the lines that are ready then can be posted.`} />
+          </h2>
           {waiting.length > 0 ? (
             <p>
-              {waiting.length === 1 ? '1 line waits' : waiting.length + ' lines wait'}: the {whatWaits} is not in OPERA Cloud yet. Once it is (after the main post), check them again; only the
-              lines that are ready then can be posted.
+              {waiting.length === 1 ? '1 line waits' : waiting.length + ' lines wait'} for the {whatWaits}.
             </p>
           ) : (
             <p>No line waits any more.</p>

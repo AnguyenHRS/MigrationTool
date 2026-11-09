@@ -98,7 +98,7 @@ func pairShares(srcs []reservationSource, ropt transform.ReservationOptions) sha
 			c.Waiting++
 		case !embedded && p.sh.Partner != rid:
 			// A chain (A->B, B->C) may be a share of three; no export shows one yet.
-			report(a, rid, transform.SeverityError, "share partner "+a.sh.Partner+" names "+p.sh.Partner+", not this reservation; not combined")
+			report(a, rid, transform.SeverityError, "share partner "+a.sh.Partner+" names "+p.sh.Partner+shareChainMark)
 			c.Invalid++
 		case p.past:
 			report(a, rid, transform.SeverityWarning, "share partner "+a.sh.Partner+"'s stay is over (departs "+p.departure+
@@ -330,4 +330,14 @@ func combinePair(ctx context.Context, pr sharePair, hash string, opt PostOptions
 	opt.Log("reservation %s: share with %s %s", pr.joinID, pr.mainID, outcomeName(o))
 	p.out.profile = o
 	return p.out
+}
+
+// shareChainMark ends the problem of a share whose partner names a third reservation (a share
+// of 3+ legs, out of scope in 18f).
+const shareChainMark = ", not this reservation; not combined"
+
+// IsShareChain tells whether an issue reports a leg of a share of 3+ legs, left out of the
+// combine on purpose; Step 6 Verify lists those apart (phase 20h).
+func IsShareChain(i Issue) bool {
+	return i.Entity == store.EntityReservation && i.Field == shareField && strings.HasSuffix(i.Problem, shareChainMark)
 }

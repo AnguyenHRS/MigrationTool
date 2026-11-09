@@ -234,3 +234,5 @@ body.resizing { cursor: col-resize; user-select: none; }
 /* Amount columns of the V5 report comparison (Utility screen). */
 th.num, td.num { text-align: right; white-space: nowrap; }
 td.bad { color: var(--error); font-weight: 600; }
+/* The mapping file list: 10 files at a time, the rest by scrolling (the height is measured). */
+.files .filelist { position: relative; overflow-y: auto; }

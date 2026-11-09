@@ -9,7 +9,7 @@
 // explain the V5 report). The monitor never posts.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { App, errorText, EventsOn, failure, output, Result } from '../../api'
-import { Pill } from '../parts'
+import { Hint, Part, Pill, Split } from '../parts'
 
 interface Cell {
   roomType: string
@@ -101,7 +101,7 @@ type Input = keyof Files
 
 const inputs: { key: Input; label: string; empty: string }[] = [
   { key: 'report', label: 'V5 availability report', empty: 'Required: detail_avail*.txt, saved as delimited data' },
-  { key: 'extract', label: 'Future reservations', empty: 'Optional: the V5 extract (.xlsx or .csv) explains each difference' },
+  { key: 'extract', label: 'Future reservations', empty: 'Optional: the V5 extract (.xlsx or .csv) shows the cause of each difference' },
   { key: 'roomTypes', label: 'Room Type report', empty: 'Optional: Room_type.txt, the rooms per room type' },
   { key: 'roomStatus', label: 'Room Status report', empty: 'Optional: Room_Status.txt, the out of order rooms' },
   { key: 'blocks', label: 'V5 block files', empty: 'Optional: a folder of OXI block files, the block grids' },
@@ -112,10 +112,6 @@ function day(d: string): string {
   const [y, m, dd] = d.split('-')
   if (!y || !m || !dd) return d || '—'
   return dd + ' ' + monthNames[Number(m) - 1] + ' ' + y
-}
-function monthLabel(m: string): string {
-  const [y, mm] = m.split('-')
-  return monthNames[Number(mm) - 1] + ' ' + y
 }
 function readTime(at: string): string {
   const d = new Date(at)
@@ -163,7 +159,6 @@ export default function Availability(props: { active: boolean; onMap: () => void
   const [files, setFiles] = useState<Files>({ report: '', extract: '', roomTypes: '', roomStatus: '', blocks: '' })
   const [loaded, setLoaded] = useState(false)
   const [a, setA] = useState<AvailOut>()
-  const [month, setMonth] = useState('')
   const [cell, setCell] = useState<{ roomType: string; night: string }>()
   const [cause, setCause] = useState('all')
   const [busy, setBusy] = useState('')
@@ -222,18 +217,6 @@ export default function Availability(props: { active: boolean; onMap: () => void
     }
   }
 
-  // Months of the compared nights, with their differing cells, for the grid's month chips.
-  const months = useMemo(() => {
-    const m = new Map<string, number>()
-    for (const night of a?.nights ?? []) {
-      const k = night.night.slice(0, 7)
-      m.set(k, (m.get(k) ?? 0) + night.cells.filter((c) => c.diff !== undefined && c.diff !== 0).length)
-    }
-    return [...m.entries()].map(([month, differ]) => ({ month, differ }))
-  }, [a])
-  useEffect(() => {
-    if (months.length && !months.some((m) => m.month === month)) setMonth((months.find((m) => m.differ > 0) ?? months[0]).month)
-  }, [months])
   const cellBalance = useMemo(() => {
     const m = new Map<string, CellBalance>()
     for (const c of a?.balance?.cells ?? []) m.set(c.roomType + '|' + c.night, c)
@@ -247,28 +230,16 @@ export default function Availability(props: { active: boolean; onMap: () => void
   const selected = cell ? cellBalance.get(cell.roomType + '|' + cell.night) : undefined
   const resvs = (bal?.reservations ?? []).filter((r) => (cause === 'all' || r.cause === cause) && (!cell || r.effects.some((e) => covers(e, cell.roomType, cell.night))))
 
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div className="n-row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxWidth: 720 }}>
-          <h1>Availability balance</h1>
-          <p>Rooms still available per room type and night: the V5 availability report next to OPERA Cloud, and why each night differs. Overbooking counts on both sides, so it has to match too.</p>
-        </div>
-        <div className="n-row">
-          <span className="n-dim">{lastRead ? 'OPERA Cloud read ' + readTime(lastRead.readAt) : 'OPERA Cloud not read yet'}</span>
-          <button type="button" className="n-btn" disabled={!files.report || !!busy} onClick={refresh} title="Read the business date and the availability of every room type for the report's nights from OPERA Cloud (GETs only), save it, then compare. Nothing is sent.">
-            Read back again
-          </button>
-        </div>
-      </div>
-
-      <section className="n-card" style={{ alignItems: 'stretch' }}>
-        {inputs.map((i) => (
-          <div key={i.key} className="n-row">
-            <span style={{ fontWeight: 600, minWidth: 190 }}>{i.label}</span>
-            <span className={files[i.key] ? 'mono' : 'n-dim'} style={{ overflowWrap: 'anywhere', flex: 1 }} title={files[i.key]}>
-              {files[i.key] ? base(files[i.key]) : i.empty}
-            </span>
+  // The V5 files, in the side bar (Split).
+  const sideBar = (
+    <>
+      {inputs.map((i) => (
+        <div key={i.key} className="n-side-file">
+          <span className="n-side-label">{i.label}</span>
+          <span className={files[i.key] ? 'mono' : 'n-dim'} title={files[i.key]}>
+            {files[i.key] ? base(files[i.key]) : i.empty}
+          </span>
+          <div className="n-row">
             <button type="button" className="n-btn" disabled={!!busy} onClick={() => pick(i.key)}>
               Choose…
             </button>
@@ -278,230 +249,253 @@ export default function Availability(props: { active: boolean; onMap: () => void
               </button>
             )}
           </div>
-        ))}
-        <div className="n-row">
-          <button type="button" className="n-btn primary" disabled={!files.report || !!busy || (!files.extract && !!(files.roomTypes || files.roomStatus || files.blocks))} onClick={compare} title="Compare with the saved OPERA Cloud availability and reservations. No cloud call.">
-            {busy || 'Compare'}
-          </button>
-          {a && (
-            <span className="n-dim">
-              Report {day(a.reportFirst)} – {day(a.reportLast)} · business date {day(a.businessDate)} ({a.dateSource === 'cloud' ? 'OPERA Cloud' : 'today, until a read back'}) · files in {base(a.out)}
-            </span>
-          )}
         </div>
-        {!files.extract && (files.roomTypes || files.roomStatus || files.blocks) && <div className="n-msg err">Choose the future reservations extract: the other V5 reports explain the balance with it.</div>}
-        {err && <div className="n-msg err">{err}</div>}
-        {busy && lines.length > 0 && <div className="n-dim mono">{lines[lines.length - 1]}</div>}
-      </section>
-
-      {a && s && (
-        <>
-          <section className="n-card" style={{ alignItems: 'stretch' }} aria-label="Result">
-            <div className="n-row">
-              <h2>{s.nights ? 'Nights ' + day(a.from) + ' – ' + day(a.to) : 'No night to compare'}</h2>
-              <Pill tone={tone}>{tone === 'ok' ? 'V5 and OPERA Cloud match' : tone === 'bad' ? 'Differences' : tone === 'warn' ? 'Not read back' : 'Not compared'}</Pill>
-            </div>
-            <div className="n-tiles">
-              <Tile label="Nights compared" value={s.nights} />
-              <Tile label="Room types" value={s.roomTypes} />
-              <Tile label="Same" value={s.same} tone={s.same ? 'ok' : undefined} />
-              <Tile label="Room type nights that differ" value={s.differ} tone={s.differ ? 'bad' : undefined} />
-              <Tile label="Room nights of difference" value={s.difference} tone={s.difference ? 'bad' : undefined} />
-              <Tile label="Not read back" value={s.notRead} tone={s.notRead ? 'warn' : undefined} />
-              {bal && <Tile label="Not explained" value={bal.notExplained} tone={bal.notExplained ? 'bad' : 'ok'} />}
-            </div>
-            {s.notRead > 0 && <p>{n(s.notRead)} room type nights were never read from OPERA Cloud, so they are not compared. Read back again to read them.</p>}
-            {s.pastNights > 0 && <p>{n(s.pastNights)} nights of the report are before the business date and left out.</p>}
-            {s.differ > 0 && !bal && <p>A difference is OPERA Cloud minus V5: + means OPERA Cloud has more rooms to sell. Choose the future reservations extract to see why each night differs.</p>}
-          </section>
-
-          {bal && <Causes bal={bal} cause={cause} onCause={setCause} onTracking={props.onTracking} />}
-
-          {a.unmapped.length > 0 && (
-            <section className="n-card" style={{ alignItems: 'stretch' }} aria-label="V5 room types without a cloud room type">
-              <h2>V5 room types without a cloud room type</h2>
-              <p>Their rooms are in no column below. Map them, then compare again.</p>
-              <div className="n-tablebox">
-                <table className="n-table">
-                  <thead>
-                    <tr>
-                      <th>V5 room type</th>
-                      <th>V5 room nights</th>
-                      <th>Problem</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {a.unmapped.map((u) => (
-                      <tr key={u.v5Type}>
-                        <td className="mono">{u.v5Type}</td>
-                        <td className="mono">{n(u.roomNights)}</td>
-                        <td>{u.problem}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="n-row">
-                <button type="button" className="n-btn" onClick={props.onMap}>
-                  Go to Step 3 Map
-                </button>
-              </div>
-            </section>
-          )}
-
-          {a.roomTypes.length > 0 && (
-            <section className="n-card" style={{ alignItems: 'stretch' }} aria-label="By room type">
-              <h2>By room type</h2>
-              <div className="n-tablebox">
-                <table className="n-table">
-                  <thead>
-                    <tr>
-                      <th>OPERA Cloud room type</th>
-                      <th>V5 room types</th>
-                      <th>Nights that differ</th>
-                      <th>Net difference</th>
-                      <th>Room nights of difference</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {a.roomTypes.map((r) => (
-                      <tr key={r.code}>
-                        <td className="mono">{r.code}</td>
-                        <td className="mono">{r.onlyInCloud ? 'none (only in OPERA Cloud)' : r.v5Types.join(' + ')}</td>
-                        <td className="mono">{n(r.nightsDiffer)}</td>
-                        <td className="mono">{signed(r.net)}</td>
-                        <td className="mono">{n(r.difference)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          )}
-
-          {a.nights.length > 0 && (
-            <section className="n-card" style={{ alignItems: 'stretch' }} aria-label="Per night">
-              <h2>Per night</h2>
-              <div className="n-row" role="group" aria-label="Month">
-                {months.map((m) => (
-                  <button key={m.month} type="button" className={'n-chip' + (month === m.month ? ' on' : '') + (m.differ ? ' n-chip-bad' : '')} aria-pressed={month === m.month} onClick={() => setMonth(m.month)}>
-                    {monthLabel(m.month)}
-                    {m.differ ? ' · ' + n(m.differ) : ''}
-                  </button>
-                ))}
-              </div>
-              <p className="n-dim">Each cell: V5 rooms available; where OPERA Cloud differs, its figure follows the arrow.{bal ? ' Click a red cell to see why.' : ''}</p>
-              <Grid a={a} month={month} cell={cell} onCell={bal ? (c) => setCell(c) : undefined} />
-              {cell && (
-                <CellPanel cell={cell} b={selected} onClose={() => setCell(undefined)} />
-              )}
-            </section>
-          )}
-
-          {bal && (resvs.length > 0 || cell) && (
-            <section className="n-card" style={{ alignItems: 'stretch' }} aria-label="Reservations behind the differences">
-              <div className="n-row" style={{ justifyContent: 'space-between' }}>
-                <h2>Reservations behind the differences{cell ? ': ' + cell.roomType + ' on ' + day(cell.night) : cause !== 'all' ? ': ' + causeLabel[cause] : ''}</h2>
-                <div className="n-row">
-                  {(cell || cause !== 'all') && (
-                    <button type="button" className="n-btn" onClick={() => (setCell(undefined), setCause('all'))}>
-                      Show all
-                    </button>
-                  )}
-                  <button type="button" className="n-btn" onClick={props.onPost}>
-                    Go to Step 5 Post
-                  </button>
-                </div>
-              </div>
-              {resvs.length === 0 ? (
-                <p>No reservation changes this room type on this night.</p>
-              ) : (
-                <>
-                  {resvs.length > shown && <p className="n-dim">The first {n(shown)} of {n(resvs.length)}; balance.csv in {base(a.out)} has them all.</p>}
-                  <div className="n-tablebox" style={{ maxHeight: 360 }}>
-                    <table className="n-table">
-                      <thead>
-                        <tr>
-                          <th>Cause</th>
-                          <th>V5 conf.</th>
-                          <th>OPERA Cloud conf.</th>
-                          <th>Stay</th>
-                          <th>Room type</th>
-                          <th>Room nights</th>
-                          <th>Next step</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {resvs.slice(0, shown).map((r) => (
-                          <tr key={r.cause + (r.v5Id ?? '') + (r.ocId ?? '')}>
-                            <td>{causeLabel[r.cause] ?? r.cause}</td>
-                            <td className="mono">{r.v5Confirmation || r.v5Id || '—'}</td>
-                            <td className="mono">{r.ocConfirmation || r.ocId || '—'}</td>
-                            <td style={{ whiteSpace: 'nowrap' }}>
-                              {day(r.arrival)} – {day(r.departure)}
-                            </td>
-                            <td className="mono">{r.roomType || '—'}</td>
-                            <td className="mono">{signed(r.net)}</td>
-                            <td>{causeNext[r.cause]}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </>
-              )}
-            </section>
-          )}
-
-          {bal?.v5Check && <V5CheckCard c={bal.v5Check} known={bal.known} v5Date={bal.v5BusinessDate} />}
-
-          {!bal && a.differences.length > 0 && (
-            <section className="n-card" style={{ alignItems: 'stretch' }} aria-label="Differences">
-              <h2>Differences</h2>
-              {a.differences.length > shown && (
-                <p className="n-dim">
-                  The first {n(shown)} of {n(a.differences.length)}; availability.csv in {base(a.out)} has them all.
-                </p>
-              )}
-              <div className="n-tablebox" style={{ maxHeight: 360 }}>
-                <table className="n-table">
-                  <thead>
-                    <tr>
-                      <th>Night</th>
-                      <th>Room type</th>
-                      <th>V5 room types</th>
-                      <th>V5</th>
-                      <th>OPERA Cloud</th>
-                      <th>Difference</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {a.differences.slice(0, shown).map((d) => (
-                      <tr key={d.night + d.roomType}>
-                        <td style={{ whiteSpace: 'nowrap' }}>{day(d.night)}</td>
-                        <td className="mono">{d.roomType}</td>
-                        <td className="mono">{d.v5Types || '—'}</td>
-                        <td className="mono">{n(d.v5)}</td>
-                        <td className="mono">{n(d.oc)}</td>
-                        <td className="mono">{signed(d.diff)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          )}
-        </>
+      ))}
+      <button type="button" className="n-btn primary" disabled={!files.report || !!busy || (!files.extract && !!(files.roomTypes || files.roomStatus || files.blocks))} onClick={compare} title="Compare with the saved OPERA Cloud availability and reservations. No cloud call.">
+        {busy || 'Compare'}
+      </button>
+      {a && (
+        <div className="n-dim n-side-meta">
+          <span>Report {day(a.reportFirst)} – {day(a.reportLast)}</span>
+          <span title={a.dateSource === 'cloud' ? 'From OPERA Cloud at the last read back' : 'Today, until a read back gives OPERA Cloud\'s'}>Business date {day(a.businessDate)}</span>
+          <span title={a.out}>Files in {base(a.out)}</span>
+        </div>
       )}
+      {!files.extract && (files.roomTypes || files.roomStatus || files.blocks) && <div className="n-msg err">Choose the future reservations extract: the other V5 reports explain the balance with it.</div>}
+      {err && <div className="n-msg err">{err}</div>}
+      {busy && lines.length > 0 && <div className="n-dim mono">{lines[lines.length - 1]}</div>}
+    </>
+  )
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div className="n-row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxWidth: 720 }}>
+          <h1>Availability balance<Hint text="Rooms still available per room type and night: the V5 availability report next to OPERA Cloud, and why each night differs. Overbooking counts on both sides, so it has to match too." /></h1>
+        </div>
+        <div className="n-row">
+          <span className="n-dim">{lastRead ? 'OPERA Cloud read ' + readTime(lastRead.readAt) : 'OPERA Cloud not read yet'}</span>
+          <button type="button" className="n-btn" disabled={!files.report || !!busy} onClick={refresh} title="Read the business date and the availability of every room type for the report's nights from OPERA Cloud (GETs only), save it, then compare. Nothing is sent.">
+            Read back again
+          </button>
+        </div>
+      </div>
+
+      <Split id="availability" title="V5 files" hint="The V5 availability report is required. The future reservations extract shows the cause of each difference; the Room Type and Room Status reports and the V5 block files add the hotel causes. The files are remembered for this hotel." side={sideBar}>
+        {!a && !busy && (
+          <section className="n-card">
+            <p className="n-dim">Choose the V5 availability report in V5 files, then Compare.</p>
+          </section>
+        )}
+        {a && s && (
+          <>
+            <Part
+              id="av-result"
+              title={s.nights ? 'Nights ' + day(a.from) + ' – ' + day(a.to) : 'No night to compare'}
+              hint="Max. Available Rooms (OPERA Cloud) against Rooms Available (V5 availability report), per room type and night. A difference is OPERA Cloud minus V5: + means OPERA Cloud has more rooms to sell. Nights never read from OPERA Cloud are not compared: Read back again to read them. Nights before the business date are left out. Choose the future reservations extract to see why each night differs."
+              summary={<Pill tone={tone}>{tone === 'ok' ? 'V5 and OPERA Cloud match' : tone === 'bad' ? 'Differences' : tone === 'warn' ? 'Not read back' : 'Not compared'}</Pill>}
+            >
+              <div className="n-tiles">
+                <Tile label="Nights compared" value={s.nights} hint="Nights of the V5 report from OPERA Cloud's business date on. Earlier nights are left out." />
+                <Tile label="Room types" value={s.roomTypes} hint="OPERA Cloud room types compared. Each V5 room type is counted under its cloud room type through the room type mapping." />
+                <Tile label="Matching room type nights" value={s.same} tone={s.same ? 'ok' : undefined} hint="Room type and night where V5 Rooms Available equals OPERA Cloud Max. Available Rooms." />
+                <Tile label="Differing room type nights" value={s.differ} tone={s.differ ? 'bad' : undefined} hint="Room type and night where V5 Rooms Available and OPERA Cloud Max. Available Rooms are not equal." />
+                <Tile label="Room nights of difference" value={s.difference} tone={s.difference ? 'bad' : undefined} hint="OPERA Cloud Max. Available Rooms minus V5 Rooms Available, added up over every room type and night without the sign: 2 more in one night and 1 fewer in another make 3." />
+                <Tile label="Not read from OPERA Cloud" value={s.notRead} tone={s.notRead ? 'warn' : undefined} hint="Room type nights with no OPERA Cloud availability saved yet, so not compared. Read back again." />
+                {bal && <Tile label="Room nights with cause not defined" value={bal.notExplained} tone={bal.notExplained ? 'bad' : 'ok'} hint="Room nights of difference that none of the causes in Why they differ accounts for. Should be 0." />}
+              </div>
+              {s.pastNights > 0 && <p className="n-dim">{n(s.pastNights)} past nights left out</p>}
+            </Part>
+
+            {a.nights.length > 0 && (
+              <Part
+                id="av-nights"
+                title="Per night"
+                hint={'Laid out like Property Availability in OPERA Cloud. Each cell: V5 Rooms Available; where OPERA Cloud Max. Available Rooms differs, it follows the arrow. Open a room type (+) for both figures and the difference.' + (bal ? ' Click a cell to see why it differs.' : '')}
+                summary={s && s.differ > 0 ? n(s.differ) + ' room type nights differ' : s ? 'No difference' : undefined}
+              >
+                <Grid key={a.out} a={a} cell={cell} onCell={bal ? (c) => setCell(c) : undefined} />
+                {cell && <CellPanel cell={cell} b={selected} onClose={() => setCell(undefined)} />}
+              </Part>
+            )}
+
+            {bal && <Causes bal={bal} cause={cause} onCause={setCause} onTracking={props.onTracking} />}
+
+            {a.unmapped.length > 0 && (
+              <Part
+                id="av-unmapped"
+                title="V5 room types without a cloud room type"
+                hint="Their rooms are in no column below. Map them, then compare again."
+                summary={n(a.unmapped.length)}
+                actions={
+                  <button type="button" className="n-btn" onClick={props.onMap}>
+                    Go to Step 3 Map
+                  </button>
+                }
+              >
+                <div className="n-tablebox">
+                  <table className="n-table">
+                    <thead>
+                      <tr>
+                        <th>V5 room type</th>
+                        <th>V5 room nights</th>
+                        <th>Problem</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {a.unmapped.map((u) => (
+                        <tr key={u.v5Type}>
+                          <td className="mono">{u.v5Type}</td>
+                          <td className="mono">{n(u.roomNights)}</td>
+                          <td>{u.problem}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </Part>
+            )}
+
+            {a.roomTypes.length > 0 && (
+              <Part id="av-roomtypes" title="By room type" summary={n(a.roomTypes.length) + ' room types'}>
+                <div className="n-tablebox">
+                  <table className="n-table">
+                    <thead>
+                      <tr>
+                        <th>OPERA Cloud room type</th>
+                        <th>V5 room types</th>
+                        <th>Nights that differ</th>
+                        <th>Net difference</th>
+                        <th>Room nights of difference</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {a.roomTypes.map((r) => (
+                        <tr key={r.code}>
+                          <td className="mono">{r.code}</td>
+                          <td className="mono">{r.onlyInCloud ? 'none (only in OPERA Cloud)' : r.v5Types.join(' + ')}</td>
+                          <td className="mono">{n(r.nightsDiffer)}</td>
+                          <td className="mono">{signed(r.net)}</td>
+                          <td className="mono">{n(r.difference)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </Part>
+            )}
+
+
+            {bal && (resvs.length > 0 || cell) && (
+              <Part
+                id="av-resvs"
+                title={'Reservations behind the differences' + (cell ? ': ' + cell.roomType + ' on ' + day(cell.night) : cause !== 'all' ? ': ' + causeLabel[cause] : '')}
+                summary={n(resvs.length)}
+                actions={
+                  <>
+                    {(cell || cause !== 'all') && (
+                      <button type="button" className="n-btn" onClick={() => (setCell(undefined), setCause('all'))}>
+                        Show all
+                      </button>
+                    )}
+                    <button type="button" className="n-btn" onClick={props.onPost}>
+                      Go to Step 5 Post
+                    </button>
+                  </>
+                }
+              >
+                {resvs.length === 0 ? (
+                  <p>No reservation changes this room type on this night.</p>
+                ) : (
+                  <>
+                    {resvs.length > shown && <p className="n-dim">The first {n(shown)} of {n(resvs.length)}; balance.csv in {base(a.out)} has them all.</p>}
+                    <div className="n-tablebox" style={{ maxHeight: 360 }}>
+                      <table className="n-table">
+                        <thead>
+                          <tr>
+                            <th>Cause</th>
+                            <th>V5 conf.</th>
+                            <th>OPERA Cloud conf.</th>
+                            <th>Stay</th>
+                            <th>Room type</th>
+                            <th>Room nights</th>
+                            <th>Next step</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {resvs.slice(0, shown).map((r) => (
+                            <tr key={r.cause + (r.v5Id ?? '') + (r.ocId ?? '')}>
+                              <td>{causeLabel[r.cause] ?? r.cause}</td>
+                              <td className="mono">{r.v5Confirmation || r.v5Id || '—'}</td>
+                              <td className="mono">{r.ocConfirmation || r.ocId || '—'}</td>
+                              <td style={{ whiteSpace: 'nowrap' }}>
+                                {day(r.arrival)} – {day(r.departure)}
+                              </td>
+                              <td className="mono">{r.roomType || '—'}</td>
+                              <td className="mono">{signed(r.net)}</td>
+                              <td>{causeNext[r.cause]}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
+                )}
+              </Part>
+            )}
+
+            {bal?.v5Check && <V5CheckCard c={bal.v5Check} known={bal.known} v5Date={bal.v5BusinessDate} />}
+
+            {!bal && a.differences.length > 0 && (
+              <Part id="av-diffs" title="Differences" summary={n(a.differences.length)}>
+                {a.differences.length > shown && (
+                  <p className="n-dim">
+                    The first {n(shown)} of {n(a.differences.length)}; availability.csv in {base(a.out)} has them all.
+                  </p>
+                )}
+                <div className="n-tablebox" style={{ maxHeight: 360 }}>
+                  <table className="n-table">
+                    <thead>
+                      <tr>
+                        <th>Night</th>
+                        <th>Room type</th>
+                        <th>V5 room types</th>
+                        <th>V5</th>
+                        <th>OPERA Cloud</th>
+                        <th>Difference</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {a.differences.slice(0, shown).map((d) => (
+                        <tr key={d.night + d.roomType}>
+                          <td style={{ whiteSpace: 'nowrap' }}>{day(d.night)}</td>
+                          <td className="mono">{d.roomType}</td>
+                          <td className="mono">{d.v5Types || '—'}</td>
+                          <td className="mono">{n(d.v5)}</td>
+                          <td className="mono">{n(d.oc)}</td>
+                          <td className="mono">{signed(d.diff)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </Part>
+            )}
+          </>
+        )}
+      </Split>
     </div>
   )
 }
 
-function Tile(props: { label: string; value: number; tone?: 'ok' | 'warn' | 'bad' }) {
+function Tile(props: { label: string; value: number; tone?: 'ok' | 'warn' | 'bad'; hint?: string }) {
   return (
     <div className={'n-tile' + (props.tone ? ' ' + props.tone : '')}>
       <span className="n-tile-n mono">{n(props.value)}</span>
-      <span>{props.label}</span>
+      <span>
+        {props.label}
+        {props.hint && <Hint text={props.hint} />}
+      </span>
     </div>
   )
 }
@@ -515,9 +509,12 @@ function Causes(props: { bal: Balance; cause: string; onCause: (c: string) => vo
   if (!b.known.outOfOrder) missing.push('out of order rooms (Room Status report)')
   if (!b.known.blocks) missing.push('block grids (V5 block files)')
   return (
-    <section className="n-card" style={{ alignItems: 'stretch' }} aria-label="Why they differ">
-      <h2>Why they differ</h2>
-      <p>Every room night of difference under one cause: hotel-level causes first, then each reservation under its first problem. What is left is not explained and should be 0. Reservation tracking lists every problem of each reservation.</p>
+    <Part
+      id="av-causes"
+      title="Why they differ"
+      hint="Every room night of difference under one cause: hotel-level causes first, then each reservation under its first problem. What is left is Cause not defined and should be 0. Reservation tracking lists every problem of each reservation. Reservations not posted that are in a deducting block still holding their room change nothing; posted reservations whose arrival dates were never read back are not counted."
+      summary={'Cause not defined: ' + n(b.notExplained)}
+    >
       <div className="n-tablebox">
         <table className="n-table">
           <thead>
@@ -549,14 +546,14 @@ function Causes(props: { bal: Balance; cause: string; onCause: (c: string) => vo
             ))}
             <tr>
               <td>
-                <strong>Not explained</strong>
+                <strong>Cause not defined</strong>
               </td>
               <td />
               <td className="mono">
                 <strong>{n(b.notExplained)}</strong>
               </td>
               <td />
-              <td>{b.notExplained ? 'Nothing above explains these room nights' + (missing.length ? ': add ' + missing.join(', ') + '.' : '.') : 'Every difference has a cause.'}</td>
+              <td>{b.notExplained ? 'None of the causes above accounts for these room nights' + (missing.length ? ': add ' + missing.join(', ') + '.' : '.') : 'Every difference has a cause.'}</td>
             </tr>
           </tbody>
         </table>
@@ -596,18 +593,22 @@ function Causes(props: { bal: Balance; cause: string; onCause: (c: string) => vo
           </div>
         </details>
       )}
-      {b.blocks?.some((x) => !x.statusType) && <p className="n-dim">Some block statuses have no OPERA Cloud configuration in the hotel's cloud lists: use Load cloud lists on the Map step to read it (read-only); until then DEF and ACT deduct.</p>}
-      {b.heldByBlock > 0 && <p>{n(b.heldByBlock)} reservations not posted are in a deducting block that still holds their room in OPERA Cloud: they change nothing.</p>}
+      {b.blocks?.some((x) => !x.statusType) && (
+        <p className="n-dim">
+          Block statuses not configured
+          <Hint text="Some block statuses have no OPERA Cloud configuration in the hotel's cloud lists: use Load cloud lists on the Map step to read it (read-only); until then DEF and ACT deduct." />
+        </p>
+      )}
+      {b.heldByBlock > 0 && <p className="n-dim">{n(b.heldByBlock)} not posted, held by their block</p>}
       {b.notReadBack > 0 && (
         <p>
-          {n(b.notReadBack)} posted reservations were not counted: their arrival dates were never read back. Read them back in{' '}
+          {n(b.notReadBack)} posted, not read back:{' '}
           <a href="#" onClick={(e) => (e.preventDefault(), props.onTracking())}>
             Reservation tracking
           </a>
-          .
         </p>
       )}
-    </section>
+    </Part>
   )
 }
 
@@ -635,7 +636,7 @@ function CellPanel(props: { cell: { roomType: string; night: string }; b?: CellB
               </tr>
             ))}
             <tr>
-              <td>Not explained</td>
+              <td>Cause not defined</td>
               <td className="mono">{signed(b.notExplained)}</td>
             </tr>
           </tbody>
@@ -645,18 +646,34 @@ function CellPanel(props: { cell: { roomType: string; night: string }; b?: CellB
   )
 }
 
+// extractGap says how the extract and the V5 report differ: a negative remainder is a booking V5
+// counts that the extract does not have, a positive one a booking only the extract has.
+function extractGap(rows: V5CheckRow[]): string {
+  const missing = rows.reduce((t, r) => t + (r.remainder < 0 ? -r.remainder : 0), 0)
+  const more = rows.reduce((t, r) => t + (r.remainder > 0 ? r.remainder : 0), 0)
+  const parts: string[] = []
+  if (missing) parts.push(n(missing) + ' room night' + (missing === 1 ? '' : 's') + ' not found in the extract file')
+  if (more) parts.push(n(more) + ' more in the extract file than in the V5 report')
+  return parts.join(' · ')
+}
+
 function V5CheckCard(props: { c: NonNullable<Balance['v5Check']>; known: Balance['known']; v5Date: string }) {
   const c = props.c
   return (
-    <section className="n-card" style={{ alignItems: 'stretch' }} aria-label="Does the extract explain the V5 report">
-      <div className="n-row">
-        <h2>Does the extract explain the V5 report?</h2>
-        <Pill tone={c.remainder ? 'warn' : 'ok'}>{c.remainder ? n(c.remainder) + ' room nights not explained' : 'Yes'}</Pill>
-      </div>
+    <Part
+      id="av-v5check"
+      title="Is every V5 booking in the extract file?"
+      hint={'Per V5 room type and night: rooms − out of order (on ' +
+              day(props.v5Date) +
+              ' only, as the Room Status report prints it) − room nights sold in the extract' +
+              (props.known.blocks ? ' − block rooms not picked up' : '') +
+              ' should give the V5 figure.' +
+              (props.known.blocks ? '' : ' Without the V5 block files, rooms held by blocks are not found in the extract file.') +
+              " Guests already in house before the extract's first arrival are not in it either."}
+      summary={<Pill tone={c.remainder ? 'warn' : 'ok'}>{c.remainder ? extractGap(c.rows) : 'Yes'}</Pill>}
+    >
       <p>
-        Per V5 room type and night: rooms − out of order (on {day(props.v5Date)} only, as the Room Status report prints it) − room nights sold in the extract
-        {props.known.blocks ? ' − block rooms not picked up' : ''} should give the V5 figure. {n(c.explained)} of {n(c.cells)} room type nights do.
-        {!props.known.blocks && ' Without the V5 block files, rooms held by blocks show as not explained.'} Guests already in house before the extract's first arrival are not in it either.
+        {n(c.explained)} of {n(c.cells)} room type nights found in the extract file.
       </p>
       {c.rows.length > 0 && (
         <div className="n-tablebox" style={{ maxHeight: 300 }}>
@@ -671,7 +688,7 @@ function V5CheckCard(props: { c: NonNullable<Balance['v5Check']>; known: Balance
                 <th>Sold</th>
                 <th>Blocks</th>
                 <th>Computed</th>
-                <th>Not explained</th>
+                <th>Difference</th>
               </tr>
             </thead>
             <tbody>
@@ -692,54 +709,171 @@ function V5CheckCard(props: { c: NonNullable<Balance['v5Check']>; known: Balance
           </table>
         </div>
       )}
-    </section>
+    </Part>
   )
 }
 
-// Grid shows one month: a row per cloud room type, a column per night.
-function Grid(props: { a: AvailOut; month: string; cell?: { roomType: string; night: string }; onCell?: (c: { roomType: string; night: string }) => void }) {
-  const nights = props.a.nights.filter((x) => x.night.startsWith(props.month))
+// Grid is the Per night view in the layout of OPERA Cloud's Property Availability: a column per
+// night (date and weekday, weekends shaded), the House total first, then a row per cloud room
+// type that opens (+) into its V5, OPERA Cloud and Difference rows. Days and the arrows move the
+// window of nights. A cell shows V5's rooms available, and OPERA Cloud's after the arrow where
+// they differ; a click opens why (with the extract).
+type Pick = { roomType: string; night: string }
+const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+function weekday(night: string): number {
+  return new Date(night + 'T00:00:00').getDay()
+}
+
+function Grid(props: { a: AvailOut; cell?: Pick; onCell?: (c: Pick) => void }) {
+  const all = props.a.nights
+  const [days, setDays] = useState(14)
+  const [start, setStart] = useState(() => Math.max(0, all.findIndex((x) => x.cells.some((c) => c.diff !== undefined && c.diff !== 0))))
+  const [open, setOpen] = useState<Set<string>>(new Set())
+  const from = Math.min(start, Math.max(0, all.length - days))
+  const nights = all.slice(from, from + days)
+  const codes = ['HOUSE', ...props.a.roomTypes.map((r) => r.code)]
+  const allOpen = codes.every((c) => open.has(c))
+  const toggle = (code: string) =>
+    setOpen((o) => {
+      const next = new Set(o)
+      if (next.has(code)) next.delete(code)
+      else next.add(code)
+      return next
+    })
+  const jump = (date: string) => {
+    const i = all.findIndex((x) => x.night >= date)
+    setStart(i < 0 ? all.length - 1 : i)
+  }
   if (nights.length === 0) return null
+
+  // House: every room type added up; OPERA Cloud only where every room type was read.
+  const house = nights.map((x) => {
+    const v5 = x.cells.reduce((t, c) => t + c.v5, 0)
+    const read = x.cells.every((c) => c.oc !== undefined)
+    const oc = read ? x.cells.reduce((t, c) => t + (c.oc ?? 0), 0) : undefined
+    return { v5, oc, diff: oc === undefined ? undefined : oc - v5 }
+  })
+  const head = (
+    <tr>
+      <th className="oc-name" colSpan={3} />
+      {nights.map((x) => {
+        const wd = weekday(x.night)
+        return (
+          <th key={x.night} className={wd === 0 || wd === 6 ? 'oc-wkend' : undefined} title={day(x.night)}>
+            {x.night.slice(8, 10) + '.' + x.night.slice(5, 7)}
+            <small>{weekdays[wd]}</small>
+          </th>
+        )
+      })}
+    </tr>
+  )
+  const valueCells = (code: string, vals: { v5: number; oc?: number; diff?: number }[], clickable: boolean) =>
+    nights.map((x, k) => {
+      const c = vals[k]
+      const differs = c.diff !== undefined && c.diff !== 0
+      const wd = weekday(x.night)
+      const on = props.cell?.roomType === code && props.cell?.night === x.night
+      const click = clickable && props.onCell
+      const title = day(x.night) + ' ' + code + ': V5 ' + c.v5 + (c.oc === undefined ? ', OPERA Cloud not read' : ', OPERA Cloud ' + c.oc + (differs ? ' (' + signed(c.diff!) + ')' : ''))
+      return (
+        <td
+          key={x.night}
+          className={
+            'mono oc-val' +
+            (wd === 0 || wd === 6 ? ' oc-wkend' : '') +
+            (differs ? ' av-diff' : c.oc === undefined ? ' av-unread' : '') +
+            (c.v5 < 0 && !differs ? ' oc-neg' : '') +
+            (on ? ' av-on' : '') +
+            (click ? ' av-click' : '')
+          }
+          title={title}
+          onClick={click ? () => props.onCell!({ roomType: code, night: x.night }) : undefined}
+        >
+          {c.v5}
+          {differs ? '→' + c.oc : ''}
+        </td>
+      )
+    })
+  const subRows = (code: string, vals: { v5: number; oc?: number; diff?: number }[]) =>
+    (
+      [
+        ['V5 Rooms Available', (c: (typeof vals)[number]) => String(c.v5)],
+        ['OPERA Cloud Max. Available Rooms', (c: (typeof vals)[number]) => (c.oc === undefined ? '—' : String(c.oc))],
+        ['Difference (OPERA Cloud − V5)', (c: (typeof vals)[number]) => (c.diff === undefined ? '—' : signed(c.diff))],
+      ] as const
+    ).map(([label, f]) => (
+      <tr key={code + label} className="oc-sub">
+        <th className="oc-name" />
+        <th className="oc-name" />
+        <th className="oc-label">{label}</th>
+        {nights.map((x, k) => {
+          const wd = weekday(x.night)
+          const c = vals[k]
+          return (
+            <td key={x.night} className={'mono' + (wd === 0 || wd === 6 ? ' oc-wkend' : '') + (label.startsWith('Difference') && c.diff ? ' oc-neg' : '')}>
+              {f(c)}
+            </td>
+          )
+        })}
+      </tr>
+    ))
+  const row = (code: string, name: string, vals: { v5: number; oc?: number; diff?: number }[], clickable: boolean, cls?: string) => [
+    <tr key={code} className={cls}>
+      <th className="oc-name">
+        <button type="button" className="oc-exp" aria-expanded={open.has(code)} aria-label={(open.has(code) ? 'Close ' : 'Open ') + name} onClick={() => toggle(code)}>
+          {open.has(code) ? '−' : '+'}
+        </button>
+      </th>
+      <th className="oc-name mono">{name}</th>
+      <th className="oc-label" title="V5 Rooms Available; where OPERA Cloud Max. Available Rooms differs, it follows the arrow">Available Rooms</th>
+      {valueCells(code, vals, clickable)}
+    </tr>,
+    ...(open.has(code) ? subRows(code, vals) : []),
+  ]
+
   return (
-    <div className="n-tablebox">
-      <table className="n-table n-avgrid">
-        <thead>
-          <tr>
-            <th>Room type</th>
-            {nights.map((x) => (
-              <th key={x.night} className="mono" title={day(x.night)}>
-                {x.night.slice(8)}
-              </th>
+    <>
+      <div className="n-ocbar">
+        <button type="button" className="n-btn" onClick={() => setOpen(allOpen ? new Set() : new Set(codes))} title="Show the V5, OPERA Cloud and Difference rows of every room type">
+          {allOpen ? '− Collapse all' : '+ Expand all'}
+        </button>
+        <label className="n-row" title="First night shown">
+          <span className="n-dim">From</span>
+          <input type="date" value={nights[0].night} min={all[0].night} max={all[all.length - 1].night} onChange={(e) => e.target.value && jump(e.target.value)} />
+        </label>
+        <label className="n-row">
+          <span className="n-dim">Days</span>
+          <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
+            {[7, 14, 21, 28].map((d) => (
+              <option key={d} value={d}>
+                {d}
+              </option>
             ))}
-          </tr>
-        </thead>
-        <tbody>
-          {props.a.roomTypes.map((rt, i) => (
-            <tr key={rt.code}>
-              <th scope="row" className="mono">
-                {rt.code}
-              </th>
-              {nights.map((x) => {
-                const c = x.cells[i]
-                const differs = c.diff !== undefined && c.diff !== 0
-                const on = props.cell?.roomType === rt.code && props.cell?.night === x.night
-                const title = day(x.night) + ' ' + rt.code + ': V5 ' + c.v5 + (c.oc === undefined ? ', OPERA Cloud not read' : ', OPERA Cloud ' + c.oc + (differs ? ' (' + signed(c.diff!) + ')' : ''))
-                return (
-                  <td
-                    key={x.night}
-                    className={'mono' + (differs ? ' av-diff' : c.oc === undefined ? ' av-unread' : '') + (on ? ' av-on' : '') + (props.onCell ? ' av-click' : '')}
-                    title={title}
-                    onClick={props.onCell ? () => props.onCell!({ roomType: rt.code, night: x.night }) : undefined}
-                  >
-                    {c.v5}
-                    {differs ? '→' + c.oc : ''}
-                  </td>
-                )
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </select>
+        </label>
+        <button type="button" className="n-btn" aria-label="Earlier nights" disabled={from === 0} onClick={() => setStart(Math.max(0, from - days))}>
+          ◀
+        </button>
+        <button type="button" className="n-btn" aria-label="Later nights" disabled={from + days >= all.length} onClick={() => setStart(from + days)}>
+          ▶
+        </button>
+      </div>
+      <div className="n-tablebox">
+        <table className="n-ocgrid">
+          <thead>{head}</thead>
+          <tbody>
+            {row('HOUSE', 'House', house, false, 'oc-house')}
+            {props.a.roomTypes.map((rt, i) =>
+              row(
+                rt.code,
+                rt.code,
+                nights.map((x) => x.cells[i]),
+                true,
+              ),
+            )}
+          </tbody>
+        </table>
+      </div>
+    </>
   )
 }

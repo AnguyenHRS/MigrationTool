@@ -76,13 +76,22 @@ func latestReservations(srcs []reservationSource) ([]reservationSource, []Issue)
 			kept.superseded = append(kept.superseded, s.file)
 			issues = append(issues, Issue{
 				Entity: store.EntityReservation, File: s.file, SrcID: strings.TrimSpace(s.res.ReservationID), Severity: transform.SeverityWarning,
-				Problem: what + " (OXI label " + strconv.FormatInt(s.res.Label, 10) + ") of the reservation; not posted, " +
+				Problem: what + " (OXI label " + strconv.FormatInt(s.res.Label, 10) + ")" + supersededMark +
 					kept.file + " (label " + strconv.FormatInt(kept.res.Label, 10) + ") is",
 			})
 		}
 		out = append(out, kept)
 	}
 	return out, issues
+}
+
+// supersededMark is in the problem of every superseded message (IsSuperseded).
+const supersededMark = " of the reservation; not posted, "
+
+// IsSuperseded tells whether an issue reports an older message of a reservation whose newest
+// message is posted instead (phase 18e); Step 6 Verify lists those apart (phase 20h).
+func IsSuperseded(i Issue) bool {
+	return i.Entity == store.EntityReservation && i.Severity == transform.SeverityWarning && strings.Contains(i.Problem, supersededMark)
 }
 
 // ReservationFile is one parsed reservation message of an export.

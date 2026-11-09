@@ -1,0 +1,187 @@
+package ui
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"oxi2ohip/internal/monitor"
+	"oxi2ohip/internal/store"
+)
+
+// TestLeftOutOfRun: a post run folder gives the Ignore and UPDATE files, the superseded
+// messages and the shares of 3+ legs, each with its V5 ID and reason; Success and Pending
+// files are not left out.
+func TestLeftOutOfRun(t *testing.T) {
+	dir := t.TempDir()
+	files := map[string]string{"in/past.xml": "Ignore", "in/changed.xml": "Update", "in/ok.xml": "Success", "in/wait.xml": "Pending"}
+	issues := []map[string]string{
+		{"entity": "reservation", "file": "in/past.xml", "srcId": "100", "severity": "warning", "problem": "stay is over (departed 2026-11-01); not migrated"},
+		{"entity": "reservation", "file": "in/changed.xml", "srcId": "101", "severity": "warning", "problem": "changed since the create"},
+		{"entity": "reservation", "file": "in/old.xml", "srcId": "102", "severity": "warning",
+			"problem": "older message (OXI label 4) of the reservation; not posted, in/ok.xml (label 7) is"},
+		{"entity": "reservation", "file": "in/chain.xml", "srcId": "103", "severity": "error", "field": "RoomStay/mfshareCode",
+			"problem": "share partner 104 names 105, not this reservation; not combined"},
+		{"entity": "reservation", "file": "in/wait.xml", "srcId": "106", "severity": "warning", "problem": "waits for profile 9"},
+	}
+	for name, v := range map[string]any{"files.json": files, "problems.json": issues} {
+		b, _ := json.Marshal(v)
+		if err := os.WriteFile(filepath.Join(dir, name), b, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := map[string]monitor.LeftOut{}
+	for _, l := range leftOutOfRun(dir) {
+		got[l.V5ID] = l
+	}
+	want := map[string]string{"100": monitor.LeftIgnore, "101": monitor.LeftByChoice, "102": monitor.LeftSuperseded, "103": monitor.LeftShare3}
+	if len(got) != len(want) {
+		t.Fatalf("left out %+v", got)
+	}
+	for id, kind := range want {
+		if got[id].Kind != kind || got[id].Reason == "" {
+			t.Errorf("%s: %+v, want kind %s", id, got[id], kind)
+		}
+	}
+	if !strings.Contains(got["100"].Reason, "stay is over") {
+		t.Errorf("Ignore reason not the file's problem: %q", got["100"].Reason)
+	}
+}
+
+func verifyFixtures(readAt time.Time, missing bool) (tracking, avail string) {
+	rows := `[]`
+	if missing {
+		rows = `[{"kind":"missing","v5Id":"7","arrival":"2026-12-01","departure":"2026-12-03","roomType":"DXK","issue":"not sent yet","problems":["not sent yet"],"next":"","link":"post","fields":[]}]`
+	}
+	at := readAt.UTC().Format(time.RFC3339Nano)
+	tracking = fmt.Sprintf(`{"summary":{"posted":2},"rows":%s,"readback":[{"from":"2026-11-09","to":"2027-11-09","readAt":%q,"count":2}]}`, rows, at)
+	avail = fmt.Sprintf(`{"summary":{"cells":4,"same":4},"readback":[{"from":"2026-11-09","to":"2027-11-09","readAt":%q}],`+
+		`"balance":{"cells":[],"notExplained":0,"reservations":[],"v5Check":{"cells":4,"explained":4,"remainder":0}}}`, at)
+	return
+}
+
+// TestVerifyAndMarkComplete: Verify runs both monitors offline on the remembered files;
+// "Mark migration complete" is refused while a check fails or the Hotel ID is not typed, then
+// stored in hotel.json and shown on the card; a later post keeps the mark and is flagged, and
+// makes the OPERA Cloud read stale.
+func TestVerifyAndMarkComplete(t *testing.T) {
+	root := legacySetup(t)
+	a, f := hotelsApp(t, root)
+	extract := filepath.Join(root, "in", "future.csv")
+	report := filepath.Join(root, "in", "detail_avail.txt")
+	for _, p := range []string{extract, report} {
+		os.WriteFile(p, []byte("x"), 0o644)
+		old := time.Now().Add(-2 * time.Hour)
+		os.Chtimes(p, old, old)
+	}
+	if err := a.SetTrackingFiles(extract, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.SetAvailabilityInputs(AvailabilityFiles{Report: report}); err != nil {
+		t.Fatal(err)
+	}
+	f.tracking, f.avail = verifyFixtures(time.Now().Add(-time.Hour), true)
+
+	r, err := a.Verify()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Complete || r.Checks[0].Pass || !r.Checks[1].Pass || !r.Checks[2].Pass || !r.Checks[3].Pass {
+		t.Fatalf("want only posted failing: %+v", r.Checks)
+	}
+	var avArgs []string
+	for _, c := range f.calls {
+		if slices.Contains(c, "monitor") {
+			if slices.Contains(c, "--refresh") {
+				t.Errorf("offline Verify refreshed: %v", c)
+			}
+			if slices.Contains(c, "availability") {
+				avArgs = c
+			}
+		}
+	}
+	if !slices.Contains(avArgs, extract) {
+		t.Errorf("the balance did not get the tracking's extract: %v", avArgs)
+	}
+	if _, err := a.MarkComplete("HRSSG"); err == nil || !strings.Contains(err.Error(), "not complete") {
+		t.Fatalf("marked with a failing check: %v", err)
+	}
+
+	f.tracking, f.avail = verifyFixtures(time.Now().Add(-time.Hour), false)
+	if _, err := a.MarkComplete("OTHER"); err == nil {
+		t.Fatal("marked without the Hotel ID")
+	}
+	card, err := a.MarkComplete("hrssg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if card.Completed == nil || card.PostedSinceComplete || !strings.Contains(card.Completed.Summary, "2 future reservations posted") {
+		t.Fatalf("card %+v", card.Completed)
+	}
+	raw, _ := os.ReadFile(filepath.Join(root, hotelsDir, "HRSSG-UAT", hotelFile))
+	if !strings.Contains(string(raw), `"completed"`) {
+		t.Fatalf("hotel.json without the mark: %s", raw)
+	}
+	if h, err := readHotel(filepath.Join(root, hotelsDir, "HRSSG-UAT")); err != nil || h.Completed == nil {
+		t.Fatalf("hotel.json read back: %+v %v", h, err)
+	}
+
+	// A post after the mark: the mark stays, flagged, and the read is now older than the post.
+	time.Sleep(1100 * time.Millisecond) // the mark has whole seconds
+	storePath := filepath.Join(root, hotelsDir, "HRSSG-UAT", "runs", "store.db")
+	os.Remove(storePath) // the legacy fixture's placeholder bytes
+	st, err := store.Open(storePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.StartRun(context.Background(), "20261109-120000", "post"); err != nil {
+		t.Fatal(err)
+	}
+	st.Close()
+	if c := a.Hotel(); c.Completed == nil || !c.PostedSinceComplete {
+		t.Fatalf("after a later post %+v %v", c.Completed, c.PostedSinceComplete)
+	}
+	r, err = a.Verify()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Complete || r.Checks[3].Pass || !r.PostedSinceComplete || r.Completed == nil {
+		t.Fatalf("stale read passed: %+v", r)
+	}
+}
+
+// TestHotelWithoutCompletion: a hotel.json from before phase 20h loads, with no mark.
+func TestHotelWithoutCompletion(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "H1-UAT")
+	os.MkdirAll(dir, 0o755)
+	os.WriteFile(filepath.Join(dir, hotelFile), []byte(`{"created":"2026-11-07","hotelId":"H1","mappingFrom":"HRSSG-UAT","production":false}`), 0o644)
+	h, err := readHotel(dir)
+	if err != nil || h.Completed != nil {
+		t.Fatalf("%+v %v", h, err)
+	}
+}
+
+// TestLeftOutOptionsOnlyFromAPost: the post options count as off only when a post ran with them
+// off; with no post from Step 5 (whatever the settings file says) both count as on.
+func TestLeftOutOptionsOnlyFromAPost(t *testing.T) {
+	a, _, root := testApp(t)
+	os.WriteFile(filepath.Join(root, "settings.json"), []byte(`{"combineShares":false,"cancellationSync":false}`), 0o644)
+	if _, combine, cancel := a.leftOut(); !combine || !cancel {
+		t.Fatalf("no post: combine %v cancel %v, want both on", combine, cancel)
+	}
+	run := filepath.Join(root, "runs", "20261109-120000")
+	os.MkdirAll(run, 0o755)
+	os.WriteFile(filepath.Join(run, "summary.json"), []byte(`{"mode":"post","shares":{"combined":1}}`), 0o644)
+	a.mu.Lock()
+	a.lastPost[a.abs("in")] = run
+	a.mu.Unlock()
+	if _, combine, cancel := a.leftOut(); !combine || cancel {
+		t.Fatalf("post with sync off: combine %v cancel %v, want on, off", combine, cancel)
+	}
+}

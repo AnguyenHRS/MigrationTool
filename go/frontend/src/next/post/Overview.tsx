@@ -3,7 +3,7 @@
 // opens the utility.
 import type { ui } from '../../wailsjs/go/models'
 import { reportTitle, utilityList } from '../../utilities'
-import { Pill, type Tone } from '../parts'
+import { Hint, Pill, type Tone } from '../parts'
 
 // state is the card's pill. The newest run of a kind may be of another file than the one chosen
 // now, so the counts below the pill say which run they come from.
@@ -29,16 +29,17 @@ function runText(r: ui.LastRun): string {
 export default function Overview(props: { cards?: ui.UtilityCard[]; onOpen: (kind: string) => void }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <h1>Post migration</h1>
-      <p>Ledgers, out of order rooms and room status from the V5 CSV exports. Each utility checks its file, runs a dry run, then posts and reads back every line.</p>
+      <h1>Post migration<Hint text="Ledgers, out of order rooms and room status from the V5 CSV exports. Each utility checks its file, runs a dry run, then posts and reads back every line." /></h1>
       <div className="n-cards">
         {utilityList.map((u) => {
           const c = props.cards?.find((x) => x.kind === u.kind)
           const st = c ? state(c) : { tone: 'idle' as Tone, text: 'Reading…' }
           return (
             <section key={u.kind} className="n-card n-hotel-card" aria-label={u.title}>
-              <h2>{u.title}</h2>
-              <p>{u.short}</p>
+              <h2>
+                {u.title}
+                <Hint text={u.short} />
+              </h2>
               <Pill tone={st.tone}>{st.text}</Pill>
               <div className="n-dim mono" style={{ overflowWrap: 'anywhere' }} title={c?.file}>
                 {c?.file ? c.file.split(/[\\/]/).pop() : 'No CSV file chosen'}

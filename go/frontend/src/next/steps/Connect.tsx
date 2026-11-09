@@ -7,7 +7,7 @@ import type { config, ui } from '../../wailsjs/go/models'
 import { Log } from '../../components'
 import { Postings } from '../../screens/Connection'
 import OldToolDb from '../../screens/OldToolDb'
-import { Pill } from '../parts'
+import { Hint, Pill } from '../parts'
 import type { Migration } from './migration'
 
 export default function Connect(props: { m: Migration; hotel: ui.HotelCard; onCredentials: () => void; onNext: () => void }) {
@@ -36,8 +36,7 @@ export default function Connect(props: { m: Migration; hotel: ui.HotelCard; onCr
   const ok = test?.exitCode === 0
   return (
     <>
-      <h1>Connect to OPERA Cloud</h1>
-      <p>Check that the tool can reach the hotel in OPERA Cloud. Nothing is sent yet.</p>
+      <h1>Connect to OPERA Cloud<Hint text="Check that the tool can reach the hotel in OPERA Cloud. Nothing is sent yet." /></h1>
       <section className="n-card n-form">
         <dl className="n-paths">
           <div>

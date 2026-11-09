@@ -178,6 +178,10 @@ export function MappingShared() {
   return window['go']['ui']['App']['MappingShared']();
 }
 
+export function MarkComplete(arg1) {
+  return window['go']['ui']['App']['MarkComplete'](arg1);
+}
+
 export function Mode() {
   return window['go']['ui']['App']['Mode']();
 }
@@ -440,4 +444,12 @@ export function UtilityWaiting(arg1, arg2) {
 
 export function Validate(arg1, arg2, arg3, arg4) {
   return window['go']['ui']['App']['Validate'](arg1, arg2, arg3, arg4);
+}
+
+export function Verify() {
+  return window['go']['ui']['App']['Verify']();
+}
+
+export function VerifyRefresh() {
+  return window['go']['ui']['App']['VerifyRefresh']();
 }
