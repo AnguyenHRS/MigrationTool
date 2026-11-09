@@ -21,11 +21,11 @@ func CheckMapping(set *mapping.Set, cat *Catalogue, useDefault bool) (problems [
 		}
 		for cloud, v5s := range f.Collection {
 			if strings.TrimSpace(cloud) != "" && len(v5s) > 0 && !cat.Has(list, cloud) {
-				problems = append(problems, mapping.Problem{File: f.Name, Code: cloud, Problem: "cloud code not in the cloud list " + list})
+				problems = append(problems, mapping.Problem{File: f.Name, Code: cloud, Problem: "cloud code not in the cloud list " + list, Severity: mapping.SeverityError})
 			}
 		}
 		if dv := strings.TrimSpace(f.DefaultValue); useDefault && !f.MigrateAsIs && dv != "" && !cat.Has(list, dv) {
-			problems = append(problems, mapping.Problem{File: f.Name, Code: dv, Problem: "defaultValue not in the cloud list " + list})
+			problems = append(problems, mapping.Problem{File: f.Name, Code: dv, Problem: "defaultValue not in the cloud list " + list, Severity: mapping.SeverityError})
 		}
 	}
 	mapping.SortProblems(problems)

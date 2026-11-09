@@ -26,7 +26,7 @@ func TestMappingCheckOffline(t *testing.T) {
 		t.Fatalf("exit code = %d, want %d; stderr: %s", code, exitProblems, stderr.String())
 	}
 
-	type problem struct{ Code, File, Problem string }
+	type problem struct{ Code, File, Problem, Severity string }
 	var got []problem
 	if err := json.Unmarshal(stdout.Bytes(), &got); err != nil {
 		t.Fatalf("stdout is not a JSON list: %v\n%s", err, stdout.String())
@@ -34,16 +34,16 @@ func TestMappingCheckOffline(t *testing.T) {
 	const empty = "empty mapping: no cloud codes and no V5 codes"
 	const lang = "V5 code under several cloud codes: E, EN"
 	want := []problem{
-		{"", "CancellationPolicyCodesMapping.json", empty},
-		{"", "ComissionCodesMapping.json", empty},
-		{"", "DepositPolicyCodesMapping.json", empty},
-		{"CS", "LanguageMappings.json", lang},
-		{"CT", "LanguageMappings.json", lang},
-		{"E", "LanguageMappings.json", lang},
-		{"KR", "LanguageMappings.json", lang},
-		{"RU", "LanguageMappings.json", lang},
-		{"", "PackageGroupsMapping.json", empty},
-		{"", "RevenueBucketCodesMapping.json", empty},
+		{"", "CancellationPolicyCodesMapping.json", empty, "warning"},
+		{"", "ComissionCodesMapping.json", empty, "warning"},
+		{"", "DepositPolicyCodesMapping.json", empty, "warning"},
+		{"CS", "LanguageMappings.json", lang, "error"},
+		{"CT", "LanguageMappings.json", lang, "error"},
+		{"E", "LanguageMappings.json", lang, "error"},
+		{"KR", "LanguageMappings.json", lang, "error"},
+		{"RU", "LanguageMappings.json", lang, "error"},
+		{"", "PackageGroupsMapping.json", empty, "warning"},
+		{"", "RevenueBucketCodesMapping.json", empty, "warning"},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("got %d problems, want %d:\n%s", len(got), len(want), stdout.String())
@@ -56,6 +56,33 @@ func TestMappingCheckOffline(t *testing.T) {
 	// Contract format: sorted keys, 2-space indent, trailing newline.
 	if !strings.HasPrefix(stdout.String(), "[\n  {\n    \"code\": ") || !strings.HasSuffix(stdout.String(), "]\n") {
 		t.Errorf("output not in contract format:\n%s", stdout.String())
+	}
+}
+
+// TestMappingCheckOnlyWarnings: empty mapping files alone are listed as warnings, exit 0.
+func TestMappingCheckOnlyWarnings(t *testing.T) {
+	dir := t.TempDir()
+	for name, content := range map[string]string{
+		"MarketCodesMapping.json": `{"defaultValue":"","migrateAsIs":false,"collection":{"LEI":["LEISURE"]}}`,
+		"AlertsMapping.json":      `{"defaultValue":"","migrateAsIs":false,"collection":{}}`,
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var stdout, stderr bytes.Buffer
+	code := run(context.Background(), []string{"--settings", filepath.Join(dir, "none.json"), "--mapping", dir, "mapping", "check", "--offline"}, &stdout, &stderr)
+	want := `[
+  {
+    "code": "",
+    "file": "AlertsMapping.json",
+    "problem": "empty mapping: no cloud codes and no V5 codes",
+    "severity": "warning"
+  }
+]
+`
+	if code != exitOK || stdout.String() != want {
+		t.Errorf("code = %d, stdout = %s, stderr = %q", code, stdout.String(), stderr.String())
 	}
 }
 

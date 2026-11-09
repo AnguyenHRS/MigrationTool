@@ -18,6 +18,7 @@ interface Problem {
   code?: string
   file: string
   problem: string
+  severity?: string // "error" or "warning" (an empty mapping file)
 }
 type View = 'v5' | 'cloud'
 
@@ -383,6 +384,9 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
     }
   }, [draft, doc])
   const problems = (output<Problem[]>(check) ?? []).filter((p) => !name || p.file === name || !p.file)
+  // A warning (an empty mapping file) stops nothing; it is listed after the errors, greyed.
+  const warnings = problems.filter((p) => p.severity === 'warning')
+  const errors = problems.filter((p) => p.severity !== 'warning')
   const readOnly = !!doc?.readOnly
   // Disable (migrateAsIs) greys the file's mapping out; the exception files (pairs, ToGroup) take
   // explicit entries only, so it does not apply to them.
@@ -447,7 +451,9 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
       {check && (
         <div className="panel">
           <h3>
-            Check {problems.length === 0 ? <span className="badge ok">no problems</span> : <span className="badge err">{problems.length} problems</span>}
+            Check {problems.length === 0 && <span className="badge ok">no problems</span>}
+            {errors.length > 0 && <span className="badge err">{errors.length} problem{errors.length === 1 ? '' : 's'}</span>}{' '}
+            {warnings.length > 0 && <span className="badge warn">{warnings.length} warning{warnings.length === 1 ? '' : 's'}</span>}
             {name && <span className="sub"> (in {name})</span>}
           </h3>
           {failure(check) && <div className="msg err">The check could not run: {failure(check)}</div>}
@@ -462,11 +468,11 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
                   </tr>
                 </thead>
                 <tbody>
-                  {problems.map((p, i) => (
-                    <tr key={i}>
+                  {[...errors, ...warnings].map((p, i) => (
+                    <tr key={i} style={p.severity === 'warning' ? { color: 'var(--muted)' } : undefined}>
                       <td className="mono">{p.file}</td>
                       <td className="mono">{p.code}</td>
-                      <td>{p.problem}</td>
+                      <td>{p.severity === 'warning' ? 'Warning: ' + p.problem : p.problem}</td>
                     </tr>
                   ))}
                 </tbody>

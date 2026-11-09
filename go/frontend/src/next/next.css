@@ -79,6 +79,11 @@
 .next .n-pill.warn { background: var(--n-warn-bg); color: var(--n-warn-text); }
 .next .n-pill.bad { background: var(--n-bad-bg); color: var(--n-bad-text); }
 .next .n-pill.idle { background: var(--n-chip); color: var(--n-text-2); }
+/* A pill that opens a list (Step 3 Map: the last mapping check). */
+.next button.n-pill { border: 0; font-family: inherit; line-height: inherit; cursor: pointer; }
+.next .n-table.n-list tbody tr { cursor: default; }
+.next .n-table tr.n-weak td { color: var(--n-muted); }
+.next .n-maplist { max-height: 320px; }
 
 /* Step bar */
 .next .n-steps { background: var(--n-panel); border-bottom: 1px solid var(--n-line); padding: 12px 24px; }

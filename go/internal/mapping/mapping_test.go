@@ -146,16 +146,16 @@ func TestResolveEmptyDefault(t *testing.T) {
 
 func TestCheckOfflineProblems(t *testing.T) {
 	f := mustParse(t, `{"defaultValue":"NOPE","collection":{"":["Q"],"A":["X","X",""],"B":["X"]}}`)
-	set := &Set{Files: map[string]*File{"Test": f}, Problems: []Problem{{File: "Broken.json", Problem: "invalid mapping file: x"}}}
+	set := &Set{Files: map[string]*File{"Test": f}, Problems: []Problem{{File: "Broken.json", Problem: "invalid mapping file: x", Severity: SeverityError}}}
 
 	got := CheckOffline(set, true)
 	want := []Problem{
-		{"", "Broken.json", "invalid mapping file: x"},
-		{"", "Test.json", `empty V5 code under cloud code "A"`},
-		{"", "Test.json", "empty cloud code in collection"},
-		{"NOPE", "Test.json", "defaultValue is not a cloud code of this file"},
-		{"X", "Test.json", "V5 code listed twice under cloud code \"A\""},
-		{"X", "Test.json", "V5 code under several cloud codes: A, B"},
+		{"", "Broken.json", "invalid mapping file: x", SeverityError},
+		{"", "Test.json", `empty V5 code under cloud code "A"`, SeverityError},
+		{"", "Test.json", "empty cloud code in collection", SeverityError},
+		{"NOPE", "Test.json", "defaultValue is not a cloud code of this file", SeverityError},
+		{"X", "Test.json", "V5 code listed twice under cloud code \"A\"", SeverityError},
+		{"X", "Test.json", "V5 code under several cloud codes: A, B", SeverityError},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("got %+v\nwant %+v", got, want)
@@ -176,5 +176,22 @@ func TestCheckOfflineProblems(t *testing.T) {
 	ps := CheckOffline(&Set{Files: map[string]*File{"E": empty}}, true)
 	if len(ps) != 1 || !strings.Contains(ps[0].Problem, "defaultValue is empty") {
 		t.Errorf("empty defaultValue with useDefault on: %+v", ps)
+	}
+}
+
+// TestEmptyMappingIsWarning: an empty mapping file is a warning (its codes still resolve by the
+// same code in the cloud or the default value); HasErrors ignores warnings only.
+func TestEmptyMappingIsWarning(t *testing.T) {
+	set := &Set{Files: map[string]*File{"Empty": mustParse(t, `{"defaultValue":"","collection":{}}`)}}
+	got := CheckOffline(set, false)
+	want := Problem{File: "Test.json", Problem: "empty mapping: no cloud codes and no V5 codes", Severity: SeverityWarning}
+	if len(got) != 1 || got[0] != want {
+		t.Fatalf("got %+v, want %+v", got, want)
+	}
+	if HasErrors(got) {
+		t.Error("a warning counted as an error")
+	}
+	if !HasErrors(append(got, Problem{File: "X.json", Problem: "x", Severity: SeverityError})) {
+		t.Error("an error not counted")
 	}
 }

@@ -49,7 +49,8 @@ const wantOnlineProblems = `[
   {
     "code": "GONE",
     "file": "MarketCodesMapping.json",
-    "problem": "cloud code not in the cloud list marketCodes"
+    "problem": "cloud code not in the cloud list marketCodes",
+    "severity": "error"
   }
 ]
 `

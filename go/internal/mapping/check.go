@@ -36,11 +36,13 @@ func SortProblems(ps []Problem) {
 func checkFile(f *File, useDefault bool) []Problem {
 	var out []Problem
 	add := func(code, format string, args ...any) {
-		out = append(out, Problem{File: f.Name, Code: code, Problem: fmt.Sprintf(format, args...)})
+		out = append(out, Problem{File: f.Name, Code: code, Problem: fmt.Sprintf(format, args...), Severity: SeverityError})
 	}
 
 	if len(f.Collection) == 0 {
-		add("", "empty mapping: no cloud codes and no V5 codes")
+		// A warning: its codes go by the same code in the cloud or the default value, and
+		// validate reports any that then goes nowhere.
+		out = append(out, Problem{File: f.Name, Problem: "empty mapping: no cloud codes and no V5 codes", Severity: SeverityWarning})
 	}
 	for cloud, v5s := range f.Collection {
 		if strings.TrimSpace(cloud) == "" {

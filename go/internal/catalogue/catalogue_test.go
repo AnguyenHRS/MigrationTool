@@ -279,11 +279,11 @@ func TestCheckMapping(t *testing.T) {
 
 	problems, unchecked := CheckMapping(set, cat, true)
 	want := []mapping.Problem{
-		{Code: "", File: "BookingMediumMapping.json", Problem: "defaultValue is empty but useDefaultMappingValue is on"},
-		{Code: "", File: "HotelPreferencesMapping.json", Problem: "defaultValue is empty but useDefaultMappingValue is on"},
-		{Code: "DFLT", File: "MarketCodesMapping.json", Problem: "defaultValue is not a cloud code of this file"},
-		{Code: "DFLT", File: "MarketCodesMapping.json", Problem: "defaultValue not in the cloud list marketCodes"},
-		{Code: "GONE", File: "MarketCodesMapping.json", Problem: "cloud code not in the cloud list marketCodes"},
+		{Code: "", File: "BookingMediumMapping.json", Problem: "defaultValue is empty but useDefaultMappingValue is on", Severity: mapping.SeverityError},
+		{Code: "", File: "HotelPreferencesMapping.json", Problem: "defaultValue is empty but useDefaultMappingValue is on", Severity: mapping.SeverityError},
+		{Code: "DFLT", File: "MarketCodesMapping.json", Problem: "defaultValue is not a cloud code of this file", Severity: mapping.SeverityError},
+		{Code: "DFLT", File: "MarketCodesMapping.json", Problem: "defaultValue not in the cloud list marketCodes", Severity: mapping.SeverityError},
+		{Code: "GONE", File: "MarketCodesMapping.json", Problem: "cloud code not in the cloud list marketCodes", Severity: mapping.SeverityError},
 	}
 	if len(problems) != len(want) {
 		t.Fatalf("problems = %+v", problems)

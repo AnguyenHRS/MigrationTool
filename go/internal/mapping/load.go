@@ -25,6 +25,25 @@ type Problem struct {
 	Code    string `json:"code"`
 	File    string `json:"file"`
 	Problem string `json:"problem"`
+	// Severity is SeverityError or SeverityWarning. Only an error makes `mapping check` exit 1.
+	Severity string `json:"severity"`
+}
+
+// Problem severities. A warning is shown but stops nothing: an empty mapping file still
+// resolves its codes by the same code in the cloud or the default value (hard rule 4).
+const (
+	SeverityError   = "error"
+	SeverityWarning = "warning"
+)
+
+// HasErrors tells whether any problem is an error (not only warnings).
+func HasErrors(ps []Problem) bool {
+	for _, p := range ps {
+		if p.Severity != SeverityWarning {
+			return true
+		}
+	}
+	return false
 }
 
 // File is one loaded mapping file.
@@ -98,12 +117,12 @@ func Load(dir string) (*Set, error) {
 		name := filepath.Base(path)
 		data, err := os.ReadFile(path)
 		if err != nil {
-			set.Problems = append(set.Problems, Problem{File: name, Problem: err.Error()})
+			set.Problems = append(set.Problems, Problem{File: name, Problem: err.Error(), Severity: SeverityError})
 			continue
 		}
 		f, err := parseFile(name, data)
 		if err != nil {
-			set.Problems = append(set.Problems, Problem{File: name, Problem: err.Error()})
+			set.Problems = append(set.Problems, Problem{File: name, Problem: err.Error(), Severity: SeverityError})
 			continue
 		}
 		set.Files[strings.TrimSuffix(name, ".json")] = f

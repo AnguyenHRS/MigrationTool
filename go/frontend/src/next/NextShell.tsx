@@ -202,13 +202,13 @@ export default function NextShell() {
   ]
   // A tick only for a step that is done: Connect after a good test, Check and Review from the
   // two halves of the Post gate (saved per hotel, closed again by any change), Map after a
-  // mapping check without problems. Connect and Map are not saved: after a restart they need
+  // mapping check without errors (warnings do not count). Connect and Map are not saved: after a restart they need
   // a new test or check. Post when the folder's last post left nothing failed, waiting,
   // unfinished or not sent (saved with the hotel, phase 20d).
   const done = [
     m.test?.exitCode === 0 && !hotel?.problem,
     !!m.folder && !!gate?.validated,
-    mapNote(m).tone === 'ok',
+    mapNote(m).done,
     !!m.folder && !!gate?.dryRun,
     !!m.folder && !!m.post?.done,
     !!hotel?.completed && !hotel.postedSinceComplete, // Verify: marked complete, no post since
