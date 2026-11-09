@@ -56,7 +56,7 @@ func hotelsApp(t *testing.T, root string) (*App, *fakeCLI) {
 	f := &fakeCLI{issues: `[]`}
 	a.run = f.run
 	a.ai.running = func(string) bool { return false }
-	if err := a.SetupHotels(); err != nil {
+	if err := SetupHotels(a); err != nil {
 		t.Fatal(err)
 	}
 	return a, f
@@ -148,8 +148,8 @@ func TestLegacyCopy(t *testing.T) {
 	if h.Key != "HRSSG-UAT" || !h.Selected || h.Production {
 		t.Errorf("selected hotel %+v", h)
 	}
-	if !a.NewLayout() || a.Group() != "utilities" || a.ExportFolder() != "in" || !a.UpdateChanged() || a.UtilityFile("ar-ledger") != "ar.csv" {
-		t.Errorf("state not carried over: layout %v group %q folder %q update %v", a.NewLayout(), a.Group(), a.ExportFolder(), a.UpdateChanged())
+	if a.ExportFolder() != "in" || !a.UpdateChanged() || a.UtilityFile("ar-ledger") != "ar.csv" {
+		t.Errorf("state not carried over: folder %q update %v", a.ExportFolder(), a.UpdateChanged())
 	}
 	noSentinel(t, filepath.Join(root, hotelsDir), filepath.Join(dir, ".env"), filepath.Join(dir, "tokens.csv"))
 	hotels, _ := a.Hotels()
@@ -264,7 +264,7 @@ func TestHotelPathsSwitch(t *testing.T) {
 	}
 
 	// The old screens cannot point a hotel elsewhere.
-	if _, err := a.SetPaths(Paths{Env: ".env", Mapping: "mapping", Store: "runs/store.db"}); err == nil {
+	if _, err := a.setPaths(Paths{Env: ".env", Mapping: "mapping", Store: "runs/store.db"}); err == nil {
 		t.Error("SetPaths changed a hotel's paths")
 	}
 	if _, err := a.CopyMapping("x"); err == nil {

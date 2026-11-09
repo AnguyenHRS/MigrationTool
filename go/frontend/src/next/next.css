@@ -1,6 +1,6 @@
 /* The new layout (phase 20a): tokens and shell from the mock-up (decisions.md 2026-11-06).
-   Everything is scoped under .next and the tokens carry an --n- prefix, so the current screens
-   and the AI assistant (which keep their own tokens from styles.css) look exactly as before.
+   Everything is scoped under .next and the tokens carry an --n- prefix, so the parts reused from
+   screens/ and the AI assistant keep their own tokens from styles.css.
    Light only for now, like the mock-up. */
 .next {
   --n-ground: #f4f7f7;
@@ -64,7 +64,6 @@
 .next .n-env { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 600; border: 1px solid; }
 .next .n-env.uat { background: var(--n-ok-bg); color: var(--n-ok-text); border-color: var(--n-ok-line); }
 .next .n-env.prod { background: var(--n-prod); color: #fff; border-color: var(--n-prod); }
-.next .n-env.unknown { background: var(--n-chip); color: var(--n-text-2); border-color: var(--n-line-strong); }
 
 /* Hotel bar */
 .next .n-hotel { background: var(--n-panel); border-bottom: 1px solid var(--n-line); padding: 0 24px; display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px 24px; }

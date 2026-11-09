@@ -163,5 +163,5 @@ func proposeMapping(_ context.Context, env Env, in map[string]any) (string, erro
 	if err := writeProposals(env.RunsDir, all); err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("suggested: %s %s -> %s; the user accepts or rejects it on the Mapping screen (nothing is changed until then)", file, v5, cloud), nil
+	return fmt.Sprintf("suggested: %s %s -> %s; the user accepts or rejects it in Step 3 Map (nothing is changed until then)", file, v5, cloud), nil
 }

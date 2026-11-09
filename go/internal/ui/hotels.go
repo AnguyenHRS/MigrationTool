@@ -80,11 +80,10 @@ type AddHotelRequest struct {
 
 // appState is hotels/app.json. Fields are in sorted key order.
 type appState struct {
-	AI        *AISettings `json:"ai,omitempty"`
-	Group     string      `json:"group,omitempty"` // menu tab
-	Hotel     string      `json:"hotel"`           // the selected hotel's key; "" = none
-	NewLayout bool        `json:"newLayout,omitempty"`
-	Layout    string      `json:"layout,omitempty"` // "old" or "new"; absent = new (phase 20h)
+	AI    *AISettings `json:"ai,omitempty"`
+	Hotel string      `json:"hotel"` // the selected hotel's key; "" = none
+	// The old screens' keys (group, newLayout, layout) went with them in phase 20i; an older
+	// file that still holds them loads as before (unknown keys are ignored).
 }
 
 // hotelState is a hotel's runs/oxi2ohip-ui.json: its screens' choices and its Post gate, so
@@ -157,7 +156,6 @@ func (a *App) loadAppState() {
 	if raw, err := os.ReadFile(a.hotelsPath(appStateFile)); err == nil {
 		json.Unmarshal(raw, &s)
 	}
-	a.newLayout, a.group = s.Layout != "old", s.Group
 	if s.AI != nil {
 		a.ai.settings = *s.AI
 	}
@@ -211,7 +209,7 @@ func (a *App) hotelStatePath() string {
 
 // saveHotelsState writes hotels/app.json and the selected hotel's state; the caller holds a.mu.
 func (a *App) saveHotelsState() error {
-	s := appState{Group: a.group, NewLayout: a.newLayout, Layout: layoutName(a.newLayout)}
+	s := appState{}
 	ai := a.ai.settings
 	s.AI = &ai
 	if a.hotel != nil {
@@ -261,8 +259,9 @@ func writeJSON(path string, v any) error {
 // SetupHotels turns hotel workspaces on (main calls it once at start). The first time, it copies
 // the current setup into hotels/HRSSG-UAT and selects it (decisions.md 2026-11-07 (2)): the
 // .env and the token file are copied as files, never read; the originals stay where they are,
-// the old state file included. Later starts only read hotels/app.json.
-func (a *App) SetupHotels() error {
+// the old state file included. Later starts only read hotels/app.json. A package function so
+// Wails does not bind it (phase 20i).
+func SetupHotels(a *App) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.hotelsOn {

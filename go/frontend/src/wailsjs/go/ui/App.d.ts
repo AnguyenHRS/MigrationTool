@@ -13,11 +13,7 @@ export function AIChat():Promise<Array<ui.ChatEntry>>;
 
 export function AIDock(arg1:boolean):Promise<void>;
 
-export function AIDockOnClose():Promise<void>;
-
 export function AIFiles():Promise<Array<string>>;
-
-export function AILockXML():Promise<ui.AIStatus>;
 
 export function AINew():Promise<void>;
 
@@ -38,8 +34,6 @@ export function AIStartOpen():Promise<boolean>;
 export function AIStatus():Promise<ui.AIStatus>;
 
 export function AIStop():Promise<void>;
-
-export function AITakeOver():Promise<boolean>;
 
 export function AIUnlockXML(arg1:string):Promise<ui.AIStatus>;
 
@@ -77,8 +71,6 @@ export function ExportLegacy(arg1:string):Promise<ui.Result>;
 
 export function FolderFiles(arg1:string,arg2:boolean):Promise<number>;
 
-export function Group():Promise<string>;
-
 export function Hotel():Promise<ui.HotelCard>;
 
 export function Hotels():Promise<Array<ui.HotelCard>>;
@@ -99,8 +91,6 @@ export function Mode():Promise<string>;
 
 export function MoveFiles(arg1:string,arg2:Array<string>,arg3:string):Promise<Array<string>>;
 
-export function NewLayout():Promise<boolean>;
-
 export function OpenAvailabilityInput(arg1:string,arg2:string):Promise<string>;
 
 export function OpenCSV(arg1:string,arg2:string):Promise<string>;
@@ -108,8 +98,6 @@ export function OpenCSV(arg1:string,arg2:string):Promise<string>;
 export function OpenExtract(arg1:string,arg2:string):Promise<string>;
 
 export function OpenFile(arg1:string,arg2:string):Promise<string>;
-
-export function OpenPDF(arg1:string,arg2:string,arg3:string):Promise<string>;
 
 export function OpenReport(arg1:string,arg2:string,arg3:string,arg4:string):Promise<string>;
 
@@ -120,8 +108,6 @@ export function Paths():Promise<ui.Paths>;
 export function PausePost():Promise<void>;
 
 export function PendingFiles(arg1:string):Promise<Array<string>>;
-
-export function Post(arg1:string,arg2:ui.PostChoice):Promise<ui.Result>;
 
 export function PostGate(arg1:string):Promise<ui.Gate>;
 
@@ -141,8 +127,6 @@ export function ResetMapping(arg1:Array<string>):Promise<number>;
 
 export function ResumePost():Promise<void>;
 
-export function Root():Promise<string>;
-
 export function RunFiles(arg1:string):Promise<Record<string, string>>;
 
 export function RunProblems(arg1:string):Promise<string>;
@@ -157,19 +141,9 @@ export function SelectHotel(arg1:string):Promise<ui.HotelCard>;
 
 export function SetAI(arg1:ui.AISettings):Promise<ui.AIStatus>;
 
-export function SetAIStartOpen(arg1:boolean):Promise<void>;
-
 export function SetAvailabilityInputs(arg1:ui.AvailabilityFiles):Promise<void>;
 
 export function SetExportFolder(arg1:string):Promise<void>;
-
-export function SetGroup(arg1:string):Promise<void>;
-
-export function SetMode(arg1:string):Promise<void>;
-
-export function SetNewLayout(arg1:boolean):Promise<void>;
-
-export function SetPaths(arg1:ui.Paths):Promise<ui.Paths>;
 
 export function SetPostCardNumbers(arg1:boolean,arg2:string):Promise<ui.PostingSettings>;
 
@@ -184,8 +158,6 @@ export function SetUpdateChanged(arg1:boolean):Promise<void>;
 export function SetUtilityFile(arg1:string,arg2:string):Promise<void>;
 
 export function SetUtilityReport(arg1:string,arg2:string):Promise<void>;
-
-export function SetupHotels():Promise<void>;
 
 export function StopPost():Promise<void>;
 
@@ -210,8 +182,6 @@ export function UtilityDryRun(arg1:string,arg2:string):Promise<ui.Result>;
 export function UtilityFile(arg1:string):Promise<string>;
 
 export function UtilityOverview():Promise<Array<ui.UtilityCard>>;
-
-export function UtilityPost(arg1:string,arg2:string,arg3:Array<number>):Promise<ui.Result>;
 
 export function UtilityPostConfirmed(arg1:string,arg2:string,arg3:Array<number>,arg4:string):Promise<ui.Result>;
 

@@ -77,8 +77,8 @@ type aiState struct {
 const ModeAssistant = "assistant"
 
 // SetMode sets what the window shows: "" for the migration screens, ModeAssistant for the
-// assistant only.
-func (a *App) SetMode(m string) { a.mode = m }
+// assistant only (main.go; a package function so Wails does not bind it, phase 20i).
+func SetMode(a *App, m string) { a.mode = m }
 
 // Mode tells the front end what to show.
 func (a *App) Mode() string { return a.mode }
@@ -142,9 +142,7 @@ func (a *App) AIUnlockXML(code string) (AIStatus, error) {
 	return st, err
 }
 
-// AILockXML turns XML access off again.
-func (a *App) AILockXML() (AIStatus, error) { return a.setXMLAccess(false) }
-
+// setXMLAccess turns the assistant's XML access on or off.
 func (a *App) setXMLAccess(on bool) (AIStatus, error) {
 	a.mu.Lock()
 	a.ai.mu.Lock()

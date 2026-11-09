@@ -73,23 +73,6 @@ export function removeV5(d: Doc, v5: string, cloud: string): Doc {
   return out
 }
 
-// renameCloud changes a cloud code; into an existing one, the V5 codes are merged.
-export function renameCloud(d: Doc, from: string, to: string): Doc {
-  to = to.trim()
-  if (!to || to === from) return d
-  const out = copy(d)
-  const src = out.collection.find((x) => x.cloud === from)
-  if (!src) return d
-  const dst = out.collection.find((x) => x.cloud === to)
-  if (dst) {
-    src.v5.forEach((c) => dst.v5.includes(c) || dst.v5.push(c))
-    out.collection = out.collection.filter((x) => x !== src)
-  } else {
-    src.cloud = to
-  }
-  return out
-}
-
 // removeCloud deletes a cloud code; its V5 codes move to `moveTo`, or are dropped when it is "".
 export function removeCloud(d: Doc, cloud: string, moveTo: string): Doc {
   const src = d.collection.find((x) => x.cloud === cloud)
@@ -119,15 +102,4 @@ export function addAsIs(d: Doc, v5: string[]): { doc: Doc; skipped: string[] } {
     else out = setCloud(out, [c], c)
   })
   return { doc: out, skipped }
-}
-
-// addMissingCloud adds every code of the file's cloud list that the file does not have yet, as
-// an OPERA Cloud code without V5 codes (to be filled), and returns how many were added.
-export function addMissingCloud(d: Doc, cloud: string[]): { doc: Doc; added: number } {
-  const have = new Set(d.collection.map((e) => e.cloud))
-  const missing = [...new Set(cloud)].filter((c) => c && !have.has(c))
-  if (!missing.length) return { doc: d, added: 0 }
-  const out = copy(d)
-  missing.forEach((c) => out.collection.push({ cloud: c, v5: [] } as unknown as mapping.Entry))
-  return { doc: out, added: missing.length }
 }

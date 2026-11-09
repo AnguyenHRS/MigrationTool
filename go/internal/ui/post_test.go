@@ -92,7 +92,7 @@ func TestPostRecords(t *testing.T) {
 	// The gate is unchanged by the post itself; any change to the folder closes it (user,
 	// 2026-11-07: Check and Review run again before the next post).
 	os.WriteFile(filepath.Join(a.abs("in"), "b.xml"), []byte("<x/>"), 0o644)
-	if _, err := a.PostRecords("in", PostChoice{}, 1, "HRSSG"); err == nil || !strings.Contains(err.Error(), "Validate") {
+	if _, err := a.PostRecords("in", PostChoice{}, 1, "HRSSG"); err == nil || !strings.Contains(err.Error(), "online check") {
 		t.Errorf("post after a change: %v", err)
 	}
 }

@@ -141,7 +141,7 @@ func TestPostGate(t *testing.T) {
 	var logged []string
 	a.Emit = func(ev string, d any) { logged = append(logged, ev+":"+fmt.Sprint(d)) }
 
-	if _, err := a.Post("in", PostChoice{}); err == nil || !strings.Contains(err.Error(), "Validate") {
+	if _, err := a.livePost(context.Background(), "in", PostChoice{}, nil); err == nil || !strings.Contains(err.Error(), "online check") {
 		t.Fatalf("post without validate: %v", err)
 	}
 	a.Validate("in", true, false, false) // offline does not count
@@ -165,7 +165,7 @@ func TestPostGate(t *testing.T) {
 	if g := a.PostGate("in"); g.Reason != "" {
 		t.Fatalf("gate %+v", g)
 	}
-	r, err := a.Post("in", PostChoice{CheckIn: true})
+	r, err := a.livePost(context.Background(), "in", PostChoice{CheckIn: true}, nil)
 	if err != nil || r.ExitCode != 0 || string(r.Output) != `{"mode":"post"}` {
 		t.Fatalf("post %+v %v", r, err)
 	}
@@ -200,11 +200,11 @@ func TestPostCancelChoice(t *testing.T) {
 	if f.settings["cancellationSync"] != false {
 		t.Errorf("dry run settings %v", f.settings)
 	}
-	if _, err := a.Post("in", PostChoice{CancellationSync: true}); err == nil || !strings.Contains(err.Error(), "Cancel reservations off") {
+	if _, err := a.livePost(context.Background(), "in", PostChoice{CancellationSync: true}, nil); err == nil || !strings.Contains(err.Error(), "Cancel reservations off") {
 		t.Errorf("post with another cancel choice: %v", err)
 	}
 	a.DryRun("in", PostChoice{CancellationSync: true})
-	if r, err := a.Post("in", PostChoice{CancellationSync: true}); err != nil || r.ExitCode != 0 || f.settings["cancellationSync"] != true {
+	if r, err := a.livePost(context.Background(), "in", PostChoice{CancellationSync: true}, nil); err != nil || r.ExitCode != 0 || f.settings["cancellationSync"] != true {
 		t.Errorf("post %+v %v, settings %v", r, err, f.settings)
 	}
 }
@@ -221,7 +221,7 @@ func TestMappingEditor(t *testing.T) {
 
 	p := a.Paths()
 	p.Mapping = "mapping"
-	a.SetPaths(p)
+	a.setPaths(p)
 	d, err := a.ReadMapping("EmailTypesMapping.json")
 	if err != nil || !d.ReadOnly {
 		t.Fatalf("shared folder %+v %v", d, err)
@@ -231,7 +231,7 @@ func TestMappingEditor(t *testing.T) {
 	}
 
 	p.Mapping = "runs/mapping-copy"
-	a.SetPaths(p)
+	a.setPaths(p)
 	files, _ := a.MappingFiles()
 	if len(files) != 6 || files[1].CloudCodes != 1 || files[1].V5Codes != 4 || files[1].Conflicts != 0 || files[1].Optional ||
 		files[2].Name != mapping.PreferencePairFile+".json" || !files[2].Missing || !files[2].Optional ||
@@ -262,7 +262,7 @@ func TestPreferencePairFile(t *testing.T) {
 	os.MkdirAll(filepath.Join(root, "runs/mapping-copy"), 0o755)
 	p := a.Paths()
 	p.Mapping = "runs/mapping-copy"
-	a.SetPaths(p)
+	a.setPaths(p)
 	name := mapping.PreferencePairFile + ".json"
 	d, err := a.ReadMapping(name)
 	if err != nil || len(d.Doc.Collection) != 0 {
@@ -294,7 +294,7 @@ func TestPreferencePairSync(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "HotelPreferencesToGroupMapping.json"), togroup, 0o644)
 	p := a.Paths()
 	p.Mapping = "runs/mapping-copy"
-	a.SetPaths(p)
+	a.setPaths(p)
 	pairs := mapping.PreferencePairFile + ".json"
 	toGroup := func() map[string][]string {
 		t.Helper()
@@ -379,11 +379,11 @@ func TestPathFixes(t *testing.T) {
 	p := a.Paths()
 	os.MkdirAll(filepath.Join(root, "Catalogue"), 0o755)
 	p.Catalogue = "Catalogue"
-	if got, err := a.SetPaths(p); err == nil || got.Catalogue != "" || !strings.Contains(err.Error(), "not a catalogue snapshot") {
+	if got, err := a.setPaths(p); err == nil || got.Catalogue != "" || !strings.Contains(err.Error(), "not a catalogue snapshot") {
 		t.Errorf("empty catalogue folder accepted: %+v %v", got, err)
 	}
 	p.Catalogue, _ = filepath.Abs("../../../testdata/catalogue")
-	if _, err := a.SetPaths(p); err != nil {
+	if _, err := a.setPaths(p); err != nil {
 		t.Errorf("real snapshot refused: %v", err)
 	}
 
@@ -418,7 +418,7 @@ func TestCopyMapping(t *testing.T) {
 		t.Errorf("working copy %+v %v", d, err)
 	}
 	p.Mapping = "mapping"
-	a.SetPaths(p)
+	a.setPaths(p)
 	if _, err := a.CopyMapping("uat-HRSSG"); err == nil || !strings.Contains(err.Error(), "already has files") {
 		t.Errorf("existing copy overwritten: %v", err)
 	}
@@ -450,12 +450,12 @@ func TestResetMapping(t *testing.T) {
 	}
 	p := a.Paths()
 	p.Mapping = "mapping"
-	a.SetPaths(p)
+	a.setPaths(p)
 	if _, err := a.ResetMapping([]string{"EmailTypesMapping.json"}); err == nil {
 		t.Error("shared folder reset")
 	}
 	p.Mapping = "runs/mapping-copy"
-	a.SetPaths(p)
+	a.setPaths(p)
 	n, err := a.ResetMapping([]string{"EmailTypesMapping.json"})
 	if err != nil || n != 4 {
 		t.Fatalf("reset %d %v", n, err)
@@ -488,7 +488,7 @@ func TestRemembered(t *testing.T) {
 	}
 	p := a.Paths()
 	p.Mapping, p.Settings = "runs/mapping-copy", "runs/settings-HRSSG.json"
-	if _, err := a.SetPaths(p); err != nil {
+	if _, err := a.setPaths(p); err != nil {
 		t.Fatal(err)
 	}
 	b := New(root)
@@ -531,12 +531,12 @@ func TestAddExportCodes(t *testing.T) {
 
 	p := a.Paths()
 	p.Mapping = "mapping"
-	a.SetPaths(p)
+	a.setPaths(p)
 	if _, err := a.AddExportCodes("in", false, true); err == nil {
 		t.Error("shared folder changed")
 	}
 	p.Mapping = "runs/mapping-copy"
-	a.SetPaths(p)
+	a.setPaths(p)
 	preview, err := a.AddExportCodes("in", false, false)
 	if err != nil || len(preview) != 2 || preview[0].File != "EmailTypesMapping.json" || strings.Join(preview[0].Codes, ",") != "FAX_MAIL,OTA,OLD" ||
 		strings.Join(preview[0].Unresolved, ",") != "FAX_MAIL" || strings.Join(preview[0].Defaulted, ",") != "OLD" ||
@@ -719,7 +719,7 @@ func TestMappingFilesNotInCloud(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "BookingMediumMapping.json"), []byte(`{"defaultValue":"","migrateAsIs":false,"collection":{"WEB":["W"]}}`), 0o644)
 	p := a.Paths()
 	p.Mapping, p.Catalogue = "runs/mapping-x", "catalogue"
-	if _, err := a.SetPaths(p); err != nil {
+	if _, err := a.setPaths(p); err != nil {
 		t.Fatal(err)
 	}
 	files, err := a.MappingFiles()
@@ -752,7 +752,7 @@ func TestMappingExcel(t *testing.T) {
 	}
 	p := a.Paths()
 	p.Mapping = "runs/mapping-copy"
-	a.SetPaths(p)
+	a.setPaths(p)
 	book := filepath.Join(root, "runs/template")
 	if _, err := a.CreateMappingTemplate(book, nil, "", false); err == nil {
 		t.Error("a template without mapping files")
@@ -827,7 +827,7 @@ func TestMappingExcel(t *testing.T) {
 
 	p.Mapping = "mapping"
 	os.MkdirAll(filepath.Join(root, "mapping"), 0o755)
-	a.SetPaths(p)
+	a.setPaths(p)
 	if _, err := a.ImportMappingExcel(path, true); err == nil {
 		t.Error("imported into the shared folder")
 	}
@@ -890,7 +890,7 @@ func TestXMLAccessCode(t *testing.T) {
 	if _, err := a.AIUnlockXML("test-code-1"); err != nil || !a.toolEnv().XMLAccess {
 		t.Fatal("unlock again")
 	}
-	if st, _ := a.AILockXML(); st.XMLAccess || a.toolEnv().XMLAccess {
+	if st, _ := a.setXMLAccess(false); st.XMLAccess || a.toolEnv().XMLAccess {
 		t.Error("lock did not turn XML access off")
 	}
 }
@@ -938,14 +938,14 @@ func TestAIHandoff(t *testing.T) {
 	if err := a.AIAsk("hello"); err == nil || !strings.Contains(err.Error(), "own window") {
 		t.Errorf("asked in the panel while away: %v", err)
 	}
-	if ok, _ := a.AITakeOver(); ok {
+	if ok, _ := a.takeOver(false); ok {
 		t.Fatal("the main window took a conversation meant for the assistant window")
 	}
 
 	w := New(root)
-	w.SetMode(ModeAssistant)
+	SetMode(w, ModeAssistant)
 	fake(w)
-	if ok, err := w.AITakeOver(); !ok || err != nil || w.ai.session != session || !strings.Contains(string(w.ai.restore), "****1111") || !strings.Contains(string(w.ai.restore), `"n":12345678901234567890`) {
+	if ok, err := w.takeOver(false); !ok || err != nil || w.ai.session != session || !strings.Contains(string(w.ai.restore), "****1111") || !strings.Contains(string(w.ai.restore), `"n":12345678901234567890`) {
 		t.Fatalf("take over: %v %v %q %s", ok, err, w.ai.session, w.ai.restore)
 	}
 	if _, err := os.Stat(a.handoffPath()); err == nil {
@@ -970,11 +970,11 @@ func TestAIHandoff(t *testing.T) {
 	// Closed with ×: the main window is open, so it is told quietly.
 	open[MainLockID] = true
 	started = nil
-	w.AIDockOnClose()
+	DockOnClose(w)
 	if len(started) != 1 || !slices.Equal(started[0], []string{ArgDock, ArgDockQuiet}) {
 		t.Fatalf("dock on close: %v", started)
 	}
-	w.AIDockOnClose() // already handed back: nothing more
+	DockOnClose(w) // already handed back: nothing more
 	if len(started) != 1 {
 		t.Error("handed back twice")
 	}
@@ -984,7 +984,7 @@ func TestAIHandoff(t *testing.T) {
 
 	// Away again; the assistant window is open: it is asked to come back. Gone: a new conversation.
 	a.AIPopOut()
-	w.AITakeOver()
+	w.takeOver(false)
 	open[AssistantLockID] = true
 	started = nil
 	if got, _ := a.AIReclaim(); got != "asked" || len(started) != 1 || !slices.Equal(started[0], []string{ModeAssistant, ArgDock}) {

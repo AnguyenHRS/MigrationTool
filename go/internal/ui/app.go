@@ -101,7 +101,6 @@ type App struct {
 	dryOut        map[string]string // folder -> run folder of its last dry run (Step 5 totals)
 	lastPost      map[string]string // folder -> run folder of its last post from Step 5
 	post          *postCtl          // the Step 5 post running now (post.go)
-	group         string            // menu tab "oxi2ohip" or "utilities" (saved)
 	utilityFiles  map[string]string // utility kind -> CSV file last chosen (saved)
 	reportFiles   map[string]string // ledger kind -> V5 report PDF last chosen (saved)
 	// utility kind -> "<file>|<hash>" of its last check with no error (utility.go)
@@ -109,8 +108,6 @@ type App struct {
 	// ledger kind -> its CSV file's Waiting lines from the last check or post (saved, phase 20e)
 	utilityWaiting map[string]waitingFile
 	recheck        map[string]recheckGate // ledger kind -> the last "check the waiting lines again"
-
-	newLayout bool // the "New layout" switch (layout.go, saved)
 
 	// Hotel workspaces (hotels.go). Before SetupHotels (and in the tests of the screens) the
 	// app works on the paths of the working folder, as before 20b.
@@ -140,7 +137,6 @@ func New(root string) *App {
 		forced:    map[string]bool{},
 		dryOut:    map[string]string{},
 		lastPost:  map[string]string{},
-		newLayout: true, // the default since phase 20h
 	}
 	a.loadState()
 	return a
@@ -153,25 +149,13 @@ type uiState struct {
 	Paths        *Paths            `json:"paths,omitempty"`
 	Subfolders   map[string]bool   `json:"subfolders,omitempty"` // screen -> "Include subfolders"
 	AI           *AISettings       `json:"ai,omitempty"`
-	Group        string            `json:"group,omitempty"`   // menu tab
 	Reports      map[string]string `json:"reports,omitempty"` // ledger kind -> V5 report PDF
 	Utility      map[string]string `json:"utility,omitempty"` // utility kind -> CSV file
 	// UpdateChanged is UpdateYN, the "Update changed records" box of the Validate and Post
 	// screens (one shared value, phase 19).
 	UpdateChanged bool `json:"updateChanged,omitempty"`
-	// NewLayout is the "New layout" switch (phase 20a). It is app-wide: phase 20b keeps it in
-	// the app-wide part when the state file is split per hotel.
-	NewLayout bool `json:"newLayout,omitempty"`
-	// Layout is "old" or "new" (phase 20h: the new layout is the default, so a state saved
-	// before, without this key, opens the new layout; only "Back to current layout" saves old).
-	Layout string `json:"layout,omitempty"`
-}
-
-func layoutName(on bool) string {
-	if on {
-		return "new"
-	}
-	return "old"
+	// The old screens' keys (group, newLayout, layout) went with them in phase 20i; an older
+	// file that still holds them loads as before (unknown keys are ignored).
 }
 
 // statePath is runs/oxi2ohip-ui.json under the working folder (gitignored with runs/).
@@ -191,8 +175,7 @@ func (a *App) loadState() {
 	a.exportFolder = s.ExportFolder
 	a.subfolders = s.Subfolders
 	a.updateChanged = s.UpdateChanged
-	a.newLayout = s.Layout != "old"
-	a.group, a.utilityFiles, a.reportFiles = s.Group, s.Utility, s.Reports
+	a.utilityFiles, a.reportFiles = s.Utility, s.Reports
 	if s.AI != nil {
 		a.ai.settings = *s.AI
 	}
@@ -213,8 +196,7 @@ func (a *App) saveState() error {
 	p := a.paths
 	ai := a.ai.settings
 	raw, err := json.MarshalIndent(uiState{ExportFolder: a.exportFolder, Paths: &p, Subfolders: a.subfolders, AI: &ai,
-		Group: a.group, Reports: a.reportFiles, Utility: a.utilityFiles, UpdateChanged: a.updateChanged,
-		NewLayout: a.newLayout, Layout: layoutName(a.newLayout)}, "", "  ")
+		Reports: a.reportFiles, Utility: a.utilityFiles, UpdateChanged: a.updateChanged}, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -288,9 +270,6 @@ func (a *App) SetExportFolder(folder string) error {
 	return a.saveState()
 }
 
-// Root is the working folder the relative paths start from.
-func (a *App) Root() string { return a.root }
-
 // Paths returns the current paths.
 func (a *App) Paths() Paths {
 	a.mu.Lock()
@@ -307,14 +286,16 @@ func (a *App) pathsFixed() bool {
 	return a.hotelsOn
 }
 
-// SetPaths changes the paths. A catalogue folder must hold a snapshot (or be empty). The Post
-// gate fingerprints the files behind the paths, so a change that matters closes it again.
-func (a *App) SetPaths(p Paths) (Paths, error) {
+// setPaths changes the paths of the working folder (no hotel workspaces: the tests). A catalogue
+// folder must hold a snapshot (or be empty). The Post gate fingerprints the files behind the
+// paths, so a change that matters closes it again. Not bound since phase 20i: the paths are
+// fixed by the hotel folder.
+func (a *App) setPaths(p Paths) (Paths, error) {
 	if a.pathsFixed() {
 		return a.Paths(), errPathsFixed
 	}
 	if p.Catalogue != "" && !isSnapshot(a.abs(p.Catalogue)) {
-		return a.Paths(), fmt.Errorf("%s is not a catalogue snapshot: use Load cloud lists on the Mapping screen, or leave it empty", p.Catalogue)
+		return a.Paths(), fmt.Errorf("%s is not a catalogue snapshot: use Load cloud lists in Step 3 Map, or leave it empty", p.Catalogue)
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -1127,21 +1108,16 @@ func (a *App) PostGate(folder string) Gate {
 	case err != nil:
 		g.Reason = err.Error()
 	case !g.Validated:
-		g.Reason = "run Validate with mapping (online) on this folder first, without subfolders, and move its Failed and Ignore files out (or tick Post all files)"
+		g.Reason = "run the online check (Step 2 Check) on this folder first, without subfolders, and move its Failed and Ignore files out (or tick Post all files)"
 	case !g.DryRun:
 		g.Reason = "run a dry run of this folder first, without errors"
 	}
 	return g
 }
 
-// Post runs the live post of a folder. It is refused unless PostGate allows it; the choice
-// overrides the settings file for this run only. Each log line is sent as a "log" event.
-func (a *App) Post(folder string, choice PostChoice) (Result, error) {
-	return a.livePost(context.Background(), folder, choice, nil)
-}
-
-// livePost is the gated live post of the old Post screen and Step 5 (extra: post flags such as
-// --limit; ctx may carry the Step 5 control).
+// livePost is the gated live post of Step 5: refused unless PostGate allows it; the choice
+// overrides the settings file for this run only; each log line is sent as a "log" event (extra:
+// post flags such as --limit; ctx may carry the Step 5 control).
 func (a *App) livePost(ctx context.Context, folder string, choice PostChoice, extra []string) (Result, error) {
 	if g := a.PostGate(folder); g.Reason != "" {
 		return Result{}, errors.New("live post refused: " + g.Reason)

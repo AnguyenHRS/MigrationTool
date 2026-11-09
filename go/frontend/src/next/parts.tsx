@@ -1,41 +1,12 @@
-// Small parts of the new layout (phase 20a): status pill, environment badge, hotel bar, step bar.
+// Small parts of the new layout (phase 20a): status pill, hotel bar, step bar.
 import { useEffect, useState } from 'react'
-import type { config, ui } from '../wailsjs/go/models'
+import type { ui } from '../wailsjs/go/models'
 
 export type Tone = 'ok' | 'warn' | 'bad' | 'idle'
 
 // Pill is a status pill: green ok, amber warn, red bad, grey idle (not started).
 export function Pill(props: { tone: Tone; children: React.ReactNode }) {
   return <span className={'n-pill ' + props.tone}>{props.children}</span>
-}
-
-// EnvBadge says which OPERA Cloud system the hotel's .env points at: green UAT (host ends in
-// oc-test.com), red PRODUCTION otherwise. Only the host is read, never a credential.
-export function EnvBadge(props: { env?: config.EnvStatus }) {
-  const env = props.env
-  if (!env?.host)
-    return (
-      <span className="n-env unknown" title="No OPERA Cloud address in the .env file yet">
-        No system set
-      </span>
-    )
-  if (env.uat)
-    return (
-      <span className="n-env uat" title={env.host}>
-        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-          <circle cx="6" cy="6" r="5" fill="var(--n-ok-dot)" />
-        </svg>
-        UAT · test system
-      </span>
-    )
-  return (
-    <span
-      className="n-env prod"
-      title={env.host + (env.allowProduction ? '' : ' — refused: ALLOW_PRODUCTION is not set in the .env file')}
-    >
-      PRODUCTION{env.allowProduction ? '' : ' · refused'}
-    </span>
-  )
 }
 
 export type HotelTab = 'migration' | 'tracking' | 'availability' | 'post' | 'credentials'

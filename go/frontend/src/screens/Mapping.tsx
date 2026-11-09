@@ -406,7 +406,7 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
         </button>
       </div>
       <p className="sub">
-        Folder <span className="mono">{paths?.mapping}</span> (change it on the Connection screen). {readOnly && <span className="badge warn">shared folder: read-only</span>}
+        Folder <span className="mono">{paths?.mapping}</span> (the hotel's mapping folder). {readOnly && <span className="badge warn">shared folder: read-only</span>}
       </p>
       {msg && <div className={'msg ' + msg.kind}>{msg.text}</div>}
       {(readOnly || (!doc && shared)) && (

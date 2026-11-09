@@ -158,9 +158,10 @@ func (a *App) AIDock(quiet bool) error {
 	return nil
 }
 
-// AIDockOnClose hands the conversation back when the assistant's own window is closed (main.go,
+// DockOnClose hands the conversation back when the assistant's own window is closed (main.go,
 // OnBeforeClose): an answer being written is stopped first. Nothing to do after the ⤓ button.
-func (a *App) AIDockOnClose() {
+// A package function so Wails does not bind it (phase 20i).
+func DockOnClose(a *App) {
 	a.ai.mu.Lock()
 	away := a.ai.away
 	a.ai.mu.Unlock()
@@ -183,8 +184,9 @@ func (a *App) AIDockOnClose() {
 }
 
 // SetAIStartOpen is set by main.go when the window starts to take a conversation back with the
-// panel open (the ⤓ button while the main window was closed).
-func (a *App) SetAIStartOpen(open bool) {
+// panel open (the ⤓ button while the main window was closed). A package function so Wails does
+// not bind it (phase 20i).
+func SetAIStartOpen(a *App, open bool) {
 	a.ai.mu.Lock()
 	defer a.ai.mu.Unlock()
 	a.ai.startOpen = open
@@ -202,7 +204,7 @@ func (a *App) AIStartOpen() bool {
 // conversation then arrives as an "ai-handoff" event). It returns "back", "asked" or, when the
 // assistant window is gone without handing anything back, "new" (a new conversation).
 func (a *App) AIReclaim() (string, error) {
-	if ok, err := a.AITakeOver(); err != nil || ok {
+	if ok, err := a.takeOver(false); err != nil || ok {
 		return "back", err
 	}
 	if a.windowOpen(AssistantLockID) {
@@ -214,13 +216,14 @@ func (a *App) AIReclaim() (string, error) {
 	return "new", nil
 }
 
-// AITakeOver takes the conversation from the handoff file when it is meant for this window
-// (at start, and when the other window says it handed it over). The provider is built on the
-// next question, from the saved state.
-func (a *App) AITakeOver() (bool, error) { return a.takeOver(false) }
+// TakeOver takes the conversation from the handoff file when it is meant for this window (main.go:
+// at start, and when the other window says it handed it over). A package function so Wails
+// does not bind it (phase 20i).
+func TakeOver(a *App) (bool, error) { return a.takeOver(false) }
 
-// takeOver reads the handoff file; mine also takes one meant for the other window (a handover
-// that did not get there).
+// takeOver takes the conversation from the handoff file when it is meant for this window; mine
+// also takes one meant for the other window (a handover that did not get there). The provider is
+// built on the next question, from the saved state.
 func (a *App) takeOver(mine bool) (bool, error) {
 	path := a.handoffPath()
 	b, err := os.ReadFile(path)

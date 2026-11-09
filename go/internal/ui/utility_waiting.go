@@ -181,12 +181,12 @@ func (a *App) confirmHotel(hotelCode string) error {
 	return nil
 }
 
-// UtilityPostConfirmed is UtilityPost for the new layout: the hotel code typed to confirm.
+// UtilityPostConfirmed is utilityPost with the hotel code typed to confirm.
 func (a *App) UtilityPostConfirmed(kind, csv string, lines []int, hotelCode string) (Result, error) {
 	if err := a.confirmHotel(hotelCode); err != nil {
 		return Result{}, err
 	}
-	return a.UtilityPost(kind, csv, lines)
+	return a.utilityPost(kind, csv, lines)
 }
 
 // UtilityPostWaiting posts the lines the last recheck of this file found Ready again; refused
@@ -215,7 +215,7 @@ func (a *App) UtilityPostWaiting(kind, csv string, lines []int, hotelCode string
 			return Result{}, fmt.Errorf("post refused: line %d is not ready (still waiting, or not one of the waiting lines)", n)
 		}
 	}
-	return a.UtilityPost(kind, csv, lines)
+	return a.utilityPost(kind, csv, lines)
 }
 
 // UtilityCard is one utility on the Post migration overview.

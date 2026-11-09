@@ -38,23 +38,7 @@
 html, body, #root { height: 100%; margin: 0; }
 body { background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, 'Segoe UI', sans-serif; }
 
-/* Columns (menu | bar | screen | bar | AI panel) are set inline from the dragged widths. */
-.shell { display: grid; grid-template-columns: 220px 6px minmax(0, 1fr); height: 100%; overflow: hidden; }
-.nav { background: var(--panel); border-right: 1px solid var(--line); padding: 16px 10px; display: flex; flex-direction: column; gap: 4px; min-width: 0; overflow: auto; }
-.nav h1 { font-size: 16px; margin: 0 8px 14px; }
-.nav button { text-align: left; background: none; border: 0; color: var(--text); padding: 9px 10px; border-radius: 6px; cursor: pointer; font: inherit; display: flex; gap: 8px; }
-.nav button .n { color: var(--muted); width: 16px; }
-.nav button.active { background: var(--accent); color: var(--accent-text); }
-.nav button.active .n { color: inherit; }
-.nav .navtabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; padding: 2px; margin: 12px 0 6px; background: var(--chip); border-radius: 8px; }
-.nav .navtabs button { justify-content: center; padding: 6px 8px; font-weight: 600; color: var(--muted); }
-.nav .navtabs button.on { background: var(--panel); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.18); }
-.nav .ntag { margin-left: auto; font-size: 11px; color: var(--muted); }
-.nav button.active .ntag { color: inherit; }
 .badge.done { background: var(--chip); color: var(--text); }
-.nav button.newlayout { margin-top: auto; justify-content: center; border: 1px solid var(--line); color: var(--muted); font-size: 13px; padding: 6px 10px; }
-.nav button.newlayout + .foot { margin-top: 8px; }
-.nav .foot { margin-top: auto; color: var(--muted); font-size: 12px; padding: 0 8px; word-break: break-all; }
 
 main { overflow: auto; padding: 22px 26px 40px; min-width: 0; }
 /* Room at the top right for the AI assistant icon, so it never covers a screen's own buttons. */

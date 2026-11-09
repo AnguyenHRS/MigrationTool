@@ -82,9 +82,10 @@ func (a *App) UtilityPostReady(kind, csv string) bool {
 	return a.utilityChecked[kind] == path+"|"+h
 }
 
-// UtilityPost posts a CSV file to OPERA Cloud; refused unless UtilityPostReady. For a ledger,
-// lines picks the CSV lines to post (empty: every Ready line).
-func (a *App) UtilityPost(kind, csv string, lines []int) (Result, error) {
+// utilityPost posts a CSV file to OPERA Cloud; refused unless UtilityPostReady. For a ledger,
+// lines picks the CSV lines to post (empty: every Ready line). The screens post through the
+// confirmed calls of utility_waiting.go.
+func (a *App) utilityPost(kind, csv string, lines []int) (Result, error) {
 	if !a.UtilityPostReady(kind, csv) {
 		if ledgerKinds[kind] {
 			return Result{}, errors.New("post refused: check the file first (the last check found no Ready line, or the file changed since)")
@@ -132,12 +133,6 @@ func (a *App) UtilityCompare(kind, csv, report string) (Result, error) {
 		return Result{}, errors.New("choose the V5 report (PDF) first")
 	}
 	return a.command(context.Background(), nil, "utility", "compare", kind, a.abs(csv), a.abs(report))
-}
-
-// OpenPDF opens a file dialog for a V5 report, in the folder of the current report or else of
-// the CSV file (empty result when cancelled).
-func (a *App) OpenPDF(title, current, csv string) (string, error) {
-	return a.openReport(title, current, csv, "pdf")
 }
 
 // OpenReport opens a file dialog for the V5 report of a utility: the Room Status report as
@@ -197,26 +192,5 @@ func (a *App) SetUtilityFile(kind, path string) error {
 		a.utilityFiles = map[string]string{}
 	}
 	a.utilityFiles[kind] = path
-	return a.saveState()
-}
-
-// Group is the menu tab last open: "oxi2ohip" (the migration screens) or "utilities".
-func (a *App) Group() string {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.group == "" {
-		return "oxi2ohip"
-	}
-	return a.group
-}
-
-// SetGroup remembers the menu tab.
-func (a *App) SetGroup(group string) error {
-	if group != "oxi2ohip" && group != "utilities" {
-		return errors.New("unknown menu tab " + group)
-	}
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	a.group = group
 	return a.saveState()
 }

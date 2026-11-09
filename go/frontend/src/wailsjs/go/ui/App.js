@@ -18,16 +18,8 @@ export function AIDock(arg1) {
   return window['go']['ui']['App']['AIDock'](arg1);
 }
 
-export function AIDockOnClose() {
-  return window['go']['ui']['App']['AIDockOnClose']();
-}
-
 export function AIFiles() {
   return window['go']['ui']['App']['AIFiles']();
-}
-
-export function AILockXML() {
-  return window['go']['ui']['App']['AILockXML']();
 }
 
 export function AINew() {
@@ -68,10 +60,6 @@ export function AIStatus() {
 
 export function AIStop() {
   return window['go']['ui']['App']['AIStop']();
-}
-
-export function AITakeOver() {
-  return window['go']['ui']['App']['AITakeOver']();
 }
 
 export function AIUnlockXML(arg1) {
@@ -146,10 +134,6 @@ export function FolderFiles(arg1, arg2) {
   return window['go']['ui']['App']['FolderFiles'](arg1, arg2);
 }
 
-export function Group() {
-  return window['go']['ui']['App']['Group']();
-}
-
 export function Hotel() {
   return window['go']['ui']['App']['Hotel']();
 }
@@ -190,10 +174,6 @@ export function MoveFiles(arg1, arg2, arg3) {
   return window['go']['ui']['App']['MoveFiles'](arg1, arg2, arg3);
 }
 
-export function NewLayout() {
-  return window['go']['ui']['App']['NewLayout']();
-}
-
 export function OpenAvailabilityInput(arg1, arg2) {
   return window['go']['ui']['App']['OpenAvailabilityInput'](arg1, arg2);
 }
@@ -208,10 +188,6 @@ export function OpenExtract(arg1, arg2) {
 
 export function OpenFile(arg1, arg2) {
   return window['go']['ui']['App']['OpenFile'](arg1, arg2);
-}
-
-export function OpenPDF(arg1, arg2, arg3) {
-  return window['go']['ui']['App']['OpenPDF'](arg1, arg2, arg3);
 }
 
 export function OpenReport(arg1, arg2, arg3, arg4) {
@@ -232,10 +208,6 @@ export function PausePost() {
 
 export function PendingFiles(arg1) {
   return window['go']['ui']['App']['PendingFiles'](arg1);
-}
-
-export function Post(arg1, arg2) {
-  return window['go']['ui']['App']['Post'](arg1, arg2);
 }
 
 export function PostGate(arg1) {
@@ -274,10 +246,6 @@ export function ResumePost() {
   return window['go']['ui']['App']['ResumePost']();
 }
 
-export function Root() {
-  return window['go']['ui']['App']['Root']();
-}
-
 export function RunFiles(arg1) {
   return window['go']['ui']['App']['RunFiles'](arg1);
 }
@@ -306,32 +274,12 @@ export function SetAI(arg1) {
   return window['go']['ui']['App']['SetAI'](arg1);
 }
 
-export function SetAIStartOpen(arg1) {
-  return window['go']['ui']['App']['SetAIStartOpen'](arg1);
-}
-
 export function SetAvailabilityInputs(arg1) {
   return window['go']['ui']['App']['SetAvailabilityInputs'](arg1);
 }
 
 export function SetExportFolder(arg1) {
   return window['go']['ui']['App']['SetExportFolder'](arg1);
-}
-
-export function SetGroup(arg1) {
-  return window['go']['ui']['App']['SetGroup'](arg1);
-}
-
-export function SetMode(arg1) {
-  return window['go']['ui']['App']['SetMode'](arg1);
-}
-
-export function SetNewLayout(arg1) {
-  return window['go']['ui']['App']['SetNewLayout'](arg1);
-}
-
-export function SetPaths(arg1) {
-  return window['go']['ui']['App']['SetPaths'](arg1);
 }
 
 export function SetPostCardNumbers(arg1, arg2) {
@@ -360,10 +308,6 @@ export function SetUtilityFile(arg1, arg2) {
 
 export function SetUtilityReport(arg1, arg2) {
   return window['go']['ui']['App']['SetUtilityReport'](arg1, arg2);
-}
-
-export function SetupHotels() {
-  return window['go']['ui']['App']['SetupHotels']();
 }
 
 export function StopPost() {
@@ -412,10 +356,6 @@ export function UtilityFile(arg1) {
 
 export function UtilityOverview() {
   return window['go']['ui']['App']['UtilityOverview']();
-}
-
-export function UtilityPost(arg1, arg2, arg3) {
-  return window['go']['ui']['App']['UtilityPost'](arg1, arg2, arg3);
 }
 
 export function UtilityPostConfirmed(arg1, arg2, arg3, arg4) {

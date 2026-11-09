@@ -64,7 +64,7 @@ func main() {
 	// hotels/HRSSG-UAT; every start then works on the selected hotel's folder. Done before the
 	// AI handover below, which reads the selected hotel's runs/ai.
 	if !bindingsBuild {
-		if err := app.SetupHotels(); err != nil {
+		if err := ui.SetupHotels(app); err != nil {
 			log.Printf("hotel workspaces: %v", err)
 		}
 	}
@@ -79,7 +79,7 @@ func main() {
 	title, width, height, minWidth, minHeight, lockID := "V5OC", 1320, 860, 960, 640, ui.MainLockID
 	var winOpts *windows.Options
 	if assistant {
-		app.SetMode(ui.ModeAssistant)
+		ui.SetMode(app, ui.ModeAssistant)
 		title, width, height, minWidth, minHeight, lockID = "V5OC - AI assistant", 560, 820, 380, 420, ui.AssistantLockID
 		if dir, err := os.UserCacheDir(); err == nil {
 			winOpts = &windows.Options{WebviewUserDataPath: filepath.Join(dir, "oxi2ohip-ui-assistant")}
@@ -87,8 +87,8 @@ func main() {
 	}
 	// A window that starts takes a conversation handed to it (the other window may have closed
 	// before it could signal); `dock` without `quiet` opens the panel with it.
-	if ok, err := app.AITakeOver(); ok {
-		app.SetAIStartOpen(hasArg(os.Args[1:], ui.ArgDock) && !hasArg(os.Args[1:], ui.ArgDockQuiet))
+	if ok, err := ui.TakeOver(app); ok {
+		ui.SetAIStartOpen(app, hasArg(os.Args[1:], ui.ArgDock) && !hasArg(os.Args[1:], ui.ArgDockQuiet))
 	} else if err != nil {
 		log.Printf("handed-over conversation: %v", err)
 	}
@@ -132,7 +132,7 @@ func main() {
 						runtime.Quit(appCtx)
 						return
 					}
-				} else if ok, err := app.AITakeOver(); ok || err != nil {
+				} else if ok, err := ui.TakeOver(app); ok || err != nil {
 					runtime.EventsEmit(appCtx, "ai-handoff", !quiet)
 				}
 				if !quiet {
@@ -144,7 +144,7 @@ func main() {
 		// Closing the assistant's own window hands its conversation back to the main window.
 		OnBeforeClose: func(context.Context) bool {
 			if assistant {
-				app.AIDockOnClose()
+				ui.DockOnClose(app)
 			}
 			return false
 		},

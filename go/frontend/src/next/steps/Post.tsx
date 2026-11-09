@@ -72,7 +72,7 @@ const fixes: { keys: string[]; re?: RegExp; fix: string }[] = [
   { keys: ['not found in the cloud', 'does not exist', 'not configured'], fix: 'A code is missing in OPERA Cloud. Create it there (or map to another code), load the cloud lists in Map codes, then Check and Review again.' },
 ]
 
-export function fixFor(cls: string): string | undefined {
+function fixFor(cls: string): string | undefined {
   const c = cls.toLowerCase()
   return fixes.find((f) => f.keys.some((k) => c.includes(k)) || (f.re && f.re.test(c)))?.fix
 }

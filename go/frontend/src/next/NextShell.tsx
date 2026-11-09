@@ -1,14 +1,12 @@
-// The new layout's shell (phase 20a, decisions.md 2026-11-06), shown while the saved "New layout"
-// switch is on: header with the environment badge, hotel bar, step bar, the screen with its help
-// card, and the AI assistant as a side panel. Steps 1-5 (20c, 20d), the Post migration tab
-// (20e), Reservation tracking (20f), Availability balance (20g) and Step 6 Verify with the
-// completion gate (20h) are built. Since 20h the new layout is the default.
+// The app's shell (phase 20a, decisions.md 2026-11-06; the only layout since 20i): header with the
+// environment badge, hotel bar, step bar, the screen with its help card, and the AI assistant as
+// a side panel. Steps 1-6 (20c, 20d, 20h), the Post migration tab (20e), Reservation tracking
+// (20f) and Availability balance (20g).
 import { useEffect, useState } from 'react'
 import { App, EventsOn } from '../api'
 import type { ui } from '../wailsjs/go/models'
 import { ScreenBoundary, Splitter, useStoredSize } from '../components'
 import Assistant from '../screens/Assistant'
-import type { Screen } from '../AppShell'
 import { HotelBar, Pill, StepBar, hotelTabs, type HotelTab, type Step } from './parts'
 import { AddHotel, Credentials, Home, SystemBadge } from './Hotels'
 import { useMigration } from './steps/migration'
@@ -30,8 +28,6 @@ interface Page {
   title: string
   text: string
   help: string
-  phase: string // the phase that builds it
-  old: Screen // the current screen that does the job meanwhile
 }
 
 // View is the hotel-level place: Home (hotel cards), Add hotel, or one hotel's screens.
@@ -42,43 +38,31 @@ const steps: Page[] = [
     title: 'Connect to OPERA Cloud',
     text: 'Check that the tool can reach the hotel in OPERA Cloud. Nothing is sent yet.',
     help: 'Test the link to the hotel in OPERA Cloud. The green UAT badge means you are on the test system; production shows a red badge. More options holds the posting settings (cashier, payment methods, transaction code, day-use rate), the card-number switch (behind the day code) and the old tool database. Hover a button to see what it does.',
-    phase: '20c',
-    old: 'Connection',
   },
   {
     title: 'Check the V5 files',
     text: 'Read the V5 export and list what would stop a record.',
     help: 'Check offline first (the files alone, no cloud call), then online (the mapping and the OPERA Cloud lists, read-only). The online check sorts each file: move Failed and Ignore files out, or tick Post all files to keep them. Explain asks the AI assistant about a problem. A clean online check opens the first half of the Post gate.',
-    phase: '20c',
-    old: 'Validate XML',
   },
   {
     title: 'Map the codes',
     text: 'Pick the OPERA Cloud code for each V5 code.',
     help: 'Pick the OPERA Cloud code for each V5 code: by V5 code, by cloud code or as pairs. Load V5 codes from the export to see what this export needs. Use Excel to let the hotel fill the codes, then read it back. Validate checks every file against the OPERA Cloud lists; check the files again afterwards.',
-    phase: '20c',
-    old: 'Mapping',
   },
   {
     title: 'Review the dry run',
     text: 'See exactly what will be sent and what will be left out.',
     help: 'Choose the post options, then run the dry run: it shows exactly what will be sent and what will be left out, with the reason. Nothing reaches OPERA Cloud yet. A clean dry run opens the second half of the Post gate; changing the files, the mapping or the settings closes it again.',
-    phase: '20c',
-    old: 'Post',
   },
   {
     title: 'Post to OPERA Cloud',
     text: 'Send the records to OPERA Cloud.',
     help: 'Posting cannot be undone. Type the hotel code and the number of records (1 the first time), check the record in OPERA Cloud, then post more. Records go in the order of the dry run; each file counts as one record, with its own steps. Pause holds the next records; Stop lets the records being sent finish and starts nothing new. After a post the files are sorted, so Check and Review run again before the next one. The results list each error class with its fix; ✦ AI causes writes an error report.',
-    phase: '20d',
-    old: 'Post',
   },
   {
     title: 'Verify the migration',
     text: 'Check that OPERA Cloud holds what V5 holds, then mark the migration complete.',
     help: 'Four checks decide whether the migration is complete: every future reservation of the V5 extract is posted; every V5 booking is found in the extract file (needs the Room Type report); OPERA Cloud availability matches V5 on every room type and night; and OPERA Cloud was read after the last post and after the extract was taken. The files are the ones chosen in Reservation tracking and Availability balance. Records left out on purpose (Ignore, superseded messages, shares of 3+ legs, not sent by choice) are listed apart with their reason and do not block. Read back again only reads OPERA Cloud. Mark migration complete needs every check to pass and the hotel code typed; a later post keeps the mark and asks to verify again.',
-    phase: '20h',
-    old: 'Post',
   },
 ]
 const stepLabels = ['Connect', 'Check files', 'Map codes', 'Review', 'Post', 'Verify']
@@ -88,33 +72,25 @@ const tabs: Record<Exclude<HotelTab, 'migration'>, Page> = {
     title: 'Reservation tracking',
     text: 'Follow every V5 reservation into OPERA Cloud.',
     help: 'Choose the V5 future reservations extract (.xlsx or .csv; the guest columns are not read). Compare puts it next to the job store and the last read-back of OPERA Cloud, offline. Read back again reads OPERA Cloud for the arrival dates of the extract (read-only) and saves it. Each reservation that needs attention says what to do and links to the step that does it: this screen never changes OPERA Cloud. An older extract shows what V5 added, changed and cancelled since; those changes reach OPERA Cloud through a new OXI export.',
-    phase: '20f',
-    old: 'Post',
   },
   availability: {
     title: 'Availability balance',
     text: 'Compare availability per room type and night between V5 and OPERA Cloud.',
     help: 'Choose the V5 availability report saved as delimited data (detail_avail*.txt). Compare puts it next to the last read of OPERA Cloud availability, offline. Read back again reads the business date and the rooms available per room type from OPERA Cloud (read-only) and saves it. V5 room types go through the room type mapping. OPERA Cloud counts overbooking, so a different overbooking setup shows as a difference. Add the V5 future reservations extract to see why each night differs: hotel causes first (rooms, out of order, overbooking, blocks), then each reservation under its first problem; what is left is Cause not defined. The Room Type and Room Status reports and the V5 block files add the hotel causes. Read the reservations back in Reservation tracking first. This screen never changes OPERA Cloud.',
-    phase: '20g',
-    old: 'Post',
   },
   post: {
     title: 'Post migration',
     text: 'Ledgers, out of order rooms and room status from the V5 CSV exports.',
     help: 'Each utility checks its V5 CSV export (read-only), runs a dry run, then posts after a confirm and reads back every line. A line already in OPERA Cloud is never sent again. Ledger lines whose reservation or AR account is not in OPERA Cloud yet wait: check them again after the main post, and only the ones ready then are posted. Check against V5 report compares with the printed V5 report (the ledgers, PDF) or the Room Status report saved as delimited data (room status and OO/OS, .txt, taken as printed on the business date). It only reads.',
-    phase: '20e',
-    old: 'Guest ledger',
   },
   credentials: {
     title: 'OHIP credentials',
     text: "This hotel's OPERA Cloud address and OHIP keys.",
     help: 'The keys stay in the .env file; the screen only shows which ones are set.',
-    phase: '20b',
-    old: 'Connection',
   },
 }
 
-export default function NextShell(props: { onOldLayout: (open?: Screen) => void }) {
+export default function NextShell() {
   const [hotel, setHotel] = useState<ui.HotelCard>()
   const [view, setView] = useState<View>()
   const [step, setStep] = useState(0)
@@ -239,7 +215,6 @@ export default function NextShell(props: { onOldLayout: (open?: Screen) => void 
   ]
   // Each step's help is the hover text of its step button (user, 2026-11-09: no help column).
   const bar: Step[] = stepLabels.map((label, i) => ({ label, note: notes[i], done: done[i], help: steps[i].help }))
-  const page = tab === 'migration' ? steps[step] : tabs[tab]
   const tabLabel = hotelTabs.find((t) => t.id === tab)!.label
   const tabHelp: Record<HotelTab, string> = {
     migration: 'The guided migration in six steps. Hover a step to see what it does.',
@@ -267,9 +242,6 @@ export default function NextShell(props: { onOldLayout: (open?: Screen) => void 
             <button type="button" className={'n-btn' + (aiOpen ? ' on' : '')} aria-pressed={aiOpen} onClick={() => setAiOpen(!aiOpen)}>
               AI assistant
             </button>
-            <button type="button" className="n-btn" onClick={() => props.onOldLayout()} title="Show the current screens (you can come back any time)">
-              Back to current layout
-            </button>
           </div>
         </header>
         {view === 'hotel' && hotel && (
@@ -295,7 +267,7 @@ export default function NextShell(props: { onOldLayout: (open?: Screen) => void 
         {view === 'hotel' && hotel && (
         <div className="n-body">
           <main className="n-main">
-            <ScreenBoundary name={'New layout: ' + (tab === 'migration' ? stepLabels[step] : tabLabel)}>
+            <ScreenBoundary name={(tab === 'migration' ? stepLabels[step] : tabLabel)}>
               {trackOpened && (
                 <div className="n-stepbody" hidden={tab !== 'tracking'}>
                   <Tracking key={hotel.key} active={tab === 'tracking'} onGo={go} onAvailability={() => setTab('availability')} />
@@ -321,9 +293,9 @@ export default function NextShell(props: { onOldLayout: (open?: Screen) => void 
                       </div>
                     ))}
                 </>
-              ) : tab === 'migration' && step < 6 ? (
+              ) : (
                 // Steps 1-6 stay mounted (hidden when not shown), so a result is still there
-                // after a visit to another step, as in the current layout.
+                // after a visit to another step.
                 <>
                   <div className="n-stepbody" hidden={step !== 0}>
                     <Connect m={m} hotel={hotel} onCredentials={() => setTab('credentials')} onNext={() => setStep(1)} />
@@ -344,18 +316,6 @@ export default function NextShell(props: { onOldLayout: (open?: Screen) => void 
                     <Verify hotel={hotel} active={step === 5} onGo={(l: VerifyLink) => setTab(l)} onPost={() => setStep(4)} onMarked={loadHotel} onResult={setVerified} />
                   </div>
                 </>
-              ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                <h1>{page.title}</h1>
-                <p>{page.text}</p>
-                <section className="n-card">
-                  <Pill tone="warn">Built in phase {page.phase}</Pill>
-                  <p>This screen is not in the new layout yet. The current layout does the same job.</p>
-                  <button type="button" className="n-btn primary" onClick={() => props.onOldLayout(page.old)}>
-                    Open {page.old} in the current layout
-                  </button>
-                </section>
-              </div>
               )}
             </ScreenBoundary>
           </main>
@@ -378,7 +338,7 @@ function HotelPlace(props: { name: string; children: React.ReactNode }) {
   return (
     <div className="n-body">
       <main className="n-main">
-        <ScreenBoundary name={'New layout: ' + props.name}>{props.children}</ScreenBoundary>
+        <ScreenBoundary name={props.name}>{props.children}</ScreenBoundary>
       </main>
     </div>
   )

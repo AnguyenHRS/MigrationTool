@@ -66,7 +66,7 @@ func flag(desc string) map[string]any { return map[string]any{"type": "boolean",
 func All() []Tool {
 	return []Tool{
 		{Name: "app_status", ReadOnly: true, handle: appStatus, Schema: object(nil, map[string]any{}),
-			Description: "What the app is set up with now: the OHIP connection of the Connection screen (host, hotel, enterprise, scope, whether it is UAT, which credentials are set - never their values - and the .env problems), whether the AI key is set, the folders in use (mapping folder, catalogue snapshot and when it was saved, job store, the export folder chosen in the app) and the latest run folders. Call it first when the question is about the setup or the screens."},
+			Description: "What the app is set up with now: the hotel's OHIP connection (host, hotel, enterprise, scope, whether it is UAT, which credentials are set - never their values - and the .env problems), whether the AI key is set, the folders in use (mapping folder, catalogue snapshot and when it was saved, job store, the export folder chosen in the app) and the latest run folders. Call it first when the question is about the setup or the screens."},
 		{Name: "list_mapping_files", ReadOnly: true, handle: listMappingFiles, Schema: object(nil, map[string]any{}),
 			Description: "List the mapping files of the current mapping folder with their number of V5 codes and OPERA Cloud codes and whether the file is disabled (migrateAsIs)."},
 		{Name: "read_mapping", ReadOnly: true, handle: readMapping, Schema: object([]string{"file"}, map[string]any{"file": str("mapping file name, e.g. MarketCodesMapping.json")}),
@@ -96,7 +96,7 @@ func All() []Tool {
 				"cloud":  str("the OPERA Cloud code it should map to (from cloud_list)"),
 				"reason": str("one short sentence: why this code"),
 			}),
-			Description: "Suggest a mapping (V5 code -> OPERA Cloud code) for the user to accept or reject on the Mapping screen. Use it for every mapping you recommend, one call per V5 code. It does not change the mapping file. The OPERA Cloud code must be in the file's cloud list."},
+			Description: "Suggest a mapping (V5 code -> OPERA Cloud code) for the user to accept or reject in Step 3 Map. Use it for every mapping you recommend, one call per V5 code. It does not change the mapping file. The OPERA Cloud code must be in the file's cloud list."},
 		{Name: "propose_xml_change", ReadOnly: false, handle: proposeXMLChange,
 			Schema: object([]string{"file", "path", "from", "to", "reason"}, map[string]any{
 				"file":   str("path of the export .xml file"),

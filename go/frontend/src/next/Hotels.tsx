@@ -43,7 +43,7 @@ function credentialsNote(c: ui.HotelCard): React.ReactNode {
 
 // migrationNote is the card's migration state: the "migration complete" mark of Step 6 Verify
 // (phase 20h), flagged when a post started after it.
-export function migrationNote(c: ui.HotelCard): React.ReactNode {
+function migrationNote(c: ui.HotelCard): React.ReactNode {
   if (!c.completed) return <Pill tone="idle">Migration not complete</Pill>
   const day = new Date(c.completed.at).toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' })
   if (c.postedSinceComplete) return <Pill tone="warn">{'Complete ' + day + ' · posted again since, verify again'}</Pill>
