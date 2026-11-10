@@ -19,6 +19,7 @@ import (
 	"oxi2ohip/internal/config"
 	"oxi2ohip/internal/jsonout"
 	"oxi2ohip/internal/mapping"
+	"oxi2ohip/internal/oxi"
 	"oxi2ohip/internal/store"
 	"oxi2ohip/internal/transform"
 )
@@ -325,4 +326,134 @@ func luhnRun(runs []string) bool {
 		}
 	}
 	return false
+}
+
+// TestDryRunListsSkipped (phase 20t): the records a dry run does not send are named with the
+// reason: in the job store (its cloud ID and the day it was posted), or a stay that is over. A
+// planned record is not listed, and a plan with nothing skipped writes an empty list.
+func TestDryRunListsSkipped(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "store.db")
+	s, err := store.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := sampleFiles(t)
+	var resFile, resID, profFile, profID string
+	for _, f := range files {
+		p, err := oxi.ParseFile(f)
+		switch {
+		case err != nil:
+		case p.Kind == oxi.KindReservation && resID == "":
+			resFile, resID = f, strings.TrimSpace(p.Reservation.ReservationID)
+		case p.Kind == oxi.KindProfile && profID == "":
+			profFile, profID = f, strings.TrimSpace(p.Profile.ResortProfileID)
+		}
+	}
+	// The files' own hashes: the exports are unchanged, so nothing is set aside to UPDATE.
+	hashes := &fileHashes{}
+	for _, d := range []struct{ entity, src, dst, file string }{
+		{store.EntityProfile, profID, "CLOUD-PROF", profFile},
+		{store.EntityReservation, resID, "CLOUD-RES", resFile},
+		{store.EntityProfile, "4052972", "CLOUD-4052972", "x.xml"}, // the routing payee: not in the export
+	} {
+		j, err := s.Enqueue(ctx, d.entity, d.src, store.StepCreate, d.file, hashes.of(d.file))
+		if err == nil {
+			j, err = s.Begin(ctx, j)
+		}
+		if err == nil {
+			_, err = s.Done(ctx, j, d.dst)
+		}
+		if err != nil {
+			t.Fatalf("%s %s: %v", d.entity, d.src, err)
+		}
+	}
+	s.Close()
+	ro, err := store.OpenReadOnly(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ro.Close()
+	today := time.Now().UTC().Format("2006-01-02")
+
+	plan, err := BuildPlan(ctx, files, options(t, 4, ro))
+	if err != nil {
+		t.Fatal(err)
+	}
+	byKey := map[string]SkippedItem{}
+	for _, it := range plan.Skipped {
+		byKey[it.Entity+" "+it.SrcID] = it
+	}
+	if len(plan.Skipped) != plan.Profiles.Skipped+plan.Reservations.Skipped {
+		t.Errorf("%d skipped listed, counts say profiles %d + reservations %d", len(plan.Skipped), plan.Profiles.Skipped, plan.Reservations.Skipped)
+	}
+	r := byKey[store.EntityReservation+" "+resID]
+	if r.DstID != "CLOUD-RES" || r.File != resFile || r.Reason != "already in OPERA Cloud as CLOUD-RES, posted "+today+"; not sent again" {
+		t.Errorf("reservation %s: %+v", resID, r)
+	}
+	if p := byKey[store.EntityProfile+" "+profID]; p.DstID != "CLOUD-PROF" || p.File != profFile {
+		t.Errorf("profile %s: %+v", profID, p)
+	}
+	if _, listed := byKey[store.EntityProfile+" 4052972"]; listed {
+		t.Error("the routing payee is not in the export, yet listed as skipped")
+	}
+
+	// A changed export with Update changed records off: the file is set aside and listed.
+	changed := filepath.Join(t.TempDir(), filepath.Base(resFile))
+	if err := os.WriteFile(changed, append(mustRead(t, resFile), ' '), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	aside, err := BuildPlan(ctx, append(withoutFile(files, resFile), changed), options(t, 4, ro))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if aside.Changed != 1 || len(aside.Skipped) == 0 || aside.Skipped[0].File != changed || !strings.Contains(aside.Skipped[0].Reason, "set aside to UPDATE") {
+		t.Errorf("changed export: changed %d, skipped %+v", aside.Changed, aside.Skipped)
+	}
+	for _, q := range plan.Requests {
+		if _, listed := byKey[q.Entity+" "+q.SrcID]; listed && q.Operation != "putRoutingInstructions" {
+			t.Errorf("%s %s is planned (%s) and listed as skipped", q.Entity, q.SrcID, q.Operation)
+		}
+	}
+
+	// Every stay over at a business date after all of them: listed as Ignore, the done one still
+	// as already in OPERA Cloud.
+	o := options(t, 4, ro)
+	o.Reservation.BusinessDate = "2099-01-01"
+	late, err := BuildPlan(ctx, files, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	past := 0
+	for _, it := range late.Skipped {
+		if it.Entity == store.EntityReservation && strings.HasPrefix(it.Reason, "the stay is over") {
+			past++
+		}
+	}
+	if past == 0 || past != late.Reservations.Past {
+		t.Errorf("%d past listed, counted %d", past, late.Reservations.Past)
+	}
+
+	// Nothing skipped: the summary holds an empty list, not null.
+	clean, err := BuildPlan(ctx, files, options(t, 4, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum, err := WriteDryRun(clean, t.TempDir(), time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(mustRead(t, filepath.Join(sum.Out, "summary.json")), []byte(`"skipped": []`)) {
+		t.Error(`summary.json has no "skipped": []`)
+	}
+}
+
+func withoutFile(files []string, drop string) []string {
+	var out []string
+	for _, f := range files {
+		if f != drop {
+			out = append(out, f)
+		}
+	}
+	return out
 }

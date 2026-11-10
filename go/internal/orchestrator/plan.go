@@ -60,6 +60,16 @@ type WaitingItem struct {
 	SrcID   string   `json:"srcId"`
 }
 
+// SkippedItem is a record the plan does not send, with the reason (phase 20t): the counts
+// alone did not say which record was skipped, so Review could not show it.
+type SkippedItem struct {
+	DstID  string `json:"dstId,omitempty"` // its OPERA Cloud ID, when it is there
+	Entity string `json:"entity"`
+	File   string `json:"file"`
+	Reason string `json:"reason"`
+	SrcID  string `json:"srcId"`
+}
+
 // Counts per entity. Fields are in sorted key order.
 type Counts struct {
 	FromReservations int `json:"fromReservations,omitempty"` // profiles only: created from an embedded copy
@@ -78,6 +88,7 @@ type Plan struct {
 	Requests     []Request
 	Problems     []Issue
 	Waiting      []WaitingItem
+	Skipped      []SkippedItem // records not sent, with the reason
 	Profiles     Counts
 	Blocks       *Counts            // nil when the run has no block files
 	Packages     *PackagePlanCounts // nil when the run has no package files
@@ -117,7 +128,10 @@ type result struct {
 	skipped  bool
 	past     bool // reservations: the stay is over, not planned (Ignore)
 	update   bool // in the cloud, export changed: an update is planned (phase 19b, 19c)
-	err      error
+	// notCreated: a reservation cancelled in V5 that arrives before the business date; skipped
+	// because it is never created, not because it is in the cloud.
+	notCreated bool
+	err        error
 }
 
 // BuildPlan parses files (sorted), then transforms profiles and, once all of them are done,
@@ -132,6 +146,10 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 		files = notIn(files, changed)
 		p.Changed = len(changed)
 		p.Problems = append(p.Problems, changedIssues(changed)...)
+		for _, i := range changedIssues(changed) {
+			p.Skipped = append(p.Skipped, SkippedItem{Entity: "file", File: i.File,
+				Reason: changed[i.File] + " is in OPERA Cloud and its export changed: set aside to UPDATE (Update changed records is off)"})
+		}
 	}
 
 	profiles, reservations, blocks, stays, rates, problems := collectSources(files, opt.Reservation)
@@ -182,6 +200,7 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 				p.Profiles.Updates++
 				p.Requests = append(p.Requests, r.after...)
 			}
+			p.addSkipped(ctx, opt.Store, store.EntityProfile, src.v5, src.file, skipNote(len(r.after) > 0, false))
 		case r.req == nil:
 			p.Profiles.Invalid++
 		default:
@@ -238,12 +257,14 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 			if r.err != nil {
 				return nil, r.err
 			}
+			updating := false
 			if r.skipped && opt.UpdateChanged {
 				reqs, ps := planBlockUpdate(ctx, b, bopt, opt.Store)
 				r.problems = append(r.problems, ps...)
 				if len(reqs) > 0 {
 					p.Blocks.Updates++
 					p.Requests = append(p.Requests, reqs...)
+					updating = true
 				}
 			}
 			p.addProblems(store.EntityBlock, b.code, b.file, r.problems)
@@ -251,6 +272,7 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 			case r.skipped:
 				p.Blocks.Skipped++
 				availableBlocks[b.code] = true
+				p.addSkipped(ctx, opt.Store, store.EntityBlock, b.code, b.file, skipNote(updating, false))
 			case r.req == nil:
 				p.Blocks.Invalid++
 			default:
@@ -325,12 +347,24 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 		switch {
 		case r.past:
 			p.Reservations.Past++
+			p.Skipped = append(p.Skipped, SkippedItem{Entity: store.EntityReservation, SrcID: t.rid, File: t.src.file,
+				Reason: "the stay is over (departs by the business date): not posted (Ignore)"})
 		case r.skipped:
 			p.Reservations.Skipped++
 			if r.update {
 				p.Reservations.Updates++
 			}
 			p.Requests = append(p.Requests, r.after...) // an update or a cancel of a reservation already in the cloud
+			if r.notCreated {
+				reason := "cancelled in V5, arrival before the business date: not created"
+				if len(r.after) > 0 {
+					reason += "; its cancellation is sent"
+				}
+				p.Skipped = append(p.Skipped, SkippedItem{Entity: store.EntityReservation, SrcID: t.rid, File: t.src.file, Reason: reason})
+				break
+			}
+			// Without an update, what follows a reservation already in the cloud is its cancel.
+			p.addSkipped(ctx, opt.Store, store.EntityReservation, t.rid, t.src.file, skipNote(r.update, !r.update && len(r.after) > 0))
 		case r.req == nil:
 			p.Reservations.Invalid++
 		default:
@@ -666,7 +700,7 @@ func planReservation(ctx context.Context, src reservationSource, rid string, opt
 	}
 	if cancelling && c.NotCreated(opt.BusinessDate) {
 		_, ps := transform.Reservation(src.res, opt)
-		return result{skipped: true, problems: append(ps, cps...), after: cancelReq}
+		return result{skipped: true, notCreated: true, problems: append(ps, cps...), after: cancelReq}
 	}
 	body, ps := transform.Reservation(src.res, opt)
 	ps = append(ps, cps...)
@@ -831,6 +865,34 @@ func profileID(st *store.Store) func(string) string {
 		}
 		return "{{profile:" + v5 + "}}"
 	}
+}
+
+// skipNote is what follows "already in OPERA Cloud as <id>" in a skip reason.
+func skipNote(update, cancel bool) string {
+	switch {
+	case update:
+		return "the changed export is sent as an update"
+	case cancel:
+		return "its cancellation is sent"
+	}
+	return "not sent again"
+}
+
+// addSkipped lists a record that is done in the job store, with its cloud ID and the day it
+// was posted (UTC), so Review says which record is skipped and why.
+func (p *Plan) addSkipped(ctx context.Context, st *store.Store, entity, srcID, file, note string) {
+	it := SkippedItem{Entity: entity, SrcID: srcID, File: file, Reason: "already in OPERA Cloud; " + note}
+	if st != nil {
+		if j, ok, err := st.Get(ctx, entity, srcID, store.StepCreate); err == nil && ok {
+			it.DstID = j.DstID
+			posted := ""
+			if !j.UpdatedAt.IsZero() {
+				posted = ", posted " + j.UpdatedAt.UTC().Format("2006-01-02")
+			}
+			it.Reason = "already in OPERA Cloud as " + j.DstID + posted + "; " + note
+		}
+	}
+	p.Skipped = append(p.Skipped, it)
 }
 
 func (p *Plan) addProblems(entity, srcID, file string, ps []transform.Problem) {

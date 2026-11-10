@@ -166,6 +166,7 @@ func planRestrictions(ctx context.Context, p *Plan, files []oxi.RavrFile, availa
 		}
 		if done {
 			p.Restrictions.Skipped++
+			p.addSkipped(ctx, opt.Store, store.EntityRestriction, it.key, firstFile(it.files), skipNote(false, false))
 			continue
 		}
 		req := func(op, method, path string, body any) Request {

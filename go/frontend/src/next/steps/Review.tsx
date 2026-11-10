@@ -12,6 +12,26 @@ import type { Migration } from './migration'
 
 type Counts = Record<string, number>
 
+// One record the dry run does not send, with the reason (orchestrator.SkippedItem, phase 20t).
+interface Skipped {
+  dstId?: string
+  entity: string
+  file: string
+  reason: string
+  srcId: string
+}
+const kindLabel: Record<string, string> = {
+  profile: 'Profile',
+  reservation: 'Reservation',
+  block: 'Block',
+  rate: 'Rate',
+  package: 'Package',
+  stay: 'Stay',
+  restriction: 'Restriction',
+  file: 'File',
+}
+const fileName = (p: string) => p.split(/[\\/]/).pop() ?? p
+
 export default function Review(props: { m: Migration; active: boolean; onCheck: () => void; onNext: () => void }) {
   const { folder, choice, setChoice, gate, refreshGate, dryCancel, setDryCancel } = props.m
   const [dry, setDry] = useState<Result>()
@@ -78,6 +98,7 @@ export default function Review(props: { m: Migration; active: boolean; onCheck: 
   }
   const opt = (k: keyof ui.PostChoice, on: boolean) => setChoice({ ...choice, [k]: on } as ui.PostChoice)
   const sum = output<Summary>(dry)
+  const skipped = (sum?.skipped as Skipped[] | undefined) ?? []
   const cancelDiffers = dryCancel !== undefined && dryCancel !== choice.cancellationSync
 
   return (
@@ -155,6 +176,41 @@ export default function Review(props: { m: Migration; active: boolean; onCheck: 
               </div>
             ))}
           </div>
+          {skipped.length > 0 && (
+            // Keyed by the run: a new dry run opens or closes the list again by its length.
+            <details key={sum.run} className="n-card" open={skipped.length <= 20}>
+              <summary style={{ cursor: 'pointer' }}>
+                <h2 style={{ display: 'inline' }}>Not sent: already done or left out ({skipped.length})</h2>
+                <Hint text="Records of the folder this dry run does not send, and why: already in OPERA Cloud (with its OPERA Cloud ID and the day it was posted), set aside to UPDATE, cancelled before the business date, or a stay that is over. A warning in Not sent, and why does not stop a record." />
+              </summary>
+              <div className="n-tablebox" style={{ maxHeight: 360, marginTop: 8 }}>
+                <table className="n-table">
+                  <thead>
+                    <tr>
+                      <th>Kind</th>
+                      <th>V5 ID</th>
+                      <th>OPERA Cloud ID</th>
+                      <th>Reason</th>
+                      <th>File</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {skipped.map((s, i) => (
+                      <tr key={s.entity + s.srcId + s.file + i}>
+                        <td>{kindLabel[s.entity] ?? s.entity}</td>
+                        <td className="mono">{s.srcId || '—'}</td>
+                        <td className="mono">{s.dstId || '—'}</td>
+                        <td>{s.reason}</td>
+                        <td className="mono" title={s.file}>
+                          {fileName(s.file)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          )}
           <div className="n-old">
             <SummaryPanel title={'Dry run (' + (dry?.exitCode === 0 ? 'clean' : 'see problems') + ')'} s={sum} />
           </div>
@@ -195,6 +251,7 @@ function tiles(s: Summary): { name: string; n: number; bad: number; title: strin
     .filter(([, v]) => v && typeof v === 'object' && !Array.isArray(v))
     .map(([name, v]) => {
       const c = v as Counts
+      // Skipped records are not "not sent" by a problem: they are listed with their reason below.
       const bad = ['failed', 'invalid', 'waiting', 'unfinished'].reduce((t, k) => t + (typeof c[k] === 'number' ? c[k] : 0), 0)
       const title = Object.entries(c)
         .filter(([, n]) => typeof n === 'number')

@@ -216,14 +216,17 @@ func planPackages(ctx context.Context, p *Plan, pkgs []packageSource, opt Option
 		} else if ok {
 			p.Packages.Skipped++
 			run.created[s.code] = id
+			updating := false
 			if opt.UpdateChanged {
 				reqs, ps := planPackageUpdate(ctx, s, opt.Package, opt.Store)
 				p.addProblems(store.EntityPackage, s.code, s.file, ps)
 				if len(reqs) > 0 {
 					p.Packages.Updates++
 					p.Requests = append(p.Requests, reqs...)
+					updating = true
 				}
 			}
+			p.addSkipped(ctx, opt.Store, store.EntityPackage, s.code, s.file, skipNote(updating, false))
 			continue
 		}
 		body, ps := transform.Package(s.pkg, opt.Package)

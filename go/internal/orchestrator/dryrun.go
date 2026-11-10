@@ -31,6 +31,7 @@ type Summary struct {
 	Reservations Counts             `json:"reservations"`
 	Restrictions *RestrictionCounts `json:"restrictions,omitempty"` // only when the run has restriction files
 	Run          string             `json:"run"`
+	Skipped      []SkippedItem      `json:"skipped"`         // records not sent, with the reason (phase 20t)
 	Stays        *Counts            `json:"stays,omitempty"` // only when the run has stay files
 	Waiting      []WaitingItem      `json:"waiting"`
 }
@@ -83,6 +84,10 @@ func WriteDryRun(p *Plan, runsDir string, now time.Time) (Summary, error) {
 	}
 	if s.Waiting == nil {
 		s.Waiting = []WaitingItem{}
+	}
+	s.Skipped = p.Skipped
+	if s.Skipped == nil {
+		s.Skipped = []SkippedItem{}
 	}
 	for _, i := range p.Problems {
 		if i.Severity == transform.SeverityError {

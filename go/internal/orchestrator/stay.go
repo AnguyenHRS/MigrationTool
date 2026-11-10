@@ -204,6 +204,7 @@ func planStays(ctx context.Context, p *Plan, stays []staySource, available map[s
 			return err
 		} else if done {
 			p.Stays.Skipped++
+			p.addSkipped(ctx, opt.Store, store.EntityStay, s.id, s.file, skipNote(false, false))
 			continue
 		}
 		if missing := missingStayProfiles(ctx, s.stay, available, opt.Store); len(missing) > 0 {

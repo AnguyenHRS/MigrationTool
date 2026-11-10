@@ -236,6 +236,7 @@ func planRates(ctx context.Context, p *Plan, rates []rateSource, pkgs *packageRu
 		} else if done {
 			p.Rates.Skipped++
 			run[r.code] = true
+			updating := false
 			if opt.UpdateChanged {
 				o := opt.Rate
 				o.BaseRate = baseRateID(opt.Store, run, opt.Rate)
@@ -245,8 +246,10 @@ func planRates(ctx context.Context, p *Plan, rates []rateSource, pkgs *packageRu
 				if len(reqs) > 0 {
 					p.Rates.Updates++
 					p.Requests = append(p.Requests, reqs...)
+					updating = true
 				}
 			}
+			p.addSkipped(ctx, opt.Store, store.EntityRate, r.code, r.file, skipNote(updating, false))
 			continue
 		}
 		if !transform.RateActive(r.rate) {
