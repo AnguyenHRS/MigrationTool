@@ -152,6 +152,17 @@
 .next .n-tile.warn { box-shadow: inset 0 3px 0 #b45309; }
 .next .n-tile.bad { box-shadow: inset 0 3px 0 var(--n-prod); }
 
+/* Step 3 Map, the simple view (phase 20j): the lists left to map, each opening one table. */
+.next .n-todo { align-items: stretch; padding: 4px 0; gap: 0; }
+.next .n-todo-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 0 24px; background: none; border: 0; border-top: 1px solid var(--n-line); font: inherit; font-weight: 600; color: var(--n-text); cursor: pointer; text-align: left; }
+.next .n-todo > .n-todo-row:first-child { border-top: 0; }
+.next .n-todo-row .n-pill { align-self: center; }
+.next .n-todo-body { display: flex; flex-direction: column; gap: 12px; padding: 4px 24px 20px; }
+.next .n-todo-body summary { cursor: pointer; font-size: 14px; color: var(--n-text-2); margin-bottom: 8px; }
+.next .n-todo-body td { vertical-align: middle; }
+.next input.n-code { min-height: 32px; width: 220px; max-width: 100%; border: 1px solid var(--n-line-strong); border-radius: var(--n-r-s); padding: 0 8px; font: 500 14px var(--n-mono); background: var(--n-panel); color: var(--n-text); }
+.next input.n-code.bad { border-color: var(--n-prod); background: var(--n-bad-bg); }
+
 /* The current layout's parts reused inside the steps (.n-old: posting settings, old tool
    database, file sorting, problem lists, the whole Mapping screen in step 3). They keep their
    own classes; here their tokens take the new layout's light values, whatever the system's

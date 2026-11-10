@@ -47,7 +47,7 @@ const steps: Page[] = [
   {
     title: 'Map the codes',
     text: 'Pick the OPERA Cloud code for each V5 code.',
-    help: 'Pick the OPERA Cloud code for each V5 code: by V5 code, by cloud code or as pairs. Load V5 codes from the export to see what this export needs. Use Excel to let the hotel fill the codes, then read it back. Validate checks every file against the OPERA Cloud lists; check the files again afterwards.',
+    help: 'The step lists the V5 codes of the export that still need an OPERA Cloud code: open a list, pick the codes, save. The mapping check runs by itself (read-only). More tools holds Excel for the hotel to fill, every mapping file (by V5 code, by cloud code, pairs) and the AI suggestions. Check the files again afterwards.',
   },
   {
     title: 'Review the dry run',
@@ -304,7 +304,7 @@ export default function NextShell() {
                     <Check m={m} active={step === 1} onMap={() => setStep(2)} onNext={() => setStep(3)} />
                   </div>
                   <div className="n-stepbody" hidden={step !== 2}>
-                    <MapStep m={m} onBack={() => setStep(1)} onNext={() => setStep(3)} />
+                    <MapStep m={m} active={step === 2} onBack={() => setStep(1)} onNext={() => setStep(3)} />
                   </div>
                   <div className="n-stepbody" hidden={step !== 3}>
                     <Review m={m} active={step === 3} onCheck={() => setStep(1)} onNext={() => setStep(4)} />

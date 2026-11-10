@@ -12,6 +12,54 @@ export interface Row {
   conflict: boolean
 }
 
+// Problem is one line of the mapping check (docs/cli-contract.md).
+export interface Problem {
+  code?: string
+  file: string
+  problem: string
+  severity?: string // "error"; a "warning" stops nothing (no check gives one today)
+}
+
+// ExportCode is one V5 code an export uses for a mapping file (oxi2ohip mapping codes).
+export interface ExportCode {
+  cloud: string // what it resolves to now; "" when it does not resolve
+  code: string
+  count: number
+  rule: string // how: explicit, sameCode, asIs, default; "" when it does not resolve
+}
+
+// exportNeed counts the export's V5 codes a mapping file does not list: unresolved ones go
+// nowhere (a validation error), the others pass only as is or by the default value. A code with
+// the same name in OPERA Cloud goes through as it is and is not counted. `listed` is the open
+// file's draft, so the count follows unsaved edits; without it the export's own rule decides.
+export function exportNeed(codes: ExportCode[], listed?: Set<string>): { unlisted: number; unresolved: number; used: boolean } {
+  let unlisted = 0
+  let unresolved = 0
+  for (const c of codes) {
+    if (listed ? listed.has(c.code) : c.rule === 'explicit') continue
+    if (c.rule === 'sameCode') continue
+    unlisted++
+    if (!c.cloud) unresolved++
+  }
+  return { unlisted, unresolved, used: codes.length > 0 }
+}
+
+// notFound lists the file's OPERA Cloud codes that have V5 codes but are missing from the cloud
+// list (validation errors).
+export function notFound(d: Doc, cloud: { code: string }[]): mapping.Entry[] {
+  const known = new Set(cloud.map((c) => c.code))
+  return d.collection.filter((e) => e.cloud.trim() && e.v5.length > 0 && !known.has(e.cloud))
+}
+
+// listTitle is a mapping file's name as the simple Map step shows it:
+// MarketCodesMapping.json → "Market Codes".
+export function listTitle(name: string): string {
+  return name
+    .replace(/\.json$/, '')
+    .replace(/Mapping$/, '')
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+}
+
 export function rows(d: Doc): Row[] {
   const count = new Map<string, number>()
   d.collection.forEach((e) => e.v5.forEach((c) => count.set(c, (count.get(c) ?? 0) + 1)))

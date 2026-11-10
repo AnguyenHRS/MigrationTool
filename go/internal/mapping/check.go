@@ -7,8 +7,8 @@ import (
 )
 
 // CheckOffline lists the problems that need no cloud catalogue: files that did not load,
-// empty codes, a V5 code under several cloud codes, a V5 code twice in one list, empty
-// files and (when defaults are allowed) a defaultValue that is not a cloud code of its file.
+// empty codes, a V5 code under several cloud codes, a V5 code twice in one list and (when
+// defaults are allowed) a defaultValue that is not a cloud code of its file.
 // The result is sorted by file, code, problem.
 func CheckOffline(set *Set, useDefault bool) []Problem {
 	out := append([]Problem(nil), set.Problems...)
@@ -39,11 +39,8 @@ func checkFile(f *File, useDefault bool) []Problem {
 		out = append(out, Problem{File: f.Name, Code: code, Problem: fmt.Sprintf(format, args...), Severity: SeverityError})
 	}
 
-	if len(f.Collection) == 0 {
-		// A warning: its codes go by the same code in the cloud or the default value, and
-		// validate reports any that then goes nowhere.
-		out = append(out, Problem{File: f.Name, Problem: "empty mapping: no cloud codes and no V5 codes", Severity: SeverityWarning})
-	}
+	// An empty file (no cloud codes, no V5 codes) is no problem (user, 2026-11-10): its codes go
+	// by the same code in the cloud, and validate reports each one that then goes nowhere.
 	for cloud, v5s := range f.Collection {
 		if strings.TrimSpace(cloud) == "" {
 			add("", "empty cloud code in collection")

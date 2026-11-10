@@ -1,14 +1,8 @@
 import { useMemo, useState } from 'react'
-import { addAsIs, addCodes, Doc } from './mappingModel'
+import { addAsIs, addCodes, Doc, ExportCode } from './mappingModel'
 import { Info } from '../components'
 
-// ExportCode is one V5 code an export uses for a mapping file (oxi2ohip mapping codes).
-export interface ExportCode {
-  cloud: string // what it resolves to now; "" when it does not resolve
-  code: string
-  count: number
-  rule: string // how: explicit, sameCode, asIs, default; "" when it does not resolve
-}
+export type { ExportCode }
 
 // How a code goes through when the file does not list it: these pass validation without a
 // mapping, so they were easy to miss (SILVER went to a level of another type, 2026-10-23).
@@ -63,7 +57,7 @@ export default function ExportCodes(props: {
           ({props.codes.length} codes, {unlisted} not in this file, {unmapped} of them not resolved, from <span className="mono">{props.folder}</span>)
         </span>
         {!props.catalogueLoaded && unmapped > 0 && (
-          <Info text='"Not mapped" is offline: a code that also exists in OPERA Cloud under the same name still goes through. Load OPERA Cloud codes to check.' />
+          <Info text='"Not mapped" is offline: a code that also exists in OPERA Cloud under the same name still goes through. Load cloud lists to check.' />
         )}
       </h3>
       {props.codes.length === 0 ? (

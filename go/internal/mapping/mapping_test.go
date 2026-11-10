@@ -179,15 +179,14 @@ func TestCheckOfflineProblems(t *testing.T) {
 	}
 }
 
-// TestEmptyMappingIsWarning: an empty mapping file is a warning (its codes still resolve by the
-// same code in the cloud or the default value); HasErrors ignores warnings only.
-func TestEmptyMappingIsWarning(t *testing.T) {
+// TestEmptyMappingIsNoProblem: an empty mapping file is no problem (its codes still resolve by
+// the same code in the cloud; validate reports the rest); HasErrors ignores warnings only.
+func TestEmptyMappingIsNoProblem(t *testing.T) {
 	set := &Set{Files: map[string]*File{"Empty": mustParse(t, `{"defaultValue":"","collection":{}}`)}}
-	got := CheckOffline(set, false)
-	want := Problem{File: "Test.json", Problem: "empty mapping: no cloud codes and no V5 codes", Severity: SeverityWarning}
-	if len(got) != 1 || got[0] != want {
-		t.Fatalf("got %+v, want %+v", got, want)
+	if got := CheckOffline(set, false); len(got) != 0 {
+		t.Fatalf("got %+v, want no problem", got)
 	}
+	got := []Problem{{File: "W.json", Problem: "w", Severity: SeverityWarning}}
 	if HasErrors(got) {
 		t.Error("a warning counted as an error")
 	}

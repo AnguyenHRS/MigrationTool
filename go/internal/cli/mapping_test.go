@@ -16,8 +16,8 @@ import (
 const mappingFixture = "../mapping/testdata/mapping"
 
 // TestMappingCheckOffline: acceptance check for phase 3a. On the frozen fixture copy the
-// offline check flags exactly the LanguageMappings duplicates and the empty files, the
-// commission mapping among them.
+// offline check flags exactly the LanguageMappings duplicates; its empty files (the commission
+// mapping among them) are no problem.
 func TestMappingCheckOffline(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	args := []string{"--settings", filepath.Join(t.TempDir(), "none.json"), "mapping", "check", "--offline", "--mapping", mappingFixture}
@@ -31,19 +31,13 @@ func TestMappingCheckOffline(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &got); err != nil {
 		t.Fatalf("stdout is not a JSON list: %v\n%s", err, stdout.String())
 	}
-	const empty = "empty mapping: no cloud codes and no V5 codes"
 	const lang = "V5 code under several cloud codes: E, EN"
 	want := []problem{
-		{"", "CancellationPolicyCodesMapping.json", empty, "warning"},
-		{"", "ComissionCodesMapping.json", empty, "warning"},
-		{"", "DepositPolicyCodesMapping.json", empty, "warning"},
 		{"CS", "LanguageMappings.json", lang, "error"},
 		{"CT", "LanguageMappings.json", lang, "error"},
 		{"E", "LanguageMappings.json", lang, "error"},
 		{"KR", "LanguageMappings.json", lang, "error"},
 		{"RU", "LanguageMappings.json", lang, "error"},
-		{"", "PackageGroupsMapping.json", empty, "warning"},
-		{"", "RevenueBucketCodesMapping.json", empty, "warning"},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("got %d problems, want %d:\n%s", len(got), len(want), stdout.String())
@@ -59,8 +53,8 @@ func TestMappingCheckOffline(t *testing.T) {
 	}
 }
 
-// TestMappingCheckOnlyWarnings: empty mapping files alone are listed as warnings, exit 0.
-func TestMappingCheckOnlyWarnings(t *testing.T) {
+// TestMappingCheckEmptyFile: an empty mapping file is not listed at all, exit 0.
+func TestMappingCheckEmptyFile(t *testing.T) {
 	dir := t.TempDir()
 	for name, content := range map[string]string{
 		"MarketCodesMapping.json": `{"defaultValue":"","migrateAsIs":false,"collection":{"LEI":["LEISURE"]}}`,
@@ -72,16 +66,7 @@ func TestMappingCheckOnlyWarnings(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := run(context.Background(), []string{"--settings", filepath.Join(dir, "none.json"), "--mapping", dir, "mapping", "check", "--offline"}, &stdout, &stderr)
-	want := `[
-  {
-    "code": "",
-    "file": "AlertsMapping.json",
-    "problem": "empty mapping: no cloud codes and no V5 codes",
-    "severity": "warning"
-  }
-]
-`
-	if code != exitOK || stdout.String() != want {
+	if code != exitOK || stdout.String() != "[]\n" {
 		t.Errorf("code = %d, stdout = %s, stderr = %q", code, stdout.String(), stderr.String())
 	}
 }

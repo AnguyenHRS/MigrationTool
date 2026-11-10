@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { AI_DONE, App, askAI, errorText, failure, output, Result } from '../api'
+import { AI_DONE, App, askAI, errorText, failure, output } from '../api'
 import { mapping, ui } from '../wailsjs/go/models'
-import { Log, Splitter, useStoredSize } from '../components'
+import { Splitter, useStoredSize } from '../components'
 import ExportCodes, { ExportCode } from './ExportCodes'
 import ResetMapping from './ResetMapping'
 import AddNewCodes from './AddNewCodes'
@@ -10,16 +10,10 @@ import TemplateFiles from './TemplateFiles'
 import MappingByV5 from './MappingByV5'
 import MappingByCloud from './MappingByCloud'
 import MappingPairs, { pairFile } from './MappingPairs'
-import { conflicts, Doc, rows, setCloud } from './mappingModel'
+import { conflicts, Doc, exportNeed, notFound, rows, setCloud } from './mappingModel'
 import AISuggestions from './AISuggestions'
 import { tools } from '../wailsjs/go/models'
 
-interface Problem {
-  code?: string
-  file: string
-  problem: string
-  severity?: string // "error" or "warning" (an empty mapping file)
-}
 type View = 'v5' | 'cloud'
 
 function savedView(): View {
@@ -30,12 +24,13 @@ function savedView(): View {
   }
 }
 
-// Screen 3: the mapping files of the folder chosen on the Connection screen. Each line says which
+// More tools of Step 3 Map: every mapping file of the hotel's mapping folder. Each line says which
 // OPERA Cloud code a V5 code from the export is sent as. Two views of the same file: by V5 code
 // (one row per V5 code, bulk changes) and by OPERA Cloud code (one row per cloud code with its
 // count). Saving keeps the file's own format; the shared mapping/ folder is read-only.
-// onCheck (new layout, phase 20c) gets each mapping check's result, for the Map step's summary.
-export default function Mapping(props: { folder: string; setFolder: (f: string) => void; onCheck?: (r: Result) => void }) {
+// The step's simple view (MapTodo, phase 20j) owns the mapping check: onSaved tells it that a
+// mapping file or the loaded export changed here, version goes up when it saved a file itself.
+export default function Mapping(props: { folder: string; setFolder: (f: string) => void; version?: number; onSaved?: () => void }) {
   const [files, setFiles] = useState<ui.MappingFile[]>([])
   const [name, setName] = useState('')
   const [doc, setDoc] = useState<ui.MappingDoc>()
@@ -47,7 +42,6 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
   const [view, setViewState] = useState<View>(savedView())
   const [target, setTarget] = useState('')
   const [msg, setMsg] = useState<{ kind: string; text: string }>()
-  const [check, setCheck] = useState<Result>()
   const [busy, setBusy] = useState(false)
   const [fileQ, setFileQ] = useState('')
   // The file list shows 10 files at a time and scrolls for the rest (user, 2026-11-09). Rows
@@ -99,6 +93,7 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
         kind: 'ok',
         text: 'Working copy made in ' + p.mapping + '. You can edit and save now.',
       })
+      props.onSaved?.()
     } catch (e) {
       setMsg({ kind: 'err', text: errorText(e) })
     }
@@ -133,21 +128,10 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
       // the saved codes count as going nowhere again as soon as another file is opened.
       if (exported) await loadExport()
       setMsg({ kind: 'ok', text: name + ' saved.' + (d.note ? ' ' + d.note + '.' : '') })
+      props.onSaved?.()
     } catch (e) {
       setMsg({ kind: 'err', text: errorText(e) })
     }
-  }
-  const runCheck = async (offline: boolean) => {
-    setBusy(true)
-    setCheck(undefined)
-    try {
-      const r = await App.CheckMapping(offline)
-      setCheck(r)
-      props.onCheck?.(r)
-    } catch (e) {
-      setMsg({ kind: 'err', text: errorText(e) })
-    }
-    setBusy(false)
   }
   const refresh = async () => {
     setBusy(true)
@@ -164,6 +148,7 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
       await loadFiles()
       if (exported) await loadExport() // "same code" depends on the cloud lists
       if (name && !dirty) await open(name)
+      props.onSaved?.()
     } catch (e) {
       setMsg({ kind: 'err', text: errorText(e) })
     }
@@ -187,6 +172,20 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
     return problem
   }
   const fileCodes = exported && name ? (exported.files[name] ?? []) : undefined
+  // The simple view saved a mapping file: show it here too. An unsaved draft is kept.
+  useEffect(() => {
+    if (!props.version) return
+    const reload = async () => {
+      await loadFiles()
+      if (exported) await loadExport()
+      if (name && !dirty) {
+        const d = await App.ReadMapping(name)
+        setDoc(d)
+        setDraft(structuredClone(d.doc))
+      }
+    }
+    reload().catch((e) => setMsg({ kind: 'err', text: errorText(e) }))
+  }, [props.version])
 
   // The assistant's mapping suggestions (phase 10b), reloaded after each answer.
   const [proposals, setProposals] = useState<tools.Proposal[]>([])
@@ -244,18 +243,8 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
     if (!exported) return m
     for (const f of files) {
       if (f.optional) continue // its codes need no mapping (preference pairs are exceptions)
-      const codes = exported.files[f.name] ?? []
       const inDraft = f.name === name && draft ? new Set(draft.collection.flatMap((e) => e.v5)) : undefined
-      let unlisted = 0
-      let unresolved = 0
-      for (const c of codes) {
-        // A code that exists in OPERA Cloud under the same name goes through as it is: no mark.
-        if (inDraft ? inDraft.has(c.code) : c.rule === 'explicit') continue
-        if (c.rule === 'sameCode') continue
-        unlisted++
-        if (!c.cloud) unresolved++
-      }
-      m.set(f.name, { unlisted, unresolved, used: codes.length > 0 })
+      m.set(f.name, exportNeed(exported.files[f.name] ?? [], inDraft))
     }
     return m
   }, [exported, files, name, draft])
@@ -263,10 +252,7 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
   // notInCloud counts a file's OPERA Cloud codes that have V5 codes but are missing from the cloud
   // list (validation errors), from the catalogue snapshot; the open file follows its draft.
   const notInCloud = (f: ui.MappingFile) => {
-    if (f.name === name && draft && doc?.cloud.length) {
-      const known = new Set(doc.cloud.map((c) => c.code))
-      return draft.collection.filter((e) => e.cloud.trim() && e.v5.length > 0 && !known.has(e.cloud)).length
-    }
+    if (f.name === name && draft && doc?.cloud.length) return notFound(draft, doc.cloud).length
     return f.cloudChecked ? f.notInCloud : 0
   }
   // found is the Y of the list's X→Y: the file's OPERA Cloud codes that are in the cloud list (a
@@ -302,6 +288,7 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
       setDraft(structuredClone(d.doc))
     }
     if (exported) await loadExport() // the removed codes go nowhere now
+    props.onSaved?.()
     setMsg({
       kind: 'ok',
       text: `${names.length} file${names.length === 1 ? '' : 's'} reset; ${removed} V5 code mappings removed.`,
@@ -319,6 +306,7 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
       setDraft(structuredClone(d.doc))
     }
     const n = added.reduce((s, f) => s + f.codes.length, 0)
+    props.onSaved?.()
     setMsg({
       kind: 'ok',
       text: n
@@ -365,6 +353,7 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
     }
     if (exported) await loadExport()
     const n = r.changes.reduce((s, c) => s + c.added + c.changed, 0)
+    props.onSaved?.()
     setMsg({
       kind: 'ok',
       text: `Imported ${n} V5 code${n === 1 ? '' : 's'} into ${r.changes.length} file${r.changes.length === 1 ? '' : 's'}` + (r.problems.length ? `; ${r.problems.length} cells not imported.` : '.'),
@@ -383,10 +372,6 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
       unknown,
     }
   }, [draft, doc])
-  const problems = (output<Problem[]>(check) ?? []).filter((p) => !name || p.file === name || !p.file)
-  // A warning (an empty mapping file) stops nothing; it is listed after the errors, greyed.
-  const warnings = problems.filter((p) => p.severity === 'warning')
-  const errors = problems.filter((p) => p.severity !== 'warning')
   const readOnly = !!doc?.readOnly
   // Disable (migrateAsIs) greys the file's mapping out; the exception files (pairs, ToGroup) take
   // explicit entries only, so it does not apply to them.
@@ -407,6 +392,9 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
         </button>
         <button className="b" onClick={importExcel} disabled={busy} title="read a filled mapping template back into the mapping files (preview first)">
           Import mapping Excel…
+        </button>
+        <button className="b" onClick={() => setResetOpen(true)} disabled={busy || !files.length} title="clear the mappings of chosen files (asks first)">
+          Reset mapping…
         </button>
       </div>
       <p className="sub">
@@ -436,10 +424,7 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
         >
           <span className="tag v5">V5</span> Load V5 codes from export…
         </button>
-        <button className="b" onClick={() => runCheck(false)} disabled={busy} title="checks every mapping file against the OPERA Cloud lists (live)">
-          Validate
-        </button>
-        <button className="b" onClick={refresh} disabled={busy}>
+        <button className="b" onClick={refresh} disabled={busy} title="read the OPERA Cloud lists again (read-only); the mapping check at the top of the step runs after it">
           Load cloud lists
         </button>
         {busy && (
@@ -447,41 +432,12 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
             working…
           </span>
         )}
+        {exported && (
+          <span className="sub" style={{ margin: 0 }}>
+            export loaded: <span className="mono">{exported.folder}</span>
+          </span>
+        )}
       </div>
-      {check && (
-        <div className="panel">
-          <h3>
-            Check {problems.length === 0 && <span className="badge ok">no problems</span>}
-            {errors.length > 0 && <span className="badge err">{errors.length} problem{errors.length === 1 ? '' : 's'}</span>}{' '}
-            {warnings.length > 0 && <span className="badge warn">{warnings.length} warning{warnings.length === 1 ? '' : 's'}</span>}
-            {name && <span className="sub"> (in {name})</span>}
-          </h3>
-          {failure(check) && <div className="msg err">The check could not run: {failure(check)}</div>}
-          {problems.length > 0 && (
-            <div className="tablewrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>File</th>
-                    <th>Code</th>
-                    <th>Problem</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[...errors, ...warnings].map((p, i) => (
-                    <tr key={i} style={p.severity === 'warning' ? { color: 'var(--muted)' } : undefined}>
-                      <td className="mono">{p.file}</td>
-                      <td className="mono">{p.code}</td>
-                      <td>{p.severity === 'warning' ? 'Warning: ' + p.problem : p.problem}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          <Log lines={check.log.filter((l) => !failure(check) || l !== failure(check))} />
-        </div>
-      )}
 
       {addOpen && (
         <AddNewCodes
@@ -490,7 +446,11 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
           folder={props.folder}
           setFolder={props.setFolder}
           readOnly={shared}
-          onLoad={loadExport}
+          onLoad={async () => {
+            const problem = await loadExport()
+            if (!problem) props.onSaved?.() // another export folder: the step's to-do follows it
+            return problem
+          }}
           unsaved={dirty ? name : ''}
           onClose={() => setAddOpen(false)}
           onDone={afterAdd}
@@ -507,9 +467,6 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
         <div className="panel files">
           <div className="row" style={{ marginBottom: 6 }}>
             <input className="grow" placeholder="Find a file" value={fileQ} onChange={(e) => setFileQ(e.target.value)} />
-            <button className="b danger" style={{ whiteSpace: 'nowrap' }} onClick={() => setResetOpen(true)} disabled={!files.length} title="clear the mappings of chosen files">
-              RESET MAPPING
-            </button>
           </div>
           {/* Kept while "Needs mapping only" is ticked: mapping the last file hid this header with the
               box still ticked, which left the list empty with no way to untick it. */}
@@ -624,19 +581,6 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
                 <button className="b primary" onClick={save} disabled={!dirty || readOnly}>
                   Save
                 </button>
-              </div>
-              <div className="row" style={{ marginBottom: 10 }}>
-                <button className="b" onClick={() => setAddOpen(true)} disabled={busy}>
-                  <span className="tag v5">V5</span> Load V5 codes from export…
-                </button>
-                <button className="b" onClick={refresh} disabled={busy}>
-                  <span className="tag cloud">OPERA Cloud</span> Load codes from OPERA Cloud
-                </button>
-                {exported && (
-                  <span className="sub" style={{ margin: 0 }}>
-                    export loaded: <span className="mono">{exported.folder}</span>
-                  </span>
-                )}
               </div>
               {disabled && <div className="msg warn">Disabled: the mapping below is not used in parse; each V5 code is sent to OPERA Cloud as it is. Untick Disable to edit it.</div>}
               <div className={disabled ? 'mapdisabled' : undefined}>

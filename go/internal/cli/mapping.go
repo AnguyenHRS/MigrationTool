@@ -73,7 +73,7 @@ func runMapping(ctx context.Context, args []string, g *globals, stdout, stderr i
 		fmt.Fprintln(stderr, "mapping check:", err)
 		return exitError
 	}
-	if mapping.HasErrors(problems) { // warnings alone (empty mapping files) are listed, exit 0
+	if mapping.HasErrors(problems) { // warnings alone would be listed, exit 0
 		return exitProblems
 	}
 	return exitOK

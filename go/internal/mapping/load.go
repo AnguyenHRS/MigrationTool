@@ -29,8 +29,8 @@ type Problem struct {
 	Severity string `json:"severity"`
 }
 
-// Problem severities. A warning is shown but stops nothing: an empty mapping file still
-// resolves its codes by the same code in the cloud or the default value (hard rule 4).
+// Problem severities. A warning is shown but stops nothing. No check gives one today: an empty
+// mapping file was the only warning and is no problem at all since 2026-11-10 (decisions.md).
 const (
 	SeverityError   = "error"
 	SeverityWarning = "warning"
