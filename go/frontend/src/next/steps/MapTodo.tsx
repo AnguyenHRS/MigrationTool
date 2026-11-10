@@ -62,9 +62,18 @@ export default function MapTodo(props: {
   // problem and the rest still loads (no connection: the export's codes are still listed). The
   // OPERA Cloud lists are read when asked for, or when the hotel has none yet. Both cloud calls
   // only read (decisions.md 2026-10-08).
-  const load = async (lists: boolean, list = open) => {
+  // Loads run one after the other: the app runs one command at a time and refuses a second one
+  // ("another task is running"), and two loads can start together (StrictMode in wails dev, a
+  // save in More tools). A load still queued when a newer one starts is skipped.
+  const queue = useRef<Promise<void>>(Promise.resolve())
+  const load = (lists: boolean, list = open) => {
     const mine = ++run.current
     setBusy(true)
+    const next = queue.current.then(() => (mine === run.current ? loadNow(mine, lists, list) : undefined))
+    queue.current = next.catch(() => undefined)
+    return next
+  }
+  const loadNow = async (mine: number, lists: boolean, list: string) => {
     const problems: string[] = []
     const attempt = async <T,>(what: string, f: () => Promise<T>): Promise<T | undefined> => {
       try {
