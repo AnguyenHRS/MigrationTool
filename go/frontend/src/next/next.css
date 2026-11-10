@@ -163,6 +163,11 @@
 .next input.n-code { min-height: 32px; width: 220px; max-width: 100%; border: 1px solid var(--n-line-strong); border-radius: var(--n-r-s); padding: 0 8px; font: 500 14px var(--n-mono); background: var(--n-panel); color: var(--n-text); }
 .next input.n-code.bad { border-color: var(--n-prod); background: var(--n-bad-bg); }
 
+/* Step 5 Post (phase 20k): one progress bar, and the parts under Details. */
+.next .n-bar { width: 100%; height: 10px; background: var(--n-chip); border-radius: 999px; overflow: hidden; }
+.next .n-bar > span { display: block; height: 100%; background: var(--n-accent); transition: width 0.2s; }
+.next .n-details { display: flex; flex-direction: column; gap: 12px; }
+
 /* The current layout's parts reused inside the steps (.n-old: posting settings, old tool
    database, file sorting, problem lists, the whole Mapping screen in step 3). They keep their
    own classes; here their tokens take the new layout's light values, whatever the system's

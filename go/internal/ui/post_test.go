@@ -74,9 +74,11 @@ func TestPostRecords(t *testing.T) {
 	}
 	before := len(f.calls)
 	s := a.PostState("in")
-	if fmt.Sprint(s.DryRun["reservations"]) != "map[planned:3]" || s.LastPost != nil || s.Done {
+	if fmt.Sprint(s.DryRun["reservations"]) != "map[planned:3]" || s.LastPost != nil || s.Done || s.PostAfterDry {
 		t.Fatalf("before the post %+v", s)
 	}
+	old := time.Now().Add(-time.Minute) // the dry run was made before the post
+	os.Chtimes(filepath.Join(a.dryOut[a.abs("in")], "summary.json"), old, old)
 	r, err := a.PostRecords("in", PostChoice{}, 5, "hrssg")
 	if err != nil || r.ExitCode != 0 {
 		t.Fatalf("post %+v %v", r, err)
@@ -86,11 +88,11 @@ func TestPostRecords(t *testing.T) {
 		t.Errorf("post args %v", last)
 	}
 	s = a.PostState("in")
-	if fmt.Sprint(s.LastPost["profiles"]) != "map[created:1]" || !s.Done {
+	if fmt.Sprint(s.LastPost["profiles"]) != "map[created:1]" || !s.Done || !s.PostAfterDry {
 		t.Errorf("after the post %+v", s)
 	}
-	// The gate is unchanged by the post itself; any change to the folder closes it (user,
-	// 2026-11-07: Check and Review run again before the next post).
+	// The gate is unchanged by the post itself; a file added to the folder closes it (files that
+	// leave do not, TestPostGateFilesLeave).
 	os.WriteFile(filepath.Join(a.abs("in"), "b.xml"), []byte("<x/>"), 0o644)
 	if _, err := a.PostRecords("in", PostChoice{}, 1, "HRSSG"); err == nil || !strings.Contains(err.Error(), "online check") {
 		t.Errorf("post after a change: %v", err)

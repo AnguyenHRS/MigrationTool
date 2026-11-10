@@ -701,6 +701,7 @@ export namespace ui {
 	    dryRun?: Record<string, any>;
 	    lastPost?: Record<string, any>;
 	    done: boolean;
+	    postAfterDry: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new PostState(source);
@@ -711,6 +712,7 @@ export namespace ui {
 	        this.dryRun = source["dryRun"];
 	        this.lastPost = source["lastPost"];
 	        this.done = source["done"];
+	        this.postAfterDry = source["postAfterDry"];
 	    }
 	}
 	export class PostingSettings {

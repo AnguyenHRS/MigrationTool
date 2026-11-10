@@ -186,6 +186,52 @@ func TestPostGate(t *testing.T) {
 	}
 }
 
+// TestPostGateFilesLeave (user decision 2026-11-10): a file that leaves the folder after the
+// check and the dry run (posted and sorted, or moved out) keeps the gate open, so the rest is
+// posted without a new check; a file added or changed, or changed settings, close it; a
+// fingerprint saved before this rule reads as closed.
+func TestPostGateFilesLeave(t *testing.T) {
+	a, _, root := testApp(t)
+	in := func(name string) string { return filepath.Join(root, "in", name) }
+	os.WriteFile(in("b.xml"), []byte("<b/>"), 0o644)
+	a.Validate("in", false, false, false)
+	a.DryRun("in", PostChoice{})
+	if g := a.PostGate("in"); g.Reason != "" {
+		t.Fatalf("gate %+v", g)
+	}
+	os.Rename(in("a.xml"), filepath.Join(root, "a.xml")) // posted: sorted out of the folder
+	if g := a.PostGate("in"); g.Reason != "" {
+		t.Errorf("a file that left closed the gate: %+v", g)
+	}
+	if _, err := a.livePost(context.Background(), "in", PostChoice{}, nil); err != nil {
+		t.Errorf("post of the rest: %v", err)
+	}
+	os.WriteFile(in("c.xml"), []byte("<c/>"), 0o644)
+	if g := a.PostGate("in"); g.Validated || g.DryRun {
+		t.Errorf("an added file kept the gate open: %+v", g)
+	}
+	os.Remove(in("c.xml"))
+	os.WriteFile(in("b.xml"), []byte("<b2/>"), 0o644)
+	if g := a.PostGate("in"); g.Validated {
+		t.Errorf("a changed file kept the gate open: %+v", g)
+	}
+	os.WriteFile(in("b.xml"), []byte("<b/>"), 0o644)
+	if g := a.PostGate("in"); g.Reason != "" {
+		t.Errorf("the checked files again: %+v", g)
+	}
+	os.WriteFile(filepath.Join(root, "settings.json"), []byte(`{"workers":3}`), 0o644)
+	if g := a.PostGate("in"); g.Validated {
+		t.Errorf("changed settings kept the gate open: %+v", g)
+	}
+	a.Validate("in", false, false, false)
+	a.mu.Lock()
+	a.validated[a.abs("in")] = "0123abcd" // the one hash of before this rule
+	a.mu.Unlock()
+	if g := a.PostGate("in"); g.Validated {
+		t.Errorf("an old fingerprint opened the gate: %+v", g)
+	}
+}
+
 // TestPostCancelChoice (decisions.md 2026-10-24): validate checks cancelled reservations as
 // posted; the dry run gets the choice, and a post whose cancel choice is not the dry run's is
 // refused.
@@ -1036,11 +1082,12 @@ func TestValidateSort(t *testing.T) {
 		t.Errorf("forced gate %+v", g)
 	}
 
-	// Sorted: the Failed and Ignore files moved out, validated again.
+	// Sorted: the Failed and Ignore files moved out. Files that leave do not close the gate
+	// (2026-11-10): what is left was checked as it is. Validated again, it is no longer forced.
 	a.MoveFiles("in", []string{path("b.xml")}, "Failed")
 	a.MoveFiles("in", []string{path("c.xml")}, "Ignore")
-	if g := a.PostGate("in"); g.Validated {
-		t.Error("moving files kept the gate open")
+	if g := a.PostGate("in"); g.Reason != "" {
+		t.Errorf("moving files out closed the gate: %+v", g)
 	}
 	f.issues, f.files, f.errors = `[]`, "", 0
 	a.Validate("in", false, false, false)

@@ -1,9 +1,12 @@
-// Step 5 Post (phase 20d): confirm (type the hotel code, "Post X records", 1 by default), then
-// the progress of the run from its own events (done and failed per kind, the totals from the
-// dry run), Pause and "Stop after the current record", then the results: counts, the files
-// sorted as in the current Post screen, the report with its error classes and a fix for each,
-// the run files, ✦ AI causes, and Retry. Retry is a post again: the post itself moves files,
-// so the gate sends the user through Check and Review first (user, 2026-11-07).
+// Step 5 Post (phase 20d; one card since 20k, decisions.md 2026-11-10). The card follows the
+// situation: not ready (the gate's reason and the way to Check or Review), ready (the number of
+// records, 1 the first time, and the hotel code typed), posting (one progress line from the
+// run's events, Pause, "Stop after the current record"), everything posted. After a post one
+// line says what was sent, what failed and what is still to post; Needs attention lists each
+// error class with its fix. The counts per kind, the records not sent, the run files and
+// ✦ AI causes are under Details. A post again is the same card: the files the post sorted out
+// of the folder do not close the gate, so the rest is posted without a new Check and Review; a
+// file added or changed, or a changed mapping, closes it (user, 2026-11-10).
 import { useEffect, useRef, useState } from 'react'
 import { App, askAI, errorText, EventsOn, failure, Issue, output, Result } from '../../api'
 import { IssueTable } from '../../components'
@@ -77,22 +80,20 @@ function fixFor(cls: string): string | undefined {
   return fixes.find((f) => f.keys.some((k) => c.includes(k)) || (f.re && f.re.test(c)))?.fix
 }
 
-// CompletionBanner is the mock-up's completion line on the results (phase 20h): the hotel's
-// mark, or what Step 6 Verify found open the last time it ran.
-function CompletionBanner(props: { hotel: ui.HotelCard; verified?: ui.VerifyResult; onVerify: () => void }) {
+// CompletionBanner is the completion line on the results (phase 20h): the hotel's mark, or the
+// notice that a post came after it. A hotel not marked yet shows nothing here: Next: Verify is
+// the way to the completion checks (phase 20k).
+function CompletionBanner(props: { hotel: ui.HotelCard; onVerify: () => void }) {
   const c = props.hotel.completed
-  if (c && !props.hotel.postedSinceComplete) return <div className="n-msg ok">Migration complete: {c.summary}.</div>
-  const open = props.verified?.checks.filter((x) => !x.pass).map((x) => x.label)
+  if (!c) return null
+  if (!props.hotel.postedSinceComplete) return <div className="n-msg ok">Migration complete: {c.summary}.</div>
   return (
     <section className="n-card" aria-label="Migration complete check">
       <div className="n-row" style={{ width: '100%' }}>
-        <div style={{ flex: '1 1 320px' }}>
-          <strong>
-            {c ? 'Posted again after the migration was marked complete' : 'Migration not complete yet'}
-            <Hint text="Complete means every future reservation is posted, every V5 booking is found in the extract file, OPERA Cloud availability matches V5, and OPERA Cloud was read after the last post." />
-          </strong>
-          {open && open.length > 0 && <div className="n-dim">Open: {open.join('; ')}</div>}
-        </div>
+        <strong style={{ flex: '1 1 320px' }}>
+          Posted again after the migration was marked complete
+          <Hint text="Complete means every future reservation is posted, every V5 booking is found in the extract file, OPERA Cloud availability matches V5, and OPERA Cloud was read after the last post." />
+        </strong>
         <button type="button" className="n-btn" onClick={props.onVerify} title="Step 6: the completion checks">
           Open Verify
         </button>
@@ -101,15 +102,26 @@ function CompletionBanner(props: { hotel: ui.HotelCard; verified?: ui.VerifyResu
   )
 }
 
-export default function Post(props: {
-  m: Migration
-  hotel: ui.HotelCard
-  verified?: ui.VerifyResult
-  active: boolean
-  onCheck: () => void
-  onReview: () => void
-  onVerify: () => void
-}) {
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+
+// sentBy counts what a post summary really sent (created, updated, cancelled), all kinds.
+function sentBy(s: Summary | undefined): number {
+  return kinds.reduce((t, k) => {
+    const c = (s?.[k.section] as Counts | undefined) ?? {}
+    return t + (c.created ?? 0) + (c.updated ?? 0) + (c.cancelled ?? 0)
+  }, 0)
+}
+
+// leftBy counts what a post summary left to post: waiting, unfinished and not sent records.
+function leftBy(s: Summary | undefined): number {
+  const kept = Object.values((s?.notSent as Counts | undefined) ?? {}).reduce((t, x) => t + x, 0)
+  return kinds.reduce((t, k) => {
+    const c = (s?.[k.section] as Counts | undefined) ?? {}
+    return t + (c.waiting ?? 0) + (c.unfinished ?? 0)
+  }, kept)
+}
+
+export default function Post(props: { m: Migration; hotel: ui.HotelCard; active: boolean; onCheck: () => void; onReview: () => void; onVerify: () => void }) {
   const hotelId = props.hotel.hotelId
   const { folder, choice, gate, refreshGate, post, refreshPost, dryCancel } = props.m
   const [code, setCode] = useState('')
@@ -124,6 +136,7 @@ export default function Post(props: {
   const [report, setReport] = useState<ReportOut>()
   const [problems, setProblems] = useState<Issue[]>()
   const [lines, setLines] = useState<string[]>([])
+  const [details, setDetails] = useState(false)
   const listening = useRef(false)
 
   useEffect(() => EventsOn('post', (e: PostEvent) => listening.current && setEvents((es) => [...es, e])), [])
@@ -138,13 +151,37 @@ export default function Post(props: {
   const countOK = Number.isInteger(n) && n >= 1
   const codeOK = code.trim().toUpperCase() === hotelId.toUpperCase()
   const cancelDiffers = dryCancel !== undefined && dryCancel !== choice.cancellationSync
-  const canPost = !!gate && !gate.reason && countOK && codeOK && !busy && !cancelDiffers
+  const ready = !!gate && !gate.reason && !cancelDiffers
+  const canPost = ready && countOK && codeOK && !busy
   const dry = post?.dryRun as Record<string, unknown> | undefined
   const total = kinds.reduce((t, k) => t + planned(dry, k.section), 0)
   // Shown from the run just made, else from the folder's last post (also after a restart).
-  const sum: Summary | undefined = output<Summary>(live) ?? (post?.lastPost as Summary | undefined)
+  const last = post?.lastPost as Summary | undefined
+  const sum: Summary | undefined = output<Summary>(live) ?? last
   const notSent = (sum?.notSent as Counts | undefined) ?? {}
-  const notSentTotal = Object.values(notSent).reduce((t, x) => t + x, 0)
+
+  // The first post of a folder is one record, checked in OPERA Cloud by the user. Once a post
+  // has sent something, the field offers all the rest each time the gate opens (user,
+  // 2026-11-10); the hotel code is typed every time and the number can still be changed.
+  // What is left: the gate stays open after a post (files that left the folder do not close
+  // it), so the last post's own count of waiting, unfinished and not sent records; after a new
+  // dry run, that dry run's total.
+  const lastSent = sentBy(last)
+  const remaining = post?.postAfterDry ? leftBy(last) : total
+  useEffect(() => {
+    if (ready && !busy) setCount(lastSent > 0 && remaining > 0 ? String(remaining) : '1')
+  }, [ready, remaining, lastSent])
+  const rest = lastSent > 0 && countOK && n === remaining
+
+  // The errors and the records not sent of the folder's last post, also after a restart (the
+  // run just made loads its own in start).
+  useEffect(() => {
+    if (!props.active || busy || live) return
+    if (last?.run) loadReport(last.run)
+    else setReport(undefined)
+    if (last?.out) loadProblems(last.out)
+    else setProblems(undefined)
+  }, [props.active, last?.run, folder])
 
   const start = async () => {
     setBusy(true)
@@ -224,14 +261,6 @@ export default function Post(props: {
     App.StopPost()
     setStopping(true)
   }
-  // Retry is a post again; after a post the folder changed, so the gate sends the user back.
-  const retry = () => {
-    if (gate && !gate.reason) {
-      setLive(undefined)
-      return
-    }
-    props.onCheck()
-  }
 
   // Progress per kind: from the events while posting, else from the summary shown.
   const progress = kinds
@@ -247,168 +276,179 @@ export default function Post(props: {
       return { ...k, total: planned(dry, k.section), done, created, failed, waiting, kept }
     })
     .filter((p) => p.total + p.done + p.failed + p.waiting + p.kept > 0)
-  const sentNow = events.filter((e) => ['created', 'updated'].includes(e.outcome)).length
+  // The one line of the main card: every kind together.
+  const add = (f: (p: (typeof progress)[number]) => number) => progress.reduce((t, p) => t + f(p), 0)
+  const sent = add((p) => p.created)
+  const failed = add((p) => p.failed)
+  const left = add((p) => p.waiting + p.kept) // still to post: waiting, unfinished, not sent yet
+  const already = add((p) => p.done - p.created) // found in OPERA Cloud, not sent again
+  const goal = Math.min(countOK ? n : 1, remaining || n || 1)
+  const open = [failed ? `${failed} failed` : '', left ? `${left} still to post` : ''].filter(Boolean).join(', ')
+  const outcome = [`${sent} sent`, already > 0 ? `${already} already in OPERA Cloud` : '', failed ? `${failed} failed` : '', left ? `${left} still to post` : ''].filter(Boolean).join(' · ')
+  const allPosted = !!post?.done && !(ready && remaining > 0)
+  const classes = report?.errorClasses ?? []
 
   return (
     <>
       <h1>Post to OPERA Cloud<Hint text="Send the records to OPERA Cloud. Posting cannot be undone: post one record first, check it in OPERA Cloud, then post the rest." /></h1>
 
       <section className="n-card n-form">
-        <h2>Confirm</h2>
-        <div className="n-row">
-          <span className="n-dim">Post gate:</span>
-          <Pill tone={gate?.validated ? 'ok' : 'bad'}>{gate?.validated ? 'Online check clean' : 'Online check needed'}</Pill>
-          <Pill tone={gate?.dryRun ? 'ok' : 'bad'}>{gate?.dryRun ? 'Dry run clean' : 'Dry run needed'}</Pill>
-          {total > 0 && <span className="n-dim">The dry run plans {total} records.</span>}
-        </div>
-        {gate?.reason && (
+        {!busy && sum && (
           <div className="n-row">
-            <span className="n-dim">{gate.reason}</span>
-            <button type="button" className="n-btn" onClick={gate.validated ? props.onReview : props.onCheck} title="Check and Review run again before a post">
-              {gate.validated ? 'Go to Review' : 'Go to Check'}
-            </button>
+            <span className="n-dim">Last post:</span>
+            <Pill tone={failed ? 'bad' : left ? 'warn' : 'ok'}>{outcome}</Pill>
           </div>
         )}
-        {cancelDiffers && <div className="n-msg err">The dry run was made with Cancel reservations {dryCancel ? 'on' : 'off'}: run the dry run again in Review.</div>}
-        <label title="How many records to send now, in the order of the dry run (profiles, packages, rates, blocks, reservations, stays). Each file counts as one record, with its own extra steps. The next post goes on with the rest.">
-          <span>Number of records</span>
-          <input className="mono" type="number" min={1} step={1} value={count} onChange={(e) => setCount(e.target.value)} disabled={busy} style={{ maxWidth: 140 }} />
-        </label>
-        <label title="Type the OPERA Cloud Hotel ID of this hotel to confirm the post.">
-          <span>Type the hotel code {hotelId} to confirm</span>
-          <input className="mono" value={code} onChange={(e) => setCode(e.target.value)} disabled={busy} placeholder={hotelId} />
-        </label>
-        <div className="n-row">
-          <button type="button" className="n-btn primary" onClick={start} disabled={!canPost} title={gate?.reason || (!codeOK ? 'Type the hotel code first' : !countOK ? 'A whole number of at least 1' : 'Sends the records to OPERA Cloud')}>
-            {busy ? 'Posting…' : `Post ${countOK ? n : 'X'} record${n === 1 ? '' : 's'}`}
-          </button>
-          {busy && (
-            <>
+        {busy ? (
+          <>
+            <h2>{paused ? 'Paused' : stopping ? 'Stopping…' : 'Posting'}</h2>
+            <div className="n-bar" role="progressbar" aria-label="Records sent" aria-valuemin={0} aria-valuemax={goal} aria-valuenow={Math.min(sent, goal)}>
+              <span style={{ width: Math.min(100, (100 * sent) / goal) + '%' }} />
+            </div>
+            <div className="n-row">
+              <span>
+                {sent} of {goal} sent{failed ? ` · ${failed} failed` : ''}
+              </span>
               <button type="button" className="n-btn" onClick={pause} disabled={stopping} title={paused ? 'Go on with the next records' : 'Hold the next records; the ones being sent finish'}>
                 {paused ? 'Resume' : 'Pause'}
               </button>
               <button type="button" className="n-btn" onClick={stop} disabled={stopping} title="The records being sent finish with their own steps; nothing new starts. Block links, shares and check-ins wait for the next post.">
                 {stopping ? 'Stopping after the current record…' : 'Stop after the current record'}
               </button>
-            </>
-          )}
-        </div>
+            </div>
+          </>
+        ) : allPosted ? (
+          <div className="n-row">
+            <Pill tone="ok">Everything is posted</Pill>
+            <button type="button" className="n-btn primary" onClick={props.onVerify} title="Step 6: check that the migration is complete">
+              Next: Verify
+            </button>
+          </div>
+        ) : ready ? (
+          <>
+            <h2>Ready to post</h2>
+            <p>
+              {post?.postAfterDry ? `${plural(remaining, 'record')} left to post. ` : total > 0 ? `The dry run plans ${plural(total, 'record')}. ` : ''}
+              {lastSent > 0 ? '' : 'Post one record first and check it in OPERA Cloud.'}
+            </p>
+            <label title="How many records to send now, in the order of the dry run (profiles, packages, rates, blocks, reservations, stays). Each file counts as one record, with its own extra steps. The next post goes on with the rest.">
+              <span>Number of records</span>
+              <input className="mono" type="number" min={1} step={1} value={count} onChange={(e) => setCount(e.target.value)} style={{ maxWidth: 140 }} />
+            </label>
+            <label title="Type the OPERA Cloud Hotel ID of this hotel to confirm the post.">
+              <span>Type the hotel code {hotelId} to confirm</span>
+              <input className="mono" value={code} onChange={(e) => setCode(e.target.value)} placeholder={hotelId} />
+            </label>
+            <div className="n-row">
+              <button type="button" className="n-btn primary" onClick={start} disabled={!canPost} title={!codeOK ? 'Type the hotel code first' : !countOK ? 'A whole number of at least 1' : 'Sends the records to OPERA Cloud. This cannot be undone.'}>
+                {rest ? `Post the rest (${n})` : `Post ${countOK ? n : 'X'} record${n === 1 ? '' : 's'}`}
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <h2>Not ready to post</h2>
+            {cancelDiffers ? (
+              <div className="n-msg err">The dry run was made with Cancel reservations {dryCancel ? 'on' : 'off'}: run the dry run again in Review.</div>
+            ) : (
+              <p>{gate?.reason || (folder ? 'Check and Review run first.' : 'Choose the export folder in Step 2 first.')}</p>
+            )}
+            <div className="n-row">
+              <button type="button" className="n-btn primary" onClick={gate?.validated || cancelDiffers ? props.onReview : props.onCheck} title="Check and Review run again after a file, the mapping or the settings changed">
+                {gate?.validated || cancelDiffers ? 'Go to Review' : 'Go to Check'}
+              </button>
+            </div>
+          </>
+        )}
         {err && <div className="n-msg err">{err}</div>}
       </section>
 
-      {(busy || sum) && progress.length > 0 && (
+      {!busy && sum && <CompletionBanner hotel={props.hotel} onVerify={props.onVerify} />}
+
+      {!busy && classes.length > 0 && (
         <section className="n-card">
-          <div className="n-row" style={{ width: '100%' }}>
-            <h2>{busy ? (paused ? 'Paused' : stopping ? 'Stopping…' : 'Posting') : 'Last post'}</h2>
-            {busy && (
-              <span className="n-dim">
-                {sentNow} of {Math.min(n, total || n)} records sent
-              </span>
-            )}
-            {!busy && sum?.run && <span className="n-dim mono">run {sum.run}</span>}
-            {!busy && post?.done && !live && <Pill tone="ok">Posted</Pill>}
-          </div>
-          <div className="n-tiles" aria-label="Progress per kind">
-            {progress.map((p) => (
-              <div key={p.kind} className={'n-tile ' + (p.failed || p.waiting ? 'bad' : 'ok')} title={`dry run ${p.total}; done ${p.done} (sent now ${p.created}); failed ${p.failed}; waiting or unfinished ${p.waiting}; not sent yet ${p.kept}`}>
-                <span className="n-tile-n">
-                  {p.done}
-                  {p.total > 0 && <span className="n-dim"> / {p.total}</span>}
-                </span>
-                <span>{p.label}</span>
-                {p.failed > 0 && <span className="n-dim">{p.failed} failed</span>}
-                {p.waiting > 0 && <span className="n-dim">{p.waiting} waiting</span>}
-                {p.kept > 0 && <span className="n-dim">{p.kept} not sent yet</span>}
-              </div>
-            ))}
-          </div>
-          {!busy && notSentTotal > 0 && (
-            <p className="n-dim">
-              {notSentTotal} record{notSentTotal === 1 ? '' : 's'} not sent yet{sum?.stopped ? ' (stopped)' : ''}
-              <Hint text="The next post goes on with them. Check and Review run again first." />
-            </p>
-          )}
-          {busy && lines.length > 0 && <pre className="log n-old" style={{ width: '100%', maxHeight: 180, overflow: 'auto' }}>{lines.slice(-12).join('\n')}</pre>}
-        </section>
-      )}
-
-      {!busy && sum && (
-        <>
-          <CompletionBanner hotel={props.hotel} verified={props.verified} onVerify={props.onVerify} />
-          {sorted && <div className="n-msg ok">{sorted}</div>}
-          <section className="n-card">
-            <div className="n-row" style={{ width: '100%' }}>
-              <h2>Results</h2>
-              <span style={{ flex: 1 }} />
-              {sum.run && (
-                <button type="button" className="n-btn" onClick={() => loadReport(sum.run)} title="Counts per status and the error classes of this run; writes report.csv into the run folder">
-                  Report
-                </button>
-              )}
-              {sum.out && (
-                <button type="button" className="n-btn" onClick={() => App.OpenRunFolder(sum.out ?? '').catch((e) => setErr(errorText(e)))} title="Open the run folder: summary, problems, file outcomes, report.csv and the requests sent">
-                  Run files
-                </button>
-              )}
-              {sum.run && (
-                <button type="button" className="n-btn" onClick={() => askAI(troubleshootPrompt(sum.run ?? '', folder))} title="Ask the AI assistant to find the causes and write an error report for this run">
-                  ✦ AI causes
-                </button>
-              )}
-              <button type="button" className="n-btn primary" onClick={retry} title="Post again: Check and Review run first when the folder or the mapping changed">
-                Retry
-              </button>
-            </div>
-            <div className="n-old" style={{ width: '100%' }}>
-              <SummaryPanel title={'Post ' + (sum.run ?? '')} s={sum} />
-            </div>
-          </section>
-        </>
-      )}
-
-      {!busy && report && (
-        <section className="n-card n-old">
-          <h2>Errors and how to fix them</h2>
-          <p className="sub mono">Error report: {report.csv}</p>
-          {report.errorClasses.length === 0 ? (
-            <div className="n-msg ok">No failed or unfinished records.</div>
-          ) : (
-            <table style={{ width: '100%' }}>
+          <h2>Needs attention ({classes.reduce((t, c) => t + c.count, 0)})</h2>
+          <div className="n-tablebox">
+            <table className="n-table n-list">
               <thead>
                 <tr>
-                  <th>Count</th>
-                  <th>Error class</th>
-                  <th>Fix</th>
+                  <th>Records</th>
+                  <th>What to do</th>
                   <th>Examples</th>
                 </tr>
               </thead>
               <tbody>
-                {report.errorClasses.map((c) => (
+                {classes.map((c) => (
                   <tr key={c.class}>
                     <td>{c.count}</td>
-                    <td className="mono">{c.class}</td>
                     <td>
                       {fixFor(c.class) ?? (
-                        <button type="button" className="b" onClick={() => askAI(`Explain error class "${c.class}" of the last post (examples ${c.examples.join(', ')}) and how to fix it.`)}>
+                        <button type="button" className="n-btn" onClick={() => askAI(`Explain error class "${c.class}" of the last post (examples ${c.examples.join(', ')}) and how to fix it.`)}>
                           ✦ Ask the AI
                         </button>
                       )}
+                      <div className="n-dim mono">{c.class}</div>
                     </td>
                     <td className="mono">{c.examples.join(', ')}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          )}
+          </div>
         </section>
       )}
 
-      {!busy && problems && problems.length > 0 && (
-        <section className="n-card n-old">
-          <h2>Not sent, and why</h2>
-          <div style={{ width: '100%' }}>
-            <IssueTable issues={problems} />
-          </div>
+      {(busy || sum) && (
+        <section className="n-card n-more">
+          <button type="button" className="n-disclose" aria-expanded={details} onClick={() => setDetails(!details)} title="Counts per kind, the records not sent and why, the run files and the AI's error report">
+            <span>Details (counts per kind, records not sent, run files, AI causes)</span>
+            <span aria-hidden="true">{details ? '−' : '+'}</span>
+          </button>
+          {details && (
+            <div className="n-old n-details">
+              {!busy && sum && (
+                <div className="n-row">
+                  {sum.run && <span className="n-dim mono">run {sum.run}</span>}
+                  {sum.out && (
+                    <button type="button" className="n-btn" onClick={() => App.OpenRunFolder(sum.out ?? '').catch((e) => setErr(errorText(e)))} title="Open the run folder: summary, problems, file outcomes, report.csv and the requests sent">
+                      Run files
+                    </button>
+                  )}
+                  {sum.run && (
+                    <button type="button" className="n-btn" onClick={() => askAI(troubleshootPrompt(sum.run ?? '', folder))} title="Ask the AI assistant to find the causes and write an error report for this run">
+                      ✦ AI causes
+                    </button>
+                  )}
+                </div>
+              )}
+              {!busy && sorted && <div className="n-msg ok">{sorted}</div>}
+              {!busy && report && <div className="n-dim mono">Error report: {report.csv}</div>}
+              {progress.length > 0 && (
+                <div className="n-tiles" aria-label="Progress per kind">
+                  {progress.map((p) => (
+                    <div key={p.kind} className={'n-tile ' + (p.failed || p.waiting ? 'bad' : 'ok')} title={`dry run ${p.total}; done ${p.done} (sent now ${p.created}); failed ${p.failed}; waiting or unfinished ${p.waiting}; not sent yet ${p.kept}`}>
+                      <span className="n-tile-n">
+                        {p.done}
+                        {p.total > 0 && <span className="n-dim"> / {p.total}</span>}
+                      </span>
+                      <span>{p.label}</span>
+                      {p.failed > 0 && <span className="n-dim">{p.failed} failed</span>}
+                      {p.waiting > 0 && <span className="n-dim">{p.waiting} waiting</span>}
+                      {p.kept > 0 && <span className="n-dim">{p.kept} not sent yet</span>}
+                    </div>
+                  ))}
+                </div>
+              )}
+              {busy && lines.length > 0 && <pre className="log" style={{ maxHeight: 180, overflow: 'auto' }}>{lines.slice(-12).join('\n')}</pre>}
+              {!busy && sum && <SummaryPanel title={'Post ' + (sum.run ?? '')} s={sum} />}
+              {!busy && problems && problems.length > 0 && (
+                <>
+                  <h3>Not sent, and why</h3>
+                  <IssueTable issues={problems} />
+                </>
+              )}
+            </div>
+          )}
         </section>
       )}
 
@@ -416,9 +456,12 @@ export default function Post(props: {
         <button type="button" className="n-btn" onClick={props.onReview} title="Step 4: the dry run">
           Back: Review
         </button>
-        <button type="button" className="n-btn primary" onClick={props.onVerify} title="Step 6: check that the migration is complete">
-          Next: Verify
-        </button>
+        <span className="n-row">
+          {!busy && sum && open && <span className="n-dim">{open}</span>}
+          <button type="button" className={'n-btn' + (allPosted ? '' : ' primary')} onClick={props.onVerify} title="Step 6: check that the migration is complete">
+            Next: Verify
+          </button>
+        </span>
       </footer>
     </>
   )

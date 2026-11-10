@@ -88,6 +88,9 @@ type PostState struct {
 	// Done: the last post left nothing failed, invalid, waiting, unfinished or not sent (the
 	// Post step's tick).
 	Done bool `json:"done"`
+	// PostAfterDry: the last post is newer than the last dry run, so what is left to post is the
+	// post's own count (waiting, unfinished, not sent), not the dry run's total.
+	PostAfterDry bool `json:"postAfterDry"`
 }
 
 // PostState reads the folder's last dry run and last post summaries from their run folders.
@@ -102,6 +105,9 @@ func (a *App) PostState(folder string) PostState {
 	if raw := readSummary(post); raw != nil {
 		json.Unmarshal(raw, &s.LastPost)
 		s.Done = postDone(raw)
+		d, errD := os.Stat(filepath.Join(dry, "summary.json"))
+		p, errP := os.Stat(filepath.Join(post, "summary.json"))
+		s.PostAfterDry = errD == nil && errP == nil && p.ModTime().After(d.ModTime())
 	}
 	return s
 }

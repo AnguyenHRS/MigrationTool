@@ -1102,7 +1102,7 @@ func (a *App) PostGate(folder string) Gate {
 	fp, err := a.fingerprint(folder)
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	g := Gate{Validated: err == nil && a.validated[a.abs(folder)] == fp, DryRun: err == nil && a.dryRun[a.abs(folder)] == fp}
+	g := Gate{Validated: err == nil && covers(a.validated[a.abs(folder)], fp), DryRun: err == nil && covers(a.dryRun[a.abs(folder)], fp)}
 	g.Forced = g.Validated && a.forced[a.abs(folder)]
 	switch {
 	case err != nil:
@@ -1219,18 +1219,24 @@ func (a *App) switchCount() int {
 	return a.switches
 }
 
-// fingerprint hashes what a post depends on: the folder's XML files, the mapping folder, the
-// settings and the .env (hashed, never read out). A change after a validate closes the gate.
+// fingerprint hashes what a post depends on (hashed, never read out). It is one hash of the
+// mapping folder, the settings, the .env and the token file, then one "name:hash" per XML file
+// of the folder, joined by ";". A change after a validate closes the gate; a file that left the
+// folder does not (see covers).
 func (a *App) fingerprint(folder string) (string, error) {
 	h := sha256.New()
-	add := func(label, path string) error {
+	hash := func(path string) (string, error) {
 		b, err := os.ReadFile(path)
 		if err != nil && !errors.Is(err, os.ErrNotExist) {
-			return err
+			return "", err
 		}
 		sum := sha256.Sum256(b)
-		fmt.Fprintf(h, "%s\x00%s\x00%x\n", label, path, sum)
-		return nil
+		return hex.EncodeToString(sum[:]), nil
+	}
+	add := func(label, path string) error {
+		sum, err := hash(path)
+		fmt.Fprintf(h, "%s\x00%s\x00%s\n", label, path, sum)
+		return err
 	}
 	files, err := listXML(a.abs(folder), false) // what post reads: the top level only
 	if err != nil {
@@ -1239,10 +1245,14 @@ func (a *App) fingerprint(folder string) (string, error) {
 	maps, _ := filepath.Glob(filepath.Join(a.abs(a.paths.Mapping), "*.json"))
 	sort.Strings(files)
 	sort.Strings(maps)
+	parts := []string{""} // the hash of everything but the XML files comes first
 	for _, f := range files {
-		if err := add("xml", f); err != nil {
+		sum, err := hash(f)
+		if err != nil {
 			return "", err
 		}
+		// 64 bits tell a changed file apart; the hotel's state file keeps one entry per file.
+		parts = append(parts, filepath.Base(f)+":"+sum[:16])
 	}
 	for _, f := range maps {
 		if err := add("mapping", f); err != nil {
@@ -1254,7 +1264,30 @@ func (a *App) fingerprint(folder string) (string, error) {
 			return "", err
 		}
 	}
-	return hex.EncodeToString(h.Sum(nil)), nil
+	parts[0] = hex.EncodeToString(h.Sum(nil))
+	return strings.Join(parts, ";"), nil
+}
+
+// covers tells whether a saved fingerprint still holds for the folder as it is now (user
+// decision 2026-11-10): the mapping, settings, .env and token file are the same, and every XML
+// file in the folder now was there, unchanged, when the fingerprint was saved. Files that left
+// the folder since (posted and sorted, or moved out) do not close the gate: what is left was
+// checked and dry-run as it is. A fingerprint saved before this rule never covers.
+func covers(saved, now string) bool {
+	s, n := strings.Split(saved, ";"), strings.Split(now, ";")
+	if saved == "" || s[0] != n[0] {
+		return false
+	}
+	had := map[string]bool{}
+	for _, f := range s[1:] {
+		had[f] = true
+	}
+	for _, f := range n[1:] {
+		if !had[f] {
+			return false
+		}
+	}
+	return true
 }
 
 // command runs one CLI command with the current paths (extra global flags first), one at a

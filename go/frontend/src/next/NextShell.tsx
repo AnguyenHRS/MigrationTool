@@ -57,7 +57,7 @@ const steps: Page[] = [
   {
     title: 'Post to OPERA Cloud',
     text: 'Send the records to OPERA Cloud.',
-    help: 'Posting cannot be undone. Type the hotel code and the number of records (1 the first time), check the record in OPERA Cloud, then post more. Records go in the order of the dry run; each file counts as one record, with its own steps. Pause holds the next records; Stop lets the records being sent finish and starts nothing new. After a post the files are sorted, so Check and Review run again before the next one. The results list each error class with its fix; ✦ AI causes writes an error report.',
+    help: 'Posting cannot be undone. Type the hotel code and the number of records (1 the first time), check the record in OPERA Cloud, then post more. Records go in the order of the dry run; each file counts as one record, with its own steps. Pause holds the next records; Stop lets the records being sent finish and starts nothing new. After a post one line says what was sent, what failed and what is still to post, and the files are sorted; the number of records then offers all the rest, with no new Check or Review as long as no file is added or changed and the mapping and settings stay the same. Needs attention lists each error with its fix. Details holds the counts per kind, the records not sent, the run files and ✦ AI causes (an error report).',
   },
   {
     title: 'Verify the migration',
@@ -98,7 +98,7 @@ export default function NextShell() {
   const [aiOpen, setAiOpen] = useState(false)
   const [aiW, setAiW] = useStoredSize('ai', 520, 320, 1000)
   const m = useMigration(hotel?.key)
-  // The last Verify result: Step 5's results show the completion banner from it.
+  // The last Verify result, for the Verify step's pill in the step bar.
   const [verified, setVerified] = useState<ui.VerifyResult>()
   useEffect(() => setVerified(undefined), [hotel?.key])
   // Post migration: the utility open ('' = the overview), the ones opened so far (kept mounted,
@@ -310,7 +310,7 @@ export default function NextShell() {
                     <Review m={m} active={step === 3} onCheck={() => setStep(1)} onNext={() => setStep(4)} />
                   </div>
                   <div className="n-stepbody" hidden={step !== 4}>
-                    <PostStep m={m} hotel={hotel} verified={verified} active={step === 4} onCheck={() => setStep(1)} onReview={() => setStep(3)} onVerify={() => setStep(5)} />
+                    <PostStep m={m} hotel={hotel} active={step === 4} onCheck={() => setStep(1)} onReview={() => setStep(3)} onVerify={() => setStep(5)} />
                   </div>
                   <div className="n-stepbody" hidden={step !== 5}>
                     <Verify hotel={hotel} active={step === 5} onGo={(l: VerifyLink) => setTab(l)} onPost={() => setStep(4)} onMarked={loadHotel} onResult={setVerified} />
