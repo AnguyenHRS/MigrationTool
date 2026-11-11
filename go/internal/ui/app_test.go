@@ -238,22 +238,24 @@ func TestPostGateFilesLeave(t *testing.T) {
 func TestPostGateEmptyFolder(t *testing.T) {
 	root := legacySetup(t) // hotel workspaces: the gate is saved with the hotel
 	a, _ := hotelsApp(t, root)
-	os.MkdirAll(a.abs("empty"), 0o755)
-	if g := a.PostGate("empty"); g.Reason != noFilesReason || g.Files != 0 || g.Validated || g.DryRun {
+	empty := filepath.Join(hotelsDir, "HRSSG-UAT", "empty")
+	os.MkdirAll(a.abs(empty), 0o755)
+	if g := a.PostGate(empty); g.Reason != noFilesReason || g.Files != 0 || g.Validated || g.DryRun {
 		t.Errorf("empty folder %+v", g)
 	}
-	a.Validate("in", false, false, true)
-	a.DryRun("in", PostChoice{CancellationSync: true})
-	if g := a.PostGate("in"); g.Reason != "" || g.Files != 1 {
+	dir := hotelIn(t, root, "HRSSG-UAT")
+	a.Validate(dir, false, false, true)
+	a.DryRun(dir, PostChoice{CancellationSync: true})
+	if g := a.PostGate(dir); g.Reason != "" || g.Files != 1 {
 		t.Fatalf("gate %+v", g)
 	}
-	in := a.abs("in")
+	in := a.abs(dir)
 	a.mu.Lock()
 	a.dryOut[in] = filepath.Join(root, "runs", "dry")
 	a.lastPost[in] = filepath.Join(root, "runs", "post")
 	a.mu.Unlock()
 	os.Rename(filepath.Join(in, "a.xml"), filepath.Join(root, "a.xml")) // the last file posted and sorted
-	if g := a.PostGate("in"); g.Reason != noFilesReason || g.Files != 0 || g.Validated || g.DryRun || g.Forced {
+	if g := a.PostGate(dir); g.Reason != noFilesReason || g.Files != 0 || g.Validated || g.DryRun || g.Forced {
 		t.Errorf("after the last file left %+v", g)
 	}
 	a.mu.Lock()
@@ -279,15 +281,15 @@ func TestPostGateEmptyFolder(t *testing.T) {
 	}
 	// The next export: closed until Check and Review run on it.
 	os.WriteFile(filepath.Join(in, "next.xml"), []byte("<n/>"), 0o644)
-	if g := a.PostGate("in"); g.Validated || g.DryRun || g.Files != 1 {
+	if g := a.PostGate(dir); g.Validated || g.DryRun || g.Files != 1 {
 		t.Errorf("a new file opened the gate %+v", g)
 	}
-	a.Validate("in", false, false, false)
-	if g := a.PostGate("in"); !g.Validated || g.DryRun {
+	a.Validate(dir, false, false, false)
+	if g := a.PostGate(dir); !g.Validated || g.DryRun {
 		t.Errorf("after Check %+v", g)
 	}
-	a.DryRun("in", PostChoice{})
-	if g := a.PostGate("in"); g.Reason != "" {
+	a.DryRun(dir, PostChoice{})
+	if g := a.PostGate(dir); g.Reason != "" {
 		t.Errorf("after Check and Review %+v", g)
 	}
 }

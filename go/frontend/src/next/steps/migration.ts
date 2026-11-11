@@ -3,11 +3,16 @@
 // (Step 5 posts with the same ones) and the folder's last dry run and post (20d). The step bar
 // is drawn from it.
 import { useEffect, useState } from 'react'
-import { App, Result } from '../../api'
+import { App, errorText, Result } from '../../api'
 import { ui } from '../../wailsjs/go/models'
 
 export interface Migration {
+  // folder is the export folder Go accepted (phase 20v: inside the hotel folder); every step
+  // reads it. folderText is what the field shows (typed or picked); folderError says why Go
+  // refused it, and folder stays '' until a folder is accepted.
   folder: string
+  folderText: string
+  folderError: string
   setFolder: (f: string) => void
   gate?: ui.Gate
   refreshGate: () => Promise<void>
@@ -29,7 +34,9 @@ export interface Migration {
 }
 
 export function useMigration(hotelKey: string | undefined): Migration {
-  const [folder, setFolder] = useState('')
+  const [folder, setAccepted] = useState('')
+  const [folderText, setFolder] = useState('')
+  const [folderError, setFolderError] = useState('')
   const [loaded, setLoaded] = useState(false)
   const [gate, setGate] = useState<ui.Gate>()
   const [test, setTest] = useState<Result>()
@@ -47,6 +54,8 @@ export function useMigration(hotelKey: string | undefined): Migration {
     setDryCancel(undefined)
     setGate(undefined)
     setPost(undefined)
+    setAccepted('')
+    setFolderError('')
     if (!hotelKey) return
     App.ExportFolder()
       .then((f) => setFolder(f ?? ''))
@@ -57,12 +66,30 @@ export function useMigration(hotelKey: string | undefined): Migration {
       .catch(() => undefined)
   }, [hotelKey])
   // Saved as soon as it is chosen (typing: half a second after the last key), as in the
-  // current layout, so the folder is there again on the next start.
+  // current layout, so the folder is there again on the next start. Go refuses a folder outside
+  // the hotel folder and does not save it; the steps then read "No folder". A reply that comes
+  // after the field changed again is dropped.
   useEffect(() => {
     if (!loaded) return
-    const t = setTimeout(() => App.SetExportFolder(folder).catch(() => undefined), 500)
-    return () => clearTimeout(t)
-  }, [folder, loaded])
+    let stale = false
+    const t = setTimeout(() => {
+      App.SetExportFolder(folderText)
+        .then(() => {
+          if (stale) return
+          setAccepted(folderText.trim())
+          setFolderError('')
+        })
+        .catch((e) => {
+          if (stale) return
+          setAccepted('')
+          setFolderError(errorText(e))
+        })
+    }, 500)
+    return () => {
+      stale = true
+      clearTimeout(t)
+    }
+  }, [folderText, loaded])
 
   const readGate = async (): Promise<ui.Gate | undefined> => {
     if (!folder) return undefined
@@ -97,5 +124,5 @@ export function useMigration(hotelKey: string | undefined): Migration {
     if (loaded) endRound()
   }, [folder, loaded])
 
-  return { folder, setFolder, gate, refreshGate, test, setTest, mapCheck, setMapCheck, choice, setChoice, dryCancel, setDryCancel, post, refreshPost, round, endRound }
+  return { folder, folderText, folderError, setFolder, gate, refreshGate, test, setTest, mapCheck, setMapCheck, choice, setChoice, dryCancel, setDryCancel, post, refreshPost, round, endRound }
 }

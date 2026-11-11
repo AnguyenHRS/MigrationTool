@@ -30,7 +30,7 @@ function savedView(): View {
 // count). Saving keeps the file's own format; the shared mapping/ folder is read-only.
 // The step's simple view (MapTodo, phase 20j) owns the mapping check: onSaved tells it that a
 // mapping file or the loaded export changed here, version goes up when it saved a file itself.
-export default function Mapping(props: { folder: string; setFolder: (f: string) => void; version?: number; onSaved?: () => void }) {
+export default function Mapping(props: { folder: string; folderText?: string; folderError?: string; setFolder: (f: string) => void; version?: number; onSaved?: () => void }) {
   const [files, setFiles] = useState<ui.MappingFile[]>([])
   const [name, setName] = useState('')
   const [doc, setDoc] = useState<ui.MappingDoc>()
@@ -444,6 +444,8 @@ export default function Mapping(props: { folder: string; setFolder: (f: string) 
           subfolders={subfolders}
           setSubfolders={setSubfolders}
           folder={props.folder}
+          folderText={props.folderText}
+          folderError={props.folderError}
           setFolder={props.setFolder}
           readOnly={shared}
           onLoad={async () => {

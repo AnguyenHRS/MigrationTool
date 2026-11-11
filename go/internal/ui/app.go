@@ -263,8 +263,12 @@ func (a *App) SetSubfolders(screen string, on bool) error {
 	return a.saveState()
 }
 
-// SetExportFolder remembers the export folder the screens share.
+// SetExportFolder remembers the export folder the screens share. A folder outside the hotel
+// folder is refused and not saved (phase 20v).
 func (a *App) SetExportFolder(folder string) error {
+	if err := a.checkExportFolder(folder); err != nil {
+		return err
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.exportFolder = strings.TrimSpace(folder)
@@ -395,6 +399,9 @@ func (a *App) TestConnection() (Result, error) {
 // when every error names its file (the user keeps the Failed and Ignore files in the post).
 // A validate with subfolders never opens it: the post reads the folder itself only.
 func (a *App) Validate(folder string, offline, subfolders, force bool) (Result, error) {
+	if err := a.checkExportFolder(folder); err != nil {
+		return Result{}, err
+	}
 	args := []string{"validate", a.abs(folder)}
 	if offline {
 		args = append(args, "--offline")
@@ -949,6 +956,9 @@ func (a *App) isShared() bool {
 // DryRun plans every request of a folder without a cloud call, with the Post screen's choice;
 // a dry run without errors opens the second half of the Post gate.
 func (a *App) DryRun(folder string, choice PostChoice) (Result, error) {
+	if err := a.checkExportFolder(folder); err != nil {
+		return Result{}, err
+	}
 	settings, cleanup, err := a.runSettings(choice)
 	if err != nil {
 		return Result{}, err
@@ -1105,7 +1115,13 @@ const noFilesReason = "no XML file is left in the folder: put the next export in
 // never open, and seeing it empty ends the round (phase 20u, decisions.md 2026-11-11): the
 // folder's check, dry run, forced and cancel choice are forgotten, so the next export needs
 // Check and Review; its last post stays for Step 5 and the step bar.
+//
+// A folder outside the hotel folder (phase 20v) is closed with the reason, and its saved
+// entries are left as they are.
 func (a *App) PostGate(folder string) Gate {
+	if err := a.checkExportFolder(folder); err != nil {
+		return Gate{Reason: err.Error()}
+	}
 	fp, err := a.fingerprint(folder)
 	a.mu.Lock()
 	defer a.mu.Unlock()

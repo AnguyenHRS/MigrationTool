@@ -12,7 +12,9 @@ const shownCodes = 40
 export default function AddNewCodes(props: {
   subfolders: boolean
   setSubfolders: (v: boolean) => void
-  folder: string
+  folder: string // the export folder Go accepted (phase 20v)
+  folderText?: string // what the field shows, and why Go refused it
+  folderError?: string
   setFolder: (f: string) => void
   readOnly: boolean
   unsaved: string // the open file with unsaved changes, "" when none: adding waits for it
@@ -60,7 +62,13 @@ export default function AddNewCodes(props: {
           file does not list yet can be mapped <b>to the OPERA Cloud code of the same name</b>, so the mapping table shows all of them; change any of them there.
         </p>
         {props.readOnly && <div className="msg warn">This is the shared mapping/ folder, which is never changed. Make a working copy first; you can still preview.</div>}
-        <FolderPicker label="Export folder" value={props.folder} onChange={(f) => (props.setFolder(f), setPreview(undefined))} />
+        <FolderPicker
+          label="Export folder"
+          value={props.folderText ?? props.folder}
+          error={props.folderError}
+          onChange={(f) => (props.setFolder(f), setPreview(undefined))}
+          browse={App.BrowseExportFolder}
+        />
         <div className="row" style={{ marginTop: 10 }}>
           <button className="b primary" onClick={find} disabled={busy || !props.folder}>
             {busy && !preview ? 'Reading…' : 'Read the XML files'}

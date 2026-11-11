@@ -51,6 +51,8 @@ export function AvailabilityRefresh(arg1:ui.AvailabilityFiles):Promise<ui.Result
 
 export function Browse(arg1:string,arg2:string):Promise<string>;
 
+export function BrowseExportFolder(arg1:string):Promise<string>;
+
 export function Cancel():Promise<void>;
 
 export function CheckMapping(arg1:boolean):Promise<ui.Result>;

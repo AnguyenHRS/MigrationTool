@@ -112,7 +112,7 @@ export default function MapStep(props: { m: Migration; active: boolean; onBack: 
         </button>
         {moreOpened && (
           <div className="n-old n-map" hidden={!more}>
-            <Mapping folder={props.m.folder} setFolder={props.m.setFolder} version={toolsKey} onSaved={() => setTodoKey((k) => k + 1)} />
+            <Mapping folder={props.m.folder} folderText={props.m.folderText} folderError={props.m.folderError} setFolder={props.m.setFolder} version={toolsKey} onSaved={() => setTodoKey((k) => k + 1)} />
           </div>
         )}
       </section>

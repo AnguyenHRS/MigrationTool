@@ -94,6 +94,10 @@ export function Browse(arg1, arg2) {
   return window['go']['ui']['App']['Browse'](arg1, arg2);
 }
 
+export function BrowseExportFolder(arg1) {
+  return window['go']['ui']['App']['BrowseExportFolder'](arg1);
+}
+
 export function Cancel() {
   return window['go']['ui']['App']['Cancel']();
 }

@@ -16,7 +16,7 @@ import type { Migration } from './migration'
 // Next leads to Map, never past it (20s): Map's mapping check runs when that step opens, so
 // skipping it left Map codes "Not checked".
 export default function Check(props: { m: Migration; active: boolean; onBack: () => void; onNext: () => void }) {
-  const { folder, setFolder, gate, refreshGate } = props.m
+  const { folder, folderText, folderError, setFolder, gate, refreshGate } = props.m
   return (
     <>
       <StepHead
@@ -27,7 +27,7 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
       />
       <section className="n-card n-form" style={{ maxWidth: 'none' }}>
         <div className="n-old" style={{ width: '100%' }}>
-          <FolderPicker label="Export folder" value={folder} onChange={setFolder} />
+          <FolderPicker label="Export folder" value={folderText} error={folderError} onChange={setFolder} browse={App.BrowseExportFolder} />
         </div>
         <div className="n-row">
           <span className="n-dim">Post gate:</span>

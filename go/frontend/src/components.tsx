@@ -63,11 +63,13 @@ export function Splitter(props: { value: number; onChange: (n: number) => void; 
   )
 }
 
-// FolderPicker is a path field with a Browse button (Wails folder dialog).
-export function FolderPicker(props: { label: string; value: string; onChange: (v: string) => void }) {
+// FolderPicker is a path field with a Browse button (Wails folder dialog). error is shown under
+// the field (e.g. why Go refused the folder); browse replaces the plain dialog (the export
+// folder's opens in the hotel folder, phase 20v).
+export function FolderPicker(props: { label: string; value: string; onChange: (v: string) => void; error?: string; browse?: (current: string) => Promise<string> }) {
   const browse = async () => {
     try {
-      const p = await App.Browse(props.label, props.value)
+      const p = props.browse ? await props.browse(props.value) : await App.Browse(props.label, props.value)
       if (p) props.onChange(p)
     } catch (e) {
       alert(errorText(e))
@@ -80,6 +82,11 @@ export function FolderPicker(props: { label: string; value: string; onChange: (v
       <button className="b" onClick={browse}>
         Browse…
       </button>
+      {props.error && (
+        <div className="msg err" style={{ flexBasis: '100%' }}>
+          {props.error.charAt(0).toUpperCase() + props.error.slice(1)}
+        </div>
+      )}
     </div>
   )
 }

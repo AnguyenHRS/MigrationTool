@@ -62,6 +62,20 @@ func hotelsApp(t *testing.T, root string) (*App, *fakeCLI) {
 	return a, f
 }
 
+// hotelIn makes the export folder in inside the hotel folder key (phase 20v: an export folder
+// is a subfolder of the hotel's folder) with one XML file, and returns it relative to root.
+func hotelIn(t *testing.T, root, key string) string {
+	t.Helper()
+	rel := filepath.Join(hotelsDir, key, "in")
+	if err := os.MkdirAll(filepath.Join(root, rel), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, rel, "a.xml"), []byte("<x/>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return rel
+}
+
 // tree hashes every file under root except hotels/.
 func tree(t *testing.T, root string) map[string]string {
 	t.Helper()
@@ -253,7 +267,7 @@ func TestHotelPathsSwitch(t *testing.T) {
 	if env := a.toolEnv(); env.RunsDir != filepath.Join(dir, "runs") || env.MappingDir != want.Mapping || env.EnvFile != want.Env {
 		t.Errorf("AI tools %+v", env)
 	}
-	if err := a.SetExportFolder("other-export"); err != nil {
+	if err := a.SetExportFolder(filepath.Join(hotelsDir, "OTHER-UAT", "export")); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := a.SelectHotel("HRSSG-UAT"); err != nil {
@@ -424,31 +438,36 @@ func TestGatePerHotel(t *testing.T) {
 	root := legacySetup(t)
 	a, _ := hotelsApp(t, root)
 	a.AddHotel(AddHotelRequest{HotelID: "OTHER", MappingFrom: "HRSSG-UAT"})
-	a.Validate("in", false, false, false)
-	a.DryRun("in", PostChoice{})
-	if g := a.PostGate("in"); g.Reason != "" {
+	in := hotelIn(t, root, "HRSSG-UAT")
+	other := hotelIn(t, root, "OTHER-UAT")
+	a.Validate(in, false, false, false)
+	a.DryRun(in, PostChoice{})
+	if g := a.PostGate(in); g.Reason != "" {
 		t.Fatalf("HRSSG-UAT gate %+v", g)
 	}
 	gen := a.switchCount()
 	if _, err := a.SelectHotel("OTHER-UAT"); err != nil {
 		t.Fatal(err)
 	}
-	if g := a.PostGate("in"); g.Validated || g.DryRun {
+	if g := a.PostGate(in); g.Validated || g.DryRun {
 		t.Errorf("OTHER-UAT gate opened by HRSSG-UAT: %+v", g)
 	}
+	if g := a.PostGate(other); g.Validated || g.DryRun {
+		t.Errorf("OTHER-UAT's own folder open without a check: %+v", g)
+	}
 	// A validate of HRSSG-UAT that finishes after the switch is dropped.
-	a.mark(gen, func() map[string]string { return a.validated }, "in", true)
-	if g := a.PostGate("in"); g.Validated {
+	a.mark(gen, func() map[string]string { return a.validated }, other, true)
+	if g := a.PostGate(other); g.Validated {
 		t.Error("a result from before the switch opened OTHER-UAT's gate")
 	}
 	if _, err := a.SelectHotel("HRSSG-UAT"); err != nil {
 		t.Fatal(err)
 	}
-	if g := a.PostGate("in"); g.Reason != "" {
+	if g := a.PostGate(in); g.Reason != "" {
 		t.Errorf("HRSSG-UAT gate lost by the switch: %+v", g)
 	}
 	b, _ := hotelsApp(t, root) // restart
-	if g := b.PostGate("in"); g.Reason != "" {
+	if g := b.PostGate(in); g.Reason != "" {
 		t.Errorf("gate lost by a restart: %+v", g)
 	}
 }
