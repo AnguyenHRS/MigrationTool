@@ -143,7 +143,7 @@ func validate(ctx context.Context, folder string, offline, subfolders bool, g *g
 			}
 		}
 	}
-	issues, more := preflight.OfflineFiles(checked, opt)
+	issues, more := preflight.OfflineFiles(ctx, checked, opt)
 	facts.Past, facts.Groups = more.Past, more.Groups
 	issues = append(aside, issues...)
 	if offline {

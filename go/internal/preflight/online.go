@@ -11,6 +11,7 @@ import (
 	"oxi2ohip/internal/ohip"
 	"oxi2ohip/internal/orchestrator"
 	"oxi2ohip/internal/oxi"
+	"oxi2ohip/internal/progress"
 	"oxi2ohip/internal/store"
 	"oxi2ohip/internal/transform"
 )
@@ -116,7 +117,16 @@ func Online(ctx context.Context, files []string, opt Options, st *store.Store, c
 		codes = append(codes, c)
 	}
 	sort.Strings(codes)
+	need := orchestrator.RestrictionBlocks(restrictions, opt.Restriction)
+	// Progress (phase 20w): one step per block code (reservations' and restrictions'), one for
+	// the availability and one for the items, read or not, so the total never grows.
+	total, done := len(codes)+len(need)+2, 0
+	step := func() {
+		done++
+		progress.Report(ctx, progress.Cloud, done, total)
+	}
 	for _, c := range codes {
+		step()
 		if inRun[c] {
 			continue // created by this run before the reservations
 		}
@@ -148,7 +158,7 @@ func Online(ctx context.Context, files []string, opt Options, st *store.Store, c
 		}
 	}
 
-	waits, err := restrictionBlocks(ctx, restrictions, opt.Restriction, inRun, st, cloud)
+	waits, err := restrictionBlocks(ctx, need, inRun, st, cloud, step)
 	if err != nil {
 		return nil, err
 	}
@@ -161,6 +171,7 @@ func Online(ctx context.Context, files []string, opt Options, st *store.Store, c
 		}
 		out = append(out, short...)
 	}
+	step()
 	if len(d.items) > 0 {
 		short, err := d.itemShortfalls(ctx, cloud)
 		if err != nil {
@@ -168,6 +179,7 @@ func Online(ctx context.Context, files []string, opt Options, st *store.Store, c
 		}
 		out = append(out, short...)
 	}
+	step()
 	Sort(out)
 	return out, nil
 }
@@ -412,12 +424,9 @@ func (d demand) check(field, roomType, night string, need int, avail map[string]
 }
 
 // restrictionBlocks reports the block restrictions whose block is in neither the run, the job
-// store nor the cloud: they wait for it (decisions.md 2026-10-25).
-func restrictionBlocks(ctx context.Context, files []oxi.RavrFile, opt transform.RestrictionOptions, inRun map[string]bool, st *store.Store, cloud Cloud) ([]Issue, error) {
-	if len(files) == 0 {
-		return nil, nil
-	}
-	need := orchestrator.RestrictionBlocks(files, opt)
+// store nor the cloud: they wait for it (decisions.md 2026-10-25). need is
+// orchestrator.RestrictionBlocks of the run's files; step is called once per block code.
+func restrictionBlocks(ctx context.Context, need map[string][2]string, inRun map[string]bool, st *store.Store, cloud Cloud, step func()) ([]Issue, error) {
 	codes := make([]string, 0, len(need))
 	for c := range need {
 		codes = append(codes, c)
@@ -425,6 +434,7 @@ func restrictionBlocks(ctx context.Context, files []oxi.RavrFile, opt transform.
 	sort.Strings(codes)
 	var out []Issue
 	for _, c := range codes {
+		step()
 		if inRun[c] {
 			continue
 		}

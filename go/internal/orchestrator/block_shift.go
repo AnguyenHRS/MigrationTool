@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"oxi2ohip/internal/ohip"
+	"oxi2ohip/internal/progress"
 	"oxi2ohip/internal/store"
 	"oxi2ohip/internal/transform"
 )
@@ -203,7 +204,8 @@ func CheckBlockShifts(ctx context.Context, cloud BlockShiftCloud, st *store.Stor
 	bopt.ProfileID = profileID(st)
 	var byCloud map[string]string
 	var out []Issue
-	for _, b := range blocks {
+	for i, b := range blocks {
+		progress.Report(ctx, progress.Shifts, i+1, len(blocks)) // phase 20w
 		created, ok, err := st.Get(ctx, store.EntityBlock, b.code, store.StepCreate)
 		if err != nil {
 			return nil, err

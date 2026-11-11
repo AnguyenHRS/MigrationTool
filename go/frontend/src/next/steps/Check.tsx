@@ -4,8 +4,8 @@
 // The online check sorts the files (Ready, Failed, Ignore, Update) and opens the first half of
 // the Post gate; Failed and Ignore files are moved out, or kept with Post all files. Files the
 // last post left Pending can be moved into Pending here.
-import { useEffect, useState } from 'react'
-import { App, errorText, failure, Issue, output, Result } from '../../api'
+import { useEffect, useRef, useState } from 'react'
+import { App, errorText, EventsOn, failure, Issue, output, Result } from '../../api'
 import { FolderPicker, IssueTable, Log, ResultFrom, ResultMeta, resultMeta, staleReason, SubfolderBox } from '../../components'
 import { FilesPanel, Outcome, sortFiles } from '../../screens/Validate'
 import MoveSorted from '../../screens/MoveSorted'
@@ -57,9 +57,15 @@ function Stage(props: { m: Migration; online: boolean; active: boolean; onChecke
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const [show, setShow] = useState<'all' | Outcome>('all')
+  const [progress, setProgress] = useState<CheckEvent>()
+  // Only this stage's own check moves its bar: the other stage's events are not ours (20w).
+  const listening = useRef(false)
+  useEffect(() => EventsOn('check', (e: CheckEvent) => listening.current && setProgress(e)), [])
 
   const run = async (keepMoved = false) => {
     setBusy(true)
+    setProgress(undefined)
+    listening.current = true
     setErr('')
     setRes(undefined)
     if (!keepMoved) setMoved('')
@@ -75,6 +81,8 @@ function Stage(props: { m: Migration; online: boolean; active: boolean; onChecke
     } catch (e) {
       setErr(errorText(e))
     }
+    listening.current = false
+    setProgress(undefined)
     setBusy(false)
     await props.onChecked?.()
   }
@@ -149,6 +157,7 @@ function Stage(props: { m: Migration; online: boolean; active: boolean; onChecke
           </label>
         )}
       </div>
+      {busy && <CheckBar e={progress} />}
       <div className="n-old" style={{ width: '100%' }}>
         {props.online && res && force !== ranForce && <div className="msg warn">Check again to {force ? 'keep' : 'sort'} the Failed and Ignore files.</div>}
         {moved && <div className="msg ok">{moved}</div>}
@@ -196,6 +205,34 @@ function Stage(props: { m: Migration; online: boolean; active: boolean; onChecke
         />
       )}
     </section>
+  )
+}
+
+// CheckEvent is one step of the check's progress (App.Validate's "check" event, Go ui.CheckEvent).
+type CheckEvent = { percent: number; part: string; done: number; total: number }
+
+const partText: Record<string, string> = {
+  lists: 'Reading the OPERA Cloud lists',
+  files: 'Reading the files',
+  cloud: 'Checking blocks and availability in OPERA Cloud',
+  shifts: 'Checking the blocks that move',
+}
+
+// CheckBar is the bar of Step 5 with what the check is doing; the percent follows the work
+// done, not the time left.
+function CheckBar(props: { e?: CheckEvent }) {
+  const pct = props.e?.percent ?? 0
+  const part = props.e?.part ? partText[props.e.part] ?? '' : ''
+  const count = props.e?.part === 'files' ? ` (${props.e.done} of ${props.e.total})` : ''
+  return (
+    <div style={{ width: '100%' }}>
+      <div className="n-bar" role="progressbar" aria-label="Check progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+        <span style={{ width: pct + '%' }} />
+      </div>
+      <div className="n-dim">
+        {pct}% · {part ? part + count : 'Starting'}
+      </div>
+    </div>
   )
 }
 

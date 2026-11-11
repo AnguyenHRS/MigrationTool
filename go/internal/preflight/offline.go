@@ -5,6 +5,7 @@ package preflight
 
 import (
 	"cmp"
+	"context"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -14,6 +15,7 @@ import (
 
 	"oxi2ohip/internal/orchestrator"
 	"oxi2ohip/internal/oxi"
+	"oxi2ohip/internal/progress"
 	"oxi2ohip/internal/store"
 	"oxi2ohip/internal/transform"
 )
@@ -40,12 +42,13 @@ const exportCutLength = 30
 // problems and the name checks. Unlike a dry run it transforms every reservation, also those
 // that would wait for a profile, so all their problems show up at once.
 func Offline(files []string, opt Options) []Issue {
-	out, _ := OfflineFiles(files, opt)
+	out, _ := OfflineFiles(context.Background(), files, opt)
 	return out
 }
 
-// OfflineFiles is Offline with the facts FileOutcomes needs to sort the files.
-func OfflineFiles(files []string, opt Options) ([]Issue, Facts) {
+// OfflineFiles is Offline with the facts FileOutcomes needs to sort the files. Each file read
+// is reported to the progress hook in ctx (phase 20w); ctx is not used otherwise.
+func OfflineFiles(ctx context.Context, files []string, opt Options) ([]Issue, Facts) {
 	facts := Facts{Past: map[string]bool{}}
 	var out []Issue
 	add := func(i Issue) { out = append(out, i) }
@@ -72,7 +75,8 @@ func OfflineFiles(files []string, opt Options) ([]Issue, Facts) {
 	var packages []oxi.PackageFile
 	var restrictions []oxi.RavrFile
 
-	for _, f := range files {
+	for i, f := range files {
+		progress.Report(ctx, progress.Files, i+1, len(files))
 		f = filepath.ToSlash(f) // the same report on every OS (cross-implementation diffs)
 		parsed, err := oxi.ParseFile(f)
 		if err != nil {

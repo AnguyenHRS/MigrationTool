@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"oxi2ohip/internal/ohip"
+	"oxi2ohip/internal/progress"
 )
 
 // Item is one code of a cloud list. Group is set for preferences (their group) and membership
@@ -157,7 +158,8 @@ func ListNames() []string {
 // gap would turn valid codes into "missing in the cloud".
 func Fetch(ctx context.Context, c *ohip.Client) (*Catalogue, error) {
 	lists := map[string][]Item{}
-	for _, f := range fetchers {
+	total := len(fetchers) + 1 // the membership levels per type come last
+	for i, f := range fetchers {
 		items, err := f.fetch(c, ctx)
 		if err != nil {
 			return nil, fmt.Errorf("catalogue %s: %w", f.list, err)
@@ -167,11 +169,13 @@ func Fetch(ctx context.Context, c *ohip.Client) (*Catalogue, error) {
 			conv = append(conv, Item{Code: it.Code, Description: it.Description, Group: it.Group})
 		}
 		lists[f.list] = conv
+		progress.Report(ctx, progress.Lists, i+1, total)
 	}
 	levels, err := levelsPerType(ctx, c, lists[ListMembershipLevels], lists[ListMembershipTypes])
 	if err != nil {
 		return nil, fmt.Errorf("catalogue %s: %w", ListMembershipLevels, err)
 	}
+	progress.Report(ctx, progress.Lists, total, total)
 	lists[ListMembershipLevels] = levels
 	seen := map[string]bool{}
 	for _, it := range lists[ListPreferences] {

@@ -1,6 +1,7 @@
 package preflight
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -62,7 +63,7 @@ func TestOfflineFilesPastStay(t *testing.T) {
 	writeFile(t, f, strings.Replace(reservationXML("", "SUAT"), `reservationStatusType="RESERVED"`, `reservationStatusType="INHOUSE"`, 1))
 	opt := testOptions(t)
 	opt.Reservation.BusinessDate = "2026-07-02"
-	issues, facts := OfflineFiles([]string{f}, opt)
+	issues, facts := OfflineFiles(context.Background(), []string{f}, opt)
 	if len(issues) != 1 || !strings.Contains(issues[0].Problem, "the stay is over") || !facts.Past[filepath.ToSlash(f)] {
 		t.Fatalf("issues %+v, facts %+v", issues, facts)
 	}
@@ -70,7 +71,7 @@ func TestOfflineFilesPastStay(t *testing.T) {
 		t.Errorf("outcomes %v", got)
 	}
 	opt.Reservation.BusinessDate = "2026-07-01" // one night left: posted
-	if _, facts := OfflineFiles([]string{f}, opt); facts.Past[filepath.ToSlash(f)] {
+	if _, facts := OfflineFiles(context.Background(), []string{f}, opt); facts.Past[filepath.ToSlash(f)] {
 		t.Error("a stay with a night left is past")
 	}
 }
@@ -90,7 +91,7 @@ func TestOfflineFilesPackageVersions(t *testing.T) {
 	writeFile(t, newer, string(src)) // same OXI label: the later path is the newest
 	opt := testOptions(t)
 	opt.Package = transform.PackageOptions{Resolver: opt.Reservation.Resolver, HotelID: "AJM", BusinessDate: "2099-01-01"}
-	issues, facts := OfflineFiles([]string{older, newer}, opt)
+	issues, facts := OfflineFiles(context.Background(), []string{older, newer}, opt)
 	if len(facts.Groups) != 1 || len(facts.Groups[0]) != 2 {
 		t.Fatalf("groups %v; issues %+v", facts.Groups, issues)
 	}

@@ -29,6 +29,7 @@ import (
 	"oxi2ohip/internal/config"
 	"oxi2ohip/internal/mapping"
 	"oxi2ohip/internal/preflight"
+	"oxi2ohip/internal/progress"
 )
 
 // Paths are the files and folders the commands use (the CLI's global flags).
@@ -429,7 +430,12 @@ func (a *App) Validate(folder string, offline, subfolders, force bool) (Result, 
 		args = append(args, "--files", outcomes)
 	}
 	gen := a.switchCount()
-	r, err := a.command(context.Background(), []string{"--settings", settings}, args...)
+	// Step 2's progress bar (phase 20w): the run reports its parts through the context.
+	bar := newCheckProgress(offline, a.Paths().Catalogue != "", func(e CheckEvent) { a.Emit("check", e) })
+	r, err := a.command(progress.With(context.Background(), bar.report), []string{"--settings", settings}, args...)
+	if err == nil && r.ExitCode != cli.ExitError {
+		defer bar.finish() // 100 once the result is complete; a check that failed has none
+	}
 	if err != nil || offline {
 		return r, err
 	}
