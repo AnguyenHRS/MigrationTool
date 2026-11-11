@@ -101,6 +101,45 @@ export function Hint(props: { text: string }) {
   )
 }
 
+export interface StepLink {
+  label: string
+  title: string // hover text; for a disabled Next, the reason it is blocked
+  onClick: () => void
+  disabled?: boolean
+  primary?: boolean // Next is primary unless said otherwise
+}
+
+// StepHead is the top row of a migration step (phase 20s): the title, and beside it the note
+// (problems left, failed, still to post), Back and Next. They sit at the top so they are seen
+// without scrolling, and always lead to the neighbouring step; buttons that belong to a
+// situation stay on their card.
+export function StepHead(props: { title: React.ReactNode; hint?: string; note?: React.ReactNode; back?: StepLink; next?: StepLink }) {
+  const { back, next } = props
+  return (
+    <div className="n-head">
+      <h1>
+        {props.title}
+        {props.hint && <Hint text={props.hint} />}
+      </h1>
+      {(props.note || back || next) && (
+        <div className="n-row">
+          {props.note && <span className="n-dim">{props.note}</span>}
+          {back && (
+            <button type="button" className="n-btn" onClick={back.onClick} disabled={back.disabled} title={back.title}>
+              {back.label}
+            </button>
+          )}
+          {next && (
+            <button type="button" className={'n-btn' + (next.primary === false ? '' : ' primary')} onClick={next.onClick} disabled={next.disabled} title={next.title}>
+              {next.label}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
 // useStored is an on/off choice kept on this computer (a part's or a side bar's state); it
 // still works when the browser storage is not available.
 function useStored(key: string, def: boolean): [boolean, (v: boolean) => void] {

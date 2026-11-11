@@ -7,7 +7,7 @@
 import { useEffect, useState } from 'react'
 import { App, errorText } from '../../api'
 import type { monitor, ui } from '../../wailsjs/go/models'
-import { Hint, Part, Pill, Split } from '../parts'
+import { Part, Pill, Split, StepHead } from '../parts'
 
 export type VerifyLink = 'tracking' | 'availability'
 
@@ -35,6 +35,7 @@ export default function Verify(props: {
   active: boolean
   onGo: (l: VerifyLink) => void
   onPost: () => void
+  onBack: () => void
   onMarked: () => void
   onResult: (r?: ui.VerifyResult) => void
 }) {
@@ -120,10 +121,11 @@ export default function Verify(props: {
   const openChecks = r ? r.checks.filter((c) => !c.pass).length : 0
   return (
     <>
-      <h1>
-        Verify the migration
-        <Hint text="Check that OPERA Cloud holds what V5 holds before the hotel goes live on OPERA Cloud. Nothing is sent: Read back again only reads OPERA Cloud." />
-      </h1>
+      <StepHead
+        title="Verify the migration"
+        hint="Check that OPERA Cloud holds what V5 holds before the hotel goes live on OPERA Cloud. Nothing is sent: Read back again only reads OPERA Cloud."
+        back={{ label: 'Back: Post', title: 'Step 5: post to OPERA Cloud', onClick: props.onBack }}
+      />
 
       {completed && (
         <div className={'n-msg ' + (props.hotel.postedSinceComplete ? 'err' : 'ok')}>

@@ -301,19 +301,19 @@ export default function NextShell() {
                     <Connect m={m} hotel={hotel} onCredentials={() => setTab('credentials')} onNext={() => setStep(1)} />
                   </div>
                   <div className="n-stepbody" hidden={step !== 1}>
-                    <Check m={m} active={step === 1} onMap={() => setStep(2)} onNext={() => setStep(3)} />
+                    <Check m={m} active={step === 1} onBack={() => setStep(0)} onNext={() => setStep(2)} />
                   </div>
                   <div className="n-stepbody" hidden={step !== 2}>
                     <MapStep m={m} active={step === 2} onBack={() => setStep(1)} onNext={() => setStep(3)} />
                   </div>
                   <div className="n-stepbody" hidden={step !== 3}>
-                    <Review m={m} active={step === 3} onCheck={() => setStep(1)} onNext={() => setStep(4)} />
+                    <Review m={m} active={step === 3} onBack={() => setStep(2)} onNext={() => setStep(4)} />
                   </div>
                   <div className="n-stepbody" hidden={step !== 4}>
                     <PostStep m={m} hotel={hotel} active={step === 4} onCheck={() => setStep(1)} onReview={() => setStep(3)} onVerify={() => setStep(5)} />
                   </div>
                   <div className="n-stepbody" hidden={step !== 5}>
-                    <Verify hotel={hotel} active={step === 5} onGo={(l: VerifyLink) => setTab(l)} onPost={() => setStep(4)} onMarked={loadHotel} onResult={setVerified} />
+                    <Verify hotel={hotel} active={step === 5} onGo={(l: VerifyLink) => setTab(l)} onPost={() => setStep(4)} onBack={() => setStep(4)} onMarked={loadHotel} onResult={setVerified} />
                   </div>
                 </>
               )}

@@ -7,7 +7,7 @@ import { useState } from 'react'
 import { failure, output } from '../../api'
 import Mapping from '../../screens/Mapping'
 import type { Problem } from '../../screens/mappingModel'
-import { Hint, Pill } from '../parts'
+import { Pill, StepHead } from '../parts'
 import MapTodo from './MapTodo'
 import type { Migration } from './migration'
 
@@ -47,7 +47,13 @@ export default function MapStep(props: { m: Migration; active: boolean; onBack: 
     .join('; ')
   return (
     <>
-      <h1>Map the codes<Hint text="The lists below hold the V5 codes of the export that still need an OPERA Cloud code. Open a list, pick the codes, save. The check runs by itself (read-only). An empty mapping file is fine: its codes go by the same code in OPERA Cloud. More tools holds Excel for the hotel, every mapping file and the AI suggestions." /></h1>
+      <StepHead
+        title="Map the codes"
+        hint="The lists below hold the V5 codes of the export that still need an OPERA Cloud code. Open a list, pick the codes, save. The check runs by itself (read-only). An empty mapping file is fine: its codes go by the same code in OPERA Cloud. More tools holds Excel for the hotel, every mapping file and the AI suggestions."
+        note={left}
+        back={{ label: 'Back: Check the files again', title: 'Step 2: check the files again with the new mapping', onClick: props.onBack }}
+        next={{ label: 'Next: Review', title: 'Step 4: the dry run', onClick: props.onNext }}
+      />
       <MapTodo
         m={props.m}
         active={props.active}
@@ -110,17 +116,6 @@ export default function MapStep(props: { m: Migration; active: boolean; onBack: 
           </div>
         )}
       </section>
-      <footer className="n-foot">
-        <button type="button" className="n-btn" onClick={props.onBack} title="Step 2: check the files again with the new mapping">
-          Back: Check the files again
-        </button>
-        <span className="n-row">
-          {left && <span className="n-dim">{left}</span>}
-          <button type="button" className="n-btn primary" onClick={props.onNext} title="Step 4: the dry run">
-            Next: Review
-          </button>
-        </span>
-      </footer>
     </>
   )
 }

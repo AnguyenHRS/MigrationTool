@@ -139,7 +139,9 @@
 .next .n-card h2, .next .n-stage h2 { margin: 0; font-size: 17px; font-weight: 600; }
 .next .n-card > p { margin: 0; color: var(--n-muted); font-size: 14px; }
 .next .n-stage { align-items: stretch; }
-.next .n-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding-top: 4px; }
+/* Step title with Back and Next beside it (20s); the buttons wrap under the title when narrow. */
+.next .n-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+.next .n-head > .n-row { margin-left: auto; justify-content: flex-end; }
 .next .n-more { padding: 0; gap: 0; align-items: stretch; }
 .next .n-disclose { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 0 24px; background: none; border: 0; font-size: 15px; font-weight: 600; color: var(--n-text); cursor: pointer; text-align: left; }
 .next .n-more > .n-old { padding: 0 24px 24px; }

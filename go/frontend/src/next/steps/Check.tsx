@@ -10,14 +10,21 @@ import { FolderPicker, IssueTable, Log, ResultFrom, ResultMeta, resultMeta, stal
 import { FilesPanel, Outcome, sortFiles } from '../../screens/Validate'
 import MoveSorted from '../../screens/MoveSorted'
 import MovePending from '../../screens/MovePending'
-import { Hint, Pill } from '../parts'
+import { Hint, Pill, StepHead } from '../parts'
 import type { Migration } from './migration'
 
-export default function Check(props: { m: Migration; active: boolean; onMap: () => void; onNext: () => void }) {
+// Next leads to Map, never past it (20s): Map's mapping check runs when that step opens, so
+// skipping it left Map codes "Not checked".
+export default function Check(props: { m: Migration; active: boolean; onBack: () => void; onNext: () => void }) {
   const { folder, setFolder, gate, refreshGate } = props.m
   return (
     <>
-      <h1>Check the V5 files<Hint text="Read the V5 export and list what would stop a record. First offline (the files alone), then online (with the mapping and the OPERA Cloud lists). Nothing is sent." /></h1>
+      <StepHead
+        title="Check the V5 files"
+        hint="Read the V5 export and list what would stop a record. First offline (the files alone), then online (with the mapping and the OPERA Cloud lists). Nothing is sent."
+        back={{ label: 'Back: Connect', title: 'Step 1: test the link to OPERA Cloud', onClick: props.onBack }}
+        next={{ label: 'Next: Map codes', title: 'Step 3: map the codes the check reported', onClick: props.onNext }}
+      />
       <section className="n-card n-form" style={{ maxWidth: 'none' }}>
         <div className="n-old" style={{ width: '100%' }}>
           <FolderPicker label="Export folder" value={folder} onChange={setFolder} />
@@ -31,14 +38,6 @@ export default function Check(props: { m: Migration; active: boolean; onMap: () 
       <Stage online={false} {...props} />
       <Stage online {...props} onChecked={refreshGate} />
       <PendingCard folder={folder} active={props.active} />
-      <footer className="n-foot">
-        <button type="button" className="n-btn" onClick={props.onMap} title="Step 3: map the codes the check reported">
-          Map the codes
-        </button>
-        <button type="button" className="n-btn primary" onClick={props.onNext} title="Step 4: the dry run">
-          Next: Review
-        </button>
-      </footer>
     </>
   )
 }

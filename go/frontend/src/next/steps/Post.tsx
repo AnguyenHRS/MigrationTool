@@ -12,7 +12,7 @@ import { App, askAI, errorText, EventsOn, failure, Issue, output, Result } from 
 import { IssueTable } from '../../components'
 import { Summary, SummaryPanel, troubleshootPrompt } from '../../screens/Post'
 import { sameFolder } from '../../screens/Validate'
-import { Hint, Pill } from '../parts'
+import { Hint, Pill, StepHead } from '../parts'
 import type { Migration } from './migration'
 import type { ui } from '../../wailsjs/go/models'
 
@@ -290,7 +290,13 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
 
   return (
     <>
-      <h1>Post to OPERA Cloud<Hint text="Send the records to OPERA Cloud. Posting cannot be undone: post one record first, check it in OPERA Cloud, then post the rest." /></h1>
+      <StepHead
+        title="Post to OPERA Cloud"
+        hint="Send the records to OPERA Cloud. Posting cannot be undone: post one record first, check it in OPERA Cloud, then post the rest."
+        note={!busy && sum && open ? open : undefined}
+        back={{ label: 'Back: Review', title: 'Step 4: the dry run', onClick: props.onReview }}
+        next={{ label: 'Next: Verify', title: 'Step 6: check that the migration is complete', onClick: props.onVerify, primary: !allPosted }}
+      />
 
       <section className="n-card n-form">
         {!busy && sum && (
@@ -451,18 +457,6 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
           )}
         </section>
       )}
-
-      <footer className="n-foot">
-        <button type="button" className="n-btn" onClick={props.onReview} title="Step 4: the dry run">
-          Back: Review
-        </button>
-        <span className="n-row">
-          {!busy && sum && open && <span className="n-dim">{open}</span>}
-          <button type="button" className={'n-btn' + (allPosted ? '' : ' primary')} onClick={props.onVerify} title="Step 6: check that the migration is complete">
-            Next: Verify
-          </button>
-        </span>
-      </footer>
     </>
   )
 }

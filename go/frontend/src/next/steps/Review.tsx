@@ -7,7 +7,7 @@ import { App, askAI, errorText, EventsOn, failure, Issue, output, Result } from 
 import { ui } from '../../wailsjs/go/models'
 import { IssueTable, ResultFrom, ResultMeta, resultMeta, staleReason } from '../../components'
 import { Summary, SummaryPanel, troubleshootPrompt } from '../../screens/Post'
-import { Hint, Pill } from '../parts'
+import { Hint, Pill, StepHead } from '../parts'
 import type { Migration } from './migration'
 
 type Counts = Record<string, number>
@@ -32,7 +32,7 @@ const kindLabel: Record<string, string> = {
 }
 const fileName = (p: string) => p.split(/[\\/]/).pop() ?? p
 
-export default function Review(props: { m: Migration; active: boolean; onCheck: () => void; onNext: () => void }) {
+export default function Review(props: { m: Migration; active: boolean; onBack: () => void; onNext: () => void }) {
   const { folder, choice, setChoice, gate, refreshGate, dryCancel, setDryCancel } = props.m
   const [dry, setDry] = useState<Result>()
   const [meta, setMeta] = useState<ResultMeta>()
@@ -103,7 +103,12 @@ export default function Review(props: { m: Migration; active: boolean; onCheck: 
 
   return (
     <>
-      <h1>Review the dry run<Hint text="See exactly what will be sent and what will be left out. The dry run plans every request without a cloud call: nothing reaches OPERA Cloud yet." /></h1>
+      <StepHead
+        title="Review the dry run"
+        hint="See exactly what will be sent and what will be left out. The dry run plans every request without a cloud call: nothing reaches OPERA Cloud yet."
+        back={{ label: 'Back: Map codes', title: 'Step 3: the codes still to map', onClick: props.onBack }}
+        next={{ label: 'Next: Post', title: gate?.reason || 'Step 5: post to OPERA Cloud', onClick: props.onNext, disabled: !gate || !!gate.reason || cancelDiffers }}
+      />
       <section className="n-card">
         <h2>Post options</h2>
         <div className="n-opts">
@@ -232,14 +237,6 @@ export default function Review(props: { m: Migration; active: boolean; onCheck: 
           </div>
         </section>
       )}
-      <footer className="n-foot">
-        <button type="button" className="n-btn" onClick={props.onCheck} title="Step 2: check the files again">
-          Back: Check the files
-        </button>
-        <button type="button" className="n-btn primary" onClick={props.onNext} disabled={!gate || !!gate.reason || cancelDiffers} title={gate?.reason || 'Step 5: post to OPERA Cloud'}>
-          Next: Post
-        </button>
-      </footer>
     </>
   )
 }

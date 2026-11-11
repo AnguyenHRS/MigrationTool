@@ -7,7 +7,7 @@ import type { config, ui } from '../../wailsjs/go/models'
 import { Log } from '../../components'
 import { Postings } from '../../screens/Postings'
 import OldToolDb from '../../screens/OldToolDb'
-import { Hint, Pill } from '../parts'
+import { Pill, StepHead } from '../parts'
 import type { Migration } from './migration'
 
 export default function Connect(props: { m: Migration; hotel: ui.HotelCard; onCredentials: () => void; onNext: () => void }) {
@@ -36,7 +36,11 @@ export default function Connect(props: { m: Migration; hotel: ui.HotelCard; onCr
   const ok = test?.exitCode === 0
   return (
     <>
-      <h1>Connect to OPERA Cloud<Hint text="Check that the tool can reach the hotel in OPERA Cloud. Nothing is sent yet." /></h1>
+      <StepHead
+        title="Connect to OPERA Cloud"
+        hint="Check that the tool can reach the hotel in OPERA Cloud. Nothing is sent yet."
+        next={{ label: 'Next: Check the V5 files', title: 'Step 2: read the V5 export', onClick: props.onNext }}
+      />
       <section className="n-card n-form">
         <dl className="n-paths">
           <div>
@@ -92,12 +96,6 @@ export default function Connect(props: { m: Migration; hotel: ui.HotelCard; onCr
           </div>
         )}
       </section>
-      <footer className="n-foot">
-        <span />
-        <button type="button" className="n-btn primary" onClick={props.onNext} title="Step 2: read the V5 export">
-          Next: Check the V5 files
-        </button>
-      </footer>
     </>
   )
 }
