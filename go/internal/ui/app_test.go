@@ -200,7 +200,7 @@ func TestPostGateFilesLeave(t *testing.T) {
 		t.Fatalf("gate %+v", g)
 	}
 	os.Rename(in("a.xml"), filepath.Join(root, "a.xml")) // posted: sorted out of the folder
-	if g := a.PostGate("in"); g.Reason != "" {
+	if g := a.PostGate("in"); g.Reason != "" || g.Files != 1 {
 		t.Errorf("a file that left closed the gate: %+v", g)
 	}
 	if _, err := a.livePost(context.Background(), "in", PostChoice{}, nil); err != nil {
@@ -229,6 +229,66 @@ func TestPostGateFilesLeave(t *testing.T) {
 	a.mu.Unlock()
 	if g := a.PostGate("in"); g.Validated {
 		t.Errorf("an old fingerprint opened the gate: %+v", g)
+	}
+}
+
+// TestPostGateEmptyFolder (phase 20u): a folder with no XML file is never open; seeing it empty
+// ends the round (the check, dry run, forced and cancel choice are forgotten, also in the saved
+// state; the last post stays), so a new export needs Check and Review again.
+func TestPostGateEmptyFolder(t *testing.T) {
+	root := legacySetup(t) // hotel workspaces: the gate is saved with the hotel
+	a, _ := hotelsApp(t, root)
+	os.MkdirAll(a.abs("empty"), 0o755)
+	if g := a.PostGate("empty"); g.Reason != noFilesReason || g.Files != 0 || g.Validated || g.DryRun {
+		t.Errorf("empty folder %+v", g)
+	}
+	a.Validate("in", false, false, true)
+	a.DryRun("in", PostChoice{CancellationSync: true})
+	if g := a.PostGate("in"); g.Reason != "" || g.Files != 1 {
+		t.Fatalf("gate %+v", g)
+	}
+	in := a.abs("in")
+	a.mu.Lock()
+	a.dryOut[in] = filepath.Join(root, "runs", "dry")
+	a.lastPost[in] = filepath.Join(root, "runs", "post")
+	a.mu.Unlock()
+	os.Rename(filepath.Join(in, "a.xml"), filepath.Join(root, "a.xml")) // the last file posted and sorted
+	if g := a.PostGate("in"); g.Reason != noFilesReason || g.Files != 0 || g.Validated || g.DryRun || g.Forced {
+		t.Errorf("after the last file left %+v", g)
+	}
+	a.mu.Lock()
+	_, v := a.validated[in]
+	_, d := a.dryRun[in]
+	_, o := a.dryOut[in]
+	_, f := a.forced[in]
+	_, c := a.dryCancel[in]
+	post := a.lastPost[in]
+	a.mu.Unlock()
+	if v || d || o || f || c || post == "" {
+		t.Errorf("round not ended: validated %v dryRun %v dryOut %v forced %v dryCancel %v lastPost %q", v, d, o, f, c, post)
+	}
+	// The saved state agrees: a restart reads the same.
+	b, _ := hotelsApp(t, root)
+	b.mu.Lock()
+	_, v = b.validated[in]
+	_, d = b.dryRun[in]
+	post = b.lastPost[in]
+	b.mu.Unlock()
+	if v || d || post == "" {
+		t.Errorf("saved state: validated %v dryRun %v lastPost %q", v, d, post)
+	}
+	// The next export: closed until Check and Review run on it.
+	os.WriteFile(filepath.Join(in, "next.xml"), []byte("<n/>"), 0o644)
+	if g := a.PostGate("in"); g.Validated || g.DryRun || g.Files != 1 {
+		t.Errorf("a new file opened the gate %+v", g)
+	}
+	a.Validate("in", false, false, false)
+	if g := a.PostGate("in"); !g.Validated || g.DryRun {
+		t.Errorf("after Check %+v", g)
+	}
+	a.DryRun("in", PostChoice{})
+	if g := a.PostGate("in"); g.Reason != "" {
+		t.Errorf("after Check and Review %+v", g)
 	}
 }
 

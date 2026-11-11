@@ -97,6 +97,13 @@ func TestPostRecords(t *testing.T) {
 	if _, err := a.PostRecords("in", PostChoice{}, 1, "HRSSG"); err == nil || !strings.Contains(err.Error(), "online check") {
 		t.Errorf("post after a change: %v", err)
 	}
+	// An empty folder is refused, and no post runs (phase 20u).
+	os.Remove(filepath.Join(a.abs("in"), "a.xml"))
+	os.Remove(filepath.Join(a.abs("in"), "b.xml"))
+	before = len(f.calls)
+	if _, err := a.PostRecords("in", PostChoice{}, 1, "HRSSG"); err == nil || !strings.Contains(err.Error(), "no XML file") || len(f.calls) != before {
+		t.Errorf("post of an empty folder: %v", err)
+	}
 }
 
 // TestPostRecordsStop: Stop, Pause and Resume reach the running post's control, and each

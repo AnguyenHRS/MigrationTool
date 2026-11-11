@@ -50,6 +50,15 @@ export default function Review(props: { m: Migration; active: boolean; onBack: (
   useEffect(() => {
     logEnd.current?.scrollIntoView({ block: 'nearest' })
   }, [lines])
+  // A new round (a post ended, another folder or hotel, phase 20u): the dry run of before goes.
+  useEffect(() => {
+    setDry(undefined)
+    setMeta(undefined)
+    setStale('')
+    setProblems(undefined)
+    setErr('')
+    setLines([])
+  }, [props.m.round])
   // UpdateYN is shared with Check: read it each time the step is shown.
   useEffect(() => {
     if (!props.active) return

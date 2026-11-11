@@ -71,6 +71,7 @@ type PostChoice struct {
 // the user keeps them in the post, whose own checks still refuse each invalid record.
 type Gate struct {
 	DryRun    bool   `json:"dryRun"`
+	Files     int    `json:"files"`  // XML files in the folder now (top level, what post reads)
 	Forced    bool   `json:"forced"` // validated with Failed or Ignore files kept in the folder
 	Reason    string `json:"reason"` // why not, "" when allowed
 	Validated bool   `json:"validated"`
@@ -1097,12 +1098,25 @@ func (a *App) RunFiles(runFolder string) (map[string]string, error) {
 	return out, json.Unmarshal(raw, &out)
 }
 
-// PostGate tells whether a live post of the folder is allowed now.
+// noFilesReason is the gate's reason for a folder with no XML file (phase 20u).
+const noFilesReason = "no XML file is left in the folder: put the next export in the folder, then Check"
+
+// PostGate tells whether a live post of the folder is allowed now. A folder with no XML file is
+// never open, and seeing it empty ends the round (phase 20u, decisions.md 2026-11-11): the
+// folder's check, dry run, forced and cancel choice are forgotten, so the next export needs
+// Check and Review; its last post stays for Step 5 and the step bar.
 func (a *App) PostGate(folder string) Gate {
 	fp, err := a.fingerprint(folder)
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if err == nil && xmlCount(fp) == 0 {
+		a.endRound(a.abs(folder))
+		return Gate{Reason: noFilesReason}
+	}
 	g := Gate{Validated: err == nil && covers(a.validated[a.abs(folder)], fp), DryRun: err == nil && covers(a.dryRun[a.abs(folder)], fp)}
+	if err == nil {
+		g.Files = xmlCount(fp)
+	}
 	g.Forced = g.Validated && a.forced[a.abs(folder)]
 	switch {
 	case err != nil:
@@ -1114,6 +1128,30 @@ func (a *App) PostGate(folder string) Gate {
 	}
 	return g
 }
+
+// endRound forgets the folder's validate, dry run, forced and cancel choice and its dry run's
+// run folder (not its last post) and saves the state when something was removed; a.mu is held.
+func (a *App) endRound(folder string) {
+	removed := false
+	for _, m := range []map[string]string{a.validated, a.dryRun, a.dryOut} {
+		if _, ok := m[folder]; ok {
+			delete(m, folder)
+			removed = true
+		}
+	}
+	for _, m := range []map[string]bool{a.forced, a.dryCancel} {
+		if _, ok := m[folder]; ok {
+			delete(m, folder)
+			removed = true
+		}
+	}
+	if removed {
+		a.saveState()
+	}
+}
+
+// xmlCount is the number of XML files a fingerprint holds (one part per file after the first).
+func xmlCount(fp string) int { return strings.Count(fp, ";") }
 
 // livePost is the gated live post of Step 5: refused unless PostGate allows it; the choice
 // overrides the settings file for this run only; each log line is sent as a "log" event (extra:

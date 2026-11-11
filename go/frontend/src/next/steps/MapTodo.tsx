@@ -113,7 +113,7 @@ export default function MapTodo(props: {
   }
   useEffect(() => {
     if (props.active) load(false)
-  }, [props.active, props.reloadKey])
+  }, [props.active, props.reloadKey, props.m.round]) // a new round (phase 20u): read again when shown
 
   const dirty = Object.values(picks).some((v) => v.trim())
   useEffect(() => props.onDirty(dirty ? listTitle(open) : ''), [dirty, open])

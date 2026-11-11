@@ -112,6 +112,15 @@ function sentBy(s: Summary | undefined): number {
   }, 0)
 }
 
+// failedBy counts what a post summary failed or refused as invalid, all kinds (the step bar's
+// "N failed" when nothing is left in the folder, phase 20u).
+export function failedBy(s: Summary | undefined): number {
+  return kinds.reduce((t, k) => {
+    const c = (s?.[k.section] as Counts | undefined) ?? {}
+    return t + (c.failed ?? 0) + (c.invalid ?? 0)
+  }, 0)
+}
+
 // leftBy counts what a post summary left to post: waiting, unfinished and not sent records.
 function leftBy(s: Summary | undefined): number {
   const kept = Object.values((s?.notSent as Counts | undefined) ?? {}).reduce((t, x) => t + x, 0)
@@ -123,7 +132,7 @@ function leftBy(s: Summary | undefined): number {
 
 export default function Post(props: { m: Migration; hotel: ui.HotelCard; active: boolean; onCheck: () => void; onReview: () => void; onVerify: () => void }) {
   const hotelId = props.hotel.hotelId
-  const { folder, choice, gate, refreshGate, post, refreshPost, dryCancel } = props.m
+  const { folder, choice, gate, refreshGate, post, refreshPost, dryCancel, endRound } = props.m
   const [code, setCode] = useState('')
   const [count, setCount] = useState('1')
   const [busy, setBusy] = useState(false)
@@ -146,6 +155,18 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
     refreshGate()
     refreshPost()
   }, [props.active, folder])
+  // Another folder or hotel: nothing of the other one's post stays on the card (phase 20u).
+  useEffect(() => {
+    setLive(undefined)
+    setSorted('')
+    setReport(undefined)
+    setProblems(undefined)
+    setErr('')
+    setEvents([])
+    setLines([])
+    setCode('')
+    setCount('1')
+  }, [folder, props.hotel.key])
 
   const n = Number(count)
   const countOK = Number.isInteger(n) && n >= 1
@@ -166,8 +187,12 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
   // What is left: the gate stays open after a post (files that left the folder do not close
   // it), so the last post's own count of waiting, unfinished and not sent records; after a new
   // dry run, that dry run's total.
+  // Never more than the XML files in the folder now (each file is one record), so 0 when the
+  // folder is empty (phase 20u).
+  const files = gate?.files ?? 0
+  const empty = !!folder && !!gate && files === 0
   const lastSent = sentBy(last)
-  const remaining = post?.postAfterDry ? leftBy(last) : total
+  const remaining = Math.min(post?.postAfterDry ? leftBy(last) : total, files)
   useEffect(() => {
     if (ready && !busy) setCount(lastSent > 0 && remaining > 0 ? String(remaining) : '1')
   }, [ready, remaining, lastSent])
@@ -213,8 +238,8 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
     listening.current = false
     setBusy(false)
     setCode('') // the next post is confirmed again
-    await refreshGate()
-    await refreshPost()
+    // The files are sorted: a new round (gate, post state, hotel card and the other steps).
+    await endRound()
   }
   // Success, Failed, Ignore and UPDATE files are moved at once, as in the current Post screen;
   // Pending files (not sent, waiting, unfinished) stay in the folder for the next post.
@@ -285,7 +310,9 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
   const goal = Math.min(countOK ? n : 1, remaining || n || 1)
   const open = [failed ? `${failed} failed` : '', left ? `${left} still to post` : ''].filter(Boolean).join(', ')
   const outcome = [`${sent} sent`, already > 0 ? `${already} already in OPERA Cloud` : '', failed ? `${failed} failed` : '', left ? `${left} still to post` : ''].filter(Boolean).join(' · ')
-  const allPosted = !!post?.done && !(ready && remaining > 0)
+  // Done only when no XML file is left; a new export in the folder needs Check and Review.
+  const allPosted = empty && !!post?.done
+  const nothingLeft = empty && !!last && !post?.done
   const classes = report?.errorClasses ?? []
 
   return (
@@ -330,6 +357,11 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
               Next: Verify
             </button>
           </div>
+        ) : nothingLeft ? (
+          <>
+            <h2>Nothing left to post</h2>
+            <p>No XML file is left in the folder; the failed files are in its Failed folder. Fix what Needs attention lists, put the files (or the next export) in the folder, then Check.</p>
+          </>
         ) : ready ? (
           <>
             <h2>Ready to post</h2>

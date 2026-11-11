@@ -97,7 +97,7 @@ function readTime(at: string): string {
 const n = (x: number) => x.toLocaleString('en-US')
 const base = (p: string) => p.split(/[\\/]/).pop() ?? p
 
-export default function Tracking(props: { active: boolean; onGo: (link: Link) => void; onAvailability: () => void }) {
+export default function Tracking(props: { active: boolean; round: number; onGo: (link: Link) => void; onAvailability: () => void }) {
   const [extract, setExtract] = useState('')
   const [since, setSince] = useState('')
   const [loaded, setLoaded] = useState(false)
@@ -147,12 +147,18 @@ export default function Tracking(props: { active: boolean; onGo: (link: Link) =>
   const compare = () => run('Comparing', () => App.Tracking(extract, since))
   const refresh = () => run('Reading OPERA Cloud', () => App.TrackingRefresh(extract, since))
   // The first visit with a remembered extract compares at once (offline, no cloud call).
+  // A new round (a post ended, another folder, phase 20u) compares again when next shown.
+  const seenRound = useRef(props.round)
   useEffect(() => {
+    if (seenRound.current !== props.round) {
+      seenRound.current = props.round
+      ran.current = false
+    }
     if (props.active && loaded && extract && !ran.current) {
       ran.current = true
       compare()
     }
-  }, [props.active, loaded, extract])
+  }, [props.active, loaded, extract, props.round])
 
   const pick = async (current: string, set: (p: string) => void, title: string) => {
     try {

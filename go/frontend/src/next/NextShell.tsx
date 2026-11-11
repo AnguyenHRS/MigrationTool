@@ -14,7 +14,8 @@ import Connect from './steps/Connect'
 import Check from './steps/Check'
 import MapStep, { mapNote } from './steps/Map'
 import Review from './steps/Review'
-import PostStep from './steps/Post'
+import PostStep, { failedBy } from './steps/Post'
+import type { Summary } from '../screens/Post'
 import Verify, { type VerifyLink } from './steps/Verify'
 import Overview from './post/Overview'
 import UtilityStep from './post/UtilityStep'
@@ -101,6 +102,13 @@ export default function NextShell() {
   // The last Verify result, for the Verify step's pill in the step bar.
   const [verified, setVerified] = useState<ui.VerifyResult>()
   useEffect(() => setVerified(undefined), [hotel?.key])
+  // A new round (a post ended, another folder or hotel, phase 20u): the hotel card (posted since
+  // complete) and the Verify pill are read again, with nothing pressed.
+  useEffect(() => {
+    if (m.round === 0) return
+    loadHotel()
+    setVerified(undefined)
+  }, [m.round])
   // Post migration: the utility open ('' = the overview), the ones opened so far (kept mounted,
   // so a result survives going back to the overview) and the overview's cards.
   const [util, setUtil] = useState('')
@@ -186,12 +194,19 @@ export default function NextShell() {
   }
   // Steps 2 and 4 read the hotel's Post gate for the export folder, so they survive a restart.
   const gate = m.gate
+  // An empty folder (phase 20u): Post is ticked only when the last post left nothing to do.
+  const empty = !!m.folder && !!gate && gate.files === 0
+  const lastFailed = failedBy(m.post?.lastPost as Summary | undefined)
   const notes: React.ReactNode[] = [
     connectNote(),
-    !m.folder ? <Pill tone="idle">No folder</Pill> : gate?.validated ? <Pill tone="ok">Checked</Pill> : <Pill tone="idle">Check needed</Pill>,
+    !m.folder ? <Pill tone="idle">No folder</Pill> : empty ? <Pill tone="idle">No files</Pill> : gate?.validated ? <Pill tone="ok">Checked</Pill> : <Pill tone="idle">Check needed</Pill>,
     <Pill tone={mapNote(m).tone}>{mapNote(m).text}</Pill>,
     !m.folder ? <Pill tone="idle">No folder</Pill> : gate?.dryRun ? <Pill tone="ok">Dry run clean</Pill> : <Pill tone="idle">Dry run needed</Pill>,
-    m.post?.done ? <Pill tone="ok">Posted</Pill> : gate && !gate.reason ? <Pill tone="ok">Ready to post</Pill> : m.post?.lastPost ? <Pill tone="warn">More to post</Pill> : <Pill tone="idle">Not ready</Pill>,
+    empty && m.post?.done ? (
+      <Pill tone="ok">Posted</Pill>
+    ) : empty && m.post?.lastPost ? (
+      <Pill tone="bad">{lastFailed > 0 ? lastFailed + ' failed' : 'Not finished'}</Pill>
+    ) : gate && !gate.reason ? <Pill tone="ok">Ready to post</Pill> : m.post?.lastPost ? <Pill tone="warn">More to post</Pill> : <Pill tone="idle">Not ready</Pill>,
     hotel?.completed ? (
       hotel.postedSinceComplete ? <Pill tone="warn">Verify again</Pill> : <Pill tone="ok">Complete</Pill>
     ) : verified?.complete ? (
@@ -210,7 +225,7 @@ export default function NextShell() {
     !!m.folder && !!gate?.validated,
     mapNote(m).done,
     !!m.folder && !!gate?.dryRun,
-    !!m.folder && !!m.post?.done,
+    empty && !!m.post?.done,
     !!hotel?.completed && !hotel.postedSinceComplete, // Verify: marked complete, no post since
   ]
   // Each step's help is the hover text of its step button (user, 2026-11-09: no help column).
@@ -270,12 +285,12 @@ export default function NextShell() {
             <ScreenBoundary name={(tab === 'migration' ? stepLabels[step] : tabLabel)}>
               {trackOpened && (
                 <div className="n-stepbody" hidden={tab !== 'tracking'}>
-                  <Tracking key={hotel.key} active={tab === 'tracking'} onGo={go} onAvailability={() => setTab('availability')} />
+                  <Tracking key={hotel.key} round={m.round} active={tab === 'tracking'} onGo={go} onAvailability={() => setTab('availability')} />
                 </div>
               )}
               {availOpened && (
                 <div className="n-stepbody" hidden={tab !== 'availability'}>
-                  <Availability key={hotel.key} active={tab === 'availability'} onMap={() => go('map')} onTracking={() => setTab('tracking')} onPost={() => go('post')} />
+                  <Availability key={hotel.key} round={m.round} active={tab === 'availability'} onMap={() => go('map')} onTracking={() => setTab('tracking')} onPost={() => go('post')} />
                 </div>
               )}
               {tab === 'tracking' || tab === 'availability' ? null : tab === 'credentials' ? (

@@ -21,6 +21,11 @@ export interface Migration {
   setDryCancel: (b?: boolean) => void
   post?: ui.PostState // the folder's last dry run and Step 5 post (saved with the hotel)
   refreshPost: () => Promise<void>
+  // round counts the rounds (phase 20u): endRound reads the gate and the post state again, then
+  // adds 1. It runs when a post ends and when the folder or hotel changes; the screens drop the
+  // results of the round before and the shell reloads the hotel card.
+  round: number
+  endRound: () => Promise<void>
 }
 
 export function useMigration(hotelKey: string | undefined): Migration {
@@ -32,6 +37,7 @@ export function useMigration(hotelKey: string | undefined): Migration {
   const [choice, setChoice] = useState<ui.PostChoice>({ checkIn: false, combineShares: false, cancellationSync: false, updateChangedRecords: false } as ui.PostChoice)
   const [dryCancel, setDryCancel] = useState<boolean>()
   const [post, setPost] = useState<ui.PostState>()
+  const [round, setRound] = useState(0)
 
   // Another hotel: its own saved folder and UpdateYN, and nothing of the last hotel's results.
   useEffect(() => {
@@ -58,17 +64,15 @@ export function useMigration(hotelKey: string | undefined): Migration {
     return () => clearTimeout(t)
   }, [folder, loaded])
 
-  const refreshGate = async () => {
-    if (!folder) {
-      setGate(undefined)
-      return
-    }
+  const readGate = async (): Promise<ui.Gate | undefined> => {
+    if (!folder) return undefined
     try {
-      setGate(await App.PostGate(folder))
+      return await App.PostGate(folder)
     } catch {
-      setGate(undefined)
+      return undefined
     }
   }
+  const refreshGate = async () => setGate(await readGate())
   const refreshPost = async () => {
     if (!folder) {
       setPost(undefined)
@@ -80,12 +84,18 @@ export function useMigration(hotelKey: string | undefined): Migration {
       setPost(undefined)
     }
   }
+  // A gate that holds no dry run any more (the round ended in Go, or another folder) leaves no
+  // Cancel reservations choice behind to block Review's Next.
+  const endRound = async () => {
+    const g = await readGate()
+    setGate(g)
+    if (!g?.dryRun) setDryCancel(undefined)
+    await refreshPost()
+    setRound((r) => r + 1)
+  }
   useEffect(() => {
-    if (loaded) {
-      refreshGate()
-      refreshPost()
-    }
+    if (loaded) endRound()
   }, [folder, loaded])
 
-  return { folder, setFolder, gate, refreshGate, test, setTest, mapCheck, setMapCheck, choice, setChoice, dryCancel, setDryCancel, post, refreshPost }
+  return { folder, setFolder, gate, refreshGate, test, setTest, mapCheck, setMapCheck, choice, setChoice, dryCancel, setDryCancel, post, refreshPost, round, endRound }
 }

@@ -37,7 +37,7 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
       </section>
       <Stage online={false} {...props} />
       <Stage online {...props} onChecked={refreshGate} />
-      <PendingCard folder={folder} active={props.active} />
+      <PendingCard folder={folder} active={props.active} round={props.m.round} />
     </>
   )
 }
@@ -78,6 +78,16 @@ function Stage(props: { m: Migration; online: boolean; active: boolean; onChecke
     setBusy(false)
     await props.onChecked?.()
   }
+  // A new round (a post ended, another folder or hotel, phase 20u): the result of before is
+  // about files that left, so it goes.
+  useEffect(() => {
+    setRes(undefined)
+    setMeta(undefined)
+    setStale('')
+    setMoved('')
+    setErr('')
+    setShow('all')
+  }, [props.m.round])
   // Back on the step (or another folder chosen): is the result still about this folder?
   useEffect(() => {
     if (!props.active || !meta) return
@@ -199,7 +209,7 @@ function Tile(props: { label: string; n: number; tone: 'ok' | 'warn' | 'bad'; hi
 }
 
 // PendingCard offers the files the last post of this folder left Pending (App.PendingFiles).
-function PendingCard(props: { folder: string; active: boolean }) {
+function PendingCard(props: { folder: string; active: boolean; round: number }) {
   const [files, setFiles] = useState<string[]>([])
   const [moving, setMoving] = useState(false)
   const [msg, setMsg] = useState('')
@@ -211,7 +221,7 @@ function PendingCard(props: { folder: string; active: boolean }) {
       : setFiles([])
   useEffect(() => {
     if (props.active) load()
-  }, [props.active, props.folder])
+  }, [props.active, props.folder, props.round])
   if (!files.length && !msg) return null
   return (
     <section className="n-card">

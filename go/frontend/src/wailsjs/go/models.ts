@@ -420,6 +420,7 @@ export namespace ui {
 	}
 	export class Gate {
 	    dryRun: boolean;
+	    files: number;
 	    forced: boolean;
 	    reason: string;
 	    validated: boolean;
@@ -431,6 +432,7 @@ export namespace ui {
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.dryRun = source["dryRun"];
+	        this.files = source["files"];
 	        this.forced = source["forced"];
 	        this.reason = source["reason"];
 	        this.validated = source["validated"];

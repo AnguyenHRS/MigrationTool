@@ -155,7 +155,7 @@ function covers(e: Effect, roomType: string, night: string): boolean {
   return e.roomType === roomType && night >= e.from && night <= e.to
 }
 
-export default function Availability(props: { active: boolean; onMap: () => void; onTracking: () => void; onPost: () => void }) {
+export default function Availability(props: { active: boolean; round: number; onMap: () => void; onTracking: () => void; onPost: () => void }) {
   const [files, setFiles] = useState<Files>({ report: '', extract: '', roomTypes: '', roomStatus: '', blocks: '' })
   const [loaded, setLoaded] = useState(false)
   const [a, setA] = useState<AvailOut>()
@@ -201,12 +201,18 @@ export default function Availability(props: { active: boolean; onMap: () => void
   const compare = () => run('Comparing', () => App.Availability(files))
   const refresh = () => run('Reading OPERA Cloud', () => App.AvailabilityRefresh(files))
   // The first visit with a remembered report compares at once (offline, no cloud call).
+  // A new round (a post ended, another folder, phase 20u) compares again when next shown.
+  const seenRound = useRef(props.round)
   useEffect(() => {
+    if (seenRound.current !== props.round) {
+      seenRound.current = props.round
+      ran.current = false
+    }
     if (props.active && loaded && files.report && !ran.current) {
       ran.current = true
       compare()
     }
-  }, [props.active, loaded, files.report])
+  }, [props.active, loaded, files.report, props.round])
 
   const pick = async (key: Input) => {
     try {
