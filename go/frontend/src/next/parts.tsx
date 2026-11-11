@@ -140,6 +140,49 @@ export function StepHead(props: { title: React.ReactNode; hint?: string; note?: 
   )
 }
 
+// Disclose is a closed block at the bottom of a step (phases 20l–20s, rule 4): Details or
+// More options. Its content is mounted only when open, so a closed block reads nothing. Open
+// and onToggle let a screen keep the state itself (e.g. to open it from a link).
+export function Disclose(props: { label: string; title?: string; open?: boolean; onToggle?: (open: boolean) => void; children: React.ReactNode }) {
+  const [own, setOwn] = useState(false)
+  const open = props.open ?? own
+  const toggle = () => (props.onToggle ? props.onToggle(!open) : setOwn(!open))
+  return (
+    <section className="n-card n-more">
+      <button type="button" className="n-disclose" aria-expanded={open} onClick={toggle} title={props.title}>
+        <span>{props.label}</span>
+        <span aria-hidden="true">{open ? '−' : '+'}</span>
+      </button>
+      {open && <div className="n-old n-details">{props.children}</div>}
+    </section>
+  )
+}
+
+export interface AttentionItem {
+  key: string
+  fix: React.ReactNode // what to do, shown first
+  detail?: React.ReactNode // the reason or the examples, under the fix
+}
+
+// Attention is the Needs attention list (phases 20l–20s, rule 3): what the user has to do,
+// the fix first and the reason under it. Nothing is drawn when the list is empty.
+export function Attention(props: { items: AttentionItem[]; count?: number }) {
+  if (props.items.length === 0) return null
+  return (
+    <section className="n-card">
+      <h2>Needs attention ({props.count ?? props.items.length})</h2>
+      <ul className="n-attn">
+        {props.items.map((i) => (
+          <li key={i.key}>
+            <div>{i.fix}</div>
+            {i.detail && <div className="n-dim">{i.detail}</div>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 // useStored is an on/off choice kept on this computer (a part's or a side bar's state); it
 // still works when the browser storage is not available.
 function useStored(key: string, def: boolean): [boolean, (v: boolean) => void] {

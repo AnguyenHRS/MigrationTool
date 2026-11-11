@@ -170,6 +170,13 @@ export default function NextShell() {
     setView('hotel')
   }
   const env = hotel?.env
+  // A credentials save (phase 20l) reads the hotel card again and runs the connection test at
+  // once, unless the new keys still have a problem found without a call (Step 1 shows it).
+  const credentialsSaved = async () => {
+    const h = await loadHotel()
+    m.forgetTest()
+    if (h && !h.problem && h.env.exists && (h.env.problems ?? []).length === 0) m.runTest(h.key)
+  }
   // Same hooks as the current shell: a screen hands a question to the assistant (askAI), and a
   // conversation docked back from the assistant's own window opens the panel.
   useEffect(() => {
@@ -189,6 +196,8 @@ export default function NextShell() {
     if (hotel?.problem) return <Pill tone="bad">Refused</Pill>
     if (!env.exists) return <Pill tone="bad">No .env file</Pill>
     if (env.problems.length > 0) return <Pill tone="bad">{env.problems.length === 1 ? '1 problem' : env.problems.length + ' problems'}</Pill>
+    if (m.testing) return <Pill tone="idle">Testing…</Pill>
+    if (m.testErr) return <Pill tone="bad">Test failed</Pill>
     if (m.test) return m.test.exitCode === 0 ? <Pill tone="ok">Connected</Pill> : <Pill tone="bad">Test failed</Pill>
     return <Pill tone="idle">Not tested</Pill>
   }
@@ -294,7 +303,7 @@ export default function NextShell() {
                 </div>
               )}
               {tab === 'tracking' || tab === 'availability' ? null : tab === 'credentials' ? (
-                <Credentials onSaved={loadHotel} />
+                <Credentials onSaved={credentialsSaved} />
               ) : tab === 'post' ? (
                 <>
                   <div className="n-stepbody" hidden={!!util}>
@@ -313,7 +322,7 @@ export default function NextShell() {
                 // after a visit to another step.
                 <>
                   <div className="n-stepbody" hidden={step !== 0}>
-                    <Connect m={m} hotel={hotel} onCredentials={() => setTab('credentials')} onNext={() => setStep(1)} />
+                    <Connect m={m} hotel={hotel} active={step === 0} onCredentials={() => setTab('credentials')} onNext={() => setStep(1)} />
                   </div>
                   <div className="n-stepbody" hidden={step !== 1}>
                     <Check m={m} active={step === 1} onBack={() => setStep(0)} onNext={() => setStep(2)} />

@@ -1,101 +1,126 @@
-// Step 1 Connect (phase 20c): the hotel and its OPERA Cloud address, Test connection, and under
-// "More options" the posting settings (with the card-number switch behind the day code) and
-// the old tool's database. The keys themselves are edited on the OHIP credentials tab.
-import { useEffect, useState } from 'react'
-import { App, errorText } from '../../api'
-import type { config, ui } from '../../wailsjs/go/models'
+// Step 1 Connect (phase 20c; for the casual user, phase 20l): one card that follows the
+// situation (testing, connected, not connected) with the one button that comes next. The test
+// (a token and the business date, read-only) runs by itself when the step opens, once per
+// hotel; a failure shows its reason and waits for Test again or a credentials save. The log is
+// under Details; More options holds the posting settings (with the card-number switch behind
+// the day code) and the old tool's database. The keys are edited on the OHIP credentials tab.
+import { useEffect } from 'react'
+import { failure, output } from '../../api'
+import type { ui } from '../../wailsjs/go/models'
 import { Log } from '../../components'
 import { Postings } from '../../screens/Postings'
 import OldToolDb from '../../screens/OldToolDb'
-import { Pill, StepHead } from '../parts'
+import { Attention, Disclose, Pill, StepHead } from '../parts'
 import type { Migration } from './migration'
 
-export default function Connect(props: { m: Migration; hotel: ui.HotelCard; onCredentials: () => void; onNext: () => void }) {
-  const { test, setTest } = props.m
-  const [env, setEnv] = useState<config.EnvStatus>()
-  const [busy, setBusy] = useState(false)
-  const [err, setErr] = useState('')
-  const [more, setMore] = useState(false)
-  useEffect(() => {
-    App.EnvStatus()
-      .then(setEnv)
-      .catch((e) => setErr(errorText(e)))
-  }, [props.hotel.key])
+interface Ping {
+  businessDate?: string
+  hotelId?: string
+}
 
-  const run = async () => {
-    setBusy(true)
-    setErr('')
-    setTest(undefined)
-    try {
-      setTest(await App.TestConnection())
-    } catch (e) {
-      setErr(errorText(e))
-    }
-    setBusy(false)
-  }
-  const ok = test?.exitCode === 0
+// keysAtFault: the failure is the keys' or the hotel ID's (token refused, wrong app key or
+// hotel), so Test again would fail the same way; the way out is the OHIP credentials.
+function keysAtFault(reason: string): boolean {
+  return /HTTP 40[013]\b/.test(reason)
+}
+
+export default function Connect(props: { m: Migration; hotel: ui.HotelCard; active: boolean; onCredentials: () => void; onNext: () => void }) {
+  const { m, hotel } = props
+  const env = hotel.env
+  // Reasons found without a call: the test is not run until the credentials are fixed.
+  const setup: string[] = [...(hotel.problem ? [hotel.problem] : []), ...(!env.exists ? ['No .env file for this hotel.'] : []), ...(env.problems ?? [])]
+
+  useEffect(() => {
+    if (props.active && setup.length === 0 && !m.testing && m.testFor !== hotel.key) m.runTest(hotel.key)
+  }, [props.active, hotel.key, setup.length, m.testing, m.testFor])
+
+  const ok = m.test?.exitCode === 0
+  const ping = ok ? output<Ping>(m.test) : undefined
+  const reason = m.testErr || (m.test && !ok ? failure(m.test) || 'the test failed (see the log under Details)' : '')
+  const situation = setup.length > 0 ? 'setup' : m.testing ? 'testing' : ok ? 'connected' : reason ? 'failed' : 'waiting'
+  const credentialsFirst = situation === 'setup' || (situation === 'failed' && keysAtFault(reason))
+
+  const credentialsBtn = (
+    <button type="button" className="n-btn primary" onClick={props.onCredentials} title="The address and OHIP keys of this hotel (.env); secrets are never shown. The test runs again after a save.">
+      OHIP credentials
+    </button>
+  )
+  const testBtn = (primary: boolean) => (
+    <button type="button" className={'n-btn' + (primary ? ' primary' : '')} onClick={() => m.runTest(hotel.key)} disabled={m.testing} title="Gets a token and reads the hotel's business date. Read-only.">
+      Test again
+    </button>
+  )
+  const system = hotel.production ? 'Production' : 'UAT (test)'
+
   return (
     <>
       <StepHead
         title="Connect to OPERA Cloud"
-        hint="Check that the tool can reach the hotel in OPERA Cloud. Nothing is sent yet."
+        hint="The tool checks by itself that it can reach the hotel in OPERA Cloud (a token and the business date). Nothing is sent."
         next={{ label: 'Next: Check the V5 files', title: 'Step 2: read the V5 export', onClick: props.onNext }}
       />
-      <section className="n-card n-form">
-        <dl className="n-paths">
-          <div>
-            <dt>Hotel</dt>
-            <dd className="mono">{env?.hotelId || props.hotel.hotelId}</dd>
-          </div>
-          <div>
-            <dt>OPERA Cloud address</dt>
-            <dd className="mono">{env?.host || 'not set'}</dd>
-          </div>
-          <div>
-            <dt>System</dt>
-            <dd>{props.hotel.production ? 'Production' : 'UAT (test)'}</dd>
-          </div>
-        </dl>
-        {env && env.problems.length > 0 && (
-          <div className="n-msg err">
-            {env.problems.map((p) => (
-              <div key={p}>{p}</div>
-            ))}
+      <section className="n-card n-form" aria-live="polite">
+        {situation === 'connected' && (
+          <>
+            <div className="n-row">
+              <Pill tone="ok">Connected</Pill>
+              <span>
+                Hotel <span className="mono">{ping?.hotelId || hotel.hotelId}</span> on {system}
+                {ping?.businessDate && (
+                  <>
+                    , business date <span className="mono">{ping.businessDate}</span>
+                  </>
+                )}
+              </span>
+            </div>
+            <div className="n-dim mono">{env.host}</div>
+            <div className="n-row">{testBtn(false)}</div>
+          </>
+        )}
+        {(situation === 'testing' || situation === 'waiting') && (
+          <div className="n-row">
+            <Pill tone="idle">Testing…</Pill>
+            <span>
+              Connecting to hotel <span className="mono">{hotel.hotelId}</span> on {system}
+            </span>
+            <span className="n-dim mono">{env.host}</span>
           </div>
         )}
-        {props.hotel.problem && <div className="n-msg err">{props.hotel.problem}</div>}
-        <div className="n-row">
-          <button type="button" className="n-btn primary" onClick={run} disabled={busy} title="Gets a token and reads the hotel's business date. Read-only.">
-            {busy ? 'Testing…' : 'Test connection'}
-          </button>
-          <button type="button" className="n-btn" onClick={props.onCredentials} title="The address and OHIP keys of this hotel (.env); secrets are never shown">
-            Change this hotel's OHIP credentials
-          </button>
-          {test && <Pill tone={ok ? 'ok' : 'bad'}>{ok ? 'Connected' : 'Failed'}</Pill>}
-          {test?.text && <span className="mono">{test.text}</span>}
-        </div>
-        {err && <div className="n-msg err">{err}</div>}
-        {test && !ok && <Log lines={test.log} />}
+        {(situation === 'setup' || situation === 'failed') && (
+          <>
+            <div className="n-row">
+              <Pill tone="bad">Not connected</Pill>
+              <span>
+                Hotel <span className="mono">{hotel.hotelId}</span> on {system}
+              </span>
+              {env.host && <span className="n-dim mono">{env.host}</span>}
+            </div>
+            <div className="n-row">{credentialsFirst ? credentialsBtn : testBtn(true)}</div>
+          </>
+        )}
       </section>
 
-      <section className="n-card n-more">
-        <button
-          type="button"
-          className="n-disclose"
-          aria-expanded={more}
-          onClick={() => setMore(!more)}
-          title="Cashier, payment methods, transaction code, day-use rate, card numbers and the old tool's database"
-        >
-          <span>More options (posting settings, card numbers, old tool database)</span>
-          <span aria-hidden="true">{more ? '−' : '+'}</span>
-        </button>
-        {more && (
-          <div className="n-old">
-            <Postings />
-            <OldToolDb />
-          </div>
-        )}
-      </section>
+      {(situation === 'setup' || situation === 'failed') && (
+        <Attention
+          items={(situation === 'setup' ? setup : [reason]).map((r) => ({
+            key: r,
+            fix: credentialsFirst ? 'Correct the OHIP credentials of this hotel; the test runs again after the save.' : 'Check the network or OPERA Cloud, then Test again.',
+            detail: r,
+          }))}
+        />
+      )}
+
+      {m.test && (
+        <Disclose label="Details (the test's log)" title="What the test did: the token request and the business date read">
+          {m.test.log.length > 0 ? <Log lines={m.test.log} /> : <span className="n-dim">No log lines.</span>}
+          {env.path && <div className="n-dim mono">.env: {env.path}</div>}
+        </Disclose>
+      )}
+
+      <Disclose label="More options (posting settings, card numbers, old tool database)" title="Cashier, payment methods, transaction code, day-use rate, card numbers and the old tool's database">
+        <Postings />
+        <OldToolDb />
+      </Disclose>
     </>
   )
 }

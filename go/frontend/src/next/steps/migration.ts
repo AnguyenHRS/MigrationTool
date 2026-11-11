@@ -2,7 +2,7 @@
 // that folder, the last connection test and mapping check, the post options chosen in Review
 // (Step 5 posts with the same ones) and the folder's last dry run and post (20d). The step bar
 // is drawn from it.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { App, errorText, Result } from '../../api'
 import { ui } from '../../wailsjs/go/models'
 
@@ -18,6 +18,14 @@ export interface Migration {
   refreshGate: () => Promise<void>
   test?: Result // the last Test connection
   setTest: (r?: Result) => void
+  // The connection test of Step 1 (phase 20l) runs by itself once per hotel: testFor is the
+  // hotel key of the last attempt (set before it starts, so a failure waits for Test again or
+  // a credentials save), testErr a call that was refused (e.g. another task is running).
+  testing: boolean
+  testErr: string
+  testFor: string
+  runTest: (hotelKey: string) => Promise<void>
+  forgetTest: () => void
   mapCheck?: Result // the last mapping check
   setMapCheck: (r?: Result) => void
   choice: ui.PostChoice
@@ -40,6 +48,9 @@ export function useMigration(hotelKey: string | undefined): Migration {
   const [loaded, setLoaded] = useState(false)
   const [gate, setGate] = useState<ui.Gate>()
   const [test, setTest] = useState<Result>()
+  const [testing, setTesting] = useState(false)
+  const [testErr, setTestErr] = useState('')
+  const [testFor, setTestFor] = useState('')
   const [mapCheck, setMapCheck] = useState<Result>()
   const [choice, setChoice] = useState<ui.PostChoice>({ checkIn: false, combineShares: false, cancellationSync: false, updateChangedRecords: false } as ui.PostChoice)
   const [dryCancel, setDryCancel] = useState<boolean>()
@@ -50,6 +61,8 @@ export function useMigration(hotelKey: string | undefined): Migration {
   useEffect(() => {
     setLoaded(false)
     setTest(undefined)
+    setTestErr('')
+    setTestFor('')
     setMapCheck(undefined)
     setDryCancel(undefined)
     setGate(undefined)
@@ -124,5 +137,33 @@ export function useMigration(hotelKey: string | undefined): Migration {
     if (loaded) endRound()
   }, [folder, loaded])
 
-  return { folder, folderText, folderError, setFolder, gate, refreshGate, test, setTest, mapCheck, setMapCheck, choice, setChoice, dryCancel, setDryCancel, post, refreshPost, round, endRound }
+  // runTest is read-only (a token and the business date). A second call while one runs does
+  // nothing; the ref holds across the renders in between.
+  // A reply that comes after another hotel was opened is dropped.
+  const runningTest = useRef(false)
+  const hotelNow = useRef(hotelKey)
+  hotelNow.current = hotelKey
+  const runTest = async (key: string) => {
+    if (runningTest.current) return
+    runningTest.current = true
+    setTestFor(key)
+    setTesting(true)
+    setTestErr('')
+    setTest(undefined)
+    try {
+      const r = await App.TestConnection()
+      if (hotelNow.current === key) setTest(r)
+    } catch (e) {
+      if (hotelNow.current === key) setTestErr(errorText(e))
+    }
+    setTesting(false)
+    runningTest.current = false
+  }
+  const forgetTest = () => {
+    setTest(undefined)
+    setTestErr('')
+    setTestFor('')
+  }
+
+  return { folder, folderText, folderError, setFolder, gate, refreshGate, test, setTest, testing, testErr, testFor, runTest, forgetTest, mapCheck, setMapCheck, choice, setChoice, dryCancel, setDryCancel, post, refreshPost, round, endRound }
 }
