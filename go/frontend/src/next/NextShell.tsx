@@ -82,7 +82,7 @@ const tabs: Record<Exclude<HotelTab, 'migration'>, Page> = {
   post: {
     title: 'Post migration',
     text: 'Ledgers, out of order rooms and room status from the V5 CSV exports.',
-    help: 'Each utility checks its V5 CSV export (read-only), runs a dry run, then posts after a confirm and reads back every line. A line already in OPERA Cloud is never sent again. Ledger lines whose reservation or AR account is not in OPERA Cloud yet wait: check them again after the main post, and only the ones ready then are posted. Check against V5 report compares with the printed V5 report (the ledgers, PDF) or the Room Status report saved as delimited data (room status and OO/OS, .txt, taken as printed on the business date). It only reads.',
+    help: 'Each utility checks its V5 CSV export by itself when it is chosen (read-only), then posts the lines ready after the hotel code is typed on the card, and reads back every line. Errors are grouped with the fix first; Dry run, every line and the log are under Details. A line already in OPERA Cloud is never sent again. Ledger lines whose reservation or AR account is not in OPERA Cloud yet wait: check them again after the main post, and only the ones ready then are posted. Check against V5 report compares with the printed V5 report (the ledgers, PDF) or the Room Status report saved as delimited data (room status and OO/OS, .txt, taken as printed on the business date). It only reads.',
   },
   credentials: {
     title: 'OHIP credentials',
@@ -341,7 +341,21 @@ export default function NextShell() {
                     .filter((u) => opened.includes(u.kind))
                     .map((u) => (
                       <div key={u.kind} className="n-stepbody" hidden={util !== u.kind}>
-                        <UtilityStep u={u} hotelId={hotel?.hotelId ?? ''} active={util === u.kind} onBack={() => setUtil('')} onChanged={loadCards} />
+                        <UtilityStep
+                          u={u}
+                          hotelId={hotel?.hotelId ?? ''}
+                          active={util === u.kind}
+                          card={cards?.find((c) => c.kind === u.kind)}
+                          running={m.running}
+                          onBack={() => setUtil('')}
+                          onChanged={loadCards}
+                          onMap={() => go('map')}
+                          onConnect={() => {
+                            setTab('migration')
+                            toStep(0)
+                          }}
+                          onRunning={(on) => m.setRunning(u.title, on)}
+                        />
                       </div>
                     ))}
                 </>

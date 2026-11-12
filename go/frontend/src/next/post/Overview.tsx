@@ -1,12 +1,11 @@
-// The Post migration overview (phase 20e): the five utilities as cards, each with its CSV file,
-// where it stands and its newest runs (from the hotel's run folders; no cloud call). A card
-// opens the utility.
+// The Post migration overview (phase 20e; phase 20r): the five utilities as cards, each with
+// where it stands and the next action only (from the hotel's run folders; no cloud call). The
+// file and the newest runs are hover hints here and under the utility's Details.
 import type { ui } from '../../wailsjs/go/models'
-import { reportTitle, utilityList } from '../../utilities'
+import { utilityList } from '../../utilities'
 import { Hint, Pill, type Tone } from '../parts'
 
-// state is the card's pill. The newest run of a kind may be of another file than the one chosen
-// now, so the counts below the pill say which run they come from.
+// state is the card's pill: where the utility stands, from its newest run and its post gate.
 function state(c: ui.UtilityCard): { tone: Tone; text: string } {
   if (!c.file) return { tone: 'idle', text: 'No CSV yet' }
   const s = c.last?.mode === 'post' ? c.last.summary : undefined
@@ -17,19 +16,22 @@ function state(c: ui.UtilityCard): { tone: Tone; text: string } {
   return { tone: 'idle', text: 'Check needed' }
 }
 
-// runText is "post 20261108-101500: changed 3, done 2".
-function runText(r: ui.LastRun): string {
-  const counts = Object.entries(r.summary ?? {})
-    .filter(([, n]) => n > 0)
-    .map(([k, n]) => k + ' ' + n)
-    .join(', ')
-  return r.mode + ' ' + r.run + (counts ? ': ' + counts : '')
+// next is the card's one button; every one opens the utility, where the action is.
+function next(c: ui.UtilityCard | undefined): string {
+  if (!c) return 'Open'
+  if (!c.file) return 'Choose the CSV'
+  const s = c.last?.mode === 'post' ? c.last.summary : undefined
+  if (s && (s.failed ?? 0) > 0) return 'See the errors'
+  if (c.waiting > 0) return 'Check the waiting lines'
+  if (s) return 'Open'
+  if (c.postOpen) return 'Post'
+  return 'Check'
 }
 
 export default function Overview(props: { cards?: ui.UtilityCard[]; onOpen: (kind: string) => void }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <h1>Post migration<Hint text="Ledgers, out of order rooms and room status from the V5 CSV exports. Each utility checks its file, runs a dry run, then posts and reads back every line." /></h1>
+      <h1>Post migration<Hint text="Ledgers, out of order rooms and room status from the V5 CSV exports. Each utility checks its file by itself, then posts after the hotel code is typed and reads back every line." /></h1>
       <div className="n-cards">
         {utilityList.map((u) => {
           const c = props.cards?.find((x) => x.kind === u.kind)
@@ -41,13 +43,8 @@ export default function Overview(props: { cards?: ui.UtilityCard[]; onOpen: (kin
                 <Hint text={u.short} />
               </h2>
               <Pill tone={st.tone}>{st.text}</Pill>
-              <div className="n-dim mono" style={{ overflowWrap: 'anywhere' }} title={c?.file}>
-                {c?.file ? c.file.split(/[\\/]/).pop() : 'No CSV file chosen'}
-              </div>
-              {c?.last && <div className="n-dim">Last run: {runText(c.last)}</div>}
-              {u.kind in reportTitle && <div className="n-dim">{c?.compare ? 'Checked against V5 report: ' + runText(c.compare) : 'Not checked against the V5 report yet'}</div>}
-              <button type="button" className="n-btn primary" onClick={() => props.onOpen(u.kind)} title={'Open ' + u.title}>
-                Open
+              <button type="button" className="n-btn primary" onClick={() => props.onOpen(u.kind)} title={(c?.file ? c.file + ' · ' : '') + 'Open ' + u.title}>
+                {next(c)}
               </button>
             </section>
           )
