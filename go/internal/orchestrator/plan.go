@@ -97,6 +97,8 @@ type Plan struct {
 	Reservations Counts
 	Stays        *Counts // nil when the run has no stay files
 	Changed      int     // files set aside into UPDATE (Update changed records = No)
+	// Operations: what the optional operations of the live post would touch (phase 20x).
+	Operations Operations
 }
 
 // profileSource is one profile to create: from the profile export, or the full copy
@@ -160,6 +162,7 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 	// Cancelled reservations as the live post takes them: one file per cancellation, created
 	// only when the run has no other file for it; the rest are cancelled after the creates.
 	var cancelOnly []reservationSource
+	p.Operations.countCancels(ctx, reservations, opt) // counted with the switch off too
 	if opt.Reservation.CancellationSync {
 		create, cancel, issues, ignored := splitCancelled(reservations, opt.Reservation)
 		p.Problems = append(p.Problems, issues...)
@@ -196,6 +199,7 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 		case r.skipped:
 			p.Profiles.Skipped++
 			available[src.v5] = true
+			p.Operations.countARAccount(ctx, src, opt.Store)
 			if len(r.after) > 0 {
 				p.Profiles.Updates++
 				p.Requests = append(p.Requests, r.after...)
@@ -209,6 +213,7 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 				p.Profiles.FromReservations++
 			}
 			available[src.v5] = true
+			p.Operations.countARAccount(ctx, src, opt.Store)
 			p.Requests = append(p.Requests, *r.req)
 			p.Requests = append(p.Requests, r.after...)
 		}
@@ -302,6 +307,7 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 		later []string // blocks left out ("block:<code>")
 	}
 	var todo []pending
+	p.Operations.countShares(ctx, reservations, opt)
 	for _, r := range reservations {
 		rid := strings.TrimSpace(r.res.ReservationID)
 		if _, past := transform.ReservationPast(r.res, ropt); past {
@@ -363,12 +369,14 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 				p.Skipped = append(p.Skipped, SkippedItem{Entity: store.EntityReservation, SrcID: t.rid, File: t.src.file, Reason: reason})
 				break
 			}
+			p.Operations.countReservation(ctx, t.src, t.rid, false, false, opt)
 			// Without an update, what follows a reservation already in the cloud is its cancel.
 			p.addSkipped(ctx, opt.Store, store.EntityReservation, t.rid, t.src.file, skipNote(r.update, !r.update && len(r.after) > 0))
 		case r.req == nil:
 			p.Reservations.Invalid++
 		default:
 			p.Reservations.Planned++
+			p.Operations.countReservation(ctx, t.src, t.rid, true, len(t.later) > 0, opt)
 			p.Requests = append(p.Requests, *r.req)
 			p.Requests = append(p.Requests, r.after...)
 		}

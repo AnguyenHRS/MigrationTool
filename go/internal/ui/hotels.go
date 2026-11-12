@@ -102,10 +102,11 @@ type hotelState struct {
 // gateState is the Post gate of one hotel: per export folder, the fingerprints of its last
 // clean online validate and dry run (hashes only, see App.fingerprint).
 type gateState struct {
-	DryCancel map[string]bool   `json:"dryCancel,omitempty"`
-	DryRun    map[string]string `json:"dryRun,omitempty"`
-	Forced    map[string]bool   `json:"forced,omitempty"`
-	Validated map[string]string `json:"validated,omitempty"`
+	DryCancel map[string]bool       `json:"dryCancel,omitempty"`
+	DryChoice map[string]PostChoice `json:"dryChoice,omitempty"`
+	DryRun    map[string]string     `json:"dryRun,omitempty"`
+	Forced    map[string]bool       `json:"forced,omitempty"`
+	Validated map[string]string     `json:"validated,omitempty"`
 	// Run folders (not fingerprints) of the last dry run and the last Step 5 post of each
 	// folder, for the progress totals and the results screen after a restart (phase 20d).
 	DryOut   map[string]string `json:"dryOut,omitempty"`
@@ -176,7 +177,7 @@ func (a *App) useHotel(h Hotel) {
 	a.utilityFiles, a.reportFiles, a.utilityChecked = nil, nil, nil
 	a.utilityWaiting, a.recheck = nil, nil
 	a.validated, a.dryRun, a.dryCancel, a.forced = map[string]string{}, map[string]string{}, map[string]bool{}, map[string]bool{}
-	a.dryOut, a.lastPost = map[string]string{}, map[string]string{}
+	a.dryOut, a.lastPost, a.dryChoice = map[string]string{}, map[string]string{}, map[string]PostChoice{}
 	if h.HotelID == "" {
 		a.hotel, a.paths = nil, Paths{}
 		return
@@ -195,6 +196,9 @@ func (a *App) useHotel(h Hotel) {
 		if saved != nil {
 			*m = saved
 		}
+	}
+	if s.Gate.DryChoice != nil {
+		a.dryChoice = s.Gate.DryChoice
 	}
 	for m, saved := range map[*map[string]bool]map[string]bool{&a.dryCancel: s.Gate.DryCancel, &a.forced: s.Gate.Forced} {
 		if saved != nil {
@@ -225,7 +229,7 @@ func (a *App) saveHotelsState() error {
 		ExportFolder: a.exportFolder, Subfolders: a.subfolders, UpdateChanged: a.updateChanged,
 		Utility: a.utilityFiles, Reports: a.reportFiles, UtilityChecked: a.utilityChecked,
 		UtilityWaiting: a.utilityWaiting,
-		Gate:           gateState{Validated: a.validated, DryRun: a.dryRun, DryCancel: a.dryCancel, Forced: a.forced, DryOut: a.dryOut, LastPost: a.lastPost},
+		Gate:           gateState{Validated: a.validated, DryRun: a.dryRun, DryCancel: a.dryCancel, DryChoice: a.dryChoice, Forced: a.forced, DryOut: a.dryOut, LastPost: a.lastPost},
 	})
 }
 

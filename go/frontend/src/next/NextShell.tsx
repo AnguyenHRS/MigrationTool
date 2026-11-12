@@ -53,12 +53,12 @@ const steps: Page[] = [
   {
     title: 'Review the dry run',
     text: 'See exactly what will be sent and what will be left out.',
-    help: 'Choose the post options, then run the dry run: it shows exactly what will be sent and what will be left out, with the reason. Nothing reaches OPERA Cloud yet. A clean dry run opens the second half of the Post gate; changing the files, the mapping or the settings closes it again.',
+    help: 'Choose the post options (check-in, shares, cancellations, AR accounts), then run the dry run: it shows exactly what will be sent and what will be left out, with the reason, and how many records each option touches. Nothing reaches OPERA Cloud yet. A clean dry run opens the second half of the Post gate; changing the files, the mapping or the settings closes it again.',
   },
   {
     title: 'Post to OPERA Cloud',
     text: 'Send the records to OPERA Cloud.',
-    help: 'Posting cannot be undone. Type the hotel code and the number of records (1 the first time), check the record in OPERA Cloud, then post more. Records go in the order of the dry run; each file counts as one record, with its own steps. Pause holds the next records; Stop lets the records being sent finish and starts nothing new. After a post one line says what was sent, what failed and what is still to post, and the files are sorted; the number of records then offers all the rest, with no new Check or Review as long as no file is added or changed and the mapping and settings stay the same. Needs attention lists each error with its fix. Details holds the counts per kind, the records not sent, the run files and ✦ AI causes (an error report).',
+    help: 'Posting cannot be undone. Check the optional operations once more, each with the number of records from the dry run (check-in and AR accounts can still be changed; cancellations and shares need the dry run again). Type the hotel code and the number of records (1 the first time), check the record in OPERA Cloud, then post more. Records go in the order of the dry run; each file counts as one record, with its own steps. Pause holds the next records; Stop lets the records being sent finish and starts nothing new. After a post one line says what was sent, what failed and what is still to post, and the files are sorted; the number of records then offers all the rest, with no new Check or Review as long as no file is added or changed and the mapping and settings stay the same. Needs attention lists each error with its fix. Details holds the counts per kind, the records not sent, the run files and ✦ AI causes (an error report).',
   },
   {
     title: 'Verify the migration',

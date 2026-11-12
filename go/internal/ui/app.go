@@ -59,8 +59,11 @@ type PostChoice struct {
 	// CancellationSync cancels in OPERA Cloud the reservations cancelled in V5, creating them
 	// first when the cloud lacks them (decisions.md 2026-10-24).
 	CancellationSync bool `json:"cancellationSync"`
-	CheckIn          bool `json:"checkIn"`
-	CombineShares    bool `json:"combineShares"`
+	// ARAccounts creates the AR account of each profile that has an AR number (setting
+	// arAccounts; the screens start with it on, as the settings default, phase 20x).
+	ARAccounts    bool `json:"arAccounts"`
+	CheckIn       bool `json:"checkIn"`
+	CombineShares bool `json:"combineShares"`
 	// UpdateChangedRecords updates the records already in OPERA Cloud whose export changed,
 	// with the whole record from V5 (phase 19).
 	UpdateChangedRecords bool `json:"updateChangedRecords"`
@@ -99,12 +102,16 @@ type App struct {
 	validated     map[string]string // folder -> fingerprint of the last clean online validate
 	dryRun        map[string]string // folder -> fingerprint of the last clean dry run
 	dryCancel     map[string]bool   // folder -> the cancellationSync choice of that dry run
-	forced        map[string]bool   // folder -> that validate kept Failed or Ignore files (Gate.Forced)
-	dryOut        map[string]string // folder -> run folder of its last dry run (Step 5 totals)
-	lastPost      map[string]string // folder -> run folder of its last post from Step 5
-	post          *postCtl          // the Step 5 post running now (post.go)
-	utilityFiles  map[string]string // utility kind -> CSV file last chosen (saved)
-	reportFiles   map[string]string // ledger kind -> V5 report PDF last chosen (saved)
+	// dryChoice: folder -> every choice of that dry run (phase 20x): Step 5 shows the ticks
+	// again after a restart, and the live post is refused when a choice that changes the plan
+	// (Cancel reservations, Combine shares) differs. A state saved before 20x has dryCancel only.
+	dryChoice    map[string]PostChoice
+	forced       map[string]bool   // folder -> that validate kept Failed or Ignore files (Gate.Forced)
+	dryOut       map[string]string // folder -> run folder of its last dry run (Step 5 totals)
+	lastPost     map[string]string // folder -> run folder of its last post from Step 5
+	post         *postCtl          // the Step 5 post running now (post.go)
+	utilityFiles map[string]string // utility kind -> CSV file last chosen (saved)
+	reportFiles  map[string]string // ledger kind -> V5 report PDF last chosen (saved)
 	// utility kind -> "<file>|<hash>" of its last check with no error (utility.go)
 	utilityChecked map[string]string
 	// ledger kind -> its CSV file's Waiting lines from the last check or post (saved, phase 20e)
@@ -136,6 +143,7 @@ func New(root string) *App {
 		validated: map[string]string{},
 		dryRun:    map[string]string{},
 		dryCancel: map[string]bool{},
+		dryChoice: map[string]PostChoice{},
 		forced:    map[string]bool{},
 		dryOut:    map[string]string{},
 		lastPost:  map[string]string{},
@@ -989,6 +997,7 @@ func (a *App) DryRun(folder string, choice PostChoice) (Result, error) {
 	a.mu.Lock()
 	if a.switches == gen {
 		a.dryCancel[a.abs(folder)] = choice.CancellationSync
+		a.dryChoice[a.abs(folder)] = choice
 		if out.Out != "" {
 			a.dryOut[a.abs(folder)] = out.Out
 		}
@@ -1167,6 +1176,10 @@ func (a *App) endRound(folder string) {
 			removed = true
 		}
 	}
+	if _, ok := a.dryChoice[folder]; ok {
+		delete(a.dryChoice, folder)
+		removed = true
+	}
 	if removed {
 		a.saveState()
 	}
@@ -1184,10 +1197,16 @@ func (a *App) livePost(ctx context.Context, folder string, choice PostChoice, ex
 	}
 	a.mu.Lock()
 	dryCancel := a.dryCancel[a.abs(folder)]
+	dry, known := a.dryChoice[a.abs(folder)]
 	a.mu.Unlock()
 	if dryCancel != choice.CancellationSync {
 		// The dry run decides which cancelled reservations are created and cancelled.
 		return Result{}, errors.New("live post refused: the dry run was made with Cancel reservations " + onOff(dryCancel) + "; run the dry run again")
+	}
+	if known && dry.CombineShares != choice.CombineShares {
+		// Combine shares changes the create of the joining leg (sent without its room), so the
+		// requests would not be the ones the dry run showed (phase 20x).
+		return Result{}, errors.New("live post refused: the dry run was made with Combine shares " + onOff(dry.CombineShares) + "; run the dry run again")
 	}
 	settings, cleanup, err := a.runSettings(choice)
 	if err != nil {
@@ -1226,7 +1245,7 @@ func onOff(b bool) string {
 // runSettings writes a copy of the settings file with the Post screen's choice, next to the
 // store, and returns its path.
 func (a *App) runSettings(c PostChoice) (string, func(), error) {
-	return a.settingsWith(map[string]any{"checkIn": c.CheckIn, "combineShares": c.CombineShares, "cancellationSync": c.CancellationSync, "updateChangedRecords": c.UpdateChangedRecords})
+	return a.settingsWith(map[string]any{"arAccounts": c.ARAccounts, "checkIn": c.CheckIn, "combineShares": c.CombineShares, "cancellationSync": c.CancellationSync, "updateChangedRecords": c.UpdateChangedRecords})
 }
 
 // settingsWith writes a copy of the settings file with these values, next to the store, and

@@ -22,6 +22,7 @@ type Summary struct {
 	Cancels      int                `json:"cancels,omitempty"` // reservations to cancel (cancellationSync on)
 	Changed      int                `json:"changed,omitempty"` // files set aside into UPDATE (Update changed records = No)
 	Mode         string             `json:"mode"`
+	Operations   Operations         `json:"operations"` // what the optional operations would touch, whatever their switches (phase 20x)
 	Out          string             `json:"out"`
 	Packages     *PackagePlanCounts `json:"packages,omitempty"` // only when the run has package files
 	Problems     ProblemCounts      `json:"problems"`
@@ -81,6 +82,7 @@ func WriteDryRun(p *Plan, runsDir string, now time.Time) (Summary, error) {
 		Mode: "dry-run", Out: dir, Run: run, Requests: len(p.Requests), Changed: p.Changed,
 		Profiles: p.Profiles, Reservations: p.Reservations, Waiting: p.Waiting, Blocks: p.Blocks,
 		Cancels: cancelRequests(p.Requests), Stays: p.Stays, Rates: p.Rates, Restrictions: p.Restrictions, Packages: p.Packages,
+		Operations: p.Operations,
 	}
 	if s.Waiting == nil {
 		s.Waiting = []WaitingItem{}

@@ -146,6 +146,13 @@
 .next .n-disclose { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 0 24px; background: none; border: 0; font-size: 15px; font-weight: 600; color: var(--n-text); cursor: pointer; text-align: left; }
 .next .n-more > .n-old { padding: 0 24px 24px; }
 .next .n-opts { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+/* Optional operations with their dry-run counts (20x): one line per option. */
+.next .n-optlist { display: flex; flex-direction: column; gap: 2px; width: 100%; }
+.next .n-optrow { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; }
+.next .n-optrow > .n-check { min-width: 230px; font-weight: 400; }
+.next .n-optfixed { cursor: default; padding-left: 21px; }
+.next .n-optbox { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--n-line); border-radius: var(--n-r-m); padding: 12px 14px; }
+.next .n-optbox h3 { margin: 0; font-size: 14px; font-weight: 600; }
 .next .n-check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; min-height: 32px; cursor: pointer; }
 .next .n-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 12px; }
 .next .n-tile { background: var(--n-panel); border: 1px solid var(--n-line); border-radius: var(--n-r-l); padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; font-size: 14px; color: var(--n-text-2); }

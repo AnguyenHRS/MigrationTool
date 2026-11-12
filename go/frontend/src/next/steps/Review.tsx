@@ -8,6 +8,7 @@ import { ui } from '../../wailsjs/go/models'
 import { IssueTable, ResultFrom, ResultMeta, resultMeta, staleReason } from '../../components'
 import { Summary, SummaryPanel, troubleshootPrompt } from '../../screens/Post'
 import { Hint, Pill, StepHead } from '../parts'
+import { operationsOf, PostOptions } from './PostOptions'
 import type { Migration } from './migration'
 
 type Counts = Record<string, number>
@@ -33,7 +34,7 @@ const kindLabel: Record<string, string> = {
 const fileName = (p: string) => p.split(/[\\/]/).pop() ?? p
 
 export default function Review(props: { m: Migration; active: boolean; onBack: () => void; onNext: () => void }) {
-  const { folder, choice, setChoice, gate, refreshGate, dryCancel, setDryCancel } = props.m
+  const { folder, choice, setChoice, gate, refreshGate, setDryCancel, planChange } = props.m
   const [dry, setDry] = useState<Result>()
   const [meta, setMeta] = useState<ResultMeta>()
   const [stale, setStale] = useState('')
@@ -105,10 +106,10 @@ export default function Review(props: { m: Migration; active: boolean; onBack: (
       setProblems(undefined)
     }
   }
-  const opt = (k: keyof ui.PostChoice, on: boolean) => setChoice({ ...choice, [k]: on } as ui.PostChoice)
   const sum = output<Summary>(dry)
   const skipped = (sum?.skipped as Skipped[] | undefined) ?? []
-  const cancelDiffers = dryCancel !== undefined && dryCancel !== choice.cancellationSync
+  // The counts of the optional operations: of the dry run just made, else of the saved one.
+  const ops = operationsOf(sum ?? (props.m.post?.dryRun as Record<string, unknown> | undefined))
 
   return (
     <>
@@ -116,35 +117,11 @@ export default function Review(props: { m: Migration; active: boolean; onBack: (
         title="Review the dry run"
         hint="See exactly what will be sent and what will be left out. The dry run plans every request without a cloud call: nothing reaches OPERA Cloud yet."
         back={{ label: 'Back: Map codes', title: 'Step 3: the codes still to map', onClick: props.onBack }}
-        next={{ label: 'Next: Post', title: gate?.reason || 'Step 5: post to OPERA Cloud', onClick: props.onNext, disabled: !gate || !!gate.reason || cancelDiffers }}
+        next={{ label: 'Next: Post', title: gate?.reason || 'Step 5: post to OPERA Cloud', onClick: props.onNext, disabled: !gate || !!gate.reason || !!planChange }}
       />
       <section className="n-card">
         <h2>Post options</h2>
-        <div className="n-opts">
-          <label className="n-check" title="Tick to check in the in-house guests, in their V5 room. Leave off to post them as reserved only.">
-            <input type="checkbox" checked={choice.checkIn} onChange={(e) => opt('checkIn', e.target.checked)} />
-            Room assignment + check-in
-          </label>
-          <label className="n-check" title="Tick to join V5 shared reservations into one room share. Leave off to post them as separate reservations.">
-            <input type="checkbox" checked={choice.combineShares} onChange={(e) => opt('combineShares', e.target.checked)} />
-            Combine shares
-          </label>
-          <label className="n-check" title="Reservations cancelled in V5 are cancelled in OPERA Cloud (created first when it lacks them). Run the dry run again after changing it.">
-            <input type="checkbox" checked={choice.cancellationSync} onChange={(e) => opt('cancellationSync', e.target.checked)} />
-            Cancel reservations
-          </label>
-          <label className="n-check" title="On: records already in OPERA Cloud are updated from V5 (overwrites changes made in OPERA Cloud). Off: they are skipped. Same setting in Check (UpdateYN).">
-            <input
-              type="checkbox"
-              checked={choice.updateChangedRecords}
-              onChange={(e) => {
-                opt('updateChangedRecords', e.target.checked)
-                App.SetUpdateChanged(e.target.checked).catch(() => {})
-              }}
-            />
-            Update changed records
-          </label>
-        </div>
+        <PostOptions m={props.m} ops={ops} update disabled={busy} />
         <div className="n-row">
           <button type="button" className="n-btn primary" onClick={dryRun} disabled={busy || !folder} title="Plans every request of the folder with these options. No cloud call.">
             {busy ? 'Dry run…' : 'Run the dry run'}
@@ -160,7 +137,7 @@ export default function Review(props: { m: Migration; active: boolean; onBack: (
         </div>
         {gate?.reason && <span className="n-dim">{gate.reason}</span>}
         <div className="n-old" style={{ width: '100%' }}>
-          {cancelDiffers && <div className="msg warn">The dry run was made with Cancel reservations {dryCancel ? 'on' : 'off'}: run the dry run again.</div>}
+          {planChange && <div className="msg warn">{planChange}: run the dry run again.</div>}
           {gate?.forced && <div className="msg warn">Post all files is on: Failed and Ignore files are still in the folder. Records with errors are not sent.</div>}
           {err && <div className="msg err">{err}</div>}
           {failure(dry) && <div className="msg err">The dry run could not run: {failure(dry)}</div>}

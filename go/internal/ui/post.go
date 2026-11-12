@@ -91,14 +91,21 @@ type PostState struct {
 	// PostAfterDry: the last post is newer than the last dry run, so what is left to post is the
 	// post's own count (waiting, unfinished, not sent), not the dry run's total.
 	PostAfterDry bool `json:"postAfterDry"`
+	// DryChoice: the post options the last dry run was made with (phase 20x); nil when there is
+	// none, or it was made before 20x.
+	DryChoice *PostChoice `json:"dryChoice,omitempty"`
 }
 
 // PostState reads the folder's last dry run and last post summaries from their run folders.
 func (a *App) PostState(folder string) PostState {
 	a.mu.Lock()
 	dry, post := a.dryOut[a.abs(folder)], a.lastPost[a.abs(folder)]
+	choice, chosen := a.dryChoice[a.abs(folder)]
 	a.mu.Unlock()
 	var s PostState
+	if chosen {
+		s.DryChoice = &choice
+	}
 	if raw := readSummary(dry); raw != nil {
 		json.Unmarshal(raw, &s.DryRun)
 	}

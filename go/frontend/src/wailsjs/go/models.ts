@@ -683,6 +683,7 @@ export namespace ui {
 	
 	export class PostChoice {
 	    cancellationSync: boolean;
+	    arAccounts: boolean;
 	    checkIn: boolean;
 	    combineShares: boolean;
 	    updateChangedRecords: boolean;
@@ -694,6 +695,7 @@ export namespace ui {
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.cancellationSync = source["cancellationSync"];
+	        this.arAccounts = source["arAccounts"];
 	        this.checkIn = source["checkIn"];
 	        this.combineShares = source["combineShares"];
 	        this.updateChangedRecords = source["updateChangedRecords"];
@@ -704,6 +706,7 @@ export namespace ui {
 	    lastPost?: Record<string, any>;
 	    done: boolean;
 	    postAfterDry: boolean;
+	    dryChoice?: PostChoice;
 	
 	    static createFrom(source: any = {}) {
 	        return new PostState(source);
@@ -715,7 +718,26 @@ export namespace ui {
 	        this.lastPost = source["lastPost"];
 	        this.done = source["done"];
 	        this.postAfterDry = source["postAfterDry"];
+	        this.dryChoice = this.convertValues(source["dryChoice"], PostChoice);
 	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	export class PostingSettings {
 	    cashierId: number;

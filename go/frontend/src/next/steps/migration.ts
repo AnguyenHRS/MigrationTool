@@ -32,6 +32,10 @@ export interface Migration {
   setChoice: React.Dispatch<React.SetStateAction<ui.PostChoice>>
   dryCancel?: boolean // the Cancel reservations choice of the last dry run
   setDryCancel: (b?: boolean) => void
+  // planChange (phase 20x): why the options no longer fit the dry run that holds: Cancel
+  // reservations or Combine shares differs from it (both change the planned requests, and Go
+  // refuses such a post). '' when they fit. Review and Post then ask for a new dry run.
+  planChange: string
   post?: ui.PostState // the folder's last dry run and Step 5 post (saved with the hotel)
   refreshPost: () => Promise<void>
   // round counts the rounds (phase 20u): endRound reads the gate and the post state again, then
@@ -40,6 +44,9 @@ export interface Migration {
   round: number
   endRound: () => Promise<void>
 }
+
+// The options a hotel starts with: Create AR accounts on, as the settings default.
+const firstChoice = { checkIn: false, combineShares: false, cancellationSync: false, arAccounts: true, updateChangedRecords: false } as ui.PostChoice
 
 export function useMigration(hotelKey: string | undefined): Migration {
   const [folder, setAccepted] = useState('')
@@ -52,7 +59,10 @@ export function useMigration(hotelKey: string | undefined): Migration {
   const [testErr, setTestErr] = useState('')
   const [testFor, setTestFor] = useState('')
   const [mapCheck, setMapCheck] = useState<Result>()
-  const [choice, setChoice] = useState<ui.PostChoice>({ checkIn: false, combineShares: false, cancellationSync: false, updateChangedRecords: false } as ui.PostChoice)
+  const [choice, setChoice] = useState<ui.PostChoice>(firstChoice)
+  // The folder whose saved dry-run options were put on the tick boxes (once, when it is first
+  // read: after a restart or a change of folder), so a later tick of the user stays.
+  const restored = useRef('')
   const [dryCancel, setDryCancel] = useState<boolean>()
   const [post, setPost] = useState<ui.PostState>()
   const [round, setRound] = useState(0)
@@ -69,6 +79,8 @@ export function useMigration(hotelKey: string | undefined): Migration {
     setPost(undefined)
     setAccepted('')
     setFolderError('')
+    setChoice(firstChoice)
+    restored.current = ''
     if (!hotelKey) return
     App.ExportFolder()
       .then((f) => setFolder(f ?? ''))
@@ -113,24 +125,30 @@ export function useMigration(hotelKey: string | undefined): Migration {
     }
   }
   const refreshGate = async () => setGate(await readGate())
-  const refreshPost = async () => {
-    if (!folder) {
-      setPost(undefined)
-      return
-    }
+  const readPost = async (): Promise<ui.PostState | undefined> => {
+    if (!folder) return undefined
     try {
-      setPost(await App.PostState(folder))
+      return await App.PostState(folder)
     } catch {
-      setPost(undefined)
+      return undefined
     }
   }
+  const refreshPost = async () => setPost(await readPost())
   // A gate that holds no dry run any more (the round ended in Go, or another folder) leaves no
   // Cancel reservations choice behind to block Review's Next.
   const endRound = async () => {
     const g = await readGate()
     setGate(g)
     if (!g?.dryRun) setDryCancel(undefined)
-    await refreshPost()
+    const p = await readPost()
+    setPost(p)
+    const key = hotelKey + '|' + folder
+    if (folder && restored.current !== key) {
+      restored.current = key
+      const d = p?.dryChoice
+      // Update changed records keeps its own saved value (UpdateYN).
+      if (d) setChoice((c) => ({ ...d, updateChangedRecords: c.updateChangedRecords }) as ui.PostChoice)
+    }
     setRound((r) => r + 1)
   }
   useEffect(() => {
@@ -165,5 +183,17 @@ export function useMigration(hotelKey: string | undefined): Migration {
     setTestFor('')
   }
 
-  return { folder, folderText, folderError, setFolder, gate, refreshGate, test, setTest, testing, testErr, testFor, runTest, forgetTest, mapCheck, setMapCheck, choice, setChoice, dryCancel, setDryCancel, post, refreshPost, round, endRound }
+  // The dry run's own choice when Go has it (also after a restart), else the one of this session.
+  const dryOf = post?.dryChoice
+  const cancelOf = dryOf ? dryOf.cancellationSync : dryCancel
+  const onOff = (b: boolean) => (b ? 'on' : 'off')
+  const planChange = !gate?.dryRun
+    ? ''
+    : cancelOf !== undefined && cancelOf !== choice.cancellationSync
+      ? `The dry run was made with Cancel reservations ${onOff(cancelOf)}`
+      : dryOf && dryOf.combineShares !== choice.combineShares
+        ? `The dry run was made with Combine shares ${onOff(dryOf.combineShares)}`
+        : ''
+
+  return { planChange, folder, folderText, folderError, setFolder, gate, refreshGate, test, setTest, testing, testErr, testFor, runTest, forgetTest, mapCheck, setMapCheck, choice, setChoice, dryCancel, setDryCancel, post, refreshPost, round, endRound }
 }

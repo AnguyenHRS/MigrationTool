@@ -13,6 +13,7 @@ import { IssueTable } from '../../components'
 import { Summary, SummaryPanel, troubleshootPrompt } from '../../screens/Post'
 import { sameFolder } from '../../screens/Validate'
 import { Hint, Pill, StepHead } from '../parts'
+import { operationsOf, PostOptions } from './PostOptions'
 import type { Migration } from './migration'
 import type { ui } from '../../wailsjs/go/models'
 
@@ -132,7 +133,7 @@ function leftBy(s: Summary | undefined): number {
 
 export default function Post(props: { m: Migration; hotel: ui.HotelCard; active: boolean; onCheck: () => void; onReview: () => void; onVerify: () => void }) {
   const hotelId = props.hotel.hotelId
-  const { folder, choice, gate, refreshGate, post, refreshPost, dryCancel, endRound } = props.m
+  const { folder, choice, gate, refreshGate, post, refreshPost, planChange, endRound } = props.m
   const [code, setCode] = useState('')
   const [count, setCount] = useState('1')
   const [busy, setBusy] = useState(false)
@@ -171,8 +172,7 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
   const n = Number(count)
   const countOK = Number.isInteger(n) && n >= 1
   const codeOK = code.trim().toUpperCase() === hotelId.toUpperCase()
-  const cancelDiffers = dryCancel !== undefined && dryCancel !== choice.cancellationSync
-  const ready = !!gate && !gate.reason && !cancelDiffers
+  const ready = !!gate && !gate.reason && !planChange
   const canPost = ready && countOK && codeOK && !busy
   const dry = post?.dryRun as Record<string, unknown> | undefined
   const total = kinds.reduce((t, k) => t + planned(dry, k.section), 0)
@@ -315,6 +315,21 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
   const nothingLeft = empty && !!last && !post?.done
   const classes = report?.errorClasses ?? []
 
+  // The second check (phase 20x): the optional operations with the dry run's counts. Check-in
+  // and AR accounts apply at once; Cancel reservations and Combine shares need a new dry run.
+  const ops = operationsOf(dry)
+  const options = (
+    <div className="n-optbox">
+      <h3>Optional operations</h3>
+      <PostOptions m={props.m} ops={ops} />
+      <span className="n-dim">
+        {ops
+          ? 'The numbers are from the dry run. Check-in and AR accounts can be changed here; a changed Cancel reservations or Combine shares needs the dry run again.'
+          : 'The dry run of this folder was made before these were counted: run it again in Review to see the numbers.'}
+      </span>
+    </div>
+  )
+
   return (
     <>
       <StepHead
@@ -369,6 +384,7 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
               {post?.postAfterDry ? `${plural(remaining, 'record')} left to post. ` : total > 0 ? `The dry run plans ${plural(total, 'record')}. ` : ''}
               {lastSent > 0 ? '' : 'Post one record first and check it in OPERA Cloud.'}
             </p>
+            {options}
             <label title="How many records to send now, in the order of the dry run (profiles, packages, rates, blocks, reservations, stays). Each file counts as one record, with its own extra steps. The next post goes on with the rest.">
               <span>Number of records</span>
               <input className="mono" type="number" min={1} step={1} value={count} onChange={(e) => setCount(e.target.value)} style={{ maxWidth: 140 }} />
@@ -386,14 +402,17 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
         ) : (
           <>
             <h2>Not ready to post</h2>
-            {cancelDiffers ? (
-              <div className="n-msg err">The dry run was made with Cancel reservations {dryCancel ? 'on' : 'off'}: run the dry run again in Review.</div>
+            {planChange ? (
+              <>
+                <div className="n-msg err">{planChange}: run the dry run again in Review, or set the option back.</div>
+                {options}
+              </>
             ) : (
               <p>{gate?.reason || (folder ? 'Check and Review run first.' : 'Choose the export folder in Step 2 first.')}</p>
             )}
             <div className="n-row">
-              <button type="button" className="n-btn primary" onClick={gate?.validated || cancelDiffers ? props.onReview : props.onCheck} title="Check and Review run again after a file, the mapping or the settings changed">
-                {gate?.validated || cancelDiffers ? 'Go to Review' : 'Go to Check'}
+              <button type="button" className="n-btn primary" onClick={gate?.validated || planChange ? props.onReview : props.onCheck} title="Check and Review run again after a file, the mapping or the settings changed">
+                {gate?.validated || planChange ? 'Go to Review' : 'Go to Check'}
               </button>
             </div>
           </>
