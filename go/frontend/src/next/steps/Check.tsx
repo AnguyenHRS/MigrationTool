@@ -1,149 +1,419 @@
-// Step 2 Check (phase 20c): the export folder, then the offline check (the XML alone, no cloud
-// call) and the online check (codes through the mapping and the OPERA Cloud lists, read-only),
-// the same App.Validate calls as the current Validate XML and Validate with mapping screens.
-// The online check sorts the files (Ready, Failed, Ignore, Update) and opens the first half of
-// the Post gate; Failed and Ignore files are moved out, or kept with Post all files. Files the
-// last post left Pending can be moved into Pending here.
+// Step 2 Check (phase 20c; for the casual user, phase 20m): one Check, the files alone (offline
+// validate, no cloud call) then with the mapping and the OPERA Cloud lists (online validate,
+// read-only), the same App.Validate calls as before, so the Post gate and the file sorting are
+// unchanged. It runs by itself when the step opens with a folder and no check holds, once per
+// folder and round; a failure waits for Check again. One card follows the situation with one
+// outcome line; Needs attention says what to fix first (codes to map, files that cannot be
+// read, other errors grouped, then one button to move the Failed, Ignore and Update files out);
+// the rarely changed choices are under Options and the file list, problems and logs under
+// Details. Files the last post left Pending are one line.
 import { useEffect, useRef, useState } from 'react'
-import { App, errorText, EventsOn, failure, Issue, output, Result } from '../../api'
+import { App, askAI, errorText, EventsOn, failure, Issue, output, Result } from '../../api'
 import { FolderPicker, IssueTable, Log, ResultFrom, ResultMeta, resultMeta, staleReason, SubfolderBox } from '../../components'
 import { FilesPanel, Outcome, sortFiles } from '../../screens/Validate'
 import MoveSorted from '../../screens/MoveSorted'
 import MovePending from '../../screens/MovePending'
-import { Hint, Pill, StepHead } from '../parts'
+import { Attention, AttentionItem, Disclose, Pill, StepHead, Tone, useStored } from '../parts'
 import type { Migration } from './migration'
+import { checkPercent, explainGroup, groupErrors, outcomeLine, plural, unreadableFiles } from './checkModel'
+
+// One saved Include subfolders value for the step (it was one per check before 20m).
+const subfolderKey = 'validateMapping'
+
+// CheckEvent is one step of a validate's progress (App.Validate's "check" event, Go ui.CheckEvent).
+type CheckEvent = { percent: number; part: string; done: number; total: number }
+
+const partText: Record<string, string> = {
+  lists: 'Reading the OPERA Cloud lists',
+  files: 'Reading the files',
+  cloud: 'Checking blocks and availability in OPERA Cloud',
+  shifts: 'Checking the blocks that move',
+}
 
 // Next leads to Map, never past it (20s): Map's mapping check runs when that step opens, so
 // skipping it left Map codes "Not checked".
 export default function Check(props: { m: Migration; active: boolean; onBack: () => void; onNext: () => void }) {
-  const { folder, folderText, folderError, setFolder, gate, refreshGate } = props.m
-  return (
-    <>
-      <StepHead
-        title="Check the V5 files"
-        hint="Read the V5 export and list what would stop a record. First offline (the files alone), then online (with the mapping and the OPERA Cloud lists). Nothing is sent."
-        back={{ label: 'Back: Connect', title: 'Step 1: test the link to OPERA Cloud', onClick: props.onBack }}
-        next={{ label: 'Next: Map codes', title: 'Step 3: map the codes the check reported', onClick: props.onNext }}
-      />
-      <section className="n-card n-form" style={{ maxWidth: 'none' }}>
-        <div className="n-old" style={{ width: '100%' }}>
-          <FolderPicker label="Export folder" value={folderText} error={folderError} onChange={setFolder} browse={App.BrowseExportFolder} />
-        </div>
-        <div className="n-row">
-          <span className="n-dim">Post gate:</span>
-          <Pill tone={gate?.validated ? 'ok' : 'idle'}>{gate?.validated ? 'Online check clean' : 'Online check needed'}</Pill>
-          {gate?.forced && <Pill tone="warn">Post all files is on</Pill>}
-        </div>
-      </section>
-      <Stage online={false} {...props} />
-      <Stage online {...props} onChecked={refreshGate} />
-      <PendingCard folder={folder} active={props.active} round={props.m.round} />
-    </>
-  )
-}
-
-// Stage is one check, offline or online: the logic of the current Validate screen, with its
-// file sorting, moves, staleness note and problem list.
-function Stage(props: { m: Migration; online: boolean; active: boolean; onChecked?: () => Promise<void> }) {
-  const { folder, choice, setChoice } = props.m
-  const [res, setRes] = useState<Result>()
+  const { m } = props
+  const { folder, folderText, folderError, setFolder, gate, refreshGate, choice, setChoice } = m
+  const [offRes, setOffRes] = useState<Result>() // the files alone
+  const [onRes, setOnRes] = useState<Result>() // with OPERA Cloud; holds the offline problems too
   const [meta, setMeta] = useState<ResultMeta>()
   const [subfolders, setSubfolders] = useState(false)
+  const [subLoaded, setSubLoaded] = useState(false)
   const [force, setForce] = useState(false)
   const [ranForce, setRanForce] = useState(false)
+  const [offlineOnly, setOfflineOnly] = useStored('n-check-offline', false)
+  const [stopped, setStopped] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [pct, setPct] = useState(0)
+  const [event, setEvent] = useState<CheckEvent>()
+  const [err, setErr] = useState('')
   const [moving, setMoving] = useState(false)
   const [moved, setMoved] = useState('')
   const [stale, setStale] = useState('')
-  const [err, setErr] = useState('')
-  const [busy, setBusy] = useState(false)
   const [show, setShow] = useState<'all' | Outcome>('all')
-  const [progress, setProgress] = useState<CheckEvent>()
-  // Only this stage's own check moves its bar: the other stage's events are not ours (20w).
-  const listening = useRef(false)
-  useEffect(() => EventsOn('check', (e: CheckEvent) => listening.current && setProgress(e)), [])
+  // autoFor is the folder and round of the last check started by itself (kept before it
+  // starts, so a failure is not tried again by itself).
+  const [autoFor, setAutoFor] = useState('')
+  const running = useRef(false)
+  const stopRef = useRef(false)
+  // Which run of the Check the "check" events belong to; none while no check of ours runs.
+  const phase = useRef<'offline' | 'online' | undefined>(undefined)
+  const onlyRef = useRef(false)
+
+  useEffect(
+    () =>
+      EventsOn('check', (e: CheckEvent) => {
+        if (!phase.current) return
+        setEvent(e)
+        const p = checkPercent(e.percent, phase.current, onlyRef.current)
+        setPct((x) => Math.max(x, p))
+      }),
+    [],
+  )
+  // The step's Include subfolders, read before the check may start by itself (the box under
+  // the closed Options is not mounted).
+  useEffect(() => {
+    App.Subfolders(subfolderKey)
+      .then(setSubfolders)
+      .catch(() => undefined)
+      .finally(() => setSubLoaded(true))
+  }, [])
 
   const run = async (keepMoved = false) => {
+    if (running.current || !folder) return
+    running.current = true
+    stopRef.current = false
+    onlyRef.current = offlineOnly
     setBusy(true)
-    setProgress(undefined)
-    listening.current = true
+    setPct(0)
+    setEvent(undefined)
     setErr('')
-    setRes(undefined)
+    setStopped(false)
+    setOffRes(undefined)
+    setOnRes(undefined)
+    setMeta(undefined)
+    setStale('')
+    setShow('all')
     if (!keepMoved) setMoved('')
     try {
-      const r = await App.Validate(folder, !props.online, subfolders, props.online && force)
-      setRes(r)
-      setRanForce(props.online && force)
-      const found = output<Issue[]>(r) ?? []
-      // Online, "clean" is what the Post gate says: every file Ready, or kept with force.
-      const clean = props.online ? (await App.PostGate(folder)).validated : r.exitCode !== 2 && !found.some((i) => i.severity === 'error')
+      phase.current = 'offline'
+      const off = await App.Validate(folder, true, subfolders, false)
+      setOffRes(off)
+      const offIssues = output<Issue[]>(off) ?? []
+      let on: Result | undefined
+      // The online part needs every file read; Stop or the option keep it from starting.
+      if (!offlineOnly && !stopRef.current && !failure(off) && unreadableFiles(offIssues).length === 0) {
+        phase.current = 'online'
+        setEvent(undefined)
+        on = await App.Validate(folder, false, subfolders, force)
+        setOnRes(on)
+        setRanForce(force)
+      }
+      if (stopRef.current) setStopped(true)
+      // Online, "clean" is what the Post gate says; offline, no errors.
+      const clean = on ? (await App.PostGate(folder)).validated : off.exitCode !== 2 && !offIssues.some((i) => i.severity === 'error')
       setMeta(await resultMeta(folder, clean, subfolders))
-      setStale('')
     } catch (e) {
-      setErr(errorText(e))
+      if (stopRef.current) setStopped(true)
+      else setErr(errorText(e))
     }
-    listening.current = false
-    setProgress(undefined)
+    phase.current = undefined
+    running.current = false
     setBusy(false)
-    await props.onChecked?.()
+    await refreshGate()
   }
+  const stop = () => {
+    stopRef.current = true
+    App.Cancel()
+  }
+
   // A new round (a post ended, another folder or hotel, phase 20u): the result of before is
   // about files that left, so it goes.
   useEffect(() => {
-    setRes(undefined)
+    setOffRes(undefined)
+    setOnRes(undefined)
     setMeta(undefined)
     setStale('')
     setMoved('')
     setErr('')
+    setStopped(false)
     setShow('all')
-  }, [props.m.round])
-  // Back on the step (or another folder chosen): is the result still about this folder?
+  }, [m.round])
+  // By itself: the step is open, a folder with XML files, no check holds and none of ours ran
+  // for this folder and round. A check that holds (e.g. after a restart) is not run again.
+  const autoKey = folder + '|' + m.round
+  useEffect(() => {
+    if (!props.active || !folder || !subLoaded || !gate || busy || running.current) return
+    if (gate.validated || gate.files === 0 || autoFor === autoKey) return
+    setAutoFor(autoKey)
+    run()
+  }, [props.active, folder, subLoaded, gate, busy, autoKey, autoFor])
+  // Back on the step: is the result still about this folder?
   useEffect(() => {
     if (!props.active || !meta) return
-    const g = props.online && meta.clean ? App.PostGate(folder).then((x) => x.validated) : Promise.resolve(undefined)
+    const g = onRes && meta.clean ? App.PostGate(folder).then((x) => x.validated) : Promise.resolve(undefined)
     g.then((ok) => staleReason(meta, folder, ok)).then(setStale)
   }, [props.active, folder, meta])
 
+  const res = onRes ?? offRes
   const issues = output<Issue[]>(res) ?? []
-  const failed = failure(res)
-  const sorting = props.online && res && !failed ? sortFiles(res.files, issues, folder) : undefined
-  const errors = issues.filter((i) => i.severity === 'error').length
-  const tone = !res ? 'idle' : failed || errors ? 'bad' : issues.length ? 'warn' : 'ok'
-  const note = !res ? 'Not run' : failed ? 'Could not run' : errors ? `${errors} error${errors === 1 ? '' : 's'}` : issues.length ? `${issues.length} warning${issues.length === 1 ? '' : 's'}` : 'No problems'
+  const failed = failure(offRes) || failure(onRes)
+  const unread = unreadableFiles(output<Issue[]>(offRes) ?? [])
+  const sorting = onRes && !failure(onRes) ? sortFiles(onRes.files, issues, folder) : undefined
+  const errors = issues.filter((i) => i.severity === 'error')
+  const warnings = issues.length - errors.length
   const count = (o: Outcome) => sorting?.top.filter((f) => f.outcome === o).length ?? 0
+  const out = count('Failed') + count('Ignore') + count('Update')
+  const clean = !!onRes && !!meta?.clean && !stale && !subfolders
+
+  const situation = !folder
+    ? 'nofolder'
+    : busy
+      ? 'checking'
+      : stopped
+        ? 'stopped'
+        : err || failed
+          ? 'failed'
+          : res
+            ? 'checked'
+            : gate?.files === 0
+              ? 'empty'
+              : gate?.validated
+                ? 'held'
+                : 'waiting'
+
+  // The one outcome line of a finished check, with its tone.
+  let tone: Tone = 'idle'
+  let line = ''
+  if (situation === 'checked') {
+    if (sorting) {
+      line = outcomeLine(sorting)
+      tone = clean ? 'ok' : sorting.unsorted || count('Failed') ? 'bad' : out ? 'warn' : errors.length ? 'bad' : 'ok'
+    } else if (unread.length) {
+      line = `${plural(unread.length, 'file')} cannot be read, so the check against OPERA Cloud did not start.`
+      tone = 'bad'
+    } else {
+      const files = meta && meta.files >= 0 ? plural(meta.files, 'file') + ' read: ' : ''
+      line = `${files}${plural(errors.length, 'error')}, ${plural(warnings, 'warning')}. Not checked against OPERA Cloud (Check without OPERA Cloud is on), so the Post gate stays closed.`
+      tone = errors.length ? 'bad' : 'warn'
+    }
+  }
+
+  const checkBtn = (primary: boolean, label = 'Check again') => (
+    <button type="button" className={'n-btn' + (primary ? ' primary' : '')} onClick={() => run()} disabled={busy || !folder} title="Reads the files, then checks them with the mapping and the OPERA Cloud lists. Read-only.">
+      {label}
+    </button>
+  )
+
+  // Needs attention: the error groups (fix first), then the move of the sorted files.
+  const items: AttentionItem[] = []
+  if (situation === 'checked' || (situation === 'stopped' && res)) {
+    for (const g of groupErrors(issues)) {
+      const scope = `${plural(g.files, 'file')}${g.records ? ', ' + plural(g.records, 'record') : ''}`
+      if (g.kind === 'map') {
+        items.push({
+          key: g.key,
+          fix: (
+            <div className="n-row">
+              <span>
+                Map codes: {g.codes.length ? plural(g.codes.length, 'code') + ' of ' : ''}
+                <span className="mono">{g.title}</span> {g.codes.length ? 'have no OPERA Cloud code' : ''} ({scope})
+              </span>
+              <button type="button" className="n-btn" onClick={props.onNext} title="Step 3: pick the OPERA Cloud code for each V5 code, then Check again">
+                Map codes
+              </button>
+            </div>
+          ),
+          detail: g.codes.length ? <span className="mono">{g.codes.slice(0, 12).join(', ') + (g.codes.length > 12 ? ', …' : '')}</span> : g.first.problem,
+        })
+      } else if (g.kind === 'unread') {
+        items.push({
+          key: g.key,
+          fix: `${g.fix} (${plural(g.files, 'file')})`,
+          detail: (
+            <span className="mono">
+              {unread
+                .slice(0, 8)
+                .map((f) => f.replace(/^.*[\\/]/, ''))
+                .join(', ') + (unread.length > 8 ? ', …' : '')}
+            </span>
+          ),
+        })
+      } else {
+        items.push({
+          key: g.key,
+          fix: (
+            <div className="n-row">
+              <span>
+                {g.fix} ({scope})
+              </span>
+              <button type="button" className="n-btn" onClick={() => askAI(explainGroup(g))} title="Ask the AI assistant what this means and what to fix">
+                ✦ Explain
+              </button>
+            </div>
+          ),
+          detail: `${g.first.entity ? g.first.entity + ': ' : ''}${g.first.problem}`,
+        })
+      }
+    }
+    if (sorting?.unsorted) {
+      items.push({
+        key: 'unsorted',
+        fix: 'Fix the problem that names no file (room availability or the OPERA Cloud lists) in OPERA Cloud or the mapping, then Check again.',
+        detail: 'Until then the files cannot be sorted and the Post gate stays closed.',
+      })
+    }
+    if (sorting && !sorting.unsorted && out > 0 && !ranForce && !subfolders && !stale) {
+      const what = [count('Failed') && `${count('Failed')} Failed`, count('Ignore') && `${count('Ignore')} Ignore`, count('Update') && `${count('Update')} Update`].filter(Boolean).join(', ')
+      items.push({
+        key: 'move',
+        fix: (
+          <div className="n-row">
+            <span>Move the files that cannot be posted now out of the folder; the check runs again after the move.</span>
+            <button type="button" className="n-btn primary" onClick={() => setMoving(true)} title="Failed and Ignore to their subfolders, Update to UPDATE; you see each file before it moves">
+              Move {what} out…
+            </button>
+          </div>
+        ),
+        detail: 'Or keep them with Post all files (Options): the post still refuses every record with an error.',
+      })
+    }
+  }
 
   return (
-    <section className="n-card n-stage">
-      <div className="n-row" style={{ width: '100%' }}>
-        <h2>
-          {props.online ? '2. Online check (mapping and OPERA Cloud)' : '1. Offline check (the files alone)'}
-          <Hint
-            text={
-              props.online
-                ? 'Every code resolved through the mapping and checked against the OPERA Cloud lists; blocks and room availability checked. Read-only. Each file is then Ready, Failed, Ignore or Update.'
-                : 'Parses every OXI file of the folder and checks names, dates, child ages and cards. No cloud call.'
-            }
-          />
-        </h2>
-        <Pill tone={tone}>{note}</Pill>
-      </div>
-      <div className="n-row n-old">
-        <button
-          type="button"
-          className="n-btn primary"
-          onClick={() => run()}
-          disabled={busy || !folder}
-          title={props.online ? 'Validate with mapping: read-only calls to OPERA Cloud' : 'Validate XML: no cloud call'}
-        >
-          {busy ? 'Checking…' : props.online ? 'Check online' : 'Check offline'}
-        </button>
-        <SubfolderBox screen={props.online ? 'validateMapping' : 'validate'} value={subfolders} onChange={setSubfolders} />
-        {props.online && (
+    <>
+      <StepHead
+        title="Check the V5 files"
+        hint="The check runs by itself: it reads the V5 export, then checks it with the mapping and the OPERA Cloud lists. Nothing is sent."
+        back={{ label: 'Back: Connect', title: 'Step 1: test the link to OPERA Cloud', onClick: props.onBack }}
+        next={{ label: 'Next: Map codes', title: 'Step 3: map the codes the check reported', onClick: props.onNext, primary: !clean }}
+      />
+      <section className="n-card n-form" style={{ maxWidth: 'none' }} aria-live="polite">
+        <div className="n-old" style={{ width: '100%' }}>
+          <FolderPicker label="Export folder" value={folderText} error={folderError} onChange={setFolder} browse={App.BrowseExportFolder} />
+        </div>
+        {situation === 'nofolder' && (
+          <div className="n-row">
+            <Pill tone="idle">No folder</Pill>
+            <span>Choose the folder of the V5 export (inside the hotel folder); the check then runs by itself.</span>
+          </div>
+        )}
+        {situation === 'empty' && (
+          <div className="n-row">
+            <Pill tone="idle">No files</Pill>
+            <span>The folder has no XML file. Put the next V5 export in it, then Check.</span>
+            {checkBtn(false, 'Check')}
+          </div>
+        )}
+        {situation === 'waiting' && (
+          <div className="n-row">
+            <Pill tone="idle">Not checked</Pill>
+            {checkBtn(true, 'Check')}
+          </div>
+        )}
+        {situation === 'held' && (
+          <div className="n-row">
+            <Pill tone={gate?.forced ? 'warn' : 'ok'}>Checked earlier</Pill>
+            <span>{gate?.forced ? 'The folder was checked with Post all files; the Post gate is open.' : 'The folder was checked clean and has not changed; the Post gate is open.'}</span>
+            {checkBtn(false)}
+          </div>
+        )}
+        {situation === 'checking' && (
+          <>
+            <div style={{ width: '100%' }}>
+              <div className="n-bar" role="progressbar" aria-label="Check progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+                <span style={{ width: pct + '%' }} />
+              </div>
+            </div>
+            <div className="n-row">
+              <span className="n-dim">
+                {pct}% · {progressText(event, phase.current)}
+              </span>
+              <button type="button" className="n-btn" onClick={stop} title="Stops the check; nothing was sent">
+                Stop
+              </button>
+            </div>
+          </>
+        )}
+        {situation === 'stopped' && (
+          <div className="n-row">
+            <Pill tone="warn">Stopped</Pill>
+            <span>{offRes && !onRes ? 'The check stopped before OPERA Cloud was checked.' : 'The check was stopped.'}</span>
+            {checkBtn(true)}
+          </div>
+        )}
+        {situation === 'failed' && (
+          <>
+            <div className="n-row">
+              <Pill tone="bad">Could not run</Pill>
+              <span>{err || failed}</span>
+            </div>
+            <div className="n-row">{checkBtn(true)}</div>
+          </>
+        )}
+        {situation === 'checked' && (
+          <>
+            <div className="n-row">
+              <Pill tone={tone}>{clean ? (ranForce && out ? 'Checked · all files' : 'Ready') : tone === 'ok' ? 'Checked' : 'Not ready'}</Pill>
+              <span>{line}</span>
+            </div>
+            {ranForce && out > 0 && (
+              <div className="n-dim">
+                Post all files: {count('Failed')} Failed and {count('Ignore')} Ignore kept for the post; the post refuses every record with an error.
+              </div>
+            )}
+            {subfolders && sorting && <div className="n-dim">With Include subfolders the files are not sorted and the Post gate stays closed: the post reads the folder itself only.</div>}
+            {onRes && force !== ranForce && <div className="n-msg err">Post all files changed: Check again to {force ? 'keep' : 'sort'} the Failed and Ignore files.</div>}
+            {stale && <div className="n-msg err">{stale}</div>}
+            <div className="n-row">
+              {clean && (
+                <button type="button" className="n-btn primary" onClick={props.onNext} title="Step 3: the mapping check runs there by itself">
+                  Next: Map codes
+                </button>
+              )}
+              {checkBtn(!clean)}
+            </div>
+          </>
+        )}
+        {moved && <div className="n-msg ok">{moved}</div>}
+      </section>
+
+      <Attention items={items} />
+
+      <PendingLine folder={folder} active={props.active} round={m.round} />
+
+      {res && (
+        <Disclose label="Details (every file, every problem, the log)" title="Each file with its outcome and reason, each problem with ✦ Explain, and what the check did">
+          <ResultFrom label="Checked" meta={meta} stale="" />
+          {sorting && <FilesPanel sorting={sorting} show={show} setShow={setShow} subfolders={subfolders} forced={ranForce} stale={!!stale} gateOpen={!!meta?.clean} onMove={() => setMoving(true)} noActions />}
+          {issues.length > 0 ? <IssueTable issues={issues} /> : <div className="msg ok">No problems.</div>}
+          {offRes && offRes.log.length > 0 && (
+            <>
+              <h3>The files alone</h3>
+              <Log lines={offRes.log} />
+            </>
+          )}
+          {onRes && onRes.log.length > 0 && (
+            <>
+              <h3>With OPERA Cloud</h3>
+              <Log lines={onRes.log} />
+            </>
+          )}
+        </Disclose>
+      )}
+
+      <Disclose label="Options (subfolders, Post all files, Update changed records, without OPERA Cloud)" title="Choices that are rarely changed; a change counts from the next check">
+        <div className="row">
+          <SubfolderBox screen={subfolderKey} value={subfolders} onChange={setSubfolders} />
+        </div>
+        <div className="row">
           <label className="check" title="Failed and Ignore files stay in the folder for the post. Records with errors are still not sent.">
             <input type="checkbox" checked={force} onChange={(e) => setForce(e.target.checked)} />
             Post all files
           </label>
-        )}
-        {props.online && (
+        </div>
+        <div className="row">
           <label className="check" title="On: records already in OPERA Cloud are updated from V5. Off: their files go to UPDATE for later. Same setting in Review (UpdateYN).">
             <input
               type="checkbox"
@@ -155,40 +425,15 @@ function Stage(props: { m: Migration; online: boolean; active: boolean; onChecke
             />
             Update changed records
           </label>
-        )}
-      </div>
-      {busy && <CheckBar e={progress} />}
-      <div className="n-old" style={{ width: '100%' }}>
-        {props.online && res && force !== ranForce && <div className="msg warn">Check again to {force ? 'keep' : 'sort'} the Failed and Ignore files.</div>}
-        {moved && <div className="msg ok">{moved}</div>}
-        <ResultFrom label="Checked" meta={meta} stale={stale} />
-        {err && <div className="msg err">{err}</div>}
-        {failed && <div className="msg err">The check could not run: {failed}</div>}
-        {res && !failed && issues.length === 0 && <div className="msg ok">No problems.</div>}
-      </div>
-      {sorting && !sorting.unsorted && (
-        <div className="n-tiles" aria-label="File outcomes">
-          <Tile label="Ready" n={count('Ready')} tone="ok" hint="Posted from the folder" />
-          <Tile label="Failed" n={count('Failed')} tone="bad" hint="An error stops the file" />
-          <Tile label="Ignore" n={count('Ignore')} tone="warn" hint="Nothing left to migrate" />
-          {count('Update') > 0 && <Tile label="Update" n={count('Update')} tone="warn" hint="In OPERA Cloud already, export changed" />}
         </div>
-      )}
-      {sorting && (
-        <div className="n-old" style={{ width: '100%' }}>
-          <FilesPanel sorting={sorting} show={show} setShow={setShow} subfolders={subfolders} forced={ranForce} stale={!!stale} gateOpen={!!meta?.clean} onMove={() => setMoving(true)} />
+        <div className="row">
+          <label className="check" title="Reads the files alone, no call to OPERA Cloud (kept on this computer). The files are not sorted and the Post gate stays closed.">
+            <input type="checkbox" checked={offlineOnly} onChange={(e) => setOfflineOnly(e.target.checked)} />
+            Check without OPERA Cloud
+          </label>
         </div>
-      )}
-      {res && issues.length > 0 && (
-        <div className="n-old" style={{ width: '100%' }}>
-          <IssueTable issues={issues} />
-        </div>
-      )}
-      {res && (
-        <div className="n-old" style={{ width: '100%' }}>
-          <Log lines={res.log} />
-        </div>
-      )}
+      </Disclose>
+
       {moving && sorting && (
         <MoveSorted
           folder={folder}
@@ -204,49 +449,20 @@ function Stage(props: { m: Migration; online: boolean; active: boolean; onChecke
           }}
         />
       )}
-    </section>
+    </>
   )
 }
 
-// CheckEvent is one step of the check's progress (App.Validate's "check" event, Go ui.CheckEvent).
-type CheckEvent = { percent: number; part: string; done: number; total: number }
-
-const partText: Record<string, string> = {
-  lists: 'Reading the OPERA Cloud lists',
-  files: 'Reading the files',
-  cloud: 'Checking blocks and availability in OPERA Cloud',
-  shifts: 'Checking the blocks that move',
+// progressText says what the check is doing; the percent follows the work done, not the time left.
+function progressText(e: CheckEvent | undefined, phase: 'offline' | 'online' | undefined): string {
+  const part = e?.part ? (partText[e.part] ?? '') : ''
+  if (!part) return phase === 'online' ? 'Checking with OPERA Cloud' : 'Starting'
+  const count = e?.part === 'files' ? ` (${e.done} of ${e.total})` : ''
+  return part + count + (phase === 'online' && e?.part === 'files' ? ' with the mapping' : '')
 }
 
-// CheckBar is the bar of Step 5 with what the check is doing; the percent follows the work
-// done, not the time left.
-function CheckBar(props: { e?: CheckEvent }) {
-  const pct = props.e?.percent ?? 0
-  const part = props.e?.part ? partText[props.e.part] ?? '' : ''
-  const count = props.e?.part === 'files' ? ` (${props.e.done} of ${props.e.total})` : ''
-  return (
-    <div style={{ width: '100%' }}>
-      <div className="n-bar" role="progressbar" aria-label="Check progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
-        <span style={{ width: pct + '%' }} />
-      </div>
-      <div className="n-dim">
-        {pct}% · {part ? part + count : 'Starting'}
-      </div>
-    </div>
-  )
-}
-
-function Tile(props: { label: string; n: number; tone: 'ok' | 'warn' | 'bad'; hint: string }) {
-  return (
-    <div className={'n-tile ' + props.tone} title={props.hint}>
-      <span className="n-tile-n">{props.n}</span>
-      <span>{props.label}</span>
-    </div>
-  )
-}
-
-// PendingCard offers the files the last post of this folder left Pending (App.PendingFiles).
-function PendingCard(props: { folder: string; active: boolean; round: number }) {
+// PendingLine offers the files the last post of this folder left Pending (App.PendingFiles), in one line.
+function PendingLine(props: { folder: string; active: boolean; round: number }) {
   const [files, setFiles] = useState<string[]>([])
   const [moving, setMoving] = useState(false)
   const [msg, setMsg] = useState('')
@@ -262,21 +478,19 @@ function PendingCard(props: { folder: string; active: boolean; round: number }) 
   if (!files.length && !msg) return null
   return (
     <section className="n-card">
-      <h2>
-        Files waiting from the last post
-        <Hint text="A record failed validation, waits for a profile, block or block link, or its answer is still checked. In Pending they are not read again; move them back to post them." />
-      </h2>
-      {files.length > 0 && (
-        <>
-          <p>
-            {files.length} file{files.length === 1 ? '' : 's'} not finished by the last post.
-          </p>
-          <button type="button" className="n-btn" onClick={() => setMoving(true)} title="Moves them into the Pending subfolder of the export folder">
-            Move {files.length} file{files.length === 1 ? '' : 's'} to Pending…
-          </button>
-        </>
-      )}
-      {msg && <div className="n-msg ok">{msg}</div>}
+      <div className="n-row">
+        {files.length > 0 && (
+          <>
+            <span title="A record failed validation, waits for a profile, block or block link, or its answer is still checked. In Pending they are not read again; move them back to post them.">
+              {plural(files.length, 'file')} not finished by the last post.
+            </span>
+            <button type="button" className="n-btn" onClick={() => setMoving(true)} title="Moves them into the Pending subfolder of the export folder">
+              Move to Pending…
+            </button>
+          </>
+        )}
+        {msg && <span className="n-msg ok">{msg}</span>}
+      </div>
       {moving && (
         <div className="n-old">
           <MovePending
@@ -286,7 +500,7 @@ function PendingCard(props: { folder: string; active: boolean; round: number }) 
             onClose={() => setMoving(false)}
             onDone={(n) => {
               setMoving(false)
-              setMsg(`${n} file${n === 1 ? '' : 's'} moved to Pending.`)
+              setMsg(`${plural(n, 'file')} moved to Pending.`)
               load()
             }}
           />

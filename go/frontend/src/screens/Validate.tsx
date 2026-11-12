@@ -56,6 +56,7 @@ export function FilesPanel(p: {
   stale: boolean
   gateOpen: boolean
   onMove: () => void
+  noActions?: boolean // the list only: the screen shows the move and the gate itself (Step 2, 20m)
 }) {
   const { top, below, unsorted } = p.sorting
   const count = (o: Outcome) => top.filter((f) => f.outcome === o).length
@@ -88,19 +89,19 @@ export function FilesPanel(p: {
         </select>
       </div>
       {p.subfolders && <div className="msg warn">With subfolders the files are listed but not sorted, and Post stays closed: the post reads the folder itself only. Validate without subfolders to sort.</div>}
-      {!p.subfolders && !p.stale && out > 0 && !p.forced && (
+      {!p.noActions && !p.subfolders && !p.stale && out > 0 && !p.forced && (
         <div className="row" style={{ marginBottom: 8 }}>
           <button className="b primary" onClick={p.onMove} title="Post opens once only Ready files are left (validate runs again after the move).">
             Move {count('Failed')} to Failed, {count('Ignore')} to Ignore{count('Update') > 0 ? ` and ${count('Update')} to UPDATE` : ''}…
           </button>
         </div>
       )}
-      {!p.subfolders && p.forced && out > 0 && (
+      {!p.noActions && !p.subfolders && p.forced && out > 0 && (
         <div className="msg warn">
           Kept for the post: {count('Failed')} Failed and {count('Ignore')} Ignore file{out === 1 ? '' : 's'}. The post refuses every record with an error, and what is over ends in Ignore after the post.
         </div>
       )}
-      {!p.subfolders && !p.stale && p.gateOpen && <div className="msg ok">Post can run on {p.forced ? 'all ' + top.length : count('Ready')} file{(p.forced ? top.length : count('Ready')) === 1 ? '' : 's'} of the folder.</div>}
+      {!p.noActions && !p.subfolders && !p.stale && p.gateOpen && <div className="msg ok">Post can run on {p.forced ? 'all ' + top.length : count('Ready')} file{(p.forced ? top.length : count('Ready')) === 1 ? '' : 's'} of the folder.</div>}
       <div className="tablewrap">
         <table>
           <thead>

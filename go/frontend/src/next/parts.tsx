@@ -185,7 +185,7 @@ export function Attention(props: { items: AttentionItem[]; count?: number }) {
 
 // useStored is an on/off choice kept on this computer (a part's or a side bar's state); it
 // still works when the browser storage is not available.
-function useStored(key: string, def: boolean): [boolean, (v: boolean) => void] {
+export function useStored(key: string, def: boolean): [boolean, (v: boolean) => void] {
   const [v, setV] = useState(() => {
     try {
       const x = localStorage.getItem(key)

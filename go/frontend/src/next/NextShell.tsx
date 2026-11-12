@@ -43,7 +43,7 @@ const steps: Page[] = [
   {
     title: 'Check the V5 files',
     text: 'Read the V5 export and list what would stop a record.',
-    help: 'Check offline first (the files alone, no cloud call), then online (the mapping and the OPERA Cloud lists, read-only). The online check sorts each file: move Failed and Ignore files out, or tick Post all files to keep them. Explain asks the AI assistant about a problem. A clean online check opens the first half of the Post gate.',
+    help: 'The check runs by itself when the step opens: the files alone first, then with the mapping and the OPERA Cloud lists (read-only). It sorts each file (Ready, Failed, Ignore, Update). Needs attention says what to fix first; one button moves the Failed, Ignore and Update files out and checks again. Options holds Include subfolders, Post all files, Update changed records and Check without OPERA Cloud; Details every file, every problem with ✦ Explain and the log. A clean check opens the first half of the Post gate.',
   },
   {
     title: 'Map the codes',
@@ -208,7 +208,7 @@ export default function NextShell() {
   const lastFailed = failedBy(m.post?.lastPost as Summary | undefined)
   const notes: React.ReactNode[] = [
     connectNote(),
-    !m.folder ? <Pill tone="idle">No folder</Pill> : empty ? <Pill tone="idle">No files</Pill> : gate?.validated ? <Pill tone="ok">Checked</Pill> : <Pill tone="idle">Check needed</Pill>,
+    !m.folder ? <Pill tone="idle">No folder</Pill> : empty ? <Pill tone="idle">No files</Pill> : gate?.validated ? <Pill tone="ok">{gate.forced ? 'Checked · all files' : 'Checked'}</Pill> : <Pill tone="idle">Check needed</Pill>,
     <Pill tone={mapNote(m).tone}>{mapNote(m).text}</Pill>,
     !m.folder ? <Pill tone="idle">No folder</Pill> : gate?.dryRun ? <Pill tone="ok">Dry run clean</Pill> : <Pill tone="idle">Dry run needed</Pill>,
     empty && m.post?.done ? (
