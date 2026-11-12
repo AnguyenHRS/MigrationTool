@@ -42,7 +42,7 @@ export default function MapStep(props: { m: Migration; active: boolean; onBack: 
   // Errors first, then warnings; each in the check's order (file, code).
   const list = [...note.problems.filter((p) => !isWarning(p)), ...note.problems.filter(isWarning)]
   const errors = list.filter((p) => !isWarning(p)).length
-  const left = [errors ? plural(errors, 'problem') + ' left; Review reports ' + (errors === 1 ? 'it' : 'them') : '', unsaved ? 'codes picked in ' + unsaved + ' are not saved' : '']
+  const left = [errors ? plural(errors, 'problem') + ' left; Review opens when the mapping check has no error' : '', unsaved ? 'codes picked in ' + unsaved + ' are not saved' : '']
     .filter(Boolean)
     .join('; ')
   return (
@@ -51,8 +51,8 @@ export default function MapStep(props: { m: Migration; active: boolean; onBack: 
         title="Map the codes"
         hint="The lists below hold the V5 codes of the export that still need an OPERA Cloud code. Open a list, pick the codes, save. The check runs by itself (read-only). An empty mapping file is fine: its codes go by the same code in OPERA Cloud. More tools holds Excel for the hotel, every mapping file and the AI suggestions."
         note={left}
-        back={{ label: 'Back: Check the files again', title: 'Step 2: check the files again with the new mapping', onClick: props.onBack }}
-        next={{ label: 'Next: Review', title: 'Step 4: the dry run', onClick: props.onNext }}
+        back={{ label: 'Back: Check the files again', title: 'Step 2: check the files again with the new mapping', onClick: props.onBack, step: 1 }}
+        next={{ label: 'Next: Review', title: 'Step 4: the dry run', onClick: props.onNext, step: 3 }}
       />
       <MapTodo
         m={props.m}

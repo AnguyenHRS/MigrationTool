@@ -1,5 +1,5 @@
 // Small parts of the new layout (phase 20a): status pill, hotel bar, step bar.
-import { useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useState } from 'react'
 import type { ui } from '../wailsjs/go/models'
 
 export type Tone = 'ok' | 'warn' | 'bad' | 'idle'
@@ -20,7 +20,8 @@ export const hotelTabs: { id: HotelTab; label: string }[] = [
 
 // HotelBar shows the hotel being worked on (its folder, <HotelID>-UAT or -PRD), its tabs and
 // the way back to Home.
-export function HotelBar(props: { hotel: ui.HotelCard; tab: HotelTab; onTab: (t: HotelTab) => void; onSwitch: () => void; help?: Record<HotelTab, string> }) {
+// locked (phase 20y): the reason the tabs and Switch hotel cannot be used now (a task runs).
+export function HotelBar(props: { hotel: ui.HotelCard; tab: HotelTab; onTab: (t: HotelTab) => void; onSwitch: () => void; help?: Record<HotelTab, string>; locked?: string }) {
   return (
     <nav className="n-hotel" aria-label="Hotel">
       <div className="n-hotel-id">
@@ -28,7 +29,7 @@ export function HotelBar(props: { hotel: ui.HotelCard; tab: HotelTab; onTab: (t:
           {props.hotel.hotelId.slice(0, 3)}
         </span>
         <span style={{ fontWeight: 600, fontSize: 15 }}>{'Hotel ' + props.hotel.key}</span>
-        <button type="button" className="n-btn" onClick={props.onSwitch} title="Back to the list of hotels">
+        <button type="button" className="n-btn" onClick={props.onSwitch} disabled={!!props.locked} title={props.locked || 'Back to the list of hotels'}>
           Switch hotel
         </button>
       </div>
@@ -40,7 +41,8 @@ export function HotelBar(props: { hotel: ui.HotelCard; tab: HotelTab; onTab: (t:
             className="n-tab"
             aria-current={props.tab === t.id ? 'page' : undefined}
             onClick={() => props.onTab(t.id)}
-            title={props.help?.[t.id]}
+            disabled={!!props.locked && props.tab !== t.id}
+            title={(props.tab !== t.id && props.locked) || props.help?.[t.id]}
           >
             {t.label}
           </button>
@@ -60,20 +62,24 @@ export interface Step {
 // StepBar is the guided migration's step bar: numbered steps, a check mark on the ones that are
 // done (user decision after 20c: a step passed but not done keeps its number, so the tick never
 // contradicts its status pill), the current one outlined.
-export function StepBar(props: { steps: Step[]; current: number; onPick: (i: number) => void }) {
+// A blocked step (phase 20y: an earlier step is not complete, or a task runs) is grey, with the
+// reason as its hover text.
+export function StepBar(props: { steps: Step[]; current: number; onPick: (i: number) => void; blocked?: (i: number) => string }) {
   return (
     <nav className="n-steps" aria-label="Migration steps">
       <ol>
         {props.steps.map((s, i) => {
           const done = s.done
+          const why = i === props.current ? '' : (props.blocked?.(i) ?? '')
           return (
             <li key={s.label}>
               <button
                 type="button"
-                className={'n-step' + (done ? ' done' : '')}
+                className={'n-step' + (done ? ' done' : '') + (why ? ' locked' : '')}
                 aria-current={i === props.current ? 'step' : undefined}
                 onClick={() => props.onPick(i)}
-                title={s.help}
+                disabled={!!why}
+                title={why || s.help}
               >
                 <span className="n-dot" aria-hidden="true">
                   {done ? '✓' : i + 1}
@@ -107,14 +113,25 @@ export interface StepLink {
   onClick: () => void
   disabled?: boolean
   primary?: boolean // Next is primary unless said otherwise
+  step?: number // the step it opens (0-5): greyed while that step is blocked (phase 20y)
 }
+
+// StepNav (phase 20y) tells the steps' Back and Next whether the step they open is blocked,
+// and why ('' when it may open). The shell provides it; outside it nothing is blocked.
+export const StepNav = createContext<{ blocked: (i: number) => string }>({ blocked: () => '' })
 
 // StepHead is the top row of a migration step (phase 20s): the title, and beside it the note
 // (problems left, failed, still to post), Back and Next. They sit at the top so they are seen
 // without scrolling, and always lead to the neighbouring step; buttons that belong to a
 // situation stay on their card.
 export function StepHead(props: { title: React.ReactNode; hint?: string; note?: React.ReactNode; back?: StepLink; next?: StepLink }) {
-  const { back, next } = props
+  const nav = useContext(StepNav)
+  const gate = (l?: StepLink): StepLink | undefined => {
+    const why = l && l.step !== undefined ? nav.blocked(l.step) : ''
+    return l && why ? { ...l, disabled: true, title: why } : l
+  }
+  const back = gate(props.back)
+  const next = gate(props.next)
   return (
     <div className="n-head">
       <h1>

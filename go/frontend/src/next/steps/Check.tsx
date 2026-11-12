@@ -114,6 +114,7 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
       // Online, "clean" is what the Post gate says; offline, no errors.
       const clean = on ? (await App.PostGate(folder)).validated : off.exitCode !== 2 && !offIssues.some((i) => i.severity === 'error')
       setMeta(await resultMeta(folder, clean, subfolders))
+      if (!stopRef.current) m.setCheckedFor(folder + '|' + m.round) // Step 3 opens (20y)
     } catch (e) {
       if (stopRef.current) setStopped(true)
       else setErr(errorText(e))
@@ -143,12 +144,14 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
   // By itself: the step is open, a folder with XML files, no check holds and none of ours ran
   // for this folder and round. A check that holds (e.g. after a restart) is not run again.
   const autoKey = folder + '|' + m.round
+  // Go runs one command at a time: the step tells the shell while its check runs (20y).
+  useEffect(() => m.setRunning('the check of the files', busy), [busy])
   useEffect(() => {
-    if (!props.active || !folder || !subLoaded || !gate || busy || running.current) return
+    if (!props.active || !folder || !subLoaded || !gate || busy || running.current || m.running) return
     if (gate.validated || gate.files === 0 || autoFor === autoKey) return
     setAutoFor(autoKey)
     run()
-  }, [props.active, folder, subLoaded, gate, busy, autoKey, autoFor])
+  }, [props.active, folder, subLoaded, gate, busy, autoKey, autoFor, m.running])
   // Back on the step: is the result still about this folder?
   useEffect(() => {
     if (!props.active || !meta) return
@@ -286,8 +289,8 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
       <StepHead
         title="Check the V5 files"
         hint="The check runs by itself: it reads the V5 export, then checks it with the mapping and the OPERA Cloud lists. Nothing is sent."
-        back={{ label: 'Back: Connect', title: 'Step 1: test the link to OPERA Cloud', onClick: props.onBack }}
-        next={{ label: 'Next: Map codes', title: 'Step 3: map the codes the check reported', onClick: props.onNext, primary: !clean }}
+        back={{ label: 'Back: Connect', title: 'Step 1: test the link to OPERA Cloud', onClick: props.onBack, step: 0 }}
+        next={{ label: 'Next: Map codes', title: 'Step 3: map the codes the check reported', onClick: props.onNext, primary: !clean, step: 2 }}
       />
       <section className="n-card n-form" style={{ maxWidth: 'none' }} aria-live="polite">
         <div className="n-old" style={{ width: '100%' }}>

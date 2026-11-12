@@ -2,7 +2,7 @@
 // that folder, the last connection test and mapping check, the post options chosen in Review
 // (Step 5 posts with the same ones) and the folder's last dry run and post (20d). The step bar
 // is drawn from it.
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { App, errorText, Result } from '../../api'
 import { ui } from '../../wailsjs/go/models'
 
@@ -43,6 +43,16 @@ export interface Migration {
   // results of the round before and the shell reloads the hotel card.
   round: number
   endRound: () => Promise<void>
+  // running (phase 20y) names the task a step is running now ("the mapping check"), '' when
+  // none: Go runs one command at a time, so no step changes while one runs. Each step reports
+  // its own with setRunning; the connection test counts by itself.
+  running: string
+  setRunning: (task: string, on: boolean) => void
+  // checkedFor (20y): the folder and round of the last check that ran to its end in Step 2,
+  // clean or not. Step 3 opens after it (the check's codes without mapping are fixed there);
+  // Step 4 still needs a clean check.
+  checkedFor: string
+  setCheckedFor: (key: string) => void
 }
 
 // The options a hotel starts with: Create AR accounts on, as the settings default.
@@ -66,6 +76,9 @@ export function useMigration(hotelKey: string | undefined): Migration {
   const [dryCancel, setDryCancel] = useState<boolean>()
   const [post, setPost] = useState<ui.PostState>()
   const [round, setRound] = useState(0)
+  const [checkedFor, setCheckedFor] = useState('')
+  const [tasks, setTasks] = useState<Record<string, boolean>>({})
+  const setRunning = useCallback((task: string, on: boolean) => setTasks((t) => (!!t[task] === on ? t : { ...t, [task]: on })), [])
 
   // Another hotel: its own saved folder and UpdateYN, and nothing of the last hotel's results.
   useEffect(() => {
@@ -195,5 +208,7 @@ export function useMigration(hotelKey: string | undefined): Migration {
         ? `The dry run was made with Combine shares ${onOff(dryOf.combineShares)}`
         : ''
 
-  return { planChange, folder, folderText, folderError, setFolder, gate, refreshGate, test, setTest, testing, testErr, testFor, runTest, forgetTest, mapCheck, setMapCheck, choice, setChoice, dryCancel, setDryCancel, post, refreshPost, round, endRound }
+  const running = testing ? 'the connection test' : (Object.keys(tasks).find((k) => tasks[k]) ?? '')
+
+  return { checkedFor, setCheckedFor, running, setRunning, planChange, folder, folderText, folderError, setFolder, gate, refreshGate, test, setTest, testing, testErr, testFor, runTest, forgetTest, mapCheck, setMapCheck, choice, setChoice, dryCancel, setDryCancel, post, refreshPost, round, endRound }
 }

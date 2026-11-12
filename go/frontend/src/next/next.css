@@ -93,6 +93,9 @@
 .next .n-step[aria-current='step'] { background: var(--n-accent-soft); border: 2px solid var(--n-accent); padding: 7px 11px; }
 .next .n-dot { width: 28px; height: 28px; flex: none; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 13px; background: var(--n-chip); color: var(--n-text-2); }
 .next .n-step[aria-current='step'] .n-dot, .next .n-step.done .n-dot { background: var(--n-accent); color: #fff; }
+/* A step that cannot open yet (20y): grey, no hover effect. */
+.next .n-step.locked, .next .n-step:disabled { opacity: 0.5; cursor: not-allowed; }
+.next .n-tab:disabled { opacity: 0.5; cursor: not-allowed; }
 .next .n-step-text { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
 .next .n-step-label { font-weight: 600; font-size: 14px; }
 

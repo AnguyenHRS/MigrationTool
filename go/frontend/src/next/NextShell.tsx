@@ -7,7 +7,7 @@ import { App, EventsOn } from '../api'
 import type { ui } from '../wailsjs/go/models'
 import { ScreenBoundary, Splitter, useStoredSize } from '../components'
 import Assistant from '../screens/Assistant'
-import { HotelBar, Pill, StepBar, hotelTabs, type HotelTab, type Step } from './parts'
+import { HotelBar, Pill, StepBar, StepNav, hotelTabs, type HotelTab, type Step } from './parts'
 import { AddHotel, Credentials, Home, SystemBadge } from './Hotels'
 import { useMigration } from './steps/migration'
 import Connect from './steps/Connect'
@@ -53,7 +53,7 @@ const steps: Page[] = [
   {
     title: 'Review the dry run',
     text: 'See exactly what will be sent and what will be left out.',
-    help: 'Choose the post options (check-in, shares, cancellations, AR accounts), then run the dry run: it shows exactly what will be sent and what will be left out, with the reason, and how many records each option touches. Nothing reaches OPERA Cloud yet. A clean dry run opens the second half of the Post gate; changing the files, the mapping or the settings closes it again.',
+    help: 'The dry run runs by itself after a clean Check, with the post options on the card (check-in, shares, cancellations, AR accounts): one line says what will be sent and what will not, and each option shows how many records it touches. Changing Cancel reservations or Combine shares asks for the dry run again with one button. Needs attention lists the problems with their fix first; Details holds the counts per kind, every problem, the records not sent and why, the log and ✦ Troubleshoot run. Nothing reaches OPERA Cloud yet. A clean dry run opens the second half of the Post gate; changing the files, the mapping or the settings closes it again.',
   },
   {
     title: 'Post to OPERA Cloud',
@@ -143,7 +143,7 @@ export default function NextShell() {
   const go = (l: Link) => {
     if (l === 'cloud') return
     setTab('migration')
-    setStep(goStep[l])
+    toStep(goStep[l])
   }
   const openUtil = (kind: string) => {
     setOpened((o) => (o.includes(kind) ? o : [...o, kind]))
@@ -237,6 +237,34 @@ export default function NextShell() {
     empty && !!m.post?.done,
     !!hotel?.completed && !hotel.postedSinceComplete, // Verify: marked complete, no post since
   ]
+  // Steps in order (phase 20y, user 2026-11-12): a step opens when every step before it is
+  // complete, and no step changes while a task runs (Go runs one command at a time). Post is
+  // complete once a post was made from it, so Verify opens after the first one; Post and Verify
+  // stay open after the last file is posted (the round ends and Check is no longer clean).
+  const mapState = mapNote(m)
+  const finished = !!m.post?.lastPost || !!hotel?.completed
+  const complete = [done[0], done[1], done[2], done[3] && !m.planChange, finished]
+  const why = [
+    'the connection test is not good yet',
+    !m.folder ? 'no export folder is chosen' : 'the check of the files is not clean',
+    mapState.text === 'Not checked' ? 'the mapping check has not run' : 'the mapping check has errors',
+    m.planChange ? m.planChange.toLowerCase() : 'the dry run is not clean',
+    'nothing is posted yet',
+  ]
+  // Map codes opens once a check of the folder ran to its end, clean or not: the codes the
+  // check reports without mapping are fixed there. Review and later need a clean check.
+  const checkRan = !!m.folder && (!!gate?.validated || m.checkedFor === m.folder + '|' + m.round)
+  const blocked = (i: number): string => {
+    if (i === step) return ''
+    if (m.running) return `Wait for ${m.running} to finish, or stop it`
+    if (i < step || (i >= 4 && finished)) return ''
+    const j = complete.findIndex((c, k) => k < i && !(k === 1 && i === 2 ? checkRan : c))
+    if (j === 1 && i === 2) return `Finish Step 2 ${stepLabels[1]} first: ${m.folder ? 'the check has not run to its end' : 'no export folder is chosen'}`
+    return j < 0 ? '' : `Finish Step ${j + 1} ${stepLabels[j]} first: ${why[j]}`
+  }
+  const toStep = (i: number) => {
+    if (!blocked(i)) setStep(i)
+  }
   // Each step's help is the hover text of its step button (user, 2026-11-09: no help column).
   const bar: Step[] = stepLabels.map((label, i) => ({ label, note: notes[i], done: done[i], help: steps[i].help }))
   const tabLabel = hotelTabs.find((t) => t.id === tab)!.label
@@ -270,8 +298,8 @@ export default function NextShell() {
         </header>
         {view === 'hotel' && hotel && (
           <>
-            <HotelBar hotel={hotel} tab={tab} onTab={setTab} onSwitch={() => setView('home')} help={tabHelp} />
-            {tab === 'migration' && <StepBar steps={bar} current={step} onPick={setStep} />}
+            <HotelBar hotel={hotel} tab={tab} onTab={setTab} onSwitch={() => setView('home')} help={tabHelp} locked={m.running ? `Wait for ${m.running} to finish, or stop it` : ''} />
+            {tab === 'migration' && <StepBar steps={bar} current={step} onPick={toStep} blocked={blocked} />}
           </>
         )}
         {view === 'home' && (
@@ -320,26 +348,26 @@ export default function NextShell() {
               ) : (
                 // Steps 1-6 stay mounted (hidden when not shown), so a result is still there
                 // after a visit to another step.
-                <>
+                <StepNav.Provider value={{ blocked }}>
                   <div className="n-stepbody" hidden={step !== 0}>
-                    <Connect m={m} hotel={hotel} active={step === 0} onCredentials={() => setTab('credentials')} onNext={() => setStep(1)} />
+                    <Connect m={m} hotel={hotel} active={step === 0} onCredentials={() => setTab('credentials')} onNext={() => toStep(1)} />
                   </div>
                   <div className="n-stepbody" hidden={step !== 1}>
-                    <Check m={m} active={step === 1} onBack={() => setStep(0)} onNext={() => setStep(2)} />
+                    <Check m={m} active={step === 1} onBack={() => toStep(0)} onNext={() => toStep(2)} />
                   </div>
                   <div className="n-stepbody" hidden={step !== 2}>
-                    <MapStep m={m} active={step === 2} onBack={() => setStep(1)} onNext={() => setStep(3)} />
+                    <MapStep m={m} active={step === 2} onBack={() => toStep(1)} onNext={() => toStep(3)} />
                   </div>
                   <div className="n-stepbody" hidden={step !== 3}>
-                    <Review m={m} active={step === 3} onBack={() => setStep(2)} onNext={() => setStep(4)} />
+                    <Review m={m} active={step === 3} onBack={() => toStep(2)} onNext={() => toStep(4)} onCheck={() => toStep(1)} />
                   </div>
                   <div className="n-stepbody" hidden={step !== 4}>
-                    <PostStep m={m} hotel={hotel} active={step === 4} onCheck={() => setStep(1)} onReview={() => setStep(3)} onVerify={() => setStep(5)} />
+                    <PostStep m={m} hotel={hotel} active={step === 4} onCheck={() => toStep(1)} onReview={() => toStep(3)} onVerify={() => toStep(5)} />
                   </div>
                   <div className="n-stepbody" hidden={step !== 5}>
-                    <Verify hotel={hotel} active={step === 5} onGo={(l: VerifyLink) => setTab(l)} onPost={() => setStep(4)} onBack={() => setStep(4)} onMarked={loadHotel} onResult={setVerified} />
+                    <Verify hotel={hotel} active={step === 5} onGo={(l: VerifyLink) => setTab(l)} onPost={() => toStep(4)} onBack={() => toStep(4)} onMarked={loadHotel} onResult={setVerified} onRunning={(on) => m.setRunning('the check of the migration', on)} />
                   </div>
-                </>
+                </StepNav.Provider>
               )}
             </ScreenBoundary>
           </main>

@@ -50,6 +50,8 @@ export default function MapTodo(props: {
   const [exported, setExported] = useState<Record<string, ExportCode[]>>()
   const [shared, setShared] = useState(false)
   const [busy, setBusy] = useState(false)
+  // Go runs one command at a time: the step tells the shell while it reads or checks (20y).
+  useEffect(() => props.m.setRunning('the mapping check', busy), [busy])
   const [loaded, setLoaded] = useState(false)
   const [errs, setErrs] = useState<string[]>([])
   const [msg, setMsg] = useState('')

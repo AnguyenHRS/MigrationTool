@@ -149,6 +149,8 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
   const [details, setDetails] = useState(false)
   const listening = useRef(false)
 
+  // Go runs one command at a time: the step tells the shell while its post runs (20y).
+  useEffect(() => props.m.setRunning('the post', busy), [busy])
   useEffect(() => EventsOn('post', (e: PostEvent) => listening.current && setEvents((es) => [...es, e])), [])
   useEffect(() => EventsOn('log', (l: string) => listening.current && setLines((ls) => [...ls.slice(-300), l])), [])
   useEffect(() => {
@@ -336,8 +338,8 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
         title="Post to OPERA Cloud"
         hint="Send the records to OPERA Cloud. Posting cannot be undone: post one record first, check it in OPERA Cloud, then post the rest."
         note={!busy && sum && open ? open : undefined}
-        back={{ label: 'Back: Review', title: 'Step 4: the dry run', onClick: props.onReview }}
-        next={{ label: 'Next: Verify', title: 'Step 6: check that the migration is complete', onClick: props.onVerify, primary: !allPosted }}
+        back={{ label: 'Back: Review', title: 'Step 4: the dry run', onClick: props.onReview, step: 3 }}
+        next={{ label: 'Next: Verify', title: 'Step 6: check that the migration is complete', onClick: props.onVerify, primary: !allPosted, step: 5 }}
       />
 
       <section className="n-card n-form">

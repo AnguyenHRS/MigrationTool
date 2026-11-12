@@ -38,9 +38,11 @@ export default function Verify(props: {
   onBack: () => void
   onMarked: () => void
   onResult: (r?: ui.VerifyResult) => void
+  onRunning?: (on: boolean) => void // the step's read or mark runs (20y)
 }) {
   const [r, setR] = useState<ui.VerifyResult>()
   const [busy, setBusy] = useState('')
+  useEffect(() => props.onRunning?.(!!busy), [busy])
   const [err, setErr] = useState('')
   const [code, setCode] = useState('')
   const [marked, setMarked] = useState('')
@@ -124,7 +126,7 @@ export default function Verify(props: {
       <StepHead
         title="Verify the migration"
         hint="Check that OPERA Cloud holds what V5 holds before the hotel goes live on OPERA Cloud. Nothing is sent: Read back again only reads OPERA Cloud."
-        back={{ label: 'Back: Post', title: 'Step 5: post to OPERA Cloud', onClick: props.onBack }}
+        back={{ label: 'Back: Post', title: 'Step 5: post to OPERA Cloud', onClick: props.onBack, step: 4 }}
       />
 
       {completed && (

@@ -57,7 +57,7 @@ export default function Connect(props: { m: Migration; hotel: ui.HotelCard; acti
       <StepHead
         title="Connect to OPERA Cloud"
         hint="The tool checks by itself that it can reach the hotel in OPERA Cloud (a token and the business date). Nothing is sent."
-        next={{ label: 'Next: Check the V5 files', title: 'Step 2: read the V5 export', onClick: props.onNext }}
+        next={{ label: 'Next: Check the V5 files', title: 'Step 2: read the V5 export', onClick: props.onNext, step: 1 }}
       />
       <section className="n-card n-form" aria-live="polite">
         {situation === 'connected' && (
