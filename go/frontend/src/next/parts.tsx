@@ -224,16 +224,21 @@ export function useStored(key: string, def: boolean): [boolean, (v: boolean) => 
 
 // Part is a card that minimizes to one line (its title, a summary and its actions), expands
 // again, or fills the window (⛶; Esc or the button goes back) (user, 2026-11-09). Open or
-// minimized is kept per part on this computer.
+// minimized is kept per part on this computer, unless the screen keeps it (open and onToggle,
+// phase 20p: parts under a Details that start closed and open from a link).
 export function Part(props: {
   id: string
   title: React.ReactNode
   hint?: string
   summary?: React.ReactNode
   actions?: React.ReactNode
+  open?: boolean
+  onToggle?: (open: boolean) => void
   children: React.ReactNode
 }) {
-  const [open, setOpen] = useStored('n-part:' + props.id, true)
+  const [stored, setStored] = useStored('n-part:' + props.id, true)
+  const open = props.open ?? stored
+  const setOpen = props.onToggle ?? setStored
   const [full, setFull] = useState(false)
   useEffect(() => {
     if (!full) return

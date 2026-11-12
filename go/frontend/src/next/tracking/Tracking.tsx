@@ -184,7 +184,7 @@ export default function Tracking(props: { active: boolean; round: number; onGo: 
     if (!loaded) return
     App.SetTrackingFiles(extract, since).catch(() => undefined)
   }, [extract, since, loaded])
-  // The extract is shared with Availability balance (until 20p it can be changed there too):
+  // The extract is shared with Availability balance (it can be changed there too, 20p):
   // read it again when the tab opens, so both screens compare the same file.
   useEffect(() => {
     if (!props.active || !loaded) return
