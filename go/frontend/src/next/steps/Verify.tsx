@@ -1,13 +1,18 @@
-// Step 6 Verify (phase 20h, decisions.md 2026-11-07): the completion gate. Four checks, each
-// with what to do next: every future reservation posted, every V5 booking of the availability
-// report found in the extract file, OPERA Cloud's availability matches V5, and the OPERA Cloud read is newer
-// than the last post and the extract. Records left out on purpose are listed apart with their
-// reason and do not block. "Mark migration complete" is stored with the hotel (hotel.json) and
-// confirmed with the hotel code; a later post keeps the mark and asks to verify again.
+// Step 6 Verify (phase 20h; for the casual user, phase 20q): the completion gate. Four checks:
+// every future reservation posted, every V5 booking of the availability report found in the
+// extract file, OPERA Cloud's availability matches V5, and the OPERA Cloud read is newer than
+// the last post and the extract. One card follows the situation (checking, failed, checks open,
+// every check passes, marked); the open checks are listed with one fix each, the read of OPERA
+// Cloud first. The offline check runs by itself when the step opens; reading OPERA Cloud (GETs
+// only) never starts by itself. "Mark migration complete" shows only when every check passes and
+// is confirmed with the hotel code; a later post keeps the mark and asks to verify again. Left out
+// on purpose, the files used and the log are under Details.
 import { useEffect, useState } from 'react'
 import { App, errorText } from '../../api'
-import type { monitor, ui } from '../../wailsjs/go/models'
-import { Part, Pill, Split, StepHead } from '../parts'
+import type { ui } from '../../wailsjs/go/models'
+import { Log } from '../../components'
+import { Attention, Disclose, Pill, StepHead, savedAt, useFileTimes } from '../parts'
+import { openChecks, outcome, situation, type VerifyFix } from './verifyModel'
 
 export type VerifyLink = 'tracking' | 'availability'
 
@@ -79,111 +84,156 @@ export default function Verify(props: {
     setBusy('')
   }
 
+  const times = useFileTimes([r?.extract ?? '', r?.report ?? ''], r)
   const completed = props.hotel.completed
   const codeOK = code.trim().toUpperCase() === props.hotel.hotelId.toUpperCase()
   const left = r?.leftOut ?? []
+  const sit = situation(r, busy, err, props.hotel)
+  const open = r && sit === 'open' ? openChecks(r) : []
 
-  // The files the checks use, in the side bar: chosen in Reservation tracking and Availability
-  // balance (one place for each file), with the checks' buttons.
-  const sideBar = (
-    <>
-      <div className="n-side-file">
-        <span className="n-side-label">V5 future reservations extract</span>
-        <span className={r?.extract ? 'mono' : 'n-dim'} title={r?.extract}>
-          {r?.extract ? base(r.extract) : 'No extract chosen'}
-        </span>
-        <div className="n-row">
-          <button type="button" className="n-btn" onClick={() => props.onGo('tracking')} title="The extract is chosen in Reservation tracking">
-            Change in Reservation tracking
-          </button>
-        </div>
-      </div>
-      <div className="n-side-file">
-        <span className="n-side-label">V5 availability report</span>
-        <span className={r?.report ? 'mono' : 'n-dim'} title={r?.report}>
-          {r?.report ? base(r.report) : 'No report chosen'}
-        </span>
-        <div className="n-row">
-          <button type="button" className="n-btn" onClick={() => props.onGo('availability')} title="The report and the other V5 reports are chosen in Availability balance">
-            Change in Availability balance
-          </button>
-        </div>
-      </div>
-      <button type="button" className="n-btn primary" disabled={!!busy} onClick={() => run(false)} title="Check again with the saved OPERA Cloud read (no cloud call)">
-        {busy || 'Check again'}
-      </button>
-      <button type="button" className="n-btn" disabled={!!busy} onClick={() => run(true)} title="Read the reservations and the availability from OPERA Cloud again (read-only, GETs only), then check">
-        Read back again
-      </button>
-      {r && <div className="n-dim n-side-meta">{r.lastPost ? 'Last post ' + when(r.lastPost) : 'No post yet'}</div>}
-      {err && <div className="n-msg err">{err}</div>}
-    </>
+  const doFix = (f: VerifyFix) => {
+    if (f === 'read') run(true)
+    else if (f === 'post') props.onPost()
+    else props.onGo(f)
+  }
+  const fixBtn = (f: VerifyFix, label: string, primary: boolean) => (
+    <button
+      type="button"
+      className={'n-btn' + (primary ? ' primary' : '')}
+      disabled={!!busy}
+      onClick={() => doFix(f)}
+      title={
+        f === 'read'
+          ? 'Read the reservations and the availability from OPERA Cloud again (read-only, GETs only), then check'
+          : f === 'post'
+            ? 'Step 5: post the records not sent yet'
+            : 'See each record or night behind this check'
+      }
+    >
+      {label}
+    </button>
   )
+  const checkAgain = (
+    <button type="button" className="n-btn" disabled={!!busy} onClick={() => run(false)} title="Check again with the saved OPERA Cloud read (no cloud call)">
+      Check again
+    </button>
+  )
+  const readAgain = fixBtn('read', 'Read OPERA Cloud again', false)
+  const lastPost = r ? (r.lastPost ? 'last post ' + when(r.lastPost) : 'no post yet') : ''
 
-  const openChecks = r ? r.checks.filter((c) => !c.pass).length : 0
   return (
     <>
       <StepHead
         title="Verify the migration"
-        hint="Check that OPERA Cloud holds what V5 holds before the hotel goes live on OPERA Cloud. Nothing is sent: Read back again only reads OPERA Cloud."
+        hint="Check that OPERA Cloud holds what V5 holds before the hotel goes live on OPERA Cloud. Nothing is sent: Read OPERA Cloud again only reads."
         back={{ label: 'Back: Post', title: 'Step 5: post to OPERA Cloud', onClick: props.onBack, step: 4 }}
       />
 
-      {completed && (
-        <div className={'n-msg ' + (props.hotel.postedSinceComplete ? 'err' : 'ok')}>
-          {'Marked complete ' + when(completed.at) + ': ' + completed.summary + '.'}
-          {props.hotel.postedSinceComplete && ' A post started after that: read back again and verify again.'}
-        </div>
+      <section className="n-card n-form" aria-live="polite">
+        {(sit === 'checking' || sit === 'waiting') && (
+          <div className="n-row">
+            <Pill tone="idle">{busy || 'Checking…'}</Pill>
+            <span>{busy === 'Reading OPERA Cloud…' ? 'Reading the reservations and the availability from OPERA Cloud (read-only)' : busy === 'Marking…' ? 'Storing the mark with the hotel' : 'Checking the four completion checks (no cloud call)'}</span>
+            {busy && busy !== 'Marking…' && (
+              <button type="button" className="n-btn" onClick={() => App.Cancel()} title="Stop the check; nothing is changed">
+                Stop
+              </button>
+            )}
+          </div>
+        )}
+
+        {sit === 'failed' && (
+          <>
+            <div className="n-row">
+              <Pill tone="bad">Not checked</Pill>
+              <span>{err}</span>
+            </div>
+            <div className="n-row">
+              <button type="button" className="n-btn primary" onClick={() => run(false)} title="Check again with the saved OPERA Cloud read (no cloud call)">
+                Check again
+              </button>
+            </div>
+          </>
+        )}
+
+        {sit === 'open' && r && (
+          <>
+            <div className="n-row">
+              <Pill tone="bad">Not complete</Pill>
+              <span>
+                {outcome(r)} · {lastPost}
+              </span>
+            </div>
+            <div className="n-row">
+              {open[0] && fixBtn(open[0].fix, open[0].label, true)}
+              {open[0]?.fix !== 'read' && readAgain}
+              {checkAgain}
+            </div>
+          </>
+        )}
+
+        {sit === 'ready' && r && (
+          <>
+            <div className="n-row">
+              <Pill tone="ok">Every check passes</Pill>
+              <span>
+                {n(r.posted)} future reservations in OPERA Cloud · {lastPost}
+              </span>
+            </div>
+            {completed && props.hotel.postedSinceComplete && (
+              <div className="n-msg err">{'Marked complete ' + when(completed.at) + '; a post started after that: mark it again.'}</div>
+            )}
+            <label title="Type the OPERA Cloud Hotel ID of this hotel to confirm.">
+              <span>Type the hotel code {props.hotel.hotelId} to confirm</span>
+              <input className="mono" value={code} onChange={(e) => setCode(e.target.value)} placeholder={props.hotel.hotelId} />
+            </label>
+            <div className="n-row">
+              <button type="button" className="n-btn primary" disabled={!codeOK} onClick={mark} title={!codeOK ? 'Type the hotel code first' : 'Store the mark with the hotel'}>
+                Mark migration complete
+              </button>
+              {readAgain}
+              {checkAgain}
+            </div>
+          </>
+        )}
+
+        {sit === 'marked' && completed && (
+          <>
+            <div className="n-row">
+              <Pill tone="ok">Complete</Pill>
+              <span>{'Marked complete ' + when(completed.at) + ': ' + completed.summary + '.'}</span>
+            </div>
+            <div className="n-row">
+              {readAgain}
+              {checkAgain}
+            </div>
+          </>
+        )}
+
+        {marked && <div className="n-msg ok">{marked}</div>}
+      </section>
+
+      {sit === 'open' && completed && props.hotel.postedSinceComplete && (
+        <div className="n-msg err">{'Marked complete ' + when(completed.at) + '; a post started after that: read OPERA Cloud again and verify again.'}</div>
       )}
 
-      <Split
-        id="verify"
-        title="V5 files"
-        hint="The checks use the files chosen in Reservation tracking (the extract) and Availability balance (the availability report, Room Type and Room Status reports, block files)."
-        side={sideBar}
-      >
-        <Part
-          id="vf-checks"
-          title="Completion checks"
-          hint="All four must pass: every future reservation of the extract posted; every V5 booking found in the extract file; OPERA Cloud Max. Available Rooms match V5 Rooms Available; OPERA Cloud read after the last post and the extract."
-          summary={r ? r.complete ? <Pill tone="ok">All checks pass</Pill> : <Pill tone="bad">{openChecks + ' of ' + r.checks.length + ' open'}</Pill> : busy || undefined}
-        >
-          {!r && !busy && <p className="n-dim">Not checked yet.</p>}
-          {r && (
-            <table style={{ width: '100%' }}>
-              <tbody>
-                {r.checks.map((c: monitor.GateCheck) => (
-                  <tr key={c.id}>
-                    <td style={{ width: 90 }}>{c.pass ? <Pill tone="ok">Pass</Pill> : <Pill tone="bad">Open</Pill>}</td>
-                    <td>
-                      <strong>{c.label}</strong>
-                      <div className="n-dim">{c.detail}</div>
-                    </td>
-                    <td style={{ textAlign: 'right' }}>
-                      {!c.pass && c.id === 'posted' && (
-                        <button type="button" className="n-btn" onClick={props.onPost} title="Step 5: post the records not sent yet">
-                          Go to Post
-                        </button>
-                      )}
-                      {!c.pass && (c.link === 'tracking' || c.link === 'availability') && (
-                        <button type="button" className="n-btn" onClick={() => props.onGo(c.link as VerifyLink)} title="See each record or night behind this check">
-                          {c.link === 'tracking' ? 'Reservation tracking' : 'Availability balance'}
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </Part>
+      <Attention
+        items={open.map((o) => ({
+          key: o.check.id,
+          fix: (
+            <div className="n-row">
+              <strong>{o.check.label}</strong>
+              {fixBtn(o.fix, o.label, false)}
+            </div>
+          ),
+          detail: o.check.detail,
+        }))}
+      />
 
-        <Part
-          id="vf-left"
-          title="Left out on purpose"
-          hint="These records do not block the migration: each was left out for the reason shown. The room nights they change are not counted as a mismatch."
-          summary={r ? n(left.length) : undefined}
-        >
+      {r && (
+        <Disclose label={'Details (left out on purpose: ' + n(left.length) + ', the files used, the log)'} title="The records left out on purpose, the V5 files the checks use and the log">
+          <h3>Left out on purpose</h3>
+          <p className="n-dim">These records do not block the migration: each was left out for the reason shown. The room nights they change are not counted as a mismatch.</p>
           {left.length === 0 ? (
             <p className="n-dim">No record was left out on purpose.</p>
           ) : (
@@ -212,46 +262,34 @@ export default function Verify(props: {
               </table>
             </div>
           )}
-        </Part>
 
-        <Part
-          id="vf-mark"
-          title="Mark migration complete"
-          hint="Possible only when all four checks pass. Type the hotel code to confirm. The mark is kept with the hotel and shown on Home; a later post keeps it and asks to verify again."
-          summary={
-            completed ? (
-              props.hotel.postedSinceComplete ? (
-                <Pill tone="warn">Verify again</Pill>
-              ) : (
-                <Pill tone="ok">{'Marked ' + when(completed.at)}</Pill>
-              )
-            ) : r?.complete ? (
-              <Pill tone="ok">Ready</Pill>
-            ) : (
-              <Pill tone="idle">Not yet</Pill>
-            )
-          }
-        >
-          <div className="n-form" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <label title="Type the OPERA Cloud Hotel ID of this hotel to confirm.">
-              <span>Type the hotel code {props.hotel.hotelId} to confirm</span>
-              <input className="mono" value={code} onChange={(e) => setCode(e.target.value)} disabled={!r?.complete || !!busy} placeholder={props.hotel.hotelId} />
-            </label>
-            <div className="n-row">
-              <button
-                type="button"
-                className="n-btn primary"
-                disabled={!r?.complete || !codeOK || !!busy}
-                onClick={mark}
-                title={!r?.complete ? 'Every check must pass first' : !codeOK ? 'Type the hotel code first' : 'Store the mark with the hotel'}
-              >
-                Mark migration complete
-              </button>
-            </div>
-            {marked && <div className="n-msg ok">{marked}</div>}
+          <h3>The files used</h3>
+          <div className="n-row">
+            <span>V5 future reservations extract:</span>
+            <span className={r.extract ? 'mono' : 'n-dim'} title={r.extract}>
+              {r.extract ? base(r.extract) : 'No extract chosen'}
+            </span>
+            {times[0] && <span className="n-dim">{savedAt(times[0])}</span>}
+            <button type="button" className="n-btn" onClick={() => props.onGo('tracking')} title="The extract is chosen in Reservation tracking">
+              Change in Reservation tracking
+            </button>
           </div>
-        </Part>
-      </Split>
+          <div className="n-row">
+            <span>V5 availability report:</span>
+            <span className={r.report ? 'mono' : 'n-dim'} title={r.report}>
+              {r.report ? base(r.report) : 'No report chosen'}
+            </span>
+            {times[1] && <span className="n-dim">{savedAt(times[1])}</span>}
+            <button type="button" className="n-btn" onClick={() => props.onGo('availability')} title="The report and the other V5 reports are chosen in Availability balance">
+              Change in Availability balance
+            </button>
+          </div>
+          <div className="n-dim">{r.lastPost ? 'Last post ' + when(r.lastPost) : 'No post yet'}</div>
+
+          <h3>Log</h3>
+          {r.log.length > 0 ? <Log lines={r.log} /> : <span className="n-dim">No log lines.</span>}
+        </Disclose>
+      )}
     </>
   )
 }
