@@ -178,6 +178,19 @@ export default function Availability(props: { active: boolean; round: number; on
     if (!loaded) return
     App.SetAvailabilityInputs(files).catch(() => undefined)
   }, [files, loaded])
+  // The extract is Reservation tracking's (one value for the hotel, phase 20o): read it again
+  // each time the tab opens, before the compare below, so a file chosen there is used here.
+  const [synced, setSynced] = useState(false)
+  useEffect(() => {
+    if (!props.active || !loaded) {
+      setSynced(false)
+      return
+    }
+    App.AvailabilityInputs()
+      .then((f) => f && setFiles((cur) => (cur.extract === (f.extract ?? '') ? cur : { ...cur, extract: f.extract ?? '' })))
+      .catch(() => undefined)
+      .finally(() => setSynced(true))
+  }, [props.active, loaded])
 
   const run = async (label: string, f: () => Promise<Result>) => {
     setBusy(label)
@@ -201,18 +214,21 @@ export default function Availability(props: { active: boolean; round: number; on
   const compare = () => run('Comparing', () => App.Availability(files))
   const refresh = () => run('Reading OPERA Cloud', () => App.AvailabilityRefresh(files))
   // The first visit with a remembered report compares at once (offline, no cloud call).
-  // A new round (a post ended, another folder, phase 20u) compares again when next shown.
+  // A new round (a post ended, another folder, phase 20u) compares again when next shown, and
+  // so does an extract changed in Reservation tracking (20o).
   const seenRound = useRef(props.round)
+  const comparedExtract = useRef('')
   useEffect(() => {
     if (seenRound.current !== props.round) {
       seenRound.current = props.round
       ran.current = false
     }
-    if (props.active && loaded && files.report && !ran.current) {
+    if (props.active && synced && !busy && files.report && (!ran.current || comparedExtract.current !== files.extract)) {
       ran.current = true
+      comparedExtract.current = files.extract
       compare()
     }
-  }, [props.active, loaded, files.report, props.round])
+  }, [props.active, synced, busy, files.report, files.extract, props.round])
 
   const pick = async (key: Input) => {
     try {

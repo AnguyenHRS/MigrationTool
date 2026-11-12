@@ -72,7 +72,7 @@ const tabs: Record<Exclude<HotelTab, 'migration'>, Page> = {
   tracking: {
     title: 'Reservation tracking',
     text: 'Follow every V5 reservation into OPERA Cloud.',
-    help: 'Choose the V5 future reservations extract (.xlsx or .csv; the guest columns are not read). Compare puts it next to the job store and the last read-back of OPERA Cloud, offline. Read back again reads OPERA Cloud for the arrival dates of the extract (read-only) and saves it. Each reservation that needs attention says what to do and links to the step that does it: this screen never changes OPERA Cloud. An older extract shows what V5 added, changed and cancelled since; those changes reach OPERA Cloud through a new OXI export.',
+    help: 'Choose the V5 future reservations extract (.xlsx or .csv; the guest columns are not read); Availability balance and Verify use the same file. The comparison with the job store and the last read-back of OPERA Cloud runs by itself when the file is chosen, offline. Read back again reads OPERA Cloud for the arrival dates of the extract (read-only) and saves it. Each reservation that needs attention says what to do and links to the step that does it: this screen never changes OPERA Cloud. An older extract shows what V5 added, changed and cancelled since; those changes reach OPERA Cloud through a new OXI export.',
   },
   availability: {
     title: 'Availability balance',

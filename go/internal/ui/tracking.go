@@ -10,11 +10,36 @@ import (
 // the saved read-back; Refresh adds --refresh, which reads OPERA Cloud by arrival range with
 // GETs only. The screen never posts: its next steps link to the migration steps. The chosen
 // extracts are remembered per hotel with the utility files (keys trackingKind, sinceKind).
+// The extract is one value for the hotel (phase 20o): Availability balance and Verify read the
+// same file.
 
 const (
 	trackingKind = "tracking-extract"
 	sinceKind    = "tracking-since"
+	// oldExtractKind is where Availability balance saved its own extract before 20o; read only
+	// when trackingKind is empty, so a hotel that chose the extract there keeps it.
+	oldExtractKind = "availability-extract"
 )
+
+// extractFile is the hotel's V5 future reservations extract ("" for none).
+func (a *App) extractFile() string {
+	if p := a.UtilityFile(trackingKind); p != "" {
+		return p
+	}
+	return a.UtilityFile(oldExtractKind)
+}
+
+// setExtractFile saves the one extract and clears the old key, so an extract cleared on either
+// screen does not come back from it.
+func (a *App) setExtractFile(p string) error {
+	if err := a.SetUtilityFile(trackingKind, p); err != nil {
+		return err
+	}
+	if a.UtilityFile(oldExtractKind) == "" {
+		return nil
+	}
+	return a.SetUtilityFile(oldExtractKind, "")
+}
 
 // Tracking compares the extract with the job store and the read-back (no cloud call); since is
 // an older extract ("" for none).
@@ -43,12 +68,12 @@ func (a *App) tracking(extract, since string, refresh bool) (Result, error) {
 
 // TrackingFiles are the extracts last chosen for this hotel: [extract, older extract].
 func (a *App) TrackingFiles() []string {
-	return []string{a.UtilityFile(trackingKind), a.UtilityFile(sinceKind)}
+	return []string{a.extractFile(), a.UtilityFile(sinceKind)}
 }
 
 // SetTrackingFiles remembers the extracts ("" forgets one).
 func (a *App) SetTrackingFiles(extract, since string) error {
-	if err := a.SetUtilityFile(trackingKind, extract); err != nil {
+	if err := a.setExtractFile(extract); err != nil {
 		return err
 	}
 	return a.SetUtilityFile(sinceKind, since)

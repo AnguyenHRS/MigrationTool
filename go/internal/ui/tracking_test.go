@@ -43,3 +43,58 @@ func TestTracking(t *testing.T) {
 		t.Errorf("dialog %q %q %v", p, kind, err)
 	}
 }
+
+// TestOneExtract (phase 20o): Reservation tracking and Availability balance save one extract;
+// a hotel that saved only the balance's extract before 20o keeps it on both screens and in
+// Verify; clearing it on one screen clears it for both and the old key does not bring it back.
+func TestOneExtract(t *testing.T) {
+	a, f, root := testApp(t)
+	if err := a.SetTrackingFiles("in/futures.xlsx", ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.AvailabilityInputs().Extract; got != "in/futures.xlsx" {
+		t.Errorf("balance after tracking %q", got)
+	}
+	if err := a.SetAvailabilityInputs(AvailabilityFiles{Report: "in/a.txt", Extract: "in/newer.csv"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := New(root).TrackingFiles()[0]; got != "in/newer.csv" {
+		t.Errorf("tracking after balance, restarted: %q", got)
+	}
+
+	// Saved before 20o: only the balance's own key.
+	if err := a.SetUtilityFile(trackingKind, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.SetUtilityFile(oldExtractKind, "in/old.xlsx"); err != nil {
+		t.Fatal(err)
+	}
+	b := New(root)
+	b.run = f.run
+	if b.TrackingFiles()[0] != "in/old.xlsx" || b.AvailabilityInputs().Extract != "in/old.xlsx" {
+		t.Errorf("old value: tracking %q balance %q", b.TrackingFiles()[0], b.AvailabilityInputs().Extract)
+	}
+	r, err := b.Verify()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Extract != "in/old.xlsx" {
+		t.Errorf("verify extract %q", r.Extract)
+	}
+	// Saving the balance's other files keeps the old value where it is.
+	if err := b.SetAvailabilityInputs(AvailabilityFiles{Report: "in/a.txt", Extract: "in/old.xlsx", RoomTypes: "in/rt.txt"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := New(root).TrackingFiles()[0]; got != "in/old.xlsx" {
+		t.Errorf("old value after saving the balance %q", got)
+	}
+
+	// Cleared on one screen: gone on both, also after a restart.
+	if err := b.SetAvailabilityInputs(AvailabilityFiles{Report: "in/a.txt"}); err != nil {
+		t.Fatal(err)
+	}
+	c := New(root)
+	if c.TrackingFiles()[0] != "" || c.AvailabilityInputs().Extract != "" {
+		t.Errorf("cleared: tracking %q balance %q", c.TrackingFiles()[0], c.AvailabilityInputs().Extract)
+	}
+}

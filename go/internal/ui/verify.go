@@ -58,14 +58,8 @@ func (a *App) verify(refresh bool) (VerifyResult, error) {
 	if err := a.hotelGuard(); err != nil {
 		return VerifyResult{}, err
 	}
-	extract := a.TrackingFiles()[0]
 	av := a.AvailabilityInputs()
-	if av.Extract == "" && extract != "" && av.Report != "" {
-		av.Extract = extract // the balance needs the extract; the tracking's is the same file
-	}
-	if extract == "" {
-		extract = av.Extract
-	}
+	extract := av.Extract // one extract for both screens (phase 20o)
 	r := VerifyResult{Extract: extract, Report: av.Report, Log: []string{}}
 	in := monitor.GateInput{}
 

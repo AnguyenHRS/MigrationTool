@@ -22,8 +22,9 @@ type AvailabilityFiles struct {
 	Blocks     string `json:"blocks"` // a folder
 }
 
-// availabilityKinds are the utility-file keys the inputs are remembered under.
-var availabilityKinds = [...]string{"availability-report", "availability-extract", "availability-roomtypes", "availability-roomstatus", "availability-blocks"}
+// availabilityKinds are the utility-file keys the inputs are remembered under. The extract (index
+// 1) is not among them: it is Reservation tracking's (extractFile, phase 20o).
+var availabilityKinds = [...]string{"availability-report", "", "availability-roomtypes", "availability-roomstatus", "availability-blocks"}
 
 func (f AvailabilityFiles) list() [5]string {
 	return [5]string{f.Report, f.Extract, f.RoomTypes, f.RoomStatus, f.Blocks}
@@ -65,7 +66,11 @@ func (a *App) availability(f AvailabilityFiles, refresh bool) (Result, error) {
 func (a *App) AvailabilityInputs() AvailabilityFiles {
 	var v [5]string
 	for i, k := range availabilityKinds {
-		v[i] = a.UtilityFile(k)
+		if k == "" {
+			v[i] = a.extractFile()
+		} else {
+			v[i] = a.UtilityFile(k)
+		}
 	}
 	return AvailabilityFiles{Report: v[0], Extract: v[1], RoomTypes: v[2], RoomStatus: v[3], Blocks: v[4]}
 }
@@ -73,7 +78,15 @@ func (a *App) AvailabilityInputs() AvailabilityFiles {
 // SetAvailabilityInputs remembers the files ("" forgets one).
 func (a *App) SetAvailabilityInputs(f AvailabilityFiles) error {
 	for i, p := range f.list() {
-		if err := a.SetUtilityFile(availabilityKinds[i], p); err != nil {
+		var err error
+		if k := availabilityKinds[i]; k == "" {
+			if p != a.extractFile() { // unchanged: leave the key as it is
+				err = a.setExtractFile(p)
+			}
+		} else {
+			err = a.SetUtilityFile(k, p)
+		}
+		if err != nil {
 			return err
 		}
 	}

@@ -80,10 +80,12 @@ func TestVerifyAndMarkComplete(t *testing.T) {
 		old := time.Now().Add(-2 * time.Hour)
 		os.Chtimes(p, old, old)
 	}
-	if err := a.SetTrackingFiles(extract, ""); err != nil {
+	// The balance is saved first without an extract: since 20o an empty extract saved on either
+	// screen clears the one value, and the balance must use the extract chosen in tracking.
+	if err := a.SetAvailabilityInputs(AvailabilityFiles{Report: report}); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.SetAvailabilityInputs(AvailabilityFiles{Report: report}); err != nil {
+	if err := a.SetTrackingFiles(extract, ""); err != nil {
 		t.Fatal(err)
 	}
 	f.tracking, f.avail = verifyFixtures(time.Now().Add(-time.Hour), true)
