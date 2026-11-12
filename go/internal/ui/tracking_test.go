@@ -1,9 +1,11 @@
 package ui
 
 import (
+	"os"
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 )
 
 // TestTracking: the screen runs `monitor reservations` with the absolute extract path; --since
@@ -96,5 +98,23 @@ func TestOneExtract(t *testing.T) {
 	c := New(root)
 	if c.TrackingFiles()[0] != "" || c.AvailabilityInputs().Extract != "" {
 		t.Errorf("cleared: tracking %q balance %q", c.TrackingFiles()[0], c.AvailabilityInputs().Extract)
+	}
+}
+
+// TestFileTimes: a saved file gives its modified time, a missing or empty path gives "".
+func TestFileTimes(t *testing.T) {
+	a, _, root := testApp(t)
+	p := filepath.Join(root, "report.txt")
+	if err := os.WriteFile(p, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	when := time.Date(2026, 11, 10, 7, 30, 0, 0, time.UTC)
+	if err := os.Chtimes(p, when, when); err != nil {
+		t.Fatal(err)
+	}
+	got := a.FileTimes([]string{p, "", filepath.Join(root, "none.txt")})
+	at, err := time.Parse(time.RFC3339, got[0])
+	if err != nil || !at.Equal(when) || got[1] != "" || got[2] != "" {
+		t.Errorf("FileTimes = %q", got)
 	}
 }

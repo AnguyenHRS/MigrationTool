@@ -1,6 +1,7 @@
 // Small parts of the new layout (phase 20a): status pill, hotel bar, step bar.
 import { createContext, useContext, useEffect, useState } from 'react'
 import type { ui } from '../wailsjs/go/models'
+import { App } from '../api'
 
 export type Tone = 'ok' | 'warn' | 'bad' | 'idle'
 
@@ -313,4 +314,44 @@ export function Split(props: { id: string; title: string; hint?: string; side: R
       </aside>
     </div>
   )
+}
+
+// AboutLine is what this comparison is about, under a monitor's title (user, 2026-11-12): the
+// files and when they were saved, the period, the folder; one line each, in place of a
+// description. Empty items are left out.
+export function AboutLine(props: { items: React.ReactNode[] }) {
+  const items = props.items.filter((x) => x !== false && x !== null && x !== undefined && x !== '')
+  if (items.length === 0) return null
+  return (
+    <div className="n-about">
+      {items.map((x, i) => (
+        <div key={i}>{x}</div>
+      ))}
+    </div>
+  )
+}
+
+// useFileTimes asks Go when the files were last saved (no cloud call), again when `again`
+// changes (after a comparison). "" for a file that is not chosen or cannot be read.
+export function useFileTimes(paths: string[], again: unknown): string[] {
+  const [times, setTimes] = useState<string[]>([])
+  const key = paths.join('\n')
+  useEffect(() => {
+    let live = true
+    App.FileTimes(paths)
+      .then((t) => live && setTimes(t ?? []))
+      .catch(() => live && setTimes([]))
+    return () => {
+      live = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, again])
+  return times
+}
+
+// savedAt is a file's saved time for the about line: "saved 10 Nov 2026 07:30".
+export function savedAt(at: string | undefined): string {
+  if (!at) return ''
+  const d = new Date(at)
+  return isNaN(d.getTime()) ? '' : 'saved ' + d.toLocaleString(undefined, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 }

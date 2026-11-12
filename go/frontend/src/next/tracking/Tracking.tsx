@@ -8,9 +8,15 @@
 // outcome line with the age of the read; Need attention first, a row opens its comparison in
 // place; the rest under Details. The extract is the hotel's one extract, also read by
 // Availability balance and Verify (Go: extractFile).
+// 20z: laid out as the Reservation tracking artboard of the user's mock-up, with the banner and
+// metric cards of Availability balance (Reservations Comparison, Refresh from OPERA Cloud with the
+// read time at the top right, the figures, the extract); this comparison (the extract's saved
+// time, arrivals, resort, the files) under the title, one line each; V5 is still taking bookings (with the older extract) open; no By
+// arrival month; Need attention keeps its drop-down filters. The buttons still open migration
+// steps (nothing is posted here) and a comparison still opens under its row.
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { App, errorText, EventsOn, failure, output, Result } from '../../api'
-import { Disclose, Hint, Pill, type Tone } from '../parts'
+import { AboutLine, Disclose, Hint, Pill, savedAt, useFileTimes, type Tone } from '../parts'
 
 type Kind = 'missing' | 'differs' | 'share' | 'extra' | 'cancelled'
 export type Link = 'post' | 'map' | 'review' | 'check' | 'cloud'
@@ -45,7 +51,15 @@ interface TrackOut {
   firstArrival: string
   lastArrival: string
   resorts: string[]
-  summary: { inExtract: number; cancelledInV5: number; posted: number; readBackOk: number; notReadBack: number; needAttention: number; byKind: Record<Kind, number> }
+  summary: {
+    inExtract: number
+    cancelledInV5: number
+    posted: number
+    readBackOk: number
+    notReadBack: number
+    needAttention: number
+    byKind: Record<Kind, number>
+  }
   months: { month: string; count: number; attention: number }[]
   rows: Row[]
   readback: { from: string; to: string; readAt: string; count: number }[]
@@ -62,7 +76,13 @@ const kinds: Record<Kind, string> = {
   cancelled: 'Cancelled in V5',
 }
 const kindOrder: Kind[] = ['missing', 'differs', 'share', 'extra', 'cancelled']
-const kindTone: Record<Kind, string> = { missing: 'k-missing', differs: 'k-differs', share: 'k-share', extra: 'k-extra', cancelled: 'k-cancel' }
+const kindTone: Record<Kind, string> = {
+  missing: 'k-missing',
+  differs: 'k-differs',
+  share: 'k-share',
+  extra: 'k-extra',
+  cancelled: 'k-cancel',
+}
 const linkLabel: Record<Link, string> = {
   post: 'Go to Step 5 Post',
   map: 'Go to Step 3 Map',
@@ -88,7 +108,15 @@ function monthLabel(m: string): string {
 }
 function readTime(at: string): string {
   const d = new Date(at)
-  return isNaN(d.getTime()) ? at : d.toLocaleString(undefined, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+  return isNaN(d.getTime())
+    ? at
+    : d.toLocaleString(undefined, {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
 }
 // age is how long ago OPERA Cloud was read: "12 minutes ago", "3 hours ago", "2 days ago".
 function age(at: string, now = Date.now()): string {
@@ -116,7 +144,13 @@ interface Filters {
   text: string
 }
 type FacetKey = Exclude<keyof Filters, 'text'>
-const noFilters: Filters = { kind: '', link: '', month: '', roomType: '', text: '' }
+const noFilters: Filters = {
+  kind: '',
+  link: '',
+  month: '',
+  roomType: '',
+  text: '',
+}
 const filtered = (f: Filters) => Object.values(f).some((v) => v !== '')
 const linkOrder: Link[] = ['check', 'map', 'review', 'post', 'cloud']
 const facetValue: Record<FacetKey, (r: Row) => string> = {
@@ -126,11 +160,36 @@ const facetValue: Record<FacetKey, (r: Row) => string> = {
   roomType: (r) => r.roomType || '—',
 }
 const byOrder = (order: string[]) => (a: string, b: string) => order.indexOf(a) - order.indexOf(b)
-const facets: { key: FacetKey; label: string; text: (v: string) => string; sort: (a: string, b: string) => number }[] = [
-  { key: 'kind', label: 'Issue', text: (v) => kinds[v as Kind] ?? v, sort: byOrder(kindOrder) },
-  { key: 'link', label: 'Next step', text: (v) => (v === 'cloud' ? 'In OPERA Cloud' : linkLabel[v as Link]?.replace('Go to ', '') ?? v), sort: byOrder(linkOrder) },
-  { key: 'month', label: 'Arrival month', text: (v) => (/^\d{4}-\d{2}$/.test(v) ? monthLabel(v) : v || '—'), sort: (a, b) => a.localeCompare(b) },
-  { key: 'roomType', label: 'Room type', text: (v) => v, sort: (a, b) => a.localeCompare(b) },
+const facets: {
+  key: FacetKey
+  label: string
+  text: (v: string) => string
+  sort: (a: string, b: string) => number
+}[] = [
+  {
+    key: 'kind',
+    label: 'Issue',
+    text: (v) => kinds[v as Kind] ?? v,
+    sort: byOrder(kindOrder),
+  },
+  {
+    key: 'link',
+    label: 'Next step',
+    text: (v) => (v === 'cloud' ? 'In OPERA Cloud' : linkLabel[v as Link]?.replace('Go to ', '') ?? v),
+    sort: byOrder(linkOrder),
+  },
+  {
+    key: 'month',
+    label: 'Arrival month',
+    text: (v) => (/^\d{4}-\d{2}$/.test(v) ? monthLabel(v) : v || '—'),
+    sort: (a, b) => a.localeCompare(b),
+  },
+  {
+    key: 'roomType',
+    label: 'Room type',
+    text: (v) => v,
+    sort: (a, b) => a.localeCompare(b),
+  },
 ]
 function matches(r: Row, f: Filters, skip?: FacetKey): boolean {
   for (const k of Object.keys(facetValue) as FacetKey[]) {
@@ -252,22 +311,93 @@ export default function Tracking(props: { active: boolean; round: number; onGo: 
     setOpen('')
   }
   const situation: Situation = busy ? 'comparing' : stopped ? 'stopped' : err ? 'failed' : t ? 'done' : 'waiting'
-  const outcomeTone: Tone = !s ? 'idle' : s.needAttention ? 'bad' : s.notReadBack ? 'warn' : 'ok'
-  const outcomePill = !s ? '' : s.needAttention ? 'Needs attention' : s.notReadBack ? 'Not all read back' : 'All the same'
+  // The banner's tone, as on Availability balance.
+  const bannerTone: Tone = situation === 'failed' ? 'bad' : situation !== 'done' || !s ? 'idle' : s.needAttention ? 'bad' : s.notReadBack ? 'warn' : 'ok'
   const compareBtn = (label = 'Compare again') => (
     <button type="button" className="n-btn" onClick={compare} title="Compare the extract with the job store and the saved read-back. No cloud call.">
       {label}
     </button>
   )
 
+  const sinceTotal = t?.since ? t.since.new.length + t.since.changed.length + t.since.cancelled.length : 0
+  const [extractAt] = useFileTimes([extract], t)
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <h1>
-        Reservation tracking
-        <Hint text="Every future reservation from the V5 extract, followed until it is in OPERA Cloud with the same dates, room type, block and status. The extract is the hotel's one extract: Availability balance and Verify read the same file." />
-      </h1>
+      <div>
+        <h1>
+          Reservation tracking
+          <Hint text="Every future reservation from the V5 extract, followed until it is in OPERA Cloud with the same dates, room type, block and status. The extract is the hotel's one extract: Availability balance and Verify read the same file. The monitor never posts: each reservation links to the migration step that fixes it." />
+        </h1>
+        {/* This comparison, under the title (user, 2026-11-12). */}
+        <AboutLine
+          items={[
+            extract && extractAt && 'V5 extract ' + savedAt(extractAt),
+            t && 'Arrivals ' + stay({ arrival: t.firstArrival, departure: t.lastArrival }),
+            t && t.resorts.length > 0 && 'Resort ' + t.resorts.join(', '),
+            t && <span title={t.out}>Files in {t.out}</span>,
+          ]}
+        />
+      </div>
 
-      <section className="n-card" aria-live="polite">
+      {/* The banner, as on Availability balance (user, 2026-11-12): the outcome, the read, the
+          figures as cards and the extract. */}
+      <section className={'av-card av-banner ' + bannerTone} aria-labelledby="tr-banner-h" aria-live="polite">
+        <div className="av-banner-top">
+          <h2 id="tr-banner-h">Reservations Comparison</h2>
+          {situation === 'done' && s && (
+            <div className="av-refresh">
+              <button
+                type="button"
+                className="n-btn av-refresh-btn"
+                onClick={refresh}
+                title="Read every reservation arriving in the extract's dates from OPERA Cloud (GETs only), save it, then compare. Nothing is sent."
+              >
+                Refresh from OPERA Cloud
+              </button>
+              <span title={lastRead ? age(lastRead.readAt) : undefined}>{lastRead ? 'Read ' + readTime(lastRead.readAt) : 'OPERA Cloud not read yet'}</span>
+            </div>
+          )}
+        </div>
+
+        {extract && situation === 'comparing' && (
+          <div className="n-row">
+            <Pill tone="idle">{busy}…</Pill>
+            <span className="n-dim mono">{lines[lines.length - 1] ?? (busy === 'Comparing' ? 'Reading the extract' : 'Reading OPERA Cloud (GETs only)')}</span>
+            <button type="button" className="n-btn" onClick={stop} title="Stops the comparison; nothing is sent">
+              Stop
+            </button>
+          </div>
+        )}
+        {extract && situation === 'stopped' && (
+          <div className="n-row">
+            <span>The comparison was stopped.</span>
+            {compareBtn('Compare')}
+          </div>
+        )}
+        {extract && situation === 'failed' && (
+          <div className="n-row">
+            <span>{err}</span>
+            {compareBtn()}
+          </div>
+        )}
+        {extract && situation === 'waiting' && <div className="n-row">{compareBtn('Compare')}</div>}
+
+        {extract && situation === 'done' && s && (
+          <>
+            <Metrics s={s} />
+            {s.needAttention > 0 && (
+              <p style={{ color: 'var(--n-text-2)', fontSize: 14 }}>
+                {attentionSentence(s)} Each one changes the room type balance, so it also shows on{' '}
+                <a href="#" style={{ fontWeight: 600 }} onClick={(e) => (e.preventDefault(), props.onAvailability())}>
+                  Availability balance
+                </a>
+                .
+              </p>
+            )}
+          </>
+        )}
+
         <div className="n-row">
           <span className="n-dim">V5 extract</span>
           {extract ? (
@@ -281,62 +411,72 @@ export default function Tracking(props: { active: boolean; round: number; onGo: 
             {extract ? 'Change' : 'Choose…'}
           </button>
         </div>
-        {extract && situation === 'comparing' && (
-          <div className="n-row">
-            <Pill tone="idle">{busy}…</Pill>
-            <span className="n-dim mono">{lines[lines.length - 1] ?? (busy === 'Comparing' ? 'Reading the extract' : 'Reading OPERA Cloud (GETs only)')}</span>
-            <button type="button" className="n-btn" onClick={stop} title="Stops the comparison; nothing is sent">
-              Stop
-            </button>
-          </div>
-        )}
-        {extract && situation === 'stopped' && (
-          <div className="n-row">
-            <Pill tone="warn">Stopped</Pill>
-            <span>The comparison was stopped.</span>
-            {compareBtn('Compare')}
-          </div>
-        )}
-        {extract && situation === 'failed' && (
-          <div className="n-row">
-            <Pill tone="bad">Could not compare</Pill>
-            <span>{err}</span>
-            {compareBtn()}
-          </div>
-        )}
-        {extract && situation === 'waiting' && <div className="n-row">{compareBtn('Compare')}</div>}
-        {extract && situation === 'done' && s && (
-          <>
-            <div className="n-row">
-              <Pill tone={outcomeTone}>{outcomePill}</Pill>
-              <span>
-                {n(s.inExtract)} in the extract · {n(s.readBackOk)} in OPERA Cloud and the same · {n(s.needAttention)} need attention
-              </span>
-            </div>
-            <div className="n-row">
-              <span className="n-dim" title={lastRead ? readTime(lastRead.readAt) : undefined}>
-                {lastRead ? 'OPERA Cloud read ' + age(lastRead.readAt) : 'OPERA Cloud not read yet'}
-                {s.notReadBack > 0 && ' · ' + n(s.notReadBack) + ' posted reservation' + (s.notReadBack === 1 ? '' : 's') + ' not read back yet'}
-              </span>
-              <button
-                type="button"
-                className={'n-btn' + (!lastRead || s.notReadBack ? ' primary' : '')}
-                onClick={refresh}
-                title="Read every reservation arriving in the extract's dates from OPERA Cloud (GETs only), save it, then compare. Nothing is sent."
-              >
-                Read back again
-              </button>
-            </div>
-          </>
-        )}
         {!extract && err && <div className="n-msg err">{err}</div>}
       </section>
 
+      {extract && (
+        <section className="n-card n-amber" aria-labelledby="tr-since">
+          <div className="n-cardhead">
+            <div style={{ flex: '1 1 360px', minWidth: 0 }}>
+              <h2 id="tr-since">
+                V5 is still taking bookings
+                <Hint text="The monitor only reports them. They reach OPERA Cloud through a new OXI export from V5: put it in the migration folder, then Check and Post (changed reservations with Update changed records on, cancellations with Cancel reservations on). Both files are remembered for this hotel." />
+              </h2>
+              <p style={{ marginTop: 4, color: 'var(--n-text-2)', fontSize: 14 }}>
+                {since ? (
+                  <>
+                    Older extract{' '}
+                    <span className="mono" title={since}>
+                      {base(since)}
+                    </span>
+                    {t?.since ? '. Since then V5 has:' : '.'}
+                  </>
+                ) : (
+                  'Choose an older extract to see what V5 added, changed and cancelled since it was taken.'
+                )}
+              </p>
+            </div>
+            {since && t?.since && (
+              <div className="n-bignums">
+                <div className="n-bignum">
+                  <b>{n(t.since.new.length)}</b>
+                  <span>new</span>
+                </div>
+                <div className="n-bignum">
+                  <b>{n(t.since.changed.length)}</b>
+                  <span>changed</span>
+                </div>
+                <div className="n-bignum">
+                  <b>{n(t.since.cancelled.length)}</b>
+                  <span>cancelled</span>
+                </div>
+              </div>
+            )}
+            <div className="n-row">
+              <button type="button" className="n-btn" disabled={!!busy} onClick={() => pick(since, setSince, 'Older V5 future reservations extract')}>
+                {since ? 'Change older extract' : 'Choose older extract…'}
+              </button>
+              {since && (
+                <button type="button" className="n-btn" disabled={!!busy} onClick={() => setSince('')}>
+                  Clear
+                </button>
+              )}
+              {since && sinceTotal > 0 && (
+                <button type="button" className="n-btn primary" onClick={() => props.onGo('check')} title="The changes reach OPERA Cloud through a new OXI export: Check it, then Post">
+                  Go to Step 2 Check
+                </button>
+              )}
+            </div>
+          </div>
+          {since && t?.since && <SinceList since={t.since} />}
+        </section>
+      )}
+
       {situation === 'done' && s && s.needAttention > 0 && (
-        <section className="n-card">
-          <h2>
-            Need attention ({n(s.needAttention)})
-            <Hint text="Pick a reservation to compare V5 with OPERA Cloud field by field and see the next step. Each one changes the room type balance, so it also shows on Availability balance." />
+        <section className="n-card" aria-labelledby="tr-need">
+          <h2 id="tr-need">
+            Need attention
+            <Hint text="Pick a reservation to compare V5 with OPERA Cloud field by field and see the next step." />
           </h2>
           <div className="n-row n-form" role="group" aria-label="Filter" style={{ maxWidth: 'none', alignItems: 'flex-end' }}>
             {facets.map((fc) => {
@@ -408,13 +548,13 @@ export default function Tracking(props: { active: boolean; round: number; onGo: 
                               {r.v5Confirmation || r.v5Id || '—'}
                             </button>
                           </td>
-                          <td className="mono">{r.ocConfirmation || r.ocId || '—'}</td>
+                          <td className="mono n-dim">{r.ocConfirmation || r.ocId || '—'}</td>
                           <td style={{ whiteSpace: 'nowrap' }}>{stay(r)}</td>
                           <td className="mono">{r.roomType || '—'}</td>
                           <td>
-                            <span className={'n-kind ' + kindTone[r.kind]}>{kinds[r.kind]}</span> {r.issue}
+                            <span className={'n-kind ' + kindTone[r.kind]}>{kinds[r.kind]}</span> <span style={{ fontSize: 13, color: 'var(--n-text-2)' }}>{r.issue}</span>
                           </td>
-                          <td>{r.link === 'cloud' ? 'In OPERA Cloud' : linkLabel[r.link].replace('Go to ', '')}</td>
+                          <td className="n-nextstep">{r.link === 'cloud' ? 'In OPERA Cloud' : linkLabel[r.link].replace('Go to ', '')}</td>
                         </tr>
                         {isOpen && (
                           <tr>
@@ -433,133 +573,64 @@ export default function Tracking(props: { active: boolean; round: number; onGo: 
         </section>
       )}
 
-      <Disclose label="More V5 files" title="An older extract shows what V5 added, changed and cancelled since then">
-        <div className="n-row">
-          <span className="n-dim">Older extract</span>
-          <span className={since ? 'mono' : 'n-dim'} title={since}>
-            {since ? base(since) : 'None (optional)'}
-          </span>
-          <button type="button" className="n-btn" disabled={!!busy || !extract} onClick={() => pick(since, setSince, 'Older V5 future reservations extract')}>
-            {since ? 'Change' : 'Choose…'}
-          </button>
-          {since && (
-            <button type="button" className="n-btn" disabled={!!busy} onClick={() => setSince('')}>
-              Clear
-            </button>
-          )}
-        </div>
-        <p className="n-dim">It shows what V5 added, changed and cancelled since it was taken (Details, V5 is still taking bookings). Both files are remembered for this hotel.</p>
-      </Disclose>
-
-      {t && s && (
-        <Disclose label="Details">
-          <h3>
-            Where every reservation is
-            <Hint text="In the V5 extract: its reservations that are not cancelled. Posted: created in OPERA Cloud by the tool. Read back, no discrepancy: found in OPERA Cloud with the same arrival, departure, room type, rate code, block and status. Need attention: not posted, different, share not joined, only in OPERA Cloud, or cancelled in V5 but still active in OPERA Cloud." />
-          </h3>
-          <Stages s={s} />
-          {s.cancelledInV5 > 0 && <p>{n(s.cancelledInV5)} cancelled in V5</p>}
-          {s.needAttention > 0 && (
-            <p>
-              <a href="#" onClick={(e) => (e.preventDefault(), props.onAvailability())}>
-                See the effect on Availability balance
-              </a>
-            </p>
-          )}
-
-          <h3>
-            By arrival month
-            <Hint text="Red = needs attention. Arrivals soonest first matter most." />
-          </h3>
-          <Months months={t.months} />
-
-          <h3>
-            V5 is still taking bookings
-            <Hint text="Choose an older extract under More V5 files to see what V5 added, changed and cancelled since then. The monitor only reports them. They reach OPERA Cloud through a new OXI export from V5: put it in the migration folder, then Check and Post (changed reservations with Update changed records on, cancellations with Cancel reservations on)." />
-          </h3>
-          {t.since ? (
-            <>
-              <p>Since {base(since)}:</p>
-              <div className="n-row">
-                <Pill tone="ok">{n(t.since.new.length)} new</Pill>
-                <Pill tone="warn">{n(t.since.changed.length)} changed</Pill>
-                <Pill tone="bad">{n(t.since.cancelled.length)} cancelled</Pill>
-              </div>
-              <SinceList since={t.since} />
-              <div className="n-row">
-                <button type="button" className="n-btn" onClick={() => props.onGo('check')}>
-                  Go to Step 2 Check
-                </button>
-              </div>
-            </>
-          ) : (
-            <p className="n-dim">No older extract chosen (More V5 files).</p>
-          )}
-
-          <h3>This comparison</h3>
-          <div className="n-dim" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <span>Arrivals {stay({ arrival: t.firstArrival, departure: t.lastArrival })}</span>
-            {t.resorts.length > 0 && <span>Resort {t.resorts.join(', ')}</span>}
-            {lastRead && <span>OPERA Cloud read {readTime(lastRead.readAt)}</span>}
-            <span title={t.out}>Files in {t.out}</span>
-          </div>
-          {lines.length > 0 && (
-            <>
-              <h3>Log</h3>
-              <pre className="mono n-dim" style={{ whiteSpace: 'pre-wrap', margin: 0 }}>
-                {lines.join('\n')}
-              </pre>
-            </>
-          )}
+      {t && lines.length > 0 && (
+        <Disclose label="Log">
+          <pre className="mono n-dim" style={{ whiteSpace: 'pre-wrap', margin: 0 }}>
+            {lines.join('\n')}
+          </pre>
         </Disclose>
       )}
     </div>
   )
 }
 
-function Stages(props: { s: TrackOut['summary'] }) {
-  const s = props.s
-  const total = Math.max(1, s.inExtract)
-  const stages: { label: string; value: number; cls: string }[] = [
-    { label: 'In the V5 extract', value: s.inExtract, cls: 'st-in' },
-    { label: 'Posted to OPERA Cloud', value: s.posted, cls: 'st-posted' },
-    { label: 'Read back, no discrepancy', value: s.readBackOk, cls: 'st-ok' },
-    { label: 'Need attention', value: s.needAttention, cls: 'st-bad' },
+// attentionSentence is the mock-up's line under the stages: "28 need attention: 13 not posted,
+// 11 with a discrepancy, 2 shares not joined." Kinds with none are left out.
+function attentionSentence(s: TrackOut['summary']): string {
+  const b = s.byKind ?? ({} as Record<Kind, number>)
+  const parts: [number, string][] = [
+    [b.missing, 'not posted'],
+    [b.differs, 'with a discrepancy'],
+    [b.share, b.share === 1 ? 'share not joined' : 'shares not joined'],
+    [b.extra, 'only in OPERA Cloud'],
+    [b.cancelled, 'cancelled in V5 but still active in OPERA Cloud'],
   ]
-  return (
-    <div className="n-stages">
-      {stages.map((st) => (
-        <div key={st.label} className="n-stage-row">
-          <span>{st.label}</span>
-          <div className="n-stage-track" aria-hidden="true">
-            <div className={'n-stage-bar ' + st.cls} style={{ width: Math.min(100, (st.value / total) * 100) + '%' }} />
-          </div>
-          <span className="n-tile-n mono" style={{ fontSize: 15, textAlign: 'right' }}>
-            {n(st.value)}
-          </span>
-        </div>
-      ))}
-    </div>
-  )
+  const list = parts.filter(([v]) => v > 0).map(([v, t]) => n(v) + ' ' + t)
+  return n(s.needAttention) + ' need attention' + (list.length ? ': ' + list.join(', ') : '') + '.'
 }
 
-function Months(props: { months: TrackOut['months'] }) {
-  const max = Math.max(1, ...props.months.map((m) => m.count + 0))
-  const maxBad = Math.max(1, ...props.months.map((m) => m.attention))
+// Metrics are the banner's figures, one card each, as on Availability balance (they replace the
+// bars of Where every reservation is, user 2026-11-12).
+function Metrics(props: { s: TrackOut['summary'] }) {
+  const s = props.s
+  const b = s.byKind ?? ({} as Record<Kind, number>)
+  const pill = (tone: 'ok' | 'warn' | 'bad', text: string) => <span className={'av-pill ' + tone}>{text}</span>
   return (
-    <div className="n-months" role="img" aria-label={props.months.map((m) => monthLabel(m.month) + ' ' + m.count + ' arrivals, ' + m.attention + ' need attention').join('; ')}>
-      {props.months.map((m) => (
-        <div key={m.month} className="n-month">
-          <span className="n-dim mono">
-            {n(m.count)}
-            {m.attention ? ' · ' + m.attention : ''}
-          </span>
-          <div className="n-month-bar" style={{ height: Math.max(2, (m.count / max) * 120) }}>
-            <div className="n-month-bad" style={{ height: m.attention ? Math.max(4, (m.attention / maxBad) * 14) : 0 }} />
-          </div>
-          <span className="n-dim">{monthLabel(m.month)}</span>
-        </div>
-      ))}
+    <div className="av-metrics">
+      <div className="av-metric" title="Its reservations that are not cancelled">
+        <span className="av-metric-k">In the V5 extract</span>
+        <span className="av-metric-v">{n(s.inExtract)}</span>
+        {s.cancelledInV5 > 0 && <span className="n-dim">{n(s.cancelledInV5)} cancelled in V5</span>}
+      </div>
+      <div className="av-metric" title="Created in OPERA Cloud by the tool">
+        <span className="av-metric-k">Posted to OPERA Cloud</span>
+        <span className="av-metric-v">
+          {n(s.posted)} of {n(s.inExtract)}
+        </span>
+        {b.missing ? pill('bad', n(b.missing) + ' not posted') : pill('ok', 'All posted')}
+      </div>
+      <div className="av-metric" title="Found in OPERA Cloud with the same arrival, departure, room type, rate code, block and status">
+        <span className="av-metric-k">Read back, no discrepancy</span>
+        <span className="av-metric-v">
+          {n(s.readBackOk)} of {n(s.inExtract)}
+        </span>
+        {s.notReadBack ? pill('warn', n(s.notReadBack) + ' not read back yet') : pill('ok', 'All read back')}
+      </div>
+      <div className="av-metric" title="Not posted, different, share not joined, only in OPERA Cloud, or cancelled in V5 but still active in OPERA Cloud">
+        <span className="av-metric-k">Need attention</span>
+        <span className="av-metric-v">{n(s.needAttention)}</span>
+        {s.needAttention ? pill('bad', 'Should be 0') : pill('ok', 'None')}
+      </div>
     </div>
   )
 }
@@ -567,8 +638,14 @@ function Months(props: { months: TrackOut['months'] }) {
 function SinceList(props: { since: NonNullable<TrackOut['since']> }) {
   const all = [
     ...props.since.new.map((c) => ({ c, what: 'new' })),
-    ...props.since.changed.map((c) => ({ c, what: 'changed: ' + (c.fields ?? []).join(', ') })),
-    ...props.since.cancelled.map((c) => ({ c, what: c.fields?.length ? c.fields.join(', ') : 'cancelled' })),
+    ...props.since.changed.map((c) => ({
+      c,
+      what: 'changed: ' + (c.fields ?? []).join(', '),
+    })),
+    ...props.since.cancelled.map((c) => ({
+      c,
+      what: c.fields?.length ? c.fields.join(', ') : 'cancelled',
+    })),
   ]
   if (all.length === 0) return <p>No change.</p>
   return (
@@ -606,7 +683,20 @@ function Compare(props: { r: Row; onGo: (l: Link) => void; onAvailability: () =>
   const r = props.r
   const tone: Tone = r.kind === 'extra' ? 'idle' : r.kind === 'differs' || r.kind === 'share' ? 'warn' : 'bad'
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '4px 0 8px' }}>
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 10,
+        padding: '4px 0 8px',
+      }}
+    >
+      <div className="n-cardhead">
+        <strong>
+          Compare {r.v5Confirmation || r.v5Id || r.ocConfirmation || r.ocId} · {stay(r)}
+        </strong>
+        <span className={'n-kind ' + kindTone[r.kind]}>{kinds[r.kind]}</span>
+      </div>
       <table className="n-table">
         <thead>
           <tr>

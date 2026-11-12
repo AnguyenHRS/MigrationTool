@@ -16,7 +16,7 @@
 // shared with Reservation tracking and Verify (20o).
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { App, errorText, EventsOn, failure, output, Result } from '../../api'
-import { Hint, Part, Pill, useStored } from '../parts'
+import { AboutLine, Hint, Part, Pill, savedAt, useFileTimes, useStored } from '../parts'
 import { AvailOut, Balance, BlockRow, CellBalance, causeLabel, causeNext, extractGap, n, outcome, reservationsFor, signed, whyRows, type Outcome, type WhyRow } from './balanceModel'
 
 interface Files {
@@ -215,26 +215,43 @@ export default function Availability(props: { active: boolean; round: number; on
     else if (r.action === 'filter') showReservations(r.key)
   }
   const tone = situation === 'done' && out ? out.tone : situation === 'failed' ? 'bad' : 'idle'
+  const [reportAt, extractAt] = useFileTimes([files.report, files.extract], a)
 
   return (
     <div className="av" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div>
-        <h1>Availability balance</h1>
-        <p className="av-lead">The migration is complete only when every future reservation is in OPERA Cloud and the availability of every room type matches V5 on every night, with no discrepancy.</p>
+        <h1>
+          Availability balance
+          <Hint text="The migration is complete only when every future reservation is in OPERA Cloud and the availability of every room type matches V5 on every night, with no discrepancy." />
+        </h1>
+        {/* This comparison, under the title (user, 2026-11-12): it was in What is compared. */}
+        <AboutLine
+          items={[
+            files.report && reportAt && 'V5 report ' + savedAt(reportAt),
+            files.extract && extractAt && 'V5 extract ' + savedAt(extractAt),
+            a && s && 'Nights ' + day(a.reportFirst) + ' to ' + day(a.reportLast) + ': ' + n(s.nights) + ' compared, ' + n(s.roomTypes) + ' room types' + (s.pastNights > 0 ? ', ' + n(s.pastNights) + ' past nights left out' : ''),
+            a && <span title={a.dateSource === 'cloud' ? 'From OPERA Cloud at the last read' : "Today, until a read gives OPERA Cloud's"}>Business date {day(a.businessDate)}</span>,
+            a && <span title={a.out}>Files in {a.out}</span>,
+          ]}
+        />
       </div>
 
-      {/* The banner: the outcome, the read and What is compared (user, 2026-11-12). */}
+      {/* The banner: the outcome, Refresh with the read time and What is compared (user, 2026-11-12). */}
       <section className={'av-card av-banner ' + tone} aria-labelledby="av-banner-h" aria-live="polite">
         <div className="av-banner-top">
-          <h2 id="av-banner-h">{bannerTitle(situation, out, !!files.report)}</h2>
+          <h2 id="av-banner-h">Room Availability Comparison</h2>
           {situation === 'done' && (
-            <span className="av-read">
-              <span title={lastRead ? readTime(lastRead.readAt) : undefined}>{lastRead ? 'OPERA Cloud read ' + age(lastRead.readAt) : 'OPERA Cloud not read yet'}</span>
-              {' · '}
-              <button type="button" className="av-link" onClick={refresh} title="Read the business date and the availability of every room type for the report's nights from OPERA Cloud (GETs only), save it, then compare. Nothing is sent.">
+            <div className="av-refresh">
+              <button
+                type="button"
+                className="n-btn av-refresh-btn"
+                onClick={refresh}
+                title="Read the business date and the availability of every room type for the report's nights from OPERA Cloud (GETs only), save it, then compare. Nothing is sent."
+              >
                 Refresh from OPERA Cloud
               </button>
-            </span>
+              <span title={lastRead ? age(lastRead.readAt) : undefined}>{lastRead ? 'Read ' + readTime(lastRead.readAt) : 'OPERA Cloud not read yet'}</span>
+            </div>
           )}
         </div>
 
@@ -444,18 +461,6 @@ export default function Availability(props: { active: boolean; round: number; on
   )
 }
 
-function bannerTitle(sit: Situation, out: Outcome | undefined, report: boolean): string {
-  if (!report) return 'Choose the V5 availability report'
-  if (sit === 'comparing') return 'Comparing V5 with OPERA Cloud'
-  if (sit === 'stopped') return 'Comparison stopped'
-  if (sit === 'failed') return 'Could not compare'
-  if (sit !== 'done' || !out) return 'Not compared yet'
-  if (out.tone === 'ok') return 'OPERA Cloud matches V5'
-  if (out.tone === 'warn') return 'Not all nights read from OPERA Cloud'
-  if (out.tone === 'idle') return out.pill
-  return 'OPERA Cloud does not match V5 yet'
-}
-
 // Metrics are the banner's figures, one card each (the mock-up's three gate cards).
 function Metrics(props: { out: Outcome; diffNights: number }) {
   const o = props.out
@@ -511,8 +516,6 @@ function Compared(props: { a?: AvailOut; files: Files; busy: boolean; needExtrac
 
 function ComparedBody(props: { a?: AvailOut; files: Files; busy: boolean; needExtract: boolean; lines: string[]; onPick: (k: Input) => void; onClear: (k: Input) => void; onTracking: () => void }) {
   const { a, files } = props
-  const s = a?.summary
-  const lastRead = a?.readback.length ? a.readback[a.readback.length - 1] : undefined
   const file = (k: Input, label: string, choose: string, empty: string) => (
     <div className="av-other">
       <span className="av-other-k">{label}</span>
@@ -539,12 +542,6 @@ function ComparedBody(props: { a?: AvailOut; files: Files; busy: boolean; needEx
           <div className="av-file" title={files.report}>
             {files.report ? base(files.report) : 'detail_avail*.txt, saved as delimited data'}
           </div>
-          {a && s && (
-            <div>
-              {day(a.reportFirst)} to {day(a.reportLast)} · {n(s.nights)} nights compared · {n(s.roomTypes)} room types
-              {s.pastNights > 0 && ' · ' + n(s.pastNights) + ' past nights left out'}
-            </div>
-          )}
           <button type="button" className={'av-btn' + (files.report ? '' : ' primary')} disabled={props.busy} onClick={() => props.onPick('report')}>
             {files.report ? 'Load another report' : 'Choose the report…'}
           </button>
@@ -576,12 +573,6 @@ function ComparedBody(props: { a?: AvailOut; files: Files; busy: boolean; needEx
           <div className="av-source-k">OPERA Cloud availability</div>
           <div className="av-file-note">Max. Available Rooms, room types through the room type mapping</div>
           <div>Same nights and room types as the V5 report</div>
-          {a && (
-            <div title={a.dateSource === 'cloud' ? 'From OPERA Cloud at the last read' : "Today, until a read gives OPERA Cloud's"}>
-              Business date {day(a.businessDate)}
-              {lastRead && ' · read ' + readTime(lastRead.readAt)}
-            </div>
-          )}
         </div>
       </div>
       <div className="av-others">
@@ -595,17 +586,12 @@ function ComparedBody(props: { a?: AvailOut; files: Files; busy: boolean; needEx
         <span className="av-term">Rooms of the type</span> −<span className="av-term">Out of order rooms</span> −<span className="av-term">Rooms taken by reservations (a share counts once)</span> −
         <span className="av-term">Block rooms not picked up</span> =<span className="av-term av-term-res">Available</span>
       </div>
-      {a && (
+      {a && props.lines.length > 0 && (
         <details className="av-files">
-          <summary>Files of this comparison and the log</summary>
-          <div className="n-dim mono" title={a.out}>
-            {a.out}
-          </div>
-          {props.lines.length > 0 && (
-            <pre className="mono n-dim" style={{ whiteSpace: 'pre-wrap', margin: 0 }}>
-              {props.lines.join('\n')}
-            </pre>
-          )}
+          <summary>Log</summary>
+          <pre className="mono n-dim" style={{ whiteSpace: 'pre-wrap', margin: 0 }}>
+            {props.lines.join('\n')}
+          </pre>
         </details>
       )}
     </>

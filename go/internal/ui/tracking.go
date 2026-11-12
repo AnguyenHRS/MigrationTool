@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"time"
 )
 
 // Reservation tracking (phase 20f) runs `monitor reservations`: offline from the job store and
@@ -89,4 +90,19 @@ func (a *App) OpenExtract(title, current string) (string, error) {
 		dir = filepath.Dir(a.abs(current))
 	}
 	return a.PickOpenFile(title, dir, "extract")
+}
+
+// FileTimes are when the files were last saved (RFC 3339, "" for a file that cannot be read), so
+// the screens can say how old a V5 report or extract is. No cloud call.
+func (a *App) FileTimes(paths []string) []string {
+	out := make([]string, len(paths))
+	for i, p := range paths {
+		if p == "" {
+			continue
+		}
+		if t := modTime(a.abs(p)); !t.IsZero() {
+			out[i] = t.Format(time.RFC3339)
+		}
+	}
+	return out
 }

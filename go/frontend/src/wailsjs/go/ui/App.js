@@ -134,6 +134,10 @@ export function ExportLegacy(arg1) {
   return window['go']['ui']['App']['ExportLegacy'](arg1);
 }
 
+export function FileTimes(arg1) {
+  return window['go']['ui']['App']['FileTimes'](arg1);
+}
+
 export function FolderFiles(arg1, arg2) {
   return window['go']['ui']['App']['FolderFiles'](arg1, arg2);
 }

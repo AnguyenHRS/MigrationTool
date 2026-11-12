@@ -214,19 +214,7 @@
 .next .n-old p { margin: 0 0 12px; }
 .next .n-map main, .next .n-map > div { min-width: 0; }
 
-/* Reservation tracking (phase 20f), colours of the mock-up. */
-.next .n-stages { display: flex; flex-direction: column; gap: 10px; width: 100%; }
-.next .n-stage-row { display: grid; grid-template-columns: minmax(0, 200px) minmax(0, 1fr) 72px; gap: 12px; align-items: center; font-size: 14px; }
-.next .n-stage-track { height: 22px; background: var(--n-chip); border-radius: 4px; overflow: hidden; }
-.next .n-stage-bar { height: 22px; border-radius: 4px; }
-.next .n-stage-bar.st-in { background: #9fb1af; }
-.next .n-stage-bar.st-posted { background: #5eaaa3; }
-.next .n-stage-bar.st-ok { background: var(--n-accent); }
-.next .n-stage-bar.st-bad { background: var(--n-prod); }
-.next .n-months { display: flex; align-items: flex-end; gap: 8px; overflow-x: auto; padding-bottom: 4px; min-height: 170px; }
-.next .n-month { flex: 1 0 52px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; text-align: center; }
-.next .n-month-bar { width: 100%; max-width: 44px; background: #9fcfca; border-radius: 3px 3px 0 0; display: flex; align-items: flex-end; }
-.next .n-month-bad { width: 100%; background: var(--n-prod); border-radius: 2px; }
+/* Reservation tracking (phases 20f, 20z), colours of the mock-up. */
 .next .n-chip { height: 32px; padding: 0 12px; border-radius: 999px; font-size: 13px; cursor: pointer; color: var(--n-text); background: var(--n-panel); border: 1px solid var(--n-line); }
 .next .n-chip.on { background: #ccfbf1; border-color: var(--n-accent); font-weight: 600; }
 .next .n-tablebox { width: 100%; overflow: auto; max-height: 480px; border: 1px solid var(--n-line); border-radius: var(--n-r-m); }
@@ -243,7 +231,14 @@
 .next .n-kind.k-extra { background: #e0e7ff; color: #312e81; }
 .next .n-kind.k-cancel { background: #fce7f3; color: #831843; }
 .next .n-next { display: flex; flex-direction: column; gap: 4px; background: var(--n-accent-soft); border: 1px solid var(--n-line); border-radius: var(--n-r-m); padding: 12px; font-size: 14px; }
-@media (max-width: 640px) { .next .n-stage-row { grid-template-columns: minmax(0, 1fr) 64px; } .next .n-stage-track { grid-column: 1 / -1; grid-row: 2; } }
+/* Reservation tracking laid out as the mock-up (phase 20z). */
+.next .n-tr-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.next .n-cardhead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px; width: 100%; }
+.next .n-card.n-amber { border-color: #fcd34d; }
+.next .n-bignums { display: flex; gap: 16px; font-variant-numeric: tabular-nums; }
+.next .n-bignum b { display: block; font-size: 22px; font-weight: 600; }
+.next .n-bignum span { font-size: 12px; color: var(--n-muted); }
+.next .n-table td.n-nextstep { color: var(--n-accent); font-weight: 600; font-size: 13px; white-space: nowrap; }
 
 /* Availability balance (phase 20g1): the per-night grid. */
 .next .n-avgrid th, .next .n-avgrid td { padding: 6px 8px; text-align: right; white-space: nowrap; }
@@ -315,7 +310,6 @@
 
 /* Availability balance (phase 20p): laid out as the Availability balance artboard of the mock-up
    canvas (banner with What is compared, period, grid of squares, detail, causes). */
-.next .av-lead { margin: 4px 0 0; color: var(--n-muted); max-width: 75ch; }
 .next .av-card { background: var(--n-panel); border: 1px solid var(--n-line); border-radius: 12px; padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; }
 .next .av-card h2 { margin: 0; font-size: 16px; font-weight: 600; }
 .next .av-card.av-flush { padding: 0; gap: 0; }
@@ -327,7 +321,6 @@
 .next .av-banner.warn { border-color: #fcd34d; }
 .next .av-banner > .av-banner-top h2 { font-size: 17px; }
 .next .av-banner-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
-.next .av-read { font-size: 13px; color: var(--n-muted); }
 .next .av-link { background: none; border: none; padding: 0; color: var(--n-accent); font: inherit; font-weight: 600; cursor: pointer; }
 .next .av-link:hover { color: var(--n-accent-hover); text-decoration: underline; }
 .next .av-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
@@ -432,3 +425,11 @@
 .next .av-subrow td { text-align: center; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--n-text-2); padding: 2px 0; }
 .next .av-subrow td.bad { color: #b91c1c; font-weight: 600; }
 .next .av-grid .av-sublabel { padding-left: 34px; font-weight: 500; color: var(--n-muted); font-size: 11px; }
+
+/* Under a monitor's title: what this comparison is about, one line each (user, 2026-11-12). */
+.next .n-about { margin-top: 4px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--n-muted); overflow-wrap: anywhere; }
+/* Refresh from OPERA Cloud at the banner's top right, the read time under it. */
+.next .av-refresh { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-size: 13px; color: var(--n-muted); margin-left: auto; }
+/* Refresh from OPERA Cloud is blue on both monitors (user, 2026-11-12). */
+.next .n-btn.av-refresh-btn { background: #1d4ed8; border-color: #1d4ed8; color: #ffffff; font-weight: 600; }
+.next .n-btn.av-refresh-btn:hover:not(:disabled) { background: #1e40af; border-color: #1e40af; }
