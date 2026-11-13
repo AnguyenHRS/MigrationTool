@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"oxi2ohip/internal/report"
@@ -35,6 +36,7 @@ func runReport(ctx context.Context, args []string, g *globals, stdout, stderr io
 	fs := newFlagSet("report", g, stderr)
 	runID := fs.String("run", "", "run ID (default: the latest post)")
 	all := fs.Bool("all", false, "every job in the store, not one run")
+	open := fs.Bool("open", false, "the open steps: every job that is not done")
 	if err := fs.Parse(args); err != nil {
 		return exitError
 	}
@@ -44,6 +46,9 @@ func runReport(ctx context.Context, args []string, g *globals, stdout, stderr io
 	}
 	if *all && *runID != "" {
 		return fail(errors.New("--run and --all exclude each other"))
+	}
+	if *open && (*all || *runID != "") {
+		return fail(errors.New("--open excludes --run and --all"))
 	}
 	st, err := store.OpenReadOnly(g.store)
 	if errors.Is(err, os.ErrNotExist) {
@@ -55,6 +60,12 @@ func runReport(ctx context.Context, args []string, g *globals, stdout, stderr io
 	defer st.Close()
 
 	runsDir := filepath.Dir(g.store)
+	if *open {
+		if err := reportOpen(ctx, st, runsDir, stdout); err != nil {
+			return fail(err)
+		}
+		return exitOK
+	}
 	var s reportSummary
 	var jobs []store.Job
 	var dir string
@@ -128,4 +139,65 @@ func runReport(ctx context.Context, args []string, g *globals, stdout, stderr io
 		return fail(err)
 	}
 	return exitOK
+}
+
+// openSummary is the JSON printed by `report --open`. Fields are in sorted key order.
+type openSummary struct {
+	Counts map[string]map[string]int `json:"counts"` // kind -> status
+	CSV    string                    `json:"csv"`
+	Open   int                       `json:"open"`
+	Rows   []report.OpenStep         `json:"rows"`
+}
+
+// reportOpen lists every job that is not done (phase 21c) and writes open-steps.csv into a
+// run folder of its own. It reads the store and looks where the files are; nothing else.
+func reportOpen(ctx context.Context, st *store.Store, runsDir string, stdout io.Writer) error {
+	jobs, err := st.Jobs(ctx, time.Time{}, time.Time{})
+	if err != nil {
+		return err
+	}
+	rows := report.OpenSteps(jobs, fileFolder)
+	dir := filepath.Join(runsDir, "open-"+time.Now().Format("20060102-150405"))
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	s := openSummary{Counts: report.OpenCounts(rows), CSV: filepath.Join(dir, "open-steps.csv"), Open: len(rows), Rows: rows}
+	f, err := os.Create(s.CSV)
+	if err != nil {
+		return err
+	}
+	if err := report.WriteOpenCSV(f, rows); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	return writeJSON(stdout, s)
+}
+
+// fileFolder tells where a job's file is now: the sort folder the app moved it into, or
+// report.FolderTop while it is still in its export folder. The job keeps the path the file was
+// posted from (a relative one is read from the working directory, as the post did), which may
+// already be inside a sort folder.
+func fileFolder(path string) string {
+	path = filepath.FromSlash(strings.ReplaceAll(path, `\`, "/"))
+	dir, base := filepath.Dir(path), filepath.Base(path)
+	if IsSortFolder(filepath.Base(dir)) {
+		dir = filepath.Dir(dir)
+	}
+	if isFile(filepath.Join(dir, base)) {
+		return report.FolderTop
+	}
+	for _, s := range SortFolders {
+		if isFile(filepath.Join(dir, s, base)) {
+			return s
+		}
+	}
+	return report.FolderGone
+}
+
+func isFile(path string) bool {
+	fi, err := os.Stat(path)
+	return err == nil && !fi.IsDir()
 }

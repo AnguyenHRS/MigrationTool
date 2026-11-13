@@ -501,7 +501,7 @@ func (b *builder) phones(in []oxi.PhoneNumber) (*Telephones, *URLs) {
 }
 
 // emailPhone reports a V5 phone entry that holds an email address (type ALT_EMAIL in the
-// KIDPS1 export). OPERA Cloud refuses it as a phone (OPERAWS-CRM01461 on UAT), so it is sent
+// test extract). OPERA Cloud refuses it as a phone (OPERAWS-CRM01461 on UAT), so it is sent
 // as an email (decisions.md 2026-10-16).
 func emailPhone(ph oxi.PhoneNumber) bool {
 	return strings.Contains(strings.ToUpper(trim(ph.PhoneNumberType)), "EMAIL")

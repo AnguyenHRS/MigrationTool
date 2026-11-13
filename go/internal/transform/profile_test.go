@@ -802,7 +802,7 @@ func TestSpecWalkerCatchesUnknownKey(t *testing.T) {
 	}
 }
 
-// TestEmailTypePhones: a V5 phone entry holding an email (type ALT_EMAIL in the KIDPS1 export)
+// TestEmailTypePhones: a V5 phone entry holding an email (type ALT_EMAIL in the test extract)
 // is sent as an email, typed through EmailTypesMapping, never as a phone (UAT refuses it).
 func TestEmailTypePhones(t *testing.T) {
 	opt := goldenOptions(t)
