@@ -175,7 +175,15 @@ export function TrackingFiles():Promise<Array<string>>;
 
 export function TrackingRefresh(arg1:string,arg2:string):Promise<ui.Result>;
 
+export function UpdateActions():Promise<Array<ui.UpdateAction>>;
+
 export function UpdateChanged():Promise<boolean>;
+
+export function UpdateCheck(arg1:string,arg2:string):Promise<ui.Result>;
+
+export function UpdateDryRun(arg1:string,arg2:string):Promise<ui.Result>;
+
+export function UpdatePost(arg1:string,arg2:string,arg3:string):Promise<ui.Result>;
 
 export function UtilityCheck(arg1:string,arg2:string):Promise<ui.Result>;
 

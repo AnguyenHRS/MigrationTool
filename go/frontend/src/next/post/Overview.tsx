@@ -3,6 +3,7 @@
 // file and the newest runs are hover hints here and under the utility's Details.
 import type { ui } from '../../wailsjs/go/models'
 import { utilityList } from '../../utilities'
+import { updateKind, updateShort, updateTitle } from './UpdateScreen'
 import { Hint, Pill, type Tone } from '../parts'
 
 // state is the card's pill: where the utility stands, from its newest run and its post gate.
@@ -49,6 +50,16 @@ export default function Overview(props: { cards?: ui.UtilityCard[]; onOpen: (kin
             </section>
           )
         })}
+        <section className="n-card n-hotel-card" aria-label={updateTitle}>
+          <h2>
+            {updateTitle}
+            <Hint text={updateShort + ' Run it once the migration is complete.'} />
+          </h2>
+          <Pill tone="idle">After the migration</Pill>
+          <button type="button" className="n-btn primary" onClick={() => props.onOpen(updateKind)} title={'Open ' + updateTitle}>
+            Open
+          </button>
+        </section>
       </div>
     </div>
   )

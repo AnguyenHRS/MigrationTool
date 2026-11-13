@@ -67,9 +67,13 @@ const (
 	// EntityARLedger: a V5 open invoice posted as an AR old balance (phase 16e); SrcID =
 	// "<account number>/<invoice number>", Step = StepPosting, DstID = cloud AR account ID.
 	EntityARLedger = "arLedger"
-	StepCreate     = "create"
-	StepARAccount  = "arAccount" // profile's AR account; DstID = cloud account ID
-	StepRouting    = "routing"   // reservation's routing instructions; DstID = cloud reservation ID
+	// EntityStampRemoval: the V5 ID stamp keyword removed from a migrated profile (phase 22c);
+	// SrcID = V5 profile ID, Step = StepRemove, DstID = cloud profile ID.
+	EntityStampRemoval = "stampRemoval"
+	StepRemove         = "remove"
+	StepCreate         = "create"
+	StepARAccount      = "arAccount" // profile's AR account; DstID = cloud account ID
+	StepRouting        = "routing"   // reservation's routing instructions; DstID = cloud reservation ID
 	// StepRoomRouting: a reservation's routing to other reservations (phase 17l, post-phase after
 	// every create); DstID = cloud reservation ID.
 	StepRoomRouting = "roomRouting"

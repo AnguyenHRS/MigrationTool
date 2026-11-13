@@ -64,6 +64,37 @@ type NewKeywordDetail struct {
 	NewKeyword string `json:"newKeyword"`
 }
 
+// RemoveKeywordsBody is the putProfile body that removes keywords (phase 22c, UAT HRSSG
+// 2026-11-13, docs/ohip-templates/putProfile.jsonc): each keyword as its type and current value
+// with no keywordDetail. A body with keywordDetail.newKeyword "" answers 2xx and removes nothing.
+type RemoveKeywordsBody struct {
+	ProfileDetails RemoveKeywordsDetails `json:"profileDetails"`
+	ProfileIDList  []IDRef               `json:"profileIdList"`
+}
+
+type RemoveKeywordsDetails struct {
+	Keywords   RemoveKeywordList `json:"keywords"`
+	StatusCode string            `json:"statusCode"`
+}
+
+type RemoveKeywordList struct {
+	Keyword []OldKeyword `json:"keyword"`
+}
+
+type OldKeyword struct {
+	Keyword string `json:"keyword"`
+	Type    string `json:"type"`
+}
+
+// NewRemoveKeywordsBody builds the putProfile body removing ks from cloud profile profileID.
+func NewRemoveKeywordsBody(profileID string, ks []ProfileKeyword) RemoveKeywordsBody {
+	b := RemoveKeywordsBody{ProfileDetails: RemoveKeywordsDetails{StatusCode: "ACTIVE"}, ProfileIDList: []IDRef{{ID: profileID, Type: "Profile"}}}
+	for _, k := range ks {
+		b.ProfileDetails.Keywords.Keyword = append(b.ProfileDetails.Keywords.Keyword, OldKeyword{Keyword: k.Value, Type: k.Type})
+	}
+	return b
+}
+
 // NewKeywordsBody builds the putProfile body adding ks to cloud profile profileID.
 func NewKeywordsBody(profileID string, ks []ProfileKeyword) KeywordsBody {
 	b := KeywordsBody{ProfileDetails: KeywordsDetails{StatusCode: "ACTIVE"}, ProfileIDList: []IDRef{{ID: profileID, Type: "Profile"}}}

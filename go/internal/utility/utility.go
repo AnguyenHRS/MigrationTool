@@ -33,6 +33,7 @@ type Result struct {
 	Key     string `json:"key"`               // V5 key of the row (the room for room status)
 	Line    int    `json:"line"`              // line in the CSV file
 	Problem string `json:"problem,omitempty"` // why it is not Ready
+	Profile string `json:"profile,omitempty"` // the cloud profile (V5 ID stamp removal)
 	// Reservation is the cloud reservation (deposit ledger).
 	Reservation string `json:"reservation,omitempty"`
 	Room        string `json:"room,omitempty"` // the cloud room

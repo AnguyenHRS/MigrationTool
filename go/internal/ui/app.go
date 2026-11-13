@@ -114,6 +114,10 @@ type App struct {
 	reportFiles  map[string]string // ledger kind -> V5 report PDF last chosen (saved)
 	// utility kind -> "<file>|<hash>" of its last check with no error (utility.go)
 	utilityChecked map[string]string
+	// updateReady: per Update OPERA Cloud action, the input its last check found something to
+	// send for ("" for the job store, else "<file>|<hash>"; phase 22c). The post stays closed
+	// until then and closes again after a post.
+	updateReady map[string]string
 	// ledger kind -> its CSV file's Waiting lines from the last check or post (saved, phase 20e)
 	utilityWaiting map[string]waitingFile
 	recheck        map[string]recheckGate // ledger kind -> the last "check the waiting lines again"

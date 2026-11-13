@@ -820,6 +820,24 @@ export namespace ui {
 		}
 	}
 	
+	export class UpdateAction {
+	    name: string;
+	    title: string;
+	    file: boolean;
+	    columns: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new UpdateAction(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.title = source["title"];
+	        this.file = source["file"];
+	        this.columns = source["columns"];
+	    }
+	}
 	export class UtilityCard {
 	    file: string;
 	    kind: string;

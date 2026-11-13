@@ -95,6 +95,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return runValidate(ctx, cmdArgs, &g, stdout, stderr)
 	case "utility":
 		return runUtility(ctx, cmdArgs, &g, stdout, stderr)
+	case "update":
+		return runUpdate(ctx, cmdArgs, &g, stdout, stderr)
 	case "monitor":
 		return runMonitor(ctx, cmdArgs, &g, stdout, stderr)
 	default:
@@ -133,6 +135,7 @@ func usage(w io.Writer) {
 	fmt.Fprintln(w, "  restriction show <start> <end> [--rate <code>] [--block <code>]  read the cloud restrictions (read-only)")
 	fmt.Fprintln(w, "  ar accounts [--no <number>] [--name <name>]  list the hotel's AR accounts (read-only)")
 	fmt.Fprintln(w, "  utility check|post [--dry-run] room-status <file.csv>  check or post a V5 room-status export (Utilities)")
+	fmt.Fprintln(w, "  update list | check|post [--dry-run] <action> [file.csv]  Update OPERA Cloud after the migration (remove-stamp, ...)")
 	fmt.Fprintln(w, "  monitor reservations <extract> [--refresh] [--since <older>]  follow the V5 future reservations into OPERA Cloud (never posts)")
 	fmt.Fprintln(w, "  monitor availability <report> [--refresh] [--from d] [--to d]  V5 availability report against OPERA Cloud (never posts)")
 	fmt.Fprintln(w, "  report [--run <id> | --all]        job counts and error classes from the store, plus report.csv")

@@ -46,6 +46,12 @@ func (c *Client) AddProfileKeywords(ctx context.Context, profileID string, body 
 	return c.putProfile(ctx, profileID, body)
 }
 
+// RemoveProfileKeywords sends one keyword-removal putProfile (transform.RemoveKeywordsBody,
+// phase 22c).
+func (c *Client) RemoveProfileKeywords(ctx context.Context, profileID string, body []byte) error {
+	return c.putProfile(ctx, profileID, body)
+}
+
 // UpdateProfile sends one profile-update putProfile (transform.PutProfileBody, phase 19b):
 // either the whole V5 profile with the cloud ids of its sub-records, or the removal of
 // changed notes. The body is never logged.

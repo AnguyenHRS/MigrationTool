@@ -14,6 +14,13 @@
 // it is added; with "id" + "type" only (no content) it is REMOVED, so never send that unless a
 // removal is meant. orderSequence is a string in the samples (a number in the spec).
 // Keywords and preferences keep their own steps (OPERA drops preferences in this body, 17r).
+// Remove a keyword (phase 22c probe, verified on UAT HRSSG 2026-11-13, profile 7970519):
+// send the keyword's type and its current value, with NO keywordDetail and nothing else of
+// the profile, e.g.
+//   "keywords": {"keyword": [{"type": "{{KeywordType}}", "keyword": "{{CurrentValue}}"}]}
+// plus "statusCode": "ACTIVE" and profileIdList. HRSHK_V5=29464 was removed and no other
+// profile data changed. getProfile gives a keyword no id: type + current value identify it.
+// A body with "keywordDetail": {"newKeyword": ""} answers 2xx and removes nothing.
 {
     "profileDetails": {
         "customer": {

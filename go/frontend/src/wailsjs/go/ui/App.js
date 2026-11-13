@@ -342,8 +342,24 @@ export function TrackingRefresh(arg1, arg2) {
   return window['go']['ui']['App']['TrackingRefresh'](arg1, arg2);
 }
 
+export function UpdateActions() {
+  return window['go']['ui']['App']['UpdateActions']();
+}
+
 export function UpdateChanged() {
   return window['go']['ui']['App']['UpdateChanged']();
+}
+
+export function UpdateCheck(arg1, arg2) {
+  return window['go']['ui']['App']['UpdateCheck'](arg1, arg2);
+}
+
+export function UpdateDryRun(arg1, arg2) {
+  return window['go']['ui']['App']['UpdateDryRun'](arg1, arg2);
+}
+
+export function UpdatePost(arg1, arg2, arg3) {
+  return window['go']['ui']['App']['UpdatePost'](arg1, arg2, arg3);
 }
 
 export function UtilityCheck(arg1, arg2) {

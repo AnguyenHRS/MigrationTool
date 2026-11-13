@@ -19,6 +19,7 @@ import type { Summary } from '../screens/Post'
 import Verify, { type VerifyLink } from './steps/Verify'
 import Overview from './post/Overview'
 import UtilityStep from './post/UtilityStep'
+import UpdateScreen, { updateKind } from './post/UpdateScreen'
 import Tracking, { type Link } from './tracking/Tracking'
 import Availability from './availability/Availability'
 import { utilityList } from '../utilities'
@@ -358,6 +359,11 @@ export default function NextShell() {
                         />
                       </div>
                     ))}
+                  {opened.includes(updateKind) && (
+                    <div className="n-stepbody" hidden={util !== updateKind}>
+                      <UpdateScreen hotelId={hotel?.hotelId ?? ''} active={util === updateKind} onBack={() => setUtil('')} onRunning={(title, on) => m.setRunning(title, on)} />
+                    </div>
+                  )}
                 </>
               ) : (
                 // Steps 1-6 stay mounted (hidden when not shown), so a result is still there

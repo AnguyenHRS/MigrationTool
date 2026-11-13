@@ -80,7 +80,7 @@ func (f *fakeCLI) run(_ context.Context, args []string, stdout, stderr io.Writer
 		fmt.Fprint(stdout, f.codes)
 	case "ping":
 		fmt.Fprint(stdout, "business date 2025-11-20\n")
-	case "utility":
+	case "utility", "update":
 		if slices.Contains(args, "post") && f.postOut != "" {
 			fmt.Fprint(stdout, f.postOut)
 			return 0

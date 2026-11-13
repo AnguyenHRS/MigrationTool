@@ -8,6 +8,7 @@ export interface Row {
   key: string
   line: number
   problem?: string
+  profile?: string // the cloud profile (V5 ID stamp removal, phase 22c)
   reservation?: string
   room?: string
   severity?: string
