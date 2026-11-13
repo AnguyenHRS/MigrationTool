@@ -2,6 +2,7 @@ package ohip
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -48,6 +49,78 @@ func TestSearchProfileIDsNoContent(t *testing.T) {
 	ids, err := newTestClient(t, srv.URL, stubTokens{}).SearchProfileIDs(context.Background(), ProfileQuery{Name: "X"})
 	if err != nil || ids != nil {
 		t.Errorf("ids %v err %v", ids, err)
+	}
+}
+
+// TestSearchProfileIDsPages: the search reads the following pages while OPERA Cloud says
+// there are more (phase 22a); more than 200 hits is an error, never a short list.
+func TestSearchProfileIDsPages(t *testing.T) {
+	page := func(first, n int, more bool) string {
+		var infos []string
+		for i := 0; i < n; i++ {
+			infos = append(infos, fmt.Sprintf(`{"profileIdList":[{"type":"Profile","id":"%d"}]}`, first+i))
+		}
+		return fmt.Sprintf(`{"profileSummaries":{"profileInfo":[%s],"hasMore":%v}}`, strings.Join(infos, ","), more)
+	}
+	t.Run("three pages", func(t *testing.T) {
+		var offsets []string
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			o := r.URL.Query().Get("offset")
+			offsets = append(offsets, o)
+			switch o {
+			case "":
+				io.WriteString(w, page(1, 20, true))
+			case "20":
+				io.WriteString(w, page(21, 20, true))
+			default:
+				io.WriteString(w, page(41, 3, false))
+			}
+		}))
+		defer srv.Close()
+		ids, err := newTestClient(t, srv.URL, stubTokens{}).SearchProfileIDs(context.Background(), ProfileQuery{Name: "Nguyen"})
+		if err != nil || len(ids) != 43 || ids[0] != "1" || ids[42] != "43" || strings.Join(offsets, ",") != ",20,40" {
+			t.Errorf("%d ids, offsets %v, err %v", len(ids), offsets, err)
+		}
+	})
+	t.Run("more than 200", func(t *testing.T) {
+		calls := 0
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			calls++
+			io.WriteString(w, page(calls*20, 20, true))
+		}))
+		defer srv.Close()
+		ids, err := newTestClient(t, srv.URL, stubTokens{}).SearchProfileIDs(context.Background(), ProfileQuery{Name: "Nguyen"})
+		if err == nil || ids != nil || calls != 10 || !strings.Contains(err.Error(), "more than 200 profiles") {
+			t.Errorf("%d ids, %d calls, err %v", len(ids), calls, err)
+		}
+	})
+}
+
+// TestProfileStayCount: past and future reservations of the profile are counted from
+// getProfile with the two stay fetch instructions; a profile without any gives 0.
+func TestProfileStayCount(t *testing.T) {
+	var raw string
+	body := `{"profileDetails":{"stayReservationInfoList":{
+		"historyList":{"reservationInfo":[{},{}],"totalResults":5},
+		"futureList":{"reservationInfo":[{}]}}}}`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw = r.URL.Path + "?" + r.URL.RawQuery
+		io.WriteString(w, body)
+	}))
+	defer srv.Close()
+	c := newTestClient(t, srv.URL, stubTokens{})
+	n, err := c.ProfileStayCount(context.Background(), "901")
+	if err != nil || n != 6 {
+		t.Errorf("n = %d, err %v", n, err)
+	}
+	for _, want := range []string{"/profiles/901?", "fetchInstructions=HistoryReservation", "fetchInstructions=FutureReservation", "hotelId=AJM"} {
+		if !strings.Contains(raw, want) {
+			t.Errorf("request %q lacks %q", raw, want)
+		}
+	}
+	body = `{"profileDetails":{}}`
+	if n, err := c.ProfileStayCount(context.Background(), "901"); err != nil || n != 0 {
+		t.Errorf("no history: n = %d, err %v", n, err)
 	}
 }
 

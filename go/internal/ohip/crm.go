@@ -31,10 +31,14 @@ type ProfileQuery struct {
 	IDNumber    string
 }
 
-// searchLimit: the search filters on every identity field, so more than a handful of hits
-// means the values are too thin to tell profiles apart; the caller then sees all of them and
-// reports a multiple match rather than picking one.
-const searchLimit = 20
+// searchLimit is the page size of the searches. profileSearchPages bounds the profile
+// duplicate search (phase 22a): the comparison needs every hit, so the following pages are
+// read, up to 200 profiles. A name with more hits than that cannot be compared safely; the
+// search is then an error, so the caller never creates a profile without having compared.
+const (
+	searchLimit        = 20
+	profileSearchPages = 10
+)
 
 // SearchProfileIDs returns the IDs of the profiles matching q. Values are sent through the
 // generated client, which URL-encodes them (known bug 6: names with * and / gave HTTP 413);
@@ -68,30 +72,43 @@ func (c *Client) SearchProfileIDs(ctx context.Context, q ProfileQuery) ([]string
 			return nil
 		})
 	}
-	var body struct {
-		ProfileSummaries *struct {
-			ProfileInfo []struct {
-				ProfileIDList []idEntry `json:"profileIdList"`
-			} `json:"profileInfo"`
-		} `json:"profileSummaries"`
-	}
-	resp, err := c.crm.GetProfiles(ctx, p, editors...)
-	if resp != nil && resp.StatusCode == http.StatusNoContent {
-		resp.Body.Close()
-		return nil, nil // nothing found
-	}
-	if err := decode(op, &body)(resp, err); err != nil {
-		return nil, err
-	}
 	var ids []string
-	if body.ProfileSummaries != nil {
+	for page := 0; ; page++ {
+		if page == profileSearchPages {
+			return nil, fmt.Errorf("%s: more than %d profiles match this name; too many to compare", op, profileSearchPages*searchLimit)
+		}
+		offset := page * searchLimit
+		if page > 0 {
+			p.Offset = &offset
+		}
+		var body struct {
+			ProfileSummaries *struct {
+				ProfileInfo []struct {
+					ProfileIDList []idEntry `json:"profileIdList"`
+				} `json:"profileInfo"`
+				HasMore bool `json:"hasMore"`
+			} `json:"profileSummaries"`
+		}
+		resp, err := c.crm.GetProfiles(ctx, p, editors...)
+		if resp != nil && resp.StatusCode == http.StatusNoContent {
+			resp.Body.Close()
+			return ids, nil // nothing (more) found
+		}
+		if err := decode(op, &body)(resp, err); err != nil {
+			return nil, err
+		}
+		if body.ProfileSummaries == nil {
+			return ids, nil
+		}
 		for _, pi := range body.ProfileSummaries.ProfileInfo {
 			if id := profileID(pi.ProfileIDList); id != "" {
 				ids = append(ids, id)
 			}
 		}
+		if !body.ProfileSummaries.HasMore || len(body.ProfileSummaries.ProfileInfo) == 0 {
+			return ids, nil
+		}
 	}
-	return ids, nil
 }
 
 func queryValue(v string) *string {
@@ -137,6 +154,38 @@ func (c *Client) GetProfileDetails(ctx context.Context, id string) (json.RawMess
 		return nil, fmt.Errorf("%s %s: no profileDetails in the response", op, id)
 	}
 	return body.ProfileDetails, nil
+}
+
+// ProfileStayCount returns how many past and future reservations OPERA Cloud lists for a
+// profile at this hotel (getProfile with fetchInstructions HistoryReservation and
+// FutureReservation). It is the tie-break between cloud profiles that are equal in every
+// identity field (phase 22a): the one that holds the stay history is used.
+func (c *Client) ProfileStayCount(ctx context.Context, id string) (int, error) {
+	const op = "getProfile"
+	hotel := c.cfg.HotelID
+	fetch := []crm.GetProfileParamsFetchInstructions{
+		crm.GetProfileParamsFetchInstructionsProfile,
+		crm.GetProfileParamsFetchInstructionsHistoryReservation, crm.GetProfileParamsFetchInstructionsFutureReservation,
+	}
+	type list struct {
+		ReservationInfo []json.RawMessage `json:"reservationInfo"`
+		TotalResults    int               `json:"totalResults"`
+	}
+	var body struct {
+		ProfileDetails struct {
+			StayReservationInfoList struct {
+				HistoryList list `json:"historyList"`
+				FutureList  list `json:"futureList"`
+			} `json:"stayReservationInfoList"`
+		} `json:"profileDetails"`
+	}
+	if err := decode(op, &body)(c.crm.GetProfile(ctx, id, &crm.GetProfileParams{HotelId: &hotel, FetchInstructions: &fetch})); err != nil {
+		return 0, err
+	}
+	// totalResults counts every reservation; the list itself may be one page of them.
+	count := func(l list) int { return max(l.TotalResults, len(l.ReservationInfo)) }
+	s := body.ProfileDetails.StayReservationInfoList
+	return count(s.HistoryList) + count(s.FutureList), nil
 }
 
 // ProfileForUpdate returns the profileDetails a profile update needs (phase 19b): the

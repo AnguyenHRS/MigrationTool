@@ -10,28 +10,35 @@ import (
 	"oxi2ohip/internal/transform"
 )
 
-// Duplicate match (decisions.md 2026-10-09): a cloud profile is the same profile only when
-// every identity field matches. Values are taken from the create body, so they are the cloud
-// codes and the cleaned values we would send. Empty values are neither searched nor
-// compared. For lists (emails, phones, addresses, memberships, ID documents) the V5 primary
-// entry, or the first one, must be present among the cloud profile's entries.
+// Duplicate match (decisions.md 2026-10-09, amended 2026-11-13, phase 22a): a cloud profile is
+// the same profile only when every identity field says the same on both sides. Values are
+// taken from the create body, so they are the cloud codes and the cleaned values we would
+// send. The comparison is strict in both directions: a field empty in V5 must be empty in the
+// cloud, and the lists (e-mails, phones, addresses, memberships, ID documents) must hold the
+// same values on both sides. A value only in the cloud means another person: a wrong link
+// cannot be undone (profiles are permanent), a duplicate can be merged by the hotel.
 
-// identity is the comparable part of one profile; "" = not compared.
+// identity is the comparable part of one profile. use says which fields take part (settings
+// profileMatchFields); a field left out is neither searched nor compared.
 type identity struct {
-	profileType, name, givenName, email, phone, birthDate string
-	street, city, postalCode, country                     string
-	membership, idNumber                                  string
+	use                                     map[string]bool
+	profileType, name, givenName, birthDate string
+	// The primary entry (or the first), for the search filters only.
+	email, city, postalCode, country, idNumber string
+	// Every entry of the create body, normalized (see the key functions), for the comparison.
+	emails, phones, addresses, memberships, idNumbers []string
+	// Tie-break values (rank): not part of the match.
+	title, language, nationality string
 }
 
 // identityOf extracts the fields listed in fields (settings profileMatchFields).
 func identityOf(d *transform.ProfileDetails, fields []string) identity {
-	use := map[string]bool{}
+	id := identity{use: map[string]bool{}}
 	for _, f := range fields {
-		use[f] = true
+		id.use[f] = true
 	}
-	var id identity
 	pick := func(field string, v string) string {
-		if use[field] {
+		if id.use[field] {
 			return v
 		}
 		return ""
@@ -44,33 +51,52 @@ func identityOf(d *transform.ProfileDetails, fields []string) identity {
 		if len(c.PersonName) > 0 {
 			id.name = pick(config.MatchName, c.PersonName[0].Surname)
 			id.givenName = pick(config.MatchGivenName, c.PersonName[0].GivenName)
+			id.title = c.PersonName[0].NameTitle
 		}
+		id.language, id.nationality = c.Language, c.Nationality
 		id.birthDate = pick(config.MatchBirthDate, c.BirthDate)
-		if c.Identifications != nil && len(c.Identifications.IdentificationInfo) > 0 {
-			id.idNumber = pick(config.MatchIDNumber, c.Identifications.IdentificationInfo[0].Identification.IDNumber)
+		if c.Identifications != nil && id.use[config.MatchIDNumber] {
+			for i, info := range c.Identifications.IdentificationInfo {
+				if i == 0 {
+					id.idNumber = info.Identification.IDNumber
+				}
+				id.idNumbers = append(id.idNumbers, textKey(info.Identification.IDNumber))
+			}
 		}
 	}
-	if d.Emails != nil {
+	if d.Emails != nil && id.use[config.MatchEmail] {
 		if i := transform.PrimaryIndex(len(d.Emails.EmailInfo), func(i int) bool { return d.Emails.EmailInfo[i].Email.PrimaryInd }); i >= 0 {
-			id.email = pick(config.MatchEmail, d.Emails.EmailInfo[i].Email.EmailAddress)
+			id.email = d.Emails.EmailInfo[i].Email.EmailAddress
+		}
+		for _, e := range d.Emails.EmailInfo {
+			id.emails = append(id.emails, textKey(e.Email.EmailAddress))
 		}
 	}
-	if d.Telephones != nil {
-		if i := transform.PrimaryIndex(len(d.Telephones.TelephoneInfo), func(i int) bool { return d.Telephones.TelephoneInfo[i].Telephone.PrimaryInd }); i >= 0 {
-			id.phone = pick(config.MatchPhone, d.Telephones.TelephoneInfo[i].Telephone.PhoneNumber)
+	if d.Telephones != nil && id.use[config.MatchPhone] {
+		for _, t := range d.Telephones.TelephoneInfo {
+			id.phones = append(id.phones, digits(t.Telephone.PhoneNumber))
 		}
 	}
-	if d.Addresses != nil && use[config.MatchAddress] {
+	if d.Addresses != nil && id.use[config.MatchAddress] {
 		if i := transform.PrimaryIndex(len(d.Addresses.AddressInfo), func(i int) bool { return d.Addresses.AddressInfo[i].Address.PrimaryInd }); i >= 0 {
 			a := d.Addresses.AddressInfo[i].Address
-			id.street, id.city, id.postalCode = street(a.AddressLine), a.CityName, a.PostalCode
+			id.city, id.postalCode = a.CityName, a.PostalCode
 			if a.Country != nil {
 				id.country = a.Country.Code
 			}
 		}
+		for _, ai := range d.Addresses.AddressInfo {
+			a, country := ai.Address, ""
+			if a.Country != nil {
+				country = a.Country.Code
+			}
+			id.addresses = append(id.addresses, addressKey(a.AddressLine, a.CityName, a.PostalCode, country))
+		}
 	}
-	if d.ProfileMemberships != nil && len(d.ProfileMemberships.ProfileMembership) > 0 {
-		id.membership = pick(config.MatchMembership, d.ProfileMemberships.ProfileMembership[0].MembershipID)
+	if d.ProfileMemberships != nil && id.use[config.MatchMembership] {
+		for _, m := range d.ProfileMemberships.ProfileMembership {
+			id.memberships = append(id.memberships, textKey(m.MembershipID))
+		}
 	}
 	return id
 }
@@ -102,8 +128,11 @@ type cloudProfile struct {
 			Surname   string `json:"surname"`
 			GivenName string `json:"givenName"`
 			NameType  string `json:"nameType"`
+			NameTitle string `json:"nameTitle"`
 		} `json:"personName"`
 		BirthDate       string `json:"birthDate"`
+		Language        string `json:"language"`
+		Nationality     string `json:"nationality"`
 		Identifications *struct {
 			IdentificationInfo []struct {
 				Identification struct {
@@ -145,13 +174,14 @@ type cloudProfile struct {
 	} `json:"profileMemberships"`
 }
 
-// sameProfile compares a V5 identity with a cloud profile (raw profileDetails).
+// sameProfile compares a V5 identity with a cloud profile (raw profileDetails), strictly: see
+// the rule at the top of the file.
 func sameProfile(id identity, raw json.RawMessage) (bool, error) {
 	var c cloudProfile
 	if err := json.Unmarshal(raw, &c); err != nil {
 		return false, err
 	}
-	if !eq(id.profileType, c.ProfileType) {
+	if id.use[config.MatchProfileType] && !eq(id.profileType, c.ProfileType) {
 		return false, nil
 	}
 	var names [][2]string // surname/company, given name
@@ -159,8 +189,9 @@ func sameProfile(id identity, raw json.RawMessage) (bool, error) {
 		names = append(names, [2]string{c.Company.CompanyName, ""})
 	}
 	var birth string
-	var idNumbers []string
+	var idNumbers, emails, phones, addresses, members []string
 	if c.Customer != nil {
+		// Alternate names are not identity: only the primary name is compared.
 		for _, n := range c.Customer.PersonName {
 			if n.NameType == "" || strings.EqualFold(n.NameType, "Primary") {
 				names = append(names, [2]string{n.Surname, n.GivenName})
@@ -169,67 +200,122 @@ func sameProfile(id identity, raw json.RawMessage) (bool, error) {
 		birth = c.Customer.BirthDate
 		if c.Customer.Identifications != nil {
 			for _, i := range c.Customer.Identifications.IdentificationInfo {
-				idNumbers = append(idNumbers, i.Identification.IDNumber)
+				idNumbers = append(idNumbers, textKey(i.Identification.IDNumber))
 			}
 		}
 	}
-	if !anyOf(names, func(n [2]string) bool { return eq(id.name, n[0]) && eq(id.givenName, n[1]) }) {
+	if id.use[config.MatchName] && !anyOf(names, func(n [2]string) bool {
+		return eq(id.name, n[0]) && (!id.use[config.MatchGivenName] || eq(id.givenName, n[1]))
+	}) {
 		return false, nil
 	}
-	if !eq(id.birthDate, birth) || !contains(id.idNumber, idNumbers, eq) {
+	if id.use[config.MatchBirthDate] && !eq(id.birthDate, birth) {
 		return false, nil
 	}
-	var emails, phones, members []string
 	if c.Emails != nil {
 		for _, e := range c.Emails.EmailInfo {
-			emails = append(emails, e.Email.EmailAddress)
+			emails = append(emails, textKey(e.Email.EmailAddress))
 		}
 	}
 	if c.Telephones != nil {
 		for _, t := range c.Telephones.TelephoneInfo {
-			phones = append(phones, t.Telephone.PhoneNumber)
+			phones = append(phones, digits(t.Telephone.PhoneNumber))
 		}
 	}
 	if c.ProfileMemberships != nil {
 		for _, m := range c.ProfileMemberships.ProfileMembership {
-			members = append(members, m.MembershipID)
+			members = append(members, textKey(m.MembershipID))
 		}
 	}
-	if !contains(id.email, emails, eq) || !contains(id.phone, phones, eqDigits) || !contains(id.membership, members, eq) {
-		return false, nil
-	}
-	if id.street == "" && id.city == "" && id.postalCode == "" && id.country == "" {
-		return true, nil
-	}
-	if c.Addresses == nil {
-		return false, nil
-	}
-	for _, ai := range c.Addresses.AddressInfo {
-		a := ai.Address
-		country := ""
-		if a.Country != nil {
-			country = a.Country.Code
-		}
-		if eq(id.street, street(a.AddressLine)) && eq(id.city, a.CityName) && eq(id.postalCode, a.PostalCode) && eq(id.country, country) {
-			return true, nil
+	if c.Addresses != nil {
+		for _, ai := range c.Addresses.AddressInfo {
+			a, country := ai.Address, ""
+			if a.Country != nil {
+				country = a.Country.Code
+			}
+			addresses = append(addresses, addressKey(a.AddressLine, a.CityName, a.PostalCode, country))
 		}
 	}
-	return false, nil
+	lists := []struct {
+		field     string
+		v5, cloud []string
+	}{
+		{config.MatchIDNumber, id.idNumbers, idNumbers},
+		{config.MatchEmail, id.emails, emails},
+		{config.MatchPhone, id.phones, phones},
+		{config.MatchMembership, id.memberships, members},
+		{config.MatchAddress, id.addresses, addresses},
+	}
+	for _, l := range lists {
+		if id.use[l.field] && !sameSet(l.v5, l.cloud) {
+			return false, nil
+		}
+	}
+	return true, nil
 }
 
-// eq: an empty V5 value is not compared; otherwise trimmed, spaces collapsed, case-insensitive.
+// rank is the tie-break between cloud profiles that all match (decisions.md 2026-11-13): how
+// many of title, language and nationality say the same as V5. Higher is closer.
+func rank(id identity, raw json.RawMessage) int {
+	var c cloudProfile
+	if json.Unmarshal(raw, &c) != nil || c.Customer == nil {
+		return 0
+	}
+	title := ""
+	for _, n := range c.Customer.PersonName {
+		if n.NameType == "" || strings.EqualFold(n.NameType, "Primary") {
+			title = n.NameTitle
+			break
+		}
+	}
+	n := 0
+	for _, pair := range [][2]string{{id.title, title}, {id.language, c.Customer.Language}, {id.nationality, c.Customer.Nationality}} {
+		if eq(pair[0], pair[1]) {
+			n++
+		}
+	}
+	return n
+}
+
+// eq: trimmed, spaces collapsed, case-insensitive. Empty equals only empty.
 func eq(v5, cloud string) bool {
-	return v5 == "" || strings.EqualFold(norm(v5), norm(cloud))
+	return strings.EqualFold(norm(v5), norm(cloud))
 }
 
-// eqDigits compares phone numbers by their digits only.
-func eqDigits(v5, cloud string) bool {
-	return v5 == "" || digits(v5) == digits(cloud)
+// textKey is the comparable form of an e-mail address, membership number or ID number.
+func textKey(s string) string { return strings.ToLower(norm(s)) }
+
+// addressKey is the comparable form of one address: the lines joined, city, postal code and
+// country. An address with no value at all gives "".
+func addressKey(lines []string, city, postalCode, country string) string {
+	k := strings.ToLower(strings.Join([]string{street(lines), norm(city), norm(postalCode), norm(country)}, "|"))
+	if k == "|||" {
+		return ""
+	}
+	return k
 }
 
-// contains: the V5 value is empty, or one cloud value equals it.
-func contains(v5 string, cloud []string, same func(a, b string) bool) bool {
-	return v5 == "" || anyOf(cloud, func(c string) bool { return same(v5, c) })
+// sameSet: both lists hold the same values; empty values and repeats do not count.
+func sameSet(a, b []string) bool {
+	set := func(xs []string) map[string]bool {
+		m := map[string]bool{}
+		for _, x := range xs {
+			if x != "" {
+				m[x] = true
+			}
+		}
+		return m
+	}
+	x, y := set(a), set(b)
+	if len(x) != len(y) {
+		return false
+	}
+	for k := range x {
+		if !y[k] {
+			return false
+		}
+	}
+	return true
 }
 
 func anyOf[T any](xs []T, f func(T) bool) bool {

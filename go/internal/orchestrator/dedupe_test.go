@@ -45,8 +45,9 @@ func cloudJSON(t *testing.T, d *transform.ProfileDetails) json.RawMessage {
 	return b
 }
 
-// TestSameProfile: every identity field must match (trimmed, case-insensitive, phone by
-// digits); a field empty in V5 is not compared; any difference is another profile.
+// TestSameProfile: every identity field must say the same on both sides (trimmed,
+// case-insensitive, phone by digits); any difference is another profile, also a value that
+// only the cloud holds (phase 22a).
 func TestSameProfile(t *testing.T) {
 	v5 := identityOf(guestDetails(), config.AllMatchFields)
 	tests := []struct {
@@ -66,6 +67,19 @@ func TestSameProfile(t *testing.T) {
 		}, true},
 		{"extra cloud phone", func(d *transform.ProfileDetails) {
 			d.Telephones.TelephoneInfo = append(d.Telephones.TelephoneInfo, transform.TelephoneInfo{Telephone: transform.Telephone{PhoneNumber: "999"}})
+		}, false},
+		{"cloud phone repeated", func(d *transform.ProfileDetails) {
+			d.Telephones.TelephoneInfo = append(d.Telephones.TelephoneInfo, transform.TelephoneInfo{Telephone: transform.Telephone{PhoneNumber: "6621234567"}})
+		}, true},
+		{"one cloud email missing", func(d *transform.ProfileDetails) { d.Emails.EmailInfo = d.Emails.EmailInfo[1:] }, false},
+		{"extra cloud address", func(d *transform.ProfileDetails) {
+			d.Addresses.AddressInfo = append(d.Addresses.AddressInfo, transform.AddressInfo{Address: transform.Address{CityName: "Phuket"}})
+		}, false},
+		{"extra cloud membership", func(d *transform.ProfileDetails) {
+			d.ProfileMemberships.ProfileMembership = append(d.ProfileMemberships.ProfileMembership, transform.Membership{MembershipID: "M-10"})
+		}, false},
+		{"alternate name in cloud", func(d *transform.ProfileDetails) {
+			d.Customer.PersonName = append(d.Customer.PersonName, transform.PersonName{Surname: "Dou", NameType: "Alternate"})
 		}, true},
 		{"other type", func(d *transform.ProfileDetails) { d.ProfileType = "Agent" }, false},
 		{"other surname", func(d *transform.ProfileDetails) { d.Customer.PersonName[0].Surname = "Doe-Smith" }, false},
@@ -96,14 +110,72 @@ func TestSameProfile(t *testing.T) {
 	}
 }
 
-// TestSameProfileEmptyV5: fields empty in V5 are not compared, so a thin V5 profile matches
-// a richer cloud one.
-func TestSameProfileEmptyV5(t *testing.T) {
-	thin := &transform.ProfileDetails{ProfileType: "Guest", Customer: &transform.Customer{
-		PersonName: []transform.PersonName{{Surname: "Doe", GivenName: "Jane"}},
-	}}
-	if same, _ := sameProfile(identityOf(thin, config.AllMatchFields), cloudJSON(t, guestDetails())); !same {
-		t.Error("thin V5 profile does not match")
+// TestSameProfileStrict: the six cases of audit finding B1 (docs/consistency-audit-findings.md).
+// A field empty in V5 must be empty in the cloud; a value only in the cloud is another person.
+func TestSameProfileStrict(t *testing.T) {
+	guest := func(email, phone, city string) *transform.ProfileDetails {
+		d := &transform.ProfileDetails{ProfileType: "Guest", Customer: &transform.Customer{
+			PersonName: []transform.PersonName{{Surname: "Doe", GivenName: "Jane", NameType: "Primary"}},
+		}}
+		if email != "" {
+			d.Emails = &transform.Emails{EmailInfo: []transform.EmailInfo{{Email: transform.Email{EmailAddress: email, PrimaryInd: true}}}}
+		}
+		if phone != "" {
+			d.Telephones = &transform.Telephones{TelephoneInfo: []transform.TelephoneInfo{{Telephone: transform.Telephone{PhoneNumber: phone, PrimaryInd: true}}}}
+		}
+		if city != "" {
+			d.Addresses = &transform.Addresses{AddressInfo: []transform.AddressInfo{{Address: transform.Address{CityName: city, PrimaryInd: true}}}}
+		}
+		return d
+	}
+	tests := []struct {
+		name      string
+		v5, cloud *transform.ProfileDetails
+		same      bool
+	}{
+		{"name only, cloud with e-mail and city", guest("", "", ""), guest("anh@a.com", "", "Hanoi"), false},
+		{"name only, cloud name only", guest("", "", ""), guest("", "", ""), true},
+		{"name and e-mail, cloud the same", guest("jane@x.com", "", ""), guest("JANE@x.com", "", ""), true},
+		{"name and e-mail, cloud with one more phone", guest("jane@x.com", "", ""), guest("jane@x.com", "123", ""), false},
+		{"name and e-mail, cloud name only", guest("jane@x.com", "", ""), guest("", "", ""), false},
+		{"name only, cloud with a phone", guest("", "", ""), guest("", "123", ""), false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := sameProfile(identityOf(tt.v5, config.AllMatchFields), cloudJSON(t, tt.cloud))
+			if err != nil || got != tt.same {
+				t.Errorf("same = %v (err %v), want %v", got, err, tt.same)
+			}
+		})
+	}
+}
+
+// TestRankTieBreak: rank counts title, language and nationality that say the same as V5.
+func TestRankTieBreak(t *testing.T) {
+	v5 := guestDetails()
+	v5.Customer.PersonName[0].NameTitle, v5.Customer.Language, v5.Customer.Nationality = "Ms", "E", "TH"
+	id := identityOf(v5, config.AllMatchFields)
+	tests := []struct {
+		name   string
+		change func(c *transform.Customer)
+		want   int
+	}{
+		{"all three", func(*transform.Customer) {}, 3},
+		{"other title", func(c *transform.Customer) { c.PersonName[0].NameTitle = "Mrs" }, 2},
+		{"no language, other nationality", func(c *transform.Customer) { c.Language, c.Nationality = "", "MY" }, 1},
+		{"none", func(c *transform.Customer) {
+			c.PersonName[0].NameTitle, c.Language, c.Nationality = "", "F", ""
+		}, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cloud := guestDetails()
+			cloud.Customer.PersonName[0].NameTitle, cloud.Customer.Language, cloud.Customer.Nationality = "MS", "e", "th"
+			tt.change(cloud.Customer)
+			if got := rank(id, cloudJSON(t, cloud)); got != tt.want {
+				t.Errorf("rank = %d, want %d", got, tt.want)
+			}
+		})
 	}
 }
 

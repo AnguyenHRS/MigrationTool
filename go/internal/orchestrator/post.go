@@ -1,13 +1,16 @@
 package orchestrator
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -22,6 +25,7 @@ import (
 type Cloud interface {
 	SearchProfileIDs(ctx context.Context, q ohip.ProfileQuery) ([]string, error)
 	GetProfileDetails(ctx context.Context, id string) (json.RawMessage, error)
+	ProfileStayCount(ctx context.Context, id string) (int, error)
 	CreateProfile(ctx context.Context, op string, body []byte) (string, error)
 	FindARAccounts(ctx context.Context, accountNo string) ([]ohip.ARAccount, error)
 	CreateARAccount(ctx context.Context, body []byte) (string, error)
@@ -907,25 +911,33 @@ func (p *poster) createProfile(ctx context.Context, j store.Job, body *transform
 			p.issue(transform.SeverityError, "", "", err.Error())
 			return outFailed, ""
 		}
-		matches, err := p.findMatches(ctx, id)
+		matches, others, err := p.findMatches(ctx, id)
+		if err == nil && len(matches) > 1 {
+			matches, err = p.pickMatch(ctx, id, matches)
+		}
 		if err != nil {
 			// Nothing was sent in this attempt; the job stays inflight and is verified next run.
 			return p.unknown(ctx, j, "duplicate search: "+err.Error()), ""
 		}
-		switch len(matches) {
-		case 0:
-		case 1:
-			if _, err := st.Done(ctx, j, matches[0]); err != nil {
+		if len(matches) > 0 {
+			chosen := matches[0].id
+			if _, err := st.Done(ctx, j, chosen); err != nil {
 				p.issue(transform.SeverityError, "", "", err.Error())
 				return outFailed, ""
 			}
-			if try > 0 {
-				seedVersion(ctx, p.opt, store.EntityProfile, p.src.v5, p.src.file, raw, matches[0])
-				return outCreated, matches[0] // our own create, whose answer was lost
+			if try > 0 && len(matches) == 1 {
+				seedVersion(ctx, p.opt, store.EntityProfile, p.src.v5, p.src.file, raw, chosen)
+				return outCreated, chosen // our own create, whose answer was lost
 			}
-			return outMatched, matches[0]
-		default:
-			return p.fail(ctx, j, fmt.Sprintf("%d cloud profiles match exactly (%s); not posted", len(matches), strings.Join(matches, ", "))), ""
+			if len(matches) > 1 {
+				// Equal in every identity field: one person entered more than once in OPERA
+				// Cloud. Never blocked (decisions.md 2026-11-13); the hotel gets the list to merge.
+				p.issue(transform.SeverityWarning, "", chosen, fmt.Sprintf("matched 1 of %d cloud profiles equal in every identity field; the others: %s", len(matches), idList(matches[1:])))
+			}
+			return outMatched, chosen
+		}
+		if len(others) > 0 && try == 0 {
+			p.issue(transform.SeverityWarning, "", "", fmt.Sprintf("created beside %d cloud profile(s) found by the same search that differ in an identity field: %s", len(others), idList(others)))
 		}
 
 		cloudID, err := p.opt.Cloud.CreateProfile(ctx, body.Operation(), raw)
@@ -952,27 +964,100 @@ func (p *poster) createProfile(ctx context.Context, j store.Job, body *transform
 	}
 }
 
-// findMatches searches with the identity and keeps the candidates that match exactly.
-func (p *poster) findMatches(ctx context.Context, id identity) ([]string, error) {
+// candidate is one cloud profile of the duplicate search with the details read for it.
+type candidate struct {
+	id  string
+	raw json.RawMessage
+}
+
+// findMatches searches with the identity and returns the candidates that match exactly, and
+// the other hits of the search (same name, another identity value).
+func (p *poster) findMatches(ctx context.Context, id identity) (matches, others []candidate, err error) {
 	ids, err := p.opt.Cloud.SearchProfileIDs(ctx, id.query())
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	var out []string
 	for _, cid := range ids {
 		raw, err := p.opt.Cloud.GetProfileDetails(ctx, cid)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		same, err := sameProfile(id, raw)
 		if err != nil {
-			return nil, fmt.Errorf("profile %s: %w", cid, err)
+			return nil, nil, fmt.Errorf("profile %s: %w", cid, err)
 		}
 		if same {
-			out = append(out, cid)
+			matches = append(matches, candidate{cid, raw})
+		} else {
+			others = append(others, candidate{cid, raw})
 		}
 	}
+	return matches, others, nil
+}
+
+// pickMatch orders cloud profiles that all match, the one to use first (decisions.md
+// 2026-11-13): closest to V5 on title, language and nationality (rank); then the most stay
+// history at this hotel; then the lowest profile ID, so every run picks the same one. The
+// stay history is read only for the profiles still tied after rank.
+func (p *poster) pickMatch(ctx context.Context, id identity, matches []candidate) ([]candidate, error) {
+	ranks, best := map[string]int{}, -1
+	for _, m := range matches {
+		ranks[m.id] = rank(id, m.raw)
+		best = max(best, ranks[m.id])
+	}
+	stays, tied := map[string]int{}, 0
+	for _, m := range matches {
+		if ranks[m.id] == best {
+			tied++
+		}
+	}
+	if tied > 1 {
+		for _, m := range matches {
+			if ranks[m.id] != best {
+				continue
+			}
+			n, err := p.opt.Cloud.ProfileStayCount(ctx, m.id)
+			if err != nil {
+				return nil, fmt.Errorf("stay history of profile %s: %w", m.id, err)
+			}
+			stays[m.id] = n
+		}
+	}
+	out := slices.Clone(matches)
+	slices.SortStableFunc(out, func(a, b candidate) int {
+		if c := cmp.Compare(ranks[b.id], ranks[a.id]); c != 0 {
+			return c
+		}
+		if c := cmp.Compare(stays[b.id], stays[a.id]); c != 0 {
+			return c
+		}
+		return compareProfileIDs(a.id, b.id)
+	})
 	return out, nil
+}
+
+// compareProfileIDs orders OPERA Cloud profile IDs as numbers (the lower one is the older
+// profile); IDs that are not numbers are ordered as text.
+func compareProfileIDs(a, b string) int {
+	x, errA := strconv.ParseInt(a, 10, 64)
+	y, errB := strconv.ParseInt(b, 10, 64)
+	if errA == nil && errB == nil {
+		return cmp.Compare(x, y)
+	}
+	return cmp.Compare(a, b)
+}
+
+// idList names up to ten cloud profile IDs for a message.
+func idList(cs []candidate) string {
+	var ids []string
+	for i, c := range cs {
+		if i == 10 {
+			ids = append(ids, fmt.Sprintf("and %d more", len(cs)-10))
+			break
+		}
+		ids = append(ids, c.id)
+	}
+	return strings.Join(ids, ", ")
 }
 
 // arAccount makes sure the profile's AR account exists: found on this profile = existing;

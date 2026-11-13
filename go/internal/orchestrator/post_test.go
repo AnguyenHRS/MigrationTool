@@ -33,6 +33,10 @@ type fakeCloud struct {
 	creates  int
 	arPosts  int
 	searches int
+	// stayCounts: cloud profile ID -> its stay history count (phase 22a); stayReads counts
+	// the reads.
+	stayCounts       map[string]int
+	profileStayReads int
 	// createErr, when set, decides the answer of the n-th create (1-based); lost=true means
 	// the profile was stored although an error is returned (answer lost on the way back).
 	createErr func(n int) (err error, lost bool)
@@ -583,6 +587,13 @@ func (f *fakeCloud) GetProfileDetails(_ context.Context, id string) (json.RawMes
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.profiles[id], nil
+}
+
+func (f *fakeCloud) ProfileStayCount(_ context.Context, id string) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.profileStayReads++
+	return f.stayCounts[id], nil
 }
 
 func (f *fakeCloud) CreateProfile(_ context.Context, op string, body []byte) (string, error) {
@@ -1276,56 +1287,141 @@ func hasProblem(is []Issue, sub string) bool {
 	return false
 }
 
-// TestPostMatchRules: an exact cloud copy is used; a near copy (other email) is a different
-// profile; two exact copies are an error and nothing is posted. 49463 is the guest sample
-// with an email, phone and birth date in its body.
+// seedCopies posts the sample once through a throw-away store, then leaves n copies of the
+// stored profile in the fake cloud (IDs 100, 101, ...), each changed by change.
+func seedCopies(t *testing.T, files []string, n int, change func(i int, m map[string]any)) *fakeCloud {
+	t.Helper()
+	cloud := newFakeCloud()
+	Post(context.Background(), files, postOptions(t, openStore(t, filepath.Join(t.TempDir(), "seed.db")), cloud))
+	var raw json.RawMessage
+	for _, r := range cloud.profiles {
+		raw = r
+	}
+	cloud.profiles = map[string]json.RawMessage{}
+	for i := 0; i < n; i++ {
+		var m map[string]any
+		json.Unmarshal(raw, &m)
+		change(i, m)
+		b, _ := json.Marshal(m)
+		cloud.profiles[fmt.Sprint(100+i)] = b
+	}
+	cloud.creates = 0
+	return cloud
+}
+
+// TestPostMatchRules: an exact cloud copy is used; a near copy (other email, or one more
+// phone in the cloud) is a different profile; two exact copies are no longer an error
+// (phase 22a): one of them is used. 49463 is the guest sample with an email, phone and birth
+// date in its body.
 func TestPostMatchRules(t *testing.T) {
 	ctx := context.Background()
 	_, files := copySamples(t, "49463")
-	seed := func(t *testing.T, n int, change func(m map[string]any)) *fakeCloud {
-		// Create the profile once through a throw-away store, then copy it n times.
-		cloud := newFakeCloud()
-		Post(ctx, files, postOptions(t, openStore(t, filepath.Join(t.TempDir(), "seed.db")), cloud))
-		var raw json.RawMessage
-		for _, r := range cloud.profiles {
-			raw = r
-		}
-		cloud.profiles = map[string]json.RawMessage{}
-		for i := 0; i < n; i++ {
-			var m map[string]any
-			json.Unmarshal(raw, &m)
-			change(m)
-			b, _ := json.Marshal(m)
-			cloud.profiles[fmt.Sprint(100+i)] = b
-		}
-		cloud.creates = 0
-		return cloud
-	}
-	same := func(map[string]any) {}
-	otherEmail := func(m map[string]any) {
+	same := func(int, map[string]any) {}
+	otherEmail := func(_ int, m map[string]any) {
 		m["emails"] = map[string]any{"emailInfo": []any{map[string]any{"email": map[string]any{"emailAddress": "someone.else@example.com"}}}}
+	}
+	extraPhone := func(_ int, m map[string]any) {
+		tel := m["telephones"].(map[string]any)
+		tel["telephoneInfo"] = append(tel["telephoneInfo"].([]any), map[string]any{"telephone": map[string]any{"phoneNumber": "+1 555 0100"}})
 	}
 
 	tests := []struct {
 		name    string
 		copies  int
-		change  func(map[string]any)
+		change  func(int, map[string]any)
 		want    PostCounts
 		creates int
 	}{
 		{"exact copy", 1, same, PostCounts{Matched: 1}, 0},
 		{"other email", 1, otherEmail, PostCounts{Created: 1}, 1},
-		{"two exact copies", 2, same, PostCounts{Failed: 1}, 0},
+		{"one more phone in the cloud", 1, extraPhone, PostCounts{Created: 1}, 1},
+		{"two exact copies", 2, same, PostCounts{Matched: 1}, 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			cloud := seed(t, tt.copies, tt.change)
+			cloud := seedCopies(t, files, tt.copies, tt.change)
 			st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
 			res, _ := Post(ctx, files, postOptions(t, st, cloud))
 			if res.Profiles != tt.want || cloud.creates != tt.creates {
 				t.Errorf("profiles %+v, %d creates; %v", res.Profiles, cloud.creates, errorsOf(res.Problems))
 			}
 		})
+	}
+}
+
+// TestMatchLowestID: three cloud profiles equal in every identity field and with no stay
+// history: the lowest profile ID is used, saved as a match, and the others are named.
+func TestMatchLowestID(t *testing.T) {
+	ctx := context.Background()
+	_, files := copySamples(t, "49463")
+	cloud := seedCopies(t, files, 3, func(int, map[string]any) {})
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	res, _ := Post(ctx, files, postOptions(t, st, cloud))
+	if res.Profiles != (PostCounts{Matched: 1}) || cloud.creates != 0 || len(errorsOf(res.Problems)) != 0 {
+		t.Fatalf("profiles %+v, %d creates; %v", res.Profiles, cloud.creates, errorsOf(res.Problems))
+	}
+	if id, _, _ := st.DstID(ctx, store.EntityProfile, "49463"); id != "100" {
+		t.Errorf("matched to %q, want 100", id)
+	}
+	if !hasProblem(res.Problems, "matched 1 of 3 cloud profiles equal in every identity field; the others: 101, 102") {
+		t.Errorf("problems %v", res.Problems)
+	}
+	if cloud.profileStayReads != 3 {
+		t.Errorf("%d stay history reads, want 3", cloud.profileStayReads)
+	}
+}
+
+// TestMatchPicksStayHistory: of the profiles still tied, the one holding the most stay
+// history is used, not the oldest.
+func TestMatchPicksStayHistory(t *testing.T) {
+	ctx := context.Background()
+	_, files := copySamples(t, "49463")
+	cloud := seedCopies(t, files, 3, func(int, map[string]any) {})
+	cloud.stayCounts = map[string]int{"101": 1, "102": 4}
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	res, _ := Post(ctx, files, postOptions(t, st, cloud))
+	if res.Profiles != (PostCounts{Matched: 1}) || cloud.creates != 0 {
+		t.Fatalf("profiles %+v, %d creates; %v", res.Profiles, cloud.creates, errorsOf(res.Problems))
+	}
+	if id, _, _ := st.DstID(ctx, store.EntityProfile, "49463"); id != "102" {
+		t.Errorf("matched to %q, want 102", id)
+	}
+	if !hasProblem(res.Problems, "the others: 101, 100") {
+		t.Errorf("problems %v", res.Problems)
+	}
+}
+
+// TestRankBeforeStayHistory: a profile closer to V5 on title, language or nationality wins
+// before the stay history is read at all.
+func TestRankBeforeStayHistory(t *testing.T) {
+	ctx := context.Background()
+	_, files := copySamples(t, "49463")
+	cloud := seedCopies(t, files, 2, func(i int, m map[string]any) {
+		if i == 0 {
+			m["customer"].(map[string]any)["nationality"] = "ZZ"
+		}
+	})
+	cloud.stayCounts = map[string]int{"100": 9}
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	res, _ := Post(ctx, files, postOptions(t, st, cloud))
+	if id, _, _ := st.DstID(ctx, store.EntityProfile, "49463"); id != "101" || res.Profiles.Matched != 1 || cloud.profileStayReads != 0 {
+		t.Errorf("matched to %q (want 101), %+v, %d stay history reads", id, res.Profiles, cloud.profileStayReads)
+	}
+}
+
+// TestCreatedBesideSameName: no cloud profile matches but the search found profiles of that
+// name: the profile is created and a warning names them (the hotel's merge list).
+func TestCreatedBesideSameName(t *testing.T) {
+	ctx := context.Background()
+	_, files := copySamples(t, "49463")
+	cloud := seedCopies(t, files, 2, func(_ int, m map[string]any) { delete(m, "emails") })
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	res, _ := Post(ctx, files, postOptions(t, st, cloud))
+	if res.Profiles != (PostCounts{Created: 1}) || cloud.creates != 1 {
+		t.Fatalf("profiles %+v, %d creates; %v", res.Profiles, cloud.creates, errorsOf(res.Problems))
+	}
+	if !hasProblem(res.Problems, "created beside 2 cloud profile(s) found by the same search that differ in an identity field: ") {
+		t.Errorf("problems %v", res.Problems)
 	}
 }
 
