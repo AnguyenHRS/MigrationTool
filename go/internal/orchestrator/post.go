@@ -617,7 +617,15 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 			outcomes.note(stays[i].file, r.profile)
 		}
 	}
-	outcomes.notePostPhases(ctx, opt.Store)
+	// No file is Success while a step it needs is open (phase 21a). After a stop the steps
+	// that did not start get their job here, so the store tells what the next run takes.
+	needed := neededSteps(srcs, all, opt)
+	if stopped {
+		if err := parkNotStarted(ctx, needed, &hashes, opt); err != nil {
+			return nil, err
+		}
+	}
+	outcomes.notePostPhases(ctx, opt.Store, needed)
 	// Older messages of a reservation follow the one posted (phase 18e), as for rates.
 	for _, r := range append(reservations, cancelled...) {
 		outcomes.follow(r.file, r.superseded)
@@ -822,8 +830,11 @@ func postProfile(ctx context.Context, src profileSource, hash string, locks *key
 
 	details := profileDetails(body)
 	if details == nil || transform.HasErrors(ps) {
-		// Nothing is sent and no job is made; a profile done earlier stays done.
-		if j, ok, err := opt.Store.Get(ctx, store.EntityProfile, src.v5, store.StepCreate); err == nil && ok && j.Status == store.Done {
+		// Nothing is sent and no job is made; a profile done earlier stays done. Its file is
+		// skipped only while it is unchanged: a changed export whose new version is invalid is
+		// not in OPERA Cloud (phase 21a). A copy inside a reservation file is never updated
+		// (decisions.md 2026-10-10), so it stays skipped.
+		if j, ok, err := opt.Store.Get(ctx, store.EntityProfile, src.v5, store.StepCreate); err == nil && ok && j.Status == store.Done && (src.embedded || j.FileHash == hash) {
 			p.out.profile = outSkipped
 		} else {
 			p.out.profile = outInvalid

@@ -90,17 +90,28 @@ func (f fileOutcomes) follow(file string, superseded []string) {
 	}
 }
 
-// notePostPhases adds the steps run after the reservations (block link, share, check-in, cancel) from
+// notePostPhases adds the steps run after the reservations. Block link and cancel come from
 // the store, where each job ended: done → Success, anything else → Pending. A failed block
-// link, share or check-in is an extra step of a reservation that was created (decisions.md
-// 2026-11-06); a failed cancel is the file's own action and stays Failed.
-func (f fileOutcomes) notePostPhases(ctx context.Context, st *store.Store) {
+// link is an extra step of a reservation that was created (decisions.md 2026-11-06); a failed
+// cancel is the file's own action and stays Failed. Room routing, share join and check-in come
+// from the steps the run's reservations need (phase 21a): a needed step whose job is not done
+// (waiting, failed, unfinished, not started, or missing) makes each of its files Pending. A
+// job of a step the record no longer needs holds no file.
+func (f fileOutcomes) notePostPhases(ctx context.Context, st *store.Store, needed []neededStep) {
+	for _, n := range needed {
+		if done, err := isStepDone(ctx, st, n.rid, n.step); err == nil && done {
+			continue
+		}
+		for _, file := range n.files {
+			f.set(file, FilePending)
+		}
+	}
 	jobs, err := st.Jobs(ctx, time.Time{}, time.Time{})
 	if err != nil {
 		return
 	}
 	for _, j := range jobs {
-		if j.Step != store.StepBlockLink && j.Step != store.StepCombineShare && j.Step != store.StepCheckIn && j.Step != store.StepCancel {
+		if j.Step != store.StepBlockLink && j.Step != store.StepCancel {
 			continue
 		}
 		switch j.Status {

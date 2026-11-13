@@ -70,14 +70,29 @@ func checkIns(ctx context.Context, srcs []reservationSource, hashes *fileHashes,
 		for _, p := range ps {
 			report(p.Severity, p.Field, p.Code, p.Problem)
 		}
+		// A check-in that is not sent is still open (phase 21a): its job says why, and the file
+		// stays Pending. A check-in done by an earlier run stays done.
+		var err error
 		switch {
 		case transform.HasErrors(ps):
+			cause := ""
+			for _, p := range ps {
+				if p.Severity == transform.SeverityError {
+					cause = p.Problem
+					break
+				}
+			}
+			err = rejectStep(ctx, opt.Store, rid, store.StepCheckIn, s.file, hashes.of(s.file), cause)
 			counts.Invalid++
 		case stay.Arrival != opt.Reservation.BusinessDate:
+			err = parkStep(ctx, opt.Store, rid, store.StepCheckIn, s.file, hashes.of(s.file), "businessDate:"+stay.Arrival)
 			report(transform.SeverityWarning, checkInField, stay.Arrival, "in-house, but the arrival "+stay.Arrival+" is not the business date "+opt.Reservation.BusinessDate+": not checked in (check it in by hand in OPERA Cloud)")
 			counts.OtherDate++
 		default:
 			jobs = append(jobs, job{s, rid, stay})
+		}
+		if err != nil {
+			report(transform.SeverityError, checkInField, "", err.Error())
 		}
 	}
 	// The legs of a share are in one room, and OPERA Cloud locks the share while one leg is
@@ -133,6 +148,16 @@ func checkIn(ctx context.Context, src reservationSource, rid string, stay transf
 	issue := func(severity, problem string) {
 		p.issue(severity, checkInField, stay.Room, problem)
 	}
+	// wait parks the check-in as a waiting job (phase 21a): the file stays Pending and the
+	// store tells what it waits for.
+	wait := func(on, problem string) outcome {
+		if err := parkStep(ctx, st, rid, store.StepCheckIn, src.file, hash, on); err != nil {
+			issue(transform.SeverityError, err.Error())
+			return outFailed
+		}
+		issue(transform.SeverityWarning, problem)
+		return outWaiting
+	}
 	o := func() outcome {
 		cloudID, ok, err := st.DstID(ctx, store.EntityReservation, rid)
 		if err != nil {
@@ -140,16 +165,14 @@ func checkIn(ctx context.Context, src reservationSource, rid string, stay transf
 			return outFailed
 		}
 		if !ok {
-			issue(transform.SeverityWarning, "check-in waits until the reservation is posted")
-			return outWaiting
+			return wait(waitsFor(rid), "check-in waits until the reservation is posted")
 		}
 		// A reservation whose export changed is checked in only with its new version in the
 		// cloud (phase 19c): its update failed or its answer was lost in this run.
 		if u, ok, err := st.Get(ctx, store.EntityReservation, rid, store.StepUpdate); err == nil && ok && u.Status != store.Done {
-			issue(transform.SeverityWarning, "check-in waits until the reservation update is done")
-			return outWaiting
+			return wait(store.StepUpdate, "check-in waits until the reservation update is done")
 		}
-		j, err := st.Enqueue(ctx, store.EntityReservation, rid, store.StepCheckIn, src.file, hash)
+		j, err := startStep(ctx, st, rid, store.StepCheckIn, src.file, hash)
 		if err != nil {
 			issue(transform.SeverityError, err.Error())
 			return outFailed

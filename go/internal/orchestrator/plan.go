@@ -130,6 +130,9 @@ type result struct {
 	skipped  bool
 	past     bool // reservations: the stay is over, not planned (Ignore)
 	update   bool // in the cloud, export changed: an update is planned (phase 19b, 19c)
+	// changedInvalid: in the cloud, export changed, the new version has errors: counted as
+	// invalid, as the live post does (phase 21a); the record itself stays available.
+	changedInvalid bool
 	// notCreated: a reservation cancelled in V5 that arrives before the business date; skipped
 	// because it is never created, not because it is in the cloud.
 	notCreated bool
@@ -197,7 +200,11 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 		p.addProblems(store.EntityProfile, src.v5, src.file, r.problems)
 		switch {
 		case r.skipped:
-			p.Profiles.Skipped++
+			if r.changedInvalid {
+				p.Profiles.Invalid++
+			} else {
+				p.Profiles.Skipped++
+			}
 			available[src.v5] = true
 			p.Operations.countARAccount(ctx, src, opt.Store)
 			if len(r.after) > 0 {
@@ -332,6 +339,7 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 			rres[i].after = append(reqs, rres[i].after...)
 			rres[i].problems = append(rres[i].problems, ps...)
 			rres[i].update = len(reqs) > 0
+			rres[i].changedInvalid = len(reqs) == 0 && transform.HasErrors(ps)
 		}
 	})
 	for i, t := range todo {
@@ -356,7 +364,11 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 			p.Skipped = append(p.Skipped, SkippedItem{Entity: store.EntityReservation, SrcID: t.rid, File: t.src.file,
 				Reason: "the stay is over (departs by the business date): not posted (Ignore)"})
 		case r.skipped:
-			p.Reservations.Skipped++
+			if r.changedInvalid {
+				p.Reservations.Invalid++
+			} else {
+				p.Reservations.Skipped++
+			}
 			if r.update {
 				p.Reservations.Updates++
 			}
@@ -616,6 +628,7 @@ func planProfile(ctx context.Context, src profileSource, opt Options) result {
 		res := result{skipped: done, err: err}
 		if done && err == nil && opt.UpdateChanged && !src.embedded {
 			res.after, res.problems = planProfileUpdate(ctx, src, opt)
+			res.changedInvalid = len(res.after) == 0 && transform.HasErrors(res.problems)
 		}
 		return res
 	}

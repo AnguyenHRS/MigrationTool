@@ -195,8 +195,17 @@ func combinePair(ctx context.Context, pr sharePair, hash string, opt PostOptions
 		if pr.room != "" {
 			r, ps := transform.ShareRoom(pr.room, opt.Reservation)
 			if transform.HasErrors(ps) {
+				cause := ""
 				for _, q := range ps {
 					p.issue(q.Severity, q.Field, q.Code, q.Problem+"; share not combined")
+					if cause == "" && q.Severity == transform.SeverityError {
+						cause = q.Problem + "; share not combined"
+					}
+				}
+				// A failed job (phase 21a): the join is open until the room can be mapped.
+				if err := rejectStep(ctx, st, pr.joinID, store.StepCombineShare, pr.join.file, hash, cause); err != nil {
+					issue(transform.SeverityError, err.Error())
+					return outFailed
 				}
 				return outInvalid
 			}
@@ -213,10 +222,22 @@ func combinePair(ctx context.Context, pr sharePair, hash string, opt PostOptions
 			return outFailed
 		}
 		if !okMain || !okJoin {
+			// A waiting job (phase 21a): both legs' files stay Pending until the join is done.
+			var on []string
+			if !okMain {
+				on = append(on, waitsFor(pr.mainID))
+			}
+			if !okJoin {
+				on = append(on, waitsFor(pr.joinID))
+			}
+			if err := parkStep(ctx, st, pr.joinID, store.StepCombineShare, pr.join.file, hash, on...); err != nil {
+				issue(transform.SeverityError, err.Error())
+				return outFailed
+			}
 			issue(transform.SeverityWarning, "share with "+pr.mainID+" waits until both legs are posted")
 			return outWaiting
 		}
-		j, err := st.Enqueue(ctx, store.EntityReservation, pr.joinID, store.StepCombineShare, pr.join.file, hash)
+		j, err := startStep(ctx, st, pr.joinID, store.StepCombineShare, pr.join.file, hash)
 		if err != nil {
 			issue(transform.SeverityError, err.Error())
 			return outFailed

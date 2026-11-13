@@ -422,7 +422,7 @@ func (p *resPoster) changed(ctx context.Context, st *store.Store, created store.
 				p.issue(pr.Severity, pr.Field, pr.Code, pr.Problem)
 			}
 			p.issue(transform.SeverityWarning, "", "", "export changed since the reservation was posted (cloud ID "+created.DstID+"); the new version is invalid, not updated")
-			return outSkipped
+			return outInvalid // not skipped: the new version is not in OPERA Cloud, the file stays Pending (phase 21a)
 		}
 		raw, err := json.Marshal(body)
 		if err != nil {

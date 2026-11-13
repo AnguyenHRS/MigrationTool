@@ -50,19 +50,14 @@ func roomRoutings(ctx context.Context, srcs []reservationSource, hashes *fileHas
 		rid  string
 		reqs []transform.RoomRoutingRequest
 	}
-	ropt := opt.Reservation
-	ropt.ProfileID, ropt.BlockID = profileID(opt.Store), blockID(opt.Store)
-	ropt.Package = packageLookup(opt.Store)
+	ropt := storeLookups(opt)
 	var jobs []job
 	for _, s := range srcs {
-		if len(s.res.RoomStays) == 0 || len(s.res.RoomStays[0].RouteToReservations) == 0 {
+		reqs := roomRoutingRequests(s, ropt) // the same rule as neededSteps
+		if len(reqs) == 0 {
 			continue
 		}
-		body, ps := transform.Reservation(s.res, ropt) // its problems are reported by the create
-		if body == nil || transform.HasErrors(ps) || len(body.RoomRouting) == 0 {
-			continue
-		}
-		jobs = append(jobs, job{s, strings.TrimSpace(s.res.ReservationID), body.RoomRouting})
+		jobs = append(jobs, job{s, strings.TrimSpace(s.res.ReservationID), reqs})
 	}
 	results := make([]jobResult, len(jobs))
 	runPool(ctx, opt.Workers, len(jobs), func(ctx context.Context, i int) {
@@ -84,15 +79,30 @@ func roomRoute(ctx context.Context, src reservationSource, rid string, reqs []tr
 	st := opt.Store
 	p := &resPoster{opt: opt, src: src, rid: rid}
 	issue := func(severity, code, problem string) { p.issue(severity, roomRoutingField, code, problem) }
+	// wait parks the step as a waiting job (phase 21a): the file stays Pending and the store
+	// tells what the routing waits for.
+	wait := func(on, code, problem string) outcome {
+		if err := parkStep(ctx, st, rid, store.StepRoomRouting, src.file, hash, waitsFor(on)); err != nil {
+			issue(transform.SeverityError, code, err.Error())
+			return outFailed
+		}
+		issue(transform.SeverityWarning, code, problem)
+		return outWaiting
+	}
 	o := func() outcome {
+		if done, err := isStepDone(ctx, st, rid, store.StepRoomRouting); err != nil {
+			issue(transform.SeverityError, "", err.Error())
+			return outFailed
+		} else if done {
+			return outSkipped
+		}
 		dst, ok, err := st.DstID(ctx, store.EntityReservation, rid)
 		if err != nil {
 			issue(transform.SeverityError, "", err.Error())
 			return outFailed
 		}
 		if !ok {
-			issue(transform.SeverityWarning, "", "routing to another reservation waits until this reservation is posted")
-			return outWaiting
+			return wait(rid, "", "routing to another reservation waits until this reservation is posted")
 		}
 		targets := make([]string, len(reqs)) // cloud IDs of the targets
 		for i, rq := range reqs {
@@ -102,12 +112,11 @@ func roomRoute(ctx context.Context, src reservationSource, rid string, reqs []tr
 				return outFailed
 			}
 			if !ok {
-				issue(transform.SeverityWarning, rq.Target, "routing to reservation "+rq.Target+" waits until it is posted (it must be in this or a later export)")
-				return outWaiting
+				return wait(rq.Target, rq.Target, "routing to reservation "+rq.Target+" waits until it is posted (it must be in this or a later export)")
 			}
 			targets[i] = id
 		}
-		j, err := st.Enqueue(ctx, store.EntityReservation, rid, store.StepRoomRouting, src.file, hash)
+		j, err := startStep(ctx, st, rid, store.StepRoomRouting, src.file, hash)
 		if err != nil {
 			issue(transform.SeverityError, "", err.Error())
 			return outFailed

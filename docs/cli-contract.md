@@ -51,6 +51,12 @@ Pending only after asking, also for files with errors in "Validate with mapping"
 Failed and Ignore after "Validate with mapping": files set aside with `updateChangedRecords` off). A name already there gets
 `-2`, `-3`, …; nothing is overwritten.
 
+File outcomes (`files.json`, phase 21a, decisions.md 2026-11-13): a reservation's file is `Success` only when every step its
+record needs is done in the job store (room routing, share join, check-in, block link, cancel); a needed step
+that waits, failed, is unfinished or did not start makes it `Pending` (a failed cancel: `Failed`). An open share
+join holds the files of both legs. A record already in OPERA Cloud whose export changed and whose new version
+is invalid counts as `invalid` (file `Pending`) in `post` and `post --dry-run`, not `skipped`; an unchanged file stays `skipped`.
+
 ## Job store
 
 Run lock: a command that writes the store (live `post`, `utility post`, `store import-legacy`, and the app's Post) holds `<store>.lock` from opening the store until it ends; a second one on the same store stops before any write with "another run is using this job store … wait for it to finish" (exit 2). The operating system frees the lock when the process ends, also after a crash, so the file left behind never blocks. Read-only commands (`validate`, `post --dry-run`, `report`, `rate show`, `package show`, `restriction show`) are not locked.
@@ -66,6 +72,12 @@ structure of the original tool's `data.db`, without its content:
 | `Reservation` | view over `jobs` | the same, plus `DstConfirmationId` (read once after the create), `IsShared`, `CompleteCombineShare`, `HasRateAmountShare` (always NULL: not tracked) |
 | `RawFile` | table, written by live `post` | `Id`, `Filename`, `Version`, `FileSize`, `LastWriteTime`, `ContentHash` (SHA-256; no content), `FileType`, `Operation` (`Create` / `Update`), `FileProcessingStatus` (`Pending`, `Done`, `Failed`, `Waiting`, `Unknown`, `NotUpdated` = a newer version of a file whose records were posted), `CreateDateTime`, `UpdateDateTime` |
 | `HttpRequest` | table, written by live `post` | `Id`, `RunId`, `ProfileSrcId` / `ReservationSrcId` / `BlockSrcId`, `Step`, `CreateDateTime`, `RequestMethod`, `EndPoint` (path only), `HttpResponseCode` (0 = no answer), `DurationMs`, `StateDescription` (problem text of a failed call) |
+
+Open steps (phase 21a): a room routing, share join or check-in that cannot run has a job. `waiting` with `waiting_on`
+`reservation:<V5 reservation ID>` (that reservation is not in OPERA Cloud yet), `update` (check-in: the reservation update
+is not done), `businessDate:<arrival>` (check-in: the arrival is not the business date) or, as before, `block:<code>`
+(block link); `failed` with the reason and attempt 0 (check-in without a room or with a room that is not mapped, share
+room not mapped); `pending` with attempt 0 for a step that did not start after a Stop.
 
 No XML content, request or response body, query string or header is stored. Every stored text
 (errors, endpoints, problem texts) is masked: card numbers keep their last 4 digits, the tokens of
