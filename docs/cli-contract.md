@@ -57,6 +57,13 @@ that waits, failed, is unfinished or did not start makes it `Pending` (a failed 
 join holds the files of both legs. A record already in OPERA Cloud whose export changed and whose new version
 is invalid counts as `invalid` (file `Pending`) in `post` and `post --dry-run`, not `skipped`; an unchanged file stays `skipped`.
 
+Shares across batches (phase 21b, decisions.md 2026-11-13), with `combineShares` on: a share leg whose partner is not in the
+folder forms its pair alone (a rate amount, or no amount and a rate code other than `SHARE` = main leg; `SHARE` without an
+amount = joins). A partner done in the job store is combined with its cloud ID. A partner not in OPERA Cloud yet: the main
+leg is posted with its room and its file is `Pending` (share join waiting); the joining leg is not created: `reservations.waiting`
+in `post`, and in `post --dry-run` also an entry of `waiting` with `missing` = `["reservation:<V5 ID of the main leg>"]`;
+its file is `Pending`. `validate` reports that leg as a warning on `RoomStay/mfshareCode` naming the main leg.
+
 ## Job store
 
 Run lock: a command that writes the store (live `post`, `utility post`, `store import-legacy`, and the app's Post) holds `<store>.lock` from opening the store until it ends; a second one on the same store stops before any write with "another run is using this job store … wait for it to finish" (exit 2). The operating system frees the lock when the process ends, also after a crash, so the file left behind never blocks. Read-only commands (`validate`, `post --dry-run`, `report`, `rate show`, `package show`, `restriction show`) are not locked.
@@ -77,7 +84,9 @@ Open steps (phase 21a): a room routing, share join or check-in that cannot run h
 `reservation:<V5 reservation ID>` (that reservation is not in OPERA Cloud yet), `update` (check-in: the reservation update
 is not done), `businessDate:<arrival>` (check-in: the arrival is not the business date) or, as before, `block:<code>`
 (block link); `failed` with the reason and attempt 0 (check-in without a room or with a room that is not mapped, share
-room not mapped); `pending` with attempt 0 for a step that did not start after a Stop.
+room not mapped); `pending` with attempt 0 for a step that did not start after a Stop. Phase 21b: the create job of a
+joining share leg that is held back is `waiting` with `waiting_on` `reservation:<V5 ID of its main leg>`; the share join of a
+main leg posted alone is a job of the joining leg's V5 ID carrying the main leg's file, until the joining leg's run takes it over.
 
 No XML content, request or response body, query string or header is stored. Every stored text
 (errors, endpoints, problem texts) is masked: card numbers keep their last 4 digits, the tokens of

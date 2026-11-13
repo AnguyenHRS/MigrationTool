@@ -28,12 +28,34 @@ type ShareCounts struct {
 
 const shareField = "RoomStay/mfshareCode"
 
-// sharePair is two V5 legs that name each other in mfshareCode; main is the rated leg.
+// sharePair is two V5 legs that name each other in mfshareCode; main is the rated leg. A leg
+// that is not in the run (phase 21b: posted by an earlier run, or not in OPERA Cloud yet) has
+// its V5 ID only, no source.
 type sharePair struct {
 	main, join reservationSource
 	mainID     string // V5 reservation IDs
 	joinID     string
-	room       string // V5 room of the share ("" when neither leg has one)
+	room       string // V5 room of the share ("" when no leg of the run has one)
+}
+
+// here gives the leg of the pair that is in the run (the joining leg when both are), its V5
+// ID and the other leg's: the share job and its problems carry this leg's file.
+func (pr sharePair) here() (src reservationSource, rid, other string) {
+	if pr.join.res != nil {
+		return pr.join, pr.joinID, pr.mainID
+	}
+	return pr.main, pr.mainID, pr.joinID
+}
+
+// files lists the files of the legs that are in the run.
+func (pr sharePair) files() []string {
+	var out []string
+	for _, s := range []reservationSource{pr.join, pr.main} {
+		if s.res != nil {
+			out = append(out, s.file)
+		}
+	}
+	return out
 }
 
 // shareSet is what pairShares finds among the run's reservations.
@@ -44,6 +66,23 @@ type shareSet struct {
 	// keepRoom: legs created with their room although unrated: every main leg (a HOUSE main
 	// leg carries no amount either), and legs that will not be combined.
 	keepRoom map[string]bool
+	// waitMain: joining legs that are not created (phase 21b): their main leg is not in the
+	// run and not in OPERA Cloud yet. V5 ID of the leg -> V5 ID of its main leg.
+	waitMain map[string]string
+}
+
+// reservationInCloud tells whether a V5 reservation is done in the job store. A store that
+// cannot be read answers no: the leg then waits, and nothing is combined on a guess.
+func reservationInCloud(ctx context.Context, st *store.Store) func(string) bool {
+	return func(rid string) bool {
+		done, err := isDone(ctx, st, store.EntityReservation, rid)
+		return err == nil && done
+	}
+}
+
+// waitMainProblem is the warning of a joining leg that is not created yet (phase 21b).
+func waitMainProblem(main string) string {
+	return "waits for its main leg " + main + ", which is not in this export and not in OPERA Cloud yet: not created"
 }
 
 // pairShares finds the share pairs among the run's reservations (decisions.md 2026-10-16).
@@ -52,7 +91,17 @@ type shareSet struct {
 // alone (phase 18c), and its own problems are not reported (decisions.md 2026-10-25). A sharer
 // built from an in-house share message pairs with the main leg it came from (phase 18f); that
 // main leg's mfshareCode is a share number, so it is not read.
-func pairShares(srcs []reservationSource, ropt transform.ReservationOptions) shareSet {
+//
+// A partner that is not among srcs (phase 21b, shares across batches) still forms a pair: this
+// leg gives the roles (rate SHARE without an amount = joins, anything else = main; an unrated
+// HOUSE leg is main as in a full pair). inCloud tells whether a V5 reservation is done in the
+// job store (nil: none is). A joining leg whose main leg is not in OPERA Cloud yet, and that
+// is not there itself, is not created (waitMain); every other pair goes to the share step,
+// which combines it or leaves a waiting job.
+func pairShares(srcs []reservationSource, ropt transform.ReservationOptions, inCloud func(rid string) bool) shareSet {
+	if inCloud == nil {
+		inCloud = func(string) bool { return false }
+	}
 	type leg struct {
 		src       reservationSource
 		sh        transform.ShareLeg
@@ -76,7 +125,7 @@ func pairShares(srcs []reservationSource, ropt transform.ReservationOptions) sha
 		}
 	}
 	sort.Strings(ids)
-	out := shareSet{keepRoom: map[string]bool{}}
+	out := shareSet{keepRoom: map[string]bool{}, waitMain: map[string]string{}}
 	c := &out.counts
 	report := func(l leg, rid, severity, problem string) {
 		out.issues = append(out.issues, Issue{Code: l.src.res.RoomStays[0].ShareCode, Entity: store.EntityReservation,
@@ -93,8 +142,12 @@ func pairShares(srcs []reservationSource, ropt transform.ReservationOptions) sha
 		case a.sh.Partner == rid:
 			report(a, rid, transform.SeverityError, "share code names the reservation itself; not combined")
 			c.Invalid++
+		case !ok && (a.sh.Rated || !a.sh.ShareRate):
+			out.pairs = append(out.pairs, sharePair{main: a.src, mainID: rid, joinID: a.sh.Partner, room: a.sh.Room})
+		case !ok && (inCloud(a.sh.Partner) || inCloud(rid)):
+			out.pairs = append(out.pairs, sharePair{join: a.src, mainID: a.sh.Partner, joinID: rid, room: a.sh.Room})
 		case !ok:
-			report(a, rid, transform.SeverityWarning, "share partner "+a.sh.Partner+" is not in this export; not combined")
+			out.waitMain[rid] = a.sh.Partner // reported by the create that is held back
 			c.Waiting++
 		case !embedded && p.sh.Partner != rid:
 			// A chain (A->B, B->C) may be a share of three; no export shows one yet.
@@ -153,11 +206,12 @@ func firstRoom(main, join transform.ShareLeg) string {
 // answer or a re-run never combines twice) and read back after a success, as for routing. The
 // job belongs to the joining leg. srcs include the legs whose stay is over (phase 18c).
 func combineShares(ctx context.Context, srcs []reservationSource, hashes *fileHashes, opt PostOptions) (ShareCounts, []Issue) {
-	set := pairShares(srcs, opt.Reservation)
+	set := pairShares(srcs, opt.Reservation, reservationInCloud(ctx, opt.Store))
 	counts, issues := set.counts, set.issues
 	results := make([]jobResult, len(set.pairs))
 	runPool(ctx, opt.Workers, len(set.pairs), func(ctx context.Context, i int) {
-		results[i] = combinePair(ctx, set.pairs[i], hashes.of(set.pairs[i].join.file), opt)
+		src, _, _ := set.pairs[i].here()
+		results[i] = combinePair(ctx, set.pairs[i], hashes.of(src.file), opt)
 	})
 	for _, r := range results {
 		issues = append(issues, r.problems...)
@@ -186,9 +240,12 @@ func (c *ShareCounts) add(o outcome) {
 func combinePair(ctx context.Context, pr sharePair, hash string, opt PostOptions) jobResult {
 	ctx = store.WithJob(ctx, store.EntityReservation, pr.joinID, store.StepCombineShare)
 	st := opt.Store
-	p := &resPoster{opt: opt, src: pr.join, rid: pr.joinID}
+	// The job is the joining leg's; with one leg in the run it carries that leg's file.
+	src, rid, other := pr.here()
+	file := src.file
+	p := &resPoster{opt: opt, src: src, rid: rid}
 	issue := func(severity, problem string) {
-		p.issue(severity, shareField, pr.mainID, problem)
+		p.issue(severity, shareField, other, problem)
 	}
 	o := func() outcome {
 		var room string // cloud room both legs end up in ("" = none in V5)
@@ -203,7 +260,7 @@ func combinePair(ctx context.Context, pr sharePair, hash string, opt PostOptions
 					}
 				}
 				// A failed job (phase 21a): the join is open until the room can be mapped.
-				if err := rejectStep(ctx, st, pr.joinID, store.StepCombineShare, pr.join.file, hash, cause); err != nil {
+				if err := rejectStep(ctx, st, pr.joinID, store.StepCombineShare, file, hash, cause); err != nil {
 					issue(transform.SeverityError, err.Error())
 					return outFailed
 				}
@@ -230,14 +287,14 @@ func combinePair(ctx context.Context, pr sharePair, hash string, opt PostOptions
 			if !okJoin {
 				on = append(on, waitsFor(pr.joinID))
 			}
-			if err := parkStep(ctx, st, pr.joinID, store.StepCombineShare, pr.join.file, hash, on...); err != nil {
+			if err := parkStep(ctx, st, pr.joinID, store.StepCombineShare, file, hash, on...); err != nil {
 				issue(transform.SeverityError, err.Error())
 				return outFailed
 			}
-			issue(transform.SeverityWarning, "share with "+pr.mainID+" waits until both legs are posted")
+			issue(transform.SeverityWarning, "share with "+other+" waits until both legs are posted")
 			return outWaiting
 		}
-		j, err := startStep(ctx, st, pr.joinID, store.StepCombineShare, pr.join.file, hash)
+		j, err := startStep(ctx, st, pr.joinID, store.StepCombineShare, file, hash)
 		if err != nil {
 			issue(transform.SeverityError, err.Error())
 			return outFailed
@@ -320,6 +377,23 @@ func combinePair(ctx context.Context, pr sharePair, hash string, opt PostOptions
 			return done(o)
 		}
 
+		if pr.main.res == nil {
+			// The main leg was posted by an earlier run (phase 21b): the share's room is the
+			// one it holds in OPERA Cloud. A joining leg with another V5 room is not combined.
+			stay, err := opt.Cloud.GetReservationStay(ctx, mainCloud)
+			if err != nil {
+				return unknown("share room: read reservation " + mainCloud + ": " + err.Error())
+			}
+			switch {
+			case stay.Room == "":
+			case room != "" && !strings.EqualFold(stay.Room, room):
+				return fail("share legs hold different rooms (" + room + " here, " + stay.Room + " on cloud reservation " + mainCloud +
+					" of " + pr.mainID + "); not combined")
+			default:
+				room = stay.Room
+			}
+		}
+
 		have, err := opt.Cloud.ReservationShares(ctx, mainCloud)
 		if err != nil {
 			return unknown("shares: read reservation " + mainCloud + ": " + err.Error())
@@ -356,6 +430,30 @@ func combinePair(ctx context.Context, pr sharePair, hash string, opt PostOptions
 // shareChainMark ends the problem of a share whose partner names a third reservation (a share
 // of 3+ legs, out of scope in 18f).
 const shareChainMark = ", not this reservation; not combined"
+
+// ShareWaits lists, for validate, the joining share legs the post will not create yet (phase
+// 21b): combine shares is on (ShareRoomless), and the main leg is not in the files and not
+// done in the job store (nil: nothing posted yet).
+func ShareWaits(ctx context.Context, in []ReservationFile, ropt transform.ReservationOptions, st *store.Store) []Issue {
+	if !ropt.ShareRoomless {
+		return nil
+	}
+	srcs := make([]reservationSource, len(in))
+	for i, f := range in {
+		srcs[i] = reservationSource{file: f.Path, res: f.Reservation}
+	}
+	kept, _ := prepareReservations(srcs)
+	wait := pairShares(kept, ropt, reservationInCloud(ctx, st)).waitMain
+	var out []Issue
+	for _, s := range kept {
+		rid := strings.TrimSpace(s.res.ReservationID)
+		if main, ok := wait[rid]; ok {
+			out = append(out, Issue{Code: main, Entity: store.EntityReservation, Field: shareField, File: s.file,
+				Problem: waitMainProblem(main), Severity: transform.SeverityWarning, SrcID: rid})
+		}
+	}
+	return out
+}
 
 // IsShareChain tells whether an issue reports a leg of a share of 3+ legs, left out of the
 // combine on purpose; Step 6 Verify lists those apart (phase 20h).

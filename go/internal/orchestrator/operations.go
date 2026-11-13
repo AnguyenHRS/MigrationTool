@@ -102,7 +102,7 @@ func hasBlock(src reservationSource) bool {
 
 // countShares counts the share pairs of the run that are not combined yet.
 func (o *Operations) countShares(ctx context.Context, srcs []reservationSource, opt Options) {
-	for _, pr := range pairShares(srcs, opt.Reservation).pairs {
+	for _, pr := range pairShares(srcs, opt.Reservation, reservationInCloud(ctx, opt.Store)).pairs {
 		if done, _ := isStepDone(ctx, opt.Store, pr.joinID, store.StepCombineShare); !done {
 			o.Shares++
 		}

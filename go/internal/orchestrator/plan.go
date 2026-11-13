@@ -53,7 +53,8 @@ type Issue struct {
 }
 
 // WaitingItem is a reservation held back because profiles it needs have no cloud ID and are
-// not created in this run.
+// not created in this run, or (a joining share leg, phase 21b) because its main leg is not in
+// OPERA Cloud yet: Missing then holds "reservation:<V5 ID of the main leg>".
 type WaitingItem struct {
 	File    string   `json:"file"`
 	Missing []string `json:"missing"`
@@ -315,14 +316,23 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 	}
 	var todo []pending
 	p.Operations.countShares(ctx, reservations, opt)
+	// With combine shares on, a joining share leg whose main leg is not in the folder and not
+	// in OPERA Cloud yet is not created (phase 21b): it waits, and names its main leg.
+	var waitMain map[string]string
+	if ropt.ShareRoomless {
+		waitMain = pairShares(reservations, ropt, reservationInCloud(ctx, opt.Store)).waitMain
+	}
 	for _, r := range reservations {
 		rid := strings.TrimSpace(r.res.ReservationID)
 		if _, past := transform.ReservationPast(r.res, ropt); past {
 			todo = append(todo, pending{src: r, rid: rid}) // never waits: planReservation reports it
 			continue
 		}
-		todo = append(todo, pending{src: r, rid: rid, wait: missingProfiles(ctx, r.res, available, opt.Store),
-			later: missingBlocks(ctx, r.res, availableBlocks, opt.Store)})
+		wait := missingProfiles(ctx, r.res, available, opt.Store)
+		if main, ok := waitMain[rid]; ok {
+			wait = append(wait, waitsFor(main))
+		}
+		todo = append(todo, pending{src: r, rid: rid, wait: wait, later: missingBlocks(ctx, r.res, availableBlocks, opt.Store)})
 	}
 	rres := make([]result, len(todo))
 	runPool(ctx, opt.Workers, len(todo), func(ctx context.Context, i int) {

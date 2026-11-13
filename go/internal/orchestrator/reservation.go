@@ -309,6 +309,19 @@ func (p *resPoster) run(ctx context.Context, st *store.Store, hash string) outco
 		p.issue(transform.SeverityWarning, "RoomStay/TimeSpan/startTime", c.Arrival, "cancelled in V5, arrival "+c.Arrival+" is before the business date: not created")
 		return outNone // the cancel post-phase reports it
 	}
+	if main, ok := p.opt.waitMain[p.rid]; ok {
+		// A joining share leg is created only once its main leg is in OPERA Cloud (phase 21b).
+		j, err := st.Enqueue(ctx, store.EntityReservation, p.rid, store.StepCreate, p.src.file, hash)
+		if err == nil && (j.Status == store.Pending || j.Status == store.Waiting) {
+			_, err = st.Wait(ctx, j, []string{waitsFor(main)})
+		}
+		if err != nil {
+			p.issue(transform.SeverityError, "", "", err.Error())
+			return outFailed
+		}
+		p.issue(transform.SeverityWarning, shareField, main, waitMainProblem(main))
+		return outWaiting
+	}
 	if missing := missingProfiles(ctx, p.src.res, nil, st); len(missing) > 0 {
 		j, err := st.Enqueue(ctx, store.EntityReservation, p.rid, store.StepCreate, p.src.file, hash)
 		if err == nil && (j.Status == store.Pending || j.Status == store.Waiting) {

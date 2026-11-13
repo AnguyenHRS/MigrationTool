@@ -59,9 +59,11 @@ func neededSteps(srcs, all []reservationSource, opt PostOptions) []neededStep {
 		}
 	}
 	if opt.CombineShares {
-		for _, pr := range pairShares(all, opt.Reservation).pairs {
-			out = append(out, neededStep{rid: pr.joinID, step: store.StepCombineShare, file: pr.join.file,
-				files: []string{pr.join.file, pr.main.file}, rids: []string{pr.joinID, pr.mainID}})
+		// A leg posted by an earlier run, or not in OPERA Cloud yet, has no file here (phase 21b).
+		for _, pr := range pairShares(all, opt.Reservation, reservationInCloud(context.Background(), opt.Store)).pairs {
+			src, _, _ := pr.here()
+			out = append(out, neededStep{rid: pr.joinID, step: store.StepCombineShare, file: src.file,
+				files: pr.files(), rids: []string{pr.joinID, pr.mainID}})
 		}
 	}
 	return out

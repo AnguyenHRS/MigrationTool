@@ -244,7 +244,11 @@ func TestPairShares(t *testing.T) {
 		issue string
 	}{
 		{"pair", []reservationSource{shareLeg("2", "1.1", "0"), shareLeg("1", "2.1", "4400000")}, 1, ShareCounts{}, ""},
-		{"partner missing", []reservationSource{shareLeg("1", "9.1", "10")}, 0, ShareCounts{Waiting: 1}, "not in this export"},
+		// Phase 21b: a partner that is not in the run. A rated or HOUSE leg is the main leg of a
+		// pair for the share step; a SHARE leg waits for its main leg and is not created.
+		{"partner not in the run, rated", []reservationSource{shareLeg("1", "9.1", "10")}, 1, ShareCounts{}, ""},
+		{"partner not in the run, house", []reservationSource{rateCode(shareLeg("1", "9.1", "0"), "HOUSE")}, 1, ShareCounts{}, ""},
+		{"partner not in the run, joins", []reservationSource{rateCode(shareLeg("2", "9.1", "0"), "SHARE")}, 0, ShareCounts{Waiting: 1}, ""},
 		{"self", []reservationSource{shareLeg("1", "1.1", "10")}, 0, ShareCounts{Invalid: 1}, "itself"},
 		{"chain", []reservationSource{shareLeg("1", "2.1", "10"), shareLeg("2", "3.1", "0"), shareLeg("3", "2.1", "0")}, 0, ShareCounts{Invalid: 2}, "not this reservation"},
 		{"both rated", []reservationSource{shareLeg("1", "2.1", "10"), shareLeg("2", "1.1", "10")}, 0, ShareCounts{Invalid: 1}, "both share legs"},
@@ -257,7 +261,13 @@ func TestPairShares(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			set := pairShares(tc.legs, transform.ReservationOptions{})
+			set := pairShares(tc.legs, transform.ReservationOptions{}, nil)
+			if strings.HasPrefix(tc.name, "partner not in the run") {
+				if joins := tc.pairs == 0; joins != (set.waitMain["2"] == "9") || (!joins && (set.pairs[0].mainID != "1" || set.pairs[0].joinID != "9" || !set.keepRoom["1"])) {
+					t.Errorf("pairs %+v, waits %v", set.pairs, set.waitMain)
+				}
+				return
+			}
 			if len(set.pairs) != tc.pairs || set.counts != tc.want || (tc.issue != "" && !hasProblem(set.issues, tc.issue)) {
 				t.Errorf("%d pairs %+v %v", len(set.pairs), set.counts, set.issues)
 			}
@@ -316,7 +326,7 @@ func TestPairSharesStayOver(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			set := pairShares(tc.legs, transform.ReservationOptions{BusinessDate: bd})
+			set := pairShares(tc.legs, transform.ReservationOptions{BusinessDate: bd}, nil)
 			wantPairs := 0
 			if tc.name == "both stay" {
 				wantPairs = 1

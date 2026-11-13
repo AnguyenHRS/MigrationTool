@@ -32,6 +32,8 @@ type Options struct {
 	Package     transform.PackageOptions
 	Rate        transform.RateOptions
 	Restriction transform.RestrictionOptions
+	// Store (read-only, may be nil) tells which share partners are in OPERA Cloud (phase 21b).
+	Store *store.Store
 }
 
 // exportCutLength: the OXI export seems to cut names at 30 characters (decisions.md,
@@ -145,6 +147,8 @@ func OfflineFiles(ctx context.Context, files []string, opt Options) ([]Issue, Fa
 		}
 		kept, issues := orchestrator.SelectReservations(in)
 		out = append(out, issues...)
+		// Joining share legs that wait for their main leg (phase 21b).
+		out = append(out, orchestrator.ShareWaits(ctx, in, opt.Reservation, opt.Store)...)
 		reservations = reservations[:0]
 		for _, k := range kept {
 			reservations = append(reservations, struct {

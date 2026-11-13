@@ -143,6 +143,9 @@ type PostOptions struct {
 	Limit int
 	// gate is set by Post from Limit and the context's Control.
 	gate *recordGate
+	// waitMain is set by Post with combineShares on: the joining share legs that are not
+	// created until their main leg is in OPERA Cloud (phase 21b), V5 ID -> the main leg's.
+	waitMain map[string]string
 }
 
 // DefaultVerifyDelays: wait before searching for a create whose answer was lost, so the
@@ -509,8 +512,10 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	}
 	if opt.CombineShares {
 		// A joining leg that will not be combined keeps its room (phase 18b, 18c).
-		keep := pairShares(all, opt.Reservation).keepRoom
+		set := pairShares(all, opt.Reservation, reservationInCloud(ctx, opt.Store))
+		keep := set.keepRoom
 		opt.Reservation.ShareKeepsRoom = func(rid string) bool { return keep[rid] }
+		opt.waitMain = set.waitMain
 	}
 	rresults := make([]jobResult, len(jobs))
 	runPool(ctx, opt.Workers, len(jobs), func(ctx context.Context, i int) {

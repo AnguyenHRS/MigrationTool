@@ -128,6 +128,7 @@ func validate(ctx context.Context, folder string, offline, subfolders bool, g *g
 	default:
 		defer st.Close()
 	}
+	opt.Store = st
 	checked := files
 	var aside []preflight.Issue
 	if !in.settings.UpdateChangedRecords && st != nil {
