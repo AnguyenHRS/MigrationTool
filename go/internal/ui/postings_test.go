@@ -35,6 +35,19 @@ func TestSetPostCardNumbers(t *testing.T) {
 	}
 }
 
+// TestPostingSettingsStamp (phase 22b): the keyword type of the V5 ID is saved upper-cased
+// and read back; empty removes the key.
+func TestPostingSettingsStamp(t *testing.T) {
+	a, _, root := testApp(t)
+	p, err := a.SetPostingSettings(PostingSettings{V5IDKeywordType: " hrshk_v5 "})
+	if err != nil || p.V5IDKeywordType != "HRSHK_V5" || !strings.Contains(readFile(t, root), `"v5IdKeywordType": "HRSHK_V5"`) {
+		t.Fatalf("save: %+v %v", p, err)
+	}
+	if p, err := a.SetPostingSettings(PostingSettings{}); err != nil || p.V5IDKeywordType != "" || strings.Contains(readFile(t, root), "v5IdKeywordType") {
+		t.Errorf("clear: %+v %v", p, err)
+	}
+}
+
 func TestDayCode(t *testing.T) {
 	for d, want := range map[string]int{"2026-10-31": 2118, "2026-01-01": 2031, "2027-12-25": 2113} {
 		tm, _ := time.Parse(time.DateOnly, d)

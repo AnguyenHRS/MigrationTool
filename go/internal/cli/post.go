@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"oxi2ohip/internal/config"
 	"oxi2ohip/internal/ohip"
 	"oxi2ohip/internal/orchestrator"
 	"oxi2ohip/internal/oxi"
@@ -179,6 +180,7 @@ func runLivePost(ctx context.Context, files []string, limit int, g *globals, std
 		Workers:     in.settings.Workers, Store: st, Cloud: client,
 		MatchFields: in.settings.ProfileMatchFields,
 		ARAccounts:  in.settings.ARAccounts, ARType: in.settings.ARAccountType,
+		StampType:             stampType(in.settings),
 		CombineShares:         in.settings.CombineShares,
 		CheckIn:               in.settings.CheckIn,
 		CheckInIgnoreWarnings: in.settings.CheckInIgnoreWarnings,
@@ -337,4 +339,12 @@ func firstResort(files []string) string {
 		}
 	}
 	return ""
+}
+
+// stampType is the keyword type of the V5 ID stamp (setting v5IdKeywordType), "" when off.
+func stampType(s config.Settings) string {
+	if s.V5IDKeywordType == nil {
+		return ""
+	}
+	return *s.V5IDKeywordType
 }

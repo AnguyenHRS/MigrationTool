@@ -8,7 +8,7 @@ import { Info } from '../components'
 // each utility tells whether OPERA Cloud has them, and lists the ones it has.
 export function Postings() {
   const [saved, setSaved] = useState<ui.PostingSettings>()
-  const [draft, setDraft] = useState<{ cashier: string; method: string; code: string; dueOut: string; defaultPm: string }>()
+  const [draft, setDraft] = useState<{ cashier: string; method: string; code: string; dueOut: string; defaultPm: string; stamp: string }>()
   const [msg, setMsg] = useState<{ kind: string; text: string }>()
   // dayCode is the code box of the card-number switch; undefined = the box is closed.
   const [dayCode, setDayCode] = useState<string>()
@@ -25,7 +25,7 @@ export function Postings() {
       return
     }
     try {
-      setSaved(await App.SetPostingSettings({ cashierId: id, migrationPaymentMethod: draft.method, migrationTransactionCode: draft.code, dueOutRatePlanCode: draft.dueOut, defaultPaymentMethod: draft.defaultPm } as ui.PostingSettings))
+      setSaved(await App.SetPostingSettings({ cashierId: id, migrationPaymentMethod: draft.method, migrationTransactionCode: draft.code, dueOutRatePlanCode: draft.dueOut, defaultPaymentMethod: draft.defaultPm, v5IdKeywordType: draft.stamp } as ui.PostingSettings))
       setDraft(undefined)
       setMsg({ kind: 'ok', text: 'Saved in the settings file.' })
     } catch (e) {
@@ -37,6 +37,7 @@ export function Postings() {
   const code = draft ? draft.code : (saved?.migrationTransactionCode ?? '')
   const dueOut = draft ? draft.dueOut : (saved?.dueOutRatePlanCode ?? '')
   const defaultPm = draft ? draft.defaultPm : (saved?.defaultPaymentMethod ?? '')
+  const stamp = draft ? draft.stamp : (saved?.v5IdKeywordType ?? '')
   // Card numbers: switching on asks for the day code; switching off needs none.
   const cards = async (on: boolean) => {
     try {
@@ -57,7 +58,7 @@ export function Postings() {
         <span className={'badge ' + (draft ? 'warn' : 'ok')}>{draft ? 'editing' : 'locked'}</span>
         <span className="grow" />
         {!draft ? (
-          <button className="b" onClick={() => setDraft({ cashier, method, code, dueOut, defaultPm })} disabled={!saved}>
+          <button className="b" onClick={() => setDraft({ cashier, method, code, dueOut, defaultPm, stamp })} disabled={!saved}>
             Edit
           </button>
         ) : (
@@ -93,6 +94,13 @@ export function Postings() {
           Default payment method (reservations)
         </label>
         <input id="post-defaultpm" className="mono" disabled={!draft} value={defaultPm} placeholder="not set (a reservation without one is an error)" onChange={(e) => draft && setDraft({ ...draft, defaultPm: e.target.value })} />
+        <label
+          htmlFor="post-stamp"
+          title="Keyword type for the V5 profile ID: an OPERA Cloud keyword type (create it first, then Load cloud lists). Every profile gets its V5 profile ID as a keyword of this type, and the duplicate search looks for it first, so a profile is found again even after it was changed in OPERA Cloud."
+        >
+          Keyword Type
+        </label>
+        <input id="post-stamp" className="mono" disabled={!draft} value={stamp} placeholder="not set (no V5 ID on the profiles)" onChange={(e) => draft && setDraft({ ...draft, stamp: e.target.value })} />
       </div>
       <div className="row" style={{ marginTop: 14 }}>
         <h3 style={{ margin: 0 }}>

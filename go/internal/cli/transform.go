@@ -299,6 +299,9 @@ func profileOptions(in transformInput) transform.ProfileOptions {
 	if in.settings.CommissionBankAccount != nil {
 		opt.CommissionBankAccount = *in.settings.CommissionBankAccount
 	}
+	if in.settings.V5IDKeywordType != nil {
+		opt.V5IDKeywordType = *in.settings.V5IDKeywordType
+	}
 	return opt
 }
 

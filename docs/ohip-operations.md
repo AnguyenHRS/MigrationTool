@@ -15,7 +15,7 @@ docs/decisions.md). It refuses to run if an ID is not found or a row is marked (
 ## Core (posting)
 | Spec | Method | Path | Operation ID | Used for |
 | --- | --- | --- | --- | --- |
-| crm | GET | /crm/v1/profiles | getProfiles | Duplicate search: profileName, givenName, communication, profileType, hotelId, limit=1. URL-encode values. Phase 22a: the following pages are read (`offset`, 20 a page) while `hasMore`, up to 200 hits; more is an error |
+| crm | GET | /crm/v1/profiles | getProfiles | Duplicate search: profileName, givenName, communication, profileType, hotelId, limit=1. URL-encode values. Phase 22a: the following pages are read (`offset`, 20 a page) while `hasMore`, up to 200 hits; more is an error. Phase 22b: `keyword` (the V5 profile ID) finds the profile carrying the V5 ID stamp first |
 | crm | POST | /crm/v1/profiles | postProfile | Create guest profile with memberships, preferences, UDFs in one body |
 | crm | POST | /crm/v1/companies | postCompanyProfile | Create company, agent or group profile (`companyDetails` body, as the original tool posted) |
 | crm | GET | /crm/v1/profiles/{profileId} | getProfile | Read before update (fetchInstructions). Phase 22a: fetchInstructions HistoryReservation and FutureReservation count the stay history of cloud profiles that are equal in every identity field (the tie-break of the duplicate match) |

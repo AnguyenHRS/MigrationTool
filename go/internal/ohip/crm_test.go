@@ -96,6 +96,27 @@ func TestSearchProfileIDsPages(t *testing.T) {
 	})
 }
 
+// TestSearchProfileIDsKeyword: the V5 ID stamp search sends the keyword value (phase 22b).
+func TestSearchProfileIDsKeyword(t *testing.T) {
+	var raw string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw = r.URL.RawQuery
+		w.WriteHeader(204)
+	}))
+	defer srv.Close()
+	if _, err := newTestClient(t, srv.URL, stubTokens{}).SearchProfileIDs(context.Background(), ProfileQuery{ProfileType: "Guest", Keyword: "49463"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"keyword=49463", "profileType=Guest"} {
+		if !strings.Contains(raw, want) {
+			t.Errorf("query %q lacks %q", raw, want)
+		}
+	}
+	if strings.Contains(raw, "profileName") {
+		t.Errorf("query %q has a name", raw)
+	}
+}
+
 // TestProfileStayCount: past and future reservations of the profile are counted from
 // getProfile with the two stay fetch instructions; a profile without any gives 0.
 func TestProfileStayCount(t *testing.T) {

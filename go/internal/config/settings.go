@@ -52,6 +52,10 @@ type Settings struct {
 	ARAccountType               string   `json:"arAccountType"` // type of those accounts
 	ARAddressType               string   `json:"arAddressType"` // address type the accounts point at
 	ProfileMatchFields          []string `json:"profileMatchFields"`
+	// V5IDKeywordType is the OPERA Cloud keyword type that carries the V5 profile ID on every
+	// profile (phase 22b, decisions.md 2026-11-13): the exact key of the duplicate search.
+	// nil = no stamp and no stamp search.
+	V5IDKeywordType *string `json:"v5IdKeywordType"`
 	// CashierID is the OPERA Cloud cashier the utilities post payments under (deposit ledger;
 	// UAT refuses a deposit without one: FOF00094 Invalid Cashier). nil = not set.
 	CashierID *int `json:"cashierId"`
@@ -172,6 +176,9 @@ func (s Settings) Validate() error {
 	}
 	if s.DueOutRatePlanCode != nil && *s.DueOutRatePlanCode == "" {
 		errs = append(errs, errors.New("dueOutRatePlanCode must not be empty; remove the key instead"))
+	}
+	if s.V5IDKeywordType != nil && *s.V5IDKeywordType == "" {
+		errs = append(errs, errors.New("v5IdKeywordType must not be empty; remove the key instead"))
 	}
 	if s.CommissionBankAccount != nil && *s.CommissionBankAccount == "" {
 		errs = append(errs, errors.New("commissionBankAccount must not be empty; remove the key instead"))

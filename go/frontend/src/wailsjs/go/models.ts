@@ -746,6 +746,7 @@ export namespace ui {
 	    migrationPaymentMethod: string;
 	    migrationTransactionCode: string;
 	    postCardNumbers: boolean;
+	    v5IdKeywordType: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new PostingSettings(source);
@@ -759,6 +760,7 @@ export namespace ui {
 	        this.migrationPaymentMethod = source["migrationPaymentMethod"];
 	        this.migrationTransactionCode = source["migrationTransactionCode"];
 	        this.postCardNumbers = source["postCardNumbers"];
+	        this.v5IdKeywordType = source["v5IdKeywordType"];
 	    }
 	}
 	export class Result {

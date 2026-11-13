@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"sort"
 	"strings"
 	"sync"
 	"testing"
@@ -37,6 +38,8 @@ type fakeCloud struct {
 	// the reads.
 	stayCounts       map[string]int
 	profileStayReads int
+	// keywordSearches counts the searches by keyword (the V5 ID stamp, phase 22b).
+	keywordSearches int
 	// createErr, when set, decides the answer of the n-th create (1-based); lost=true means
 	// the profile was stored although an error is returned (answer lost on the way back).
 	createErr func(n int) (err error, lost bool)
@@ -572,14 +575,23 @@ func (f *fakeCloud) SearchProfileIDs(_ context.Context, q ohip.ProfileQuery) ([]
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.searches++
+	if q.Keyword != "" {
+		f.keywordSearches++
+	}
 	var ids []string
 	for id, raw := range f.profiles {
 		var d struct{ ProfileType string }
 		json.Unmarshal(raw, &d)
-		if d.ProfileType == q.ProfileType {
-			ids = append(ids, id)
+		if d.ProfileType != q.ProfileType {
+			continue
 		}
+		// Like OPERA, the keyword filter matches a keyword value of any type.
+		if q.Keyword != "" && !slices.ContainsFunc(f.keywords[id], func(k ohip.KeywordKey) bool { return k.Keyword == q.Keyword }) {
+			continue
+		}
+		ids = append(ids, id)
 	}
+	sort.Strings(ids)
 	return ids, nil
 }
 

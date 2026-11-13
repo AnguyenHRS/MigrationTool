@@ -26,6 +26,9 @@ type PostingSettings struct {
 	TransactionCode      string `json:"migrationTransactionCode"` // charges (guest ledger)
 	// PostCardNumbers is read here; only SetPostCardNumbers changes it (with the day code).
 	PostCardNumbers bool `json:"postCardNumbers"`
+	// V5IDKeywordType is the keyword type of the V5 profile ID on every profile (phase 22b);
+	// "" = off.
+	V5IDKeywordType string `json:"v5IdKeywordType"`
 }
 
 // today is the system date the day code is computed from; tests replace it.
@@ -54,6 +57,9 @@ func (a *App) PostingSettings() (PostingSettings, error) {
 		p.TransactionCode = *s.MigrationTransactionCode
 	}
 	p.PostCardNumbers = s.PostCardNumbers
+	if s.V5IDKeywordType != nil {
+		p.V5IDKeywordType = *s.V5IDKeywordType
+	}
 	return p, nil
 }
 
@@ -68,12 +74,14 @@ func (a *App) SetPostingSettings(p PostingSettings) (PostingSettings, error) {
 	p.DefaultPaymentMethod = strings.ToUpper(strings.TrimSpace(p.DefaultPaymentMethod))
 	p.TransactionCode = strings.TrimSpace(p.TransactionCode)
 	p.DueOutRate = strings.ToUpper(strings.TrimSpace(p.DueOutRate))
+	p.V5IDKeywordType = strings.ToUpper(strings.TrimSpace(p.V5IDKeywordType))
 	err := a.updateSettings(func(set func(key string, v any, empty bool)) {
 		set("cashierId", p.CashierID, p.CashierID == 0)
 		set("defaultPaymentMethod", p.DefaultPaymentMethod, p.DefaultPaymentMethod == "")
 		set("dueOutRatePlanCode", p.DueOutRate, p.DueOutRate == "")
 		set("migrationPaymentMethod", p.PaymentMethod, p.PaymentMethod == "")
 		set("migrationTransactionCode", p.TransactionCode, p.TransactionCode == "")
+		set("v5IdKeywordType", p.V5IDKeywordType, p.V5IDKeywordType == "")
 	})
 	if err != nil {
 		return PostingSettings{}, err

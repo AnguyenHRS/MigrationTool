@@ -29,6 +29,7 @@ type ProfileQuery struct {
 	Country     string
 	Membership  string
 	IDNumber    string
+	Keyword     string // a keyword value of the profile (the V5 ID stamp, phase 22b)
 }
 
 // searchLimit is the page size of the searches. profileSearchPages bounds the profile
@@ -61,6 +62,7 @@ func (c *Client) SearchProfileIDs(ctx context.Context, q ProfileQuery) ([]string
 	p.CountryCode = queryValue(q.Country)
 	p.Membership = queryValue(q.Membership)
 	p.IdentificationNo = queryValue(q.IDNumber)
+	p.Keyword = queryValue(q.Keyword)
 	var editors []crm.RequestEditorFn
 	if q.BirthDate != "" {
 		// The generated parameter is a Date; adding the raw value avoids a parse round trip.

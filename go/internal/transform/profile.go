@@ -30,6 +30,10 @@ type ProfileOptions struct {
 	// CommissionBankAccount is the hotel's cloud bank account ID sent with every commission
 	// account (setting commissionBankAccount, phase 17m); "" = commissions are not sent.
 	CommissionBankAccount string
+	// V5IDKeywordType, when set, adds the keyword {type, mfResortProfileID} to the profile's
+	// keywords (setting v5IdKeywordType, phase 22b): the V5 ID stamp the duplicate search finds
+	// first. "" = no stamp.
+	V5IDKeywordType string
 }
 
 // Mapping file names (without .json) used by the profile transformer.
@@ -134,6 +138,9 @@ func Profile(p *oxi.Profile, opt ProfileOptions) (*ProfileBody, []Problem) {
 	d.ProfileRestrictions = b.restriction(p.Blacklist)
 	d.UserDefinedFields = b.udfs(p.Udfs)
 	keywords := b.keywords(p.Keywords)
+	if opt.V5IDKeywordType != "" {
+		keywords = b.stamp(keywords, opt.V5IDKeywordType, trim(p.ResortProfileID), opt.Resolver)
+	}
 	prefs := b.preferences(p)
 	negotiated := b.negotiatedRates(p, opt.BusinessDate, nil)
 	links := b.relationships(p)
@@ -748,6 +755,26 @@ func (b *builder) keywords(in []oxi.Keyword) []ProfileKeyword {
 		}
 	}
 	return out
+}
+
+// stamp adds the V5 ID stamp (phase 22b) to the keywords, once. A type the cloud catalogue does
+// not list is an error: the profile is not posted, so no profile is created without its stamp.
+func (b *builder) stamp(in []ProfileKeyword, typ, v5ID string, r Resolver) []ProfileKeyword {
+	const field = "mfResortProfileID"
+	if v5ID == "" {
+		return in
+	}
+	if r.Catalogue != nil && r.Catalogue.Len(catalogue.ListKeywordTypes) > 0 && !r.Catalogue.Has(catalogue.ListKeywordTypes, typ) {
+		b.ps.add(SeverityError, field, typ, "setting v5IdKeywordType: keyword type "+typ+" is not in OPERA Cloud (create it, then Load cloud lists)")
+		return in
+	}
+	kw := ProfileKeyword{Type: typ, Value: v5ID}
+	for _, k := range in {
+		if k == kw {
+			return in
+		}
+	}
+	return append(in, kw)
 }
 
 // udfs sends the character UDFs (UDFCnn). Numeric and date UDFs have not been seen in an

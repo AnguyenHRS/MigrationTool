@@ -116,6 +116,9 @@ type PostOptions struct {
 	MatchFields     []string // settings profileMatchFields
 	ARAccounts      bool     // settings arAccounts
 	ARType          string   // settings arAccountType
+	// StampType is the keyword type of the V5 ID stamp (setting v5IdKeywordType, phase 22b);
+	// "" = no stamp search. The stamp itself is added by the transform (ProfileOptions).
+	StampType string
 	// CombineShares runs the share post-phase (settings combineShares). Off: no share call.
 	CombineShares bool
 	// CheckIn runs the check-in post-phase (settings checkIn), after the shares. Off: no
@@ -911,7 +914,16 @@ func (p *poster) createProfile(ctx context.Context, j store.Job, body *transform
 			p.issue(transform.SeverityError, "", "", err.Error())
 			return outFailed, ""
 		}
-		matches, others, err := p.findMatches(ctx, id)
+		var matches, others []candidate
+		stamped, err := p.findStamped(ctx, d.ProfileType)
+		if err == nil && len(stamped) > 0 {
+			if len(stamped) > 1 {
+				p.issue(transform.SeverityWarning, "", stamped[0].id, fmt.Sprintf("%d cloud profiles carry the V5 ID stamp %s=%s; the lowest ID is used, the others: %s", len(stamped), p.opt.StampType, p.src.v5, idList(stamped[1:])))
+			}
+			matches = stamped[:1]
+		} else if err == nil {
+			matches, others, err = p.findMatches(ctx, id)
+		}
 		if err == nil && len(matches) > 1 {
 			matches, err = p.pickMatch(ctx, id, matches)
 		}
@@ -993,6 +1005,34 @@ func (p *poster) findMatches(ctx context.Context, id identity) (matches, others 
 		}
 	}
 	return matches, others, nil
+}
+
+// findStamped returns the cloud profiles that carry this profile's V5 ID stamp (phase 22b),
+// lowest ID first: searched by the keyword value, then each hit's keywords read, since the
+// search does not filter on the keyword type. Nothing when the stamp is off.
+func (p *poster) findStamped(ctx context.Context, profileType string) ([]candidate, error) {
+	if p.opt.StampType == "" || p.src.v5 == "" {
+		return nil, nil
+	}
+	ids, err := p.opt.Cloud.SearchProfileIDs(ctx, ohip.ProfileQuery{ProfileType: profileType, Keyword: p.src.v5})
+	if err != nil {
+		return nil, err
+	}
+	want := ohip.KeywordKey{Type: p.opt.StampType, Keyword: p.src.v5}
+	var out []candidate
+	for _, cid := range ids {
+		have, err := p.opt.Cloud.ProfileKeywords(ctx, cid)
+		if err != nil {
+			return nil, fmt.Errorf("keywords of profile %s: %w", cid, err)
+		}
+		if slices.ContainsFunc(have, func(k ohip.KeywordKey) bool {
+			return strings.EqualFold(k.Type, want.Type) && strings.TrimSpace(k.Keyword) == want.Keyword
+		}) {
+			out = append(out, candidate{id: cid})
+		}
+	}
+	slices.SortFunc(out, func(a, b candidate) int { return compareProfileIDs(a.id, b.id) })
+	return out, nil
 }
 
 // pickMatch orders cloud profiles that all match, the one to use first (decisions.md
