@@ -120,7 +120,7 @@ func CheckRestrictions(files []oxi.RavrFile, opt transform.RestrictionOptions, b
 			continue
 		}
 		out = append(out, Issue{Code: it.block, Entity: store.EntityRestriction, Field: "blockCode", File: firstFile(it.files), SrcID: it.key,
-			Severity: transform.SeverityWarning, Problem: RestrictionBlockWaits})
+			Severity: transform.SeverityPending, Problem: RestrictionBlockWaits})
 	}
 	return out
 }

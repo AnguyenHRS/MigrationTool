@@ -12,6 +12,7 @@ import (
 	"oxi2ohip/internal/mapping"
 	"oxi2ohip/internal/ohip"
 	"oxi2ohip/internal/store"
+	"oxi2ohip/internal/transform"
 )
 
 // KindGuest is the guest-ledger utility (phase 16d).
@@ -229,7 +230,7 @@ func applyGuest(r *GuestRow, g *guestReservation, in GuestInput) {
 	case g.problem != "":
 		errorf(&r.Result, "", "%s", g.problem)
 	case g.waiting != "":
-		r.Status, r.Severity, r.Problem = Waiting, "warning", g.waiting
+		r.Status, r.Severity, r.Problem = Waiting, transform.SeverityPending, g.waiting
 	case g.currency != "" && !strings.EqualFold(g.currency, r.Currency):
 		errorf(&r.Result, r.Currency, "currency %s, the reservation is in %s", r.Currency, g.currency)
 	default:

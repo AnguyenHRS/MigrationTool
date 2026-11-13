@@ -365,7 +365,7 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 		p.addProblems(store.EntityReservation, t.rid, t.src.file, r.problems)
 		for _, l := range t.later {
 			code := strings.TrimPrefix(l, "block:")
-			p.addProblems(store.EntityReservation, t.rid, t.src.file, []transform.Problem{{Field: blockLinkField, Code: code, Severity: transform.SeverityWarning,
+			p.addProblems(store.EntityReservation, t.rid, t.src.file, []transform.Problem{{Field: blockLinkField, Code: code, Severity: transform.SeverityPending,
 				Problem: "block " + code + " is not in the cloud nor in this export: the reservation is posted without it and linked once the block is posted"}})
 		}
 		switch {
@@ -618,7 +618,7 @@ func planRelationships(profiles []profileSource, pres []result, available map[st
 		if !available[l.TargetV5] {
 			issues = append(issues, Issue{
 				Entity: store.EntityProfile, SrcID: src.v5, File: src.file, Field: "Relationships", Code: l.TargetV5,
-				Severity: transform.SeverityWarning,
+				Severity: transform.SeverityPending,
 				Problem:  "relationship " + l.Body.Relationship.SourceRelation + " waits for profile " + l.TargetV5 + ": not in this export and not posted yet",
 			})
 			continue

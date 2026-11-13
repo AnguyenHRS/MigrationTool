@@ -210,7 +210,7 @@ func CheckRates(files []oxi.RateFile, opt transform.RateOptions) []Issue {
 		o.BaseRate = baseRateID(nil, run, opt)
 		if missing := missingBase(context.Background(), s.rate, opt, nil, run); len(missing) > 0 {
 			base := rateBase(s.rate)
-			add([]transform.Problem{{Field: "advBaseRateCode", Code: base, Severity: transform.SeverityWarning,
+			add([]transform.Problem{{Field: "advBaseRateCode", Code: base, Severity: transform.SeverityPending,
 				Problem: "base rate " + base + " is not in the cloud nor in these files: the rate waits for it"}})
 			// Not an error as well: the post waits instead of failing.
 			o.BaseRate = func(string) string { return base }
@@ -399,7 +399,7 @@ func postRate(ctx context.Context, src rateSource, pkgs *packageRun, hash string
 			if !strings.HasPrefix(missing[0], "rate:") {
 				field, code = "packages", ""
 			}
-			p.issue(transform.SeverityWarning, field, code, "waits for "+strings.Join(missing, ", "))
+			p.issue(transform.SeverityPending, field, code, "waits for "+strings.Join(missing, ", "))
 			return outWaiting
 		}
 		plan, sched, ps := rateBodies(src.rate, p.ropt)

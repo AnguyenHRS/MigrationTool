@@ -13,7 +13,7 @@ export interface Issue {
   field?: string
   file?: string
   problem: string
-  severity: 'error' | 'warning'
+  severity: 'error' | 'warning' | 'pending' // pending: waits for a later run (phase 23a)
   srcId?: string
 }
 

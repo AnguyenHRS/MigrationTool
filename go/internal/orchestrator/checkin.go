@@ -86,7 +86,7 @@ func checkIns(ctx context.Context, srcs []reservationSource, hashes *fileHashes,
 			counts.Invalid++
 		case stay.Arrival != opt.Reservation.BusinessDate:
 			err = parkStep(ctx, opt.Store, rid, store.StepCheckIn, s.file, hashes.of(s.file), "businessDate:"+stay.Arrival)
-			report(transform.SeverityWarning, checkInField, stay.Arrival, "in-house, but the arrival "+stay.Arrival+" is not the business date "+opt.Reservation.BusinessDate+": not checked in (check it in by hand in OPERA Cloud)")
+			report(transform.SeverityPending, checkInField, stay.Arrival, "in-house, but the arrival "+stay.Arrival+" is not the business date "+opt.Reservation.BusinessDate+": not checked in (check it in by hand in OPERA Cloud)")
 			counts.OtherDate++
 		default:
 			jobs = append(jobs, job{s, rid, stay})
@@ -155,7 +155,7 @@ func checkIn(ctx context.Context, src reservationSource, rid string, stay transf
 			issue(transform.SeverityError, err.Error())
 			return outFailed
 		}
-		issue(transform.SeverityWarning, problem)
+		issue(transform.SeverityPending, problem)
 		return outWaiting
 	}
 	o := func() outcome {

@@ -464,7 +464,7 @@ func TestCheckRates(t *testing.T) {
 		switch {
 		case strings.Contains(i.Problem, "older version"):
 			older++
-		case i.Field == "advBaseRateCode" && i.Severity == transform.SeverityWarning:
+		case i.Field == "advBaseRateCode" && i.Severity == transform.SeverityPending:
 			base++
 		case i.Severity == transform.SeverityError:
 			errs++

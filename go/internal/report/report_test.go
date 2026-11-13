@@ -70,7 +70,18 @@ func TestWriteCSV(t *testing.T) {
 		t.Fatalf("rows %v", rows)
 	}
 	r := rows[1]
-	if r[6] != "postReservation HTTP 400 RSV01299" || strings.Contains(r[7], "4111 1111") || !strings.Contains(r[7], "XXXXXXXXXXXX1111") || r[10] != "2026-10-22T12:00:00Z" {
+	if r[6] != "postReservation HTTP 400 RSV01299" || strings.Contains(r[7], "4111 1111") || !strings.Contains(r[7], "XXXXXXXXXXXX1111") || r[10] != "2026-10-22T12:00:00Z" ||
+		r[11] != "error" {
 		t.Errorf("row %v", r)
+	}
+}
+
+// TestJobSeverity (phase 23a): report.csv's severity column from the job status.
+func TestJobSeverity(t *testing.T) {
+	for s, want := range map[store.Status]string{store.Waiting: "pending", store.Pending: "pending",
+		store.Failed: "error", store.Inflight: "error", store.Done: ""} {
+		if got := JobSeverity(s); got != want {
+			t.Errorf("%s: %q, want %q", s, got, want)
+		}
 	}
 }

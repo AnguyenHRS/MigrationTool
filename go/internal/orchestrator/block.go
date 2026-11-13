@@ -196,7 +196,7 @@ func postBlock(ctx context.Context, src blockSource, hash string, opt PostOption
 				p.issue(transform.SeverityError, "", "", err.Error())
 				return outFailed
 			}
-			p.issue(transform.SeverityWarning, "", "", "waits for profile(s) without a cloud ID: "+strings.Join(missing, ", "))
+			p.issue(transform.SeverityPending, "", "", "waits for profile(s) without a cloud ID: "+strings.Join(missing, ", "))
 			return outWaiting
 		}
 
@@ -460,7 +460,9 @@ func (p *blockPoster) gridStep(ctx context.Context, blockID string, body *transf
 			p.issue(transform.SeverityError, field, "", err.Error())
 			return outFailed
 		}
-		p.issue(transform.SeverityError, field, "", "the house lacks rooms for the grid, not sent (free rooms or raise the sell limit in OPERA Cloud, then run again): "+strings.Join(short, "; "))
+		// Pending, not an error (phase 23a): the job waits on `availability` and the next run
+		// sends the grid once the hotel has freed the rooms.
+		p.issue(transform.SeverityPending, field, "", "the house lacks rooms for the grid, not sent (free rooms or raise the sell limit in OPERA Cloud, then run again): "+strings.Join(short, "; "))
 		return outWaiting
 	}
 

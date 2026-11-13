@@ -124,7 +124,8 @@ export function IssueTable({ issues }: { issues: Issue[] }) {
   const shown = useMemo(() => {
     const ql = q.toLowerCase()
     return issues
-      .filter((i) => sev === 'all' || i.severity === sev)
+      // Pending counts with the warnings until the Pending list of phase 23b.
+      .filter((i) => sev === 'all' || i.severity === sev || (sev === 'warning' && i.severity === 'pending'))
       .filter((i) => !hideUnread || !i.problem.startsWith('not read by the tool'))
       .filter((i) => !ql || JSON.stringify(i).toLowerCase().includes(ql))
       .sort((a, b) => String(a[sort] ?? '').localeCompare(String(b[sort] ?? '')))

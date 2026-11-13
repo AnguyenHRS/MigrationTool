@@ -130,7 +130,7 @@ func (p *poster) relationship(ctx context.Context, l relLink, hash string) outco
 				return outFailed
 			}
 		}
-		p.issue(transform.SeverityWarning, field, l.link.TargetV5, "relationship "+rel.SourceRelation+" waits for profile "+l.link.TargetV5+": not in OPERA Cloud yet")
+		p.issue(transform.SeverityPending, field, l.link.TargetV5, "relationship "+rel.SourceRelation+" waits for profile "+l.link.TargetV5+": not in OPERA Cloud yet")
 		return outWaiting
 	}
 	if j.Status == store.Waiting {

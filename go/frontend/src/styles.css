@@ -73,6 +73,7 @@ th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line
 th { font-weight: 600; color: var(--muted); position: sticky; top: 0; background: var(--panel); cursor: pointer; user-select: none; }
 td.sev-error { color: var(--error); font-weight: 600; }
 td.sev-warning { color: var(--warn); }
+td.sev-pending { color: var(--warn); }
 /* Scroll areas follow the window height; the bottom edge can be dragged to make one shorter. */
 .tablewrap { max-height: max(240px, calc(100vh - 300px)); overflow: auto; resize: vertical; }
 .counts { display: flex; gap: 18px; margin: 8px 0 12px; }

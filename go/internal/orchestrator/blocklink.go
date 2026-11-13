@@ -144,7 +144,7 @@ func linkBlock(ctx context.Context, j store.Job, opt PostOptions) jobResult {
 			return outFailed
 		}
 		if !ok {
-			issue(transform.SeverityWarning, "block link waits until the reservation is posted")
+			issue(transform.SeverityPending, "block link waits until the reservation is posted")
 			return outWaiting
 		}
 		if !blockReady(ctx, st, code) {
@@ -154,7 +154,7 @@ func linkBlock(ctx context.Context, j store.Job, opt PostOptions) jobResult {
 					return outFailed
 				}
 			}
-			issue(transform.SeverityWarning, "block "+code+" is not in the cloud yet: reservation "+cloudID+" is posted without it and linked once the block is posted")
+			issue(transform.SeverityPending, "block "+code+" is not in the cloud yet: reservation "+cloudID+" is posted without it and linked once the block is posted")
 			return outWaiting
 		}
 		blockCloud, _, err := st.DstID(ctx, store.EntityBlock, code)

@@ -107,7 +107,7 @@ func postReservation(ctx context.Context, src reservationSource, rid, hash strin
 	// routing was added to a share leg whose update had been refused).
 	if p.dstID != "" {
 		if u, ok, err := opt.Store.Get(ctx, store.EntityReservation, rid, store.StepUpdate); err == nil && ok && u.Status != store.Done {
-			p.issue(transform.SeverityWarning, "", "", "routing and fixed charges wait until the reservation update is done")
+			p.issue(transform.SeverityPending, "", "", "routing and fixed charges wait until the reservation update is done")
 			return p.out
 		}
 	}
@@ -319,7 +319,7 @@ func (p *resPoster) run(ctx context.Context, st *store.Store, hash string) outco
 			p.issue(transform.SeverityError, "", "", err.Error())
 			return outFailed
 		}
-		p.issue(transform.SeverityWarning, shareField, main, waitMainProblem(main))
+		p.issue(transform.SeverityPending, shareField, main, waitMainProblem(main))
 		return outWaiting
 	}
 	if missing := missingProfiles(ctx, p.src.res, nil, st); len(missing) > 0 {
@@ -331,7 +331,7 @@ func (p *resPoster) run(ctx context.Context, st *store.Store, hash string) outco
 			p.issue(transform.SeverityError, "", "", err.Error())
 			return outFailed
 		}
-		p.issue(transform.SeverityWarning, "", "", "waits for profile(s) without a cloud ID: "+strings.Join(missing, ", "))
+		p.issue(transform.SeverityPending, "", "", "waits for profile(s) without a cloud ID: "+strings.Join(missing, ", "))
 		return outWaiting
 	}
 	// A block not in the cloud yet does not hold the reservation back: it is posted without

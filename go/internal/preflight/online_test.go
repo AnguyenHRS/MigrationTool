@@ -91,7 +91,7 @@ func TestOnlineItems(t *testing.T) {
 	if strings.Join(cloud.itemCalls, ";") != "2026-06-30..2026-07-01 BBC" {
 		t.Errorf("item availability asked for %v", cloud.itemCalls)
 	}
-	if len(is) != 1 || is[0].Severity != transform.SeverityWarning || is[0].Code != "BBC" ||
+	if len(is) != 1 || is[0].Severity != transform.SeverityPending || is[0].Code != "BBC" ||
 		!strings.Contains(is[0].Problem, "2026-06-30: the run needs 2 of inventory item BBC, the cloud has 1 available; reservation(s) 1, 2 wait") {
 		t.Errorf("want BBC short on 2026-06-30 for 1 and 2: %+v", is)
 	}
@@ -123,7 +123,7 @@ func TestOnlineBlocks(t *testing.T) {
 	short := 0
 	for _, i := range is {
 		switch {
-		case i.Code == "MISSING" && i.Severity == transform.SeverityWarning:
+		case i.Code == "MISSING" && i.Severity == transform.SeverityPending:
 			warned = append(warned, i.SrcID)
 		case i.Entity == "availability" && strings.Contains(i.Problem, "needs 2 room(s) of the house") && strings.Contains(i.Problem, "reservations 1, 3"):
 			short++

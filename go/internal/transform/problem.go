@@ -3,10 +3,14 @@
 package transform
 
 // Severity of a Problem. Errors block posting; warnings are reported and the value is left
-// out of the body.
+// out of the body. Pending (phase 23a): the record or one of its steps is not in OPERA Cloud
+// yet and waits for something (a block, a share partner, a profile, a check-in date,
+// availability); a later run takes it. Only an error blocks: pending counts, sorts and exits
+// as a warning did.
 const (
 	SeverityError   = "error"
 	SeverityWarning = "warning"
+	SeverityPending = "pending"
 )
 
 // Problem is one finding of a transformer. It never carries a card number (cards are masked

@@ -86,7 +86,7 @@ func postStay(ctx context.Context, src staySource, hash string, opt PostOptions)
 				issue(transform.SeverityError, "", "", err.Error())
 				return outFailed
 			}
-			issue(transform.SeverityWarning, "", "", "waits for profile(s) without a cloud ID: "+strings.Join(missing, ", "))
+			issue(transform.SeverityPending, "", "", "waits for profile(s) without a cloud ID: "+strings.Join(missing, ", "))
 			return outWaiting
 		}
 		body, ps := transform.Stay(src.stay, stayOptions(opt.Reservation, profileID(st)))

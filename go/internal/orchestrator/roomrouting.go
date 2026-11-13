@@ -86,7 +86,7 @@ func roomRoute(ctx context.Context, src reservationSource, rid string, reqs []tr
 			issue(transform.SeverityError, code, err.Error())
 			return outFailed
 		}
-		issue(transform.SeverityWarning, code, problem)
+		issue(transform.SeverityPending, code, problem)
 		return outWaiting
 	}
 	o := func() outcome {

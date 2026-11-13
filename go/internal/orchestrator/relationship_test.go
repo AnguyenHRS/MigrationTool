@@ -110,7 +110,7 @@ func TestDryRunRelationships(t *testing.T) {
 	for _, p := range plan.Problems {
 		if p.Field == "Relationships" {
 			waits++
-			if p.SrcID != "24478" || p.Code != "14698" || p.Severity != transform.SeverityWarning || p.Entity != store.EntityProfile {
+			if p.SrcID != "24478" || p.Code != "14698" || p.Severity != transform.SeverityPending || p.Entity != store.EntityProfile {
 				t.Errorf("waiting problem %+v", p)
 			}
 		}

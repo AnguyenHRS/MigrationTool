@@ -11,6 +11,7 @@ import (
 	"oxi2ohip/internal/csvin"
 	"oxi2ohip/internal/ohip"
 	"oxi2ohip/internal/store"
+	"oxi2ohip/internal/transform"
 )
 
 // KindAR is the AR-ledger utility (phase 16e).
@@ -187,7 +188,7 @@ func applyAR(ctx context.Context, r *ARRow, a *arAccount, in ARInput, cloud ARCl
 		errorf(&r.Result, "", "%s", a.problem)
 		return nil
 	case a.waiting != "":
-		r.Status, r.Severity, r.Problem = Waiting, "warning", a.waiting
+		r.Status, r.Severity, r.Problem = Waiting, transform.SeverityPending, a.waiting
 		return nil
 	}
 	if a.refs == nil {

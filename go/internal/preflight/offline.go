@@ -205,7 +205,7 @@ func OfflineFiles(ctx context.Context, files []string, opt Options) ([]Issue, Fa
 		for _, l := range links {
 			if _, ok := known[l.TargetV5]; !ok {
 				add(Issue{Entity: store.EntityProfile, SrcID: s.v5, File: s.file, Field: "Relationships", Code: l.TargetV5,
-					Severity: transform.SeverityWarning,
+					Severity: transform.SeverityPending,
 					Problem:  "relationship " + l.Body.Relationship.SourceRelation + ": profile " + l.TargetV5 + " is not in this export; the relationship waits until that profile is posted (or was posted by an earlier run)"})
 			}
 		}

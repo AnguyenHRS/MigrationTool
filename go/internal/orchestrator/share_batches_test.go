@@ -126,7 +126,7 @@ func TestJoiningLegWaitsForMain(t *testing.T) {
 		}
 		in := []ReservationFile{{Path: join, Reservation: parsed.Reservation}}
 		got := ShareWaits(ctx, in, o.Reservation, st)
-		if len(got) != 1 || got[0].SrcID != batchJoin || got[0].Code != batchMain || got[0].Severity != "warning" ||
+		if len(got) != 1 || got[0].SrcID != batchJoin || got[0].Code != batchMain || got[0].Severity != "pending" ||
 			!strings.Contains(got[0].Problem, "waits for its main leg "+batchMain) {
 			t.Errorf("%+v", got)
 		}

@@ -52,7 +52,7 @@ func (p *resPoster) waitForItems(ctx context.Context, hash string, short map[str
 	var missing []string
 	for code, why := range short {
 		missing = append(missing, "item:"+code)
-		p.issue(transform.SeverityWarning, "RoomStay/InventoryItems", code, "inventory item "+code+" not available ("+why+"): the reservation waits")
+		p.issue(transform.SeverityPending, "RoomStay/InventoryItems", code, "inventory item "+code+" not available ("+why+"): the reservation waits")
 	}
 	sort.Strings(missing)
 	j, err := st.Enqueue(ctx, store.EntityReservation, p.rid, store.StepCreate, p.src.file, hash)

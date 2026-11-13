@@ -11,6 +11,7 @@ import (
 	"oxi2ohip/internal/csvin"
 	"oxi2ohip/internal/ohip"
 	"oxi2ohip/internal/store"
+	"oxi2ohip/internal/transform"
 )
 
 // KindDeposit is the deposit-ledger utility (phase 16c).
@@ -166,7 +167,7 @@ func checkDepositCloud(ctx context.Context, r *DepositRow, in DepositInput, clou
 		return err
 	}
 	if id == "" {
-		r.Status, r.Severity, r.Problem = Waiting, "warning", "reservation not in OPERA Cloud yet: posted on a later run"
+		r.Status, r.Severity, r.Problem = Waiting, transform.SeverityPending, "reservation not in OPERA Cloud yet: posted on a later run"
 		return nil
 	}
 	r.Reservation = id

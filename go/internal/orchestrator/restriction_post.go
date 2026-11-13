@@ -208,7 +208,7 @@ func (p *restrictionPoster) run(ctx context.Context, hash string) outcome {
 			if err != nil {
 				return p.fail(err)
 			}
-			p.issue(transform.SeverityWarning, "blockCode", it.block, "block not found in the cloud nor in the job store: the restriction waits for it")
+			p.issue(transform.SeverityPending, "blockCode", it.block, "block not found in the cloud nor in the job store: the restriction waits for it")
 			return outWaiting
 		}
 		blockID = id

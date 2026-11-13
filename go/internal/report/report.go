@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"oxi2ohip/internal/store"
+	"oxi2ohip/internal/transform"
 )
 
 // ErrorClass is one kind of error with the jobs that have it. Fields are in sorted key order.
@@ -113,8 +114,22 @@ func blank(s string) string {
 	return s
 }
 
-// CSVHeader is the column order of report.csv.
-var CSVHeader = []string{"entity", "srcId", "step", "status", "dstId", "attempt", "errorClass", "lastError", "waitingOn", "file", "updatedAt"}
+// CSVHeader is the column order of report.csv. severity is the last column (phase 23a), so the
+// columns before it keep their place.
+var CSVHeader = []string{"entity", "srcId", "step", "status", "dstId", "attempt", "errorClass", "lastError", "waitingOn", "file", "updatedAt", "severity"}
+
+// JobSeverity is the severity of a job as the problems name it (phase 23a): a step that waits,
+// or was not started yet, is pending (a later run takes it); a failed or unfinished one is an
+// error (it needs a fix or a check); a done job has none.
+func JobSeverity(s store.Status) string {
+	switch s {
+	case store.Waiting, store.Pending:
+		return transform.SeverityPending
+	case store.Failed, store.Inflight:
+		return transform.SeverityError
+	}
+	return ""
+}
 
 // WriteCSV writes one row per job. Error texts are scrubbed again (hard rule 2), although the
 // store only holds scrubbed ones.
@@ -133,7 +148,7 @@ func WriteCSV(w io.Writer, jobs []store.Job) error {
 			updated = j.UpdatedAt.UTC().Format(time.RFC3339)
 		}
 		row := []string{j.Entity, j.SrcID, j.Step, string(j.Status), j.DstID, strconv.Itoa(j.Attempt),
-			class, store.Scrub(j.LastError), j.WaitingOn, j.File, updated}
+			class, store.Scrub(j.LastError), j.WaitingOn, j.File, updated, JobSeverity(j.Status)}
 		if err := cw.Write(row); err != nil {
 			return fmt.Errorf("report.csv: %w", err)
 		}

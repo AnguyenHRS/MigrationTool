@@ -207,7 +207,7 @@ func cancelTarget(ctx context.Context, p *resPoster, rid string, c transform.Can
 	case ok && j.Status == store.Done:
 		return j.DstID, 0, true
 	case ok && j.Status != store.Failed:
-		issue(transform.SeverityWarning, "cancel waits until the reservation is posted")
+		issue(transform.SeverityPending, "cancel waits until the reservation is posted")
 		return "", outWaiting, false
 	}
 	ids, err := p.opt.Cloud.FindReservations(ctx, PMSID, rid)
@@ -225,6 +225,6 @@ func cancelTarget(ctx context.Context, p *resPoster, rid string, c transform.Can
 		return "", outNone, false
 	}
 	// Not created this run (validation errors, reported by the create): nothing to cancel yet.
-	issue(transform.SeverityWarning, "cancel waits until the reservation is posted")
+	issue(transform.SeverityPending, "cancel waits until the reservation is posted")
 	return "", outWaiting, false
 }

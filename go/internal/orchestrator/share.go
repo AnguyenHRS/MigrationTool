@@ -291,7 +291,7 @@ func combinePair(ctx context.Context, pr sharePair, hash string, opt PostOptions
 				issue(transform.SeverityError, err.Error())
 				return outFailed
 			}
-			issue(transform.SeverityWarning, "share with "+other+" waits until both legs are posted")
+			issue(transform.SeverityPending, "share with "+other+" waits until both legs are posted")
 			return outWaiting
 		}
 		j, err := startStep(ctx, st, pr.joinID, store.StepCombineShare, file, hash)
@@ -449,7 +449,7 @@ func ShareWaits(ctx context.Context, in []ReservationFile, ropt transform.Reserv
 		rid := strings.TrimSpace(s.res.ReservationID)
 		if main, ok := wait[rid]; ok {
 			out = append(out, Issue{Code: main, Entity: store.EntityReservation, Field: shareField, File: s.file,
-				Problem: waitMainProblem(main), Severity: transform.SeverityWarning, SrcID: rid})
+				Problem: waitMainProblem(main), Severity: transform.SeverityPending, SrcID: rid})
 		}
 	}
 	return out

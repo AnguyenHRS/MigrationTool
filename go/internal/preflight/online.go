@@ -149,7 +149,7 @@ func Online(ctx context.Context, files []string, opt Options, st *store.Store, c
 		for _, b := range blocks[c] {
 			out = append(out, Issue{
 				Code: c, Entity: store.EntityReservation, Field: "RoomStay/inventoryBlockCode", File: b.file, SrcID: b.rid,
-				Severity: transform.SeverityWarning,
+				Severity: transform.SeverityPending,
 				Problem:  "block not found in the cloud nor in this export: the reservation is posted without it (house rooms) and linked once the block is posted",
 			})
 			if err := d.addReservation(b.rid, b.res, ropt, bd); err != nil {
@@ -265,7 +265,7 @@ func (d demand) itemShortfalls(ctx context.Context, cloud Cloud) ([]Issue, error
 			if !listed {
 				msg = fmt.Sprintf("%s: inventory item %s is not sellable on reservations in the cloud; reservation(s) %s wait", day, c, strings.Join(who, ", "))
 			}
-			out = append(out, Issue{Code: c, Entity: EntityAvailability, Field: "RoomStay/InventoryItems", Problem: msg, Severity: transform.SeverityWarning})
+			out = append(out, Issue{Code: c, Entity: EntityAvailability, Field: "RoomStay/InventoryItems", Problem: msg, Severity: transform.SeverityPending})
 			if !listed {
 				break // one finding per unsellable item is enough
 			}
@@ -451,7 +451,7 @@ func restrictionBlocks(ctx context.Context, need map[string][2]string, inRun map
 		}
 		if !ok {
 			out = append(out, Issue{Code: c, Entity: store.EntityRestriction, Field: "blockCode", File: need[c][0], SrcID: need[c][1],
-				Severity: transform.SeverityWarning, Problem: "block not found in the cloud nor in this export: the restriction waits for it"})
+				Severity: transform.SeverityPending, Problem: "block not found in the cloud nor in this export: the restriction waits for it"})
 		}
 	}
 	return out, nil
