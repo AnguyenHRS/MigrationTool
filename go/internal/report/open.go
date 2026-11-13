@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"oxi2ohip/internal/store"
@@ -208,4 +209,46 @@ func WriteOpenCSV(w io.Writer, steps []OpenStep) error {
 	}
 	cw.Flush()
 	return cw.Error()
+}
+
+// NextStep names what clears an open step (phase 21d). It only says what to do: the open steps
+// list never posts. The waits are the `waiting_on` forms the orchestrator writes (decisions.md
+// 2026-11-13).
+func NextStep(s OpenStep) string {
+	if s.Status == "Waiting" && s.WaitingOn != "" {
+		kind, value, _ := strings.Cut(s.WaitingOn, ":")
+		switch kind {
+		case "reservation":
+			return "Post reservation " + value + " first"
+		case "block":
+			return "Post block " + value + " first"
+		case "rate":
+			return "Post rate " + value + " first"
+		case "businessDate":
+			return "Post again when the business date is " + value
+		case "update":
+			return "Post with Update changed records on"
+		}
+		return "Waits on " + s.WaitingOn + ": post again when it is done"
+	}
+	switch s.Status {
+	case "Failed":
+		if s.Reason != "" {
+			return "Fix: " + short(s.Reason) + "; then post again"
+		}
+		return "Fix the cause, then post again"
+	case "Waiting":
+		return "Post again"
+	}
+	return "Post again" // Unfinished, Not started: the next post takes it
+}
+
+// short keeps the first line of a reason, at most 160 characters.
+func short(s string) string {
+	s, _, _ = strings.Cut(s, "\n")
+	s = strings.TrimSpace(s)
+	if r := []rune(s); len(r) > 160 {
+		return string(r[:157]) + "..."
+	}
+	return s
 }

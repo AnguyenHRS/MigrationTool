@@ -5,7 +5,7 @@ import type { monitor, ui } from '../../wailsjs/go/models'
 export type VerifySituation = 'checking' | 'failed' | 'open' | 'ready' | 'marked' | 'waiting'
 
 // The fix of one open check: the screen draws the button.
-export type VerifyFix = 'post' | 'tracking' | 'availability' | 'read'
+export type VerifyFix = 'post' | 'tracking' | 'availability' | 'read' | 'open'
 
 export interface OpenCheck {
   check: monitor.GateCheck
@@ -18,8 +18,21 @@ export function situation(r: ui.VerifyResult | undefined, busy: string, err: str
   if (err) return 'failed'
   if (!r) return 'waiting'
   if (!r.complete) return 'open'
-  // A mark made before the last post needs a new mark (decisions.md 2026-11-09 (4)).
-  return hotel.completed && !hotel.postedSinceComplete ? 'marked' : 'ready'
+  // A mark made before the last post needs a new mark (decisions.md 2026-11-09 (4)); so does one
+  // made while steps were open, before the check "No open steps" existed (phase 21d).
+  return hotel.completed && !verifyAgain(hotel) ? 'marked' : 'ready'
+}
+
+// verifyAgain: the hotel is marked complete but Verify should run again: a post started after
+// the mark, or the job store holds open steps (the mark stays).
+export function verifyAgain(hotel: ui.HotelCard): boolean {
+  return !!hotel.completed && (hotel.postedSinceComplete || hotel.openSteps > 0)
+}
+
+// verifyAgainText says why a marked hotel is asked to verify again.
+export function verifyAgainText(hotel: ui.HotelCard): string {
+  if (hotel.postedSinceComplete) return 'a post started after that'
+  return hotel.openSteps === 1 ? '1 step in the job store is not done' : hotel.openSteps + ' steps in the job store are not done'
 }
 
 // openChecks lists the checks that do not pass, the read of OPERA Cloud first: the other checks
@@ -31,6 +44,9 @@ export function openChecks(r: ui.VerifyResult): OpenCheck[] {
     switch (c.id) {
       case 'fresh':
         out.push({ check: c, fix: 'read', label: 'Read OPERA Cloud again' })
+        break
+      case 'open':
+        out.push({ check: c, fix: 'open', label: 'Open steps' })
         break
       case 'posted':
         // Without an extract nothing can be counted: it is chosen in Reservation tracking.

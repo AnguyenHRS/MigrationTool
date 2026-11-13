@@ -463,6 +463,7 @@ export namespace ui {
 	export class HotelCard {
 	    completed?: Completion;
 	    postedSinceComplete: boolean;
+	    openSteps: number;
 	    env: config.EnvStatus;
 	    hotelId: string;
 	    key: string;
@@ -479,6 +480,7 @@ export namespace ui {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.completed = this.convertValues(source["completed"], Completion);
 	        this.postedSinceComplete = source["postedSinceComplete"];
+	        this.openSteps = source["openSteps"];
 	        this.env = this.convertValues(source["env"], config.EnvStatus);
 	        this.hotelId = source["hotelId"];
 	        this.key = source["key"];
@@ -679,6 +681,76 @@ export namespace ui {
 	        this.file = source["file"];
 	        this.unresolved = source["unresolved"];
 	    }
+	}
+	export class OpenStepRow {
+	    attempt: number;
+	    cloudId: string;
+	    file: string;
+	    folder: string;
+	    kind: string;
+	    lastTried: string;
+	    nextStep: string;
+	    reason: string;
+	    record: string;
+	    status: string;
+	    v5Id: string;
+	    waitingOn: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new OpenStepRow(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.attempt = source["attempt"];
+	        this.cloudId = source["cloudId"];
+	        this.file = source["file"];
+	        this.folder = source["folder"];
+	        this.kind = source["kind"];
+	        this.lastTried = source["lastTried"];
+	        this.nextStep = source["nextStep"];
+	        this.reason = source["reason"];
+	        this.record = source["record"];
+	        this.status = source["status"];
+	        this.v5Id = source["v5Id"];
+	        this.waitingOn = source["waitingOn"];
+	    }
+	}
+	export class OpenStepsResult {
+	    rows: OpenStepRow[];
+	    counts: Record<string, any>;
+	    open: number;
+	    store: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new OpenStepsResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.rows = this.convertValues(source["rows"], OpenStepRow);
+	        this.counts = source["counts"];
+	        this.open = source["open"];
+	        this.store = source["store"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	
 	export class PostChoice {

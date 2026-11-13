@@ -102,6 +102,14 @@ func (a *App) verify(refresh bool) (VerifyResult, error) {
 		r.LastPost = last.UTC().Format(time.RFC3339)
 	}
 	in.LeftOut, in.CombineShares, in.CancellationSync = a.leftOut()
+	a.mu.Lock()
+	storePath := a.abs(a.paths.Store)
+	a.mu.Unlock()
+	if counts, err := openCountsIn(storePath); err != nil {
+		in.OpenStepsError = err.Error()
+	} else {
+		in.OpenSteps = counts
+	}
 	g := monitor.Gate(in)
 	r.Checks, r.LeftOut, r.Complete = g.Checks, g.LeftOut, g.Complete
 

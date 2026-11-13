@@ -129,3 +129,31 @@ func TestOpenSteps(t *testing.T) {
 		t.Error("no jobs must give an empty list, not nil")
 	}
 }
+
+func TestNextStep(t *testing.T) {
+	cases := []struct {
+		in   OpenStep
+		want string
+	}{
+		{OpenStep{Status: "Waiting", WaitingOn: "reservation:123"}, "Post reservation 123 first"},
+		{OpenStep{Status: "Waiting", WaitingOn: "block:GRP1"}, "Post block GRP1 first"},
+		{OpenStep{Status: "Waiting", WaitingOn: "rate:BAR"}, "Post rate BAR first"},
+		{OpenStep{Status: "Waiting", WaitingOn: "businessDate:2026-11-20"}, "Post again when the business date is 2026-11-20"},
+		{OpenStep{Status: "Waiting", WaitingOn: "update"}, "Post with Update changed records on"},
+		{OpenStep{Status: "Waiting", WaitingOn: "other:x"}, "Waits on other:x: post again when it is done"},
+		{OpenStep{Status: "Waiting"}, "Post again"},
+		{OpenStep{Status: "Failed", Reason: "room 0121 is not mapped\nmore"}, "Fix: room 0121 is not mapped; then post again"},
+		{OpenStep{Status: "Failed"}, "Fix the cause, then post again"},
+		{OpenStep{Status: "Not started"}, "Post again"},
+		{OpenStep{Status: "Unfinished"}, "Post again"},
+	}
+	for _, tc := range cases {
+		if got := NextStep(tc.in); got != tc.want {
+			t.Errorf("%+v: got %q, want %q", tc.in, got, tc.want)
+		}
+	}
+	long := NextStep(OpenStep{Status: "Failed", Reason: strings.Repeat("x", 300)})
+	if len([]rune(long)) > len("Fix: ; then post again")+160 {
+		t.Errorf("long reason not shortened: %d", len(long))
+	}
+}

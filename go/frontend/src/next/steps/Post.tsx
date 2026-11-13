@@ -6,10 +6,13 @@
 // error class with its fix. The counts per kind, the records not sent, the run files and
 // ✦ AI causes are under Details. A post again is the same card: the files the post sorted out
 // of the folder do not close the gate, so the rest is posted without a new Check and Review; a
-// file added or changed, or a changed mapping, closes it (user, 2026-11-10).
+// file added or changed, or a changed mapping, closes it (user, 2026-11-10). Open steps (N)
+// lists the job store's steps that are not done, read again after each post (phase 21d).
 import { useEffect, useRef, useState } from 'react'
 import { App, askAI, errorText, EventsOn, failure, Issue, output, Result } from '../../api'
 import { IssueTable } from '../../components'
+import OpenSteps, { OpenStepsButton, useOpenSteps } from './OpenSteps'
+import { verifyAgain, verifyAgainText } from './verifyModel'
 import { Summary, SummaryPanel, troubleshootPrompt } from '../../screens/Post'
 import { sameFolder } from '../../screens/Validate'
 import { Hint, Pill, StepHead } from '../parts'
@@ -87,13 +90,13 @@ function fixFor(cls: string): string | undefined {
 function CompletionBanner(props: { hotel: ui.HotelCard; onVerify: () => void }) {
   const c = props.hotel.completed
   if (!c) return null
-  if (!props.hotel.postedSinceComplete) return <div className="n-msg ok">Migration complete: {c.summary}.</div>
+  if (!verifyAgain(props.hotel)) return <div className="n-msg ok">Migration complete: {c.summary}.</div>
   return (
     <section className="n-card" aria-label="Migration complete check">
       <div className="n-row" style={{ width: '100%' }}>
         <strong style={{ flex: '1 1 320px' }}>
-          Posted again after the migration was marked complete
-          <Hint text="Complete means every future reservation is posted, every V5 booking is found in the extract file, OPERA Cloud availability matches V5, and OPERA Cloud was read after the last post." />
+          {props.hotel.postedSinceComplete ? 'Posted again after the migration was marked complete' : 'Marked complete, but ' + verifyAgainText(props.hotel)}
+          <Hint text="Complete means every future reservation is posted, every V5 booking is found in the extract file, OPERA Cloud availability matches V5, OPERA Cloud was read after the last post, and no step is open in the job store." />
         </strong>
         <button type="button" className="n-btn" onClick={props.onVerify} title="Step 6: the completion checks">
           Open Verify
@@ -147,6 +150,8 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
   const [problems, setProblems] = useState<Issue[]>()
   const [lines, setLines] = useState<string[]>([])
   const [details, setDetails] = useState(false)
+  const [showOpen, setShowOpen] = useState(false)
+  const [steps, stepsErr, readSteps] = useOpenSteps(props.hotel.key + '|' + busy + '|' + (post?.lastPost ?? ''), props.active && !busy)
   const listening = useRef(false)
 
   // Go runs one command at a time: the step tells the shell while its post runs (20y).
@@ -420,7 +425,15 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
           </>
         )}
         {err && <div className="n-msg err">{err}</div>}
+        {!busy && (steps?.open ?? 0) > 0 && (
+          <div className="n-row">
+            <span className="n-dim">Steps not done in the job store:</span>
+            <OpenStepsButton result={steps} open={showOpen} onToggle={() => setShowOpen(!showOpen)} />
+          </div>
+        )}
       </section>
+
+      {!busy && showOpen && <OpenSteps result={steps} error={stepsErr} onClose={() => setShowOpen(false)} onRefresh={readSteps} />}
 
       {!busy && sum && <CompletionBanner hotel={props.hotel} onVerify={props.onVerify} />}
 

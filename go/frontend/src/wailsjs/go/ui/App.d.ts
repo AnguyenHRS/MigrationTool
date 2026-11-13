@@ -107,6 +107,8 @@ export function OpenReport(arg1:string,arg2:string,arg3:string,arg4:string):Prom
 
 export function OpenRunFolder(arg1:string):Promise<void>;
 
+export function OpenSteps():Promise<ui.OpenStepsResult>;
+
 export function Paths():Promise<ui.Paths>;
 
 export function PausePost():Promise<void>;
@@ -140,6 +142,8 @@ export function SaveEnv(arg1:Record<string, string>):Promise<config.EnvStatus>;
 export function SaveFile(arg1:string,arg2:string):Promise<string>;
 
 export function SaveMapping(arg1:string,arg2:mapping.Doc):Promise<ui.MappingDoc>;
+
+export function SaveOpenSteps(arg1:string,arg2:Array<ui.OpenStepRow>):Promise<string>;
 
 export function SelectHotel(arg1:string):Promise<ui.HotelCard>;
 

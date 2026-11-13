@@ -156,7 +156,7 @@ func reportOpen(ctx context.Context, st *store.Store, runsDir string, stdout io.
 	if err != nil {
 		return err
 	}
-	rows := report.OpenSteps(jobs, fileFolder)
+	rows := report.OpenSteps(jobs, FileFolder)
 	dir := filepath.Join(runsDir, "open-"+time.Now().Format("20060102-150405"))
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
@@ -176,11 +176,11 @@ func reportOpen(ctx context.Context, st *store.Store, runsDir string, stdout io.
 	return writeJSON(stdout, s)
 }
 
-// fileFolder tells where a job's file is now: the sort folder the app moved it into, or
+// FileFolder tells where a job's file is now: the sort folder the app moved it into, or
 // report.FolderTop while it is still in its export folder. The job keeps the path the file was
 // posted from (a relative one is read from the working directory, as the post did), which may
 // already be inside a sort folder.
-func fileFolder(path string) string {
+func FileFolder(path string) string {
 	path = filepath.FromSlash(strings.ReplaceAll(path, `\`, "/"))
 	dir, base := filepath.Dir(path), filepath.Base(path)
 	if IsSortFolder(filepath.Base(dir)) {

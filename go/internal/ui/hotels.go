@@ -59,15 +59,18 @@ func hotelKey(id string, production bool) string {
 type HotelCard struct {
 	// Completed is the "migration complete" mark; PostedSinceComplete: a live post started
 	// after it, so Verify should run again (the mark stays, phase 20h).
-	Completed           *Completion      `json:"completed,omitempty"`
-	PostedSinceComplete bool             `json:"postedSinceComplete"`
-	Env                 config.EnvStatus `json:"env"`
-	HotelID             string           `json:"hotelId"`
-	Key                 string           `json:"key"`
-	Paths               Paths            `json:"paths"` // fixed by the folder, shown read-only
-	Problem             string           `json:"problem"`
-	Production          bool             `json:"production"`
-	Selected            bool             `json:"selected"`
+	Completed           *Completion `json:"completed,omitempty"`
+	PostedSinceComplete bool        `json:"postedSinceComplete"`
+	// OpenSteps: jobs not done in a marked hotel's store (phase 21d). A mark made before the
+	// check "No open steps" existed stays, and Verify is asked again. Counted only when marked.
+	OpenSteps  int              `json:"openSteps"`
+	Env        config.EnvStatus `json:"env"`
+	HotelID    string           `json:"hotelId"`
+	Key        string           `json:"key"`
+	Paths      Paths            `json:"paths"` // fixed by the folder, shown read-only
+	Problem    string           `json:"problem"`
+	Production bool             `json:"production"`
+	Selected   bool             `json:"selected"`
 }
 
 // AddHotelRequest is the Add hotel form.
@@ -462,6 +465,9 @@ func (a *App) card(h Hotel, selected string) HotelCard {
 	if h.Completed != nil {
 		c.Completed = h.Completed
 		c.PostedSinceComplete = postedSince(h.Completed, latestPostIn(p.Store))
+		if steps, _, err := openStepsIn(p.Store, nil); err == nil {
+			c.OpenSteps = len(steps)
+		}
 	}
 	env, err := config.ReadEnvStatus(p.Env)
 	c.Env = hotelEnvStatus(h, env)

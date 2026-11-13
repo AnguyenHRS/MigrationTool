@@ -206,6 +206,10 @@ export function OpenRunFolder(arg1) {
   return window['go']['ui']['App']['OpenRunFolder'](arg1);
 }
 
+export function OpenSteps() {
+  return window['go']['ui']['App']['OpenSteps']();
+}
+
 export function Paths() {
   return window['go']['ui']['App']['Paths']();
 }
@@ -272,6 +276,10 @@ export function SaveFile(arg1, arg2) {
 
 export function SaveMapping(arg1, arg2) {
   return window['go']['ui']['App']['SaveMapping'](arg1, arg2);
+}
+
+export function SaveOpenSteps(arg1, arg2) {
+  return window['go']['ui']['App']['SaveOpenSteps'](arg1, arg2);
 }
 
 export function SelectHotel(arg1) {

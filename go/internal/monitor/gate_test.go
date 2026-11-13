@@ -49,8 +49,8 @@ func TestGatePasses(t *testing.T) {
 	if !r.Complete || len(failing(r)) != 0 {
 		t.Fatalf("want complete, failing %v: %+v", failing(r), r.Checks)
 	}
-	if len(r.Checks) != 4 {
-		t.Fatalf("want 4 checks, got %d", len(r.Checks))
+	if len(r.Checks) != 5 {
+		t.Fatalf("want 5 checks, got %d", len(r.Checks))
 	}
 }
 
@@ -160,5 +160,45 @@ func TestGateNotSentByChoice(t *testing.T) {
 	}
 	if len(r.LeftOut) != 2 || r.LeftOut[0].Kind != LeftByChoice || r.LeftOut[1].Kind != LeftByChoice {
 		t.Fatalf("left-out list: %+v", r.LeftOut)
+	}
+}
+
+// The fifth check (phase 21d): any job that is not done blocks; no store or an empty count passes.
+func TestGateOpenSteps(t *testing.T) {
+	cases := []struct {
+		name   string
+		open   map[string]map[string]int
+		pass   bool
+		detail string
+	}{
+		{"no job store", nil, true, "No job store yet."},
+		{"nothing open", map[string]map[string]int{}, true, "Every step in the job store is done."},
+		{"zero counts", map[string]map[string]int{"Block link": {"Waiting": 0}}, true, "Every step in the job store is done."},
+		{"open steps", map[string]map[string]int{"Block link": {"Waiting": 2}, "Routing": {"Failed": 1}, "Create": {"Not started": 1}},
+			false, "4 steps not done: 2 Block link waiting, 1 Create not started, 1 Routing failed."},
+		{"one open", map[string]map[string]int{"Check-in": {"Unfinished": 1}}, false, "1 step not done: 1 Check-in unfinished."},
+		{"store unreadable", nil, false, "The job store could not be read: file is not a database"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			in := passingGate()
+			in.OpenSteps = tc.open
+			if tc.name == "store unreadable" {
+				in.OpenStepsError = "file is not a database"
+			}
+			r := Gate(in)
+			c := r.Checks[len(r.Checks)-1]
+			if c.ID != CheckOpen || c.Label != "No open steps" || c.Link != LinkOpen {
+				t.Fatalf("last check %+v", c)
+			}
+			if c.Pass != tc.pass || r.Complete != tc.pass || c.Detail != tc.detail {
+				t.Fatalf("pass %v complete %v detail %q, want %v %q", c.Pass, r.Complete, c.Detail, tc.pass, tc.detail)
+			}
+			if !tc.pass {
+				if f := failing(r); len(f) != 1 || f[0] != CheckOpen {
+					t.Fatalf("want only open failing, got %v", f)
+				}
+			}
+		})
 	}
 }

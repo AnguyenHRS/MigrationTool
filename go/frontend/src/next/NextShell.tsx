@@ -17,6 +17,7 @@ import Review from './steps/Review'
 import PostStep, { failedBy } from './steps/Post'
 import type { Summary } from '../screens/Post'
 import Verify, { type VerifyLink } from './steps/Verify'
+import { verifyAgain } from './steps/verifyModel'
 import Overview from './post/Overview'
 import UtilityStep from './post/UtilityStep'
 import UpdateScreen, { updateKind } from './post/UpdateScreen'
@@ -218,7 +219,7 @@ export default function NextShell() {
       <Pill tone="bad">{lastFailed > 0 ? lastFailed + ' failed' : 'Not finished'}</Pill>
     ) : gate && !gate.reason ? <Pill tone="ok">Ready to post</Pill> : m.post?.lastPost ? <Pill tone="warn">More to post</Pill> : <Pill tone="idle">Not ready</Pill>,
     hotel?.completed ? (
-      hotel.postedSinceComplete ? <Pill tone="warn">Verify again</Pill> : <Pill tone="ok">Complete</Pill>
+      verifyAgain(hotel) ? <Pill tone="warn">Verify again</Pill> : <Pill tone="ok">Complete</Pill>
     ) : verified?.complete ? (
       <Pill tone="ok">Ready to mark</Pill>
     ) : (
@@ -236,7 +237,7 @@ export default function NextShell() {
     mapNote(m).done,
     !!m.folder && !!gate?.dryRun,
     empty && !!m.post?.done,
-    !!hotel?.completed && !hotel.postedSinceComplete, // Verify: marked complete, no post since
+    !!hotel?.completed && !verifyAgain(hotel), // Verify: marked complete, no post since, no open step
   ]
   // Steps in order (phase 20y, user 2026-11-12): a step opens when every step before it is
   // complete, and no step changes while a task runs (Go runs one command at a time). Post is

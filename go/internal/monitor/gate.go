@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -21,6 +22,7 @@ const (
 	CheckExplains = "explains"
 	CheckMatches  = "matches"
 	CheckFresh    = "fresh"
+	CheckOpen     = "open" // phase 21d
 )
 
 // Left-out kinds.
@@ -50,6 +52,11 @@ type GateInput struct {
 	CancellationSync bool
 	LastPost         time.Time // the last live post (zero: never posted)
 	ExtractTime      time.Time // the extract file's modification time
+	// OpenSteps counts the job store's jobs that are not done, per kind and status
+	// (report.OpenCounts); nil when the hotel has no job store yet.
+	OpenSteps map[string]map[string]int
+	// OpenStepsError is set when the store exists but cannot be read: the check then fails.
+	OpenStepsError string
 }
 
 // GateCheck is one line of Verify.
@@ -72,6 +79,7 @@ type GateResult struct {
 const (
 	LinkTracking     = "tracking"
 	LinkAvailability = "availability"
+	LinkOpen         = "open" // the open steps list (phase 21d)
 )
 
 // Gate decides whether the migration is complete.
@@ -84,7 +92,7 @@ func Gate(in GateInput) GateResult {
 		}
 	}
 	r := GateResult{LeftOut: left, Checks: []GateCheck{
-		postedCheck(in, byID), explainsCheck(in), matchesCheck(in, byID), freshCheck(in),
+		postedCheck(in, byID), explainsCheck(in), matchesCheck(in, byID), freshCheck(in), openCheck(in),
 	}}
 	r.Complete = true
 	for _, c := range r.Checks {
@@ -285,6 +293,51 @@ func later(t time.Time, s string) time.Time {
 		return t
 	}
 	return v
+}
+
+// openCheck passes only when every job of the store is done (phase 21d, user decision
+// 2026-11-13): a job of a step no longer needed blocks too, since the store cannot tell it apart;
+// a post or a manual resolve clears it.
+func openCheck(in GateInput) GateCheck {
+	c := GateCheck{ID: CheckOpen, Label: "No open steps", Link: LinkOpen}
+	if in.OpenStepsError != "" {
+		c.Detail = "The job store could not be read: " + in.OpenStepsError
+		return c
+	}
+	type part struct {
+		label string
+		n     int
+	}
+	var parts []part
+	total := 0
+	for kind, byStatus := range in.OpenSteps {
+		for status, n := range byStatus {
+			if n > 0 {
+				parts = append(parts, part{kind + " " + strings.ToLower(status), n})
+				total += n
+			}
+		}
+	}
+	if total == 0 {
+		c.Pass = true
+		c.Detail = "Every step in the job store is done."
+		if in.OpenSteps == nil {
+			c.Detail = "No job store yet."
+		}
+		return c
+	}
+	sort.Slice(parts, func(i, j int) bool {
+		if parts[i].n != parts[j].n {
+			return parts[i].n > parts[j].n
+		}
+		return parts[i].label < parts[j].label
+	})
+	list := make([]string, len(parts))
+	for i, p := range parts {
+		list[i] = strconv.Itoa(p.n) + " " + p.label
+	}
+	c.Detail = plural(total, "step not done", "steps not done") + ": " + strings.Join(list, ", ") + "."
+	return c
 }
 
 type count struct {

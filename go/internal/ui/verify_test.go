@@ -116,6 +116,31 @@ func TestVerifyAndMarkComplete(t *testing.T) {
 	}
 
 	f.tracking, f.avail = verifyFixtures(time.Now().Add(-time.Hour), false)
+	// Phase 21d: an open step in the job store blocks the mark, whatever else passes.
+	storePath := filepath.Join(root, hotelsDir, "HRSSG-UAT", "runs", "store.db")
+	os.Remove(storePath) // the legacy fixture's placeholder bytes
+	ctx := context.Background()
+	st, err := store.Open(storePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	link, _ := st.Enqueue(ctx, store.EntityReservation, "2", store.StepBlockLink, "r2.xml", "GRP1|h")
+	st.Wait(ctx, link, []string{"block:GRP1"})
+	st.Close()
+	if r, err := a.Verify(); err != nil || r.Complete || r.Checks[4].ID != monitor.CheckOpen || r.Checks[4].Pass {
+		t.Fatalf("open step passed: %+v %v", r.Checks, err)
+	}
+	if _, err := a.MarkComplete("hrssg"); err == nil || !strings.Contains(err.Error(), "No open steps") {
+		t.Fatalf("marked with an open step: %v", err)
+	}
+	st, _ = store.Open(storePath) // the block is posted: the link is done
+	link, _ = st.Release(ctx, link)
+	link, _ = st.Begin(ctx, link)
+	if _, err := st.Done(ctx, link, "9002"); err != nil {
+		t.Fatal(err)
+	}
+	st.Close()
+
 	if _, err := a.MarkComplete("OTHER"); err == nil {
 		t.Fatal("marked without the Hotel ID")
 	}
@@ -123,7 +148,7 @@ func TestVerifyAndMarkComplete(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if card.Completed == nil || card.PostedSinceComplete || !strings.Contains(card.Completed.Summary, "2 future reservations posted") {
+	if card.Completed == nil || card.PostedSinceComplete || card.OpenSteps != 0 || !strings.Contains(card.Completed.Summary, "2 future reservations posted") {
 		t.Fatalf("card %+v", card.Completed)
 	}
 	raw, _ := os.ReadFile(filepath.Join(root, hotelsDir, "HRSSG-UAT", hotelFile))
@@ -135,10 +160,20 @@ func TestVerifyAndMarkComplete(t *testing.T) {
 	}
 
 	// A post after the mark: the mark stays, flagged, and the read is now older than the post.
+	// An open step after the mark (a mark made before phase 21d): the mark stays, the card
+	// counts the step so Verify is asked again, and Verify no longer passes.
+	st, _ = store.Open(storePath)
+	st.Enqueue(ctx, store.EntityProfile, "4", store.StepKeywords, "p4.xml", "h")
+	st.Close()
+	if c := a.Hotel(); c.Completed == nil || c.OpenSteps != 1 || c.PostedSinceComplete {
+		t.Fatalf("open step after the mark: %+v open %d", c.Completed, c.OpenSteps)
+	}
+	if r, err := a.Verify(); err != nil || r.Complete || r.Completed == nil {
+		t.Fatalf("verify with an open step after the mark: %+v %v", r, err)
+	}
+
 	time.Sleep(1100 * time.Millisecond) // the mark has whole seconds
-	storePath := filepath.Join(root, hotelsDir, "HRSSG-UAT", "runs", "store.db")
-	os.Remove(storePath) // the legacy fixture's placeholder bytes
-	st, err := store.Open(storePath)
+	st, err = store.Open(storePath)
 	if err != nil {
 		t.Fatal(err)
 	}

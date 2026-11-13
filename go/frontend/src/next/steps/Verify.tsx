@@ -1,7 +1,8 @@
-// Step 6 Verify (phase 20h; for the casual user, phase 20q): the completion gate. Four checks:
+// Step 6 Verify (phase 20h; for the casual user, phase 20q): the completion gate. Five checks:
 // every future reservation posted, every V5 booking of the availability report found in the
-// extract file, OPERA Cloud's availability matches V5, and the OPERA Cloud read is newer than
-// the last post and the extract. One card follows the situation (checking, failed, checks open,
+// extract file, OPERA Cloud's availability matches V5, the OPERA Cloud read is newer than the
+// last post and the extract, and no open steps in the job store (phase 21d; its list opens from
+// the button Open steps (N)). One card follows the situation (checking, failed, checks open,
 // every check passes, marked); the open checks are listed with one fix each, the read of OPERA
 // Cloud first. The offline check runs by itself when the step opens; reading OPERA Cloud (GETs
 // only) never starts by itself. "Mark migration complete" shows only when every check passes and
@@ -12,7 +13,8 @@ import { App, errorText } from '../../api'
 import type { ui } from '../../wailsjs/go/models'
 import { Log } from '../../components'
 import { Attention, Disclose, Pill, StepHead, savedAt, useFileTimes } from '../parts'
-import { openChecks, outcome, situation, type VerifyFix } from './verifyModel'
+import OpenSteps, { OpenStepsButton, useOpenSteps } from './OpenSteps'
+import { openChecks, outcome, situation, verifyAgain, verifyAgainText, type VerifyFix } from './verifyModel'
 
 export type VerifyLink = 'tracking' | 'availability'
 
@@ -51,6 +53,9 @@ export default function Verify(props: {
   const [err, setErr] = useState('')
   const [code, setCode] = useState('')
   const [marked, setMarked] = useState('')
+  const [showOpen, setShowOpen] = useState(false)
+  // Read again with each check, so the count matches the check "No open steps".
+  const [steps, stepsErr, readSteps] = useOpenSteps(r, props.active)
 
   const run = async (refresh: boolean) => {
     setBusy(refresh ? 'Reading OPERA Cloud…' : 'Checking…')
@@ -93,6 +98,7 @@ export default function Verify(props: {
 
   const doFix = (f: VerifyFix) => {
     if (f === 'read') run(true)
+    else if (f === 'open') setShowOpen(true)
     else if (f === 'post') props.onPost()
     else props.onGo(f)
   }
@@ -107,7 +113,9 @@ export default function Verify(props: {
           ? 'Read the reservations and the availability from OPERA Cloud again (read-only, GETs only), then check'
           : f === 'post'
             ? 'Step 5: post the records not sent yet'
-            : 'See each record or night behind this check'
+            : f === 'open'
+              ? 'The steps not done in the job store and what clears each one'
+              : 'See each record or night behind this check'
       }
     >
       {label}
@@ -119,6 +127,7 @@ export default function Verify(props: {
     </button>
   )
   const readAgain = fixBtn('read', 'Read OPERA Cloud again', false)
+  const openBtn = <OpenStepsButton result={steps} open={showOpen} onToggle={() => setShowOpen(!showOpen)} disabled={!!busy} />
   const lastPost = r ? (r.lastPost ? 'last post ' + when(r.lastPost) : 'no post yet') : ''
 
   return (
@@ -133,7 +142,7 @@ export default function Verify(props: {
         {(sit === 'checking' || sit === 'waiting') && (
           <div className="n-row">
             <Pill tone="idle">{busy || 'Checking…'}</Pill>
-            <span>{busy === 'Reading OPERA Cloud…' ? 'Reading the reservations and the availability from OPERA Cloud (read-only)' : busy === 'Marking…' ? 'Storing the mark with the hotel' : 'Checking the four completion checks (no cloud call)'}</span>
+            <span>{busy === 'Reading OPERA Cloud…' ? 'Reading the reservations and the availability from OPERA Cloud (read-only)' : busy === 'Marking…' ? 'Storing the mark with the hotel' : 'Checking the five completion checks (no cloud call)'}</span>
             {busy && busy !== 'Marking…' && (
               <button type="button" className="n-btn" onClick={() => App.Cancel()} title="Stop the check; nothing is changed">
                 Stop
@@ -167,6 +176,7 @@ export default function Verify(props: {
             <div className="n-row">
               {open[0] && fixBtn(open[0].fix, open[0].label, true)}
               {open[0]?.fix !== 'read' && readAgain}
+              {open[0]?.fix !== 'open' && openBtn}
               {checkAgain}
             </div>
           </>
@@ -180,8 +190,8 @@ export default function Verify(props: {
                 {n(r.posted)} future reservations in OPERA Cloud · {lastPost}
               </span>
             </div>
-            {completed && props.hotel.postedSinceComplete && (
-              <div className="n-msg err">{'Marked complete ' + when(completed.at) + '; a post started after that: mark it again.'}</div>
+            {completed && verifyAgain(props.hotel) && (
+              <div className="n-msg err">{'Marked complete ' + when(completed.at) + '; ' + verifyAgainText(props.hotel) + ': mark it again.'}</div>
             )}
             <label title="Type the OPERA Cloud Hotel ID of this hotel to confirm.">
               <span>Type the hotel code {props.hotel.hotelId} to confirm</span>
@@ -213,9 +223,13 @@ export default function Verify(props: {
         {marked && <div className="n-msg ok">{marked}</div>}
       </section>
 
-      {sit === 'open' && completed && props.hotel.postedSinceComplete && (
-        <div className="n-msg err">{'Marked complete ' + when(completed.at) + '; a post started after that: read OPERA Cloud again and verify again.'}</div>
+      {sit === 'open' && completed && verifyAgain(props.hotel) && (
+        <div className="n-msg err">
+          {'Marked complete ' + when(completed.at) + '; ' + verifyAgainText(props.hotel) + (props.hotel.postedSinceComplete ? ': read OPERA Cloud again and verify again.' : ': verify again.')}
+        </div>
       )}
+
+      {showOpen && <OpenSteps result={steps} error={stepsErr} onClose={() => setShowOpen(false)} onRefresh={readSteps} />}
 
       <Attention
         items={open.map((o) => ({
