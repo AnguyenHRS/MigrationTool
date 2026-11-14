@@ -1,5 +1,6 @@
 import { Component, ErrorInfo, ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { App, errorText, Issue, askAI } from './api'
+import { countIssues, isWarning, issueView, type SevFilter } from './issueModel'
 
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(n)))
 
@@ -92,6 +93,8 @@ export function FolderPicker(props: { label: string; value: string; onChange: (v
 }
 
 type Col = keyof Issue
+
+const sevBadge = (sev: string) => (sev === 'error' ? 'err' : sev === 'pending' ? 'pending' : 'warn')
 const cols: { key: Col; title: string }[] = [
   { key: 'severity', title: 'Severity' },
   { key: 'entity', title: 'Entity' },
@@ -101,7 +104,9 @@ const cols: { key: Col; title: string }[] = [
   { key: 'problem', title: 'Problem' },
 ]
 
-// IssueTable lists validate problems with a severity filter, a search box and sortable columns.
+// IssueTable lists validate and post problems with a severity filter, a search box and sortable
+// columns. Errors and Pending are shown; warnings come with "Show warnings (N)", last and weak
+// (phase 23b).
 // explainPrompt asks the assistant about one problem row, with what it needs to look it up.
 function explainPrompt(i: Issue): string {
   return [
@@ -117,77 +122,101 @@ function explainPrompt(i: Issue): string {
 }
 
 export function IssueTable({ issues }: { issues: Issue[] }) {
-  const [sev, setSev] = useState<'all' | 'error' | 'warning'>('all')
+  const [sev, setSev] = useState<SevFilter>('all')
   const [q, setQ] = useState('')
   const [hideUnread, setHideUnread] = useState(true)
+  // Warnings are hidden by default and the choice is not saved (phase 23b).
+  const [showWarnings, setShowWarnings] = useState(false)
   const [sort, setSort] = useState<Col>('severity')
-  const shown = useMemo(() => {
-    const ql = q.toLowerCase()
-    return issues
-      // Pending counts with the warnings until the Pending list of phase 23b.
-      .filter((i) => sev === 'all' || i.severity === sev || (sev === 'warning' && i.severity === 'pending'))
-      .filter((i) => !hideUnread || !i.problem.startsWith('not read by the tool'))
-      .filter((i) => !ql || JSON.stringify(i).toLowerCase().includes(ql))
-      .sort((a, b) => String(a[sort] ?? '').localeCompare(String(b[sort] ?? '')))
-  }, [issues, sev, q, sort, hideUnread])
-  const errors = issues.filter((i) => i.severity === 'error').length
+  const shown = useMemo(() => issueView(issues, { sev, q, hideUnread, showWarnings, sort }), [issues, sev, q, sort, hideUnread, showWarnings])
+  const c = useMemo(() => countIssues(issues), [issues])
+  // Only warnings and they are hidden: one line says so, not an empty table (user, 2026-11-14).
+  const onlyWarnings = !showWarnings && c.errors + c.pending === 0 && c.warnings > 0
+  const toggleWarnings = () => {
+    if (showWarnings && sev === 'warning') setSev('all')
+    setShowWarnings(!showWarnings)
+  }
   return (
     <div>
       <div className="counts">
         <div>
-          <b style={{ color: 'var(--error)' }}>{errors}</b>errors
+          <b style={{ color: 'var(--error)' }}>{c.errors}</b>errors
         </div>
         <div>
-          <b style={{ color: 'var(--warn)' }}>{issues.length - errors}</b>warnings
+          <b style={{ color: 'var(--cloud-text)' }}>{c.pending}</b>pending
+        </div>
+        <div>
+          <b style={{ color: 'var(--warn)' }}>{c.warnings}</b>
+          {showWarnings ? 'warnings' : 'warnings hidden'}
         </div>
       </div>
       <div className="row" style={{ marginBottom: 10 }}>
-        <select value={sev} onChange={(e) => setSev(e.target.value as typeof sev)}>
+        <select value={sev} onChange={(e) => setSev(e.target.value as SevFilter)} aria-label="Severity">
           <option value="all">All</option>
           <option value="error">Errors</option>
-          <option value="warning">Warnings</option>
+          <option value="pending">Pending</option>
+          {showWarnings && <option value="warning">Warnings</option>}
         </select>
         <input className="grow" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} />
-        <label className="check">
-          <input type="checkbox" checked={hideUnread} onChange={(e) => setHideUnread(e.target.checked)} />
-          hide "not read by the tool"
-        </label>
+        {c.warnings > 0 && (
+          <button
+            type="button"
+            className="b small"
+            aria-pressed={showWarnings}
+            onClick={toggleWarnings}
+            title="Warnings: sent, with something left out or replaced, or left out on purpose. Hidden by default."
+          >
+            {showWarnings ? 'Hide warnings' : 'Show warnings (' + c.warnings + ')'}
+          </button>
+        )}
+        {showWarnings && (
+          <label className="check">
+            <input type="checkbox" checked={hideUnread} onChange={(e) => setHideUnread(e.target.checked)} />
+            hide "not read by the tool"
+          </label>
+        )}
         <span className="sub" style={{ margin: 0 }}>
           {shown.length} shown
         </span>
       </div>
-      <div className="tablewrap">
-        <table>
-          <thead>
-            <tr>
-              {cols.map((c) => (
-                <th key={c.key} onClick={() => setSort(c.key)}>
-                  {c.title}
-                  {sort === c.key ? ' ▾' : ''}
-                </th>
-              ))}
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((i, n) => (
-              <tr key={n} title={i.file}>
-                <td className={'sev-' + i.severity}>{i.severity}</td>
-                <td>{i.entity}</td>
-                <td className="mono">{i.srcId}</td>
-                <td className="mono">{i.field}</td>
-                <td className="mono">{i.code}</td>
-                <td>{i.problem}</td>
-                <td>
-                  <button className="b small" title="ask the AI assistant what this means and what to fix" onClick={() => askAI(explainPrompt(i))}>
-                    ✦ Explain
-                  </button>
-                </td>
+      {onlyWarnings ? (
+        <div className="msg ok">No errors and nothing pending; {c.warnings === 1 ? '1 warning is' : c.warnings + ' warnings are'} hidden (Show warnings).</div>
+      ) : (
+        <div className="tablewrap">
+          <table>
+            <thead>
+              <tr>
+                {cols.map((c) => (
+                  <th key={c.key} onClick={() => setSort(c.key)}>
+                    {c.title}
+                    {sort === c.key ? ' ▾' : ''}
+                  </th>
+                ))}
+                <th />
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {shown.map((i, n) => (
+                <tr key={n} title={i.file} className={isWarning(i) ? 'weak' : undefined}>
+                  <td>
+                    <span className={'badge ' + sevBadge(i.severity)}>{i.severity === 'pending' ? 'Pending' : i.severity}</span>
+                  </td>
+                  <td>{i.entity}</td>
+                  <td className="mono">{i.srcId}</td>
+                  <td className="mono">{i.field}</td>
+                  <td className="mono">{i.code}</td>
+                  <td>{i.problem}</td>
+                  <td>
+                    <button className="b small" title="ask the AI assistant what this means and what to fix" onClick={() => askAI(explainPrompt(i))}>
+                      ✦ Explain
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   )
 }

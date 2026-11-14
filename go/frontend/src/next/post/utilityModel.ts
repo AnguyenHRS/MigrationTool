@@ -6,6 +6,22 @@ export type UtilitySituation = 'choose' | 'busy' | 'failed' | 'unchecked' | 'sta
 
 export type Counts = Partial<Record<Row['status'], number>>
 
+export type LineFilter = 'all' | 'problems' | 'send'
+
+// isWarningLine: an Ignore line is left out on purpose (severity warning). It is hidden until
+// "Show warnings (N)", then shown last in the weak style (phase 23b). A Ready line with a note
+// is sent, so it is never hidden.
+export const isWarningLine = (r: Row) => r.status === 'Ignore'
+
+// shownLines filters the lines table: errors, waiting (Pending) and the rest in line order,
+// the warning lines only with showWarnings and after the others.
+export function shownLines(rows: Row[] | undefined, filter: LineFilter, showWarnings: boolean): Row[] {
+  const out = (rows ?? [])
+    .filter((r) => showWarnings || !isWarningLine(r))
+    .filter((r) => filter === 'all' || (filter === 'problems' ? ['Error', 'Failed', 'Ignore', 'Waiting'].includes(r.status) : r.status === 'Ready'))
+  return out.sort((a, b) => Number(isWarningLine(a)) - Number(isWarningLine(b)) || a.line - b.line)
+}
+
 export function countRows(rows: Row[] | undefined): Counts {
   const c: Counts = {}
   for (const r of rows ?? []) c[r.status] = (c[r.status] ?? 0) + 1

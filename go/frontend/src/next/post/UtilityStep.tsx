@@ -12,7 +12,7 @@ import { App, errorText, EventsOn, failure, output, Result } from '../../api'
 import type { config, ui } from '../../wailsjs/go/models'
 import { badge, CmpOut, cmpBadge, cmpOrder, cmpValue, ledgerKinds, money, order, reportExt, reportTitle, roomReport, Row, RunOut, UtilityInfo } from '../../utilities'
 import { Attention, Disclose, Hint, Pill } from '../parts'
-import { countRows, errorGroups, fixText, linesText, outcome, situation } from './utilityModel'
+import { countRows, errorGroups, fixText, isWarningLine, linesText, outcome, shownLines, situation, type LineFilter } from './utilityModel'
 
 function runText(r: ui.LastRun): string {
   const counts = Object.entries(r.summary ?? {})
@@ -54,7 +54,9 @@ export default function UtilityStep(props: {
   // cleared after each post, so every post is confirmed again.
   const [code, setCode] = useState('')
   const codeOK = code.trim().toUpperCase() === props.hotelId.toUpperCase()
-  const [filter, setFilter] = useState<'all' | 'problems' | 'send'>('all')
+  const [filter, setFilter] = useState<LineFilter>('all')
+  // Ignore lines (warnings) hidden until asked for; the choice is not saved (phase 23b).
+  const [showWarnings, setShowWarnings] = useState(false)
   const [cmpFilter, setCmpFilter] = useState<'all' | 'diff'>('diff')
   const [busy, setBusy] = useState('')
   useEffect(() => props.onRunning(!!busy), [busy])
@@ -196,10 +198,8 @@ export default function UtilityStep(props: {
   }, [file, loaded])
 
   const counts = useMemo(() => countRows(rows), [rows])
-  const shown = useMemo(
-    () => (rows ?? []).filter((r) => filter === 'all' || (filter === 'problems' ? ['Error', 'Failed', 'Ignore', 'Waiting'].includes(r.status) : r.status === 'Ready')),
-    [rows, filter],
-  )
+  const shown = useMemo(() => shownLines(rows, filter, showWarnings), [rows, filter, showWarnings])
+  const warningLines = counts.Ignore ?? 0
   const groups = useMemo(() => errorGroups(rows), [rows])
   const toSend = counts.Ready ?? 0
   const cmpDiff = (cmp?.rows ?? []).filter((r) => r.status !== 'Match' && r.status !== 'Ignored')
@@ -488,54 +488,69 @@ export default function UtilityStep(props: {
               <span style={{ flex: 1 }} />
               <select value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)} aria-label="Show">
                 <option value="all">All lines</option>
-                <option value="problems">Errors, waiting and ignored</option>
+                <option value="problems">{showWarnings ? 'Errors, waiting and ignored' : 'Errors and waiting'}</option>
                 <option value="send">To send</option>
               </select>
+              {warningLines > 0 && (
+                <button
+                  type="button"
+                  className="b small"
+                  aria-pressed={showWarnings}
+                  onClick={() => setShowWarnings(!showWarnings)}
+                  title="Ignore lines: left out on purpose (warnings). Hidden by default."
+                >
+                  {showWarnings ? 'Hide warnings' : 'Show warnings (' + warningLines + ')'}
+                </button>
+              )}
             </div>
             {ledger && sit === 'ready' && !codeOK && <div className="n-dim">Post per line uses the hotel code typed on the card above.</div>}
-            <div className="tablewrap" style={{ width: '100%' }}>
-              <table>
-                <thead>
-                  <tr>
-                    <th>Status</th>
-                    <th>Line</th>
-                    <th>V5</th>
-                    <th>{columns.cloud}</th>
-                    <th>{columns.target}</th>
-                    <th>Problem</th>
-                    {ledger && <th />}
-                  </tr>
-                </thead>
-                <tbody>
-                  {shown.map((r) => (
-                    <tr key={r.line}>
-                      <td>
-                        <span className={'badge ' + badge[r.status]}>{r.status}</span>
-                      </td>
-                      <td>{r.line}</td>
-                      <td className="mono">{r.key}</td>
-                      <td className="mono">{r.room ?? r.reservation ?? ''}</td>
-                      <td>{r.target ?? ''}</td>
-                      <td>{r.problem ?? ''}</td>
-                      {ledger && (
-                        <td>
-                          {r.status === 'Ready' && (
-                            <button
-                              className="b small"
-                              onClick={() => post(r.line)}
-                              disabled={!!busy || !ready || !codeOK}
-                              title={!codeOK ? 'Type the hotel code on the card first' : 'Posts only line ' + r.line + ' (' + r.key + '), then reads it back.'}
-                            >
-                              Post
-                            </button>
-                          )}
-                        </td>
-                      )}
+            {shown.length === 0 && !showWarnings && warningLines > 0 ? (
+              <div className="msg ok">No line to show here; {warningLines === 1 ? '1 ignored line (warning) is' : warningLines + ' ignored lines (warnings) are'} hidden (Show warnings).</div>
+            ) : (
+              <div className="tablewrap" style={{ width: '100%' }}>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Status</th>
+                      <th>Line</th>
+                      <th>V5</th>
+                      <th>{columns.cloud}</th>
+                      <th>{columns.target}</th>
+                      <th>Problem</th>
+                      {ledger && <th />}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {shown.map((r) => (
+                      <tr key={r.line} className={isWarningLine(r) ? 'weak' : undefined}>
+                        <td>
+                          <span className={'badge ' + badge[r.status]} title={r.status === 'Waiting' ? 'Pending: waits for its record in OPERA Cloud; a later check or post takes it' : undefined}>{r.status}</span>
+                        </td>
+                        <td>{r.line}</td>
+                        <td className="mono">{r.key}</td>
+                        <td className="mono">{r.room ?? r.reservation ?? ''}</td>
+                        <td>{r.target ?? ''}</td>
+                        <td>{r.problem ?? ''}</td>
+                        {ledger && (
+                          <td>
+                            {r.status === 'Ready' && (
+                              <button
+                                className="b small"
+                                onClick={() => post(r.line)}
+                                disabled={!!busy || !ready || !codeOK}
+                                title={!codeOK ? 'Type the hotel code on the card first' : 'Posts only line ' + r.line + ' (' + r.key + '), then reads it back.'}
+                              >
+                                Post
+                              </button>
+                            )}
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </>
         )}
 

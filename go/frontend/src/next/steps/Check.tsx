@@ -16,6 +16,7 @@ import MovePending from '../../screens/MovePending'
 import { Attention, AttentionItem, Disclose, Pill, StepHead, Tone, useStored } from '../parts'
 import type { Migration } from './migration'
 import { checkPercent, explainGroup, groupErrors, outcomeLine, plural, unreadableFiles } from './checkModel'
+import { countIssues } from '../../issueModel'
 
 // One saved Include subfolders value for the step (it was one per check before 20m).
 const subfolderKey = 'validateMapping'
@@ -165,7 +166,8 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
   const unread = unreadableFiles(output<Issue[]>(offRes) ?? [])
   const sorting = onRes && !failure(onRes) ? sortFiles(onRes.files, issues, folder) : undefined
   const errors = issues.filter((i) => i.severity === 'error')
-  const warnings = issues.length - errors.length
+  // Pending is not a warning (phase 23b): the outcome line names both apart.
+  const sev = countIssues(issues)
   const count = (o: Outcome) => sorting?.top.filter((f) => f.outcome === o).length ?? 0
   const out = count('Failed') + count('Ignore') + count('Update')
   const clean = !!onRes && !!meta?.clean && !stale && !subfolders
@@ -198,7 +200,7 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
       tone = 'bad'
     } else {
       const files = meta && meta.files >= 0 ? plural(meta.files, 'file') + ' read: ' : ''
-      line = `${files}${plural(errors.length, 'error')}, ${plural(warnings, 'warning')}. Not checked against OPERA Cloud (Check without OPERA Cloud is on), so the Post gate stays closed.`
+      line = `${files}${plural(errors.length, 'error')}, ${sev.pending} pending, ${plural(sev.warnings, 'warning')}. Not checked against OPERA Cloud (Check without OPERA Cloud is on), so the Post gate stays closed.`
       tone = errors.length ? 'bad' : 'warn'
     }
   }

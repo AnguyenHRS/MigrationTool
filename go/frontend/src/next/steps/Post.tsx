@@ -3,8 +3,8 @@
 // records, 1 the first time, and the hotel code typed), posting (one progress line from the
 // run's events, Pause, "Stop after the current record"), everything posted. After a post one
 // line says what was sent, what failed and what is still to post; Needs attention lists each
-// error class with its fix. The counts per kind, the records not sent, the run files and
-// ✦ AI causes are under Details. A post again is the same card: the files the post sorted out
+// error class with its fix. The counts per kind, the Pending list (errors and what waits; the
+// warnings on request, phase 23b), the run files and ✦ AI causes are under Details. A post again is the same card: the files the post sorted out
 // of the folder do not close the gate, so the rest is posted without a new Check and Review; a
 // file added or changed, or a changed mapping, closes it (user, 2026-11-10). Open steps (N)
 // lists the job store's steps that are not done, read again after each post (phase 21d).
@@ -341,7 +341,7 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
     <>
       <StepHead
         title="Post to OPERA Cloud"
-        hint="Send the records to OPERA Cloud. Posting cannot be undone: post one record first, check it in OPERA Cloud, then post the rest."
+        hint="Send the records to OPERA Cloud. Posting cannot be undone: post one record first, check it in OPERA Cloud, then post the rest. What failed or waits for a later run is in the Pending list under Details."
         note={!busy && sum && open ? open : undefined}
         back={{ label: 'Back: Review', title: 'Step 4: the dry run', onClick: props.onReview, step: 3 }}
         next={{ label: 'Next: Verify', title: 'Step 6: check that the migration is complete', onClick: props.onVerify, primary: !allPosted, step: 5 }}
@@ -472,8 +472,8 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
 
       {(busy || sum) && (
         <section className="n-card n-more">
-          <button type="button" className="n-disclose" aria-expanded={details} onClick={() => setDetails(!details)} title="Counts per kind, the records not sent and why, the run files and the AI's error report">
-            <span>Details (counts per kind, records not sent, run files, AI causes)</span>
+          <button type="button" className="n-disclose" aria-expanded={details} onClick={() => setDetails(!details)} title="Counts per kind, the Pending list (what failed or waits, and why; warnings on request), the run files and the AI's error report">
+            <span>Details (counts per kind, Pending list, run files, AI causes)</span>
             <span aria-hidden="true">{details ? '−' : '+'}</span>
           </button>
           {details && (
@@ -515,7 +515,7 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
               {!busy && sum && <SummaryPanel title={'Post ' + (sum.run ?? '')} s={sum} />}
               {!busy && problems && problems.length > 0 && (
                 <>
-                  <h3>Not sent, and why</h3>
+                  <h3>Pending list</h3>
                   <IssueTable issues={problems} />
                 </>
               )}

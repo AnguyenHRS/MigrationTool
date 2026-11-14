@@ -61,6 +61,10 @@ button.b:disabled { opacity: .5; cursor: not-allowed; }
 .badge.ok { background: var(--ok-bg); color: var(--ok); }
 .badge.err { background: var(--error-bg); color: var(--error); }
 .badge.warn { background: var(--warn-bg); color: var(--warn); }
+/* Pending (phase 23b): waits for a later run; a tone of its own, apart from errors and warnings. */
+.badge.pending { background: var(--cloud-bg); color: var(--cloud-text); }
+/* Warnings shown on request: weaker than the errors and Pending above them. */
+tr.weak td { opacity: 0.6; }
 .msg { padding: 8px 12px; border-radius: 6px; margin: 10px 0; }
 .msg.err { background: var(--error-bg); color: var(--error); }
 .msg.ok { background: var(--ok-bg); color: var(--ok); }
@@ -71,9 +75,6 @@ pre.log { font-family: var(--mono); font-size: 12px; background: var(--bg); bord
 table { border-collapse: collapse; width: 100%; }
 th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
 th { font-weight: 600; color: var(--muted); position: sticky; top: 0; background: var(--panel); cursor: pointer; user-select: none; }
-td.sev-error { color: var(--error); font-weight: 600; }
-td.sev-warning { color: var(--warn); }
-td.sev-pending { color: var(--warn); }
 /* Scroll areas follow the window height; the bottom edge can be dragged to make one shorter. */
 .tablewrap { max-height: max(240px, calc(100vh - 300px)); overflow: auto; resize: vertical; }
 .counts { display: flex; gap: 18px; margin: 8px 0 12px; }
