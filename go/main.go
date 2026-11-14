@@ -155,8 +155,13 @@ func main() {
 				return runtime.OpenDirectoryDialog(ctx, runtime.OpenDialogOptions{Title: title, DefaultDirectory: start})
 			}
 			excel := []runtime.FileFilter{{DisplayName: "Excel workbook (*.xlsm, *.xlsx)", Pattern: "*.xlsm;*.xlsx"}}
-			app.PickSaveFile = func(title, dir, name string) (string, error) {
-				return runtime.SaveFileDialog(ctx, runtime.SaveDialogOptions{Title: title, DefaultDirectory: dir, DefaultFilename: name, Filters: excel})
+			csvSave := []runtime.FileFilter{{DisplayName: "CSV file (*.csv)", Pattern: "*.csv"}}
+			app.PickSaveFile = func(title, dir, name, kind string) (string, error) {
+				filters := excel
+				if kind == "csv" {
+					filters = csvSave
+				}
+				return runtime.SaveFileDialog(ctx, runtime.SaveDialogOptions{Title: title, DefaultDirectory: dir, DefaultFilename: name, Filters: filters})
 			}
 			oldDB := []runtime.FileFilter{{DisplayName: "Old tool database (*.db)", Pattern: "*.db"}}
 			csv := []runtime.FileFilter{{DisplayName: "CSV export (*.csv)", Pattern: "*.csv"}}

@@ -696,6 +696,20 @@ export namespace ui {
 	        this.unresolved = source["unresolved"];
 	    }
 	}
+	export class NotSentLine {
+	    line: number;
+	    reason: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new NotSentLine(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.line = source["line"];
+	        this.reason = source["reason"];
+	    }
+	}
 	export class OpenStepRow {
 	    attempt: number;
 	    cloudId: string;
@@ -913,6 +927,8 @@ export namespace ui {
 	    title: string;
 	    file: boolean;
 	    columns: string[];
+	    group: string;
+	    template: update.Column[];
 	
 	    static createFrom(source: any = {}) {
 	        return new UpdateAction(source);
@@ -924,7 +940,27 @@ export namespace ui {
 	        this.title = source["title"];
 	        this.file = source["file"];
 	        this.columns = source["columns"];
+	        this.group = source["group"];
+	        this.template = this.convertValues(source["template"], update.Column);
 	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	export class UtilityCard {
 	    file: string;
@@ -1028,6 +1064,33 @@ export namespace ui {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.key = source["key"];
 	        this.line = source["line"];
+	    }
+	}
+
+}
+
+export namespace update {
+	
+	export class Column {
+	    aliases?: string[];
+	    example: string;
+	    help: string;
+	    mapping?: string;
+	    name: string;
+	    required: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new Column(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.aliases = source["aliases"];
+	        this.example = source["example"];
+	        this.help = source["help"];
+	        this.mapping = source["mapping"];
+	        this.name = source["name"];
+	        this.required = source["required"];
 	    }
 	}
 

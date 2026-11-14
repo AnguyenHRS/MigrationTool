@@ -27,7 +27,20 @@ func (a *App) SaveFile(title, name string) (string, error) {
 	if a.PickSaveFile == nil {
 		return "", errors.New("no file dialog")
 	}
-	return a.PickSaveFile(title, a.abs(filepath.Dir(a.paths.Store)), name)
+	return a.PickSaveFile(title, a.abs(filepath.Dir(a.paths.Store)), name, "excel")
+}
+
+// SaveCSV opens a save dialog for a CSV file (empty result when cancelled), in the folder of
+// current when given (phase 24b: the Update missing data template and the lines not sent).
+func (a *App) SaveCSV(title, name, current string) (string, error) {
+	if a.PickSaveFile == nil {
+		return "", errors.New("no file dialog")
+	}
+	dir := a.abs(filepath.Dir(a.paths.Store))
+	if current != "" {
+		dir = filepath.Dir(a.abs(current))
+	}
+	return a.PickSaveFile(title, dir, name, "csv")
 }
 
 // OpenFile opens a file dialog (empty result when cancelled): kind "excel" for a mapping

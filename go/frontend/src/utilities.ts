@@ -4,6 +4,7 @@
 
 // One CSV line and its outcome (utility.Result in Go).
 export interface Row {
+  cloud?: string // the value OPERA Cloud holds (Differs, Update missing data, phase 24b)
   code?: string
   key: string
   line: number
@@ -12,11 +13,12 @@ export interface Row {
   reservation?: string
   room?: string
   severity?: string
-  status: 'Ready' | 'Error' | 'Done' | 'Ignore' | 'Changed' | 'Failed' | 'Waiting'
+  status: 'Ready' | 'Error' | 'Done' | 'Ignore' | 'Changed' | 'Failed' | 'Waiting' | 'Differs'
   target?: string
 }
 export interface Summary {
   changed: number
+  differs?: number
   done: number
   failed: number
   ignored: number
@@ -33,8 +35,8 @@ export interface RunOut {
 }
 
 // Waiting lines wait for their record (severity pending, phase 23b): the Pending tone.
-export const badge: Record<Row['status'], string> = { Ready: 'ok', Changed: 'ok', Done: 'done', Ignore: 'warn', Waiting: 'pending', Error: 'err', Failed: 'err' }
-export const order: Row['status'][] = ['Error', 'Failed', 'Ready', 'Changed', 'Waiting', 'Done', 'Ignore']
+export const badge: Record<Row['status'], string> = { Ready: 'ok', Changed: 'ok', Done: 'done', Ignore: 'warn', Waiting: 'pending', Error: 'err', Failed: 'err', Differs: 'err' }
+export const order: Row['status'][] = ['Error', 'Failed', 'Differs', 'Ready', 'Changed', 'Waiting', 'Done', 'Ignore']
 
 // One line of `utility compare` (utility.CompareRow in Go): a V5 report line, or a CSV line not on
 // the report. Amounts are signed as the report prints them.

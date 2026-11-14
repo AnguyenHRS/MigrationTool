@@ -51,7 +51,7 @@ export default function RemoveKeywordsTab(props: { hotelId: string; active: bool
   const post = () => {
     const typed = code
     setCode('')
-    step('Removing the stamps', () => App.UpdatePost(action, '', typed), (r) => {
+    step('Removing the stamps', () => App.UpdatePost(action, '', typed, 0), (r) => {
       const o = output<RunOut>(r)
       setLast(o)
       if (o) setRows(o.rows)

@@ -153,6 +153,8 @@ export function RunFiles(arg1:string):Promise<Record<string, string>>;
 
 export function RunProblems(arg1:string):Promise<string>;
 
+export function SaveCSV(arg1:string,arg2:string,arg3:string):Promise<string>;
+
 export function SaveEnv(arg1:Record<string, string>):Promise<config.EnvStatus>;
 
 export function SaveFile(arg1:string,arg2:string):Promise<string>;
@@ -205,7 +207,11 @@ export function UpdateCheck(arg1:string,arg2:string):Promise<ui.Result>;
 
 export function UpdateDryRun(arg1:string,arg2:string):Promise<ui.Result>;
 
-export function UpdatePost(arg1:string,arg2:string,arg3:string):Promise<ui.Result>;
+export function UpdatePost(arg1:string,arg2:string,arg3:string,arg4:number):Promise<ui.Result>;
+
+export function UpdateSaveNotSent(arg1:string,arg2:string,arg3:string,arg4:Array<ui.NotSentLine>):Promise<string>;
+
+export function UpdateTemplate(arg1:string,arg2:string):Promise<string>;
 
 export function UtilityCheck(arg1:string,arg2:string):Promise<ui.Result>;
 

@@ -2,8 +2,15 @@ package ui
 
 import (
 	"context"
+	"encoding/csv"
 	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
 
+	"oxi2ohip/internal/csvin"
 	"oxi2ohip/internal/update"
 	"oxi2ohip/internal/utility"
 )
@@ -14,6 +21,10 @@ type UpdateAction struct {
 	Title   string   `json:"title"`
 	File    bool     `json:"file"`    // the action reads a CSV file
 	Columns []string `json:"columns"` // its columns
+	// Group and Template: an Update missing data field (phase 24b; Profile, Reservation, Block),
+	// shown on its own screen, not as a tab of Update OPERA Cloud.
+	Group    string          `json:"group"`
+	Template []update.Column `json:"template"`
 }
 
 // UpdateActions lists the Update OPERA Cloud actions in tab order.
@@ -21,7 +32,11 @@ func (a *App) UpdateActions() []UpdateAction {
 	var out []UpdateAction
 	for _, u := range update.List() {
 		in := u.Input()
-		out = append(out, UpdateAction{Name: u.Name(), Title: u.Title(), File: in.File, Columns: in.Columns})
+		ua := UpdateAction{Name: u.Name(), Title: u.Title(), File: in.File, Columns: in.Columns}
+		if t, ok := u.(update.Templated); ok {
+			ua.Group, ua.Template = t.Group(), t.Template()
+		}
+		out = append(out, ua)
 	}
 	return out
 }
@@ -79,7 +94,12 @@ func (a *App) UpdateDryRun(action, file string) (Result, error) {
 // UpdatePost sends one action, refused unless the hotel code is typed and the action's last
 // check found something to send for the same input (a changed file closes it). A post closes it
 // again: the next one needs a new check.
-func (a *App) UpdatePost(action, file, hotelCode string) (Result, error) {
+//
+// limit > 0 sends at most that many lines (`update post --limit`, phase 24b); 0 = all.
+func (a *App) UpdatePost(action, file, hotelCode string, limit int) (Result, error) {
+	if limit < 0 {
+		return Result{}, errors.New("the number of lines cannot be negative")
+	}
 	if err := a.confirmHotel(hotelCode); err != nil {
 		return Result{}, err
 	}
@@ -94,5 +114,99 @@ func (a *App) UpdatePost(action, file, hotelCode string) (Result, error) {
 	if !ok || want != key {
 		return Result{}, errors.New("post refused: check first (the last check found nothing to send, or the file changed since)")
 	}
-	return a.command(context.Background(), []string{"--verbose"}, append([]string{"update", "post"}, args...)...)
+	cmd := []string{"update", "post"}
+	if limit > 0 {
+		cmd = append(cmd, "--limit", strconv.Itoa(limit))
+	}
+	return a.command(context.Background(), []string{"--verbose"}, append(cmd, args...)...)
+}
+
+// templated returns the field action of a name (Update missing data, phase 24b).
+func templated(action string) (update.Templated, update.Input, error) {
+	u, ok := update.Lookup(action)
+	if !ok {
+		return nil, update.Input{}, errors.New("unknown update " + action)
+	}
+	t, ok := u.(update.Templated)
+	if !ok {
+		return nil, update.Input{}, errors.New(action + " has no CSV template")
+	}
+	return t, u.Input(), nil
+}
+
+// UpdateTemplate writes the CSV template of a field to path: the header and one example line
+// (as `update template`). It returns the path written (.csv added when missing).
+func (a *App) UpdateTemplate(action, path string) (string, error) {
+	t, _, err := templated(action)
+	if err != nil {
+		return "", err
+	}
+	var head, example []string
+	for _, c := range t.Template() {
+		head, example = append(head, c.Name), append(example, c.Example)
+	}
+	return writeCSV(path, [][]string{head, example})
+}
+
+// NotSentLine is one line of the CSV that was not sent, and why.
+type NotSentLine struct {
+	Line   int    `json:"line"`
+	Reason string `json:"reason"`
+}
+
+// UpdateSaveNotSent writes the lines not sent to path, so they can be fixed and checked again:
+// the template's columns, read from the user's CSV (its own headers and aliases), then REASON.
+// It returns the path written.
+func (a *App) UpdateSaveNotSent(action, file, path string, lines []NotSentLine) (string, error) {
+	t, in, err := templated(action)
+	if err != nil {
+		return "", err
+	}
+	if file == "" {
+		return "", errors.New("choose the CSV file first")
+	}
+	rows, err := csvin.LoadAliased(a.abs(file), in.RequiredColumns(), in.Aliases)
+	if err != nil {
+		return "", err
+	}
+	byLine := map[int]csvin.Row{}
+	for _, r := range rows {
+		byLine[r.Line] = r
+	}
+	var head []string
+	for _, c := range t.Template() {
+		head = append(head, c.Name)
+	}
+	out := [][]string{append(head, "REASON")}
+	for _, l := range lines {
+		r, ok := byLine[l.Line]
+		if !ok {
+			return "", fmt.Errorf("line %d is not in %s: check the file again", l.Line, filepath.Base(file))
+		}
+		var rec []string
+		for _, c := range head {
+			rec = append(rec, r.Get(c))
+		}
+		out = append(out, append(rec, l.Reason))
+	}
+	return writeCSV(path, out)
+}
+
+// writeCSV writes records to path (.csv added when missing) and returns the path written.
+func writeCSV(path string, records [][]string) (string, error) {
+	if strings.TrimSpace(path) == "" {
+		return "", errors.New("no file chosen")
+	}
+	if !strings.EqualFold(filepath.Ext(path), ".csv") {
+		path += ".csv"
+	}
+	var b strings.Builder
+	w := csv.NewWriter(&b)
+	if err := w.WriteAll(records); err != nil {
+		return "", err
+	}
+	if err := os.WriteFile(path, []byte(b.String()), 0o644); err != nil {
+		return "", fmt.Errorf("save %s: %w", filepath.Base(path), err)
+	}
+	return path, nil
 }

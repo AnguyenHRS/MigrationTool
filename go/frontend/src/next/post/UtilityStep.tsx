@@ -205,7 +205,7 @@ export default function UtilityStep(props: {
   const saveARTemplate = async () => {
     setTemplateMsg('')
     try {
-      const path = await App.SaveFile('Save the AR template', 'resolve-ar.csv')
+      const path = await App.SaveCSV('Save the AR template', 'resolve-ar.csv', file)
       if (!path) return
       const n = await App.ResolveTemplate('ar', path, arTemplateValues(rows))
       setTemplateMsg('Saved with ' + n + (n === 1 ? ' account' : ' accounts') + ' to fill: put the OPERA Cloud AR number beside each, then Manual resolved on Step 5 Post.')

@@ -298,6 +298,10 @@ export function RunProblems(arg1) {
   return window['go']['ui']['App']['RunProblems'](arg1);
 }
 
+export function SaveCSV(arg1, arg2, arg3) {
+  return window['go']['ui']['App']['SaveCSV'](arg1, arg2, arg3);
+}
+
 export function SaveEnv(arg1) {
   return window['go']['ui']['App']['SaveEnv'](arg1);
 }
@@ -402,8 +406,16 @@ export function UpdateDryRun(arg1, arg2) {
   return window['go']['ui']['App']['UpdateDryRun'](arg1, arg2);
 }
 
-export function UpdatePost(arg1, arg2, arg3) {
-  return window['go']['ui']['App']['UpdatePost'](arg1, arg2, arg3);
+export function UpdatePost(arg1, arg2, arg3, arg4) {
+  return window['go']['ui']['App']['UpdatePost'](arg1, arg2, arg3, arg4);
+}
+
+export function UpdateSaveNotSent(arg1, arg2, arg3, arg4) {
+  return window['go']['ui']['App']['UpdateSaveNotSent'](arg1, arg2, arg3, arg4);
+}
+
+export function UpdateTemplate(arg1, arg2) {
+  return window['go']['ui']['App']['UpdateTemplate'](arg1, arg2);
 }
 
 export function UtilityCheck(arg1, arg2) {

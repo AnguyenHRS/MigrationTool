@@ -21,6 +21,7 @@ import { verifyAgain } from './steps/verifyModel'
 import Overview from './post/Overview'
 import UtilityStep from './post/UtilityStep'
 import UpdateScreen, { updateKind } from './post/UpdateScreen'
+import MissingDataScreen, { missingKind } from './post/MissingDataScreen'
 import Tracking, { type Link } from './tracking/Tracking'
 import Availability from './availability/Availability'
 import { utilityList } from '../utilities'
@@ -393,6 +394,11 @@ export default function NextShell() {
                   {opened.includes(updateKind) && (
                     <div className="n-stepbody" hidden={util !== updateKind}>
                       <UpdateScreen hotelId={hotel?.hotelId ?? ''} active={util === updateKind} onBack={() => setUtil('')} onRunning={(title, on) => m.setRunning(title, on)} />
+                    </div>
+                  )}
+                  {opened.includes(missingKind) && (
+                    <div className="n-stepbody" hidden={util !== missingKind}>
+                      <MissingDataScreen hotelId={hotel?.hotelId ?? ''} active={util === missingKind} running={m.running} onBack={() => setUtil('')} onRunning={(title, on) => m.setRunning(title, on)} />
                     </div>
                   )}
                 </>
