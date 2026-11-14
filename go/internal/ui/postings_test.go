@@ -1,9 +1,12 @@
 package ui
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
+
+	"oxi2ohip/internal/cli"
 )
 
 // TestSetPostCardNumbers: switching card numbers on needs the day code (year + month×3 +
@@ -45,5 +48,25 @@ func TestPostingSettingsStamp(t *testing.T) {
 	}
 	if p, err := a.SetPostingSettings(PostingSettings{}); err != nil || p.V5IDKeywordType != "" || strings.Contains(readFile(t, root), "v5IdKeywordType") {
 		t.Errorf("clear: %+v %v", p, err)
+	}
+}
+
+// TestCheckPostingSettings (phase 23f): the app runs `settings check`; with nothing set no
+// list is read, so it needs no connection, and every field says what is not sent.
+func TestCheckPostingSettings(t *testing.T) {
+	a, _, _ := testApp(t)
+	a.run = cli.Run // the real command: nothing set, so it makes no call
+	r, err := a.CheckPostingSettings()
+	if err != nil || r.ExitCode != 0 {
+		t.Fatalf("%+v %v", r, err)
+	}
+	var fields []struct{ Key, Status string }
+	if err := json.Unmarshal(r.Output, &fields); err != nil || len(fields) != 6 {
+		t.Fatalf("output %s: %v", r.Output, err)
+	}
+	for _, f := range fields {
+		if f.Status != "empty" {
+			t.Errorf("%+v", f)
+		}
 	}
 }

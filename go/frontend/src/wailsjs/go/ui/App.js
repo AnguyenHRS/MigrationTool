@@ -106,6 +106,10 @@ export function CheckMapping(arg1) {
   return window['go']['ui']['App']['CheckMapping'](arg1);
 }
 
+export function CheckPostingSettings() {
+  return window['go']['ui']['App']['CheckPostingSettings']();
+}
+
 export function CopyMapping(arg1) {
   return window['go']['ui']['App']['CopyMapping'](arg1);
 }

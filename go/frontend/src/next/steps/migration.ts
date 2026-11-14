@@ -26,6 +26,12 @@ export interface Migration {
   testFor: string
   runTest: (hotelKey: string) => Promise<void>
   forgetTest: () => void
+  // postings (phase 23f): the last check of the Migration postings settings against OPERA
+  // Cloud's lists (read-only), run after a test that passed and after a save of the card.
+  postings?: Result
+  postingsErr: string
+  checkingPostings: boolean
+  checkPostings: (hotelKey: string) => Promise<void>
   mapCheck?: Result // the last mapping check of this session
   setMapCheck: (r?: Result) => void
   // mapHeld (phase 23e): whether the last mapping check without an error still holds for the
@@ -198,19 +204,44 @@ export function useMigration(hotelKey: string | undefined): Migration {
     setTesting(true)
     setTestErr('')
     setTest(undefined)
+    setPostings(undefined)
+    setPostingsErr('')
+    let ok = false
     try {
       const r = await App.TestConnection()
       if (hotelNow.current === key) setTest(r)
+      ok = r.exitCode === 0
     } catch (e) {
       if (hotelNow.current === key) setTestErr(errorText(e))
     }
     setTesting(false)
     runningTest.current = false
+    // The lists are read with the connection: once per hotel, again on Test again.
+    if (ok && hotelNow.current === key) await checkPostings(key)
   }
   const forgetTest = () => {
     setTest(undefined)
     setTestErr('')
     setTestFor('')
+    setPostings(undefined)
+    setPostingsErr('')
+  }
+
+  // checkPostings reads OPERA Cloud's lists for the posting settings (read-only); it blocks
+  // nothing. A reply that comes after another hotel was opened is dropped.
+  const [postings, setPostings] = useState<Result>()
+  const [postingsErr, setPostingsErr] = useState('')
+  const [checkingPostings, setCheckingPostings] = useState(false)
+  const checkPostings = async (key: string) => {
+    setCheckingPostings(true)
+    setPostingsErr('')
+    try {
+      const r = await App.CheckPostingSettings()
+      if (hotelNow.current === key) setPostings(r)
+    } catch (e) {
+      if (hotelNow.current === key) setPostingsErr(errorText(e))
+    }
+    setCheckingPostings(false)
   }
 
   // The dry run's own choice when Go has it (also after a restart), else the one of this session.
@@ -225,7 +256,7 @@ export function useMigration(hotelKey: string | undefined): Migration {
         ? `The dry run was made with Combine shares ${onOff(dryOf.combineShares)}`
         : ''
 
-  const running = testing ? 'the connection test' : (Object.keys(tasks).find((k) => tasks[k]) ?? '')
+  const running = testing ? 'the connection test' : checkingPostings ? 'the posting settings check' : (Object.keys(tasks).find((k) => tasks[k]) ?? '')
 
-  return { checkedFor, setCheckedFor, running, setRunning, planChange, folder, folderText, folderError, setFolder, gate, refreshGate, test, setTest, testing, testErr, testFor, runTest, forgetTest, mapCheck, setMapCheck, mapHeld, refreshMapHeld, mapCheckKey, setMapCheckKey, choice, setChoice, dryCancel, setDryCancel, post, refreshPost, round, endRound }
+  return { checkedFor, setCheckedFor, running, setRunning, planChange, folder, folderText, folderError, setFolder, gate, refreshGate, test, setTest, testing, testErr, testFor, runTest, forgetTest, postings, postingsErr, checkingPostings, checkPostings, mapCheck, setMapCheck, mapHeld, refreshMapHeld, mapCheckKey, setMapCheckKey, choice, setChoice, dryCancel, setDryCancel, post, refreshPost, round, endRound }
 }

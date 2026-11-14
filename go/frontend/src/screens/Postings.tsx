@@ -1,12 +1,34 @@
 import { useEffect, useState } from 'react'
-import { App, errorText } from '../api'
+import { App, errorText, failure, output, Result } from '../api'
 import { ui } from '../wailsjs/go/models'
 import { Info } from '../components'
+
+// PostingField is one row of `settings check` (phase 23f): a setting checked against OPERA
+// Cloud's list of values. status: ok, notInCloud, empty (not set), unread (list not read).
+export interface PostingField {
+  key: string
+  label: string
+  list: string
+  message: string
+  status: 'ok' | 'notInCloud' | 'empty' | 'unread'
+  value: string
+  fix?: string
+}
+
+// postingFields reads the check's rows; none when it did not run or stopped (exit 2).
+export function postingFields(r: Result | undefined): PostingField[] {
+  if (!r || r.exitCode === 2) return []
+  return output<PostingField[]>(r) ?? []
+}
+
+const tone: Record<PostingField['status'], string> = { ok: 'var(--ok)', notInCloud: 'var(--error)', empty: 'var(--muted)', unread: 'var(--warn)' }
 
 // Postings: the cashier and the payment method every migration posting uses (settings file,
 // phase 16c). The hotel's "deposit forward" method keeps migrated money traceable. The Check of
 // each utility tells whether OPERA Cloud has them, and lists the ones it has.
-export function Postings() {
+// check is the last `settings check` (Step 1 runs it with the connection); onSaved runs it
+// again after a save. Without them the card works as before.
+export function Postings(props: { check?: Result; checkErr?: string; checking?: boolean; onSaved?: () => void } = {}) {
   const [saved, setSaved] = useState<ui.PostingSettings>()
   const [draft, setDraft] = useState<{ cashier: string; method: string; code: string; dueOut: string; defaultPm: string; stamp: string }>()
   const [msg, setMsg] = useState<{ kind: string; text: string }>()
@@ -28,6 +50,7 @@ export function Postings() {
       setSaved(await App.SetPostingSettings({ cashierId: id, migrationPaymentMethod: draft.method, migrationTransactionCode: draft.code, dueOutRatePlanCode: draft.dueOut, defaultPaymentMethod: draft.defaultPm, v5IdKeywordType: draft.stamp } as ui.PostingSettings))
       setDraft(undefined)
       setMsg({ kind: 'ok', text: 'Saved in the settings file.' })
+      props.onSaved?.()
     } catch (e) {
       setMsg({ kind: 'err', text: errorText(e) })
     }
@@ -38,6 +61,27 @@ export function Postings() {
   const dueOut = draft ? draft.dueOut : (saved?.dueOutRatePlanCode ?? '')
   const defaultPm = draft ? draft.defaultPm : (saved?.defaultPaymentMethod ?? '')
   const stamp = draft ? draft.stamp : (saved?.v5IdKeywordType ?? '')
+  // The check's line under a field; while editing it is hidden (it is about the saved value).
+  const fields = postingFields(props.check)
+  const checkLine = (key: string) => {
+    if (draft) return null
+    const f = fields.find((x) => x.key === key)
+    if (!f) return null
+    return (
+      <div style={{ gridColumn: 2, color: tone[f.status], fontSize: 12.5, marginTop: -4 }} title={f.fix}>
+        {f.message}
+      </div>
+    )
+  }
+  // The box's background tells the check's result: green in OPERA Cloud, red not in it; the
+  // other states (not set, list not read) and editing keep the normal box.
+  const boxBg: Partial<Record<PostingField['status'], string>> = { ok: 'var(--ok-bg)', notInCloud: 'var(--error-bg)' }
+  const boxStyle = (key: string) => {
+    const f = draft ? undefined : fields.find((x) => x.key === key)
+    const bg = f && boxBg[f.status]
+    return bg ? { background: bg, color: tone[f.status] } : undefined
+  }
+  const checkStopped = props.checkErr || (props.check?.exitCode === 2 ? failure(props.check) : '')
   // Card numbers: switching on asks for the day code; switching off needs none.
   const cards = async (on: boolean) => {
     try {
@@ -53,7 +97,7 @@ export function Postings() {
       <div className="row" style={{ marginBottom: 12 }}>
         <h3 style={{ margin: 0 }}>
           Migration postings
-          <Info text="Every migration posting (deposit ledger, and later guest and AR ledgers) goes under this OPERA Cloud cashier and payment method, so migrated money can be traced. The utilities' Check lists the cashiers and payment methods OPERA Cloud has when one is missing or unknown." />
+          <Info text="Every migration posting (deposit ledger, and later guest and AR ledgers) goes under this OPERA Cloud cashier and payment method, so migrated money can be traced. Each value is checked against OPERA Cloud's lists when Step 1 connects and after a save; a value OPERA Cloud does not have is named under the field and under Needs attention. The check blocks nothing." />
         </h3>
         <span className={'badge ' + (draft ? 'warn' : 'ok')}>{draft ? 'editing' : 'locked'}</span>
         <span className="grow" />
@@ -73,34 +117,42 @@ export function Postings() {
         )}
       </div>
       {msg && <div className={'msg ' + msg.kind}>{msg.text}</div>}
+      {props.checking && <div className="msg">Checking the values against OPERA Cloud…</div>}
+      {!props.checking && checkStopped && <div className="msg warn">The values could not be checked against OPERA Cloud: {checkStopped}</div>}
       <div className="grid2">
         <label htmlFor="post-cashier">Cashier ID</label>
-        <input id="post-cashier" className="mono" inputMode="numeric" disabled={!draft} value={cashier} placeholder="not set" onChange={(e) => draft && setDraft({ ...draft, cashier: e.target.value })} />
+        <input id="post-cashier" className="mono" style={boxStyle('cashierId')} inputMode="numeric" disabled={!draft} value={cashier} placeholder="not set" onChange={(e) => draft && setDraft({ ...draft, cashier: e.target.value })} />
+        {checkLine('cashierId')}
         <label htmlFor="post-method">Payment method</label>
-        <input id="post-method" className="mono" disabled={!draft} value={method} placeholder="not set (the hotel's deposit forward method)" onChange={(e) => draft && setDraft({ ...draft, method: e.target.value })} />
+        <input id="post-method" className="mono" style={boxStyle('migrationPaymentMethod')} disabled={!draft} value={method} placeholder="not set (the hotel's deposit forward method)" onChange={(e) => draft && setDraft({ ...draft, method: e.target.value })} />
+        {checkLine('migrationPaymentMethod')}
         <label htmlFor="post-code">Transaction code (charges)</label>
-        <input id="post-code" className="mono" disabled={!draft} value={code} placeholder="not set (guest-ledger charges)" onChange={(e) => draft && setDraft({ ...draft, code: e.target.value })} />
+        <input id="post-code" className="mono" style={boxStyle('migrationTransactionCode')} disabled={!draft} value={code} placeholder="not set (guest-ledger charges)" onChange={(e) => draft && setDraft({ ...draft, code: e.target.value })} />
+        {checkLine('migrationTransactionCode')}
         <label
           htmlFor="post-dueout"
           title="The rate (e.g. CUTOFF, a rate plan in OPERA Cloud) of in-house stays that depart on the business date: they are posted as a day use with the V5 amount of their last night, then checked in."
         >
           Day-use rate (due-outs)
         </label>
-        <input id="post-dueout" className="mono" disabled={!draft} value={dueOut} placeholder="not set (due-outs are skipped)" onChange={(e) => draft && setDraft({ ...draft, dueOut: e.target.value })} />
+        <input id="post-dueout" className="mono" style={boxStyle('dueOutRatePlanCode')} disabled={!draft} value={dueOut} placeholder="not set (due-outs are skipped)" onChange={(e) => draft && setDraft({ ...draft, dueOut: e.target.value })} />
+        {checkLine('dueOutRatePlanCode')}
         <label
           htmlFor="post-defaultpm"
           title="Goes (e.g. CA) on every reservation the export has no payment method for, and in place of a card method whose card is not posted (no token, no card number), so OPERA Cloud can check the guest in."
         >
           Default payment method (reservations)
         </label>
-        <input id="post-defaultpm" className="mono" disabled={!draft} value={defaultPm} placeholder="not set (a reservation without one is an error)" onChange={(e) => draft && setDraft({ ...draft, defaultPm: e.target.value })} />
+        <input id="post-defaultpm" className="mono" style={boxStyle('defaultPaymentMethod')} disabled={!draft} value={defaultPm} placeholder="not set (a reservation without one is an error)" onChange={(e) => draft && setDraft({ ...draft, defaultPm: e.target.value })} />
+        {checkLine('defaultPaymentMethod')}
         <label
           htmlFor="post-stamp"
           title="Keyword type for the V5 profile ID: an OPERA Cloud keyword type (create it first, then Load cloud lists). Every profile gets its V5 profile ID as a keyword of this type, and the duplicate search looks for it first, so a profile is found again even after it was changed in OPERA Cloud."
         >
           Keyword Type
         </label>
-        <input id="post-stamp" className="mono" disabled={!draft} value={stamp} placeholder="not set (no V5 ID on the profiles)" onChange={(e) => draft && setDraft({ ...draft, stamp: e.target.value })} />
+        <input id="post-stamp" className="mono" style={boxStyle('v5IdKeywordType')} disabled={!draft} value={stamp} placeholder="not set (no V5 ID on the profiles)" onChange={(e) => draft && setDraft({ ...draft, stamp: e.target.value })} />
+        {checkLine('v5IdKeywordType')}
       </div>
       <div className="row" style={{ marginTop: 14 }}>
         <h3 style={{ margin: 0 }}>

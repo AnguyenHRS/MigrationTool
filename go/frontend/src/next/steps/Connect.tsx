@@ -2,13 +2,14 @@
 // situation (testing, connected, not connected) with the one button that comes next. The test
 // (a token and the business date, read-only) runs by itself when the step opens, once per
 // hotel; a failure shows its reason and waits for Test again or a credentials save. The log is
-// under Details; More options holds the posting settings (with the card-number switch behind
+// under Details; once connected the posting settings are checked against OPERA Cloud's lists
+// (phase 23f; read-only, blocks nothing). More options holds the posting settings (with the card-number switch behind
 // the day code) and the old tool's database. The keys are edited on the OHIP credentials tab.
 import { useEffect } from 'react'
 import { failure, output } from '../../api'
 import type { ui } from '../../wailsjs/go/models'
 import { Log } from '../../components'
-import { Postings } from '../../screens/Postings'
+import { Postings, postingFields } from '../../screens/Postings'
 import OldToolDb from '../../screens/OldToolDb'
 import { Attention, Disclose, Pill, StepHead } from '../parts'
 import type { Migration } from './migration'
@@ -38,6 +39,9 @@ export default function Connect(props: { m: Migration; hotel: ui.HotelCard; acti
   const ping = ok ? output<Ping>(m.test) : undefined
   const reason = m.testErr || (m.test && !ok ? failure(m.test) || 'the test failed (see the log under Details)' : '')
   const situation = setup.length > 0 ? 'setup' : m.testing ? 'testing' : ok ? 'connected' : reason ? 'failed' : 'waiting'
+  // Posting settings OPERA Cloud does not have (phase 23f): named under Needs attention with
+  // the fix; they block nothing (preflight still decides at the post).
+  const notInCloud = situation === 'connected' ? postingFields(m.postings).filter((f) => f.status === 'notInCloud') : []
   const credentialsFirst = situation === 'setup' || (situation === 'failed' && keysAtFault(reason))
 
   const credentialsBtn = (
@@ -110,6 +114,16 @@ export default function Connect(props: { m: Migration; hotel: ui.HotelCard; acti
         />
       )}
 
+      {situation === 'connected' && (
+        <Attention
+          items={notInCloud.map((f) => ({
+            key: f.key,
+            fix: f.fix ?? `Edit Migration postings: ${f.label}.`,
+            detail: `${f.label}: ${f.message} (under More options).`,
+          }))}
+        />
+      )}
+
       {m.test && (
         <Disclose label="Details (the test's log)" title="What the test did: the token request and the business date read">
           {m.test.log.length > 0 ? <Log lines={m.test.log} /> : <span className="n-dim">No log lines.</span>}
@@ -118,7 +132,7 @@ export default function Connect(props: { m: Migration; hotel: ui.HotelCard; acti
       )}
 
       <Disclose label="More options (posting settings, card numbers, old tool database)" title="Cashier, payment methods, transaction code, day-use rate, card numbers and the old tool's database">
-        <Postings />
+        <Postings check={m.postings} checkErr={m.postingsErr} checking={m.checkingPostings} onSaved={() => void m.checkPostings(hotel.key)} />
         <OldToolDb />
       </Disclose>
     </>

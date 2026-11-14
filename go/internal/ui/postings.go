@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -86,6 +87,14 @@ func (a *App) SetPostingSettings(p PostingSettings) (PostingSettings, error) {
 		return PostingSettings{}, err
 	}
 	return a.PostingSettings()
+}
+
+// CheckPostingSettings checks the saved posting settings against OPERA Cloud's lists of values
+// (`settings check`, phase 23f; read-only). Step 1 runs it once the connection test passed and
+// after a save of the Migration postings card. It blocks nothing: exit 1 only names the values
+// that are not in OPERA Cloud.
+func (a *App) CheckPostingSettings() (Result, error) {
+	return a.command(context.Background(), nil, "settings", "check")
 }
 
 // SetPostCardNumbers switches the setting postCardNumbers (decisions.md 2026-10-31). Switching

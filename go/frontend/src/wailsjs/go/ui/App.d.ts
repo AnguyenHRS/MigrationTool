@@ -57,6 +57,8 @@ export function Cancel():Promise<void>;
 
 export function CheckMapping(arg1:boolean):Promise<ui.Result>;
 
+export function CheckPostingSettings():Promise<ui.Result>;
+
 export function CopyMapping(arg1:string):Promise<ui.Paths>;
 
 export function CreateMappingTemplate(arg1:string,arg2:Array<string>,arg3:string,arg4:boolean):Promise<string>;
