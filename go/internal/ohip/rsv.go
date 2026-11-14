@@ -304,3 +304,9 @@ func (c *Client) BreakShare(ctx context.Context, reservationID string) error {
 	return noContent("deleteShareReservation")(c.rsv.DeleteShareReservation(ctx, c.cfg.HotelID, reservationID,
 		&rsv.DeleteShareReservationParams{ReturnShareReservations: &no, OverrideRateAvailabilityCheck: &yes}))
 }
+
+// AddReservationComment sends one comment-add putReservation (transform.ResCommentAddBody,
+// phase 24c). The body holds the comment text and is never logged.
+func (c *Client) AddReservationComment(ctx context.Context, reservationID string, body []byte) error {
+	return c.UpdateReservation(ctx, reservationID, body)
+}

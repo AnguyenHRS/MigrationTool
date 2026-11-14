@@ -162,16 +162,22 @@ func (a FieldAction) lines(ctx context.Context, env Env) ([]line, []utility.Resu
 
 // setCloud and cloudOf keep the cloud record ID in the column of its kind.
 func setCloud(r *utility.Result, entity, id string) {
-	if entity == store.EntityReservation {
+	switch entity {
+	case store.EntityReservation:
 		r.Reservation = id
-		return
+	case store.EntityBlock:
+		r.Block = id
+	default:
+		r.Profile = id
 	}
-	r.Profile = id
 }
 
 func cloudOf(r utility.Result, entity string) string {
-	if entity == store.EntityReservation {
+	switch entity {
+	case store.EntityReservation:
 		return r.Reservation
+	case store.EntityBlock:
+		return r.Block
 	}
 	return r.Profile
 }

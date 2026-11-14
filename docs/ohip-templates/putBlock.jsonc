@@ -1,0 +1,39 @@
+// Add a block note (phase 24c, Update missing data): the collection's request "Blocks | Add
+// Internal Notes" (Newsamples/PatchingOHIP/Patching_ORS_Migration_NEW.postman_collection.json),
+// the same body as Oracle's sample "put Block (v1) - add notes to a block"
+// (oracle-hospitality-property.postman_collection.json); copied with the user's OK 2026-11-14;
+// verified on UAT HRSSG 2026-11-14, block 162317: note GEN "Migration test 24c" added (PUT 200),
+// read back, the earlier notes still there. PUT {{HostName}}/blk/v1/hotels/{{RESORT}}/blocks/{{BlockId}}.
+// The note type is NOTE_CODE through the optional BlockNoteTypesMapping (same code otherwise),
+// checked against getNoteTypesLOV department BOOKING (block note types on UAT; BLOCK is empty).
+// The tool leaves out commentTitle when empty.
+{
+    "blocks": [
+        {
+            "blockIdList": [
+                {
+                    "type": "Block",
+                    "idContext": "OPERA",
+                    "id": "{{BlockId}}"
+                }
+            ],
+            "comments": {
+                "commentInfo": [
+                    {
+                        "comment": {
+                            "commentTitle": "{{NOTE_TITLE}}",
+                            "type": "{{NOTE_CODE}}",
+                            "internal": true,
+                            "hotelId": "{{RESORT}}",
+                            "text": {
+                                "value": "{{NOTES}}"
+                            }
+                        }
+                    }
+                ]
+            },
+            "hotelId": "{{RESORT}}",
+            "markAsRecentlyAccessed": false
+        }
+    ]
+}

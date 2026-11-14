@@ -64,6 +64,10 @@ var fetchers = []struct {
 	{ListMembershipTypes, generic("MembershipTypes")},
 	{ListNoteTypesProfile, noteTypes("ACCOUNT")}, // profile note types (phase 17f)
 	{ListNoteTypesReservation, noteTypes("RESERVATION")},
+	// Reservation comment locations (notificationLocation: CASHIER, GENERAL, IN HOUSE,
+	// RESERVATION; phase 24c). The list named NotificationAreas holds other values.
+	{ListNoteLocationsReservation, generic("ReservationNoteTypes")},
+	{ListNoteTypesBlock, noteTypes("BOOKING")},           // block note types (phase 24c; BLOCK is empty on UAT)
 	{ListOutOfOrderReasons, generic("OOSReasonsConfig")}, // phase 16b; rmcfg getOutOfOrderServiceReasons is not generated
 	{ListPackages, (*ohip.Client).GetPackages},
 	{ListPaymentMethods, hotelLOV("getPaymentMethodsLOV")},

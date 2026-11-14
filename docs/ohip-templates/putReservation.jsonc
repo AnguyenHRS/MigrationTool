@@ -10,6 +10,21 @@
 // Oracle's "remove an accompanying guest" sample is this body with only the first guest, so the
 // guest list replaces the reservation's (the spec's deltaUpdateOnAccompanyingGuests changes that).
 // Covers the accompanying-guest body only; the block-link putReservation body (blocklink.go) differs.
+// Add a reservation comment (phase 24c, Update missing data): the collection's requests "RSVN |
+// Add Internal Comments" and "RSVN | Add Comments not Internal" (Newsamples/PatchingOHIP/
+// Patching_ORS_Migration_NEW.postman_collection.json; they differ only in "internal"), copied
+// with the user's OK 2026-11-14. Verified on UAT HRSSG 2026-11-14, reservation 961191: comment
+// type RESERVATION, location RESERVATION, internal, added (PUT 200), read back, the earlier
+// comments still there. Locations are getListOfValues ReservationNoteTypes (CASHIER, GENERAL,
+// IN HOUSE, RESERVATION). PUT {{HostName}}/rsv/v1/hotels/
+// {{RESORT}}/reservations/{{ReservationId}}. The collection puts {{COMMENT_TYPE}} into
+// notificationLocation and {{NoteType}} into type; the tool sends type = COMMENT_TYPE through
+// CommentTypesMapping and notificationLocation = NOTIFICATION_LOCATION through
+// CommentLocationTypesMapping (from COMMENT_TYPE when empty) (user, 2026-11-14):
+//   {"reservations": [{"reservationIdList": [{"type": "Reservation", "id": "{{ReservationId}}"}],
+//     "comments": [{"comment": {"notificationLocation": "{{LOCATION}}", "type": "{{NoteType}}",
+//       "internal": true, "text": {"value": "{{COMMENTS}}"}}}],
+//     "hotelId": "{{RESORT}}"}]}
 {
     "reservations": [
         {

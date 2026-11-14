@@ -32,6 +32,7 @@ const (
 
 // Result is the outcome of one CSV line. Fields are in sorted key order.
 type Result struct {
+	Block   string `json:"block,omitempty"`   // the cloud block (Update missing data, phase 24c)
 	Cloud   string `json:"cloud,omitempty"`   // the value OPERA Cloud holds (Differs)
 	Code    string `json:"code,omitempty"`    // the V5 value that caused the problem
 	Key     string `json:"key"`               // V5 key of the row (the room for room status)

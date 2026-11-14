@@ -19,9 +19,10 @@ var Bindings = map[string]string{
 	"CancellationPolicyCodesMapping":   ListCancellationPolicies,
 	"CancellationReasonCodesMapping":   ListCancellationReasons, // optional (decisions.md 2026-10-24)
 	"ComissionCodesMapping":            ListCommissionCodes,
-	"CommentLocationTypesMapping":      "",                   // fixed OHIP values (RESERVATION, ACCOUNT, ...)
-	"CommentTypeProfileMapping":        ListNoteTypesProfile, // department ACCOUNT (phase 17f; PROFILE and GUEST are empty on UAT)
+	"CommentLocationTypesMapping":      ListNoteLocationsReservation, // getListOfValues ReservationNoteTypes (phase 24c)
+	"CommentTypeProfileMapping":        ListNoteTypesProfile,         // department ACCOUNT (phase 17f; PROFILE and GUEST are empty on UAT)
 	"CommentTypesMapping":              ListNoteTypesReservation,
+	"BlockNoteTypesMapping":            ListNoteTypesBlock, // optional file (phase 24c), department BOOKING
 	"DepartmentCodesMapping":           ListDepartments,
 	"DepositPolicyCodesMapping":        ListDepositPolicies,
 	"EmailTypesMapping":                ListCommunicationTypeEmail,
@@ -90,6 +91,8 @@ const (
 	ListMembershipTypes           = "membershipTypes"
 	ListNoteTypesProfile          = "noteTypesProfile"
 	ListNoteTypesReservation      = "noteTypesReservation"
+	ListNoteTypesBlock            = "noteTypesBlock"
+	ListNoteLocationsReservation  = "noteLocationsReservation"
 	ListOutOfOrderReasons         = "outOfOrderReasons"
 	ListPackages                  = "packages"
 	ListPaymentMethods            = "paymentMethods"

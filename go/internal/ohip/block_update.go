@@ -180,3 +180,19 @@ func (c *Client) BlockReservations(ctx context.Context, blockID string) ([]Block
 	}
 	return nil, fmt.Errorf("%s: block %s has more than %d reservations", op, blockID, blockReservationPages*searchLimit)
 }
+
+// BlockComments is getBlock with the block's notes (fetchInstructions Comments), raw, for the
+// Update missing data block note (phase 24c; transform.ParseCloudBlockNotes).
+func (c *Client) BlockComments(ctx context.Context, blockID string) (json.RawMessage, error) {
+	var body json.RawMessage
+	fetch := []blk.GetBlockParamsFetchInstructions{blk.GetBlockParamsFetchInstructionsBlock, blk.GetBlockParamsFetchInstructionsComments}
+	no := false
+	err := decode("getBlock", &body)(c.blk.GetBlock(ctx, c.cfg.HotelID, blockID, &blk.GetBlockParams{FetchInstructions: &fetch, MarkAsRecentlyAccessed: &no}))
+	return body, err
+}
+
+// AddBlockNote sends one note-add putBlock (transform.BlockNoteAddBody, phase 24c). The body
+// holds the note text and is never logged.
+func (c *Client) AddBlockNote(ctx context.Context, blockID string, body []byte) error {
+	return c.UpdateBlock(ctx, blockID, body)
+}

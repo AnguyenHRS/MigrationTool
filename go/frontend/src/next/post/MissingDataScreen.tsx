@@ -30,7 +30,7 @@ const statusText: Record<Row['status'], string> = {
   Ignore: 'not sent (repeated or over the limit)',
 }
 
-const cloudID = (r: Row) => r.profile || r.reservation || ''
+const cloudID = (r: Row) => r.profile || r.reservation || r.block || ''
 
 export default function MissingDataScreen(props: { hotelId: string; active: boolean; running: string; onBack: () => void; onRunning: (title: string, on: boolean) => void }) {
   const [fields, setFields] = useState<ui.UpdateAction[]>([])
