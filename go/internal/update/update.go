@@ -75,7 +75,7 @@ type Action interface {
 
 // actions are the updates built so far, in tab order. A new update is one entry here plus its
 // tab in the app.
-var actions = []Action{RemoveStamp{}, FieldAction{ProfileNote}, FieldAction{ReservationComment}, FieldAction{BlockNote}}
+var actions = []Action{RemoveStamp{}, FieldAction{ProfileNote}, FieldAction{ReservationComment}, FieldAction{ReservationAlert}, FieldAction{ReservationExternalReference}, FieldAction{ReservationUDF}, FieldAction{BlockNote}}
 
 // Templated is an action that reads a CSV file of its own template (Update missing data,
 // phase 24a): the app groups them and offers the template.

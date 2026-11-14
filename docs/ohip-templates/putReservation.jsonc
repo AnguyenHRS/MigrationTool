@@ -25,6 +25,21 @@
 //     "comments": [{"comment": {"notificationLocation": "{{LOCATION}}", "type": "{{NoteType}}",
 //       "internal": true, "text": {"value": "{{COMMENTS}}"}}}],
 //     "hotelId": "{{RESORT}}"}]}
+// Add an alert, an external reference or a UDF (phase 24d, Update missing data): the
+// collection's requests "RSVN | Add Alerts", "RSVN | Add External Reference" and "RSVN | Update
+// UDFC by External ID" (Newsamples/PatchingOHIP/Patching_ORS_Migration_NEW.postman_collection.json),
+// copied with the user's OK 2026-11-14. Verified on UAT HRSSG 2026-11-14, reservation 961191:
+// alert VIP (area Reservation), external reference OAKY, UDFC30, UDFN01 = 24 and UDFD01 =
+// 2026-11-14 each added (PUT 200) and read back, the earlier items kept. Each body holds only
+// reservationIdList, hotelId and the one part. Left out of the alert request (user): its
+// customReference "", preRegistered false and allowMobileCheckout false (reservation settings).
+//   "alerts": [{"code": "{{ALERT_CODE}}", "area": "{{AREA}}", "description": "{{DESCRIPTION}}",
+//               "screenNotification": true, "printerNotification": false}]
+//   "externalReferences": [{"id": "{{EXT_REF}}", "idContext": "{{EXT_REF_TYPE}}"}]
+//   "userDefinedFields": {"characterUDFs": [{"name": "UDFC35", "value": "{{udfc35}}"}]}
+// numericUDFs ({"name": "UDFN01", "value": 12.5}, a JSON number) and dateUDFs ({"name":
+// "UDFD01", "value": "2027-01-31"}) follow the spec (rsv.json numericUDFType, dateUDFType):
+// verified by those UAT posts (the numeric value as a JSON number).
 {
     "reservations": [
         {

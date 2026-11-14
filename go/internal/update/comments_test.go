@@ -127,7 +127,7 @@ func blockCatalogue(t *testing.T) *catalogue.Catalogue {
 	return cat
 }
 
-func commentEnv(t *testing.T, a FieldAction, entity string, csv string, cloud *commentCloud) Env {
+func commentEnv(t *testing.T, a FieldAction, entity string, csv string, cloud any) Env {
 	t.Helper()
 	st := openStore(t)
 	migratedAs(t, st, entity, map[string]string{"V1": "C1", "V2": "C2"})
@@ -296,7 +296,7 @@ func TestFieldGroupsAndOrder(t *testing.T) {
 		}
 		got = append(got, a.Name()+":"+g)
 	}
-	if strings.Join(got, " ") != "remove-stamp: profile-note:Profile reservation-comment:Reservation block-note:Block" {
+	if strings.Join(got, " ") != "remove-stamp: profile-note:Profile reservation-comment:Reservation reservation-alert:Reservation reservation-external-reference:Reservation reservation-udf:Reservation block-note:Block" {
 		t.Errorf("actions = %v", got)
 	}
 }
