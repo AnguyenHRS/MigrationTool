@@ -1,0 +1,25 @@
+// postPreference (POST /crm/v1/profiles/{{ProfileId}}/preferences), Oracle's sample "post
+// Preference (v0) (1 preference)" (oracle-hospitality-property.postman_collection.json): one
+// object, not the spec's arrays, for profileIdList and preferenceCollections.preference; hotels as
+// a string. Used by the migration since phase 17r (verified on UAT 2026-10-27, decisions.md) and
+// by Update missing data (phase 24e), recorded with the user's OK 2026-11-14. The collection's
+// "Profile | Add Preference by Profile ID" sends the same shape. The tool sends
+// preferenceCollections as a list of one entry per cloud group, as the migration does.
+{
+    "preferenceCollections": [
+        {
+            "preferenceType": "{{PreferenceGroup}}",
+            "preference": [
+                {
+                    "preferenceValue": "{{PreferenceCode}}",
+                    "hotels": "{{HotelId}}",
+                    "global": false
+                }
+            ]
+        }
+    ],
+    "profileIdList": {
+        "id": "{{ProfileId}}",
+        "type": "Profile"
+    }
+}

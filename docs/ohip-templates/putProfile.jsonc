@@ -34,6 +34,18 @@
 //       "internal": true, "confidential": false, "overrideInternal": false,
 //       "hotelId": "{{RESORT}}"}}]}},
 //    "profileAllowedActions": [], "copyInstructions": {}, "links": [], "warnings": []}
+// Add an address or a phone (phase 24e, Update missing data), with the user's OK 2026-11-14;
+// verified on UAT HRSSG 2026-11-14, profile 7970519: a BUSINESS address and a BUSINESS phone
+// each added (PUT 200) and read back, the earlier addresses and phones kept (by cloud id). Address: the collection's request "Profile | Add AR Address"
+// (Newsamples/PatchingOHIP): addresses.addressInfo[].address {addressLine[], cityName,
+// postalCode, state, country {value}, language, type, primaryInd} plus "registeredProperty":
+// "{{RESORT}}" and profileIdList; empty lines and fields are left out (never ""). Phone: the
+// collection's "Post Telephone Book" posts to POST /crm/v1/profiles/{id}/telephones, which is in
+// no OHIP spec, so the phone is added with this operation as Oracle's sample "Put Profile ->
+// add phone and email" (no id = add; user, 2026-11-14):
+//   "telephones": {"telephoneInfo": [{"telephone": {"phoneTechType": "PHONE",
+//     "phoneUseType": "{{PHONE_USE_TYPE}}", "phoneNumber": "{{PHONE_NUMBER}}",
+//     "extension": "{{PHONE_EXT}}", "primaryInd": false}}]} and profileIdList.
 {
     "profileDetails": {
         "customer": {

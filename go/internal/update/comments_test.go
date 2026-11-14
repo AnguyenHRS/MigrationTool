@@ -296,7 +296,7 @@ func TestFieldGroupsAndOrder(t *testing.T) {
 		}
 		got = append(got, a.Name()+":"+g)
 	}
-	if strings.Join(got, " ") != "remove-stamp: profile-note:Profile reservation-comment:Reservation reservation-alert:Reservation reservation-external-reference:Reservation reservation-udf:Reservation block-note:Block" {
+	if strings.Join(got, " ") != "remove-stamp: profile-note:Profile profile-address:Profile profile-phone:Profile profile-preference:Profile reservation-comment:Reservation reservation-alert:Reservation reservation-external-reference:Reservation reservation-udf:Reservation block-note:Block" {
 		t.Errorf("actions = %v", got)
 	}
 }
