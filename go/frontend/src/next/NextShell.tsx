@@ -50,7 +50,7 @@ const steps: Page[] = [
   {
     title: 'Map the codes',
     text: 'Pick the OPERA Cloud code for each V5 code.',
-    help: 'The step lists the V5 codes of the export that still need an OPERA Cloud code: open a list, pick the codes, save. The mapping check runs by itself (read-only). More tools holds Excel for the hotel to fill, every mapping file (by V5 code, by cloud code, pairs) and the AI suggestions. Check the files again afterwards.',
+    help: 'The step lists the V5 codes of the export that still need an OPERA Cloud code: open a list, pick the codes, save. When the step opens and no mapping check holds for the files and the mapping as they are, a pop-up asks Start or Ignore (read-only, with Load the lists from OPERA Cloud first); after Ignore or a save, Check the mapping starts it. A check without an error stays while nothing changes, and Review opens. More tools holds Excel for the hotel to fill, every mapping file (by V5 code, by cloud code, pairs) and the AI suggestions. Check the files again afterwards.',
   },
   {
     title: 'Review the dry run',
@@ -228,7 +228,7 @@ export default function NextShell() {
   ]
   // A tick only for a step that is done: Connect after a good test, Check and Review from the
   // two halves of the Post gate (saved per hotel, closed again by any change), Map after a
-  // mapping check without errors (warnings do not count). Connect and Map are not saved: after a restart they need
+  // mapping check without errors (warnings do not count). Connect is not saved, and Map only as the check Go keeps for unchanged files and mapping (23e): after a restart they need
   // a new test or check. Post when the folder's last post left nothing failed, waiting,
   // unfinished or not sent (saved with the hotel, phase 20d).
   const done = [

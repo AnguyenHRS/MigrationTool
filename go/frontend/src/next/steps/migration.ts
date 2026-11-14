@@ -26,8 +26,15 @@ export interface Migration {
   testFor: string
   runTest: (hotelKey: string) => Promise<void>
   forgetTest: () => void
-  mapCheck?: Result // the last mapping check
+  mapCheck?: Result // the last mapping check of this session
   setMapCheck: (r?: Result) => void
+  // mapHeld (phase 23e): whether the last mapping check without an error still holds for the
+  // folder (Go keeps it with the Post gate's fingerprint), and the key of the mapping state now.
+  mapHeld?: ui.MapState
+  refreshMapHeld: () => Promise<ui.MapState | undefined>
+  // mapCheckKey: the mapping state (MapState.key) mapCheck ran on; another key = not checked.
+  mapCheckKey: string
+  setMapCheckKey: (k: string) => void
   choice: ui.PostChoice
   setChoice: React.Dispatch<React.SetStateAction<ui.PostChoice>>
   dryCancel?: boolean // the Cancel reservations choice of the last dry run
@@ -69,6 +76,8 @@ export function useMigration(hotelKey: string | undefined): Migration {
   const [testErr, setTestErr] = useState('')
   const [testFor, setTestFor] = useState('')
   const [mapCheck, setMapCheck] = useState<Result>()
+  const [mapHeld, setMapHeld] = useState<ui.MapState>()
+  const [mapCheckKey, setMapCheckKey] = useState('')
   const [choice, setChoice] = useState<ui.PostChoice>(firstChoice)
   // The folder whose saved dry-run options were put on the tick boxes (once, when it is first
   // read: after a restart or a change of folder), so a later tick of the user stays.
@@ -87,6 +96,7 @@ export function useMigration(hotelKey: string | undefined): Migration {
     setTestErr('')
     setTestFor('')
     setMapCheck(undefined)
+    setMapHeld(undefined)
     setDryCancel(undefined)
     setGate(undefined)
     setPost(undefined)
@@ -147,6 +157,12 @@ export function useMigration(hotelKey: string | undefined): Migration {
     }
   }
   const refreshPost = async () => setPost(await readPost())
+  const refreshMapHeld = async (): Promise<ui.MapState | undefined> => {
+    let s: ui.MapState | undefined
+    if (folder) s = await App.MapCheckState(folder).catch(() => undefined)
+    setMapHeld(s)
+    return s
+  }
   // A gate that holds no dry run any more (the round ended in Go, or another folder) leaves no
   // Cancel reservations choice behind to block Review's Next.
   const endRound = async () => {
@@ -163,6 +179,7 @@ export function useMigration(hotelKey: string | undefined): Migration {
       if (d) setChoice((c) => ({ ...d, updateChangedRecords: c.updateChangedRecords }) as ui.PostChoice)
     }
     setRound((r) => r + 1)
+    await refreshMapHeld()
   }
   useEffect(() => {
     if (loaded) endRound()
@@ -210,5 +227,5 @@ export function useMigration(hotelKey: string | undefined): Migration {
 
   const running = testing ? 'the connection test' : (Object.keys(tasks).find((k) => tasks[k]) ?? '')
 
-  return { checkedFor, setCheckedFor, running, setRunning, planChange, folder, folderText, folderError, setFolder, gate, refreshGate, test, setTest, testing, testErr, testFor, runTest, forgetTest, mapCheck, setMapCheck, choice, setChoice, dryCancel, setDryCancel, post, refreshPost, round, endRound }
+  return { checkedFor, setCheckedFor, running, setRunning, planChange, folder, folderText, folderError, setFolder, gate, refreshGate, test, setTest, testing, testErr, testFor, runTest, forgetTest, mapCheck, setMapCheck, mapHeld, refreshMapHeld, mapCheckKey, setMapCheckKey, choice, setChoice, dryCancel, setDryCancel, post, refreshPost, round, endRound }
 }

@@ -101,7 +101,11 @@ type App struct {
 	updateChanged bool              // UpdateYN of the Validate and Post screens (saved)
 	validated     map[string]string // folder -> fingerprint of the last clean online validate
 	dryRun        map[string]string // folder -> fingerprint of the last clean dry run
-	dryCancel     map[string]bool   // folder -> the cancellationSync choice of that dry run
+	// mapChecked: folder -> fingerprint at its last mapping check without an error (phase 23e);
+	// Step 3 keeps that check while the files and the mapping are unchanged.
+	mapChecked   map[string]string
+	mapLoadLists bool            // Step 3: "Load the lists from OPERA Cloud first" (saved per hotel)
+	dryCancel    map[string]bool // folder -> the cancellationSync choice of that dry run
 	// dryChoice: folder -> every choice of that dry run (phase 20x): Step 5 shows the ticks
 	// again after a restart, and the live post is refused when a choice that changes the plan
 	// (Cancel reservations, Combine shares) differs. A state saved before 20x has dryCancel only.
@@ -142,15 +146,16 @@ func New(root string) *App {
 		root: root,
 		paths: Paths{Env: ".env", Settings: "settings.json", Mapping: "mapping", Store: "runs/store.db",
 			Tokens: "tokens.csv"},
-		run:       cli.Run,
-		Emit:      func(string, any) {},
-		validated: map[string]string{},
-		dryRun:    map[string]string{},
-		dryCancel: map[string]bool{},
-		dryChoice: map[string]PostChoice{},
-		forced:    map[string]bool{},
-		dryOut:    map[string]string{},
-		lastPost:  map[string]string{},
+		run:        cli.Run,
+		Emit:       func(string, any) {},
+		validated:  map[string]string{},
+		mapChecked: map[string]string{},
+		dryRun:     map[string]string{},
+		dryCancel:  map[string]bool{},
+		dryChoice:  map[string]PostChoice{},
+		forced:     map[string]bool{},
+		dryOut:     map[string]string{},
+		lastPost:   map[string]string{},
 	}
 	a.loadState()
 	return a
@@ -820,7 +825,11 @@ func (a *App) CheckMapping(offline bool) (Result, error) {
 	if offline {
 		args = append(args, "--offline")
 	}
-	return a.command(context.Background(), nil, args...)
+	r, err := a.command(context.Background(), nil, args...)
+	if err == nil && !offline {
+		a.noteMapCheck(r) // Step 3 keeps a check without an error while nothing changes (23e)
+	}
+	return r, err
 }
 
 // ExportCodes lists, per mapping file, the V5 codes an export folder uses and what each
@@ -1168,7 +1177,7 @@ func (a *App) PostGate(folder string) Gate {
 // run folder (not its last post) and saves the state when something was removed; a.mu is held.
 func (a *App) endRound(folder string) {
 	removed := false
-	for _, m := range []map[string]string{a.validated, a.dryRun, a.dryOut} {
+	for _, m := range []map[string]string{a.validated, a.dryRun, a.dryOut, a.mapChecked} {
 		if _, ok := m[folder]; ok {
 			delete(m, folder)
 			removed = true

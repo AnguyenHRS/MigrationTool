@@ -51,7 +51,7 @@ export default function MapTodo(props: {
   const [shared, setShared] = useState(false)
   const [busy, setBusy] = useState(false)
   // Go runs one command at a time: the step tells the shell while it reads or checks (20y).
-  useEffect(() => props.m.setRunning('the mapping check', busy), [busy])
+  useEffect(() => props.m.setRunning('the reading of the mapping', busy), [busy])
   const [loaded, setLoaded] = useState(false)
   const [errs, setErrs] = useState<string[]>([])
   const [msg, setMsg] = useState('')
@@ -60,22 +60,22 @@ export default function MapTodo(props: {
   const [picks, setPicks] = useState<Record<string, string>>({})
   const run = useRef(0)
 
-  // load reads everything the to-do needs and runs the mapping check. Each part reports its own
-  // problem and the rest still loads (no connection: the export's codes are still listed). The
-  // OPERA Cloud lists are read when asked for, or when the hotel has none yet. Both cloud calls
-  // only read (decisions.md 2026-10-08).
+  // load reads everything the to-do needs. Each part reports its own problem and the rest still
+  // loads (no connection: the export's codes are still listed). Phase 23e: no cloud call starts
+  // here by itself; the mapping check and the load of the OPERA Cloud lists are the step's
+  // (Map.tsx: asked first, or Check the mapping).
   // Loads run one after the other: the app runs one command at a time and refuses a second one
   // ("another task is running"), and two loads can start together (StrictMode in wails dev, a
   // save in More tools). A load still queued when a newer one starts is skipped.
   const queue = useRef<Promise<void>>(Promise.resolve())
-  const load = (lists: boolean, list = open) => {
+  const load = (list = open) => {
     const mine = ++run.current
     setBusy(true)
-    const next = queue.current.then(() => (mine === run.current ? loadNow(mine, lists, list) : undefined))
+    const next = queue.current.then(() => (mine === run.current ? loadNow(mine, list) : undefined))
     queue.current = next.catch(() => undefined)
     return next
   }
-  const loadNow = async (mine: number, lists: boolean, list: string) => {
+  const loadNow = async (mine: number, list: string) => {
     const problems: string[] = []
     const attempt = async <T,>(what: string, f: () => Promise<T>): Promise<T | undefined> => {
       try {
@@ -88,24 +88,18 @@ export default function MapTodo(props: {
     const stopped = (what: string, r: Result | undefined) => {
       if (r && r.exitCode !== 0) problems.push(what + ' failed: ' + (failure(r) || r.log.join(' ')))
     }
-    let fs = (await attempt('Reading the mapping files', () => App.MappingFiles())) ?? []
-    if (lists || (fs.length > 0 && !fs.some((f) => f.cloudChecked))) {
-      stopped('Loading the OPERA Cloud lists', await attempt('Loading the OPERA Cloud lists', () => App.RefreshCatalogue()))
-      fs = (await attempt('Reading the mapping files', () => App.MappingFiles())) ?? fs
-    }
+    const fs = (await attempt('Reading the mapping files', () => App.MappingFiles())) ?? []
     let codes: Record<string, ExportCode[]> | undefined
     if (props.m.folder) {
       const r = await attempt('Reading the XML files', async () => App.ExportCodes(props.m.folder, await App.Subfolders('mapping')))
       if (r?.exitCode === 0) codes = output<Record<string, ExportCode[]>>(r)
       else stopped('Reading the XML files', r)
     }
-    const check = await attempt('The mapping check', () => App.CheckMapping(false))
     const sh = await App.MappingShared().catch(() => false)
     const d = list && fs.some((f) => f.name === list) ? await attempt('Reading ' + list, () => App.ReadMapping(list)) : undefined
     if (mine !== run.current) return // a newer load is on its way
     setFiles(fs)
     setExported(codes)
-    props.m.setMapCheck(check)
     setShared(sh)
     setDoc(d)
     if (!d) setOpen('')
@@ -114,7 +108,7 @@ export default function MapTodo(props: {
     setBusy(false)
   }
   useEffect(() => {
-    if (props.active) load(false)
+    if (props.active) load()
   }, [props.active, props.reloadKey, props.m.round]) // a new round (phase 20u): read again when shown
 
   const dirty = Object.values(picks).some((v) => v.trim())
@@ -162,7 +156,7 @@ export default function MapTodo(props: {
       setPicks({})
       setMsg(`${listTitle(open)}: ${plural(n, 'code')} saved.`)
       props.onSaved()
-      await load(false)
+      await load()
     } catch (e) {
       setErrs([errorText(e)])
       setBusy(false)
@@ -281,9 +275,7 @@ export default function MapTodo(props: {
         ) : (
           <Pill tone="ok">Every code is mapped</Pill>
         )}
-        <button type="button" className="n-btn" onClick={() => load(true)} disabled={busy} title="Reads the OPERA Cloud lists again and checks every mapping file. Read-only.">
-          {busy ? 'Working…' : 'Check again'}
-        </button>
+        {busy && <span className="n-dim">Reading…</span>}
         {props.check}
       </div>
       {errs.map((e, i) => (

@@ -598,6 +598,20 @@ export namespace ui {
 	        this.status = source["status"];
 	    }
 	}
+	export class MapState {
+	    held: boolean;
+	    key: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new MapState(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.held = source["held"];
+	        this.key = source["key"];
+	    }
+	}
 	export class MappingDoc {
 	    cloud: catalogue.Item[];
 	    doc?: mapping.Doc;

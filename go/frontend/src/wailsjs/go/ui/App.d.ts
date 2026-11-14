@@ -85,6 +85,10 @@ export function ImportMappingExcel(arg1:string,arg2:boolean):Promise<ui.ImportRe
 
 export function LogClientError(arg1:string,arg2:string):Promise<void>;
 
+export function MapCheckState(arg1:string):Promise<ui.MapState>;
+
+export function MapLoadLists():Promise<boolean>;
+
 export function MappingFiles():Promise<Array<ui.MappingFile>>;
 
 export function MappingShared():Promise<boolean>;
@@ -162,6 +166,8 @@ export function SetAI(arg1:ui.AISettings):Promise<ui.AIStatus>;
 export function SetAvailabilityInputs(arg1:ui.AvailabilityFiles):Promise<void>;
 
 export function SetExportFolder(arg1:string):Promise<void>;
+
+export function SetMapLoadLists(arg1:boolean):Promise<void>;
 
 export function SetPostCardNumbers(arg1:boolean,arg2:string):Promise<ui.PostingSettings>;
 

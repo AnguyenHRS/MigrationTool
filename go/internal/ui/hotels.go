@@ -94,6 +94,7 @@ type appState struct {
 type hotelState struct {
 	ExportFolder   string                 `json:"exportFolder"`
 	Gate           gateState              `json:"gate"`
+	MapLoadLists   bool                   `json:"mapLoadLists,omitempty"` // Step 3 check box (phase 23e)
 	Reports        map[string]string      `json:"reports,omitempty"`
 	Subfolders     map[string]bool        `json:"subfolders,omitempty"`
 	UpdateChanged  bool                   `json:"updateChanged,omitempty"`
@@ -109,7 +110,9 @@ type gateState struct {
 	DryChoice map[string]PostChoice `json:"dryChoice,omitempty"`
 	DryRun    map[string]string     `json:"dryRun,omitempty"`
 	Forced    map[string]bool       `json:"forced,omitempty"`
-	Validated map[string]string     `json:"validated,omitempty"`
+	// MapChecked: per folder, the fingerprint of its last mapping check without an error (23e).
+	MapChecked map[string]string `json:"mapChecked,omitempty"`
+	Validated  map[string]string `json:"validated,omitempty"`
 	// Run folders (not fingerprints) of the last dry run and the last Step 5 post of each
 	// folder, for the progress totals and the results screen after a restart (phase 20d).
 	DryOut   map[string]string `json:"dryOut,omitempty"`
@@ -181,6 +184,7 @@ func (a *App) useHotel(h Hotel) {
 	a.utilityWaiting, a.recheck = nil, nil
 	a.validated, a.dryRun, a.dryCancel, a.forced = map[string]string{}, map[string]string{}, map[string]bool{}, map[string]bool{}
 	a.dryOut, a.lastPost, a.dryChoice = map[string]string{}, map[string]string{}, map[string]PostChoice{}
+	a.mapChecked, a.mapLoadLists = map[string]string{}, false
 	if h.HotelID == "" {
 		a.hotel, a.paths = nil, Paths{}
 		return
@@ -194,8 +198,8 @@ func (a *App) useHotel(h Hotel) {
 	}
 	a.exportFolder, a.subfolders, a.updateChanged = s.ExportFolder, s.Subfolders, s.UpdateChanged
 	a.utilityFiles, a.reportFiles, a.utilityChecked = s.Utility, s.Reports, s.UtilityChecked
-	a.utilityWaiting = s.UtilityWaiting
-	for m, saved := range map[*map[string]string]map[string]string{&a.validated: s.Gate.Validated, &a.dryRun: s.Gate.DryRun, &a.dryOut: s.Gate.DryOut, &a.lastPost: s.Gate.LastPost} {
+	a.utilityWaiting, a.mapLoadLists = s.UtilityWaiting, s.MapLoadLists
+	for m, saved := range map[*map[string]string]map[string]string{&a.validated: s.Gate.Validated, &a.dryRun: s.Gate.DryRun, &a.dryOut: s.Gate.DryOut, &a.lastPost: s.Gate.LastPost, &a.mapChecked: s.Gate.MapChecked} {
 		if saved != nil {
 			*m = saved
 		}
@@ -231,8 +235,9 @@ func (a *App) saveHotelsState() error {
 	return writeJSON(a.hotelStatePath(), hotelState{
 		ExportFolder: a.exportFolder, Subfolders: a.subfolders, UpdateChanged: a.updateChanged,
 		Utility: a.utilityFiles, Reports: a.reportFiles, UtilityChecked: a.utilityChecked,
-		UtilityWaiting: a.utilityWaiting,
-		Gate:           gateState{Validated: a.validated, DryRun: a.dryRun, DryCancel: a.dryCancel, DryChoice: a.dryChoice, Forced: a.forced, DryOut: a.dryOut, LastPost: a.lastPost},
+		UtilityWaiting: a.utilityWaiting, MapLoadLists: a.mapLoadLists,
+		Gate: gateState{Validated: a.validated, DryRun: a.dryRun, DryCancel: a.dryCancel, DryChoice: a.dryChoice, Forced: a.forced, DryOut: a.dryOut,
+			LastPost: a.lastPost, MapChecked: a.mapChecked},
 	})
 }
 

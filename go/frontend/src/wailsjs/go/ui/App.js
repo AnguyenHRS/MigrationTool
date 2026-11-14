@@ -162,6 +162,14 @@ export function LogClientError(arg1, arg2) {
   return window['go']['ui']['App']['LogClientError'](arg1, arg2);
 }
 
+export function MapCheckState(arg1) {
+  return window['go']['ui']['App']['MapCheckState'](arg1);
+}
+
+export function MapLoadLists() {
+  return window['go']['ui']['App']['MapLoadLists']();
+}
+
 export function MappingFiles() {
   return window['go']['ui']['App']['MappingFiles']();
 }
@@ -316,6 +324,10 @@ export function SetAvailabilityInputs(arg1) {
 
 export function SetExportFolder(arg1) {
   return window['go']['ui']['App']['SetExportFolder'](arg1);
+}
+
+export function SetMapLoadLists(arg1) {
+  return window['go']['ui']['App']['SetMapLoadLists'](arg1);
 }
 
 export function SetPostCardNumbers(arg1, arg2) {
