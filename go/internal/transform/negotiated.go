@@ -95,8 +95,11 @@ type NegotiatedProfile struct {
 }
 
 type NegotiatedRateInfo struct {
-	CommissionCode string         `json:"commissionCode,omitempty"`
-	NewTimeSpan    NegotiatedSpan `json:"newTimeSpan"`
+	CommissionCode string `json:"commissionCode,omitempty"`
+	// NegotiatedRateOrder is the order among the profile's negotiated rates (Update missing
+	// data ORDER_BY, phase 24f, as the collection sends it); nil = left out, as the migration.
+	NegotiatedRateOrder *int           `json:"negotiatedRateOrder,omitempty"`
+	NewTimeSpan         NegotiatedSpan `json:"newTimeSpan"`
 }
 
 // NegotiatedSpan is timeSpanType; no endDate = open-ended.

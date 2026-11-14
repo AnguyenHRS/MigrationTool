@@ -150,3 +150,40 @@ func ProfileRelationships(p *oxi.Profile, opt ProfileOptions) ([]ProfileLink, []
 	links := b.relationships(p)
 	return links, b.ps
 }
+
+// cloudSides are OPERA Cloud's profile types (getProfile profileDetails.profileType) as they
+// take part in a relationship: the configuration's side type and the body's targetProfileType.
+var cloudSides = map[string]relationSide{
+	"GUEST": {"D", "Guest"}, "CONTACT": {"D", "Contact"}, "COMPANY": {"COMPANY", "Company"},
+	"AGENT": {"TRAVEL_AGENT", "Agent"}, "TRAVELAGENT": {"TRAVEL_AGENT", "Agent"}, "SOURCE": {"S", "Source"},
+}
+
+// ResolveRelationship builds a relationship between two cloud profiles of the given OPERA Cloud
+// types (Update missing data, phase 24f): sourceCode is the source profile's own role, resolved
+// already; the pair comes from OPERA Cloud's configuration as for the migration (findPair), and
+// targetCode, when given, must be the pair's other side. primary is sent as "true"/"false".
+func ResolveRelationship(res Resolver, srcType, tgtType, sourceCode, targetCode string, primary bool) (RelationshipBody, error) {
+	src, ok := cloudSides[strings.ToUpper(strings.ReplaceAll(srcType, " ", ""))]
+	if !ok {
+		return RelationshipBody{}, fmt.Errorf("a %s profile has no relationships in OPERA Cloud", srcType)
+	}
+	tgt, ok := cloudSides[strings.ToUpper(strings.ReplaceAll(tgtType, " ", ""))]
+	if !ok {
+		return RelationshipBody{}, fmt.Errorf("the other profile is a %s profile: it has no relationships in OPERA Cloud", tgtType)
+	}
+	if res.Catalogue == nil || len(res.Catalogue.RelationshipPairs()) == 0 {
+		return RelationshipBody{}, fmt.Errorf("the cloud catalogue has no relationship pairs (crmcfg relationships): load the lists from OPERA Cloud")
+	}
+	pair, found := findPair(res.Catalogue.RelationshipPairs(), sourceCode, src.linkType, tgt.linkType)
+	if !found {
+		return RelationshipBody{}, fmt.Errorf("OPERA Cloud has no relationship %s from a %s profile to a %s profile", sourceCode, srcType, tgtType)
+	}
+	if targetCode != "" && targetCode != pair.ToCode {
+		return RelationshipBody{}, fmt.Errorf("the other side of %s is %s in OPERA Cloud, not %s", sourceCode, pair.ToCode, targetCode)
+	}
+	p := "false"
+	if primary {
+		p = "true"
+	}
+	return RelationshipBody{Relationship: RelationshipCriteria{Primary: p, TargetProfileType: tgt.bodyType, SourceRelation: pair.FromCode, TargetRelation: pair.ToCode}}, nil
+}

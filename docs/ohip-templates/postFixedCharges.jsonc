@@ -1,0 +1,28 @@
+// postFixedCharges (POST /csh/v1/hotels/{{HotelId}}/reservations/{{ReservationId}}/fixedCharges)
+// in Oracle's Postman sample shape "Post Fixed Charges": fixedCharges as ONE object, not the
+// spec's array, one call per charge, no currency (the hotel's). Used by the migration since
+// phase 17c (verified on UAT HRSSG 2026-10-26, reservation 916349, decisions.md) and by Update
+// missing data, Reservation fixed charge (phase 24f), recorded with the user's OK 2026-11-14.
+// The collection's "RSVN | Add Fixed Charges" sends an array plus currencyCode, percent and
+// supplement; the tool keeps this proven shape (user, 2026-11-14): frequencies O and D only,
+// no percentage, supplement as below. 24f UAT post 2026-11-14: reservation 961191, code 1001
+// daily 2027-12-25..27, amount 10, with a supplement (HTTP 201, read back).
+{
+    "fixedCharges": {
+        "schedule": {
+            "start": "{{BEGIN_DATE}}",
+            "end": "{{END_DATE}}",
+            "frequency": "{{FREQUENCY}}"
+        },
+        "charge": {
+            "transaction": {
+                "code": "{{TRX_CODE}}"
+            },
+            "quantity": 1,
+            "chargeAmount": {
+                "amount": 25.0
+            },
+            "supplement": "{{SUPPLEMENT}}"
+        }
+    }
+}

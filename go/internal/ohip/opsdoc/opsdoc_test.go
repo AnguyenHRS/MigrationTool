@@ -104,8 +104,8 @@ func TestRealDoc(t *testing.T) {
 	// added crm getProfileRelationships, postProfileRelationship and crmcfg getProfileRelationships;
 	// 99 since 17m added crm setProfileCommissionAccount, getProfileCommissionAccount,
 	// deleteProfileCommissionAccount and lov
-	// getBankAccountsLOV.
-	if len(ops) != 99 || len(specs) != 16 {
-		t.Errorf("got %d operations in %d specs, want 99 in 16", len(ops), len(specs))
+	// getBankAccountsLOV; 100 since 24f added rsv postReservationLinks.
+	if len(ops) != 100 || len(specs) != 16 {
+		t.Errorf("got %d operations in %d specs, want 100 in 16", len(ops), len(specs))
 	}
 }

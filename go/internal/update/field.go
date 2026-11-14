@@ -70,6 +70,35 @@ type Field struct {
 	Body func(env Env, id string, it Item) (Request, error)
 	// Send sends a request Body built.
 	Send func(ctx context.Context, cloud any, id string, body []byte) error
+	// SendTo, when set instead of Send, gets the whole request: for a call whose path names
+	// another record than the line's (a link, a relationship; phase 24f).
+	SendTo func(ctx context.Context, cloud any, id string, req Request) error
+	// Resolve, when set, completes a Ready line's item with what only OPERA Cloud knows (phase
+	// 24f: the profiles' types of a relationship, the reservation's currency); read-only. An error
+	// is the line's problem. Called by the check, the plan and the post alike.
+	Resolve func(ctx context.Context, env Env, id string, it Item) (Item, string, error)
+}
+
+// waitError is a Parse result for a line whose second record (the other reservation of a link,
+// the other profile of a relationship) is not in the job store yet: the line waits.
+type waitError struct{ msg string }
+
+func (w waitError) Error() string { return w.msg }
+
+// otherID finds the cloud ID of a second record named by a line; not in the job store = a
+// waitError (phase 24f).
+func otherID(env Env, entity, v5, column string) (string, error) {
+	if env.Store == nil {
+		return "", waitError{fmt.Sprintf("%s %s (%s) is not in the job store yet: sent once the migration has posted it", entity, v5, column)}
+	}
+	id, ok, err := env.Store.DstID(context.Background(), entity, v5)
+	if err != nil {
+		return "", err
+	}
+	if !ok {
+		return "", waitError{fmt.Sprintf("%s %s (%s) is not in the job store yet: sent once the migration has posted it", entity, v5, column)}
+	}
+	return id, nil
 }
 
 // FieldAction runs a Field as an Update OPERA Cloud action.
@@ -131,6 +160,11 @@ func (a FieldAction) lines(ctx context.Context, env Env) ([]line, []utility.Resu
 			continue
 		}
 		it, code, err := a.F.Parse(env, row)
+		var w waitError
+		if errors.As(err, &w) {
+			r.Status, r.Severity, r.Problem = utility.Waiting, transform.SeverityPending, w.msg
+			continue
+		}
 		if err != nil {
 			r.Status, r.Severity, r.Code, r.Problem = utility.Error, "error", code, err.Error()
 			continue
@@ -209,6 +243,20 @@ func (a FieldAction) Check(ctx context.Context, env Env) ([]utility.Result, erro
 	if err != nil {
 		return nil, err
 	}
+	if a.F.Resolve != nil {
+		for i := range rows {
+			r := &rows[i]
+			if r.Status != utility.Ready {
+				continue
+			}
+			it, code, err := a.F.Resolve(ctx, env, cloudOf(*r, a.F.Entity), ls[i].it)
+			if err != nil {
+				r.Status, r.Severity, r.Code, r.Problem = utility.Error, "error", code, err.Error()
+				continue
+			}
+			ls[i].it, r.Target = it, it.Label
+		}
+	}
 	ids, groups := a.byCloud(rows)
 	read := make([]bool, len(rows))
 	forEach(ctx, env.Workers(), len(ids), func(n int) {
@@ -253,13 +301,26 @@ func (a FieldAction) byCloud(rows []utility.Result) (ids []string, groups map[st
 }
 
 // items parses the lines again for Plan and Post (the interface hands them the results only);
-// parsing is pure, so it gives what the check saw. Keyed by CSV line.
-func (a FieldAction) items(env Env) map[int]Item {
+// parsing is pure, so it gives what the check saw, and a field's Resolve completes the Ready
+// and Done lines again. A line Resolve now refuses is left out (Plan and Post report it). Keyed
+// by CSV line.
+func (a FieldAction) items(ctx context.Context, env Env, rows []utility.Result) map[int]Item {
+	status := map[int]utility.Result{}
+	for _, r := range rows {
+		status[r.Line] = r
+	}
 	out := map[int]Item{}
 	for _, row := range env.Rows {
-		if it, _, err := a.F.Parse(env, row); err == nil {
-			out[row.Line] = it
+		it, _, err := a.F.Parse(env, row)
+		if err != nil {
+			continue
 		}
+		if r := status[row.Line]; a.F.Resolve != nil && (r.Status == utility.Ready || r.Status == utility.Done) {
+			if it, _, err = a.F.Resolve(ctx, env, cloudOf(r, a.F.Entity), it); err != nil {
+				continue
+			}
+		}
+		out[row.Line] = it
 	}
 	return out
 }
@@ -269,13 +330,17 @@ func (a FieldAction) Plan(env Env, rows []utility.Result) ([]Request, error) {
 	if err := a.Validate(env); err != nil {
 		return nil, err
 	}
-	its := a.items(env)
+	its := a.items(context.Background(), env, rows)
 	var out []Request
 	for _, r := range rows {
 		if r.Status != utility.Ready {
 			continue
 		}
-		req, err := a.F.Body(env, cloudOf(r, a.F.Entity), its[r.Line])
+		it, ok := its[r.Line]
+		if !ok {
+			return nil, fmt.Errorf("line %d: not ready any more, check again", r.Line)
+		}
+		req, err := a.F.Body(env, cloudOf(r, a.F.Entity), it)
 		if err != nil {
 			return nil, err
 		}
@@ -304,7 +369,12 @@ func (a FieldAction) Post(ctx context.Context, env Env, rows []utility.Result) (
 	if env.Store == nil {
 		return utility.Summary{}, errors.New("no job store")
 	}
-	its := a.items(env)
+	its := a.items(ctx, env, rows)
+	for i, r := range rows {
+		if _, ok := its[r.Line]; !ok && r.Status == utility.Ready {
+			rows[i].Status, rows[i].Severity, rows[i].Problem = utility.Error, "error", "not ready any more: check again"
+		}
+	}
 	for _, r := range rows {
 		if r.Status == utility.Done && cloudOf(r, a.F.Entity) != "" {
 			if err := closeJob(ctx, env.Store, store.EntityMissingData, jobKey(r.Key, its[r.Line]), a.F.Name, cloudOf(r, a.F.Entity)); err != nil {
@@ -389,7 +459,14 @@ func (a FieldAction) postLine(ctx context.Context, env Env, r *utility.Result, i
 	if j, err = st.Begin(ctx, j); err != nil {
 		return false, err
 	}
-	if err := a.F.Send(store.WithJob(ctx, store.EntityMissingData, j.SrcID, a.F.Name), env.Cloud, id, req.Body); err != nil {
+	jctx := store.WithJob(ctx, store.EntityMissingData, j.SrcID, a.F.Name)
+	var sendErr error
+	if a.F.SendTo != nil {
+		sendErr = a.F.SendTo(jctx, env.Cloud, id, req)
+	} else {
+		sendErr = a.F.Send(jctx, env.Cloud, id, req.Body)
+	}
+	if err := sendErr; err != nil {
 		if ohip.Definite(err) {
 			return fail(true, err.Error())
 		}

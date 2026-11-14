@@ -1,0 +1,26 @@
+// postReservationLinks (POST /rsv/v1/hotels/{{HotelId}}/reservations/linkedReservations/
+// {{ReservationId}}), Oracle's sample "post ReservationLinks" (oracle-hospitality-property.
+// postman_collection.json, Reservations (RSV) > Reservation Links), recorded with the user's OK
+// 2026-11-14 for Update missing data, Linked reservation (phase 24f). Verified on UAT HRSSG
+// 2026-11-14: reservation 961191 linked to 961190 (POST .../linkedReservations/961190, HTTP 201),
+// read back with 961190 among 961191's linked reservations.
+// The reservations in reservationIdList are linked to linkToReservationId, which is also the
+// path's reservation. The collection's "RSVN | Add Linked Reservation" puts the link-to
+// reservation in both places and adds hotelId and empty links/warnings; the tool follows
+// Oracle's sample (user, 2026-11-14). Read back with getReservation fetchInstructions
+// LinkedReservations (reservation.linkedReservation.reservationInfo[].reservationIdList).
+{
+    "reservationIdList": [
+        {
+            "id": "{{ReservationId2}}",
+            "type": "Reservation"
+        }
+    ],
+    "linkToReservationId": {
+        "id": "{{ReservationId}}",
+        "type": "Reservation"
+    },
+    "responseInstruction": {
+        "fetchLinkedReservations": true
+    }
+}

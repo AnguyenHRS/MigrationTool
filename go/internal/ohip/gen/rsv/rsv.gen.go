@@ -7147,6 +7147,28 @@ type LinkReservationInstructionType struct {
 	LinkToReservationId *UniqueIDType `json:"linkToReservationId,omitempty"`
 }
 
+// LinkReservationsCriteria Request to link a list of reservations with another existing reservation.
+type LinkReservationsCriteria struct {
+	// HotelId Hotel of the reservations to be linked with another reservation.
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// LinkToReservationId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	LinkToReservationId *UniqueIDType `json:"linkToReservationId,omitempty"`
+	Links               *Links        `json:"links,omitempty"`
+
+	// ReservationIdList Unique Id that references an object uniquely in the system.
+	ReservationIdList *ReservationIdList `json:"reservationIdList,omitempty"`
+
+	// ResponseInstruction Response instruction for the operation.
+	ResponseInstruction *struct {
+		// FetchLinkedReservations If set to TRUE, response will have the list of linked reservations.
+		FetchLinkedReservations *bool `json:"fetchLinkedReservations,omitempty"`
+	} `json:"responseInstruction,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
 // LinkedReservationInfoType defines model for linkedReservationInfoType.
 type LinkedReservationInfoType struct {
 	// AdultCount Number of adults of the reservation.
@@ -12384,6 +12406,28 @@ type PostReservationApplicationJSONCharsetUTF8Body struct {
 	Warnings *WarningsType `json:"warnings,omitempty"`
 }
 
+// PostReservationLinksApplicationJSONCharsetUTF8Body defines parameters for PostReservationLinks.
+type PostReservationLinksApplicationJSONCharsetUTF8Body struct {
+	// HotelId Hotel of the reservations to be linked with another reservation.
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// LinkToReservationId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	LinkToReservationId *UniqueIDType `json:"linkToReservationId,omitempty"`
+	Links               *Links        `json:"links,omitempty"`
+
+	// ReservationIdList Unique Id that references an object uniquely in the system.
+	ReservationIdList *ReservationIdList `json:"reservationIdList,omitempty"`
+
+	// ResponseInstruction Response instruction for the operation.
+	ResponseInstruction *struct {
+		// FetchLinkedReservations If set to TRUE, response will have the list of linked reservations.
+		FetchLinkedReservations *bool `json:"fetchLinkedReservations,omitempty"`
+	} `json:"responseInstruction,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
 // GetReservationParams defines parameters for GetReservation.
 type GetReservationParams struct {
 	// ProfileExternalReferencesToFetch Define the external system(s) to return external reference ids for associated profiles for the reservation. A maximum of 10 different external systems can be be provided for this parameter.
@@ -12476,6 +12520,9 @@ type PostCombineShareReservationsApplicationJSONCharsetUTF8Body = CombineShareRe
 
 // PostReservationApplicationJSONCharsetUTF8RequestBody defines body for PostReservation for application/json;charset=UTF-8 ContentType.
 type PostReservationApplicationJSONCharsetUTF8RequestBody PostReservationApplicationJSONCharsetUTF8Body
+
+// PostReservationLinksApplicationJSONCharsetUTF8RequestBody defines body for PostReservationLinks for application/json;charset=UTF-8 ContentType.
+type PostReservationLinksApplicationJSONCharsetUTF8RequestBody PostReservationLinksApplicationJSONCharsetUTF8Body
 
 // PutReservationApplicationJSONCharsetUTF8RequestBody defines body for PutReservation for application/json;charset=UTF-8 ContentType.
 type PutReservationApplicationJSONCharsetUTF8RequestBody PutReservationApplicationJSONCharsetUTF8Body
@@ -12586,6 +12633,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /rsv/v1/hotels/{hotelId}/reservations (the `PostReservation` operationId).
 	PostReservationWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, body PostReservationApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostReservationLinksWithBody Link Reservations
+	//
+	// This will allow you to link 1 or more reservations to an existing reservation.  <p><strong>OperationId:</strong>postReservationLinks</p>
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /rsv/v1/hotels/{hotelId}/reservations/linkedReservations/{reservationId} (the `PostReservationLinks` operationId).
+	PostReservationLinksWithBody(ctx context.Context, hotelId string, reservationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostReservationLinksWithApplicationJSONCharsetUTF8Body Link Reservations
+	//
+	// This will allow you to link 1 or more reservations to an existing reservation.  <p><strong>OperationId:</strong>postReservationLinks</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type.
+	//
+	// Corresponds with POST /rsv/v1/hotels/{hotelId}/reservations/linkedReservations/{reservationId} (the `PostReservationLinks` operationId).
+	PostReservationLinksWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, reservationId string, body PostReservationLinksApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetReservation Get Reservation by ID
 	//
@@ -12702,6 +12767,44 @@ func (c *Client) PostReservationWithBody(ctx context.Context, hotelId string, co
 // Corresponds with POST /rsv/v1/hotels/{hotelId}/reservations (the `PostReservation` operationId).
 func (c *Client) PostReservationWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, body PostReservationApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPostReservationRequestWithApplicationJSONCharsetUTF8Body(c.Server, hotelId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostReservationLinksWithBody Link Reservations
+//
+// This will allow you to link 1 or more reservations to an existing reservation.  <p><strong>OperationId:</strong>postReservationLinks</p>
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /rsv/v1/hotels/{hotelId}/reservations/linkedReservations/{reservationId} (the `PostReservationLinks` operationId).
+func (c *Client) PostReservationLinksWithBody(ctx context.Context, hotelId string, reservationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostReservationLinksRequestWithBody(c.Server, hotelId, reservationId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostReservationLinksWithApplicationJSONCharsetUTF8Body Link Reservations
+//
+// This will allow you to link 1 or more reservations to an existing reservation.  <p><strong>OperationId:</strong>postReservationLinks</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type.
+//
+// Corresponds with POST /rsv/v1/hotels/{hotelId}/reservations/linkedReservations/{reservationId} (the `PostReservationLinks` operationId).
+func (c *Client) PostReservationLinksWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, reservationId string, body PostReservationLinksApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostReservationLinksRequestWithApplicationJSONCharsetUTF8Body(c.Server, hotelId, reservationId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -14852,6 +14955,60 @@ func NewPostReservationRequestWithBody(server string, hotelId string, contentTyp
 	return req, nil
 }
 
+// NewPostReservationLinksRequestWithApplicationJSONCharsetUTF8Body calls the generic PostReservationLinks builder with application/json;charset=UTF-8 body
+func NewPostReservationLinksRequestWithApplicationJSONCharsetUTF8Body(server string, hotelId string, reservationId string, body PostReservationLinksApplicationJSONCharsetUTF8RequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostReservationLinksRequestWithBody(server, hotelId, reservationId, "application/json;charset=UTF-8", bodyReader)
+}
+
+// NewPostReservationLinksRequestWithBody constructs an http.Request for the PostReservationLinks method, with any body, and a specified content type
+func NewPostReservationLinksRequestWithBody(server string, hotelId string, reservationId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "hotelId", hotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "reservationId", reservationId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/rsv/v1/hotels/%s/reservations/linkedReservations/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetReservationRequest constructs an http.Request for the GetReservation method
 func NewGetReservationRequest(server string, hotelId string, reservationId string, params *GetReservationParams) (*http.Request, error) {
 	var err error
@@ -15307,6 +15464,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /rsv/v1/hotels/{hotelId}/reservations (the `PostReservation` operationId).
 	PostReservationWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, body PostReservationApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostReservationResponse, error)
 
+	// PostReservationLinksWithBodyWithResponse Link Reservations
+	//
+	// This will allow you to link 1 or more reservations to an existing reservation.  <p><strong>OperationId:</strong>postReservationLinks</p>
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /rsv/v1/hotels/{hotelId}/reservations/linkedReservations/{reservationId} (the `PostReservationLinks` operationId).
+	PostReservationLinksWithBodyWithResponse(ctx context.Context, hotelId string, reservationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostReservationLinksResponse, error)
+
+	// PostReservationLinksWithApplicationJSONCharsetUTF8BodyWithResponse Link Reservations
+	//
+	// This will allow you to link 1 or more reservations to an existing reservation.  <p><strong>OperationId:</strong>postReservationLinks</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /rsv/v1/hotels/{hotelId}/reservations/linkedReservations/{reservationId} (the `PostReservationLinks` operationId).
+	PostReservationLinksWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, reservationId string, body PostReservationLinksApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostReservationLinksResponse, error)
+
 	// GetReservationWithResponse Get Reservation by ID
 	//
 	// Retrieve a reservation using the internal ID. <p><strong>OperationId:</strong>getReservation</p>
@@ -15513,6 +15688,76 @@ func (r PostReservationResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PostReservationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// PostReservationLinksResponse201Headers the declared response headers of an HTTP 201 response for PostReservationLinks
+type PostReservationLinksResponse201Headers struct {
+	ContentLanguage *string
+	Location        *string
+}
+
+type PostReservationLinksResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8201 the response for an HTTP 201 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8201 *Status
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers201 the parsed response headers for an HTTP 201 response
+	Headers201 *PostReservationLinksResponse201Headers
+}
+
+// GetApplicationjsonCharsetUTF8201 returns the response for an HTTP 201 `application/json;charset=UTF-8` response
+func (r PostReservationLinksResponse) GetApplicationjsonCharsetUTF8201() *Status {
+	return r.ApplicationjsonCharsetUTF8201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostReservationLinksResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostReservationLinksResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r PostReservationLinksResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r PostReservationLinksResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostReservationLinksResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostReservationLinksResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostReservationLinksResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -15915,6 +16160,36 @@ func (c *ClientWithResponses) PostReservationWithApplicationJSONCharsetUTF8BodyW
 	return ParsePostReservationResponse(rsp)
 }
 
+// PostReservationLinksWithBodyWithResponse Link Reservations
+//
+// This will allow you to link 1 or more reservations to an existing reservation.  <p><strong>OperationId:</strong>postReservationLinks</p>
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /rsv/v1/hotels/{hotelId}/reservations/linkedReservations/{reservationId} (the `PostReservationLinks` operationId).
+func (c *ClientWithResponses) PostReservationLinksWithBodyWithResponse(ctx context.Context, hotelId string, reservationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostReservationLinksResponse, error) {
+	rsp, err := c.PostReservationLinksWithBody(ctx, hotelId, reservationId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostReservationLinksResponse(rsp)
+}
+
+// PostReservationLinksWithApplicationJSONCharsetUTF8BodyWithResponse Link Reservations
+//
+// This will allow you to link 1 or more reservations to an existing reservation.  <p><strong>OperationId:</strong>postReservationLinks</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /rsv/v1/hotels/{hotelId}/reservations/linkedReservations/{reservationId} (the `PostReservationLinks` operationId).
+func (c *ClientWithResponses) PostReservationLinksWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, reservationId string, body PostReservationLinksApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostReservationLinksResponse, error) {
+	rsp, err := c.PostReservationLinksWithApplicationJSONCharsetUTF8Body(ctx, hotelId, reservationId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostReservationLinksResponse(rsp)
+}
+
 // GetReservationWithResponse Get Reservation by ID
 //
 // Retrieve a reservation using the internal ID. <p><strong>OperationId:</strong>getReservation</p>
@@ -16199,6 +16474,100 @@ func ParsePostReservationResponse(rsp *http.Response) (*PostReservationResponse,
 	switch {
 	case rsp.StatusCode == 201:
 		var headers PostReservationResponse201Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		response.Headers201 = &headers
+	}
+
+	return response, nil
+}
+
+// ParsePostReservationLinksResponse parses an HTTP response from a PostReservationLinksWithResponse call
+func ParsePostReservationLinksResponse(rsp *http.Response) (*PostReservationLinksResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostReservationLinksResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 201:
+		var headers PostReservationLinksResponse201Headers
 		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {

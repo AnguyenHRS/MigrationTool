@@ -12,4 +12,5 @@ output-options:
     - postCancelReservation
     - postCombineShareReservations
     - postReservation
+    - postReservationLinks
     - putReservation
