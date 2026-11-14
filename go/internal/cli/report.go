@@ -18,6 +18,9 @@ import (
 
 // reportSummary is the JSON printed by `report`. Fields are in sorted key order.
 type reportSummary struct {
+	// ByHand counts the records resolved by hand (`resolve apply`, phase 23d) per entity, in the
+	// whole store: an apply is not part of a run.
+	ByHand       map[string]int      `json:"byHand"`
 	Counts       report.Counts       `json:"counts"`
 	CSV          string              `json:"csv"`
 	ErrorClasses []report.ErrorClass `json:"errorClasses"`
@@ -107,6 +110,9 @@ func runReport(ctx context.Context, args []string, g *globals, stdout, stderr io
 	}
 	s.Jobs = len(jobs)
 	s.Counts, s.ErrorClasses = report.Build(jobs)
+	if s.ByHand, err = byHand(ctx, st); err != nil {
+		return fail(err)
+	}
 	runFilter := s.Run
 	if *all {
 		runFilter = ""
@@ -200,4 +206,19 @@ func FileFolder(path string) string {
 func isFile(path string) bool {
 	fi, err := os.Stat(path)
 	return err == nil && !fi.IsDir()
+}
+
+// byHand counts the create jobs done with the mark manual, per entity.
+func byHand(ctx context.Context, st *store.Store) (map[string]int, error) {
+	all, err := st.Jobs(ctx, time.Time{}, time.Time{})
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]int{}
+	for _, j := range all {
+		if j.Step == store.StepCreate && j.Status == store.Done && j.Mark == store.MarkManual {
+			out[j.Entity]++
+		}
+	}
+	return out, nil
 }

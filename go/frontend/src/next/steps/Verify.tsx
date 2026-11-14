@@ -14,6 +14,7 @@ import type { ui } from '../../wailsjs/go/models'
 import { Log } from '../../components'
 import { Attention, Disclose, Pill, StepHead, savedAt, useFileTimes } from '../parts'
 import OpenSteps, { OpenStepsButton, useOpenSteps } from './OpenSteps'
+import ManualResolve from '../post/ManualResolve'
 import { openChecks, outcome, situation, verifyAgain, verifyAgainText, type VerifyFix } from './verifyModel'
 
 export type VerifyLink = 'tracking' | 'availability'
@@ -229,7 +230,15 @@ export default function Verify(props: {
         </div>
       )}
 
-      {showOpen && <OpenSteps result={steps} error={stepsErr} onClose={() => setShowOpen(false)} onRefresh={readSteps} />}
+      {showOpen && (
+        <OpenSteps
+          result={steps}
+          error={stepsErr}
+          onClose={() => setShowOpen(false)}
+          onRefresh={readSteps}
+          action={<ManualResolve hotelId={props.hotel.hotelId} active={props.active} onApplied={() => run(false)} />}
+        />
+      )}
 
       <Attention
         items={open.map((o) => ({

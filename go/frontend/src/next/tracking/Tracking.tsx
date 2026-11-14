@@ -40,6 +40,7 @@ interface Row {
   next: string
   link: Link
   fields: Field[]
+  byHand?: boolean // made by hand in OPERA Cloud and told to the job store (phase 23d)
 }
 interface Change {
   id: string
@@ -59,6 +60,7 @@ interface TrackOut {
     notReadBack: number
     needAttention: number
     byKind: Record<Kind, number>
+    byHand?: number // posted reservations resolved by hand (phase 23d)
   }
   months: { month: string; count: number; attention: number }[]
   rows: Row[]
@@ -386,6 +388,7 @@ export default function Tracking(props: { active: boolean; round: number; onGo: 
         {extract && situation === 'done' && s && (
           <>
             <Metrics s={s} />
+            <TemplateRow rows={allRows} />
             {s.needAttention > 0 && (
               <p style={{ color: 'var(--n-text-2)', fontSize: 14 }}>
                 {attentionSentence(s)} Each one changes the room type balance, so it also shows on{' '}
@@ -552,7 +555,8 @@ export default function Tracking(props: { active: boolean; round: number; onGo: 
                           <td style={{ whiteSpace: 'nowrap' }}>{stay(r)}</td>
                           <td className="mono">{r.roomType || '—'}</td>
                           <td>
-                            <span className={'n-kind ' + kindTone[r.kind]}>{kinds[r.kind]}</span> <span style={{ fontSize: 13, color: 'var(--n-text-2)' }}>{r.issue}</span>
+                            <span className={'n-kind ' + kindTone[r.kind]}>{kinds[r.kind]}</span> {r.byHand && <ByHand />}{' '}
+                            <span style={{ fontSize: 13, color: 'var(--n-text-2)' }}>{r.issue}</span>
                           </td>
                           <td className="n-nextstep">{r.link === 'cloud' ? 'In OPERA Cloud' : linkLabel[r.link].replace('Go to ', '')}</td>
                         </tr>
@@ -618,6 +622,7 @@ function Metrics(props: { s: TrackOut['summary'] }) {
           {n(s.posted)} of {n(s.inExtract)}
         </span>
         {b.missing ? pill('bad', n(b.missing) + ' not posted') : pill('ok', 'All posted')}
+        {(s.byHand ?? 0) > 0 && <span className="n-dim">{n(s.byHand ?? 0)} of them made by hand in OPERA Cloud</span>}
       </div>
       <div className="av-metric" title="Found in OPERA Cloud with the same arrival, departure, room type, rate code, block and status">
         <span className="av-metric-k">Read back, no discrepancy</span>
@@ -631,6 +636,49 @@ function Metrics(props: { s: TrackOut['summary'] }) {
         <span className="av-metric-v">{n(s.needAttention)}</span>
         {s.needAttention ? pill('bad', 'Should be 0') : pill('ok', 'None')}
       </div>
+    </div>
+  )
+}
+
+// ByHand marks a reservation made by hand in OPERA Cloud and told to the job store (phase 23d).
+function ByHand() {
+  return (
+    <span className="n-pill idle" title="Made by hand in OPERA Cloud and told to the job store with Manual resolved (Step 5 Post)">
+      by hand
+    </span>
+  )
+}
+
+// TemplateRow saves the CSV templates of Manual resolved (phase 23d): reservations with the V5
+// confirmation numbers of the reservations not posted, blocks with the job store's blocks not
+// created; the OPERA Cloud column is left to fill. Nothing is read from OPERA Cloud.
+function TemplateRow(props: { rows: Row[] }) {
+  const [msg, setMsg] = useState('')
+  const notPosted = props.rows.filter((r) => r.kind === 'missing' && r.v5Confirmation).map((r) => r.v5Confirmation ?? '')
+  const save = async (kind: 'reservation' | 'block', values: string[]) => {
+    setMsg('')
+    try {
+      const path = await App.SaveFile('Save the CSV template', kind === 'block' ? 'resolve-blocks.csv' : 'resolve-reservations.csv')
+      if (!path) return
+      const lines = await App.ResolveTemplate(kind, path, values)
+      setMsg('Saved ' + base(path) + ' with ' + n(lines) + (lines === 1 ? ' line' : ' lines') + ' to fill: put the OPERA Cloud value beside each V5 value, then Manual resolved on Step 5 Post.')
+    } catch (e) {
+      setMsg(errorText(e))
+    }
+  }
+  return (
+    <div className="n-row" style={{ alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+      <span className="n-dim">
+        Made by hand in OPERA Cloud?
+        <Hint text="When a reservation or block could not be posted and was made by hand in OPERA Cloud, save a template, fill in the OPERA Cloud confirmation number or block code, and use Manual resolved on Step 5 Post: the job store then knows it and its waiting steps go on." />
+      </span>
+      <button type="button" className="n-btn" onClick={() => save('reservation', notPosted)} disabled={notPosted.length === 0} title="The V5 confirmation numbers of the reservations not posted">
+        CSV template: reservations ({n(notPosted.length)})
+      </button>
+      <button type="button" className="n-btn" onClick={() => save('block', [])} title="The blocks of the job store that are not created in OPERA Cloud">
+        CSV template: blocks
+      </button>
+      {msg && <span className="n-dim">{msg}</span>}
     </div>
   )
 }
@@ -696,6 +744,7 @@ function Compare(props: { r: Row; onGo: (l: Link) => void; onAvailability: () =>
           Compare {r.v5Confirmation || r.v5Id || r.ocConfirmation || r.ocId} · {stay(r)}
         </strong>
         <span className={'n-kind ' + kindTone[r.kind]}>{kinds[r.kind]}</span>
+        {r.byHand && <ByHand />}
       </div>
       <table className="n-table">
         <thead>

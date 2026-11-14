@@ -12,6 +12,8 @@ import { useEffect, useRef, useState } from 'react'
 import { App, askAI, errorText, EventsOn, failure, Issue, output, Result } from '../../api'
 import { IssueTable } from '../../components'
 import OpenSteps, { OpenStepsButton, useOpenSteps } from './OpenSteps'
+import ManualResolve from '../post/ManualResolve'
+import { hideResolved } from '../post/resolveModel'
 import { verifyAgain, verifyAgainText } from './verifyModel'
 import { Summary, SummaryPanel, troubleshootPrompt } from '../../screens/Post'
 import { sameFolder } from '../../screens/Validate'
@@ -30,6 +32,16 @@ interface PostEvent {
 interface ReportOut {
   errorClasses: { class: string; count: number; examples: string[] }[]
   csv: string
+  byHand?: Record<string, number> // records resolved by hand, whole store (phase 23d)
+}
+
+// byHandText names the records resolved by hand per kind: "2 reservations, 1 block".
+function byHandText(b: Record<string, number> | undefined): string {
+  const names: Record<string, string> = { reservation: 'reservation', block: 'block', arAccount: 'AR account' }
+  return Object.entries(b ?? {})
+    .filter(([, n]) => n > 0)
+    .map(([k, n]) => n + ' ' + (names[k] ?? k) + (n === 1 ? '' : 's'))
+    .join(', ')
 }
 
 // The kinds of the post's events and their section in the summaries.
@@ -152,6 +164,17 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
   const [details, setDetails] = useState(false)
   const [showOpen, setShowOpen] = useState(false)
   const [steps, stepsErr, readSteps] = useOpenSteps(props.hotel.key + '|' + busy + '|' + (post?.lastPost ?? ''), props.active && !busy)
+  // Records resolved by hand (phase 23d): their rows leave the Pending list.
+  const [byHand, setByHand] = useState<string[]>([])
+  const [resolving, setResolving] = useState(false)
+  useEffect(() => props.m.setRunning('Manual resolved', resolving), [resolving])
+  const readByHand = () =>
+    App.ResolvedByHand()
+      .then(setByHand)
+      .catch(() => setByHand([]))
+  useEffect(() => {
+    if (props.active && !busy) readByHand()
+  }, [props.active, busy, props.hotel.key])
   const listening = useRef(false)
 
   // Go runs one command at a time: the step tells the shell while its post runs (20y).
@@ -284,6 +307,17 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
       setReport(undefined)
     }
   }
+  // After a Manual resolved Apply: the Pending list, the open steps, the gates and the report again.
+  const resolved = () => {
+    readByHand()
+    readSteps()
+    refreshGate()
+    refreshPost()
+    if (last?.run) loadReport(last.run)
+  }
+  const manual = <ManualResolve hotelId={hotelId} active={props.active} onApplied={resolved} onRunning={setResolving} />
+  const pending = hideResolved(problems ?? [], byHand)
+
   const pause = () => {
     if (paused) App.ResumePost()
     else App.PausePost()
@@ -433,7 +467,7 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
         )}
       </section>
 
-      {!busy && showOpen && <OpenSteps result={steps} error={stepsErr} onClose={() => setShowOpen(false)} onRefresh={readSteps} />}
+      {!busy && showOpen && <OpenSteps result={steps} error={stepsErr} onClose={() => setShowOpen(false)} onRefresh={readSteps} action={manual} />}
 
       {!busy && sum && <CompletionBanner hotel={props.hotel} onVerify={props.onVerify} />}
 
@@ -495,6 +529,7 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
               )}
               {!busy && sorted && <div className="n-msg ok">{sorted}</div>}
               {!busy && report && <div className="n-dim mono">Error report: {report.csv}</div>}
+              {!busy && byHandText(report?.byHand) && <div className="n-dim">Resolved by hand (in the job store): {byHandText(report?.byHand)}</div>}
               {progress.length > 0 && (
                 <div className="n-tiles" aria-label="Progress per kind">
                   {progress.map((p) => (
@@ -513,10 +548,18 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
               )}
               {busy && lines.length > 0 && <pre className="log" style={{ maxHeight: 180, overflow: 'auto' }}>{lines.slice(-12).join('\n')}</pre>}
               {!busy && sum && <SummaryPanel title={'Post ' + (sum.run ?? '')} s={sum} />}
-              {!busy && problems && problems.length > 0 && (
+              {!busy && (
                 <>
-                  <h3>Pending list</h3>
-                  <IssueTable issues={problems} />
+                  <div className="n-row" style={{ alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                    <h3 style={{ margin: 0 }}>Pending list</h3>
+                    {!showOpen && manual}
+                  </div>
+                  {pending.hidden > 0 && (
+                    <div className="n-dim">
+                      {pending.hidden} {pending.hidden === 1 ? 'row' : 'rows'} resolved by hand since this post {pending.hidden === 1 ? 'is' : 'are'} left out.
+                    </div>
+                  )}
+                  {pending.rows.length > 0 ? <IssueTable issues={pending.rows} /> : <div className="n-dim">Nothing pending from this post.</div>}
                 </>
               )}
             </div>

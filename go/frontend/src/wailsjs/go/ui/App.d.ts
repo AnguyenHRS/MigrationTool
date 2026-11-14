@@ -131,6 +131,16 @@ export function Report(arg1:string):Promise<ui.Result>;
 
 export function ResetMapping(arg1:Array<string>):Promise<number>;
 
+export function ResolveApply(arg1:string,arg2:string,arg3:string,arg4:string):Promise<ui.Result>;
+
+export function ResolveCheck(arg1:string,arg2:string):Promise<ui.Result>;
+
+export function ResolveTemplate(arg1:string,arg2:string,arg3:Array<string>):Promise<number>;
+
+export function ResolveUnlock(arg1:string):Promise<void>;
+
+export function ResolvedByHand():Promise<Array<string>>;
+
 export function ResumePost():Promise<void>;
 
 export function RunFiles(arg1:string):Promise<Record<string, string>>;

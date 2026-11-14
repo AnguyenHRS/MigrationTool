@@ -210,3 +210,28 @@ func TestTrackSince(t *testing.T) {
 		t.Errorf("cancelled %+v", s.Cancelled)
 	}
 }
+
+// TestTrackByHand (phase 23d): a reservation resolved by hand (create done, mark manual) counts
+// in summary.byHand and its row, when it needs attention, says so; the others do not.
+func TestTrackByHand(t *testing.T) {
+	in := fixture(t)
+	for i, j := range in.Jobs {
+		if j.Step == store.StepCreate && (j.SrcID == "7900001" || j.SrcID == "7900004") && j.Entity == store.EntityReservation {
+			in.Jobs[i].Mark = store.MarkManual
+		}
+	}
+	tr := Track(in)
+	if tr.Summary.ByHand != 2 {
+		t.Errorf("byHand %d, want 2", tr.Summary.ByHand)
+	}
+	seen := false
+	for _, r := range tr.Rows {
+		if r.ByHand != (r.V5ID == "7900004") {
+			t.Errorf("row %s byHand %v", r.V5ID, r.ByHand)
+		}
+		seen = seen || r.V5ID == "7900004"
+	}
+	if !seen {
+		t.Error("the differing reservation resolved by hand has no row")
+	}
+}

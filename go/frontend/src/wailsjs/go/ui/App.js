@@ -254,6 +254,26 @@ export function ResetMapping(arg1) {
   return window['go']['ui']['App']['ResetMapping'](arg1);
 }
 
+export function ResolveApply(arg1, arg2, arg3, arg4) {
+  return window['go']['ui']['App']['ResolveApply'](arg1, arg2, arg3, arg4);
+}
+
+export function ResolveCheck(arg1, arg2) {
+  return window['go']['ui']['App']['ResolveCheck'](arg1, arg2);
+}
+
+export function ResolveTemplate(arg1, arg2, arg3) {
+  return window['go']['ui']['App']['ResolveTemplate'](arg1, arg2, arg3);
+}
+
+export function ResolveUnlock(arg1) {
+  return window['go']['ui']['App']['ResolveUnlock'](arg1);
+}
+
+export function ResolvedByHand() {
+  return window['go']['ui']['App']['ResolvedByHand']();
+}
+
 export function ResumePost() {
   return window['go']['ui']['App']['ResumePost']();
 }

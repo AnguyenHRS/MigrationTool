@@ -1,7 +1,7 @@
 // Open steps (phase 21d): every job of the hotel's job store that is not done, as `report --open`
 // lists it, for Step 5 Post and Step 6 Verify. Read-only: each row names its next step, nothing
 // is posted from here. Save as Excel writes the rows shown.
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { App, errorText } from '../../api'
 import type { ui } from '../../wailsjs/go/models'
 import { Hint } from '../parts'
@@ -59,7 +59,7 @@ export function OpenStepsButton(props: { result?: ui.OpenStepsResult; open: bool
   )
 }
 
-export default function OpenSteps(props: { result?: ui.OpenStepsResult; error?: string; onClose: () => void; onRefresh: () => void }) {
+export default function OpenSteps(props: { result?: ui.OpenStepsResult; error?: string; onClose: () => void; onRefresh: () => void; action?: ReactNode }) {
   const [f, setF] = useState<OpenFilter>(noOpenFilter)
   const [msg, setMsg] = useState('')
   const all = props.result?.rows ?? []
@@ -104,6 +104,8 @@ export default function OpenSteps(props: { result?: ui.OpenStepsResult; error?: 
         Open steps
         <Hint text="Every step of the job store that is not done. A post takes the waiting and not started steps again by itself once what they wait for is done; a failed step needs its cause fixed first. Nothing is posted from this list." />
       </h2>
+      {/* Manual resolved (phase 23d): records made by hand in OPERA Cloud. */}
+      {props.action && <div className="n-row">{props.action}</div>}
       {props.error ? (
         <div className="n-msg err">{props.error}</div>
       ) : all.length === 0 ? (

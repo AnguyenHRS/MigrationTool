@@ -13,6 +13,7 @@ import type { config, ui } from '../../wailsjs/go/models'
 import { badge, CmpOut, cmpBadge, cmpOrder, cmpValue, ledgerKinds, money, order, reportExt, reportTitle, roomReport, Row, RunOut, UtilityInfo } from '../../utilities'
 import { Attention, Disclose, Hint, Pill } from '../parts'
 import { countRows, errorGroups, fixText, isWarningLine, linesText, outcome, shownLines, situation, type LineFilter } from './utilityModel'
+import { arTemplateValues } from './resolveModel'
 
 function runText(r: ui.LastRun): string {
   const counts = Object.entries(r.summary ?? {})
@@ -61,6 +62,7 @@ export default function UtilityStep(props: {
   const [busy, setBusy] = useState('')
   useEffect(() => props.onRunning(!!busy), [busy])
   const [err, setErr] = useState('')
+  const [templateMsg, setTemplateMsg] = useState('')
   const [lines, setLines] = useState<string[]>([])
   const listening = useRef(false)
   useEffect(() => EventsOn('log', (l: string) => listening.current && setLines((ls) => [...ls, l])), [])
@@ -198,6 +200,19 @@ export default function UtilityStep(props: {
   }, [file, loaded])
 
   const counts = useMemo(() => countRows(rows), [rows])
+  // The AR template of Manual resolved (phase 23d): the waiting lines' account numbers, the
+  // OPERA Cloud AR number left to fill.
+  const saveARTemplate = async () => {
+    setTemplateMsg('')
+    try {
+      const path = await App.SaveFile('Save the AR template', 'resolve-ar.csv')
+      if (!path) return
+      const n = await App.ResolveTemplate('ar', path, arTemplateValues(rows))
+      setTemplateMsg('Saved with ' + n + (n === 1 ? ' account' : ' accounts') + ' to fill: put the OPERA Cloud AR number beside each, then Manual resolved on Step 5 Post.')
+    } catch (e) {
+      setTemplateMsg(errorText(e))
+    }
+  }
   const shown = useMemo(() => shownLines(rows, filter, showWarnings), [rows, filter, showWarnings])
   const warningLines = counts.Ignore ?? 0
   const groups = useMemo(() => errorGroups(rows), [rows])
@@ -502,7 +517,18 @@ export default function UtilityStep(props: {
                   {showWarnings ? 'Hide warnings' : 'Show warnings (' + warningLines + ')'}
                 </button>
               )}
+              {kind === 'ar-ledger' && arTemplateValues(rows).length > 0 && (
+                <button
+                  type="button"
+                  className="b small"
+                  onClick={saveARTemplate}
+                  title="A CSV for Manual resolved (Step 5 Post): the account numbers of the waiting lines, for AR accounts made by hand in OPERA Cloud"
+                >
+                  AR template ({arTemplateValues(rows).length})
+                </button>
+              )}
             </div>
+            {templateMsg && <div className="n-dim">{templateMsg}</div>}
             {ledger && sit === 'ready' && !codeOK && <div className="n-dim">Post per line uses the hotel code typed on the card above.</div>}
             {shown.length === 0 && !showWarnings && warningLines > 0 ? (
               <div className="msg ok">No line to show here; {warningLines === 1 ? '1 ignored line (warning) is' : warningLines + ' ignored lines (warnings) are'} hidden (Show warnings).</div>

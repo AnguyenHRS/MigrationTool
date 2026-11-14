@@ -105,8 +105,15 @@ func TestResolveApplySendsNothing(t *testing.T) {
 	if code := run(context.Background(), []string{"--store", storePath, "report", "--all"}, &out, &errOut); code != exitOK {
 		t.Fatalf("report: %s", errOut.String())
 	}
-	var rep struct{ CSV string }
+	var rep struct {
+		CSV    string
+		ByHand map[string]int `json:"byHand"`
+	}
 	json.Unmarshal(out.Bytes(), &rep)
+	// TestReportByHand (phase 23d): the report counts the records resolved by hand, store-wide.
+	if rep.ByHand["reservation"] != 1 || len(rep.ByHand) != 1 {
+		t.Errorf("report byHand %v", rep.ByHand)
+	}
 	rows, err := csv.NewReader(bytes.NewReader(mustReadFile(t, rep.CSV))).ReadAll()
 	if err != nil || len(rows) != 2 {
 		t.Fatalf("report.csv %v %v", rows, err)

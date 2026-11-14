@@ -69,6 +69,7 @@ type Row struct {
 	Next           string   `json:"next"`
 	Link           string   `json:"link"`
 	Fields         []Field  `json:"fields"`
+	ByHand         bool     `json:"byHand,omitempty"` // made by hand in OPERA Cloud, told to the store (phase 23c/23d)
 }
 
 // Month counts the arrivals of one month.
@@ -87,6 +88,7 @@ type Summary struct {
 	NotReadBack   int            `json:"notReadBack"` // posted, arrival not in a Refresh yet
 	NeedAttention int            `json:"needAttention"`
 	ByKind        map[string]int `json:"byKind"`
+	ByHand        int            `json:"byHand"` // posted reservations resolved by hand (`resolve apply`, phase 23d)
 }
 
 // Change is a reservation that differs between the older and the newer extract.
@@ -152,6 +154,7 @@ func Track(in Input) Tracking {
 	for _, r := range in.Extract {
 		job, hasJob, rb, hasRB := l.find(r.ID)
 		posted := (hasJob && job.Status == store.Done) || hasRB
+		byHand := hasJob && job.Status == store.Done && job.Mark == store.MarkManual
 		if cancelled(r.Status) {
 			t.Summary.CancelledInV5++
 			if hasRB && active(rb.Status) {
@@ -167,9 +170,13 @@ func Track(in Input) Tracking {
 			continue
 		}
 		t.Summary.Posted++
+		if byHand {
+			t.Summary.ByHand++
+		}
 		if !hasRB {
 			if store.Covered(in.Ranges, r.Arrival) {
 				row := postedRow(r, store.Readback{DstID: job.DstID}, false, in)
+				row.ByHand = byHand
 				row.Kind = KindDiffers
 				row.Problems = []string{"not found in OPERA Cloud for its arrival date (cancelled or moved there?)"}
 				row.Next = "Look the reservation up in OPERA Cloud; if it was cancelled there by mistake, send a new OXI export from V5 and post it (Step 2 Check, then Step 5 Post)."
@@ -181,6 +188,7 @@ func Track(in Input) Tracking {
 			continue
 		}
 		row := postedRow(r, rb, true, in)
+		row.ByHand = byHand
 		share, isShare := shares[r.ID]
 		if isShare && share.Status != store.Done {
 			row.Problems = append([]string{shareProblem(share)}, row.Problems...)
