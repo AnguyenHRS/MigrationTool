@@ -180,7 +180,7 @@ export function AddHotel(props: { onDone: (key: string) => void; onCancel: () =>
       <section className="n-card n-form">
         <label>
           <span>OPERA Cloud Hotel ID</span>
-          <input className="mono" value={id} onChange={(e) => setId(e.target.value)} placeholder="e.g. HRSSG" autoFocus />
+          <input className="mono" value={id} onChange={(e) => setId(e.target.value)} title="The hotel's code in OPERA Cloud, e.g. HRSSG" autoFocus />
         </label>
         <label className="n-check">
           <input type="checkbox" checked={prod} onChange={(e) => (setProd(e.target.checked), setConfirmId(''))} />
@@ -334,7 +334,7 @@ export function Credentials(props: { onSaved: () => void; onCancel: () => void }
               className="mono"
               type={secret ? 'password' : 'text'}
               autoComplete="off"
-              placeholder={secret ? (env.set?.[key] ? 'set: type to replace' : 'not set') : key === 'OHIP_URL' ? (hotel.production ? 'https://…' : 'https://….oc-test.com') : ''}
+              title={secret ? (env.set?.[key] ? 'Set: type a new value to replace it; it is never shown' : 'Not set: type the value; it is never shown again') : key === 'OHIP_URL' ? (hotel.production ? 'The OHIP address, https://…' : 'The OHIP address of the UAT system, https://….oc-test.com') : undefined}
               value={draft[key] ?? ''}
               onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
             />

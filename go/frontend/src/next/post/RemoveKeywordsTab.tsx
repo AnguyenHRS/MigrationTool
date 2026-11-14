@@ -117,8 +117,8 @@ export default function RemoveKeywordsTab(props: { hotelId: string; active: bool
             Remove keyword
           </button>
           <span className={canPost ? '' : 'n-dim'}>{!rows ? 'Check first' : s ? 'Nothing left to send' : toSend + (toSend === 1 ? ' profile' : ' profiles')}</span>
-          <span title={'Type the OPERA Cloud Hotel ID of this hotel to confirm the post' + (env ? ' to ' + env.host : '')}>Hotel code</span>
-          <input className="mono" style={{ width: 120 }} value={code} onChange={(e) => setCode(e.target.value)} placeholder={props.hotelId} disabled={!canPost} aria-label="Hotel code" />
+          <span title={'Type the OPERA Cloud Hotel ID of this hotel to confirm the post' + (env ? ' to ' + env.host : '')}>Hotel code ({props.hotelId})</span>
+          <input className="mono" style={{ width: 120 }} value={code} onChange={(e) => setCode(e.target.value)} title={'Type ' + props.hotelId + ' to confirm the post'} disabled={!canPost} aria-label="Hotel code" />
           {env && (env.uat ? <Pill tone="ok">UAT</Pill> : <Pill tone="bad">not UAT</Pill>)}
         </div>
       </section>

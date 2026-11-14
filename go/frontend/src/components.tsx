@@ -79,7 +79,7 @@ export function FolderPicker(props: { label: string; value: string; onChange: (v
   return (
     <div className="row">
       <span style={{ minWidth: 120 }}>{props.label}</span>
-      <input className="grow mono" value={props.value} onChange={(e) => props.onChange(e.target.value)} placeholder="folder" />
+      <input className="grow mono" value={props.value} onChange={(e) => props.onChange(e.target.value)} aria-label={props.label} title="A folder; Browse… picks one" />
       <button className="b" onClick={browse}>
         Browse…
       </button>
@@ -157,7 +157,9 @@ export function IssueTable({ issues }: { issues: Issue[] }) {
           <option value="pending">Pending</option>
           {showWarnings && <option value="warning">Warnings</option>}
         </select>
-        <input className="grow" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} />
+        <Field label="Search" title="Shows only the problems that contain this text" grow>
+          <input className="grow" value={q} onChange={(e) => setQ(e.target.value)} />
+        </Field>
         {c.warnings > 0 && (
           <button
             type="button"
@@ -218,6 +220,17 @@ export function IssueTable({ issues }: { issues: Issue[] }) {
         </div>
       )}
     </div>
+  )
+}
+
+// Field gives a box its visible label (phase 23h: a text box holds only what the user types;
+// its name is beside it and its explanation in the hover). grow stretches it in a row.
+export function Field(props: { label: string; title?: string; grow?: boolean; children: React.ReactNode }) {
+  return (
+    <label className={'field' + (props.grow ? ' grow' : '')} title={props.title}>
+      <span className="field-label">{props.label}</span>
+      {props.children}
+    </label>
   )
 }
 

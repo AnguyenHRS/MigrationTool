@@ -432,7 +432,7 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
             </label>
             <label title="Type the OPERA Cloud Hotel ID of this hotel to confirm the post.">
               <span>Type the hotel code {hotelId} to confirm</span>
-              <input className="mono" value={code} onChange={(e) => setCode(e.target.value)} placeholder={hotelId} />
+              <input className="mono" value={code} onChange={(e) => setCode(e.target.value)} />
             </label>
             <div className="n-row">
               <button type="button" className="n-btn primary" onClick={start} disabled={!canPost} title={!codeOK ? 'Type the hotel code first' : !countOK ? 'A whole number of at least 1' : 'Sends the records to OPERA Cloud. This cannot be undone.'}>

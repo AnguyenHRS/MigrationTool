@@ -235,7 +235,7 @@ export default function UtilityStep(props: {
       <span>
         Type the hotel code {props.hotelId} to post to <span className="mono">{env?.host}</span> {env && (env.uat ? <Pill tone="ok">UAT</Pill> : <Pill tone="bad">not UAT</Pill>)}
       </span>
-      <input className="mono" value={code} onChange={(e) => setCode(e.target.value)} placeholder={props.hotelId} />
+      <input className="mono" value={code} onChange={(e) => setCode(e.target.value)} />
     </label>
   )
 
@@ -255,7 +255,7 @@ export default function UtilityStep(props: {
         <label>
           V5 export (CSV)
           <span className="n-row" style={{ flexWrap: 'nowrap' }}>
-            <input className="mono" style={{ flex: 1, minWidth: 0 }} value={file} onChange={(e) => setFile(e.target.value)} disabled={!!busy} placeholder="V5 export (.csv)" />
+            <input className="mono" style={{ flex: 1, minWidth: 0 }} value={file} onChange={(e) => setFile(e.target.value)} disabled={!!busy} title="The V5 export of this utility (.csv)" />
             <button type="button" className="n-btn" onClick={browse} disabled={!!busy} title="Pick the CSV file the V5 report exported; the check runs by itself">
               Browse…
             </button>
@@ -377,7 +377,7 @@ export default function UtilityStep(props: {
           <label>
             V5 report ({reportExt(kind).toUpperCase()})
             <span className="n-row" style={{ flexWrap: 'nowrap' }}>
-              <input className="mono" style={{ flex: 1, minWidth: 0 }} value={report} onChange={(e) => setReport(e.target.value)} disabled={!!busy} placeholder={reportTitle[kind] + ' report (.' + reportExt(kind) + ')'} />
+              <input className="mono" style={{ flex: 1, minWidth: 0 }} value={report} onChange={(e) => setReport(e.target.value)} disabled={!!busy} title={'The V5 ' + reportTitle[kind] + ' report (.' + reportExt(kind) + ')'} />
               <button type="button" className="n-btn" onClick={browseReport} disabled={!!busy} title={rooms ? 'Pick the Room Status report saved as delimited data (.txt) in V5' : 'Pick the ' + reportTitle[kind] + ' report printed to PDF in V5'}>
                 Browse…
               </button>

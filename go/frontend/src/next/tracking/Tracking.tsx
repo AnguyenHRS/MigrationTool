@@ -503,7 +503,7 @@ export default function Tracking(props: { active: boolean; round: number; onGo: 
             })}
             <label>
               V5 or OPERA Cloud conf.
-              <input type="search" value={f.text} placeholder="Contains…" onChange={(e) => setFilter('text', e.target.value)} />
+              <input type="search" value={f.text} title="Rows whose V5 or OPERA Cloud confirmation number contains this text" onChange={(e) => setFilter('text', e.target.value)} />
             </label>
             <span className="n-dim" style={{ alignSelf: 'center' }}>
               Showing {n(rows.length)} of {n(allRows.length)}

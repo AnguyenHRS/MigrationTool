@@ -79,7 +79,8 @@ export default function ExportCodes(props: {
             </button>
             <span className="grow" />
             <span className="tag cloud">OPERA Cloud</span>
-            <input className="mono" list="cloud-codes" placeholder="OC Code" value={props.target} onChange={(e) => props.setTarget(e.target.value)} style={{ width: 200 }} disabled={readOnly} />
+            <span className="field-label">OC Code</span>
+            <input className="mono" list="cloud-codes" aria-label="OC Code" title="The OPERA Cloud code the ticked V5 codes are sent as" value={props.target} onChange={(e) => props.setTarget(e.target.value)} style={{ width: 200 }} disabled={readOnly} />
             <button
               className="b primary"
               disabled={readOnly || !picked.size || !props.target.trim()}

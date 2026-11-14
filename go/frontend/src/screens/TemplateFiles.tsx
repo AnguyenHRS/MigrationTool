@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ui } from '../wailsjs/go/models'
+import { Field } from '../components'
 
 // TemplateFiles picks the mapping files to write into an Excel mapping template (all ticked at
 // first). HotelPreferencesToGroupMapping is not offered: saving the pair file keeps it in step.
@@ -35,7 +36,9 @@ export default function TemplateFiles(props: { files: ui.MappingFile[]; exportFo
             <input type="checkbox" checked={allPicked} onChange={(e) => setPicked(e.target.checked ? new Set(files.map((f) => f.name)) : new Set())} />
             Select all ({files.length})
           </label>
-          <input className="grow" placeholder="Find a file" value={q} onChange={(e) => setQ(e.target.value)} />
+          <Field label="Find a file" title="Shows only the files whose name contains this text" grow>
+            <input className="grow" value={q} onChange={(e) => setQ(e.target.value)} />
+          </Field>
         </div>
         <div className="resetlist">
           {shown.map((f) => (

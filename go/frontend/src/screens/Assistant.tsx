@@ -279,7 +279,8 @@ export default function Assistant(props: { onClose?: () => void; onPopOut?: () =
                 type="password"
                 value={key}
                 onChange={(e) => setKey(e.target.value)}
-                placeholder={status?.keySet ? '•••••••• set: type to replace' : 'Claude API key (saved in .env, never shown)'}
+                aria-label="Claude API key"
+                title={status?.keySet ? 'Set: type a new key to replace it; it is never shown' : 'The Claude API key; saved in .env, never shown'}
               />
             </>
           ) : (
@@ -302,7 +303,7 @@ export default function Assistant(props: { onClose?: () => void; onPopOut?: () =
             className="mono"
             value={model}
             onChange={(e) => setModel(e.target.value)}
-            placeholder={provider === 'claude-api' ? `${status?.defaultModel ?? ''} (default), or claude-sonnet-5-5` : 'the CLI default'}
+            title={provider === 'claude-api' ? `Empty: ${status?.defaultModel ?? ''} (the default); or another model, e.g. claude-sonnet-5-5` : 'Empty: the CLI default'}
           />
         </div>
         <div className="row" style={{ marginTop: 10 }}>
@@ -395,11 +396,13 @@ export default function Assistant(props: { onClose?: () => void; onPopOut?: () =
           </div>
         )}
         <div className="row" style={{ marginTop: 10, alignItems: 'flex-end' }}>
+          <span className="field-label">Question</span>
           <textarea
             className="grow"
             rows={2}
             value={question}
-            placeholder={ready ? 'Ask the assistant, e.g. "Explain the problems of the last dry run." (Enter sends, Shift+Enter for a new line)' : 'Set up the connection first'}
+            aria-label="Question"
+            title={ready ? 'Ask the assistant, e.g. "Explain the problems of the last dry run." Enter sends, Shift+Enter starts a new line.' : 'Set up the connection first'}
             disabled={!ready}
             onChange={(e) => setQuestion(e.target.value)}
             onKeyDown={(e) => {

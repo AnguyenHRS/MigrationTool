@@ -196,7 +196,7 @@ export default function Verify(props: {
             )}
             <label title="Type the OPERA Cloud Hotel ID of this hotel to confirm.">
               <span>Type the hotel code {props.hotel.hotelId} to confirm</span>
-              <input className="mono" value={code} onChange={(e) => setCode(e.target.value)} placeholder={props.hotel.hotelId} />
+              <input className="mono" value={code} onChange={(e) => setCode(e.target.value)} />
             </label>
             <div className="n-row">
               <button type="button" className="n-btn primary" disabled={!codeOK} onClick={mark} title={!codeOK ? 'Type the hotel code first' : 'Store the mark with the hotel'}>

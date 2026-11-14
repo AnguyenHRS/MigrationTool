@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { catalogue } from '../wailsjs/go/models'
+import { Field } from '../components'
 import { addCloud, addCodes, conflicts, Doc, parseCodes, removeCloud, removeV5, setCloud } from './mappingModel'
 
 const page = 100
@@ -47,7 +48,9 @@ export default function MappingByCloud(props: {
   return (
     <>
       <div className="row" style={{ margin: '0 0 8px' }}>
-        <input className="grow" placeholder="Search OPERA Cloud or V5 codes" value={q} onChange={(e) => (setQ(e.target.value), setLimit(page), setClosed(new Set()))} />
+        <Field label="Search" title="OPERA Cloud or V5 codes containing this text" grow>
+          <input className="grow" value={q} onChange={(e) => (setQ(e.target.value), setLimit(page), setClosed(new Set()))} />
+        </Field>
         <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
           <option value="count">Most V5 codes first</option>
           <option value="name">By name</option>
@@ -66,7 +69,8 @@ export default function MappingByCloud(props: {
       </div>
       <div className="row" style={{ marginBottom: 10 }}>
         <span className="tag cloud">OPERA Cloud</span>
-        <input className="mono" list="cloud-codes" placeholder="new OPERA Cloud code" value={newCloud} onChange={(e) => setNewCloud(e.target.value)} disabled={readOnly} />
+        <span className="field-label">New OPERA Cloud code</span>
+        <input className="mono" list="cloud-codes" aria-label="New OPERA Cloud code" title="An OPERA Cloud code of the cloud list to add to this file" value={newCloud} onChange={(e) => setNewCloud(e.target.value)} disabled={readOnly} />
         <button
           className="b"
           // Only a code of the cloud list: any other would be left out of this view at once.
@@ -183,7 +187,11 @@ function Group(p: {
                   </>
                 )}
               </div>
-              {p.v5.length > 12 && <input placeholder={`Search the ${p.v5.length} V5 codes`} value={q} onChange={(e) => setQ(e.target.value)} style={{ marginBottom: 8 }} />}
+              {p.v5.length > 12 && (
+                <Field label="Search" title={`Search the ${p.v5.length} V5 codes`}>
+                  <input value={q} onChange={(e) => setQ(e.target.value)} style={{ marginBottom: 8 }} />
+                </Field>
+              )}
               <div className="chips">
                 {shown.map((c) => (
                   <span
@@ -224,10 +232,12 @@ function Group(p: {
             <>
               <div className="row" style={{ marginTop: 10, alignItems: 'flex-start' }}>
                 <span className="tag v5">V5</span>
+                <span className="field-label">Paste V5 codes</span>
                 <textarea
                   className="mono grow"
                   rows={2}
-                  placeholder="Paste V5 codes to send as this OPERA Cloud code (one per line, or comma separated)"
+                  aria-label="Paste V5 codes"
+                  title="V5 codes to send as this OPERA Cloud code, one per line or comma separated"
                   value={paste}
                   onChange={(e) => setPaste(e.target.value)}
                 />
@@ -244,7 +254,7 @@ function Group(p: {
                 ) : (
                   <>
                     <span>move its V5 codes to</span>
-                    <input className="mono" list="cloud-codes" placeholder="(drop them)" value={moveTo} onChange={(e) => setMoveTo(e.target.value)} />
+                    <input className="mono" list="cloud-codes" aria-label="Move its V5 codes to" title="Another OPERA Cloud code; empty drops them" value={moveTo} onChange={(e) => setMoveTo(e.target.value)} />
                     <button
                       className="b danger"
                       onClick={() =>

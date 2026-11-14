@@ -190,7 +190,7 @@ export default function MapTodo(props: {
                 <input
                   className={'n-code' + (outside(r) ? ' bad' : '')}
                   list="n-todo-codes"
-                  placeholder="Pick a code"
+                  title="Pick or type the OPERA Cloud code"
                   aria-label={'OPERA Cloud code for ' + r.v5.join(', ')}
                   value={picks[r.key] ?? ''}
                   disabled={shared}

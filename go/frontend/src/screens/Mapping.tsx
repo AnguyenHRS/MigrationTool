@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AI_DONE, App, askAI, errorText, failure, output } from '../api'
 import { mapping, ui } from '../wailsjs/go/models'
-import { Splitter, useStoredSize } from '../components'
+import { Field, Splitter, useStoredSize } from '../components'
 import ExportCodes, { ExportCode } from './ExportCodes'
 import ResetMapping from './ResetMapping'
 import AddNewCodes from './AddNewCodes'
@@ -468,7 +468,9 @@ export default function Mapping(props: { folder: string; folderText?: string; fo
       <div className="mapping" style={{ gridTemplateColumns: `${filesW}px 6px minmax(0, 1fr)` }}>
         <div className="panel files">
           <div className="row" style={{ marginBottom: 6 }}>
-            <input className="grow" placeholder="Find a file" value={fileQ} onChange={(e) => setFileQ(e.target.value)} />
+            <Field label="Find a file" title="Shows only the files whose name contains this text" grow>
+              <input className="grow" value={fileQ} onChange={(e) => setFileQ(e.target.value)} />
+            </Field>
           </div>
           {/* Kept while "Needs mapping only" is ticked: mapping the last file hid this header with the
               box still ticked, which left the list empty with no way to untick it. */}

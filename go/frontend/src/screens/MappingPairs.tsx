@@ -146,10 +146,11 @@ export default function MappingPairs(props: {
       {!readOnly && (
         <div className="row" style={{ marginTop: 10 }}>
           <span className="tag v5">V5</span>
+          <span className="field-label">V5 type</span>
           <input
             className="mono"
             list="pair-types"
-            placeholder="V5 type"
+            aria-label="V5 type"
             value={nType}
             style={{ width: 110 }}
             onChange={(e) => {
@@ -158,7 +159,8 @@ export default function MappingPairs(props: {
               if (g && !nGroup) setNGroup(g)
             }}
           />
-          <input className="mono" placeholder="V5 code" value={nCode} style={{ width: 110 }} onChange={(e) => setNCode(e.target.value)} />
+          <span className="field-label">V5 code</span>
+          <input className="mono" aria-label="V5 code" value={nCode} style={{ width: 110 }} onChange={(e) => setNCode(e.target.value)} />
           <span className="arrow">→</span>
           <select value={nGroup} onChange={(e) => setNGroup(e.target.value)}>
             <option value="">OC Group</option>
@@ -168,7 +170,8 @@ export default function MappingPairs(props: {
               </option>
             ))}
           </select>
-          <input className="mono" list="pair-new-codes" placeholder="OC Code" value={nOC} style={{ width: 120 }} onChange={(e) => setNOC(e.target.value)} />
+          <span className="field-label">OC Code</span>
+          <input className="mono" list="pair-new-codes" aria-label="OC Code" value={nOC} style={{ width: 120 }} onChange={(e) => setNOC(e.target.value)} />
           <datalist id="pair-new-codes">
             {codesOf(nGroup).map((c) => (
               <option key={c.code} value={c.code}>
@@ -275,8 +278,7 @@ function PairCode(p: { group: string; value: string; missing: boolean; codes: { 
         className={'mono code-input' + (p.missing ? ' missing' : '')}
         list={id}
         value={v}
-        placeholder="OC Code"
-        title={p.missing ? `${p.group}|${p.value} is not in the OPERA Cloud preferences; pick an OC Code of ${p.group}` : undefined}
+        title={p.missing ? `${p.group}|${p.value} is not in the OPERA Cloud preferences; pick an OC Code of ${p.group}` : 'The OPERA Cloud code (OC Code)'}
         disabled={p.readOnly}
         onChange={(e) => setV(e.target.value)}
         onBlur={commit}

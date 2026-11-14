@@ -117,7 +117,7 @@ export default function OpenSteps(props: { result?: ui.OpenStepsResult; error?: 
             {drop('status', 'Status')}
             <label>
               V5 or OPERA Cloud ID
-              <input type="search" value={f.text} placeholder="Contains…" onChange={(e) => set('text', e.target.value)} />
+              <input type="search" value={f.text} title="Rows whose V5 or OPERA Cloud ID contains this text" onChange={(e) => set('text', e.target.value)} />
             </label>
             <span className="n-dim" style={{ alignSelf: 'center' }}>
               Showing {n(rows.length)} of {n(all.length)}

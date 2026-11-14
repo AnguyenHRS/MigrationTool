@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { catalogue } from '../wailsjs/go/models'
+import { Field } from '../components'
 import { addCodes, Doc, parseCodes, rows, setCloud } from './mappingModel'
 
 const page = 200
@@ -57,10 +58,12 @@ export default function MappingByV5(props: {
       <div className="bulk">
         <div className="row">
           <span className="tag cloud">OPERA Cloud</span>
+          <span className="field-label">OC Code</span>
           <input
             className="mono"
             list="cloud-codes"
-            placeholder={readOnly ? 'Read-only: make a working copy first' : 'OC Code'}
+            aria-label="OC Code"
+            title={readOnly ? 'Read-only: make a working copy first' : 'The OPERA Cloud code for the ticked V5 codes'}
             value={props.target}
             onChange={(e) => props.setTarget(e.target.value)}
             style={{ width: 260 }}
@@ -76,10 +79,12 @@ export default function MappingByV5(props: {
         </div>
         <div className="row" style={{ marginTop: 8, alignItems: 'flex-start' }}>
           <span className="tag v5">V5</span>
+          <span className="field-label">Paste V5 codes</span>
           <textarea
             className="mono grow"
             rows={2}
-            placeholder={readOnly ? 'Read-only: make a working copy first (banner above)' : 'Paste V5 codes to map (one per line, or separated by commas), then press Map'}
+            aria-label="Paste V5 codes"
+            title={readOnly ? 'Read-only: make a working copy first (banner above)' : 'V5 codes to map, one per line or separated by commas, then press Map'}
             value={paste}
             onChange={(e) => setPaste(e.target.value)}
             disabled={readOnly}
@@ -91,7 +96,9 @@ export default function MappingByV5(props: {
       </div>
 
       <div className="row" style={{ margin: '12px 0 8px' }}>
-        <input className="grow" placeholder="Search V5 or OPERA Cloud codes" value={q} onChange={(e) => (setQ(e.target.value), setLimit(page))} />
+        <Field label="Search" title="V5 or OPERA Cloud codes containing this text" grow>
+          <input className="grow" value={q} onChange={(e) => (setQ(e.target.value), setLimit(page))} />
+        </Field>
         <select value={filter} onChange={(e) => (setFilter(e.target.value as typeof filter), setLimit(page))}>
           <option value="all">All codes</option>
           <option value="conflict">Conflicts only</option>
@@ -181,8 +188,7 @@ function CloudField(p: { value: string; missing: boolean; readOnly: boolean; onC
       className={'mono code-input' + (p.missing ? ' missing' : '')}
       list="cloud-codes"
       value={v}
-      placeholder="OC Code"
-      title={p.missing ? p.value + ' is not in the OPERA Cloud list; pick an OC Code' : undefined}
+      title={p.missing ? p.value + ' is not in the OPERA Cloud list; pick an OC Code' : 'The OPERA Cloud code (OC Code)'}
       disabled={p.readOnly}
       onChange={(e) => setV(e.target.value)}
       onBlur={commit}

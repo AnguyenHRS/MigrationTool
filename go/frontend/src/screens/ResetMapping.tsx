@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { App, errorText } from '../api'
+import { Field } from '../components'
 import { ui } from '../wailsjs/go/models'
 
 // question is a small sum the user must answer before files are cleared, so a reset is never
@@ -57,7 +58,9 @@ export default function ResetMapping(props: { files: ui.MappingFile[]; readOnly:
                 <input type="checkbox" checked={allPicked} onChange={(e) => setPicked(e.target.checked ? new Set(props.files.map((f) => f.name)) : new Set())} />
                 Select all ({props.files.length})
               </label>
-              <input className="grow" placeholder="Find a file" value={q} onChange={(e) => setQ(e.target.value)} />
+              <Field label="Find a file" title="Shows only the files whose name contains this text" grow>
+                <input className="grow" value={q} onChange={(e) => setQ(e.target.value)} />
+              </Field>
             </div>
             <div className="resetlist">
               {shown.map((f) => (

@@ -122,13 +122,13 @@ export function Postings(props: { check?: Result; checkErr?: string; checking?: 
       {!props.checking && checkStopped && <div className="msg warn">The values could not be checked against OPERA Cloud: {checkStopped}</div>}
       <div className="grid2">
         <label htmlFor="post-cashier">Cashier ID</label>
-        <input id="post-cashier" className="mono" style={boxStyle('cashierId')} inputMode="numeric" disabled={!draft} value={cashier} placeholder="not set" onChange={(e) => draft && setDraft({ ...draft, cashier: e.target.value })} />
+        <input id="post-cashier" className="mono" style={boxStyle('cashierId')} inputMode="numeric" disabled={!draft} value={cashier} title="The OPERA Cloud cashier ID of every migration posting. Not set: deposit, guest and AR ledger lines are not posted." onChange={(e) => draft && setDraft({ ...draft, cashier: e.target.value })} />
         {checkLine('cashierId')}
         <label htmlFor="post-method">Deposit Payment Forward</label>
-        <input id="post-method" className="mono" style={boxStyle('migrationPaymentMethod')} disabled={!draft} value={method} placeholder="not set (the hotel's deposit forward method)" onChange={(e) => draft && setDraft({ ...draft, method: e.target.value })} />
+        <input id="post-method" className="mono" style={boxStyle('migrationPaymentMethod')} disabled={!draft} value={method} title="The hotel's deposit forward payment method. Not set: deposits and guest-ledger credits are not posted." onChange={(e) => draft && setDraft({ ...draft, method: e.target.value })} />
         {checkLine('migrationPaymentMethod')}
         <label htmlFor="post-code">Transaction code (charges)</label>
-        <input id="post-code" className="mono" style={boxStyle('migrationTransactionCode')} disabled={!draft} value={code} placeholder="not set (guest-ledger charges)" onChange={(e) => draft && setDraft({ ...draft, code: e.target.value })} />
+        <input id="post-code" className="mono" style={boxStyle('migrationTransactionCode')} disabled={!draft} value={code} title="The transaction code of guest-ledger charges. Not set: guest-ledger charges are not posted." onChange={(e) => draft && setDraft({ ...draft, code: e.target.value })} />
         {checkLine('migrationTransactionCode')}
         <label
           htmlFor="post-dueout"
@@ -136,7 +136,7 @@ export function Postings(props: { check?: Result; checkErr?: string; checking?: 
         >
           Day-use rate (due-outs)
         </label>
-        <input id="post-dueout" className="mono" style={boxStyle('dueOutRatePlanCode')} disabled={!draft} value={dueOut} placeholder="not set (due-outs are skipped)" onChange={(e) => draft && setDraft({ ...draft, dueOut: e.target.value })} />
+        <input id="post-dueout" className="mono" style={boxStyle('dueOutRatePlanCode')} disabled={!draft} value={dueOut} title="Not set: in-house stays departing on the business date are skipped." onChange={(e) => draft && setDraft({ ...draft, dueOut: e.target.value })} />
         {checkLine('dueOutRatePlanCode')}
         <label
           htmlFor="post-defaultpm"
@@ -144,7 +144,7 @@ export function Postings(props: { check?: Result; checkErr?: string; checking?: 
         >
           Default payment method (reservations)
         </label>
-        <input id="post-defaultpm" className="mono" style={boxStyle('defaultPaymentMethod')} disabled={!draft} value={defaultPm} placeholder="not set (a reservation without one is an error)" onChange={(e) => draft && setDraft({ ...draft, defaultPm: e.target.value })} />
+        <input id="post-defaultpm" className="mono" style={boxStyle('defaultPaymentMethod')} disabled={!draft} value={defaultPm} title="Not set: a reservation without a payment method, or whose card is not posted, is an error." onChange={(e) => draft && setDraft({ ...draft, defaultPm: e.target.value })} />
         {checkLine('defaultPaymentMethod')}
         <label
           htmlFor="post-lang"
@@ -152,7 +152,7 @@ export function Postings(props: { check?: Result; checkErr?: string; checking?: 
         >
           Default language (profiles)
         </label>
-        <input id="post-lang" className="mono" style={boxStyle('defaultLanguage')} disabled={!draft} value={lang} placeholder="not set (a profile without a language is an error)" onChange={(e) => draft && setDraft({ ...draft, lang: e.target.value })} />
+        <input id="post-lang" className="mono" style={boxStyle('defaultLanguage')} disabled={!draft} value={lang} title="Not set: a profile whose language or address language is empty in V5 is an error." onChange={(e) => draft && setDraft({ ...draft, lang: e.target.value })} />
         {checkLine('defaultLanguage')}
         <label
           htmlFor="post-stamp"
@@ -160,7 +160,7 @@ export function Postings(props: { check?: Result; checkErr?: string; checking?: 
         >
           Keyword Type
         </label>
-        <input id="post-stamp" className="mono" style={boxStyle('v5IdKeywordType')} disabled={!draft} value={stamp} placeholder="not set (no V5 ID on the profiles)" onChange={(e) => draft && setDraft({ ...draft, stamp: e.target.value })} />
+        <input id="post-stamp" className="mono" style={boxStyle('v5IdKeywordType')} disabled={!draft} value={stamp} title="Not set: profiles get no V5 ID keyword." onChange={(e) => draft && setDraft({ ...draft, stamp: e.target.value })} />
         {checkLine('v5IdKeywordType')}
       </div>
       <div className="row" style={{ marginTop: 14 }}>
@@ -180,7 +180,10 @@ export function Postings(props: { check?: Result; checkErr?: string; checking?: 
           </button>
         ) : (
           <>
-            <input aria-label="Code" className="mono" type="password" inputMode="numeric" autoComplete="off" value={dayCode} placeholder="code" onChange={(e) => setDayCode(e.target.value)} style={{ width: 90 }} />
+            <label className="field">
+              <span className="field-label">Code</span>
+              <input className="mono" type="password" inputMode="numeric" autoComplete="off" value={dayCode} title="The code that turns card numbers on" onChange={(e) => setDayCode(e.target.value)} style={{ width: 90 }} />
+            </label>
             <button className="b primary" onClick={() => cards(true)}>
               Confirm
             </button>
