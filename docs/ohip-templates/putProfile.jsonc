@@ -21,6 +21,19 @@
 // plus "statusCode": "ACTIVE" and profileIdList. HRSHK_V5=29464 was removed and no other
 // profile data changed. getProfile gives a keyword no id: type + current value identify it.
 // A body with "keywordDetail": {"newKeyword": ""} answers 2xx and removes nothing.
+// Add a profile note (phase 24a, Update missing data): the collection's request "Profile |
+// Add Internal Notes by Profile ID" (Newsamples/PatchingOHIP/Patching_ORS_Migration_NEW.
+// postman_collection.json), copied with the user's OK 2026-11-14. Verified on UAT HRSSG
+// 2026-11-14, profile 7970519: note GEN "Migration test 24a" added (PUT 200), read back, the
+// profile's earlier notes still there. PUT {{HostName}}/crm/v1/profiles/{{ProfileId}}, no
+// profileIdList. The tool leaves out commentTitle when empty and the collection's empty
+// profileAllowedActions, copyInstructions, links and warnings:
+//   {"profileDetails": {"comments": {"commentInfo": [{"comment": {
+//       "text": {"value": "{{NOTES}}", "language": "en"},
+//       "commentTitle": "{{NOTE_TITLE}}", "type": "{{NOTE_CODE}}",
+//       "internal": true, "confidential": false, "overrideInternal": false,
+//       "hotelId": "{{RESORT}}"}}]}},
+//    "profileAllowedActions": [], "copyInstructions": {}, "links": [], "warnings": []}
 {
     "profileDetails": {
         "customer": {
