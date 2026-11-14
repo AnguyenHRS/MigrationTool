@@ -18,7 +18,7 @@ func TestPostDryRun(t *testing.T) {
 	flat := flatSamples(t)
 	storePath := filepath.Join(dir, "runs", "store.db")
 	settings := filepath.Join(dir, "settings.json")
-	os.WriteFile(settings, []byte(`{"hotelTimeZone": "Asia/Bangkok", "workers": 2}`), 0o644)
+	os.WriteFile(settings, []byte(`{"hotelTimeZone": "Asia/Bangkok", "defaultLanguage": "E", "workers": 2}`), 0o644)
 	args := []string{
 		"--env", filepath.Join(dir, "missing.env"), "--settings", settings, "--store", storePath,
 		"--mapping", "../../../mapping", "--catalogue", "../../../testdata/catalogue",

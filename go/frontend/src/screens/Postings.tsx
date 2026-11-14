@@ -30,7 +30,7 @@ const tone: Record<PostingField['status'], string> = { ok: 'var(--ok)', notInClo
 // again after a save. Without them the card works as before.
 export function Postings(props: { check?: Result; checkErr?: string; checking?: boolean; onSaved?: () => void } = {}) {
   const [saved, setSaved] = useState<ui.PostingSettings>()
-  const [draft, setDraft] = useState<{ cashier: string; method: string; code: string; dueOut: string; defaultPm: string; stamp: string }>()
+  const [draft, setDraft] = useState<{ cashier: string; method: string; code: string; dueOut: string; defaultPm: string; lang: string; stamp: string }>()
   const [msg, setMsg] = useState<{ kind: string; text: string }>()
   // dayCode is the code box of the card-number switch; undefined = the box is closed.
   const [dayCode, setDayCode] = useState<string>()
@@ -47,7 +47,7 @@ export function Postings(props: { check?: Result; checkErr?: string; checking?: 
       return
     }
     try {
-      setSaved(await App.SetPostingSettings({ cashierId: id, migrationPaymentMethod: draft.method, migrationTransactionCode: draft.code, dueOutRatePlanCode: draft.dueOut, defaultPaymentMethod: draft.defaultPm, v5IdKeywordType: draft.stamp } as ui.PostingSettings))
+      setSaved(await App.SetPostingSettings({ cashierId: id, migrationPaymentMethod: draft.method, migrationTransactionCode: draft.code, dueOutRatePlanCode: draft.dueOut, defaultPaymentMethod: draft.defaultPm, defaultLanguage: draft.lang, v5IdKeywordType: draft.stamp } as ui.PostingSettings))
       setDraft(undefined)
       setMsg({ kind: 'ok', text: 'Saved in the settings file.' })
       props.onSaved?.()
@@ -61,6 +61,7 @@ export function Postings(props: { check?: Result; checkErr?: string; checking?: 
   const dueOut = draft ? draft.dueOut : (saved?.dueOutRatePlanCode ?? '')
   const defaultPm = draft ? draft.defaultPm : (saved?.defaultPaymentMethod ?? '')
   const stamp = draft ? draft.stamp : (saved?.v5IdKeywordType ?? '')
+  const lang = draft ? draft.lang : (saved?.defaultLanguage ?? '')
   // The check's line under a field; while editing it is hidden (it is about the saved value).
   const fields = postingFields(props.check)
   const checkLine = (key: string) => {
@@ -102,7 +103,7 @@ export function Postings(props: { check?: Result; checkErr?: string; checking?: 
         <span className={'badge ' + (draft ? 'warn' : 'ok')}>{draft ? 'editing' : 'locked'}</span>
         <span className="grow" />
         {!draft ? (
-          <button className="b" onClick={() => setDraft({ cashier, method, code, dueOut, defaultPm, stamp })} disabled={!saved}>
+          <button className="b" onClick={() => setDraft({ cashier, method, code, dueOut, defaultPm, lang, stamp })} disabled={!saved}>
             Edit
           </button>
         ) : (
@@ -145,6 +146,14 @@ export function Postings(props: { check?: Result; checkErr?: string; checking?: 
         </label>
         <input id="post-defaultpm" className="mono" style={boxStyle('defaultPaymentMethod')} disabled={!draft} value={defaultPm} placeholder="not set (a reservation without one is an error)" onChange={(e) => draft && setDraft({ ...draft, defaultPm: e.target.value })} />
         {checkLine('defaultPaymentMethod')}
+        <label
+          htmlFor="post-lang"
+          title="An OPERA Cloud language code (e.g. E). Goes on every profile whose language or address language is empty in V5, with a warning; OPERA Cloud refuses a profile without one. A language set in V5 is mapped as before and never replaced. Not set: such a profile is an error and is not posted."
+        >
+          Default language (profiles)
+        </label>
+        <input id="post-lang" className="mono" style={boxStyle('defaultLanguage')} disabled={!draft} value={lang} placeholder="not set (a profile without a language is an error)" onChange={(e) => draft && setDraft({ ...draft, lang: e.target.value })} />
+        {checkLine('defaultLanguage')}
         <label
           htmlFor="post-stamp"
           title="Keyword type for the V5 profile ID: an OPERA Cloud keyword type (create it first, then Load cloud lists). Every profile gets its V5 profile ID as a keyword of this type, and the duplicate search looks for it first, so a profile is found again even after it was changed in OPERA Cloud."

@@ -34,6 +34,10 @@ type ProfileOptions struct {
 	// keywords (setting v5IdKeywordType, phase 22b): the V5 ID stamp the duplicate search finds
 	// first. "" = no stamp.
 	V5IDKeywordType string
+	// DefaultLanguage (cloud code, setting defaultLanguage, phase 23i) is sent for a person's
+	// or an address's language that is empty in V5: OPERA Cloud refuses a profile without one
+	// (known bug 1). "" = such a language is an error. A V5 language is never replaced.
+	DefaultLanguage string
 }
 
 // Mapping file names (without .json) used by the profile transformer.
@@ -85,7 +89,7 @@ func IndividualProfile(v5Type string) bool {
 // left out of the body, never sent empty. The body is nil only when the profile type is
 // unknown.
 func Profile(p *oxi.Profile, opt ProfileOptions) (*ProfileBody, []Problem) {
-	b := &builder{res: opt.Resolver, loc: opt.Location, lastNameCaps: opt.LastNameAllCapitals}
+	b := &builder{res: opt.Resolver, loc: opt.Location, lastNameCaps: opt.LastNameAllCapitals, defaultLanguage: trim(opt.DefaultLanguage)}
 	pt, ok := profileTypes[strings.ToUpper(trim(p.ProfileType))]
 	if !ok {
 		b.ps.add(SeverityError, "Profile/@profileType", trim(p.ProfileType), "unknown profile type")
@@ -158,7 +162,9 @@ type builder struct {
 	res          Resolver
 	loc          *time.Location // hotel time zone; nil = UTC
 	lastNameCaps bool
-	ps           problems
+	// defaultLanguage is ProfileOptions.DefaultLanguage (phase 23i).
+	defaultLanguage string
+	ps              problems
 }
 
 // code resolves a V5 code; an empty V5 value gives "" without a problem (nothing to send),
@@ -174,6 +180,27 @@ func (b *builder) code(file, field, v5, severity string) string {
 		return ""
 	}
 	return c
+}
+
+// language resolves a person's or an address's language. A V5 language goes through
+// LanguageMappings (unmapped = error) and is never replaced; an empty one gets the setting
+// defaultLanguage with a warning, and is an error while the setting is not set or not in the
+// cloud catalogue: never an empty value sent (known bug 1).
+func (b *builder) language(field, v5 string) string {
+	if trim(v5) != "" {
+		return b.code(mapLanguage, field, v5, SeverityError)
+	}
+	code := b.defaultLanguage
+	if code == "" {
+		b.ps.add(SeverityError, field, "", "no language in V5 and the setting defaultLanguage is not set")
+		return ""
+	}
+	if inCloud := b.inCloud(mapLanguage); inCloud != nil && !inCloud(code) {
+		b.ps.add(SeverityError, field, code, "defaultLanguage is not in the cloud catalogue")
+		return ""
+	}
+	b.ps.add(SeverityWarning, field, code, "no language in V5: defaultLanguage "+code+" is sent")
+	return code
 }
 
 func (b *builder) customer(p *oxi.Profile, n *oxi.IndividualName) *Customer {
@@ -196,7 +223,7 @@ func (b *builder) customer(p *oxi.Profile, n *oxi.IndividualName) *Customer {
 	c := &Customer{
 		BirthDate: b.date("dateOfBirth", p.DateOfBirth),
 		Gender:    b.gender(p.Gender),
-		Language:  b.code(mapLanguage, "primaryLanguageID", p.PrimaryLanguageID, SeverityError),
+		Language:  b.language("primaryLanguageID", p.PrimaryLanguageID),
 		// Nationality is an ISO country code in both systems; no mapping file exists for it.
 		Nationality: trim(p.Nationality),
 		PersonName: []PersonName{{
@@ -421,7 +448,7 @@ func (b *builder) addresses(in []oxi.PostalAddress) *Addresses {
 		f := fmt.Sprintf("PostalAddresses/PostalAddress[%d]", i+1)
 		addr := Address{
 			CityName:   trim(a.City),
-			Language:   b.code(mapLanguage, f+"/mfAddressLanguage", a.AddressLanguage, SeverityError),
+			Language:   b.language(f+"/mfAddressLanguage", a.AddressLanguage),
 			PostalCode: b.postalCode(f, a),
 			PrimaryInd: yes(a.PrimaryYN),
 			State:      trim(a.StateCode),

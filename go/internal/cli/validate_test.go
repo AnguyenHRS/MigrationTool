@@ -23,7 +23,7 @@ import (
 func TestValidateOffline(t *testing.T) {
 	dir := t.TempDir()
 	settings := filepath.Join(dir, "settings.json")
-	os.WriteFile(settings, []byte(`{"hotelTimeZone": "Asia/Bangkok"}`), 0o644)
+	os.WriteFile(settings, []byte(`{"hotelTimeZone": "Asia/Bangkok", "defaultLanguage": "E"}`), 0o644)
 	args := []string{
 		"--env", filepath.Join(dir, "missing.env"), "--settings", settings, "--tokens", filepath.Join(dir, "none.csv"),
 		"--mapping", "../../../mapping", "--catalogue", "../../../testdata/catalogue",
@@ -155,7 +155,7 @@ func fakePreflightOHIP(t *testing.T, availableRooms int) (string, *[]string) {
 func TestValidateOnline(t *testing.T) {
 	dir := t.TempDir()
 	settings := filepath.Join(dir, "settings.json")
-	os.WriteFile(settings, []byte(`{"hotelTimeZone": "Asia/Bangkok"}`), 0o644)
+	os.WriteFile(settings, []byte(`{"hotelTimeZone": "Asia/Bangkok", "defaultLanguage": "E"}`), 0o644)
 	base := []string{"--settings", settings, "--store", filepath.Join(dir, "runs", "store.db"), "--mapping", "../../../mapping"}
 
 	t.Run("shortfalls with the snapshot catalogue", func(t *testing.T) {

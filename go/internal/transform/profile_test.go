@@ -22,7 +22,8 @@ func guest() *oxi.Profile {
 }
 
 func company(typ string) *oxi.Profile {
-	return &oxi.Profile{ProfileType: typ, IndividualName: &oxi.IndividualName{NameSur: "ACME"}}
+	// A person needs a language since phase 23i; accounts do not send this one.
+	return &oxi.Profile{ProfileType: typ, IndividualName: &oxi.IndividualName{NameSur: "ACME"}, PrimaryLanguageID: "E"}
 }
 
 // findProblem returns the first problem on field, or nil.

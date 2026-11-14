@@ -20,6 +20,7 @@ import (
 const (
 	ListCashiers         = "cashiers"
 	ListKeywordTypes     = "keywordTypes"
+	ListLanguageCodes    = "languageCodes"
 	ListPaymentMethods   = "paymentMethods"
 	ListRatePlans        = "ratePlans"
 	ListTransactionCodes = "transactionCodes"
@@ -64,7 +65,7 @@ func str(p *string) string {
 	return *p
 }
 
-// fields is the card's order. The default language (23i) adds its row here.
+// fields is the card's order.
 var fields = []field{
 	{"cashierId", "Cashier ID", ListCashiers,
 		"no cashier: deposit, guest and AR ledger lines are not posted",
@@ -86,6 +87,9 @@ var fields = []field{
 	{"defaultPaymentMethod", "Default payment method (reservations)", ListPaymentMethods,
 		"no default payment method: a reservation without one, or whose card is not posted, is an error",
 		func(s config.Settings) string { return str(s.DefaultPaymentMethod) }},
+	{"defaultLanguage", "Default language (profiles)", ListLanguageCodes,
+		"no default language: a profile whose language or address language is empty in V5 is an error",
+		func(s config.Settings) string { return str(s.DefaultLanguage) }},
 	{"v5IdKeywordType", "Keyword Type", ListKeywordTypes,
 		"no keyword type: profiles get no V5 ID keyword and the duplicate search does not look for one",
 		func(s config.Settings) string { return str(s.V5IDKeywordType) }},
@@ -95,6 +99,7 @@ var fields = []field{
 var listNames = map[string]string{
 	ListCashiers:         "cashiers",
 	ListKeywordTypes:     "keyword types",
+	ListLanguageCodes:    "language codes",
 	ListPaymentMethods:   "payment methods",
 	ListRatePlans:        "rate plans",
 	ListTransactionCodes: "transaction codes",
@@ -200,6 +205,10 @@ var readers = map[string]func(context.Context, *ohip.Client) ([]ohip.ListItem, e
 	},
 	ListKeywordTypes: func(ctx context.Context, c *ohip.Client) ([]ohip.ListItem, error) {
 		return c.GetKeywordTypes(ctx)
+	},
+	// The language list the catalogue reads (getListOfValues LanguageCodes).
+	ListLanguageCodes: func(ctx context.Context, c *ohip.Client) ([]ohip.ListItem, error) {
+		return c.GetListOfValues(ctx, "LanguageCodes")
 	},
 	ListPaymentMethods: func(ctx context.Context, c *ohip.Client) ([]ohip.ListItem, error) {
 		return c.GetHotelLOV(ctx, "getPaymentMethodsLOV")

@@ -24,6 +24,7 @@ func full() config.Settings {
 		MigrationTransactionCode: sp("9000"),
 		DueOutRatePlanCode:       sp("CUTOFF"),
 		DefaultPaymentMethod:     sp("CA"),
+		DefaultLanguage:          sp("EN"),
 		V5IDKeywordType:          sp("HRSHK_V5"),
 	}
 }
@@ -35,6 +36,7 @@ func lists() Lists {
 		ListTransactionCodes: {"9000": "Migration charge"},
 		ListRatePlans:        {"CUTOFF": ""},
 		ListKeywordTypes:     {"HRSHK_V5": "V5 ID"},
+		ListLanguageCodes:    {"E": "", "EN": "English"},
 	}, Errors: map[string]string{}}
 }
 
@@ -47,7 +49,7 @@ func byKey(fs []Field) map[string]Field {
 }
 
 func TestPostingSettingsCheck(t *testing.T) {
-	keys := []string{"cashierId", "migrationPaymentMethod", "migrationTransactionCode", "dueOutRatePlanCode", "defaultPaymentMethod", "v5IdKeywordType"}
+	keys := []string{"cashierId", "migrationPaymentMethod", "migrationTransactionCode", "dueOutRatePlanCode", "defaultPaymentMethod", "defaultLanguage", "v5IdKeywordType"}
 
 	t.Run("all in OPERA Cloud", func(t *testing.T) {
 		got := Check(full(), lists())
@@ -78,6 +80,7 @@ func TestPostingSettingsCheck(t *testing.T) {
 		{"migrationTransactionCode", func(s *config.Settings) { s.MigrationTransactionCode = sp("1") }, "9000"},
 		{"dueOutRatePlanCode", func(s *config.Settings) { s.DueOutRatePlanCode = sp("NOPE") }, "CUTOFF"},
 		{"defaultPaymentMethod", func(s *config.Settings) { s.DefaultPaymentMethod = sp("VA") }, "CA, DF"},
+		{"defaultLanguage", func(s *config.Settings) { s.DefaultLanguage = sp("FR") }, "E, EN"},
 		{"v5IdKeywordType", func(s *config.Settings) { s.V5IDKeywordType = sp("OTHER") }, "HRSHK_V5"},
 	}
 	for _, w := range wrong {
@@ -110,6 +113,7 @@ func TestPostingSettingsCheck(t *testing.T) {
 			"migrationTransactionCode": "guest-ledger charges are not posted",
 			"dueOutRatePlanCode":       "are skipped",
 			"defaultPaymentMethod":     "is an error",
+			"defaultLanguage":          "address language is empty in V5 is an error",
 			"v5IdKeywordType":          "no V5 ID keyword",
 		}
 		for _, f := range got {
@@ -187,6 +191,7 @@ func fakeCloud(t *testing.T, fail string) (*ohip.Client, *[]string) {
 	mux.HandleFunc("/lov/v1/listOfValues/hotels/AJM/paymentMethods", lov(`{"listOfValues":{"items":[{"code":"CA","description":"Cash"}]}}`))
 	mux.HandleFunc("/lov/v1/listOfValues/hotels/AJM/transactionCodes", lov(`{"listOfValues":{"items":[{"code":"9000"}]}}`))
 	mux.HandleFunc("/lov/v1/listOfValues/hotels/AJM/ratePlans", lov(`{"listOfValues":{"items":[{"code":"CUTOFF"}]}}`))
+	mux.HandleFunc("/lov/v1/listOfValues/LanguageCodes", lov(`{"listOfValues":{"items":[{"code":"EN","description":"English"}]}}`))
 	mux.HandleFunc("/crm/config/v1/keywordTypes", lov(`{"keywordTypes":[{"code":"HRSHK_V5","description":{"defaultText":"V5 ID"}}]}`))
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
@@ -235,7 +240,7 @@ func TestCashierInCloud(t *testing.T) {
 			t.Errorf("cashier %+v", got["cashierId"])
 		}
 		// The other lists are read all the same.
-		for _, k := range []string{"migrationTransactionCode", "dueOutRatePlanCode", "defaultPaymentMethod", "v5IdKeywordType"} {
+		for _, k := range []string{"migrationTransactionCode", "dueOutRatePlanCode", "defaultPaymentMethod", "defaultLanguage", "v5IdKeywordType"} {
 			if got[k].Status != StatusOK {
 				t.Errorf("%s %+v", k, got[k])
 			}

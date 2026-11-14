@@ -131,7 +131,7 @@ export default function Connect(props: { m: Migration; hotel: ui.HotelCard; acti
         </Disclose>
       )}
 
-      <Disclose label="More options (posting settings, card numbers, old tool database)" title="Cashier, payment methods, transaction code, day-use rate, card numbers and the old tool's database">
+      <Disclose label="More options (posting settings, card numbers, old tool database)" title="Cashier, payment methods, transaction code, day-use rate, default language, card numbers and the old tool's database">
         <Postings check={m.postings} checkErr={m.postingsErr} checking={m.checkingPostings} onSaved={() => void m.checkPostings(hotel.key)} />
         <OldToolDb />
       </Disclose>

@@ -33,6 +33,7 @@ func fakeLists(t *testing.T) (*httptest.Server, func() []string) {
 	serve("/lov/v1/listOfValues/hotels/AJM/paymentMethods", `{"listOfValues":{"items":[{"code":"CA"},{"code":"DF"}]}}`)
 	serve("/lov/v1/listOfValues/hotels/AJM/transactionCodes", `{"listOfValues":{"items":[{"code":"9000"}]}}`)
 	serve("/lov/v1/listOfValues/hotels/AJM/ratePlans", `{"listOfValues":{"items":[{"code":"CUTOFF"}]}}`)
+	serve("/lov/v1/listOfValues/LanguageCodes", `{"listOfValues":{"items":[{"code":"E"},{"code":"EN"}]}}`)
 	serve("/crm/config/v1/keywordTypes", `{"keywordTypes":[{"code":"HRSHK_V5"}]}`)
 	srv := httptest.NewTLSServer(mux)
 	t.Cleanup(srv.Close)
@@ -65,9 +66,9 @@ func TestSettingsCheckCLI(t *testing.T) {
 		return code, out, stderr.String()
 	}
 
-	good := `{"cashierId":24,"migrationPaymentMethod":"DF","migrationTransactionCode":"9000","dueOutRatePlanCode":"CUTOFF","defaultPaymentMethod":"CA","v5IdKeywordType":"HRSHK_V5"}`
+	good := `{"cashierId":24,"migrationPaymentMethod":"DF","migrationTransactionCode":"9000","dueOutRatePlanCode":"CUTOFF","defaultPaymentMethod":"CA","defaultLanguage":"EN","v5IdKeywordType":"HRSHK_V5"}`
 	code, out, stderr := runCheck(settings(good))
-	if code != exitOK || len(out) != 6 {
+	if code != exitOK || len(out) != 7 {
 		t.Fatalf("exit %d, %d fields, stderr %s", code, len(out), stderr)
 	}
 	for _, f := range out {
@@ -81,7 +82,7 @@ func TestSettingsCheckCLI(t *testing.T) {
 		}
 	}
 
-	code, out, _ = runCheck(settings(`{"cashierId":99,"migrationPaymentMethod":"XX"}`))
+	code, out, _ = runCheck(settings(`{"cashierId":99,"migrationPaymentMethod":"XX","defaultLanguage":"FR"}`))
 	if code != exitProblems {
 		t.Fatalf("wrong values: exit %d", code)
 	}
@@ -89,14 +90,14 @@ func TestSettingsCheckCLI(t *testing.T) {
 	for _, f := range out {
 		st[f["key"]] = f["status"]
 	}
-	if st["cashierId"] != "notInCloud" || st["migrationPaymentMethod"] != "notInCloud" || st["dueOutRatePlanCode"] != "empty" {
+	if st["cashierId"] != "notInCloud" || st["migrationPaymentMethod"] != "notInCloud" || st["defaultLanguage"] != "notInCloud" || st["dueOutRatePlanCode"] != "empty" {
 		t.Errorf("statuses %v", st)
 	}
 
 	// Nothing set: no call at all, every field empty, exit 0.
 	before := len(calls())
 	code, out, _ = runCheck(settings(`{}`))
-	if code != exitOK || len(out) != 6 || len(calls()) != before {
+	if code != exitOK || len(out) != 7 || len(calls()) != before {
 		t.Errorf("empty settings: exit %d, %d fields, %d calls", code, len(out), len(calls())-before)
 	}
 

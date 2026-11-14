@@ -28,7 +28,7 @@ func dryRunPending(t *testing.T, withBlock bool) (code int, out string, warnings
 	}
 	os.WriteFile(filepath.Join(in, "30081651.xml"), []byte(res), 0o644)
 	settings := filepath.Join(dir, "settings.json")
-	os.WriteFile(settings, []byte(`{"hotelTimeZone": "Asia/Bangkok", "workers": 2}`), 0o644)
+	os.WriteFile(settings, []byte(`{"hotelTimeZone": "Asia/Bangkok", "defaultLanguage": "E", "workers": 2}`), 0o644)
 	args := []string{
 		"--env", filepath.Join(dir, "missing.env"), "--settings", settings, "--store", filepath.Join(dir, "runs", "store.db"),
 		"--mapping", "../../../mapping", "--catalogue", "../../../testdata/catalogue",

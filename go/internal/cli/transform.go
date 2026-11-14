@@ -302,6 +302,9 @@ func profileOptions(in transformInput) transform.ProfileOptions {
 	if in.settings.V5IDKeywordType != nil {
 		opt.V5IDKeywordType = *in.settings.V5IDKeywordType
 	}
+	if in.settings.DefaultLanguage != nil {
+		opt.DefaultLanguage = *in.settings.DefaultLanguage
+	}
 	return opt
 }
 

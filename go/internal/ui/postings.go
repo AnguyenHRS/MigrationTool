@@ -20,6 +20,7 @@ import (
 // export are posted (phase 18i). 0 and "" = not set. Fields are in sorted key order.
 type PostingSettings struct {
 	CashierID            int    `json:"cashierId"`
+	DefaultLanguage      string `json:"defaultLanguage"`      // empty person or address language in V5 (phase 23i)
 	DefaultPaymentMethod string `json:"defaultPaymentMethod"` // no payment method in V5, or the card is not posted
 	DueOutRate           string `json:"dueOutRatePlanCode"`   // in-house stays departing on the business date; "" = Ignore
 	PaymentMethod        string `json:"migrationPaymentMethod"`
@@ -43,6 +44,9 @@ func (a *App) PostingSettings() (PostingSettings, error) {
 	var p PostingSettings
 	if s.CashierID != nil {
 		p.CashierID = *s.CashierID
+	}
+	if s.DefaultLanguage != nil {
+		p.DefaultLanguage = *s.DefaultLanguage
 	}
 	if s.DefaultPaymentMethod != nil {
 		p.DefaultPaymentMethod = *s.DefaultPaymentMethod
@@ -72,11 +76,13 @@ func (a *App) SetPostingSettings(p PostingSettings) (PostingSettings, error) {
 	}
 	p.PaymentMethod = strings.ToUpper(strings.TrimSpace(p.PaymentMethod))
 	p.DefaultPaymentMethod = strings.ToUpper(strings.TrimSpace(p.DefaultPaymentMethod))
+	p.DefaultLanguage = strings.ToUpper(strings.TrimSpace(p.DefaultLanguage))
 	p.TransactionCode = strings.TrimSpace(p.TransactionCode)
 	p.DueOutRate = strings.ToUpper(strings.TrimSpace(p.DueOutRate))
 	p.V5IDKeywordType = strings.ToUpper(strings.TrimSpace(p.V5IDKeywordType))
 	err := a.updateSettings(func(set func(key string, v any, empty bool)) {
 		set("cashierId", p.CashierID, p.CashierID == 0)
+		set("defaultLanguage", p.DefaultLanguage, p.DefaultLanguage == "")
 		set("defaultPaymentMethod", p.DefaultPaymentMethod, p.DefaultPaymentMethod == "")
 		set("dueOutRatePlanCode", p.DueOutRate, p.DueOutRate == "")
 		set("migrationPaymentMethod", p.PaymentMethod, p.PaymentMethod == "")

@@ -61,12 +61,29 @@ func TestCheckPostingSettings(t *testing.T) {
 		t.Fatalf("%+v %v", r, err)
 	}
 	var fields []struct{ Key, Status string }
-	if err := json.Unmarshal(r.Output, &fields); err != nil || len(fields) != 6 {
+	if err := json.Unmarshal(r.Output, &fields); err != nil || len(fields) != 7 {
 		t.Fatalf("output %s: %v", r.Output, err)
 	}
 	for _, f := range fields {
 		if f.Status != "empty" {
 			t.Errorf("%+v", f)
 		}
+	}
+}
+
+// TestPostingSettingsDefaultLanguage (phase 23i): the default language is saved upper-cased
+// beside the other posting settings, read back, and an empty value removes its key.
+func TestPostingSettingsDefaultLanguage(t *testing.T) {
+	a, _, root := testApp(t)
+	p, err := a.SetPostingSettings(PostingSettings{DefaultLanguage: " en ", DefaultPaymentMethod: "CA"})
+	if err != nil || p.DefaultLanguage != "EN" || !strings.Contains(readFile(t, root), `"defaultLanguage": "EN"`) {
+		t.Fatalf("save: %+v %v", p, err)
+	}
+	if p, _ := a.PostingSettings(); p.DefaultLanguage != "EN" || p.DefaultPaymentMethod != "CA" {
+		t.Errorf("read back %+v", p)
+	}
+	p, err = a.SetPostingSettings(PostingSettings{DefaultPaymentMethod: "CA"})
+	if err != nil || p.DefaultLanguage != "" || strings.Contains(readFile(t, root), "defaultLanguage") {
+		t.Errorf("empty: %+v %v", p, err)
 	}
 }

@@ -39,6 +39,9 @@ type Settings struct {
 	DefaultRatePlanCode    *string  `json:"defaultRatePlanCode"`
 	DueOutRatePlanCode     *string  `json:"dueOutRatePlanCode"`   // cloud rate of due-outs posted as day use (phase 18g); nil = Ignore
 	DefaultPaymentMethod   *string  `json:"defaultPaymentMethod"` // cloud code for reservations without one
+	// DefaultLanguage is the OPERA Cloud language code sent for a person's or an address's
+	// language that is empty in V5 (phase 23i, known bug 1); nil = such a profile is an error.
+	DefaultLanguage *string `json:"defaultLanguage"`
 	// CommissionBankAccount is the hotel's cloud bank account ID (lov getBankAccountsLOV) of every
 	// travel-agent commission account (phase 17m): V5 has no bank account. nil = commissions not sent.
 	CommissionBankAccount       *string  `json:"commissionBankAccount"`
@@ -185,6 +188,9 @@ func (s Settings) Validate() error {
 	}
 	if s.DefaultPaymentMethod != nil && *s.DefaultPaymentMethod == "" {
 		errs = append(errs, errors.New("defaultPaymentMethod must not be empty; remove the key instead"))
+	}
+	if s.DefaultLanguage != nil && *s.DefaultLanguage == "" {
+		errs = append(errs, errors.New("defaultLanguage must not be empty; remove the key instead"))
 	}
 	if s.UDFStampPrefix != nil && *s.UDFStampPrefix == "" {
 		errs = append(errs, errors.New("udfStampPrefix must not be empty; remove the key instead"))

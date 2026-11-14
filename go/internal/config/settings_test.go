@@ -61,6 +61,7 @@ func TestLoadSettingsErrors(t *testing.T) {
 		{"age outside bucket", `{"childBucketAges": [9, 13, 15]}`, "childBucketAges[1] = 13 is outside bucket [10,12]"},
 		{"empty time zone", `{"hotelTimeZone": ""}`, "hotelTimeZone must not be empty"},
 		{"empty commission bank account", `{"commissionBankAccount": ""}`, "commissionBankAccount must not be empty"},
+		{"empty default language", `{"defaultLanguage": ""}`, "defaultLanguage must not be empty"},
 		{"bad time zone", `{"hotelTimeZone": "Mars/Base"}`, "not a time zone name"},
 	}
 	for _, tt := range tests {
