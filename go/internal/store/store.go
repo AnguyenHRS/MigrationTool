@@ -70,10 +70,13 @@ const (
 	// EntityStampRemoval: the V5 ID stamp keyword removed from a migrated profile (phase 22c);
 	// SrcID = V5 profile ID, Step = StepRemove, DstID = cloud profile ID.
 	EntityStampRemoval = "stampRemoval"
-	StepRemove         = "remove"
-	StepCreate         = "create"
-	StepARAccount      = "arAccount" // profile's AR account; DstID = cloud account ID
-	StepRouting        = "routing"   // reservation's routing instructions; DstID = cloud reservation ID
+	// EntityMissingData: one CSV line of Update missing data added to a record (phase 24a);
+	// SrcID = "<V5 ID>|<content hash>", Step = the field ("profile-note"), DstID = cloud record ID.
+	EntityMissingData = "missingData"
+	StepRemove        = "remove"
+	StepCreate        = "create"
+	StepARAccount     = "arAccount" // profile's AR account; DstID = cloud account ID
+	StepRouting       = "routing"   // reservation's routing instructions; DstID = cloud reservation ID
 	// StepRoomRouting: a reservation's routing to other reservations (phase 17l, post-phase after
 	// every create); DstID = cloud reservation ID.
 	StepRoomRouting = "roomRouting"

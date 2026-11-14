@@ -25,10 +25,14 @@ const (
 	Error  = "Error"  // never sent (hard rule 1)
 	Done   = "Done"   // OPERA Cloud already holds it, or an earlier run set it
 	Ignore = "Ignore" // nothing to do (warning says why)
+	// Differs: a single-value field in OPERA Cloud holds another value (Update missing data,
+	// phase 24a); never overwritten, fixed by hand.
+	Differs = "Differs"
 )
 
 // Result is the outcome of one CSV line. Fields are in sorted key order.
 type Result struct {
+	Cloud   string `json:"cloud,omitempty"`   // the value OPERA Cloud holds (Differs)
 	Code    string `json:"code,omitempty"`    // the V5 value that caused the problem
 	Key     string `json:"key"`               // V5 key of the row (the room for room status)
 	Line    int    `json:"line"`              // line in the CSV file
@@ -44,8 +48,9 @@ type Result struct {
 
 // Summary counts the outcomes of a dry run or a post. Fields are in sorted key order.
 type Summary struct {
-	Changed int `json:"changed"` // sent and read back (post) or planned (dry run)
-	Done    int `json:"done"`    // already right, nothing sent
+	Changed int `json:"changed"`           // sent and read back (post) or planned (dry run)
+	Differs int `json:"differs,omitempty"` // OPERA Cloud holds another value, never sent (phase 24a)
+	Done    int `json:"done"`              // already right, nothing sent
 	Failed  int `json:"failed"`
 	Ignored int `json:"ignored"`
 	Invalid int `json:"invalid"` // rows with an error, never sent
@@ -62,6 +67,8 @@ func (s *Summary) count(rs []Result) {
 			s.Ignored++
 		case Error:
 			s.Invalid++
+		case Differs:
+			s.Differs++
 		}
 	}
 }
@@ -71,8 +78,11 @@ func PlanSummary(rs []Result) Summary {
 	var s Summary
 	s.count(rs)
 	for _, r := range rs {
-		if r.Status == Ready {
+		switch r.Status {
+		case Ready:
 			s.Changed++
+		case Waiting:
+			s.Waiting++
 		}
 	}
 	return s

@@ -67,3 +67,49 @@ func TestUpdateRemoveStampNeedsSetting(t *testing.T) {
 		t.Error("a store was created")
 	}
 }
+
+// TestUpdateTemplateCLI: `update template profile-note` prints the header and one example
+// line; a job-store action has no template.
+func TestUpdateTemplateCLI(t *testing.T) {
+	code, out, errs := runUpdateArgs(t, t.TempDir(), "template", "profile-note")
+	lines := strings.Split(strings.TrimSpace(strings.ReplaceAll(out, "\r\n", "\n")), "\n")
+	if code != exitOK || len(lines) != 2 || lines[0] != "NAME_ID,NOTE_CODE,NOTE_TITLE,NOTES" || !strings.HasPrefix(lines[1], "29464,GEN,") {
+		t.Errorf("exit %d, %q %s", code, out, errs)
+	}
+	if code, _, errs := runUpdateArgs(t, t.TempDir(), "template", "remove-stamp"); code != exitError || !strings.Contains(errs, "no CSV template") {
+		t.Errorf("remove-stamp: exit %d, %s", code, errs)
+	}
+}
+
+// TestUpdateListGroupTemplate: a field action lists its group and template; remove-stamp has
+// neither.
+func TestUpdateListGroupTemplate(t *testing.T) {
+	_, out, _ := runUpdateArgs(t, t.TempDir(), "list")
+	var got []updateAction
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatal(err)
+	}
+	byName := map[string]updateAction{}
+	for _, a := range got {
+		byName[a.Name] = a
+	}
+	n, s := byName["profile-note"], byName["remove-stamp"]
+	if !n.File || n.Group != "Profile" || len(n.Template) != 4 || n.Template[0].Name != "NAME_ID" || !n.Template[0].Required {
+		t.Errorf("profile-note = %+v", n)
+	}
+	if s.Group != "" || s.Template != nil || !strings.Contains(out, `"aliases"`) {
+		t.Errorf("remove-stamp = %+v", s)
+	}
+}
+
+// TestUpdateLimitOnPostOnly: --limit belongs to post, and is never negative.
+func TestUpdateLimitOnPostOnly(t *testing.T) {
+	dir := t.TempDir()
+	csv := filepath.Join(dir, "n.csv")
+	os.WriteFile(csv, []byte("NAME_ID,NOTE_CODE,NOTES\n1,GEN,x\n"), 0o644)
+	for _, args := range [][]string{{"check", "--limit", "1", "profile-note", csv}, {"post", "--limit", "-1", "profile-note", csv}} {
+		if code, _, errs := runUpdateArgs(t, dir, args...); code != exitError || !strings.Contains(errs, "usage") {
+			t.Errorf("%v: exit %d, %s", args, code, errs)
+		}
+	}
+}

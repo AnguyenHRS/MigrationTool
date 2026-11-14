@@ -29,12 +29,17 @@ func (r Row) Get(column string) string {
 
 // Load reads the file at path; see Read.
 func Load(path string, required []string) ([]Row, error) {
+	return LoadAliased(path, required, nil)
+}
+
+// LoadAliased reads the file at path; see ReadAliased.
+func LoadAliased(path string, required []string, aliases map[string]string) ([]Row, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
-	rows, err := Read(f, required)
+	rows, err := ReadAliased(f, required, aliases)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
@@ -44,6 +49,13 @@ func Load(path string, required []string) ([]Row, error) {
 // Read parses a CSV file whose header holds every required column. Blank lines are skipped;
 // a line with another number of fields than the header is an error.
 func Read(r io.Reader, required []string) ([]Row, error) {
+	return ReadAliased(r, required, nil)
+}
+
+// ReadAliased is Read where a header named in aliases (key in upper case, the header compared
+// without case) is read as the column it names, so a V5 report's own header (Name_ID) finds
+// the template's column (NAME_ID). Two headers that name the same column are an error.
+func ReadAliased(r io.Reader, required []string, aliases map[string]string) ([]Row, error) {
 	cr := csv.NewReader(r)
 	cr.FieldsPerRecord = -1 // checked per row below, with our own message
 	header, err := cr.Read()
@@ -53,7 +65,7 @@ func Read(r io.Reader, required []string) ([]Row, error) {
 	if err != nil {
 		return nil, csvError(err)
 	}
-	col, err := columnIndex(header, required)
+	col, err := columnIndex(header, required, aliases)
 	if err != nil {
 		return nil, err
 	}
@@ -77,10 +89,13 @@ func Read(r io.Reader, required []string) ([]Row, error) {
 	}
 }
 
-func columnIndex(header, required []string) (map[string]int, error) {
+func columnIndex(header, required []string, aliases map[string]string) (map[string]int, error) {
 	col := map[string]int{}
 	for i, h := range header {
 		h = strings.TrimSpace(strings.TrimPrefix(h, "\xef\xbb\xbf")) // Excel writes a BOM
+		if name, ok := aliases[strings.ToUpper(h)]; ok {
+			h = name
+		}
 		if _, dup := col[h]; dup {
 			return nil, fmt.Errorf("header: column %q twice", h)
 		}

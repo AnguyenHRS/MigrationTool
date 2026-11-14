@@ -1,0 +1,426 @@
+package update
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+
+	"oxi2ohip/internal/csvin"
+	"oxi2ohip/internal/ohip"
+	"oxi2ohip/internal/store"
+	"oxi2ohip/internal/transform"
+	"oxi2ohip/internal/utility"
+)
+
+// Update missing data (phase 24, docs/build-plan.md "Phase 24"): a CSV file per field fills a
+// data field the migration left empty on a profile, reservation or block. Every field is a
+// Field spec run by the one generic FieldAction:
+//   - the CSV carries the V5 ID; the OPERA Cloud ID comes only from the job store (a V5 ID
+//     not there waits);
+//   - codes are V5 codes, resolved through the mapping files and catalogue (hard rules 1, 4);
+//   - OPERA Cloud is read before anything is sent: the same content there = Done; a
+//     single-value field holding another value is Differs and never overwritten;
+//   - a post reads the record back: the new item and every item read before must be there,
+//     else the line fails and the run stops.
+
+// Column is one CSV column of a field's template. Fields in sorted key order.
+type Column struct {
+	Aliases  []string `json:"aliases,omitempty"`
+	Example  string   `json:"example"`
+	Help     string   `json:"help"`
+	Mapping  string   `json:"mapping,omitempty"` // the mapping file its V5 codes go through
+	Name     string   `json:"name"`
+	Required bool     `json:"required"`
+}
+
+// Item is what one CSV line adds to a cloud record.
+type Item struct {
+	Key   string // content key: the same key in the cloud = Done; also the repeat check and the job
+	Slot  string // a single-value field's name; "" for an item of a list (always added)
+	Value string // the CSV's value, shown beside the cloud's for Differs
+	Label string // short description for the result (never free text such as a note)
+	Data  any    // what the field's Body needs
+}
+
+// CloudItem is one item the cloud record holds.
+type CloudItem struct {
+	ID    string // cloud id when OPERA Cloud gives one; read-back compares by it, else by Key
+	Key   string
+	Slot  string
+	Value string
+}
+
+// Field is one kind of missing data.
+type Field struct {
+	Name, Title, Group string
+	Entity             string   // store entity of the record the V5 ID names (store.EntityProfile)
+	Columns            []Column // Columns[0] is the V5 ID
+	Operation          string   // the write operation, for the dry run's request files
+	// Parse turns a line into its item, codes resolved; an error is the line's problem and
+	// code the V5 value at fault ("" when none).
+	Parse func(env Env, row csvin.Row) (it Item, code string, err error)
+	// Read reads the items of one cloud record.
+	Read func(ctx context.Context, cloud any, id string) ([]CloudItem, error)
+	// Body builds the request that adds it to cloud record id.
+	Body func(env Env, id string, it Item) (Request, error)
+	// Send sends a request Body built.
+	Send func(ctx context.Context, cloud any, id string, body []byte) error
+}
+
+// FieldAction runs a Field as an Update OPERA Cloud action.
+type FieldAction struct{ F Field }
+
+func (a FieldAction) Name() string       { return a.F.Name }
+func (a FieldAction) Title() string      { return a.F.Title }
+func (a FieldAction) Group() string      { return a.F.Group }
+func (a FieldAction) Template() []Column { return a.F.Columns }
+
+func (a FieldAction) Input() Input {
+	in := Input{File: true, Required: []string{}, Aliases: map[string]string{}}
+	for _, c := range a.F.Columns {
+		in.Columns = append(in.Columns, c.Name)
+		if c.Required {
+			in.Required = append(in.Required, c.Name)
+		}
+		in.Aliases[strings.ToUpper(c.Name)] = c.Name
+		for _, al := range c.Aliases {
+			in.Aliases[strings.ToUpper(al)] = c.Name
+		}
+	}
+	return in
+}
+
+// Validate needs the CSV lines, the mapping and the hotel (sent in the bodies).
+func (a FieldAction) Validate(env Env) error {
+	switch {
+	case env.Rows == nil:
+		return fmt.Errorf("%s reads a CSV file", a.F.Name)
+	case env.Resolver.Mapping == nil:
+		return errors.New("no mapping files: the V5 codes cannot be resolved")
+	case strings.TrimSpace(env.HotelID) == "":
+		return errors.New("hotel ID unknown")
+	}
+	return nil
+}
+
+func (a FieldAction) idColumn() string { return a.F.Columns[0].Name }
+
+// line is a CSV line with its parsed item.
+type line struct {
+	it Item
+	ok bool // parsed without a problem
+}
+
+// lines decides every line offline and from the job store: Error (a problem of its own),
+// Ignore (repeats an earlier line), Waiting (V5 ID not in the job store) or Ready with its
+// cloud ID (to be read).
+func (a FieldAction) lines(ctx context.Context, env Env) ([]line, []utility.Result, error) {
+	ls := make([]line, len(env.Rows))
+	rows := make([]utility.Result, len(env.Rows))
+	seen := map[string]int{}
+	for i, row := range env.Rows {
+		r := &rows[i]
+		r.Line, r.Key = row.Line, row.Get(a.idColumn())
+		if r.Key == "" {
+			r.Status, r.Severity, r.Problem = utility.Error, "error", a.idColumn()+" is empty"
+			continue
+		}
+		it, code, err := a.F.Parse(env, row)
+		if err != nil {
+			r.Status, r.Severity, r.Code, r.Problem = utility.Error, "error", code, err.Error()
+			continue
+		}
+		ls[i] = line{it: it, ok: true}
+		r.Target = it.Label
+		k := r.Key + "\x00" + it.Key
+		if first, dup := seen[k]; dup {
+			r.Status, r.Severity, r.Problem = utility.Ignore, "warning", fmt.Sprintf("the same as line %d", first)
+			continue
+		}
+		seen[k] = row.Line
+		id, ok := "", false
+		if env.Store != nil {
+			if id, ok, err = env.Store.DstID(ctx, a.F.Entity, r.Key); err != nil {
+				return nil, nil, err
+			}
+		}
+		if !ok {
+			r.Status, r.Severity, r.Problem = utility.Waiting, transform.SeverityPending,
+				fmt.Sprintf("%s %s is not in the job store yet: sent once the migration has posted it", a.F.Entity, r.Key)
+			continue
+		}
+		r.Status = utility.Ready
+		setCloud(r, a.F.Entity, id)
+	}
+	return ls, rows, nil
+}
+
+// setCloud and cloudOf keep the cloud record ID in the column of its kind.
+func setCloud(r *utility.Result, entity, id string) {
+	if entity == store.EntityReservation {
+		r.Reservation = id
+		return
+	}
+	r.Profile = id
+}
+
+func cloudOf(r utility.Result, entity string) string {
+	if entity == store.EntityReservation {
+		return r.Reservation
+	}
+	return r.Profile
+}
+
+// decide compares a line's item with the cloud record's items.
+func decide(it Item, have []CloudItem) (status, cloud string) {
+	for _, h := range have {
+		if h.Key == it.Key {
+			return utility.Done, ""
+		}
+	}
+	if it.Slot != "" {
+		for _, h := range have {
+			if h.Slot == it.Slot && h.Value != "" {
+				return utility.Differs, h.Value
+			}
+		}
+	}
+	return utility.Ready, ""
+}
+
+// Check reads each cloud record once and decides its Ready lines: Done (OPERA Cloud holds
+// the same content), Differs (a single-value field holds another value) or Ready.
+func (a FieldAction) Check(ctx context.Context, env Env) ([]utility.Result, error) {
+	if err := a.Validate(env); err != nil {
+		return nil, err
+	}
+	ls, rows, err := a.lines(ctx, env)
+	if err != nil {
+		return nil, err
+	}
+	ids, groups := a.byCloud(rows)
+	read := make([]bool, len(rows))
+	forEach(ctx, env.Workers(), len(ids), func(n int) {
+		have, err := a.F.Read(ctx, env.Cloud, ids[n])
+		for _, i := range groups[ids[n]] {
+			r := &rows[i]
+			read[i] = true
+			if err != nil {
+				r.Status, r.Severity, r.Problem = utility.Error, "error", fmt.Sprintf("read %s %s: %v", a.F.Entity, ids[n], err)
+				continue
+			}
+			r.Status, r.Cloud = decide(ls[i].it, have)
+			if r.Status == utility.Differs {
+				r.Severity, r.Code, r.Problem = "error", ls[i].it.Value, "OPERA Cloud holds another value: never overwritten, fix it by hand"
+			} else if r.Status == utility.Done {
+				r.Problem = "already in OPERA Cloud"
+			}
+		}
+	})
+	for i := range rows {
+		if rows[i].Status == utility.Ready && !read[i] { // stopped before this record was read
+			rows[i].Status, rows[i].Severity, rows[i].Problem = utility.Error, "error", fmt.Sprintf("not read: %v", ctx.Err())
+		}
+	}
+	return rows, nil
+}
+
+// byCloud groups the Ready row indexes by cloud record, in line order.
+func (a FieldAction) byCloud(rows []utility.Result) (ids []string, groups map[string][]int) {
+	groups = map[string][]int{}
+	for i, r := range rows {
+		if r.Status != utility.Ready {
+			continue
+		}
+		id := cloudOf(r, a.F.Entity)
+		if _, ok := groups[id]; !ok {
+			ids = append(ids, id)
+		}
+		groups[id] = append(groups[id], i)
+	}
+	return ids, groups
+}
+
+// items parses the lines again for Plan and Post (the interface hands them the results only);
+// parsing is pure, so it gives what the check saw. Keyed by CSV line.
+func (a FieldAction) items(env Env) map[int]Item {
+	out := map[int]Item{}
+	for _, row := range env.Rows {
+		if it, _, err := a.F.Parse(env, row); err == nil {
+			out[row.Line] = it
+		}
+	}
+	return out
+}
+
+// Plan returns one request per Ready line, in line order.
+func (a FieldAction) Plan(env Env, rows []utility.Result) ([]Request, error) {
+	if err := a.Validate(env); err != nil {
+		return nil, err
+	}
+	its := a.items(env)
+	var out []Request
+	for _, r := range rows {
+		if r.Status != utility.Ready {
+			continue
+		}
+		req, err := a.F.Body(env, cloudOf(r, a.F.Entity), its[r.Line])
+		if err != nil {
+			return nil, err
+		}
+		req.Name = fmt.Sprintf("%s-line%d", cloudOf(r, a.F.Entity), r.Line)
+		out = append(out, req)
+	}
+	return out, nil
+}
+
+// jobKey is the line's job: one per V5 ID and content, so the same line in a later file is
+// the same job.
+func jobKey(v5 string, it Item) string {
+	sum := sha256.Sum256([]byte(it.Key))
+	return v5 + "|" + hex.EncodeToString(sum[:8])
+}
+
+// Post sends the Ready lines, one job each (entity missingData, step the field), the lines of
+// one cloud record one after another and the records with the migration's workers. A line
+// whose read-back fails stops the run: no further line is started; the ones not reached stay
+// Ready (counted as waiting). A Done line whose job is still open (an answer lost before) is
+// closed.
+func (a FieldAction) Post(ctx context.Context, env Env, rows []utility.Result) (utility.Summary, error) {
+	if err := a.Validate(env); err != nil {
+		return utility.Summary{}, err
+	}
+	if env.Store == nil {
+		return utility.Summary{}, errors.New("no job store")
+	}
+	its := a.items(env)
+	for _, r := range rows {
+		if r.Status == utility.Done && cloudOf(r, a.F.Entity) != "" {
+			if err := closeJob(ctx, env.Store, store.EntityMissingData, jobKey(r.Key, its[r.Line]), a.F.Name, cloudOf(r, a.F.Entity)); err != nil {
+				return summarize(rows), err
+			}
+		}
+	}
+	ids, groups := a.byCloud(rows)
+	var stopped atomic.Bool
+	dispatch, stop := context.WithCancel(ctx) // stops handing out records; running calls finish
+	defer stop()
+	errs := make([]error, len(ids))
+	forEach(dispatch, env.Workers(), len(ids), func(n int) {
+		for _, i := range groups[ids[n]] {
+			if stopped.Load() {
+				return
+			}
+			failed, err := a.postLine(ctx, env, &rows[i], its[rows[i].Line], ids[n])
+			if err != nil || failed {
+				stopped.Store(true)
+				stop()
+			}
+			if err != nil {
+				errs[n] = err
+				return
+			}
+		}
+	})
+	if stopped.Load() {
+		for i := range rows {
+			if rows[i].Status == utility.Ready {
+				rows[i].Problem = "not sent: the run stopped at a failed line"
+			}
+		}
+	}
+	return summarize(rows), errors.Join(errs...)
+}
+
+// postLine reads the record, sends the line's request and reads it back. failed reports a
+// Failed line; err only a store error.
+func (a FieldAction) postLine(ctx context.Context, env Env, r *utility.Result, it Item, id string) (failed bool, err error) {
+	st := env.Store
+	j, err := st.Enqueue(ctx, store.EntityMissingData, jobKey(r.Key, it), a.F.Name, filepath.Base(env.File), "")
+	if err == nil && j.Status == store.Done { // sent before, gone from OPERA Cloud since
+		j, err = st.Reopen(ctx, j, "not found again in OPERA Cloud")
+	}
+	if err != nil {
+		return false, err
+	}
+	fail := func(definite bool, cause string) (bool, error) {
+		r.Status, r.Severity, r.Problem = utility.Failed, "error", cause
+		if j.Status != store.Inflight {
+			return true, nil // nothing sent: the job stays pending
+		}
+		if definite {
+			_, err = st.Fail(ctx, j, cause)
+		} else {
+			_, err = st.Unknown(ctx, j, cause)
+		}
+		return true, err
+	}
+	// Read again just before: the check may be old, and the read-back compares with this.
+	before, err := a.F.Read(ctx, env.Cloud, id)
+	if err != nil {
+		return fail(true, fmt.Sprintf("read %s %s before sending: %v", a.F.Entity, id, err))
+	}
+	status, cloud := decide(it, before)
+	if status != utility.Ready {
+		r.Status, r.Cloud = status, cloud
+		if status == utility.Done {
+			if j, err = st.Begin(ctx, j); err == nil {
+				_, err = st.Done(ctx, j, id)
+			}
+			r.Problem = "already in OPERA Cloud"
+		}
+		return false, err
+	}
+	req, err := a.F.Body(env, id, it)
+	if err != nil {
+		return fail(true, err.Error())
+	}
+	if j, err = st.Begin(ctx, j); err != nil {
+		return false, err
+	}
+	if err := a.F.Send(store.WithJob(ctx, store.EntityMissingData, j.SrcID, a.F.Name), env.Cloud, id, req.Body); err != nil {
+		if ohip.Definite(err) {
+			return fail(true, err.Error())
+		}
+		return fail(false, "answer lost ("+err.Error()+"); the next check reads OPERA Cloud first")
+	}
+	back, err := a.F.Read(ctx, env.Cloud, id)
+	if err != nil {
+		return fail(false, fmt.Sprintf("read back failed (%v); the next check reads OPERA Cloud first", err))
+	}
+	if s, _ := decide(it, back); s != utility.Done {
+		return fail(true, "read back: the new item is not in OPERA Cloud")
+	}
+	if lost := missing(before, back); len(lost) > 0 {
+		return fail(true, fmt.Sprintf("read back: %d item(s) read before are gone (%s)", len(lost), strings.Join(lost, ", ")))
+	}
+	if _, err = st.Done(ctx, j, id); err != nil {
+		return false, err
+	}
+	r.Status, r.Severity, r.Problem = utility.Changed, "", ""
+	return false, nil
+}
+
+// missing lists the items of before that back no longer holds: by cloud id, else by content.
+// Content is never named (it may be personal data): an item is named by its id or its slot.
+func missing(before, back []CloudItem) []string {
+	ids, keys := map[string]bool{}, map[string]bool{}
+	for _, b := range back {
+		ids[b.ID], keys[b.Key] = true, true
+	}
+	var out []string
+	for _, b := range before {
+		switch {
+		case b.ID != "" && !ids[b.ID]:
+			out = append(out, "id "+b.ID)
+		case b.ID == "" && !keys[b.Key]:
+			out = append(out, "an item without id")
+		}
+	}
+	return out
+}

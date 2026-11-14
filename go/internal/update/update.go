@@ -6,12 +6,14 @@ package update
 
 import (
 	"context"
+	"fmt"
 	"sort"
 	"sync"
 
 	"oxi2ohip/internal/config"
 	"oxi2ohip/internal/csvin"
 	"oxi2ohip/internal/store"
+	"oxi2ohip/internal/transform"
 	"oxi2ohip/internal/utility"
 )
 
@@ -19,6 +21,18 @@ import (
 type Input struct {
 	File    bool     // a CSV file is required (and refused when false)
 	Columns []string // the CSV columns it reads, by header name
+	// Required are the columns the header must hold; nil = all of Columns.
+	Required []string
+	// Aliases maps another header name (upper case) to the column it stands for.
+	Aliases map[string]string
+}
+
+// RequiredColumns are the columns the CSV header must hold.
+func (in Input) RequiredColumns() []string {
+	if in.Required != nil {
+		return in.Required
+	}
+	return in.Columns
 }
 
 // Env is what an action works with.
@@ -29,6 +43,10 @@ type Env struct {
 	Store    *store.Store
 	Settings config.Settings
 	Rows     []csvin.Row // the CSV lines, for an action with Input.File
+	File     string      // the CSV file's name, kept with each job
+	// Resolver maps the V5 codes of a CSV line (mapping files and catalogue, hard rule 4).
+	Resolver transform.Resolver
+	HotelID  string
 }
 
 // Request is one planned request of a dry run.
@@ -57,7 +75,31 @@ type Action interface {
 
 // actions are the updates built so far, in tab order. A new update is one entry here plus its
 // tab in the app.
-var actions = []Action{RemoveStamp{}}
+var actions = []Action{RemoveStamp{}, FieldAction{ProfileNote}}
+
+// Templated is an action that reads a CSV file of its own template (Update missing data,
+// phase 24a): the app groups them and offers the template.
+type Templated interface {
+	Group() string
+	Template() []Column
+}
+
+// Limit leaves at most n Ready rows to send (`update post --limit <n>`); the Ready rows after
+// them become Ignore. n < 1 = no limit.
+func Limit(rows []utility.Result, n int) {
+	if n < 1 {
+		return
+	}
+	seen := 0
+	for i := range rows {
+		if rows[i].Status != utility.Ready {
+			continue
+		}
+		if seen++; seen > n {
+			rows[i].Status, rows[i].Severity, rows[i].Problem = utility.Ignore, "warning", fmt.Sprintf("not sent: --limit %d", n)
+		}
+	}
+}
 
 // List returns the actions in tab order.
 func List() []Action { return actions }
@@ -154,8 +196,10 @@ func summarize(rows []utility.Result) utility.Summary {
 			s.Ignored++
 		case utility.Error:
 			s.Invalid++
-		case utility.Ready:
+		case utility.Ready, utility.Waiting:
 			s.Waiting++
+		case utility.Differs:
+			s.Differs++
 		}
 	}
 	return s

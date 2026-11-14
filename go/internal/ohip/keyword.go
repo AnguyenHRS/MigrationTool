@@ -59,6 +59,12 @@ func (c *Client) UpdateProfile(ctx context.Context, profileID string, body []byt
 	return c.putProfile(ctx, profileID, body)
 }
 
+// AddProfileNote sends one note-add putProfile (transform.NoteAddBody, phase 24a). The body
+// holds the note text and is never logged.
+func (c *Client) AddProfileNote(ctx context.Context, profileID string, body []byte) error {
+	return c.putProfile(ctx, profileID, body)
+}
+
 func (c *Client) putProfile(ctx context.Context, profileID string, body []byte) error {
 	const op = "putProfile"
 	resp, err := c.crm.PutProfileWithBody(ctx, profileID, "application/json", bytes.NewReader(body))

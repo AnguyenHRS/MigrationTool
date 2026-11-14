@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"encoding/csv"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -17,14 +18,16 @@ import (
 	"oxi2ohip/internal/utility"
 )
 
-const updateUsage = "usage: oxi2ohip update list | update check <action> [file.csv] | update post [--dry-run] <action> [file.csv]"
+const updateUsage = "usage: oxi2ohip update list | update template <action> | update check <action> [file.csv] | update post [--dry-run] [--limit <n>] <action> [file.csv]"
 
 // updateAction is one line of `update list`. Fields are in sorted key order.
 type updateAction struct {
-	Columns []string `json:"columns,omitempty"`
-	File    bool     `json:"file"`
-	Name    string   `json:"name"`
-	Title   string   `json:"title"`
+	Columns  []string        `json:"columns,omitempty"`
+	File     bool            `json:"file"`
+	Group    string          `json:"group,omitempty"` // Update missing data: Profile, Reservation, Block
+	Name     string          `json:"name"`
+	Template []update.Column `json:"template,omitempty"` // the CSV template's columns
+	Title    string          `json:"title"`
 }
 
 // runUpdate handles "Update OPERA Cloud" (phase 22c): changes made to OPERA Cloud after the
@@ -34,7 +37,10 @@ type updateAction struct {
 //     result per record, exit 1 when one has an error;
 //   - `update post --dry-run <action> [file.csv]`: the same check, then the planned requests in
 //     a run folder next to the job store (no change in the cloud or the store);
-//   - `update post <action> [file.csv]`: the same check, then the requests sent and read back.
+//   - `update post <action> [file.csv]`: the same check, then the requests sent and read back;
+//     `--limit <n>` sends at most n lines (phase 24a);
+//   - `update template <action>`: the CSV template of an Update missing data field (header and
+//     one example line).
 func runUpdate(ctx context.Context, args []string, g *globals, stdout, stderr io.Writer) int {
 	fail := func(err error) int {
 		fmt.Fprintln(stderr, "update:", err)
@@ -44,12 +50,19 @@ func runUpdate(ctx context.Context, args []string, g *globals, stdout, stderr io
 		var out []updateAction
 		for _, a := range update.List() {
 			in := a.Input()
-			out = append(out, updateAction{Columns: in.Columns, File: in.File, Name: a.Name(), Title: a.Title()})
+			u := updateAction{Columns: in.Columns, File: in.File, Name: a.Name(), Title: a.Title()}
+			if t, ok := a.(update.Templated); ok {
+				u.Group, u.Template = t.Group(), t.Template()
+			}
+			out = append(out, u)
 		}
 		if err := writeJSON(stdout, out); err != nil {
 			return fail(err)
 		}
 		return exitOK
+	}
+	if len(args) == 2 && args[0] == "template" {
+		return updateTemplate(args[1], stdout, stderr)
 	}
 	if len(args) == 0 || (args[0] != "check" && args[0] != "post") {
 		fmt.Fprintln(stderr, updateUsage)
@@ -58,6 +71,7 @@ func runUpdate(ctx context.Context, args []string, g *globals, stdout, stderr io
 	sub := args[0]
 	fs := newFlagSet("update "+sub, g, stderr)
 	dryRun := fs.Bool("dry-run", false, "post: write the planned requests instead of posting")
+	limit := fs.Int("limit", 0, "post: send at most n lines (0 = all)")
 	if err := fs.Parse(args[1:]); err != nil {
 		return exitError
 	}
@@ -72,7 +86,7 @@ func runUpdate(ctx context.Context, args []string, g *globals, stdout, stderr io
 		}
 		pos = pos[:n]
 	}
-	if len(pos) == 0 || fs.NArg() != 0 || (sub == "check" && *dryRun) {
+	if len(pos) == 0 || fs.NArg() != 0 || (sub == "check" && (*dryRun || *limit != 0)) || *limit < 0 {
 		fmt.Fprintln(stderr, updateUsage)
 		return exitError
 	}
@@ -94,9 +108,17 @@ func runUpdate(ctx context.Context, args []string, g *globals, stdout, stderr io
 	}
 	env := update.Env{Settings: settings}
 	if in.File {
-		if env.Rows, err = csvin.Load(pos[1], in.Columns); err != nil {
+		if env.Rows, err = csvin.LoadAliased(pos[1], in.RequiredColumns(), in.Aliases); err != nil {
 			return fail(err)
 		}
+		env.File = pos[1]
+	}
+	if _, ok := action.(update.Templated); ok { // its V5 codes go through the mapping
+		common, err := loadCommonInput(g, "", stderr)
+		if err != nil {
+			return fail(err)
+		}
+		env.Resolver, env.HotelID = common.resolver, common.hotel
 	}
 	// A check or plan never creates the store. A live post creates it only for an action that
 	// reads a file: one reading the store's records stops when there is none.
@@ -151,6 +173,7 @@ func runUpdate(ctx context.Context, args []string, g *globals, stdout, stderr io
 			return fail(err)
 		}
 	}
+	update.Limit(rows, *limit)
 	out := utilityRun{Kind: action.Name(), Mode: "dry-run", Out: dir, Run: run}
 	if live {
 		out.Mode = "post"
@@ -181,8 +204,35 @@ func runUpdate(ctx context.Context, args []string, g *globals, stdout, stderr io
 	if err := writeJSON(stdout, out); err != nil {
 		return fail(err)
 	}
-	if out.Summary.Invalid > 0 || out.Summary.Failed > 0 || out.Summary.Waiting > 0 {
+	if out.Summary.Invalid > 0 || out.Summary.Failed > 0 || out.Summary.Waiting > 0 || out.Summary.Differs > 0 {
 		return exitProblems
+	}
+	return exitOK
+}
+
+// updateTemplate prints the CSV template of a field action: its header and one example line.
+func updateTemplate(name string, stdout, stderr io.Writer) int {
+	a, ok := update.Lookup(name)
+	if !ok {
+		fmt.Fprintf(stderr, "update: unknown action %q (actions: %s)\n", name, strings.Join(update.Names(), ", "))
+		return exitError
+	}
+	t, ok := a.(update.Templated)
+	if !ok {
+		fmt.Fprintf(stderr, "update: %s reads the job store: it has no CSV template\n", name)
+		return exitError
+	}
+	var head, example []string
+	for _, c := range t.Template() {
+		head, example = append(head, c.Name), append(example, c.Example)
+	}
+	w := csv.NewWriter(stdout)
+	w.Write(head)
+	w.Write(example)
+	w.Flush()
+	if err := w.Error(); err != nil {
+		fmt.Fprintln(stderr, "update:", err)
+		return exitError
 	}
 	return exitOK
 }
