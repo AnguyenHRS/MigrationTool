@@ -783,7 +783,7 @@ func planReservation(ctx context.Context, src reservationSource, rid string, opt
 // cancel step's; one whose stay is over is not updated.
 func planReservationUpdate(ctx context.Context, src reservationSource, rid string, opt transform.ReservationOptions, st *store.Store) ([]Request, []transform.Problem) {
 	created, ok, err := st.Get(ctx, store.EntityReservation, rid, store.StepCreate)
-	if err != nil || !ok || created.Status != store.Done || created.FileHash == (&fileHashes{}).of(src.file) {
+	if err != nil || !ok || created.Status != store.Done || created.AwaitsVersion() || created.FileHash == (&fileHashes{}).of(src.file) {
 		return nil, nil
 	}
 	if _, _, cancelling := transform.Cancel(src.res, opt); cancelling {

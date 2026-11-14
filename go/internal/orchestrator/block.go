@@ -147,6 +147,9 @@ func postBlock(ctx context.Context, src blockSource, hash string, opt PostOption
 			p.issue(transform.SeverityError, "", "", err.Error())
 			return outFailed
 		} else if ok && j.Status == store.Done {
+			if j.AwaitsVersion() {
+				return adoptVersion(ctx, st, j, hash, p.issue)
+			}
 			// Phase 19e: a changed export updates the block (shift, header, grid, status).
 			c := change{entity: store.EntityBlock, srcID: src.code, file: src.file, fileHash: hash, label: "block", created: j, issue: p.issue}
 			updating := j.FileHash != hash && opt.UpdateChanged

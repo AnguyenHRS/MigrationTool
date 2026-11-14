@@ -25,7 +25,7 @@ func ChangedFiles(ctx context.Context, st *store.Store, files []string, ropt tra
 	hashes := &fileHashes{}
 	check := func(entity, id, file, label string, superseded []string) {
 		j, ok, err := st.Get(ctx, entity, id, store.StepCreate)
-		if err != nil || !ok || j.Status != store.Done || j.FileHash == hashes.of(file) {
+		if err != nil || !ok || j.Status != store.Done || j.AwaitsVersion() || j.FileHash == hashes.of(file) {
 			return
 		}
 		why := label + " " + id + " (cloud ID " + j.DstID + ")"

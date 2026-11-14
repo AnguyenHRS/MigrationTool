@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 
@@ -94,7 +93,7 @@ func (a *App) SetPostingSettings(p PostingSettings) (PostingSettings, error) {
 // card numbers are not posted by a click alone; switching it off needs no code. A wrong code
 // changes nothing, and the right code is never shown.
 func (a *App) SetPostCardNumbers(on bool, code string) (PostingSettings, error) {
-	if on && strings.TrimSpace(code) != strconv.Itoa(dayCode(today())) {
+	if on && config.CheckDayCode(code, today()) != nil {
 		return PostingSettings{}, errors.New("the code is not right; card numbers stay off")
 	}
 	err := a.updateSettings(func(set func(key string, v any, empty bool)) {
@@ -104,10 +103,6 @@ func (a *App) SetPostCardNumbers(on bool, code string) (PostingSettings, error) 
 		return PostingSettings{}, err
 	}
 	return a.PostingSettings()
-}
-
-func dayCode(t time.Time) int {
-	return t.Year() + int(t.Month())*3 + t.Day()*2
 }
 
 // updateSettings changes keys of the settings file, every other key kept as it is (the file is

@@ -232,7 +232,7 @@ func (p *blockPoster) seedBlockVersion(ctx context.Context, blockID string) {
 // is shown and a warning says so.
 func planBlockUpdate(ctx context.Context, src blockSource, opt transform.BlockOptions, st *store.Store) ([]Request, []transform.Problem) {
 	created, ok, err := st.Get(ctx, store.EntityBlock, src.code, store.StepCreate)
-	if err != nil || !ok || created.FileHash == (&fileHashes{}).of(src.file) {
+	if err != nil || !ok || created.AwaitsVersion() || created.FileHash == (&fileHashes{}).of(src.file) {
 		return nil, nil
 	}
 	v := transform.BlockVersionOf(src.block, opt)

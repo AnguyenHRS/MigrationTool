@@ -47,12 +47,3 @@ func TestPostingSettingsStamp(t *testing.T) {
 		t.Errorf("clear: %+v %v", p, err)
 	}
 }
-
-func TestDayCode(t *testing.T) {
-	for d, want := range map[string]int{"2026-10-31": 2118, "2026-01-01": 2031, "2027-12-25": 2113} {
-		tm, _ := time.Parse(time.DateOnly, d)
-		if got := dayCode(tm); got != want {
-			t.Errorf("%s: %d, want %d", d, got, want)
-		}
-	}
-}

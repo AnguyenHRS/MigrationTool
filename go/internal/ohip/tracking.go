@@ -137,3 +137,33 @@ func (ri trackingInfo) tracked() TrackedReservation {
 	}
 	return t
 }
+
+// ReservationsByConfirmation returns the hotel's reservations with this OPERA Cloud
+// confirmation number (getHotelReservations with confirmationNumberList, a parameter of the
+// operation in rsv.json; records resolved by hand, phase 23c). Only a reservation whose answer
+// shows that confirmation number counts, so a filter the server ignored cannot pass for a
+// match; the caller treats several as an error. A GET: the caller passes a read-only client.
+func (c *Client) ReservationsByConfirmation(ctx context.Context, confirmation string) ([]TrackedReservation, error) {
+	const op = "getHotelReservations"
+	nos, systems, limit := []string{confirmation}, []string{"PMSID"}, searchLimit
+	p := &rsv.GetHotelReservationsParams{ConfirmationNumberList: &nos, ResvExternalReferencesToFetch: &systems, Limit: &limit}
+	var body trackingPage
+	resp, err := c.rsv.GetHotelReservations(ctx, c.cfg.HotelID, p)
+	if resp != nil && resp.StatusCode == http.StatusNoContent {
+		resp.Body.Close()
+		return nil, nil
+	}
+	if err := decode(op, &body)(resp, err); err != nil {
+		return nil, err
+	}
+	if body.Reservations == nil {
+		return nil, nil
+	}
+	var out []TrackedReservation
+	for _, ri := range body.Reservations.ReservationInfo {
+		if t := ri.tracked(); strings.TrimSpace(t.Confirmation) == strings.TrimSpace(confirmation) {
+			out = append(out, t)
+		}
+	}
+	return out, nil
+}

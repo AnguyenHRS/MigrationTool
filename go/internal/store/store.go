@@ -156,6 +156,7 @@ type Job struct {
 	WaitingOn string // V5 IDs this job waits for, comma separated
 	File      string // source file, for reports
 	FileHash  string // SHA-256 of the source file, to notice a changed export
+	Mark      string // MarkManual: written done by `resolve apply`, nothing sent (schema 8)
 	UpdatedAt time.Time
 }
 
@@ -188,8 +189,9 @@ type Store struct {
 
 // schemaVersion 2 adds the original tool's structure (schema.go); 3 the Stay view (phase 12);
 // 4 marks both legs of a share as shared (phase 18a); 5 the read-back of reservation tracking
-// (phase 20f); 6 the availability read-back (phase 20g1); 7 its details (phase 20g2).
-const schemaVersion = 7
+// (phase 20f); 6 the availability read-back (phase 20g1); 7 its details (phase 20g2); 8 the
+// mark of a record resolved by hand (phase 23c, resolve.go).
+const schemaVersion = 8
 
 const schema = `
 CREATE TABLE jobs (
@@ -301,7 +303,7 @@ func (s *Store) migrate() error {
 		return fmt.Errorf("job store: %w", err)
 	}
 	defer tx.Rollback()
-	steps := []string{schema, migrationV2, migrationV3, migrationV4, migrationV5, migrationV6, migrationV7} // to version 1 … 7
+	steps := []string{schema, migrationV2, migrationV3, migrationV4, migrationV5, migrationV6, migrationV7, migrationV8} // to version 1 … 8
 	for _, ddl := range steps[v:] {
 		if _, err := tx.Exec(ddl); err != nil {
 			return fmt.Errorf("job store schema (version %d to %d): %w", v, schemaVersion, err)
@@ -395,7 +397,7 @@ func (s *Store) Seed(ctx context.Context, entity, srcID, step, file, hash, dstID
 // Get returns a job; ok is false when it does not exist.
 func (s *Store) Get(ctx context.Context, entity, srcID, step string) (Job, bool, error) {
 	row := s.db.QueryRowContext(ctx, `
-		SELECT entity, src_id, step, status, dst_id, attempt, last_error, waiting_on, file, file_hash, updated_at
+		SELECT entity, src_id, step, status, dst_id, attempt, last_error, waiting_on, file, file_hash, `+s.markColumn()+`, updated_at
 		FROM jobs WHERE entity = ? AND src_id = ? AND step = ?`, entity, srcID, step)
 	j, err := scanJob(row)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -580,7 +582,7 @@ func (s *Store) Jobs(ctx context.Context, from, to time.Time) ([]Job, error) {
 	// Filtered here, not in SQL: RFC 3339 times with a varying number of decimals do not
 	// sort as text.
 	all := from.IsZero() && to.IsZero()
-	rows, err := s.db.QueryContext(ctx, `SELECT entity, src_id, step, status, dst_id, attempt, last_error, waiting_on, file, file_hash, updated_at
+	rows, err := s.db.QueryContext(ctx, `SELECT entity, src_id, step, status, dst_id, attempt, last_error, waiting_on, file, file_hash, `+s.markColumn()+`, updated_at
 		FROM jobs ORDER BY entity, src_id, step`)
 	if err != nil {
 		return nil, fmt.Errorf("jobs: %w", err)
@@ -604,7 +606,7 @@ type scanner interface{ Scan(...any) error }
 func scanJob(r scanner) (Job, error) {
 	var j Job
 	var updated string
-	err := r.Scan(&j.Entity, &j.SrcID, &j.Step, &j.Status, &j.DstID, &j.Attempt, &j.LastError, &j.WaitingOn, &j.File, &j.FileHash, &updated)
+	err := r.Scan(&j.Entity, &j.SrcID, &j.Step, &j.Status, &j.DstID, &j.Attempt, &j.LastError, &j.WaitingOn, &j.File, &j.FileHash, &j.Mark, &updated)
 	if err != nil {
 		return Job{}, err
 	}

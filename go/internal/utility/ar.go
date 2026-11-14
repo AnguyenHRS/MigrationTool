@@ -99,7 +99,7 @@ func CheckARLedger(ctx context.Context, rows []csvin.Row, in ARInput, cloud ARCl
 			a, ok := accounts[no]
 			if !ok {
 				var err error
-				if a, err = lookupAR(ctx, no, cloud); err != nil {
+				if a, err = lookupAR(ctx, no, cloud, in.Store); err != nil {
 					return nil, err
 				}
 				accounts[no] = a
@@ -162,8 +162,18 @@ func checkARLine(r *ARRow, row csvin.Row, in ARInput, seen map[string]int) bool 
 	return true
 }
 
-func lookupAR(ctx context.Context, no string, cloud ARCloud) (*arAccount, error) {
-	accs, err := cloud.FindARAccounts(ctx, no)
+// lookupAR finds the AR account of a V5 account number: the one resolved by hand when the job
+// store holds one (phase 23c: it may carry another number in OPERA Cloud), else by the number.
+func lookupAR(ctx context.Context, no string, cloud ARCloud, st *store.Store) (*arAccount, error) {
+	cloudNo := no
+	if st != nil {
+		if n, _, ok, err := st.ResolvedAR(ctx, no); err != nil {
+			return nil, err
+		} else if ok {
+			cloudNo = n
+		}
+	}
+	accs, err := cloud.FindARAccounts(ctx, cloudNo)
 	if err != nil {
 		return nil, err
 	}

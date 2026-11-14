@@ -30,6 +30,9 @@ func (c *Client) BlockExists(ctx context.Context, code string) (bool, error) {
 type BlockHit struct {
 	ID     string
 	Status string
+	// Start and End are the block's dates (YYYY-MM-DD, "" when the answer has none); the records
+	// resolved by hand compare them with V5 (phase 23c).
+	Start, End string
 }
 
 // FindBlocks returns the hotel's blocks with exactly this code (the duplicate check before
@@ -63,6 +66,12 @@ func (c *Client) FindBlocks(ctx context.Context, code string) ([]BlockHit, error
 		h := BlockHit{ID: id}
 		if b.BlockStatus != nil && b.BlockStatus.Status != nil && b.BlockStatus.Status.Code != nil {
 			h.Status = *b.BlockStatus.Status.Code
+		}
+		if b.StartDate != nil {
+			h.Start = b.StartDate.Format(time.DateOnly)
+		}
+		if b.EndDate != nil {
+			h.End = b.EndDate.Format(time.DateOnly)
 		}
 		out = append(out, h)
 	}

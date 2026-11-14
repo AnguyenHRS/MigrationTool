@@ -289,6 +289,9 @@ func (p *resPoster) run(ctx context.Context, st *store.Store, hash string) outco
 		return outFailed
 	} else if ok && j.Status == store.Done {
 		p.dstID = j.DstID
+		if j.AwaitsVersion() {
+			return adoptVersion(ctx, st, j, hash, p.issue)
+		}
 		if j.FileHash == hash || p.cancelling() {
 			return outSkipped
 		}

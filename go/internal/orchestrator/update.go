@@ -214,3 +214,14 @@ func profileUpdater(opt PostOptions, issue func(severity, field, code, problem s
 		return nil
 	}
 }
+
+// adoptVersion: the first post that sees a record resolved by hand (phase 23c) records the
+// export's version on its create job and sends nothing; only an export that changes after this
+// is an update (user, 2026-11-14).
+func adoptVersion(ctx context.Context, st *store.Store, j store.Job, hash string, issue func(severity, field, code, problem string)) outcome {
+	if _, err := st.AdoptVersion(ctx, j, hash); err != nil {
+		issue(transform.SeverityError, "", "", err.Error())
+		return outFailed
+	}
+	return outSkipped
+}

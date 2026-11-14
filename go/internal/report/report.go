@@ -114,9 +114,9 @@ func blank(s string) string {
 	return s
 }
 
-// CSVHeader is the column order of report.csv. severity is the last column (phase 23a), so the
-// columns before it keep their place.
-var CSVHeader = []string{"entity", "srcId", "step", "status", "dstId", "attempt", "errorClass", "lastError", "waitingOn", "file", "updatedAt", "severity"}
+// CSVHeader is the column order of report.csv. New columns go last, so the columns before them
+// keep their place: severity (phase 23a), mark ("manual" for a record resolved by hand, 23c).
+var CSVHeader = []string{"entity", "srcId", "step", "status", "dstId", "attempt", "errorClass", "lastError", "waitingOn", "file", "updatedAt", "severity", "mark"}
 
 // JobSeverity is the severity of a job as the problems name it (phase 23a): a step that waits,
 // or was not started yet, is pending (a later run takes it); a failed or unfinished one is an
@@ -148,7 +148,7 @@ func WriteCSV(w io.Writer, jobs []store.Job) error {
 			updated = j.UpdatedAt.UTC().Format(time.RFC3339)
 		}
 		row := []string{j.Entity, j.SrcID, j.Step, string(j.Status), j.DstID, strconv.Itoa(j.Attempt),
-			class, store.Scrub(j.LastError), j.WaitingOn, j.File, updated, JobSeverity(j.Status)}
+			class, store.Scrub(j.LastError), j.WaitingOn, j.File, updated, JobSeverity(j.Status), j.Mark}
 		if err := cw.Write(row); err != nil {
 			return fmt.Errorf("report.csv: %w", err)
 		}

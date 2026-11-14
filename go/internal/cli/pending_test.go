@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -104,11 +105,15 @@ func TestPendingInProblemsJSON(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The severity column by its name: later phases add columns after it (23c: mark).
+	col := slices.Index(rows[0], "severity")
 	sev := map[string]string{}
 	for _, r := range rows[1:] {
-		sev[r[2]] = r[len(r)-1]
+		if col >= 0 {
+			sev[r[2]] = r[col]
+		}
 	}
-	if rows[0][len(rows[0])-1] != "severity" || sev[store.StepBlockLink] != "pending" || sev[store.StepCreate] != "error" {
+	if col < 0 || sev[store.StepBlockLink] != "pending" || sev[store.StepCreate] != "error" {
 		t.Errorf("report.csv %v", rows)
 	}
 }

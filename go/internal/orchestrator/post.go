@@ -1131,6 +1131,12 @@ func (p *poster) arAccount(ctx context.Context, accountNo, profileID string, d *
 	case store.Done:
 		return outSkipped
 	}
+	if cloudNo, _, ok, err := st.ResolvedAR(ctx, accountNo); err != nil {
+		p.issue(transform.SeverityError, field, accountNo, err.Error())
+		return outFailed
+	} else if ok {
+		return p.resolvedAR(ctx, j, accountNo, cloudNo, profileID)
+	}
 	addrID, err := p.cloudAddressID(ctx, profileID)
 	if err != nil {
 		p.issue(transform.SeverityError, field, accountNo, "AR account: read profile "+profileID+": "+store.Scrub(err.Error())+"; tried again next run")
@@ -1203,6 +1209,33 @@ func (p *poster) arAccount(ctx context.Context, accountNo, profileID string, d *
 			return outUnfinished
 		}
 	}
+}
+
+// resolvedAR: the profile's AR account was made by hand in OPERA Cloud and told to the job store
+// (`resolve apply`, phase 23c), maybe under another number than V5. That account is the one: it
+// is read by its cloud number and must belong to this profile; nothing is created.
+func (p *poster) resolvedAR(ctx context.Context, j store.Job, accountNo, cloudNo, profileID string) outcome {
+	st := p.opt.Store
+	var err error
+	if j, err = st.Begin(ctx, j); err != nil {
+		p.issue(transform.SeverityError, "mfARNumber", accountNo, err.Error())
+		return outFailed
+	}
+	found, err := p.opt.Cloud.FindARAccounts(ctx, cloudNo)
+	if err != nil {
+		return p.unknownAR(ctx, j, accountNo, "AR account search: "+err.Error())
+	}
+	switch {
+	case len(found) != 1:
+		return p.failAR(ctx, j, accountNo, fmt.Sprintf("AR account resolved by hand as OPERA Cloud number %s: %d accounts found with it", cloudNo, len(found)))
+	case found[0].ProfileID != profileID:
+		return p.failAR(ctx, j, accountNo, "AR account resolved by hand as OPERA Cloud number "+cloudNo+" belongs to cloud profile "+found[0].ProfileID+", not "+profileID)
+	}
+	if _, err := st.Done(ctx, j, found[0].ID); err != nil {
+		p.issue(transform.SeverityError, "mfARNumber", accountNo, err.Error())
+		return outFailed
+	}
+	return outMatched
 }
 
 // cloudAddressID reads the cloud ID of the profile's address of the AR address type
