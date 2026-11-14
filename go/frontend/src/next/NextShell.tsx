@@ -3,7 +3,7 @@
 // a side panel. Steps 1-6 (20c, 20d, 20h), the Post migration tab (20e), Reservation tracking
 // (20f) and Availability balance (20g).
 import { useEffect, useState } from 'react'
-import { App, EventsOn } from '../api'
+import { App, EventsOn, failure, output } from '../api'
 import type { ui } from '../wailsjs/go/models'
 import { ScreenBoundary, Splitter, useStoredSize } from '../components'
 import Assistant from '../screens/Assistant'
@@ -33,8 +33,9 @@ interface Page {
   help: string
 }
 
-// View is the hotel-level place: Home (hotel cards), Add hotel, or one hotel's screens.
-type View = 'home' | 'add' | 'hotel'
+// View is the hotel-level place: Home (hotel cards), Add hotel, one hotel's screens, or the open
+// hotel's OHIP credentials (phase 23g: no tab; opened from Edit on Home or on Step 1 Connect).
+type View = 'home' | 'add' | 'hotel' | 'credentials'
 
 const steps: Page[] = [
   {
@@ -85,11 +86,6 @@ const tabs: Record<Exclude<HotelTab, 'migration'>, Page> = {
     title: 'Post migration',
     text: 'Ledgers, out of order rooms and room status from the V5 CSV exports.',
     help: 'Each utility checks its V5 CSV export by itself when it is chosen (read-only), then posts the lines ready after the hotel code is typed on the card, and reads back every line. Errors are grouped with the fix first; Dry run, every line and the log are under Details. A line already in OPERA Cloud is never sent again. Ledger lines whose reservation or AR account is not in OPERA Cloud yet wait: check them again after the main post, and only the ones ready then are posted. Check against V5 report compares with the printed V5 report (the ledgers, PDF) or the Room Status report saved as delimited data (room status and OO/OS, .txt, taken as printed on the business date). It only reads.',
-  },
-  credentials: {
-    title: 'OHIP credentials',
-    text: "This hotel's OPERA Cloud address and OHIP keys.",
-    help: 'The keys stay in the .env file; the screen only shows which ones are set.',
   },
 }
 
@@ -172,13 +168,43 @@ export default function NextShell() {
     setView('hotel')
   }
   const env = hotel?.env
-  // A credentials save (phase 20l) reads the hotel card again and runs the connection test at
-  // once, unless the new keys still have a problem found without a call (Step 1 shows it).
+  // The OHIP credentials (phase 23g) open from Edit on Home or on Step 1, and go back there.
+  // credFrom: where they were opened; savedFrom: the hotel whose save Home reports the test of.
+  const [credFrom, setCredFrom] = useState<'home' | 'hotel'>('hotel')
+  const [savedFor, setSavedFor] = useState('')
+  const editCredentials = async (from: 'home' | 'hotel') => {
+    if (from === 'home') await loadHotel() // Edit on a card opened that hotel
+    setCredFrom(from)
+    setView('credentials')
+  }
+  const credentialsBack = () => setView(credFrom)
+  // A credentials save (phase 20l) reads the hotel card again, goes back and runs the connection
+  // test at once, unless the new keys still have a problem found without a call (Step 1 and
+  // Home show it).
   const credentialsSaved = async () => {
     const h = await loadHotel()
     m.forgetTest()
+    setSavedFor(credFrom === 'home' && h ? h.key : '')
+    setView(credFrom)
     if (h && !h.problem && h.env.exists && (h.env.problems ?? []).length === 0) m.runTest(h.key)
   }
+  // homeNote is Home's line of the test after a save there.
+  const homeNote = (): { kind: 'ok' | 'err' | 'idle'; text: string } | undefined => {
+    if (!savedFor || !hotel || hotel.key !== savedFor) return undefined
+    const keysProblem = hotel.problem || (!hotel.env.exists ? 'no .env file' : (hotel.env.problems ?? [])[0])
+    if (keysProblem) return { kind: 'err', text: `${hotel.key}: saved; not tested: ${keysProblem}` }
+    if (m.testing || m.testFor !== hotel.key) return { kind: 'idle', text: `${hotel.key}: saved; testing the connection…` }
+    if (m.testErr) return { kind: 'err', text: `${hotel.key}: saved; the test did not run: ${m.testErr}` }
+    if (m.test?.exitCode === 0) {
+      const d = output<{ businessDate?: string }>(m.test)?.businessDate
+      return { kind: 'ok', text: `${hotel.key}: saved and connected${d ? ', business date ' + d : ''}` }
+    }
+    if (m.test) return { kind: 'err', text: `${hotel.key}: saved; not connected: ${failure(m.test) || 'the test failed (see Step 1)'}` }
+    return undefined
+  }
+  useEffect(() => {
+    if (view !== 'home') setSavedFor('')
+  }, [view])
   // Same hooks as the current shell: a screen hands a question to the assistant (askAI), and a
   // conversation docked back from the assistant's own window opens the panel.
   useEffect(() => {
@@ -275,7 +301,6 @@ export default function NextShell() {
     tracking: tabs.tracking.help,
     availability: tabs.availability.help,
     post: tabs.post.help,
-    credentials: tabs.credentials.help,
   }
 
   return (
@@ -308,7 +333,12 @@ export default function NextShell() {
           <HotelPlace
             name="Hotels"
           >
-            <Home onOpened={hotelOpened} onAdd={() => setView('add')} />
+            <Home onOpened={hotelOpened} onAdd={() => setView('add')} onEdit={() => editCredentials('home')} locked={m.running ? `Wait for ${m.running} to finish, or stop it` : ''} note={homeNote()} />
+          </HotelPlace>
+        )}
+        {view === 'credentials' && hotel && (
+          <HotelPlace name="OHIP credentials">
+            <Credentials key={hotel.key} onSaved={credentialsSaved} onCancel={credentialsBack} />
           </HotelPlace>
         )}
         {view === 'add' && (
@@ -318,8 +348,10 @@ export default function NextShell() {
             <AddHotel onDone={hotelOpened} onCancel={() => setView('home')} />
           </HotelPlace>
         )}
-        {view === 'hotel' && hotel && (
-        <div className="n-body">
+        {/* Kept mounted (hidden) while the credentials opened from Step 1 are shown, so the steps
+            are as they were when the screen goes back (phase 23g). */}
+        {(view === 'hotel' || (view === 'credentials' && credFrom === 'hotel')) && hotel && (
+        <div className="n-body" hidden={view !== 'hotel'}>
           <main className="n-main">
             <ScreenBoundary name={(tab === 'migration' ? stepLabels[step] : tabLabel)}>
               {trackOpened && (
@@ -332,9 +364,7 @@ export default function NextShell() {
                   <Availability key={hotel.key} round={m.round} active={tab === 'availability'} onMap={() => go('map')} onTracking={() => setTab('tracking')} onPost={() => go('post')} />
                 </div>
               )}
-              {tab === 'tracking' || tab === 'availability' ? null : tab === 'credentials' ? (
-                <Credentials onSaved={credentialsSaved} />
-              ) : tab === 'post' ? (
+              {tab === 'tracking' || tab === 'availability' ? null : tab === 'post' ? (
                 <>
                   <div className="n-stepbody" hidden={!!util}>
                     <Overview cards={cards} onOpen={openUtil} />
@@ -371,7 +401,7 @@ export default function NextShell() {
                 // after a visit to another step.
                 <StepNav.Provider value={{ blocked }}>
                   <div className="n-stepbody" hidden={step !== 0}>
-                    <Connect m={m} hotel={hotel} active={step === 0} onCredentials={() => setTab('credentials')} onNext={() => toStep(1)} />
+                    <Connect m={m} hotel={hotel} active={step === 0} onCredentials={() => editCredentials('hotel')} onNext={() => toStep(1)} />
                   </div>
                   <div className="n-stepbody" hidden={step !== 1}>
                     <Check m={m} active={step === 1} onBack={() => toStep(0)} onNext={() => toStep(2)} />

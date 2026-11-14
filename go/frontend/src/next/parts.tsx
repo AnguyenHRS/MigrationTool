@@ -10,13 +10,14 @@ export function Pill(props: { tone: Tone; children: React.ReactNode }) {
   return <span className={'n-pill ' + props.tone}>{props.children}</span>
 }
 
-export type HotelTab = 'migration' | 'tracking' | 'availability' | 'post' | 'credentials'
+// The OHIP credentials are not a tab (phase 23g): they open from Edit on a hotel's card and on
+// the Step 1 Connect card.
+export type HotelTab = 'migration' | 'tracking' | 'availability' | 'post'
 export const hotelTabs: { id: HotelTab; label: string }[] = [
   { id: 'migration', label: 'Migration' },
   { id: 'tracking', label: 'Reservation tracking' },
   { id: 'availability', label: 'Availability balance' },
   { id: 'post', label: 'Post migration' },
-  { id: 'credentials', label: 'OHIP credentials' },
 ]
 
 // HotelBar shows the hotel being worked on (its folder, <HotelID>-UAT or -PRD), its tabs and

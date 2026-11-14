@@ -138,6 +138,7 @@
 /* Migration steps 1-4 (phase 20c). */
 .next .n-stepbody { display: flex; flex-direction: column; gap: 16px; }
 .next .n-stepbody[hidden] { display: none; }
+.next .n-body[hidden] { display: none; }
 .next .n-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .next .n-card h2, .next .n-stage h2 { margin: 0; font-size: 17px; font-weight: 600; }
 .next .n-card > p { margin: 0; color: var(--n-muted); font-size: 14px; }

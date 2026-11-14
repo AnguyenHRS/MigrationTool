@@ -124,7 +124,7 @@ export function Postings(props: { check?: Result; checkErr?: string; checking?: 
         <label htmlFor="post-cashier">Cashier ID</label>
         <input id="post-cashier" className="mono" style={boxStyle('cashierId')} inputMode="numeric" disabled={!draft} value={cashier} placeholder="not set" onChange={(e) => draft && setDraft({ ...draft, cashier: e.target.value })} />
         {checkLine('cashierId')}
-        <label htmlFor="post-method">Payment method</label>
+        <label htmlFor="post-method">Deposit Payment Forward</label>
         <input id="post-method" className="mono" style={boxStyle('migrationPaymentMethod')} disabled={!draft} value={method} placeholder="not set (the hotel's deposit forward method)" onChange={(e) => draft && setDraft({ ...draft, method: e.target.value })} />
         {checkLine('migrationPaymentMethod')}
         <label htmlFor="post-code">Transaction code (charges)</label>

@@ -4,7 +4,8 @@
 // hotel; a failure shows its reason and waits for Test again or a credentials save. The log is
 // under Details; once connected the posting settings are checked against OPERA Cloud's lists
 // (phase 23f; read-only, blocks nothing). More options holds the posting settings (with the card-number switch behind
-// the day code) and the old tool's database. The keys are edited on the OHIP credentials tab.
+// the day code) and the old tool's database. The keys open from Edit on this card (phase 23g:
+// no tab), always there and the first button when the keys are at fault.
 import { useEffect } from 'react'
 import { failure, output } from '../../api'
 import type { ui } from '../../wailsjs/go/models'
@@ -44,9 +45,15 @@ export default function Connect(props: { m: Migration; hotel: ui.HotelCard; acti
   const notInCloud = situation === 'connected' ? postingFields(m.postings).filter((f) => f.status === 'notInCloud') : []
   const credentialsFirst = situation === 'setup' || (situation === 'failed' && keysAtFault(reason))
 
-  const credentialsBtn = (
-    <button type="button" className="n-btn primary" onClick={props.onCredentials} title="The address and OHIP keys of this hotel (.env); secrets are never shown. The test runs again after a save.">
-      OHIP credentials
+  const editBtn = (primary: boolean) => (
+    <button
+      type="button"
+      className={'n-btn' + (primary ? ' primary' : '')}
+      onClick={props.onCredentials}
+      disabled={!!m.running}
+      title={m.running ? `Wait for ${m.running} to finish, or stop it` : 'The OHIP credentials of this hotel: its OPERA Cloud address and keys (.env); secrets are never shown. The test runs again after a save.'}
+    >
+      Edit
     </button>
   )
   const testBtn = (primary: boolean) => (
@@ -78,7 +85,10 @@ export default function Connect(props: { m: Migration; hotel: ui.HotelCard; acti
               </span>
             </div>
             <div className="n-dim mono">{env.host}</div>
-            <div className="n-row">{testBtn(false)}</div>
+            <div className="n-row">
+              {testBtn(false)}
+              {editBtn(false)}
+            </div>
           </>
         )}
         {(situation === 'testing' || situation === 'waiting') && (
@@ -88,6 +98,7 @@ export default function Connect(props: { m: Migration; hotel: ui.HotelCard; acti
               Connecting to hotel <span className="mono">{hotel.hotelId}</span> on {system}
             </span>
             <span className="n-dim mono">{env.host}</span>
+            {editBtn(false)}
           </div>
         )}
         {(situation === 'setup' || situation === 'failed') && (
@@ -99,7 +110,10 @@ export default function Connect(props: { m: Migration; hotel: ui.HotelCard; acti
               </span>
               {env.host && <span className="n-dim mono">{env.host}</span>}
             </div>
-            <div className="n-row">{credentialsFirst ? credentialsBtn : testBtn(true)}</div>
+            <div className="n-row">
+              {credentialsFirst ? editBtn(true) : testBtn(true)}
+              {credentialsFirst ? situation === 'failed' && testBtn(false) : editBtn(false)}
+            </div>
           </>
         )}
       </section>
@@ -108,7 +122,7 @@ export default function Connect(props: { m: Migration; hotel: ui.HotelCard; acti
         <Attention
           items={(situation === 'setup' ? setup : [reason]).map((r) => ({
             key: r,
-            fix: credentialsFirst ? 'Correct the OHIP credentials of this hotel; the test runs again after the save.' : 'Check the network or OPERA Cloud, then Test again.',
+            fix: credentialsFirst ? 'Press Edit and correct the OHIP credentials of this hotel; the test runs again after the save.' : 'Check the network or OPERA Cloud, then Test again.',
             detail: r,
           }))}
         />

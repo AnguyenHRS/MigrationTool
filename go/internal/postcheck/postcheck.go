@@ -75,7 +75,7 @@ var fields = []field{
 			}
 			return strconv.Itoa(*s.CashierID)
 		}},
-	{"migrationPaymentMethod", "Payment method", ListPaymentMethods,
+	{"migrationPaymentMethod", "Deposit Payment Forward", ListPaymentMethods,
 		"no payment method: deposits and guest-ledger credits are not posted",
 		func(s config.Settings) string { return str(s.MigrationPaymentMethod) }},
 	{"migrationTransactionCode", "Transaction code (charges)", ListTransactionCodes,

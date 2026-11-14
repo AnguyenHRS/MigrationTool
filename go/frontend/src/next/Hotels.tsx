@@ -51,8 +51,10 @@ function migrationNote(c: ui.HotelCard): React.ReactNode {
   return <Pill tone="ok">{'Migration complete ' + day}</Pill>
 }
 
-// Home lists the hotel folders; picking one opens its migration.
-export function Home(props: { onOpened: () => void; onAdd: () => void }) {
+// Home lists the hotel folders; picking one opens its migration. Edit (phase 23g) opens the
+// hotel and its OHIP credentials (Go reads and saves the open hotel's .env only). locked: the
+// reason Open and Edit wait (a task runs); note: the line of the test after a credentials save.
+export function Home(props: { onOpened: () => void; onAdd: () => void; onEdit: () => void; locked?: string; note?: { kind: 'ok' | 'err' | 'idle'; text: string } }) {
   const [hotels, setHotels] = useState<ui.HotelCard[]>()
   const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string }>()
   const [busy, setBusy] = useState('')
@@ -63,12 +65,12 @@ export function Home(props: { onOpened: () => void; onAdd: () => void }) {
       .catch((e) => setMsg({ kind: 'err', text: errorText(e) }))
   }, [])
 
-  const open = async (key: string) => {
+  const open = async (key: string, then: () => void) => {
     setBusy(key)
     setMsg(undefined)
     try {
       await App.SelectHotel(key)
-      props.onOpened()
+      then()
     } catch (e) {
       setMsg({ kind: 'err', text: errorText(e) })
     }
@@ -87,6 +89,11 @@ export function Home(props: { onOpened: () => void; onAdd: () => void }) {
         </button>
       </div>
       <Message msg={msg} />
+      {props.note && (
+        <div className={'n-msg' + (props.note.kind === 'idle' ? '' : ' ' + props.note.kind)} role="status">
+          {props.note.text}
+        </div>
+      )}
       {hotels && hotels.length === 0 && (
         <section className="n-card">
           <p>No hotel yet. Add the first one.</p>
@@ -110,9 +117,20 @@ export function Home(props: { onOpened: () => void; onAdd: () => void }) {
               {h.selected && <Pill tone="idle">Open now</Pill>}
             </div>
             {h.problem && <p className="n-bad-text">{h.problem}</p>}
-            <button type="button" className="n-btn" disabled={!!busy} onClick={() => open(h.key)}>
-              {busy === h.key ? 'Opening…' : h.selected ? 'Continue' : 'Open'}
-            </button>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              <button type="button" className="n-btn" disabled={!!busy || !!props.locked} title={props.locked || undefined} onClick={() => open(h.key, props.onOpened)}>
+                {busy === h.key ? 'Opening…' : h.selected ? 'Continue' : 'Open'}
+              </button>
+              <button
+                type="button"
+                className="n-btn"
+                disabled={!!busy || !!props.locked}
+                onClick={() => open(h.key, props.onEdit)}
+                title={props.locked || "This hotel's OPERA Cloud address and OHIP keys (.env); secrets are never shown. Opens the hotel; the connection test runs after a save."}
+              >
+                Edit
+              </button>
+            </div>
           </section>
         ))}
       </div>
@@ -229,7 +247,8 @@ function plainValue(env: config.EnvStatus | undefined, k: string): string {
 
 // Credentials is the selected hotel's .env: plain values shown, secrets write-only, the
 // system and the paths read-only (fixed by the folder).
-export function Credentials(props: { onSaved: () => void }) {
+// Save returns to where the screen was opened (onSaved), Cancel without saving (phase 23g).
+export function Credentials(props: { onSaved: () => void; onCancel: () => void }) {
   const [hotel, setHotel] = useState<ui.HotelCard>()
   const [draft, setDraft] = useState<Record<string, string>>({})
   const [test, setTest] = useState<Result>()
@@ -261,9 +280,9 @@ export function Credentials(props: { onSaved: () => void }) {
     setMsg(undefined)
     try {
       await App.SaveEnv(changes())
-      await load()
-      setMsg({ kind: 'ok', text: 'Saved. The keys are not shown again.' })
+      setBusy(false)
       props.onSaved()
+      return
     } catch (e) {
       setMsg({ kind: 'err', text: errorText(e) })
     }
@@ -322,8 +341,11 @@ export function Credentials(props: { onSaved: () => void }) {
           </label>
         ))}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          <button type="button" className="n-btn primary" disabled={!changed || busy} onClick={save}>
+          <button type="button" className="n-btn primary" disabled={!changed || busy} onClick={save} title="Saves the keys, goes back and runs the connection test">
             Save
+          </button>
+          <button type="button" className="n-btn" disabled={busy} onClick={props.onCancel} title="Goes back without saving">
+            Cancel
           </button>
           <button type="button" className="n-btn" disabled={busy || changed} onClick={runTest} title={changed ? 'Save first' : 'Get a token and read the business date'}>
             {busy ? 'Working…' : 'Test connection'}
