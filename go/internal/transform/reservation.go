@@ -420,7 +420,7 @@ func (b *builder) roomRate(x *oxi.Reservation, rs *oxi.RoomStay, arrival, depart
 	rr.PseudoRoom = contains(opt.PseudoRoomTypes, rr.RoomType)
 	if sh, ok := Share(x); ok && opt.ShareRoomless && !sh.Rated && trim(rs.RoomID) != "" &&
 		(opt.ShareKeepsRoom == nil || !opt.ShareKeepsRoom(trim(x.ReservationID))) {
-		b.ps.add(SeverityWarning, "RoomStay/roomID", trim(rs.RoomID), "joining share leg of "+sh.Partner+": room left out, assigned after the combine")
+		b.ps.add(SeverityWarning, "RoomStay/roomID", trim(rs.RoomID), "joining share leg of "+strings.Join(sh.Partners, ", ")+": room left out, assigned after the combine")
 	} else {
 		rr.RoomID = b.code(mapRoom, "RoomStay/roomID", rs.RoomID, SeverityError)
 	}

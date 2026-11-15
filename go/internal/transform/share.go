@@ -9,14 +9,17 @@ import (
 
 // ShareLeg is what one V5 reservation says about its share (decisions.md 2026-10-16).
 type ShareLeg struct {
-	Partner string // V5 reservation ID of the other leg, from RoomStay/mfshareCode
+	Partner string // V5 reservation ID of the other leg (the first one named), from RoomStay/mfshareCode
 	Leg     string // leg number after the dot ("1"), "" when absent
+	// Partners: every other leg the code names, in its order. A share of N legs lists the
+	// N-1 others on each leg ("956653.1,958655.1,958659.1", phase 18j); a pair has one.
+	Partners []string
 	// Rated: the leg carries a rate amount. The rated leg is the main sharer; the other one
 	// (V5 rate code SHARE, amount 0) joins it.
 	Rated bool
 	Room  string // V5 room number (RoomStay/roomID), "" when none
-	// ShareRate: the leg's V5 rate code is SHARE. When neither leg carries an amount (a HOUSE
-	// or complimentary main leg), the SHARE leg is the one that joins.
+	// ShareRate: the leg's V5 rate code is a share rate (IsShareRate). When no leg carries an
+	// amount (a HOUSE or complimentary main leg), the share-rate legs are the ones that join.
 	ShareRate bool
 }
 
@@ -50,21 +53,32 @@ func CombineShare(hotelID, joinID string) CombineShareRequest {
 	}}
 }
 
-// Share reads RoomStay/mfshareCode ("<partner V5 reservation ID>.<leg>"); ok is false when the
-// reservation is not shared. mfShareAction is not used: it is NA on both legs of the export.
+// Share reads RoomStay/mfshareCode: "<partner V5 reservation ID>.<leg>", or a comma-separated
+// list of them on a leg of a share of three or more (phase 18j). ok is false when the
+// reservation is not shared. mfShareAction is not used: it is NA on every leg of the export.
 func Share(x *oxi.Reservation) (ShareLeg, bool) {
 	if x == nil || len(x.RoomStays) == 0 {
 		return ShareLeg{}, false
 	}
 	rs := &x.RoomStays[0]
-	code := trim(rs.ShareCode)
-	if code == "" {
+	sh := ShareLeg{Room: trim(rs.RoomID)}
+	for _, part := range strings.Split(rs.ShareCode, ",") {
+		partner, leg, _ := strings.Cut(trim(part), ".")
+		if partner = trim(partner); partner == "" {
+			continue
+		}
+		if len(sh.Partners) == 0 {
+			sh.Partner, sh.Leg = partner, trim(leg)
+		}
+		if !contains(sh.Partners, partner) {
+			sh.Partners = append(sh.Partners, partner)
+		}
+	}
+	if sh.Partner == "" {
 		return ShareLeg{}, false
 	}
-	partner, leg, _ := strings.Cut(code, ".")
-	sh := ShareLeg{Partner: trim(partner), Leg: trim(leg), Room: trim(rs.RoomID)}
 	for _, p := range rs.RatePlans {
-		sh.ShareRate = sh.ShareRate || strings.EqualFold(trim(p.RatePlanCode), ShareRatePlanCode)
+		sh.ShareRate = sh.ShareRate || IsShareRate(p.RatePlanCode)
 		for _, r := range p.Rates {
 			if r.Amount == nil {
 				continue
@@ -74,12 +88,18 @@ func Share(x *oxi.Reservation) (ShareLeg, bool) {
 			}
 		}
 	}
-	return sh, sh.Partner != ""
+	return sh, true
 }
 
 // ShareRatePlanCode is the V5 rate code of a joining share leg (amount 0), as V5 exports the
 // legs of a share before arrival; it goes through RatePlanMapping like any other code.
 const ShareRatePlanCode = "SHARE"
+
+// IsShareRate tells whether a V5 rate code is a share rate: SHARE, or SHARE with a currency
+// behind it (SHAREUSD, hotel SB; phase 18j). Hotels name it per currency, so the prefix decides.
+func IsShareRate(code string) bool {
+	return strings.HasPrefix(strings.ToUpper(trim(code)), ShareRatePlanCode)
+}
 
 // EmbeddedSharers splits an in-house share message (phase 18f). Once a share is checked in,
 // V5 (OXI FULL OPERA SHARES = NS/NU) sends one message for all its legs: each sharer is a

@@ -28,7 +28,8 @@ type ShareCounts struct {
 
 const shareField = "RoomStay/mfshareCode"
 
-// sharePair is two V5 legs that name each other in mfshareCode; main is the rated leg. A leg
+// sharePair is two V5 legs that name each other in mfshareCode; main is the rated leg. A share
+// of N legs is N-1 pairs with the same main leg (phase 18j). A leg
 // that is not in the run (phase 21b: posted by an earlier run, or not in OPERA Cloud yet) has
 // its V5 ID only, no source.
 type sharePair struct {
@@ -131,10 +132,147 @@ func pairShares(srcs []reservationSource, ropt transform.ReservationOptions, inC
 		out.issues = append(out.issues, Issue{Code: l.src.res.RoomStays[0].ShareCode, Entity: store.EntityReservation,
 			Field: shareField, File: l.src.file, Problem: problem, Severity: severity, SrcID: rid})
 	}
+	// Shares of three or more legs (phase 18j): a leg that names several others. Each group is
+	// taken once, from its lowest leg in the run, and its legs skip the pair rules below.
+	grouped := map[string]bool{}
 	for _, rid := range ids {
 		a := legs[rid]
-		if a.past || hosts[rid] {
-			continue // not migrated, or paired from its sharers; a posted partner reports the share
+		if grouped[rid] || hosts[rid] || len(a.sh.Partners) < 2 {
+			continue
+		}
+		grouped[rid] = true
+		if slices.Contains(a.sh.Partners, rid) {
+			if !a.past {
+				report(a, rid, transform.SeverityError, "share code names the reservation itself; not combined")
+				c.Invalid++
+			}
+			continue
+		}
+		members := append([]string{rid}, a.sh.Partners...)
+		sort.Strings(members)
+		var run, missing []string // members in the run (stay over or not), and the others
+		for _, m := range members {
+			if _, ok := legs[m]; ok && !hosts[m] {
+				grouped[m] = true
+				run = append(run, m)
+			} else {
+				missing = append(missing, m)
+			}
+		}
+		var live []string
+		agree := true
+		for _, m := range run {
+			l := legs[m]
+			if !l.past {
+				live = append(live, m)
+			}
+			named := append([]string{m}, l.sh.Partners...)
+			sort.Strings(named)
+			agree = agree && slices.Equal(named, members)
+		}
+		if len(live) == 0 {
+			continue // every leg's stay is over: nothing is migrated
+		}
+		first := legs[live[0]]
+		invalid := func(problem string) {
+			report(first, live[0], transform.SeverityError, problem)
+			c.Invalid++
+		}
+		if !agree {
+			invalid("share of " + strings.Join(members, ", ") + ": the legs do not name the same reservations; not combined")
+			continue
+		}
+		// The main leg, as for a pair: the only leg with an amount; with no amount at all (a
+		// HOUSE or complimentary share), the only leg whose rate code is not a share rate.
+		var rated, own []string
+		for _, m := range run {
+			switch l := legs[m]; {
+			case l.sh.Rated:
+				rated = append(rated, m)
+			case !l.sh.ShareRate:
+				own = append(own, m)
+			}
+		}
+		main := ""
+		switch {
+		case len(rated) > 1:
+			invalid("share of " + strings.Join(members, ", ") + ": " + strings.Join(rated, ", ") +
+				" each carry a rate (a Split or Full share, not supported); not combined")
+			continue
+		case len(rated) == 1:
+			main = rated[0]
+		case len(own) > 1:
+			invalid("share of " + strings.Join(members, ", ") + ": no leg carries a rate and " + strings.Join(own, ", ") +
+				" each have a rate code of their own: the main leg is unknown; not combined")
+			continue
+		case len(own) == 1:
+			main = own[0]
+		case len(missing) == 0:
+			invalid("share of " + strings.Join(members, ", ") + ": every leg has a share rate code: the main leg is unknown; not combined")
+			continue
+		case len(missing) > 1:
+			invalid("share of " + strings.Join(members, ", ") + ": the main leg is one of " + strings.Join(missing, ", ") +
+				", which are not in this export; not combined")
+			continue
+		}
+		if main == "" {
+			// Every leg in the run joins and one leg is not in the run: that is the main leg
+			// (phase 21b). A joining leg is created only once the main leg is in OPERA Cloud.
+			main = missing[0]
+			for _, m := range live {
+				if inCloud(main) || inCloud(m) {
+					out.pairs = append(out.pairs, sharePair{join: legs[m].src, mainID: main, joinID: m, room: legs[m].sh.Room})
+				} else {
+					out.waitMain[m] = main
+					c.Waiting++
+				}
+			}
+			continue
+		}
+		if ml := legs[main]; ml.past {
+			// Phase 18c: the main leg is not migrated, so each other leg is posted alone.
+			for _, m := range live {
+				report(legs[m], m, transform.SeverityWarning, "share main leg "+main+"'s stay is over (departs "+ml.departure+
+					"): posted alone with its V5 amounts, not combined")
+				c.PartnerOver++
+				out.keepRoom[m] = true
+			}
+			continue
+		}
+		room, differ := legs[main].sh.Room, false
+		var held []string
+		for _, m := range live {
+			r := legs[m].sh.Room
+			if r == "" {
+				continue
+			}
+			held = append(held, r+" on "+m)
+			if room == "" {
+				room = r
+			}
+			differ = differ || !strings.EqualFold(r, room)
+		}
+		if differ {
+			invalid("share legs hold different rooms (" + strings.Join(held, ", ") + "); not combined")
+			for _, m := range live {
+				out.keepRoom[m] = true
+			}
+			continue
+		}
+		for _, m := range live {
+			if m != main {
+				out.pairs = append(out.pairs, sharePair{main: legs[main].src, join: legs[m].src, mainID: main, joinID: m, room: room})
+			}
+		}
+		// A leg that is not in the run joins once it is posted (a waiting job until then).
+		for _, m := range missing {
+			out.pairs = append(out.pairs, sharePair{main: legs[main].src, mainID: main, joinID: m, room: room})
+		}
+	}
+	for _, rid := range ids {
+		a := legs[rid]
+		if a.past || hosts[rid] || grouped[rid] {
+			continue // not migrated, paired from its sharers, or a leg of a group; a posted partner reports the share
 		}
 		p, ok := legs[a.sh.Partner]
 		embedded := a.src.embeddedIn != "" && a.src.embeddedIn == a.sh.Partner
@@ -209,9 +347,21 @@ func combineShares(ctx context.Context, srcs []reservationSource, hashes *fileHa
 	set := pairShares(srcs, opt.Reservation, reservationInCloud(ctx, opt.Store))
 	counts, issues := set.counts, set.issues
 	results := make([]jobResult, len(set.pairs))
-	runPool(ctx, opt.Workers, len(set.pairs), func(ctx context.Context, i int) {
-		src, _, _ := set.pairs[i].here()
-		results[i] = combinePair(ctx, set.pairs[i], hashes.of(src.file), opt)
+	// The legs of one share join their main leg one after the other (phase 18j): two combines
+	// on the same reservation at once would meet OPERA's lock. Shares run side by side.
+	byMain := map[string][]int{}
+	var mains []string
+	for i, pr := range set.pairs {
+		if _, ok := byMain[pr.mainID]; !ok {
+			mains = append(mains, pr.mainID)
+		}
+		byMain[pr.mainID] = append(byMain[pr.mainID], i)
+	}
+	runPool(ctx, opt.Workers, len(mains), func(ctx context.Context, g int) {
+		for _, i := range byMain[mains[g]] {
+			src, _, _ := set.pairs[i].here()
+			results[i] = combinePair(ctx, set.pairs[i], hashes.of(src.file), opt)
+		}
 	})
 	for _, r := range results {
 		issues = append(issues, r.problems...)

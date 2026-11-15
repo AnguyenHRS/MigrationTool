@@ -238,7 +238,7 @@ func (p *resPoster) v5Partners() []string {
 		return p.src.sharers
 	}
 	if sh, ok := transform.Share(p.src.res); ok {
-		return []string{sh.Partner}
+		return sh.Partners
 	}
 	return nil
 }

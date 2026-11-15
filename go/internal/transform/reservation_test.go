@@ -903,10 +903,10 @@ func TestReservationShare(t *testing.T) {
 	main.RoomStays[0].ShareCode, join.RoomStays[0].ShareCode = "7433003.1", " 7413747.1 "
 	join.RoomStays[0].RatePlans[0].Rates[0].Amount.ValueNum = "0"
 	main.RoomStays[0].RoomID, join.RoomStays[0].RoomID = "1209", "1209"
-	if sh, ok := Share(main); !ok || sh != (ShareLeg{Partner: "7433003", Leg: "1", Rated: true, Room: "1209"}) {
+	if sh, ok := Share(main); !ok || !reflect.DeepEqual(sh, ShareLeg{Partner: "7433003", Leg: "1", Partners: []string{"7433003"}, Rated: true, Room: "1209"}) {
 		t.Errorf("main %+v %v", sh, ok)
 	}
-	if sh, ok := Share(join); !ok || sh != (ShareLeg{Partner: "7413747", Leg: "1", Room: "1209"}) {
+	if sh, ok := Share(join); !ok || !reflect.DeepEqual(sh, ShareLeg{Partner: "7413747", Leg: "1", Partners: []string{"7413747"}, Room: "1209"}) {
 		t.Errorf("join %+v %v", sh, ok)
 	}
 	opt := goldenReservationOptions(t)
