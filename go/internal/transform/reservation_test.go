@@ -366,8 +366,8 @@ func TestChildAges(t *testing.T) {
 	rate.Children, rate.Children1, rate.Children2 = "3", "2", "1"
 	b, ps := Reservation(x, opt)
 	gc := resItem(t, b).RoomStay.RoomRates[0].GuestCounts
-	if gc.Children != 3 || len(gc.ChildAges) != 3 || gc.ChildAges[0].Age != 9 || gc.ChildAges[2].Age != 12 || len(ps) > 0 {
-		t.Errorf("default bucket ages: %+v %+v", gc, ps)
+	if gc.Children != 3 || len(gc.ChildAges) != 3 || gc.ChildAges[0].Age != 9 || gc.ChildAges[2].Age != 12 || HasErrors(ps) || len(childAgeNotes(ps)) != 2 {
+		t.Errorf("default bucket ages (one marked warning per V5 bucket): %+v %+v", gc, ps)
 	}
 
 	opt.BucketAges = []int{5, 11, 14} // setting childBucketAges
@@ -380,6 +380,138 @@ func TestChildAges(t *testing.T) {
 	_, ps = Reservation(x, opt)
 	if pr := findProblem(ps, "Rate/mfChildren4"); pr == nil || pr.Severity != SeverityError {
 		t.Errorf("child outside the buckets must be an error: %+v", ps)
+	}
+}
+
+// childAgeNotes are the marked warnings (docs/child-ages.md rule 5).
+func childAgeNotes(ps []Problem) []string {
+	var out []string
+	for _, p := range ps {
+		if p.Severity == SeverityWarning && strings.HasPrefix(p.Problem, ChildAgeMark) {
+			out = append(out, p.Problem)
+		}
+	}
+	return out
+}
+
+// TestFitChildAge: docs/child-ages.md rule 4.
+func TestFitChildAge(t *testing.T) {
+	b := [][]int{{2, 5}, {8, 11}}
+	tests := []struct {
+		name    string
+		age     int
+		buckets [][]int
+		want    int
+		fitted  bool
+	}{
+		{"inside", 4, b, 4, false},
+		{"lower edge", 2, b, 2, false},
+		{"upper edge", 11, b, 11, false},
+		{"below", 0, b, 2, true},
+		{"above", 15, b, 11, true},
+		{"gap nearer lower", 6, b, 5, true},
+		{"gap nearer upper", 7, b, 8, true},
+		{"gap tie", 6, [][]int{{0, 5}, {7, 11}}, 5, true},
+		{"no buckets", 12, nil, 12, false},
+		{"buckets off", 12, [][]int{}, 12, false},
+	}
+	for _, tt := range tests {
+		if got, fitted := FitChildAge(tt.age, tt.buckets); got != tt.want || fitted != tt.fitted {
+			t.Errorf("%s: FitChildAge(%d) = %d, %v; want %d, %v", tt.name, tt.age, got, fitted, tt.want, tt.fitted)
+		}
+	}
+}
+
+// TestGuestCountsShapes: the worked examples of docs/child-ages.md (KIBKK1, OPERA Cloud buckets
+// 0-5 and 6-11, childBucketAges [5, 12]), with amendChildAges on and off, plus partial bucket
+// counts and unknown buckets.
+func TestGuestCountsShapes(t *testing.T) {
+	eight := 8
+	type in struct {
+		children, b1, b2 string
+		ages             []string
+		noBucket         *int
+	}
+	tests := []struct {
+		name    string
+		in      in
+		amend   bool
+		buckets [][]int
+		want    []int
+		err     string // a substring of the error, "" = none
+		notes   []string
+	}{
+		{"shape 1 inside, on", in{children: "1", b1: "1", ages: []string{"4"}}, true, nil, []int{4}, "", nil},
+		{"shape 1 outside, on", in{children: "1", b2: "1", ages: []string{"12"}}, true, nil, []int{11}, "",
+			[]string{"child age 12 is outside the OPERA Cloud child buckets (0–5, 6–11): sent as 11"}},
+		{"shape 2, on", in{children: "1", b2: "1"}, true, nil, []int{11}, "",
+			[]string{"1 child in V5 bucket 2 without an age: age 12 assumed", "assumed age 12 for V5 bucket 2 is outside the OPERA Cloud child buckets (0–5, 6–11): sent as 11"}},
+		{"shape 3 with childAgeNoBucket, on", in{children: "2", noBucket: &eight}, true, nil, []int{8, 8}, "",
+			[]string{"2 children in no V5 bucket: age 8 assumed"}},
+		{"shape 3 without childAgeNoBucket, on", in{children: "2"}, true, nil, nil, "",
+			[]string{"2 children in no V5 bucket: sent without an age (childAgeNoBucket is not set)"}},
+		{"shape 1 inside, off", in{children: "1", b1: "1", ages: []string{"4"}}, false, nil, []int{4}, "", nil},
+		{"shape 1 outside, off", in{children: "1", b2: "1", ages: []string{"12"}}, false, nil, []int{12},
+			"child age 12 is outside the OPERA Cloud child buckets (0–5, 6–11): not posted", nil},
+		{"shape 2 outside, off", in{children: "1", b2: "1"}, false, nil, []int{12},
+			"assumed age 12 for V5 bucket 2 is outside the OPERA Cloud child buckets (0–5, 6–11): not posted",
+			[]string{"1 child in V5 bucket 2 without an age: age 12 assumed"}},
+		{"shape 3, off: childAgeNoBucket not used", in{children: "2", noBucket: &eight}, false, nil, nil, "",
+			[]string{"2 children in no V5 bucket: sent without an age (Allow amending child ages is off)"}},
+		{"partial counts, on", in{children: "3", b1: "1", noBucket: &eight}, true, nil, []int{5, 8, 8}, "",
+			[]string{"1 child in V5 bucket 1 without an age: age 5 assumed", "2 children in no V5 bucket: age 8 assumed"}},
+		{"partial counts, off", in{children: "3", b1: "1"}, false, nil, []int{5}, "",
+			[]string{"1 child in V5 bucket 1 without an age: age 5 assumed", "2 children in no V5 bucket: sent without an age"}},
+		{"buckets unknown: ages unchanged, off", in{children: "1", b2: "1", ages: []string{"12"}}, false, [][]int{}, []int{12}, "", nil},
+		{"buckets unknown: ages unchanged, on", in{children: "1", b2: "1"}, true, [][]int{}, []int{12}, "",
+			[]string{"1 child in V5 bucket 2 without an age: age 12 assumed"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			opt := goldenReservationOptions(t)
+			opt.BucketAges = []int{5, 12}
+			opt.ChildBuckets = [][]int{{0, 5}, {6, 11}}
+			if tt.buckets != nil {
+				opt.ChildBuckets = tt.buckets
+			}
+			opt.AmendChildAges, opt.ChildAgeNoBucket = tt.amend, tt.in.noBucket
+			x := minimalReservation()
+			rate := &x.RoomStays[0].RatePlans[0].Rates[0]
+			rate.Children, rate.Children1, rate.Children2 = tt.in.children, tt.in.b1, tt.in.b2
+			for _, a := range tt.in.ages {
+				rate.ChildAges = append(rate.ChildAges, oxi.ChildAge{Age: a})
+			}
+			b, ps := Reservation(x, opt)
+			if tt.err != "" {
+				var found bool
+				for _, p := range ps {
+					found = found || (p.Severity == SeverityError && strings.Contains(p.Problem, tt.err))
+				}
+				if !found {
+					t.Errorf("want error %q: %+v", tt.err, ps)
+				}
+				return
+			}
+			if HasErrors(ps) {
+				t.Fatalf("errors: %+v", ps)
+			}
+			var got []int
+			for _, a := range resItem(t, b).RoomStay.RoomRates[0].GuestCounts.ChildAges {
+				got = append(got, a.Age)
+			}
+			if fmt.Sprint(got) != fmt.Sprint(tt.want) {
+				t.Errorf("ages %v, want %v", got, tt.want)
+			}
+			notes := childAgeNotes(ps)
+			if len(notes) != len(tt.notes) {
+				t.Fatalf("notes %q, want %q", notes, tt.notes)
+			}
+			for i, n := range tt.notes {
+				if !strings.Contains(notes[i], n) {
+					t.Errorf("note %d = %q, want %q", i, notes[i], n)
+				}
+			}
+		})
 	}
 }
 
@@ -1057,5 +1189,56 @@ func TestReservationDefaultPaymentMethod(t *testing.T) {
 	opt.DefaultPaymentMethod = "CA"
 	if b, _ := Reservation(minimalReservation(), opt); resItem(t, b).ReservationPaymentMethods[0].PaymentMethod == "CA" && minimalReservation().RoomStays[0].PaymentInstructions[0].PaymentMethod != "CA" {
 		t.Error("the setting replaced the V5 payment method")
+	}
+}
+
+// TestGuestCountsDisagree: a GuestCounts block (reservation or room stay) that differs from the
+// first rate is a warning naming both, once; the rate's counts are still sent. Blocks that agree,
+// or none, give nothing (sample 197807137: GuestCounts 4 adults 1 child, rate 2 children).
+func TestGuestCountsDisagree(t *testing.T) {
+	opt := goldenReservationOptions(t)
+	gc := func(a, c string, buckets ...string) []oxi.GuestCount {
+		out := []oxi.GuestCount{{AgeQualifyingCode: "ADULT", Count: a}, {AgeQualifyingCode: "CHILD", Count: c}}
+		for i, n := range buckets {
+			out = append(out, oxi.GuestCount{AgeQualifyingCode: fmt.Sprintf("CHILDREN%d", i+1), Count: n})
+		}
+		return out
+	}
+	tests := []struct {
+		name      string
+		res, stay []oxi.GuestCount
+		want      []string // warning fields, in order
+		msg       string
+	}{
+		{"none", nil, nil, nil, ""},
+		{"agree, bucket codes missing = 0", gc("4", "2"), gc("4", "2", "0", "0", "0", "0", "0"), nil, ""},
+		{"both differ: one warning", gc("4", "1"), gc("4", "1"), []string{"GuestCounts"},
+			"guest counts (4 adults, 1 child) differ from the first rate (4 adults, 2 children): the rate's counts are sent"},
+		{"only the room stay differs", gc("4", "2"), gc("3", "2"), []string{"RoomStay/GuestCounts"}, "(3 adults, 2 children)"},
+		{"a bucket differs", gc("4", "2", "1"), nil, []string{"GuestCounts"}, "(4 adults, 2 children, V5 bucket 1: 1)"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			x := minimalReservation()
+			rate := &x.RoomStays[0].RatePlans[0].Rates[0]
+			rate.Adults, rate.Children = "4", "2"
+			x.GuestCounts, x.RoomStays[0].GuestCounts = tt.res, tt.stay
+			b, ps := Reservation(x, opt)
+			var got []string
+			for _, p := range ps {
+				if strings.HasSuffix(p.Field, "GuestCounts") {
+					got = append(got, p.Field)
+					if p.Severity != SeverityWarning || !strings.Contains(p.Problem, tt.msg) {
+						t.Errorf("problem %+v, want a warning with %q", p, tt.msg)
+					}
+				}
+			}
+			if fmt.Sprint(got) != fmt.Sprint(tt.want) {
+				t.Errorf("warnings on %v, want %v", got, tt.want)
+			}
+			if g := resItem(t, b).RoomStay.RoomRates[0].GuestCounts; g.Adults != 4 || g.Children != 2 {
+				t.Errorf("sent %+v, want the rate's counts", g)
+			}
+		})
 	}
 }

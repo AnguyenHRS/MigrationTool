@@ -14,13 +14,23 @@ import (
 
 // ReservationOptions are the inputs of Reservation besides the XML.
 type ReservationOptions struct {
-	Resolver            Resolver
-	HotelID             string
-	Location            *time.Location // hotel time zone; nil = UTC
-	UDFStampPrefix      string         // prefix of UDFC14/UDFC15; "" = HotelID
-	BucketAges          []int          // age sent per child bucket (settings.BucketAges)
-	PseudoRoomTypes     []string       // cloud room types flagged pseudoRoom
-	DefaultRatePlanCode string         // used when the XML has no rate code; "" = none
+	Resolver       Resolver
+	HotelID        string
+	Location       *time.Location // hotel time zone; nil = UTC
+	UDFStampPrefix string         // prefix of UDFC14/UDFC15; "" = HotelID
+	BucketAges     []int          // age sent per V5 child bucket (settings.BucketAges)
+	// ChildBuckets are OPERA Cloud's child buckets when loaded from OPERA Cloud
+	// (settings.CloudBuckets); nil or empty = unknown or off: ages are neither checked nor fitted.
+	ChildBuckets [][]int
+	// AmendChildAges (setting amendChildAges, phase 26b): ages outside ChildBuckets are fitted
+	// to the nearest edge, and children in no V5 bucket get ChildAgeNoBucket. Off: an age
+	// outside ChildBuckets is an error.
+	AmendChildAges bool
+	// ChildAgeNoBucket is the age of a child in no V5 bucket (used only with AmendChildAges);
+	// nil = such a child is sent without an age.
+	ChildAgeNoBucket    *int
+	PseudoRoomTypes     []string // cloud room types flagged pseudoRoom
+	DefaultRatePlanCode string   // used when the XML has no rate code; "" = none
 	// DefaultPaymentMethod (cloud code) is sent when the XML has no payment method; "" = such a
 	// reservation is an error (OPERA Cloud refuses it, RSV01314; decisions.md 2026-10-20).
 	DefaultPaymentMethod string
@@ -449,7 +459,8 @@ func (b *builder) roomRate(x *oxi.Reservation, rs *oxi.RoomStay, arrival, depart
 			if len(x.ResGuests) > 0 {
 				guestAges = x.ResGuests[0].ChildAges
 			}
-			rr.GuestCounts = b.guestCounts(first, opt.BucketAges, guestAges)
+			rr.GuestCounts = b.guestCounts(first, opt, guestAges)
+			b.checkGuestCounts(first, map[string][]oxi.GuestCount{"GuestCounts": x.GuestCounts, "RoomStay/GuestCounts": rs.GuestCounts})
 		}
 	}
 	if len(rr.Rates.Rate) == 0 {
@@ -552,39 +563,245 @@ func (b *builder) money(field, v string) (Money, bool) {
 	return Money(f), true
 }
 
-// guestCounts: adults and children from the rate; each child counted in mfChildren<n> gets
-// the age of bucket n (setting childBucketAges), since V5 exports counts, not ages.
-func (b *builder) guestCounts(r *oxi.Rate, bucketAges []int, guestAges []oxi.ChildAge) ResGuestCounts {
-	gc := ResGuestCounts{Adults: b.count("Rate/mfAdults", r.Adults), Children: b.count("Rate/mfChildren", r.Children)}
-	perBucket := []string{r.Children1, r.Children2, r.Children3, r.Children4, r.Children5}
-	for i, v := range perBucket {
-		n := b.count(fmt.Sprintf("Rate/mfChildren%d", i+1), v)
-		if n == 0 {
-			continue
-		}
-		if i >= len(bucketAges) {
-			// OHIP rejects ages outside the buckets (report, error 9).
-			b.ps.add(SeverityError, fmt.Sprintf("Rate/mfChildren%d", i+1), trim(v),
-				fmt.Sprintf("children in V5 bucket %d, but only %d child buckets are set up", i+1, len(bucketAges)))
-			continue
-		}
-		for range n {
-			gc.ChildAges = append(gc.ChildAges, ChildAge{Age: bucketAges[i]})
+// ChildAgeMark starts the warning of every child age adjusted or assumed (docs/child-ages.md
+// rule 5), so Step 6 Verify can list them for the hotel.
+const ChildAgeMark = "[child age] "
+
+// ChildAgeNotes are the marked warnings of problems, the mark taken off.
+func ChildAgeNotes(ps []Problem) []string {
+	var out []string
+	for _, p := range ps {
+		if p.Severity == SeverityWarning && strings.HasPrefix(p.Problem, ChildAgeMark) {
+			out = append(out, strings.TrimPrefix(p.Problem, ChildAgeMark))
 		}
 	}
-	if len(gc.ChildAges) > 0 && len(gc.ChildAges) != gc.Children {
-		b.ps.add(SeverityWarning, "Rate/mfChildren", strconv.Itoa(gc.Children),
-			fmt.Sprintf("children per bucket add up to %d", len(gc.ChildAges)))
+	return out
+}
+
+// childAge is one age to send; assumed says where an age not from V5 came from ("" = V5's).
+type childAge struct {
+	age     int
+	field   string
+	assumed string
+}
+
+// guestCounts: adults and children from the rate, and one age per child (docs/child-ages.md,
+// phase 26b). Shape 1: the real V5 ages. Shape 2: a child counted in mfChildren<n> gets the
+// age of V5 bucket n (childBucketAges). Shape 3: a child in no V5 bucket gets childAgeNoBucket
+// while amendChildAges is on, else no age. Then each age is checked against OPERA Cloud's
+// buckets (fitChildAges). Ages only, never childBuckets counts.
+func (b *builder) guestCounts(r *oxi.Rate, opt ReservationOptions, guestAges []oxi.ChildAge) ResGuestCounts {
+	gc := ResGuestCounts{Adults: b.count("Rate/mfAdults", r.Adults), Children: b.count("Rate/mfChildren", r.Children)}
+	perBucket := []string{r.Children1, r.Children2, r.Children3, r.Children4, r.Children5}
+	counts := make([]int, len(perBucket))
+	for i, v := range perBucket {
+		counts[i] = b.count(fmt.Sprintf("Rate/mfChildren%d", i+1), v)
 	}
 	if ages, field := b.realAges(r.ChildAges, guestAges); len(ages) > 0 {
 		if len(ages) == gc.Children {
-			gc.ChildAges = ages // real V5 ages, not the ones assumed from the buckets (phase 17j)
-		} else {
-			b.ps.add(SeverityWarning, field, strconv.Itoa(len(ages)),
-				fmt.Sprintf("%d child age(s) for %d children: the V5 ages are not sent", len(ages), gc.Children))
+			// Shape 1: real V5 ages, not the ones assumed from the buckets (phase 17j).
+			in := make([]childAge, len(ages))
+			for i, a := range ages {
+				in[i] = childAge{age: a.Age, field: field}
+			}
+			gc.ChildAges = b.fitChildAges(in, opt)
+			return gc
+		}
+		b.ps.add(SeverityWarning, field, strconv.Itoa(len(ages)),
+			fmt.Sprintf("%d child age(s) for %d children: the V5 ages are not sent", len(ages), gc.Children))
+	}
+
+	var in []childAge
+	sum := 0
+	for i, n := range counts {
+		if n == 0 {
+			continue
+		}
+		sum += n
+		field := fmt.Sprintf("Rate/mfChildren%d", i+1)
+		if i >= len(opt.BucketAges) {
+			// OHIP rejects ages outside the buckets (report, error 9): never guess one.
+			b.ps.add(SeverityError, field, strconv.Itoa(n),
+				fmt.Sprintf("children in V5 bucket %d without an age, and no age is set for V5 bucket %d (childBucketAges has %d)", i+1, i+1, len(opt.BucketAges)))
+			continue
+		}
+		age := opt.BucketAges[i]
+		b.ps.add(SeverityWarning, field, strconv.Itoa(n),
+			ChildAgeMark+fmt.Sprintf("%s in V5 bucket %d without an age: age %d assumed (childBucketAges)", children(n), i+1, age))
+		for range n {
+			in = append(in, childAge{age: age, field: field, assumed: fmt.Sprintf("assumed age %d for V5 bucket %d", age, i+1)})
 		}
 	}
+	switch rest := gc.Children - sum; {
+	case rest < 0:
+		b.ps.add(SeverityWarning, "Rate/mfChildren", strconv.Itoa(gc.Children),
+			fmt.Sprintf("children per bucket add up to %d", sum))
+	case rest > 0 && opt.AmendChildAges && opt.ChildAgeNoBucket != nil:
+		// Shape 3 (rule 3).
+		age := *opt.ChildAgeNoBucket
+		b.ps.add(SeverityWarning, "Rate/mfChildren", strconv.Itoa(gc.Children),
+			ChildAgeMark+fmt.Sprintf("%s in no V5 bucket: age %d assumed (childAgeNoBucket)", children(rest), age))
+		for range rest {
+			in = append(in, childAge{age: age, field: "Rate/mfChildren", assumed: fmt.Sprintf("assumed age %d for a child in no V5 bucket", age)})
+		}
+	case rest > 0:
+		why := "childAgeNoBucket is not set"
+		if !opt.AmendChildAges {
+			why = "Allow amending child ages is off"
+		}
+		b.ps.add(SeverityWarning, "Rate/mfChildren", strconv.Itoa(gc.Children),
+			ChildAgeMark+fmt.Sprintf("%s in no V5 bucket: sent without an age (%s); update in OPERA Cloud after the migration", children(rest), why))
+	}
+	gc.ChildAges = b.fitChildAges(in, opt)
 	return gc
+}
+
+// guestCountCodes pair the V5 GuestCounts codes with the first rate's fields; a code missing in
+// either counts as 0.
+var guestCountCodes = []string{"ADULT", "CHILD", "CHILDREN1", "CHILDREN2", "CHILDREN3", "CHILDREN4", "CHILDREN5"}
+
+// checkGuestCounts warns when the reservation's or the room stay's GuestCounts differ from the
+// first rate, whose counts are sent (user, 2026-11-16: in the samples they agree in 3,880 of
+// 3,881 reservations; 197807137 says 1 child there and 2 on the rate). One warning per
+// distinct difference; nothing changes in the body.
+func (b *builder) checkGuestCounts(r *oxi.Rate, blocks map[string][]oxi.GuestCount) {
+	rate := map[string]string{"ADULT": r.Adults, "CHILD": r.Children, "CHILDREN1": r.Children1, "CHILDREN2": r.Children2,
+		"CHILDREN3": r.Children3, "CHILDREN4": r.Children4, "CHILDREN5": r.Children5}
+	rateCounts := countsOf(rate)
+	seen := map[string]bool{}
+	for _, field := range []string{"GuestCounts", "RoomStay/GuestCounts"} {
+		gc := blocks[field]
+		if len(gc) == 0 {
+			continue
+		}
+		v := map[string]string{}
+		for _, g := range gc {
+			v[strings.ToUpper(trim(g.AgeQualifyingCode))] = g.Count
+		}
+		got := countsOf(v)
+		if got == nil || rateCounts == nil || slices.Equal(got, rateCounts) {
+			continue
+		}
+		msg := fmt.Sprintf("guest counts (%s) differ from the first rate (%s): the rate's counts are sent; check the reservation in V5",
+			describeCounts(got), describeCounts(rateCounts))
+		if !seen[msg] {
+			seen[msg] = true
+			b.ps.add(SeverityWarning, field, "", msg)
+		}
+	}
+}
+
+// countsOf reads the counts in guestCountCodes order; empty = 0, nil when one is not a number
+// (the rate's own check reports that).
+func countsOf(v map[string]string) []int {
+	out := make([]int, len(guestCountCodes))
+	for i, k := range guestCountCodes {
+		t := trim(v[k])
+		if t == "" {
+			continue
+		}
+		n, err := strconv.Atoi(t)
+		if err != nil {
+			return nil
+		}
+		out[i] = n
+	}
+	return out
+}
+
+// describeCounts writes counts as "4 adults, 1 child" plus the V5 buckets that hold children.
+func describeCounts(c []int) string {
+	adults := strconv.Itoa(c[0]) + " adults"
+	if c[0] == 1 {
+		adults = "1 adult"
+	}
+	s := adults + ", " + children(c[1])
+	for i, n := range c[2:] {
+		if n != 0 {
+			s += fmt.Sprintf(", V5 bucket %d: %d", i+1, n)
+		}
+	}
+	return s
+}
+
+func children(n int) string {
+	if n == 1 {
+		return "1 child"
+	}
+	return strconv.Itoa(n) + " children"
+}
+
+// fitChildAges checks each age against OPERA Cloud's loaded buckets (rule 4): with
+// amendChildAges on, an age outside them is sent as the nearest edge (marked warning); off, it
+// is an error, so the reservation stops in Check instead of being refused by OHIP. Unknown or
+// no buckets: unchanged.
+func (b *builder) fitChildAges(in []childAge, opt ReservationOptions) []ChildAge {
+	var out []ChildAge
+	seen := map[string]bool{}
+	for _, a := range in {
+		age, fitted := FitChildAge(a.age, opt.ChildBuckets)
+		what := fmt.Sprintf("child age %d", a.age)
+		if a.assumed != "" {
+			what = a.assumed
+		}
+		msg := ""
+		sev := SeverityWarning
+		switch {
+		case !fitted:
+		case opt.AmendChildAges:
+			msg = ChildAgeMark + fmt.Sprintf("%s is outside the OPERA Cloud child buckets (%s): sent as %d", what, formatBuckets(opt.ChildBuckets), age)
+		default:
+			sev = SeverityError
+			msg = fmt.Sprintf("%s is outside the OPERA Cloud child buckets (%s): not posted; align the buckets, or switch on Allow amending child ages on the Connection screen", what, formatBuckets(opt.ChildBuckets))
+			age = a.age
+		}
+		if msg != "" && !seen[a.field+msg] {
+			seen[a.field+msg] = true
+			b.ps.add(sev, a.field, strconv.Itoa(a.age), msg)
+		}
+		out = append(out, ChildAge{Age: age})
+	}
+	return out
+}
+
+// FitChildAge fits an age to OPERA Cloud's child buckets ([[min,max], …], in order, both ends
+// included; docs/child-ages.md rule 4): inside a bucket unchanged; below the lowest, its min;
+// above the highest, its max; in a gap, the nearer edge, a tie going to the lower bucket's max.
+// No buckets: unchanged. fitted reports a change.
+func FitChildAge(age int, buckets [][]int) (int, bool) {
+	best, dist := age, -1
+	for _, r := range buckets {
+		if len(r) != 2 {
+			continue
+		}
+		if age >= r[0] && age <= r[1] {
+			return age, false
+		}
+		edge := r[1]
+		if age < r[0] {
+			edge = r[0]
+		}
+		d := edge - age
+		if d < 0 {
+			d = -d
+		}
+		// Strictly nearer only: buckets are in order, so a tie keeps the lower bucket's max.
+		if dist < 0 || d < dist {
+			best, dist = edge, d
+		}
+	}
+	return best, dist >= 0
+}
+
+// formatBuckets writes buckets as the Connection screen shows them: "0–5, 6–11".
+func formatBuckets(b [][]int) string {
+	parts := make([]string, 0, len(b))
+	for _, r := range b {
+		if len(r) == 2 {
+			parts = append(parts, fmt.Sprintf("%d–%d", r[0], r[1]))
+		}
+	}
+	return strings.Join(parts, ", ")
 }
 
 // realAges returns the V5 child ages of the rate, else of the guest, with the field they came

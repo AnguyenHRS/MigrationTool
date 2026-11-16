@@ -45,6 +45,17 @@ type VerifyResult struct {
 	Completed           *Completion         `json:"completed,omitempty"`
 	PostedSinceComplete bool                `json:"postedSinceComplete"`
 	Log                 []string            `json:"log"` // the monitors' log lines
+	// ChildAges are the child ages adjusted or assumed of the reservations in OPERA Cloud, kept in
+	// the job store by the post that created or updated each one (phase 26b, docs/child-ages.md
+	// rule 5), for the hotel to check before arrival. They block nothing.
+	ChildAges []ChildAgeNote `json:"childAges"`
+}
+
+// ChildAgeNote is one reservation's child age adjusted or assumed.
+type ChildAgeNote struct {
+	V5ID string `json:"v5Id"`
+	File string `json:"file"`
+	Note string `json:"note"`
 }
 
 // Verify runs the gate offline (no cloud call).
@@ -105,6 +116,7 @@ func (a *App) verify(refresh bool) (VerifyResult, error) {
 	a.mu.Lock()
 	storePath := a.abs(a.paths.Store)
 	a.mu.Unlock()
+	r.ChildAges = childAgesIn(storePath)
 	if counts, err := openCountsIn(storePath); err != nil {
 		in.OpenStepsError = err.Error()
 	} else {
@@ -171,13 +183,7 @@ func postedSince(c *Completion, last time.Time) bool {
 // out on purpose, and the post options of the newest of them (both on when the hotel has no
 // post from Step 5 yet).
 func (a *App) leftOut() (list []monitor.LeftOut, combine, cancel bool) {
-	a.mu.Lock()
-	runs := make([]string, 0, len(a.lastPost))
-	for _, dir := range a.lastPost {
-		runs = append(runs, dir)
-	}
-	a.mu.Unlock()
-	sort.Strings(runs) // run folders are named yyyyMMdd-HHmmss: the newest is last
+	runs := a.postRuns()
 	// An option counts as off only when a post really ran with it off (user decision
 	// 2026-11-09): without a recorded post, or with an unreadable summary, nothing is left out
 	// by choice, so a cancelled or unjoined reservation still blocks.
@@ -200,6 +206,39 @@ func (a *App) leftOut() (list []monitor.LeftOut, combine, cancel bool) {
 }
 
 func present(v json.RawMessage) bool { return len(v) > 0 && string(v) != "null" }
+
+// postRuns are the hotel's last post run folders (one per export folder, from Step 5), oldest
+// first.
+func (a *App) postRuns() []string {
+	a.mu.Lock()
+	runs := make([]string, 0, len(a.lastPost))
+	for _, dir := range a.lastPost {
+		runs = append(runs, dir)
+	}
+	a.mu.Unlock()
+	sort.Strings(runs) // run folders are named yyyyMMdd-HHmmss: the newest is last
+	return runs
+}
+
+// childAgesIn lists the child ages adjusted or assumed kept in the job store (phase 26b): the
+// notes of the version of each reservation in OPERA Cloud, whichever post created or updated it.
+// No store yet: none.
+func childAgesIn(storePath string) []ChildAgeNote {
+	out := []ChildAgeNote{}
+	st, err := store.OpenReadOnly(storePath)
+	if err != nil {
+		return out
+	}
+	defer st.Close()
+	notes, err := st.ChildAgeNotes(context.Background())
+	if err != nil {
+		return out
+	}
+	for _, n := range notes {
+		out = append(out, ChildAgeNote{V5ID: n.SrcID, File: n.File, Note: n.Note})
+	}
+	return out
+}
 
 // leftOutOfRun reads a post run folder: Ignore and UPDATE files (files.json) and the superseded
 // messages and shares of 3+ legs (problems.json). Each reservation file's V5 ID comes from its

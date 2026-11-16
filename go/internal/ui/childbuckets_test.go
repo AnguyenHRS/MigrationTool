@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -90,19 +92,64 @@ func TestCheckPostingSettingsSavesChildBuckets(t *testing.T) {
 
 	t.Run("a save the loader refuses: file kept, reason shown", func(t *testing.T) {
 		a, _, root := testApp(t)
-		if err := a.updateSettings(func(set func(string, any, bool)) {
-			set("childBucketAges", []int{9, 12, 15}, false)
-		}); err != nil {
+		// A file the loader no longer reads (since 26b, childBucketAges is per V5 bucket, so
+		// new buckets can no longer make it invalid).
+		if err := os.WriteFile(filepath.Join(root, "settings.json"), []byte(`{"workers":0}`), 0o644); err != nil {
 			t.Fatal(err)
 		}
 		before := readFile(t, root)
 		checkOutput(a, 1, `{"cloud":[[0,5],[6,11]],"key":"childBuckets","status":"notLoaded","message":"not loaded","value":"0–9, 10–12, 13–15"}`)
 		r, _ := a.CheckPostingSettings()
-		if f := bucketItem(t, r); f["status"] != "notLoaded" || !strings.Contains(f["message"].(string), "not saved: ") || !strings.Contains(f["message"].(string), "childBucketAges") {
+		if f := bucketItem(t, r); f["status"] != "notLoaded" || !strings.Contains(f["message"].(string), "not saved: ") || !strings.Contains(f["message"].(string), "workers") {
 			t.Errorf("item %v", f)
 		}
 		if readFile(t, root) != before || r.ExitCode != 1 {
 			t.Errorf("file changed or exit %d", r.ExitCode)
 		}
 	})
+}
+
+// TestSetChildAges: the switch "Allow amending child ages from the extract" (phase 26b) is
+// refused while the buckets are not loaded (file unchanged); on, it writes the switch and its
+// two fields; off with empty fields removes the keys.
+func TestSetChildAges(t *testing.T) {
+	a, _, root := testApp(t)
+	before := readFile(t, root)
+	eight := 8
+	if _, err := a.SetChildAges(true, []int{5, 12}, &eight); err == nil || !strings.Contains(err.Error(), "not loaded") {
+		t.Errorf("on while not loaded: %v", err)
+	}
+	if readFile(t, root) != before {
+		t.Error("a refused switch changed the file")
+	}
+	if c, _ := a.ChildBucketSettings(); c.Amend || !reflect.DeepEqual(c.DefaultAges, []int{9, 12, 15}) || len(c.BucketAges) != 0 {
+		t.Errorf("defaults: %+v", c)
+	}
+
+	if err := a.saveChildBuckets([][]int{{0, 6}, {7, 12}, {13, 18}}, "2026-11-16T10:00:00Z"); err != nil {
+		t.Fatal(err)
+	}
+	c, err := a.SetChildAges(true, []int{5, 12}, &eight)
+	if err != nil || !c.Amend || !reflect.DeepEqual(c.BucketAges, []int{5, 12}) || c.NoBucket == nil || *c.NoBucket != 8 || len(c.DefaultAges) != 0 {
+		t.Fatalf("on: %+v %v", c, err)
+	}
+	for _, k := range []string{`"amendChildAges": true`, `"childBucketAges": [`, `"childAgeNoBucket": 8`, `"workers": 2`} {
+		if !strings.Contains(readFile(t, root), k) {
+			t.Errorf("file lacks %s: %s", k, readFile(t, root))
+		}
+	}
+	// An age the loader refuses writes nothing.
+	saved := readFile(t, root)
+	if _, err := a.SetChildAges(true, []int{5, 19}, nil); err == nil || readFile(t, root) != saved {
+		t.Errorf("age 19: %v", err)
+	}
+	c, err = a.SetChildAges(false, nil, nil)
+	if err != nil || c.Amend || c.NoBucket != nil {
+		t.Fatalf("off: %+v %v", c, err)
+	}
+	for _, k := range []string{"amendChildAges", "childBucketAges", "childAgeNoBucket"} {
+		if strings.Contains(readFile(t, root), k) {
+			t.Errorf("off kept %s", k)
+		}
+	}
 }

@@ -3,7 +3,9 @@
 Status: amendment approved by the user on 2026-11-15; amended 2026-11-16 (user): the OPERA Cloud
 buckets are loaded on the Connection screen, and a switch there allows amending the extract's
 child ages (section "Connection screen"). Build-plan phases 26a (load the OPERA Cloud buckets),
-26b (the ages, all three V5 shapes, and the switch) and 26c (UAT). Nothing is built or posted yet.
+26b (the ages, all three V5 shapes, and the switch) and 26c (UAT). 26a and 26b are built
+(2026-11-16); since 26b, `childBucketAges` is one age per **V5** bucket, so loading new OPERA Cloud
+buckets never makes it invalid. Nothing is posted yet (26c).
 
 ## Problem
 
@@ -150,8 +152,8 @@ settings through `go/internal/ui/postings.go` like the Migration postings):
    (read-only); when the saved ones differ or were never loaded, it writes OPERA Cloud's into the
    hotel's `settings.json` as `childBuckets`, with `childBucketsLoaded` (date and time of the
    read). The section shows each bucket highlighted with the ages it includes, or off. A save the
-   settings loader refuses (e.g. `childBucketAges` no longer one per bucket) writes nothing; the
-   reason is shown, and Needs attention on Step 1 and Step 2 lists it. `settings check` on the
+   settings loader refuses (a settings file it no longer reads, e.g. a value typed by hand that
+   is not allowed) writes nothing; the reason is shown, and Needs attention on Step 1 and Step 2 lists it. `settings check` on the
    command line only reports (`differs`, `notLoaded`), it never writes.
 2. **Allow amending child ages from the extract** (switch `amendChildAges`, phase 26b, off by
    default). On: rules 3 and 4 apply, and the fields `childBucketAges` (one age per V5 bucket) and
@@ -203,8 +205,14 @@ Per-hotel examples from the inferred V5 ranges: KIBKK1 `childBucketAges` `[5, 12
   could not be read write nothing) and the section shows them; `settings check` reports a
   difference.
 - **UAT on HRSSG (phase 26c), one row each, after the user's "post":**
-  - a shape 1 copy with a child age outside the HRSSG buckets: first with the switch off (error in
-    Check, nothing posted), then on: dry run, post, read back `childAges`, re-post sends nothing;
+  - HRSSG's buckets (0–6, 7–12, 13–18) hold every age the tool can send (0–17), so no age is
+    outside them. For row 1 the buckets are changed by hand in OPERA Controls for the test (user,
+    2026-11-16), e.g. to 0–5, 6–11, and set back to 0–6, 7–12, 13–18 after; Step 1 reloads them
+    each time;
+  - a shape 1 copy with a child age outside the changed buckets (e.g. 12): first with the switch
+    off (error in Check, nothing posted), then on: dry run, post, read back `childAges` (11),
+    re-post sends nothing; optionally the same age posted unchanged, to record OPERA Cloud's own
+    refusal;
   - a shape 3 copy without `childAgeNoBucket`, to learn whether OPERA Cloud accepts a child
     without an age, then the same copy with `childAgeNoBucket` set.
 

@@ -7,7 +7,8 @@
 // Cloud first. The offline check runs by itself when the step opens; reading OPERA Cloud (GETs
 // only) never starts by itself. "Mark migration complete" shows only when every check passes and
 // is confirmed with the hotel code; a later post keeps the mark and asks to verify again. Left out
-// on purpose, the files used and the log are under Details.
+// on purpose, the files used and the log are under Details; the child ages adjusted or assumed
+// (phase 26b) have their own list.
 import { useEffect, useState } from 'react'
 import { App, errorText } from '../../api'
 import type { ui } from '../../wailsjs/go/models'
@@ -252,6 +253,37 @@ export default function Verify(props: {
           detail: o.check.detail,
         }))}
       />
+
+      {r && (r.childAges ?? []).length > 0 && (
+        <Disclose
+          label={'Child ages adjusted or assumed (' + n(r.childAges.length) + ')'}
+          title="Reservations whose child age was fitted to the OPERA Cloud child buckets, assumed, or sent without an age: send the list to the hotel to check before arrival"
+        >
+          <p className="n-dim">These do not block the migration. Send the list to the hotel so the front office can check the children's ages before arrival.</p>
+          <div className="n-tablebox" style={{ maxHeight: 360 }}>
+            <table className="n-table">
+              <thead>
+                <tr>
+                  <th>V5 ID</th>
+                  <th>Child age</th>
+                  <th>File</th>
+                </tr>
+              </thead>
+              <tbody>
+                {r.childAges.map((c, i) => (
+                  <tr key={c.v5Id + c.file + i}>
+                    <td className="mono">{c.v5Id || '—'}</td>
+                    <td>{c.note}</td>
+                    <td className="mono" title={c.file}>
+                      {c.file ? base(c.file) : ''}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Disclose>
+      )}
 
       {r && (
         <Disclose label={'Details (left out on purpose: ' + n(left.length) + ', the files used, the log)'} title="The records left out on purpose, the V5 files the checks use and the log">

@@ -69,6 +69,10 @@ type resPoster struct {
 	dstID  string   // cloud reservation ID once done
 	locks  *keyedLocks
 	out    jobResult
+	// ageNotes are the child ages adjusted or assumed in the body build made (phase 26b);
+	// built tells they were read.
+	ageNotes []string
+	built    bool
 }
 
 func (p *resPoster) issue(severity, field, code, problem string) {
@@ -96,6 +100,7 @@ func postReservation(ctx context.Context, src reservationSource, rid, hash strin
 	defer locks.lock("guest|" + guestV5(src.res))()
 	ctx = store.WithJob(ctx, store.EntityReservation, rid, store.StepCreate)
 	p.out.profile = p.run(ctx, opt.Store, hash)
+	p.saveAgeNotes(ctx)
 	// A reservation already in the cloud (skipped or updated) runs them too, so a routing or
 	// fixed charge that failed before is tried again; a done step makes no call (phase 19).
 	if (p.out.profile == outCreated || p.out.profile == outMatched || p.out.profile == outSkipped || p.out.profile == outUpdated) && p.dstID != "" {
@@ -415,7 +420,20 @@ func (p *resPoster) build(ctx context.Context, st *store.Store) (*transform.Rese
 	ropt.ProfileID, ropt.BlockID = profileID(st), laterBlockID(st, later)
 	ropt.Package = packageLookup(st)
 	body, ps := transform.Reservation(p.src.res, ropt)
+	p.ageNotes, p.built = transform.ChildAgeNotes(ps), true
 	return body, ps, later
+}
+
+// saveAgeNotes keeps the child ages adjusted or assumed of the version just created or updated
+// in OPERA Cloud with the reservation's jobs (store.SetChildAgeNotes), so Step 6 Verify lists
+// them after any later post. A reservation skipped, matched or not sent keeps the notes it has.
+func (p *resPoster) saveAgeNotes(ctx context.Context) {
+	if !p.built || (p.out.profile != outCreated && p.out.profile != outUpdated) {
+		return
+	}
+	if err := p.opt.Store.SetChildAgeNotes(ctx, p.rid, p.src.file, p.ageNotes); err != nil {
+		p.issue(transform.SeverityWarning, "", "", "child ages adjusted or assumed not kept for Step 6 Verify: "+err.Error())
+	}
 }
 
 // changed: the reservation is in the cloud and its export changed (phase 19). The new version

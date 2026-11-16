@@ -103,6 +103,11 @@ Records resolved by hand (phase 23c): schema version 8 adds `jobs.mark` (`manual
 else empty). The `Reservation` view and `store export-legacy` give such a record as `Success` like any other (the old tool's
 tables have no column for the mark); `report.csv` shows the mark.
 
+Child ages (phase 26b): schema version 9 adds the table `child_age_notes` (`src_id`, `seq`, `file`, `note`,
+`updated_at`): the child ages adjusted or assumed (the `[child age] ` warnings, mark taken off) of the version of each
+reservation that a post created or updated in OPERA Cloud. An update replaces them (none: removed); a re-post that skips
+the reservation keeps them. Step 6 Verify lists them; ages only, nothing else from the export.
+
 No XML content, request or response body, query string or header is stored. Every stored text
 (errors, endpoints, problem texts) is masked: card numbers keep their last 4 digits, the tokens of
 the token file become `[token]`.
@@ -125,7 +130,9 @@ Non-secret JSON (secrets stay in `.env`). Unknown keys are an error.
 | `useDefaultMappingValue` | bool | false | Allow a mapping file's `defaultValue` (rule 4) |
 | `childBuckets` | list of `[min,max]` | `[[0,9],[10,12],[13,15]]` | Child-age buckets: OPERA Cloud's, `[]` = off in OPERA Cloud. Written with `childBucketsLoaded` by the app when Step 1 connects and OPERA Cloud's differ or were never loaded (phase 26a); `settings check` itself never writes |
 | `childBucketsLoaded` | string (RFC 3339) | empty (not loaded) | When `childBuckets` was read from OPERA Cloud (phase 26a); empty = typed or default buckets |
-| `childBucketAges` | list of int | each bucket's max (`[9,12,15]`) | Age sent in `childAges` for each child counted in V5 `mfChildren<n>` (bucket n). One age per bucket; each must lie inside its bucket |
+| `childBucketAges` | list of int | each `childBuckets` max (`[9,12,15]`) | Age sent in `childAges` for each child counted in V5 `mfChildren<n>` without an age: one age per **V5** bucket (phase 26b), 1–5 ages, each 0–17. A child in a V5 bucket without an age here is an error |
+| `amendChildAges` | bool | false | Phase 26b, Connection screen switch "Allow amending child ages from the extract" (no day code); needs `childBucketsLoaded`. On: every age sent is fitted to the loaded OPERA Cloud buckets (nearest edge, a tie to the lower bucket's max) and children in no V5 bucket get `childAgeNoBucket`. Off: ages are sent as the extract has them and an age outside the loaded buckets is an error before posting. Buckets not loaded, or `[]`: ages are neither checked nor fitted. Each adjusted or assumed age is a warning starting `[child age] `, listed in Step 6 Verify |
+| `childAgeNoBucket` | int | not set | Phase 26b: the age (0–17) sent for a child counted in `mfChildren` but in no V5 bucket and without an age; used only while `amendChildAges` is on. Not set, or the switch off: such a child is sent without an age (warning) |
 | `pseudoRoomTypes` | list of string | `[]` | Room types flagged `pseudoRoom` |
 | `defaultRatePlanCode` | string | none | Used when the XML rate code is empty; must exist in the cloud |
 | `dueOutRatePlanCode` | string | none | Cloud rate code (e.g. `CUTOFF`) of in-house stays that depart on the business date: posted as a day use on it with the V5 amount of the last night, then checked in (phase 18g); must be a rate plan in the cloud. Not set: such stays are over (Ignore) |

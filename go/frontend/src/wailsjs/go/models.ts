@@ -402,9 +402,29 @@ export namespace ui {
 		    return a;
 		}
 	}
+	export class ChildAgeNote {
+	    v5Id: string;
+	    file: string;
+	    note: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ChildAgeNote(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.v5Id = source["v5Id"];
+	        this.file = source["file"];
+	        this.note = source["note"];
+	    }
+	}
 	export class ChildBuckets {
 	    buckets: number[][];
 	    loaded: string;
+	    amend: boolean;
+	    bucketAges: number[];
+	    defaultAges: number[];
+	    noBucket?: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new ChildBuckets(source);
@@ -414,6 +434,10 @@ export namespace ui {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.buckets = source["buckets"];
 	        this.loaded = source["loaded"];
+	        this.amend = source["amend"];
+	        this.bucketAges = source["bucketAges"];
+	        this.defaultAges = source["defaultAges"];
+	        this.noBucket = source["noBucket"];
 	    }
 	}
 	export class Completion {
@@ -1029,6 +1053,7 @@ export namespace ui {
 	    completed?: Completion;
 	    postedSinceComplete: boolean;
 	    log: string[];
+	    childAges: ChildAgeNote[];
 	
 	    static createFrom(source: any = {}) {
 	        return new VerifyResult(source);
@@ -1046,6 +1071,7 @@ export namespace ui {
 	        this.completed = this.convertValues(source["completed"], Completion);
 	        this.postedSinceComplete = source["postedSinceComplete"];
 	        this.log = source["log"];
+	        this.childAges = this.convertValues(source["childAges"], ChildAgeNote);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

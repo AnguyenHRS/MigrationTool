@@ -34,7 +34,17 @@ type Settings struct {
 	CancellationSync       bool    `json:"cancellationSync"`
 	UseDefaultMappingValue bool    `json:"useDefaultMappingValue"`
 	ChildBuckets           [][]int `json:"childBuckets"`
-	ChildBucketAges        []int   `json:"childBucketAges"` // nil = each bucket's max
+	// ChildBucketAges is the age sent for a child counted in V5 bucket n (mfChildren<n>) without
+	// an age, one per V5 bucket (1-5 ages, each 0-17; phase 26b). nil = each childBuckets max.
+	ChildBucketAges []int `json:"childBucketAges"`
+	// AmendChildAges (Connection screen switch, phase 26b, docs/child-ages.md rules 3 and 4):
+	// every age sent is fitted to the loaded OPERA Cloud buckets and children in no V5 bucket get
+	// ChildAgeNoBucket. Off: ages are sent as the extract has them, and an age outside the loaded
+	// buckets is an error before posting. Needs childBucketsLoaded.
+	AmendChildAges bool `json:"amendChildAges"`
+	// ChildAgeNoBucket is the age sent for a child in no V5 bucket while AmendChildAges is on;
+	// nil = such a child is sent without an age (warning).
+	ChildAgeNoBucket *int `json:"childAgeNoBucket"`
 	// ChildBucketsLoaded is when childBuckets was read from OPERA Cloud (Connection screen,
 	// phase 26a), RFC 3339; "" = not loaded (typed or the default buckets).
 	ChildBucketsLoaded   string   `json:"childBucketsLoaded"`
@@ -165,16 +175,24 @@ func (s Settings) Validate() error {
 	if s.Workers < 1 || s.Workers > MaxWorkers {
 		errs = append(errs, fmt.Errorf("workers must be between 1 and %d", MaxWorkers))
 	}
+	// Ages per V5 bucket, not per OPERA Cloud bucket (phase 26b): V5 has 5 buckets, and an
+	// assumed age outside OPERA Cloud's buckets is fitted or reported by the transform.
 	if s.ChildBucketAges != nil {
-		if len(s.ChildBucketAges) != len(s.ChildBuckets) {
-			errs = append(errs, fmt.Errorf("childBucketAges needs one age per child bucket (%d), got %d", len(s.ChildBuckets), len(s.ChildBucketAges)))
-		} else {
-			for i, age := range s.ChildBucketAges {
-				if b := s.ChildBuckets[i]; len(b) == 2 && (age < b[0] || age > b[1]) {
-					errs = append(errs, fmt.Errorf("childBucketAges[%d] = %d is outside bucket [%d,%d]", i, age, b[0], b[1]))
-				}
+		if n := len(s.ChildBucketAges); n < 1 || n > 5 {
+			errs = append(errs, fmt.Errorf("childBucketAges needs 1 to 5 ages, one per V5 child bucket; got %d", n))
+		}
+		for i, age := range s.ChildBucketAges {
+			if age < 0 || age > 17 {
+				errs = append(errs, fmt.Errorf("childBucketAges[%d] = %d is not a child age (0-17)", i, age))
 			}
 		}
+	}
+	if s.ChildAgeNoBucket != nil && (*s.ChildAgeNoBucket < 0 || *s.ChildAgeNoBucket > 17) {
+		errs = append(errs, fmt.Errorf("childAgeNoBucket = %d is not a child age (0-17)", *s.ChildAgeNoBucket))
+	}
+	// Ages are never fitted to buckets OPERA Cloud did not give (docs/child-ages.md).
+	if s.AmendChildAges && s.ChildBucketsLoaded == "" {
+		errs = append(errs, errors.New("amendChildAges needs the child buckets loaded from OPERA Cloud (childBucketsLoaded)"))
 	}
 	for i, rt := range s.PseudoRoomTypes {
 		if rt == "" {
@@ -248,6 +266,18 @@ func (s Settings) BucketAges() []int {
 		}
 	}
 	return ages
+}
+
+// CloudBuckets returns OPERA Cloud's child buckets when they were loaded from OPERA Cloud, else
+// nil: the default or typed buckets are never used to check or fit ages (phase 26b).
+func (s Settings) CloudBuckets() [][]int {
+	if s.ChildBucketsLoaded == "" {
+		return nil
+	}
+	if s.ChildBuckets == nil {
+		return [][]int{}
+	}
+	return s.ChildBuckets
 }
 
 // Location is the hotel time zone that V5 timestamps (which carry no offset) are read in:

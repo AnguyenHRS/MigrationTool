@@ -58,8 +58,6 @@ func TestLoadSettingsErrors(t *testing.T) {
 		{"empty pseudo room", `{"pseudoRoomTypes": ["PF",""]}`, "pseudoRoomTypes[1] is empty"},
 		{"no workers", `{"workers": 0}`, "workers must be between 1 and 16"},
 		{"too many workers", `{"workers": 17}`, "workers must be between 1 and 16"},
-		{"ages count", `{"childBucketAges": [9]}`, "one age per child bucket"},
-		{"age outside bucket", `{"childBucketAges": [9, 13, 15]}`, "childBucketAges[1] = 13 is outside bucket [10,12]"},
 		{"empty time zone", `{"hotelTimeZone": ""}`, "hotelTimeZone must not be empty"},
 		{"empty commission bank account", `{"commissionBankAccount": ""}`, "commissionBankAccount must not be empty"},
 		{"empty default language", `{"defaultLanguage": ""}`, "defaultLanguage must not be empty"},
@@ -99,6 +97,48 @@ func TestBucketAges(t *testing.T) {
 	}
 	if got := s.BucketAges(); !reflect.DeepEqual(got, []int{5, 11, 14}) {
 		t.Errorf("ages = %v", got)
+	}
+}
+
+// TestChildAgeSettings: the phase 26b settings (docs/child-ages.md "Settings").
+func TestChildAgeSettings(t *testing.T) {
+	const loaded = `"childBucketsLoaded": "2026-11-16T10:00:00Z"`
+	ok := []string{
+		`{"childBucketAges": [5]}`,
+		`{"childBucketAges": [5, 12]}`, // per V5 bucket: not one per OPERA Cloud bucket
+		`{"childBucketAges": [0, 17, 17, 17, 17]}`,
+		`{"childAgeNoBucket": 0}`,
+		`{"childAgeNoBucket": 17}`,
+		`{"amendChildAges": true, ` + loaded + `}`,
+		`{"amendChildAges": false}`,
+	}
+	for _, c := range ok {
+		if _, err := LoadSettings(writeSettings(t, c)); err != nil {
+			t.Errorf("%s: %v", c, err)
+		}
+	}
+	bad := []struct{ content, want string }{
+		{`{"childBucketAges": []}`, "1 to 5 ages"},
+		{`{"childBucketAges": [1, 2, 3, 4, 5, 6]}`, "1 to 5 ages"},
+		{`{"childBucketAges": [5, 18]}`, "childBucketAges[1] = 18 is not a child age"},
+		{`{"childBucketAges": [-1]}`, "childBucketAges[0] = -1"},
+		{`{"childAgeNoBucket": 18}`, "childAgeNoBucket = 18"},
+		{`{"childAgeNoBucket": -1}`, "childAgeNoBucket = -1"},
+		{`{"amendChildAges": true}`, "amendChildAges needs the child buckets loaded"},
+		{`{"childBucketsLoaded": "yesterday"}`, "not an RFC 3339 time"},
+	}
+	for _, c := range bad {
+		if _, err := LoadSettings(writeSettings(t, c.content)); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: err = %v, want %q", c.content, err, c.want)
+		}
+	}
+	// Loaded buckets only: the default or typed ones are never used to check ages.
+	if b := DefaultSettings().CloudBuckets(); b != nil {
+		t.Errorf("not loaded: %v", b)
+	}
+	s, err := LoadSettings(writeSettings(t, `{"childBuckets": [], `+loaded+`}`))
+	if err != nil || s.CloudBuckets() == nil || len(s.CloudBuckets()) != 0 {
+		t.Errorf("loaded off: %v %v", s.CloudBuckets(), err)
 	}
 }
 

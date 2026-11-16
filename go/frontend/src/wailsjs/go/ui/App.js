@@ -334,6 +334,10 @@ export function SetAvailabilityInputs(arg1) {
   return window['go']['ui']['App']['SetAvailabilityInputs'](arg1);
 }
 
+export function SetChildAges(arg1, arg2, arg3) {
+  return window['go']['ui']['App']['SetChildAges'](arg1, arg2, arg3);
+}
+
 export function SetExportFolder(arg1) {
   return window['go']['ui']['App']['SetExportFolder'](arg1);
 }

@@ -222,3 +222,24 @@ func TestLeftOutOptionsOnlyFromAPost(t *testing.T) {
 		t.Fatalf("post with sync off: combine %v cancel %v, want on, off", combine, cancel)
 	}
 }
+
+// TestVerifyChildAges (phase 26b, docs/child-ages.md rule 5): Verify lists the child ages
+// adjusted or assumed that the posts kept in the hotel's job store; no store yet = none.
+func TestVerifyChildAges(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "store.db")
+	if got := childAgesIn(path); got == nil || len(got) != 0 {
+		t.Fatalf("no store: %#v, want an empty list", got)
+	}
+	st, err := store.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.SetChildAgeNotes(ctx, "1", "in/r1.xml", []string{"child age 12 is outside the OPERA Cloud child buckets (0–6, 7–11): sent as 11"})
+	st.SetChildAgeNotes(ctx, "2", "in/r2.xml", []string{"2 children in no V5 bucket: age 8 assumed (childAgeNoBucket)"})
+	st.Close()
+	got := childAgesIn(path)
+	if len(got) != 2 || got[0].V5ID != "1" || !strings.Contains(got[0].Note, "sent as 11") || got[1].File != "in/r2.xml" {
+		t.Fatalf("notes %+v", got)
+	}
+}

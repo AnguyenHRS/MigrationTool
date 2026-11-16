@@ -171,6 +171,8 @@ export function SetAI(arg1:ui.AISettings):Promise<ui.AIStatus>;
 
 export function SetAvailabilityInputs(arg1:ui.AvailabilityFiles):Promise<void>;
 
+export function SetChildAges(arg1:boolean,arg2:Array<number>,arg3:any):Promise<ui.ChildBuckets>;
+
 export function SetExportFolder(arg1:string):Promise<void>;
 
 export function SetMapLoadLists(arg1:boolean):Promise<void>;
