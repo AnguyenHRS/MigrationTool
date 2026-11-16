@@ -402,6 +402,20 @@ export namespace ui {
 		    return a;
 		}
 	}
+	export class ChildBuckets {
+	    buckets: number[][];
+	    loaded: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ChildBuckets(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.buckets = source["buckets"];
+	        this.loaded = source["loaded"];
+	    }
+	}
 	export class Completion {
 	    at: string;
 	    lastPost?: string;

@@ -36,13 +36,14 @@ const (
 
 // Field is the check of one setting. Fields are in sorted key order (JSON output).
 type Field struct {
-	Fix     string `json:"fix,omitempty"` // set for notInCloud
-	Key     string `json:"key"`           // the settings key
-	Label   string `json:"label"`         // as on the Migration postings card
-	List    string `json:"list"`
-	Message string `json:"message"`
-	Status  string `json:"status"`
-	Value   string `json:"value"`
+	Cloud   *[][]int `json:"cloud,omitempty"` // childBuckets only: OPERA Cloud's buckets
+	Fix     string   `json:"fix,omitempty"`   // set for notInCloud, differs and notLoaded
+	Key     string   `json:"key"`             // the settings key
+	Label   string   `json:"label"`           // as on the Migration postings card
+	List    string   `json:"list"`
+	Message string   `json:"message"`
+	Status  string   `json:"status"`
+	Value   string   `json:"value"`
 }
 
 // Lists holds the codes read from OPERA Cloud (code -> description) and, for a list that could

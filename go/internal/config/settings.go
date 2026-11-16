@@ -29,16 +29,19 @@ type Settings struct {
 	// UpdateChangedRecords: a record already in OPERA Cloud whose export changed is updated
 	// with the whole record from V5 (phase 19, decisions.md 2026-10-31). Off by default, so a
 	// re-run of an old folder never overwrites what the hotel changed in OPERA Cloud.
-	UpdateChangedRecords   bool     `json:"updateChangedRecords"`
-	CombineShares          bool     `json:"combineShares"`
-	CancellationSync       bool     `json:"cancellationSync"`
-	UseDefaultMappingValue bool     `json:"useDefaultMappingValue"`
-	ChildBuckets           [][]int  `json:"childBuckets"`
-	ChildBucketAges        []int    `json:"childBucketAges"` // nil = each bucket's max
-	PseudoRoomTypes        []string `json:"pseudoRoomTypes"`
-	DefaultRatePlanCode    *string  `json:"defaultRatePlanCode"`
-	DueOutRatePlanCode     *string  `json:"dueOutRatePlanCode"`   // cloud rate of due-outs posted as day use (phase 18g); nil = Ignore
-	DefaultPaymentMethod   *string  `json:"defaultPaymentMethod"` // cloud code for reservations without one
+	UpdateChangedRecords   bool    `json:"updateChangedRecords"`
+	CombineShares          bool    `json:"combineShares"`
+	CancellationSync       bool    `json:"cancellationSync"`
+	UseDefaultMappingValue bool    `json:"useDefaultMappingValue"`
+	ChildBuckets           [][]int `json:"childBuckets"`
+	ChildBucketAges        []int   `json:"childBucketAges"` // nil = each bucket's max
+	// ChildBucketsLoaded is when childBuckets was read from OPERA Cloud (Connection screen,
+	// phase 26a), RFC 3339; "" = not loaded (typed or the default buckets).
+	ChildBucketsLoaded   string   `json:"childBucketsLoaded"`
+	PseudoRoomTypes      []string `json:"pseudoRoomTypes"`
+	DefaultRatePlanCode  *string  `json:"defaultRatePlanCode"`
+	DueOutRatePlanCode   *string  `json:"dueOutRatePlanCode"`   // cloud rate of due-outs posted as day use (phase 18g); nil = Ignore
+	DefaultPaymentMethod *string  `json:"defaultPaymentMethod"` // cloud code for reservations without one
 	// DefaultLanguage is the OPERA Cloud language code sent for a person's or an address's
 	// language that is empty in V5 (phase 23i, known bug 1); nil = such a profile is an error.
 	DefaultLanguage *string `json:"defaultLanguage"`
@@ -153,6 +156,11 @@ func (s Settings) Validate() error {
 			errs = append(errs, fmt.Errorf("childBuckets[%d] overlaps or is out of order", i))
 		}
 		prevMax = b[1]
+	}
+	if s.ChildBucketsLoaded != "" {
+		if _, err := time.Parse(time.RFC3339, s.ChildBucketsLoaded); err != nil {
+			errs = append(errs, fmt.Errorf("childBucketsLoaded %q is not an RFC 3339 time", s.ChildBucketsLoaded))
+		}
 	}
 	if s.Workers < 1 || s.Workers > MaxWorkers {
 		errs = append(errs, fmt.Errorf("workers must be between 1 and %d", MaxWorkers))

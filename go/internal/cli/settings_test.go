@@ -14,7 +14,8 @@ import (
 	"testing"
 )
 
-// fakeLists serves the token and the five lists of `settings check`, and records each call.
+// fakeLists serves the token, the lists of `settings check` and the child buckets (OPERA
+// Controls, phase 26a: 0-6, 7-12, 13-18 as on HRSSG), and records each call.
 func fakeLists(t *testing.T) (*httptest.Server, func() []string) {
 	t.Helper()
 	var mu sync.Mutex
@@ -35,6 +36,9 @@ func fakeLists(t *testing.T) (*httptest.Server, func() []string) {
 	serve("/lov/v1/listOfValues/hotels/AJM/ratePlans", `{"listOfValues":{"items":[{"code":"CUTOFF"}]}}`)
 	serve("/lov/v1/listOfValues/LanguageCodes", `{"listOfValues":{"items":[{"code":"E"},{"code":"EN"}]}}`)
 	serve("/crm/config/v1/keywordTypes", `{"keywordTypes":[{"code":"HRSHK_V5"}]}`)
+	serve("/ent/config/v1/settings", `{"groups":[{"groupName":"Rate Management","appSettings":[{"name":"CHILD_RATES","type":"Function","value":"Y","settings":[`+
+		`{"name":"MIN_CHILD_AGE_BUCKET1","value":"0"},{"name":"MAX_CHILD_AGE_BUCKET1","value":"6"},{"name":"MIN_CHILD_AGE_BUCKET2","value":"7"},`+
+		`{"name":"MAX_CHILD_AGE_BUCKET2","value":"12"},{"name":"MIN_CHILD_AGE_BUCKET3","value":"13"},{"name":"MAX_CHILD_AGE_BUCKET3","value":"18"}]}]}]}`)
 	srv := httptest.NewTLSServer(mux)
 	t.Cleanup(srv.Close)
 	old := newHTTPClient
@@ -54,10 +58,10 @@ func TestSettingsCheckCLI(t *testing.T) {
 		}
 		return p
 	}
-	runCheck := func(path string) (int, []map[string]string, string) {
+	runCheck := func(path string) (int, []map[string]any, string) {
 		var stdout, stderr bytes.Buffer
 		code := run(context.Background(), []string{"--env", env, "--settings", path, "settings", "check"}, &stdout, &stderr)
-		var out []map[string]string
+		var out []map[string]any
 		if stdout.Len() > 0 {
 			if err := json.Unmarshal(stdout.Bytes(), &out); err != nil {
 				t.Fatalf("stdout %q: %v", stdout.String(), err)
@@ -66,9 +70,10 @@ func TestSettingsCheckCLI(t *testing.T) {
 		return code, out, stderr.String()
 	}
 
-	good := `{"cashierId":24,"migrationPaymentMethod":"DF","migrationTransactionCode":"9000","dueOutRatePlanCode":"CUTOFF","defaultPaymentMethod":"CA","defaultLanguage":"EN","v5IdKeywordType":"HRSHK_V5"}`
+	good := `{"cashierId":24,"migrationPaymentMethod":"DF","migrationTransactionCode":"9000","dueOutRatePlanCode":"CUTOFF","defaultPaymentMethod":"CA","defaultLanguage":"EN","v5IdKeywordType":"HRSHK_V5",` +
+		`"childBuckets":[[0,6],[7,12],[13,18]],"childBucketsLoaded":"2026-11-16T10:30:00+07:00"}`
 	code, out, stderr := runCheck(settings(good))
-	if code != exitOK || len(out) != 7 {
+	if code != exitOK || len(out) != 8 || out[7]["key"] != "childBuckets" {
 		t.Fatalf("exit %d, %d fields, stderr %s", code, len(out), stderr)
 	}
 	for _, f := range out {
@@ -86,19 +91,25 @@ func TestSettingsCheckCLI(t *testing.T) {
 	if code != exitProblems {
 		t.Fatalf("wrong values: exit %d", code)
 	}
-	st := map[string]string{}
+	st := map[string]any{}
 	for _, f := range out {
-		st[f["key"]] = f["status"]
+		st[f["key"].(string)] = f["status"]
 	}
-	if st["cashierId"] != "notInCloud" || st["migrationPaymentMethod"] != "notInCloud" || st["defaultLanguage"] != "notInCloud" || st["dueOutRatePlanCode"] != "empty" {
+	if st["cashierId"] != "notInCloud" || st["migrationPaymentMethod"] != "notInCloud" || st["defaultLanguage"] != "notInCloud" || st["dueOutRatePlanCode"] != "empty" || st["childBuckets"] != "notLoaded" {
 		t.Errorf("statuses %v", st)
 	}
 
-	// Nothing set: no call at all, every field empty, exit 0.
+	// Nothing set: no list read, only the child buckets (phase 26a); default buckets not loaded, exit 0.
 	before := len(calls())
 	code, out, _ = runCheck(settings(`{}`))
-	if code != exitOK || len(out) != 7 || len(calls()) != before {
-		t.Errorf("empty settings: exit %d, %d fields, %d calls", code, len(out), len(calls())-before)
+	if got := calls()[before:]; code != exitOK || len(out) != 8 || out[7]["status"] != "notLoaded" || strings.Contains(strings.Join(got, " "), "/lov/") || !strings.Contains(strings.Join(got, " "), "GET /ent/config/v1/settings") {
+		t.Errorf("empty settings: exit %d, %d fields, calls %v", code, len(out), got)
+	}
+
+	// Loaded buckets that OPERA Cloud no longer has: differs, exit 1, OPERA Cloud's buckets given.
+	code, out, _ = runCheck(settings(`{"childBuckets":[[0,5],[6,11]],"childBucketsLoaded":"2026-11-01T09:00:00Z"}`))
+	if code != exitProblems || out[7]["status"] != "differs" || fmt.Sprint(out[7]["cloud"]) != "[[0 6] [7 12] [13 18]]" {
+		t.Errorf("differs: exit %d, %v", code, out[7])
 	}
 
 	if code, _, stderr := runCheck(settings(`{"cashierId":"x"}`)); code != exitError || !strings.Contains(stderr, "settings check:") {

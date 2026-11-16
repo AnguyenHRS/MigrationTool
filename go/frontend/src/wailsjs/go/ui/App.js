@@ -110,6 +110,10 @@ export function CheckPostingSettings() {
   return window['go']['ui']['App']['CheckPostingSettings']();
 }
 
+export function ChildBucketSettings() {
+  return window['go']['ui']['App']['ChildBucketSettings']();
+}
+
 export function CopyMapping(arg1) {
   return window['go']['ui']['App']['CopyMapping'](arg1);
 }

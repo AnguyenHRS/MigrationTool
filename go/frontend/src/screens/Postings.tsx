@@ -4,15 +4,18 @@ import { ui } from '../wailsjs/go/models'
 import { Info } from '../components'
 
 // PostingField is one row of `settings check` (phase 23f): a setting checked against OPERA
-// Cloud's list of values. status: ok, notInCloud, empty (not set), unread (list not read).
+// Cloud's list of values. status: ok, notInCloud, empty (not set), unread (list not read). The
+// row childBuckets (phase 26a) compares the saved child buckets with OPERA Cloud's (cloud): ok,
+// differs, notLoaded or unread; the Child ages section shows it, not this card.
 export interface PostingField {
   key: string
   label: string
   list: string
   message: string
-  status: 'ok' | 'notInCloud' | 'empty' | 'unread'
+  status: 'ok' | 'notInCloud' | 'empty' | 'unread' | 'differs' | 'notLoaded'
   value: string
   fix?: string
+  cloud?: number[][]
 }
 
 // postingFields reads the check's rows; none when it did not run or stopped (exit 2).
@@ -21,7 +24,7 @@ export function postingFields(r: Result | undefined): PostingField[] {
   return output<PostingField[]>(r) ?? []
 }
 
-const tone: Record<PostingField['status'], string> = { ok: 'var(--ok)', notInCloud: 'var(--error)', empty: 'var(--muted)', unread: 'var(--warn)' }
+const tone: Record<PostingField['status'], string> = { ok: 'var(--ok)', notInCloud: 'var(--error)', empty: 'var(--muted)', unread: 'var(--warn)', differs: 'var(--error)', notLoaded: 'var(--warn)' }
 
 // Postings: the cashier and the payment method every migration posting uses (settings file,
 // phase 16c). The hotel's "deposit forward" method keeps migrated money traceable. The Check of

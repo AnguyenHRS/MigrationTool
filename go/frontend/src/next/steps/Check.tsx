@@ -15,6 +15,7 @@ import MoveSorted from '../../screens/MoveSorted'
 import MovePending from '../../screens/MovePending'
 import { Attention, AttentionItem, Disclose, Pill, StepHead, Tone, useStored } from '../parts'
 import type { Migration } from './migration'
+import { bucketField } from './ChildBuckets'
 import { checkPercent, explainGroup, groupErrors, outcomeLine, plural, unreadableFiles } from './checkModel'
 import { countIssues } from '../../issueModel'
 
@@ -213,6 +214,12 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
 
   // Needs attention: the error groups (fix first), then the move of the sorted files.
   const items: AttentionItem[] = []
+  // Saved child buckets that differ from OPERA Cloud's (phase 26a, Step 1's settings check): the
+  // ages are checked against them, so they are fixed on the Connection screen first.
+  const buckets = bucketField(props.m.postings)
+  if (buckets?.status === 'differs') {
+    items.push({ key: 'childBuckets', fix: 'Child buckets: open Step 1 Connect; they are saved there by themselves, or the reason is shown under Child ages.', detail: `Child buckets: ${buckets.message}.` })
+  }
   if (situation === 'checked' || (situation === 'stopped' && res)) {
     for (const g of groupErrors(issues)) {
       const scope = `${plural(g.files, 'file')}${g.records ? ', ' + plural(g.records, 'record') : ''}`

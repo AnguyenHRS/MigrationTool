@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -135,5 +136,33 @@ func TestARAndMatchSettings(t *testing.T) {
 		if _, err := LoadSettings(writeSettings(t, content)); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: err %v, want %q", content, err, want)
 		}
+	}
+}
+
+// TestChildBucketsLoaded (phase 26a): the time the buckets were loaded from OPERA Cloud is
+// RFC 3339 or absent, and the buckets may be [] (off in OPERA Cloud).
+func TestChildBucketsLoaded(t *testing.T) {
+	dir := t.TempDir()
+	tests := []struct{ content, wantErr string }{
+		{`{"childBuckets": [[0,6],[7,12],[13,18]], "childBucketsLoaded": "2026-11-16T10:30:00+07:00"}`, ""},
+		{`{"childBuckets": [], "childBucketsLoaded": "2026-11-16T03:30:00Z"}`, ""},
+		{`{"childBucketsLoaded": "16/11/2026"}`, "not an RFC 3339 time"},
+	}
+	for i, tt := range tests {
+		path := filepath.Join(dir, fmt.Sprintf("s%d.json", i))
+		if err := os.WriteFile(path, []byte(tt.content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		s, err := LoadSettings(path)
+		if tt.wantErr == "" {
+			if err != nil || s.ChildBucketsLoaded == "" {
+				t.Errorf("%s: %+v %v", tt.content, s.ChildBuckets, err)
+			}
+		} else if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+			t.Errorf("%s: %v, want %q", tt.content, err, tt.wantErr)
+		}
+	}
+	if DefaultSettings().ChildBucketsLoaded != "" {
+		t.Error("the default buckets are not loaded")
 	}
 }

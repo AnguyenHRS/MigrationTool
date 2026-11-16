@@ -60,12 +60,14 @@ func TestCheckPostingSettings(t *testing.T) {
 	if err != nil || r.ExitCode != 0 {
 		t.Fatalf("%+v %v", r, err)
 	}
+	// Seven posting fields, all empty, then the child buckets (phase 26a): without an .env they
+	// cannot be read, which is reported and is not a failure.
 	var fields []struct{ Key, Status string }
-	if err := json.Unmarshal(r.Output, &fields); err != nil || len(fields) != 7 {
+	if err := json.Unmarshal(r.Output, &fields); err != nil || len(fields) != 8 {
 		t.Fatalf("output %s: %v", r.Output, err)
 	}
-	for _, f := range fields {
-		if f.Status != "empty" {
+	for i, f := range fields {
+		if want := map[bool]string{true: "unread", false: "empty"}[i == 7]; f.Status != want || (i == 7) != (f.Key == "childBuckets") {
 			t.Errorf("%+v", f)
 		}
 	}

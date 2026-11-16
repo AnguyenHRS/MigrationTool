@@ -13,6 +13,7 @@ import { Log } from '../../components'
 import { Postings, postingFields } from '../../screens/Postings'
 import OldToolDb from '../../screens/OldToolDb'
 import { Attention, Disclose, Pill, StepHead } from '../parts'
+import ChildBuckets, { bucketField } from './ChildBuckets'
 import type { Migration } from './migration'
 
 interface Ping {
@@ -43,6 +44,8 @@ export default function Connect(props: { m: Migration; hotel: ui.HotelCard; acti
   // Posting settings OPERA Cloud does not have (phase 23f): named under Needs attention with
   // the fix; they block nothing (preflight still decides at the post).
   const notInCloud = situation === 'connected' ? postingFields(m.postings).filter((f) => f.status === 'notInCloud') : []
+  // Child buckets read from OPERA Cloud that could not be saved (phase 26a): Child ages says why.
+  const buckets = situation === 'connected' ? bucketField(m.postings) : undefined
   const credentialsFirst = situation === 'setup' || (situation === 'failed' && keysAtFault(reason))
 
   const editBtn = (primary: boolean) => (
@@ -130,11 +133,14 @@ export default function Connect(props: { m: Migration; hotel: ui.HotelCard; acti
 
       {situation === 'connected' && (
         <Attention
-          items={notInCloud.map((f) => ({
-            key: f.key,
-            fix: f.fix ?? `Edit Migration postings: ${f.label}.`,
-            detail: `${f.label}: ${f.message} (under More options).`,
-          }))}
+          items={[
+            ...notInCloud.map((f) => ({
+              key: f.key,
+              fix: f.fix ?? `Edit Migration postings: ${f.label}.`,
+              detail: `${f.label}: ${f.message} (under More options).`,
+            })),
+            ...(buckets?.status === 'differs' ? [{ key: buckets.key, fix: 'The child buckets read from OPERA Cloud could not be saved: see Child ages below.', detail: `Child buckets: ${buckets.message}.` }] : []),
+          ]}
         />
       )}
 
@@ -144,6 +150,10 @@ export default function Connect(props: { m: Migration; hotel: ui.HotelCard; acti
           {env.path && <div className="n-dim mono">.env: {env.path}</div>}
         </Disclose>
       )}
+
+      <Disclose label="Child ages (OPERA Cloud child buckets)" title="The child buckets OPERA Cloud sorts children into by age, read and saved for this hotel when Step 1 connects">
+        <ChildBuckets check={situation === 'connected' ? m.postings : undefined} checking={m.checkingPostings} />
+      </Disclose>
 
       <Disclose label="More options (posting settings, card numbers, old tool database)" title="Cashier, payment methods, transaction code, day-use rate, default language, card numbers and the old tool's database">
         <Postings check={m.postings} checkErr={m.postingsErr} checking={m.checkingPostings} onSaved={() => void m.checkPostings(hotel.key)} />

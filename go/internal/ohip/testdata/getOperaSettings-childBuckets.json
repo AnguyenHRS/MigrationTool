@@ -1,0 +1,163 @@
+{
+  "activeFunctions": 116,
+  "groups": [
+    {
+      "appSettings": [
+        {
+          "shortDescription": "Controls display of Child Rate fields",
+          "description": "Controls display of Child Rate fields",
+          "wildCardMatch": true,
+          "name": "CHILD_RATES",
+          "displayName": "Child Rates By Defined Buckets",
+          "type": "Function",
+          "hotelId": "HRSSG",
+          "sequence": 1,
+          "editAllowed": true,
+          "value": "Y",
+          "scope": "P",
+          "valueType": "Yn",
+          "settings": [
+            {
+              "shortDescription": "Controls display of the Child Rate Bucket fields (\"0 - 2\", etc)",
+              "description": "Controls display of the Child Rate Bucket fields (\"0 - 2\", etc)",
+              "wildCardMatch": true,
+              "name": "FREE_CHILD_RATES",
+              "displayName": "Free Child Rates By Defined Buckets",
+              "type": "Function",
+              "hotelId": "HRSSG",
+              "sequence": 1,
+              "editAllowed": true,
+              "value": "Y",
+              "scope": "P",
+              "valueType": "Yn",
+              "subscriptionCountEligible": true
+            },
+            {
+              "shortDescription": "Label for the fourth Rate Bucket. Rate amounts cannot be defined for this bucket in Rate Code configuration. The field and label will only be displayed in reservations.",
+              "description": "Label for the fourth rate bucket. Rate amounts can not be defined for this bucket in rate code configuration. The field and label will only be displayed in reservations.",
+              "wildCardMatch": true,
+              "name": "CHILD4_LABEL",
+              "displayName": "Rate Bucket 4",
+              "type": "Setting",
+              "hotelId": "HRSSG",
+              "sequence": 1,
+              "editAllowed": true,
+              "scope": "P",
+              "valueType": "String",
+              "subscriptionCountEligible": false
+            },
+            {
+              "shortDescription": "Label for the fifth Rate Bucket. Rate amounts cannot be defined for this bucket in Rate Code configuration. The field and label will only be displayed in reservations.",
+              "description": "Label for the fifth rate bucket. Rate amounts can not be defined for this bucket in rate code configuration. The field and label will only be displayed in reservations.",
+              "wildCardMatch": true,
+              "name": "CHILD5_LABEL",
+              "displayName": "Rate Bucket 5",
+              "type": "Setting",
+              "hotelId": "HRSSG",
+              "sequence": 1,
+              "editAllowed": true,
+              "scope": "P",
+              "valueType": "String",
+              "subscriptionCountEligible": false
+            },
+            {
+              "shortDescription": "Defines the upper number of bucket 1 (i.e. the \"2\" of \"0 - 2\")",
+              "description": "Defines the upper number of bucket 1 (i.e. the \"2\" of \"0 - 2\")",
+              "wildCardMatch": true,
+              "name": "MAX_CHILD_AGE_BUCKET1",
+              "displayName": "Max Age Rate Bucket 1",
+              "type": "Setting",
+              "hotelId": "HRSSG",
+              "sequence": 1,
+              "editAllowed": true,
+              "value": "6",
+              "scope": "P",
+              "valueType": "Integer",
+              "subscriptionCountEligible": false
+            },
+            {
+              "shortDescription": "Defines the upper number of bucket 2 (i.e. the \"6\" of \"4 - 6\")",
+              "description": "Defines the upper number of bucket 2 (i.e. the \"6\" of \"4 - 6\")",
+              "wildCardMatch": true,
+              "name": "MAX_CHILD_AGE_BUCKET2",
+              "displayName": "Max Age Rate Bucket 2",
+              "type": "Setting",
+              "hotelId": "HRSSG",
+              "sequence": 1,
+              "editAllowed": true,
+              "value": "12",
+              "scope": "P",
+              "valueType": "Integer",
+              "subscriptionCountEligible": false
+            },
+            {
+              "shortDescription": "Defines the upper number of bucket 3 (i.e. the \"10\" of \"8 - 10\")",
+              "description": "Defines the upper number of bucket 3 (i.e. the \"10\" of \"8 - 10\")",
+              "wildCardMatch": true,
+              "name": "MAX_CHILD_AGE_BUCKET3",
+              "displayName": "Max Age Rate Bucket 3",
+              "type": "Setting",
+              "hotelId": "HRSSG",
+              "sequence": 1,
+              "editAllowed": true,
+              "value": "18",
+              "scope": "P",
+              "valueType": "Integer",
+              "subscriptionCountEligible": false
+            },
+            {
+              "shortDescription": "Defines the lower number of bucket 1 (i.e. the \"0\" of \"0 - 2\")",
+              "description": "Defines the lower number of bucket 1 (i.e. the \"0\" of \"0 - 2\")",
+              "wildCardMatch": true,
+              "name": "MIN_CHILD_AGE_BUCKET1",
+              "displayName": "Min Age Rate Bucket 1",
+              "type": "Setting",
+              "hotelId": "HRSSG",
+              "sequence": 1,
+              "editAllowed": true,
+              "value": "0",
+              "scope": "P",
+              "valueType": "Integer",
+              "subscriptionCountEligible": false
+            },
+            {
+              "shortDescription": "Defines the lower number of bucket 2 (i.e. the \"4\" of \"4 - 6\")",
+              "description": "Defines the lower number of bucket 2 (i.e. the \"4\" of \"4 - 6\")",
+              "wildCardMatch": true,
+              "name": "MIN_CHILD_AGE_BUCKET2",
+              "displayName": "Min Age Rate Bucket 2",
+              "type": "Setting",
+              "hotelId": "HRSSG",
+              "sequence": 1,
+              "editAllowed": true,
+              "value": "7",
+              "scope": "P",
+              "valueType": "Integer",
+              "subscriptionCountEligible": false
+            },
+            {
+              "shortDescription": "Defines the lower number of bucket 3 (i.e. the \"8\" of \"8 - 10\")",
+              "description": "Defines the lower number of bucket 3 (i.e. the \"8\" of \"8 - 10\")",
+              "wildCardMatch": true,
+              "name": "MIN_CHILD_AGE_BUCKET3",
+              "displayName": "Min Age Rate Bucket 3",
+              "type": "Setting",
+              "hotelId": "HRSSG",
+              "sequence": 1,
+              "editAllowed": true,
+              "value": "13",
+              "scope": "P",
+              "valueType": "Integer",
+              "subscriptionCountEligible": false
+            }
+          ],
+          "levelType": "Hotel",
+          "levelCode": "HRSSG",
+          "subscriptionCountEligible": true
+        }
+      ],
+      "groupName": "Rate Management",
+      "groupDisplayName": "Rate Management"
+    }
+  ]
+}
