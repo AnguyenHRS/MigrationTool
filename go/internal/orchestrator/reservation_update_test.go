@@ -313,6 +313,9 @@ func TestPostReservationUpdateShareBroken(t *testing.T) {
 	oldCloud, _, _ := st.DstID(ctx, store.EntityReservation, "30081652")
 
 	files = reshare(t, files)
+	// Only the calls of export 2 are checked: export 1 put the joining leg in the share room
+	// with a plain assignment, and either old leg may be the one that breaks the share.
+	puts1, assigns1 := len(cloud.linkBodies), len(cloud.assignBodies)
 	res, _ := Post(ctx, files, shareUpdateOptions(t, st, cloud))
 	newCloud, _, _ := st.DstID(ctx, store.EntityReservation, "30081653")
 	if res.Reservations.Created != 1 || res.Reservations.Updated != 2 || cloud.shareBreaks != 1 || !hasProblem(res.Problems, "broken") {
@@ -327,7 +330,7 @@ func TestPostReservationUpdateShareBroken(t *testing.T) {
 	// The leg that broke the share was updated in steps: its new rate in the shared room, the
 	// break, the rest without a room, then its V5 room assigned.
 	puts := map[string][]string{}
-	for _, b := range cloud.linkBodies {
+	for _, b := range cloud.linkBodies[puts1:] {
 		id, body, _ := strings.Cut(b, " ")
 		puts[id] = append(puts[id], body)
 	}
@@ -340,14 +343,15 @@ func TestPostReservationUpdateShareBroken(t *testing.T) {
 			}
 		}
 	}
+	assigns := cloud.assignBodies[assigns1:]
 	assigned := false
-	for _, a := range cloud.assignBodies {
+	for _, a := range assigns {
 		assigned = assigned || strings.HasPrefix(a, stepped+" ")
 	}
 	if stepped == "" || !assigned {
-		t.Errorf("no stepped update with a room assignment: PUTs %v, assigns %v", puts, cloud.assignBodies)
+		t.Errorf("no stepped update with a room assignment: PUTs %v, assigns %v", puts, assigns)
 	}
-	for _, a := range cloud.assignBodies {
+	for _, a := range assigns {
 		if strings.HasPrefix(a, stepped+" ") && !strings.Contains(a, `"overrideRotationRoom":true`) || strings.HasPrefix(a, stepped+" ") && !strings.Contains(a, `"sleepDiscrepantRoom":true`) {
 			t.Errorf("room of the leg that left the share assigned without the overrides: %s", a)
 		}
@@ -355,6 +359,10 @@ func TestPostReservationUpdateShareBroken(t *testing.T) {
 	// The old joining leg has no V5 share: no combine job left waiting for it.
 	if j, ok, _ := st.Get(ctx, store.EntityReservation, "30081652", store.StepCombineShare); ok && j.Status != store.Done {
 		t.Errorf("combine job of the leg without a share left %s", j.Status)
+	}
+	// Phase 18a: store export-legacy marks the new pair, and no longer the old joining leg.
+	if got := legacyShareFlags(t, st); got["30081651"] != "111 30081653" || got["30081653"] != "11- 30081651" || got["30081652"] != "--- " {
+		t.Errorf("legacy share flags %v", got)
 	}
 	again, _ := Post(ctx, files, shareUpdateOptions(t, st, cloud))
 	if cloud.shareBreaks != 1 || again.Reservations.Skipped != 3 || *again.Shares != (ShareCounts{Existing: 1}) {

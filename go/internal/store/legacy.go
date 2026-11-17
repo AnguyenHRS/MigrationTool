@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 )
 
 // Sharing migration state with the old tool's data.db (decisions.md 2026-10-24): the old
@@ -83,12 +84,15 @@ func takesOver(here, old Status) bool {
 
 // LegacyRow is one record as the old tool's tables hold it, read from the store's views.
 type LegacyRow struct {
-	SrcID, DstID                   string
-	CreateDateTime                 string // RFC 3339, as the store keeps it
-	UpdateDateTime                 string
-	CreateStatus, UpdateStatus     string // Success, Failed, Pending, Waiting, Unknown ("" for no later steps)
-	DstConfirmationID              string // reservations
-	IsShared, CompleteCombineShare bool   // reservations
+	SrcID, DstID               string
+	CreateDateTime             string // RFC 3339, as the store keeps it
+	UpdateDateTime             string
+	CreateStatus, UpdateStatus string // Success, Failed, Pending, Waiting, Unknown ("" for no later steps)
+	DstConfirmationID          string // reservations
+	// Share columns of reservations as the old tool fills them (phase 18a): false is written
+	// as NULL. SharePartners are the leg's V5 share partners, one CombineShares row each.
+	IsShared, CompleteCombineShare, HasRateAmountShare bool
+	SharePartners                                      []string
 }
 
 // LegacyRows returns the records of one entity (EntityProfile or EntityReservation) as the old
@@ -100,9 +104,10 @@ func (s *Store) LegacyRows(ctx context.Context, entity string) ([]LegacyRow, err
 	var q string
 	switch entity {
 	case EntityProfile:
-		q = `SELECT SrcId, DstId, CreateDateTime, UpdateDateTime, CreateStatus, UpdateStatus, NULL, 0, 0 FROM Profile`
+		q = `SELECT SrcId, DstId, CreateDateTime, UpdateDateTime, CreateStatus, UpdateStatus, NULL, NULL, NULL, NULL, NULL FROM Profile`
 	case EntityReservation:
-		q = `SELECT SrcId, DstId, CreateDateTime, UpdateDateTime, CreateStatus, UpdateStatus, DstConfirmationId, IsShared, CompleteCombineShare FROM (` + reservationSelect + `)`
+		q = s.withShareLegs() + `SELECT SrcId, DstId, CreateDateTime, UpdateDateTime, CreateStatus, UpdateStatus, DstConfirmationId,
+			IsShared, CompleteCombineShare, HasRateAmountShare, SrcCombineShares FROM (` + reservationSelect + `)`
 	default:
 		return nil, fmt.Errorf("entity %s is not shared with the old tool", entity)
 	}
@@ -114,11 +119,16 @@ func (s *Store) LegacyRows(ctx context.Context, entity string) ([]LegacyRow, err
 	var out []LegacyRow
 	for rows.Next() {
 		var r LegacyRow
-		var dst, upd, us, conf sql.NullString
-		if err := rows.Scan(&r.SrcID, &dst, &r.CreateDateTime, &upd, &r.CreateStatus, &us, &conf, &r.IsShared, &r.CompleteCombineShare); err != nil {
+		var dst, upd, us, conf, partners sql.NullString
+		var shared, complete, rated sql.NullBool
+		if err := rows.Scan(&r.SrcID, &dst, &r.CreateDateTime, &upd, &r.CreateStatus, &us, &conf, &shared, &complete, &rated, &partners); err != nil {
 			return nil, err
 		}
 		r.DstID, r.UpdateDateTime, r.UpdateStatus, r.DstConfirmationID = dst.String, upd.String, us.String, conf.String
+		r.IsShared, r.CompleteCombineShare, r.HasRateAmountShare = shared.Bool, complete.Bool, rated.Bool
+		if partners.String != "" {
+			r.SharePartners = strings.Split(partners.String, ",")
+		}
 		out = append(out, r)
 	}
 	return out, rows.Err()

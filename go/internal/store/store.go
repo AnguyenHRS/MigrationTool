@@ -194,8 +194,8 @@ type Store struct {
 // 4 marks both legs of a share as shared (phase 18a); 5 the read-back of reservation tracking
 // (phase 20f); 6 the availability read-back (phase 20g1); 7 its details (phase 20g2); 8 the
 // mark of a record resolved by hand (phase 23c, resolve.go); 9 the child age notes (phase 26b,
-// childages.go).
-const schemaVersion = 9
+// childages.go); 10 the share legs, the old tool's share columns (phase 18a, share.go).
+const schemaVersion = 10
 
 const schema = `
 CREATE TABLE jobs (
@@ -307,7 +307,7 @@ func (s *Store) migrate() error {
 		return fmt.Errorf("job store: %w", err)
 	}
 	defer tx.Rollback()
-	steps := []string{schema, migrationV2, migrationV3, migrationV4, migrationV5, migrationV6, migrationV7, migrationV8, migrationV9} // to version 1 … 9
+	steps := []string{schema, migrationV2, migrationV3, migrationV4, migrationV5, migrationV6, migrationV7, migrationV8, migrationV9, migrationV10} // to version 1 … 10
 	for _, ddl := range steps[v:] {
 		if _, err := tx.Exec(ddl); err != nil {
 			return fmt.Errorf("job store schema (version %d to %d): %w", v, schemaVersion, err)

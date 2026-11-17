@@ -101,6 +101,7 @@ func postReservation(ctx context.Context, src reservationSource, rid, hash strin
 	ctx = store.WithJob(ctx, store.EntityReservation, rid, store.StepCreate)
 	p.out.profile = p.run(ctx, opt.Store, hash)
 	p.saveAgeNotes(ctx)
+	p.saveShareLeg(ctx)
 	// A reservation already in the cloud (skipped or updated) runs them too, so a routing or
 	// fixed charge that failed before is tried again; a done step makes no call (phase 19).
 	if (p.out.profile == outCreated || p.out.profile == outMatched || p.out.profile == outSkipped || p.out.profile == outUpdated) && p.dstID != "" {
@@ -433,6 +434,21 @@ func (p *resPoster) saveAgeNotes(ctx context.Context) {
 	}
 	if err := p.opt.Store.SetChildAgeNotes(ctx, p.rid, p.src.file, p.ageNotes); err != nil {
 		p.issue(transform.SeverityWarning, "", "", "child ages adjusted or assumed not kept for Step 6 Verify: "+err.Error())
+	}
+}
+
+// saveShareLeg records the V5 share partners of the reservation and whether it carries a rate
+// amount (store.SetShareLeg), whatever the combineShares setting is: the old tool's share
+// columns come from them (phase 18a). A reservation set aside to UPDATE or not migrated (stay
+// over) keeps what it has; every other outcome, a failed create too, follows this export, as the
+// old tool marks a share leg whatever its status.
+func (p *resPoster) saveShareLeg(ctx context.Context) {
+	if p.out.profile == outChanged || p.out.profile == outPast {
+		return
+	}
+	sh, _ := transform.Share(p.src.res)
+	if err := p.opt.Store.SetShareLeg(ctx, p.rid, p.v5Partners(), sh.Rated); err != nil {
+		p.issue(transform.SeverityWarning, shareField, "", "share legs not kept for store export-legacy: "+err.Error())
 	}
 }
 

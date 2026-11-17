@@ -21,6 +21,7 @@ CREATE TABLE "HttpRequest" (Id UNIQUEIDENTIFIER not null, ProfileSrcId BIGINT, R
 CREATE TABLE "Profile" (SrcId BIGINT not null, DstId BIGINT, CreateDateTime DATETIME default (STRFTIME('%Y-%m-%d %H:%M:%f', 'NOW')) , UpdateDateTime DATETIME, CreateStatus TEXT, UpdateStatus TEXT, RawFileId UNIQUEIDENTIFIER, primary key (SrcId), constraint FK_PROFILE_RAW_FILE foreign key (RawFileId) references "RawFile");
 CREATE TABLE "Reservation" (SrcId BIGINT not null, DstId BIGINT, DstConfirmationId BIGINT, CreateDateTime DATETIME default (STRFTIME('%Y-%m-%d %H:%M:%f', 'NOW')) , UpdateDateTime DATETIME, CreateStatus TEXT, UpdateStatus TEXT, IsShared BOOL, CompleteCombineShare BOOL, HasRateAmountShare BOOL, RawFileId UNIQUEIDENTIFIER, primary key (SrcId), constraint FK_RESERVATION_RAW_FILE foreign key (RawFileId) references "RawFile");
 CREATE TABLE "Allotment" (SrcId BIGINT not null, DstId BIGINT, CreateDateTime DATETIME default (STRFTIME('%Y-%m-%d %H:%M:%f', 'NOW')) , UpdateDateTime DATETIME, CreateStatus TEXT, UpdateStatus TEXT, RawFileId UNIQUEIDENTIFIER, primary key (SrcId), constraint FK_ALLOTMENT_RAW_FILE foreign key (RawFileId) references "RawFile");
+CREATE TABLE CombineShares (combineKeyId BIGINT not null, CombineSharesKey BIGINT, constraint FK8B3A6383A3E63E54 foreign key (combineKeyId) references "Reservation");
 INSERT INTO RawFile (Id, Filename, Content) VALUES ('f1', 'x.xml', 'CARD-MARKER-4111');
 INSERT INTO HttpRequest (Id, Request, Response) VALUES ('h1', 'CARD-MARKER-4111', 'CARD-MARKER-4111');
 `
@@ -165,6 +166,61 @@ INSERT INTO Reservation (SrcId, DstId, DstConfirmationId, CreateStatus) VALUES (
 	}
 	if read(`SELECT Content FROM RawFile WHERE Id = 'f1'`) != "CARD-MARKER-4111" || read(`SELECT COUNT(*) FROM RawFile`) != "1" || read(`SELECT COUNT(*) FROM HttpRequest`) != "1" {
 		t.Error("RawFile or HttpRequest changed")
+	}
+}
+
+// TestExportShares: the share columns and CombineShares rows as the old tool writes them
+// (phase 18a, data_final.db): 1 or NULL, never 0; one CombineShares row per leg and V5 partner,
+// also a partner not in the export; a second export adds no row; an old Success row and its
+// CombineShares rows are never changed; an old Failed row gets the flags it lacked.
+func TestExportShares(t *testing.T) {
+	ctx := context.Background()
+	path := oldDB(t, `
+INSERT INTO Reservation (SrcId, DstId, CreateStatus, IsShared) VALUES (30, 930, 'Success', NULL), (11, NULL, 'Failed', NULL);
+INSERT INTO CombineShares (combineKeyId, CombineSharesKey) VALUES (30, 31);`)
+	st := newStore(t)
+	job(t, st, store.EntityReservation, "10", "done:900") // main, rated
+	job(t, st, store.EntityReservation, "11", "done:901") // joining
+	job(t, st, store.EntityReservation, "12", "done:902") // not a share
+	job(t, st, store.EntityReservation, "13", "failed")   // shares with 14, not in the export
+	job(t, st, store.EntityReservation, "30", "done:930") // the old tool's Success row
+	st.SetShareLeg(ctx, "10", []string{"11"}, true)
+	st.SetShareLeg(ctx, "11", []string{"10"}, false)
+	st.SetShareLeg(ctx, "13", []string{"14"}, false)
+	st.SetShareLeg(ctx, "30", []string{"32"}, true)
+	j, _ := st.Enqueue(ctx, store.EntityReservation, "11", store.StepCombineShare, "f.xml", "h")
+	j, _ = st.Begin(ctx, j)
+	st.Done(ctx, j, "900")
+
+	for run := 1; run <= 2; run++ {
+		rep, err := Export(ctx, st, path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		os.Remove(rep.Backup) // backups are named by the second
+	}
+	db, _ := sql.Open("sqlite", "file:"+filepath.ToSlash(path)+"?mode=ro")
+	defer db.Close()
+	flags := func(src int) string {
+		var v sql.NullString
+		db.QueryRow(`SELECT IFNULL(IsShared, 'N') || IFNULL(CompleteCombineShare, 'N') || IFNULL(HasRateAmountShare, 'N') FROM Reservation WHERE SrcId = ?`, src).Scan(&v)
+		return v.String
+	}
+	for src, want := range map[int]string{10: "111", 11: "11N", 12: "NNN", 13: "1NN", 30: "NNN"} {
+		if got := flags(src); got != want {
+			t.Errorf("reservation %d flags %s, want %s", src, got, want)
+		}
+	}
+	var pairs []string
+	rows, _ := db.Query(`SELECT combineKeyId || '>' || CombineSharesKey FROM CombineShares ORDER BY 1`)
+	for rows.Next() {
+		var p string
+		rows.Scan(&p)
+		pairs = append(pairs, p)
+	}
+	rows.Close()
+	if strings.Join(pairs, " ") != "10>11 11>10 13>14 30>31" {
+		t.Errorf("CombineShares %v", pairs)
 	}
 }
 

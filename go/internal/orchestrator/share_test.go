@@ -68,6 +68,33 @@ func TestShareFlagOff(t *testing.T) {
 			t.Error("flag off: a leg was posted without its room")
 		}
 	}
+	// Phase 18a: the legs are recorded for store export-legacy all the same, not combined.
+	if got := legacyShareFlags(t, st); got["30081651"] != "1-1 30081652" || got["30081652"] != "1-- 30081651" {
+		t.Errorf("legacy share flags %v", got)
+	}
+}
+
+// legacyShareFlags reads the share columns store export-legacy writes (IsShared,
+// CompleteCombineShare, HasRateAmountShare: 1 or -) and the V5 partners, by V5 ID.
+func legacyShareFlags(t *testing.T, st *store.Store) map[string]string {
+	t.Helper()
+	rows, err := st.LegacyRows(context.Background(), store.EntityReservation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, r := range rows {
+		f := ""
+		for _, b := range []bool{r.IsShared, r.CompleteCombineShare, r.HasRateAmountShare} {
+			if b {
+				f += "1"
+			} else {
+				f += "-"
+			}
+		}
+		got[r.SrcID] = f + " " + strings.Join(r.SharePartners, ",")
+	}
+	return got
 }
 
 // TestShareCombine: the joining leg is posted without a room and combined onto the rated leg

@@ -76,23 +76,40 @@ CREATE VIEW Allotment AS SELECT ` + entityColumns + `
 	FROM jobs j WHERE j.entity = 'block' AND j.step = 'create';
 ` + reservationView
 
-// reservationView: a share's combineShare job belongs to the joining leg and holds the main
-// leg's cloud ID once done, so both legs read as shared, as in the original tool (phase 18a).
+// reservationView: the share columns as the original tool fills them (phase 18a, decisions.md
+// 2026-11-17), 1 or NULL, never 0.
 const reservationView = `CREATE VIEW Reservation AS ` + reservationSelect + `;
 `
 
 // reservationSelect is also read directly by LegacyRows, so a read-only store of an older
-// version exports the current flags without an upgrade.
+// version exports the current flags without an upgrade (withShareLegs).
+//   - IsShared: every leg of a V5 share (share_legs), combined or not.
+//   - HasRateAmountShare: the leg that carries a rate amount.
+//   - CompleteCombineShare: a joining leg whose combineShare job is done; a main leg once every
+//     leg it names that has a combine job is done into it (at least one). A job put back to
+//     pending after a share break no longer counts, nor a leg V5 no longer shares.
+//
+// SrcCombineShares is not a column of the original tool: the leg's V5 partners, for its
+// CombineShares rows.
 const reservationSelect = `SELECT ` + entityColumns + `,
 	NULLIF(j.dst_confirmation, '') AS DstConfirmationId,
-	EXISTS (SELECT 1 FROM jobs s WHERE s.entity = 'reservation' AND s.step = 'combineShare'
-		AND (s.src_id = j.src_id OR (s.dst_id <> '' AND s.dst_id = j.dst_id))) AS IsShared,
-	EXISTS (SELECT 1 FROM jobs s WHERE s.entity = 'reservation' AND s.step = 'combineShare' AND s.status = 'done'
-		AND (s.src_id = j.src_id OR (s.dst_id <> '' AND s.dst_id = j.dst_id))) AS CompleteCombineShare,
-	NULL AS HasRateAmountShare
-	FROM jobs j WHERE j.entity = 'reservation' AND j.step = 'create'`
+	CASE WHEN l.src_id IS NOT NULL THEN 1 END AS IsShared,
+	CASE WHEN l.src_id IS NOT NULL AND (
+		EXISTS (SELECT 1 FROM jobs s WHERE s.entity = 'reservation' AND s.step = 'combineShare'
+			AND s.src_id = j.src_id AND s.status = 'done' AND s.dst_id <> '')
+		OR (j.status = 'done' AND j.dst_id <> ''
+			AND EXISTS (SELECT 1 FROM jobs s WHERE s.entity = 'reservation' AND s.step = 'combineShare'
+				AND s.status = 'done' AND s.dst_id = j.dst_id)
+			AND NOT EXISTS (SELECT 1 FROM jobs s WHERE s.entity = 'reservation' AND s.step = 'combineShare'
+				AND instr(',' || l.partners || ',', ',' || s.src_id || ',') > 0
+				AND NOT (s.status = 'done' AND s.dst_id = j.dst_id)))) THEN 1 END AS CompleteCombineShare,
+	CASE WHEN l.rated THEN 1 END AS HasRateAmountShare,
+	l.partners AS SrcCombineShares
+	FROM jobs j LEFT JOIN share_legs l ON l.src_id = j.src_id
+	WHERE j.entity = 'reservation' AND j.step = 'create'`
 
-// migrationV4 marks the main leg of a share as shared too (phase 18a).
+// migrationV4 marked the main leg of a share as shared too (phase 18a); version 10 replaced the
+// view again (migrationV10).
 const migrationV4 = `DROP VIEW Reservation;
 ` + reservationView
 

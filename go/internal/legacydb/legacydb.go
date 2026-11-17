@@ -3,7 +3,9 @@
 // reservations into the job store, so a record it created is never created again; Export writes
 // the store's records into the old tables, so the old tool skips them.
 //
-// Only the Profile and Reservation tables are touched, and only their ID and status columns.
+// Only the Profile and Reservation tables are touched, and only their ID and status columns, plus
+// on export the share columns of Reservation and the CombineShares rows of the reservations
+// written (phase 18a).
 // RawFile (full XML with card numbers) and HttpRequest (call bodies) are never read or written
 // (hard rule 2). Blocks are not shared: the old Allotment table keys them by a number, the store
 // by the V5 block code, so the two cannot be matched.
@@ -35,9 +37,10 @@ var tables = []table{{"Profile", store.EntityProfile}, {"Reservation", store.Ent
 
 // columns each old table must have (the ones read or written here).
 var columns = map[string][]string{
-	"Profile":     {"SrcId", "DstId", "CreateDateTime", "UpdateDateTime", "CreateStatus", "UpdateStatus", "RawFileId"},
-	"Reservation": {"SrcId", "DstId", "DstConfirmationId", "CreateDateTime", "UpdateDateTime", "CreateStatus", "UpdateStatus", "IsShared", "CompleteCombineShare", "RawFileId"},
-	"Allotment":   {"SrcId"},
+	"Profile":       {"SrcId", "DstId", "CreateDateTime", "UpdateDateTime", "CreateStatus", "UpdateStatus", "RawFileId"},
+	"Reservation":   {"SrcId", "DstId", "DstConfirmationId", "CreateDateTime", "UpdateDateTime", "CreateStatus", "UpdateStatus", "IsShared", "CompleteCombineShare", "HasRateAmountShare", "RawFileId"},
+	"Allotment":     {"SrcId"},
+	"CombineShares": {"combineKeyId", "CombineSharesKey"},
 }
 
 // Counts are what happened to the records of one entity. Fields are in sorted key order.
@@ -281,8 +284,12 @@ func exportRow(ctx context.Context, conn *sql.Conn, t table, r store.LegacyRow, 
 		}
 		dst = d
 	}
-	var oldStatus, oldDst sql.NullString
-	err = conn.QueryRowContext(ctx, `SELECT CreateStatus, CAST(DstId AS TEXT) FROM `+t.name+` WHERE SrcId = ?`, src).Scan(&oldStatus, &oldDst)
+	var oldStatus, oldDst, oldShare sql.NullString
+	share := "NULL"
+	if t.entity == store.EntityReservation {
+		share = `printf('%d%d%d', IFNULL(IsShared, 0), IFNULL(CompleteCombineShare, 0), IFNULL(HasRateAmountShare, 0))`
+	}
+	err = conn.QueryRowContext(ctx, `SELECT CreateStatus, CAST(DstId AS TEXT), `+share+` FROM `+t.name+` WHERE SrcId = ?`, src).Scan(&oldStatus, &oldDst, &oldShare)
 	exists := err == nil
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
@@ -299,9 +306,10 @@ func exportRow(ctx context.Context, conn *sql.Conn, t table, r store.LegacyRow, 
 		}
 		return nil
 	}
-	if exists && strings.EqualFold(oldStatus.String, r.CreateStatus) && (dst == nil || oldDst.String == r.DstID) {
+	if exists && strings.EqualFold(oldStatus.String, r.CreateStatus) && (dst == nil || oldDst.String == r.DstID) &&
+		(t.entity != store.EntityReservation || oldShare.String == shareKey(r)) {
 		n.Same++
-		return nil
+		return combineShares(ctx, conn, t, src, r)
 	}
 	created, updated := oldTime(r.CreateDateTime), oldTime(r.UpdateDateTime)
 	update := nullIfEmpty(r.UpdateStatus)
@@ -311,11 +319,14 @@ func exportRow(ctx context.Context, conn *sql.Conn, t table, r store.LegacyRow, 
 			conf = c
 		}
 		if exists {
-			_, err = conn.ExecContext(ctx, `UPDATE Reservation SET DstId = ?, DstConfirmationId = ?, UpdateDateTime = ?, CreateStatus = ?, UpdateStatus = ?, IsShared = ?, CompleteCombineShare = ? WHERE SrcId = ?`,
-				dst, conf, updated, r.CreateStatus, update, r.IsShared, r.CompleteCombineShare, src)
+			_, err = conn.ExecContext(ctx, `UPDATE Reservation SET DstId = ?, DstConfirmationId = ?, UpdateDateTime = ?, CreateStatus = ?, UpdateStatus = ?, IsShared = ?, CompleteCombineShare = ?, HasRateAmountShare = ? WHERE SrcId = ?`,
+				dst, conf, updated, r.CreateStatus, update, oneOrNull(r.IsShared), oneOrNull(r.CompleteCombineShare), oneOrNull(r.HasRateAmountShare), src)
 		} else {
-			_, err = conn.ExecContext(ctx, `INSERT INTO Reservation (SrcId, DstId, DstConfirmationId, CreateDateTime, UpdateDateTime, CreateStatus, UpdateStatus, IsShared, CompleteCombineShare, RawFileId) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
-				src, dst, conf, created, updated, r.CreateStatus, update, r.IsShared, r.CompleteCombineShare)
+			_, err = conn.ExecContext(ctx, `INSERT INTO Reservation (SrcId, DstId, DstConfirmationId, CreateDateTime, UpdateDateTime, CreateStatus, UpdateStatus, IsShared, CompleteCombineShare, HasRateAmountShare, RawFileId) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
+				src, dst, conf, created, updated, r.CreateStatus, update, oneOrNull(r.IsShared), oneOrNull(r.CompleteCombineShare), oneOrNull(r.HasRateAmountShare))
+		}
+		if err == nil {
+			err = combineShares(ctx, conn, t, src, r)
 		}
 	} else if exists {
 		_, err = conn.ExecContext(ctx, `UPDATE Profile SET DstId = ?, UpdateDateTime = ?, CreateStatus = ?, UpdateStatus = ? WHERE SrcId = ?`,
@@ -338,6 +349,49 @@ func oldTime(t string) any {
 		return nil
 	}
 	return p.Local().Format("2006-01-02 15:04:05.000")
+}
+
+// oneOrNull writes a share flag as the old tool does: 1, or NULL (never 0).
+func oneOrNull(b bool) any {
+	if b {
+		return 1
+	}
+	return nil
+}
+
+// shareKey is the share flags of a row as the old-row query above prints them.
+func shareKey(r store.LegacyRow) string {
+	k := ""
+	for _, b := range []bool{r.IsShared, r.CompleteCombineShare, r.HasRateAmountShare} {
+		if b {
+			k += "1"
+		} else {
+			k += "0"
+		}
+	}
+	return k
+}
+
+// combineShares replaces the CombineShares rows of a reservation written to the old table with
+// one row per V5 share partner, as the old tool records them (combineKeyId = the leg,
+// CombineSharesKey = a partner, also one not in the export).
+func combineShares(ctx context.Context, conn *sql.Conn, t table, src int64, r store.LegacyRow) error {
+	if t.entity != store.EntityReservation {
+		return nil
+	}
+	if _, err := conn.ExecContext(ctx, `DELETE FROM CombineShares WHERE combineKeyId = ?`, src); err != nil {
+		return err
+	}
+	for _, p := range r.SharePartners {
+		key, err := strconv.ParseInt(p, 10, 64)
+		if err != nil {
+			continue // the old table keys on numbers
+		}
+		if _, err := conn.ExecContext(ctx, `INSERT INTO CombineShares (combineKeyId, CombineSharesKey) VALUES (?, ?)`, src, key); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func nullIfEmpty(s string) any {

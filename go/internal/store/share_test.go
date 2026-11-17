@@ -1,0 +1,171 @@
+package store
+
+import (
+	"context"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+// shareFlags reads the share columns as store export-legacy does (LegacyRows): IsShared,
+// CompleteCombineShare, HasRateAmountShare and the partners, by V5 ID.
+func shareFlags(t *testing.T, st *Store) map[string]string {
+	t.Helper()
+	rows, err := st.LegacyRows(context.Background(), EntityReservation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	b := func(v bool) string {
+		if v {
+			return "1"
+		}
+		return "-"
+	}
+	for _, r := range rows {
+		got[r.SrcID] = b(r.IsShared) + b(r.CompleteCombineShare) + b(r.HasRateAmountShare) + " " + strings.Join(r.SharePartners, ",")
+	}
+	return got
+}
+
+// TestShareFlagsBothLegs: the share columns as the original tool fills them (phase 18a): every leg
+// of a V5 share is shared, combined or not; the rated leg has the rate amount; a leg is complete
+// once its combine is done, a main leg once every leg joined to it is; a requeued combine or a
+// share V5 dropped no longer counts.
+func TestShareFlagsBothLegs(t *testing.T) {
+	ctx := context.Background()
+	st, err := Open(filepath.Join(t.TempDir(), "store.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	create := func(src, dst string) {
+		j, _ := st.Enqueue(ctx, EntityReservation, src, StepCreate, src+".xml", "h"+src)
+		j, _ = st.Begin(ctx, j)
+		st.Done(ctx, j, dst)
+	}
+	combine := func(src, main string) {
+		j, _ := st.Enqueue(ctx, EntityReservation, src, StepCombineShare, src+".xml", "h"+src)
+		if j.Status == Waiting {
+			j, _ = st.Release(ctx, j)
+		}
+		j, _ = st.Begin(ctx, j)
+		if _, err := st.Done(ctx, j, main); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(step string, want map[string]string) {
+		t.Helper()
+		got := shareFlags(t, st)
+		for id, w := range want {
+			if got[id] != w {
+				t.Errorf("%s: %s = %q, want %q", step, id, got[id], w)
+			}
+		}
+	}
+	create("10", "900") // main of a pair
+	create("11", "901") // its joining leg
+	create("12", "902") // not a share
+	create("20", "910") // main of a group of 3 (phase 18j)
+	create("21", "911")
+	create("22", "912")
+	st.SetShareLeg(ctx, "10", []string{"11"}, true)
+	st.SetShareLeg(ctx, "11", []string{"10"}, false)
+	st.SetShareLeg(ctx, "12", nil, false)
+	st.SetShareLeg(ctx, "20", []string{"21", "22"}, true)
+	st.SetShareLeg(ctx, "21", []string{"20", "22"}, false)
+	st.SetShareLeg(ctx, "22", []string{"20", "21"}, false)
+
+	// combineShares off, or not combined yet: shared, not complete.
+	check("no combine", map[string]string{"10": "1-1 11", "11": "1-- 10", "12": "--- ", "20": "1-1 21,22"})
+
+	j, _ := st.Enqueue(ctx, EntityReservation, "11", StepCombineShare, "11.xml", "h11")
+	j, _ = st.Begin(ctx, j)
+	check("in flight", map[string]string{"10": "1-1 11", "11": "1-- 10"})
+	if _, err := st.Done(ctx, j, "900"); err != nil {
+		t.Fatal(err)
+	}
+	check("combined", map[string]string{"10": "111 11", "11": "11- 10", "12": "--- "})
+
+	combine("21", "910")
+	w, _ := st.Enqueue(ctx, EntityReservation, "22", StepCombineShare, "22.xml", "h22")
+	st.Wait(ctx, w, []string{"reservation:20"})
+	check("group, one leg waits", map[string]string{"20": "1-1 21,22", "21": "11- 20,22", "22": "1-- 20,21"})
+	combine("22", "910")
+	check("group combined", map[string]string{"20": "111 21,22", "21": "11- 20,22", "22": "11- 20,21"})
+
+	// A share break puts the combine back to pending; its old dst_id no longer counts.
+	if _, err := st.Requeue(ctx, EntityReservation, "11", StepCombineShare, "11.xml", "break|900"); err != nil {
+		t.Fatal(err)
+	}
+	check("requeued", map[string]string{"10": "1-1 11", "11": "1-- 10"})
+	combine("11", "900")
+
+	// V5 has no share any more: the post removes the legs; the done job no longer counts.
+	st.SetShareLeg(ctx, "10", nil, false)
+	st.SetShareLeg(ctx, "11", nil, false)
+	check("share dropped", map[string]string{"10": "--- ", "11": "--- "})
+}
+
+// TestShareLegsFromJobs: a store of version 9 has no share legs; read-only it gives those of its
+// combined shares, and the upgrade to version 10 records them.
+func TestShareLegsFromJobs(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "store.db")
+	st, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for src, dst := range map[string]string{"10": "900", "11": "901", "12": "902", "20": "910", "21": "911", "22": "912"} {
+		j, _ := st.Enqueue(ctx, EntityReservation, src, StepCreate, src+".xml", "h"+src)
+		j, _ = st.Begin(ctx, j)
+		st.Done(ctx, j, dst)
+	}
+	for src, main := range map[string]string{"11": "900", "21": "910", "22": "910"} {
+		j, _ := st.Enqueue(ctx, EntityReservation, src, StepCombineShare, src+".xml", "h"+src)
+		j, _ = st.Begin(ctx, j)
+		st.Done(ctx, j, main)
+	}
+	for _, q := range []string{`DROP TABLE share_legs`, `PRAGMA user_version = 9`} {
+		if _, err := st.db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	st.Close()
+
+	want := map[string]string{"10": "111 11", "11": "11- 10", "12": "--- ", "20": "111 21,22", "21": "11- 20,22", "22": "11- 20,21"}
+	norm := func(got map[string]string) map[string]string {
+		for id, v := range got { // group_concat has no order
+			if i := strings.Index(v, " "); i >= 0 {
+				p := strings.Split(v[i+1:], ",")
+				if len(p) == 2 && p[0] > p[1] {
+					p[0], p[1] = p[1], p[0]
+				}
+				got[id] = v[:i+1] + strings.Join(p, ",")
+			}
+		}
+		return got
+	}
+	ro, err := OpenReadOnly(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := norm(shareFlags(t, ro)); !reflect.DeepEqual(got, want) {
+		t.Errorf("read-only v9 %v", got)
+	}
+	ro.Close()
+
+	st, err = Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	if got := norm(shareFlags(t, st)); !reflect.DeepEqual(got, want) {
+		t.Errorf("upgraded %v", got)
+	}
+	legs, err := st.ShareLegs(ctx)
+	if err != nil || len(legs) != 5 {
+		t.Errorf("share legs %v %v", legs, err)
+	}
+}

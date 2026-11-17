@@ -60,53 +60,6 @@ func TestMigrateV1(t *testing.T) {
 	}
 }
 
-// TestShareFlagsBothLegs: the joining leg is shared from its combineShare job on; the main leg
-// once the job is done and holds its cloud ID (phase 18a).
-func TestShareFlagsBothLegs(t *testing.T) {
-	ctx := context.Background()
-	st, err := Open(filepath.Join(t.TempDir(), "store.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer st.Close()
-	create := func(src, dst string) {
-		j, _ := st.Enqueue(ctx, EntityReservation, src, StepCreate, src+".xml", "h"+src)
-		j, _ = st.Begin(ctx, j)
-		st.Done(ctx, j, dst)
-	}
-	create("10", "900") // main
-	create("11", "901") // joining
-	create("12", "902") // not a share
-	flags := func() map[string][2]bool {
-		rows, err := st.db.Query(`SELECT SrcId, IsShared, CompleteCombineShare FROM Reservation`)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer rows.Close()
-		got := map[string][2]bool{}
-		for rows.Next() {
-			var src string
-			var shared, complete bool
-			if err := rows.Scan(&src, &shared, &complete); err != nil {
-				t.Fatal(err)
-			}
-			got[src] = [2]bool{shared, complete}
-		}
-		return got
-	}
-	j, _ := st.Enqueue(ctx, EntityReservation, "11", StepCombineShare, "11.xml", "h11")
-	j, _ = st.Begin(ctx, j)
-	if got := flags(); got["10"] != [2]bool{} || got["11"] != [2]bool{true, false} || got["12"] != [2]bool{} {
-		t.Errorf("in flight %v", got)
-	}
-	if _, err := st.Done(ctx, j, "900"); err != nil {
-		t.Fatal(err)
-	}
-	if got := flags(); got["10"] != [2]bool{true, true} || got["11"] != [2]bool{true, true} || got["12"] != [2]bool{} {
-		t.Errorf("done %v", got)
-	}
-}
-
 // TestEntityViews: the original column names and statuses; UpdateStatus is the worst later step;
 // Reservation carries the confirmation number and the share flags; RawFileId joins on file+hash.
 func TestEntityViews(t *testing.T) {
@@ -130,12 +83,13 @@ func TestEntityViews(t *testing.T) {
 	st.Fail(ctx, f, "postReservation: HTTP 400")
 	st.Enqueue(ctx, EntityBlock, "B1", StepCreate, "b.xml", "hb")
 	st.SetConfirmation(ctx, EntityReservation, "1", "26729634")
+	st.SetShareLeg(ctx, "1", []string{"3"}, true)
 	st.RecordFile(ctx, FileInfo{Filename: "1.xml", Hash: "h1", Type: "Reservation", Version: "reservation.fidelio.5.0", Size: 10, LastWriteTime: time.Now()})
 
 	type row struct {
 		src, create      string
 		dst, upd, conf   sql.NullString
-		shared, complete bool
+		shared, complete sql.NullBool
 		raw              sql.NullString
 	}
 	rows, err := st.db.Query(`SELECT SrcId, DstId, CreateStatus, UpdateStatus, DstConfirmationId, IsShared, CompleteCombineShare, RawFileId FROM Reservation ORDER BY SrcId`)
@@ -155,10 +109,10 @@ func TestEntityViews(t *testing.T) {
 		t.Fatalf("rows %+v", got)
 	}
 	a, b := got[0], got[1]
-	if a.dst.String != "900" || a.create != "Success" || a.upd.String != "Waiting" || a.conf.String != "26729634" || !a.shared || a.complete || !a.raw.Valid {
+	if a.dst.String != "900" || a.create != "Success" || a.upd.String != "Waiting" || a.conf.String != "26729634" || !a.shared.Bool || a.complete.Valid || !a.raw.Valid {
 		t.Errorf("reservation 1 %+v", a)
 	}
-	if b.dst.Valid || b.create != "Failed" || b.upd.Valid || b.conf.Valid || b.shared || b.raw.Valid {
+	if b.dst.Valid || b.create != "Failed" || b.upd.Valid || b.conf.Valid || b.shared.Valid || b.raw.Valid {
 		t.Errorf("reservation 2 %+v", b)
 	}
 	var status string

@@ -17,7 +17,8 @@ func TestStoreLegacy(t *testing.T) {
 	db, _ := sql.Open("sqlite", "file:"+filepath.ToSlash(old))
 	if _, err := db.Exec(`
 CREATE TABLE Profile (SrcId BIGINT not null primary key, DstId BIGINT, CreateDateTime DATETIME, UpdateDateTime DATETIME, CreateStatus TEXT, UpdateStatus TEXT, RawFileId TEXT);
-CREATE TABLE Reservation (SrcId BIGINT not null primary key, DstId BIGINT, DstConfirmationId BIGINT, CreateDateTime DATETIME, UpdateDateTime DATETIME, CreateStatus TEXT, UpdateStatus TEXT, IsShared BOOL, CompleteCombineShare BOOL, RawFileId TEXT);
+CREATE TABLE Reservation (SrcId BIGINT not null primary key, DstId BIGINT, DstConfirmationId BIGINT, CreateDateTime DATETIME, UpdateDateTime DATETIME, CreateStatus TEXT, UpdateStatus TEXT, IsShared BOOL, CompleteCombineShare BOOL, HasRateAmountShare BOOL, RawFileId TEXT);
+CREATE TABLE CombineShares (combineKeyId BIGINT not null, CombineSharesKey BIGINT);
 CREATE TABLE Allotment (SrcId BIGINT not null primary key);
 INSERT INTO Profile (SrcId, DstId, CreateStatus) VALUES (1, 101, 'Success');`); err != nil {
 		t.Fatal(err)
