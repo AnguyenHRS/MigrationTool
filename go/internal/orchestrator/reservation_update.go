@@ -215,6 +215,7 @@ func (p *resPoster) breakChangedShare(ctx context.Context, cloudID string, befor
 		what = "the V5 share partner is " + partner
 	}
 	p.issue(transform.SeverityWarning, shareField, partner, "share with "+strings.Join(other, ", ")+" broken ("+what+")")
+	p.markBrokenJoins(ctx, cloudID, other)
 	// The combine job of this leg, if it joined the old share, runs again for the new pair; a
 	// leg with no V5 share any more has no new pair to join.
 	if partner == "" {
@@ -226,6 +227,30 @@ func (p *resPoster) breakChangedShare(ctx context.Context, cloudID string, befor
 		}
 	}
 	return true, nil
+}
+
+// markBrokenJoins marks the combine jobs of the joins a break ended (phase 18k): this leg's own
+// (it joined a main leg in other) and those of the legs in other that joined this one. Their
+// jobs no longer count as done, so a later export that shares the legs again combines them
+// again, whichever leg broke the share; without a V5 share they are no open step either.
+func (p *resPoster) markBrokenJoins(ctx context.Context, cloudID string, other []string) {
+	st := p.opt.Store
+	mark := func(rid, mainCloud string) {
+		if _, err := st.MarkCombineBroken(ctx, rid, mainCloud); err != nil {
+			p.issue(transform.SeverityError, shareField, rid, err.Error())
+		}
+	}
+	for _, h := range other {
+		mark(p.rid, h)
+		legs, err := st.CreatesWithCloudID(ctx, store.EntityReservation, h)
+		if err != nil {
+			p.issue(transform.SeverityError, shareField, h, err.Error())
+			continue
+		}
+		for _, leg := range legs {
+			mark(leg, cloudID)
+		}
+	}
 }
 
 // v5Partners are the V5 share partners of the reservation: the main leg of an embedded sharer,

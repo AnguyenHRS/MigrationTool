@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 )
 
@@ -24,6 +25,43 @@ CREATE TABLE share_legs (
 INSERT OR IGNORE INTO share_legs (src_id, partners, rated, updated_at) ` + shareLegsFromJobs + `;
 DROP VIEW Reservation;
 ` + reservationView
+
+// MarkShareBroken marks a done combineShare job whose share was broken in OPERA Cloud (phase
+// 18k): the join it made is gone, so the job no longer counts as done (CompleteCombineShare,
+// the combine post-phase, the dry run), yet it is not an open step either, as a pending job
+// would be: a leg V5 no longer shares has nothing to join. When V5 shares the leg again, the
+// combine post-phase opens the job and joins it again; Done clears the mark.
+const MarkShareBroken = "shareBroken"
+
+// migrationV11 makes the Reservation view leave out combine jobs marked MarkShareBroken.
+var migrationV11 = `DROP VIEW Reservation;
+CREATE VIEW Reservation AS ` + reservationSelectV11 + `;
+`
+
+// reservationSelectV11 is reservationSelect with a combine job marked MarkShareBroken not
+// counted as done. The views of versions 2 to 10 keep the older text: the mark column only
+// exists from version 8.
+var reservationSelectV11 = strings.ReplaceAll(reservationSelect, "s.status = 'done'", "s.status = 'done' AND s.mark <> '"+MarkShareBroken+"'")
+
+// MarkCombineBroken marks the done combineShare job of a reservation whose join with mainCloud
+// was broken (MarkShareBroken); another main leg's job is left as it is. It tells whether a job
+// was marked.
+func (s *Store) MarkCombineBroken(ctx context.Context, srcID, mainCloud string) (bool, error) {
+	if s.readOnly {
+		return false, errors.New("job store is read-only")
+	}
+	r, err := s.db.ExecContext(ctx, `UPDATE jobs SET mark = ?, updated_at = ?
+		WHERE entity = 'reservation' AND step = ? AND src_id = ? AND status = 'done' AND dst_id = ?`,
+		MarkShareBroken, now(), StepCombineShare, srcID, mainCloud)
+	if err != nil {
+		return false, fmt.Errorf("mark share broken %s: %w", srcID, err)
+	}
+	n, err := r.RowsAffected()
+	return n > 0, err
+}
+
+// ShareBroken: a combineShare job done once, whose share was broken since (MarkShareBroken).
+func (j Job) ShareBroken() bool { return j.Status == Done && j.Mark == MarkShareBroken }
 
 // shareLegsFromJobs derives share legs from the done combineShare jobs, for a store that has
 // none recorded (a store of version 9 or older): the job is the joining leg's, its dst_id the

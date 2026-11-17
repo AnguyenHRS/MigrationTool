@@ -842,7 +842,7 @@ func isStepDone(ctx context.Context, st *store.Store, rid, step string) (bool, e
 		return false, nil
 	}
 	j, ok, err := st.Get(ctx, store.EntityReservation, rid, step)
-	return ok && j.Status == store.Done, err
+	return ok && j.Status == store.Done && !j.ShareBroken(), err // a broken share is joined again (phase 18k)
 }
 
 // missingProfiles lists the V5 profiles a reservation needs (attached profiles and routing

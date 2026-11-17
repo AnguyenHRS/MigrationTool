@@ -102,6 +102,31 @@ func TestShareFlagsBothLegs(t *testing.T) {
 	check("requeued", map[string]string{"10": "1-1 11", "11": "1-- 10"})
 	combine("11", "900")
 
+	// Phase 18k: the share was broken in OPERA Cloud; the done job is marked and no longer
+	// counts, in the export and in the Reservation view (schema 11). Another main leg marks
+	// nothing. Joined again, Done clears the mark.
+	if ok, err := st.MarkCombineBroken(ctx, "11", "999"); ok || err != nil {
+		t.Fatalf("mark with another main leg: %v %v", ok, err)
+	}
+	if ok, err := st.MarkCombineBroken(ctx, "11", "900"); !ok || err != nil {
+		t.Fatalf("mark: %v %v", ok, err)
+	}
+	check("share broken", map[string]string{"10": "1-1 11", "11": "1-- 10"})
+	var n int
+	if err := st.db.QueryRow(`SELECT COUNT(*) FROM Reservation WHERE CompleteCombineShare = 1 AND SrcId IN ('10', '11')`).Scan(&n); err != nil || n != 0 {
+		t.Errorf("Reservation view: %d legs complete, %v", n, err)
+	}
+	if j, _, _ := st.Get(ctx, EntityReservation, "11", StepCombineShare); !j.ShareBroken() {
+		t.Fatalf("job not marked: %+v", j)
+	}
+	j, _, _ = st.Get(ctx, EntityReservation, "11", StepCombineShare)
+	j, _ = st.Reopen(ctx, j, "shared again")
+	j, _ = st.Begin(ctx, j)
+	if j, err = st.Done(ctx, j, "900"); err != nil || j.Mark != "" {
+		t.Fatalf("joined again: %+v %v", j, err)
+	}
+	check("joined again", map[string]string{"10": "111 11", "11": "11- 10"})
+
 	// V5 has no share any more: the post removes the legs; the done job no longer counts.
 	st.SetShareLeg(ctx, "10", nil, false)
 	st.SetShareLeg(ctx, "11", nil, false)

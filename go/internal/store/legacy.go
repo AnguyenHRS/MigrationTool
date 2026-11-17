@@ -95,6 +95,15 @@ type LegacyRow struct {
 	SharePartners                                      []string
 }
 
+// reservationSelect is the Reservation view's query for this store: a store older than version
+// 8 has no mark column, so no combine job can be marked MarkShareBroken in it.
+func (s *Store) reservationSelect() string {
+	if s.version < 8 {
+		return reservationSelect
+	}
+	return reservationSelectV11
+}
+
 // LegacyRows returns the records of one entity (EntityProfile or EntityReservation) as the old
 // tool's Profile / Reservation tables hold them (the views of schema version 2).
 func (s *Store) LegacyRows(ctx context.Context, entity string) ([]LegacyRow, error) {
@@ -107,7 +116,7 @@ func (s *Store) LegacyRows(ctx context.Context, entity string) ([]LegacyRow, err
 		q = `SELECT SrcId, DstId, CreateDateTime, UpdateDateTime, CreateStatus, UpdateStatus, NULL, NULL, NULL, NULL, NULL FROM Profile`
 	case EntityReservation:
 		q = s.withShareLegs() + `SELECT SrcId, DstId, CreateDateTime, UpdateDateTime, CreateStatus, UpdateStatus, DstConfirmationId,
-			IsShared, CompleteCombineShare, HasRateAmountShare, SrcCombineShares FROM (` + reservationSelect + `)`
+			IsShared, CompleteCombineShare, HasRateAmountShare, SrcCombineShares FROM (` + s.reservationSelect() + `)`
 	default:
 		return nil, fmt.Errorf("entity %s is not shared with the old tool", entity)
 	}

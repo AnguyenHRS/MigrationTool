@@ -398,6 +398,22 @@ func combinePair(ctx context.Context, pr sharePair, hash string, opt PostOptions
 		p.issue(severity, shareField, other, problem)
 	}
 	o := func() outcome {
+		// A join done once and broken since (phase 18k): V5 shares the legs again, so the job
+		// is open again; first, so that a wait or a room error keeps the file open too.
+		// rejoin lets the joining leg leave the room it held on its own.
+		rejoin := false
+		if j, ok, err := st.Get(ctx, store.EntityReservation, pr.joinID, store.StepCombineShare); err != nil {
+			issue(transform.SeverityError, err.Error())
+			return outFailed
+		} else if ok && j.Mark == store.MarkShareBroken {
+			rejoin = true
+			if j.ShareBroken() {
+				if _, err := st.Reopen(ctx, j, "share broken in OPERA Cloud; V5 shares the legs again"); err != nil {
+					issue(transform.SeverityError, err.Error())
+					return outFailed
+				}
+			}
+		}
 		var room string // cloud room both legs end up in ("" = none in V5)
 		if pr.room != "" {
 			r, ps := transform.ShareRoom(pr.room, opt.Reservation)
@@ -491,13 +507,20 @@ func combinePair(ctx context.Context, pr sharePair, hash string, opt PostOptions
 			if err != nil {
 				return unknown("share room: read reservation " + cloudID + ": " + err.Error()), false
 			}
+			body := transform.RoomAssignment(opt.Reservation.HotelID, room)
 			switch {
 			case strings.EqualFold(stay.Room, room):
 				return 0, true
+			case stay.Room != "" && rejoin && cloudID == joinCloud:
+				// The joining leg of a share combined again holds the room it had on its own
+				// (user, 2026-11-17): moved to the share room past the rotation and sleep
+				// checks, as a leg that leaves a share.
+				body = transform.RoomAssignmentOverride(opt.Reservation.HotelID, room)
+				issue(transform.SeverityWarning, "cloud reservation "+cloudID+" moved from room "+stay.Room+" to the share room "+room+" (share combined again)")
 			case stay.Room != "":
 				return fail("cloud reservation " + cloudID + " holds room " + stay.Room + ", V5 share room " + room), false
 			}
-			raw, err := json.Marshal(transform.RoomAssignment(opt.Reservation.HotelID, room))
+			raw, err := json.Marshal(body)
 			if err != nil {
 				return fail(err.Error()), false
 			}
@@ -572,6 +595,20 @@ func combinePair(ctx context.Context, pr sharePair, hash string, opt PostOptions
 		}
 		return rooms(outCreated)
 	}()
+	// The legs of a share combined in this run follow the export in the share columns (phase
+	// 18k, user 2026-11-17): a leg whose update was not sent (in house) is shared again too.
+	if o == outCreated || o == outMatched {
+		for _, leg := range []struct {
+			src reservationSource
+			rid string
+		}{{pr.main, pr.mainID}, {pr.join, pr.joinID}} {
+			if leg.src.res != nil {
+				lp := &resPoster{opt: opt, src: leg.src, rid: leg.rid}
+				lp.recordShareLeg(ctx)
+				p.out.problems = append(p.out.problems, lp.out.problems...)
+			}
+		}
+	}
 	opt.Log("reservation %s: share with %s %s", pr.joinID, pr.mainID, outcomeName(o))
 	p.out.profile = o
 	return p.out

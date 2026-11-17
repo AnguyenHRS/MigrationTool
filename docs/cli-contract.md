@@ -87,7 +87,7 @@ structure of the original tool's `data.db`, without its content:
 | Object | Kind | Columns |
 | --- | --- | --- |
 | `Profile`, `Allotment` | view over `jobs` | `SrcId`, `DstId` (NULL until done), `CreateDateTime`, `UpdateDateTime`, `CreateStatus` (`Success`, `Failed`, `Pending`, `Waiting`, `Unknown` = answer lost, checked on the next run), `UpdateStatus` (worst status of the record's later steps; NULL when none), `RawFileId` |
-| `Reservation` | view over `jobs` | the same, plus `DstConfirmationId` (read once after the create) and the share columns as the original tool fills them, 1 or NULL, never 0 (phase 18a): `IsShared` (every leg of a V5 share, combined or not, whatever `combineShares` is), `CompleteCombineShare` (a joining leg whose combine is done; a main leg once every leg joined to it is), `HasRateAmountShare` (the leg that carries a rate amount). The V5 share partners come from table `share_legs` (schema 10), written by every live post of a reservation |
+| `Reservation` | view over `jobs` | the same, plus `DstConfirmationId` (read once after the create) and the share columns as the original tool fills them, 1 or NULL, never 0 (phase 18a): `IsShared` (every leg of a V5 share, combined or not, whatever `combineShares` is), `CompleteCombineShare` (a joining leg whose combine is done; a main leg once every leg joined to it is), `HasRateAmountShare` (the leg that carries a rate amount). The V5 share partners come from table `share_legs` (schema 10), written by every live post of a reservation and, for the legs it combines, by the share step (phase 18k). A combine job marked `shareBroken` (schema 11) does not count |
 | `RawFile` | table, written by live `post` | `Id`, `Filename`, `Version`, `FileSize`, `LastWriteTime`, `ContentHash` (SHA-256; no content), `FileType`, `Operation` (`Create` / `Update`), `FileProcessingStatus` (`Pending`, `Done`, `Failed`, `Waiting`, `Unknown`, `NotUpdated` = a newer version of a file whose records were posted), `CreateDateTime`, `UpdateDateTime` |
 | `HttpRequest` | table, written by live `post` | `Id`, `RunId`, `ProfileSrcId` / `ReservationSrcId` / `BlockSrcId`, `Step`, `CreateDateTime`, `RequestMethod`, `EndPoint` (path only), `HttpResponseCode` (0 = no answer), `DurationMs`, `StateDescription` (problem text of a failed call) |
 
@@ -102,6 +102,12 @@ main leg posted alone is a job of the joining leg's V5 ID carrying the main leg'
 Records resolved by hand (phase 23c): schema version 8 adds `jobs.mark` (`manual` for a job written done by `resolve apply`,
 else empty). The `Reservation` view and `store export-legacy` give such a record as `Success` like any other (the old tool's
 tables have no column for the mark); `report.csv` shows the mark.
+
+Shares broken and combined again (phase 18k): schema version 11 lets `jobs.mark` be `shareBroken` on a done `combineShare`
+job whose share an update broke in OPERA Cloud (the V5 partner changed or V5 dropped the share). Such a job is not combined:
+the `Reservation` view, `store export-legacy` and the dry run do not count it, and it is no open step either. When an export
+shares the legs again, the share step opens the job, combines the legs again and clears the mark; only then may it move a
+joining leg that holds another room (the one it had on its own) to the share room, with the rotation and sleep overrides.
 
 Child ages (phase 26b): schema version 9 adds the table `child_age_notes` (`src_id`, `seq`, `file`, `note`,
 `updated_at`): the child ages adjusted or assumed (the `[child age] ` warnings, mark taken off) of the version of each

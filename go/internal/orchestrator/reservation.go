@@ -446,6 +446,12 @@ func (p *resPoster) saveShareLeg(ctx context.Context) {
 	if p.out.profile == outChanged || p.out.profile == outPast {
 		return
 	}
+	p.recordShareLeg(ctx)
+}
+
+// recordShareLeg is saveShareLeg without the outcome rule; the share step calls it for the legs
+// it combined (phase 18k), so a leg set aside to UPDATE (in house) is still marked as shared.
+func (p *resPoster) recordShareLeg(ctx context.Context) {
 	sh, _ := transform.Share(p.src.res)
 	if err := p.opt.Store.SetShareLeg(ctx, p.rid, p.v5Partners(), sh.Rated); err != nil {
 		p.issue(transform.SeverityWarning, shareField, "", "share legs not kept for store export-legacy: "+err.Error())

@@ -370,6 +370,89 @@ func TestPostReservationUpdateShareBroken(t *testing.T) {
 	}
 }
 
+// unshare makes export 2 of a share pair posted from shareFiles(30081651, 30081652): V5 dropped
+// the share, the main leg names no partner and 30081652 is a reservation of its own again (its
+// sample amounts, room 1210, no share code). It returns export 1's bytes of both files.
+func unshare(t *testing.T, files []string) [][]byte {
+	t.Helper()
+	before := [][]byte{mustRead(t, files[0]), mustRead(t, files[1])}
+	b := strings.Replace(string(before[0]), "<mfshareCode>30081652.1</mfshareCode>", "", 1)
+	os.WriteFile(files[0], []byte(b), 0o644)
+	alone := string(mustRead(t, filepath.Join(testdata, "samples", "reservation", "30081652.xml")))
+	alone = strings.Replace(alone, "</RoomStay>", "<roomID>1210</roomID></RoomStay>", 1)
+	os.WriteFile(files[1], []byte(alone), 0o644)
+	return before
+}
+
+// TestPostReservationUpdateShareAgain (phase 18k): a share V5 dropped (broken in export 2, the
+// joining leg's combine job stays done) is combined again when export 3 shares the legs again,
+// whichever leg the update reaches: both, only the main leg, only the joining leg (the other
+// one is in house in the cloud, so it takes no update). The re-run sends nothing.
+func TestPostReservationUpdateShareAgain(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		inHouse string // V5 ID of the leg that takes no update in export 3
+	}{
+		{"both legs", ""},
+		{"main leg only", "30081652"},
+		{"joining leg only", "30081651"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			cloud := newFakeCloud()
+			st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+			files := shareFiles(t, "30081651", "30081652")
+			if res, _ := Post(ctx, files, shareOptions(t, st, cloud)); *res.Shares != (ShareCounts{Created: 1}) {
+				t.Fatalf("export 1: %+v %v", res.Shares, errorsOf(res.Problems))
+			}
+			mainCloud, _, _ := st.DstID(ctx, store.EntityReservation, "30081651")
+			joinCloud, _, _ := st.DstID(ctx, store.EntityReservation, "30081652")
+
+			export1 := unshare(t, files)
+			res, _ := Post(ctx, files, shareUpdateOptions(t, st, cloud))
+			if cloud.shareBreaks != 1 || len(cloud.shares) != 0 || res.Shares != nil && *res.Shares != (ShareCounts{}) {
+				t.Fatalf("export 2: %d breaks, shares %v, %+v %v", cloud.shareBreaks, cloud.shares, res.Shares, errorsOf(res.Problems))
+			}
+
+			// Export 3: V5 shares the legs again, as in export 1 (a later export, so not the
+			// same bytes: an export equal to the posted one is not updated).
+			os.WriteFile(files[0], append(export1[0], "<!-- export 3 -->"...), 0o644)
+			os.WriteFile(files[1], append(export1[1], "<!-- export 3 -->"...), 0o644)
+			if tc.inHouse != "" {
+				id, _, _ := st.DstID(ctx, store.EntityReservation, tc.inHouse)
+				s := cloud.stays[id]
+				s.Status = "InHouse"
+				cloud.stays[id] = s
+			}
+			combines := cloud.sharePosts
+			res, _ = Post(ctx, files, shareUpdateOptions(t, st, cloud))
+			if *res.Shares != (ShareCounts{Created: 1}) || cloud.sharePosts != combines+1 || len(errorsOf(res.Problems)) > 0 {
+				t.Fatalf("export 3: %+v %+v, %d combines, %v", res.Reservations, res.Shares, cloud.sharePosts-combines, errorsOf(res.Problems))
+			}
+			if got := cloud.shares[mainCloud]; !slices.Equal(got, []string{joinCloud}) {
+				t.Errorf("shares of the main leg %v, want [%s]", got, joinCloud)
+			}
+			if main, join := cloud.stays[mainCloud].Room, cloud.stays[joinCloud].Room; join == "" || join != main {
+				t.Errorf("rooms: main leg %q, joining leg %q", main, join)
+			}
+			if !hasProblem(res.Problems, "combined again") {
+				t.Errorf("no warning for the share combined again: %v", res.Problems)
+			}
+			// Phase 18a: both legs shared again, also the in-house joining leg whose update was
+			// not sent: the share step records the legs it combined (user, 2026-11-17).
+			if got := legacyShareFlags(t, st); got["30081651"] != "111 30081652" || got["30081652"] != "11- 30081651" {
+				t.Errorf("legacy share flags %v", got)
+			}
+
+			breaks, combines := cloud.shareBreaks, cloud.sharePosts
+			again, _ := Post(ctx, files, shareUpdateOptions(t, st, cloud))
+			if cloud.shareBreaks != breaks || cloud.sharePosts != combines || *again.Shares != (ShareCounts{Existing: 1}) {
+				t.Errorf("re-run: %+v, %d breaks, %d combines", again.Shares, cloud.shareBreaks-breaks, cloud.sharePosts-combines)
+			}
+		})
+	}
+}
+
 // TestPostReservationUpdateShareUnchanged: a share leg whose partner stays the same is updated
 // without any break.
 func TestPostReservationUpdateShareUnchanged(t *testing.T) {
