@@ -107,3 +107,95 @@ func TestXMLChangeRefused(t *testing.T) {
 		t.Errorf("applied to a changed file: %v", err)
 	}
 }
+
+// TestXMLChangesBulk: a bulk proposal applies every field together with one backup; one bad
+// item refuses the whole proposal.
+func TestXMLChangesBulk(t *testing.T) {
+	env, file, raw := xmlEnv(t)
+	from := startTime(t, raw)
+	end, err := xmledit.Locate(raw, "RoomStays/RoomStay[1]/TimeSpan/endTime")
+	if err != nil {
+		t.Skip("sample has no endTime")
+	}
+	item := func(path, f, to string) string {
+		return `{"path":` + jsonString(path) + `,"from":` + jsonString(f) + `,"to":` + jsonString(to) + `}`
+	}
+	good := item(stayStart, from, "2027"+from[4:]) + `,` + item("RoomStays/RoomStay[1]/TimeSpan/endTime", end.Value, "2027"+end.Value[4:])
+	bad := good + `,` + item("ResProfiles/ResProfile[1]/Profile/IndividualName/nameSur", "x", "y")
+	if _, err := call(t, env, "propose_xml_changes", `{"file":`+jsonString(file)+`,"changes":[`+bad+`],"reason":"x"}`); err == nil || !strings.Contains(err.Error(), "personal") {
+		t.Fatalf("a personal item was accepted: %v", err)
+	}
+	if out, err := call(t, env, "propose_xml_changes", `{"file":`+jsonString(file)+`,"changes":[`+good+`],"reason":"x"}`); err != nil || !strings.Contains(out, "2 changes") {
+		t.Fatalf("propose: %s %v", out, err)
+	}
+	list, _ := LoadXMLChanges(env.RunsDir)
+	if len(list) != 1 || len(list[0].Items) != 2 {
+		t.Fatalf("proposals %+v", list)
+	}
+	_, backup, err := ApplyXMLChange(env.RunsDir, list[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(backup); !bytes.Equal(b, raw) {
+		t.Error("backup is not the original")
+	}
+	now, _ := os.ReadFile(file)
+	if startTime(t, now)[:4] != "2027" {
+		t.Error("start not changed")
+	}
+	if f, _ := xmledit.Locate(now, "RoomStays/RoomStay[1]/TimeSpan/endTime"); f.Value[:4] != "2027" {
+		t.Error("end not changed")
+	}
+}
+
+// TestXMLChangesElements: replace_all, remove and add on a small file; personal blocks, card
+// text and non-well-formed XML refuse the whole proposal.
+func TestXMLChangesElements(t *testing.T) {
+	env := testEnv(t)
+	src := "<Root>\r\n  <Stays>\r\n    <Stay><code>A</code></Stay>\r\n    <Stay><code>B</code></Stay>\r\n    <Stay><code>A</code></Stay>\r\n  </Stays>\r\n  <IndividualName><nameSur>X</nameSur></IndividualName>\r\n</Root>\r\n"
+	file := filepath.Join(t.TempDir(), "r.xml")
+	run := func(changes string) (string, error) {
+		os.WriteFile(file, []byte(src), 0o644)
+		return call(t, env, "propose_xml_changes", `{"file":`+jsonString(file)+`,"changes":[`+changes+`],"reason":"x"}`)
+	}
+	apply := func() string {
+		list, _ := LoadXMLChanges(env.RunsDir)
+		if _, _, err := ApplyXMLChange(env.RunsDir, list[len(list)-1].ID); err != nil {
+			t.Fatal(err)
+		}
+		b, _ := os.ReadFile(file)
+		return string(b)
+	}
+	if _, err := run(`{"op":"replace_all","path":"Stays/Stay/code","from":"A","to":"Z"}`); err != nil {
+		t.Fatal(err)
+	}
+	if got := apply(); strings.Count(got, "<code>Z</code>") != 2 || !strings.Contains(got, "<code>B</code>") {
+		t.Errorf("replace_all: %s", got)
+	}
+	if _, err := run(`{"op":"remove","path":"Stays/Stay[2]"}`); err != nil {
+		t.Fatal(err)
+	}
+	if got := apply(); strings.Contains(got, "<code>B</code>") || strings.Contains(got, "\r\n\r\n") || strings.Count(got, "<Stay>") != 2 {
+		t.Errorf("remove: %q", got)
+	}
+	if _, err := run(`{"op":"add","path":"Stays","xml":"<Stay><code>C</code></Stay>"}`); err != nil {
+		t.Fatal(err)
+	}
+	if got := apply(); !strings.Contains(got, "<code>C</code></Stay>  </Stays>") && !strings.Contains(got, "<code>C</code></Stay>\r\n  </Stays>") {
+		t.Errorf("add: %q", got)
+	}
+	for _, c := range []struct{ changes, want string }{
+		{`{"op":"remove","path":"IndividualName"}`, "personal"},
+		{`{"op":"add","path":"Stays","xml":"<Stay><creditCardCode>VA</creditCardCode></Stay>"}`, "personal"},
+		{`{"op":"add","path":"Stays","xml":"<Stay><code>4111111111111111</code></Stay>"}`, "card"},
+		{`{"op":"add","path":"Stays","xml":"<Stay><code>C</Stay>"}`, "well-formed"},
+		{`{"op":"remove","path":"Root"}`, "no such element"},
+		{`{"op":"replace_all","path":"Stays/Stay/code","from":"Q","to":"Z"}`, "no field holds"},
+		{`{"op":"remove","path":"Stays/Stay[1]"},{"op":"remove","path":"Stays"}`, "same part"},
+		{`{"op":"zap","path":"Stays"}`, "unknown op"},
+	} {
+		if _, err := run(c.changes); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v, want %q", c.changes, err, c.want)
+		}
+	}
+}

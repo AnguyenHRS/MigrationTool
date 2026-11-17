@@ -239,6 +239,26 @@ export namespace tools {
 	        this.v5 = source["v5"];
 	    }
 	}
+	export class XMLItem {
+	    op?: string;
+	    from?: string;
+	    path: string;
+	    to?: string;
+	    xml?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new XMLItem(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.op = source["op"];
+	        this.from = source["from"];
+	        this.path = source["path"];
+	        this.to = source["to"];
+	        this.xml = source["xml"];
+	    }
+	}
 	export class XMLChange {
 	    at: string;
 	    file: string;
@@ -247,6 +267,7 @@ export namespace tools {
 	    path: string;
 	    reason: string;
 	    to: string;
+	    items?: XMLItem[];
 	
 	    static createFrom(source: any = {}) {
 	        return new XMLChange(source);
@@ -261,7 +282,26 @@ export namespace tools {
 	        this.path = source["path"];
 	        this.reason = source["reason"];
 	        this.to = source["to"];
+	        this.items = this.convertValues(source["items"], XMLItem);
 	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 
 }

@@ -82,9 +82,25 @@ type frame struct {
 // Locate finds the one field the path names. It refuses a path that matches no field or several,
 // and an element that holds more than plain text.
 func Locate(raw []byte, path string) (Field, error) {
-	steps, attr, err := parse(path)
+	found, err := LocateAll(raw, path)
 	if err != nil {
 		return Field{}, err
+	}
+	switch len(found) {
+	case 0:
+		return Field{}, fmt.Errorf("%s: no such field in the file", path)
+	case 1:
+		return found[0], nil
+	}
+	return Field{}, fmt.Errorf("%s matches %d fields: add an index, e.g. RoomStay[1]", path, len(found))
+}
+
+// LocateAll finds every field the path names (a step without an index matches any sibling), in
+// file order. It returns none, without an error, when nothing matches.
+func LocateAll(raw []byte, path string) ([]Field, error) {
+	steps, attr, err := parse(path)
+	if err != nil {
+		return nil, err
 	}
 	d := xml.NewDecoder(bytes.NewReader(raw))
 	d.CharsetReader = func(_ string, r io.Reader) (io.Reader, error) { return r, nil } // offsets are bytes; values here are ASCII
@@ -98,13 +114,13 @@ func Locate(raw []byte, path string) (Field, error) {
 			break
 		}
 		if err != nil {
-			return Field{}, fmt.Errorf("not well-formed XML: %w", err)
+			return nil, fmt.Errorf("not well-formed XML: %w", err)
 		}
 		after := int(d.InputOffset())
 		switch t := tok.(type) {
 		case xml.StartElement:
 			if open != nil {
-				return Field{}, fmt.Errorf("%s holds elements, not a value", path)
+				return nil, fmt.Errorf("%s holds elements, not a value", path)
 			}
 			parent := &stack[len(stack)-1]
 			parent.counts[t.Name.Local]++
@@ -114,7 +130,7 @@ func Locate(raw []byte, path string) (Field, error) {
 				steps = steps[1:] // the root's name leads the path
 			}
 			if len(chain) == 1 && len(steps) == 0 && attr == "" {
-				return Field{}, fmt.Errorf("%s names the whole document", path)
+				return nil, fmt.Errorf("%s names the whole document", path)
 			}
 			if !matches(steps, chain[1:]) {
 				continue
@@ -126,7 +142,7 @@ func Locate(raw []byte, path string) (Field, error) {
 			if attr != "" {
 				f, ok, err := attribute(raw, before, after, attr)
 				if err != nil {
-					return Field{}, err
+					return nil, err
 				}
 				if ok {
 					f.Path, f.Chain = path, names
@@ -135,7 +151,7 @@ func Locate(raw []byte, path string) (Field, error) {
 				continue
 			}
 			if bytes.HasSuffix(bytes.TrimRight(raw[before:after], " \t\r\n"), []byte("/>")) {
-				return Field{}, fmt.Errorf("%s is an empty element (<.../>): no value to change", path)
+				return nil, fmt.Errorf("%s is an empty element (<.../>): no value to change", path)
 			}
 			open = &Field{Path: path, Start: after, End: after, Chain: names}
 		case xml.CharData:
@@ -151,17 +167,11 @@ func Locate(raw []byte, path string) (Field, error) {
 			stack = stack[:len(stack)-1]
 		default:
 			if open != nil {
-				return Field{}, fmt.Errorf("%s holds comments or other markup, not a plain value", path)
+				return nil, fmt.Errorf("%s holds comments or other markup, not a plain value", path)
 			}
 		}
 	}
-	switch len(found) {
-	case 0:
-		return Field{}, fmt.Errorf("%s: no such field in the file", path)
-	case 1:
-		return found[0], nil
-	}
-	return Field{}, fmt.Errorf("%s matches %d fields: add an index, e.g. RoomStay[1]", path, len(found))
+	return found, nil
 }
 
 // matches compares the steps below the root with the element chain below the root.
@@ -210,3 +220,4 @@ func Replace(raw []byte, f Field, to string) []byte {
 	out = append(out, esc.Bytes()...)
 	return append(out, raw[f.End:]...)
 }
+

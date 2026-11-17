@@ -68,7 +68,7 @@ export default function Assistant(props: { onClose?: () => void; onPopOut?: () =
   const accept = async (c: tools.XMLChange) => {
     try {
       const backup = await App.AIApplyXMLChange(c.id)
-      setMsg({ kind: 'ok', text: `Changed ${baseName(c.file)}: ${c.path} ${c.from} → ${c.to}. Backup: ${backup}. Run Validate again to check it.` })
+      setMsg({ kind: 'ok', text: `Changed ${baseName(c.file)}: ${c.items?.length ? `${c.items.length} fields` : `${c.path} ${c.from} → ${c.to}`}. Backup: ${backup}. Run Validate again to check it.` })
     } catch (e) {
       setMsg({ kind: 'err', text: errorText(e) })
     }
@@ -362,11 +362,34 @@ export default function Assistant(props: { onClose?: () => void; onPopOut?: () =
             {changes.map((c) => (
               <div key={c.id} className="ai-change">
                 <div className="mono">
-                  {baseName(c.file)} · {c.path}
+                  {baseName(c.file)}{c.path ? ` · ${c.path}` : ''}
                 </div>
-                <div>
-                  <span className="mono old">{c.from}</span> → <span className="mono new">{c.to}</span> <span className="sub">{c.reason}</span>
-                </div>
+                {c.items?.length ? (
+                  <div>
+                    <b>{c.items.length} fields</b> <span className="sub">{c.reason}</span>
+                    {c.items.slice(0, 20).map((it) => (
+                      <div key={`${it.op}${it.path}${it.from}`} className="mono">
+                        {it.op === 'remove' ? (
+                          <>remove {it.path}</>
+                        ) : it.op === 'add' ? (
+                          <>
+                            add to {it.path}: <span className="new">{it.xml}</span>
+                          </>
+                        ) : (
+                          <>
+                            {it.op === 'replace_all' ? 'all ' : ''}
+                            {it.path}: <span className="old">{it.from}</span> → <span className="new">{it.to}</span>
+                          </>
+                        )}
+                      </div>
+                    ))}
+                    {c.items.length > 20 && <div className="sub">… and {c.items.length - 20} more</div>}
+                  </div>
+                ) : (
+                  <div>
+                    <span className="mono old">{c.from}</span> → <span className="mono new">{c.to}</span> <span className="sub">{c.reason}</span>
+                  </div>
+                )}
                 <div className="row">
                   <span className="sub mono grow" title={c.file}>
                     {c.file}

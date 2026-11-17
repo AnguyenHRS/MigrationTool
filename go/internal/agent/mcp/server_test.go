@@ -40,7 +40,7 @@ func TestServe(t *testing.T) {
 	if r := answers[0]["result"].(map[string]any); r["protocolVersion"] != ProtocolVersion {
 		t.Errorf("initialize %v", r)
 	}
-	if list := answers[1]["result"].(map[string]any)["tools"].([]any); len(list) != len(tools.AllFor(env)) || len(list) != len(tools.All())-2 {
+	if list := answers[1]["result"].(map[string]any)["tools"].([]any); len(list) != len(tools.AllFor(env)) || len(list) != len(tools.All())-3 {
 		t.Errorf("tools/list has %d tools", len(list))
 	}
 	call := answers[2]["result"].(map[string]any)

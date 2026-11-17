@@ -6,10 +6,13 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"encoding/xml"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 	"unicode"
@@ -32,6 +35,225 @@ type XMLChange struct {
 	Path   string `json:"path"`
 	Reason string `json:"reason"`
 	To     string `json:"to"`
+	// Items is set for a bulk proposal (propose_xml_changes): then From, To and Path are empty
+	// and every item is checked and applied together, all or none.
+	Items []XMLItem `json:"items,omitempty"`
+}
+
+// XMLItem is one field change of a bulk proposal.
+type XMLItem struct {
+	// Op is "set" (default: one field, from -> to), "replace_all" (every field the path matches
+	// that holds from), "remove" (the element at path) or "add" (XML is inserted as the last
+	// content of the element at path).
+	Op   string `json:"op,omitempty"`
+	From string `json:"from,omitempty"`
+	Path string `json:"path"`
+	To   string `json:"to,omitempty"`
+	XML  string `json:"xml,omitempty"`
+}
+
+// maxXMLItems caps one bulk proposal: one Accept covers up to this many fields.
+const maxXMLItems = 5000
+
+// items is the field changes of a proposal, single or bulk.
+func (c XMLChange) items() []XMLItem {
+	if len(c.Items) > 0 {
+		return c.Items
+	}
+	return []XMLItem{{From: c.From, Path: c.Path, To: c.To}}
+}
+
+// edit is one byte-range replacement of the file.
+type edit struct {
+	start, end int
+	repl       []byte
+	path       string
+}
+
+// maxXMLSnippet caps the XML an "add" item inserts (bytes).
+const maxXMLSnippet = 20000
+
+// checkItems turns every item into byte edits against the file, checks them all, and returns the
+// edits in file order. One failure refuses the whole set; the edits must not overlap, and the
+// result must still be well-formed XML.
+func checkItems(raw []byte, items []XMLItem) ([]edit, error) {
+	if len(items) == 0 || len(items) > maxXMLItems {
+		return nil, fmt.Errorf("a proposal holds 1 to %d changes", maxXMLItems)
+	}
+	var edits []edit
+	for i, it := range items {
+		es, err := itemEdits(raw, it)
+		if err != nil {
+			return nil, fmt.Errorf("change %d of %d: %w", i+1, len(items), err)
+		}
+		edits = append(edits, es...)
+	}
+	if len(edits) > maxXMLItems {
+		return nil, fmt.Errorf("the changes touch %d places: at most %d", len(edits), maxXMLItems)
+	}
+	sort.SliceStable(edits, func(i, j int) bool { return edits[i].start < edits[j].start })
+	for i := 1; i < len(edits); i++ {
+		if edits[i].start < edits[i-1].end {
+			return nil, fmt.Errorf("%s and %s change the same part of the file", edits[i-1].path, edits[i].path)
+		}
+	}
+	if err := wellFormed(applyEdits(raw, edits)); err != nil {
+		return nil, fmt.Errorf("the changes would leave the file not well-formed: %w", err)
+	}
+	return edits, nil
+}
+
+// applyEdits applies sorted, non-overlapping edits, last first so the offsets stay valid.
+func applyEdits(raw []byte, edits []edit) []byte {
+	out := raw
+	for i := len(edits) - 1; i >= 0; i-- {
+		e := edits[i]
+		n := make([]byte, 0, len(out)+len(e.repl))
+		n = append(n, out[:e.start]...)
+		n = append(n, e.repl...)
+		out = append(n, out[e.end:]...)
+	}
+	return out
+}
+
+func wellFormed(b []byte) error {
+	d := xml.NewDecoder(bytes.NewReader(b))
+	d.CharsetReader = func(_ string, r io.Reader) (io.Reader, error) { return r, nil }
+	for {
+		if _, err := d.Token(); err == io.EOF {
+			return nil
+		} else if err != nil {
+			return err
+		}
+	}
+}
+
+func itemEdits(raw []byte, it XMLItem) ([]edit, error) {
+	switch it.Op {
+	case "", "set":
+		f, err := checkChange(raw, it.Path, it.From, it.To)
+		if err != nil {
+			return nil, err
+		}
+		return []edit{{f.Start, f.End, xmledit.Escape(it.To), it.Path}}, nil
+	case "replace_all":
+		return replaceAllEdits(raw, it)
+	case "remove":
+		e, err := xmledit.LocateElement(raw, it.Path)
+		if err != nil {
+			return nil, err
+		}
+		if len(e.Chain) < 2 {
+			return nil, errors.New("the root element cannot be removed")
+		}
+		if err := checkFragment(e.Chain[:len(e.Chain)-1], raw[e.Start:e.End]); err != nil {
+			return nil, fmt.Errorf("%s: %w", it.Path, err)
+		}
+		s, en := xmledit.WholeLines(raw, e.Start, e.End)
+		return []edit{{s, en, nil, it.Path}}, nil
+	case "add":
+		e, err := xmledit.LocateElement(raw, it.Path)
+		if err != nil {
+			return nil, err
+		}
+		if e.SelfClosing {
+			return nil, fmt.Errorf("%s is an empty element (<.../>): nothing can be added inside", it.Path)
+		}
+		snippet := strings.TrimSpace(it.XML)
+		if snippet == "" || len(snippet) > maxXMLSnippet {
+			return nil, fmt.Errorf("xml must be 1 to %d bytes", maxXMLSnippet)
+		}
+		if err := checkText(snippet); err != nil {
+			return nil, fmt.Errorf("xml: %w", err)
+		}
+		if err := checkFragment(e.Chain, []byte(snippet)); err != nil {
+			return nil, fmt.Errorf("xml: %w", err)
+		}
+		// Keep the file tidy: when the end tag stands on its own line, put the snippet on a line
+		// of its own above it, indented two spaces deeper.
+		at, repl := e.Close, snippet
+		ls := bytes.LastIndexByte(raw[:e.Close], '\n') + 1
+		if ls > 0 && len(bytes.TrimLeft(raw[ls:e.Close], " \t")) == 0 {
+			eol := "\n"
+			if ls > 1 && raw[ls-2] == '\r' {
+				eol = "\r\n"
+			}
+			at, repl = ls, string(raw[ls:e.Close])+"  "+snippet+eol
+		}
+		return []edit{{at, at, []byte(repl), it.Path}}, nil
+	}
+	return nil, fmt.Errorf("unknown op %q (set, replace_all, remove, add)", it.Op)
+}
+
+// replaceAllEdits changes every field the path matches that holds From; fields it matches with
+// another value are left alone. At least one field must change.
+func replaceAllEdits(raw []byte, it XMLItem) ([]edit, error) {
+	fields, err := xmledit.LocateAll(raw, it.Path)
+	if err != nil {
+		return nil, err
+	}
+	var out []edit
+	for _, f := range fields {
+		if f.Value != it.From {
+			continue
+		}
+		if err := checkField(f, it.Path, it.From, it.To); err != nil {
+			return nil, err
+		}
+		out = append(out, edit{f.Start, f.End, xmledit.Escape(it.To), it.Path})
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("%s: no field holds %q", it.Path, it.From)
+	}
+	return out, nil
+}
+
+// checkText refuses new XML that is not plain ASCII or looks masked or like card data.
+func checkText(to string) error {
+	if strings.Contains(to, mask.Masked) || mask.Text(to) != to || strings.Contains(to, "****") {
+		return errors.New("looks like masked or card data")
+	}
+	for _, r := range to {
+		if r > unicode.MaxASCII || (r < ' ' && r != '\t' && r != '\n' && r != '\r') {
+			return errors.New("must be plain ASCII text")
+		}
+	}
+	return nil
+}
+
+// checkFragment refuses an XML fragment (inserted or removed) that holds any personal or card
+// element, attribute or text anywhere inside. parent is the chain of the element it sits in.
+func checkFragment(parent []string, frag []byte) error {
+	d := xml.NewDecoder(bytes.NewReader(frag))
+	d.CharsetReader = func(_ string, r io.Reader) (io.Reader, error) { return r, nil }
+	chain := append([]string(nil), parent...)
+	for {
+		tok, err := d.Token()
+		if err == io.EOF {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("not well-formed XML: %w", err)
+		}
+		switch t := tok.(type) {
+		case xml.StartElement:
+			chain = append(chain, t.Name.Local)
+			if mask.IsPersonal(chain, "") {
+				return fmt.Errorf("%s is personal or card data: the assistant may not add or remove it", strings.Join(chain, "/"))
+			}
+			for _, a := range t.Attr {
+				if mask.IsPersonal(chain, a.Name.Local) || mask.Text(a.Value) != a.Value {
+					return fmt.Errorf("@%s of %s is personal or card data", a.Name.Local, t.Name.Local)
+				}
+			}
+		case xml.EndElement:
+			chain = chain[:len(chain)-1]
+		case xml.CharData:
+			if mask.Text(string(t)) != string(t) {
+				return errors.New("text that looks like card data or an e-mail address")
+			}
+		}
+	}
 }
 
 // XMLChangesPath is runs/ai/xmlchanges.json next to the job store.
@@ -133,24 +355,28 @@ func checkChange(raw []byte, path, from, to string) (xmledit.Field, error) {
 	if err != nil {
 		return f, err
 	}
+	return f, checkField(f, path, from, to)
+}
+
+func checkField(f xmledit.Field, path, from, to string) error {
 	if mask.IsPersonal(f.Chain, f.Attr) || mask.Text(f.Value) != f.Value {
-		return f, fmt.Errorf("%s is personal or card data: the assistant may not change it", path)
+		return fmt.Errorf("%s is personal or card data: the assistant may not change it", path)
 	}
 	if f.Value != from {
-		return f, fmt.Errorf("%s holds %q now, not %q: read the file again (read_xml)", path, f.Value, from)
+		return fmt.Errorf("%s holds %q now, not %q: read the file again (read_xml)", path, f.Value, from)
 	}
 	if to == from {
-		return f, errors.New("the new value is the same as the old one")
+		return errors.New("the new value is the same as the old one")
 	}
 	if strings.Contains(to, mask.Masked) || mask.Text(to) != to || strings.Contains(to, "****") {
-		return f, errors.New("the new value looks like masked or card data")
+		return errors.New("the new value looks like masked or card data")
 	}
 	for _, r := range to {
 		if r > unicode.MaxASCII || (r < ' ' && r != '\t') {
-			return f, errors.New("the new value must be plain ASCII text on one line")
+			return errors.New("the new value must be plain ASCII text on one line")
 		}
 	}
-	return f, nil
+	return nil
 }
 
 func proposeXMLChange(_ context.Context, env Env, in map[string]any) (string, error) {
@@ -186,6 +412,49 @@ func proposeXMLChange(_ context.Context, env Env, in map[string]any) (string, er
 	return fmt.Sprintf("proposed: %s %s: %q -> %q; the user accepts or rejects it in the assistant panel (the file is not changed until then)", filepath.Base(file), path, from, to), nil
 }
 
+// proposeXMLChanges proposes many field changes of one file at once (all or none).
+func proposeXMLChanges(_ context.Context, env Env, in map[string]any) (string, error) {
+	file, err := exportFile(env, s(in, "file"))
+	if err != nil {
+		return "", err
+	}
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		return "", err
+	}
+	list, _ := in["changes"].([]any)
+	var items []XMLItem
+	for _, v := range list {
+		m, _ := v.(map[string]any)
+		items = append(items, XMLItem{Op: s(m, "op"), Path: s(m, "path"), From: s(m, "from"), To: s(m, "to"), XML: s(m, "xml")})
+	}
+	if _, err := checkItems(raw, items); err != nil {
+		return "", err
+	}
+	h := sha256.New()
+	h.Write([]byte(strings.ToLower(file)))
+	for _, it := range items {
+		h.Write([]byte("\x00" + it.Op + "\x00" + it.Path + "\x00" + it.From))
+	}
+	c := XMLChange{At: time.Now().Format(time.RFC3339), File: file, ID: hex.EncodeToString(h.Sum(nil)[:6]), Reason: s(in, "reason"), Items: items}
+	proposalsMu.Lock()
+	defer proposalsMu.Unlock()
+	cur, err := readXMLChanges(env.RunsDir)
+	if err != nil {
+		return "", err
+	}
+	kept := cur[:0]
+	for _, q := range cur {
+		if q.ID != c.ID {
+			kept = append(kept, q)
+		}
+	}
+	if err := writeXMLChanges(env.RunsDir, append(kept, c)); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("proposed: %d changes to %s; the user accepts or rejects them together in the assistant panel (the file is not changed until then)", len(items), filepath.Base(file)), nil
+}
+
 // ApplyXMLChange applies an accepted proposal: the file is checked again, copied to
 // <its folder>/Backup/<name>-<time>.xml, and only the field's bytes are replaced. It returns
 // the backup's path; the proposal is removed.
@@ -209,12 +478,12 @@ func ApplyXMLChange(runsDir, id string) (XMLChange, string, error) {
 	if err != nil {
 		return *c, "", err
 	}
-	f, err := checkChange(raw, c.Path, c.From, c.To)
+	edits, err := checkItems(raw, c.items())
 	if err != nil {
 		return *c, "", fmt.Errorf("not applied: %w", err)
 	}
-	out := xmledit.Replace(raw, f, c.To)
-	if !bytes.Equal(out[:f.Start], raw[:f.Start]) {
+	out := applyEdits(raw, edits)
+	if !bytes.Equal(out[:edits[0].start], raw[:edits[0].start]) {
 		return *c, "", errors.New("not applied: the change would touch other bytes")
 	}
 	dir := filepath.Join(filepath.Dir(c.File), "Backup")
