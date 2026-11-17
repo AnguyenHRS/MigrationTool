@@ -588,7 +588,8 @@ type childAge struct {
 // guestCounts: adults and children from the rate, and one age per child (docs/child-ages.md,
 // phase 26b). Shape 1: the real V5 ages. Shape 2: a child counted in mfChildren<n> gets the
 // age of V5 bucket n (childBucketAges). Shape 3: a child in no V5 bucket gets childAgeNoBucket
-// while amendChildAges is on, else no age. Then each age is checked against OPERA Cloud's
+// while amendChildAges is on; else no age, which is an error while OPERA Cloud's buckets are
+// loaded and on (phase 26c), a warning otherwise. Then each age is checked against OPERA Cloud's
 // buckets (fitChildAges). Ages only, never childBuckets counts.
 func (b *builder) guestCounts(r *oxi.Rate, opt ReservationOptions, guestAges []oxi.ChildAge) ResGuestCounts {
 	gc := ResGuestCounts{Adults: b.count("Rate/mfAdults", r.Adults), Children: b.count("Rate/mfChildren", r.Children)}
@@ -648,6 +649,13 @@ func (b *builder) guestCounts(r *oxi.Rate, opt ReservationOptions, guestAges []o
 		why := "childAgeNoBucket is not set"
 		if !opt.AmendChildAges {
 			why = "Allow amending child ages is off"
+		}
+		if len(opt.ChildBuckets) > 0 {
+			// OPERA Cloud refuses a child without an age while its buckets are on (user, UAT
+			// HRSSG 2026-11-17, phase 26c): an error before posting, never a refusal from OHIP.
+			b.ps.add(SeverityError, "Rate/mfChildren", strconv.Itoa(gc.Children),
+				fmt.Sprintf("%s in no V5 bucket and without an age (%s): OPERA Cloud refuses a child without an age while its child buckets are on; switch on Allow amending child ages and set childAgeNoBucket; not posted", children(rest), why))
+			break
 		}
 		b.ps.add(SeverityWarning, "Rate/mfChildren", strconv.Itoa(gc.Children),
 			ChildAgeMark+fmt.Sprintf("%s in no V5 bucket: sent without an age (%s); update in OPERA Cloud after the migration", children(rest), why))

@@ -5,7 +5,7 @@ buckets are loaded on the Connection screen, and a switch there allows amending 
 child ages (section "Connection screen"). Build-plan phases 26a (load the OPERA Cloud buckets),
 26b (the ages, all three V5 shapes, and the switch) and 26c (UAT). 26a and 26b are built
 (2026-11-16); since 26b, `childBucketAges` is one age per **V5** bucket, so loading new OPERA Cloud
-buckets never makes it invalid. Nothing is posted yet (26c).
+buckets never makes it invalid. 26c (UAT, 2026-11-17) is done: see "UAT result (phase 26c)".
 
 ## Problem
 
@@ -103,10 +103,12 @@ by its own ranges.
 3. **Shape 3, children in no V5 bucket:** the children the bucket counts don't account for
    (`mfChildren` minus the sum of `mfChildren1..5`) get `childAgeNoBucket`, only while
    `amendChildAges` is on.
-   - When it is not set, or the switch is off, they are sent without an age, as today, with a
-     warning, so the hotel can update them after go-live.
-   - If phase 26c shows that OPERA Cloud refuses a child without an age while its buckets are on,
-     these reservations become an error until the switch is on and `childAgeNoBucket` is set.
+   - OPERA Cloud refuses a child without an age while its buckets are on (user, 2026-11-17,
+     phase 26c). So when `childAgeNoBucket` is not set, or the switch is off, such a reservation
+     is an **error in Check** while the buckets are loaded from OPERA Cloud and on, until the
+     switch is on and `childAgeNoBucket` is set.
+   - With the OPERA Cloud buckets off (`[]`) or not loaded, these children are sent without an
+     age, with a warning, so the hotel can update them after go-live.
 4. **While `amendChildAges` is on, every age sent, whatever the shape, is fitted to the OPERA
    Cloud buckets** (user, 2026-11-15: nearest bucket edge). While it is off, the ages are sent as
    the extract has them, and an age outside the loaded OPERA Cloud buckets is an **error reported
@@ -131,7 +133,7 @@ by its own ranges.
 | 1 child in bucket 2, age 12 | 1 | 11 | age 12 outside the buckets, sent as 11 |
 | 1 child in bucket 2, no age, `childBucketAges` `[5, 12]` | 2 | 11 | age assumed 12 for V5 bucket 2, sent as 11 |
 | `mfChildren` 2, no bucket tags, `childAgeNoBucket` 8 | 3 | 8, 8 | 2 children in no V5 bucket, age 8 assumed |
-| the same, `childAgeNoBucket` not set | 3 | 2 children, no ages | 2 children in no V5 bucket: sent without an age |
+| the same, `childAgeNoBucket` not set | 3 | not posted | error in Check: 2 children in no V5 bucket and without an age (phase 26c) |
 
 The same reservations with `amendChildAges` **off**:
 
@@ -140,7 +142,7 @@ The same reservations with `amendChildAges` **off**:
 | 1 child in bucket 1, age 4 | 1 | 4 sent |
 | 1 child in bucket 2, age 12 | 1 | error in Check: age 12 is outside the OPERA Cloud child buckets (0–5, 6–11); not posted |
 | 1 child in bucket 2, no age, `childBucketAges` `[5, 12]` | 2 | error in Check: assumed age 12 is outside the buckets; not posted |
-| `mfChildren` 2, no bucket tags | 3 | 2 children, no ages, warning (`childAgeNoBucket` is not used) |
+| `mfChildren` 2, no bucket tags | 3 | error in Check: 2 children in no V5 bucket and without an age; not posted (`childAgeNoBucket` is not used while the switch is off) |
 
 ## Connection screen (user, 2026-11-16)
 
@@ -220,7 +222,8 @@ Per-hotel examples from the inferred V5 ranges: KIBKK1 `childBucketAges` `[5, 12
 
 - ~~**The OPERA Controls setting names and value format** for the child buckets~~ Answered by
   the phase 26a probe, see "Probe result (phase 26a)" below.
-- **Does OPERA Cloud accept a child without an age** while its buckets are on? Phase 26c, row 2.
+- ~~**Does OPERA Cloud accept a child without an age** while its buckets are on?~~ No (user,
+  2026-11-17): an error in Check, see rule 3 and "UAT result (phase 26c)" below.
 - **OPERA Cloud bucket ages above 17** (HRSSG: 13–18) are kept as loaded (user, 2026-11-16): 26b
   fits ages to the loaded buckets as they are; only `childBucketAges` and `childAgeNoBucket` stay 0–17.
 - **The V5 ranges** are inferred from the ages seen; each hotel confirms its own.
@@ -242,6 +245,29 @@ Read-only `getOperaSettings` on UAT HRSSG (`hotelId=HRSSG`), wildcards `CHILD`, 
   that is not a whole number, a hole (bucket 3 without bucket 2), min above max or an overlap is
   an error; buckets are never guessed. Response fixture (links removed):
   `go/internal/ohip/testdata/getOperaSettings-childBuckets.json`.
+
+## UAT result (phase 26c, 2026-11-17)
+
+UAT HRSSG, job store copy `runs/uat-26c` (from `runs/uat-24c`), scratch settings. The test copies
+are reservation 7950066 (cloud 961191, its profiles already in OPERA Cloud) with children added:
+1 adult, 2 children, 2027-12-25 for 3 nights, rate B-BAR. The KIBKK1 samples were not used: their
+guest profiles need codes HRSSG does not map. HRSSG's buckets were changed by hand to 0–5, 6–11
+(bucket 3 empty) for the test, saved into the settings as Step 1 does (`settings check`: `ok`), and
+set back to 0–6, 7–12, 13–18 after.
+
+| Row | V5 copy | Switch | Result |
+| --- | --- | --- | --- |
+| 1 | 7926001, ages 6 and 12 (V5 bucket 2) | off | error in Check: `child age 12 is outside the OPERA Cloud child buckets (0–5, 6–11): not posted`; 0 requests |
+| 1 | the same | on | sent 6 and 11 (warning `… sent as 11`); created **983058** (POST 201); read back `childAges` [6, 11]; re-post sends nothing |
+| 2 | 7926002, `mfChildren` 2, no bucket counts, no ages | off | error in Check: 2 children in no V5 bucket and without an age; 0 requests. Not posted: OPERA Cloud refuses a child without an age (user) |
+| 2 | the same, `childAgeNoBucket` 8 | on | sent 8 and 8; created **983047** (POST 201); read back `childAges` [8, 8]; re-post sends nothing |
+
+- OPERA Cloud sorted the children into its own buckets by age: both reservations read back with
+  `childBuckets.bucket2Count` 2, although the tool sends ages only.
+- The `[child age]` notes of both reservations are kept in the job store for Step 6 Verify.
+- Both test reservations stay in OPERA Cloud UAT.
+- Not done (user): posting age 12 unchanged to record OPERA Cloud's own refusal; the original
+  tool's 26 refusals "child age outside buckets" already show it.
 
 ## Appendix: note to the hotel
 
