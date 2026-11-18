@@ -1,0 +1,14 @@
+{
+  "items": [
+    {
+      "code": "NORATE",
+      "description": "No Rate"
+    },
+    {
+      "code": "RACK",
+      "description": "Rack Rate"
+    }
+  ],
+  "list": "ratePlans",
+  "source": "cloud"
+}

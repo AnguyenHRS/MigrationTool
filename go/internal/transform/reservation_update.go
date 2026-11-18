@@ -295,7 +295,7 @@ var roomStayCloudOnly = map[string]bool{"currentRoomInfo": true}
 
 // createOnly are create-body fields that are not sent in an update: the PMSID reference
 // exists already, the status is OPERA's, the overrides are create-time instructions.
-var createOnly = []string{"externalReferences", "reservationStatus", "computedReservationStatus", "overrideRoomOwnership", "overrideRotationRoom", "inventoryItems"}
+var createOnly = []string{"externalReferences", "reservationStatus", "computedReservationStatus", "overrideRoomOwnership", "overrideRotationRoom", "overrideInventoryCheck", "inventoryItems"}
 
 // ReservationUpdate builds the putReservation body that brings cloud reservation resID to the
 // V5 reservation b (its create body), and what the read-back checks.

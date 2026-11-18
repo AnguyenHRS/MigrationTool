@@ -1,0 +1,10 @@
+{
+  "items": [
+    {
+      "code": "CA",
+      "description": "Cash"
+    }
+  ],
+  "list": "paymentMethods",
+  "source": "cloud"
+}

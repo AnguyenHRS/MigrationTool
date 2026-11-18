@@ -1,0 +1,235 @@
+package transform
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"oxi2ohip/internal/oxi"
+)
+
+// Phase 27a: a V5 reservation of zero nights is posted as a day use (arrival = departure, one
+// rate row on that day, its own rate). The files in testdata/dayuse are simulated V5 messages
+// with the structure of the PSMCQ export and codes that exist in HRSSG UAT
+// (testdata/dayuse-catalogue).
+
+const dayUseDir = "testdata/dayuse"
+
+func dayUseOptions(t *testing.T) ReservationOptions {
+	t.Helper()
+	opt := goldenReservationOptions(t)
+	opt.Resolver = goldenResolver(t, "testdata/dayuse-catalogue")
+	opt.HotelID = "HRSSG"
+	opt.BusinessDate = "2026-12-01"
+	opt.PseudoRoomTypes = []string{"PM"}
+	opt.DefaultRatePlanCode = "NORATE"
+	return opt
+}
+
+func dayUseFile(t *testing.T, name string) *oxi.Reservation {
+	t.Helper()
+	f, err := os.Open(filepath.Join(dayUseDir, name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	x, err := oxi.ParseReservation(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return x
+}
+
+func dayUseProblem(ps []Problem, severity, sub string) bool {
+	for _, p := range ps {
+		if p.Severity == severity && strings.Contains(p.Problem, sub) {
+			return true
+		}
+	}
+	return false
+}
+
+// checkDayUse: the stay, the room rate and its one rate row all fall on day.
+func checkDayUse(t *testing.T, b *ReservationBody, day string, amount Money) ResRoomRate {
+	t.Helper()
+	rs := resItem(t, b).RoomStay
+	rr := rs.RoomRates[0]
+	switch {
+	case rs.ArrivalDate != day || rs.DepartureDate != day:
+		t.Errorf("stay %s..%s, want %s", rs.ArrivalDate, rs.DepartureDate, day)
+	case rr.Start != day || rr.End != day:
+		t.Errorf("room rate %s..%s, want %s", rr.Start, rr.End, day)
+	case len(rr.Rates.Rate) != 1:
+		t.Errorf("rates %+v, want one row", rr.Rates.Rate)
+	case rr.Rates.Rate[0].Start != day || rr.Rates.Rate[0].End != day || rr.Rates.Rate[0].Base.AmountBeforeTax != amount:
+		t.Errorf("rate row %+v, want %s at %v", rr.Rates.Rate[0], day, amount)
+	}
+	return rr
+}
+
+func TestDayUseRoom(t *testing.T) {
+	x := dayUseFile(t, "dayuse-room.xml")
+	opt := dayUseOptions(t)
+	if !DayUse(x) || DueOut(x, opt) {
+		t.Fatal("not read as a day use")
+	}
+	b, ps := Reservation(x, opt)
+	if HasErrors(ps) {
+		t.Fatalf("problems %+v", ps)
+	}
+	if !dayUseProblem(ps, SeverityWarning, "zero nights in V5: posted as a day use on 2026-12-10") {
+		t.Errorf("no day-use warning: %+v", ps)
+	}
+	rr := checkDayUse(t, b, "2026-12-10", 150)
+	if rr.RatePlanCode != "RACK" || rr.RoomType != "DXKB" || rr.RoomID != "0103" || rr.PseudoRoom || rr.GuestCounts.Adults != 1 {
+		t.Errorf("room rate %+v", rr)
+	}
+	if et := resItem(t, b).RoomStay.ExpectedTimes; et == nil || et.ArrivalTime == "" || et.DepartureTime == "" {
+		t.Errorf("expected times %+v", et)
+	}
+}
+
+// TestDayUsePM: a posting master with only its GROUP profile and no rate code.
+func TestDayUsePM(t *testing.T) {
+	x := dayUseFile(t, "dayuse-pm.xml")
+	opt := dayUseOptions(t)
+	b, ps := Reservation(x, opt)
+	if HasErrors(ps) {
+		t.Fatalf("problems %+v", ps)
+	}
+	rr := checkDayUse(t, b, "2026-12-10", 0)
+	if rr.RatePlanCode != "NORATE" || rr.RoomType != "PM" || rr.RoomID != "9001" || !rr.PseudoRoom {
+		t.Errorf("room rate %+v", rr)
+	}
+	g := resItem(t, b).ReservationGuests
+	if len(g) != 1 || !g[0].Primary || g[0].ProfileInfo.ProfileIDList[0].ID != "{{profile:9480001}}" {
+		t.Errorf("guest %+v, want the group profile 9480001", g)
+	}
+	if len(rr.StayProfiles) != 1 || rr.StayProfiles[0].ReservationProfileType != "Group" {
+		t.Errorf("stay profiles %+v, want the group linked", rr.StayProfiles)
+	}
+	if !dayUseProblem(ps, SeverityWarning, "the group profile 9480001 is the guest") {
+		t.Errorf("no group-as-guest warning: %+v", ps)
+	}
+
+	// hard rule 1: no rate code and no defaultRatePlanCode stays an error, never ""
+	opt.DefaultRatePlanCode = ""
+	if _, ps := Reservation(x, opt); !dayUseProblem(ps, SeverityError, "no rate code and no defaultRatePlanCode") {
+		t.Errorf("unset default rate: %+v", ps)
+	}
+	// the group stands in for the guest on a pseudo room only
+	opt = dayUseOptions(t)
+	opt.PseudoRoomTypes = nil
+	if _, ps := Reservation(x, opt); !dayUseProblem(ps, SeverityError, "reservation has no guest profile") {
+		t.Errorf("not a pseudo room: %+v", ps)
+	}
+}
+
+// TestDayUseShare: each leg of a day-use share is a day use (the sharer as split by 18e).
+func TestDayUseShare(t *testing.T) {
+	host, sharers, ps := EmbeddedSharers(dayUseFile(t, "dayuse-share.xml"))
+	if HasErrors(ps) || len(sharers) != 1 || trim(sharers[0].ReservationID) != "8480004" {
+		t.Fatalf("split: %d sharers, %+v", len(sharers), ps)
+	}
+	opt := dayUseOptions(t)
+	b, ps := Reservation(host, opt)
+	if HasErrors(ps) {
+		t.Fatalf("host problems %+v", ps)
+	}
+	checkDayUse(t, b, "2026-12-10", 150)
+	b, ps = Reservation(sharers[0], opt)
+	for _, p := range ps {
+		// the share rate code is the hotel's mapping; the dates must hold
+		if p.Severity == SeverityError && !strings.Contains(p.Field, "ratePlanCode") {
+			t.Errorf("sharer problem %+v", p)
+		}
+	}
+	checkDayUse(t, b, "2026-12-10", 0)
+}
+
+// TestDayUsePast: a day use on the business date still takes place; one before it is over.
+func TestDayUsePast(t *testing.T) {
+	x := dayUseFile(t, "dayuse-room.xml")
+	opt := dayUseOptions(t)
+	for _, c := range []struct {
+		date string
+		past bool
+	}{{"2026-12-09", false}, {"2026-12-10", false}, {"2026-12-11", true}} {
+		opt.BusinessDate = c.date
+		if dep, past := ReservationPast(x, opt); past != c.past || dep != "2026-12-10" {
+			t.Errorf("business date %s: past %v (%s), want %v", c.date, past, dep, c.past)
+		}
+	}
+	// an in-house day use with dueOutRatePlanCode set keeps its own rate: not a due-out
+	x.RoomStays[0].ReservationStatusType = "INHOUSE"
+	opt.BusinessDate, opt.DueOutRatePlanCode = "2026-12-10", "NORATE"
+	if DueOut(x, opt) {
+		t.Error("V5 day use taken as a due-out")
+	}
+	b, ps := Reservation(x, opt)
+	if HasErrors(ps) {
+		t.Fatalf("problems %+v", ps)
+	}
+	if rr := checkDayUse(t, b, "2026-12-10", 150); rr.RatePlanCode != "RACK" {
+		t.Errorf("rate %s, want RACK", rr.RatePlanCode)
+	}
+}
+
+// TestDayUseCancel: a cancelled day use reads its arrival without a date error.
+func TestDayUseCancel(t *testing.T) {
+	x := dayUseFile(t, "dayuse-room.xml")
+	x.RoomStays[0].ReservationStatusType = "CANCELED"
+	x.CancellationCode = "CANCL"
+	opt := dayUseOptions(t)
+	opt.CancellationSync = true
+	c, ps, ok := Cancel(x, opt)
+	if !ok || c.Arrival != "2026-12-10" {
+		t.Fatalf("cancel %+v %v", c, ok)
+	}
+	for _, p := range ps {
+		if strings.Contains(p.Field, "TimeSpan") {
+			t.Errorf("date problem %+v", p)
+		}
+	}
+}
+
+// TestOvernightControl: one night is unchanged: the room rate ends on the last night.
+func TestOvernightControl(t *testing.T) {
+	x := dayUseFile(t, "overnight-control.xml")
+	if DayUse(x) {
+		t.Fatal("one night read as a day use")
+	}
+	b, ps := Reservation(x, dayUseOptions(t))
+	if HasErrors(ps) || dayUseProblem(ps, SeverityWarning, "day use") {
+		t.Fatalf("problems %+v", ps)
+	}
+	rs := resItem(t, b).RoomStay
+	rr := rs.RoomRates[0]
+	if rs.ArrivalDate != "2026-12-10" || rs.DepartureDate != "2026-12-11" || rr.Start != "2026-12-10" || rr.End != "2026-12-10" ||
+		len(rr.Rates.Rate) != 1 || rr.Rates.Rate[0].End != "2026-12-10" {
+		t.Errorf("stay %s..%s, room rate %s..%s, rates %+v", rs.ArrivalDate, rs.DepartureDate, rr.Start, rr.End, rr.Rates.Rate)
+	}
+}
+
+// TestDayUseZeroRateOnOvernight: a 0-day rate row on a stay of nights stays an error.
+func TestDayUseZeroRateOnOvernight(t *testing.T) {
+	x := minimalReservation()
+	x.RoomStays[0].RatePlans[0].Rates[0].TimeSpan.NumberOfTimeUnits = "0"
+	if _, ps := Reservation(x, goldenReservationOptions(t)); !dayUseProblem(ps, SeverityError, "not a positive number of days") {
+		t.Errorf("problems %+v", ps)
+	}
+}
+
+// TestItemNeedsDayUse: an inventory item of a day use is needed on its one day.
+func TestItemNeedsDayUse(t *testing.T) {
+	body := &ReservationBody{}
+	body.Reservations.Reservation = []ReservationItem{{
+		RoomStay:       &ResRoomStay{ArrivalDate: "2026-12-10", DepartureDate: "2026-12-10"},
+		InventoryItems: &ResInventoryItems{Item: []ResInventoryItem{{Item: InventoryItemCode{Code: "COT"}, Quantity: 1}}},
+	}}
+	needs, _, _ := ItemNeeds(body)
+	if len(needs) != 1 || needs[0].Date != "2026-12-10" {
+		t.Errorf("needs %+v", needs)
+	}
+}

@@ -1,0 +1,10 @@
+{
+  "items": [
+    {
+      "code": "CC",
+      "description": "Credit Card Guaranteed"
+    }
+  ],
+  "list": "guaranteeCodes",
+  "source": "cloud"
+}

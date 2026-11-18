@@ -24,7 +24,9 @@ func ItemNeeds(body *ReservationBody) (needs []ItemNeed, start, end string) {
 	sum := map[[2]string]int{}
 	for _, it := range r.InventoryItems.Item {
 		from, to := r.RoomStay.ArrivalDate, ""
-		if d, err := time.Parse(time.DateOnly, r.RoomStay.DepartureDate); err == nil {
+		if r.RoomStay.DepartureDate == from {
+			to = from // a day use takes the item on its one day (phase 27a)
+		} else if d, err := time.Parse(time.DateOnly, r.RoomStay.DepartureDate); err == nil {
 			to = d.AddDate(0, 0, -1).Format(time.DateOnly)
 		}
 		if it.TimeSpan != nil && it.TimeSpan.Start != "" && it.TimeSpan.End != "" {

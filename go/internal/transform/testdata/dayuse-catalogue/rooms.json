@@ -1,0 +1,18 @@
+{
+  "items": [
+    {
+      "code": "0101",
+      "description": "Deluxe Twin Bedroom"
+    },
+    {
+      "code": "0103",
+      "description": "Deluxe King Bedroom"
+    },
+    {
+      "code": "9001",
+      "description": "Posting Master"
+    }
+  ],
+  "list": "rooms",
+  "source": "cloud"
+}

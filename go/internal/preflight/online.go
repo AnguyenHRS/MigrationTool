@@ -92,6 +92,11 @@ func Online(ctx context.Context, files []string, opt Options, st *store.Store, c
 	}
 	// One message per reservation, as the post takes it (phase 18e); its warnings are offline's.
 	kept, _ := orchestrator.SelectReservations(resFiles)
+	if ropt.ShareRoomless && ropt.ShareOverrideInventory {
+		// Phase 25a: a joining leg that will be combined holds no room of its own once joined;
+		// its body carries overrideInventoryCheck and is not counted (the main leg is).
+		ropt.ShareKeepsRoom = orchestrator.ShareKeepRoom(ctx, kept, ropt, st)
+	}
 	for _, k := range kept {
 		f, r := k.Path, k.Reservation
 		rid := strings.TrimSpace(r.ReservationID)
@@ -203,6 +208,9 @@ func (d demand) addReservation(rid string, r *oxi.Reservation, ropt transform.Re
 		return nil
 	}
 	for _, item := range body.Reservations.Reservation {
+		if item.OverrideInventoryCheck {
+			continue // joining share leg (phase 25a): not counted, its share is one room
+		}
 		for _, rr := range item.RoomStay.RoomRates {
 			d.add(rid, rr, bd)
 		}

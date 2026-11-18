@@ -45,6 +45,17 @@ func TestLoadSettingsOverridesOnlyGivenKeys(t *testing.T) {
 	}
 }
 
+// shareOverrideInventory (phase 25a) is off unless settings.json switches it on.
+func TestShareOverrideInventorySetting(t *testing.T) {
+	if DefaultSettings().ShareOverrideInventory {
+		t.Error("shareOverrideInventory must default to off")
+	}
+	s, err := LoadSettings(writeSettings(t, `{"shareOverrideInventory": true}`))
+	if err != nil || !s.ShareOverrideInventory || !s.CombineShares {
+		t.Errorf("got %+v, %v", s, err)
+	}
+}
+
 func TestLoadSettingsErrors(t *testing.T) {
 	tests := []struct{ name, content, wantErr string }{
 		{"unknown key", `{"chekIn": true}`, `unknown field "chekIn"`},

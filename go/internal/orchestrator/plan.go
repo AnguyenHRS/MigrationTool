@@ -320,7 +320,11 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 	// in OPERA Cloud yet is not created (phase 21b): it waits, and names its main leg.
 	var waitMain map[string]string
 	if ropt.ShareRoomless {
-		waitMain = pairShares(reservations, ropt, reservationInCloud(ctx, opt.Store)).waitMain
+		set := pairShares(reservations, ropt, reservationInCloud(ctx, opt.Store))
+		waitMain = set.waitMain
+		// As the post does (post.go): a leg that will not be combined keeps its room and gets no
+		// share override, so the dry-run body is the body that is sent (phase 25a).
+		ropt.ShareKeepsRoom = func(rid string) bool { return set.keepRoom[rid] }
 	}
 	for _, r := range reservations {
 		rid := strings.TrimSpace(r.res.ReservationID)

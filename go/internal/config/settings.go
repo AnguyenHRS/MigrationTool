@@ -29,8 +29,13 @@ type Settings struct {
 	// UpdateChangedRecords: a record already in OPERA Cloud whose export changed is updated
 	// with the whole record from V5 (phase 19, decisions.md 2026-10-31). Off by default, so a
 	// re-run of an old folder never overwrites what the hotel changed in OPERA Cloud.
-	UpdateChangedRecords   bool    `json:"updateChangedRecords"`
-	CombineShares          bool    `json:"combineShares"`
+	UpdateChangedRecords bool `json:"updateChangedRecords"`
+	CombineShares        bool `json:"combineShares"`
+	// ShareOverrideInventory (phase 25a, settings.json only): with combineShares on, the joining
+	// leg of a share that will be combined is created with overrideInventoryCheck, and pre-flight
+	// counts the share as one room (the main leg). Off by default (decisions.md 2026-10-08/22:
+	// a shortfall is an error).
+	ShareOverrideInventory bool    `json:"shareOverrideInventory"`
 	CancellationSync       bool    `json:"cancellationSync"`
 	UseDefaultMappingValue bool    `json:"useDefaultMappingValue"`
 	ChildBuckets           [][]int `json:"childBuckets"`

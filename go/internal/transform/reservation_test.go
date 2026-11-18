@@ -1072,6 +1072,51 @@ func TestReservationShare(t *testing.T) {
 	}
 }
 
+// TestReservationShareOverrideInventory (phase 25a): overrideInventoryCheck is on the joining leg
+// of a share that will be combined, and only there; off, no body has the key.
+func TestReservationShareOverrideInventory(t *testing.T) {
+	main, join, plain := minimalReservation(), minimalReservation(), minimalReservation()
+	main.RoomStays[0].ShareCode, join.RoomStays[0].ShareCode = "7433003.1", "7413747.1"
+	join.RoomStays[0].RatePlans[0].Rates[0].Amount.ValueNum = "0"
+	join.ReservationID = "J1"
+	opt := goldenReservationOptions(t)
+	opt.ShareRoomless = true
+	for name, tc := range map[string]struct {
+		x        *oxi.Reservation
+		on       bool
+		roomless bool
+		keeps    bool
+		want     bool
+	}{
+		"joining, setting on":           {join, true, true, false, true},
+		"joining, setting off":          {join, false, true, false, false},
+		"main leg, setting on":          {main, true, true, false, false},
+		"plain reservation, setting on": {plain, true, true, false, false},
+		"joining, not combined":         {join, true, true, true, false},
+		"joining, combine shares off":   {join, true, false, false, false},
+	} {
+		o := opt
+		o.ShareOverrideInventory, o.ShareRoomless = tc.on, tc.roomless
+		if tc.keeps {
+			o.ShareKeepsRoom = func(rid string) bool { return rid == "J1" }
+		}
+		b, ps := Reservation(tc.x, o)
+		if HasErrors(ps) {
+			t.Fatalf("%s: %+v", name, ps)
+		}
+		if got := resItem(t, b).OverrideInventoryCheck; got != tc.want {
+			t.Errorf("%s: overrideInventoryCheck %v, want %v", name, got, tc.want)
+		}
+		raw, err := json.Marshal(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if has := strings.Contains(string(raw), "overrideInventoryCheck"); has != tc.want {
+			t.Errorf("%s: key in the body %v, want %v", name, has, tc.want)
+		}
+	}
+}
+
 // TestReservationOldTraces: with the business date known, a trace dated before it is left out
 // with a warning (UAT answers HTTP 500 to it); without it (offline) every trace is sent.
 func TestReservationOldTraces(t *testing.T) {

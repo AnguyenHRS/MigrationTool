@@ -91,8 +91,10 @@ func updated(t *testing.T, b *ReservationBody, cloud string) (map[string]any, Re
 }
 
 func TestReservationUpdateBody(t *testing.T) {
-	r, _, ps := updated(t, updBody(), cloudRes)
-	for _, k := range []string{"externalReferences", "reservationStatus", "computedReservationStatus", "inventoryItems", "overrideRoomOwnership"} {
+	body := updBody()
+	body.Reservations.Reservation[0].OverrideInventoryCheck = true // phase 25a: create only
+	r, _, ps := updated(t, body, cloudRes)
+	for _, k := range []string{"externalReferences", "reservationStatus", "computedReservationStatus", "inventoryItems", "overrideRoomOwnership", "overrideInventoryCheck"} {
 		if _, ok := r[k]; ok {
 			t.Errorf("%s sent in the update", k)
 		}

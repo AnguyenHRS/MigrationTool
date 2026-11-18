@@ -1,0 +1,18 @@
+{
+  "items": [
+    {
+      "code": "DXKB",
+      "description": "Deluxe King Bedroom"
+    },
+    {
+      "code": "DXTB",
+      "description": "Deluxe Twin Bedroom"
+    },
+    {
+      "code": "PM",
+      "description": "Posting Master"
+    }
+  ],
+  "list": "roomTypes",
+  "source": "cloud"
+}

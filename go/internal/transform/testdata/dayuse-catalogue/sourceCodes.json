@@ -1,0 +1,14 @@
+{
+  "items": [
+    {
+      "code": "DIR",
+      "description": "Direct Bookings"
+    },
+    {
+      "code": "HSE",
+      "description": "House Use Only"
+    }
+  ],
+  "list": "sourceCodes",
+  "source": "cloud"
+}

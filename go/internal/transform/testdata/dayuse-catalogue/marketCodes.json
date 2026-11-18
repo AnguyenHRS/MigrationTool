@@ -1,0 +1,14 @@
+{
+  "items": [
+    {
+      "code": "FIT",
+      "description": "FIT Rate"
+    },
+    {
+      "code": "HSE",
+      "description": "House Use Only"
+    }
+  ],
+  "list": "marketCodes",
+  "source": "cloud"
+}

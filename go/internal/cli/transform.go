@@ -350,18 +350,19 @@ func reservationOptions(in transformInput, g *globals, stderr io.Writer) (transf
 func baseReservationOptions(in transformInput) transform.ReservationOptions {
 	s := in.settings
 	opt := transform.ReservationOptions{
-		Resolver:           in.resolver,
-		HotelID:            in.hotel,
-		Location:           in.loc,
-		BucketAges:         s.BucketAges(),
-		ChildBuckets:       s.CloudBuckets(),
-		AmendChildAges:     s.AmendChildAges,
-		ChildAgeNoBucket:   s.ChildAgeNoBucket,
-		PseudoRoomTypes:    s.PseudoRoomTypes,
-		SkipSystemComments: s.SkipSystemComments,
-		ShareRoomless:      s.CombineShares,
-		CancellationSync:   s.CancellationSync,
-		BusinessDate:       in.businessDate,
+		Resolver:               in.resolver,
+		HotelID:                in.hotel,
+		Location:               in.loc,
+		BucketAges:             s.BucketAges(),
+		ChildBuckets:           s.CloudBuckets(),
+		AmendChildAges:         s.AmendChildAges,
+		ChildAgeNoBucket:       s.ChildAgeNoBucket,
+		PseudoRoomTypes:        s.PseudoRoomTypes,
+		SkipSystemComments:     s.SkipSystemComments,
+		ShareRoomless:          s.CombineShares,
+		ShareOverrideInventory: s.ShareOverrideInventory,
+		CancellationSync:       s.CancellationSync,
+		BusinessDate:           in.businessDate,
 	}
 	if s.UDFStampPrefix != nil {
 		opt.UDFStampPrefix = *s.UDFStampPrefix

@@ -136,6 +136,44 @@ func TestOnlineBlocks(t *testing.T) {
 	}
 }
 
+// shareBooking writes a booking of room type SUAT that names a share partner; joins = the leg
+// with no rate amount (it joins the rated main leg).
+func shareBooking(t *testing.T, dir, id, partner string, joins bool) string {
+	t.Helper()
+	x := strings.Replace(reservationXML("", "SUAT"), "<reservationID>100<", "<reservationID>"+id+"<", 1)
+	x = strings.Replace(x, "</RoomStay>", "<mfshareCode>"+partner+".1</mfshareCode></RoomStay>", 1)
+	if joins {
+		x = strings.Replace(x, "<valueNum>382.5</valueNum>", "<valueNum>0</valueNum>", 1)
+	}
+	p := filepath.Join(dir, id+".xml")
+	writeFile(t, p, x)
+	return p
+}
+
+// TestOnlineShareOverrideInventory (phase 25a): with shareOverrideInventory on, a share counts as
+// one room (its main leg); off, every leg counts, as before. A plain booking always counts.
+func TestOnlineShareOverrideInventory(t *testing.T) {
+	dir := t.TempDir()
+	files := []string{shareBooking(t, dir, "1", "2", false), shareBooking(t, dir, "2", "1", true), booking(t, dir, "3", "")}
+	two := map[string]int{"2026-06-30": 2, "2026-07-01": 2}
+	cloud := &fakeCloud{businessDate: "2026-06-01", avail: ohip.Availability{
+		House: map[string]int{"2026-06-30": 50, "2026-07-01": 50}, RoomTypes: map[string]map[string]int{"SUAT": two}}}
+	for _, on := range []bool{false, true} {
+		opt := testOptions(t)
+		opt.Reservation.ShareRoomless, opt.Reservation.ShareOverrideInventory = true, on
+		is, err := Online(context.Background(), files, opt, nil, cloud)
+		if err != nil {
+			t.Fatal(err)
+		}
+		switch {
+		case on && len(is) != 0:
+			t.Errorf("setting on: the share is one room, 2 of 2 fit: %+v", is)
+		case !on && (len(is) != 2 || !strings.Contains(is[0].Problem, "needs 3 room(s) of room type SUAT")):
+			t.Errorf("setting off: three legs count, want a shortfall of 3 on each of the 2 nights: %+v", is)
+		}
+	}
+}
+
 func TestOnlineAvailability(t *testing.T) {
 	dir := t.TempDir()
 	files := []string{booking(t, dir, "1", ""), booking(t, dir, "2", ""), booking(t, dir, "3", "")}

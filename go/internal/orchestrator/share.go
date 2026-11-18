@@ -642,6 +642,18 @@ func ShareWaits(ctx context.Context, in []ReservationFile, ropt transform.Reserv
 	return out
 }
 
+// ShareKeepRoom gives, for pre-flight (phase 25a), what the post sets as ShareKeepsRoom: true for
+// the V5 IDs of legs created with their room (main legs, legs that will not be combined).
+func ShareKeepRoom(ctx context.Context, in []ReservationFile, ropt transform.ReservationOptions, st *store.Store) func(string) bool {
+	srcs := make([]reservationSource, len(in))
+	for i, f := range in {
+		srcs[i] = reservationSource{file: f.Path, res: f.Reservation}
+	}
+	kept, _ := prepareReservations(srcs)
+	keep := pairShares(kept, ropt, reservationInCloud(ctx, st)).keepRoom
+	return func(rid string) bool { return keep[rid] }
+}
+
 // IsShareChain tells whether an issue reports a leg of a share of 3+ legs, left out of the
 // combine on purpose; Step 6 Verify lists those apart (phase 20h).
 func IsShareChain(i Issue) bool {

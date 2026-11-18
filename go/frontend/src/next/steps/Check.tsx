@@ -331,7 +331,7 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
         title="Check the V5 files"
         hint="The check runs by itself: it reads the V5 export, then checks it with the mapping and the OPERA Cloud lists (loaded once and saved; Load OC Codes under Options loads them again). Nothing is sent."
         back={{ label: 'Back: Connect', title: 'Step 1: test the link to OPERA Cloud', onClick: props.onBack, step: 0 }}
-        next={{ label: 'Next: Map codes', title: 'Step 3: map the codes the check reported', onClick: props.onNext, primary: !clean, step: 2 }}
+        next={{ label: 'Next: Map codes', title: 'Step 3: map the codes the check reported', onClick: props.onNext, step: 2 }}
       />
       <section className="n-card n-form" style={{ maxWidth: 'none' }} aria-live="polite">
         <div className="n-old" style={{ width: '100%' }}>
@@ -411,11 +411,6 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
             {onRes && force !== ranForce && <div className="n-msg err">Post all files changed: Check again to {force ? 'keep' : 'sort'} the Failed and Ignore files.</div>}
             {stale && <div className="n-msg err">{stale}</div>}
             <div className="n-row">
-              {clean && (
-                <button type="button" className="n-btn primary" onClick={props.onNext} title="Step 3: the mapping check runs there by itself">
-                  Next: Map codes
-                </button>
-              )}
               {checkBtn(!clean)}
             </div>
           </>

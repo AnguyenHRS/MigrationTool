@@ -37,6 +37,7 @@ type ReservationItem struct {
 	ExternalReferences        []ExternalReference  `json:"externalReferences,omitempty"`
 	HotelID                   string               `json:"hotelId"`
 	InventoryItems            *ResInventoryItems   `json:"inventoryItems,omitempty"`
+	OverrideInventoryCheck    bool                 `json:"overrideInventoryCheck,omitempty"`
 	OverrideRoomOwnership     bool                 `json:"overrideRoomOwnership"`
 	OverrideRotationRoom      bool                 `json:"overrideRotationRoom"`
 	PreRegistered             bool                 `json:"preRegistered"`

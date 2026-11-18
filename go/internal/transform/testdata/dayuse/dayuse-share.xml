@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="UTF-8"?><?Label HRSSG|RESERVATION|8480003|SUCCESS?><Reservation xmlns="reservation.fidelio.5.0" mfShareAction="NA" mfReservationAction="EDIT">
+   <!-- Simulated V5 day-use share (phase 27a): two guests in one room for the day, the second with
+        its own reservation ID and not on the room stay, zero nights, as the
+        PSMCQ export writes it (0 units on the stay, the guest, the rate and the package; clock
+        times on the guest). Invented guest; codes that exist in HRSSG UAT. -->
+   <HotelReference>
+      <hotelCode>HRSSG</hotelCode>
+   </HotelReference>
+   <reservationID>8480003</reservationID>
+   <reservationOriginatorCode>DEMO.USER</reservationOriginatorCode>
+   <originalBookingDate>2026-11-01T10:00:00.000</originalBookingDate>
+   <StayDateRange timeUnitType="DAY">
+      <startTime>2026-12-10T10:00:00.000</startTime>
+      <numberOfTimeUnits>0</numberOfTimeUnits>
+   </StayDateRange>
+   <GuestCounts>
+      <GuestCount>
+         <ageQualifyingCode>ADULT</ageQualifyingCode>
+         <mfCount>2</mfCount>
+      </GuestCount>
+      <GuestCount>
+         <ageQualifyingCode>CHILD</ageQualifyingCode>
+         <mfCount>0</mfCount>
+      </GuestCount>
+   </GuestCounts>
+   <ResGuests>
+      <ResGuest reservationActionType="SYNC">
+         <resGuestRPH>0</resGuestRPH>
+         <profileRPHs>0</profileRPHs>
+         <ageQualifyingCode>ADULT</ageQualifyingCode>
+         <InHouseTimeSpan timeUnitType="DAY">
+            <startTime>2026-12-10T10:00:00.000</startTime>
+            <numberOfTimeUnits>0</numberOfTimeUnits>
+         </InHouseTimeSpan>
+         <ArrivalTransport/>
+         <DepartureTransport/>
+         <arrivalTime>2026-12-10T10:00:00.000</arrivalTime>
+         <departureTime>2026-12-10T18:00:00.000</departureTime>
+         <reservationID>8480003</reservationID>
+         <ReservationReferences>
+            <ReservationReference type="GUESTID" referenceNumber="8480003" legNumber="1"/>
+            <ReservationReference type="PMSID" referenceNumber="8480003" legNumber="1"/>
+         </ReservationReferences>
+         <preRegistered>0</preRegistered>
+         <commissionPaidTo>N</commissionPaidTo>
+      </ResGuest>
+      <ResGuest reservationActionType="SYNC">
+         <resGuestRPH>1</resGuestRPH>
+         <profileRPHs>1</profileRPHs>
+         <ageQualifyingCode>ADULT</ageQualifyingCode>
+         <InHouseTimeSpan timeUnitType="DAY">
+            <startTime>2026-12-10T10:00:00.000</startTime>
+            <numberOfTimeUnits>0</numberOfTimeUnits>
+         </InHouseTimeSpan>
+         <ArrivalTransport/>
+         <DepartureTransport/>
+         <arrivalTime>2026-12-10T10:00:00.000</arrivalTime>
+         <departureTime>2026-12-10T18:00:00.000</departureTime>
+         <reservationID>8480004</reservationID>
+         <ReservationReferences>
+            <ReservationReference type="GUESTID" referenceNumber="8480004" legNumber="1"/>
+            <ReservationReference type="PMSID" referenceNumber="8480004" legNumber="1"/>
+         </ReservationReferences>
+         <preRegistered>0</preRegistered>
+         <commissionPaidTo>N</commissionPaidTo>
+      </ResGuest>
+   </ResGuests>
+   <ResProfiles>
+      <ResProfile>
+         <Profile xmlns="profile.fidelio.5.0" profileType="GUEST" gender="UNKNOWN" multiProperty="0" miniProfile="0" pseudoProfile="0" anonymizationStatus="UNDEFINED" replaceAddress="0">
+            <genericName>Dayuse_Share_A</genericName>
+            <IndividualName>
+               <nameFirst>Demo</nameFirst>
+               <nameSur>Dayuse_Share_A</nameSur>
+            </IndividualName>
+            <primaryLanguageID>E</primaryLanguageID>
+            <mfResort>HRSSG</mfResort>
+            <mfResortProfileID>9480003</mfResortProfileID>
+         </Profile>
+         <resProfileRPH>0</resProfileRPH>
+      </ResProfile>
+      <ResProfile>
+         <Profile xmlns="profile.fidelio.5.0" profileType="GUEST" gender="UNKNOWN" multiProperty="0" miniProfile="0" pseudoProfile="0" anonymizationStatus="UNDEFINED" replaceAddress="0">
+            <genericName>Dayuse_Share_B</genericName>
+            <IndividualName>
+               <nameFirst>Demo</nameFirst>
+               <nameSur>Dayuse_Share_B</nameSur>
+            </IndividualName>
+            <primaryLanguageID>E</primaryLanguageID>
+            <mfResort>HRSSG</mfResort>
+            <mfResortProfileID>9480004</mfResortProfileID>
+         </Profile>
+         <resProfileRPH>1</resProfileRPH>
+      </ResProfile>
+   </ResProfiles>
+   <RoomStays>
+      <RoomStay mfShareAction="NA" mfReservationAction="NA" reservationActionType="SYNC" reservationStatusType="RESERVED">
+         <roomInventoryCode>DXTB</roomInventoryCode>
+         <roomID>0101</roomID>
+         <TimeSpan timeUnitType="DAY">
+            <startTime>2026-12-10T10:00:00.000</startTime>
+            <numberOfTimeUnits>0</numberOfTimeUnits>
+         </TimeSpan>
+         <GuestCounts>
+            <GuestCount>
+               <ageQualifyingCode>ADULT</ageQualifyingCode>
+               <mfCount>2</mfCount>
+            </GuestCount>
+            <GuestCount>
+               <ageQualifyingCode>CHILD</ageQualifyingCode>
+               <mfCount>0</mfCount>
+            </GuestCount>
+         </GuestCounts>
+         <RatePlans>
+            <RatePlan reservationActionType="SYNC">
+               <ratePlanRPH>0</ratePlanRPH>
+               <ratePlanCode>RACK</ratePlanCode>
+               <TimeSpan timeUnitType="DAY">
+                  <startTime>2026-12-10T00:00:00.000</startTime>
+                  <numberOfTimeUnits>0</numberOfTimeUnits>
+               </TimeSpan>
+               <mfMarketCode>FIT</mfMarketCode>
+               <Rates>
+                  <Rate reservationActionType="SYNC" rateBasisTimeUnitType="DAY">
+                     <rateRPH>0</rateRPH>
+                     <Amount currencyCode="SGD">
+                        <valueNum>150</valueNum>
+                     </Amount>
+                     <rateBasisUnits>1</rateBasisUnits>
+                     <TimeSpan timeUnitType="DAY">
+                        <startTime>2026-12-10T00:00:00.000</startTime>
+                        <numberOfTimeUnits>0</numberOfTimeUnits>
+                     </TimeSpan>
+                     <mfAdults>2</mfAdults>
+                     <mfChildren>0</mfChildren>
+                     <mfsourceCode>DIR</mfsourceCode>
+                     <mfMarketCode>FIT</mfMarketCode>
+                     <rateRoomType>DXTB</rateRoomType>
+                  </Rate>
+               </Rates>
+               <mfsourceCode>DIR</mfsourceCode>
+            </RatePlan>
+         </RatePlans>
+         <marketSegmentCode>FIT</marketSegmentCode>
+         <resGuestRPHs>0</resGuestRPHs>
+         <GuaranteeInfo guaranteeType="NA">
+            <mfGuaranteeType>CC</mfGuaranteeType>
+         </GuaranteeInfo>
+         <PaymentInstructions>
+            <PaymentInstruction paymentMethodType="NA">
+               <mfPaymentMethod>CA</mfPaymentMethod>
+            </PaymentInstruction>
+         </PaymentInstructions>
+         <mfsourceCode>DIR</mfsourceCode>
+      </RoomStay>
+   </RoomStays>
+   <resProfileRPHs>0, 1</resProfileRPHs>
+   <mfcomplementary>0</mfcomplementary>
+   <mfImage>
+      <numRooms>1</numRooms>
+   </mfImage>
+   <RateServices>
+      <RateService>
+         <Service reservationActionType="SYNC" servicePricingType="NA" reservationStatusType="NA">
+            <serviceRPH>0</serviceRPH>
+            <serviceInventoryCode>BB</serviceInventoryCode>
+            <ratePlanCode>RACK</ratePlanCode>
+            <TimeSpan timeUnitType="DAY">
+               <startTime>2026-12-10T00:00:00.000</startTime>
+               <numberOfTimeUnits>0</numberOfTimeUnits>
+            </TimeSpan>
+            <Price currencyCode="SGD">
+               <valueNum>30</valueNum>
+            </Price>
+            <quantity>1</quantity>
+            <ServicePrices>
+               <ServicePrice>
+                  <beginDate>2026-12-10</beginDate>
+                  <endDate>2026-12-10</endDate>
+               </ServicePrice>
+            </ServicePrices>
+         </Service>
+      </RateService>
+   </RateServices>
+   <RoomRevenues>
+      <RoomRevenue>
+         <stayDate>2026-12-10</stayDate>
+         <NetRoomRate currencyCode="SGD">
+            <valueNum>120</valueNum>
+         </NetRoomRate>
+      </RoomRevenue>
+   </RoomRevenues>
+</Reservation>
