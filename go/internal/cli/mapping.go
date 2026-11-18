@@ -28,7 +28,7 @@ func runMapping(ctx context.Context, args []string, g *globals, stdout, stderr i
 		return exitError
 	}
 	fs := newFlagSet("mapping check", g, stderr)
-	offline := fs.Bool("offline", false, "no cloud calls; with --catalogue, check against the snapshot")
+	offline := fs.Bool("offline", false, "no cloud calls; with --catalogue, check against the snapshot (--catalogue alone also reads the snapshot instead of the cloud)")
 	if err := fs.Parse(args[1:]); err != nil {
 		return exitError
 	}
@@ -50,7 +50,9 @@ func runMapping(ctx context.Context, args []string, g *globals, stdout, stderr i
 		problems = mapping.CheckOffline(set, settings.UseDefaultMappingValue)
 	default:
 		var cat *catalogue.Catalogue
-		if *offline {
+		// A saved copy is read whenever one is named (as validate does): the lists are
+		// downloaded once, not again for every check.
+		if *offline || g.catalogue != "" {
 			cat, err = catalogue.Read(g.catalogue)
 		} else {
 			cat, err = fetchCatalogue(ctx, g, stderr)

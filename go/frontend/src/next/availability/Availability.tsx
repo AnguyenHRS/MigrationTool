@@ -1002,7 +1002,7 @@ function Why(props: { rows: WhyRow[]; bal?: Balance; difference: number; diffNig
           {blockNote && (
             <span>
               Block statuses not configured
-              <Hint text="Some block statuses have no OPERA Cloud configuration in the hotel's cloud lists: use Load cloud lists on the Map step to read it (read-only); until then DEF and ACT deduct." />
+              <Hint text="Some block statuses have no OPERA Cloud configuration in the hotel's cloud lists: use Load OC Codes on the Map step to read it (read-only); until then DEF and ACT deduct." />
             </span>
           )}
           {b && b.heldByBlock > 0 && <span>{n(b.heldByBlock)} not posted, held by their block</span>}

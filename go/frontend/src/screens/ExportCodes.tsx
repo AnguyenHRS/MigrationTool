@@ -57,7 +57,7 @@ export default function ExportCodes(props: {
           ({props.codes.length} codes, {unlisted} not in this file, {unmapped} of them not resolved, from <span className="mono">{props.folder}</span>)
         </span>
         {!props.catalogueLoaded && unmapped > 0 && (
-          <Info text='"Not mapped" is offline: a code that also exists in OPERA Cloud under the same name still goes through. Load cloud lists to check.' />
+          <Info text='"Not mapped" is offline: a code that also exists in OPERA Cloud under the same name still goes through. Load OC Codes to check.' />
         )}
       </h3>
       {props.codes.length === 0 ? (

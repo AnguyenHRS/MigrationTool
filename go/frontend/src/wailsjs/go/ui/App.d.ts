@@ -87,11 +87,11 @@ export function ImportLegacy(arg1:string):Promise<ui.Result>;
 
 export function ImportMappingExcel(arg1:string,arg2:boolean):Promise<ui.ImportResult>;
 
+export function ListsAge():Promise<ui.ListsInfo>;
+
 export function LogClientError(arg1:string,arg2:string):Promise<void>;
 
 export function MapCheckState(arg1:string):Promise<ui.MapState>;
-
-export function MapLoadLists():Promise<boolean>;
 
 export function MappingFiles():Promise<Array<ui.MappingFile>>;
 
@@ -174,8 +174,6 @@ export function SetAvailabilityInputs(arg1:ui.AvailabilityFiles):Promise<void>;
 export function SetChildAges(arg1:boolean,arg2:Array<number>,arg3:any):Promise<ui.ChildBuckets>;
 
 export function SetExportFolder(arg1:string):Promise<void>;
-
-export function SetMapLoadLists(arg1:boolean):Promise<void>;
 
 export function SetPostCardNumbers(arg1:boolean,arg2:string):Promise<ui.PostingSettings>;
 

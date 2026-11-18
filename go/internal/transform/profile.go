@@ -792,7 +792,7 @@ func (b *builder) stamp(in []ProfileKeyword, typ, v5ID string, r Resolver) []Pro
 		return in
 	}
 	if r.Catalogue != nil && r.Catalogue.Len(catalogue.ListKeywordTypes) > 0 && !r.Catalogue.Has(catalogue.ListKeywordTypes, typ) {
-		b.ps.add(SeverityError, field, typ, "setting v5IdKeywordType: keyword type "+typ+" is not in OPERA Cloud (create it, then Load cloud lists)")
+		b.ps.add(SeverityError, field, typ, "setting v5IdKeywordType: keyword type "+typ+" is not in OPERA Cloud (create it, then Load OC Codes)")
 		return in
 	}
 	kw := ProfileKeyword{Type: typ, Value: v5ID}

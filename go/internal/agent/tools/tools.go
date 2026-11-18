@@ -460,7 +460,7 @@ func appStatus(_ context.Context, env Env, _ map[string]any) (string, error) {
 	}
 	cat := map[string]any{"folder": env.CatalogueDir}
 	if env.CatalogueDir == "" {
-		cat["note"] = "no catalogue snapshot set: the Mapping screen's Load cloud lists makes one"
+		cat["note"] = "no catalogue snapshot set: Load OC Codes on the Map step makes one"
 	} else if newest := newestFile(env.CatalogueDir); !newest.IsZero() {
 		cat["savedAt"] = newest.Format("2006-01-02 15:04")
 	}

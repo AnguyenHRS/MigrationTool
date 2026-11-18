@@ -5,6 +5,7 @@ import (
 	"io"
 	"slices"
 	"testing"
+	"time"
 
 	"oxi2ohip/internal/cli"
 	"oxi2ohip/internal/progress"
@@ -67,6 +68,8 @@ func TestValidateProgress(t *testing.T) {
 			a, f, _ := testApp(t)
 			if c.snapshot {
 				a.paths.Catalogue = "snapshot"
+				writeEmptySnapshot(a.abs("snapshot"))
+				stampLists(a.abs("snapshot"), time.Now()) // a fresh copy: the check loads no lists
 			}
 			var events []CheckEvent
 			a.Emit = func(ev string, d any) {

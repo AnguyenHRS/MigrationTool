@@ -57,6 +57,11 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
   // autoFor is the folder and round of the last check started by itself (kept before it
   // starts, so a failure is not tried again by itself).
   const [autoFor, setAutoFor] = useState('')
+  // The OPERA Cloud lists the checks read: loaded once by the online check (when there are none
+  // or they are older than 24 h), saved, and read by Map, the dry run and the post. Reload lists
+  // loads them again, then checks again.
+  const [lists, setLists] = useState<{ set: boolean; ageMinutes: number; loadedAt: string; stale: boolean }>()
+  const [loadingLists, setLoadingLists] = useState(false)
   const running = useRef(false)
   const stopRef = useRef(false)
   // Which run of the Check the "check" events belong to; none while no check of ours runs.
@@ -130,6 +135,33 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
     stopRef.current = true
     App.Cancel()
   }
+  const loadAge = () =>
+    App.ListsAge()
+      .then(setLists)
+      .catch(() => undefined)
+  useEffect(() => {
+    if (props.active && !busy) loadAge()
+  }, [props.active, busy, m.round])
+  const reloadLists = async () => {
+    if (running.current || !folder) return
+    running.current = true
+    setBusy(true)
+    setLoadingLists(true)
+    setErr('')
+    let ok = false
+    try {
+      const r = await App.RefreshCatalogue()
+      ok = r.exitCode === 0
+      if (!ok) setErr('Loading the OPERA Cloud lists failed: ' + (failure(r) || r.log.join(' ')))
+    } catch (e) {
+      setErr(errorText(e))
+    }
+    running.current = false
+    setLoadingLists(false)
+    setBusy(false)
+    if (ok) run() // the lists changed: every result before is closed, so check again
+  }
+  const listsText = !lists?.set || !lists.loadedAt ? 'Not loaded yet: the next check loads them.' : `Loaded ${lists.ageMinutes < 90 ? lists.ageMinutes + ' min' : Math.round(lists.ageMinutes / 60) + ' h'} ago${lists.stale ? ' (older than 24 h: the next check loads them again)' : ''}.`
 
   // A new round (a post ended, another folder or hotel, phase 20u): the result of before is
   // about files that left, so it goes.
@@ -297,7 +329,7 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
     <>
       <StepHead
         title="Check the V5 files"
-        hint="The check runs by itself: it reads the V5 export, then checks it with the mapping and the OPERA Cloud lists. Nothing is sent."
+        hint="The check runs by itself: it reads the V5 export, then checks it with the mapping and the OPERA Cloud lists (loaded once and saved; Load OC Codes under Options loads them again). Nothing is sent."
         back={{ label: 'Back: Connect', title: 'Step 1: test the link to OPERA Cloud', onClick: props.onBack, step: 0 }}
         next={{ label: 'Next: Map codes', title: 'Step 3: map the codes the check reported', onClick: props.onNext, primary: !clean, step: 2 }}
       />
@@ -340,7 +372,7 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
             </div>
             <div className="n-row">
               <span className="n-dim">
-                {pct}% · {progressText(event, phase.current)}
+                {loadingLists ? 'Loading the OPERA Cloud lists' : `${pct}% · ${progressText(event, phase.current)}`}
               </span>
               <button type="button" className="n-btn" onClick={stop} title="Stops the check; nothing was sent">
                 Stop
@@ -437,6 +469,12 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
             />
             Update changed records
           </label>
+        </div>
+        <div className="row">
+          <span className="n-dim">OPERA Cloud codes: {listsText}</span>{' '}
+          <button type="button" className="n-btn" onClick={reloadLists} disabled={busy || !folder} title="Downloads the OPERA Cloud lists again (read-only), then checks again. Closes the Post gate until the dry run is made again.">
+            Load OC Codes
+          </button>
         </div>
         <div className="row">
           <label className="check" title="Reads the files alone, no call to OPERA Cloud (kept on this computer). The files are not sorted and the Post gate stays closed.">

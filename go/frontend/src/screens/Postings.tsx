@@ -159,7 +159,7 @@ export function Postings(props: { check?: Result; checkErr?: string; checking?: 
         {checkLine('defaultLanguage')}
         <label
           htmlFor="post-stamp"
-          title="Keyword type for the V5 profile ID: an OPERA Cloud keyword type (create it first, then Load cloud lists). Every profile gets its V5 profile ID as a keyword of this type, and the duplicate search looks for it first, so a profile is found again even after it was changed in OPERA Cloud."
+          title="Keyword type for the V5 profile ID: an OPERA Cloud keyword type (create it first, then Load OC Codes). Every profile gets its V5 profile ID as a keyword of this type, and the duplicate search looks for it first, so a profile is found again even after it was changed in OPERA Cloud."
         >
           Keyword Type
         </label>

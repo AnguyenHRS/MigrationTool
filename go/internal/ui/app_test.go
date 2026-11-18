@@ -54,6 +54,12 @@ func (f *fakeCLI) run(_ context.Context, args []string, stdout, stderr io.Writer
 		}
 	}
 	switch cmd {
+	case "catalogue":
+		for i, a := range args {
+			if a == "--out" {
+				writeEmptySnapshot(args[i+1]) // what `catalogue snapshot` leaves: every list, no items
+			}
+		}
 	case "validate":
 		fmt.Fprint(stdout, f.issues)
 		for i, a := range args {

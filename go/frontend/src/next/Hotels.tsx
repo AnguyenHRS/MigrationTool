@@ -368,7 +368,7 @@ export function Credentials(props: { onSaved: () => void; onCancel: () => void }
               ['.env file', hotel.paths.env],
               ['Settings', hotel.paths.settings],
               ['Mapping', hotel.paths.mapping],
-              ['Catalogue', hotel.paths.catalogue || 'not loaded yet (Load cloud lists)'],
+              ['Catalogue', hotel.paths.catalogue || 'not loaded yet (Load OC Codes)'],
               ['Job store', hotel.paths.store],
               ['Token file', hotel.paths.tokens],
             ] as const

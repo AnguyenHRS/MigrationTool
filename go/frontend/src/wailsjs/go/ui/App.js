@@ -166,16 +166,16 @@ export function ImportMappingExcel(arg1, arg2) {
   return window['go']['ui']['App']['ImportMappingExcel'](arg1, arg2);
 }
 
+export function ListsAge() {
+  return window['go']['ui']['App']['ListsAge']();
+}
+
 export function LogClientError(arg1, arg2) {
   return window['go']['ui']['App']['LogClientError'](arg1, arg2);
 }
 
 export function MapCheckState(arg1) {
   return window['go']['ui']['App']['MapCheckState'](arg1);
-}
-
-export function MapLoadLists() {
-  return window['go']['ui']['App']['MapLoadLists']();
 }
 
 export function MappingFiles() {
@@ -340,10 +340,6 @@ export function SetChildAges(arg1, arg2, arg3) {
 
 export function SetExportFolder(arg1) {
   return window['go']['ui']['App']['SetExportFolder'](arg1);
-}
-
-export function SetMapLoadLists(arg1) {
-  return window['go']['ui']['App']['SetMapLoadLists'](arg1);
 }
 
 export function SetPostCardNumbers(arg1, arg2) {

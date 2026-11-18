@@ -78,27 +78,3 @@ func TestMapCheckHeld(t *testing.T) {
 		t.Error("the end of the round kept the check")
 	}
 }
-
-// TestMapLoadLists: the Step 3 check box is saved per hotel.
-func TestMapLoadLists(t *testing.T) {
-	a, _, root, _ := mapCheckApp(t)
-	if a.MapLoadLists() {
-		t.Fatal("on by default")
-	}
-	if err := a.SetMapLoadLists(true); err != nil {
-		t.Fatal(err)
-	}
-	again, _ := hotelsApp(t, root)
-	if !again.MapLoadLists() {
-		t.Error("not saved")
-	}
-	if _, err := again.AddHotel(AddHotelRequest{HotelID: "OTHER", MappingFrom: "HRSSG-UAT"}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := again.SelectHotel("OTHER-UAT"); err != nil {
-		t.Fatal(err)
-	}
-	if again.MapLoadLists() {
-		t.Error("another hotel took the box")
-	}
-}

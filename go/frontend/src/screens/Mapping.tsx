@@ -133,28 +133,6 @@ export default function Mapping(props: { folder: string; folderText?: string; fo
       setMsg({ kind: 'err', text: errorText(e) })
     }
   }
-  const refresh = async () => {
-    setBusy(true)
-    try {
-      const r = await App.RefreshCatalogue()
-      setMsg(
-        r.exitCode === 0
-          ? { kind: 'ok', text: 'Cloud lists loaded.' }
-          : {
-              kind: 'err',
-              text: 'Loading the cloud lists failed: ' + (failure(r) || r.log.join(' ')),
-            },
-      )
-      await loadFiles()
-      if (exported) await loadExport() // "same code" depends on the cloud lists
-      if (name && !dirty) await open(name)
-      props.onSaved?.()
-    } catch (e) {
-      setMsg({ kind: 'err', text: errorText(e) })
-    }
-    setBusy(false)
-  }
-
   // loadExport reads the V5 codes the export folder uses, for every mapping file at once (the
   // sidebar marks, the export list, the pairs). It returns the problem, "" when loaded.
   const loadExport = async (): Promise<string> => {
@@ -423,9 +401,6 @@ export default function Mapping(props: { folder: string; folderText?: string; fo
           title="read the V5 codes of an export's XML files: mark what needs mapping, and optionally map the new ones as is"
         >
           <span className="tag v5">V5</span> Load V5 codes from export…
-        </button>
-        <button className="b" onClick={refresh} disabled={busy} title="read the OPERA Cloud lists again (read-only); the mapping check at the top of the step runs after it">
-          Load cloud lists
         </button>
         {busy && (
           <span className="sub" style={{ margin: 0 }}>

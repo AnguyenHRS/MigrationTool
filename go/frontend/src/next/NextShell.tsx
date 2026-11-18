@@ -272,7 +272,9 @@ export default function NextShell() {
   // stay open after the last file is posted (the round ends and Check is no longer clean).
   const mapState = mapNote(m)
   const finished = !!m.post?.lastPost || !!hotel?.completed
-  const complete = [done[0], done[1], done[2], done[3] && !m.planChange, finished]
+  // Map (done[2]) is advisory since 2026-11-18: Review needs the Step 2 Check, which a mapping
+  // save closes and which checks every code the export uses; the mapping check is not required.
+  const complete = [done[0], done[1], done[1], done[3] && !m.planChange, finished]
   const why = [
     'the connection test is not good yet',
     !m.folder ? 'no export folder is chosen' : 'the check of the files is not clean',

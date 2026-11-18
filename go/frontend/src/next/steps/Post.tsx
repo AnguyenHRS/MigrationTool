@@ -75,7 +75,7 @@ const fixes: { keys: string[]; re?: RegExp; fix: string }[] = [
   { keys: ['fof01862', 'invalid routing code'], fix: 'The routing code is not set up in OPERA Cloud for this hotel. Map it to a routing code the hotel has in Map codes (or create it in OPERA Cloud), then Check and Review again.' },
   { keys: ['fof00031', 'overlapping instructions'], fix: 'This folio window already has a routing in OPERA Cloud (made by the hotel or an earlier post). Open the reservation’s routing in OPERA Cloud and remove the one that is wrong, then post again.' },
   { keys: ['rsv01630'], fix: 'A routing date is outside the stay. Fix the routing dates in V5, export the reservation again, then Check and Review.' },
-  { keys: ['rsv01299', 'codes are not configured'], fix: 'Special request codes are not set up in OPERA Cloud. Map them to configured codes in Map codes (or create them in OPERA Cloud and load the cloud lists), then Check and Review again.' },
+  { keys: ['rsv01299', 'codes are not configured'], fix: 'Special request codes are not set up in OPERA Cloud. Map them to configured codes in Map codes (or create them in OPERA Cloud and use Load OC Codes), then Check and Review again.' },
   { keys: ['no more rooms available'], fix: 'The block has no rooms left for that room type and date. Add rooms to the block in OPERA Cloud (the tool never raises a block’s rooms), then post again.' },
   { keys: ['negotiated rate dates overlap'], fix: 'The profile already has this negotiated rate for overlapping dates in OPERA Cloud. Check the rate on the profile there; if it is the same, nothing more is needed. Otherwise end or remove the old one in OPERA Cloud, then post again.' },
   { keys: ['ar account number already belongs'], fix: 'The AR account number is already on another OPERA Cloud profile (often a duplicate profile). Decide which profile keeps it and fix it in OPERA Cloud, then post again.' },
@@ -88,7 +88,7 @@ const fixes: { keys: string[]; re?: RegExp; fix: string }[] = [
   { keys: ['deadline', 'timeout', 'outcome unknown'], re: / 5\d\d\b/, fix: 'OPERA Cloud did not answer in time. The record is checked on the next post and never created twice.' },
   { keys: [], re: /\b40[13]\b/, fix: 'OPERA Cloud refused the credentials. Test the connection in Step 1 and check the hotel’s OHIP keys.' },
   { keys: [], re: /\b(409|429)\b/, fix: 'OPERA Cloud was busy. Post again: the tool reads OPERA Cloud first and never sends a record twice.' },
-  { keys: ['not found in the cloud', 'does not exist', 'not configured'], fix: 'A code is missing in OPERA Cloud. Create it there (or map to another code), load the cloud lists in Map codes, then Check and Review again.' },
+  { keys: ['not found in the cloud', 'does not exist', 'not configured'], fix: 'A code is missing in OPERA Cloud. Create it there (or map to another code), use Load OC Codes in Map codes, then Check and Review again.' },
 ]
 
 function fixFor(cls: string): string | undefined {

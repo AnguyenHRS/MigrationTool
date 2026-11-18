@@ -676,6 +676,24 @@ export namespace ui {
 	        this.status = source["status"];
 	    }
 	}
+	export class ListsInfo {
+	    set: boolean;
+	    loadedAt: string;
+	    ageMinutes: number;
+	    stale: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new ListsInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.set = source["set"];
+	        this.loadedAt = source["loadedAt"];
+	        this.ageMinutes = source["ageMinutes"];
+	        this.stale = source["stale"];
+	    }
+	}
 	export class MapState {
 	    held: boolean;
 	    key: string;

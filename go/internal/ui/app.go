@@ -23,6 +23,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"oxi2ohip/internal/catalogue"
 	"oxi2ohip/internal/cli"
@@ -103,9 +104,8 @@ type App struct {
 	dryRun        map[string]string // folder -> fingerprint of the last clean dry run
 	// mapChecked: folder -> fingerprint at its last mapping check without an error (phase 23e);
 	// Step 3 keeps that check while the files and the mapping are unchanged.
-	mapChecked   map[string]string
-	mapLoadLists bool            // Step 3: "Load the lists from OPERA Cloud first" (saved per hotel)
-	dryCancel    map[string]bool // folder -> the cancellationSync choice of that dry run
+	mapChecked map[string]string
+	dryCancel  map[string]bool // folder -> the cancellationSync choice of that dry run
 	// dryChoice: folder -> every choice of that dry run (phase 20x): Step 5 shows the ticks
 	// again after a restart, and the live post is refused when a choice that changes the plan
 	// (Cancel reservations, Combine shares) differs. A state saved before 20x has dryCancel only.
@@ -318,7 +318,7 @@ func (a *App) setPaths(p Paths) (Paths, error) {
 		return a.Paths(), errPathsFixed
 	}
 	if p.Catalogue != "" && !isSnapshot(a.abs(p.Catalogue)) {
-		return a.Paths(), fmt.Errorf("%s is not a catalogue snapshot: use Load cloud lists in Step 3 Map, or leave it empty", p.Catalogue)
+		return a.Paths(), fmt.Errorf("%s is not a catalogue snapshot: use Load OC Codes in Step 3 Map, or leave it empty", p.Catalogue)
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -448,8 +448,18 @@ func (a *App) Validate(folder string, offline, subfolders, force bool) (Result, 
 	}
 	gen := a.switchCount()
 	// Step 2's progress bar (phase 20w): the run reports its parts through the context.
-	bar := newCheckProgress(offline, a.Paths().Catalogue != "", func(e CheckEvent) { a.Emit("check", e) })
-	r, err := a.command(progress.With(context.Background(), bar.report), []string{"--settings", settings}, args...)
+	// The online check owns the download of the cloud lists: with no saved copy, or one older
+	// than 24 h, it loads them once (the bar's lists part) and saves them; the checks after it read
+	// the saved copy (lists.go).
+	load := !offline && a.ListsAge().Stale
+	bar := newCheckProgress(offline, !load && a.Paths().Catalogue != "", func(e CheckEvent) { a.Emit("check", e) })
+	ctx := progress.With(context.Background(), bar.report)
+	if load {
+		if r, err := a.refreshLists(ctx); err != nil || r.ExitCode != cli.ExitOK {
+			return r, err // no check on lists that did not load; the log says why
+		}
+	}
+	r, err := a.command(ctx, []string{"--settings", settings}, args...)
 	if err == nil && r.ExitCode != cli.ExitError {
 		defer bar.finish() // 100 once the result is complete; a check that failed has none
 	}
@@ -824,10 +834,16 @@ func (a *App) CheckMapping(offline bool) (Result, error) {
 	args := []string{"mapping", "check"}
 	if offline {
 		args = append(args, "--offline")
+	} else if a.Paths().Catalogue == "" {
+		// Not checked against the cloud directly: the lists are downloaded once and saved, then the
+		// check reads them (the CLI reads a named copy), here and in the checks after it.
+		if r, err := a.refreshLists(context.Background()); err != nil || r.ExitCode != cli.ExitOK {
+			return r, err
+		}
 	}
 	r, err := a.command(context.Background(), nil, args...)
 	if err == nil && !offline {
-		a.noteMapCheck(r) // Step 3 keeps a check without an error while nothing changes (23e)
+		a.noteMapCheck(r) // Step 3 shows a check without an error while nothing changes (23e); advisory
 	}
 	return r, err
 }
@@ -942,12 +958,22 @@ func sortedKeys[V any](m map[string]V) []string {
 // RefreshCatalogue saves the cloud lists (read-only) into runs/catalogue-ui and uses that
 // snapshot for the editor and the offline checks.
 func (a *App) RefreshCatalogue() (Result, error) {
+	return a.refreshLists(context.Background())
+}
+
+// refreshLists is RefreshCatalogue with a context (Step 2's Check passes its progress bar). The
+// load time is stamped next to the lists (lists.go): the lists' age and the Post gate's
+// fingerprint read it.
+func (a *App) refreshLists(ctx context.Context) (Result, error) {
 	dir := filepath.Join(filepath.Dir(a.paths.Store), "catalogue-ui")
 	if a.pathsFixed() {
 		dir = filepath.Join(filepath.Dir(a.Paths().Env), "catalogue") // the hotel folder's own
 	}
-	r, err := a.command(context.Background(), nil, "catalogue", "snapshot", "--out", a.abs(dir))
+	r, err := a.command(ctx, nil, "catalogue", "snapshot", "--out", a.abs(dir))
 	if err == nil && r.ExitCode == cli.ExitOK {
+		if err := stampLists(a.abs(dir), time.Now()); err != nil {
+			return r, err
+		}
 		a.mu.Lock()
 		a.paths.Catalogue = dir
 		a.saveState()
@@ -1151,6 +1177,7 @@ func (a *App) PostGate(folder string) Gate {
 		return Gate{Reason: err.Error()}
 	}
 	fp, err := a.fingerprint(folder)
+	old := a.listsOld() // before the lock: it takes it
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if err == nil && xmlCount(fp) == 0 {
@@ -1169,6 +1196,9 @@ func (a *App) PostGate(folder string) Gate {
 		g.Reason = "run the online check (Step 2 Check) on this folder first, without subfolders, and move its Failed and Ignore files out (or tick Post all files)"
 	case !g.DryRun:
 		g.Reason = "run a dry run of this folder first, without errors"
+	case old:
+		// The checks and the dry run read these lists; a post must not rest on lists a day old.
+		g.Reason = "the OPERA Cloud lists are older than 24 hours: run the online check (Step 2 Check) again, it loads them, then the dry run"
 	}
 	return g
 }
@@ -1353,6 +1383,12 @@ func (a *App) fingerprint(folder string) (string, error) {
 	}
 	for _, f := range []string{a.paths.Settings, a.paths.Env, a.paths.Tokens} {
 		if err := add("file", a.abs(f)); err != nil {
+			return "", err
+		}
+	}
+	if a.paths.Catalogue != "" {
+		// The lists' load stamp: loading them again closes the gate (results came from the old ones).
+		if err := add("lists", filepath.Join(a.abs(a.paths.Catalogue), listsStamp)); err != nil {
 			return "", err
 		}
 	}

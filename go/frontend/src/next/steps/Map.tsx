@@ -3,14 +3,12 @@
 // by cloud, pairs, new codes, codes from the export, Excel out and back, AI suggestions, reset,
 // copy, templates, load cloud lists). The step owns the mapping check; its result feeds the
 // step bar.
-// Phase 23e (user, 2026-11-13): the check no longer starts by itself. When the step opens and no
-// check holds for the mapping as it is, a pop-up asks Start or Ignore, with "Load the lists from
-// OPERA Cloud first" (saved per hotel). Ignore leaves "Not checked" and the button Check the
-// mapping. A check without an error is kept by Go with the Post gate's fingerprint, so unchanged
-// files and mapping keep it ("Checked before, files unchanged") and Review stays open. After a
-// save nothing runs and no pop-up shows (user, 2026-11-14).
+// Phase 23e (user, 2026-11-13): the check does not start by itself. Since 2026-11-18 (decisions.md)
+// there is no pop-up either: only the button Check the mapping starts it, against the OPERA Cloud
+// lists Step 2's Check saved. A check without an error is kept by Go with the Post gate's
+// fingerprint ("Checked before, files unchanged"). It is advisory: Review needs the Step 2 Check.
 import { useEffect, useState } from 'react'
-import { App, errorText, failure, output, Result } from '../../api'
+import { App, errorText, failure, output } from '../../api'
 import Mapping from '../../screens/Mapping'
 import type { Problem } from '../../screens/mappingModel'
 import { Pill, StepHead } from '../parts'
@@ -49,33 +47,46 @@ export default function MapStep(props: { m: Migration; active: boolean; onBack: 
   const [toolsKey, setToolsKey] = useState(0)
   const [unsaved, setUnsaved] = useState('')
   const m = props.m
-  // The mapping check (23e): asked by the pop-up, or the button Check the mapping.
-  const [loadLists, setLoadLists] = useState(false)
+  // The mapping check: only the button Check the mapping starts it (user, 2026-11-18: nothing
+  // runs when the screen opens). It reads the OPERA Cloud lists saved by Step 2's Check (Go loads
+  // them once when there are none) and is advisory: Review needs the Step 2 Check, not this.
   const [checking, setChecking] = useState(false)
   const [checkErr, setCheckErr] = useState('')
-  // The mapping states the pop-up was answered for (Ignore) or must not ask for (a save).
-  const [answered, setAnswered] = useState<string[]>([])
   useEffect(() => m.setRunning('the mapping check', checking), [checking])
+  // Load OC Codes: downloads the OPERA Cloud lists (read-only) and saves them; the age shows how old the saved copy is.
+  const [lists, setLists] = useState<{ set: boolean; ageMinutes: number; loadedAt: string; stale: boolean }>()
+  const [loadingLists, setLoadingLists] = useState(false)
+  const loadAge = () =>
+    App.ListsAge()
+      .then(setLists)
+      .catch(() => undefined)
   useEffect(() => {
-    App.MapLoadLists()
-      .then(setLoadLists)
-      .catch(() => setLoadLists(false))
-  }, [m.folder])
+    if (props.active && !loadingLists && !checking) loadAge()
+  }, [props.active, loadingLists, checking])
+  useEffect(() => m.setRunning('loading the OPERA Cloud codes', loadingLists), [loadingLists])
+  const loadCodes = async () => {
+    setLoadingLists(true)
+    setCheckErr('')
+    try {
+      const r = await App.RefreshCatalogue()
+      if (r.exitCode !== 0) setCheckErr('Loading the OPERA Cloud codes failed: ' + (failure(r) || r.log.join(' ')))
+      await m.refreshMapHeld()
+      setTodoKey((k) => k + 1) // the to-do and More tools read the lists again
+      setToolsKey((k) => k + 1)
+    } catch (e) {
+      setCheckErr(errorText(e))
+    } finally {
+      setLoadingLists(false)
+    }
+  }
+  const agoText = !lists?.set || !lists.loadedAt ? 'not loaded yet' : `loaded ${lists.ageMinutes < 90 ? lists.ageMinutes + ' min' : Math.round(lists.ageMinutes / 60) + ' h'} ago${lists.stale ? ' (older than 24 h)' : ''}`
   useEffect(() => {
     if (props.active) m.refreshMapHeld()
   }, [props.active])
-  const tick = (on: boolean) => {
-    setLoadLists(on)
-    App.SetMapLoadLists(on).catch(() => undefined)
-  }
   const runCheck = async () => {
     setChecking(true)
     setCheckErr('')
     try {
-      if (loadLists) {
-        const l: Result = await App.RefreshCatalogue()
-        if (l.exitCode !== 0) setCheckErr('Loading the OPERA Cloud lists failed: ' + (failure(l) || l.log.join(' ')) + '. The check used the lists read before.')
-      }
       const r = await App.CheckMapping(false)
       const st = await m.refreshMapHeld()
       m.setMapCheck(r)
@@ -87,25 +98,22 @@ export default function MapStep(props: { m: Migration; active: boolean; onBack: 
       setChecking(false)
     }
   }
-  // A save changes the mapping: nothing runs and no pop-up shows for the new state (user,
-  // 2026-11-14); the pill says Not checked and the button stays.
+  // A save changes the mapping: nothing runs; the pill says Not checked and the button stays.
   const saved = async () => {
-    const st = await m.refreshMapHeld()
-    if (st?.key) setAnswered((a) => [...a, st.key])
+    await m.refreshMapHeld()
   }
   const fresh = !!m.mapCheck && !!m.mapHeld && m.mapCheckKey === m.mapHeld.key
-  const ask = props.active && !!m.folder && !m.running && !checking && !!m.mapHeld && !!m.mapHeld.key && !m.mapHeld.held && !fresh && !answered.includes(m.mapHeld.key)
   // Errors first, then warnings; each in the check's order (file, code).
   const list = [...note.problems.filter((p) => !isWarning(p)), ...note.problems.filter(isWarning)]
   const errors = list.filter((p) => !isWarning(p)).length
-  const left = [errors ? plural(errors, 'problem') + ' left; Review opens when the mapping check has no error' : '', unsaved ? 'codes picked in ' + unsaved + ' are not saved' : '']
+  const left = [errors ? plural(errors, 'problem') + ' in the mapping check (it does not block Review)' : '', unsaved ? 'codes picked in ' + unsaved + ' are not saved' : '']
     .filter(Boolean)
     .join('; ')
   return (
     <>
       <StepHead
         title="Map the codes"
-        hint="The lists below hold the V5 codes of the export that still need an OPERA Cloud code. Open a list, pick the codes, save. The mapping check (read-only) is asked for when the step opens, or started with Check the mapping; a check without an error stays while the files and the mapping do not change. An empty mapping file is fine: its codes go by the same code in OPERA Cloud. More tools holds Excel for the hotel, every mapping file and the AI suggestions."
+        hint="The lists below hold the V5 codes of the export that still need an OPERA Cloud code. Open a list, pick the codes, save. Check the mapping (read-only, against the saved OPERA Cloud lists) is started by you only; it shows problems in the whole mapping and does not block Review. After a save, check the files again in Step 2: Review needs that clean check. An empty mapping file is fine: its codes go by the same code in OPERA Cloud. More tools holds Excel for the hotel, every mapping file and the AI suggestions."
         note={left}
         back={{ label: 'Back: Check the files again', title: 'Step 2: check the files again with the new mapping', onClick: props.onBack, step: 1 }}
         next={{ label: 'Next: Review', title: 'Step 4: the dry run', onClick: props.onNext, step: 3 }}
@@ -129,38 +137,24 @@ export default function MapStep(props: { m: Migration; active: boolean; onBack: 
               <Pill tone={note.tone}>{checking ? 'Checking…' : note.text}</Pill>
             )}
             {!checking && !fresh && (
+              <button type="button" className="n-btn" onClick={runCheck} disabled={!!m.running} title="Checks every mapping file against the saved OPERA Cloud codes (loaded once when there are none). Read-only.">
+                Check the mapping
+              </button>
+            )}
+            {!checking && (
               <>
-                <button type="button" className="n-btn" onClick={runCheck} disabled={!!m.running} title="Checks every mapping file against OPERA Cloud. Read-only.">
-                  Check the mapping
+                <button type="button" className="n-btn" onClick={loadCodes} disabled={!!m.running} title="Downloads the OPERA Cloud codes (read-only) and saves them for the mapping, the checks and the dry run. Closes the Post gate until the files are checked again.">
+                  {loadingLists ? 'Loading…' : 'Load OC Codes'}
                 </button>
-                <label className="n-check" title="Reads the OPERA Cloud lists again before the check (read-only); saved for this hotel">
-                  <input type="checkbox" checked={loadLists} onChange={(e) => tick(e.target.checked)} /> Load the lists from OPERA Cloud first
-                </label>
+                <span className="n-dim" title="Age of the saved OPERA Cloud codes; Step 2's Check loads them again after 24 h">
+                  {agoText}
+                </span>
               </>
             )}
           </>
         }
       />
       {checkErr && <div className="n-msg err">{checkErr}</div>}
-      {ask && (
-        <div className="n-overlay" role="dialog" aria-modal="true" aria-labelledby="map-ask">
-          <div className="n-card n-dialog">
-            <h2 id="map-ask">Check the mapping?</h2>
-            <p>No mapping check holds for the mapping and the files as they are now. The check reads OPERA Cloud and changes nothing; Review opens when it finds no error.</p>
-            <label className="n-check">
-              <input type="checkbox" checked={loadLists} onChange={(e) => tick(e.target.checked)} /> Load the lists from OPERA Cloud first
-            </label>
-            <div className="n-row" style={{ justifyContent: 'flex-end' }}>
-              <button type="button" className="n-btn" onClick={() => m.mapHeld && setAnswered((a) => [...a, m.mapHeld!.key])}>
-                Ignore
-              </button>
-              <button type="button" className="n-btn primary" onClick={runCheck}>
-                Start
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
       {open && list.length > 0 && (
         <div className="n-tablebox n-maplist">
           <table className="n-table n-list">
