@@ -8,26 +8,13 @@ import AddNewCodes from './AddNewCodes'
 import ExcelImport from './ExcelImport'
 import TemplateFiles from './TemplateFiles'
 import MappingByV5 from './MappingByV5'
-import MappingByCloud from './MappingByCloud'
 import MappingPairs, { pairFile } from './MappingPairs'
 import { conflicts, Doc, exportNeed, notFound, rows, setCloud } from './mappingModel'
 import AISuggestions from './AISuggestions'
 import { tools } from '../wailsjs/go/models'
 
-type View = 'v5' | 'cloud'
-
-function savedView(): View {
-  try {
-    return localStorage.getItem('mappingView') === 'cloud' ? 'cloud' : 'v5'
-  } catch {
-    return 'v5'
-  }
-}
-
 // More tools of Step 3 Map: every mapping file of the hotel's mapping folder. Each line says which
-// OPERA Cloud code a V5 code from the export is sent as. Two views of the same file: by V5 code
-// (one row per V5 code, bulk changes) and by OPERA Cloud code (one row per cloud code with its
-// count). Saving keeps the file's own format; the shared mapping/ folder is read-only.
+// OPERA Cloud code a V5 code from the export is sent as: one row per V5 code (bulk changes). Saving keeps the file's own format; the shared mapping/ folder is read-only.
 // The step's simple view (MapTodo, phase 20j) owns the mapping check: onSaved tells it that a
 // mapping file or the loaded export changed here, version goes up when it saved a file itself.
 export default function Mapping(props: { folder: string; folderText?: string; folderError?: string; setFolder: (f: string) => void; version?: number; onSaved?: () => void }) {
@@ -39,7 +26,6 @@ export default function Mapping(props: { folder: string; folderText?: string; fo
   // shared: the folder is the repository's shared mapping/ (read-only), as Go decides it. A
   // hotel's own hotels/<key>/mapping is not, although its name ends in "mapping" too.
   const [shared, setShared] = useState(false)
-  const [view, setViewState] = useState<View>(savedView())
   const [target, setTarget] = useState('')
   const [msg, setMsg] = useState<{ kind: string; text: string }>()
   const [busy, setBusy] = useState(false)
@@ -62,14 +48,6 @@ export default function Mapping(props: { folder: string; folderText?: string; fo
   const [needOnly, setNeedOnly] = useState(false)
   const [filesW, setFilesW] = useStoredSize('mappingFiles', 260, 180, 640)
 
-  const setView = (v: View) => {
-    setViewState(v)
-    try {
-      localStorage.setItem('mappingView', v)
-    } catch {
-      /* per-viewer convenience only */
-    }
-  }
   const loadFiles = async () => {
     setPaths(await App.Paths())
     setFiles(await App.MappingFiles())
@@ -642,19 +620,7 @@ export default function Mapping(props: { folder: string; folderText?: string; fo
                         known={new Set(doc.cloud.map((c) => c.code))}
                       />
                     )}
-                    <div className="tabs">
-                      <button className={view === 'v5' ? 'active' : ''} onClick={() => setView('v5')}>
-                        By V5 code ({stats.v5})
-                      </button>
-                      <button className={view === 'cloud' ? 'active' : ''} onClick={() => setView('cloud')}>
-                        By OPERA Cloud code ({stats.cloud})
-                      </button>
-                    </div>
-                    {view === 'v5' ? (
-                      <MappingByV5 draft={draft} cloud={doc.cloud} readOnly={readOnly} target={target} setTarget={setTarget} onChange={change} inExport={fileCodes} />
-                    ) : (
-                      <MappingByCloud draft={draft} cloud={doc.cloud} readOnly={readOnly} onChange={change} inExport={fileCodes} />
-                    )}
+                    <MappingByV5 draft={draft} cloud={doc.cloud} readOnly={readOnly} target={target} setTarget={setTarget} onChange={change} inExport={fileCodes} />
                   </>
                 )}
               </div>

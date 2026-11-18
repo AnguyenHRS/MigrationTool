@@ -18,8 +18,8 @@ func TestStateIgnoresOldLayoutFields(t *testing.T) {
 		t.Fatal(err)
 	}
 	a = New(root)
-	if a.ExportFolder() != "in" || !a.UpdateChanged() || a.UtilityFile("room-status") != "in/Room_Status.csv" {
-		t.Fatalf("old state not loaded: folder %q update %v utility %q", a.ExportFolder(), a.UpdateChanged(), a.UtilityFile("room-status"))
+	if a.ExportFolder() != "in" || a.UtilityFile("room-status") != "in/Room_Status.csv" {
+		t.Fatalf("old state not loaded: folder %q utility %q", a.ExportFolder(), a.UtilityFile("room-status"))
 	}
 	if err := a.SetExportFolder("in2"); err != nil {
 		t.Fatal(err)

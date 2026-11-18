@@ -65,9 +65,6 @@ type PostChoice struct {
 	ARAccounts    bool `json:"arAccounts"`
 	CheckIn       bool `json:"checkIn"`
 	CombineShares bool `json:"combineShares"`
-	// UpdateChangedRecords updates the records already in OPERA Cloud whose export changed,
-	// with the whole record from V5 (phase 19).
-	UpdateChangedRecords bool `json:"updateChangedRecords"`
 }
 
 // Gate tells the Post screen whether a live post of a folder is allowed: only after a clean
@@ -94,14 +91,13 @@ type App struct {
 	PickOpenFile func(title, dir, kind string) (string, error)       // kind "excel", "db", "csv", "pdf", "txt", "extract" or "avail"
 	run          func(ctx context.Context, args []string, stdout, stderr io.Writer) int
 
-	mu            sync.Mutex
-	busy          bool
-	cancel        context.CancelFunc
-	exportFolder  string            // the export folder last chosen (saved, see uiState)
-	subfolders    map[string]bool   // screen -> "Include subfolders" (saved)
-	updateChanged bool              // UpdateYN of the Validate and Post screens (saved)
-	validated     map[string]string // folder -> fingerprint of the last clean online validate
-	dryRun        map[string]string // folder -> fingerprint of the last clean dry run
+	mu           sync.Mutex
+	busy         bool
+	cancel       context.CancelFunc
+	exportFolder string            // the export folder last chosen (saved, see uiState)
+	subfolders   map[string]bool   // screen -> "Include subfolders" (saved)
+	validated    map[string]string // folder -> fingerprint of the last clean online validate
+	dryRun       map[string]string // folder -> fingerprint of the last clean dry run
 	// mapChecked: folder -> fingerprint at its last mapping check without an error (phase 23e);
 	// Step 3 keeps that check while the files and the mapping are unchanged.
 	mapChecked map[string]string
@@ -170,9 +166,6 @@ type uiState struct {
 	AI           *AISettings       `json:"ai,omitempty"`
 	Reports      map[string]string `json:"reports,omitempty"` // ledger kind -> V5 report PDF
 	Utility      map[string]string `json:"utility,omitempty"` // utility kind -> CSV file
-	// UpdateChanged is UpdateYN, the "Update changed records" box of the Validate and Post
-	// screens (one shared value, phase 19).
-	UpdateChanged bool `json:"updateChanged,omitempty"`
 	// The old screens' keys (group, newLayout, layout) went with them in phase 20i; an older
 	// file that still holds them loads as before (unknown keys are ignored).
 }
@@ -193,7 +186,6 @@ func (a *App) loadState() {
 	}
 	a.exportFolder = s.ExportFolder
 	a.subfolders = s.Subfolders
-	a.updateChanged = s.UpdateChanged
 	a.utilityFiles, a.reportFiles = s.Utility, s.Reports
 	if s.AI != nil {
 		a.ai.settings = *s.AI
@@ -215,7 +207,7 @@ func (a *App) saveState() error {
 	p := a.paths
 	ai := a.ai.settings
 	raw, err := json.MarshalIndent(uiState{ExportFolder: a.exportFolder, Paths: &p, Subfolders: a.subfolders, AI: &ai,
-		Reports: a.reportFiles, Utility: a.utilityFiles, UpdateChanged: a.updateChanged}, "", "  ")
+		Reports: a.reportFiles, Utility: a.utilityFiles}, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -253,22 +245,9 @@ func (a *App) Subfolders(screen string) bool {
 	return a.subfolders[screen]
 }
 
-// UpdateChanged is UpdateYN, shared by the Validate and Post screens (phase 19): Yes updates
-// the records already in OPERA Cloud whose export changed; No sets their files aside into
-// UPDATE, unvalidated, for a later batch.
-func (a *App) UpdateChanged() bool {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	return a.updateChanged
-}
-
-// SetUpdateChanged remembers UpdateYN.
-func (a *App) SetUpdateChanged(on bool) error {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	a.updateChanged = on
-	return a.saveState()
-}
+// The app always updates the records already in OPERA Cloud whose export changed (the setting
+// updateChangedRecords is on in every run it starts; decisions.md 2026-11-18). There is no
+// switch, and no files are set aside into UPDATE.
 
 // SetSubfolders remembers a screen's "Include subfolders" box.
 func (a *App) SetSubfolders(screen string, on bool) error {
@@ -430,7 +409,7 @@ func (a *App) Validate(folder string, offline, subfolders, force bool) (Result, 
 	// Cancelled reservations are checked as the cancel post-phase will post them (their
 	// reason codes); whether they are posted is the Post screen's choice, checked by its dry run.
 	// UpdateYN = No: files already in OPERA Cloud whose export changed are set aside (Update).
-	settings, cleanup, err := a.settingsWith(map[string]any{"cancellationSync": true, "updateChangedRecords": a.UpdateChanged()})
+	settings, cleanup, err := a.settingsWith(map[string]any{"cancellationSync": true, "updateChangedRecords": true})
 	if err != nil {
 		return Result{}, err
 	}
@@ -1012,6 +991,7 @@ func (a *App) DryRun(folder string, choice PostChoice) (Result, error) {
 	if err := a.checkExportFolder(folder); err != nil {
 		return Result{}, err
 	}
+	choice = a.fixedChoice(choice)
 	settings, cleanup, err := a.runSettings(choice)
 	if err != nil {
 		return Result{}, err
@@ -1238,6 +1218,7 @@ func (a *App) livePost(ctx context.Context, folder string, choice PostChoice, ex
 	if g := a.PostGate(folder); g.Reason != "" {
 		return Result{}, errors.New("live post refused: " + g.Reason)
 	}
+	choice = a.fixedChoice(choice)
 	a.mu.Lock()
 	dryCancel := a.dryCancel[a.abs(folder)]
 	dry, known := a.dryChoice[a.abs(folder)]
@@ -1288,7 +1269,7 @@ func onOff(b bool) string {
 // runSettings writes a copy of the settings file with the Post screen's choice, next to the
 // store, and returns its path.
 func (a *App) runSettings(c PostChoice) (string, func(), error) {
-	return a.settingsWith(map[string]any{"arAccounts": c.ARAccounts, "checkIn": c.CheckIn, "combineShares": c.CombineShares, "cancellationSync": c.CancellationSync, "updateChangedRecords": c.UpdateChangedRecords})
+	return a.settingsWith(map[string]any{"arAccounts": c.ARAccounts, "checkIn": c.CheckIn, "combineShares": c.CombineShares, "cancellationSync": c.CancellationSync, "updateChangedRecords": true})
 }
 
 // settingsWith writes a copy of the settings file with these values, next to the store, and

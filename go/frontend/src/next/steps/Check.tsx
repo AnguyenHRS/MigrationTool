@@ -36,7 +36,7 @@ const partText: Record<string, string> = {
 // skipping it left Map codes "Not checked".
 export default function Check(props: { m: Migration; active: boolean; onBack: () => void; onNext: () => void }) {
   const { m } = props
-  const { folder, folderText, folderError, setFolder, gate, refreshGate, choice, setChoice } = m
+  const { folder, folderText, folderError, setFolder, gate, refreshGate } = m
   const [offRes, setOffRes] = useState<Result>() // the files alone
   const [onRes, setOnRes] = useState<Result>() // with OPERA Cloud; holds the offline problems too
   const [meta, setMeta] = useState<ResultMeta>()
@@ -455,19 +455,6 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
           <label className="check" title="Failed and Ignore files stay in the folder for the post. Records with errors are still not sent.">
             <input type="checkbox" checked={force} onChange={(e) => setForce(e.target.checked)} />
             Post all files
-          </label>
-        </div>
-        <div className="row">
-          <label className="check" title="On: records already in OPERA Cloud are updated from V5. Off: their files go to UPDATE for later. Same setting in Review (UpdateYN).">
-            <input
-              type="checkbox"
-              checked={choice.updateChangedRecords}
-              onChange={(e) => {
-                setChoice({ ...choice, updateChangedRecords: e.target.checked } as typeof choice)
-                App.SetUpdateChanged(e.target.checked).catch(() => {})
-              }}
-            />
-            Update changed records
           </label>
         </div>
         <div className="row">

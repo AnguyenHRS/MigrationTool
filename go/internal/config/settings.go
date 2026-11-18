@@ -119,6 +119,11 @@ func DefaultSettings() Settings {
 		SkipSystemComments: true,
 		Workers:            DefaultWorkers,
 		ARAccounts:         true,
+		// Review and Post run these by default and the screens have no switch for them; only
+		// settings.json turns them off, and Review warns when it does.
+		CheckIn:            true,
+		CombineShares:      true,
+		CancellationSync:   true,
 		ARAccountType:      "DFT",        // the original tool's ARDefaultType
 		ARAddressType:      "AR ADDRESS", // OPERA's AR address type on UAT
 		ProfileMatchFields: append([]string(nil), AllMatchFields...),

@@ -6,13 +6,12 @@
 // A clean dry run opens the second half of the Post gate; Step 5 posts with the same options.
 import { useEffect, useRef, useState } from 'react'
 import { App, askAI, errorText, EventsOn, failure, Issue, output, Result } from '../../api'
-import { ui } from '../../wailsjs/go/models'
 import { IssueTable, ResultFrom, ResultMeta, resultMeta, staleReason } from '../../components'
 import { Summary, SummaryPanel, troubleshootPrompt } from '../../screens/Post'
 import { Attention, AttentionItem, Disclose, Hint, Pill, StepHead } from '../parts'
 import { explainGroup, groupErrors, plural } from './checkModel'
 import type { Migration } from './migration'
-import { operationsOf, PostOptions } from './PostOptions'
+import { operationsOf, OptionsWarning, PostOptions } from './PostOptions'
 import { kindCounts, planOutcome, Skipped } from './reviewModel'
 
 const kindLabel: Record<string, string> = {
@@ -30,7 +29,7 @@ const runName = (out: string) => out.split(/[\\/]/).filter(Boolean).pop() ?? ''
 
 export default function Review(props: { m: Migration; active: boolean; onBack: () => void; onNext: () => void; onCheck: () => void }) {
   const m = props.m
-  const { folder, setChoice, gate, refreshGate, setDryCancel, planChange } = m
+  const { folder, gate, refreshGate, setDryCancel, planChange } = m
   const [dry, setDry] = useState<Result>()
   const [meta, setMeta] = useState<ResultMeta>()
   const [stale, setStale] = useState('')
@@ -64,12 +63,10 @@ export default function Review(props: { m: Migration; active: boolean; onBack: (
     setStopped(false)
     setLines([])
   }, [m.round])
-  // UpdateYN is shared with Check: read it each time the step is shown.
+  // The options are read each time the step is shown.
   useEffect(() => {
     if (!props.active) return
-    App.UpdateChanged()
-      .then((v) => setChoice((c) => ({ ...c, updateChangedRecords: v }) as ui.PostChoice))
-      .catch(() => {})
+    m.refreshOptions()
     refreshGate()
     m.refreshPost()
   }, [props.active, folder])
@@ -225,7 +222,8 @@ export default function Review(props: { m: Migration; active: boolean; onBack: (
         next={{ label: 'Next: Post', title: planChange || gate?.reason || 'Step 5: post to OPERA Cloud', onClick: props.onNext, disabled: !gate || !!gate.reason || !!planChange, primary: clean, step: 4 }}
       />
       <section className="n-card n-form" style={{ maxWidth: 'none' }} aria-live="polite">
-        <PostOptions m={m} ops={ops} update disabled={busy} />
+        <OptionsWarning options={m.options} busy={busy} reset={() => App.ResetPostOptions().then(() => m.refreshOptions()).catch((e) => setErr(String(e?.message ?? e)))} />
+        <PostOptions m={m} ops={ops} />
         {situation === 'nofolder' && (
           <div className="n-row">
             <Pill tone="idle">No folder</Pill>

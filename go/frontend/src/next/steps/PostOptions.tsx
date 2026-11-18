@@ -1,8 +1,8 @@
-// The optional operations of a post (phase 20x), one part for Review (first check) and Post
-// (second check): a tick box each, and beside it the number of records the dry run found for
-// it. The dry run counts them whatever the boxes say, so an option that is off shows what it
-// would do. Block links have no box: they are always made.
-import { App } from '../../api'
+// The operations of a post (phase 20x), one part for Review (first check) and Post
+// (second check): a fixed row each (no tick box: settings.json decides), and beside it the
+// number of records the dry run found for it. The dry run counts them whatever settings.json
+// says, so an option that is off shows what it would do. Combine shares and Block links are
+// always made.
 import { ui } from '../../wailsjs/go/models'
 import { plural } from './checkModel'
 import type { Migration } from './migration'
@@ -18,58 +18,82 @@ export interface Operations {
 
 type Key = 'checkIn' | 'combineShares' | 'cancellationSync' | 'arAccounts'
 
+// What is lost when an option is off in settings.json (shown in the warning).
+const consequences: Partial<Record<Key, string>> = {
+  checkIn: 'in-house guests are not assigned a room or checked in: they stay Reserved in OPERA Cloud',
+  cancellationSync: 'reservations cancelled in V5 are not cancelled in OPERA Cloud and stay active',
+  arAccounts: 'AR accounts are not created: profiles with an AR number have no AR account in OPERA Cloud',
+}
+
 const rows: { key: Key; label: string; title: string; count: (o: Operations) => string }[] = [
   {
     key: 'checkIn',
     label: 'Room assignment + check-in',
-    title: 'Tick to check in the in-house guests, in their V5 room. Leave off to post them as reserved only. Can be changed here without a new dry run.',
+    title: 'The in-house guests are checked in, in their V5 room. Set in settings.json (checkIn).',
     count: (o) => `${o.checkIns.planned} to check in` + (o.checkIns.otherDate ? ` · ${o.checkIns.otherDate} arrive on another date and stay Reserved` : ''),
   },
   {
     key: 'combineShares',
     label: 'Combine shares',
-    title: 'Tick to join V5 shared reservations into one room share. Leave off to post them as separate reservations. It changes how the reservations are created: run the dry run again after changing it.',
+    title: 'V5 shared reservations are joined into one room share. Always done: there is no switch.',
     count: (o) => `${plural(o.shares, 'share')} to combine`,
   },
   {
     key: 'cancellationSync',
     label: 'Cancel reservations',
-    title: 'Reservations cancelled in V5 are cancelled in OPERA Cloud (created first when it lacks them). Run the dry run again after changing it.',
+    title: 'Reservations cancelled in V5 are cancelled in OPERA Cloud (created first when it lacks them). Set in settings.json (cancellationSync); a change needs a new dry run.',
     count: (o) => `${plural(o.cancels, 'reservation')} to cancel`,
   },
   {
     key: 'arAccounts',
     label: 'Create AR accounts',
-    title: 'Tick to create the AR account of each profile that has an AR number, right after the profile. Leave off to post the profiles alone. Can be changed here without a new dry run.',
+    title: 'The AR account of each profile that has an AR number is created right after the profile. Set in settings.json (arAccounts).',
     count: (o) => `${plural(o.arAccounts, 'AR account')} to create`,
   },
 ]
 
-// PostOptions draws the tick boxes. ops: the counts of the last dry run (a list with one line
-// per option); without it the boxes alone, in a row. update adds Update changed records, the
-// value Check and Review share (UpdateYN).
-export function PostOptions(props: { m: Migration; ops?: Operations; update?: boolean; disabled?: boolean }) {
-  const { choice, setChoice } = props.m
-  const set = (k: keyof ui.PostChoice, on: boolean) => setChoice({ ...choice, [k]: on } as ui.PostChoice)
-  const box = (k: Key, label: string, title: string) => (
-    <label className="n-check" title={title}>
-      <input type="checkbox" checked={!!choice[k]} disabled={props.disabled} onChange={(e) => set(k, e.target.checked)} />
-      {label}
-    </label>
+// The options that are off in settings.json (combine shares is always on).
+export function offOptions(o?: ui.PostOptionState): { key: Key; label: string; consequence: string }[] {
+  if (!o) return []
+  return rows.filter((r) => r.key !== 'combineShares' && !o[r.key]).map((r) => ({ key: r.key, label: r.label, consequence: consequences[r.key] ?? '' }))
+}
+
+// OptionsWarning: shown when an option is off. Review passes reset (back to the defaults, which
+// writes settings.json); Post passes none and points to Review.
+export function OptionsWarning(props: { options?: ui.PostOptionState; reset?: () => void; busy?: boolean }) {
+  const off = offOptions(props.options)
+  if (off.length === 0) return null
+  return (
+    <div className="n-msg err" role="alert">
+      <strong>Not the default: {off.map((x) => x.label).join(', ')} {off.length > 1 ? 'are' : 'is'} off in settings.json.</strong>
+      <ul>
+        {off.map((x) => (
+          <li key={x.key}>
+            {x.label}: {x.consequence}.
+          </li>
+        ))}
+      </ul>
+      {props.reset ? (
+        <button type="button" className="n-btn" disabled={props.busy} onClick={props.reset} title="Writes checkIn, combineShares, cancellationSync and arAccounts as on into settings.json">
+          Reset default
+        </button>
+      ) : (
+        <span>Use Reset default in Review to switch them back on.</span>
+      )}
+    </div>
   )
-  const update = props.update && (
-    <label className="n-check" title="On: records already in OPERA Cloud are updated from V5 (overwrites changes made in OPERA Cloud). Off: they are skipped. Same setting in Check (UpdateYN).">
-      <input
-        type="checkbox"
-        checked={choice.updateChangedRecords}
-        disabled={props.disabled}
-        onChange={(e) => {
-          set('updateChangedRecords', e.target.checked)
-          App.SetUpdateChanged(e.target.checked).catch(() => {})
-        }}
-      />
-      Update changed records
-    </label>
+}
+
+// PostOptions draws the four operations as fixed rows (settings.json decides, no tick boxes).
+// ops: the counts of the last dry run (a list with one line per option); without it the names
+// alone, in a row.
+export function PostOptions(props: { m: Migration; ops?: Operations }) {
+  const { choice, options } = props.m
+  const isOn = (k: Key) => (k === 'combineShares' ? true : options ? options[k] : !!choice[k])
+  const box = (k: Key, label: string, title: string) => (
+    <span className="n-check n-optfixed" title={title}>
+      {label}: {isOn(k) ? 'on' : 'off'}
+    </span>
   )
   const { ops } = props
   if (!ops) {
@@ -78,7 +102,6 @@ export function PostOptions(props: { m: Migration; ops?: Operations; update?: bo
         {rows.map((r) => (
           <span key={r.key}>{box(r.key, r.label, r.title)}</span>
         ))}
-        {update}
       </div>
     )
   }
@@ -89,18 +112,17 @@ export function PostOptions(props: { m: Migration; ops?: Operations; update?: bo
           {box(r.key, r.label, r.title)}
           <span className="n-dim">
             {r.count(ops)}
-            {choice[r.key] ? '' : ' (off: not done)'}
+            {isOn(r.key) ? '' : ' (off: not done)'}
           </span>
         </div>
       ))}
-      <div className="n-optrow" title="A reservation whose block is in OPERA Cloud or in this export is created with it. One whose block is not there yet is created without it and linked when the block is posted. Always done: there is no switch.">
+      <div className="n-optrow" title="A reservation whose block is in OPERA Cloud or in this export is created with it. One whose block is not there yet is created without it and linked when the block is posted. Linked = linked when the reservation is created. Always done: there is no switch.">
         <span className="n-check n-optfixed">Block links</span>
         <span className="n-dim">
-          {ops.blockLinks.atCreate} linked when the reservation is created
-          {ops.blockLinks.later ? ` · ${ops.blockLinks.later} linked once their block is posted` : ''} (always done)
+          {ops.blockLinks.atCreate} linked
+          {ops.blockLinks.later ? ` · ${ops.blockLinks.later} linked once their block is posted` : ''}
         </span>
       </div>
-      {update && <div className="n-optrow">{update}</div>}
     </div>
   )
 }

@@ -27,7 +27,7 @@ func TestLoadSettingsMissingFileGivesDefaults(t *testing.T) {
 	if !reflect.DeepEqual(s, DefaultSettings()) {
 		t.Errorf("got %+v, want defaults", s)
 	}
-	if !s.SkipSystemComments || s.CheckIn || len(s.ChildBuckets) != 3 {
+	if !s.SkipSystemComments || !s.CheckIn || !s.CombineShares || !s.CancellationSync || !s.ARAccounts || len(s.ChildBuckets) != 3 {
 		t.Errorf("defaults differ from cli-contract.md: %+v", s)
 	}
 }

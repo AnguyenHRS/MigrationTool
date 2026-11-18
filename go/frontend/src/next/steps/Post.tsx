@@ -18,7 +18,7 @@ import { verifyAgain, verifyAgainText } from './verifyModel'
 import { Summary, SummaryPanel, troubleshootPrompt } from '../../screens/Post'
 import { sameFolder } from '../../screens/Validate'
 import { Hint, Pill, StepHead } from '../parts'
-import { operationsOf, PostOptions } from './PostOptions'
+import { operationsOf, OptionsWarning, PostOptions } from './PostOptions'
 import type { Migration } from './migration'
 import type { ui } from '../../wailsjs/go/models'
 
@@ -356,18 +356,15 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
   const nothingLeft = empty && !!last && !post?.done
   const classes = report?.errorClasses ?? []
 
-  // The second check (phase 20x): the optional operations with the dry run's counts. Check-in
-  // and AR accounts apply at once; Cancel reservations and Combine shares need a new dry run.
+  // The second check (phase 20x): the operations with the dry run's counts. settings.json
+  // decides them; Review offers the reset.
   const ops = operationsOf(dry)
   const options = (
     <div className="n-optbox">
-      <h3>Optional operations</h3>
+      <h3 title="The numbers are from the dry run. The options come from settings.json and cannot be changed here; a changed Cancel reservations needs the dry run again.">Operations</h3>
+      <OptionsWarning options={props.m.options} />
       <PostOptions m={props.m} ops={ops} />
-      <span className="n-dim">
-        {ops
-          ? 'The numbers are from the dry run. Check-in and AR accounts can be changed here; a changed Cancel reservations or Combine shares needs the dry run again.'
-          : 'The dry run of this folder was made before these were counted: run it again in Review to see the numbers.'}
-      </span>
+      {!ops && <span className="n-dim">The dry run of this folder was made before these were counted: run it again in Review to see the numbers.</span>}
     </div>
   )
 

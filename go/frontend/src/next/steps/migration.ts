@@ -43,6 +43,8 @@ export interface Migration {
   setMapCheckKey: (k: string) => void
   choice: ui.PostChoice
   setChoice: React.Dispatch<React.SetStateAction<ui.PostChoice>>
+  options?: ui.PostOptionState
+  refreshOptions: () => Promise<void>
   dryCancel?: boolean // the Cancel reservations choice of the last dry run
   setDryCancel: (b?: boolean) => void
   // planChange (phase 20x): why the options no longer fit the dry run that holds: Cancel
@@ -69,7 +71,8 @@ export interface Migration {
 }
 
 // The options a hotel starts with: Create AR accounts on, as the settings default.
-const firstChoice = { checkIn: false, combineShares: false, cancellationSync: false, arAccounts: true, updateChangedRecords: false } as ui.PostChoice
+// The four operations start on (the settings defaults); settings.json decides after that.
+const firstChoice = { checkIn: true, combineShares: true, cancellationSync: true, arAccounts: true } as ui.PostChoice
 
 export function useMigration(hotelKey: string | undefined): Migration {
   const [folder, setAccepted] = useState('')
@@ -89,13 +92,22 @@ export function useMigration(hotelKey: string | undefined): Migration {
   // read: after a restart or a change of folder), so a later tick of the user stays.
   const restored = useRef('')
   const [dryCancel, setDryCancel] = useState<boolean>()
+  // The four operations as settings.json holds them; the screens have no switch for them.
+  const [options, setOptions] = useState<ui.PostOptionState>()
+  const refreshOptions = useCallback(
+    () =>
+      App.PostOptions()
+        .then(setOptions)
+        .catch(() => undefined),
+    [],
+  )
   const [post, setPost] = useState<ui.PostState>()
   const [round, setRound] = useState(0)
   const [checkedFor, setCheckedFor] = useState('')
   const [tasks, setTasks] = useState<Record<string, boolean>>({})
   const setRunning = useCallback((task: string, on: boolean) => setTasks((t) => (!!t[task] === on ? t : { ...t, [task]: on })), [])
 
-  // Another hotel: its own saved folder and UpdateYN, and nothing of the last hotel's results.
+  // Another hotel: its own saved folder, and nothing of the last hotel's results.
   useEffect(() => {
     setLoaded(false)
     setTest(undefined)
@@ -109,15 +121,14 @@ export function useMigration(hotelKey: string | undefined): Migration {
     setAccepted('')
     setFolderError('')
     setChoice(firstChoice)
+    setOptions(undefined)
     restored.current = ''
     if (!hotelKey) return
+    refreshOptions()
     App.ExportFolder()
       .then((f) => setFolder(f ?? ''))
       .catch(() => setFolder(''))
       .finally(() => setLoaded(true))
-    App.UpdateChanged()
-      .then((v) => setChoice((c) => ({ ...c, updateChangedRecords: v }) as ui.PostChoice))
-      .catch(() => undefined)
   }, [hotelKey])
   // Saved as soon as it is chosen (typing: half a second after the last key), as in the
   // current layout, so the folder is there again on the next start. Go refuses a folder outside
@@ -181,8 +192,7 @@ export function useMigration(hotelKey: string | undefined): Migration {
     if (folder && restored.current !== key) {
       restored.current = key
       const d = p?.dryChoice
-      // Update changed records keeps its own saved value (UpdateYN).
-      if (d) setChoice((c) => ({ ...d, updateChangedRecords: c.updateChangedRecords }) as ui.PostChoice)
+      if (d) setChoice(d as ui.PostChoice)
     }
     setRound((r) => r + 1)
     await refreshMapHeld()
@@ -190,6 +200,12 @@ export function useMigration(hotelKey: string | undefined): Migration {
   useEffect(() => {
     if (loaded) endRound()
   }, [folder, loaded])
+  // The choice follows settings.json for the four operations (after the dry run's saved choice
+  // was restored, which is why round is a dependency).
+  useEffect(() => {
+    if (!options) return
+    setChoice((c) => ({ ...c, checkIn: options.checkIn, combineShares: options.combineShares, cancellationSync: options.cancellationSync, arAccounts: options.arAccounts }) as ui.PostChoice)
+  }, [options, round])
 
   // runTest is read-only (a token and the business date). A second call while one runs does
   // nothing; the ref holds across the renders in between.
@@ -258,5 +274,5 @@ export function useMigration(hotelKey: string | undefined): Migration {
 
   const running = testing ? 'the connection test' : checkingPostings ? 'the posting settings check' : (Object.keys(tasks).find((k) => tasks[k]) ?? '')
 
-  return { checkedFor, setCheckedFor, running, setRunning, planChange, folder, folderText, folderError, setFolder, gate, refreshGate, test, setTest, testing, testErr, testFor, runTest, forgetTest, postings, postingsErr, checkingPostings, checkPostings, mapCheck, setMapCheck, mapHeld, refreshMapHeld, mapCheckKey, setMapCheckKey, choice, setChoice, dryCancel, setDryCancel, post, refreshPost, round, endRound }
+  return { checkedFor, setCheckedFor, running, setRunning, planChange, folder, folderText, folderError, setFolder, gate, refreshGate, test, setTest, testing, testErr, testFor, runTest, forgetTest, postings, postingsErr, checkingPostings, checkPostings, mapCheck, setMapCheck, mapHeld, refreshMapHeld, mapCheckKey, setMapCheckKey, choice, setChoice, options, refreshOptions, dryCancel, setDryCancel, post, refreshPost, round, endRound }
 }

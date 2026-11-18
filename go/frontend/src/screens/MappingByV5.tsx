@@ -5,7 +5,7 @@ import { addCodes, Doc, parseCodes, rows, setCloud } from './mappingModel'
 
 const page = 200
 
-// By V5 code: one row per code of the V5 export and the OPERA Cloud code it is sent as. Rows can
+// One row per code of the V5 export and the OPERA Cloud code it is sent as. Rows can
 // be ticked and given one cloud code together; many codes can be pasted at once.
 export default function MappingByV5(props: {
   draft: Doc

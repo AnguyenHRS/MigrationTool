@@ -141,7 +141,7 @@ func testApp(t *testing.T) (*App, *fakeCLI, string) {
 
 // TestPostGate: a live post is refused until a clean online validate and a clean dry run of the
 // same files; a changed file closes the gate again; the choice reaches the run's settings
-// (cancellation sync off although the settings file has it on).
+// (the options come from settings.json, whatever the screen sends).
 func TestPostGate(t *testing.T) {
 	a, f, root := testApp(t)
 	var logged []string
@@ -175,7 +175,7 @@ func TestPostGate(t *testing.T) {
 	if err != nil || r.ExitCode != 0 || string(r.Output) != `{"mode":"post"}` {
 		t.Fatalf("post %+v %v", r, err)
 	}
-	if f.settings["checkIn"] != true || f.settings["combineShares"] != false || f.settings["cancellationSync"] != false || f.settings["workers"] != float64(2) {
+	if f.settings["checkIn"] != true || f.settings["combineShares"] != true || f.settings["cancellationSync"] != true || f.settings["workers"] != float64(2) {
 		t.Errorf("run settings %v", f.settings)
 	}
 	if len(logged) == 0 || logged[len(logged)-1] != "log:reservation 1: created 900" {
@@ -304,22 +304,24 @@ func TestPostGateEmptyFolder(t *testing.T) {
 // posted; the dry run gets the choice, and a post whose cancel choice is not the dry run's is
 // refused.
 func TestPostCancelChoice(t *testing.T) {
-	a, f, _ := testApp(t)
+	a, f, root := testApp(t)
 	f.issues = `[]`
 	a.Validate("in", false, false, false)
 	if f.settings["cancellationSync"] != true {
 		t.Errorf("validate settings %v", f.settings)
 	}
+	// The screen's choice does not count: settings.json has Cancel reservations on.
 	a.DryRun("in", PostChoice{})
-	if f.settings["cancellationSync"] != false {
+	if f.settings["cancellationSync"] != true {
 		t.Errorf("dry run settings %v", f.settings)
 	}
-	if _, err := a.livePost(context.Background(), "in", PostChoice{CancellationSync: true}, nil); err == nil || !strings.Contains(err.Error(), "Cancel reservations off") {
-		t.Errorf("post with another cancel choice: %v", err)
-	}
-	a.DryRun("in", PostChoice{CancellationSync: true})
-	if r, err := a.livePost(context.Background(), "in", PostChoice{CancellationSync: true}, nil); err != nil || r.ExitCode != 0 || f.settings["cancellationSync"] != true {
+	if r, err := a.livePost(context.Background(), "in", PostChoice{}, nil); err != nil || r.ExitCode != 0 || f.settings["cancellationSync"] != true {
 		t.Errorf("post %+v %v, settings %v", r, err, f.settings)
+	}
+	// settings.json changed after the dry run: the gate closes (the settings are in its fingerprint).
+	os.WriteFile(filepath.Join(root, "settings.json"), []byte(`{"workers":2,"cancellationSync":false}`), 0o644)
+	if _, err := a.livePost(context.Background(), "in", PostChoice{}, nil); err == nil {
+		t.Errorf("post after settings.json changed")
 	}
 }
 

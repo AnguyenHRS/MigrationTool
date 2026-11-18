@@ -6,22 +6,6 @@ import (
 	"testing"
 )
 
-// TestUpdateChangedSaved: UpdateYN is one saved value for the Validate and Post screens.
-func TestUpdateChangedSaved(t *testing.T) {
-	a, _, root := testApp(t)
-	if a.UpdateChanged() {
-		t.Fatal("UpdateYN must start as No")
-	}
-	if err := a.SetUpdateChanged(true); err != nil {
-		t.Fatal(err)
-	}
-	b := &App{root: root}
-	b.loadState()
-	if !b.UpdateChanged() {
-		t.Error("UpdateYN not kept in the saved state")
-	}
-}
-
 // TestMoveFilesUpdate: files set aside go to the UPDATE subfolder like the other sort folders.
 func TestMoveFilesUpdate(t *testing.T) {
 	a, _, root := testApp(t)

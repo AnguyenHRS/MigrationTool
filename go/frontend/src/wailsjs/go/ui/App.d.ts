@@ -125,6 +125,8 @@ export function PendingFiles(arg1:string):Promise<Array<string>>;
 
 export function PostGate(arg1:string):Promise<ui.Gate>;
 
+export function PostOptions():Promise<ui.PostOptionState>;
+
 export function PostRecords(arg1:string,arg2:ui.PostChoice,arg3:number,arg4:string):Promise<ui.Result>;
 
 export function PostState(arg1:string):Promise<ui.PostState>;
@@ -138,6 +140,8 @@ export function RefreshCatalogue():Promise<ui.Result>;
 export function Report(arg1:string):Promise<ui.Result>;
 
 export function ResetMapping(arg1:Array<string>):Promise<number>;
+
+export function ResetPostOptions():Promise<ui.PostOptionState>;
 
 export function ResolveApply(arg1:string,arg2:string,arg3:string,arg4:string):Promise<ui.Result>;
 
@@ -183,8 +187,6 @@ export function SetSubfolders(arg1:string,arg2:boolean):Promise<void>;
 
 export function SetTrackingFiles(arg1:string,arg2:string):Promise<void>;
 
-export function SetUpdateChanged(arg1:boolean):Promise<void>;
-
 export function SetUtilityFile(arg1:string,arg2:string):Promise<void>;
 
 export function SetUtilityReport(arg1:string,arg2:string):Promise<void>;
@@ -202,8 +204,6 @@ export function TrackingFiles():Promise<Array<string>>;
 export function TrackingRefresh(arg1:string,arg2:string):Promise<ui.Result>;
 
 export function UpdateActions():Promise<Array<ui.UpdateAction>>;
-
-export function UpdateChanged():Promise<boolean>;
 
 export function UpdateCheck(arg1:string,arg2:string):Promise<ui.Result>;
 

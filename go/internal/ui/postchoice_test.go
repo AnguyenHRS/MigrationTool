@@ -2,53 +2,95 @@ package ui
 
 import (
 	"context"
-	"strings"
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"testing"
 )
 
-// TestDryChoice (phase 20x): the choice of the dry run is kept with the folder and shown by
-// PostState; Create AR accounts reaches the run's settings; a live post with another Combine
-// shares is refused like another Cancel reservations, while Check-in and AR accounts may change.
+// TestDryChoice (phase 20x, options from settings.json): the four operations come from the
+// settings file whatever the screen sends (Combine shares is always on); the choice of the dry
+// run is kept with the folder and shown by PostState; a live post is refused after settings.json changed.
 func TestDryChoice(t *testing.T) {
-	a, f, _ := testApp(t)
+	a, f, root := testApp(t)
+	write := func(s string) {
+		if err := os.WriteFile(filepath.Join(root, "settings.json"), []byte(s), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(`{"workers":2,"cancellationSync":false,"checkIn":false}`)
 	if s := a.PostState("in"); s.DryChoice != nil {
 		t.Errorf("a choice before any dry run: %+v", s.DryChoice)
 	}
 	a.Validate("in", false, false, false)
-	dry := PostChoice{ARAccounts: true, CombineShares: true}
-	a.DryRun("in", dry)
-	if f.settings["arAccounts"] != true || f.settings["combineShares"] != true {
+	// The screen's values are overridden by settings.json (arAccounts default on).
+	a.DryRun("in", PostChoice{CheckIn: true, CancellationSync: true})
+	if f.settings["arAccounts"] != true || f.settings["combineShares"] != true || f.settings["checkIn"] != false || f.settings["cancellationSync"] != false {
 		t.Errorf("dry run settings %v", f.settings)
 	}
+	dry := PostChoice{ARAccounts: true, CombineShares: true}
 	if s := a.PostState("in"); s.DryChoice == nil || *s.DryChoice != dry {
 		t.Errorf("PostState.DryChoice %+v, want %+v", s.DryChoice, dry)
 	}
-	post := func(c PostChoice) error {
-		_, err := a.livePost(context.Background(), "in", c, nil)
+	post := func() error {
+		_, err := a.livePost(context.Background(), "in", PostChoice{}, nil)
 		return err
 	}
-	if err := post(PostChoice{ARAccounts: true}); err == nil || !strings.Contains(err.Error(), "Combine shares on") {
-		t.Errorf("post with another Combine shares: %v", err)
+	// settings.json changed after the dry run: the gate closes (the settings are in its
+	// fingerprint), so a changed Cancel reservations cannot reach a post.
+	write(`{"workers":2,"cancellationSync":true,"checkIn":false}`)
+	if err := post(); err == nil {
+		t.Errorf("post after settings.json changed")
 	}
-	if err := post(PostChoice{CombineShares: true, CancellationSync: true}); err == nil || !strings.Contains(err.Error(), "Cancel reservations off") {
-		t.Errorf("post with another Cancel reservations: %v", err)
+	write(`{"workers":2,"cancellationSync":false,"checkIn":true,"arAccounts":false}`)
+	a.Validate("in", false, false, false)
+	a.DryRun("in", PostChoice{})
+	if err := post(); err != nil {
+		t.Errorf("post after a new dry run: %v", err)
 	}
-	// Check-in and AR accounts are not in the planned requests: changed on Post, no new dry run.
-	if err := post(PostChoice{CombineShares: true, CheckIn: true}); err != nil {
-		t.Errorf("post with Check-in on and AR accounts off: %v", err)
-	}
-	if f.settings["arAccounts"] != false || f.settings["checkIn"] != true {
+	if f.settings["arAccounts"] != false || f.settings["checkIn"] != true || f.settings["combineShares"] != true {
 		t.Errorf("post settings %v", f.settings)
 	}
 	// A state saved before 20x holds the Cancel choice only: Combine shares is not compared.
 	a.mu.Lock()
 	delete(a.dryChoice, a.abs("in"))
 	a.mu.Unlock()
-	if err := post(PostChoice{}); err != nil {
+	if err := post(); err != nil {
 		t.Errorf("post on a state without the dry run's choice: %v", err)
 	}
 	if s := a.PostState("in"); s.DryChoice != nil {
 		t.Errorf("a choice that was never saved: %+v", s.DryChoice)
+	}
+}
+
+// TestPostOptionsReset: the options read from settings.json (defaults all on, Combine shares
+// always on) and Reset default writes the four keys as on, every other key kept.
+func TestPostOptionsReset(t *testing.T) {
+	a, _, root := testApp(t)
+	path := filepath.Join(root, "settings.json")
+	os.WriteFile(path, []byte(`{"workers":2,"checkIn":false,"combineShares":false,"cancellationSync":false,"arAccounts":false}`), 0o644)
+	o, err := a.PostOptions()
+	if err != nil || o != (PostOptionState{CombineShares: true}) {
+		t.Fatalf("options %+v, %v", o, err)
+	}
+	if o, err = a.ResetPostOptions(); err != nil || o != (PostOptionState{CheckIn: true, CombineShares: true, CancellationSync: true, ARAccounts: true}) {
+		t.Fatalf("after reset %+v, %v", o, err)
+	}
+	raw, _ := os.ReadFile(path)
+	var keys map[string]any
+	json.Unmarshal(raw, &keys)
+	for _, k := range []string{"checkIn", "combineShares", "cancellationSync", "arAccounts"} {
+		if keys[k] != true {
+			t.Errorf("%s = %v after reset", k, keys[k])
+		}
+	}
+	if keys["workers"] != float64(2) {
+		t.Errorf("workers lost: %v", keys["workers"])
+	}
+	// No settings file at all: the defaults, all on.
+	os.Remove(path)
+	if o, _ := a.PostOptions(); o != (PostOptionState{CheckIn: true, CombineShares: true, CancellationSync: true, ARAccounts: true}) {
+		t.Errorf("defaults %+v", o)
 	}
 }
 
@@ -59,8 +101,8 @@ func TestDryChoiceSaved(t *testing.T) {
 	a, _ := hotelsApp(t, root)
 	dir := hotelIn(t, root, "HRSSG-UAT")
 	a.Validate(dir, false, false, false)
-	dry := PostChoice{ARAccounts: true, CheckIn: true, CancellationSync: true}
-	a.DryRun(dir, dry)
+	dry := PostChoice{ARAccounts: true, CheckIn: true, CancellationSync: true, CombineShares: true}
+	a.DryRun(dir, PostChoice{})
 	b, _ := hotelsApp(t, root)
 	if s := b.PostState(dir); s.DryChoice == nil || *s.DryChoice != dry {
 		t.Fatalf("after a restart %+v, want %+v", s.DryChoice, dry)

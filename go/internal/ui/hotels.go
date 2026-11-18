@@ -96,7 +96,6 @@ type hotelState struct {
 	Gate           gateState              `json:"gate"`
 	Reports        map[string]string      `json:"reports,omitempty"`
 	Subfolders     map[string]bool        `json:"subfolders,omitempty"`
-	UpdateChanged  bool                   `json:"updateChanged,omitempty"`
 	Utility        map[string]string      `json:"utility,omitempty"`
 	UtilityChecked map[string]string      `json:"utilityChecked,omitempty"`
 	UtilityWaiting map[string]waitingFile `json:"utilityWaiting,omitempty"`
@@ -178,7 +177,7 @@ func (a *App) loadAppState() {
 // caller holds a.mu or owns a.
 func (a *App) useHotel(h Hotel) {
 	a.switches++
-	a.exportFolder, a.subfolders, a.updateChanged = "", nil, false
+	a.exportFolder, a.subfolders = "", nil
 	a.utilityFiles, a.reportFiles, a.utilityChecked = nil, nil, nil
 	a.utilityWaiting, a.recheck = nil, nil
 	a.validated, a.dryRun, a.dryCancel, a.forced = map[string]string{}, map[string]string{}, map[string]bool{}, map[string]bool{}
@@ -191,11 +190,12 @@ func (a *App) useHotel(h Hotel) {
 	a.hotel = &h
 	dir := a.hotelsPath(h.Key())
 	a.paths = hotelPaths(dir)
+	a.writeMissingOptions()
 	var s hotelState
 	if raw, err := os.ReadFile(a.hotelStatePath()); err == nil {
 		json.Unmarshal(raw, &s)
 	}
-	a.exportFolder, a.subfolders, a.updateChanged = s.ExportFolder, s.Subfolders, s.UpdateChanged
+	a.exportFolder, a.subfolders = s.ExportFolder, s.Subfolders
 	a.utilityFiles, a.reportFiles, a.utilityChecked = s.Utility, s.Reports, s.UtilityChecked
 	a.utilityWaiting = s.UtilityWaiting
 	for m, saved := range map[*map[string]string]map[string]string{&a.validated: s.Gate.Validated, &a.dryRun: s.Gate.DryRun, &a.dryOut: s.Gate.DryOut, &a.lastPost: s.Gate.LastPost, &a.mapChecked: s.Gate.MapChecked} {
@@ -232,7 +232,7 @@ func (a *App) saveHotelsState() error {
 		return nil
 	}
 	return writeJSON(a.hotelStatePath(), hotelState{
-		ExportFolder: a.exportFolder, Subfolders: a.subfolders, UpdateChanged: a.updateChanged,
+		ExportFolder: a.exportFolder, Subfolders: a.subfolders,
 		Utility: a.utilityFiles, Reports: a.reportFiles, UtilityChecked: a.utilityChecked,
 		UtilityWaiting: a.utilityWaiting,
 		Gate: gateState{Validated: a.validated, DryRun: a.dryRun, DryCancel: a.dryCancel, DryChoice: a.dryChoice, Forced: a.forced, DryOut: a.dryOut,
@@ -294,11 +294,11 @@ func SetupHotels(a *App) error {
 	}
 	// What the old state file remembered for the screens moves to the hotel, except the paths
 	// (now fixed by the folder) and the Post gate (never saved before).
-	export, sub, upd, util, rep := a.exportFolder, a.subfolders, a.updateChanged, a.utilityFiles, a.reportFiles
+	export, sub, util, rep := a.exportFolder, a.subfolders, a.utilityFiles, a.reportFiles
 	a.hotelsOn = true
 	a.useHotel(h)
 	if !fileExists(a.hotelStatePath()) { // a hotel folder that already has its own state keeps it
-		a.exportFolder, a.subfolders, a.updateChanged, a.utilityFiles, a.reportFiles = export, sub, upd, util, rep
+		a.exportFolder, a.subfolders, a.utilityFiles, a.reportFiles = export, sub, util, rep
 	}
 	return a.saveHotelsState()
 }

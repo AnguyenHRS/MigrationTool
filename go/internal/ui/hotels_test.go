@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -149,6 +150,23 @@ func TestLegacyCopy(t *testing.T) {
 		"runs/ai/s1/transcript.jsonl": "runs/ai/s1/transcript.jsonl"} {
 		want, _ := os.ReadFile(filepath.Join(root, from))
 		got, err := os.ReadFile(filepath.Join(dir, to))
+		if from == "settings.json" {
+			// Copied with the four post options added (on) when it lacked them.
+			var w, g map[string]any
+			json.Unmarshal(want, &w)
+			json.Unmarshal(got, &g)
+			for k, v := range w {
+				if !reflect.DeepEqual(g[k], v) {
+					t.Errorf("settings key %s: %v, want %v", k, g[k], v)
+				}
+			}
+			for _, k := range []string{"checkIn", "combineShares", "cancellationSync", "arAccounts"} {
+				if _, ok := w[k]; !ok && g[k] != true {
+					t.Errorf("settings key %s = %v, want true", k, g[k])
+				}
+			}
+			continue
+		}
 		if err != nil || string(got) != string(want) {
 			t.Errorf("%s -> %s: %q %v", from, to, got, err)
 		}
@@ -162,8 +180,8 @@ func TestLegacyCopy(t *testing.T) {
 	if h.Key != "HRSSG-UAT" || !h.Selected || h.Production {
 		t.Errorf("selected hotel %+v", h)
 	}
-	if a.ExportFolder() != "in" || !a.UpdateChanged() || a.UtilityFile("ar-ledger") != "ar.csv" {
-		t.Errorf("state not carried over: folder %q update %v", a.ExportFolder(), a.UpdateChanged())
+	if a.ExportFolder() != "in" || a.UtilityFile("ar-ledger") != "ar.csv" {
+		t.Errorf("state not carried over: folder %q", a.ExportFolder())
 	}
 	noSentinel(t, filepath.Join(root, hotelsDir), filepath.Join(dir, ".env"), filepath.Join(dir, "tokens.csv"))
 	hotels, _ := a.Hotels()
@@ -242,7 +260,7 @@ func TestHotelPathsSwitch(t *testing.T) {
 	if _, err := a.SelectHotel("OTHER-UAT"); err != nil {
 		t.Fatal(err)
 	}
-	if a.ExportFolder() != "" || a.UpdateChanged() {
+	if a.ExportFolder() != "" {
 		t.Error("the screen state of HRSSG-UAT followed into OTHER-UAT")
 	}
 	p := a.Paths()

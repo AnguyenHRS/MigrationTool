@@ -882,7 +882,6 @@ export namespace ui {
 	    arAccounts: boolean;
 	    checkIn: boolean;
 	    combineShares: boolean;
-	    updateChangedRecords: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new PostChoice(source);
@@ -894,7 +893,24 @@ export namespace ui {
 	        this.arAccounts = source["arAccounts"];
 	        this.checkIn = source["checkIn"];
 	        this.combineShares = source["combineShares"];
-	        this.updateChangedRecords = source["updateChangedRecords"];
+	    }
+	}
+	export class PostOptionState {
+	    checkIn: boolean;
+	    combineShares: boolean;
+	    cancellationSync: boolean;
+	    arAccounts: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new PostOptionState(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.checkIn = source["checkIn"];
+	        this.combineShares = source["combineShares"];
+	        this.cancellationSync = source["cancellationSync"];
+	        this.arAccounts = source["arAccounts"];
 	    }
 	}
 	export class PostState {

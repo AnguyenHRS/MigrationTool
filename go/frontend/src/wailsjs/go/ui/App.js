@@ -242,6 +242,10 @@ export function PostGate(arg1) {
   return window['go']['ui']['App']['PostGate'](arg1);
 }
 
+export function PostOptions() {
+  return window['go']['ui']['App']['PostOptions']();
+}
+
 export function PostRecords(arg1, arg2, arg3, arg4) {
   return window['go']['ui']['App']['PostRecords'](arg1, arg2, arg3, arg4);
 }
@@ -268,6 +272,10 @@ export function Report(arg1) {
 
 export function ResetMapping(arg1) {
   return window['go']['ui']['App']['ResetMapping'](arg1);
+}
+
+export function ResetPostOptions() {
+  return window['go']['ui']['App']['ResetPostOptions']();
 }
 
 export function ResolveApply(arg1, arg2, arg3, arg4) {
@@ -358,10 +366,6 @@ export function SetTrackingFiles(arg1, arg2) {
   return window['go']['ui']['App']['SetTrackingFiles'](arg1, arg2);
 }
 
-export function SetUpdateChanged(arg1) {
-  return window['go']['ui']['App']['SetUpdateChanged'](arg1);
-}
-
 export function SetUtilityFile(arg1, arg2) {
   return window['go']['ui']['App']['SetUtilityFile'](arg1, arg2);
 }
@@ -396,10 +400,6 @@ export function TrackingRefresh(arg1, arg2) {
 
 export function UpdateActions() {
   return window['go']['ui']['App']['UpdateActions']();
-}
-
-export function UpdateChanged() {
-  return window['go']['ui']['App']['UpdateChanged']();
 }
 
 export function UpdateCheck(arg1, arg2) {
