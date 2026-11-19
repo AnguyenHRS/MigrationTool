@@ -28,6 +28,7 @@ type blockSource struct {
 type BlockCounts struct {
 	Created    int `json:"created"`
 	Failed     int `json:"failed"`
+	Ignored    int `json:"ignored,omitempty"` // status Cancel, Lost or Refused in OPERA Cloud: not migrated (phase 28b)
 	Invalid    int `json:"invalid"`
 	Matched    int `json:"matched"` // a cloud block with this code exists; its ID is used
 	Past       int `json:"past"`    // ended before the business date: not migrated
@@ -59,7 +60,38 @@ func (c *BlockCounts) add(o outcome) {
 		c.Waiting++
 	case outNone:
 		c.Past++
+	case outIgnored:
+		c.Ignored++
 	}
+}
+
+// blockSkip tells which blocks are not migrated (phase 28b), for collectSourcesSkipping.
+func blockSkip(bopt transform.BlockOptions) func(*oxi.Block) bool {
+	return func(b *oxi.Block) bool {
+		_, skip := transform.BlockSkipped(b, bopt)
+		return skip
+	}
+}
+
+// skippedBlocks names the run's blocks that are not migrated and why; their reservations are
+// posted without the link (transform.ReservationOptions.SkippedBlocks). A block already in
+// the cloud is not one of them: it is updated, and its reservations keep their link. Nil when
+// none.
+func skippedBlocks(ctx context.Context, blocks []blockSource, bopt transform.BlockOptions, st *store.Store) map[string]string {
+	var out map[string]string
+	for _, b := range blocks {
+		why, skip := transform.BlockSkipped(b.block, bopt)
+		if !skip || b.code == "" {
+			continue
+		}
+		if done, _ := isDone(ctx, st, store.EntityBlock, b.code); !done {
+			if out == nil {
+				out = map[string]string{}
+			}
+			out[b.code] = why
+		}
+	}
+	return out
 }
 
 // blockProfileIDs lists the V5 profiles a block attaches (types a block can hold).
@@ -77,12 +109,12 @@ func blockProfileIDs(b *oxi.Block) []string {
 
 // missingBlocks lists the block a reservation needs ("block:<code>") when it neither exists in
 // the cloud nor is created in this run.
-func missingBlocks(ctx context.Context, r *oxi.Reservation, available map[string]bool, st *store.Store) []string {
+func missingBlocks(ctx context.Context, r *oxi.Reservation, available map[string]bool, skipped map[string]string, st *store.Store) []string {
 	var missing []string
 	for _, rs := range r.RoomStays {
 		code := strings.TrimSpace(rs.InventoryBlockCode)
-		if code == "" || available[code] {
-			continue
+		if _, never := skipped[code]; code == "" || available[code] || never {
+			continue // a skipped block is never created: nothing to wait for
 		}
 		if blockReady(ctx, st, code) {
 			continue
@@ -184,6 +216,11 @@ func postBlock(ctx context.Context, src blockSource, hash string, opt PostOption
 			}
 			return outSkipped
 		}
+		// A block that is not migrated waits for nothing: its profiles are never created.
+		if _, skip := transform.BlockSkipped(src.block, opt.Block); skip {
+			_, why := p.transform() // reports the reason
+			return why
+		}
 		var missing []string
 		for _, v5 := range blockProfileIDs(src.block) {
 			if done, _ := isDone(ctx, st, store.EntityProfile, v5); !done {
@@ -254,6 +291,9 @@ func (p *blockPoster) transform() (*transform.BlockBody, outcome) {
 	body, ps := transform.Block(p.src.block, bopt)
 	for _, pr := range ps {
 		p.issue(pr.Severity, pr.Field, pr.Code, pr.Problem)
+	}
+	if _, skip := transform.BlockSkipped(p.src.block, bopt); skip {
+		return nil, outIgnored // nothing sent, no job (warning above)
 	}
 	if transform.HasErrors(ps) {
 		return nil, outInvalid

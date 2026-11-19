@@ -416,7 +416,7 @@ func (p *resPoster) run(ctx context.Context, st *store.Store, hash string) outco
 // build transforms the reservation for this run: profile, block and package IDs come from the
 // store; later names the blocks not in the cloud yet (linked after their post).
 func (p *resPoster) build(ctx context.Context, st *store.Store) (*transform.ReservationBody, []transform.Problem, []string) {
-	later := missingBlocks(ctx, p.src.res, nil, st)
+	later := missingBlocks(ctx, p.src.res, nil, p.opt.Reservation.SkippedBlocks, st)
 	ropt := p.opt.Reservation
 	ropt.ProfileID, ropt.BlockID = profileID(st), laterBlockID(st, later)
 	ropt.Package = packageLookup(st)

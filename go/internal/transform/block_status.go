@@ -3,6 +3,8 @@ package transform
 import (
 	"fmt"
 	"strings"
+
+	"oxi2ohip/internal/oxi"
 )
 
 // Block status path (phase 28a). OPERA Cloud lets a block go only to the statuses its flow
@@ -94,4 +96,31 @@ func (r statusRoute) change(from, to, rt string) (*BlockStatusChange, error) {
 		c.Via = append(c.Via, BlockStatusHop{To: s, ReservationType: t})
 	}
 	return c, nil
+}
+
+// skippedStatusTypes are OPERA Cloud's room status types of a block that holds no business:
+// a V5 block in such a status is not migrated (user, 2026-11-19, phase 28b). The types are
+// OPERA's own (BlockStatusCodeStatusType), so the rule holds whatever a hotel names its codes
+// (HRSSG: CXL, LOS, RGT).
+var skippedStatusTypes = map[string]bool{"Cancel": true, "Lost": true, "Refused": true}
+
+// BlockSkipped says why a V5 block is not migrated because its status maps to a cancelled,
+// lost or refused status in OPERA Cloud. Without the status's type in the catalogue (no
+// snapshot, or one from before phase 20g2) nothing is skipped and the block is posted as
+// before; an unmapped status is left to Block() to report.
+func BlockSkipped(x *oxi.Block, opt BlockOptions) (string, bool) {
+	cat := opt.Resolver.Catalogue
+	v5 := strings.TrimSpace(x.BookingStatus)
+	if cat == nil || v5 == "" || opt.Resolver.Mapping == nil {
+		return "", false
+	}
+	status, err := opt.Resolver.Code(mapBlockStatus, v5)
+	if err != nil {
+		return "", false
+	}
+	typ := cat.BlockStatusType(status)
+	if !skippedStatusTypes[typ] {
+		return "", false
+	}
+	return fmt.Sprintf("V5 block status %s is %s in OPERA Cloud (%s): not migrated", v5, typ, status), true
 }

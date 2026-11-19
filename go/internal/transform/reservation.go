@@ -59,6 +59,10 @@ type ReservationOptions struct {
 	// BlockID gives the cloud block ID for a V5 block code. Nil: {{block:<code>}}. "": the
 	// block is left out (linked after the create).
 	BlockID func(code string) string
+	// SkippedBlocks (set by the post and the dry run) names the V5 blocks of the run that are
+	// not migrated (status Cancel, Lost or Refused in OPERA Cloud, phase 28b) and why: their
+	// reservations are posted without the block link, with a warning. Nil: none.
+	SkippedBlocks map[string]string
 	// BusinessDate (YYYY-MM-DD) is the hotel's cloud business date; a trace dated before it is
 	// left out (UAT answers HTTP 500 to one). "" = no check (offline transform and validate).
 	BusinessDate string
@@ -186,6 +190,10 @@ func Reservation(x *oxi.Reservation, opt ReservationOptions) (*ReservationBody, 
 		id := BlockPlaceholder(code)
 		if opt.BlockID != nil {
 			id = opt.BlockID(code)
+		}
+		if why, skipped := opt.SkippedBlocks[code]; skipped {
+			b.ps.add(SeverityWarning, "RoomStays/RoomStay/inventoryBlockCode", code, "block "+code+" is not migrated ("+why+"): posted without the block link")
+			id = ""
 		}
 		for i := range r.RoomStay.RoomRates {
 			if id != "" {

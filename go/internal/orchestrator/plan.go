@@ -75,6 +75,7 @@ type SkippedItem struct {
 type Counts struct {
 	FromReservations int `json:"fromReservations,omitempty"` // profiles only: created from an embedded copy
 	Invalid          int `json:"invalid"`                    // not planned: error problems
+	Ignored          int `json:"ignored,omitempty"`          // blocks: status Cancel, Lost or Refused, not migrated (Ignore, phase 28b)
 	Past             int `json:"past,omitempty"`             // reservations: depart by the business date (Ignore)
 	Planned          int `json:"planned"`
 	Skipped          int `json:"skipped"`              // already done in the job store
@@ -130,6 +131,7 @@ type result struct {
 	problems []transform.Problem
 	skipped  bool
 	past     bool // reservations: the stay is over, not planned (Ignore)
+	ignored  bool // blocks: status Cancel, Lost or Refused, not migrated (Ignore, phase 28b)
 	update   bool // in the cloud, export changed: an update is planned (phase 19b, 19c)
 	// changedInvalid: in the cloud, export changed, the new version has errors: counted as
 	// invalid, as the live post does (phase 21a); the record itself stays available.
@@ -158,7 +160,8 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 		}
 	}
 
-	profiles, reservations, blocks, stays, rates, problems := collectSources(files, opt.Reservation)
+	profiles, reservations, blocks, stays, rates, problems := collectSourcesSkipping(files, opt.Reservation, blockSkip(opt.Block))
+	opt.Reservation.SkippedBlocks = skippedBlocks(ctx, blocks, opt.Block, opt.Store)
 	p.Problems = append(p.Problems, problems...)
 	for _, r := range reservations {
 		p.Reservations.Superseded += len(r.superseded)
@@ -256,6 +259,17 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 		bopt.ProfileID = profileID(opt.Store)
 		for _, b := range blocks {
 			var wait []string
+			// A block that is not migrated waits for nothing (its profiles are never created);
+			// one already in the cloud goes the usual way (the update), as in the post.
+			if _, skip := transform.BlockSkipped(b.block, bopt); skip {
+				if done, err := isDone(ctx, opt.Store, store.EntityBlock, b.code); err != nil {
+					return nil, err
+				} else if !done {
+					p.addProblems(store.EntityBlock, b.code, b.file, planBlock(ctx, b, bopt, opt.Store).problems)
+					p.Blocks.Ignored++
+					continue
+				}
+			}
 			for _, v5 := range blockProfileIDs(b.block) {
 				if done, _ := isDone(ctx, opt.Store, store.EntityProfile, v5); !available[v5] && !done {
 					wait = append(wait, v5)
@@ -282,6 +296,8 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 			}
 			p.addProblems(store.EntityBlock, b.code, b.file, r.problems)
 			switch {
+			case r.ignored:
+				p.Blocks.Ignored++
 			case r.skipped:
 				p.Blocks.Skipped++
 				availableBlocks[b.code] = true
@@ -336,7 +352,7 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 		if main, ok := waitMain[rid]; ok {
 			wait = append(wait, waitsFor(main))
 		}
-		todo = append(todo, pending{src: r, rid: rid, wait: wait, later: missingBlocks(ctx, r.res, availableBlocks, opt.Store)})
+		todo = append(todo, pending{src: r, rid: rid, wait: wait, later: missingBlocks(ctx, r.res, availableBlocks, opt.Reservation.SkippedBlocks, opt.Store)})
 	}
 	rres := make([]result, len(todo))
 	runPool(ctx, opt.Workers, len(todo), func(ctx context.Context, i int) {
@@ -440,6 +456,13 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 // export's own profiles; the export copy always wins (decisions.md 2026-10-09). A reservation
 // that is past at the business date embeds none (it is not posted).
 func collectSources(files []string, ropt transform.ReservationOptions) ([]profileSource, []reservationSource, []blockSource, []staySource, []rateSource, []Issue) {
+	return collectSourcesSkipping(files, ropt, nil)
+}
+
+// collectSourcesSkipping is collectSources for the post and the dry run: a block that skip
+// names (not migrated, phase 28b) keeps its source, so it is reported as Ignore, but its
+// profiles are not created from it (profiles are permanent in OPERA Cloud).
+func collectSourcesSkipping(files []string, ropt transform.ReservationOptions, skip func(*oxi.Block) bool) ([]profileSource, []reservationSource, []blockSource, []staySource, []rateSource, []Issue) {
 	var rateFiles []oxi.RateFile
 	var profiles []profileSource
 	var reservations []reservationSource
@@ -497,6 +520,9 @@ func collectSources(files []string, ropt transform.ReservationOptions) ([]profil
 	// A block's associated profiles (the types a block holds) are created like the profiles
 	// a reservation embeds.
 	for _, b := range blocks {
+		if skip != nil && skip(b.block) {
+			continue
+		}
 		for i := range b.block.Profiles {
 			bp := &b.block.Profiles[i]
 			v5 := strings.TrimSpace(bp.ResortProfileID)
@@ -538,6 +564,9 @@ func planBlock(ctx context.Context, src blockSource, opt transform.BlockOptions,
 		return result{skipped: done, err: err}
 	}
 	body, ps := transform.Block(src.block, opt)
+	if _, skip := transform.BlockSkipped(src.block, opt); skip {
+		return result{problems: ps, ignored: true}
+	}
 	if body == nil || transform.HasErrors(ps) {
 		return result{problems: ps}
 	}

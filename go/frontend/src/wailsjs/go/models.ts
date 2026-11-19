@@ -27,6 +27,7 @@ export namespace catalogue {
 	    code: string;
 	    description: string;
 	    group?: string;
+	    next?: string[];
 	
 	    static createFrom(source: any = {}) {
 	        return new Item(source);
@@ -37,6 +38,7 @@ export namespace catalogue {
 	        this.code = source["code"];
 	        this.description = source["description"];
 	        this.group = source["group"];
+	        this.next = source["next"];
 	    }
 	}
 

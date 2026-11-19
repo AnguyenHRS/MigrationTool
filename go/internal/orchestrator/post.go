@@ -226,6 +226,7 @@ const (
 	outUpdated // in the cloud already, updated from a newer export (phase 19)
 	outChanged // in the cloud already, export changed, not updated: the file goes to UPDATE
 	outNotSent // kept back by post --limit or a stop: nothing sent, the next run takes it (phase 20d)
+	outIgnored // block: status Cancel, Lost or Refused in OPERA Cloud, not migrated (Ignore, phase 28b)
 )
 
 // jobResult is written by exactly one worker into its own slot. Reservation jobs use
@@ -262,7 +263,8 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	// Update changed records = No: files whose records are in the cloud already and changed
 	// are set aside (UPDATE) before anything is read or sent, for a later batch (phase 19).
 	files, changed := withoutChanged(ctx, opt, files)
-	profiles, reservations, blocks, stays, rates, problems := collectSources(files, opt.Reservation)
+	profiles, reservations, blocks, stays, rates, problems := collectSourcesSkipping(files, opt.Reservation, blockSkip(opt.Block))
+	opt.Reservation.SkippedBlocks = skippedBlocks(ctx, blocks, opt.Block, opt.Store)
 	res := &PostResult{Problems: append(changedIssues(changed), problems...), Changed: len(changed), Limit: opt.Limit}
 	defer func() { res.Stopped = opt.gate.stopped() }()
 	outcomes := newFileOutcomes(files)
@@ -1304,7 +1306,7 @@ func (p *poster) unknownAR(ctx context.Context, j store.Job, accountNo, cause st
 }
 
 func outcomeName(o outcome) string {
-	return [...]string{"created", "matched", "skipped", "failed", "invalid", "unfinished", "none", "waiting", "past", "updated", "changed", "notSent"}[o]
+	return [...]string{"created", "matched", "skipped", "failed", "invalid", "unfinished", "none", "waiting", "past", "updated", "changed", "notSent", "ignored"}[o]
 }
 
 // sleep waits d or until ctx ends; false when ctx ended.

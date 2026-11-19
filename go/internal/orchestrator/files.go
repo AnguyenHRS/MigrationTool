@@ -55,7 +55,7 @@ func (f fileOutcomes) note(file string, o outcome) {
 		f.set(file, FileFailed)
 	case outInvalid, outWaiting, outUnfinished, outNotSent:
 		f.set(file, FilePending)
-	case outPast:
+	case outPast, outIgnored:
 		f.set(file, FileIgnore)
 	case outChanged:
 		f.set(file, FileUpdate)

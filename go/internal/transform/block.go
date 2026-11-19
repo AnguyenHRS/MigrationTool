@@ -308,6 +308,12 @@ func Block(x *oxi.Block, opt BlockOptions) (*BlockBody, []Problem) {
 		b.ps.add(SeverityWarning, "BlockTimeSpan", "", "block ended on "+last+", before the business date "+opt.BusinessDate+": not migrated")
 		return nil, b.ps
 	}
+	// Checked before anything else is resolved: a cancelled block needs no reservation type
+	// and no path, since nothing is sent for it.
+	if why, skip := BlockSkipped(x, opt); skip {
+		b.ps.add(SeverityWarning, "mfBookingStatus", trim(x.BookingStatus), why)
+		return nil, b.ps
+	}
 	// The block type follows V5 (decisions.md 2026-10-22); no type means OPERA's default.
 	inventory := "NonElastic"
 	switch t := strings.ToUpper(trim(x.BlockType)); t {
