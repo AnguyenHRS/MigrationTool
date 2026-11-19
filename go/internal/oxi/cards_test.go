@@ -38,9 +38,9 @@ const cardXML = `<?xml version="1.0"?>
 // TestReadCardNumbers: only full, Luhn-valid numbers are kept, under every reservation ID of
 // the file; masked numbers and numbers failing Luhn are left out.
 func TestReadCardNumbers(t *testing.T) {
-	v, err := ReadCardNumbers([]string{writeCardFile(t, cardXML)})
-	if err != nil {
-		t.Fatal(err)
+	v, skipped := ReadCardNumbers([]string{writeCardFile(t, cardXML)})
+	if len(skipped) != 0 {
+		t.Fatal(skipped)
 	}
 	for _, rid := range []string{"100", "101"} {
 		n, typ, ok := v.Number(rid, "1111")
@@ -57,6 +57,23 @@ func TestReadCardNumbers(t *testing.T) {
 	var nilVault *CardVault
 	if nilVault.Has("100", "1111") || nilVault.Len() != 0 {
 		t.Error("nil vault")
+	}
+}
+
+// TestReadCardNumbersWindows1252: a file that declares UTF-8 but holds Windows-1252 bytes
+// (0xAB «, 0xA0, 0xFC ü, as in HRSSG profiles) is read like the parser reads it; a file
+// that is not XML is skipped, adds no card and does not stop the other files.
+func TestReadCardNumbersWindows1252(t *testing.T) {
+	body := strings.Replace(cardXML, "<ResGuests>",
+		"<address2>«11 2 Müller</address2><ResGuests>", 1)
+	broken := writeCardFile(t, "<Reservation><reservationID>200</reservationID><CreditCard><creditCardNumber>"+testMC)
+	good := writeCardFile(t, body)
+	v, skipped := ReadCardNumbers([]string{broken, good})
+	if n, _, ok := v.Number("100", "1111"); !ok || n != testVisa {
+		t.Error("card of a Windows-1252 file not read")
+	}
+	if len(skipped) != 1 || skipped[0] != broken || v.Has("200", "4444") {
+		t.Errorf("skipped %v; card of the broken file kept: %v", skipped, v.Has("200", "4444"))
 	}
 }
 

@@ -111,21 +111,32 @@ func readAll(r io.Reader) ([]byte, error) {
 	return data, nil
 }
 
-func parseBytes(data []byte) (*File, error) {
+// DecodeExport turns an export's bytes into what encoding/xml can read. Every reader of export
+// files uses it, so they all accept the same files (the card reader once refused files the
+// parser took).
+func DecodeExport(data []byte) (out []byte, windows1252 bool, err error) {
 	// A BOM made the original tool fail with "Data at the root level is invalid" (report,
 	// error 12); encoding/xml rejects it too.
 	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
-	if len(bytes.TrimSpace(data)) == 0 {
+	// Some exports declare UTF-8 but hold Windows-1252 bytes (OGP blocks: 0x96, an en dash;
+	// HRSSG profiles: ü, é, a non-breaking space 0xA0 in names and addresses).
+	if utf8.Valid(data) {
+		return data, false, nil
+	}
+	u, err := charmap.Windows1252.NewDecoder().Bytes(data)
+	if err != nil {
+		return nil, false, fmt.Errorf("not UTF-8 and not Windows-1252: %w", err)
+	}
+	return u, true, nil
+}
+
+func parseBytes(data []byte) (*File, error) {
+	if len(bytes.TrimSpace(bytes.TrimPrefix(data, []byte("\xef\xbb\xbf")))) == 0 {
 		return nil, errors.New("empty file")
 	}
-	// Some exports declare UTF-8 but hold Windows-1252 bytes (OGP blocks: 0x96, an en dash).
-	recoded := false
-	if !utf8.Valid(data) {
-		u, err := charmap.Windows1252.NewDecoder().Bytes(data)
-		if err != nil {
-			return nil, fmt.Errorf("not UTF-8 and not Windows-1252: %w", err)
-		}
-		data, recoded = u, true
+	data, recoded, err := DecodeExport(data)
+	if err != nil {
+		return nil, err
 	}
 
 	root, err := rootElement(data)

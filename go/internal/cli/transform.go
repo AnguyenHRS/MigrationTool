@@ -99,10 +99,7 @@ func runTransform(args []string, g *globals, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stderr, "transform:", err)
 			return exitError
 		}
-		if _, err := withCardNumbers(&opt, []string{file}, in.settings); err != nil {
-			fmt.Fprintln(stderr, "transform:", err)
-			return exitError
-		}
+		withCardNumbers(&opt, []string{file}, in.settings, stderr)
 		var b *transform.ReservationBody
 		b, problems = transform.Reservation(f.Reservation, opt)
 		switch {

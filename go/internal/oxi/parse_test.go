@@ -230,6 +230,23 @@ func TestParseBlockAndWindows1252(t *testing.T) {
 	}
 }
 
+// TestDecodeExport: UTF-8 passes through (BOM removed); Windows-1252 bytes become UTF-8.
+func TestDecodeExport(t *testing.T) {
+	for _, c := range []struct {
+		in, want string
+		recoded  bool
+	}{
+		{"<a>Müller</a>", "<a>Müller</a>", false},
+		{"\xef\xbb\xbf<a>x</a>", "<a>x</a>", false},
+		{"<a>\xab11\xa02 M\xfcller \x96</a>", "<a>«11 2 Müller –</a>", true},
+	} {
+		got, recoded, err := DecodeExport([]byte(c.in))
+		if err != nil || string(got) != c.want || recoded != c.recoded {
+			t.Errorf("%q: got %q %v %v", c.in, got, recoded, err)
+		}
+	}
+}
+
 // TestParseProfileRelationships (phase 17s): a profile export with RELATIONSHIPS included has
 // the same relationship.fidelio.3.0 element as a block, with the other profile's type, name and
 // the relation's description; nothing of it is reported as unknown.

@@ -383,6 +383,10 @@ func readXML(_ context.Context, env Env, in map[string]any) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	// Show ü, not broken bytes, so the values the agent quotes match what the edit tools read.
+	if b, err = asUTF8(b); err != nil {
+		return "", err
+	}
 	return mask.XML(string(b)), nil
 }
 

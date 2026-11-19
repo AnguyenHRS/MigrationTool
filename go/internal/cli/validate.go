@@ -111,9 +111,7 @@ func validate(ctx context.Context, folder string, offline, subfolders bool, g *g
 		// No token file: no card can be posted, so each one is reported (cli-contract.md).
 		ropt.HasToken = func(string, string) bool { return false }
 	}
-	if _, err := withCardNumbers(&ropt, files, in.settings); err != nil {
-		return nil, nil, facts, err
-	}
+	withCardNumbers(&ropt, files, in.settings, stderr)
 	opt := preflight.Options{Profile: profileOptions(in), Reservation: ropt, Block: blockOptions(in), Package: packageOptions(in), Rate: rateOptions(in), Restriction: restrictionOptions(in)}
 
 	// Read-only: validate never creates or changes the job store. Reservations already posted

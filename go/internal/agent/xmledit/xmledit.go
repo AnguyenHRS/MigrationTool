@@ -102,7 +102,9 @@ func LocateAll(raw []byte, path string) ([]Field, error) {
 	if err != nil {
 		return nil, err
 	}
-	d := xml.NewDecoder(bytes.NewReader(raw))
+	// Offsets below are in the view; every offset kept in a Field is turned back into raw's.
+	view, toRaw := utf8View(raw)
+	d := xml.NewDecoder(bytes.NewReader(view))
 	d.CharsetReader = func(_ string, r io.Reader) (io.Reader, error) { return r, nil } // offsets are bytes; values here are ASCII
 	stack := []frame{{counts: map[string]int{}}}
 	var found []Field
@@ -140,24 +142,25 @@ func LocateAll(raw []byte, path string) ([]Field, error) {
 				names[i] = f.name
 			}
 			if attr != "" {
-				f, ok, err := attribute(raw, before, after, attr)
+				f, ok, err := attribute(view, before, after, attr)
 				if err != nil {
 					return nil, err
 				}
 				if ok {
 					f.Path, f.Chain = path, names
+					f.Start, f.End = toRaw(f.Start), toRaw(f.End)
 					found = append(found, f)
 				}
 				continue
 			}
-			if bytes.HasSuffix(bytes.TrimRight(raw[before:after], " \t\r\n"), []byte("/>")) {
+			if bytes.HasSuffix(bytes.TrimRight(view[before:after], " \t\r\n"), []byte("/>")) {
 				return nil, fmt.Errorf("%s is an empty element (<.../>): no value to change", path)
 			}
-			open = &Field{Path: path, Start: after, End: after, Chain: names}
+			open = &Field{Path: path, Start: toRaw(after), End: toRaw(after), Chain: names}
 		case xml.CharData:
 			if open != nil {
 				open.Value += string(t)
-				open.End = after
+				open.End = toRaw(after)
 			}
 		case xml.EndElement:
 			if open != nil && len(stack) > 1 && stack[len(stack)-1].name == t.Name.Local {

@@ -73,10 +73,7 @@ func runPost(ctx context.Context, args []string, g *globals, stdout, stderr io.W
 		return exitError
 	}
 	// Card numbers are only looked up: the request files keep the {{card:...}} placeholder.
-	if _, err := withCardNumbers(&ropt, files, in.settings); err != nil {
-		fmt.Fprintln(stderr, "post:", err)
-		return exitError
-	}
+	withCardNumbers(&ropt, files, in.settings, stderr)
 
 	// A dry run reads the job store when there is one and never creates or changes it.
 	st, err := store.OpenReadOnly(g.store)
@@ -154,10 +151,7 @@ func runLivePost(ctx context.Context, files []string, limit int, g *globals, std
 	ropt := baseReservationOptions(in)
 	// Only cards with a token are kept in the body; the token goes into the request alone.
 	ropt.HasToken = func(rid, last4 string) bool { _, ok := token(rid, last4); return ok }
-	cards, err := withCardNumbers(&ropt, files, in.settings)
-	if err != nil {
-		return fail(err)
-	}
+	cards := withCardNumbers(&ropt, files, in.settings, stderr)
 	st.SetSecrets(append(secrets, cards.Secrets()...)) // card numbers are masked like tokens
 	cardNumber := liveCardNumbers(cards, client.UAT())
 	if cards != nil {

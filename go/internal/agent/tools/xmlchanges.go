@@ -19,6 +19,7 @@ import (
 
 	"oxi2ohip/internal/agent/mask"
 	"oxi2ohip/internal/agent/xmledit"
+	"oxi2ohip/internal/oxi"
 )
 
 // XML field changes (phase 10c, decisions.md 2026-10-24): the agent proposes a change to one
@@ -116,7 +117,18 @@ func applyEdits(raw []byte, edits []edit) []byte {
 	return out
 }
 
+// asUTF8 reads an export (or a slice of one) the way the parser does: a file that holds
+// Windows-1252 bytes (ü, 0xA0 in HRSSG names) is checked as Windows-1252, not refused.
+func asUTF8(b []byte) ([]byte, error) {
+	u, _, err := oxi.DecodeExport(b)
+	return u, err
+}
+
 func wellFormed(b []byte) error {
+	b, err := asUTF8(b)
+	if err != nil {
+		return err
+	}
 	d := xml.NewDecoder(bytes.NewReader(b))
 	d.CharsetReader = func(_ string, r io.Reader) (io.Reader, error) { return r, nil }
 	for {
@@ -224,6 +236,10 @@ func checkText(to string) error {
 // checkFragment refuses an XML fragment (inserted or removed) that holds any personal or card
 // element, attribute or text anywhere inside. parent is the chain of the element it sits in.
 func checkFragment(parent []string, frag []byte) error {
+	frag, err := asUTF8(frag)
+	if err != nil {
+		return err
+	}
 	d := xml.NewDecoder(bytes.NewReader(frag))
 	d.CharsetReader = func(_ string, r io.Reader) (io.Reader, error) { return r, nil }
 	chain := append([]string(nil), parent...)

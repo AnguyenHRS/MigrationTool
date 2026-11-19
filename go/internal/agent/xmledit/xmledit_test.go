@@ -78,3 +78,39 @@ func TestReplaceEscapes(t *testing.T) {
 		t.Errorf("%s", out)
 	}
 }
+
+// TestLocateWindows1252: a file that declares UTF-8 but holds Windows-1252 bytes (as in HRSSG
+// profiles) is located like the parser reads it; offsets are raw offsets, values are real
+// text, and a replace changes only the value, keeping the file's Windows-1252 bytes.
+func TestLocateWindows1252(t *testing.T) {
+	raw := []byte("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<R x=\"M\xfcller\">\n" +
+		"  <name>\xab11\xa02 M\xfcller</name>\n  <B><code>OLD</code></B>\n</R>\n")
+	for _, c := range []struct{ path, value string }{
+		{"B/code", "OLD"},
+		{"name", "\u00ab11\u00a02 M\u00fcller"},
+		{"R/@x", "M\u00fcller"},
+	} {
+		f, err := Locate(raw, c.path)
+		if err != nil {
+			t.Fatalf("%s: %v", c.path, err)
+		}
+		if f.Value != c.value || f.End-f.Start != len([]rune(c.value)) {
+			t.Errorf("%s: value %q raw %q", c.path, f.Value, raw[f.Start:f.End])
+		}
+	}
+	f, _ := Locate(raw, "B/code")
+	if string(raw[f.Start:f.End]) != "OLD" {
+		t.Fatalf("raw %q", raw[f.Start:f.End])
+	}
+	out := Replace(raw, f, "NEW")
+	if want := bytes.Replace(raw, []byte("OLD"), []byte("NEW"), 1); !bytes.Equal(out, want) {
+		t.Errorf("replace changed other bytes:\n%q", out)
+	}
+	e, err := LocateElement(raw, "B")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(raw[e.Start:e.End]) != "<B><code>OLD</code></B>" || string(raw[e.Open:e.Close]) != "<code>OLD</code>" {
+		t.Errorf("element %q content %q", raw[e.Start:e.End], raw[e.Open:e.Close])
+	}
+}

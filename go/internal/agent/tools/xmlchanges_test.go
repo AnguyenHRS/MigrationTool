@@ -199,3 +199,36 @@ func TestXMLChangesElements(t *testing.T) {
 		}
 	}
 }
+
+// TestXMLChangesWindows1252: an export that declares UTF-8 but holds Windows-1252 bytes (as in
+// HRSSG profiles) can be read and changed; the edit touches only its value and the file keeps
+// its Windows-1252 bytes.
+func TestXMLChangesWindows1252(t *testing.T) {
+	env := testEnv(t)
+	src := "<Root>\n  <Stays>\n    <Stay><code>A</code><note>M\xfcller\xa0\xab</note></Stay>\n    <Stay><code>B</code></Stay>\n  </Stays>\n</Root>\n"
+	file := filepath.Join(t.TempDir(), "r.xml")
+	if out, err := call(t, env, "read_xml", `{"file":`+jsonString(file)+`}`); err == nil {
+		t.Fatalf("missing file read: %s", out)
+	}
+	os.WriteFile(file, []byte(src), 0o644)
+	if out, err := call(t, env, "read_xml", `{"file":`+jsonString(file)+`}`); err != nil || !strings.Contains(out, "M\u00fcller") {
+		t.Fatalf("read_xml: %v %q", err, out)
+	}
+	for _, c := range []struct{ changes, want string }{
+		{`{"op":"set","path":"Stays/Stay[1]/code","from":"A","to":"Z"}`, strings.Replace(src, "<code>A</code>", "<code>Z</code>", 1)},
+		{`{"op":"remove","path":"Stays/Stay[2]"}`, strings.Replace(src, "    <Stay><code>B</code></Stay>\n", "", 1)},
+		{`{"op":"add","path":"Stays","xml":"<Stay><code>C</code></Stay>"}`, strings.Replace(src, "  </Stays>", "    <Stay><code>C</code></Stay>\n  </Stays>", 1)},
+	} {
+		os.WriteFile(file, []byte(src), 0o644)
+		if _, err := call(t, env, "propose_xml_changes", `{"file":`+jsonString(file)+`,"changes":[`+c.changes+`],"reason":"x"}`); err != nil {
+			t.Fatalf("%s: %v", c.changes, err)
+		}
+		list, _ := LoadXMLChanges(env.RunsDir)
+		if _, _, err := ApplyXMLChange(env.RunsDir, list[len(list)-1].ID); err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := os.ReadFile(file); string(got) != c.want {
+			t.Errorf("%s:\n%q\nwant\n%q", c.changes, got, c.want)
+		}
+	}
+}

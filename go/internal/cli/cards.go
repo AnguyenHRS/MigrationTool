@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"fmt"
+	"io"
 	"strings"
 
 	"oxi2ohip/internal/config"
@@ -12,20 +14,22 @@ import (
 // withCardNumbers reads the export's full card numbers when the setting postCardNumbers is
 // on (decisions.md 2026-10-31) and lets the transformer send a card without a token as the
 // {{card:...}} placeholder. The vault stays in memory; nil when the setting is off.
-func withCardNumbers(opt *transform.ReservationOptions, files []string, s config.Settings) (*oxi.CardVault, error) {
+// A file whose numbers cannot be read does not stop the run: the full parse reports it as a
+// file error, so it goes to Failed with nothing posted, and the other files go on.
+func withCardNumbers(opt *transform.ReservationOptions, files []string, s config.Settings, stderr io.Writer) *oxi.CardVault {
 	if !s.PostCardNumbers {
-		return nil, nil
+		return nil
 	}
-	v, err := oxi.ReadCardNumbers(files)
-	if err != nil {
-		return nil, err
+	v, skipped := oxi.ReadCardNumbers(files)
+	for _, f := range skipped {
+		fmt.Fprintf(stderr, "warning: card numbers of %s not read: the file cannot be read as XML (reported with the file's other problems)\n", f)
 	}
 	opt.HasCardNumber = v.Has
 	if opt.HasToken == nil {
 		// No token file: the card number comes next in the order, not the token placeholder.
 		opt.HasToken = func(string, string) bool { return false }
 	}
-	return v, nil
+	return v
 }
 
 // liveCardNumbers fills the {{card:...}} placeholders of a live post: on a production host the

@@ -32,7 +32,9 @@ func LocateElement(raw []byte, path string) (Element, error) {
 	if attr != "" {
 		return Element{}, fmt.Errorf("%s: an element path cannot end in an attribute", path)
 	}
-	d := xml.NewDecoder(bytes.NewReader(raw))
+	// Offsets below are in the view; every offset kept in an Element is turned back into raw's.
+	view, toRaw := utf8View(raw)
+	d := xml.NewDecoder(bytes.NewReader(view))
 	d.CharsetReader = func(_ string, r io.Reader) (io.Reader, error) { return r, nil }
 	stack := []frame{{counts: map[string]int{}}}
 	var found []Element
@@ -63,16 +65,16 @@ func LocateElement(raw []byte, path string) (Element, error) {
 			for i, f := range chain {
 				names[i] = f.name
 			}
-			self := bytes.HasSuffix(bytes.TrimRight(raw[before:after], " \t\r\n"), []byte("/>"))
-			found = append(found, Element{Path: path, Start: before, Open: after, Close: after, Chain: names, SelfClosing: self})
+			self := bytes.HasSuffix(bytes.TrimRight(view[before:after], " \t\r\n"), []byte("/>"))
+			found = append(found, Element{Path: path, Start: toRaw(before), Open: toRaw(after), Close: toRaw(after), Chain: names, SelfClosing: self})
 			open = append(open, len(found)-1)
 			depths = append(depths, len(stack))
 		case xml.EndElement:
 			if n := len(depths); n > 0 && depths[n-1] == len(stack) {
 				e := &found[open[n-1]]
-				e.End = after
+				e.End = toRaw(after)
 				if !e.SelfClosing {
-					e.Close = before
+					e.Close = toRaw(before)
 				}
 				open, depths = open[:n-1], depths[:n-1]
 			}

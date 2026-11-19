@@ -34,9 +34,9 @@ func cardSample(t *testing.T, dir string) string {
 // number; a production host gets the export's number; a type without a test number has none.
 func TestLiveCardNumbers(t *testing.T) {
 	dir := t.TempDir()
-	v, err := oxi.ReadCardNumbers([]string{filepath.Join(cardSample(t, dir), "29525401.xml")})
-	if err != nil || !v.Has("29525401", "4444") {
-		t.Fatalf("vault: %v", err)
+	v, skipped := oxi.ReadCardNumbers([]string{filepath.Join(cardSample(t, dir), "29525401.xml")})
+	if len(skipped) != 0 || !v.Has("29525401", "4444") {
+		t.Fatalf("vault: skipped %v", skipped)
 	}
 	if n, ok := liveCardNumbers(v, true)("29525401", "4444"); !ok || n != "5555555555554444" {
 		t.Errorf("UAT number ok=%v", ok)
@@ -60,9 +60,48 @@ func TestLiveCardNumbers(t *testing.T) {
 // TestWithCardNumbersOff: the setting off reads nothing and changes no option.
 func TestWithCardNumbersOff(t *testing.T) {
 	var opt transform.ReservationOptions
-	v, err := withCardNumbers(&opt, []string{"no-such-file.xml"}, config.Settings{})
-	if v != nil || err != nil || opt.HasCardNumber != nil || opt.HasToken != nil {
-		t.Errorf("setting off: %v %v", v, err)
+	var stderr bytes.Buffer
+	v := withCardNumbers(&opt, []string{"no-such-file.xml"}, config.Settings{}, &stderr)
+	if v != nil || stderr.Len() != 0 || opt.HasCardNumber != nil || opt.HasToken != nil {
+		t.Errorf("setting off: %v %s", v, stderr.String())
+	}
+}
+
+// TestCardNumbersBrokenFile: with postCardNumbers on, a file that cannot be read as XML does
+// not stop validate or the dry run. It is reported as a file error (Failed in --files), the
+// other files are still checked, and stderr names the file without quoting its content.
+func TestCardNumbersBrokenFile(t *testing.T) {
+	dir := t.TempDir()
+	folder := filepath.Join(dir, "in")
+	os.MkdirAll(folder, 0o755)
+	broken := filepath.Join(folder, "broken.xml")
+	os.WriteFile(broken, []byte(`<Reservation xmlns="reservation.fidelio.5.0"><CreditCard><creditCardNumber>`+cliTestMC), 0o644)
+	ok := filepath.Join(folder, "ok.xml")
+	os.WriteFile(ok, []byte(`<Profile xmlns="profile.fidelio.5.0" profileType="GUEST">`+
+		`<IndividualName><nameSur>Phua</nameSur></IndividualName><mfResort>AJM</mfResort><mfResortProfileID>1</mfResortProfileID></Profile>`), 0o644)
+	settings := filepath.Join(dir, "settings.json")
+	os.WriteFile(settings, []byte(`{"postCardNumbers": true, "defaultLanguage": "E"}`), 0o644)
+	out := filepath.Join(dir, "files.json")
+	common := []string{"--env", filepath.Join(dir, "missing.env"), "--settings", settings,
+		"--mapping", "../../../mapping", "--store", filepath.Join(dir, "store.db")}
+
+	var stdout, stderr bytes.Buffer
+	code := run(context.Background(), append(common, "validate", folder, "--offline", "--files", out), &stdout, &stderr)
+	if code != exitProblems || !strings.Contains(stderr.String(), "card numbers of "+broken+" not read") || strings.Contains(stdout.String()+stderr.String(), cliTestMC) {
+		t.Fatalf("exit %d\nout %s\nerr %s", code, stdout.String(), stderr.String())
+	}
+	var files map[string]string
+	if raw, err := os.ReadFile(out); err != nil || json.Unmarshal(raw, &files) != nil {
+		t.Fatalf("files.json: %v", err)
+	}
+	if files[filepath.ToSlash(broken)] != "Failed" || files[filepath.ToSlash(ok)] != "Ready" {
+		t.Errorf("outcomes %v", files)
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	if code := run(context.Background(), append(common, "post", "--dry-run", folder), &stdout, &stderr); code == exitError {
+		t.Errorf("dry run stopped: exit %d, err %s", code, stderr.String())
 	}
 }
 

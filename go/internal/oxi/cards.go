@@ -1,6 +1,7 @@
 package oxi
 
 import (
+	"bytes"
 	"encoding/xml"
 	"errors"
 	"fmt"
@@ -35,15 +36,19 @@ func (*CardVault) Format(f fmt.State, _ rune)   { io.WriteString(f, vaultRedacte
 // ReadCardNumbers reads the full card numbers of the files. Only Luhn-valid numbers of 13 to
 // 19 digits are kept (a masked export has none); each is filed under every reservation ID of
 // its file, so a sharer built from a host message (phase 18f) finds the host's card too.
-func ReadCardNumbers(paths []string) (*CardVault, error) {
-	v := &CardVault{cards: map[cardKey]vaultCard{}}
+//
+// A file that cannot be read is skipped and returned in skipped, so one bad file does not stop
+// the run: this reader is looser than the full parse (non-strict, same DecodeExport), so that
+// file fails the parse too and is reported there as a file error (Failed), and nothing of it is
+// posted. The decoder's message is dropped: it could quote the number.
+func ReadCardNumbers(paths []string) (v *CardVault, skipped []string) {
+	v = &CardVault{cards: map[cardKey]vaultCard{}}
 	for _, p := range paths {
 		if err := v.readFile(p); err != nil {
-			// The error names the file only: a decoder message could quote the number.
-			return nil, fmt.Errorf("card numbers of %s: the file cannot be read as XML", p)
+			skipped = append(skipped, p)
 		}
 	}
-	return v, nil
+	return v, skipped
 }
 
 func (v *CardVault) readFile(path string) error {
@@ -51,8 +56,16 @@ func (v *CardVault) readFile(path string) error {
 	if err != nil {
 		return err
 	}
-	defer f.Close()
-	d := xml.NewDecoder(f)
+	data, err := readAll(f)
+	f.Close()
+	if err != nil {
+		return err
+	}
+	// The same decode as the parser: a Windows-1252 name (ü, 0xA0) must not stop the vault.
+	if data, _, err = DecodeExport(data); err != nil {
+		return err
+	}
+	d := xml.NewDecoder(bytes.NewReader(data))
 	d.Strict = false
 	var ids []string
 	var cards []vaultCard
