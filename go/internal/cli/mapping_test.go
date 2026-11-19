@@ -156,3 +156,52 @@ func keys(m map[string][]ExportCode) []string {
 	}
 	return out
 }
+
+// TestMappingCodesCache: with a CodesCache in the context, a second read of unchanged files
+// reuses the first (a file changed without a new size or time still shows the old code), a
+// changed file is read again, and Forget makes the next command read the files.
+func TestMappingCodesCache(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "in")
+	os.MkdirAll(in, 0o755)
+	p := filepath.Join(in, "11214.xml")
+	if err := os.WriteFile(p, mustReadFile(t, "../../../testdata/samples/profile/11214.xml"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var cache CodesCache
+	ctx := WithCodesCache(context.Background(), &cache)
+	langs := func() map[string]bool {
+		t.Helper()
+		var out, errOut bytes.Buffer
+		code := run(ctx, []string{"--env", filepath.Join(dir, "none.env"), "--settings", filepath.Join(dir, "none.json"),
+			"--mapping", "../../../mapping", "mapping", "codes", in}, &out, &errOut)
+		var got map[string][]ExportCode
+		if code != exitOK || json.Unmarshal(out.Bytes(), &got) != nil {
+			t.Fatalf("exit %d: %s", code, errOut.String())
+		}
+		m := map[string]bool{}
+		for _, e := range got["LanguageMappings.json"] {
+			m[e.Code] = true
+		}
+		return m
+	}
+	if l := langs(); !l["E"] {
+		t.Fatalf("first read: %v", l)
+	}
+	// Same size and time, other language: only a read of the file would see it.
+	st, _ := os.Stat(p)
+	b := bytes.ReplaceAll(mustReadFile(t, p), []byte(">E</"), []byte(">Q</"))
+	os.WriteFile(p, b, 0o644)
+	os.Chtimes(p, st.ModTime(), st.ModTime())
+	if l := langs(); !l["E"] || l["Q"] {
+		t.Errorf("unchanged files not reused: %v", l)
+	}
+	cache.Forget()
+	if l := langs(); l["E"] || !l["Q"] {
+		t.Errorf("Forget did not read again: %v", l)
+	}
+	os.WriteFile(p, bytes.ReplaceAll(b, []byte(">Q</"), []byte(">EN</")), 0o644)
+	if l := langs(); !l["EN"] {
+		t.Errorf("changed file not read again: %v", l)
+	}
+}

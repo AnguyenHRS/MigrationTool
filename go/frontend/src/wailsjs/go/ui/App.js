@@ -150,6 +150,10 @@ export function FolderFiles(arg1, arg2) {
   return window['go']['ui']['App']['FolderFiles'](arg1, arg2);
 }
 
+export function ForgetExportCodes() {
+  return window['go']['ui']['App']['ForgetExportCodes']();
+}
+
 export function Hotel() {
   return window['go']['ui']['App']['Hotel']();
 }

@@ -79,6 +79,8 @@ export function FileTimes(arg1:Array<string>):Promise<Array<string>>;
 
 export function FolderFiles(arg1:string,arg2:boolean):Promise<number>;
 
+export function ForgetExportCodes():Promise<void>;
+
 export function Hotel():Promise<ui.HotelCard>;
 
 export function Hotels():Promise<Array<ui.HotelCard>>;

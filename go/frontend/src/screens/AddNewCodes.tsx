@@ -20,11 +20,12 @@ export default function AddNewCodes(props: {
   unsaved: string // the open file with unsaved changes, "" when none: adding waits for it
   onLoad: () => Promise<string> // loads the export for the screen; the problem, "" when loaded
   onClose: () => void
-  onDone: (added: ui.NewCodes[]) => void
+  onDone: (added: ui.NewCodes[]) => void | Promise<void>
 }) {
   const [preview, setPreview] = useState<ui.NewCodes[]>()
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
+  const [mapping, setMapping] = useState(false)
   const total = (preview ?? []).reduce((n, f) => n + f.codes.length, 0)
 
   const find = async () => {
@@ -32,6 +33,9 @@ export default function AddNewCodes(props: {
     setErr('')
     setPreview(undefined)
     try {
+      // An explicit read always reads the files; the calls after it (the preview, Map, the
+      // screen's refresh) reuse that read while the files are unchanged.
+      await App.ForgetExportCodes()
       const problem = await props.onLoad()
       if (problem) setErr(problem)
       else setPreview(await App.AddExportCodes(props.folder, props.subfolders, false))
@@ -42,12 +46,14 @@ export default function AddNewCodes(props: {
   }
   const add = async () => {
     setBusy(true)
+    setMapping(true)
     setErr('')
     try {
-      props.onDone(await App.AddExportCodes(props.folder, props.subfolders, true))
+      await props.onDone(await App.AddExportCodes(props.folder, props.subfolders, true))
     } catch (e) {
       setErr(errorText(e))
     }
+    setMapping(false)
     setBusy(false)
   }
 
@@ -118,7 +124,7 @@ export default function AddNewCodes(props: {
             disabled={busy || props.readOnly || !!props.unsaved || !total}
             title='After mapping, codes that do not exist in OPERA Cloud (and those that took the default value, if the cloud lacks them) are marked "Not found" (yellow, next to the code), so they are easy to find and change.'
           >
-            Map {total} code{total === 1 ? '' : 's'} in {preview?.length ?? 0} file{preview?.length === 1 ? '' : 's'}
+            {mapping ? 'Mapping…' : `Map ${total} code${total === 1 ? '' : 's'} in ${preview?.length ?? 0} file${preview?.length === 1 ? '' : 's'}`}
           </button>
         </div>
       </div>

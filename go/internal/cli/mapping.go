@@ -5,12 +5,14 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 
 	"oxi2ohip/internal/catalogue"
 	"oxi2ohip/internal/config"
 	"oxi2ohip/internal/mapping"
+	"oxi2ohip/internal/oxi"
 	"oxi2ohip/internal/preflight"
 	"oxi2ohip/internal/utility"
 )
@@ -21,7 +23,7 @@ import (
 //   - --offline alone: only the checks that need no catalogue.
 func runMapping(ctx context.Context, args []string, g *globals, stdout, stderr io.Writer) int {
 	if len(args) > 0 && args[0] == "codes" {
-		return runMappingCodes(args[1:], g, stdout, stderr)
+		return runMappingCodes(ctx, args[1:], g, stdout, stderr)
 	}
 	if len(args) == 0 || args[0] != "check" {
 		fmt.Fprintln(stderr, "usage: oxi2ohip mapping check [--offline] | mapping codes <folder>")
@@ -94,7 +96,7 @@ type ExportCode struct {
 // the output is, per mapping file, the codes the export really uses. The utility exports (CSV,
 // phase 16b) of the folder add their codes (rooms, OOO/OOS reasons); other CSV files are skipped.
 // Codes only, no values of the records; no cloud call.
-func runMappingCodes(args []string, g *globals, stdout, stderr io.Writer) int {
+func runMappingCodes(ctx context.Context, args []string, g *globals, stdout, stderr io.Writer) int {
 	fs := newFlagSet("mapping codes", g, stderr)
 	subfolders := fs.Bool("subfolders", false, "also the XML files of subfolders (never Success, Failed, Pending, Ignore)")
 	if err := fs.Parse(args); err != nil {
@@ -125,53 +127,32 @@ func runMappingCodes(args []string, g *globals, stdout, stderr io.Writer) int {
 	if len(files) == 0 && len(csvs) == 0 {
 		return fail(fmt.Errorf("no .xml or .csv files in %s", folder))
 	}
-	counts := map[string]map[string]int{} // mapping file -> V5 code -> lookups
-	add := func(file, v5 string, n int) {
-		if counts[file] == nil {
-			counts[file] = map[string]int{}
-		}
-		counts[file][v5] += n
+	cache := codesCacheFrom(ctx)
+	key := ""
+	if cache != nil {
+		key = codesKey(g, files, csvs)
 	}
-	resort := firstResort(files)
-	var csvCodes []utility.CSVCodes
-	for _, f := range csvs {
-		c, ok, err := utility.ExportCodes(f)
-		if err != nil {
-			return fail(err)
-		}
-		if !ok {
-			fmt.Fprintf(stderr, "warning: %s is not a utility export (room status, OOO/OOS, deposit or guest ledger): skipped\n", filepath.Base(f))
-			continue
-		}
-		csvCodes = append(csvCodes, c)
-		if resort == "" {
-			resort = c.Resort
+	var (
+		in     transformInput
+		resort string
+		counts map[string]map[string]int // mapping file -> V5 code -> lookups
+		reused bool
+	)
+	if key != "" {
+		resort, counts, reused = cache.get(key)
+	}
+	if reused {
+		in, err = loadCommonInput(g, resort, stderr)
+	} else {
+		in, resort, counts, err = readExportCodes(ctx, g, files, csvs, stderr)
+		if err == nil && key != "" {
+			cache.put(key, resort, counts)
 		}
 	}
-	in, err := loadCommonInput(g, resort, stderr)
 	if err != nil {
 		return fail(err)
 	}
 	plain := in.resolver
-	in.resolver.Seen = func(file, v5 string) { add(file, v5, 1) }
-	for _, c := range csvCodes {
-		for file, codes := range c.Codes {
-			for code, n := range codes {
-				add(file, code, n)
-			}
-		}
-	}
-	if len(files) > 0 {
-		ropt, err := reservationOptions(in, g, stderr)
-		if err != nil {
-			return fail(err)
-		}
-		ropt.CancellationSync = true // every code the export uses, the cancellation reasons too
-		if ropt.HasToken == nil {
-			ropt.HasToken = func(string, string) bool { return false }
-		}
-		preflight.Offline(files, preflight.Options{Profile: profileOptions(in), Reservation: ropt, Block: blockOptions(in), Package: packageOptions(in), Rate: rateOptions(in), Restriction: restrictionOptions(in)})
-	}
 
 	out := map[string][]ExportCode{}
 	for file, codes := range counts {
@@ -190,4 +171,60 @@ func runMappingCodes(args []string, g *globals, stdout, stderr io.Writer) int {
 		return fail(err)
 	}
 	return exitOK
+}
+
+// readExportCodes transforms the export offline and counts, per mapping file, every V5 code the
+// resolver is asked for; the utility CSVs add theirs. It returns the input it built (its
+// resolver without the counting hook) and the resort the input was loaded for.
+func readExportCodes(ctx context.Context, g *globals, files, csvs []string, stderr io.Writer) (transformInput, string, map[string]map[string]int, error) {
+	counts := map[string]map[string]int{}
+	add := func(file, v5 string, n int) {
+		if counts[file] == nil {
+			counts[file] = map[string]int{}
+		}
+		counts[file][v5] += n
+	}
+	// Each file is parsed once, on every core (as validate, phase 29c).
+	ctx = oxi.WithParsed(ctx, files, runtime.NumCPU())
+	resort := firstResort(files)
+	var csvCodes []utility.CSVCodes
+	for _, f := range csvs {
+		c, ok, err := utility.ExportCodes(f)
+		if err != nil {
+			return transformInput{}, "", nil, err
+		}
+		if !ok {
+			fmt.Fprintf(stderr, "warning: %s is not a utility export (room status, OOO/OOS, deposit or guest ledger): skipped\n", filepath.Base(f))
+			continue
+		}
+		csvCodes = append(csvCodes, c)
+		if resort == "" {
+			resort = c.Resort
+		}
+	}
+	in, err := loadCommonInput(g, resort, stderr)
+	if err != nil {
+		return transformInput{}, "", nil, err
+	}
+	plain := in
+	in.resolver.Seen = func(file, v5 string) { add(file, v5, 1) }
+	for _, c := range csvCodes {
+		for file, codes := range c.Codes {
+			for code, n := range codes {
+				add(file, code, n)
+			}
+		}
+	}
+	if len(files) > 0 {
+		ropt, err := reservationOptions(in, g, stderr)
+		if err != nil {
+			return transformInput{}, "", nil, err
+		}
+		ropt.CancellationSync = true // every code the export uses, the cancellation reasons too
+		if ropt.HasToken == nil {
+			ropt.HasToken = func(string, string) bool { return false }
+		}
+		preflight.OfflineFiles(ctx, files, preflight.Options{Profile: profileOptions(in), Reservation: ropt, Block: blockOptions(in), Package: packageOptions(in), Rate: rateOptions(in), Restriction: restrictionOptions(in)})
+	}
+	return plain, resort, counts, nil
 }

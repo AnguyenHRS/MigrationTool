@@ -94,10 +94,13 @@ type App struct {
 	mu           sync.Mutex
 	busy         bool
 	cancel       context.CancelFunc
-	exportFolder string            // the export folder last chosen (saved, see uiState)
-	subfolders   map[string]bool   // screen -> "Include subfolders" (saved)
-	validated    map[string]string // folder -> fingerprint of the last clean online validate
-	dryRun       map[string]string // folder -> fingerprint of the last clean dry run
+	exportFolder string          // the export folder last chosen (saved, see uiState)
+	subfolders   map[string]bool // screen -> "Include subfolders" (saved)
+	// codes keeps the last read of an export's V5 codes for the Mapping screen, so its calls
+	// around one "Map codes" click do not read every file again (cli.CodesCache).
+	codes     cli.CodesCache
+	validated map[string]string // folder -> fingerprint of the last clean online validate
+	dryRun    map[string]string // folder -> fingerprint of the last clean dry run
 	// mapChecked: folder -> fingerprint at its last mapping check without an error (phase 23e);
 	// Step 3 keeps that check while the files and the mapping are unchanged.
 	mapChecked map[string]string
@@ -829,8 +832,19 @@ func (a *App) CheckMapping(offline bool) (Result, error) {
 
 // ExportCodes lists, per mapping file, the V5 codes an export folder uses and what each
 // resolves to now (mapping codes; offline, codes only).
+// A read of the same unchanged files is reused (ForgetExportCodes reads them again).
 func (a *App) ExportCodes(folder string, subfolders bool) (Result, error) {
-	return a.command(context.Background(), nil, codesArgs(a.abs(folder), subfolders)...)
+	return a.command(a.codesCtx(), nil, codesArgs(a.abs(folder), subfolders)...)
+}
+
+// ForgetExportCodes makes the next ExportCodes or AddExportCodes read the export's files again
+// (the Mapping screen's "Read the XML files").
+func (a *App) ForgetExportCodes() {
+	a.codes.Forget()
+}
+
+func (a *App) codesCtx() context.Context {
+	return cli.WithCodesCache(context.Background(), &a.codes)
 }
 
 // NewCodes are the V5 codes an export uses that one mapping file does not list yet. Unresolved
@@ -853,7 +867,7 @@ func (a *App) AddExportCodes(folder string, subfolders, apply bool) ([]NewCodes,
 	if apply && a.isShared() {
 		return nil, errors.New("the shared mapping/ folder is read-only; make a working copy first")
 	}
-	r, err := a.command(context.Background(), nil, codesArgs(a.abs(folder), subfolders)...)
+	r, err := a.command(a.codesCtx(), nil, codesArgs(a.abs(folder), subfolders)...)
 	if err != nil {
 		return nil, err
 	}
