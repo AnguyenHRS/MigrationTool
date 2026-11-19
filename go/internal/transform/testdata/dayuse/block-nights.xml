@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?Label HRSSG|ALLOTMENT|8480102|SUCCESS?>
+
+<InventoryBlockNotification xmlns="allotment.fidelio.6.0" inventoryBlockCodeType="GROUPBLOCKCODE" inventoryBlockNotificationType="NEW" inventoryBlockStatusType="ACTIVE" mfBlockType="NONELASTIC" mfBlockMessageType="HEADERWITHDETAIL" subAllotment="0">
+   <!-- Simulated V5 block with nights (phase 27c): 2026-12-08 for 2 nights, so its end date is
+        2026-12-10, the day of the room day use dayuse-room-block.xml. Invented group; codes
+        that exist in HRSSG UAT. -->
+   <HotelReference>
+      <hotelCode>HRSSG</hotelCode>
+   </HotelReference>
+   <inventoryBlockName>Demo Conference Group</inventoryBlockName>
+   <inventoryBlockGroupingCode>DMN081226X</inventoryBlockGroupingCode>
+   <inventoryBlockCodes>RESVTYPE=DBLK</inventoryBlockCodes>
+   <BlockTimeSpan timeUnitType="DAY">
+      <startTime>2026-12-08</startTime>
+      <numberOfTimeUnits>2</numberOfTimeUnits>
+   </BlockTimeSpan>
+   <priceViewable>1</priceViewable>
+   <pricePrintable>0</pricePrintable>
+   <AssociatedProfiles>
+      <Profile xmlns="profile.fidelio.5.0" profileType="GROUP" gender="UNKNOWN" multiProperty="0" miniProfile="0" pseudoProfile="0" anonymizationStatus="UNDEFINED" replaceAddress="0">
+         <genericName>Demo Conference Group</genericName>
+         <IndividualName>
+            <nameSur>Demo Conference Group</nameSur>
+         </IndividualName>
+         <primaryLanguageID>E</primaryLanguageID>
+         <mfResort>HRSSG</mfResort>
+         <mfResortProfileID>9480003</mfResortProfileID>
+      </Profile>
+   </AssociatedProfiles>
+   <InventoryBlocks>
+      <InventoryBlock actionType="EDIT">
+         <inventoryCode>DXKB</inventoryCode>
+         <numberToBlock>2</numberToBlock>
+         <mfInventoryDate>2026-12-08</mfInventoryDate>
+         <mfNumberSold>0</mfNumberSold>
+         <mfRate1>150</mfRate1>
+         <mfRate2>150</mfRate2>
+      </InventoryBlock>
+      <InventoryBlock actionType="EDIT">
+         <inventoryCode>DXKB</inventoryCode>
+         <numberToBlock>2</numberToBlock>
+         <mfInventoryDate>2026-12-09</mfInventoryDate>
+         <mfNumberSold>0</mfNumberSold>
+         <mfRate1>150</mfRate1>
+         <mfRate2>150</mfRate2>
+      </InventoryBlock>
+   </InventoryBlocks>
+   <mfMarketCode>FIT</mfMarketCode>
+   <mfSourceCode>DIR</mfSourceCode>
+   <mfReservationType>DBLK</mfReservationType>
+   <mfBookingStatus>DEF</mfBookingStatus>
+   <mfCurrencyCode>SGD</mfCurrencyCode>
+   <AllotmentRateCodes>
+      <AllotmentRateCode rateCode="RACK" primary="1"/>
+   </AllotmentRateCodes>
+</InventoryBlockNotification>

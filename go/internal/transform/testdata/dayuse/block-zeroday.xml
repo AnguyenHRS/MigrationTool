@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?Label HRSSG|ALLOTMENT|8480101|SUCCESS?>
+
+<InventoryBlockNotification xmlns="allotment.fidelio.6.0" inventoryBlockCodeType="GROUPBLOCKCODE" inventoryBlockNotificationType="NEW" inventoryBlockStatusType="ACTIVE" mfBlockType="NONELASTIC" mfBlockMessageType="HEADERWITHDETAIL" subAllotment="0">
+   <!-- Simulated V5 zero-day block (phase 27c): header only, as the PSMCQ export writes the
+        blocks of its event posting masters (0 days, no grid, no rate code). Invented group;
+        codes that exist in HRSSG UAT. Its PM day use is dayuse-pm-block.xml. -->
+   <HotelReference>
+      <hotelCode>HRSSG</hotelCode>
+   </HotelReference>
+   <inventoryBlockName>Demo Event Dinner</inventoryBlockName>
+   <inventoryBlockGroupingCode>DMU101226X</inventoryBlockGroupingCode>
+   <inventoryBlockCodes>RESVTYPE=DBLK</inventoryBlockCodes>
+   <BlockTimeSpan timeUnitType="DAY">
+      <startTime>2026-12-10</startTime>
+      <numberOfTimeUnits>0</numberOfTimeUnits>
+   </BlockTimeSpan>
+   <priceViewable>1</priceViewable>
+   <pricePrintable>0</pricePrintable>
+   <AssociatedProfiles>
+      <Profile xmlns="profile.fidelio.5.0" profileType="GROUP" gender="UNKNOWN" multiProperty="0" miniProfile="0" pseudoProfile="0" anonymizationStatus="UNDEFINED" replaceAddress="0">
+         <genericName>Demo Event Dinner</genericName>
+         <IndividualName>
+            <nameSur>Demo Event Dinner</nameSur>
+         </IndividualName>
+         <primaryLanguageID>E</primaryLanguageID>
+         <mfResort>HRSSG</mfResort>
+         <mfResortProfileID>9480001</mfResortProfileID>
+      </Profile>
+   </AssociatedProfiles>
+   <mfMarketCode>FIT</mfMarketCode>
+   <mfSourceCode>DIR</mfSourceCode>
+   <mfReservationType>DBLK</mfReservationType>
+   <mfBookingStatus>DEF</mfBookingStatus>
+   <mfCurrencyCode>SGD</mfCurrencyCode>
+</InventoryBlockNotification>

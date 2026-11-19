@@ -292,11 +292,14 @@ func Block(x *oxi.Block, opt BlockOptions) (*BlockBody, []Problem) {
 		b.ps.add(SeverityError, "BlockTimeSpan", "", "block has no dates")
 		return nil, b.ps
 	}
-	start, nights, ok := b.span("BlockTimeSpan", x.TimeSpan)
+	// 0 days: a V5 header-only block for a day use (decisions.md 2026-11-18), posted with
+	// startDate = endDate and past only when its one day is before the business date.
+	start, nights, ok := b.spanMin("BlockTimeSpan", x.TimeSpan, 0)
 	if !ok {
 		return nil, b.ps
 	}
-	last := start.AddDate(0, 0, nights-1).Format(time.DateOnly)
+	zeroDay := nights == 0
+	last := start.AddDate(0, 0, max(nights-1, 0)).Format(time.DateOnly)
 	if opt.BusinessDate != "" && last < opt.BusinessDate {
 		b.ps.add(SeverityWarning, "BlockTimeSpan", "", "block ended on "+last+", before the business date "+opt.BusinessDate+": not migrated")
 		return nil, b.ps
@@ -357,9 +360,16 @@ func Block(x *oxi.Block, opt BlockOptions) (*BlockBody, []Problem) {
 		BlockOwners:        b.blockOwners(x, opt.HotelID),
 		BlockProfiles:      b.blockProfiles(x.Profiles, opt),
 		HotelID:            opt.HotelID,
-		ReservationDetails: BlockResDetails{InventoryControl: inventory, RatePlanCode: b.blockRates(x)},
+		ReservationDetails: BlockResDetails{InventoryControl: inventory, RatePlanCode: b.blockRates(x, zeroDay)},
 	}
-	grid := b.blockGrid(x.Grid, opt.BusinessDate)
+	// A zero-day block has no night to allot: V5 writes no grid for it (PSMCQ: none of 96),
+	// and none is sent even if rows are there.
+	var grid []BlockGridRoomType
+	if !zeroDay {
+		grid = b.blockGrid(x.Grid, opt.BusinessDate)
+	} else if len(x.Grid) > 0 {
+		b.ps.add(SeverityWarning, "InventoryBlocks", "", "zero-day block: room grid left out")
+	}
 	if c := trim(x.CutoffDays); c != "" {
 		if n, err := strconv.Atoi(c); err == nil && n >= 0 {
 			item.ReservationDetails.CutOffDays = &n
@@ -389,8 +399,9 @@ func (b *builder) blockName(v string) string {
 }
 
 // blockRates: the primary allotment rate code first, then the others; ratePlanCodes when the
-// export has no AllotmentRateCodes.
-func (b *builder) blockRates(x *oxi.Block) []BlockRatePlan {
+// export has no AllotmentRateCodes. A zero-day block without a rate code is header only in V5
+// (decisions.md 2026-11-18): the rate code is left out with a warning, never sent empty.
+func (b *builder) blockRates(x *oxi.Block, zeroDay bool) []BlockRatePlan {
 	type rc struct {
 		v5      string
 		primary bool
@@ -409,7 +420,11 @@ func (b *builder) blockRates(x *oxi.Block) []BlockRatePlan {
 		}
 	}
 	if len(in) == 0 {
-		b.ps.add(SeverityError, "AllotmentRateCodes", "", "block has no rate code")
+		if zeroDay {
+			b.ps.add(SeverityWarning, "AllotmentRateCodes", "", "zero-day block has no rate code: left out")
+		} else {
+			b.ps.add(SeverityError, "AllotmentRateCodes", "", "block has no rate code")
+		}
 		return nil
 	}
 	sort.SliceStable(in, func(i, j int) bool { return in[i].primary && !in[j].primary })
