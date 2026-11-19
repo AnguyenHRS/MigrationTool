@@ -112,7 +112,7 @@ func validate(ctx context.Context, folder string, offline, subfolders bool, g *g
 		ropt.HasToken = func(string, string) bool { return false }
 	}
 	withCardNumbers(&ropt, files, in.settings, stderr)
-	opt := preflight.Options{Profile: profileOptions(in), Reservation: ropt, Block: blockOptions(in), Package: packageOptions(in), Rate: rateOptions(in), Restriction: restrictionOptions(in)}
+	opt := preflight.Options{Profile: profileOptions(in), Reservation: ropt, Block: blockOptions(in), Package: packageOptions(in), Rate: rateOptions(in), Restriction: restrictionOptions(in), Workers: in.settings.Workers}
 
 	// Read-only: validate never creates or changes the job store. Reservations already posted
 	// hold their rooms in the cloud already; and with Update changed records = No, files whose

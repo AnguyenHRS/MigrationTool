@@ -2,9 +2,14 @@ package preflight
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -13,11 +18,14 @@ import (
 	"oxi2ohip/internal/transform"
 )
 
-// fakeCloud answers the three read-only calls and records what was asked.
+// fakeCloud answers the three read-only calls and records what was asked. The block lookups
+// run in parallel (the setting workers), so they are recorded under a lock.
 type fakeCloud struct {
 	businessDate string
 	blocks       map[string]bool
+	blockErrs    map[string]error // block code -> the error its lookup returns
 	avail        ohip.Availability
+	mu           sync.Mutex
 	blockCalls   []string
 	availCalls   [][2]string
 	items        map[string]map[string]int // inventory item code -> date -> available
@@ -27,8 +35,73 @@ type fakeCloud struct {
 func (f *fakeCloud) GetBusinessDate(context.Context) (string, error) { return f.businessDate, nil }
 
 func (f *fakeCloud) BlockExists(_ context.Context, code string) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.blockCalls = append(f.blockCalls, code)
-	return f.blocks[code], nil
+	return f.blocks[code], f.blockErrs[code]
+}
+
+// sortedBlockCalls is blockCalls in code order: parallel lookups finish in any order.
+func (f *fakeCloud) sortedBlockCalls() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Sorted(slices.Values(f.blockCalls))
+}
+
+// TestOnlineBlocksParallel: the block lookups give the same findings for any worker count,
+// each code is asked once, and a failed lookup stops the check with its error.
+func TestOnlineBlocksParallel(t *testing.T) {
+	dir := t.TempDir()
+	var files, want []string
+	blocks := map[string]bool{}
+	for i := range 30 {
+		code := fmt.Sprintf("B%02d", i)
+		files = append(files, booking(t, dir, fmt.Sprint(i+1), code))
+		want = append(want, code)
+		blocks[code] = i%3 == 0 // every third block is in the cloud
+	}
+	plenty := map[string]int{"2026-06-30": 100, "2026-07-01": 100}
+	newCloud := func() *fakeCloud {
+		return &fakeCloud{businessDate: "2026-06-01", blocks: blocks,
+			avail: ohip.Availability{House: plenty, RoomTypes: map[string]map[string]int{"SUAT": plenty}}}
+	}
+
+	var first []Issue
+	for _, workers := range []int{0, 1, 4, 16} {
+		opt := testOptions(t)
+		opt.Workers = workers
+		cloud := newCloud()
+		is, err := Online(context.Background(), files, opt, nil, cloud)
+		if err != nil {
+			t.Fatalf("workers %d: %v", workers, err)
+		}
+		if got := cloud.sortedBlockCalls(); !slices.Equal(got, want) {
+			t.Errorf("workers %d: each code asked once, got %v", workers, got)
+		}
+		if pending := len(is); pending != 20 {
+			t.Errorf("workers %d: %d findings, want 20 (the blocks not in the cloud)", workers, pending)
+		}
+		if first == nil {
+			first = is
+		} else if !reflect.DeepEqual(is, first) {
+			t.Errorf("workers %d: findings differ from one at a time:\n%+v\nwant\n%+v", workers, is, first)
+		}
+	}
+
+	opt := testOptions(t)
+	opt.Workers = 4
+	cloud := newCloud()
+	boom := errors.New("getBlocks: 503")
+	cloud.blockErrs = map[string]error{"B07": boom}
+	if _, err := Online(context.Background(), files, opt, nil, cloud); !errors.Is(err, boom) {
+		t.Errorf("a failed lookup stops the check with its error, got %v", err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := Online(ctx, files, opt, nil, newCloud()); err == nil {
+		t.Error("a cancelled check must not read unanswered blocks as missing")
+	}
 }
 
 func (f *fakeCloud) ItemAvailability(_ context.Context, start, end string, codes []string) (map[string]map[string]int, error) {
@@ -116,7 +189,7 @@ func TestOnlineBlocks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(cloud.blockCalls) != 2 {
+	if len(cloud.sortedBlockCalls()) != 2 {
 		t.Errorf("each block code is looked up once: %v", cloud.blockCalls)
 	}
 	var warned []string

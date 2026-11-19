@@ -7,6 +7,12 @@ import (
 	"sync"
 )
 
+// RunPool is runPool for the other packages: the online check's block lookups (preflight)
+// share the post's bound, the setting workers.
+func RunPool(ctx context.Context, workers, n int, task func(ctx context.Context, i int)) {
+	runPool(ctx, workers, n, task)
+}
+
 // runPool calls task(i) for i in [0, n) with at most workers calls running at once and
 // waits for all of them. Each index is handled by exactly one worker. Tasks write their
 // result into their own slot, so the caller's output order never depends on timing.

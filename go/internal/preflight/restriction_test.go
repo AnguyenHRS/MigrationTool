@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"oxi2ohip/internal/ohip"
 	"oxi2ohip/internal/orchestrator"
 	"oxi2ohip/internal/store"
 	"oxi2ohip/internal/transform"
@@ -62,6 +63,33 @@ func TestOfflineRestrictions(t *testing.T) {
 	}
 }
 
+// TestOnlineSharedBlockCode: a block code used by a reservation and by a restriction is asked
+// once; both get their finding when the cloud lacks it.
+func TestOnlineSharedBlockCode(t *testing.T) {
+	files := append(ravrGlob(t, ravrClosed), booking(t, t.TempDir(), "1", "GRP1"))
+	plenty := map[string]int{"2026-06-30": 50, "2026-07-01": 50}
+	cloud := &fakeCloud{businessDate: "2026-06-01", blocks: map[string]bool{},
+		avail: ohip.Availability{House: plenty, RoomTypes: map[string]map[string]int{"SUAT": plenty}}}
+	opt := restrictionTestOptions(t)
+	opt.Workers = 4
+	is, err := Online(context.Background(), files, opt, nil, cloud)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := cloud.sortedBlockCalls(); strings.Join(got, ",") != "GRP1" {
+		t.Errorf("GRP1 is asked once, block calls %v", got)
+	}
+	entities := map[string]int{}
+	for _, i := range is {
+		if i.Code == "GRP1" {
+			entities[i.Entity]++
+		}
+	}
+	if entities[store.EntityReservation] != 1 || entities[store.EntityRestriction] != 1 {
+		t.Errorf("want one reservation and one restriction finding for GRP1: %+v", is)
+	}
+}
+
 // TestOnlineRestrictionBlocks: a block restriction whose block is not in the cloud is a
 // warning; once the cloud has the block, nothing is reported.
 func TestOnlineRestrictionBlocks(t *testing.T) {
@@ -86,7 +114,7 @@ func TestOnlineRestrictionBlocks(t *testing.T) {
 					t.Errorf("unexpected %+v", i)
 				}
 			}
-			if n != tc.want || strings.Join(cloud.blockCalls, ",") != "GRP1" {
+			if n != tc.want || strings.Join(cloud.sortedBlockCalls(), ",") != "GRP1" {
 				t.Errorf("%d warnings (want %d), block calls %v", n, tc.want, cloud.blockCalls)
 			}
 		})

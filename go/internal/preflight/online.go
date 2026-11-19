@@ -2,10 +2,14 @@ package preflight
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"maps"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"oxi2ohip/internal/ohip"
@@ -125,29 +129,44 @@ func Online(ctx context.Context, files []string, opt Options, st *store.Store, c
 	need := orchestrator.RestrictionBlocks(restrictions, opt.Restriction)
 	// Progress (phase 20w): one step per block code (reservations' and restrictions'), one for
 	// the availability and one for the items, read or not, so the total never grows.
+	// The lookups run in parallel, so step is called from several goroutines.
 	total, done := len(codes)+len(need)+2, 0
+	var mu sync.Mutex
 	step := func() {
+		mu.Lock()
+		defer mu.Unlock()
 		done++
 		progress.Report(ctx, progress.Cloud, done, total)
 	}
-	for _, c := range codes {
-		step()
-		if inRun[c] {
-			continue // created by this run before the reservations
-		}
-		if st != nil {
-			if _, done, err := st.DstID(ctx, store.EntityBlock, c); err != nil {
+	needCodes := slices.Sorted(maps.Keys(need))
+
+	// Which block codes need the cloud's answer: not those created by this run (block files go
+	// first) nor those the job store has as done. Each code is asked once, also when reservations
+	// and restrictions both use it; weight is the number of progress steps it stands for.
+	known := map[string]bool{} // in the run or in the store: no cloud call
+	weight := map[string]int{}
+	for _, c := range slices.Concat(codes, needCodes) {
+		if _, seen := known[c]; !seen {
+			k, err := blockKnown(ctx, c, inRun, st)
+			if err != nil {
 				return nil, err
-			} else if done {
-				continue
 			}
+			known[c] = k
 		}
-		ok, err := cloud.BlockExists(ctx, c)
-		if err != nil {
-			return nil, err
+		if known[c] {
+			step()
+			continue
 		}
-		if ok {
-			continue // the block holds their rooms
+		weight[c]++
+	}
+	found, err := blocksInCloud(ctx, cloud, weight, opt.Workers, step)
+	if err != nil {
+		return nil, err
+	}
+
+	for _, c := range codes {
+		if known[c] || found[c] {
+			continue // created by this run, or the block holds their rooms
 		}
 		// Posted without the block and linked once it is posted (decisions.md 2026-10-22):
 		// until then each holds a house room.
@@ -163,11 +182,15 @@ func Online(ctx context.Context, files []string, opt Options, st *store.Store, c
 		}
 	}
 
-	waits, err := restrictionBlocks(ctx, need, inRun, st, cloud, step)
-	if err != nil {
-		return nil, err
+	// Block restrictions whose block is in neither the run, the job store nor the cloud wait for
+	// it (decisions.md 2026-10-25).
+	for _, c := range needCodes {
+		if known[c] || found[c] {
+			continue
+		}
+		out = append(out, Issue{Code: c, Entity: store.EntityRestriction, Field: "blockCode", File: need[c][0], SrcID: need[c][1],
+			Severity: transform.SeverityPending, Problem: "block not found in the cloud nor in this export: the restriction waits for it"})
 	}
-	out = append(out, waits...)
 
 	if len(d.house) > 0 {
 		short, err := d.shortfalls(ctx, cloud, bd)
@@ -431,36 +454,67 @@ func (d demand) check(field, roomType, night string, need int, avail map[string]
 	return Issue{Code: roomType, Entity: EntityAvailability, Field: field, Problem: msg, Severity: transform.SeverityError}, true
 }
 
-// restrictionBlocks reports the block restrictions whose block is in neither the run, the job
-// store nor the cloud: they wait for it (decisions.md 2026-10-25). need is
-// orchestrator.RestrictionBlocks of the run's files; step is called once per block code.
-func restrictionBlocks(ctx context.Context, need map[string][2]string, inRun map[string]bool, st *store.Store, cloud Cloud, step func()) ([]Issue, error) {
-	codes := make([]string, 0, len(need))
-	for c := range need {
-		codes = append(codes, c)
+// blockKnown reports whether block code c needs no cloud call: this run creates it, or the job
+// store has it as done.
+func blockKnown(ctx context.Context, c string, inRun map[string]bool, st *store.Store) (bool, error) {
+	if inRun[c] {
+		return true, nil
 	}
-	sort.Strings(codes)
-	var out []Issue
-	for _, c := range codes {
-		step()
-		if inRun[c] {
+	if st == nil {
+		return false, nil
+	}
+	_, done, err := st.DstID(ctx, store.EntityBlock, c)
+	return done, err
+}
+
+// blocksInCloud asks the cloud for every code of weight, at most workers at once (the setting
+// workers, the post's bound, so one value sets how hard the tool calls OHIP), and returns the
+// codes it has. Each answer counts weight[code] progress steps. The first failure stops the
+// others and is returned, as the one-at-a-time loop did; the lowest code's error wins, so the
+// message does not depend on timing.
+func blocksInCloud(parent context.Context, cloud Cloud, weight map[string]int, workers int, step func()) (map[string]bool, error) {
+	codes := slices.Sorted(maps.Keys(weight))
+	has := make([]bool, len(codes))
+	errs := make([]error, len(codes))
+	ctx, cancel := context.WithCancel(parent)
+	defer cancel()
+	orchestrator.RunPool(ctx, workers, len(codes), func(ctx context.Context, i int) {
+		if errs[i] = ctx.Err(); errs[i] != nil {
+			return // another lookup failed: do not start this one
+		}
+		if has[i], errs[i] = cloud.BlockExists(ctx, codes[i]); errs[i] != nil {
+			cancel()
+			return
+		}
+		for range weight[codes[i]] {
+			step()
+		}
+	})
+	var first error
+	for _, err := range errs {
+		if err == nil {
 			continue
 		}
-		if st != nil {
-			if _, done, err := st.DstID(ctx, store.EntityBlock, c); err != nil {
-				return nil, err
-			} else if done {
-				continue
-			}
+		if !errors.Is(err, context.Canceled) {
+			return nil, err // a real failure, not one stopped because of it
 		}
-		ok, err := cloud.BlockExists(ctx, c)
-		if err != nil {
-			return nil, err
-		}
-		if !ok {
-			out = append(out, Issue{Code: c, Entity: store.EntityRestriction, Field: "blockCode", File: need[c][0], SrcID: need[c][1],
-				Severity: transform.SeverityPending, Problem: "block not found in the cloud nor in this export: the restriction waits for it"})
+		if first == nil {
+			first = err
 		}
 	}
-	return out, nil
+	if first != nil {
+		return nil, first
+	}
+	// A context ended before any lookup started leaves no error in errs: never read that as
+	// "not in the cloud".
+	if err := parent.Err(); err != nil {
+		return nil, err
+	}
+	found := make(map[string]bool, len(codes))
+	for i, c := range codes {
+		if has[i] {
+			found[c] = true
+		}
+	}
+	return found, nil
 }

@@ -34,6 +34,9 @@ type Options struct {
 	Restriction transform.RestrictionOptions
 	// Store (read-only, may be nil) tells which share partners are in OPERA Cloud (phase 21b).
 	Store *store.Store
+	// Workers bounds the online check's parallel cloud lookups (the setting workers, as the
+	// post); below 1 they run one at a time.
+	Workers int
 }
 
 // exportCutLength: the OXI export seems to cut names at 30 characters (decisions.md,
