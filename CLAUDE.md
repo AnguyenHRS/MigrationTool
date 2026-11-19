@@ -46,6 +46,18 @@ OHIP REST APIs, keeping all state in a local SQLite job store.
    Exceptions, each only after the user reviews the result: `/curate-expected` writes
    `testdata/expected/`; phase 3b writes the catalogue snapshot in `testdata/catalogue/`.
 9. docs/decisions.md overrides docs/reverse-engineering-report.md where they differ.
+10. **Claude Code never sends a request to a Production environment** (user, 2026-11-19).
+    This holds even when `ALLOW_PRODUCTION=true` and even when asked in the session: rule 7's
+    switch is for the user running the tool, never for Claude. Claude never runs a command
+    that calls OHIP (post, ping, catalogue snapshot, settings check, utility/update post or
+    check, monitor, read-back tests, curl, Postman) with an `.env`, settings or hotel folder
+    that is production (`hotel.json` `"production": true`, a host not ending in `oc-test.com`,
+    or not known to be UAT), never sets or passes `ALLOW_PRODUCTION`, and never changes an
+    `.env` host. When unsure whether a target is UAT, stop and ask; production runs are done
+    by the user, outside Claude Code. Enforced by the PreToolUse hook
+    `.claude/hooks/no-production.py` (`.claude/settings.json`): a Bash command that mentions
+    `ALLOW_PRODUCTION` or names a production hotel folder is denied. Never disable or work
+    around the hook.
 
 ## Working style
 - Plan first for anything larger than one file; wait for approval before coding.

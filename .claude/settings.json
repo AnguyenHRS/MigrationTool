@@ -22,5 +22,19 @@
       "Read(**/data.db)",
       "Bash(git push:*)"
     ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/no-production.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
   }
 }
