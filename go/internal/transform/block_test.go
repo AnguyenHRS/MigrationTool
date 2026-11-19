@@ -54,7 +54,7 @@ func TestBlockMinimal(t *testing.T) {
 		t.Errorf("profiles %+v", p)
 	}
 	// Created in the start status, then moved to the V5 status DEF (decisions.md 2026-10-20).
-	if b.Next == nil || *b.Next != (BlockStatusChange{From: "INQ", To: "DEF", ReservationType: "DBLK"}) {
+	if b.Next == nil || b.Next.From != "INQ" || b.Next.To != "DEF" || b.Next.ReservationType != "DBLK" || len(b.Next.Via) != 0 {
 		t.Errorf("status change %+v", b.Next)
 	}
 	if strings.Contains(string(raw), "DEF") {

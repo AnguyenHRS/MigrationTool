@@ -170,7 +170,13 @@ func BlockUpdate(body *BlockBody, cloud CloudBlock, blockID, hotelID, businessDa
 
 	to, rt := body.Target()
 	if to != "" && !strings.EqualFold(to, cloud.Status) {
-		plan.Status = &BlockStatusChange{From: cloud.Status, To: to, ReservationType: rt}
+		if body.route.typeOf == nil {
+			plan.Status = &BlockStatusChange{From: cloud.Status, To: to, ReservationType: rt}
+		} else if c, err := body.route.change(cloud.Status, to, rt); err != nil {
+			ps.add(SeverityError, "mfBookingStatus", to, err.Error())
+		} else {
+			plan.Status = c
+		}
 	}
 	return plan, ps
 }

@@ -53,6 +53,8 @@ type BlockBody struct {
 	// roomAllocations (UAT 2026-10-21). Room types sorted, nights sorted. Not part of the
 	// create body.
 	Grid []BlockGridRoomType `json:"-"`
+	// route plans a status change from the status a cloud block has (block update).
+	route statusRoute
 }
 
 // BlockGridRequest is the putBlockAllocation body (blk.json setBlockAllocation).
@@ -132,7 +134,9 @@ func (b *BlockBody) GridRooms() map[string]map[string]int {
 type BlockStatusChange struct {
 	From            string
 	To              string
-	ReservationType string
+	ReservationType string // of the last hop, To
+	// Via are the statuses entered on the way, before To (phase 28a; none = one hop).
+	Via []BlockStatusHop
 }
 
 // BlockStatusRequest is the putBlockStatus body (blk.json blocksStatus.changeBlockStatus).
@@ -333,6 +337,7 @@ func Block(x *oxi.Block, opt BlockOptions) (*BlockBody, []Problem) {
 		b.ps.add(SeverityError, "mfBookingStatus", "", "block has no status")
 	}
 	var next *BlockStatusChange
+	var route statusRoute
 	if status != "" {
 		// Created in the start status with its reservation type, then moved to the V5 status.
 		// The reservation type follows the block status in OPERA Cloud (DEF -> DBLK).
@@ -344,8 +349,15 @@ func Block(x *oxi.Block, opt BlockOptions) (*BlockBody, []Problem) {
 		if v5 := trim(x.ReservationType); rt != "" && v5 != "" && !strings.EqualFold(v5, rt) {
 			b.ps.add(SeverityWarning, "mfReservationType", v5, "V5 reservation type differs from the one of status "+trim(x.BookingStatus)+" ("+rt+"); "+rt+" is sent")
 		}
+		route = statusRoute{typeOf: func(s string) (string, error) { return b.res.Code(mapBlockResv, s) }}
+		if b.res.Catalogue != nil {
+			route.flow = b.res.Catalogue.BlockStatusFlow()
+		}
 		if status != startStatus && rt != "" {
-			next = &BlockStatusChange{From: startStatus, To: status, ReservationType: rt}
+			var err error
+			if next, err = route.change(startStatus, status, rt); err != nil {
+				b.ps.add(SeverityError, "mfBookingStatus", trim(x.BookingStatus), err.Error())
+			}
 		}
 	}
 	if m := b.code(mapMarket, "mfMarketCode", x.MarketCode, SeverityError); m != "" {
@@ -381,7 +393,7 @@ func Block(x *oxi.Block, opt BlockOptions) (*BlockBody, []Problem) {
 		// No mapping file or cloud list for the business block type yet.
 		b.ps.add(SeverityWarning, "@mfBookingType", trim(x.BookingType), "block type not migrated (no mapping)")
 	}
-	return &BlockBody{Blocks: BlockList{BlockInfo: []BlockInfo{{Block: item}}}, Next: next, Grid: grid}, b.ps
+	return &BlockBody{Blocks: BlockList{BlockInfo: []BlockInfo{{Block: item}}}, Next: next, Grid: grid, route: route}, b.ps
 }
 
 // blockNameMax: OPERA Cloud keeps 40 characters of a block name although blk.json allows 2000;

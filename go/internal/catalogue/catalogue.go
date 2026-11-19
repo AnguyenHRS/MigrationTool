@@ -17,6 +17,9 @@ type Item struct {
 	Code        string `json:"code"`
 	Description string `json:"description"`
 	Group       string `json:"group,omitempty"`
+	// Next is set for block statuses when OPERA Cloud gave the flow: the statuses allowed after
+	// this one, in the hotel's order. Phase 28a.
+	Next []string `json:"next,omitempty"`
 }
 
 // Catalogue holds the cloud lists of one run. It is never changed after Fetch or Read, so
@@ -170,7 +173,7 @@ func Fetch(ctx context.Context, c *ohip.Client) (*Catalogue, error) {
 		}
 		conv := make([]Item, 0, len(items))
 		for _, it := range items {
-			conv = append(conv, Item{Code: it.Code, Description: it.Description, Group: it.Group})
+			conv = append(conv, Item{Code: it.Code, Description: it.Description, Group: it.Group, Next: it.Next})
 		}
 		lists[f.list] = conv
 		progress.Report(ctx, progress.Lists, i+1, total)
@@ -257,6 +260,23 @@ func (c *Catalogue) BlockStatusType(code string) string {
 		}
 	}
 	return ""
+}
+
+// BlockStatusFlow is OPERA Cloud's block status flow: each status with the statuses allowed
+// after it (a status that ends the flow has none). nil when no status has a next status: the
+// snapshot was written before phase 28a or the cloud's answer had no flow, so nothing is
+// known and the caller keeps the single hop from the start status.
+func (c *Catalogue) BlockStatusFlow() map[string][]string {
+	flow := map[string][]string{}
+	known := false
+	for _, it := range c.lists[ListBlockStatuses] {
+		flow[it.Code] = it.Next
+		known = known || len(it.Next) > 0
+	}
+	if !known {
+		return nil
+	}
+	return flow
 }
 
 // Source tells where a list came from (SourceCloud or SourceMapping).

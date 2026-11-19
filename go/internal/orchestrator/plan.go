@@ -554,11 +554,16 @@ func planBlock(ctx context.Context, src blockSource, opt transform.BlockOptions,
 		})
 	}
 	if n := body.Next; n != nil {
-		res.after = append(res.after, Request{
-			Entity: store.EntityBlock, SrcID: src.code, File: src.file,
-			Operation: "putBlockStatus", Method: "PUT", Path: "/blk/v1/hotels/" + opt.HotelID + "/blocks/" + id + "/status",
-			Body: n.StatusRequest(opt.HotelID, id, n.From),
-		})
+		// One request per hop of the status path (phase 28a), each from the status before it.
+		from := n.From
+		for _, h := range n.Hops() {
+			res.after = append(res.after, Request{
+				Entity: store.EntityBlock, SrcID: src.code, File: src.file,
+				Operation: "putBlockStatus", Method: "PUT", Path: "/blk/v1/hotels/" + opt.HotelID + "/blocks/" + id + "/status",
+				Body: transform.BlockStatusChange{To: h.To, ReservationType: h.ReservationType}.StatusRequest(opt.HotelID, id, from),
+			})
+			from = h.To
+		}
 	}
 	return res
 }

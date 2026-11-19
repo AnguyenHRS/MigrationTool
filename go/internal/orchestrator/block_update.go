@@ -130,8 +130,13 @@ func (p *blockPoster) blockUpdater() updateFunc {
 			return err
 		}
 		if plan.Status != nil {
-			if err := send("putBlockStatus", plan.Status.StatusRequest(p.opt.Block.HotelID, blockID, plan.Status.From), p.opt.Cloud.ChangeBlockStatus); err != nil {
-				return err
+			from := plan.Status.From
+			for _, h := range plan.Status.Hops() { // the status path of phase 28a, one call per hop
+				hop := transform.BlockStatusChange{To: h.To, ReservationType: h.ReservationType}
+				if err := send("putBlockStatus", hop.StatusRequest(p.opt.Block.HotelID, blockID, from), p.opt.Cloud.ChangeBlockStatus); err != nil {
+					return err
+				}
+				from = h.To
 			}
 		}
 		after, err := p.readBlock(ctx, blockID)

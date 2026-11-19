@@ -302,3 +302,19 @@ func TestCheckMapping(t *testing.T) {
 		t.Errorf("coverage = %+v", cov)
 	}
 }
+
+// TestBlockStatusFlow: the flow of a snapshot is the next statuses of its block statuses; a
+// snapshot without any (taken before phase 28a) has none, so no path is searched.
+func TestBlockStatusFlow(t *testing.T) {
+	c := build(map[string][]Item{ListBlockStatuses: {
+		{Code: "INQ", Next: []string{"PRO"}}, {Code: "PRO", Next: []string{"DEF"}}, {Code: "DEF"},
+	}}, map[string]string{})
+	flow := c.BlockStatusFlow()
+	if len(flow) != 3 || flow["INQ"][0] != "PRO" || flow["PRO"][0] != "DEF" || len(flow["DEF"]) != 0 {
+		t.Errorf("flow %v", flow)
+	}
+	old := build(map[string][]Item{ListBlockStatuses: {{Code: "INQ"}, {Code: "DEF"}}}, map[string]string{})
+	if f := old.BlockStatusFlow(); f != nil {
+		t.Errorf("flow of a snapshot without one: %v", f)
+	}
+}

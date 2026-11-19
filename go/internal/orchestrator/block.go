@@ -572,14 +572,35 @@ func sortedKeys[V any](m map[string]V) []string {
 	return out
 }
 
+// statusKey is the status job's target: "<from>><to>|<type of to>", and for a change through
+// other statuses (phase 28a) a third part "<status>:<type>,..." with those statuses in order.
+// A key without it is one hop, as the jobs written before the phase.
 func statusKey(c transform.BlockStatusChange) string {
-	return c.From + ">" + c.To + "|" + c.ReservationType
+	k := c.From + ">" + c.To + "|" + c.ReservationType
+	if len(c.Via) == 0 {
+		return k
+	}
+	via := make([]string, len(c.Via))
+	for i, h := range c.Via {
+		via[i] = h.To + ":" + h.ReservationType
+	}
+	return k + "|" + strings.Join(via, ",")
 }
 
 func parseStatusKey(s string) (transform.BlockStatusChange, bool) {
-	ft, rt, ok := strings.Cut(s, "|")
-	from, to, ok2 := strings.Cut(ft, ">")
-	return transform.BlockStatusChange{From: from, To: to, ReservationType: rt}, ok && ok2 && to != ""
+	parts := strings.SplitN(s, "|", 3)
+	if len(parts) < 2 {
+		return transform.BlockStatusChange{}, false
+	}
+	from, to, ok := strings.Cut(parts[0], ">")
+	c := transform.BlockStatusChange{From: from, To: to, ReservationType: parts[1]}
+	if len(parts) == 3 && parts[2] != "" {
+		for _, v := range strings.Split(parts[2], ",") {
+			st, rt, _ := strings.Cut(v, ":")
+			c.Via = append(c.Via, transform.BlockStatusHop{To: st, ReservationType: rt})
+		}
+	}
+	return c, ok && to != ""
 }
 
 // statusStep moves the block to its V5 status: the status is read first (a lost answer or a
@@ -642,8 +663,15 @@ func (p *blockPoster) statusStep(ctx context.Context, blockID, hash string) outc
 	if err != nil {
 		return settle(outUnfinished, "status: "+err.Error()+"; checked on the next run")
 	}
-	if !strings.EqualFold(now, next.To) {
-		raw, err := json.Marshal(next.StatusRequest(p.opt.Block.HotelID, blockID, now))
+	// One putBlockStatus per hop of the path, each from the status the block has now: a run that
+	// stopped between two hops goes on with the next one and never repeats a hop.
+	hops := next.Hops()
+	for !strings.EqualFold(now, next.To) {
+		hop, ok := nextHop(next, hops, now)
+		if !ok {
+			return settle(outFailed, "status: the block is "+now+", which is not on the planned way "+next.From+" -> "+hopsText(hops)+"; set its status in OPERA Cloud")
+		}
+		raw, err := json.Marshal(transform.BlockStatusChange{To: hop.To, ReservationType: hop.ReservationType}.StatusRequest(p.opt.Block.HotelID, blockID, now))
 		if err != nil {
 			return settle(outFailed, err.Error())
 		}
@@ -651,21 +679,47 @@ func (p *blockPoster) statusStep(ctx context.Context, blockID, hash string) outc
 		switch {
 		case err == nil:
 		case ohip.Definite(err):
-			return settle(outFailed, "status "+now+" -> "+next.To+": "+err.Error())
+			return settle(outFailed, "status "+now+" -> "+hop.To+": "+err.Error())
 		default:
 			return settle(outUnfinished, err.Error()+"; checked on the next run")
 		}
 		if now, err = current(); err != nil {
 			return settle(outUnfinished, "status: "+err.Error()+"; checked on the next run")
 		}
-		if !strings.EqualFold(now, next.To) {
-			return settle(outFailed, "status change to "+next.To+" accepted by OHIP but the block is "+now)
+		if !strings.EqualFold(now, hop.To) {
+			return settle(outFailed, "status change to "+hop.To+" accepted by OHIP but the block is "+now)
 		}
+		p.opt.Log("block %s: status %s", p.src.code, now)
 	}
 	if _, err := st.Done(ctx, j, blockID); err != nil {
 		p.issue(transform.SeverityError, field, "", err.Error())
 		return outFailed
 	}
-	p.opt.Log("block %s: status %s", p.src.code, next.To)
 	return outCreated
+}
+
+// nextHop is the hop that leaves status now: the one after now on the planned way. A block in
+// a status off that way is moved straight to the target only when the way is one hop (jobs
+// written before phase 28a, and a hotel whose flow is not known).
+func nextHop(c transform.BlockStatusChange, hops []transform.BlockStatusHop, now string) (transform.BlockStatusHop, bool) {
+	if strings.EqualFold(now, c.From) {
+		return hops[0], true
+	}
+	for i, h := range hops[:len(hops)-1] {
+		if strings.EqualFold(now, h.To) {
+			return hops[i+1], true
+		}
+	}
+	if len(hops) == 1 {
+		return hops[0], true
+	}
+	return transform.BlockStatusHop{}, false
+}
+
+func hopsText(hops []transform.BlockStatusHop) string {
+	to := make([]string, len(hops))
+	for i, h := range hops {
+		to[i] = h.To
+	}
+	return strings.Join(to, " -> ")
 }

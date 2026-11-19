@@ -105,7 +105,7 @@ func TestBlockUpdateStatus(t *testing.T) {
 	c := cloudDEF("2026-06-13", "2026-06-15")
 	c.Status = "INQ"
 	plan, _ := BlockUpdate(v5Block(), c, "1", "H", "")
-	if plan.Status == nil || *plan.Status != (BlockStatusChange{From: "INQ", To: "DEF", ReservationType: "DBLK"}) {
+	if plan.Status == nil || plan.Status.From != "INQ" || plan.Status.To != "DEF" || plan.Status.ReservationType != "DBLK" || len(plan.Status.Via) != 0 {
 		t.Errorf("status %+v", plan.Status)
 	}
 }

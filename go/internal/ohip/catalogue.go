@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"sort"
 
 	"oxi2ohip/internal/ohip/gen/blkcfg"
 	"oxi2ohip/internal/ohip/gen/crmcfg"
@@ -26,6 +27,9 @@ type ListItem struct {
 	Code        string
 	Description string
 	Group       string
+	// Next is set for block statuses only: the statuses OPERA Cloud's flow allows after this
+	// one (nextConfiguredStatusList), in the hotel's order. Nil = the answer holds no flow.
+	Next []string
 }
 
 // packagesLimit is the page size for getPackages, which has no paging parameter. A full
@@ -369,6 +373,7 @@ func (c *Client) GetBlockStatusCodes(ctx context.Context) ([]ListItem, error) {
 	if err := decode("getNextBlockStatusCodes", &body)(c.blkcfg.GetNextBlockStatusCodes(ctx, nil)); err != nil {
 		return nil, err
 	}
+	next := blockStatusFlow(body.NextBlockStatusCodeList)
 	var out []ListItem
 	if body.BlockStatusCodeMasterList != nil {
 		for _, s := range *body.BlockStatusCodeMasterList {
@@ -377,11 +382,45 @@ func (c *Client) GetBlockStatusCodes(ctx context.Context) ([]ListItem, error) {
 				if s.RoomStatusType != nil {
 					group = string(*s.RoomStatusType)
 				}
+				n := len(out)
 				out = appendItem(out, s.Status.Code, s.Status.Description, group)
+				if len(out) > n && next != nil {
+					out[n].Next = next[out[n].Code] // none: the status ends the flow
+				}
 			}
 		}
 	}
 	return out, nil
+}
+
+// blockStatusFlow reads the configured next statuses of each status, in the order OPERA Cloud
+// gives them. nil when the answer holds no flow at all (then nothing is known, which is not
+// the same as every status being an end).
+func blockStatusFlow(list *blkcfg.NextBlockStatusCodeListType) map[string][]string {
+	if list == nil || len(*list) == 0 {
+		return nil
+	}
+	out := map[string][]string{}
+	for _, st := range *list {
+		if st.Status == nil || *st.Status == "" || st.NextConfiguredStatusList == nil {
+			continue
+		}
+		infos := append([]blkcfg.NextBlockStatusCodeInfoType(nil), *st.NextConfiguredStatusList...)
+		sort.SliceStable(infos, func(i, j int) bool { return orderOf(infos[i]) < orderOf(infos[j]) })
+		for _, in := range infos {
+			if in.Status != nil && *in.Status != "" {
+				out[*st.Status] = append(out[*st.Status], *in.Status)
+			}
+		}
+	}
+	return out
+}
+
+func orderOf(in blkcfg.NextBlockStatusCodeInfoType) int {
+	if in.Order == nil {
+		return 0
+	}
+	return *in.Order
 }
 
 // appendItem skips entries without a code; an empty code can never be a mapping target.
