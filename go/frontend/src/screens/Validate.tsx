@@ -1,6 +1,7 @@
 // The file sorting of the online check (decisions.md 2026-10-25), shared by Step 2 Check and Step 5 Post.
 import { useMemo } from 'react'
 import { Issue } from '../api'
+import { useRowLimit } from '../components'
 
 export type Outcome = 'Ready' | 'Failed' | 'Ignore' | 'Update'
 
@@ -62,6 +63,7 @@ export function FilesPanel(p: {
   const count = (o: Outcome) => top.filter((f) => f.outcome === o).length
   const out = count('Failed') + count('Ignore') + count('Update')
   const shown = useMemo(() => top.filter((f) => p.show === 'all' || f.outcome === p.show), [top, p.show])
+  const { rows, more } = useRowLimit(shown)
   const name = (f: string) => f.replace(/^.*[\\/]/, '')
   const badge = { Ready: 'ok', Failed: 'err', Ignore: 'warn', Update: 'warn' }
   if (unsorted)
@@ -112,7 +114,7 @@ export function FilesPanel(p: {
             </tr>
           </thead>
           <tbody>
-            {shown.map((f) => (
+            {rows.map((f) => (
               <tr key={f.file} title={f.file}>
                 <td className="mono">{name(f.file)}</td>
                 <td>
@@ -123,6 +125,7 @@ export function FilesPanel(p: {
             ))}
           </tbody>
         </table>
+        {more}
       </div>
     </div>
   )

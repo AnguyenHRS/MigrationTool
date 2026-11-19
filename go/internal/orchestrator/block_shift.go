@@ -199,7 +199,7 @@ func CheckBlockShifts(ctx context.Context, cloud BlockShiftCloud, st *store.Stor
 	if st == nil {
 		return nil, nil
 	}
-	_, reservations, blocks, _, _, _ := collectSources(files, ropt)
+	_, reservations, blocks, _, _, _ := collectSources(ctx, files, ropt)
 	run := runReservationsOf(reservations)
 	bopt.ProfileID = profileID(st)
 	var byCloud map[string]string

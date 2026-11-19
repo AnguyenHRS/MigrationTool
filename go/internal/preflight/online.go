@@ -76,7 +76,7 @@ func Online(ctx context.Context, files []string, opt Options, st *store.Store, c
 		items: map[string]map[string]int{}, itemWho: map[string]map[string][]string{}}
 	for _, f := range files {
 		f = filepath.ToSlash(f)
-		parsed, err := oxi.ParseFile(f)
+		parsed, err := oxi.ParseFileCtx(ctx, f)
 		if err == nil && parsed.Kind == oxi.KindBlock {
 			code := transform.BlockCode(parsed.Block)
 			inRun[code] = true

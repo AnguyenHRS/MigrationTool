@@ -81,9 +81,11 @@ func OfflineFiles(ctx context.Context, files []string, opt Options) ([]Issue, Fa
 	var restrictions []oxi.RavrFile
 
 	for i, f := range files {
-		progress.Report(ctx, progress.Files, i+1, len(files))
+		if !oxi.Preloaded(ctx) { // else WithParsed reported the files as it read them
+			progress.Report(ctx, progress.Files, i+1, len(files))
+		}
 		f = filepath.ToSlash(f) // the same report on every OS (cross-implementation diffs)
-		parsed, err := oxi.ParseFile(f)
+		parsed, err := oxi.ParseFileCtx(ctx, f)
 		if err != nil {
 			add(Issue{Entity: "file", File: f, Problem: err.Error(), Severity: transform.SeverityError})
 			continue

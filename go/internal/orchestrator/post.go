@@ -263,7 +263,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	// Update changed records = No: files whose records are in the cloud already and changed
 	// are set aside (UPDATE) before anything is read or sent, for a later batch (phase 19).
 	files, changed := withoutChanged(ctx, opt, files)
-	profiles, reservations, blocks, stays, rates, problems := collectSourcesSkipping(files, opt.Reservation, blockSkip(opt.Block))
+	profiles, reservations, blocks, stays, rates, problems := collectSourcesSkipping(ctx, files, opt.Reservation, blockSkip(opt.Block))
 	opt.Reservation.SkippedBlocks = skippedBlocks(ctx, blocks, opt.Block, opt.Store)
 	res := &PostResult{Problems: append(changedIssues(changed), problems...), Changed: len(changed), Limit: opt.Limit}
 	defer func() { res.Stopped = opt.gate.stopped() }()
@@ -283,7 +283,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	}
 
 	hashes := fileHashes{}
-	pkgs, pkgIssues := collectPackages(files)
+	pkgs, pkgIssues := collectPackages(ctx, files)
 	res.Problems = append(res.Problems, pkgIssues...)
 	recordFiles(ctx, opt, profiles, reservations, blocks, stays, rates, pkgs, &hashes)
 	if len(changed) > 0 {
@@ -294,8 +294,8 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 			aside = append(aside, f)
 		}
 		sort.Strings(aside)
-		ap, ar, ab, as, art, _ := collectSources(aside, opt.Reservation)
-		apk, _ := collectPackages(aside)
+		ap, ar, ab, as, art, _ := collectSources(ctx, aside, opt.Reservation)
+		apk, _ := collectPackages(ctx, aside)
 		recordFiles(ctx, opt, ap, ar, ab, as, art, apk, &hashes)
 	}
 	defer func() {
@@ -471,7 +471,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	}
 
 	// Restrictions, after the rates and blocks they name, before the reservations.
-	if rs := collectRestrictions(files); len(rs) > 0 {
+	if rs := collectRestrictions(ctx, files); len(rs) > 0 {
 		counts, issues := postRestrictions(ctx, rs, &hashes, outcomes, opt)
 		if err := ctx.Err(); err != nil {
 			return nil, err

@@ -219,7 +219,7 @@ func TestPlanRestrictionOrder(t *testing.T) {
 // TestCheckRestrictions: validate reports a block restriction whose block is not in the files,
 // and not when the block file is part of the run.
 func TestCheckRestrictions(t *testing.T) {
-	files := collectRestrictions(ravrFiles(t, ravrClosed))
+	files := collectRestrictions(context.Background(), ravrFiles(t, ravrClosed))
 	opt := restrictionOpts(t, nil).Restriction
 	waits := func(is []Issue) int {
 		n := 0

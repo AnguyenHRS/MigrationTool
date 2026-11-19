@@ -38,7 +38,7 @@ func ChangedFiles(ctx context.Context, st *store.Store, files []string, ropt tra
 			}
 		}
 	}
-	profiles, reservations, blocks, _, rates, _ := collectSources(files, ropt)
+	profiles, reservations, blocks, _, rates, _ := collectSources(ctx, files, ropt)
 	for _, p := range profiles {
 		if !p.embedded {
 			check(store.EntityProfile, p.v5, p.file, "profile", nil)
@@ -56,7 +56,7 @@ func ChangedFiles(ctx context.Context, st *store.Store, files []string, ropt tra
 	for _, b := range blocks {
 		check(store.EntityBlock, b.code, b.file, "block", nil)
 	}
-	pkgs, _ := collectPackages(files)
+	pkgs, _ := collectPackages(ctx, files)
 	for _, p := range pkgs {
 		check(store.EntityPackage, p.code, p.file, "package", p.superseded)
 	}

@@ -57,21 +57,38 @@ func (c *Client) GetItemCodes(ctx context.Context) ([]ListItem, error) {
 	return out, nil
 }
 
+// itemMaxDays: getItemInventory refuses a longer span. UAT PDXSIN answered a 499-day range
+// with HTTP 400 "The time span allowed by this API is 90 only" (OPERAWS-ODE09998, 2026-11-19).
+const itemMaxDays = 90
+
 // ItemAvailability gives the available count of each item code per date (YYYY-MM-DD) from
-// start to end, both included. A code the answer leaves out (not sellable on reservations)
-// has no entry.
+// start to end, both included, asking in windows of at most 90 days. A code no answer lists
+// (not sellable on reservations) has no entry.
 func (c *Client) ItemAvailability(ctx context.Context, start, end string, codes []string) (map[string]map[string]int, error) {
-	body, err := c.itemInventory(ctx, start, end, codes)
+	from, to, err := dateRange("getItemInventory", start, end)
 	if err != nil {
 		return nil, err
 	}
 	out := map[string]map[string]int{}
-	for _, it := range body.ItemsInventory {
-		days := map[string]int{}
-		for _, d := range it.Inventories {
-			days[firstN(d.Date, 10)] = d.Available
+	for ws := from.Time; !ws.After(to.Time); ws = ws.AddDate(0, 0, itemMaxDays) {
+		we := ws.AddDate(0, 0, itemMaxDays-1)
+		if we.After(to.Time) {
+			we = to.Time
 		}
-		out[it.Code] = days
+		body, err := c.itemInventory(ctx, ws.Format(time.DateOnly), we.Format(time.DateOnly), codes)
+		if err != nil {
+			return nil, err
+		}
+		for _, it := range body.ItemsInventory {
+			days := out[it.Code]
+			if days == nil {
+				days = map[string]int{}
+				out[it.Code] = days
+			}
+			for _, d := range it.Inventories {
+				days[firstN(d.Date, 10)] = d.Available
+			}
+		}
 	}
 	return out, nil
 }

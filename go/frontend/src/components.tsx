@@ -121,6 +121,30 @@ function explainPrompt(i: Issue): string {
   ].join('\n')
 }
 
+// A table builds at most ROW_STEP rows at a time (phase 29d): a 15,729-file export gave 381k
+// problems, and one row each froze the window. Counts and filters still use every row.
+export const ROW_STEP = 500
+
+// useRowLimit gives the first rows of list and the "Show more" line under the table; it starts
+// again from ROW_STEP when the list changes (another filter, search or sort).
+export function useRowLimit<T>(list: T[]): { rows: T[]; more: ReactNode } {
+  const [limit, setLimit] = useState(ROW_STEP)
+  useEffect(() => setLimit(ROW_STEP), [list])
+  const shown = Math.min(limit, list.length)
+  const more =
+    list.length > shown ? (
+      <div className="row" style={{ marginTop: 8 }}>
+        <span className="sub" style={{ margin: 0 }}>
+          Showing {shown} of {list.length}: narrow the list with Search or the filters.
+        </span>
+        <button type="button" className="b small" onClick={() => setLimit(limit + ROW_STEP)} title="Adds the next rows to the table">
+          Show {Math.min(ROW_STEP, list.length - shown)} more
+        </button>
+      </div>
+    ) : null
+  return { rows: list.length > shown ? list.slice(0, shown) : list, more }
+}
+
 export function IssueTable({ issues }: { issues: Issue[] }) {
   const [sev, setSev] = useState<SevFilter>('all')
   const [q, setQ] = useState('')
@@ -130,6 +154,7 @@ export function IssueTable({ issues }: { issues: Issue[] }) {
   const [sort, setSort] = useState<Col>('severity')
   const shown = useMemo(() => issueView(issues, { sev, q, hideUnread, showWarnings, sort }), [issues, sev, q, sort, hideUnread, showWarnings])
   const c = useMemo(() => countIssues(issues), [issues])
+  const { rows, more } = useRowLimit(shown)
   // Only warnings and they are hidden: one line says so, not an empty table (user, 2026-11-14).
   const onlyWarnings = !showWarnings && c.errors + c.pending === 0 && c.warnings > 0
   const toggleWarnings = () => {
@@ -198,7 +223,7 @@ export function IssueTable({ issues }: { issues: Issue[] }) {
               </tr>
             </thead>
             <tbody>
-              {shown.map((i, n) => (
+              {rows.map((i, n) => (
                 <tr key={n} title={i.file} className={isWarning(i) ? 'weak' : undefined}>
                   <td>
                     <span className={'badge ' + sevBadge(i.severity)}>{i.severity === 'pending' ? 'Pending' : i.severity}</span>
@@ -217,6 +242,7 @@ export function IssueTable({ issues }: { issues: Issue[] }) {
               ))}
             </tbody>
           </table>
+          {more}
         </div>
       )}
     </div>

@@ -199,7 +199,7 @@ func TestPendingSeverity(t *testing.T) {
 			return post(t, ravrFiles(t, ravrClosed), restrictionPostOptions(t, openStore(t, filepath.Join(t.TempDir(), "jobs.db")), cloud))
 		}},
 		{"validate: restriction waits for its block", RestrictionBlockWaits, func(t *testing.T) []Issue {
-			return CheckRestrictions(collectRestrictions(ravrFiles(t, ravrClosed)), restrictionOpts(t, nil).Restriction, nil)
+			return CheckRestrictions(collectRestrictions(context.Background(), ravrFiles(t, ravrClosed)), restrictionOpts(t, nil).Restriction, nil)
 		}},
 		{"block grid waits for house rooms", "the house lacks rooms for the grid", func(t *testing.T) []Issue {
 			cloud := newFakeCloud()

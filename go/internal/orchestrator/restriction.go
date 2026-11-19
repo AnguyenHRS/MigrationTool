@@ -37,13 +37,13 @@ type restrictionItem struct {
 
 // collectRestrictions parses the RAVR files of a run. Other files and files that do not parse
 // are left to collectSources, which reports parse errors once.
-func collectRestrictions(files []string) []oxi.RavrFile {
+func collectRestrictions(ctx context.Context, files []string) []oxi.RavrFile {
 	var out []oxi.RavrFile
 	for _, f := range files {
 		if !oxi.IsRestrictionFile(f) {
 			continue
 		}
-		parsed, err := oxi.ParseFile(f)
+		parsed, err := oxi.ParseFileCtx(ctx, f)
 		if err != nil || parsed.Kind != oxi.KindRestriction {
 			continue
 		}

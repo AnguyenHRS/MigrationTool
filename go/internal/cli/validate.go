@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"time"
 
 	"oxi2ohip/internal/catalogue"
@@ -113,6 +114,9 @@ func validate(ctx context.Context, folder string, offline, subfolders bool, g *g
 	}
 	withCardNumbers(&ropt, files, in.settings, stderr)
 	opt := preflight.Options{Profile: profileOptions(in), Reservation: ropt, Block: blockOptions(in), Package: packageOptions(in), Rate: rateOptions(in), Restriction: restrictionOptions(in), Workers: in.settings.Workers}
+
+	// Every stage below reads the files: each is parsed once, on every core (phase 29c).
+	ctx = oxi.WithParsed(ctx, files, runtime.NumCPU())
 
 	// Read-only: validate never creates or changes the job store. Reservations already posted
 	// hold their rooms in the cloud already; and with Update changed records = No, files whose

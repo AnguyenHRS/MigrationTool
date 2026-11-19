@@ -140,14 +140,14 @@ func (r *packageRun) missing(x *oxi.RateHeader, st *store.Store, res transform.R
 
 // collectPackages picks the package files out of files (already sorted) and keeps the newest
 // version of each package code; the others are reported as superseded (warning).
-func collectPackages(files []string) ([]packageSource, []Issue) {
+func collectPackages(ctx context.Context, files []string) ([]packageSource, []Issue) {
 	var found []oxi.PackageFile
 	var issues []Issue
 	for _, f := range files {
 		if !oxi.IsPackageFile(f) {
 			continue
 		}
-		parsed, err := oxi.ParseFile(f)
+		parsed, err := oxi.ParseFileCtx(ctx, f)
 		if err != nil || parsed.Kind != oxi.KindPackage {
 			continue // reported with the other files' parse errors
 		}

@@ -160,7 +160,7 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 		}
 	}
 
-	profiles, reservations, blocks, stays, rates, problems := collectSourcesSkipping(files, opt.Reservation, blockSkip(opt.Block))
+	profiles, reservations, blocks, stays, rates, problems := collectSourcesSkipping(ctx, files, opt.Reservation, blockSkip(opt.Block))
 	opt.Reservation.SkippedBlocks = skippedBlocks(ctx, blocks, opt.Block, opt.Store)
 	p.Problems = append(p.Problems, problems...)
 	for _, r := range reservations {
@@ -231,7 +231,7 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 	}
 
 	// Packages, after the profiles, before the rates that reference them.
-	pkgs, pkgIssues := collectPackages(files)
+	pkgs, pkgIssues := collectPackages(ctx, files)
 	p.Problems = append(p.Problems, pkgIssues...)
 	pkgRun, err := planPackages(ctx, p, pkgs, opt)
 	if err != nil {
@@ -314,7 +314,7 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 	}
 
 	// Restrictions, after the rates and blocks they name, before the reservations.
-	if err := planRestrictions(ctx, p, collectRestrictions(files), availableBlocks, opt); err != nil {
+	if err := planRestrictions(ctx, p, collectRestrictions(ctx, files), availableBlocks, opt); err != nil {
 		return nil, err
 	}
 
@@ -455,14 +455,14 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 // reservations. Profiles a reservation embeds but the export lacks are added after the
 // export's own profiles; the export copy always wins (decisions.md 2026-10-09). A reservation
 // that is past at the business date embeds none (it is not posted).
-func collectSources(files []string, ropt transform.ReservationOptions) ([]profileSource, []reservationSource, []blockSource, []staySource, []rateSource, []Issue) {
-	return collectSourcesSkipping(files, ropt, nil)
+func collectSources(ctx context.Context, files []string, ropt transform.ReservationOptions) ([]profileSource, []reservationSource, []blockSource, []staySource, []rateSource, []Issue) {
+	return collectSourcesSkipping(ctx, files, ropt, nil)
 }
 
 // collectSourcesSkipping is collectSources for the post and the dry run: a block that skip
 // names (not migrated, phase 28b) keeps its source, so it is reported as Ignore, but its
 // profiles are not created from it (profiles are permanent in OPERA Cloud).
-func collectSourcesSkipping(files []string, ropt transform.ReservationOptions, skip func(*oxi.Block) bool) ([]profileSource, []reservationSource, []blockSource, []staySource, []rateSource, []Issue) {
+func collectSourcesSkipping(ctx context.Context, files []string, ropt transform.ReservationOptions, skip func(*oxi.Block) bool) ([]profileSource, []reservationSource, []blockSource, []staySource, []rateSource, []Issue) {
 	var rateFiles []oxi.RateFile
 	var profiles []profileSource
 	var reservations []reservationSource
@@ -473,7 +473,7 @@ func collectSourcesSkipping(files []string, ropt transform.ReservationOptions, s
 	codes := map[string]string{}   // V5 block code -> file
 	known := map[string]int{}      // V5 profile ID -> index in profiles
 	for _, f := range files {
-		parsed, err := oxi.ParseFile(f)
+		parsed, err := oxi.ParseFileCtx(ctx, f)
 		if err != nil {
 			problems = append(problems, Issue{Entity: "file", File: f, Problem: err.Error(), Severity: transform.SeverityError})
 			continue

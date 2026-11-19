@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -74,6 +75,9 @@ func runPost(ctx context.Context, args []string, g *globals, stdout, stderr io.W
 	}
 	// Card numbers are only looked up: the request files keep the {{card:...}} placeholder.
 	withCardNumbers(&ropt, files, in.settings, stderr)
+
+	// The plan reads the files in several stages: each is parsed once, on every core (phase 29c).
+	ctx = oxi.WithParsed(ctx, files, runtime.NumCPU())
 
 	// A dry run reads the job store when there is one and never creates or changes it.
 	st, err := store.OpenReadOnly(g.store)
