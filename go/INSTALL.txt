@@ -34,7 +34,7 @@ First start
 
 Moving an existing hotel from another PC
 ----------------------------------------
-Copy its folder hotels\<HotelID>-XXX\ into hotels\ here. Its licence.key will not open on this
+Copy its folder hotels\<HotelID>-XXX\ into hotels\ here. Its license.key will not open on this
 PC (the licence is bound to the machine): ask for a new licence with this PC's machine code.
 
 Command line
