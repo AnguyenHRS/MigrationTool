@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"oxi2ohip/internal/agent/cloudread"
 	"oxi2ohip/internal/agent/mcp"
 	"oxi2ohip/internal/agent/tools"
 )
@@ -31,6 +32,9 @@ func runMCP(ctx context.Context, args []string, g *globals, stdin io.Reader, std
 	}
 	env := toolEnv(root, *g)
 	env.ExportFolder, env.OutDir, env.XMLAccess = *export, *out, *xmlAccess
+	// OPERA Cloud reads (phase 10d) through Claude Code or Codex: UAT only, whatever the .env
+	// says. CLAUDE.md rule 10: Claude Code never sends a request to production.
+	env.Cloud = cloudread.New(cloudread.Options{EnvFile: env.EnvFile, AllowProduction: false, LogDir: *out})
 	if err := mcp.Serve(ctx, stdin, stdout, env, version); err != nil {
 		fmt.Fprintln(stderr, "mcp:", err)
 		return exitError

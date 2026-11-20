@@ -6,6 +6,7 @@
 package mask
 
 import (
+	"encoding/json"
 	"regexp"
 	"strings"
 )
@@ -104,4 +105,63 @@ func IsPersonal(chain []string, attr string) bool {
 		}
 	}
 	return strings.Contains(strings.ToLower(last), "card") || strings.Contains(strings.ToLower(last), "name")
+}
+
+// personalKeys are fragments of OHIP JSON keys (lower case) whose values are personal or card
+// data (phase 10d): a value is masked when any key on its path holds one, so a whole block
+// (customer, addresses, paymentCard, comments) goes at once. Broad on purpose: a code that is
+// masked by mistake costs a question, a guest's data sent to the model cannot be taken back.
+var personalKeys = []string{
+	"name", "card", "email", "phone", "communication", "address", "street", "city", "postal",
+	"birth", "document", "identification", "idnumber", "taxid", "membershipid", "incognito",
+	"comment", "remark", "trace", "keyword", "udf", "userdefined", "user", "attachment",
+}
+
+// JSON masks an OHIP JSON reply: every string or number under a personal key is replaced,
+// then Text runs over the result (card numbers and e-mails left anywhere). A body that is not
+// JSON is masked as text.
+func JSON(body []byte) string {
+	var v any
+	if err := json.Unmarshal(body, &v); err != nil {
+		return Text(string(body))
+	}
+	out, err := json.MarshalIndent(maskValue(v, false), "", "  ")
+	if err != nil {
+		return Text(string(body))
+	}
+	return Text(string(out))
+}
+
+func maskValue(v any, personal bool) any {
+	switch t := v.(type) {
+	case map[string]any:
+		for k, e := range t {
+			t[k] = maskValue(e, personal || isPersonalKey(k))
+		}
+		return t
+	case []any:
+		for i, e := range t {
+			t[i] = maskValue(e, personal)
+		}
+		return t
+	case string:
+		if personal && strings.TrimSpace(t) != "" {
+			return Masked
+		}
+	case float64:
+		if personal {
+			return Masked
+		}
+	}
+	return v
+}
+
+func isPersonalKey(k string) bool {
+	k = strings.ToLower(k)
+	for _, p := range personalKeys {
+		if strings.Contains(k, p) {
+			return true
+		}
+	}
+	return false
 }

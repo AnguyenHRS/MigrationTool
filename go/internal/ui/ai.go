@@ -18,6 +18,7 @@ import (
 
 	"oxi2ohip/internal/agent"
 	"oxi2ohip/internal/agent/claudeapi"
+	"oxi2ohip/internal/agent/cloudread"
 	"oxi2ohip/internal/agent/localcli"
 	"oxi2ohip/internal/agent/mask"
 	"oxi2ohip/internal/agent/tools"
@@ -44,14 +45,17 @@ type AISettings struct {
 
 // AIStatus is what the screen shows about the connection. Fields are in sorted key order.
 type AIStatus struct {
-	Away         bool             `json:"away"`         // the conversation is in the other window (aihandoff.go)
-	CLIs         []localcli.Found `json:"clis"`         // Claude Code / Codex found on this PC
-	DefaultModel string           `json:"defaultModel"` // of the Claude API
-	KeySet       bool             `json:"keySet"`       // AI_API_KEY has a value (never the value)
-	Model        string           `json:"model"`
-	Provider     string           `json:"provider"`
-	Session      string           `json:"session"` // the current conversation's folder name, "" before the first question
-	XMLAccess    bool             `json:"xmlAccess"`
+	Away bool             `json:"away"` // the conversation is in the other window (aihandoff.go)
+	CLIs []localcli.Found `json:"clis"` // Claude Code / Codex found on this PC
+	// CloudReads is what cloud_get may read (phase 10d): "uat", "production" (read only, Claude API
+	// connection), "production-off" (production through Claude Code / Codex: refused), "" (no host).
+	CloudReads   string `json:"cloudReads"`
+	DefaultModel string `json:"defaultModel"` // of the Claude API
+	KeySet       bool   `json:"keySet"`       // AI_API_KEY has a value (never the value)
+	Model        string `json:"model"`
+	Provider     string `json:"provider"`
+	Session      string `json:"session"` // the current conversation's folder name, "" before the first question
+	XMLAccess    bool   `json:"xmlAccess"`
 }
 
 type aiState struct {
@@ -102,7 +106,22 @@ func (a *App) AIStatus() (AIStatus, error) {
 		return st, err
 	}
 	st.KeySet = env.Set["AI_API_KEY"]
+	st.CloudReads = cloudReads(env.Host, st.Provider)
 	return st, nil
+}
+
+// cloudReads says what the assistant may read in OPERA Cloud for a host and a connection: a
+// production host only through the Claude API (decisions.md 2026-11-20, CLAUDE.md rule 10).
+func cloudReads(host, provider string) string {
+	switch {
+	case host == "":
+		return ""
+	case config.IsUATHost(host):
+		return "uat"
+	case provider == ProviderClaudeAPI:
+		return "production"
+	}
+	return "production-off"
 }
 
 // SetAI saves the connection and starts a new conversation.
@@ -217,6 +236,8 @@ func (a *App) newProvider(s AISettings, clis []localcli.Found, dir string) (agen
 		if key.IsEmpty() {
 			return nil, errors.New("no AI_API_KEY in .env: enter it on the AI assistant screen, or connect through Claude Code on this PC")
 		}
+		// Phase 10d: OPERA Cloud reads, production included, through this connection only.
+		env.Cloud = cloudread.New(cloudread.Options{EnvFile: env.EnvFile, AllowProduction: true, Guard: a.hotelGuard, LogDir: dir})
 		return claudeapi.New(key.Reveal(), s.Model, env), nil
 	}
 	var found *localcli.Found

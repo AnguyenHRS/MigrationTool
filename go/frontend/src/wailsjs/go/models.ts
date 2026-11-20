@@ -329,6 +329,7 @@ export namespace ui {
 	export class AIStatus {
 	    away: boolean;
 	    clis: localcli.Found[];
+	    cloudReads: string;
 	    defaultModel: string;
 	    keySet: boolean;
 	    model: string;
@@ -344,6 +345,7 @@ export namespace ui {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.away = source["away"];
 	        this.clis = this.convertValues(source["clis"], localcli.Found);
+	        this.cloudReads = source["cloudReads"];
 	        this.defaultModel = source["defaultModel"];
 	        this.keySet = source["keySet"];
 	        this.model = source["model"];

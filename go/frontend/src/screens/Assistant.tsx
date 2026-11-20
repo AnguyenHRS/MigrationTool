@@ -254,8 +254,22 @@ export default function Assistant(props: { onClose?: () => void; onPopOut?: () =
       {head}
       <p className="sub">
         Reads your mapping, exports, problems and runs with V5OC's own tools, masked (no card numbers, no names or contacts), explains them, and saves files you ask for (reports, CSVs) in this
-        conversation's folder. It changes nothing else.
+        conversation's folder. It can also read OPERA Cloud for the selected hotel (never a change). It changes nothing else.
       </p>
+      {status?.cloudReads === 'production' && (
+        <p>
+          <span className="badge warn" title="The assistant reads this production hotel in OPERA Cloud (GET calls only, masked); it can never post or change anything.">
+            Production: read only
+          </span>
+        </p>
+      )}
+      {status?.cloudReads === 'production-off' && (
+        <p>
+          <span className="badge" title="Claude Code and Codex on this PC never read a production hotel; connect through the Claude API to let the assistant read OPERA Cloud here.">
+            Production: no OPERA Cloud reads through this connection
+          </span>
+        </p>
+      )}
       {msg && <div className={'msg ' + msg.kind}>{msg.text}</div>}
 
       <details className="panel" open={!connected}>

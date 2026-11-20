@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"oxi2ohip/internal/agent/cloudread"
 	"oxi2ohip/internal/agent/mask"
 	"oxi2ohip/internal/catalogue"
 	"oxi2ohip/internal/config"
@@ -35,6 +36,9 @@ type Env struct {
 	ExportFolder string // the export folder chosen in the app ("" outside the app)
 	OutDir       string // the conversation's folder: save_file writes here only ("" = saving is off)
 	XMLAccess    bool   // read_xml and propose_xml_change: off unless unlocked with the code in the AI panel
+	// Cloud runs cloud_get (phase 10d): GET calls to OPERA Cloud, masked; nil = not offered.
+	// One Reader per conversation (it counts the calls).
+	Cloud *cloudread.Reader
 	// Run runs one oxi2ohip command in-process with the global flags already applied and returns
 	// its standard output, its standard error and the exit code.
 	Run func(ctx context.Context, args []string) (stdout []byte, stderr string, code int)
@@ -130,9 +134,34 @@ func All() []Tool {
 				"content": str("the whole content of the file"),
 			}),
 			Description: "Save a file the user asked for (a report, a CSV of problems, notes) into this conversation's folder; returns its full path, which the user can open from the chat. An existing file is never overwritten (a -2, -3 is added). The content is masked like every tool output. It cannot change mapping files, settings or anything else."},
+		{Name: "cloud_get", ReadOnly: true, handle: cloudGet,
+			Schema: object(nil, map[string]any{
+				"operation": str("a GET operation of docs/ohip-operations.md, e.g. getReservation, getHotelReservations, getProfile, getBlocks; spec/operation when the ID is in two specs. Empty with describe: the list of operations"),
+				"params":    map[string]any{"type": "object", "description": "path and query parameters by name, values as text (arrays comma-separated), e.g. {\"reservationId\": \"123456\"} or {\"externalReferenceIds\": \"8812345\", \"externalSystemCodes\": \"PMSID\"}. hotelId is always the selected hotel", "additionalProperties": map[string]any{"type": "string"}},
+				"describe":  flag("true: show the operation's path and parameters (or the list of operations) without calling OPERA Cloud"),
+			}),
+			Description: "Read OPERA Cloud for the selected hotel with one GET call (never a change): a reservation or profile as OPERA Cloud holds it, a block, postings, AR accounts, rooms, lists of values. Use it to compare V5 with OPERA Cloud when a record failed or is pending, or to explain an OPERA error from the cloud's actual state. Find a migrated record by its V5 ID with getHotelReservations (externalReferenceIds + externalSystemCodes=PMSID) or by the cloud ID from the job store (query_store). Searching by guest names, contacts, addresses or free text is not possible; the reply is masked (personal and card data). At most 50 calls per conversation; a production hotel is read only through the Claude API connection. Call with describe first when unsure of the parameters."},
 		{Name: "search_specs", ReadOnly: true, handle: searchSpecs, Schema: object([]string{"query"}, map[string]any{"query": str("words to find, e.g. an operation ID or a field name")}),
 			Description: "Search the OHIP OpenAPI specifications and the list of operations the tool uses (offline) for lines that contain all the words of the query."},
 	}
+}
+
+// cloudGet is the cloud_get tool (phase 10d): describe offline, or one masked GET call.
+func cloudGet(ctx context.Context, env Env, in map[string]any) (string, error) {
+	op := s(in, "operation")
+	if b(in, "describe") || op == "" {
+		return cloudread.Describe(op)
+	}
+	if env.Cloud == nil {
+		return "", errors.New("OPERA Cloud reads are not available in this connection")
+	}
+	params := map[string]string{}
+	if m, ok := in["params"].(map[string]any); ok {
+		for k, v := range m {
+			params[k], _ = v.(string)
+		}
+	}
+	return env.Cloud.Get(ctx, op, params)
 }
 
 // xmlTools work on the export XML files: offered only when XML access is unlocked.
@@ -207,6 +236,16 @@ func check(schema map[string]any, in map[string]any) error {
 		case "boolean":
 			if _, ok := v.(bool); !ok {
 				return fmt.Errorf("input %q must be true or false", k)
+			}
+		case "object":
+			m, ok := v.(map[string]any)
+			if !ok {
+				return fmt.Errorf("input %q must be an object", k)
+			}
+			for mk, mv := range m {
+				if _, ok := mv.(string); !ok {
+					return fmt.Errorf("input %q: value of %q must be text", k, mk)
+				}
 			}
 		case "array":
 			list, ok := v.([]any)

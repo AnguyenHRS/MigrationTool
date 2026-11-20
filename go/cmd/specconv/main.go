@@ -2,7 +2,8 @@
 //
 // It reads the operation list from docs/ohip-operations.md (the only source of truth),
 // keeps just those operations per spec, removes the headers ohip.Client sets itself, and
-// writes <out>/<spec>.json plus an oapi-codegen config <gen>/<spec>/oapi-codegen.yaml.
+// writes <out>/<spec>.json plus an oapi-codegen config <gen>/<spec>/oapi-codegen.yaml, and
+// <gen>/getops/getops.gen.go: the GET operations the AI assistant may call (phase 10d).
 // It fails if any listed ID is missing, marked (verify) or disagrees with the doc row.
 //
 // Run through go generate in internal/ohip/gen; see generate.go there.
@@ -53,6 +54,7 @@ func run(opsPath, specDir, outDir, genDir string) error {
 	if err := os.MkdirAll(outDir, 0o755); err != nil {
 		return err
 	}
+	var gets []getOp
 	for _, spec := range sortedKeys(specs) {
 		swagger, err := os.ReadFile(filepath.Join(specDir, spec+".json"))
 		if err != nil {
@@ -62,12 +64,20 @@ func run(opsPath, specDir, outDir, genDir string) error {
 		if err != nil {
 			return fmt.Errorf("%s: %w", spec, err)
 		}
+		g, err := collectGets(spec, openapi3)
+		if err != nil {
+			return err
+		}
+		gets = append(gets, g...)
 		if err := os.WriteFile(filepath.Join(outDir, spec+".json"), openapi3, 0o644); err != nil {
 			return err
 		}
 		if err := writeCodegenConfig(genDir, spec, specs[spec]); err != nil {
 			return err
 		}
+	}
+	if err := writeGetOps(genDir, gets); err != nil {
+		return err
 	}
 	return removeStale(outDir, specs)
 }

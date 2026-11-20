@@ -173,3 +173,35 @@ func keys[V any](m map[string]V) []string {
 	}
 	return out
 }
+
+// TestCommittedGetOpsUpToDate: the GET table the AI assistant's cloud_get uses (phase 10d) is
+// what specconv writes from the committed specs.
+func TestCommittedGetOpsUpToDate(t *testing.T) {
+	files, err := filepath.Glob("../../internal/ohip/spec/*.json")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no specs: %v", err)
+	}
+	var gets []getOp
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		g, err := collectGets(strings.TrimSuffix(filepath.Base(f), ".json"), b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		gets = append(gets, g...)
+	}
+	want, err := getOpsSource(gets)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile("../../internal/ohip/gen/getops/getops.gen.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(bytes.ReplaceAll(got, []byte("\r\n"), []byte("\n")), want) {
+		t.Error("internal/ohip/gen/getops/getops.gen.go is stale; run go generate ./internal/ohip/gen")
+	}
+}
