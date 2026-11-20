@@ -127,6 +127,9 @@ func (a *App) takeBack() { a.takeOver(true) }
 
 // AIPopOut moves the conversation to the assistant's own window (the ⤢ button of the panel).
 func (a *App) AIPopOut() error {
+	if err := a.licensed(); err != nil {
+		return err
+	}
 	if err := a.handOff(ModeAssistant); err != nil {
 		return err
 	}
@@ -141,6 +144,9 @@ func (a *App) AIPopOut() error {
 // panel (quiet: the window was closed, so the panel stays closed). When the main window is not
 // open, the conversation waits in the handoff file for its next start; only the ⤓ button opens it.
 func (a *App) AIDock(quiet bool) error {
+	if err := a.licensed(); err != nil {
+		return err
+	}
 	if err := a.handOff(""); err != nil {
 		return err
 	}
@@ -204,6 +210,9 @@ func (a *App) AIStartOpen() bool {
 // conversation then arrives as an "ai-handoff" event). It returns "back", "asked" or, when the
 // assistant window is gone without handing anything back, "new" (a new conversation).
 func (a *App) AIReclaim() (string, error) {
+	if err := a.licensed(); err != nil {
+		return "", err
+	}
 	if ok, err := a.takeOver(false); err != nil || ok {
 		return "back", err
 	}
@@ -255,6 +264,9 @@ func (a *App) takeOver(mine bool) (bool, error) {
 
 // AIChat is the current conversation's chat, from its transcript (masked as it was logged).
 func (a *App) AIChat() ([]ChatEntry, error) {
+	if err := a.licensed(); err != nil {
+		return nil, err
+	}
 	a.ai.mu.Lock()
 	session := a.ai.session
 	a.ai.mu.Unlock()

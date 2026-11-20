@@ -65,6 +65,9 @@ func (a *App) updateArgs(action, file string) ([]string, string, error) {
 // UpdateCheck reads OPERA Cloud for one action (`update check`, read-only). The post opens when
 // it finds something to send.
 func (a *App) UpdateCheck(action, file string) (Result, error) {
+	if err := a.licensed(); err != nil {
+		return Result{}, err
+	}
 	args, key, err := a.updateArgs(action, file)
 	if err != nil {
 		return Result{}, err
@@ -84,6 +87,9 @@ func (a *App) UpdateCheck(action, file string) (Result, error) {
 
 // UpdateDryRun plans one action's requests into a run folder (read-only).
 func (a *App) UpdateDryRun(action, file string) (Result, error) {
+	if err := a.licensed(); err != nil {
+		return Result{}, err
+	}
 	args, _, err := a.updateArgs(action, file)
 	if err != nil {
 		return Result{}, err
@@ -97,6 +103,9 @@ func (a *App) UpdateDryRun(action, file string) (Result, error) {
 //
 // limit > 0 sends at most that many lines (`update post --limit`, phase 24b); 0 = all.
 func (a *App) UpdatePost(action, file, hotelCode string, limit int) (Result, error) {
+	if err := a.licensed(); err != nil {
+		return Result{}, err
+	}
 	if limit < 0 {
 		return Result{}, errors.New("the number of lines cannot be negative")
 	}
@@ -137,6 +146,9 @@ func templated(action string) (update.Templated, update.Input, error) {
 // UpdateTemplate writes the CSV template of a field to path: the header and one example line
 // (as `update template`). It returns the path written (.csv added when missing).
 func (a *App) UpdateTemplate(action, path string) (string, error) {
+	if err := a.licensed(); err != nil {
+		return "", err
+	}
 	t, _, err := templated(action)
 	if err != nil {
 		return "", err
@@ -158,6 +170,9 @@ type NotSentLine struct {
 // the template's columns, read from the user's CSV (its own headers and aliases), then REASON.
 // It returns the path written.
 func (a *App) UpdateSaveNotSent(action, file, path string, lines []NotSentLine) (string, error) {
+	if err := a.licensed(); err != nil {
+		return "", err
+	}
 	t, in, err := templated(action)
 	if err != nil {
 		return "", err

@@ -259,6 +259,9 @@ func (a *App) Subfolders(screen string) bool {
 
 // SetSubfolders remembers a screen's "Include subfolders" box.
 func (a *App) SetSubfolders(screen string, on bool) error {
+	if err := a.licensed(); err != nil {
+		return err
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.subfolders == nil {
@@ -271,6 +274,9 @@ func (a *App) SetSubfolders(screen string, on bool) error {
 // SetExportFolder remembers the export folder the screens share. A folder outside the hotel
 // folder is refused and not saved (phase 20v).
 func (a *App) SetExportFolder(folder string) error {
+	if err := a.licensed(); err != nil {
+		return err
+	}
 	if err := a.checkExportFolder(folder); err != nil {
 		return err
 	}
@@ -393,6 +399,9 @@ func (a *App) SaveEnv(values map[string]string) (config.EnvStatus, error) {
 
 // TestConnection gets a token and reads the hotel's business date (ping).
 func (a *App) TestConnection() (Result, error) {
+	if err := a.licensed(); err != nil {
+		return Result{}, err
+	}
 	return a.command(context.Background(), nil, "ping")
 }
 
@@ -404,6 +413,9 @@ func (a *App) TestConnection() (Result, error) {
 // when every error names its file (the user keeps the Failed and Ignore files in the post).
 // A validate with subfolders never opens it: the post reads the folder itself only.
 func (a *App) Validate(folder string, offline, subfolders, force bool) (Result, error) {
+	if err := a.licensed(); err != nil {
+		return Result{}, err
+	}
 	if err := a.checkExportFolder(folder); err != nil {
 		return Result{}, err
 	}
@@ -509,6 +521,9 @@ type MappingFile struct {
 
 // MappingFiles lists the mapping files of the current mapping folder.
 func (a *App) MappingFiles() ([]MappingFile, error) {
+	if err := a.licensed(); err != nil {
+		return nil, err
+	}
 	paths, err := filepath.Glob(filepath.Join(a.abs(a.paths.Mapping), "*.json"))
 	if err != nil {
 		return nil, err
@@ -587,6 +602,9 @@ type MappingDoc struct {
 
 // ReadMapping loads one file of the current mapping folder.
 func (a *App) ReadMapping(name string) (MappingDoc, error) {
+	if err := a.licensed(); err != nil {
+		return MappingDoc{}, err
+	}
 	path, err := a.mappingPath(name)
 	if err != nil {
 		return MappingDoc{}, err
@@ -609,6 +627,9 @@ func (a *App) ReadMapping(name string) (MappingDoc, error) {
 // SaveMapping writes the edited content of one file in its original layout. The shared
 // mapping/ folder is refused.
 func (a *App) SaveMapping(name string, edited mapping.Doc) (MappingDoc, error) {
+	if err := a.licensed(); err != nil {
+		return MappingDoc{}, err
+	}
 	if a.isShared() {
 		return MappingDoc{}, errors.New("the shared mapping/ folder is read-only; choose a copy (e.g. runs/mapping-uat-HRSSG)")
 	}
@@ -760,6 +781,9 @@ func touched(group string, before, after map[string]map[string]bool) bool {
 // mapping/ folder (read-only, hard rule 8) is never edited. An existing, non-empty folder is
 // refused rather than overwritten.
 func (a *App) CopyMapping(name string) (Paths, error) {
+	if err := a.licensed(); err != nil {
+		return Paths{}, err
+	}
 	if a.pathsFixed() {
 		return a.Paths(), errors.New("a hotel works on its own mapping folder; a new hotel copies another hotel's mapping in Add hotel")
 	}
@@ -801,6 +825,9 @@ var copyName = regexp.MustCompile(`^[A-Za-z0-9_-]{1,40}$`)
 // defaultValue and migrateAsIs and its own layout, but loses every mapping. The shared mapping/
 // folder is refused. It returns how many V5 codes were removed.
 func (a *App) ResetMapping(names []string) (int, error) {
+	if err := a.licensed(); err != nil {
+		return 0, err
+	}
 	if a.isShared() {
 		return 0, errors.New("the shared mapping/ folder is read-only; make a working copy first")
 	}
@@ -831,6 +858,9 @@ func (a *App) ResetMapping(names []string) (int, error) {
 // CheckMapping runs mapping check on the current folder: online against the cloud, or offline
 // (against the catalogue snapshot when one is set).
 func (a *App) CheckMapping(offline bool) (Result, error) {
+	if err := a.licensed(); err != nil {
+		return Result{}, err
+	}
 	args := []string{"mapping", "check"}
 	if offline {
 		args = append(args, "--offline")
@@ -852,6 +882,9 @@ func (a *App) CheckMapping(offline bool) (Result, error) {
 // resolves to now (mapping codes; offline, codes only).
 // A read of the same unchanged files is reused (ForgetExportCodes reads them again).
 func (a *App) ExportCodes(folder string, subfolders bool) (Result, error) {
+	if err := a.licensed(); err != nil {
+		return Result{}, err
+	}
 	return a.command(a.codesCtx(), nil, codesArgs(a.abs(folder), subfolders)...)
 }
 
@@ -900,6 +933,9 @@ type NewCodes struct {
 // in its own layout; without, nothing is written (preview). A code that took the default value
 // now posts as itself (Not found when the cloud lacks it). The exception files are left alone.
 func (a *App) AddExportCodes(folder string, subfolders, apply bool) ([]NewCodes, error) {
+	if err := a.licensed(); err != nil {
+		return nil, err
+	}
 	if apply && a.isShared() {
 		return nil, errors.New("the shared mapping/ folder is read-only; make a working copy first")
 	}
@@ -987,6 +1023,9 @@ func sortedKeys[V any](m map[string]V) []string {
 // RefreshCatalogue saves the cloud lists (read-only) into runs/catalogue-ui and uses that
 // snapshot for the editor and the offline checks.
 func (a *App) RefreshCatalogue() (Result, error) {
+	if err := a.licensed(); err != nil {
+		return Result{}, err
+	}
 	return a.refreshLists(context.Background())
 }
 
@@ -1038,6 +1077,9 @@ func (a *App) isShared() bool {
 // DryRun plans every request of a folder without a cloud call, with the Post screen's choice;
 // a dry run without errors opens the second half of the Post gate.
 func (a *App) DryRun(folder string, choice PostChoice) (Result, error) {
+	if err := a.licensed(); err != nil {
+		return Result{}, err
+	}
 	if err := a.checkExportFolder(folder); err != nil {
 		return Result{}, err
 	}
@@ -1080,6 +1122,9 @@ func (a *App) DryRun(folder string, choice PostChoice) (Result, error) {
 // subfolders; Success, Failed and Pending never), for the "N files" lines and to notice files
 // moved in or out since.
 func (a *App) FolderFiles(folder string, subfolders bool) (int, error) {
+	if err := a.licensed(); err != nil {
+		return 0, err
+	}
 	files, err := listXML(a.abs(folder), subfolders)
 	return len(files), err
 }
@@ -1122,6 +1167,9 @@ func codesArgs(folder string, subfolders bool) []string {
 // or Pending, created when missing). A name already there gets -2, -3, ...; nothing is
 // overwritten. It returns where each file went.
 func (a *App) MoveFiles(folder string, files []string, target string) ([]string, error) {
+	if err := a.licensed(); err != nil {
+		return nil, err
+	}
 	if !cli.IsSortFolder(target) {
 		return nil, fmt.Errorf("%q is not one of %s", target, strings.Join(cli.SortFolders, ", "))
 	}
@@ -1172,6 +1220,9 @@ func firstN(s string, n int) string {
 // RunProblems reads the problems of a dry run or post (problems.json in its run folder): why a
 // record failed, waits or was left out. Returned as JSON text (the page parses it).
 func (a *App) RunProblems(runFolder string) (string, error) {
+	if err := a.licensed(); err != nil {
+		return "", err
+	}
 	raw, err := os.ReadFile(filepath.Join(a.abs(runFolder), "problems.json"))
 	if err != nil {
 		return "", err
@@ -1184,6 +1235,9 @@ func (a *App) RunProblems(runFolder string) (string, error) {
 
 // RunFiles reads the outcome of each file of a live post (files.json in its run folder).
 func (a *App) RunFiles(runFolder string) (map[string]string, error) {
+	if err := a.licensed(); err != nil {
+		return nil, err
+	}
 	raw, err := os.ReadFile(filepath.Join(a.abs(runFolder), "files.json"))
 	if err != nil {
 		return nil, err
@@ -1293,6 +1347,9 @@ func (a *App) livePost(ctx context.Context, folder string, choice PostChoice, ex
 
 // Report summarises a run of the job store (latest post when run is "").
 func (a *App) Report(run string) (Result, error) {
+	if err := a.licensed(); err != nil {
+		return Result{}, err
+	}
 	args := []string{"report"}
 	if run != "" {
 		args = append(args, "--run", run)

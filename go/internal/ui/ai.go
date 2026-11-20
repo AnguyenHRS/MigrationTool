@@ -89,6 +89,9 @@ func (a *App) Mode() string { return a.mode }
 
 // AIStatus describes the connection; the CLIs are looked for once per app start.
 func (a *App) AIStatus() (AIStatus, error) {
+	if err := a.licensed(); err != nil {
+		return AIStatus{}, err
+	}
 	a.ai.mu.Lock()
 	if a.ai.clis == nil {
 		a.ai.clis = localcli.Detect(context.Background())
@@ -126,6 +129,9 @@ func cloudReads(host, provider string) string {
 
 // SetAI saves the connection and starts a new conversation.
 func (a *App) SetAI(s AISettings) (AIStatus, error) {
+	if err := a.licensed(); err != nil {
+		return AIStatus{}, err
+	}
 	if !validProvider(s.Provider) {
 		return AIStatus{}, fmt.Errorf("unknown AI provider %q", s.Provider)
 	}
@@ -152,6 +158,9 @@ var xmlAccessHash = "384d74b4698c8fd15ffd6a4e25802d07b6957258ca550182388d0d8f03b
 // export XML files for the assistant; a wrong or empty one takes XML access away (it is never
 // left on after a wrong code). Saved with the app state; a change starts a new conversation.
 func (a *App) AIUnlockXML(code string) (AIStatus, error) {
+	if err := a.licensed(); err != nil {
+		return AIStatus{}, err
+	}
 	sum := sha256.Sum256([]byte(strings.TrimSpace(code)))
 	right := subtle.ConstantTimeCompare([]byte(hex.EncodeToString(sum[:])), []byte(xmlAccessHash)) == 1
 	st, err := a.setXMLAccess(right)
@@ -277,6 +286,9 @@ func (a *App) newProvider(s AISettings, clis []localcli.Found, dir string) (agen
 // AIAsk sends a question to the assistant. Its steps arrive as "ai" events (agent.Event) and
 // are kept, masked, in runs/ai/<session>/transcript.jsonl; it returns when the answer is done.
 func (a *App) AIAsk(prompt string) error {
+	if err := a.licensed(); err != nil {
+		return err
+	}
 	prompt = strings.TrimSpace(prompt)
 	if prompt == "" {
 		return errors.New("empty question")
@@ -366,6 +378,9 @@ func (a *App) transcript(session string) func(v any) {
 
 // AIFiles lists the files the assistant saved in the current conversation (newest first).
 func (a *App) AIFiles() ([]string, error) {
+	if err := a.licensed(); err != nil {
+		return nil, err
+	}
 	a.ai.mu.Lock()
 	session := a.ai.session
 	a.ai.mu.Unlock()
@@ -387,6 +402,9 @@ func (a *App) AIFiles() ([]string, error) {
 
 // AIOpenFile shows a saved file in Explorer (selected), from the current conversation's folder.
 func (a *App) AIOpenFile(name string) error {
+	if err := a.licensed(); err != nil {
+		return err
+	}
 	a.ai.mu.Lock()
 	session := a.ai.session
 	a.ai.mu.Unlock()
@@ -402,6 +420,9 @@ func (a *App) AIOpenFile(name string) error {
 
 // AIProposals lists the assistant's mapping suggestions for the current mapping folder.
 func (a *App) AIProposals() ([]tools.Proposal, error) {
+	if err := a.licensed(); err != nil {
+		return nil, err
+	}
 	env := a.toolEnv()
 	return tools.LoadProposals(env.RunsDir, env.MappingDir)
 }
@@ -409,6 +430,9 @@ func (a *App) AIProposals() ([]tools.Proposal, error) {
 // AIRemoveProposals drops suggestions of a mapping file once they are accepted into the draft
 // or rejected.
 func (a *App) AIRemoveProposals(file string, v5 []string) ([]tools.Proposal, error) {
+	if err := a.licensed(); err != nil {
+		return nil, err
+	}
 	env := a.toolEnv()
 	if err := tools.RemoveProposals(env.RunsDir, env.MappingDir, file, v5); err != nil {
 		return nil, err
@@ -418,6 +442,9 @@ func (a *App) AIRemoveProposals(file string, v5 []string) ([]tools.Proposal, err
 
 // AIXMLChanges lists the export-file changes the assistant proposed (phase 10c).
 func (a *App) AIXMLChanges() ([]tools.XMLChange, error) {
+	if err := a.licensed(); err != nil {
+		return nil, err
+	}
 	return tools.LoadXMLChanges(a.toolEnv().RunsDir)
 }
 
@@ -425,6 +452,9 @@ func (a *App) AIXMLChanges() ([]tools.XMLChange, error) {
 // the original to Backup\ and changes only that value. It returns the backup's path; the change
 // is logged in the conversation's transcript.
 func (a *App) AIApplyXMLChange(id string) (string, error) {
+	if err := a.licensed(); err != nil {
+		return "", err
+	}
 	c, backup, err := tools.ApplyXMLChange(a.toolEnv().RunsDir, id)
 	if err != nil {
 		return "", err
@@ -440,5 +470,8 @@ func (a *App) AIApplyXMLChange(id string) (string, error) {
 
 // AIRejectXMLChange drops a proposed change.
 func (a *App) AIRejectXMLChange(id string) error {
+	if err := a.licensed(); err != nil {
+		return err
+	}
 	return tools.RemoveXMLChange(a.toolEnv().RunsDir, id)
 }

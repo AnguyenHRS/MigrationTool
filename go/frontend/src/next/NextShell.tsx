@@ -11,6 +11,7 @@ import { HotelBar, Pill, StepBar, StepNav, hotelTabs, type HotelTab, type Step }
 import { AddHotel, Credentials, Home, SystemBadge } from './Hotels'
 import { useMigration } from './steps/migration'
 import Connect from './steps/Connect'
+import { capital, licenceLock } from './steps/Licence'
 import Check from './steps/Check'
 import MapStep, { mapNote } from './steps/Map'
 import Review from './steps/Review'
@@ -98,6 +99,34 @@ export default function NextShell() {
   const [aiOpen, setAiOpen] = useState(false)
   const [aiW, setAiW] = useStoredSize('ai', 520, 320, 1000)
   const m = useMigration(hotel?.key)
+  // The selected hotel's licence (phase 30c): without a valid one only Step 1 Connect (with the
+  // licence block), Home, Add hotel and the credentials open; Go refuses every other call too.
+  // Kept with the hotel it was read for, so a switch never shows the last hotel's licence (and
+  // never starts Connect's test on it) before the new one is read.
+  const [lic, setLic] = useState<{ key: string; state: ui.LicenceState }>()
+  const licence = lic && lic.key === hotel?.key ? lic.state : undefined
+  const setLicence = (l: ui.LicenceState) => hotel && setLic({ key: hotel.key, state: l })
+  const loadLicence = () => {
+    const key = hotel?.key
+    if (!key) return
+    App.Licence()
+      .then((state) => setLic({ key, state }))
+      .catch(() => setLic(undefined))
+  }
+  useEffect(() => loadLicence(), [hotel?.key, hotel?.hotelId])
+  const lock = licenceLock(licence)
+  useEffect(() => {
+    if (!lock) return
+    setTab('migration')
+    setStep(0)
+    setAiOpen(false)
+  }, [lock])
+  // A licence entered on Connect: when it opens a locked app, the window loads again so every
+  // screen reads its state with the licence (the calls made while locked were refused).
+  const licenceChanged = (l: ui.LicenceState) => {
+    if (l.open && !licence?.open) window.location.reload()
+    else setLicence(l)
+  }
   // The last Verify result, for the Verify step's pill in the step bar.
   const [verified, setVerified] = useState<ui.VerifyResult>()
   useEffect(() => setVerified(undefined), [hotel?.key])
@@ -187,7 +216,8 @@ export default function NextShell() {
     m.forgetTest()
     setSavedFor(credFrom === 'home' && h ? h.key : '')
     setView(credFrom)
-    if (h && !h.problem && h.env.exists && (h.env.problems ?? []).length === 0) m.runTest(h.key)
+    loadLicence() // the hotel ID in the .env is the one the licence must name
+    if (h && !h.problem && h.env.exists && (h.env.problems ?? []).length === 0 && licence?.open) m.runTest(h.key)
   }
   // homeNote is Home's line of the test after a save there.
   const homeNote = (): { kind: 'ok' | 'err' | 'idle'; text: string } | undefined => {
@@ -222,6 +252,8 @@ export default function NextShell() {
 
   const connectNote = (): React.ReactNode => {
     if (!env) return <Pill tone="idle">Reading…</Pill>
+    if (!licence) return <Pill tone="idle">Reading…</Pill>
+    if (!licence.open) return <Pill tone="bad">No licence</Pill>
     if (hotel?.problem) return <Pill tone="bad">Refused</Pill>
     if (!env.exists) return <Pill tone="bad">No .env file</Pill>
     if (env.problems.length > 0) return <Pill tone="bad">{env.problems.length === 1 ? '1 problem' : env.problems.length + ' problems'}</Pill>
@@ -287,6 +319,7 @@ export default function NextShell() {
   const checkRan = !!m.folder && (!!gate?.validated || m.checkedFor === m.folder + '|' + m.round)
   const blocked = (i: number): string => {
     if (i === step) return ''
+    if (lock && i > 0) return lock
     if (m.running) return `Wait for ${m.running} to finish, or stop it`
     if (i < step || (i >= 4 && finished)) return ''
     const j = complete.findIndex((c, k) => k < i && !(k === 1 && i === 2 ? checkRan : c))
@@ -321,14 +354,26 @@ export default function NextShell() {
           </div>
           <div className="n-actions">
             {view === 'hotel' && hotel && <SystemBadge production={hotel.production} />}
-            <button type="button" className={'n-btn' + (aiOpen ? ' on' : '')} aria-pressed={aiOpen} onClick={() => setAiOpen(!aiOpen)}>
+            <button
+              type="button"
+              className={'n-btn' + (aiOpen ? ' on' : '')}
+              aria-pressed={aiOpen}
+              onClick={() => setAiOpen(!aiOpen)}
+              disabled={view === 'hotel' && !!lock}
+              title={view === 'hotel' && lock ? lock : undefined}
+            >
               AI assistant
             </button>
           </div>
         </header>
+        {view === 'hotel' && licence?.open && licence.warning && (
+          <div className="n-licence-banner" role="status">
+            {capital(licence.warning)}. Ask for a new licence and enter it on Step 1 Connect (Replace licence).
+          </div>
+        )}
         {view === 'hotel' && hotel && (
           <>
-            <HotelBar hotel={hotel} tab={tab} onTab={setTab} onSwitch={() => setView('home')} help={tabHelp} locked={m.running ? `Wait for ${m.running} to finish, or stop it` : ''} />
+            <HotelBar hotel={hotel} tab={tab} onTab={setTab} onSwitch={() => setView('home')} help={tabHelp} locked={m.running ? `Wait for ${m.running} to finish, or stop it` : ''} tabsLocked={lock} />
             {tab === 'migration' && <StepBar steps={bar} current={step} onPick={toStep} blocked={blocked} />}
           </>
         )}
@@ -409,7 +454,7 @@ export default function NextShell() {
                 // after a visit to another step.
                 <StepNav.Provider value={{ blocked }}>
                   <div className="n-stepbody" hidden={step !== 0}>
-                    <Connect m={m} hotel={hotel} active={step === 0} onCredentials={() => editCredentials('hotel')} onNext={() => toStep(1)} />
+                    <Connect m={m} hotel={hotel} active={step === 0} licence={licence} onLicence={licenceChanged} onCredentials={() => editCredentials('hotel')} onNext={() => toStep(1)} />
                   </div>
                   <div className="n-stepbody" hidden={step !== 1}>
                     <Check m={m} active={step === 1} onBack={() => toStep(0)} onNext={() => toStep(2)} />

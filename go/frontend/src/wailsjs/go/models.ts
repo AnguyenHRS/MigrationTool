@@ -102,6 +102,35 @@ export namespace excelmap {
 
 }
 
+export namespace license {
+	
+	export class Status {
+	    id: string;
+	    customer: string;
+	    hotel: string;
+	    from: string;
+	    to: string;
+	    daysLeft: number;
+	    warn: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new Status(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.customer = source["customer"];
+	        this.hotel = source["hotel"];
+	        this.from = source["from"];
+	        this.to = source["to"];
+	        this.daysLeft = source["daysLeft"];
+	        this.warn = source["warn"];
+	    }
+	}
+
+}
+
 export namespace localcli {
 	
 	export class Found {
@@ -661,6 +690,44 @@ export namespace ui {
 	        this.run = source["run"];
 	        this.summary = source["summary"];
 	    }
+	}
+	export class LicenceState {
+	    machine: string;
+	    open: boolean;
+	    reason: string;
+	    status?: license.Status;
+	    warning: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new LicenceState(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.machine = source["machine"];
+	        this.open = source["open"];
+	        this.reason = source["reason"];
+	        this.status = this.convertValues(source["status"], license.Status);
+	        this.warning = source["warning"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	export class LineStatus {
 	    key: string;

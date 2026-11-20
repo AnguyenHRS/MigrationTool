@@ -23,7 +23,17 @@ export const hotelTabs: { id: HotelTab; label: string }[] = [
 // HotelBar shows the hotel being worked on (its folder, <HotelID>-UAT or -PRD), its tabs and
 // the way back to Home.
 // locked (phase 20y): the reason the tabs and Switch hotel cannot be used now (a task runs).
-export function HotelBar(props: { hotel: ui.HotelCard; tab: HotelTab; onTab: (t: HotelTab) => void; onSwitch: () => void; help?: Record<HotelTab, string>; locked?: string }) {
+// tabsLocked (phase 30c): the reason the tabs but the guided migration cannot be used (no valid
+// licence); Switch hotel stays, so another hotel can be picked.
+export function HotelBar(props: {
+  hotel: ui.HotelCard
+  tab: HotelTab
+  onTab: (t: HotelTab) => void
+  onSwitch: () => void
+  help?: Record<HotelTab, string>
+  locked?: string
+  tabsLocked?: string
+}) {
   return (
     <nav className="n-hotel" aria-label="Hotel">
       <div className="n-hotel-id">
@@ -43,8 +53,8 @@ export function HotelBar(props: { hotel: ui.HotelCard; tab: HotelTab; onTab: (t:
             className="n-tab"
             aria-current={props.tab === t.id ? 'page' : undefined}
             onClick={() => props.onTab(t.id)}
-            disabled={!!props.locked && props.tab !== t.id}
-            title={(props.tab !== t.id && props.locked) || props.help?.[t.id]}
+            disabled={props.tab !== t.id && (!!props.locked || (!!props.tabsLocked && t.id !== 'migration'))}
+            title={(props.tab !== t.id && (props.locked || (t.id !== 'migration' && props.tabsLocked))) || props.help?.[t.id]}
           >
             {t.label}
           </button>

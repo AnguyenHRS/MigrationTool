@@ -16,10 +16,22 @@ window.addEventListener('unhandledrejection', (e) =>
 // window) shows the assistant only.
 function Root() {
   const [mode, setMode] = useState<string>()
+  // The assistant's window is locked like the main window without a valid licence (phase 30c).
+  const [lock, setLock] = useState<string>()
   useEffect(() => {
     App.Mode().then(setMode)
+    App.Licence()
+      .then((l) => setLock(l.open ? '' : l.reason || 'no valid licence'))
+      .catch((e) => setLock(String(e)))
   }, [])
   if (mode === undefined) return null
+  if (mode === 'assistant' && lock === undefined) return null
+  if (mode === 'assistant' && lock)
+    return (
+      <div className="ai-window" role="alert" style={{ padding: 24 }}>
+        The AI assistant is locked. Licence: {lock}. Enter the licence code on Step 1 Connect in the main window.
+      </div>
+    )
   if (mode === 'assistant')
     return (
       <div className="ai-window">

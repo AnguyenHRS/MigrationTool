@@ -14,6 +14,9 @@ import (
 // them into Pending; the old Post screen only offered it right after the post, so the offer
 // was lost on a restart. The run folders sit next to the job store (internal/cli post).
 func (a *App) PendingFiles(folder string) ([]string, error) {
+	if err := a.licensed(); err != nil {
+		return nil, err
+	}
 	a.mu.Lock()
 	runs := filepath.Dir(a.abs(a.paths.Store))
 	a.mu.Unlock()

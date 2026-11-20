@@ -99,6 +99,9 @@ func resolve(p string) (string, error) {
 // BrowseExportFolder opens the folder dialog for the export folder: at start when it is a
 // folder the check accepts, otherwise in the selected hotel's folder.
 func (a *App) BrowseExportFolder(start string) (string, error) {
+	if err := a.licensed(); err != nil {
+		return "", err
+	}
 	a.mu.Lock()
 	on, h := a.hotelsOn, a.hotel
 	a.mu.Unlock()

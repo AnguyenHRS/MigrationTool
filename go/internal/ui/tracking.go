@@ -45,11 +45,17 @@ func (a *App) setExtractFile(p string) error {
 // Tracking compares the extract with the job store and the read-back (no cloud call); since is
 // an older extract ("" for none).
 func (a *App) Tracking(extract, since string) (Result, error) {
+	if err := a.licensed(); err != nil {
+		return Result{}, err
+	}
 	return a.tracking(extract, since, false)
 }
 
 // TrackingRefresh reads OPERA Cloud first (GETs only), saves the read-back, then compares.
 func (a *App) TrackingRefresh(extract, since string) (Result, error) {
+	if err := a.licensed(); err != nil {
+		return Result{}, err
+	}
 	return a.tracking(extract, since, true)
 }
 
@@ -74,6 +80,9 @@ func (a *App) TrackingFiles() []string {
 
 // SetTrackingFiles remembers the extracts ("" forgets one).
 func (a *App) SetTrackingFiles(extract, since string) error {
+	if err := a.licensed(); err != nil {
+		return err
+	}
 	if err := a.setExtractFile(extract); err != nil {
 		return err
 	}
@@ -82,6 +91,9 @@ func (a *App) SetTrackingFiles(extract, since string) error {
 
 // OpenExtract opens a file dialog for a V5 future reservations extract (.xlsx or .csv).
 func (a *App) OpenExtract(title, current string) (string, error) {
+	if err := a.licensed(); err != nil {
+		return "", err
+	}
 	if a.PickOpenFile == nil {
 		return "", errors.New("no file dialog")
 	}

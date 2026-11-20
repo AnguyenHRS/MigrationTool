@@ -24,6 +24,9 @@ import (
 
 // SaveFile opens a save dialog for an Excel workbook (empty result when cancelled).
 func (a *App) SaveFile(title, name string) (string, error) {
+	if err := a.licensed(); err != nil {
+		return "", err
+	}
 	if a.PickSaveFile == nil {
 		return "", errors.New("no file dialog")
 	}
@@ -33,6 +36,9 @@ func (a *App) SaveFile(title, name string) (string, error) {
 // SaveCSV opens a save dialog for a CSV file (empty result when cancelled), in the folder of
 // current when given (phase 24b: the Update missing data template and the lines not sent).
 func (a *App) SaveCSV(title, name, current string) (string, error) {
+	if err := a.licensed(); err != nil {
+		return "", err
+	}
 	if a.PickSaveFile == nil {
 		return "", errors.New("no file dialog")
 	}
@@ -46,6 +52,9 @@ func (a *App) SaveCSV(title, name, current string) (string, error) {
 // OpenFile opens a file dialog (empty result when cancelled): kind "excel" for a mapping
 // workbook, "db" for the old tool's data.db.
 func (a *App) OpenFile(title, kind string) (string, error) {
+	if err := a.licensed(); err != nil {
+		return "", err
+	}
 	if a.PickOpenFile == nil {
 		return "", errors.New("no file dialog")
 	}
@@ -58,6 +67,9 @@ func (a *App) OpenFile(title, kind string) (string, error) {
 // Disable, and its cloud list from the catalogue snapshot. HotelPreferencesToGroupMapping is
 // left out: saving the pair file keeps it in step.
 func (a *App) CreateMappingTemplate(path string, names []string, exportFolder string, subfolders bool) (string, error) {
+	if err := a.licensed(); err != nil {
+		return "", err
+	}
 	if path == "" {
 		return "", errors.New("no file chosen")
 	}
@@ -164,6 +176,9 @@ type ImportResult struct {
 // layout kept; the pair file updates HotelPreferencesToGroupMapping). The shared mapping/ folder
 // is refused.
 func (a *App) ImportMappingExcel(path string, apply bool) (ImportResult, error) {
+	if err := a.licensed(); err != nil {
+		return ImportResult{}, err
+	}
 	out := ImportResult{Changes: []ImportChange{}, Files: []string{}, Problems: []excelmap.Problem{}}
 	if apply && a.isShared() {
 		return out, errors.New("the shared mapping/ folder is read-only; make a working copy first")

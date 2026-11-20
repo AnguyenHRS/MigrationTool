@@ -32,11 +32,17 @@ func (f AvailabilityFiles) list() [5]string {
 
 // Availability compares the report with the saved OPERA Cloud availability (no cloud call).
 func (a *App) Availability(f AvailabilityFiles) (Result, error) {
+	if err := a.licensed(); err != nil {
+		return Result{}, err
+	}
 	return a.availability(f, false)
 }
 
 // AvailabilityRefresh reads OPERA Cloud first (GETs only), saves it, then compares.
 func (a *App) AvailabilityRefresh(f AvailabilityFiles) (Result, error) {
+	if err := a.licensed(); err != nil {
+		return Result{}, err
+	}
 	return a.availability(f, true)
 }
 
@@ -77,6 +83,9 @@ func (a *App) AvailabilityInputs() AvailabilityFiles {
 
 // SetAvailabilityInputs remembers the files ("" forgets one).
 func (a *App) SetAvailabilityInputs(f AvailabilityFiles) error {
+	if err := a.licensed(); err != nil {
+		return err
+	}
 	for i, p := range f.list() {
 		var err error
 		if k := availabilityKinds[i]; k == "" {
@@ -96,6 +105,9 @@ func (a *App) SetAvailabilityInputs(f AvailabilityFiles) error {
 // OpenAvailabilityInput opens the dialog for one input: kind "report", "extract", "roomTypes",
 // "roomStatus" (files) or "blocks" (a folder).
 func (a *App) OpenAvailabilityInput(kind, current string) (string, error) {
+	if err := a.licensed(); err != nil {
+		return "", err
+	}
 	dir := a.abs(filepath.Dir(a.paths.Store))
 	if current != "" {
 		dir = filepath.Dir(a.abs(current))

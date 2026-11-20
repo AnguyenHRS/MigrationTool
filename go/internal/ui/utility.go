@@ -39,6 +39,9 @@ func hasReady(out json.RawMessage) bool {
 // UtilityCheck checks a CSV file against OPERA Cloud (read-only); a check with no error (a
 // ledger: with a Ready line) opens the post for that file as it is now.
 func (a *App) UtilityCheck(kind, csv string) (Result, error) {
+	if err := a.licensed(); err != nil {
+		return Result{}, err
+	}
 	path := a.abs(csv)
 	r, err := a.command(context.Background(), nil, "utility", "check", kind, path)
 	if err != nil {
@@ -66,6 +69,9 @@ func (a *App) UtilityCheck(kind, csv string) (Result, error) {
 
 // UtilityDryRun plans the requests of a CSV file into a run folder (read-only).
 func (a *App) UtilityDryRun(kind, csv string) (Result, error) {
+	if err := a.licensed(); err != nil {
+		return Result{}, err
+	}
 	return a.command(context.Background(), nil, "utility", "post", "--dry-run", kind, a.abs(csv))
 }
 
@@ -116,6 +122,9 @@ func (a *App) utilityPost(kind, csv string, lines []int) (Result, error) {
 // OpenCSV opens a file dialog for a CSV export, in the folder of the current file when there
 // is one (empty result when cancelled).
 func (a *App) OpenCSV(title, current string) (string, error) {
+	if err := a.licensed(); err != nil {
+		return "", err
+	}
 	if a.PickOpenFile == nil {
 		return "", errors.New("no file dialog")
 	}
@@ -129,6 +138,9 @@ func (a *App) OpenCSV(title, current string) (string, error) {
 // UtilityCompare compares a utility's CSV export and OPERA Cloud with its V5 report (phase 16f
 // for the ledgers, 20e for room status and OO/OS; `utility compare`; read-only, never posts).
 func (a *App) UtilityCompare(kind, csv, report string) (Result, error) {
+	if err := a.licensed(); err != nil {
+		return Result{}, err
+	}
 	if report == "" {
 		return Result{}, errors.New("choose the V5 report (PDF) first")
 	}
@@ -138,6 +150,9 @@ func (a *App) UtilityCompare(kind, csv, report string) (Result, error) {
 // OpenReport opens a file dialog for the V5 report of a utility: the Room Status report as
 // delimited data (.txt) for room status and OO/OS (phase 20e), the printed PDF for the ledgers.
 func (a *App) OpenReport(kind, title, current, csv string) (string, error) {
+	if err := a.licensed(); err != nil {
+		return "", err
+	}
 	ext := "pdf"
 	if kind == "room-status" || kind == "ooo-oos" {
 		ext = "txt"
@@ -168,6 +183,9 @@ func (a *App) UtilityReport(kind string) string {
 
 // SetUtilityReport remembers the V5 report of a ledger.
 func (a *App) SetUtilityReport(kind, path string) error {
+	if err := a.licensed(); err != nil {
+		return err
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.reportFiles == nil {
@@ -186,6 +204,9 @@ func (a *App) UtilityFile(kind string) string {
 
 // SetUtilityFile remembers the CSV file of a utility.
 func (a *App) SetUtilityFile(kind, path string) error {
+	if err := a.licensed(); err != nil {
+		return err
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.utilityFiles == nil {

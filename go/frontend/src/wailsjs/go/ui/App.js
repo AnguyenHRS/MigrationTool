@@ -170,6 +170,14 @@ export function ImportMappingExcel(arg1, arg2) {
   return window['go']['ui']['App']['ImportMappingExcel'](arg1, arg2);
 }
 
+export function InstallLicence(arg1) {
+  return window['go']['ui']['App']['InstallLicence'](arg1);
+}
+
+export function Licence() {
+  return window['go']['ui']['App']['Licence']();
+}
+
 export function ListsAge() {
   return window['go']['ui']['App']['ListsAge']();
 }

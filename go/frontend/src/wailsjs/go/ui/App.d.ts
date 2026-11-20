@@ -89,6 +89,10 @@ export function ImportLegacy(arg1:string):Promise<ui.Result>;
 
 export function ImportMappingExcel(arg1:string,arg2:boolean):Promise<ui.ImportResult>;
 
+export function InstallLicence(arg1:string):Promise<ui.LicenceState>;
+
+export function Licence():Promise<ui.LicenceState>;
+
 export function ListsAge():Promise<ui.ListsInfo>;
 
 export function LogClientError(arg1:string,arg2:string):Promise<void>;

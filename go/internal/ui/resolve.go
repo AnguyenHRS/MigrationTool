@@ -23,6 +23,9 @@ var errResolveCode = errors.New("the code is not right")
 
 // ResolveUnlock checks the day code typed at the Manual resolved button.
 func (a *App) ResolveUnlock(code string) error {
+	if err := a.licensed(); err != nil {
+		return err
+	}
 	if config.CheckDayCode(code, today()) != nil {
 		return errResolveCode
 	}
@@ -51,6 +54,9 @@ func (a *App) resolveArgs(kind, csvFile string) ([]string, error) {
 
 // ResolveCheck proves the CSV lines (`resolve check`): read-only, the job store and OPERA Cloud.
 func (a *App) ResolveCheck(kind, csvFile string) (Result, error) {
+	if err := a.licensed(); err != nil {
+		return Result{}, err
+	}
 	args, err := a.resolveArgs(kind, csvFile)
 	if err != nil {
 		return Result{}, err
@@ -62,6 +68,9 @@ func (a *App) ResolveCheck(kind, csvFile string) (Result, error) {
 // the button, and the hotel code typed to confirm, as for a live post. Nothing is sent to OPERA
 // Cloud; the CLI holds the run lock.
 func (a *App) ResolveApply(kind, csvFile, dayCode, hotelCode string) (Result, error) {
+	if err := a.licensed(); err != nil {
+		return Result{}, err
+	}
 	a.mu.Lock()
 	h := a.hotel
 	a.mu.Unlock()
@@ -86,6 +95,9 @@ func (a *App) ResolveApply(kind, csvFile, dayCode, hotelCode string) (Result, er
 // one line each, the OPERA Cloud column empty. Without values the job store's open creates are
 // listed (`resolve template`). It returns the number of lines to fill.
 func (a *App) ResolveTemplate(kind, path string, values []string) (int, error) {
+	if err := a.licensed(); err != nil {
+		return 0, err
+	}
 	k, err := byhand.ParseKind(kind)
 	if err != nil {
 		return 0, err
@@ -138,6 +150,9 @@ func (a *App) ResolveTemplate(kind, path string, values []string) (int, error) {
 // "reservation|<V5 ID>", "block|<code>", "ar|<V5 AR number>". The Pending list leaves their rows
 // out. Read-only; a hotel without a job store has none.
 func (a *App) ResolvedByHand() ([]string, error) {
+	if err := a.licensed(); err != nil {
+		return nil, err
+	}
 	if err := a.hotelGuard(); err != nil {
 		return nil, err
 	}

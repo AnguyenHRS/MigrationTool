@@ -47,6 +47,9 @@ type OpenStepsResult struct {
 
 // OpenSteps lists every job of the hotel's store that is not done.
 func (a *App) OpenSteps() (OpenStepsResult, error) {
+	if err := a.licensed(); err != nil {
+		return OpenStepsResult{}, err
+	}
 	if err := a.hotelGuard(); err != nil {
 		return OpenStepsResult{}, err
 	}
@@ -107,6 +110,9 @@ var openStepsHeader = []string{"Kind", "Record", "V5 ID", "OPERA Cloud ID", "Sta
 // SaveOpenSteps writes the rows shown (the filtered list) to an Excel workbook at path and
 // returns the path written (.xlsx added when missing).
 func (a *App) SaveOpenSteps(path string, rows []OpenStepRow) (string, error) {
+	if err := a.licensed(); err != nil {
+		return "", err
+	}
 	if path == "" {
 		return "", errors.New("no file chosen")
 	}

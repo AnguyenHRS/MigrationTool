@@ -19,6 +19,9 @@ type PostOptionState struct {
 
 // PostOptions reads the options from the settings file (defaults when a key is missing).
 func (a *App) PostOptions() (PostOptionState, error) {
+	if err := a.licensed(); err != nil {
+		return PostOptionState{}, err
+	}
 	s, err := config.LoadSettings(a.abs(a.paths.Settings))
 	if err != nil {
 		return PostOptionState{}, err
@@ -55,6 +58,9 @@ func (a *App) writeMissingOptions() {
 // ResetPostOptions writes the default (on) for the four options into settings.json, every
 // other key kept.
 func (a *App) ResetPostOptions() (PostOptionState, error) {
+	if err := a.licensed(); err != nil {
+		return PostOptionState{}, err
+	}
 	err := a.updateSettings(func(set func(key string, v any, empty bool)) {
 		for _, k := range []string{"checkIn", "combineShares", "cancellationSync", "arAccounts"} {
 			set(k, true, false)

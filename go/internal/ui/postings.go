@@ -37,6 +37,9 @@ var today = time.Now
 
 // PostingSettings reads them from the settings file.
 func (a *App) PostingSettings() (PostingSettings, error) {
+	if err := a.licensed(); err != nil {
+		return PostingSettings{}, err
+	}
 	s, err := config.LoadSettings(a.abs(a.paths.Settings))
 	if err != nil {
 		return PostingSettings{}, err
@@ -71,6 +74,9 @@ func (a *App) PostingSettings() (PostingSettings, error) {
 // file is created when missing); an empty value removes its key. postCardNumbers is left as
 // it is: SetPostCardNumbers changes it.
 func (a *App) SetPostingSettings(p PostingSettings) (PostingSettings, error) {
+	if err := a.licensed(); err != nil {
+		return PostingSettings{}, err
+	}
 	if p.CashierID < 0 {
 		return PostingSettings{}, errors.New("the cashier ID is a positive number")
 	}
@@ -101,6 +107,9 @@ func (a *App) SetPostingSettings(p PostingSettings) (PostingSettings, error) {
 // that are not in OPERA Cloud. OPERA Cloud's child buckets it reads are saved when they changed
 // (phase 26a, syncChildBuckets).
 func (a *App) CheckPostingSettings() (Result, error) {
+	if err := a.licensed(); err != nil {
+		return Result{}, err
+	}
 	r, err := a.command(context.Background(), nil, "settings", "check")
 	if err != nil {
 		return r, err
@@ -113,6 +122,9 @@ func (a *App) CheckPostingSettings() (Result, error) {
 // card numbers are not posted by a click alone; switching it off needs no code. A wrong code
 // changes nothing, and the right code is never shown.
 func (a *App) SetPostCardNumbers(on bool, code string) (PostingSettings, error) {
+	if err := a.licensed(); err != nil {
+		return PostingSettings{}, err
+	}
 	if on && config.CheckDayCode(code, today()) != nil {
 		return PostingSettings{}, errors.New("the code is not right; card numbers stay off")
 	}

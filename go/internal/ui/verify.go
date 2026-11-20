@@ -59,11 +59,21 @@ type ChildAgeNote struct {
 }
 
 // Verify runs the gate offline (no cloud call).
-func (a *App) Verify() (VerifyResult, error) { return a.verify(false) }
+func (a *App) Verify() (VerifyResult, error) {
+	if err := a.licensed(); err != nil {
+		return VerifyResult{}, err
+	}
+	return a.verify(false)
+}
 
 // VerifyRefresh reads OPERA Cloud again first (reservations by arrival, then availability; GETs
 // only), then runs the gate.
-func (a *App) VerifyRefresh() (VerifyResult, error) { return a.verify(true) }
+func (a *App) VerifyRefresh() (VerifyResult, error) {
+	if err := a.licensed(); err != nil {
+		return VerifyResult{}, err
+	}
+	return a.verify(true)
+}
 
 func (a *App) verify(refresh bool) (VerifyResult, error) {
 	if err := a.hotelGuard(); err != nil {
@@ -306,6 +316,9 @@ func leftOutOfRun(dir string) []monitor.LeftOut {
 // MarkComplete stores "migration complete" in hotel.json. It runs the gate again (offline) and
 // refuses unless every check passes; confirm is the Hotel ID typed by the user.
 func (a *App) MarkComplete(confirm string) (HotelCard, error) {
+	if err := a.licensed(); err != nil {
+		return HotelCard{}, err
+	}
 	a.mu.Lock()
 	h := a.hotel
 	a.mu.Unlock()

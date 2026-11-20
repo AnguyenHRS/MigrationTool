@@ -25,6 +25,9 @@ type ChildBuckets struct {
 
 // ChildBucketSettings reads the buckets in use from the settings file. No call.
 func (a *App) ChildBucketSettings() (ChildBuckets, error) {
+	if err := a.licensed(); err != nil {
+		return ChildBuckets{}, err
+	}
 	s, err := config.LoadSettings(a.abs(a.paths.Settings))
 	if err != nil {
 		return ChildBuckets{}, err
@@ -51,6 +54,9 @@ func (a *App) ChildBucketSettings() (ChildBuckets, error) {
 // refuses to switch on while the buckets are not loaded from OPERA Cloud: ages are never fitted
 // to buckets OPERA Cloud did not give. The settings loader checks the ages (1-5, each 0-17).
 func (a *App) SetChildAges(on bool, bucketAges []int, noBucket *int) (ChildBuckets, error) {
+	if err := a.licensed(); err != nil {
+		return ChildBuckets{}, err
+	}
 	s, err := config.LoadSettings(a.abs(a.paths.Settings))
 	if err != nil {
 		return ChildBuckets{}, err

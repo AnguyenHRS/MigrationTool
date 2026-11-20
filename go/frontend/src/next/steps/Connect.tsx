@@ -6,6 +6,9 @@
 // (phase 23f; read-only, blocks nothing). More options holds the posting settings (with the card-number switch behind
 // the day code) and the old tool's database. The keys open from Edit on this card (phase 23g:
 // no tab), always there and the first button when the keys are at fault.
+// The licence block (phase 30c) sits next to the Connect card, Connect first; without a valid
+// licence the Connect card is only the hotel line with Edit (the credentials name the hotel the
+// licence must match) and nothing else shows below.
 import { useEffect } from 'react'
 import { failure, output } from '../../api'
 import type { ui } from '../../wailsjs/go/models'
@@ -14,6 +17,7 @@ import { Postings, postingFields } from '../../screens/Postings'
 import OldToolDb from '../../screens/OldToolDb'
 import { Attention, Disclose, Pill, StepHead } from '../parts'
 import ChildBuckets, { bucketField } from './ChildBuckets'
+import LicenceCard from './Licence'
 import type { Migration } from './migration'
 
 interface Ping {
@@ -27,15 +31,24 @@ function keysAtFault(reason: string): boolean {
   return /HTTP 40[013]\b/.test(reason)
 }
 
-export default function Connect(props: { m: Migration; hotel: ui.HotelCard; active: boolean; onCredentials: () => void; onNext: () => void }) {
+export default function Connect(props: {
+  m: Migration
+  hotel: ui.HotelCard
+  active: boolean
+  licence?: ui.LicenceState
+  onLicence: (l: ui.LicenceState) => void
+  onCredentials: () => void
+  onNext: () => void
+}) {
   const { m, hotel } = props
   const env = hotel.env
   // Reasons found without a call: the test is not run until the credentials are fixed.
+  const licensed = !!props.licence?.open
   const setup: string[] = [...(hotel.problem ? [hotel.problem] : []), ...(!env.exists ? ['No .env file for this hotel.'] : []), ...(env.problems ?? [])]
 
   useEffect(() => {
-    if (props.active && setup.length === 0 && !m.testing && m.testFor !== hotel.key) m.runTest(hotel.key)
-  }, [props.active, hotel.key, setup.length, m.testing, m.testFor])
+    if (props.active && licensed && setup.length === 0 && !m.testing && m.testFor !== hotel.key) m.runTest(hotel.key)
+  }, [props.active, licensed, hotel.key, setup.length, m.testing, m.testFor])
 
   const ok = m.test?.exitCode === 0
   const ping = ok ? output<Ping>(m.test) : undefined
@@ -73,92 +86,112 @@ export default function Connect(props: { m: Migration; hotel: ui.HotelCard; acti
         hint="The tool checks by itself that it can reach the hotel in OPERA Cloud (a token and the business date). Nothing is sent."
         next={{ label: 'Next: Check the V5 files', title: 'Step 2: read the V5 export', onClick: props.onNext, step: 1 }}
       />
-      <section className="n-card n-form" aria-live="polite">
-        {situation === 'connected' && (
-          <>
+      <div className="n-pair">
+        {!licensed && (
+          <section className="n-card n-form">
             <div className="n-row">
-              <Pill tone="ok">Connected</Pill>
-              <span>
-                Hotel <span className="mono">{ping?.hotelId || hotel.hotelId}</span> on {system}
-                {ping?.businessDate && (
-                  <>
-                    , business date <span className="mono">{ping.businessDate}</span>
-                  </>
-                )}
-              </span>
-            </div>
-            <div className="n-dim mono">{env.host}</div>
-            <div className="n-row">
-              {testBtn(false)}
-              {editBtn(false)}
-            </div>
-          </>
-        )}
-        {(situation === 'testing' || situation === 'waiting') && (
-          <div className="n-row">
-            <Pill tone="idle">Testing…</Pill>
-            <span>
-              Connecting to hotel <span className="mono">{hotel.hotelId}</span> on {system}
-            </span>
-            <span className="n-dim mono">{env.host}</span>
-            {editBtn(false)}
-          </div>
-        )}
-        {(situation === 'setup' || situation === 'failed') && (
-          <>
-            <div className="n-row">
-              <Pill tone="bad">Not connected</Pill>
               <span>
                 Hotel <span className="mono">{hotel.hotelId}</span> on {system}
               </span>
               {env.host && <span className="n-dim mono">{env.host}</span>}
+              {editBtn(false)}
             </div>
-            <div className="n-row">
-              {credentialsFirst ? editBtn(true) : testBtn(true)}
-              {credentialsFirst ? situation === 'failed' && testBtn(false) : editBtn(false)}
-            </div>
-          </>
+          </section>
         )}
-      </section>
+        {licensed && (
+          <section className="n-card n-form" aria-live="polite">
+            {situation === 'connected' && (
+              <>
+                <div className="n-row">
+                  <Pill tone="ok">Connected</Pill>
+                  <span>
+                    Hotel <span className="mono">{ping?.hotelId || hotel.hotelId}</span> on {system}
+                    {ping?.businessDate && (
+                      <>
+                        , business date <span className="mono">{ping.businessDate}</span>
+                      </>
+                    )}
+                  </span>
+                </div>
+                <div className="n-dim mono">{env.host}</div>
+                <div className="n-row">
+                  {testBtn(false)}
+                  {editBtn(false)}
+                </div>
+              </>
+            )}
+            {(situation === 'testing' || situation === 'waiting') && (
+              <div className="n-row">
+                <Pill tone="idle">Testing…</Pill>
+                <span>
+                  Connecting to hotel <span className="mono">{hotel.hotelId}</span> on {system}
+                </span>
+                <span className="n-dim mono">{env.host}</span>
+                {editBtn(false)}
+              </div>
+            )}
+            {(situation === 'setup' || situation === 'failed') && (
+              <>
+                <div className="n-row">
+                  <Pill tone="bad">Not connected</Pill>
+                  <span>
+                    Hotel <span className="mono">{hotel.hotelId}</span> on {system}
+                  </span>
+                  {env.host && <span className="n-dim mono">{env.host}</span>}
+                </div>
+                <div className="n-row">
+                  {credentialsFirst ? editBtn(true) : testBtn(true)}
+                  {credentialsFirst ? situation === 'failed' && testBtn(false) : editBtn(false)}
+                </div>
+              </>
+            )}
+          </section>
+        )}
+        <LicenceCard licence={props.licence} onChanged={props.onLicence} disabled={m.running ? `Wait for ${m.running} to finish, or stop it` : ''} />
+      </div>
 
-      {(situation === 'setup' || situation === 'failed') && (
-        <Attention
-          items={(situation === 'setup' ? setup : [reason]).map((r) => ({
-            key: r,
-            fix: credentialsFirst ? 'Press Edit and correct the OHIP credentials of this hotel; the test runs again after the save.' : 'Check the network or OPERA Cloud, then Test again.',
-            detail: r,
-          }))}
-        />
+      {licensed && (
+        <>
+          {(situation === 'setup' || situation === 'failed') && (
+            <Attention
+              items={(situation === 'setup' ? setup : [reason]).map((r) => ({
+                key: r,
+                fix: credentialsFirst ? 'Press Edit and correct the OHIP credentials of this hotel; the test runs again after the save.' : 'Check the network or OPERA Cloud, then Test again.',
+                detail: r,
+              }))}
+            />
+          )}
+
+          {situation === 'connected' && (
+            <Attention
+              items={[
+                ...notInCloud.map((f) => ({
+                  key: f.key,
+                  fix: f.fix ?? `Edit Migration postings: ${f.label}.`,
+                  detail: `${f.label}: ${f.message} (under More options).`,
+                })),
+                ...(buckets?.status === 'differs' ? [{ key: buckets.key, fix: 'The child buckets read from OPERA Cloud could not be saved: see Child ages below.', detail: `Child buckets: ${buckets.message}.` }] : []),
+              ]}
+            />
+          )}
+
+          {m.test && (
+            <Disclose label="Details (the test's log)" title="What the test did: the token request and the business date read">
+              {m.test.log.length > 0 ? <Log lines={m.test.log} /> : <span className="n-dim">No log lines.</span>}
+              {env.path && <div className="n-dim mono">.env: {env.path}</div>}
+            </Disclose>
+          )}
+
+          <Disclose label="Child ages (OPERA Cloud child buckets)" title="The child buckets OPERA Cloud sorts children into by age, read and saved for this hotel when Step 1 connects">
+            <ChildBuckets check={situation === 'connected' ? m.postings : undefined} checking={m.checkingPostings} />
+          </Disclose>
+
+          <Disclose label="More options (posting settings, card numbers, old tool database)" title="Cashier, payment methods, transaction code, day-use rate, default language, card numbers and the old tool's database">
+            <Postings check={m.postings} checkErr={m.postingsErr} checking={m.checkingPostings} onSaved={() => void m.checkPostings(hotel.key)} />
+            <OldToolDb />
+          </Disclose>
+        </>
       )}
-
-      {situation === 'connected' && (
-        <Attention
-          items={[
-            ...notInCloud.map((f) => ({
-              key: f.key,
-              fix: f.fix ?? `Edit Migration postings: ${f.label}.`,
-              detail: `${f.label}: ${f.message} (under More options).`,
-            })),
-            ...(buckets?.status === 'differs' ? [{ key: buckets.key, fix: 'The child buckets read from OPERA Cloud could not be saved: see Child ages below.', detail: `Child buckets: ${buckets.message}.` }] : []),
-          ]}
-        />
-      )}
-
-      {m.test && (
-        <Disclose label="Details (the test's log)" title="What the test did: the token request and the business date read">
-          {m.test.log.length > 0 ? <Log lines={m.test.log} /> : <span className="n-dim">No log lines.</span>}
-          {env.path && <div className="n-dim mono">.env: {env.path}</div>}
-        </Disclose>
-      )}
-
-      <Disclose label="Child ages (OPERA Cloud child buckets)" title="The child buckets OPERA Cloud sorts children into by age, read and saved for this hotel when Step 1 connects">
-        <ChildBuckets check={situation === 'connected' ? m.postings : undefined} checking={m.checkingPostings} />
-      </Disclose>
-
-      <Disclose label="More options (posting settings, card numbers, old tool database)" title="Cashier, payment methods, transaction code, day-use rate, default language, card numbers and the old tool's database">
-        <Postings check={m.postings} checkErr={m.postingsErr} checking={m.checkingPostings} onSaved={() => void m.checkPostings(hotel.key)} />
-        <OldToolDb />
-      </Disclose>
     </>
   )
 }

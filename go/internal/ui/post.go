@@ -25,6 +25,9 @@ type postCtl struct{ ctrl *orchestrator.Control }
 // hotelCode must be the selected hotel's ID, typed by the user to confirm. Each finished
 // record is sent as a "post" event (orchestrator.Event) for the progress screen.
 func (a *App) PostRecords(folder string, choice PostChoice, limit int, hotelCode string) (Result, error) {
+	if err := a.licensed(); err != nil {
+		return Result{}, err
+	}
 	a.mu.Lock()
 	h := a.hotel
 	a.mu.Unlock()
@@ -180,6 +183,9 @@ func (a *App) notePost(folder string, r Result) {
 // OpenRunFolder shows a run folder (summary, problems, files, report.csv, requests) in the file
 // explorer. Only folders inside the hotel's runs folder are opened.
 func (a *App) OpenRunFolder(runFolder string) error {
+	if err := a.licensed(); err != nil {
+		return err
+	}
 	a.mu.Lock()
 	runs := filepath.Dir(a.abs(a.paths.Store))
 	a.mu.Unlock()

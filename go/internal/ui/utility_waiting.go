@@ -119,6 +119,9 @@ func (a *App) UtilityWaiting(kind, csv string) []WaitingLine {
 // file never carries a line over), still waiting, or something else. Only the Ready ones may then
 // be posted with UtilityPostWaiting, while the file stays unchanged.
 func (a *App) UtilityRecheckWaiting(kind, csv string) (Recheck, error) {
+	if err := a.licensed(); err != nil {
+		return Recheck{}, err
+	}
 	if !ledgerKinds[kind] {
 		return Recheck{}, errors.New("only the ledgers have waiting lines")
 	}
@@ -183,6 +186,9 @@ func (a *App) confirmHotel(hotelCode string) error {
 
 // UtilityPostConfirmed is utilityPost with the hotel code typed to confirm.
 func (a *App) UtilityPostConfirmed(kind, csv string, lines []int, hotelCode string) (Result, error) {
+	if err := a.licensed(); err != nil {
+		return Result{}, err
+	}
 	if err := a.confirmHotel(hotelCode); err != nil {
 		return Result{}, err
 	}
@@ -193,6 +199,9 @@ func (a *App) UtilityPostConfirmed(kind, csv string, lines []int, hotelCode stri
 // for any other line, after another check or post, when the file changed since, or without the
 // hotel code typed to confirm.
 func (a *App) UtilityPostWaiting(kind, csv string, lines []int, hotelCode string) (Result, error) {
+	if err := a.licensed(); err != nil {
+		return Result{}, err
+	}
 	if err := a.confirmHotel(hotelCode); err != nil {
 		return Result{}, err
 	}
