@@ -260,3 +260,28 @@ func idFromLocation(loc string) string {
 	}
 	return id
 }
+
+// AddressIDOfType returns the cloud ID of the first address of this type (any case) in a
+// getProfile profileDetails answer (GetProfileDetails); "" when the profile has none. An AR
+// account references it: OPERA refuses an account without one (FOF00291).
+func AddressIDOfType(profileDetails json.RawMessage, addressType string) (string, error) {
+	var d struct {
+		Addresses *struct {
+			AddressInfo []struct {
+				ID      string `json:"id"`
+				Address struct {
+					Type string `json:"type"`
+				} `json:"address"`
+			} `json:"addressInfo"`
+		} `json:"addresses"`
+	}
+	if err := json.Unmarshal(profileDetails, &d); err != nil || d.Addresses == nil {
+		return "", err
+	}
+	for _, ai := range d.Addresses.AddressInfo {
+		if ai.ID != "" && strings.EqualFold(ai.Address.Type, addressType) {
+			return ai.ID, nil
+		}
+	}
+	return "", nil
+}

@@ -5,6 +5,7 @@ import (
 	"encoding/csv"
 	"fmt"
 	"io"
+	"oxi2ohip/internal/arowner"
 	"slices"
 	"sort"
 	"strconv"
@@ -22,10 +23,8 @@ import (
 // read any more, is not compared (the check then rests on the cloud read and the store).
 type v5Facts struct {
 	st *store.Store
-	ar map[string]arOwner // V5 AR number -> its profile, read once
+	ar map[string][]arowner.Owner // V5 AR number -> its profiles, read once
 }
-
-type arOwner struct{ v5Profile, cloudProfile string }
 
 // blockDates returns the V5 block's first night and end date (first night + nights, as the
 // block create sends it) from the export file of the block's create job.
@@ -51,37 +50,21 @@ func (f *v5Facts) blockDates(ctx context.Context, code string) (start, end strin
 	return first.Format(time.DateOnly), first.AddDate(0, 0, nights).Format(time.DateOnly), true, nil
 }
 
-// arProfile returns the V5 profile that carries the AR number (from the files of the profiles'
-// AR account jobs) and its cloud ID; both "" when the store names no such profile or the
-// profile has no cloud ID yet.
+// arProfile returns the V5 profile that carries the AR number (read from the export files of
+// the profiles' jobs, arowner) and its cloud ID; both "" when the store names no such profile or
+// the profile has no cloud ID yet.
 func (f *v5Facts) arProfile(ctx context.Context, no string) (v5Profile, cloudProfile string, err error) {
 	if f.ar == nil {
-		f.ar = map[string]arOwner{}
-		jobs, err := f.st.Jobs(ctx, time.Time{}, time.Time{})
+		ix, err := arowner.Build(ctx, f.st)
 		if err != nil {
 			return "", "", err
 		}
-		for _, j := range jobs {
-			if j.Entity != store.EntityProfile || j.Step != store.StepARAccount || j.File == "" {
-				continue
-			}
-			x, perr := oxi.ParseFile(j.File)
-			if perr != nil || x.Profile == nil {
-				continue
-			}
-			n := transform.ARNumber(x.Profile)
-			if n == "" {
-				continue
-			}
-			cloud, _, err := f.st.DstID(ctx, store.EntityProfile, j.SrcID)
-			if err != nil {
-				return "", "", err
-			}
-			f.ar[n] = arOwner{v5Profile: j.SrcID, cloudProfile: cloud}
-		}
+		f.ar = ix.Owners
 	}
-	o := f.ar[no]
-	return o.v5Profile, o.cloudProfile, nil
+	if o := f.ar[no]; len(o) > 0 {
+		return o[0].V5Profile, o[0].CloudProfile, nil
+	}
+	return "", "", nil
 }
 
 // Template writes a kind's CSV with the V5 column filled for the records that need attention

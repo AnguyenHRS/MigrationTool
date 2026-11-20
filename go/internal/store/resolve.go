@@ -18,6 +18,23 @@ const migrationV8 = `ALTER TABLE jobs ADD COLUMN mark TEXT NOT NULL DEFAULT '';`
 // MarkManual marks a job written done by `resolve apply`.
 const MarkManual = "manual"
 
+// MarkARList marks an EntityARAccount job of an account created from the hotel's list of AR
+// accounts (Update OPERA Cloud, Create AR accounts, phase 22d): made by the tool, not by hand,
+// so it is not counted with MarkManual.
+const MarkARList = "arList"
+
+// SetMark sets the mark of a job that exists (schema version 8).
+func (s *Store) SetMark(ctx context.Context, entity, srcID, step, mark string) error {
+	if s.readOnly {
+		return errors.New("job store is read-only")
+	}
+	if s.version < 8 {
+		return fmt.Errorf("job store schema version %d has no mark", s.version)
+	}
+	_, err := s.db.ExecContext(ctx, `UPDATE jobs SET mark = ? WHERE entity = ? AND src_id = ? AND step = ?`, mark, entity, srcID, step)
+	return err
+}
+
 // EntityARAccount: an AR account resolved by hand (phase 23c). SrcID = V5 AR number, Step =
 // StepCreate, DstID = cloud account ID, and the confirmation column holds the cloud AR number,
 // which may differ from the V5 one. The profile's AR step and the AR ledger read it first.

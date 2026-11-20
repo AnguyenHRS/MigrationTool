@@ -4,6 +4,7 @@ import (
 	"encoding/csv"
 	"fmt"
 	"io"
+	"oxi2ohip/internal/exportfile"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -31,8 +32,8 @@ type OpenStep struct {
 
 // Folder values of a file that is in no sort folder.
 const (
-	FolderTop  = "(not sorted)" // still directly in its export folder
-	FolderGone = "(not found)"
+	FolderTop  = exportfile.Top // still directly in its export folder
+	FolderGone = exportfile.Gone
 )
 
 // kindOrder is the order of the open steps list (docs/build-plan.md 21c), then the steps of

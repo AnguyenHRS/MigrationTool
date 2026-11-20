@@ -175,6 +175,8 @@ not `postInvoice`: the invoice keeps its V5 date, folio number, amount and paid 
 migration, phase 8a); OPEN ≤ 0 = `Ignore`; ACCOUNT_NAME is only shown, never sent. The spec gives
 `posting.date` `format: date` with `maxLength: 8`, as for other dates: the format is checked on UAT.
 
+AR accounts from a list (phase 22d, decisions.md 2026-11-20): with `arAccounts` off the accounts come from the hotel's list (Update OPERA Cloud, Create AR accounts). A line whose account is neither in OPERA Cloud nor created from the list (no `arAccount` row) is then `Ignore` ("not migrated"); a listed account under a new number is found through its `arAccount` row, as a hand-resolved one.
+
 ### 6a. Check against the V5 reports (phase 16f)
 The hotel's printed V5 reports prove that the export holds everything V5 shows and that OPERA
 Cloud now holds the same balances. `utility compare <kind> <csv> <report.pdf>` (Utilities screens:

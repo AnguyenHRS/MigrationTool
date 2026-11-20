@@ -849,7 +849,12 @@ func (k *arKind) check(ctx context.Context) ([]utility.Result, error) {
 			return nil, err
 		}
 	}
-	in := utility.ARInput{PostingSetup: k.setup, HotelID: k.client.HotelID(), Store: k.st, Verify: k.verify,
+	settings, err := config.LoadSettings(k.settings)
+	if err != nil {
+		return nil, err
+	}
+	// arAccounts off: the accounts come from the hotel's list (phase 22d); the others are not migrated.
+	in := utility.ARInput{PostingSetup: k.setup, HotelID: k.client.HotelID(), Store: k.st, Verify: k.verify, ListedOnly: !settings.ARAccounts,
 		Log: func(format string, a ...any) { fmt.Fprintf(k.stderr, format+"\n", a...) }}
 	if k.lines, err = utility.CheckARLedger(ctx, k.rows, in, k.client); err != nil {
 		return nil, err

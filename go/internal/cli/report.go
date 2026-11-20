@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"oxi2ohip/internal/exportfile"
 	"path/filepath"
 	"strconv"
-	"strings"
 	"time"
 
 	"oxi2ohip/internal/report"
@@ -183,29 +183,10 @@ func reportOpen(ctx context.Context, st *store.Store, runsDir string, stdout io.
 }
 
 // FileFolder tells where a job's file is now: the sort folder the app moved it into, or
-// report.FolderTop while it is still in its export folder. The job keeps the path the file was
-// posted from (a relative one is read from the working directory, as the post did), which may
-// already be inside a sort folder.
+// report.FolderTop while it is still in its export folder (exportfile.Find).
 func FileFolder(path string) string {
-	path = filepath.FromSlash(strings.ReplaceAll(path, `\`, "/"))
-	dir, base := filepath.Dir(path), filepath.Base(path)
-	if IsSortFolder(filepath.Base(dir)) {
-		dir = filepath.Dir(dir)
-	}
-	if isFile(filepath.Join(dir, base)) {
-		return report.FolderTop
-	}
-	for _, s := range SortFolders {
-		if isFile(filepath.Join(dir, s, base)) {
-			return s
-		}
-	}
-	return report.FolderGone
-}
-
-func isFile(path string) bool {
-	fi, err := os.Stat(path)
-	return err == nil && !fi.IsDir()
+	_, folder := exportfile.Find(path)
+	return folder
 }
 
 // byHand counts the create jobs done with the mark manual, per entity.

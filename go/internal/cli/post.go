@@ -8,6 +8,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"oxi2ohip/internal/exportfile"
 	"path/filepath"
 	"runtime"
 	"sort"
@@ -280,22 +281,12 @@ func (l *callLog) record(c ohip.Recorded) {
 }
 
 // xmlFiles lists the .xml files under folder, sorted.
-// SortFolders are the subfolders an export folder's files are moved into after a post (the
-// desktop app does it): they are never read again, by any command. Ignore holds files with
-// nothing left to migrate (packages that ended before the business date). UPDATE holds files
-// whose records are in OPERA Cloud already and changed, set aside with Update changed records =
-// No (phase 19) for a later batch.
-var SortFolders = []string{"Success", "Failed", "Pending", "Ignore", "UPDATE"}
+// SortFolders are the subfolders an export folder's files are moved into after a post
+// (exportfile.SortFolders).
+var SortFolders = exportfile.SortFolders
 
 // IsSortFolder tells whether a folder name is one of SortFolders (any case).
-func IsSortFolder(name string) bool {
-	for _, s := range SortFolders {
-		if strings.EqualFold(name, s) {
-			return true
-		}
-	}
-	return false
-}
+func IsSortFolder(name string) bool { return exportfile.IsSortFolder(name) }
 
 // xmlFiles lists the XML files of folder: the ones directly in it, or with subfolders also
 // those below (validate and mapping codes with --subfolders). Post reads the top level only, so

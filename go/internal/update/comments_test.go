@@ -286,7 +286,7 @@ func TestBlockNoteBodyAndPost(t *testing.T) {
 	}
 }
 
-// TestFieldGroupsAndOrder: the fields are listed by group after the job-store action.
+// TestFieldGroupsAndOrder: the fields are listed by group after the Update OPERA Cloud tabs (no group).
 func TestFieldGroupsAndOrder(t *testing.T) {
 	var got []string
 	for _, a := range List() {
@@ -296,7 +296,7 @@ func TestFieldGroupsAndOrder(t *testing.T) {
 		}
 		got = append(got, a.Name()+":"+g)
 	}
-	if strings.Join(got, " ") != "remove-stamp: profile-note:Profile profile-address:Profile profile-phone:Profile profile-preference:Profile profile-relationship:Profile profile-negotiated-rate:Profile reservation-comment:Reservation reservation-alert:Reservation reservation-external-reference:Reservation reservation-udf:Reservation reservation-fixed-charge:Reservation linked-reservation:Reservation block-note:Block" {
+	if strings.Join(got, " ") != "remove-stamp: ar-accounts: profile-note:Profile profile-address:Profile profile-phone:Profile profile-preference:Profile profile-relationship:Profile profile-negotiated-rate:Profile reservation-comment:Reservation reservation-alert:Reservation reservation-external-reference:Reservation reservation-udf:Reservation reservation-fixed-charge:Reservation linked-reservation:Reservation block-note:Block" {
 		t.Errorf("actions = %v", got)
 	}
 }

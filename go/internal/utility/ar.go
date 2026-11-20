@@ -55,6 +55,10 @@ type ARInput struct {
 	// Verify is the comparison with a V5 report (phase 16f): lines posted by an earlier run are
 	// read in OPERA Cloud too, and the posting settings are not checked (nothing is posted).
 	Verify bool
+	// ListedOnly: the profile post creates no AR accounts (setting arAccounts off); the hotel's
+	// list creates the ones it migrates (Update OPERA Cloud, Create AR accounts, phase 22d). An
+	// account neither in OPERA Cloud nor created from the list is then not migrated: Ignore.
+	ListedOnly bool
 }
 
 // arAccount is one looked-up account, shared by the lines of one account number.
@@ -62,6 +66,7 @@ type arAccount struct {
 	account ohip.ARAccount
 	problem string
 	waiting string
+	ignored string           // not migrated (ListedOnly)
 	refs    map[string]int64 // references of the account's invoices and their amounts in cents, read once (nil = not read yet)
 }
 
@@ -99,7 +104,7 @@ func CheckARLedger(ctx context.Context, rows []csvin.Row, in ARInput, cloud ARCl
 			a, ok := accounts[no]
 			if !ok {
 				var err error
-				if a, err = lookupAR(ctx, no, cloud, in.Store); err != nil {
+				if a, err = lookupAR(ctx, no, cloud, in.Store, in.ListedOnly); err != nil {
 					return nil, err
 				}
 				accounts[no] = a
@@ -164,13 +169,13 @@ func checkARLine(r *ARRow, row csvin.Row, in ARInput, seen map[string]int) bool 
 
 // lookupAR finds the AR account of a V5 account number: the one resolved by hand when the job
 // store holds one (phase 23c: it may carry another number in OPERA Cloud), else by the number.
-func lookupAR(ctx context.Context, no string, cloud ARCloud, st *store.Store) (*arAccount, error) {
-	cloudNo := no
+func lookupAR(ctx context.Context, no string, cloud ARCloud, st *store.Store, listedOnly bool) (*arAccount, error) {
+	cloudNo, resolved := no, false
 	if st != nil {
 		if n, _, ok, err := st.ResolvedAR(ctx, no); err != nil {
 			return nil, err
 		} else if ok {
-			cloudNo = n
+			cloudNo, resolved = n, true
 		}
 	}
 	accs, err := cloud.FindARAccounts(ctx, cloudNo)
@@ -179,6 +184,8 @@ func lookupAR(ctx context.Context, no string, cloud ARCloud, st *store.Store) (*
 	}
 	a := &arAccount{}
 	switch {
+	case len(accs) == 0 && listedOnly && !resolved:
+		a.ignored = "AR account " + no + " not migrated: not in OPERA Cloud and not created from the AR account list (arAccounts off)"
 	case len(accs) == 0:
 		a.waiting = "AR account " + no + " not in OPERA Cloud yet (it comes with its profile): posted on a later run"
 	case len(accs) > 1:
@@ -199,6 +206,9 @@ func applyAR(ctx context.Context, r *ARRow, a *arAccount, in ARInput, cloud ARCl
 		return nil
 	case a.waiting != "":
 		r.Status, r.Severity, r.Problem = Waiting, transform.SeverityPending, a.waiting
+		return nil
+	case a.ignored != "":
+		r.Status, r.Severity, r.Problem = Ignore, "warning", a.ignored
 		return nil
 	}
 	if a.refs == nil {

@@ -1248,25 +1248,7 @@ func (p *poster) cloudAddressID(ctx context.Context, profileID string) (string, 
 	if err != nil {
 		return "", err
 	}
-	var d struct {
-		Addresses *struct {
-			AddressInfo []struct {
-				ID      string `json:"id"`
-				Address struct {
-					Type string `json:"type"`
-				} `json:"address"`
-			} `json:"addressInfo"`
-		} `json:"addresses"`
-	}
-	if err := json.Unmarshal(raw, &d); err != nil || d.Addresses == nil {
-		return "", err
-	}
-	for _, ai := range d.Addresses.AddressInfo {
-		if ai.ID != "" && strings.EqualFold(ai.Address.Type, p.opt.Profile.ARAddressType) {
-			return ai.ID, nil
-		}
-	}
-	return "", nil
+	return ohip.AddressIDOfType(raw, p.opt.Profile.ARAddressType)
 }
 
 func (p *poster) fail(ctx context.Context, j store.Job, cause string) outcome {
