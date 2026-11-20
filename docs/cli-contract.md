@@ -7,6 +7,9 @@ indent, trailing newline. Exit code 0 = success, 1 = validation problems found, 
 | Command | Input | Output (stdout) |
 | --- | --- | --- |
 | `version` | — | `oxi2ohip <version> (<language>)` |
+| `license machine` | — (Go only; runs without a licence) | This PC's machine code `XXXX-XXXX-XXXX-XXXX`, sent to the issuer to get a licence |
+| `license status` | `.env` (its folder's `license.key`; Go only; runs without a licence) | JSON `{ "customer", "daysLeft", "from", "hotel", "id", "to", "warn" }` of a licence that opens the tool here; a refused licence exits 2 with the reason on stderr. The code is never printed |
+| `license install <code>\|-` | `.env` + the licence code (`-` reads it from stdin; Go only; runs without a licence) | Checks the code against this hotel, machine and date, then writes it to `license.key` next to the `.env`; prints the same JSON as `status`. A code that does not open the tool here is not saved (exit 2, reason on stderr). The code is never printed |
 | `ping` | `.env` | JSON: `{ "tokenOk": true, "businessDate": "YYYY-MM-DD", "hotelId": "..." }` |
 | `transform profile <file.xml>` | one OXI profile XML | OHIP CRM profile JSON (the create body) |
 | `transform reservation <file.xml> [--update] [--routing]` | one OXI reservation XML | OHIP RSV create body JSON (`{"reservations": {"reservation": [ ... ]}}`), without routing; with `--routing`, the JSON list of routing requests sent after the create (one `{"criteria": {...}}` per payee + folio window, `[]` when there is none; the reservation is `"{{reservation:<v5 id>}}"`); with `--update`, the update body (standalone packages, block link). No export so far needs one: `--update` then prints nothing, says why on stderr and exits 0. Cloud profile IDs become `"{{profile:<v5 id>}}"` when no job store is given. Card numbers are always `"{{token:<reservationId>:<last4>}}"`: with a token file, a card without a token is left out (warning); the token itself is inserted only into the HTTP request when posting, never into printed or saved output |
@@ -74,6 +77,28 @@ amount = joins). A partner done in the job store is combined with its cloud ID. 
 leg is posted with its room and its file is `Pending` (share join waiting); the joining leg is not created: `reservations.waiting`
 in `post`, and in `post --dry-run` also an entry of `waiting` with `missing` = `["reservation:<V5 ID of the main leg>"]`;
 its file is `Pending`. `validate` reports that leg as a warning on `RoomStay/mfshareCode` naming the main leg.
+
+## Licence (Go only, phases 30a–30c; decisions.md 2026-11-20)
+
+- Every command but `version` and `license` needs a licence. Before the command runs, each
+  `.env` on the line is checked: the global `--env` and every `-env`/`--env` after the
+  command name. A file that does not exist is skipped, unless none of them exists. Every one
+  that is checked must be licensed.
+- The licence of a hotel is the file `license.key` in the folder of its `.env`. It opens the
+  tool only for that `.env`'s `OHIP_HOTEL_ID`, on this machine, from `from` to `to` (both days
+  included, the PC's local date).
+- A refused licence ends the command before it does anything: exit 2, `licence: <reason>` on
+  stderr (with `(<env>)` when several `.env` are checked). Reasons: no licence (gives the
+  machine code), another hotel, another machine (gives this one), not started, ended, a code
+  that is not valid or was changed, and a PC clock more than 26 hours behind the latest time
+  the tool saw.
+- Latest time seen: when each command ends, the tool records the later of the PC clock and the
+  `Date` header of the OPERA Cloud replies, per licence, in `<user config>/oxi2ohip/license-seen.json`
+  (`%APPDATA%` on Windows). A seen day past `to` ends the licence whatever the PC clock says. A
+  run already under way finishes past the end; the next command is refused.
+- With 3 days or fewer left, each command writes `warning: the licence ends ...` to stderr and runs.
+- The app checks the same licence (phase 30c): the Connect screen holds the licence block
+  (machine code, enter or replace the code, status), every other screen is locked with the reason.
 
 ## Job store
 
