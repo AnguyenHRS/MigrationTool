@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { catalogue } from '../wailsjs/go/models'
 import { Field } from '../components'
 import { addCodes, Doc, parseCodes, rows, setCloud } from './mappingModel'
@@ -174,21 +174,24 @@ export default function MappingByV5(props: {
 }
 
 // CloudField edits one row's cloud code; the change is applied on Enter or when leaving the field.
-// A code missing from the cloud list keeps showing the code it is sent as (yellow), never the
-// words "Not found" in its place: a V5 code mapped as itself (EXPCLS1 → EXPCLS1) read as mapped
-// to a code called "Not found". Leaving the field empty keeps the old code, nothing is deleted.
+// A code missing from the cloud list is not a real OPERA Cloud code (mostly the V5 code filled in
+// as itself, EXPCLS1 → EXPCLS1), so the field shows empty (yellow) for the user to pick one; the
+// Status column says Not found and the tooltip names the code in the file. Leaving the field
+// empty keeps the file as it is, nothing is deleted.
 function CloudField(p: { value: string; missing: boolean; readOnly: boolean; onCommit: (c: string) => void }) {
-  const [v, setV] = useState(p.value)
+  const shown = p.missing ? '' : p.value
+  const [v, setV] = useState(shown)
+  useEffect(() => setV(shown), [shown]) // the cloud list loaded or the row changed
   const commit = () => {
     if (v.trim() && v.trim() !== p.value) p.onCommit(v.trim())
-    else setV(p.value)
+    else setV(shown)
   }
   return (
     <input
       className={'mono code-input' + (p.missing ? ' missing' : '')}
       list="cloud-codes"
       value={v}
-      title={p.missing ? p.value + ' is not in the OPERA Cloud list; pick an OC Code' : 'The OPERA Cloud code (OC Code)'}
+      title={p.missing ? 'The file has ' + p.value + ', which is not in the OPERA Cloud list; pick an OC Code' : 'The OPERA Cloud code (OC Code)'}
       disabled={p.readOnly}
       onChange={(e) => setV(e.target.value)}
       onBlur={commit}
