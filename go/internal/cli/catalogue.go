@@ -9,6 +9,7 @@ import (
 	"oxi2ohip/internal/auth"
 	"oxi2ohip/internal/catalogue"
 	"oxi2ohip/internal/config"
+	"oxi2ohip/internal/license"
 	"oxi2ohip/internal/mapping"
 	"oxi2ohip/internal/ohip"
 )
@@ -42,6 +43,8 @@ func connectWith(g *globals, readOnly bool, calls func(ohip.Recorded), stderr io
 	if calls != nil {
 		hc.Transport = ohip.Record(hc.Transport, calls) // under the retry layer: one entry per try
 	}
+	// OPERA Cloud's Date header moves the licence clock forward (phase 30a).
+	hc.Transport = license.ServerDate(hc.Transport)
 	// The retry transport times each try itself; a client-wide timeout would cut the retries short.
 	hc.Transport = ohip.Retry(hc.Transport, ohip.DefaultRetryPolicy)
 	hc.Timeout = 0

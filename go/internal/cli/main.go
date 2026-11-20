@@ -59,10 +59,19 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return exitError
 	}
 	cmd, cmdArgs := rest[0], rest[1:]
+	// The licence opens the whole tool (phase 30a): every command but version and license.
+	// Every .env on the line is checked, so an --env after the command name cannot slip past.
+	done, ok := openLicence(cmd, licenceEnvs(cmdArgs, g.env), stderr)
+	if !ok {
+		return exitError
+	}
+	defer done()
 	switch cmd {
 	case "version":
 		fmt.Fprintf(stdout, "oxi2ohip %s (go)\n", version)
 		return exitOK
+	case "license":
+		return runLicense(cmdArgs, &g, stdout, stderr)
 	case "ping":
 		fs := newFlagSet("ping", &g, stderr)
 		if err := fs.Parse(cmdArgs); err != nil {

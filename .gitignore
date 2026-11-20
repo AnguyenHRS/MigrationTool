@@ -29,3 +29,11 @@ __pycache__/
 
 # Windows shortcuts
 *.lnk
+
+# licences (phase 30): the generator key folder, its log and each hotel's licence file never go in git
+license.key
+private.key
+public.key
+issued.csv
+.v5oc-license/
+licgen/bin/

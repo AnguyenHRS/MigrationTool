@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>V5OC Licence Generator</title>
+<style>
+  :root {
+    --bg: #f8f8f6; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6b66; --line: #e2e2dd;
+    --accent: #1f5f8b; --ok: #2e7d4f; --warn: #a15c00; --bad: #b3261e;
+    --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #171716; --panel: #212120; --ink: #ececea; --muted: #a0a09a; --line: #34342f;
+            --accent: #6aa9d6; --ok: #6cc28f; --warn: #e0a24d; --bad: #f08a80; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 940px; margin: 0 auto; padding: 20px 16px 40px; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  h2 { font-size: 14px; margin: 0 0 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  .sub { color: var(--muted); margin: 0 0 16px; font-size: 13px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  input, textarea { width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px;
+                    background: var(--bg); color: var(--ink); font: inherit; }
+  input.mono, textarea { font-family: var(--mono); font-size: 13px; }
+  textarea { resize: vertical; min-height: 70px; }
+  button { padding: 7px 14px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent);
+           color: #fff; font: inherit; cursor: pointer; }
+  button.ghost { background: transparent; color: var(--accent); }
+  button:disabled { opacity: .5; cursor: default; }
+  .row { display: flex; gap: 8px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+  .msg { font-size: 13px; }
+  .ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+  .code { font-family: var(--mono); font-size: 12px; word-break: break-all; padding: 10px; border-radius: 6px;
+          background: var(--bg); border: 1px solid var(--line); }
+  .keyline { font-family: var(--mono); font-size: 12px; word-break: break-all; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; }
+  td.mono { font-family: var(--mono); font-size: 12px; }
+  .scroll { overflow-x: auto; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>V5OC Licence Generator</h1>
+  <p class="sub">One licence = one hotel, one machine, one period. Keep this program and its key folder to yourself.</p>
+
+  <section class="panel">
+    <h2>Key</h2>
+    <div id="keyInfo" class="msg">Loading…</div>
+  </section>
+
+  <section class="panel" id="issuePanel">
+    <h2>Issue a licence</h2>
+    <div class="grid">
+      <div><label for="customer">Customer</label><input id="customer" placeholder="e.g. Hotel name"></div>
+      <div><label for="hotel">Hotel code (OHIP_HOTEL_ID)</label><input id="hotel" class="mono" placeholder="HRSSG"></div>
+      <div><label for="machine">Machine code</label><input id="machine" class="mono" placeholder="XXXX-XXXX-XXXX-XXXX"></div>
+      <div><label for="from">From</label><input id="from" type="date"></div>
+      <div><label for="to">To</label><input id="to" type="date"></div>
+    </div>
+    <div class="row">
+      <button id="issueBtn">Issue</button>
+      <span id="issueMsg" class="msg"></span>
+    </div>
+    <div id="result" class="hidden">
+      <div class="row"><strong id="resultTitle"></strong></div>
+      <div class="row" style="display:block"><div id="resultCode" class="code"></div></div>
+      <div class="row"><button class="ghost" id="copyBtn">Copy code</button><span id="copyMsg" class="msg"></span></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Check a code</h2>
+    <textarea id="verifyCode" placeholder="Paste a V5OC1-… code"></textarea>
+    <div class="row"><button class="ghost" id="verifyBtn">Check</button><span id="verifyMsg" class="msg"></span></div>
+  </section>
+
+  <section class="panel">
+    <h2>Issued</h2>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>ID</th><th>Issued</th><th>Customer</th><th>Hotel</th><th>Machine</th><th>From</th><th>To</th><th></th></tr></thead>
+        <tbody id="issued"><tr><td colspan="8" class="msg">Nothing issued yet.</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<script>
+const api = () => window.go.main.App;
+const $ = (id) => document.getElementById(id);
+const text = (el, s, cls) => { el.textContent = s; el.className = 'msg ' + (cls || ''); };
+
+async function loadInfo() {
+  const info = await api().Info();
+  const el = $('keyInfo');
+  el.innerHTML = '';
+  const line = (s, cls) => { const d = document.createElement('div'); d.textContent = s; if (cls) d.className = cls; el.appendChild(d); };
+  line('Folder: ' + info.dir);
+  if (!info.hasKey) {
+    line('No key yet. Run "licgen keygen" once in a terminal, then restart this window.', 'bad');
+    $('issueBtn').disabled = true;
+  } else {
+    const k = document.createElement('div'); k.className = 'keyline'; k.textContent = 'Public key: ' + info.publicKey; el.appendChild(k);
+    if (info.appKey === 'match') line('The tool built from this source accepts these codes.', 'ok');
+    if (info.appKey === 'none') line('The tool built from this source has no public key yet: codes are refused until it is built with this one.', 'warn');
+    if (info.appKey === 'other') line('The tool built from this source has another public key: it will refuse these codes.', 'bad');
+  }
+  if (!$('from').value) $('from').value = info.today;
+}
+
+async function loadIssued() {
+  const rows = (await api().List()) || [];
+  const body = $('issued');
+  body.innerHTML = '';
+  if (!rows.length) { body.innerHTML = '<tr><td colspan="8" class="msg">Nothing issued yet.</td></tr>'; return; }
+  for (const r of rows) {
+    const tr = document.createElement('tr');
+    for (const [v, mono] of [[r.id, 1], [r.issued], [r.customer], [r.hotel, 1], [r.machine, 1], [r.from], [r.to]]) {
+      const td = document.createElement('td'); td.textContent = v; if (mono) td.className = 'mono'; tr.appendChild(td);
+    }
+    const td = document.createElement('td');
+    const b = document.createElement('button'); b.className = 'ghost'; b.textContent = 'Copy';
+    b.onclick = () => copy(r.code, b);
+    td.appendChild(b); tr.appendChild(td);
+    body.appendChild(tr);
+  }
+}
+
+async function copy(code, btn) {
+  try { await navigator.clipboard.writeText(code); } catch { window.runtime.ClipboardSetText(code); }
+  const old = btn.textContent; btn.textContent = 'Copied'; setTimeout(() => btn.textContent = old, 1200);
+}
+
+$('issueBtn').onclick = async () => {
+  const req = { customer: $('customer').value, hotel: $('hotel').value, machine: $('machine').value,
+                from: $('from').value, to: $('to').value };
+  text($('issueMsg'), 'Issuing…');
+  try {
+    const out = await api().Issue(req);
+    text($('issueMsg'), '');
+    $('result').classList.remove('hidden');
+    $('resultTitle').textContent = `${out.id}: hotel ${out.hotel}, machine ${out.machine}, ${out.from} to ${out.to}`;
+    $('resultCode').textContent = out.code;
+    $('copyBtn').onclick = () => copy(out.code, $('copyBtn'));
+    loadIssued();
+  } catch (e) {
+    $('result').classList.add('hidden');
+    text($('issueMsg'), String(e), 'bad');
+  }
+};
+
+$('verifyBtn').onclick = async () => {
+  try {
+    const l = await api().Verify($('verifyCode').value);
+    text($('verifyMsg'), `Genuine. ${l.id}: hotel ${l.hotel}, machine ${l.machine}, ${l.from} to ${l.to}` + (l.customer ? `, ${l.customer}` : ''), 'ok');
+  } catch (e) {
+    text($('verifyMsg'), String(e), 'bad');
+  }
+};
+
+window.addEventListener('DOMContentLoaded', () => { loadInfo(); loadIssued(); });
+</script>
+</body>
+</html>

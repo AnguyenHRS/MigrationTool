@@ -31,6 +31,7 @@ import (
 	"oxi2ohip/internal/agent/mask"
 	"oxi2ohip/internal/auth"
 	"oxi2ohip/internal/config"
+	"oxi2ohip/internal/license"
 	"oxi2ohip/internal/ohip"
 	"oxi2ohip/internal/ohip/gen/getops"
 )
@@ -301,7 +302,7 @@ func (r *Reader) config() (config.Config, error) {
 			return config.Config{}, err
 		}
 	}
-	r.hc = &http.Client{Transport: ohip.ReadOnly(r.opts.Transport), Timeout: 90 * time.Second}
+	r.hc = &http.Client{Transport: ohip.ReadOnly(license.ServerDate(r.opts.Transport)), Timeout: 90 * time.Second}
 	r.tokens = r.opts.Tokens
 	if r.tokens == nil {
 		r.tokens = auth.New(cfg, r.hc)
