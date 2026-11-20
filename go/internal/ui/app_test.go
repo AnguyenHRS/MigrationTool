@@ -855,6 +855,50 @@ func TestMappingFilesNotInCloud(t *testing.T) {
 	}
 }
 
+// TestMappingFilesExcludedNotCounted: a row of only excluded V5 codes (mapping.Excluded:
+// GuaranteeCodesMapping CHECKED IN) to a code outside the cloud list is never counted Not found,
+// as `mapping check` (phase 29f); a row that also holds another code still is. The file lists its
+// excluded codes for the Mapping screen.
+func TestMappingFilesExcludedNotCounted(t *testing.T) {
+	a, _, root := testApp(t)
+	cat := filepath.Join(root, "catalogue")
+	os.MkdirAll(cat, 0o755)
+	src, _ := filepath.Glob("../../../testdata/catalogue/*.json")
+	for _, f := range src {
+		b, _ := os.ReadFile(f)
+		os.WriteFile(filepath.Join(cat, filepath.Base(f)), b, 0o644)
+	}
+	os.WriteFile(filepath.Join(cat, "guaranteeCodes.json"), []byte(`{"items": [{"code": "GG", "description": ""}], "list": "guaranteeCodes", "source": "cloud"}`), 0o644)
+	dir := filepath.Join(root, "runs", "mapping-x")
+	os.MkdirAll(dir, 0o755)
+	os.WriteFile(filepath.Join(dir, "GuaranteeCodesMapping.json"), []byte(`{"defaultValue":"","migrateAsIs":false,"collection":{"GG":["GG"],"CHECKED IN":["CHECKED IN"]}}`), 0o644)
+	p := a.Paths()
+	p.Mapping, p.Catalogue = "runs/mapping-x", "catalogue"
+	if _, err := a.setPaths(p); err != nil {
+		t.Fatal(err)
+	}
+	count := func() MappingFile {
+		files, err := a.MappingFiles()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range files {
+			if f.Name == "GuaranteeCodesMapping.json" {
+				return f
+			}
+		}
+		t.Fatal("no GuaranteeCodesMapping.json")
+		return MappingFile{}
+	}
+	if g := count(); !g.CloudChecked || g.NotInCloud != 0 || len(g.Excluded) != 1 || g.Excluded[0] != "CHECKED IN" {
+		t.Errorf("only excluded: %+v", g)
+	}
+	os.WriteFile(filepath.Join(dir, "GuaranteeCodesMapping.json"), []byte(`{"defaultValue":"","migrateAsIs":false,"collection":{"GG":["GG"],"CHECKED IN":["CHECKED IN","XX"]}}`), 0o644)
+	if g := count(); g.NotInCloud != 1 {
+		t.Errorf("excluded with another code: %+v", g)
+	}
+}
+
 // TestMappingExcel: the template lists each file's codes; a filled workbook imports back
 // (preview first, then apply): a changed Mapped to moves the code, an empty one means the same
 // code, the default value is taken, codes the workbook does not list stay; the pair file is

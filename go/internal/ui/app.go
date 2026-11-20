@@ -495,15 +495,16 @@ func sameDir(file, dir string) bool {
 
 // MappingFile is one file of a mapping folder, for the list.
 type MappingFile struct {
-	CloudChecked bool   `json:"cloudChecked"` // the catalogue snapshot holds the file's cloud list
-	CloudCodes   int    `json:"cloudCodes"`
-	CloudFound   int    `json:"cloudFound"` // cloud codes in the cloud list (all of them when the list is not known)
-	Conflicts    int    `json:"conflicts"`  // V5 codes under more than one cloud code
-	Missing      bool   `json:"missing"`    // an optional file the folder does not have yet (created on save)
-	Name         string `json:"name"`
-	NotInCloud   int    `json:"notInCloud"` // cloud codes with V5 codes that the cloud list lacks (validation errors)
-	Optional     bool   `json:"optional"`   // mapping.Exceptions: unmapped codes are normal, never added by AddExportCodes
-	V5Codes      int    `json:"v5Codes"`
+	CloudChecked bool     `json:"cloudChecked"` // the catalogue snapshot holds the file's cloud list
+	CloudCodes   int      `json:"cloudCodes"`
+	CloudFound   int      `json:"cloudFound"` // cloud codes in the cloud list (all of them when the list is not known)
+	Conflicts    int      `json:"conflicts"`  // V5 codes under more than one cloud code
+	Excluded     []string `json:"excluded"`   // mapping.Excluded: V5 codes left out on purpose; a row of only these is never Not found
+	Missing      bool     `json:"missing"`    // an optional file the folder does not have yet (created on save)
+	Name         string   `json:"name"`
+	NotInCloud   int      `json:"notInCloud"` // cloud codes with V5 codes that the cloud list lacks (validation errors)
+	Optional     bool     `json:"optional"`   // mapping.Exceptions: unmapped codes are normal, never added by AddExportCodes
+	V5Codes      int      `json:"v5Codes"`
 }
 
 // MappingFiles lists the mapping files of the current mapping folder.
@@ -523,7 +524,7 @@ func (a *App) MappingFiles() ([]MappingFile, error) {
 			out = append(out, MappingFile{Name: filepath.Base(p)})
 			continue
 		}
-		f := MappingFile{Name: filepath.Base(p), CloudCodes: len(d.Collection), CloudFound: len(d.Collection), Optional: isException(filepath.Base(p))}
+		f := MappingFile{Name: filepath.Base(p), CloudCodes: len(d.Collection), CloudFound: len(d.Collection), Optional: isException(filepath.Base(p)), Excluded: mapping.ExcludedOf(filepath.Base(p))}
 		seen := map[string]int{}
 		for _, e := range d.Collection {
 			f.V5Codes += len(e.V5)
@@ -543,7 +544,7 @@ func (a *App) MappingFiles() ([]MappingFile, error) {
 				// The list's X→Y counts only codes OPERA Cloud has, with or without V5 codes.
 				if inCloud(e.Cloud) {
 					f.CloudFound++
-				} else if strings.TrimSpace(e.Cloud) != "" && len(e.V5) > 0 {
+				} else if strings.TrimSpace(e.Cloud) != "" && len(e.V5) > 0 && !mapping.OnlyExcluded(f.Name, e.V5) {
 					f.NotInCloud++
 				}
 			}
@@ -552,7 +553,7 @@ func (a *App) MappingFiles() ([]MappingFile, error) {
 	}
 	for name := range mapping.Optional {
 		if !slices.ContainsFunc(out, func(f MappingFile) bool { return strings.EqualFold(f.Name, name+".json") }) {
-			out = append(out, MappingFile{Name: name + ".json", Missing: true, Optional: isException(name)})
+			out = append(out, MappingFile{Name: name + ".json", Missing: true, Optional: isException(name), Excluded: mapping.ExcludedOf(name)})
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
@@ -860,8 +861,26 @@ func (a *App) ForgetExportCodes() {
 	a.codes.Forget()
 }
 
+// codesCtx is the context of a read of the export's codes. Its files' parsing is reported as the
+// event "codes" with the percent done (0-100), once per change, for the Map step's status; a
+// read answered from the cache reports nothing.
 func (a *App) codesCtx() context.Context {
-	return cli.WithCodesCache(context.Background(), &a.codes)
+	last := -1
+	var mu sync.Mutex
+	report := func(part string, done, total int) {
+		if part != progress.Files || total <= 0 {
+			return
+		}
+		pct := done * 100 / total
+		mu.Lock()
+		changed := pct != last
+		last = pct
+		mu.Unlock()
+		if changed {
+			a.Emit("codes", pct)
+		}
+	}
+	return cli.WithCodesCache(progress.With(context.Background(), report), &a.codes)
 }
 
 // NewCodes are the V5 codes an export uses that one mapping file does not list yet. Unresolved

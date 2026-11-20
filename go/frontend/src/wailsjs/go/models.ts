@@ -753,6 +753,7 @@ export namespace ui {
 	    cloudCodes: number;
 	    cloudFound: number;
 	    conflicts: number;
+	    excluded: string[];
 	    missing: boolean;
 	    name: string;
 	    notInCloud: number;
@@ -769,6 +770,7 @@ export namespace ui {
 	        this.cloudCodes = source["cloudCodes"];
 	        this.cloudFound = source["cloudFound"];
 	        this.conflicts = source["conflicts"];
+	        this.excluded = source["excluded"];
 	        this.missing = source["missing"];
 	        this.name = source["name"];
 	        this.notInCloud = source["notInCloud"];

@@ -3,7 +3,7 @@
 // the mapping check, so the user presses nothing before seeing the to-do. Each list opens one
 // table: V5 code, times used, the OPERA Cloud code to pick. Everything else is in More tools.
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { App, errorText, failure, output, Result } from '../../api'
+import { App, errorText, EventsOn, failure, output, Result } from '../../api'
 import { ui } from '../../wailsjs/go/models'
 import { Doc, ExportCode, exportNeed, listTitle, notFound, removeCloud, setCloud } from '../../screens/mappingModel'
 import { Pill } from '../parts'
@@ -22,7 +22,7 @@ interface Row {
 // rowsOf splits a list's work: `must` stops the validation (a V5 code of the export that goes
 // nowhere, an OPERA Cloud code that is not in the cloud list); `passing` goes through by the
 // default value or unchanged, which is easy to miss (SILVER, 2026-10-23).
-function rowsOf(d: Doc, cloud: { code: string }[], codes: ExportCode[]): { must: Row[]; passing: Row[] } {
+function rowsOf(d: Doc, cloud: { code: string }[], codes: ExportCode[], excluded: string[]): { must: Row[]; passing: Row[] } {
   const listed = new Set(d.collection.flatMap((e) => e.v5))
   const must: Row[] = []
   const passing: Row[] = []
@@ -30,7 +30,7 @@ function rowsOf(d: Doc, cloud: { code: string }[], codes: ExportCode[]): { must:
     if (listed.has(c.code) || c.rule === 'sameCode') continue
     ;(c.cloud ? passing : must).push({ key: 'v5:' + c.code, v5: [c.code], count: c.count, now: c.cloud, rule: c.rule })
   }
-  if (cloud.length) for (const e of notFound(d, cloud)) must.push({ key: 'oc:' + e.cloud, v5: e.v5, bad: e.cloud })
+  if (cloud.length) for (const e of notFound(d, cloud, excluded)) must.push({ key: 'oc:' + e.cloud, v5: e.v5, bad: e.cloud })
   return { must, passing }
 }
 
@@ -50,6 +50,11 @@ export default function MapTodo(props: {
   const [exported, setExported] = useState<Record<string, ExportCode[]>>()
   const [shared, setShared] = useState(false)
   const [busy, setBusy] = useState(false)
+  // pct is how far the read of the XML files is (event "codes", 0-100); undefined before the
+  // first file or when the read is answered from the kept copy.
+  const [pct, setPct] = useState<number>()
+  useEffect(() => EventsOn('codes', (p: number) => setPct(p)), [])
+  const reading = 'Reading…' + (pct !== undefined ? ' ' + pct + '%' : '')
   // Go runs one command at a time: the step tells the shell while it reads or checks (20y).
   useEffect(() => props.m.setRunning('the reading of the mapping', busy), [busy])
   const [loaded, setLoaded] = useState(false)
@@ -71,6 +76,7 @@ export default function MapTodo(props: {
   const load = (list = open) => {
     const mine = ++run.current
     setBusy(true)
+    setPct(undefined)
     const next = queue.current.then(() => (mine === run.current ? loadNow(mine, list) : undefined))
     queue.current = next.catch(() => undefined)
     return next
@@ -132,7 +138,7 @@ export default function MapTodo(props: {
   }
 
   const saved = doc?.doc // the open list as it is in its file
-  const rows = doc && saved ? rowsOf(saved, doc.cloud, exported?.[open] ?? []) : { must: [], passing: [] }
+  const rows = doc && saved ? rowsOf(saved, doc.cloud, exported?.[open] ?? [], files.find((f) => f.name === open)?.excluded ?? []) : { must: [], passing: [] }
   const known = new Set(doc?.cloud.map((c) => c.code))
   const picked = (r: Row) => (picks[r.key] ?? '').trim()
   // A code outside the OPERA Cloud list is never saved; a list without a cloud list cannot be checked.
@@ -263,7 +269,7 @@ export default function MapTodo(props: {
     <>
       <div className="n-row">
         {!loaded ? (
-          <Pill tone="idle">Reading…</Pill>
+          <Pill tone="idle">{reading}</Pill>
         ) : todo.length > 0 ? (
           <Pill tone="bad">
             {plural(codes, 'code')} in {plural(todo.length, 'list')} still need{codes === 1 ? 's' : ''} an OPERA Cloud code
@@ -275,7 +281,7 @@ export default function MapTodo(props: {
         ) : (
           <Pill tone="ok">Every code is mapped</Pill>
         )}
-        {busy && <span className="n-dim">Reading…</span>}
+        {busy && loaded && <span className="n-dim">{reading}</span>}
         {props.check}
       </div>
       {errs.map((e, i) => (

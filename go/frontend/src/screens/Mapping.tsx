@@ -208,7 +208,7 @@ export default function Mapping(props: { folder: string; folderText?: string; fo
   // notInCloud counts a file's OPERA Cloud codes that have V5 codes but are missing from the cloud
   // list (validation errors), from the catalogue snapshot; the open file follows its draft.
   const notInCloud = (f: ui.MappingFile) => {
-    if (f.name === name && draft && doc?.cloud.length) return notFound(draft, doc.cloud).length
+    if (f.name === name && draft && doc?.cloud.length) return notFound(draft, doc.cloud, f.excluded ?? []).length
     return f.cloudChecked ? f.notInCloud : 0
   }
   // found is the Y of the list's X→Y: the file's OPERA Cloud codes that are in the cloud list (a

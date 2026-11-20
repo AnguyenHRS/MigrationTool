@@ -45,10 +45,13 @@ export function exportNeed(codes: ExportCode[], listed?: Set<string>): { unliste
 }
 
 // notFound lists the file's OPERA Cloud codes that have V5 codes but are missing from the cloud
-// list (validation errors).
-export function notFound(d: Doc, cloud: { code: string }[]): mapping.Entry[] {
+// list (validation errors). A row whose V5 codes are all excluded (mapping.Excluded, e.g.
+// CHECKED IN) is never one: the tool leaves those codes out on purpose (phase 29f).
+export function notFound(d: Doc, cloud: { code: string }[], excluded: string[] = []): mapping.Entry[] {
   const known = new Set(cloud.map((c) => c.code))
-  return d.collection.filter((e) => e.cloud.trim() && e.v5.length > 0 && !known.has(e.cloud))
+  const out = new Set(excluded.map((c) => c.trim().toUpperCase()))
+  const onlyExcluded = (e: mapping.Entry) => e.v5.every((c) => out.has(c.trim().toUpperCase()))
+  return d.collection.filter((e) => e.cloud.trim() && e.v5.length > 0 && !known.has(e.cloud) && !onlyExcluded(e))
 }
 
 // listTitle is a mapping file's name as the simple Map step shows it:
