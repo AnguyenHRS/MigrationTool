@@ -1,0 +1,54 @@
+oxi2ohip (V5OC) - OPERA V5 to OPERA Cloud migration tool
+=========================================================
+
+Requirements
+------------
+- Windows 10/11 or Windows Server 2016 or newer, 64-bit.
+- Microsoft Edge WebView2 Runtime (already on Windows 10/11; on Windows Server install the
+  "Evergreen Standalone Installer x64" from https://developer.microsoft.com/microsoft-edge/webview2/
+  if the app says it is missing).
+- HTTPS access from this server to the OHIP gateway host of the hotel.
+- Nothing else: no Go, Node, database server or installer. The job store is a local SQLite file.
+
+Install
+-------
+1. Unzip the whole folder to a place the user can write to, e.g. D:\oxi2ohip\
+   (not "C:\Program Files": the tool writes hotels\ and runs\ next to the exe).
+   Keep the files together: the exe finds its working folder by the mapping\ folder beside it.
+2. If Windows blocks the files (downloaded zip): right-click the zip > Properties > Unblock
+   before unzipping, or in PowerShell:  Get-ChildItem D:\oxi2ohip -Recurse | Unblock-File
+3. Double-click oxi2ohip-ui.exe.
+
+First start
+-----------
+1. Home > Add hotel: enter the OPERA Cloud Hotel ID and the OHIP credentials (they are written
+   to hotels\<HotelID>-UAT\.env). Pick the hotel to copy the mapping from (or the shared mapping).
+   Tick "Production system" only for a production hotel.
+2. Licence (Connect screen, licence block): the screen shows this PC's machine code.
+   Send it with the Hotel ID to the licence issuer; paste the code you get back and Install.
+   A licence opens the tool for one hotel, on this PC only, for the agreed dates.
+   From the command line instead:
+       oxi2ohip.exe license machine
+       oxi2ohip.exe --env hotels\<HotelID>-UAT\.env license install <code>
+3. Connection > Test connection, then follow the steps of the guided migration.
+
+Moving an existing hotel from another PC
+----------------------------------------
+Copy its folder hotels\<HotelID>-XXX\ into hotels\ here. Its licence.key will not open on this
+PC (the licence is bound to the machine): ask for a new licence with this PC's machine code.
+
+Command line
+------------
+oxi2ohip.exe version
+oxi2ohip.exe --help
+See docs\cli-contract.md for every command.
+
+Upgrade
+-------
+Unzip the new version over the old folder (or replace the two exe files and mapping\).
+hotels\ is never in the zip, so the hotels, their credentials, licences and job stores stay.
+
+Security
+--------
+.env files hold the OHIP secrets and token files hold card tokens: keep the folder on a
+protected drive, never share hotels\ by email or chat.
