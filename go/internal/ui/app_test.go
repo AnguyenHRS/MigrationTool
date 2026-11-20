@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"crypto/sha256"
@@ -8,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -833,7 +835,7 @@ func TestMappingFilesNotInCloud(t *testing.T) {
 	dir := filepath.Join(root, "runs", "mapping-x")
 	os.MkdirAll(dir, 0o755)
 	os.WriteFile(filepath.Join(dir, "MarketCodesMapping.json"), []byte(`{"defaultValue":"","migrateAsIs":false,"collection":{"LEI":["L"],"GONE":["X"],"EMPTY":[]}}`), 0o644)
-	os.WriteFile(filepath.Join(dir, "BookingMediumMapping.json"), []byte(`{"defaultValue":"","migrateAsIs":false,"collection":{"WEB":["W"]}}`), 0o644)
+	os.WriteFile(filepath.Join(dir, "BookingMediumMapping.json"), []byte(`{"defaultValue":"DEFAULT","migrateAsIs":false,"collection":{"WEB":["W"]}}`), 0o644)
 	p := a.Paths()
 	p.Mapping, p.Catalogue = "runs/mapping-x", "catalogue"
 	if _, err := a.setPaths(p); err != nil {
@@ -896,6 +898,51 @@ func TestMappingFilesExcludedNotCounted(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "GuaranteeCodesMapping.json"), []byte(`{"defaultValue":"","migrateAsIs":false,"collection":{"GG":["GG"],"CHECKED IN":["CHECKED IN","XX"]}}`), 0o644)
 	if g := count(); g.NotInCloud != 1 {
 		t.Errorf("excluded with another code: %+v", g)
+	}
+}
+
+// TestMappingTemplateRealCodes: Mapped to in the template holds only codes of the block's
+// OPERA Cloud list; a generated code that is not in it is left empty (Check mapping: TBA), and
+// so is a default value not in it ("DEFAULT"). A file without a cloud list keeps its codes.
+func TestMappingTemplateRealCodes(t *testing.T) {
+	a, _, root := testApp(t)
+	cat := filepath.Join(root, "catalogue")
+	os.MkdirAll(cat, 0o755)
+	src, _ := filepath.Glob("../../../testdata/catalogue/*.json")
+	for _, f := range src {
+		b, _ := os.ReadFile(f)
+		os.WriteFile(filepath.Join(cat, filepath.Base(f)), b, 0o644)
+	}
+	os.WriteFile(filepath.Join(cat, "marketCodes.json"), []byte(`{"items": [{"code": "LEI", "description": "Leisure"}], "list": "marketCodes", "source": "cloud"}`), 0o644)
+	dir := filepath.Join(root, "runs", "mapping-x")
+	os.MkdirAll(dir, 0o755)
+	os.WriteFile(filepath.Join(dir, "MarketCodesMapping.json"), []byte(`{"defaultValue":"DEFAULT","migrateAsIs":false,"collection":{"LEI":["L"],"GONE":["X","GONE"]}}`), 0o644)
+	os.WriteFile(filepath.Join(dir, "BookingMediumMapping.json"), []byte(`{"defaultValue":"DEFAULT","migrateAsIs":false,"collection":{"WEB":["W"]}}`), 0o644)
+	p := a.Paths()
+	p.Mapping, p.Catalogue = "runs/mapping-x", "catalogue"
+	if _, err := a.setPaths(p); err != nil {
+		t.Fatal(err)
+	}
+	path, err := a.CreateMappingTemplate(filepath.Join(root, "runs/template"), []string{"MarketCodesMapping.json", "BookingMediumMapping.json"}, "", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(path)
+	blocks, problems, err := excelmap.Read(bytes.NewReader(data))
+	if err != nil || len(problems) > 0 {
+		t.Fatalf("read %v %v", problems, err)
+	}
+	got := map[string]string{} // file/V5 -> Mapped to, file -> default value
+	for _, b := range blocks {
+		got[b.File] = b.Default
+		for _, r := range b.Rows {
+			got[b.File+"/"+r.V5] = r.MappedTo
+		}
+	}
+	want := map[string]string{"MarketCodesMapping/L": "LEI", "MarketCodesMapping/X": "", "MarketCodesMapping/GONE": "", "BookingMediumMapping/W": "WEB",
+		"MarketCodesMapping": "", "BookingMediumMapping": "DEFAULT"}
+	if !maps.Equal(got, want) {
+		t.Errorf("Mapped to %v, want %v", got, want)
 	}
 }
 

@@ -64,7 +64,8 @@ func (a *App) OpenFile(title, kind string) (string, error) {
 // CreateMappingTemplate writes the chosen mapping files (names with .json) of the current folder
 // into the template at path: each one's V5 codes and what they are mapped to, the export's codes the file does not list yet
 // (when exportFolder is set; Mapped to left empty = the same code), its default value and
-// Disable, and its cloud list from the catalogue snapshot. HotelPreferencesToGroupMapping is
+// Disable, and its cloud list from the catalogue snapshot. Mapped to holds only codes of that
+// cloud list (when the block has one). HotelPreferencesToGroupMapping is
 // left out: saving the pair file keeps it in step.
 func (a *App) CreateMappingTemplate(path string, names []string, exportFolder string, subfolders bool) (string, error) {
 	if err := a.licensed(); err != nil {
@@ -112,12 +113,35 @@ func (a *App) CreateMappingTemplate(path string, names []string, exportFolder st
 			return "", fmt.Errorf("%s: %w", f.Name, err)
 		}
 		b := excelmap.Block{File: name, Default: d.DefaultValue, Disabled: d.MigrateAsIs}
+		inCloud := map[string]bool{}
+		if cat != nil {
+			for _, it := range cat.Items(name) {
+				desc := it.Description
+				if it.Group != "" && name == mapping.PreferencePairFile {
+					desc = it.Group + ": " + desc
+				}
+				b.Cloud = append(b.Cloud, excelmap.Code{Code: it.Code, Description: desc})
+				inCloud[it.Code] = true
+			}
+		}
+		// The same for the default value: "DEFAULT" (the original tool's placeholder) or any other
+		// code not in the list is left empty for the hotel to fill.
+		if len(b.Cloud) > 0 && !inCloud[b.Default] {
+			b.Default = ""
+		}
 		listed := map[string]bool{}
 		for _, e := range d.Collection {
+			// A code that is not in the block's OPERA Cloud list is a generated suggestion (often
+			// the V5 code itself), not a real code: Mapped to is left empty so Check mapping shows
+			// the row as still to map (TBA), and the hotel picks a code from the list.
+			mappedTo := e.Cloud
+			if len(b.Cloud) > 0 && !inCloud[mappedTo] {
+				mappedTo = ""
+			}
 			for _, v := range e.V5 {
 				if !listed[v] {
 					listed[v] = true
-					b.Rows = append(b.Rows, excelmap.Row{V5: v, MappedTo: e.Cloud})
+					b.Rows = append(b.Rows, excelmap.Row{V5: v, MappedTo: mappedTo})
 				}
 			}
 		}
@@ -128,15 +152,6 @@ func (a *App) CreateMappingTemplate(path string, names []string, exportFolder st
 			}
 		}
 		sort.SliceStable(b.Rows, func(i, j int) bool { return b.Rows[i].V5 < b.Rows[j].V5 })
-		if cat != nil {
-			for _, it := range cat.Items(name) {
-				desc := it.Description
-				if it.Group != "" && name == mapping.PreferencePairFile {
-					desc = it.Group + ": " + desc
-				}
-				b.Cloud = append(b.Cloud, excelmap.Code{Code: it.Code, Description: desc})
-			}
-		}
 		blocks = append(blocks, b)
 	}
 	var buf bytes.Buffer
