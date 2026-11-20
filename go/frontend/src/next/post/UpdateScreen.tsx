@@ -6,20 +6,23 @@ import { useEffect, useState } from 'react'
 import { App } from '../../api'
 import type { ui } from '../../wailsjs/go/models'
 import { Hint } from '../parts'
+import ARAccountsTab from './ARAccountsTab'
 import RemoveKeywordsTab from './RemoveKeywordsTab'
 
 export const updateKind = 'update'
 export const updateTitle = 'Update OPERA Cloud'
-export const updateShort = 'Changes made to OPERA Cloud after the migration is finished, such as removing the V5 ID keywords.'
+export const updateShort = 'Changes made to OPERA Cloud after the migration is finished, such as removing the V5 ID keywords or creating the AR accounts on the hotel list.'
 
-type TabProps = { hotelId: string; active: boolean; onRunning: (on: boolean) => void }
+// running: a task of another screen is running (a tab never starts its own check then).
+type TabProps = { hotelId: string; active: boolean; running: string; onRunning: (on: boolean) => void }
 
 // screens: each action's own screen, by action name.
 const screens: Record<string, (p: TabProps) => JSX.Element> = {
   'remove-stamp': (p) => <RemoveKeywordsTab {...p} />,
+  'ar-accounts': (p) => <ARAccountsTab {...p} />,
 }
 
-export default function UpdateScreen(props: { hotelId: string; active: boolean; onBack: () => void; onRunning: (title: string, on: boolean) => void }) {
+export default function UpdateScreen(props: { hotelId: string; active: boolean; running: string; onBack: () => void; onRunning: (title: string, on: boolean) => void }) {
   const [actions, setActions] = useState<ui.UpdateAction[]>([])
   const [tab, setTab] = useState('')
   const [busy, setBusy] = useState('')
@@ -68,7 +71,7 @@ export default function UpdateScreen(props: { hotelId: string; active: boolean; 
         const screen = screens[a.name]
         return (
           <div key={a.name} role="tabpanel" hidden={tab !== a.name}>
-            {screen ? screen({ hotelId: props.hotelId, active: props.active && tab === a.name, onRunning: running(a.title) }) : <div className="n-dim">This update has no screen yet.</div>}
+            {screen ? screen({ hotelId: props.hotelId, active: props.active && tab === a.name, running: props.running, onRunning: running(a.title) }) : <div className="n-dim">This update has no screen yet.</div>}
           </div>
         )
       })}

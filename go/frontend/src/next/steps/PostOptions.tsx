@@ -22,7 +22,7 @@ type Key = 'checkIn' | 'combineShares' | 'cancellationSync' | 'arAccounts'
 const consequences: Partial<Record<Key, string>> = {
   checkIn: 'in-house guests are not assigned a room or checked in: they stay Reserved in OPERA Cloud',
   cancellationSync: 'reservations cancelled in V5 are not cancelled in OPERA Cloud and stay active',
-  arAccounts: 'AR accounts are not created: profiles with an AR number have no AR account in OPERA Cloud',
+  arAccounts: 'AR accounts are not created: profiles with an AR number have no AR account in OPERA Cloud. To migrate only the AR accounts on the hotel list, create them afterwards in Update OPERA Cloud, tab Create AR accounts',
 }
 
 const rows: { key: Key; label: string; title: string; count: (o: Operations) => string }[] = [

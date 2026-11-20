@@ -395,7 +395,7 @@ export default function NextShell() {
                     ))}
                   {opened.includes(updateKind) && (
                     <div className="n-stepbody" hidden={util !== updateKind}>
-                      <UpdateScreen hotelId={hotel?.hotelId ?? ''} active={util === updateKind} onBack={() => setUtil('')} onRunning={(title, on) => m.setRunning(title, on)} />
+                      <UpdateScreen hotelId={hotel?.hotelId ?? ''} active={util === updateKind} running={m.running} onBack={() => setUtil('')} onRunning={(title, on) => m.setRunning(title, on)} />
                     </div>
                   )}
                   {opened.includes(missingKind) && (
