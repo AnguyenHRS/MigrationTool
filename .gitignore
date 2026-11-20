@@ -15,6 +15,7 @@ Newsamples/
 # build output
 go/bin/
 go/build/bin/
+go/dist/
 go/frontend/node_modules/
 go/frontend/dist/*
 !go/frontend/dist/.gitkeep

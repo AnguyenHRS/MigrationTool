@@ -223,4 +223,3 @@ func Replace(raw []byte, f Field, to string) []byte {
 	out = append(out, esc.Bytes()...)
 	return append(out, raw[f.End:]...)
 }
-

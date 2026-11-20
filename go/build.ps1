@@ -17,8 +17,18 @@ function Step($name, [scriptblock]$cmd) {
 Step 'go build' { go build ./... }
 Step 'go vet' { go vet ./... }
 Step 'gofmt' {
-    $unformatted = gofmt -l .
-    if ($unformatted) { $unformatted | Write-Host; $global:LASTEXITCODE = 1 }
+    # core.autocrlf checks files out with CRLF, which gofmt -l lists; only a file that still
+    # differs once its line endings are LF is really unformatted.
+    # (A temp file, not a pipe: PowerShell re-encodes non-ASCII text it pipes to gofmt.)
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) 'oxi2ohip-gofmt-check.go'
+    $unformatted = gofmt -l . | Where-Object {
+        $bytes = [IO.File]::ReadAllBytes((Resolve-Path $_))
+        $text = [Text.Encoding]::UTF8.GetString($bytes) -replace "`r`n", "`n"
+        [IO.File]::WriteAllText($tmp, $text, (New-Object Text.UTF8Encoding $false))
+        [bool](gofmt -l $tmp)
+    }
+    Remove-Item $tmp -ErrorAction SilentlyContinue
+    if ($unformatted) { $unformatted | Write-Host; $global:LASTEXITCODE = 1 } else { $global:LASTEXITCODE = 0 }
 }
 Step 'go test' { go test ./... }
 

@@ -112,7 +112,7 @@ func All() []Tool {
 			Description: "Propose a change to one field of an export XML file for the user to accept or reject in the assistant panel; the app then changes only that value, after a backup. Never for personal or card fields (names, contacts, addresses, birth dates, documents, membership numbers, comments, cards): those are refused. One call per field. It does not change the file."},
 		{Name: "propose_xml_changes", ReadOnly: false, handle: proposeXMLChanges,
 			Schema: object([]string{"file", "changes", "reason"}, map[string]any{
-				"file":    str("path of the export .xml file"),
+				"file": str("path of the export .xml file"),
 				"changes": map[string]any{"type": "array", "description": "the changes (up to 5000), each {op, path, from, to, xml}", "items": object([]string{"path"}, map[string]any{
 					"op":   str("set (default): one field from -> to; replace_all: every field the path matches (steps without an index match any sibling) that holds from, set to to; remove: delete the element at path; add: insert xml as the last content of the element at path"),
 					"path": str("field path (set, replace_all) or element path (remove, add)"),
@@ -120,7 +120,7 @@ func All() []Tool {
 					"to":   str("new value (set, replace_all)"),
 					"xml":  str("add only: the XML to insert, e.g. <RoomRate ... />"),
 				})},
-				"reason":  str("one short sentence: why"),
+				"reason": str("one short sentence: why"),
 			}),
 			Description: "Propose many changes to ONE export XML file at once: set fields, replace a value in every matching field (op replace_all), remove elements (op remove) or add an element (op add). E.g. shift every stay date, fix a code in all reservations of the file, drop a block. Elements that are or hold personal or card data cannot be added or removed. The result must be well-formed XML. The user accepts or rejects them together; the app backs the file up and changes only those values. All or none: one personal/card field, stale value or unknown path refuses the whole proposal. Paths of set, remove and add must name exactly one field or element. It does not change the file."},
 		{Name: "list_store_tables", ReadOnly: true, handle: listStoreTables, Schema: object(nil, map[string]any{}),
