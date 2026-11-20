@@ -67,7 +67,8 @@ export function Splitter(props: { value: number; onChange: (n: number) => void; 
 // FolderPicker is a path field with a Browse button (Wails folder dialog). error is shown under
 // the field (e.g. why Go refused the folder); browse replaces the plain dialog (the export
 // folder's opens in the hotel folder, phase 20v).
-export function FolderPicker(props: { label: string; value: string; onChange: (v: string) => void; error?: string; browse?: (current: string) => Promise<string> }) {
+// disabled greys out the field and Browse… (e.g. while a check reads the folder).
+export function FolderPicker(props: { label: string; value: string; onChange: (v: string) => void; error?: string; browse?: (current: string) => Promise<string>; disabled?: boolean }) {
   const browse = async () => {
     try {
       const p = props.browse ? await props.browse(props.value) : await App.Browse(props.label, props.value)
@@ -79,8 +80,8 @@ export function FolderPicker(props: { label: string; value: string; onChange: (v
   return (
     <div className="row">
       <span style={{ minWidth: 120 }}>{props.label}</span>
-      <input className="grow mono" value={props.value} onChange={(e) => props.onChange(e.target.value)} aria-label={props.label} title="A folder; Browse… picks one" />
-      <button className="b" onClick={browse}>
+      <input className="grow mono" value={props.value} onChange={(e) => props.onChange(e.target.value)} aria-label={props.label} title="A folder; Browse… picks one" disabled={props.disabled} />
+      <button className="b" onClick={browse} disabled={props.disabled}>
         Browse…
       </button>
       {props.error && (

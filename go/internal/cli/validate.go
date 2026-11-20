@@ -117,6 +117,11 @@ func validate(ctx context.Context, folder string, offline, subfolders bool, g *g
 
 	// Every stage below reads the files: each is parsed once, on every core (phase 29c).
 	ctx = oxi.WithParsed(ctx, files, runtime.NumCPU())
+	// Stop (the app's Cancel) ends the check here and between the stages below: WithParsed
+	// returns early on a cancel, and the stages would otherwise parse the rest themselves.
+	if err := ctx.Err(); err != nil {
+		return nil, nil, facts, err
+	}
 
 	// Read-only: validate never creates or changes the job store. Reservations already posted
 	// hold their rooms in the cloud already; and with Update changed records = No, files whose
@@ -146,7 +151,13 @@ func validate(ctx context.Context, folder string, offline, subfolders bool, g *g
 			}
 		}
 	}
+	if err := ctx.Err(); err != nil {
+		return nil, nil, facts, err
+	}
 	issues, more := preflight.OfflineFiles(ctx, checked, opt)
+	if err := ctx.Err(); err != nil {
+		return nil, nil, facts, err
+	}
 	facts.Past, facts.Groups = more.Past, more.Groups
 	issues = append(aside, issues...)
 	if offline {
@@ -160,6 +171,9 @@ func validate(ctx context.Context, folder string, offline, subfolders bool, g *g
 		return nil, nil, facts, err
 	}
 	issues = append(issues, online...)
+	if err := ctx.Err(); err != nil {
+		return nil, nil, facts, err
+	}
 	if in.settings.UpdateChangedRecords {
 		// Phase 19f: a block the post will shift needs the exports of the reservations it holds
 		// in the same run (the post's own check, so the two never disagree).

@@ -84,6 +84,20 @@ func TestValidateExitOnError(t *testing.T) {
 	}
 }
 
+// TestValidateStopped: a cancelled context (Stop in the app) ends validate with an error and no
+// list, rather than checking every file to the end.
+func TestValidateStopped(t *testing.T) {
+	dir := t.TempDir()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	var stdout, stderr bytes.Buffer
+	args := []string{"--env", filepath.Join(dir, "missing.env"), "--settings", filepath.Join(dir, "none.json"),
+		"--mapping", "../../../mapping", "--catalogue", "../../../testdata/catalogue", "validate", nonRateSamples(t), "--offline"}
+	if code := run(ctx, args, &stdout, &stderr); code != exitError || stdout.Len() != 0 {
+		t.Errorf("exit %d, out %.80s, err %s", code, stdout.String(), stderr.String())
+	}
+}
+
 // fakePreflightOHIP serves the token, the business date, getBlocks and inventoryStatistics
 // over TLS, with every other path going to the fake catalogue. Every room type has
 // availableRooms rooms on every night. It records the method and path of each call.

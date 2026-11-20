@@ -105,14 +105,21 @@ export function useMigration(hotelKey: string | undefined): Migration {
   const [round, setRound] = useState(0)
   const [checkedFor, setCheckedFor] = useState('')
   const [tasks, setTasks] = useState<Record<string, boolean>>({})
+  // testKey is the hotel of the last connection test started (testFor, but readable at once).
+  const testKey = useRef('')
   const setRunning = useCallback((task: string, on: boolean) => setTasks((t) => (!!t[task] === on ? t : { ...t, [task]: on })), [])
 
   // Another hotel: its own saved folder, and nothing of the last hotel's results.
   useEffect(() => {
     setLoaded(false)
-    setTest(undefined)
-    setTestErr('')
-    setTestFor('')
+    // Step 1's effect runs before this one (a child's effects run first) and may already have
+    // started the test of this hotel: clearing it then made Step 1 test again when it ended, and
+    // that second ping was refused by the first test's settings check ("another task is running").
+    if (testKey.current !== hotelKey) {
+      setTest(undefined)
+      setTestErr('')
+      setTestFor('')
+    }
     setMapCheck(undefined)
     setMapHeld(undefined)
     setDryCancel(undefined)
@@ -216,6 +223,7 @@ export function useMigration(hotelKey: string | undefined): Migration {
   const runTest = async (key: string) => {
     if (runningTest.current) return
     runningTest.current = true
+    testKey.current = key
     setTestFor(key)
     setTesting(true)
     setTestErr('')
@@ -236,6 +244,7 @@ export function useMigration(hotelKey: string | undefined): Migration {
     if (ok && hotelNow.current === key) await checkPostings(key)
   }
   const forgetTest = () => {
+    testKey.current = ''
     setTest(undefined)
     setTestErr('')
     setTestFor('')

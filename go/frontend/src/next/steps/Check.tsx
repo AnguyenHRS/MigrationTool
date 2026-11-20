@@ -47,6 +47,7 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
   const [offlineOnly, setOfflineOnly] = useStored('n-check-offline', false)
   const [stopped, setStopped] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [stopping, setStopping] = useState(false) // Stop was clicked; the check is ending
   const [pct, setPct] = useState(0)
   const [event, setEvent] = useState<CheckEvent>()
   const [err, setErr] = useState('')
@@ -92,6 +93,10 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
     running.current = true
     stopRef.current = false
     onlyRef.current = offlineOnly
+    // Any check of this folder and round counts as the one the step starts by itself: without
+    // this, a clicked (or stopped) check was followed by a second one from the effect below.
+    setAutoFor(folder + '|' + m.round)
+    setStopping(false)
     setBusy(true)
     setPct(0)
     setEvent(undefined)
@@ -128,11 +133,13 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
     }
     phase.current = undefined
     running.current = false
+    setStopping(false)
     setBusy(false)
     await refreshGate()
   }
   const stop = () => {
     stopRef.current = true
+    setStopping(true)
     App.Cancel()
   }
   const loadAge = () =>
@@ -335,7 +342,7 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
       />
       <section className="n-card n-form" style={{ maxWidth: 'none' }} aria-live="polite">
         <div className="n-old" style={{ width: '100%' }}>
-          <FolderPicker label="Export folder" value={folderText} error={folderError} onChange={setFolder} browse={App.BrowseExportFolder} />
+          <FolderPicker label="Export folder" value={folderText} error={folderError} onChange={setFolder} browse={App.BrowseExportFolder} disabled={busy} />
         </div>
         {situation === 'nofolder' && (
           <div className="n-row">
@@ -374,8 +381,8 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
               <span className="n-dim">
                 {loadingLists ? 'Loading the OPERA Cloud lists' : `${pct}% · ${progressText(event, phase.current)}`}
               </span>
-              <button type="button" className="n-btn" onClick={stop} title="Stops the check; nothing was sent">
-                Stop
+              <button type="button" className="n-btn" onClick={stop} disabled={stopping} title="Stops the check; nothing was sent">
+                {stopping ? 'Stopping…' : 'Stop'}
               </button>
             </div>
           </>

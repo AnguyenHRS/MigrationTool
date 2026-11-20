@@ -91,9 +91,14 @@ type App struct {
 	PickOpenFile func(title, dir, kind string) (string, error)       // kind "excel", "db", "csv", "pdf", "txt", "extract" or "avail"
 	run          func(ctx context.Context, args []string, stdout, stderr io.Writer) int
 
-	mu           sync.Mutex
-	busy         bool
-	cancel       context.CancelFunc
+	mu     sync.Mutex
+	busy   bool
+	cancel context.CancelFunc
+	// busyWhat is the command that holds busy, for the app log when another one is refused.
+	busyWhat string
+	// checkCancel stops a whole Validate, which may run two commands (lists, then the check):
+	// between them cancel is nil, so a Stop pressed then would be lost without it.
+	checkCancel  context.CancelFunc
 	exportFolder string          // the export folder last chosen (saved, see uiState)
 	subfolders   map[string]bool // screen -> "Include subfolders" (saved)
 	// codes keeps the last read of an export's V5 codes for the Mapping screen, so its calls
@@ -435,11 +440,23 @@ func (a *App) Validate(folder string, offline, subfolders, force bool) (Result, 
 	// the saved copy (lists.go).
 	load := !offline && a.ListsAge().Stale
 	bar := newCheckProgress(offline, !load && a.Paths().Catalogue != "", func(e CheckEvent) { a.Emit("check", e) })
-	ctx := progress.With(context.Background(), bar.report)
+	ctx, stop := context.WithCancel(progress.With(context.Background(), bar.report))
+	a.mu.Lock()
+	a.checkCancel = stop
+	a.mu.Unlock()
+	defer func() {
+		stop()
+		a.mu.Lock()
+		a.checkCancel = nil
+		a.mu.Unlock()
+	}()
 	if load {
 		if r, err := a.refreshLists(ctx); err != nil || r.ExitCode != cli.ExitOK {
 			return r, err // no check on lists that did not load; the log says why
 		}
+	}
+	if err := ctx.Err(); err != nil {
+		return Result{ExitCode: cli.ExitError, Log: []string{"validate: stopped"}}, nil
 	}
 	r, err := a.command(ctx, []string{"--settings", settings}, args...)
 	if err == nil && r.ExitCode != cli.ExitError {
@@ -1271,6 +1288,9 @@ func (a *App) Cancel() {
 	if a.cancel != nil {
 		a.cancel()
 	}
+	if a.checkCancel != nil {
+		a.checkCancel()
+	}
 }
 
 func onOff(b bool) string {
@@ -1436,10 +1456,12 @@ func (a *App) command(ctx context.Context, extra []string, args ...string) (Resu
 	}
 	a.mu.Lock()
 	if a.busy {
+		running := a.busyWhat
 		a.mu.Unlock()
+		stdlog.Printf("refused %q: %q is running", args, running)
 		return Result{}, errors.New("another task is running")
 	}
-	a.busy = true
+	a.busy, a.busyWhat = true, strings.Join(args, " ")
 	ctx, cancel := context.WithCancel(ctx)
 	a.cancel = cancel
 	p := a.paths
@@ -1447,7 +1469,7 @@ func (a *App) command(ctx context.Context, extra []string, args ...string) (Resu
 	defer func() {
 		cancel()
 		a.mu.Lock()
-		a.busy, a.cancel = false, nil
+		a.busy, a.cancel, a.busyWhat = false, nil, ""
 		a.mu.Unlock()
 	}()
 

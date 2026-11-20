@@ -130,3 +130,25 @@ func TestValidateProgress(t *testing.T) {
 		})
 	}
 }
+
+// TestValidateStopBetweenCommands: a Stop pressed while the lists load ends the whole check;
+// the validate command after the lists does not start.
+func TestValidateStopBetweenCommands(t *testing.T) {
+	a, _, _ := testApp(t)
+	var calls [][]string
+	a.run = func(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+		calls = append(calls, args)
+		a.Cancel() // the user's Stop, while the lists command runs
+		return cli.ExitOK
+	}
+	r, err := a.Validate("in", false, false, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(calls) != 1 || !slices.Contains(calls[0], "catalogue") {
+		t.Fatalf("want only the lists command, got %v", calls)
+	}
+	if r.ExitCode != cli.ExitError {
+		t.Errorf("a stopped check is not a result: exit %d", r.ExitCode)
+	}
+}

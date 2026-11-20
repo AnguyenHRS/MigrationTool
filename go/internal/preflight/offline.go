@@ -81,6 +81,10 @@ func OfflineFiles(ctx context.Context, files []string, opt Options) ([]Issue, Fa
 	var restrictions []oxi.RavrFile
 
 	for i, f := range files {
+		// Stop in the app cancels the context: the caller checks ctx.Err() and shows no result.
+		if ctx.Err() != nil {
+			break
+		}
 		if !oxi.Preloaded(ctx) { // else WithParsed reported the files as it read them
 			progress.Report(ctx, progress.Files, i+1, len(files))
 		}
