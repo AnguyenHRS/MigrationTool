@@ -179,6 +179,9 @@ func runMappingCodes(ctx context.Context, args []string, g *globals, stdout, std
 func readExportCodes(ctx context.Context, g *globals, files, csvs []string, stderr io.Writer) (transformInput, string, map[string]map[string]int, error) {
 	counts := map[string]map[string]int{}
 	add := func(file, v5 string, n int) {
+		if mapping.IsExcluded(file, v5) {
+			return // left out on purpose (phase 29f): never listed for mapping
+		}
 		if counts[file] == nil {
 			counts[file] = map[string]int{}
 		}

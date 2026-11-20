@@ -149,6 +149,43 @@ func TestMappingCodes(t *testing.T) {
 	}
 }
 
+// TestMappingCodesExcluded: an excluded code (mapping.Excluded, phase 29f) is never listed for
+// mapping, so the Mapping screen, Add export codes and the Excel template never offer it.
+func TestMappingCodesExcluded(t *testing.T) {
+	data, err := os.ReadFile("../../../testdata/samples/reservation/28486651.xml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	x := strings.Replace(string(data), "<mfGuaranteeType>DPPD</mfGuaranteeType>", "<mfGuaranteeType>CHECKED IN</mfGuaranteeType>", 1)
+	x = strings.Replace(x, `reservationActionType="SYNC" reservationStatusType="RESERVED"`, `reservationActionType="SYNC" reservationStatusType="INHOUSE"`, 1)
+	if !strings.Contains(x, "CHECKED IN") || !strings.Contains(x, `reservationStatusType="INHOUSE"`) {
+		t.Fatal("sample changed: the test no longer sets CHECKED IN in house")
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "28486651.xml"), []byte(x), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	code := run(context.Background(), []string{"--env", filepath.Join(t.TempDir(), "none.env"),
+		"--mapping", "../../../mapping", "--catalogue", "../../../testdata/catalogue",
+		"mapping", "codes", dir}, &out, &errOut)
+	if code != exitOK {
+		t.Fatalf("exit %d: %s", code, errOut.String())
+	}
+	var got map[string][]ExportCode
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got["MarketCodesMapping.json"] == nil {
+		t.Fatalf("export not read: files %v", keys(got))
+	}
+	for _, e := range got["GuaranteeCodesMapping.json"] {
+		if strings.EqualFold(e.Code, "CHECKED IN") {
+			t.Errorf("CHECKED IN listed: %+v", got["GuaranteeCodesMapping.json"])
+		}
+	}
+}
+
 func keys(m map[string][]ExportCode) []string {
 	var out []string
 	for k := range m {

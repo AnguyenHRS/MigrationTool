@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"oxi2ohip/internal/catalogue"
+	"oxi2ohip/internal/mapping"
 	"oxi2ohip/internal/oxi"
 )
 
@@ -340,7 +341,7 @@ func (b *builder) roomStay(x *oxi.Reservation, rs *oxi.RoomStay, g *oxi.ResGuest
 		}
 	}
 	if rs.GuaranteeInfo != nil {
-		if gc := b.code(mapGuarantee, "RoomStay/GuaranteeInfo/mfGuaranteeType", rs.GuaranteeInfo.MfGuaranteeType, SeverityError); gc != "" {
+		if gc := b.guarantee(rs); gc != "" {
 			out.Guarantee = &ResGuarantee{GuaranteeCode: gc}
 		}
 	}
@@ -433,6 +434,24 @@ func stayOf(x *oxi.Reservation, businessDate string) (string, string) {
 
 func inHouse(rs *oxi.RoomStay) bool {
 	return strings.EqualFold(trim(rs.ReservationStatusType), "INHOUSE")
+}
+
+// guarantee resolves the V5 reservation type. An excluded type (mapping.Excluded: CHECKED IN,
+// which V5 writes over the guest's own type at check-in) is left out without a problem by
+// b.code, and OPERA Cloud applies the hotel's default type, then sets CHECKED IN itself at the
+// check-in (phases 29e, 29f). That holds for an in-house stay only: on any other stay it means a
+// broken export and stays an error. A mapping row to a real cloud code still wins.
+func (b *builder) guarantee(rs *oxi.RoomStay) string {
+	const field = "RoomStay/GuaranteeInfo/mfGuaranteeType"
+	v5 := trim(rs.GuaranteeInfo.MfGuaranteeType)
+	if !inHouse(rs) && mapping.IsExcluded(mapGuarantee, v5) {
+		if c, err := b.res.Code(mapGuarantee, v5); err == nil {
+			return c
+		}
+		b.ps.add(SeverityError, field, v5, "reservation type "+v5+" on a reservation that is not in house: no cloud code")
+		return ""
+	}
+	return b.code(mapGuarantee, field, v5, SeverityError)
 }
 
 // stayDates: arrival is the room stay start, departure start + number of nights.

@@ -58,6 +58,17 @@ OHIP REST APIs, keeping all state in a local SQLite job store.
     `.claude/hooks/no-production.py` (`.claude/settings.json`): a Bash command that mentions
     `ALLOW_PRODUCTION` or names a production hotel folder is denied. Never disable or work
     around the hook.
+11. **Claude Code test-posts only to HRSSG-UAT** (user, 2026-11-19). Every command Claude runs
+    that writes to OHIP (`post` without `--dry-run`, `utility post`, `update post`, `resolve apply`,
+    check-in, any POST/PUT/PATCH/DELETE through curl or Postman) uses the hotel folder
+    `hotels/HRSSG-UAT`, or a copy made from it (its samples, a `runs/uat-*` job store copy with
+    HRSSG-UAT's `.env` and settings). Other UAT hotels (PDXSIN-UAT, AMAMNYC-UAT, …) get no writes
+    from Claude, even when asked in the session; the user posts there. Read-only commands
+    (`validate`, online or offline, `post --dry-run`, `catalogue snapshot`, `settings check`) on
+    other UAT folders stay allowed. A test of another hotel's data is done by copying the record into
+    `hotels/HRSSG-UAT/samples/` with HRSSG codes. Rule 10 still applies. Enforced by the same hook:
+    a Bash command that writes and names a hotel folder other than HRSSG-UAT is denied. Never
+    disable or work around it.
 
 ## Working style
 - Plan first for anything larger than one file; wait for approval before coding.

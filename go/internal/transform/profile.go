@@ -176,6 +176,11 @@ func (b *builder) code(file, field, v5, severity string) string {
 	}
 	c, err := b.res.Code(file, v5)
 	if err != nil {
+		// An excluded code (mapping.Excluded, phase 29f) is left out on purpose: nothing sent,
+		// nothing reported. A mapping row to a real cloud code still wins (resolved above).
+		if errors.Is(err, mapping.ErrUnmapped) && mapping.IsExcluded(file, v5) {
+			return ""
+		}
 		b.ps.add(severity, field, v5, err.Error())
 		return ""
 	}

@@ -20,6 +20,9 @@ func CheckMapping(set *mapping.Set, cat *Catalogue, useDefault bool) (problems [
 			continue
 		}
 		for cloud, v5s := range f.Collection {
+			if mapping.OnlyExcluded(name, v5s) {
+				continue // a row for codes left out on purpose (phase 29f) is never a problem
+			}
 			if strings.TrimSpace(cloud) != "" && len(v5s) > 0 && !cat.Has(list, cloud) {
 				problems = append(problems, mapping.Problem{File: f.Name, Code: cloud, Problem: "cloud code not in the cloud list " + list, Severity: mapping.SeverityError})
 			}

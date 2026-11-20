@@ -258,6 +258,28 @@ func TestOfflineResolutionUsesSnapshot(t *testing.T) {
 	}
 }
 
+// TestCheckMappingExcluded: a row holding only excluded codes (mapping.Excluded, phase 29f) is
+// never a problem, whatever its cloud key; a row with another V5 code next to it still is.
+func TestCheckMappingExcluded(t *testing.T) {
+	cat, err := fetchFake(t, &catalogtest.Server{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	content := `{"defaultValue":"","migrateAsIs":false,"collection":{"CHECKED IN":["CHECKED IN"],"BADKEY":["checked in","XX"]}}`
+	if err := os.WriteFile(filepath.Join(dir, "GuaranteeCodesMapping.json"), []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	set, err := mapping.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	problems, _ := CheckMapping(set, cat, false)
+	if len(problems) != 1 || problems[0].Code != "BADKEY" {
+		t.Errorf("problems = %+v, want only BADKEY", problems)
+	}
+}
+
 func TestCheckMapping(t *testing.T) {
 	cat, err := fetchFake(t, &catalogtest.Server{})
 	if err != nil {
