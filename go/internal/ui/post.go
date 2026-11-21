@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"oxi2ohip/internal/cli"
 	"oxi2ohip/internal/orchestrator"
 )
 
@@ -22,12 +23,15 @@ import (
 type postCtl struct{ ctrl *orchestrator.Control }
 
 // PostRecords posts at most limit records (files, in plan order) of folder: `post --limit`.
-// hotelCode must be the selected hotel's ID, typed by the user to confirm. Each finished
-// record is sent as a "post" event (orchestrator.Event) for the progress screen.
+// hotelCode must be the selected hotel's ID, typed by the user to confirm. The progress goes
+// to the page as "post-batch" events (PostBatch: the finished records per kind and outcome and
+// the last log lines), at most one every 200 ms, the last one sent before this returns. The
+// result holds no log lines (phase 32a), except the reason when the post could not run.
 func (a *App) PostRecords(folder string, choice PostChoice, limit int, hotelCode string) (Result, error) {
 	if err := a.licensed(); err != nil {
 		return Result{}, err
 	}
+	defer timed("PostRecords")()
 	a.mu.Lock()
 	h := a.hotel
 	a.mu.Unlock()
@@ -40,8 +44,9 @@ func (a *App) PostRecords(folder string, choice PostChoice, limit int, hotelCode
 	if limit < 1 {
 		return Result{}, errors.New("live post refused: the number of records must be at least 1")
 	}
+	batch := newEventBatcher(func(b PostBatch) { a.Emit("post-batch", b) })
 	ctrl := orchestrator.NewControl()
-	ctrl.Event = func(e orchestrator.Event) { a.Emit("post", e) }
+	ctrl.Event = batch.event
 	a.mu.Lock()
 	if a.post != nil || a.busy {
 		a.mu.Unlock()
@@ -54,11 +59,29 @@ func (a *App) PostRecords(folder string, choice PostChoice, limit int, hotelCode
 		a.post = nil
 		a.mu.Unlock()
 	}()
-	r, err := a.livePost(orchestrator.WithControl(context.Background(), ctrl), folder, choice, []string{"--limit", strconv.Itoa(limit)})
+	ctx := context.WithValue(orchestrator.WithControl(context.Background(), ctrl), logSinkKey{}, batch.line)
+	batch.start(batchEvery)
+	r, err := a.livePost(ctx, folder, choice, []string{"--limit", strconv.Itoa(limit)})
+	batch.close()
 	if err == nil {
 		a.notePost(folder, r)
 	}
+	r.Log = failureLine(r)
 	return r, err
+}
+
+// failureLine is the log a post's result keeps: none, or the reason when the post could not
+// run (exit 2), which the page shows. Thousands of lines of a large post are not sent again.
+func failureLine(r Result) []string {
+	if r.ExitCode != cli.ExitError {
+		return []string{}
+	}
+	for i := len(r.Log) - 1; i >= 0; i-- {
+		if l := r.Log[i]; strings.TrimSpace(l) != "" && !strings.HasPrefix(l, "warning:") {
+			return []string{l}
+		}
+	}
+	return []string{}
 }
 
 // PausePost holds the records not started yet; the ones running finish (their requests are
@@ -101,6 +124,7 @@ type PostState struct {
 
 // PostState reads the folder's last dry run and last post summaries from their run folders.
 func (a *App) PostState(folder string) PostState {
+	defer timed("PostState")()
 	a.mu.Lock()
 	dry, post := a.dryOut[a.abs(folder)], a.lastPost[a.abs(folder)]
 	choice, chosen := a.dryChoice[a.abs(folder)]

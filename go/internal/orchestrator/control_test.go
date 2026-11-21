@@ -327,3 +327,38 @@ func TestPostEventsMatchDryRun(t *testing.T) {
 		t.Errorf("profile events %v, dry run %+v", got["profile"], sum.Profiles)
 	}
 }
+
+// TestPostLimitEmitsNoNotSentEvents (phase 32a): with a record limit, the records kept back
+// send no progress event; the summary's notSent still counts them.
+func TestPostLimitEmitsNoNotSentEvents(t *testing.T) {
+	ctrl := NewControl()
+	var mu sync.Mutex
+	var events []Event
+	ctrl.Event = func(e Event) {
+		mu.Lock()
+		events = append(events, e)
+		mu.Unlock()
+	}
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	opt := postOptions(t, st, newFakeCloud())
+	opt.Limit = 1
+	res, err := Post(WithControl(context.Background(), ctrl), sampleFiles(t), opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept := 0
+	for _, n := range res.NotSent {
+		kept += n
+	}
+	if kept == 0 {
+		t.Fatalf("nothing kept back by the limit: %v", res.NotSent)
+	}
+	for _, e := range events {
+		if e.Outcome == "notSent" {
+			t.Errorf("event for a record kept back: %+v", e)
+		}
+	}
+	if len(events) == 0 || len(events) > 1+len(sampleFiles(t))-kept {
+		t.Errorf("%d events with %d kept back of %d files", len(events), kept, len(sampleFiles(t)))
+	}
+}

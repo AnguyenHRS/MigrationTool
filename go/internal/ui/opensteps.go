@@ -50,6 +50,7 @@ func (a *App) OpenSteps() (OpenStepsResult, error) {
 	if err := a.licensed(); err != nil {
 		return OpenStepsResult{}, err
 	}
+	defer timed("OpenSteps")()
 	if err := a.hotelGuard(); err != nil {
 		return OpenStepsResult{}, err
 	}

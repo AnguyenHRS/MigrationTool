@@ -15,6 +15,7 @@ type Control struct {
 	stopped bool
 	wake    chan struct{} // closed and replaced on every change, to wake the waiters
 	// Event receives one line per finished record (kind, V5 ID, file, outcome); nil: none.
+	// Records kept back by the limit or a stop send none (the summary's notSent counts them).
 	// Called from the workers, so it must be safe for concurrent use.
 	Event func(Event)
 }
@@ -169,8 +170,10 @@ func (o PostOptions) take(ctx context.Context, file string) bool { return o.gate
 
 func (o PostOptions) closed(file string) bool { return o.gate.closed(file) }
 
+// A record the limit or a stop kept back sends no event (phase 32a): a 1-record post of a
+// folder of thousands sent one per file and the screen lagged; the summary's notSent counts them.
 func (o PostOptions) event(kind, srcID, file string, out outcome) {
-	if o.gate == nil || o.gate.ctrl == nil || o.gate.ctrl.Event == nil {
+	if o.gate == nil || o.gate.ctrl == nil || o.gate.ctrl.Event == nil || out == outNotSent {
 		return
 	}
 	o.gate.ctrl.Event(Event{Kind: kind, SrcID: srcID, File: file, Outcome: outcomeName(out)})

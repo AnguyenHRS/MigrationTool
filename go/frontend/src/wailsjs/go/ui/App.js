@@ -206,6 +206,10 @@ export function Mode() {
   return window['go']['ui']['App']['Mode']();
 }
 
+export function MoveFileGroups(arg1, arg2) {
+  return window['go']['ui']['App']['MoveFileGroups'](arg1, arg2);
+}
+
 export function MoveFiles(arg1, arg2, arg3) {
   return window['go']['ui']['App']['MoveFiles'](arg1, arg2, arg3);
 }

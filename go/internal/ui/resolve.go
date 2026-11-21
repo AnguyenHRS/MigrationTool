@@ -153,6 +153,7 @@ func (a *App) ResolvedByHand() ([]string, error) {
 	if err := a.licensed(); err != nil {
 		return nil, err
 	}
+	defer timed("ResolvedByHand")()
 	if err := a.hotelGuard(); err != nil {
 		return nil, err
 	}

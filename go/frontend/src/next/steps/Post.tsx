@@ -8,7 +8,7 @@
 // of the folder do not close the gate, so the rest is posted without a new Check and Review; a
 // file added or changed, or a changed mapping, closes it (user, 2026-11-10). Open steps (N)
 // lists the job store's steps that are not done, read again after each post (phase 21d).
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { App, askAI, errorText, EventsOn, failure, Issue, output, Result } from '../../api'
 import { IssueTable } from '../../components'
 import OpenSteps, { OpenStepsButton, useOpenSteps } from './OpenSteps'
@@ -20,15 +20,9 @@ import { sameFolder } from '../../screens/Validate'
 import { Hint, Pill, StepHead } from '../parts'
 import { operationsOf, OptionsWarning, PostOptions } from './PostOptions'
 import type { Migration } from './migration'
+import { kinds, planned, progressOf, totalsOf, type Counts, type PostBatch } from './postProgress'
 import type { ui } from '../../wailsjs/go/models'
 
-type Counts = Record<string, number>
-interface PostEvent {
-  kind: string
-  outcome: string
-  file: string
-  srcId: string
-}
 interface ReportOut {
   errorClasses: { class: string; count: number; examples: string[] }[]
   csv: string
@@ -42,29 +36,6 @@ function byHandText(b: Record<string, number> | undefined): string {
     .filter(([, n]) => n > 0)
     .map(([k, n]) => n + ' ' + (names[k] ?? k) + (n === 1 ? '' : 's'))
     .join(', ')
-}
-
-// The kinds of the post's events and their section in the summaries.
-const kinds: { kind: string; section: string; label: string }[] = [
-  { kind: 'profile', section: 'profiles', label: 'Profiles' },
-  { kind: 'package', section: 'packages', label: 'Packages' },
-  { kind: 'rate', section: 'rates', label: 'Rates' },
-  { kind: 'block', section: 'blocks', label: 'Blocks' },
-  { kind: 'reservation', section: 'reservations', label: 'Reservations' },
-  { kind: 'cancel', section: 'cancels', label: 'Cancels' },
-  { kind: 'stay', section: 'stays', label: 'Stays' },
-]
-const failedOutcomes = ['failed', 'invalid']
-const waitingOutcomes = ['waiting', 'unfinished']
-
-// planned is what the dry run will send of one kind: a profile inside a reservation file is not
-// a record of its own (with a record limit it is never created, user 2026-11-07).
-function planned(dry: Record<string, unknown> | undefined, section: string): number {
-  const v = dry?.[section]
-  if (typeof v === 'number') return v // cancels
-  const c = v as Counts | undefined
-  if (!c) return 0
-  return (c.planned ?? 0) + (c.updates ?? 0) - (section === 'profiles' ? c.fromReservations ?? 0 : 0)
 }
 
 // fixes are the usual fix of each error class seen so far on UAT (job stores and
@@ -154,13 +125,13 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
   const [busy, setBusy] = useState(false)
   const [paused, setPaused] = useState(false)
   const [stopping, setStopping] = useState(false)
-  const [events, setEvents] = useState<PostEvent[]>([])
+  // The live progress (phase 32a): the latest "post-batch", running totals and the last lines.
+  const [batch, setBatch] = useState<PostBatch>()
   const [live, setLive] = useState<Result>()
   const [err, setErr] = useState('')
   const [sorted, setSorted] = useState('')
   const [report, setReport] = useState<ReportOut>()
   const [problems, setProblems] = useState<Issue[]>()
-  const [lines, setLines] = useState<string[]>([])
   const [details, setDetails] = useState(false)
   const [showOpen, setShowOpen] = useState(false)
   const [steps, stepsErr, readSteps] = useOpenSteps(props.hotel.key + '|' + busy + '|' + (post?.lastPost ?? ''), props.active && !busy)
@@ -179,8 +150,7 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
 
   // Go runs one command at a time: the step tells the shell while its post runs (20y).
   useEffect(() => props.m.setRunning('the post', busy), [busy])
-  useEffect(() => EventsOn('post', (e: PostEvent) => listening.current && setEvents((es) => [...es, e])), [])
-  useEffect(() => EventsOn('log', (l: string) => listening.current && setLines((ls) => [...ls.slice(-300), l])), [])
+  useEffect(() => EventsOn('post-batch', (b: PostBatch) => listening.current && setBatch(b)), [])
   useEffect(() => {
     if (!props.active) return
     refreshGate()
@@ -193,8 +163,7 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
     setReport(undefined)
     setProblems(undefined)
     setErr('')
-    setEvents([])
-    setLines([])
+    setBatch(undefined)
     setCode('')
     setCount('1')
   }, [folder, props.hotel.key])
@@ -209,7 +178,6 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
   // Shown from the run just made, else from the folder's last post (also after a restart).
   const last = post?.lastPost as Summary | undefined
   const sum: Summary | undefined = output<Summary>(live) ?? last
-  const notSent = (sum?.notSent as Counts | undefined) ?? {}
 
   // The first post of a folder is one record, checked in OPERA Cloud by the user. Once a post
   // has sent something, the field offers all the rest each time the gate opens (user,
@@ -241,8 +209,7 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
   const start = async () => {
     setBusy(true)
     setErr('')
-    setEvents([])
-    setLines([])
+    setBatch(undefined)
     setLive(undefined)
     setReport(undefined)
     setProblems(undefined)
@@ -250,15 +217,20 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
     setPaused(false)
     setStopping(false)
     listening.current = true
+    // Where the time goes after a post (phase 32a), in the console of `wails dev`.
+    const t0 = performance.now()
+    const mark = (what: string) => console.debug(`step 5: ${what} at ${Math.round(performance.now() - t0)} ms`)
     try {
       const r = await App.PostRecords(folder, choice, n, code)
+      mark('post returned')
       listening.current = false
       setLive(r)
       const s = output<Summary>(r)
       if (s?.out) {
         await sortFiles(s.out)
-        await loadProblems(s.out)
-        await loadReport(s.run)
+        mark('files sorted')
+        await Promise.all([loadProblems(s.out), loadReport(s.run)])
+        mark('problems and report read')
       } else if (failure(r)) {
         setErr('The post could not run: ' + failure(r))
       }
@@ -270,6 +242,7 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
     setCode('') // the next post is confirmed again
     // The files are sorted: a new round (gate, post state, hotel card and the other steps).
     await endRound()
+    mark('round ended')
   }
   // Success, Failed, Ignore and UPDATE files are moved at once, as in the current Post screen;
   // Pending files (not sent, waiting, unfinished) stay in the folder for the next post.
@@ -277,10 +250,12 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
     try {
       const outcome = (await App.RunFiles(runFolder)) ?? {}
       const of = (o: string) => Object.keys(outcome).filter((f) => outcome[f] === o && sameFolder(f, folder))
-      const done = (await App.MoveFiles(folder, of('Success'), 'Success')) ?? []
-      const failed = (await App.MoveFiles(folder, of('Failed'), 'Failed')) ?? []
-      const ignored = (await App.MoveFiles(folder, of('Ignore'), 'Ignore')) ?? []
-      const updates = (await App.MoveFiles(folder, of('Update'), 'UPDATE')) ?? []
+      // One call for the four groups (phase 32a).
+      const moved = (await App.MoveFileGroups(folder, { Success: of('Success'), Failed: of('Failed'), Ignore: of('Ignore'), UPDATE: of('Update') })) ?? {}
+      const done = moved.Success ?? []
+      const failed = moved.Failed ?? []
+      const ignored = moved.Ignore ?? []
+      const updates = moved.UPDATE ?? []
       const waiting = of('Pending')
       setSorted(
         `${done.length} file${done.length === 1 ? '' : 's'} moved to Success, ${failed.length} to Failed` +
@@ -316,7 +291,7 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
     if (last?.run) loadReport(last.run)
   }
   const manual = <ManualResolve hotelId={hotelId} active={props.active} onApplied={resolved} onRunning={setResolving} />
-  const pending = hideResolved(problems ?? [], byHand)
+  const pending = useMemo(() => hideResolved(problems ?? [], byHand), [problems, byHand])
 
   const pause = () => {
     if (paused) App.ResumePost()
@@ -328,26 +303,10 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
     setStopping(true)
   }
 
-  // Progress per kind: from the events while posting, else from the summary shown.
-  const progress = kinds
-    .map((k) => {
-      const of = events.filter((e) => e.kind === k.kind)
-      const c = (sum?.[k.section] as Counts | undefined) ?? {}
-      const fromSum = !busy && !!sum
-      const failed = fromSum ? (c.failed ?? 0) + (c.invalid ?? 0) : of.filter((e) => failedOutcomes.includes(e.outcome)).length
-      const waiting = fromSum ? (c.waiting ?? 0) + (c.unfinished ?? 0) : of.filter((e) => waitingOutcomes.includes(e.outcome)).length
-      const kept = fromSum ? notSent[k.section] ?? 0 : of.filter((e) => e.outcome === 'notSent').length
-      const created = fromSum ? (c.created ?? 0) + (c.updated ?? 0) + (c.cancelled ?? 0) : of.filter((e) => ['created', 'updated'].includes(e.outcome)).length
-      const done = fromSum ? created + (c.matched ?? 0) + (c.skipped ?? 0) : of.length - failed - waiting - kept
-      return { ...k, total: planned(dry, k.section), done, created, failed, waiting, kept }
-    })
-    .filter((p) => p.total + p.done + p.failed + p.waiting + p.kept > 0)
+  // Progress per kind: from the live batch while posting, else from the summary shown.
+  const progress = progressOf(batch, sum as Record<string, unknown> | undefined, dry, busy)
   // The one line of the main card: every kind together.
-  const add = (f: (p: (typeof progress)[number]) => number) => progress.reduce((t, p) => t + f(p), 0)
-  const sent = add((p) => p.created)
-  const failed = add((p) => p.failed)
-  const left = add((p) => p.waiting + p.kept) // still to post: waiting, unfinished, not sent yet
-  const already = add((p) => p.done - p.created) // found in OPERA Cloud, not sent again
+  const { sent, failed, left, already } = totalsOf(progress)
   const goal = Math.min(countOK ? n : 1, remaining || n || 1)
   const open = [failed ? `${failed} failed` : '', left ? `${left} still to post` : ''].filter(Boolean).join(', ')
   const outcome = [`${sent} sent`, already > 0 ? `${already} already in OPERA Cloud` : '', failed ? `${failed} failed` : '', left ? `${left} still to post` : ''].filter(Boolean).join(' · ')
@@ -543,7 +502,7 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
                   ))}
                 </div>
               )}
-              {busy && lines.length > 0 && <pre className="log" style={{ maxHeight: 180, overflow: 'auto' }}>{lines.slice(-12).join('\n')}</pre>}
+              {busy && (batch?.lines.length ?? 0) > 0 && <pre className="log" style={{ maxHeight: 180, overflow: 'auto' }}>{batch?.lines.join('\n')}</pre>}
               {!busy && sum && <SummaryPanel title={'Post ' + (sum.run ?? '')} s={sum} />}
               {!busy && (
                 <>

@@ -1,0 +1,46 @@
+// Run with `npm test` (node --test; Node strips the types, no extra package).
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { progressOf, totalsOf, type PostBatch } from './postProgress.ts'
+
+const dry = { profiles: { planned: 3000, fromReservations: 0 }, reservations: { planned: 10 }, cancels: 0 }
+
+test('live batch: running totals per kind, nothing kept back counted while posting', () => {
+  const batch: PostBatch = { counts: { profile: { created: 1, matched: 2, failed: 1, waiting: 1 } }, lines: [] }
+  const p = progressOf(batch, undefined, dry, true)
+  assert.deepEqual(
+    p.map((k) => [k.kind, k.total, k.done, k.created, k.failed, k.waiting, k.kept]),
+    [
+      ['profile', 3000, 3, 1, 1, 1, 0],
+      ['reservation', 10, 0, 0, 0, 0, 0],
+    ],
+  )
+  assert.deepEqual(totalsOf(p), { sent: 1, failed: 1, left: 1, already: 2 })
+})
+
+test('a later batch replaces the earlier one (totals, not changes)', () => {
+  const first: PostBatch = { counts: { profile: { created: 5 } }, lines: [] }
+  const later: PostBatch = { counts: { profile: { created: 9 } }, lines: [] }
+  assert.equal(progressOf(first, undefined, dry, true)[0].done, 5)
+  assert.equal(progressOf(later, undefined, dry, true)[0].done, 9)
+})
+
+test('after the post: the summary decides, with the records not sent', () => {
+  const sum = { profiles: { created: 1, skipped: 3, invalid: 1 }, reservations: { waiting: 2, unfinished: 1 }, notSent: { profiles: 2995 } }
+  const batch: PostBatch = { counts: { profile: { created: 99 } }, lines: [] }
+  const p = progressOf(batch, sum, dry, false)
+  const prof = p.find((k) => k.kind === 'profile')!
+  assert.deepEqual([prof.done, prof.created, prof.failed, prof.kept], [4, 1, 1, 2995])
+  assert.deepEqual(totalsOf(p), { sent: 1, failed: 1, left: 2998, already: 3 })
+})
+
+test('no dry run and no post: no tiles', () => {
+  assert.deepEqual(progressOf(undefined, undefined, undefined, false), [])
+})
+
+test('3,000-record batch is cheap', () => {
+  const batch: PostBatch = { counts: { profile: { created: 1 } }, lines: [] }
+  const t0 = performance.now()
+  for (let i = 0; i < 3000; i++) progressOf(batch, undefined, dry, true)
+  assert.ok(performance.now() - t0 < 500)
+})

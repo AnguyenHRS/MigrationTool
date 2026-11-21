@@ -138,6 +138,8 @@ type App struct {
 
 	ai   aiState // the AI assistant (ai.go)
 	mode string  // "" or ModeAssistant (the assistant's own window)
+
+	hashes hashCache // the fingerprint's file hashes (hashcache.go)
 }
 
 // sharedMapping is the repository's shared mapping folder, which the editor never writes
@@ -1174,6 +1176,12 @@ func (a *App) MoveFiles(folder string, files []string, target string) ([]string,
 	if err := a.licensed(); err != nil {
 		return nil, err
 	}
+	defer timed("MoveFiles")()
+	return a.moveFiles(folder, files, target)
+}
+
+// moveFiles is MoveFiles without the licence check and the timing (MoveFileGroups has both).
+func (a *App) moveFiles(folder string, files []string, target string) ([]string, error) {
 	if !cli.IsSortFolder(target) {
 		return nil, fmt.Errorf("%q is not one of %s", target, strings.Join(cli.SortFolders, ", "))
 	}
@@ -1207,6 +1215,26 @@ func (a *App) MoveFiles(folder string, files []string, target string) ([]string,
 	return moved, nil
 }
 
+// MoveFileGroups moves the files of each group into its subfolder (target -> files, as
+// MoveFiles), in one call: Step 5 sorts Success, Failed, Ignore and UPDATE after a post
+// (phase 32a). It returns where each group's files went; on an error, what was moved so far.
+func (a *App) MoveFileGroups(folder string, groups map[string][]string) (map[string][]string, error) {
+	if err := a.licensed(); err != nil {
+		return nil, err
+	}
+	defer timed("MoveFileGroups")()
+	out := map[string][]string{}
+	targets := slices.Sorted(maps.Keys(groups))
+	for _, target := range targets {
+		moved, err := a.moveFiles(folder, groups[target], target)
+		out[target] = moved
+		if err != nil {
+			return out, err
+		}
+	}
+	return out, nil
+}
+
 // LogClientError writes an error of the page (a screen that failed to render, an unhandled
 // promise) to the app log, so a blank or broken screen can be explained. Message and stack
 // only: the page never sends form values here.
@@ -1227,6 +1255,7 @@ func (a *App) RunProblems(runFolder string) (string, error) {
 	if err := a.licensed(); err != nil {
 		return "", err
 	}
+	defer timed("RunProblems")()
 	raw, err := os.ReadFile(filepath.Join(a.abs(runFolder), "problems.json"))
 	if err != nil {
 		return "", err
@@ -1242,6 +1271,7 @@ func (a *App) RunFiles(runFolder string) (map[string]string, error) {
 	if err := a.licensed(); err != nil {
 		return nil, err
 	}
+	defer timed("RunFiles")()
 	raw, err := os.ReadFile(filepath.Join(a.abs(runFolder), "files.json"))
 	if err != nil {
 		return nil, err
@@ -1261,6 +1291,7 @@ const noFilesReason = "no XML file is left in the folder: put the next export in
 // A folder outside the hotel folder (phase 20v) is closed with the reason, and its saved
 // entries are left as they are.
 func (a *App) PostGate(folder string) Gate {
+	defer timed("PostGate")()
 	if err := a.checkExportFolder(folder); err != nil {
 		return Gate{Reason: err.Error()}
 	}
@@ -1354,6 +1385,7 @@ func (a *App) Report(run string) (Result, error) {
 	if err := a.licensed(); err != nil {
 		return Result{}, err
 	}
+	defer timed("Report")()
 	args := []string{"report"}
 	if run != "" {
 		args = append(args, "--run", run)
@@ -1442,14 +1474,7 @@ func (a *App) switchCount() int {
 // folder does not (see covers).
 func (a *App) fingerprint(folder string) (string, error) {
 	h := sha256.New()
-	hash := func(path string) (string, error) {
-		b, err := os.ReadFile(path)
-		if err != nil && !errors.Is(err, os.ErrNotExist) {
-			return "", err
-		}
-		sum := sha256.Sum256(b)
-		return hex.EncodeToString(sum[:]), nil
-	}
+	hash := a.hashes.sum // cached by path, size and time (phase 32a)
 	add := func(label, path string) error {
 		sum, err := hash(path)
 		fmt.Fprintf(h, "%s\x00%s\x00%s\n", label, path, sum)
@@ -1530,6 +1555,10 @@ func (a *App) globalArgs(p Paths) []string {
 	return global
 }
 
+// logSinkKey marks a context whose command sends its log lines to the function it holds
+// instead of one "log" event per line.
+type logSinkKey struct{}
+
 func (a *App) command(ctx context.Context, extra []string, args ...string) (Result, error) {
 	if err := a.hotelGuard(); err != nil {
 		return Result{}, err
@@ -1555,7 +1584,11 @@ func (a *App) command(ctx context.Context, extra []string, args ...string) (Resu
 
 	global := append(a.globalArgs(p), extra...) // a later flag wins (flag package)
 	var out bytes.Buffer
-	lw := &lineWriter{emit: func(l string) { a.Emit("log", l) }}
+	emit := func(l string) { a.Emit("log", l) }
+	if sink, ok := ctx.Value(logSinkKey{}).(func(string)); ok {
+		emit = sink // Step 5's post: its lines go out in batches (phase 32a)
+	}
+	lw := &lineWriter{emit: emit}
 	code, err := a.runSafe(ctx, append(global, args...), &out, lw)
 	lw.flush()
 	if err != nil {

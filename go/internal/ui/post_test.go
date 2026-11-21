@@ -106,17 +106,21 @@ func TestPostRecords(t *testing.T) {
 	}
 }
 
-// TestPostRecordsStop: Stop, Pause and Resume reach the running post's control, and each
-// record's event reaches the page as a "post" event.
+// TestPostRecordsStop: Stop, Pause and Resume reach the running post's control, and the
+// records' events reach the page in "post-batch" events, the last one before the result
+// (phase 32a); no "log" or "post" event per line or record.
 func TestPostRecordsStop(t *testing.T) {
 	a, _, _, setPost := stepFiveApp(t)
 	var mu sync.Mutex
-	var events []any
+	var batches []PostBatch
+	var other []string
 	a.Emit = func(ev string, d any) {
-		if ev == "post" {
-			mu.Lock()
-			events = append(events, d)
-			mu.Unlock()
+		mu.Lock()
+		defer mu.Unlock()
+		if ev == "post-batch" {
+			batches = append(batches, d.(PostBatch))
+		} else {
+			other = append(other, ev)
 		}
 	}
 	started := make(chan struct{})
@@ -145,8 +149,13 @@ func TestPostRecordsStop(t *testing.T) {
 	if o.err != nil || !strings.Contains(string(o.r.Output), `"paused":true`) {
 		t.Fatalf("%+v %v", o.r, o.err)
 	}
-	if len(events) != 1 {
-		t.Errorf("events %v", events)
+	mu.Lock()
+	if len(batches) == 0 || batches[len(batches)-1].Counts["profile"]["created"] != 1 || len(other) != 0 {
+		t.Errorf("batches %+v, other events %v", batches, other)
+	}
+	mu.Unlock()
+	if len(o.r.Log) != 0 {
+		t.Errorf("the result holds log lines: %v", o.r.Log)
 	}
 	if s := a.PostState("in"); s.Done {
 		t.Error("a stopped post ticks the Post step")
@@ -169,5 +178,17 @@ func TestPostDone(t *testing.T) {
 		if got := postDone(json.RawMessage(c.summary)); got != c.done {
 			t.Errorf("%s: %v", c.summary, got)
 		}
+	}
+}
+
+// TestFailureLine: a post's result keeps no log line, except the reason when it could not run.
+func TestFailureLine(t *testing.T) {
+	ok := Result{ExitCode: 0, Log: []string{"profile 1 created", "warning: x"}}
+	bad := Result{ExitCode: 2, Log: []string{"profile 1 created", "post: the lists are old", "warning: x", ""}}
+	if got := failureLine(ok); len(got) != 0 {
+		t.Errorf("ok: %v", got)
+	}
+	if got := failureLine(bad); len(got) != 1 || got[0] != "post: the lists are old" {
+		t.Errorf("failed: %v", got)
 	}
 }

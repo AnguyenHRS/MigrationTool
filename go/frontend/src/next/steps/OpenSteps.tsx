@@ -1,11 +1,11 @@
 // Open steps (phase 21d): every job of the hotel's job store that is not done, as `report --open`
 // lists it, for Step 5 Post and Step 6 Verify. Read-only: each row names its next step, nothing
 // is posted from here. Save as Excel writes the rows shown.
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { App, errorText } from '../../api'
 import type { ui } from '../../wailsjs/go/models'
 import { Hint } from '../parts'
-import { facet, filterRows, isFiltered, noOpenFilter, statusOrder, type OpenFilter } from './openStepsModel'
+import { facet, filterRows, isFiltered, noOpenFilter, openLimit, statusOrder, type OpenFilter } from './openStepsModel'
 
 const n = (x: number) => x.toLocaleString('en-US')
 
@@ -63,7 +63,11 @@ export default function OpenSteps(props: { result?: ui.OpenStepsResult; error?: 
   const [f, setF] = useState<OpenFilter>(noOpenFilter)
   const [msg, setMsg] = useState('')
   const all = props.result?.rows ?? []
-  const rows = filterRows(all, f)
+  const rows = useMemo(() => filterRows(all, f), [all, f])
+  // A store with thousands of open steps drew them all and the window lagged (phase 32a): the
+  // first openLimit rows are drawn until "Show all"; Save as Excel still writes every row.
+  const [showAll, setShowAll] = useState(false)
+  const shown = showAll ? rows : rows.slice(0, openLimit)
   const set = (k: keyof OpenFilter, v: string) => setF({ ...f, [k]: v })
 
   const save = async () => {
@@ -147,7 +151,7 @@ export default function OpenSteps(props: { result?: ui.OpenStepsResult; error?: 
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((r, i) => (
+                  {shown.map((r, i) => (
                     <tr key={r.kind + r.record + r.v5Id + i}>
                       <td>{r.kind}</td>
                       <td>{r.record}</td>
@@ -168,6 +172,16 @@ export default function OpenSteps(props: { result?: ui.OpenStepsResult; error?: 
                   ))}
                 </tbody>
               </table>
+              {shown.length < rows.length && (
+                <div className="n-row" style={{ padding: 8 }}>
+                  <span className="n-dim">
+                    The first {n(shown.length)} of {n(rows.length)} rows are drawn.
+                  </span>
+                  <button type="button" className="n-btn" onClick={() => setShowAll(true)} title="Draw every row (may be slow with thousands); Save as Excel writes them all either way">
+                    Show all ({n(rows.length)})
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </>

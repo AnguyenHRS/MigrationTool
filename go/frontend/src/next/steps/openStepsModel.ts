@@ -37,3 +37,6 @@ export function facet(rows: ui.OpenStepRow[], f: OpenFilter, key: 'kind' | 'stat
 
 // The status order of the drop-down: what to look at first.
 export const statusOrder = ['Failed', 'Unfinished', 'Not started', 'Waiting']
+
+// openLimit is the number of rows the panel draws before "Show all" (phase 32a).
+export const openLimit = 200

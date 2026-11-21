@@ -107,6 +107,8 @@ export function MarkComplete(arg1:string):Promise<ui.HotelCard>;
 
 export function Mode():Promise<string>;
 
+export function MoveFileGroups(arg1:string,arg2:Record<string, Array<string>>):Promise<Record<string, Array<string>>>;
+
 export function MoveFiles(arg1:string,arg2:Array<string>,arg3:string):Promise<Array<string>>;
 
 export function OpenAvailabilityInput(arg1:string,arg2:string):Promise<string>;
