@@ -93,7 +93,7 @@ func cancels(ctx context.Context, srcs []reservationSource, hashes *fileHashes, 
 		} else {
 			results[i] = cancel(ctx, jobs[i].src, jobs[i].rid, jobs[i].c, hashes.of(jobs[i].src.file), opt)
 		}
-		opt.event("cancel", jobs[i].rid, jobs[i].src.file, results[i].profile)
+		opt.event("cancel", jobs[i].rid, jobs[i].src.file, results[i])
 	})
 	for i, r := range results {
 		counts.add(r.profile)

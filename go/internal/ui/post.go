@@ -148,7 +148,8 @@ func (a *App) PostState(folder string) PostState {
 		s.Done = postDone(raw)
 		d, errD := os.Stat(filepath.Join(dry, "summary.json"))
 		p, errP := os.Stat(filepath.Join(post, "summary.json"))
-		s.PostAfterDry = errD == nil && errP == nil && p.ModTime().After(d.ModTime())
+		// An interrupted post (phase 32d) has no counts of what is left: the dry run's total is.
+		s.PostAfterDry = errD == nil && errP == nil && p.ModTime().After(d.ModTime()) && s.LastPost["interrupted"] != true
 	}
 	return s
 }
@@ -174,7 +175,7 @@ func postDone(raw json.RawMessage) bool {
 	if len(s["notSent"]) > 0 && string(s["notSent"]) != "null" {
 		return false
 	}
-	if string(s["stopped"]) == "true" {
+	if string(s["stopped"]) == "true" || string(s["interrupted"]) == "true" {
 		return false
 	}
 	var p struct{ Errors int }

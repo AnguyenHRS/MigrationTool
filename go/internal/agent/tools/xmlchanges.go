@@ -19,6 +19,7 @@ import (
 
 	"oxi2ohip/internal/agent/mask"
 	"oxi2ohip/internal/agent/xmledit"
+	"oxi2ohip/internal/fsutil"
 	"oxi2ohip/internal/oxi"
 )
 
@@ -300,22 +301,7 @@ func writeXMLChanges(runsDir string, list []XMLChange) error {
 
 // writeAtomic replaces a file through a temporary file in the same folder.
 func writeAtomic(path string, b []byte) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+"-*.tmp")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	if _, err := tmp.Write(b); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), path)
+	return fsutil.WriteAtomic(path, b, 0o644)
 }
 
 // LoadXMLChanges lists the proposed changes.

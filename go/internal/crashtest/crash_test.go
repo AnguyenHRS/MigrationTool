@@ -265,11 +265,17 @@ func TestCrashMatrix(t *testing.T) {
 			if c.after != nil {
 				c.after(w, first)
 			}
+			killed := w.runNames()
+			if c.workers == 1 {
+				w.checkRecordLines(killed)
+			}
 			again := w.post("", "", nil, c.workers, 0)
 			if again.exit != 0 {
 				t.Fatalf("re-run exit %d; stderr %s", again.exit, again.stderr)
 			}
 			w.check("after the re-run", want)
+			// Phase 32d: the re-run summed up the killed run before it posted.
+			w.checkTrail(killed, c.fail == "")
 		})
 	}
 }
@@ -302,6 +308,83 @@ func (w *world) check(when string, want state) {
 	sort.Strings(missing)
 	if len(missing) > 0 {
 		t.Errorf("%s: writes without their HttpRequest row: %s", when, strings.Join(missing, "; "))
+	}
+}
+
+// runNames lists the run folders.
+func (w *world) runNames() []string {
+	entries, _ := os.ReadDir(filepath.Join(w.dir, "runs"))
+	var out []string
+	for _, e := range entries {
+		if e.IsDir() {
+			out = append(out, e.Name())
+		}
+	}
+	return out
+}
+
+// checkTrail (phase 32d), after the re-run: each killed run has its post.log, no results.jsonl
+// left (replayed), and, when the process died (not a run stopped by a store failure, which
+// ends with its own summary), a summary.json marked interrupted, problems.json and files.json.
+func (w *world) checkTrail(runs []string, died bool) {
+	t := w.t
+	t.Helper()
+	if len(runs) == 0 {
+		t.Error("the killed run left no run folder")
+	}
+	for _, run := range runs {
+		dir := filepath.Join(w.dir, "runs", run)
+		if st, err := os.Stat(filepath.Join(dir, "post.log")); err != nil || st.Size() == 0 {
+			t.Errorf("run %s: no post.log or an empty one: %v", run, err)
+		}
+		if _, err := os.Stat(filepath.Join(dir, "results.jsonl")); err == nil {
+			t.Errorf("run %s: results.jsonl not replayed", run)
+		}
+		if died {
+			var sum struct {
+				Interrupted bool           `json:"interrupted"`
+				Recovered   map[string]any `json:"recovered"`
+			}
+			raw, err := os.ReadFile(filepath.Join(dir, "summary.json"))
+			if err != nil || json.Unmarshal(raw, &sum) != nil || !sum.Interrupted {
+				t.Errorf("run %s: summary.json not marked interrupted: %s %v", run, raw, err)
+			}
+			for _, f := range []string{"problems.json", "files.json"} {
+				if _, err := os.Stat(filepath.Join(dir, f)); err != nil {
+					t.Errorf("run %s: no %s after recovery", run, f)
+				}
+			}
+		}
+	}
+}
+
+// checkRecordLines (phase 32d), before the re-run, one worker: every record the killed run
+// finished has its line in post.log, synced before the next record started. A record is
+// finished when its create job is done or failed under the run and none of its jobs is still
+// inflight or pending (a kill during its AR account leaves the create done, the record not).
+func (w *world) checkRecordLines(runs []string) {
+	t := w.t
+	t.Helper()
+	db, err := sql.Open("sqlite", "file:"+filepath.ToSlash(w.store)+"?mode=ro")
+	must(t, err)
+	defer db.Close()
+	for _, run := range runs {
+		log, _ := os.ReadFile(filepath.Join(w.dir, "runs", run, "post.log"))
+		rows, err := db.Query(`SELECT c.entity, c.src_id FROM jobs c WHERE c.run_id = ? AND c.step = 'create'
+			AND c.status IN ('done', 'failed') AND NOT EXISTS (SELECT 1 FROM jobs o WHERE o.entity = c.entity
+			AND o.src_id = c.src_id AND o.status IN ('inflight', 'pending'))`, run)
+		must(t, err)
+		n := 0
+		for rows.Next() {
+			var entity, src string
+			rows.Scan(&entity, &src)
+			n++
+			if !strings.Contains(string(log), " record "+entity+" "+src+" ") {
+				t.Errorf("run %s: post.log has no line for %s %s", run, entity, src)
+			}
+		}
+		rows.Close()
+		t.Logf("run %s: %d finished records found in post.log", run, n)
 	}
 }
 

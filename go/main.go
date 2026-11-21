@@ -154,6 +154,7 @@ func main() {
 		},
 		OnStartup: func(ctx context.Context) {
 			appCtx = ctx
+			ui.RecoverAtStart(app) // a post killed with the app is summed up first (phase 32d)
 			app.Emit = func(event string, data any) { runtime.EventsEmit(ctx, event, data) }
 			app.Quit = func() { runtime.Quit(ctx) }
 			app.PickFolder = func(title, start string) (string, error) {

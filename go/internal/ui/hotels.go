@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"oxi2ohip/internal/config"
+	"oxi2ohip/internal/fsutil"
 )
 
 const (
@@ -246,23 +247,7 @@ func writeJSON(path string, v any) error {
 	if err != nil {
 		return err
 	}
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(dir, ".state-*.tmp")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	if _, err := tmp.Write(append(raw, '\n')); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), path)
+	return fsutil.WriteAtomic(path, append(raw, '\n'), 0o644)
 }
 
 // ---- the one-time copy of the setup before 20b ----
@@ -598,6 +583,7 @@ func (a *App) SelectHotel(key string) (HotelCard, error) {
 	if err != nil {
 		return HotelCard{}, err
 	}
+	a.recoverRuns() // a post of this hotel killed earlier is summed up (phase 32d)
 	return a.Hotel(), nil
 }
 

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"oxi2ohip/internal/catalogue"
+	"oxi2ohip/internal/fsutil"
 )
 
 // Mapping suggestions (phase 10b): the agent proposes, the user accepts or rejects on the
@@ -57,19 +58,7 @@ func writeProposals(runsDir string, all map[string][]Proposal) error {
 	if err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".proposals-*.tmp")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	if _, err := tmp.Write(b); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), path)
+	return fsutil.WriteAtomic(path, b, 0o644)
 }
 
 func folderKey(mappingDir string) string {

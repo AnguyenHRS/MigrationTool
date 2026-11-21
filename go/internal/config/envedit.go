@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"oxi2ohip/internal/fsutil"
 )
 
 // Connection keys a user may set from the desktop UI (phase 9). Secret ones are write-only:
@@ -170,20 +172,7 @@ func writeKeys(path string, set map[string]string) error {
 	}
 
 	// Written next to the file and renamed, so a crash never leaves half a .env behind.
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".env-*.tmp")
-	if err != nil {
-		return fmt.Errorf("env file: %w", err)
-	}
-	defer os.Remove(tmp.Name())
-	if _, err := tmp.WriteString(out); err != nil {
-		tmp.Close()
-		return fmt.Errorf("env file: %w", err)
-	}
-	if err := tmp.Close(); err != nil {
-		return fmt.Errorf("env file: %w", err)
-	}
-	os.Chmod(tmp.Name(), 0o600)
-	if err := os.Rename(tmp.Name(), path); err != nil {
+	if err := fsutil.WriteAtomic(path, []byte(out), 0o600); err != nil {
 		return fmt.Errorf("env file: %w", err)
 	}
 	return nil

@@ -28,6 +28,7 @@ import (
 	"oxi2ohip/internal/catalogue"
 	"oxi2ohip/internal/cli"
 	"oxi2ohip/internal/config"
+	"oxi2ohip/internal/fsutil"
 	"oxi2ohip/internal/mapping"
 	"oxi2ohip/internal/preflight"
 	"oxi2ohip/internal/progress"
@@ -229,23 +230,7 @@ func (a *App) saveState() error {
 	if err != nil {
 		return err
 	}
-	dir := filepath.Dir(a.statePath())
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(dir, ".oxi2ohip-ui-*.tmp")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	if _, err := tmp.Write(append(raw, '\n')); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), a.statePath())
+	return fsutil.WriteAtomic(a.statePath(), append(raw, '\n'), 0o644)
 }
 
 // ExportFolder is the export folder last chosen (remembered between starts).

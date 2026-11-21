@@ -92,6 +92,15 @@ function CompletionBanner(props: { hotel: ui.HotelCard; onVerify: () => void }) 
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
+// runTime turns a run ID (yyyyMMdd-HHmmss, maybe -2) into "21 Nov 2026 18:14" for the
+// interrupted banner (phase 32d); an ID of another shape is shown as it is.
+export function runTime(run: string | undefined): string {
+  const m = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})/.exec(run ?? '')
+  if (!m) return run ?? ''
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  return `${Number(m[3])} ${months[Number(m[2]) - 1] ?? m[2]} ${m[1]} ${m[4]}:${m[5]}`
+}
+
 // sentBy counts what a post summary really sent (created, updated, cancelled), all kinds.
 function sentBy(s: Summary | undefined): number {
   return kinds.reduce((t, k) => {
@@ -461,6 +470,24 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
       </section>
 
       {!busy && showOpen && <OpenSteps result={steps} error={stepsErr} onClose={() => setShowOpen(false)} onRefresh={readSteps} action={manual} />}
+
+      {!busy && !live && last?.interrupted === true && (
+        <section className="n-card" aria-label="Interrupted post">
+          <div className="n-msg err">
+            The post of {runTime(last.run)} was interrupted: the app or the PC stopped while it ran. What it sent is in the job store, and the next post checks the records it left
+            unfinished before sending anything.
+          </div>
+          <div className="n-row">
+            <button type="button" className="n-btn primary" onClick={() => sortFiles(last.out ?? '').then(endRound)} title="Move the files whose records are in OPERA Cloud to Success and the failed ones to Failed; the rest stay for the next post">
+              Sort files
+            </button>
+            <button type="button" className="n-btn" onClick={() => App.OpenRunFolder(last.out ?? '').catch((e) => setErr(errorText(e)))} title="Open the run folder: summary, problems, post.log and the file outcomes">
+              Open run folder
+            </button>
+          </div>
+          {sorted && <div className="n-msg ok">{sorted}</div>}
+        </section>
+      )}
 
       {!busy && sum && <CompletionBanner hotel={props.hotel} onVerify={props.onVerify} />}
 

@@ -52,7 +52,7 @@ func postStays(ctx context.Context, stays []staySource, hashes *fileHashes, opt 
 		} else {
 			results[i] = postStay(ctx, stays[i], hashes.of(stays[i].file), opt)
 		}
-		opt.event("stay", stays[i].id, stays[i].file, results[i].profile)
+		opt.event("stay", stays[i].id, stays[i].file, results[i])
 	})
 	for _, r := range results {
 		counts.add(r.profile)

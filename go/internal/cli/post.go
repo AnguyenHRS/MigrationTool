@@ -120,6 +120,11 @@ func runPost(ctx context.Context, args []string, g *globals, stdout, stderr io.W
 // catalogue unless --catalogue is given. It prints the summary; exit 1 when anything failed,
 // was invalid, waits or is unfinished.
 func runLivePost(ctx context.Context, files []string, limit int, g *globals, stdout, stderr io.Writer) int {
+	// The run trail (phase 32d): every line of stderr also goes to the run's post.log, the
+	// lines before the run folder exists included (held until it is opened).
+	trail := orchestrator.NewTrail(nil)
+	defer trail.Close()
+	stderr = io.MultiWriter(stderr, trail.Writer())
 	fail := func(err error) int {
 		fmt.Fprintln(stderr, "post:", err)
 		return exitError
@@ -141,10 +146,24 @@ func runLivePost(ctx context.Context, files []string, limit int, g *globals, std
 	}
 	defer st.Close()
 	st.SetSecrets(secrets) // tokens are masked in everything stored
+	trail.SetMask(st.Mask) // and in the trail
+	// A post killed earlier is summed up first (phase 32d): its results kept in results.jsonl
+	// are replayed and its run folder gets the summary it never wrote.
+	recovered, err := orchestrator.Recover(ctx, st, filepath.Dir(g.store))
+	if err != nil {
+		return fail(fmt.Errorf("recovering an interrupted post: %w", err))
+	}
+	for _, r := range recovered {
+		fmt.Fprintf(stderr, "warning: the post %s was interrupted; its summary is in %s\n", r.Run, r.Dir)
+	}
 	dir, run, err := orchestrator.NewRunFolder(filepath.Dir(g.store), time.Now())
 	if err != nil {
 		return fail(err)
 	}
+	if err := trail.Open(dir); err != nil {
+		return fail(fmt.Errorf("run trail: %w", err))
+	}
+	trail.Line("post %s started: %d files, limit %d", run, len(files), limit)
 	calls.start(st, run)
 	// A result the store refuses after a send is kept here (phase 32c; replayed at start, 32d).
 	st.SetResultJournal(filepath.Join(dir, "results.jsonl"), run)
@@ -171,9 +190,12 @@ func runLivePost(ctx context.Context, files []string, limit int, g *globals, std
 		return fail(err)
 	}
 
+	// Without --verbose the lines go to post.log only (with it, stderr copies them there).
 	logf := func(format string, args ...any) {
 		if g.verbose {
 			fmt.Fprintf(stderr, format+"\n", args...)
+		} else {
+			trail.Line(format, args...)
 		}
 	}
 	res, err := orchestrator.Post(ctx, files, orchestrator.PostOptions{
@@ -189,6 +211,7 @@ func runLivePost(ctx context.Context, files []string, limit int, g *globals, std
 		UpdateChanged:         in.settings.UpdateChangedRecords,
 		CancellationSync:      in.settings.CancellationSync,
 		Log:                   logf,
+		Trail:                 trail,
 		Limit:                 limit,
 	})
 	if err != nil {

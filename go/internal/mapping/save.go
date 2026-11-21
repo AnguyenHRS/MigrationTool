@@ -5,10 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"oxi2ohip/internal/fsutil"
 )
 
 // Doc is one mapping file as the desktop editor (phase 9) changes it: the cloud codes in file
@@ -169,17 +170,5 @@ func WriteDoc(path string, d *Doc) error {
 		}
 		seen[e.Cloud] = true
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".mapping-*.tmp")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	if _, err := io.Copy(tmp, bytes.NewReader(out)); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), path)
+	return fsutil.WriteAtomic(path, out, 0o644)
 }

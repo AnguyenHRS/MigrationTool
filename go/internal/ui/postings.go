@@ -6,11 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
 	"oxi2ohip/internal/config"
+	"oxi2ohip/internal/fsutil"
 )
 
 // PostingSettings are the settings every migration posting uses (Connection screen, phase 16c):
@@ -164,23 +164,10 @@ func (a *App) updateSettings(change func(set func(key string, v any, empty bool)
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".settings-*.tmp")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	if _, err := tmp.Write(append(out, '\n')); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	if _, err := config.LoadSettings(tmp.Name()); err != nil {
-		return fmt.Errorf("settings not saved: %w", err)
-	}
-	return os.Rename(tmp.Name(), path)
+	return fsutil.WriteAtomicChecked(path, append(out, '\n'), 0o644, func(tmp string) error {
+		if _, err := config.LoadSettings(tmp); err != nil {
+			return fmt.Errorf("settings not saved: %w", err)
+		}
+		return nil
+	})
 }

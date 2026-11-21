@@ -189,11 +189,18 @@ func (o PostOptions) closed(file string) bool { return o.gate.closed(file) }
 
 // A record the limit or a stop kept back sends no event (phase 32a): a 1-record post of a
 // folder of thousands sent one per file and the screen lagged; the summary's notSent counts them.
-func (o PostOptions) event(kind, srcID, file string, out outcome) {
-	if o.gate == nil || o.gate.ctrl == nil || o.gate.ctrl.Event == nil || out == outNotSent {
+//
+// The record also goes to the run's trail (phase 32d), with its problems, before the screen
+// hears of it.
+func (o PostOptions) event(kind, srcID, file string, r jobResult) {
+	if r.profile == outNotSent {
 		return
 	}
-	o.gate.ctrl.Event(Event{Kind: kind, SrcID: srcID, File: file, Outcome: outcomeName(out)})
+	o.Trail.Record(kind, srcID, file, outcomeName(r.profile), r.problems)
+	if o.gate == nil || o.gate.ctrl == nil || o.gate.ctrl.Event == nil {
+		return
+	}
+	o.gate.ctrl.Event(Event{Kind: kind, SrcID: srcID, File: file, Outcome: outcomeName(r.profile)})
 }
 
 // notSentResult is the result of a record the gate kept back: nothing read or sent.

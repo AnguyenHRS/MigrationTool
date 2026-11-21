@@ -203,8 +203,9 @@ type Store struct {
 // mark of a record resolved by hand (phase 23c, resolve.go); 9 the child age notes (phase 26b,
 // childages.go); 10 the share legs, the old tool's share columns (phase 18a, share.go); 11 a
 // combine job of a broken share no longer counts as done (phase 18k, share.go); 12 the index
-// jobs_file (UpdateFileStatuses).
-const schemaVersion = 12
+// jobs_file (UpdateFileStatuses); 13 the run that last moved a job, jobs.run_id (phase 32d,
+// recover.go).
+const schemaVersion = 13
 
 const schema = `
 CREATE TABLE jobs (
@@ -322,8 +323,11 @@ func (s *Store) migrate() error {
 		return fmt.Errorf("job store: %w", err)
 	}
 	defer tx.Rollback()
-	steps := []string{schema, migrationV2, migrationV3, migrationV4, migrationV5, migrationV6, migrationV7, migrationV8, migrationV9, migrationV10, migrationV11, migrationV12} // to version 1 … 12
+	steps := []string{schema, migrationV2, migrationV3, migrationV4, migrationV5, migrationV6, migrationV7, migrationV8, migrationV9, migrationV10, migrationV11, migrationV12, migrationV13} // to version 1 … 13
 	for _, ddl := range steps[v:] {
+		if ddl == migrationV13 && hasColumn(tx, "jobs", "run_id") {
+			ddl = migrationV13Index // a store set back to an older version keeps its column
+		}
 		if _, err := tx.Exec(ddl); err != nil {
 			return fmt.Errorf("job store schema (version %d to %d): %w", v, schemaVersion, err)
 		}
@@ -558,9 +562,11 @@ var errNoJob = errors.New("no such job")
 // back from the same statement; only a refused move reads the job again, for the message.
 func (s *Store) moveOn(ctx context.Context, q querier, j Job, from []Status, to Status, set string, args ...any) (Job, error) {
 	marks := strings.TrimSuffix(strings.Repeat("?,", len(from)), ",")
-	query := `UPDATE jobs SET status = ?, updated_at = ?, ` + set +
+	// run_id: the run that moved the job last, so a run killed midway can be summed up from
+	// the store at the next start (phase 32d).
+	query := `UPDATE jobs SET status = ?, updated_at = ?, run_id = ?, ` + set +
 		` WHERE entity = ? AND src_id = ? AND step = ? AND status IN (` + marks + `) RETURNING ` + s.jobColumns()
-	params := append([]any{to, now()}, args...)
+	params := append([]any{to, now(), s.currentRun()}, args...)
 	params = append(params, j.Entity, j.SrcID, j.Step)
 	for _, f := range from {
 		params = append(params, f)

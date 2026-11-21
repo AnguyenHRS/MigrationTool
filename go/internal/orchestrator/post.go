@@ -138,6 +138,9 @@ type PostOptions struct {
 	VerifyDelays []time.Duration
 	// Log receives one line per finished job (V5 ID, outcome, cloud ID; never a body).
 	Log func(format string, args ...any)
+	// Trail receives each finished record and every problem as soon as it is known (post.log
+	// and problems.jsonl of the run, phase 32d); nil: none.
+	Trail *Trail
 	// Limit (post --limit, phase 20d): at most Limit files have their own records written
 	// (created, updated or cancelled), in plan order; 0 = no limit. With a limit the records
 	// go one at a time (plan order), and a profile inside a reservation or block file is never
@@ -282,11 +285,11 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	files, changed := withoutChanged(ctx, opt, files)
 	profiles, reservations, blocks, stays, rates, problems := collectSourcesSkipping(ctx, files, opt.Reservation, blockSkip(opt.Block))
 	opt.Reservation.SkippedBlocks = skippedBlocks(ctx, blocks, opt.Block, opt.Store)
-	res := &PostResult{Problems: append(changedIssues(changed), problems...), Changed: len(changed), Limit: opt.Limit}
+	res := &PostResult{Problems: opt.Trail.add(nil, append(changedIssues(changed), problems...)...), Changed: len(changed), Limit: opt.Limit}
 	defer func() {
 		res.Stopped = opt.gate.stopped()
 		if err := storeErr(); err != nil {
-			res.Problems = append(res.Problems, Issue{Entity: "store", Severity: transform.SeverityError,
+			res.Problems = opt.Trail.add(res.Problems, Issue{Entity: "store", Severity: transform.SeverityError,
 				Problem: "the job store could not be written (" + err.Error() + "); the run stopped after the current records, the next run checks them"})
 		}
 	}()
@@ -307,7 +310,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 
 	hashes := fileHashes{}
 	pkgs, pkgIssues := collectPackages(ctx, files)
-	res.Problems = append(res.Problems, pkgIssues...)
+	res.Problems = opt.Trail.add(res.Problems, pkgIssues...)
 	recordFiles(ctx, opt, profiles, reservations, blocks, stays, rates, pkgs, &hashes)
 	if len(changed) > 0 {
 		// Files set aside are recorded too, so the old tool's RawFile view shows each such
@@ -330,7 +333,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	results := make([]jobResult, len(profiles))
 	profilePanic := func(i int, p any) {
 		results[i] = panicResult(store.EntityProfile, profiles[i].file, profiles[i].v5, p)
-		opt.event("profile", profiles[i].v5, profiles[i].file, results[i].profile)
+		opt.event("profile", profiles[i].v5, profiles[i].file, results[i])
 	}
 	runPoolOnPanic(ctx, opt.Workers, len(profiles), func(ctx context.Context, i int) {
 		if opt.closed(profiles[i].file) {
@@ -339,14 +342,18 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 			results[i] = postProfile(ctx, profiles[i], hashes.of(profiles[i].file), locks, opt)
 		}
 		if !profiles[i].embedded {
-			opt.event("profile", profiles[i].v5, profiles[i].file, results[i].profile)
+			opt.event("profile", profiles[i].v5, profiles[i].file, results[i])
+		} else if results[i].profile != outNotSent {
+			// Not a record of its file for the screen, but a record of the store: post.log
+			// has a line for it too (phase 32d).
+			opt.Trail.Record("profile", profiles[i].v5, profiles[i].file, outcomeName(results[i].profile), results[i].problems)
 		}
 	}, profilePanic)
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	for i, r := range results {
-		res.Problems = append(res.Problems, r.problems...)
+		res.Problems = append(res.Problems, r.problems...) // in the trail with its record
 		res.Profiles.add(r.profile, profiles[i].embedded)
 		if !profiles[i].embedded {
 			res.notSent("profiles", r.profile)
@@ -458,7 +465,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		}
 		res.Negotiated = counts
 		for i, r := range nresults {
-			res.Problems = append(res.Problems, r.problems...)
+			res.Problems = opt.Trail.add(res.Problems, r.problems...)
 			if !profiles[i].embedded {
 				outcomes.noteStep(profiles[i].file, r.negotiated)
 			}
@@ -474,7 +481,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		}
 		res.Relationships = counts
 		for _, r := range rresults {
-			res.Problems = append(res.Problems, r.problems...)
+			res.Problems = opt.Trail.add(res.Problems, r.problems...)
 			outcomes.noteStep(r.file, r.out)
 		}
 	}
@@ -485,7 +492,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		bresults := make([]jobResult, len(blocks))
 		blockPanic := func(i int, p any) {
 			bresults[i] = panicResult(store.EntityBlock, blocks[i].file, blocks[i].code, p)
-			opt.event("block", blocks[i].code, blocks[i].file, bresults[i].profile)
+			opt.event("block", blocks[i].code, blocks[i].file, bresults[i])
 		}
 		runPoolOnPanic(ctx, opt.Workers, len(blocks), func(ctx context.Context, i int) {
 			if opt.closed(blocks[i].file) {
@@ -493,7 +500,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 			} else {
 				bresults[i] = postBlock(ctx, blocks[i], hashes.of(blocks[i].file), opt)
 			}
-			opt.event("block", blocks[i].code, blocks[i].file, bresults[i].profile)
+			opt.event("block", blocks[i].code, blocks[i].file, bresults[i])
 		}, blockPanic)
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -514,7 +521,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 			return nil, err
 		}
 		res.Restrictions = &counts
-		res.Problems = append(res.Problems, issues...)
+		res.Problems = opt.Trail.add(res.Problems, issues...)
 	}
 
 	// Reservations, after every profile and block: their cloud IDs come from the store.
@@ -529,7 +536,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		var issues []Issue
 		var ignored map[string]outcome
 		reservations, cancelled, issues, ignored = splitCancelled(reservations, opt.Reservation)
-		res.Problems = append(res.Problems, issues...)
+		res.Problems = opt.Trail.add(res.Problems, issues...)
 		for f, o := range ignored {
 			outcomes.note(f, o)
 		}
@@ -537,7 +544,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	for _, r := range reservations {
 		rid := strings.TrimSpace(r.res.ReservationID)
 		if first, dup := seen[rid]; dup && rid != "" {
-			res.Problems = append(res.Problems, Issue{Entity: store.EntityReservation, File: r.file, SrcID: rid, Problem: "same V5 reservation ID as " + first + "; this file is ignored", Severity: transform.SeverityError})
+			res.Problems = opt.Trail.add(res.Problems, Issue{Entity: store.EntityReservation, File: r.file, SrcID: rid, Problem: "same V5 reservation ID as " + first + "; this file is ignored", Severity: transform.SeverityError})
 			res.Reservations.Invalid++
 			outcomes.set(r.file, FilePending)
 			continue
@@ -559,7 +566,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	rresults := make([]jobResult, len(jobs))
 	reservationPanic := func(i int, p any) {
 		rresults[i] = panicResult(store.EntityReservation, jobs[i].src.file, jobs[i].rid, p)
-		opt.event("reservation", jobs[i].rid, jobs[i].src.file, rresults[i].profile)
+		opt.event("reservation", jobs[i].rid, jobs[i].src.file, rresults[i])
 	}
 	runPoolOnPanic(ctx, opt.Workers, len(jobs), func(ctx context.Context, i int) {
 		if opt.closed(jobs[i].src.file) {
@@ -567,7 +574,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		} else {
 			rresults[i] = postReservation(ctx, jobs[i].src, jobs[i].rid, hashes.of(jobs[i].src.file), locks, opt)
 		}
-		opt.event("reservation", jobs[i].rid, jobs[i].src.file, rresults[i].profile)
+		opt.event("reservation", jobs[i].rid, jobs[i].src.file, rresults[i])
 	}, reservationPanic)
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -602,7 +609,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 			return nil, err
 		}
 		res.BlockLinks = links
-		res.Problems = append(res.Problems, issues...)
+		res.Problems = opt.Trail.add(res.Problems, issues...)
 	}
 
 	// Post-phases, after every reservation: a share needs both legs in the cloud, and a
@@ -622,7 +629,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 			return nil, err
 		}
 		res.RoomRouting = &counts
-		res.Problems = append(res.Problems, issues...)
+		res.Problems = opt.Trail.add(res.Problems, issues...)
 	}
 	if opt.CombineShares && !stopped {
 		counts, issues := combineShares(ctx, all, &hashes, opt) // a partner whose stay is over is reported
@@ -630,7 +637,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 			return nil, err
 		}
 		res.Shares = &counts
-		res.Problems = append(res.Problems, issues...)
+		res.Problems = opt.Trail.add(res.Problems, issues...)
 	}
 	if opt.CheckIn && !stopped {
 		counts, issues := checkIns(ctx, srcs, &hashes, opt)
@@ -638,7 +645,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 			return nil, err
 		}
 		res.CheckIns = &counts
-		res.Problems = append(res.Problems, issues...)
+		res.Problems = opt.Trail.add(res.Problems, issues...)
 	}
 	if opt.CancellationSync {
 		counts, results := cancels(ctx, cancelled, &hashes, opt)
