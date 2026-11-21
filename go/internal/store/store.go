@@ -198,8 +198,9 @@ type Store struct {
 // (phase 20f); 6 the availability read-back (phase 20g1); 7 its details (phase 20g2); 8 the
 // mark of a record resolved by hand (phase 23c, resolve.go); 9 the child age notes (phase 26b,
 // childages.go); 10 the share legs, the old tool's share columns (phase 18a, share.go); 11 a
-// combine job of a broken share no longer counts as done (phase 18k, share.go).
-const schemaVersion = 11
+// combine job of a broken share no longer counts as done (phase 18k, share.go); 12 the index
+// jobs_file (UpdateFileStatuses).
+const schemaVersion = 12
 
 const schema = `
 CREATE TABLE jobs (
@@ -225,6 +226,11 @@ CREATE TABLE runs (
 	finished TEXT NOT NULL DEFAULT '',
 	summary  TEXT NOT NULL DEFAULT ''
 );`
+
+// migrationV12 indexes the jobs of a file: UpdateFileStatuses looks up the create jobs of
+// every RawFile row by file name, and without the index each lookup read the whole jobs
+// table (PDXSIN-UAT, 5001 files and 6012 jobs: about 100 s after every post, 0.03 s with it).
+const migrationV12 = `CREATE INDEX IF NOT EXISTS jobs_file ON jobs (file, step);`
 
 // Open opens or creates the store at path. WAL with synchronous=FULL makes every committed
 // status change survive a killed process or a power cut. It takes the store's run lock until
@@ -311,7 +317,7 @@ func (s *Store) migrate() error {
 		return fmt.Errorf("job store: %w", err)
 	}
 	defer tx.Rollback()
-	steps := []string{schema, migrationV2, migrationV3, migrationV4, migrationV5, migrationV6, migrationV7, migrationV8, migrationV9, migrationV10, migrationV11} // to version 1 … 11
+	steps := []string{schema, migrationV2, migrationV3, migrationV4, migrationV5, migrationV6, migrationV7, migrationV8, migrationV9, migrationV10, migrationV11, migrationV12} // to version 1 … 12
 	for _, ddl := range steps[v:] {
 		if _, err := tx.Exec(ddl); err != nil {
 			return fmt.Errorf("job store schema (version %d to %d): %w", v, schemaVersion, err)
