@@ -113,6 +113,10 @@ func checkIns(ctx context.Context, srcs []reservationSource, hashes *fileHashes,
 		slices.SortStableFunc(g, func(a, b int) int { return mainLegFirst(jobs[a].src) - mainLegFirst(jobs[b].src) })
 	}
 	results := make([]jobResult, len(jobs))
+	// A group whose task panics (phase 32b) leaves its records unfinished, not "created".
+	for i := range results {
+		results[i] = unfinishedResult()
+	}
 	runPool(ctx, opt.Workers, len(rooms), func(ctx context.Context, g int) {
 		for _, i := range rooms[g] {
 			results[i] = checkIn(ctx, jobs[i].src, jobs[i].rid, jobs[i].stay, hashes.of(jobs[i].src.file), opt)

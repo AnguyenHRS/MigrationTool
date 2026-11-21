@@ -61,6 +61,8 @@ export function CheckPostingSettings():Promise<ui.Result>;
 
 export function ChildBucketSettings():Promise<ui.ChildBuckets>;
 
+export function CloseAfterPost():Promise<void>;
+
 export function CopyMapping(arg1:string):Promise<ui.Paths>;
 
 export function CreateMappingTemplate(arg1:string,arg2:Array<string>,arg3:string,arg4:boolean):Promise<string>;
@@ -130,6 +132,8 @@ export function Paths():Promise<ui.Paths>;
 export function PausePost():Promise<void>;
 
 export function PendingFiles(arg1:string):Promise<Array<string>>;
+
+export function PostFinished():Promise<void>;
 
 export function PostGate(arg1:string):Promise<ui.Gate>;
 

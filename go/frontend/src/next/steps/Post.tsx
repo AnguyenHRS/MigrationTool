@@ -9,6 +9,7 @@
 // file added or changed, or a changed mapping, closes it (user, 2026-11-10). Open steps (N)
 // lists the job store's steps that are not done, read again after each post (phase 21d).
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { App, askAI, errorText, EventsOn, failure, Issue, output, Result } from '../../api'
 import { IssueTable } from '../../components'
 import OpenSteps, { OpenStepsButton, useOpenSteps } from './OpenSteps'
@@ -125,6 +126,9 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
   const [busy, setBusy] = useState(false)
   const [paused, setPaused] = useState(false)
   const [stopping, setStopping] = useState(false)
+  // Closing the window during a post (phase 32b): Go holds the close and asks here.
+  const [askClose, setAskClose] = useState(false)
+  const [closing, setClosing] = useState(false)
   // The live progress (phase 32a): the latest "post-batch", running totals and the last lines.
   const [batch, setBatch] = useState<PostBatch>()
   const [live, setLive] = useState<Result>()
@@ -151,6 +155,7 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
   // Go runs one command at a time: the step tells the shell while its post runs (20y).
   useEffect(() => props.m.setRunning('the post', busy), [busy])
   useEffect(() => EventsOn('post-batch', (b: PostBatch) => listening.current && setBatch(b)), [])
+  useEffect(() => EventsOn('close-requested', () => setAskClose(true)), [])
   useEffect(() => {
     if (!props.active) return
     refreshGate()
@@ -237,6 +242,8 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
     } catch (e) {
       setErr(errorText(e))
     }
+    // Files sorted, problems and report read: a close waiting for this post may go on (32b).
+    App.PostFinished().catch(() => undefined)
     listening.current = false
     setBusy(false)
     setCode('') // the next post is confirmed again
@@ -302,6 +309,12 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
     App.StopPost()
     setStopping(true)
   }
+  const closeAfterPost = () => {
+    setAskClose(false)
+    setClosing(true)
+    setStopping(true)
+    App.CloseAfterPost()
+  }
 
   // Progress per kind: from the live batch while posting, else from the summary shown.
   const progress = progressOf(batch, sum as Record<string, unknown> | undefined, dry, busy)
@@ -327,8 +340,32 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
     </div>
   )
 
+  // On the body, so it shows on whichever step is open.
+  const closeDialog =
+    askClose &&
+    createPortal(
+      <div className="modal-back">
+        <div className="modal" role="dialog" aria-modal="true" aria-labelledby="close-post-title">
+          <h3 id="close-post-title">A post is running</h3>
+          <p className="sub">
+            Closing now would cut off the records being sent. The app can stop after the records being sent, sort the files and then close. The rest stays in the folder for the next post.
+          </p>
+          <div className="row" style={{ justifyContent: 'flex-end', marginTop: 14 }}>
+            <button className="b" onClick={() => setAskClose(false)}>
+              Keep posting
+            </button>
+            <button className="b primary" onClick={closeAfterPost}>
+              Stop after the current records, then close
+            </button>
+          </div>
+        </div>
+      </div>,
+      document.body,
+    )
+
   return (
     <>
+      {closeDialog}
       <StepHead
         title="Post to OPERA Cloud"
         hint="Send the records to OPERA Cloud. Posting cannot be undone: post one record first, check it in OPERA Cloud, then post the rest. What failed or waits for a later run is in the Pending list under Details."
@@ -346,7 +383,7 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
         )}
         {busy ? (
           <>
-            <h2>{paused ? 'Paused' : stopping ? 'Stopping…' : 'Posting'}</h2>
+            <h2>{closing ? 'Closing after the current records…' : paused ? 'Paused' : stopping ? 'Stopping…' : 'Posting'}</h2>
             <div className="n-bar" role="progressbar" aria-label="Records sent" aria-valuemin={0} aria-valuemax={goal} aria-valuenow={Math.min(sent, goal)}>
               <span style={{ width: Math.min(100, (100 * sent) / goal) + '%' }} />
             </div>

@@ -114,6 +114,10 @@ export function ChildBucketSettings() {
   return window['go']['ui']['App']['ChildBucketSettings']();
 }
 
+export function CloseAfterPost() {
+  return window['go']['ui']['App']['CloseAfterPost']();
+}
+
 export function CopyMapping(arg1) {
   return window['go']['ui']['App']['CopyMapping'](arg1);
 }
@@ -252,6 +256,10 @@ export function PausePost() {
 
 export function PendingFiles(arg1) {
   return window['go']['ui']['App']['PendingFiles'](arg1);
+}
+
+export function PostFinished() {
+  return window['go']['ui']['App']['PostFinished']();
 }
 
 export function PostGate(arg1) {

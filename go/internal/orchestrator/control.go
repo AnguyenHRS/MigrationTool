@@ -3,6 +3,7 @@ package orchestrator
 import (
 	"context"
 	"sync"
+	"sync/atomic"
 )
 
 // Control lets the desktop app pause or stop a live post (phase 20d). It is checked only
@@ -18,6 +19,9 @@ type Control struct {
 	// Records kept back by the limit or a stop send none (the summary's notSent counts them).
 	// Called from the workers, so it must be safe for concurrent use.
 	Event func(Event)
+	// live counts the live posts running with this control (Post), so the CLI's first Ctrl+C
+	// knows whether a graceful stop means anything (phase 32b).
+	live atomic.Int32
 }
 
 // Event is one finished record of a live post, for the progress screen. Never a body.
@@ -48,6 +52,19 @@ func (c *Control) Resume() { c.change(func() { c.paused = false }) }
 // Stop: no record starts any more (also when paused); the ones running finish, the rest are
 // not sent and the post-phases wait for the next run. The run still ends with its summary.
 func (c *Control) Stop() { c.change(func() { c.stopped = true }) }
+
+// Live reports whether a live post is running with this control (a nil control: never).
+func (c *Control) Live() bool { return c != nil && c.live.Load() > 0 }
+
+// Posting marks a live post as running with this control until the returned func is called
+// (Post does it; exported for the CLI's signal tests).
+func (c *Control) Posting() func() {
+	if c == nil {
+		return func() {}
+	}
+	c.live.Add(1)
+	return func() { c.live.Add(-1) }
+}
 
 // Paused and Stopped report the state (a nil control is never either).
 func (c *Control) Paused() bool {

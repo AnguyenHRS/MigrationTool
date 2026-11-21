@@ -81,14 +81,14 @@ func postRelationships(ctx context.Context, profiles []profileSource, hashes *fi
 		return nil, nil
 	}
 	results := make([]relResult, len(links))
-	runPool(ctx, opt.Workers, len(links), func(ctx context.Context, i int) {
+	runPoolOnPanic(ctx, opt.Workers, len(links), func(ctx context.Context, i int) {
 		l := links[i]
 		p := &poster{opt: opt, src: l.src}
 		results[i].out = p.relationship(ctx, l, hashes.of(l.src.file))
 		results[i].file = l.src.file
 		results[i].problems = p.out.problems
 		opt.Log("profile %s: relationship %s with %s %s", l.src.v5, l.link.Body.Relationship.SourceRelation, l.link.TargetV5, outcomeName(results[i].out))
-	})
+	}, func(i int, _ any) { results[i] = relResult{file: links[i].src.file, out: outUnfinished} })
 	counts := &ARCounts{}
 	for _, r := range results {
 		counts.add(r.out)

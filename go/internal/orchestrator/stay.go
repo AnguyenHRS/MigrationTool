@@ -46,7 +46,7 @@ func missingStayProfiles(ctx context.Context, x *oxi.Stay, available map[string]
 func postStays(ctx context.Context, stays []staySource, hashes *fileHashes, opt PostOptions) (ResCounts, []jobResult) {
 	var counts ResCounts
 	results := make([]jobResult, len(stays))
-	runPool(ctx, opt.Workers, len(stays), func(ctx context.Context, i int) {
+	runJobPool(ctx, opt.Workers, results, func(ctx context.Context, i int) {
 		if opt.closed(stays[i].file) {
 			results[i] = notSentResult()
 		} else {

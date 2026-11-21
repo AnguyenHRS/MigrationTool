@@ -357,6 +357,10 @@ func combineShares(ctx context.Context, srcs []reservationSource, hashes *fileHa
 		}
 		byMain[pr.mainID] = append(byMain[pr.mainID], i)
 	}
+	// A share whose task panics (phase 32b) leaves its legs unfinished, not "created".
+	for i := range results {
+		results[i] = unfinishedResult()
+	}
 	runPool(ctx, opt.Workers, len(mains), func(ctx context.Context, g int) {
 		for _, i := range byMain[mains[g]] {
 			src, _, _ := set.pairs[i].here()

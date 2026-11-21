@@ -60,7 +60,7 @@ func roomRoutings(ctx context.Context, srcs []reservationSource, hashes *fileHas
 		jobs = append(jobs, job{s, strings.TrimSpace(s.res.ReservationID), reqs})
 	}
 	results := make([]jobResult, len(jobs))
-	runPool(ctx, opt.Workers, len(jobs), func(ctx context.Context, i int) {
+	runJobPool(ctx, opt.Workers, results, func(ctx context.Context, i int) {
 		results[i] = roomRoute(ctx, jobs[i].src, jobs[i].rid, jobs[i].reqs, hashes.of(jobs[i].src.file), locks, opt)
 	})
 	var issues []Issue

@@ -142,7 +142,11 @@ func main() {
 			},
 		},
 		// Closing the assistant's own window hands its conversation back to the main window.
+		// Closing during a post is held and asked about (phase 32b, ui.BeforeClose).
 		OnBeforeClose: func(context.Context) bool {
+			if ui.BeforeClose(app) {
+				return true
+			}
 			if assistant {
 				ui.DockOnClose(app)
 			}
@@ -151,6 +155,7 @@ func main() {
 		OnStartup: func(ctx context.Context) {
 			appCtx = ctx
 			app.Emit = func(event string, data any) { runtime.EventsEmit(ctx, event, data) }
+			app.Quit = func() { runtime.Quit(ctx) }
 			app.PickFolder = func(title, start string) (string, error) {
 				return runtime.OpenDirectoryDialog(ctx, runtime.OpenDialogOptions{Title: title, DefaultDirectory: start})
 			}

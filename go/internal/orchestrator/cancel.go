@@ -87,7 +87,7 @@ func cancels(ctx context.Context, srcs []reservationSource, hashes *fileHashes, 
 		jobs = append(jobs, job{s, rid, c})
 	}
 	results := make([]jobResult, len(jobs))
-	runPool(ctx, opt.Workers, len(jobs), func(ctx context.Context, i int) {
+	runJobPool(ctx, opt.Workers, results, func(ctx context.Context, i int) {
 		if opt.closed(jobs[i].src.file) {
 			results[i] = notSentResult()
 		} else {

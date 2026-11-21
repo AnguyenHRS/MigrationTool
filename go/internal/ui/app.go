@@ -90,12 +90,20 @@ type App struct {
 	PickSaveFile func(title, dir, name, kind string) (string, error) // kind "excel" (a workbook) or "csv"
 	PickOpenFile func(title, dir, kind string) (string, error)       // kind "excel", "db", "csv", "pdf", "txt", "extract" or "avail"
 	run          func(ctx context.Context, args []string, stdout, stderr io.Writer) int
+	// Quit closes the app (runtime.Quit); CloseAfterPost calls it once the post has drained.
+	Quit func()
 
 	mu     sync.Mutex
 	busy   bool
 	cancel context.CancelFunc
 	// busyWhat is the command that holds busy, for the app log when another one is refused.
 	busyWhat string
+	// round is the Step 5 post from its start until the page has sorted its files
+	// (PostFinished); closing is set once the user chose to close after it, quitting once the
+	// app quits (closepost.go).
+	round    *postRound
+	closing  bool
+	quitting bool
 	// checkCancel stops a whole Validate, which may run two commands (lists, then the check):
 	// between them cancel is nil, so a Stop pressed then would be lost without it.
 	checkCancel  context.CancelFunc

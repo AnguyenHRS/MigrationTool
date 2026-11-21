@@ -262,6 +262,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		opt.Log = func(string, ...any) {}
 	}
 	opt.gate = newRecordGate(ControlFrom(ctx), opt.Limit)
+	defer ControlFrom(ctx).Posting()()
 	// A small limit is a test post ("post 1 record, check it in OPERA Cloud"): it must be
 	// exactly the first n records in plan order, so one at a time. A larger limit is a real
 	// batch (the Post step always sends a number, "Post the rest" included), so it keeps the
@@ -316,7 +317,11 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	}()
 	locks := &keyedLocks{}
 	results := make([]jobResult, len(profiles))
-	runPool(ctx, opt.Workers, len(profiles), func(ctx context.Context, i int) {
+	profilePanic := func(i int, p any) {
+		results[i] = panicResult(store.EntityProfile, profiles[i].file, profiles[i].v5, p)
+		opt.event("profile", profiles[i].v5, profiles[i].file, results[i].profile)
+	}
+	runPoolOnPanic(ctx, opt.Workers, len(profiles), func(ctx context.Context, i int) {
 		if opt.closed(profiles[i].file) {
 			results[i] = notSentResult()
 		} else {
@@ -325,7 +330,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		if !profiles[i].embedded {
 			opt.event("profile", profiles[i].v5, profiles[i].file, results[i].profile)
 		}
-	})
+	}, profilePanic)
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -467,14 +472,18 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	// reservations that link to them.
 	if len(blocks) > 0 {
 		bresults := make([]jobResult, len(blocks))
-		runPool(ctx, opt.Workers, len(blocks), func(ctx context.Context, i int) {
+		blockPanic := func(i int, p any) {
+			bresults[i] = panicResult(store.EntityBlock, blocks[i].file, blocks[i].code, p)
+			opt.event("block", blocks[i].code, blocks[i].file, bresults[i].profile)
+		}
+		runPoolOnPanic(ctx, opt.Workers, len(blocks), func(ctx context.Context, i int) {
 			if opt.closed(blocks[i].file) {
 				bresults[i] = notSentResult()
 			} else {
 				bresults[i] = postBlock(ctx, blocks[i], hashes.of(blocks[i].file), opt)
 			}
 			opt.event("block", blocks[i].code, blocks[i].file, bresults[i].profile)
-		})
+		}, blockPanic)
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
@@ -537,14 +546,18 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		opt.waitMain = set.waitMain
 	}
 	rresults := make([]jobResult, len(jobs))
-	runPool(ctx, opt.Workers, len(jobs), func(ctx context.Context, i int) {
+	reservationPanic := func(i int, p any) {
+		rresults[i] = panicResult(store.EntityReservation, jobs[i].src.file, jobs[i].rid, p)
+		opt.event("reservation", jobs[i].rid, jobs[i].src.file, rresults[i].profile)
+	}
+	runPoolOnPanic(ctx, opt.Workers, len(jobs), func(ctx context.Context, i int) {
 		if opt.closed(jobs[i].src.file) {
 			rresults[i] = notSentResult()
 		} else {
 			rresults[i] = postReservation(ctx, jobs[i].src, jobs[i].rid, hashes.of(jobs[i].src.file), locks, opt)
 		}
 		opt.event("reservation", jobs[i].rid, jobs[i].src.file, rresults[i].profile)
-	})
+	}, reservationPanic)
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}

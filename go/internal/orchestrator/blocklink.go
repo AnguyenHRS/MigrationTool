@@ -106,6 +106,10 @@ func linkBlocks(ctx context.Context, opt PostOptions) (*BlockLinkCounts, []Issue
 		groups[g] = append(groups[g], i)
 	}
 	results := make([]jobResult, len(todo))
+	// A group whose task panics (phase 32b) leaves its records unfinished, not "created".
+	for i := range results {
+		results[i] = unfinishedResult()
+	}
 	runPool(ctx, opt.Workers, len(groups), func(ctx context.Context, g int) {
 		for _, i := range groups[g] {
 			results[i] = linkBlock(ctx, todo[i], opt)

@@ -54,10 +54,17 @@ func (a *App) PostRecords(folder string, choice PostChoice, limit int, hotelCode
 	}
 	a.post = &postCtl{ctrl: ctrl}
 	a.mu.Unlock()
+	// Closing the window, shutting down or sleeping during the post (phase 32b): the close is
+	// held and asked about (closepost.go), the PC stays awake and a shutdown waits for the
+	// records under way (keepawake_windows.go).
+	round := a.startRound(ctrl)
+	awake := keepAwake(ctrl.Stop)
 	defer func() {
+		awake()
 		a.mu.Lock()
 		a.post = nil
 		a.mu.Unlock()
+		round.end()
 	}()
 	ctx := context.WithValue(orchestrator.WithControl(context.Background(), ctrl), logSinkKey{}, batch.line)
 	batch.start(batchEvery)
