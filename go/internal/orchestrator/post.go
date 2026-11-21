@@ -262,8 +262,14 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		opt.Log = func(string, ...any) {}
 	}
 	opt.gate = newRecordGate(ControlFrom(ctx), opt.Limit)
-	if opt.Limit > 0 {
-		opt.Workers = 1 // "the first n records in plan order" needs them one at a time
+	// A small limit is a test post ("post 1 record, check it in OPERA Cloud"): it must be
+	// exactly the first n records in plan order, so one at a time. A larger limit is a real
+	// batch (the Post step always sends a number, "Post the rest" included), so it keeps the
+	// setting workers: the gate still lets at most n files through, but with several workers
+	// a record may overtake one at most workers-1 places before it, which then waits for the
+	// next post (user, 2026-11-21: a 4999-record post ran with one worker).
+	if opt.Limit > 0 && opt.Limit <= opt.Workers {
+		opt.Workers = 1
 	}
 	// Update changed records = No: files whose records are in the cloud already and changed
 	// are set aside (UPDATE) before anything is read or sent, for a later batch (phase 19).

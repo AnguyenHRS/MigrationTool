@@ -104,6 +104,37 @@ func TestPostLimit(t *testing.T) {
 	}
 }
 
+// TestPostLimitParallel: a limit above the setting workers posts in parallel, yet each run
+// creates exactly min(limit, left) profiles and no profile is ever created twice.
+func TestPostLimitParallel(t *testing.T) {
+	ctx := context.Background()
+	want := validProfiles(t)
+	files := profileFiles(t)
+	cloud := newFakeCloud()
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	const limit = 5 // postOptions uses 4 workers
+	done := 0
+	for run := 1; done < want; run++ {
+		if run > want {
+			t.Fatalf("no progress after %d runs: %d of %d", run, done, want)
+		}
+		opt := postOptions(t, st, cloud)
+		opt.Limit = limit
+		res, err := Post(ctx, files, opt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := min(limit, want-done)
+		if res.Profiles.Created != n || cloud.creates != done+n {
+			t.Fatalf("run %d: %+v, %d creates in all, want %d", run, res.Profiles, cloud.creates, done+n)
+		}
+		done += n
+	}
+	if len(cloud.profiles) != want || cloud.creates != want {
+		t.Errorf("%d cloud profiles, %d creates; want %d", len(cloud.profiles), cloud.creates, want)
+	}
+}
+
 // TestPostLimitEmbeddedProfiles: with a limit a reservation uses only profiles posted from
 // profile files (user, 2026-11-07): its own copies are never created and it waits; once its
 // profiles are in the cloud it takes one slot.
