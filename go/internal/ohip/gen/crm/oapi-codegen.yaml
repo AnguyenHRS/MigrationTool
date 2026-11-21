@@ -9,6 +9,7 @@ output-options:
     - changeMembership
     - changeProfileCashieringDetails
     - deleteProfileCommissionAccount
+    - getCashieringDetails
     - getProfile
     - getProfileCommissionAccount
     - getProfileRelationships

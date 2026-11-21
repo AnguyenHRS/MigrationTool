@@ -147,34 +147,35 @@ func writeJSONFile(path string, v any) error {
 
 // PostSummary is what a live `post` prints and saves. Fields are in sorted key order.
 type PostSummary struct {
-	ARAccounts    ARCounts               `json:"arAccounts"`
-	BlockLinks    *BlockLinkCounts       `json:"blockLinks,omitempty"`         // only when the store has block links
-	Cancels       *CancelCounts          `json:"cancels,omitempty"`            // only when cancellationSync is on
-	Commissions   *ARCounts              `json:"commissionAccounts,omitempty"` // only when a commission account is sent (phase 17m)
-	Changed       int                    `json:"changed,omitempty"`            // files set aside into UPDATE (Update changed records = No, phase 19)
-	CheckIns      *CheckInCounts         `json:"checkIns,omitempty"`           // only when checkIn is on
-	FixedCharges  *ARCounts              `json:"fixedCharges,omitempty"`       // only when a reservation has fixed charges
-	Keywords      *ARCounts              `json:"keywords,omitempty"`           // only when a profile has keywords
-	Limit         int                    `json:"limit,omitempty"`              // post --limit (phase 20d)
-	Preferences   *ARCounts              `json:"preferences,omitempty"`        // only when a profile has preferences
-	Negotiated    *ARCounts              `json:"negotiatedRates,omitempty"`    // only when a profile has negotiated rates
-	NotSent       map[string]int         `json:"notSent,omitempty"`            // records kept back by --limit or a stop, per kind
-	Relationships *ARCounts              `json:"relationships,omitempty"`      // only when a profile has relationships (phase 17t)
-	Blocks        *BlockCounts           `json:"blocks,omitempty"`             // only when the run has block files
-	Mode          string                 `json:"mode"`
-	Out           string                 `json:"out"`
-	Packages      *PackageCounts         `json:"packages,omitempty"` // only when the run has package files
-	Problems      ProblemCounts          `json:"problems"`
-	Profiles      PostCounts             `json:"profiles"`
-	Rates         *RateCounts            `json:"rates,omitempty"` // only when the run has rate files
-	Reservations  ResCounts              `json:"reservations"`
-	Restrictions  *RestrictionPostCounts `json:"restrictions,omitempty"` // only when the run has restriction files
-	RoomRouting   *RoomRoutingCounts     `json:"roomRouting,omitempty"`  // only when a reservation routes to another
-	Routing       ARCounts               `json:"routing"`
-	Run           string                 `json:"run"`
-	Shares        *ShareCounts           `json:"shares,omitempty"`  // only when combineShares is on
-	Stays         *ResCounts             `json:"stays,omitempty"`   // only when the run has stay files
-	Stopped       bool                   `json:"stopped,omitempty"` // the user stopped the run; post-phases left for the next run
+	ARAccounts     ARCounts               `json:"arAccounts"`
+	BlockLinks     *BlockLinkCounts       `json:"blockLinks,omitempty"`         // only when the store has block links
+	Cancels        *CancelCounts          `json:"cancels,omitempty"`            // only when cancellationSync is on
+	Commissions    *ARCounts              `json:"commissionAccounts,omitempty"` // only when a commission account is sent (phase 17m)
+	ProfileRouting *ARCounts              `json:"profileRouting,omitempty"`     // only when a profile has routing codes (phase 31a)
+	Changed        int                    `json:"changed,omitempty"`            // files set aside into UPDATE (Update changed records = No, phase 19)
+	CheckIns       *CheckInCounts         `json:"checkIns,omitempty"`           // only when checkIn is on
+	FixedCharges   *ARCounts              `json:"fixedCharges,omitempty"`       // only when a reservation has fixed charges
+	Keywords       *ARCounts              `json:"keywords,omitempty"`           // only when a profile has keywords
+	Limit          int                    `json:"limit,omitempty"`              // post --limit (phase 20d)
+	Preferences    *ARCounts              `json:"preferences,omitempty"`        // only when a profile has preferences
+	Negotiated     *ARCounts              `json:"negotiatedRates,omitempty"`    // only when a profile has negotiated rates
+	NotSent        map[string]int         `json:"notSent,omitempty"`            // records kept back by --limit or a stop, per kind
+	Relationships  *ARCounts              `json:"relationships,omitempty"`      // only when a profile has relationships (phase 17t)
+	Blocks         *BlockCounts           `json:"blocks,omitempty"`             // only when the run has block files
+	Mode           string                 `json:"mode"`
+	Out            string                 `json:"out"`
+	Packages       *PackageCounts         `json:"packages,omitempty"` // only when the run has package files
+	Problems       ProblemCounts          `json:"problems"`
+	Profiles       PostCounts             `json:"profiles"`
+	Rates          *RateCounts            `json:"rates,omitempty"` // only when the run has rate files
+	Reservations   ResCounts              `json:"reservations"`
+	Restrictions   *RestrictionPostCounts `json:"restrictions,omitempty"` // only when the run has restriction files
+	RoomRouting    *RoomRoutingCounts     `json:"roomRouting,omitempty"`  // only when a reservation routes to another
+	Routing        ARCounts               `json:"routing"`
+	Run            string                 `json:"run"`
+	Shares         *ShareCounts           `json:"shares,omitempty"`  // only when combineShares is on
+	Stays          *ResCounts             `json:"stays,omitempty"`   // only when the run has stay files
+	Stopped        bool                   `json:"stopped,omitempty"` // the user stopped the run; post-phases left for the next run
 }
 
 // NewRunFolder creates <runsDir>/<yyyyMMdd-HHmmss> (with -2, -3, ... when it exists).
@@ -201,7 +202,7 @@ func WritePost(r *PostResult, dir, run string) (PostSummary, error) {
 		Reservations: r.Reservations, Routing: r.Routing, Run: run, Shares: r.Shares, Blocks: r.Blocks,
 		CheckIns: r.CheckIns, BlockLinks: r.BlockLinks, Cancels: r.Cancels, Stays: r.Stays, Rates: r.Rates, Packages: r.Packages,
 		Restrictions: r.Restrictions, FixedCharges: r.FixedCharges, Keywords: r.Keywords, Negotiated: r.Negotiated, Preferences: r.Preferences,
-		RoomRouting: r.RoomRouting, Changed: r.Changed, Relationships: r.Relationships, Commissions: r.Commissions,
+		RoomRouting: r.RoomRouting, Changed: r.Changed, Relationships: r.Relationships, Commissions: r.Commissions, ProfileRouting: r.ProfileRouting,
 		Limit: r.Limit, NotSent: r.NotSent, Stopped: r.Stopped,
 	}
 	for _, i := range r.Problems {

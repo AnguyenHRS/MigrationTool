@@ -96,7 +96,8 @@ type Certification struct {
 	ID   string `xml:"certificationID,omitempty" mask:"id"`
 }
 
-// ProfRouting is a V5 profile routing instruction (a billing code per resort); not migrated.
+// ProfRouting is a V5 profile routing instruction (a billing code per resort); migrated as a
+// billing code of the profile (phase 31a).
 type ProfRouting struct {
 	RoutingCode  string `xml:"routingCode,attr,omitempty"`
 	InactiveDate string `xml:"mfInactiveDate,attr,omitempty"`

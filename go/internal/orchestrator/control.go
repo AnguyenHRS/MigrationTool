@@ -178,5 +178,5 @@ func (o PostOptions) event(kind, srcID, file string, out outcome) {
 
 // notSentResult is the result of a record the gate kept back: nothing read or sent.
 func notSentResult() jobResult {
-	return jobResult{profile: outNotSent, ar: outNone, routing: outNone, fixed: outNone, keywords: outNone, preferences: outNone, negotiated: outNone, commission: outNone}
+	return jobResult{profile: outNotSent, ar: outNone, routing: outNone, fixed: outNone, keywords: outNone, preferences: outNone, negotiated: outNone, commission: outNone, profileRouting: outNone}
 }

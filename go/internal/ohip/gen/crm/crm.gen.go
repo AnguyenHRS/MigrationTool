@@ -4607,6 +4607,17 @@ type ProfileCashieringDetails struct {
 	Warnings *WarningsType `json:"warnings,omitempty"`
 }
 
+// ProfileCashieringDetailsInfo Response object containing profile routing instructions.
+type ProfileCashieringDetailsInfo struct {
+	Links *Links `json:"links,omitempty"`
+
+	// ProfileCashieringDetailList Cashiering details for the profile.
+	ProfileCashieringDetailList *[]ProfileCashieringDetailType `json:"profileCashieringDetailList,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
 // ProfileCashieringType Contains cashiering related details for the profile
 type ProfileCashieringType struct {
 	// ArNoCentral Account Receivables Central Number.
@@ -8336,6 +8347,24 @@ type PutProfileApplicationJSONCharsetUTF8Body struct {
 	Warnings *WarningsType `json:"warnings,omitempty"`
 }
 
+// GetCashieringDetailsParams defines parameters for GetCashieringDetails.
+type GetCashieringDetailsParams struct {
+	// FetchPaymentMethod Boolean flag that indicates whether the payment method has to be fetched or not.
+	FetchPaymentMethod *bool `form:"fetchPaymentMethod,omitempty" json:"fetchPaymentMethod,omitempty"`
+
+	// FetchRoutingInstruction Boolean flag that indicates whether the routing instruction has to be fetched or not.
+	FetchRoutingInstruction *bool `form:"fetchRoutingInstruction,omitempty" json:"fetchRoutingInstruction,omitempty"`
+
+	// IdContext Used to identify the source of the identifier (e.g., IATA, ABTA).
+	IdContext *string `form:"idContext,omitempty" json:"idContext,omitempty"`
+
+	// IdType A reference to the type of object defined by the UniqueID element.
+	IdType *string `form:"idType,omitempty" json:"idType,omitempty"`
+
+	// HotelIds List of Hotel Codes.
+	HotelIds *[]string `form:"hotelIds,omitempty" json:"hotelIds,omitempty"`
+}
+
 // ChangeProfileCashieringDetailsApplicationJSONCharsetUTF8Body defines parameters for ChangeProfileCashieringDetails.
 type ChangeProfileCashieringDetailsApplicationJSONCharsetUTF8Body = ProfileCashieringDetails
 
@@ -8600,6 +8629,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /crm/v1/profiles/{profileId} (the `PutProfile` operationId).
 	PutProfileWithApplicationJSONCharsetUTF8Body(ctx context.Context, profileId string, body PutProfileApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetCashieringDetails Get cashiering details for a profile
+	//
+	// Retrieve any profile Financial details that exists on a profile (typically Company or Travel Agent profiles).  This includes Routing Instructions on the profile. <p><strong>OperationId:</strong>getCashieringDetails</p>
+	//
+	// Corresponds with GET /crm/v1/profiles/{profileId}/cashieringDetails (the `GetCashieringDetails` operationId).
+	GetCashieringDetails(ctx context.Context, profileId string, params *GetCashieringDetailsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ChangeProfileCashieringDetailsWithBody Change cashiering details for a profile
 	//
@@ -8912,6 +8948,23 @@ func (c *Client) PutProfileWithBody(ctx context.Context, profileId string, conte
 // Corresponds with PUT /crm/v1/profiles/{profileId} (the `PutProfile` operationId).
 func (c *Client) PutProfileWithApplicationJSONCharsetUTF8Body(ctx context.Context, profileId string, body PutProfileApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPutProfileRequestWithApplicationJSONCharsetUTF8Body(c.Server, profileId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetCashieringDetails Get cashiering details for a profile
+//
+// Retrieve any profile Financial details that exists on a profile (typically Company or Travel Agent profiles).  This includes Routing Instructions on the profile. <p><strong>OperationId:</strong>getCashieringDetails</p>
+//
+// Corresponds with GET /crm/v1/profiles/{profileId}/cashieringDetails (the `GetCashieringDetails` operationId).
+func (c *Client) GetCashieringDetails(ctx context.Context, profileId string, params *GetCashieringDetailsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCashieringDetailsRequest(c.Server, profileId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -10508,6 +10561,115 @@ func NewPutProfileRequestWithBody(server string, profileId string, contentType s
 	return req, nil
 }
 
+// NewGetCashieringDetailsRequest constructs an http.Request for the GetCashieringDetails method
+func NewGetCashieringDetailsRequest(server string, profileId string, params *GetCashieringDetailsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "profileId", profileId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/crm/v1/profiles/%s/cashieringDetails", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.FetchPaymentMethod != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fetchPaymentMethod", *params.FetchPaymentMethod, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.FetchRoutingInstruction != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fetchRoutingInstruction", *params.FetchRoutingInstruction, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IdContext != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "idContext", *params.IdContext, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IdType != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "idType", *params.IdType, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.HotelIds != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "hotelIds", *params.HotelIds, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewChangeProfileCashieringDetailsRequestWithApplicationJSONCharsetUTF8Body calls the generic ChangeProfileCashieringDetails builder with application/json;charset=UTF-8 body
 func NewChangeProfileCashieringDetailsRequestWithApplicationJSONCharsetUTF8Body(server string, profileId string, body ChangeProfileCashieringDetailsApplicationJSONCharsetUTF8RequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -11342,6 +11504,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /crm/v1/profiles/{profileId} (the `PutProfile` operationId).
 	PutProfileWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, profileId string, body PutProfileApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PutProfileResponse, error)
 
+	// GetCashieringDetailsWithResponse Get cashiering details for a profile
+	//
+	// Retrieve any profile Financial details that exists on a profile (typically Company or Travel Agent profiles).  This includes Routing Instructions on the profile. <p><strong>OperationId:</strong>getCashieringDetails</p>
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /crm/v1/profiles/{profileId}/cashieringDetails (the `GetCashieringDetails` operationId).
+	GetCashieringDetailsWithResponse(ctx context.Context, profileId string, params *GetCashieringDetailsParams, reqEditors ...RequestEditorFn) (*GetCashieringDetailsResponse, error)
+
 	// ChangeProfileCashieringDetailsWithBodyWithResponse Change cashiering details for a profile
 	//
 	// Update a profiles Financial details, such as billing, routing instructions. <p><strong>OperationId:</strong>changeProfileCashieringDetails</p>
@@ -11916,6 +12087,75 @@ func (r PutProfileResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PutProfileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetCashieringDetailsResponse200Headers the declared response headers of an HTTP 200 response for GetCashieringDetails
+type GetCashieringDetailsResponse200Headers struct {
+	ContentLanguage *string
+}
+
+type GetCashieringDetailsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *ProfileCashieringDetailsInfo
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetCashieringDetailsResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r GetCashieringDetailsResponse) GetApplicationjsonCharsetUTF8200() *ProfileCashieringDetailsInfo {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetCashieringDetailsResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetCashieringDetailsResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetCashieringDetailsResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetCashieringDetailsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetCashieringDetailsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetCashieringDetailsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetCashieringDetailsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -12826,6 +13066,21 @@ func (c *ClientWithResponses) PutProfileWithApplicationJSONCharsetUTF8BodyWithRe
 	return ParsePutProfileResponse(rsp)
 }
 
+// GetCashieringDetailsWithResponse Get cashiering details for a profile
+//
+// Retrieve any profile Financial details that exists on a profile (typically Company or Travel Agent profiles).  This includes Routing Instructions on the profile. <p><strong>OperationId:</strong>getCashieringDetails</p>
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /crm/v1/profiles/{profileId}/cashieringDetails (the `GetCashieringDetails` operationId).
+func (c *ClientWithResponses) GetCashieringDetailsWithResponse(ctx context.Context, profileId string, params *GetCashieringDetailsParams, reqEditors ...RequestEditorFn) (*GetCashieringDetailsResponse, error) {
+	rsp, err := c.GetCashieringDetails(ctx, profileId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetCashieringDetailsResponse(rsp)
+}
+
 // ChangeProfileCashieringDetailsWithBodyWithResponse Change cashiering details for a profile
 //
 // Update a profiles Financial details, such as billing, routing instructions. <p><strong>OperationId:</strong>changeProfileCashieringDetails</p>
@@ -13641,6 +13896,96 @@ func ParsePutProfileResponse(rsp *http.Response) (*PutProfileResponse, error) {
 				return nil, err
 			}
 			headers.Location = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetCashieringDetailsResponse parses an HTTP response from a GetCashieringDetailsWithResponse call
+func ParseGetCashieringDetailsResponse(rsp *http.Response) (*GetCashieringDetailsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetCashieringDetailsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProfileCashieringDetailsInfo
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetCashieringDetailsResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
 		}
 		response.Headers200 = &headers
 	}

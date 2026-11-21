@@ -56,6 +56,7 @@ var stepKind = map[string]string{
 	store.StepPreferences:       "Preferences",
 	store.StepNegotiatedRates:   "Negotiated rates",
 	store.StepCommissionAccount: "Commission",
+	store.StepProfileRouting:    "Profile routing",
 	store.StepRelationships:     "Relationship",
 	store.StepBlockGrid:         "Block grid",
 	store.StepBlockStatus:       "Block status",

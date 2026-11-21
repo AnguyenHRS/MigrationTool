@@ -29,6 +29,9 @@ type ProfileBody struct {
 	// CommissionAccount is set on the account with setProfileCommissionAccount after the create
 	// (phase 17m): OPERA Cloud drops commissionInfoList in the create body. Not part of it.
 	CommissionAccount *CommissionAccount `json:"-"`
+	// Routing is the profile's cloud billing codes, set with changeProfileCashieringDetails
+	// after the create (phase 31a). Not part of the create body.
+	Routing []string `json:"-"`
 }
 
 // ProfileKeyword is one resolved profile keyword: cloud keyword type and V5 value.

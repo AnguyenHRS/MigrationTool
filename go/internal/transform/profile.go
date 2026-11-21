@@ -148,12 +148,13 @@ func Profile(p *oxi.Profile, opt ProfileOptions) (*ProfileBody, []Problem) {
 	prefs := b.preferences(p)
 	negotiated := b.negotiatedRates(p, opt.BusinessDate, nil)
 	links := b.relationships(p)
+	routing := b.profileRouting(p.ProfRouting, p.Resort)
 	d.Comments = b.profileComments(p)
 
 	if person {
-		return &ProfileBody{ProfileDetails: d, Keywords: keywords, NegotiatedRates: negotiated, Preferences: prefs, Relationships: links}, b.ps
+		return &ProfileBody{ProfileDetails: d, Keywords: keywords, NegotiatedRates: negotiated, Preferences: prefs, Relationships: links, Routing: routing}, b.ps
 	}
-	return &ProfileBody{CompanyDetails: d, Keywords: keywords, NegotiatedRates: negotiated, Preferences: prefs, Relationships: links, CommissionAccount: commission}, b.ps
+	return &ProfileBody{CompanyDetails: d, Keywords: keywords, NegotiatedRates: negotiated, Preferences: prefs, Relationships: links, CommissionAccount: commission, Routing: routing}, b.ps
 }
 
 // builder holds what the conversion helpers need and collects problems while one body is
@@ -400,7 +401,8 @@ func (b *builder) privacy(p *oxi.Profile, d *ProfileDetails) {
 }
 
 // notMigrated reports the V5 profile data OPERA Cloud has no place for (user decisions,
-// decisions.md 2026-10-27), so it is visibly left out instead of silently.
+// decisions.md 2026-10-27), so it is visibly left out instead of silently. Profile routing is
+// migrated since phase 31a (profileRouting).
 func (b *builder) notMigrated(p *oxi.Profile, person bool) {
 	if trim(p.ContactFirst) != "" || trim(p.ContactLast) != "" {
 		// The name itself stays out of the report (a person's name).
@@ -411,16 +413,6 @@ func (b *builder) notMigrated(p *oxi.Profile, person bool) {
 	}
 	if n := len(p.Certifications); n > 0 {
 		b.ps.add(SeverityWarning, "ProfileCertifications/ProfileCertification", "", fmt.Sprintf("%d certification(s) not migrated (no matching OPERA Cloud field)", n))
-	}
-	var codes []string
-	for _, r := range p.ProfRouting {
-		if c := trim(r.RoutingCode); c != "" && !slices.Contains(codes, c) {
-			codes = append(codes, c)
-		}
-	}
-	if len(codes) > 0 {
-		b.ps.add(SeverityWarning, "ProfRoutingInstructions/ProfRoutingInstruction/@routingCode", strings.Join(codes, ","),
-			"profile routing instructions not migrated; set them up in OPERA Cloud")
 	}
 	for i, r := range p.ResortData {
 		if pm := trim(r.PaymentMethod); pm != "" {

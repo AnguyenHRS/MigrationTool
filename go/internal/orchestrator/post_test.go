@@ -78,10 +78,16 @@ type fakeCloud struct {
 	relations   map[string][]ohip.RelationshipKey      // cloud profile ID -> its relationships (both sides, as OPERA)
 	relPosts    int
 	relErr      func(n int) (error, bool) // error for the nth postProfileRelationship; true: applied anyway (lost answer)
-	relDrop     bool                      // accept postProfileRelationship but store nothing
-	negPosts    int
-	negErr      func(n int) (err error, lost bool)
-	negDrop     bool
+	// cashiering: cloud profile ID -> its cashiering details (phase 31a); the PUT replaces them.
+	cashiering map[string][]ohip.CashieringDetail
+	cashPuts   int
+	cashBodies []string
+	cashErr    func(n int) (error, bool) // error for the nth PUT; true: applied anyway (lost answer)
+	cashDrop   bool                      // accept the PUT but store nothing
+	relDrop    bool                      // accept postProfileRelationship but store nothing
+	negPosts   int
+	negErr     func(n int) (err error, lost bool)
+	negDrop    bool
 
 	fixed      map[string][]ohip.FixedChargeKey // cloud reservation ID -> its fixed charges
 	fixedPosts int

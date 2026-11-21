@@ -50,6 +50,8 @@ type Cloud interface {
 	AddProfileCommissionAccount(ctx context.Context, profileID string, body []byte) error
 	SetProfileCommissionAccount(ctx context.Context, profileID string, body []byte) error
 	DeleteProfileCommissionAccount(ctx context.Context, profileID string, k ohip.CommissionAccountKey) error
+	ProfileCashiering(ctx context.Context, profileID string) ([]ohip.CashieringDetail, error)
+	ChangeProfileCashiering(ctx context.Context, profileID string, body []byte) error
 	ReservationShares(ctx context.Context, reservationID string) ([]string, error)
 	CombineShares(ctx context.Context, mainID string, body []byte) error
 	BreakShare(ctx context.Context, reservationID string) error
@@ -176,26 +178,27 @@ type ARCounts struct {
 
 // PostResult is the outcome of a live post.
 type PostResult struct {
-	Profiles      PostCounts
-	ARAccounts    ARCounts
-	Reservations  ResCounts
-	Routing       ARCounts               // reservations with routing: posted, already there, failed, unfinished
-	RoomRouting   *RoomRoutingCounts     // reservations routing to another reservation (phase 17l); nil when none does
-	FixedCharges  *ARCounts              // reservations with fixed charges (phase 17c); nil when none has any
-	Keywords      *ARCounts              // profiles with keywords (phase 17e); nil when none has any
-	Preferences   *ARCounts              // profiles with preferences (phase 17r); nil when none has any
-	Negotiated    *ARCounts              // profiles with negotiated rates (phase 17g); nil when none has any
-	Commissions   *ARCounts              // travel-agent commission accounts (phase 17m); nil when none is sent
-	Relationships *ARCounts              // profile relationships (phase 17t); nil when no profile has one
-	Shares        *ShareCounts           // nil when the combineShares post-phase is off
-	CheckIns      *CheckInCounts         // nil when the checkIn post-phase is off
-	Cancels       *CancelCounts          // nil when the cancellationSync post-phase is off
-	Stays         *ResCounts             // nil when the run has no stay files
-	BlockLinks    *BlockLinkCounts       // nil when the store has no block link
-	Blocks        *BlockCounts           // nil when the run has no block files
-	Rates         *RateCounts            // nil when the run has no rate files
-	Packages      *PackageCounts         // nil when the run has no package files
-	Restrictions  *RestrictionPostCounts // nil when the run has no restriction files
+	Profiles       PostCounts
+	ARAccounts     ARCounts
+	Reservations   ResCounts
+	Routing        ARCounts               // reservations with routing: posted, already there, failed, unfinished
+	RoomRouting    *RoomRoutingCounts     // reservations routing to another reservation (phase 17l); nil when none does
+	FixedCharges   *ARCounts              // reservations with fixed charges (phase 17c); nil when none has any
+	Keywords       *ARCounts              // profiles with keywords (phase 17e); nil when none has any
+	Preferences    *ARCounts              // profiles with preferences (phase 17r); nil when none has any
+	Negotiated     *ARCounts              // profiles with negotiated rates (phase 17g); nil when none has any
+	Commissions    *ARCounts              // travel-agent commission accounts (phase 17m); nil when none is sent
+	ProfileRouting *ARCounts              // profiles with routing codes (phase 31a); nil when none has any
+	Relationships  *ARCounts              // profile relationships (phase 17t); nil when no profile has one
+	Shares         *ShareCounts           // nil when the combineShares post-phase is off
+	CheckIns       *CheckInCounts         // nil when the checkIn post-phase is off
+	Cancels        *CancelCounts          // nil when the cancellationSync post-phase is off
+	Stays          *ResCounts             // nil when the run has no stay files
+	BlockLinks     *BlockLinkCounts       // nil when the store has no block link
+	Blocks         *BlockCounts           // nil when the run has no block files
+	Rates          *RateCounts            // nil when the run has no rate files
+	Packages       *PackageCounts         // nil when the run has no package files
+	Restrictions   *RestrictionPostCounts // nil when the run has no restriction files
 	// Changed is the number of files set aside into UPDATE (Update changed records = No).
 	Changed int
 	// Limit is the post --limit of the run (0: none); NotSent counts per kind the records kept
@@ -239,7 +242,9 @@ type jobResult struct {
 	preferences outcome // profile jobs only: its preferences (phase 17r)
 	negotiated  outcome // profile jobs only: its negotiated rates (phase 17g)
 	commission  outcome // profile jobs only: its commission account (phase 17m)
-	problems    []Issue
+	// profileRouting: profile jobs only: its routing codes (phase 31a)
+	profileRouting outcome
+	problems       []Issue
 }
 
 // Post creates the profiles of files in OPERA Cloud, each with its AR account when the
@@ -343,6 +348,12 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 			}
 			res.Commissions.add(r.commission)
 		}
+		if r.profileRouting != outNone {
+			if res.ProfileRouting == nil {
+				res.ProfileRouting = &ARCounts{}
+			}
+			res.ProfileRouting.add(r.profileRouting)
+		}
 		// A profile embedded in a reservation or block file is not that file's own record: its
 		// create only makes the file wait, and its extra steps do not touch the file's outcome
 		// (decisions.md 2026-11-06); their errors stay in the problems.
@@ -352,7 +363,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 			continue
 		}
 		outcomes.note(f, r.profile)
-		for _, o := range []outcome{r.commission, r.preferences, r.ar, r.keywords} {
+		for _, o := range []outcome{r.commission, r.profileRouting, r.preferences, r.ar, r.keywords} {
 			outcomes.noteStep(f, o)
 		}
 	}
@@ -818,7 +829,7 @@ func (p *poster) issue(severity, field, code, problem string) {
 
 func postProfile(ctx context.Context, src profileSource, hash string, locks *keyedLocks, opt PostOptions) jobResult {
 	ctx = store.WithJob(ctx, store.EntityProfile, src.v5, store.StepCreate)
-	p := &poster{opt: opt, src: src, out: jobResult{ar: outNone, keywords: outNone, negotiated: outNone, preferences: outNone, commission: outNone}}
+	p := &poster{opt: opt, src: src, out: jobResult{ar: outNone, keywords: outNone, negotiated: outNone, preferences: outNone, commission: outNone, profileRouting: outNone}}
 	if src.embedded && opt.Limit > 0 {
 		// Post X records (phase 20d): a reservation or block uses only profiles posted from
 		// profile files (user, 2026-11-07); its own copy of the profile sends nothing.
@@ -899,6 +910,10 @@ func postProfile(ctx context.Context, src profileSource, hash string, locks *key
 	if j.Status == store.Done && body.CommissionAccount != nil {
 		p.out.commission = p.commissionAccount(ctx, j.DstID, *body.CommissionAccount, hash)
 		opt.Log("profile %s: commission account %s %s", src.v5, body.CommissionAccount.Code, outcomeName(p.out.commission))
+	}
+	if j.Status == store.Done && len(body.Routing) > 0 {
+		p.out.profileRouting = p.profileRouting(ctx, j.DstID, body.Routing, hash)
+		opt.Log("profile %s: routing %s %s", src.v5, strings.Join(body.Routing, ","), outcomeName(p.out.profileRouting))
 	}
 	return p.out
 }

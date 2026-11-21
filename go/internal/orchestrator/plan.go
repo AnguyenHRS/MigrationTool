@@ -712,6 +712,16 @@ func planProfile(ctx context.Context, src profileSource, opt Options) result {
 			Body: transform.NewAddCommissionAccountBody(opt.Profile.HotelID, id, *c),
 		})
 	}
+	// Routing codes follow with one changeProfileCashieringDetails (phase 31a). A new profile
+	// has none; codes already on a cloud profile are read at post time and sent back with these.
+	if len(body.Routing) > 0 {
+		id := "{{profile:" + src.v5 + "}}"
+		res.after = append(res.after, Request{
+			Entity: store.EntityProfile, SrcID: src.v5, File: src.file,
+			Operation: "changeProfileCashieringDetails", Method: "PUT", Path: "/crm/v1/profiles/" + id + "/cashieringDetails",
+			Body: transform.NewProfileRoutingBody(opt.Profile.HotelID, nil, body.Routing),
+		})
+	}
 	// Preferences follow with one postPreference (phase 17r): OPERA drops them in the create.
 	if len(body.Preferences) > 0 {
 		id := "{{profile:" + src.v5 + "}}"

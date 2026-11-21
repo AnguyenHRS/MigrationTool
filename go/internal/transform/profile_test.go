@@ -444,8 +444,8 @@ func TestPostalCodeExtension(t *testing.T) {
 }
 
 // TestDepartmentAndNotMigrated (phase 17q): a contact's department goes to companyInfo; the
-// contact name, certifications, profile routing and an account's default payment method are
-// reported, not sent.
+// contact name, certifications and an account's default payment method are reported, not sent.
+// Profile routing is migrated since phase 31a (TestProfileRouting).
 func TestDepartmentAndNotMigrated(t *testing.T) {
 	opt := goldenOptions(t)
 	p := company("CONTACT")
@@ -457,20 +457,55 @@ func TestDepartmentAndNotMigrated(t *testing.T) {
 	a := company("TRAVEL")
 	a.Department, a.ContactFirst, a.ContactLast = "Sales", "Ann", "Roberts"
 	a.Certifications = []oxi.Certification{{Type: "OTHER", ID: "814160240"}}
-	a.ProfRouting = []oxi.ProfRouting{{RoutingCode: "BB", Resort: "KIBKK1"}, {RoutingCode: "BB", Resort: "OGP"}}
 	a.ResortData = []oxi.ResortDatum{{Resort: "KIBKK1", PaymentMethod: "CL"}}
 	b, ps = Profile(a, opt)
 	if body := string(encode(t, b)); strings.Contains(body, "Roberts") || strings.Contains(body, "814160240") || strings.Contains(body, "Sales") {
 		t.Errorf("left-out data in the body: %s", body)
 	}
 	for _, f := range []string{"mfContactFirst", "department", "ProfileCertifications/ProfileCertification",
-		"ProfRoutingInstructions/ProfRoutingInstruction/@routingCode", "ResortData/ResortDatum[1]/paymentMethod"} {
+		"ResortData/ResortDatum[1]/paymentMethod"} {
 		if pr := findProblem(ps, f); pr == nil || pr.Severity != SeverityWarning {
 			t.Errorf("want a warning on %s: %+v", f, ps)
 		}
 	}
-	if pr := findProblem(ps, "ProfRoutingInstructions/ProfRoutingInstruction/@routingCode"); pr != nil && pr.Code != "BB" {
-		t.Errorf("routing codes listed once: %q", pr.Code)
+}
+
+// TestProfileRouting (phase 31a): V5 routing codes of the profile's resort become cloud billing
+// codes through RoutingCodesMapping, each once; an inactive row is sent with a warning (user,
+// 2026-11-21); a row of another resort is left out with a warning; an unmapped code is an error.
+func TestProfileRouting(t *testing.T) {
+	opt := goldenOptions(t)
+	for _, tc := range []struct {
+		name   string
+		rows   []oxi.ProfRouting
+		want   []string
+		errors bool
+		warn   string
+	}{
+		{"mapped", []oxi.ProfRouting{{RoutingCode: "RB", Resort: "AJM"}, {RoutingCode: "RO"}}, []string{"RB", "RO"}, false, ""},
+		{"once", []oxi.ProfRouting{{RoutingCode: "RB", Resort: "AJM"}, {RoutingCode: "RB", Resort: "AJM"}}, []string{"RB"}, false, ""},
+		{"inactive", []oxi.ProfRouting{{RoutingCode: "RO", Resort: "AJM", InactiveDate: "2023-09-19T00:00:00.000"}}, []string{"RO"}, false, "inactive in V5 since 2023-09-19: sent active"},
+		{"other resort", []oxi.ProfRouting{{RoutingCode: "RB", Resort: "KIBKK1"}, {RoutingCode: "RO", Resort: "AJM"}}, []string{"RO"}, false, "of V5 resort KIBKK1 not sent"},
+		{"unmapped", []oxi.ProfRouting{{RoutingCode: "BB", Resort: "AJM"}}, nil, true, ""},
+	} {
+		p := company("TRAVEL")
+		p.Resort = "AJM"
+		p.ProfRouting = tc.rows
+		b, ps := Profile(p, opt)
+		if HasErrors(ps) != tc.errors {
+			t.Errorf("%s: errors %v: %+v", tc.name, HasErrors(ps), ps)
+		}
+		if !slices.Equal(b.Routing, tc.want) {
+			t.Errorf("%s: routing %v, want %v", tc.name, b.Routing, tc.want)
+		}
+		if tc.warn != "" && !slices.ContainsFunc(ps, func(pr Problem) bool {
+			return pr.Severity == SeverityWarning && strings.Contains(pr.Problem, tc.warn)
+		}) {
+			t.Errorf("%s: no warning %q: %+v", tc.name, tc.warn, ps)
+		}
+		if strings.Contains(string(encode(t, b)), "billingCode") {
+			t.Errorf("%s: routing in the create body", tc.name)
+		}
 	}
 }
 

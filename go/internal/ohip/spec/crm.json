@@ -4823,6 +4823,25 @@
         },
         "type": "object"
       },
+      "profileCashieringDetailsInfo": {
+        "description": "Response object containing profile routing instructions.",
+        "properties": {
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "profileCashieringDetailList": {
+            "description": "Cashiering details for the profile.",
+            "items": {
+              "$ref": "#/components/schemas/profileCashieringDetailType"
+            },
+            "type": "array"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
       "profileCashieringType": {
         "description": "Contains cashiering related details for the profile",
         "properties": {
@@ -12015,6 +12034,131 @@
       }
     },
     "/crm/v1/profiles/{profileId}/cashieringDetails": {
+      "get": {
+        "description": "Retrieve any profile Financial details that exists on a profile (typically Company or Travel Agent profiles).  This includes Routing Instructions on the profile. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetCashieringDetails\u003c/p\u003e",
+        "operationId": "getCashieringDetails",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profileId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Boolean flag that indicates whether the payment method has to be fetched or not.",
+            "in": "query",
+            "name": "fetchPaymentMethod",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Boolean flag that indicates whether the routing instruction has to be fetched or not.",
+            "in": "query",
+            "name": "fetchRoutingInstruction",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Used to identify the source of the identifier (e.g., IATA, ABTA).",
+            "in": "query",
+            "name": "idContext",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A reference to the type of object defined by the UniqueID element.",
+            "in": "query",
+            "name": "idType",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "List of Hotel Codes.",
+            "in": "query",
+            "name": "hotelIds",
+            "schema": {
+              "items": {
+                "maxItems": 4000,
+                "type": "string"
+              },
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/profileCashieringDetailsInfo"
+                }
+              }
+            },
+            "description": "Response object containing profile routing instructions.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "CashieringDetails not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Get cashiering details for a profile",
+        "tags": [
+          "Profile"
+        ]
+      },
       "put": {
         "description": "Update a profiles Financial details, such as billing, routing instructions. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003echangeProfileCashieringDetails\u003c/p\u003e",
         "operationId": "changeProfileCashieringDetails",

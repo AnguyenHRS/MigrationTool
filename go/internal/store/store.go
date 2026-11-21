@@ -98,6 +98,9 @@ const (
 	// StepCommissionAccount: a travel agent's commission account set with
 	// setProfileCommissionAccount after the create (phase 17m); DstID = the cloud profile ID.
 	StepCommissionAccount = "commissionAccount"
+	// StepProfileRouting: a profile's routing codes set with changeProfileCashieringDetails
+	// after the create and read back (phase 31a); DstID = the cloud profile ID.
+	StepProfileRouting = "profileRouting"
 	// StepCombineShare: the joining leg of a share is combined with its main leg (post-phase
 	// combineShares); job of the joining leg, DstID = cloud ID of the main leg.
 	StepCombineShare = "combineShare"
