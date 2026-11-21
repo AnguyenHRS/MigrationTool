@@ -181,6 +181,7 @@ type ImportResult struct {
 	Changes  []ImportChange     `json:"changes"`  // files with something to change
 	Files    []string           `json:"files"`    // the mapping files the workbook holds: only these are imported
 	Problems []excelmap.Problem `json:"problems"` // cells not imported
+	Warnings []excelmap.Problem `json:"warnings"` // imported, but worth a look: List of new codes not in OPERA Cloud
 }
 
 // ImportMappingExcel reads a filled template. Only the mapping files the workbook holds are
@@ -194,7 +195,7 @@ func (a *App) ImportMappingExcel(path string, apply bool) (ImportResult, error) 
 	if err := a.licensed(); err != nil {
 		return ImportResult{}, err
 	}
-	out := ImportResult{Changes: []ImportChange{}, Files: []string{}, Problems: []excelmap.Problem{}}
+	out := ImportResult{Changes: []ImportChange{}, Files: []string{}, Problems: []excelmap.Problem{}, Warnings: []excelmap.Problem{}}
 	if apply && a.isShared() {
 		return out, errors.New("the shared mapping/ folder is read-only; make a working copy first")
 	}
@@ -211,9 +212,16 @@ func (a *App) ImportMappingExcel(path string, apply bool) (ImportResult, error) 
 	if err != nil {
 		return out, err
 	}
+	var cat *catalogue.Catalogue
+	if a.paths.Catalogue != "" {
+		cat, _ = catalogue.Read(a.abs(a.paths.Catalogue)) // no snapshot: the lists are not checked
+	}
 	for _, b := range blocks {
 		name := b.File + ".json"
 		out.Files = append(out.Files, name)
+		if w, ok := newCodesWarning(cat, b); ok {
+			out.Warnings = append(out.Warnings, w)
+		}
 		if !slices.ContainsFunc(files, func(f MappingFile) bool { return f.Name == name }) {
 			out.Problems = append(out.Problems, excelmap.Problem{File: b.File, Problem: "no mapping file " + name + " in " + a.paths.Mapping + "; block not imported"})
 			continue
@@ -236,6 +244,41 @@ func (a *App) ImportMappingExcel(path string, apply bool) (ImportResult, error) 
 		}
 	}
 	return out, nil
+}
+
+// newCodesWarning checks a block's "List of new codes" against the saved OPERA Cloud list: the
+// hotel may type codes there that OPERA Cloud does not have yet (user, 2026-11-21). A row mapped
+// to one would import and then show as Not found, so the import warns, shortly, once per block.
+// Nothing is said when the snapshot lacks the block's list (a missing code proves nothing then).
+func newCodesWarning(cat *catalogue.Catalogue, b excelmap.Block) (excelmap.Problem, bool) {
+	name := b.File + ".json"
+	if cat == nil || !cat.KnowsList(name) {
+		return excelmap.Problem{}, false
+	}
+	inCloud := cat.InCloud(name)
+	var missing []string
+	cellOf := ""
+	for _, c := range b.Cloud {
+		if !inCloud(c.Code) && !slices.Contains(missing, c.Code) {
+			if cellOf == "" {
+				cellOf = c.Cell
+			}
+			missing = append(missing, c.Code)
+		}
+	}
+	if len(missing) == 0 {
+		return excelmap.Problem{}, false
+	}
+	shown := missing
+	more := ""
+	if len(shown) > 5 {
+		shown, more = shown[:5], fmt.Sprintf(" and %d more", len(missing)-5)
+	}
+	code := "code"
+	if len(missing) > 1 {
+		code = "codes"
+	}
+	return excelmap.Problem{Cell: cellOf, File: b.File, Problem: fmt.Sprintf("List of new codes: %d %s not in OPERA Cloud (%s%s)", len(missing), code, strings.Join(shown, ", "), more)}, true
 }
 
 // importBlock applies one block to a copy of the file's content and counts what changes.

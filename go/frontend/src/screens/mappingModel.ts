@@ -31,7 +31,10 @@ export interface ExportCode {
 // exportNeed counts the export's V5 codes a mapping file does not list: unresolved ones go
 // nowhere (a validation error), the others pass only as is or by the default value. A code with
 // the same name in OPERA Cloud goes through as it is and is not counted. `listed` is the open
-// file's draft, so the count follows unsaved edits; without it the export's own rule decides.
+// file's draft or its saved V5 codes (MappingFile.listed), so the count follows unsaved edits;
+// without it the export's own rule decides. Pass it: a listed code whose OPERA Cloud code is not
+// in the cloud list does not resolve, and without `listed` it would be counted here and again as
+// the file's Not found row.
 export function exportNeed(codes: ExportCode[], listed?: Set<string>): { unlisted: number; unresolved: number; used: boolean } {
   let unlisted = 0
   let unresolved = 0

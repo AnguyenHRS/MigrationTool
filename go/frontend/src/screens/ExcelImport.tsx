@@ -4,7 +4,9 @@ import { ui } from '../wailsjs/go/models'
 
 // ExcelImport previews a filled mapping template (decisions.md 2026-10-24) and imports it: per
 // mapping file the V5 codes it adds or moves, the default value and Disable; cells it cannot use
-// are listed in red. Nothing is written until "Import".
+// are listed in red. Codes of a block's "List of new codes" that the saved OPERA Cloud list lacks
+// are a short amber warning (they import; a row mapped to one is Not found later). Nothing is
+// written until "Import".
 export default function ExcelImport(props: { path: string; readOnly: boolean; unsaved: string; onClose: () => void; onDone: (r: ui.ImportResult) => void }) {
   const [preview, setPreview] = useState<ui.ImportResult>()
   const [err, setErr] = useState('')
@@ -84,6 +86,20 @@ export default function ExcelImport(props: { path: string; readOnly: boolean; un
                   {p.cell && <span className="mono">{p.cell} </span>}
                   {p.file && <span className="mono">{p.file}: </span>}
                   {p.problem}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {(preview?.warnings?.length ?? 0) > 0 && (
+          <div className="msg warn" style={{ marginTop: 10 }}>
+            <b>Check before posting (imported anyway):</b>
+            <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+              {preview!.warnings.map((w, i) => (
+                <li key={i}>
+                  {w.cell && <span className="mono">{w.cell} </span>}
+                  {w.file && <span className="mono">{w.file}: </span>}
+                  {w.problem}
                 </li>
               ))}
             </ul>

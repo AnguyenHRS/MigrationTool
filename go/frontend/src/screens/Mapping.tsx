@@ -192,14 +192,16 @@ export default function Mapping(props: { folder: string; folderText?: string; fo
 
   // need tells, per mapping file, how many V5 codes of the loaded export it does not list:
   // unresolved ones go nowhere (a validation error), the others pass only as is or by the default.
-  // A code with the same name in OPERA Cloud is not counted. A saved file lists a code exactly when it resolves explicitly; the open
-  // file uses its draft, so the marks follow unsaved edits.
+  // A code with the same name in OPERA Cloud is not counted. A code the file lists is never counted
+  // here: a listed code whose OPERA Cloud code is not found does not resolve either, and it is
+  // already counted by notInCloud (one code, one count). The open file uses its draft, so the
+  // marks follow unsaved edits.
   const need = useMemo(() => {
     const m = new Map<string, { unlisted: number; unresolved: number; used: boolean }>()
     if (!exported) return m
     for (const f of files) {
       if (f.optional) continue // its codes need no mapping (preference pairs are exceptions)
-      const inDraft = f.name === name && draft ? new Set(draft.collection.flatMap((e) => e.v5)) : undefined
+      const inDraft = f.name === name && draft ? new Set(draft.collection.flatMap((e) => e.v5)) : f.listed ? new Set(f.listed) : undefined
       m.set(f.name, exportNeed(exported.files[f.name] ?? [], inDraft))
     }
     return m

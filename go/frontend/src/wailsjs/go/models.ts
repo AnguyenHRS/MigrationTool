@@ -645,6 +645,7 @@ export namespace ui {
 	    changes: ImportChange[];
 	    files: string[];
 	    problems: excelmap.Problem[];
+	    warnings: excelmap.Problem[];
 	
 	    static createFrom(source: any = {}) {
 	        return new ImportResult(source);
@@ -655,6 +656,7 @@ export namespace ui {
 	        this.changes = this.convertValues(source["changes"], ImportChange);
 	        this.files = source["files"];
 	        this.problems = this.convertValues(source["problems"], excelmap.Problem);
+	        this.warnings = this.convertValues(source["warnings"], excelmap.Problem);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -823,6 +825,7 @@ export namespace ui {
 	    cloudFound: number;
 	    conflicts: number;
 	    excluded: string[];
+	    listed: string[];
 	    missing: boolean;
 	    name: string;
 	    notInCloud: number;
@@ -840,6 +843,7 @@ export namespace ui {
 	        this.cloudFound = source["cloudFound"];
 	        this.conflicts = source["conflicts"];
 	        this.excluded = source["excluded"];
+	        this.listed = source["listed"];
 	        this.missing = source["missing"];
 	        this.name = source["name"];
 	        this.notInCloud = source["notInCloud"];

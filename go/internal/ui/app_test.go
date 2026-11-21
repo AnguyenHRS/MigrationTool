@@ -18,6 +18,7 @@ import (
 	"testing"
 
 	"oxi2ohip/internal/agent"
+	"oxi2ohip/internal/catalogue"
 	"oxi2ohip/internal/excelmap"
 	"oxi2ohip/internal/mapping"
 
@@ -852,6 +853,11 @@ func TestMappingFilesNotInCloud(t *testing.T) {
 	if m := got["MarketCodesMapping.json"]; !m.CloudChecked || m.NotInCloud != 1 || m.CloudCodes != 3 || m.CloudFound != 1 {
 		t.Errorf("market codes %+v", m)
 	}
+	// Listed holds the V5 codes of every row, the Not found one too (X): the Map step counts a
+	// listed code by its row only, never again as an export code that does not resolve.
+	if l := got["MarketCodesMapping.json"].Listed; !slices.Equal(slices.Sorted(slices.Values(l)), []string{"L", "X"}) {
+		t.Errorf("market codes listed %v, want [L X]", l)
+	}
 	if b := got["BookingMediumMapping.json"]; b.CloudChecked || b.NotInCloud != 0 || b.CloudFound != 1 {
 		t.Errorf("booking medium %+v", b)
 	}
@@ -1269,5 +1275,37 @@ func TestValidateSort(t *testing.T) {
 	f.issues, f.files = `[{"severity":"error","problem":"not enough rooms"}]`, "{}"
 	if r, _ := a.Validate("in", false, false, true); len(r.Files) != 0 || a.PostGate("in").Validated {
 		t.Errorf("an error without a file: files %v, gate %+v", r.Files, a.PostGate("in"))
+	}
+}
+
+// TestNewCodesWarning: the import warns, once per block, about codes of the "List of new codes"
+// column that the saved OPERA Cloud list lacks (user, 2026-11-21); nothing when every code is
+// known or the snapshot has no list for the block.
+func TestNewCodesWarning(t *testing.T) {
+	dir := t.TempDir()
+	src, _ := filepath.Glob("../../../testdata/catalogue/*.json")
+	for _, f := range src {
+		b, _ := os.ReadFile(f)
+		os.WriteFile(filepath.Join(dir, filepath.Base(f)), b, 0o644)
+	}
+	os.WriteFile(filepath.Join(dir, "marketCodes.json"), []byte(`{"items": [{"code": "LEI", "description": ""}], "list": "marketCodes", "source": "cloud"}`), 0o644)
+	cat, err := catalogue.Read(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := excelmap.Block{File: "MarketCodesMapping", Cloud: []excelmap.Code{{Code: "LEI", Cell: "F11"}, {Code: "NEW1", Cell: "F12"}, {Code: "NEW2", Cell: "F13"}}}
+	w, ok := newCodesWarning(cat, b)
+	if !ok || w.Cell != "F12" || w.File != "MarketCodesMapping" || w.Problem != "List of new codes: 2 codes not in OPERA Cloud (NEW1, NEW2)" {
+		t.Errorf("warning %+v %v", w, ok)
+	}
+	b.Cloud = b.Cloud[:1]
+	if w, ok := newCodesWarning(cat, b); ok {
+		t.Errorf("every code known, got %+v", w)
+	}
+	if w, ok := newCodesWarning(cat, excelmap.Block{File: "HotelPreferencesPairMapping", Cloud: []excelmap.Code{{Code: "XX"}}}); ok {
+		t.Errorf("no list in the snapshot, got %+v", w)
+	}
+	if _, ok := newCodesWarning(nil, b); ok {
+		t.Error("no snapshot, got a warning")
 	}
 }

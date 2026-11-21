@@ -16,7 +16,7 @@ func sample() []Block {
 		{
 			File: "LanguageMappings", Default: "E",
 			Rows:  []Row{{V5: "E", MappedTo: "E"}, {V5: "0001", Description: "leading zeros stay text", MappedTo: ""}},
-			Cloud: []Code{{"E", "English"}, {"D", "German"}},
+			Cloud: []Code{{Code: "E", Description: "English", Cell: "F11"}, {Code: "D", Description: "German", Cell: "F12"}}, // Cell: where Read finds it
 		},
 		{File: "HotelPreferencesPairMapping", Disabled: true, Rows: []Row{{V5: "SPE|NS", MappedTo: "SMOKING|NS"}}},
 	}

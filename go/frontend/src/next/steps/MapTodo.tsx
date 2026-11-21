@@ -30,7 +30,13 @@ function rowsOf(d: Doc, cloud: { code: string }[], codes: ExportCode[], excluded
     if (listed.has(c.code) || c.rule === 'sameCode') continue
     ;(c.cloud ? passing : must).push({ key: 'v5:' + c.code, v5: [c.code], count: c.count, now: c.cloud, rule: c.rule })
   }
-  if (cloud.length) for (const e of notFound(d, cloud, excluded)) must.push({ key: 'oc:' + e.cloud, v5: e.v5, bad: e.cloud })
+  // The export's use of a Not found row's V5 codes, so it reads like the other rows (BDB 72×).
+  const used = new Map(codes.map((c) => [c.code, c.count]))
+  if (cloud.length)
+    for (const e of notFound(d, cloud, excluded)) {
+      const n = e.v5.reduce((s, c) => s + (used.get(c) ?? 0), 0)
+      must.push({ key: 'oc:' + e.cloud, v5: e.v5, bad: e.cloud, count: n || undefined })
+    }
   return { must, passing }
 }
 
@@ -171,7 +177,9 @@ export default function MapTodo(props: {
 
   // What a list must still map, as More tools counts it: OPERA Cloud codes not found plus the
   // export's V5 codes that go nowhere. The exception files (optional) take no export codes.
-  const need = (f: ui.MappingFile) => (f.optional || !exported ? undefined : exportNeed(exported[f.name] ?? []))
+  // A code the file lists is counted by its row (its OPERA Cloud code not found), never twice:
+  // such a code does not resolve either (PDXSIN BDB→BDB, BDB not in the cloud: "2 to map", 1 shown).
+  const need = (f: ui.MappingFile) => (f.optional || !exported ? undefined : exportNeed(exported[f.name] ?? [], f.listed ? new Set(f.listed) : undefined))
   const left = (f: ui.MappingFile) => (f.cloudChecked ? f.notInCloud : 0) + (need(f)?.unresolved ?? 0)
   const todo = files.filter((f) => left(f) > 0)
   const quiet = files.filter((f) => left(f) === 0 && (need(f)?.unlisted ?? 0) > 0)

@@ -512,6 +512,7 @@ type MappingFile struct {
 	CloudFound   int      `json:"cloudFound"` // cloud codes in the cloud list (all of them when the list is not known)
 	Conflicts    int      `json:"conflicts"`  // V5 codes under more than one cloud code
 	Excluded     []string `json:"excluded"`   // mapping.Excluded: V5 codes left out on purpose; a row of only these is never Not found
+	Listed       []string `json:"listed"`     // the V5 codes the file lists: a listed code is counted by its row, never also as an export code to map
 	Missing      bool     `json:"missing"`    // an optional file the folder does not have yet (created on save)
 	Name         string   `json:"name"`
 	NotInCloud   int      `json:"notInCloud"` // cloud codes with V5 codes that the cloud list lacks (validation errors)
@@ -541,10 +542,13 @@ func (a *App) MappingFiles() ([]MappingFile, error) {
 		}
 		f := MappingFile{Name: filepath.Base(p), CloudCodes: len(d.Collection), CloudFound: len(d.Collection), Optional: isException(filepath.Base(p)), Excluded: mapping.ExcludedOf(filepath.Base(p))}
 		seen := map[string]int{}
+		f.Listed = []string{}
 		for _, e := range d.Collection {
 			f.V5Codes += len(e.V5)
 			for _, c := range e.V5 {
-				if seen[c]++; seen[c] == 2 {
+				if seen[c]++; seen[c] == 1 {
+					f.Listed = append(f.Listed, c)
+				} else if seen[c] == 2 {
 					f.Conflicts++
 				}
 			}

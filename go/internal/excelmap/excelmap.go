@@ -61,6 +61,7 @@ type Row struct {
 type Code struct {
 	Code        string
 	Description string
+	Cell        string // where Read found it ("" when written)
 }
 
 // Problem is a cell the import cannot use. Fields are in sorted key order.
@@ -319,7 +320,7 @@ func Read(r io.Reader) ([]Block, []Problem, error) {
 		clash := map[string]bool{}
 		for row := firstRow; row <= len(rows); row++ {
 			if code := at(row, c+4); code != "" {
-				b.Cloud = append(b.Cloud, Code{Code: code, Description: at(row, c+5)})
+				b.Cloud = append(b.Cloud, Code{Code: code, Description: at(row, c+5), Cell: cell(c+4, row)})
 			}
 			v5 := at(row, c)
 			if v5 == "" {
