@@ -23,8 +23,9 @@ type Settings struct {
 	// check-in); each check-in made with it on is reported.
 	CheckInIgnoreWarnings bool `json:"checkInIgnoreWarnings"`
 	// PostCardNumbers: a card without a token is sent with its full number from the export
-	// (decisions.md 2026-10-31); on a UAT host the test number of its type instead. Off by
-	// default; the Connection screen switches it on with the day code.
+	// (decisions.md 2026-10-31); on a UAT host the test number of its type instead. A masked or
+	// partial value goes as is on every host (decisions.md 2026-11-21). Off by default; the
+	// Connection screen switches it on with the day code.
 	PostCardNumbers bool `json:"postCardNumbers"`
 	// UpdateChangedRecords: a record already in OPERA Cloud whose export changed is updated
 	// with the whole record from V5 (phase 19, decisions.md 2026-10-31). Off by default, so a

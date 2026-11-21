@@ -30,7 +30,8 @@ OHIP REST APIs, keeping all state in a local SQLite job store.
    without a token is sent with its number from the export, which exists only in memory and
    only inside the live HTTP request (bodies and files hold the `{{card:...}}` placeholder).
    On a UAT host the tool always sends the industry test number of the card type, never a
-   guest's card. Tests use industry test numbers only.
+   guest's card. A masked or partial export value (no full number) is sent as is, UAT
+   included (decisions.md 2026-11-21). Tests use industry test numbers only.
 3. Secrets come from `.env` only (see `.env.example`). Never print config with secrets.
    Never read `.env` yourself; ask the user if a value is needed.
 4. Mapping files keep the original format:

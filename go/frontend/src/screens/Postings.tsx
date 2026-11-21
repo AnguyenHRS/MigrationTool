@@ -169,7 +169,7 @@ export function Postings(props: { check?: Result; checkErr?: string; checking?: 
       <div className="row" style={{ marginTop: 14 }}>
         <h3 style={{ margin: 0 }}>
           Card numbers from the export
-          <Info text="A card without a token is posted with its number from the export. On a UAT host the tool always sends the industry test number of the card type instead, never a guest's card; a production host gets the real number. The number goes only into the request to OPERA Cloud: never into files, logs or the job store. Turning it on asks for the code." />
+          <Info text="A card without a token is posted with its number from the export. On a UAT host the tool always sends the industry test number of the card type instead, never a guest's card; a production host gets the real number. A masked or last-4 value from the export is sent as is, also on UAT; such a card cannot be charged. The number goes only into the request to OPERA Cloud: never into files, logs or the job store. Turning it on asks for the code." />
         </h3>
         <span className={'badge ' + (saved?.postCardNumbers ? 'warn' : 'ok')}>{saved?.postCardNumbers ? 'on' : 'off'}</span>
         <span className="grow" />

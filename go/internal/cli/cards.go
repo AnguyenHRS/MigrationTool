@@ -25,6 +25,7 @@ func withCardNumbers(opt *transform.ReservationOptions, files []string, s config
 		fmt.Fprintf(stderr, "warning: card numbers of %s not read: the file cannot be read as XML (reported with the file's other problems)\n", f)
 	}
 	opt.HasCardNumber = v.Has
+	opt.CardAsIs = v.AsIs
 	if opt.HasToken == nil {
 		// No token file: the card number comes next in the order, not the token placeholder.
 		opt.HasToken = func(string, string) bool { return false }
@@ -34,17 +35,18 @@ func withCardNumbers(opt *transform.ReservationOptions, files []string, s config
 
 // liveCardNumbers fills the {{card:...}} placeholders of a live post: on a production host the
 // export's number, on UAT always the industry test number of the card type, so no real guest
-// card reaches a test system.
+// card reaches a test system. A masked or partial value is no guest card: it goes as is on
+// every host (decisions.md 2026-11-21).
 func liveCardNumbers(v *oxi.CardVault, uat bool) orchestrator.TokenFunc {
 	if v == nil {
 		return nil
 	}
 	return func(rid, last4 string) (string, bool) {
-		number, cardType, ok := v.Number(rid, last4)
+		number, cardType, asIs, ok := v.Number(rid, last4)
 		if !ok {
 			return "", false
 		}
-		if uat {
+		if uat && !asIs {
 			return testCardNumber(cardType)
 		}
 		return number, true

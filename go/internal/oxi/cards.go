@@ -10,10 +10,11 @@ import (
 	"strings"
 )
 
-// CardVault holds the full card numbers of an export, read only when the setting
-// postCardNumbers is on (decisions.md 2026-10-31, hard rule 2). Parse* still masks every card,
-// so the numbers exist only here, in memory: the vault prints, formats and marshals as
-// [redacted], and a number leaves it only through Number, for the HTTP request.
+// CardVault holds the card values of an export, read only when the setting postCardNumbers
+// is on (decisions.md 2026-10-31, hard rule 2): full numbers, and the masked or partial values
+// that are sent as is (decisions.md 2026-11-21). Parse* still masks every card, so the numbers
+// exist only here, in memory: the vault prints, formats and marshals as [redacted], and a
+// value leaves it only through Number, for the HTTP request.
 type CardVault struct {
 	cards map[cardKey]vaultCard
 }
@@ -23,6 +24,9 @@ type cardKey struct{ reservationID, last4 string }
 type vaultCard struct {
 	number   string
 	cardType string // V5 creditCardCode (MC, VA, AX, ...)
+	// asIs: not a full number (masked like XXXXXXXXXXXX1234, or the last 4 digits only); sent
+	// unchanged on every host, UAT included, since it is no guest card (decisions.md 2026-11-21).
+	asIs bool
 }
 
 const vaultRedacted = "[redacted]"
@@ -33,9 +37,11 @@ func (*CardVault) MarshalJSON() ([]byte, error) { return []byte(`"` + vaultRedac
 func (*CardVault) MarshalText() ([]byte, error) { return []byte(vaultRedacted), nil }
 func (*CardVault) Format(f fmt.State, _ rune)   { io.WriteString(f, vaultRedacted) }
 
-// ReadCardNumbers reads the full card numbers of the files. Only Luhn-valid numbers of 13 to
-// 19 digits are kept (a masked export has none); each is filed under every reservation ID of
-// its file, so a sharer built from a host message (phase 18f) finds the host's card too.
+// ReadCardNumbers reads the card values of the files: Luhn-valid numbers of 13 to 19 digits,
+// and any other value ending in 4 digits (masked or partial, kept as is; decisions.md
+// 2026-11-21). A full number wins over another value with the same last 4. Each is filed under
+// every reservation ID of its file, so a sharer built from a host message (phase 18f) finds
+// the host's card too.
 //
 // A file that cannot be read is skipped and returned in skipped, so one bad file does not stop
 // the run: this reader is looser than the full parse (non-strict, same DecodeExport), so that
@@ -100,7 +106,11 @@ func (v *CardVault) readFile(path string) error {
 		case xml.EndElement:
 			field = ""
 			if t.Name.Local == "CreditCard" && cur != nil {
-				if fullCardNumber(cur.number) {
+				switch {
+				case fullCardNumber(cur.number):
+					cards = append(cards, *cur)
+				case last4(cur.number) != "":
+					cur.asIs = true
 					cards = append(cards, *cur)
 				}
 				cur = nil
@@ -109,7 +119,11 @@ func (v *CardVault) readFile(path string) error {
 	}
 	for _, c := range cards {
 		for _, id := range ids {
-			v.cards[cardKey{id, c.number[len(c.number)-4:]}] = c
+			k := cardKey{id, c.number[len(c.number)-4:]}
+			if old, ok := v.cards[k]; ok && !old.asIs && c.asIs {
+				continue // the full number stays
+			}
+			v.cards[k] = c
 		}
 	}
 	return nil
@@ -130,7 +144,7 @@ func fullCardNumber(s string) bool {
 	return luhn([]byte(s), pos)
 }
 
-// Has tells whether the export holds the full number of the reservation's card.
+// Has tells whether the export holds a value of the reservation's card (full or as is).
 func (v *CardVault) Has(reservationID, last4 string) bool {
 	if v == nil {
 		return false
@@ -139,14 +153,23 @@ func (v *CardVault) Has(reservationID, last4 string) bool {
 	return ok
 }
 
-// Number gives the full number and the V5 card type, for the HTTP request only: never print,
-// log or store it.
-func (v *CardVault) Number(reservationID, last4 string) (number, cardType string, ok bool) {
+// Number gives the card value and the V5 card type, for the HTTP request only: never print,
+// log or store it. asIs is true for a masked or partial value, sent unchanged.
+func (v *CardVault) Number(reservationID, last4 string) (number, cardType string, asIs, ok bool) {
 	if v == nil {
-		return "", "", false
+		return "", "", false, false
 	}
 	c, ok := v.cards[cardKey{reservationID, last4}]
-	return c.number, c.cardType, ok
+	return c.number, c.cardType, c.asIs, ok
+}
+
+// AsIs tells whether the reservation's card is a masked or partial value, sent as is.
+func (v *CardVault) AsIs(reservationID, last4 string) bool {
+	if v == nil {
+		return false
+	}
+	c, ok := v.cards[cardKey{reservationID, last4}]
+	return ok && c.asIs
 }
 
 // Len is the number of (reservation, card) entries.
@@ -158,7 +181,8 @@ func (v *CardVault) Len() int {
 }
 
 // Secrets returns every number, only so that they can be masked in what is stored
-// (store.SetSecrets); never print or store the result.
+// (store.SetSecrets); never print or store the result. A value with at most 4 digits (masked,
+// last 4 only) is no secret and is left out: masking a bare "1234" would cut it from every text.
 func (v *CardVault) Secrets() []string {
 	if v == nil {
 		return nil
@@ -166,10 +190,23 @@ func (v *CardVault) Secrets() []string {
 	seen := map[string]bool{}
 	var out []string
 	for _, c := range v.cards {
+		if c.asIs && digits(c.number) <= 4 {
+			continue
+		}
 		if !seen[c.number] {
 			seen[c.number] = true
 			out = append(out, c.number)
 		}
 	}
 	return out
+}
+
+func digits(s string) int {
+	n := 0
+	for i := 0; i < len(s); i++ {
+		if s[i] >= '0' && s[i] <= '9' {
+			n++
+		}
+	}
+	return n
 }

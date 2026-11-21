@@ -13,20 +13,24 @@ func TestReservationCardOrder(t *testing.T) {
 		name               string
 		code               string // V5 creditCardCode
 		hasToken, hasNum   func(string, string) bool
+		asIs               func(string, string) bool
 		defaultPM          string
 		wantMethod         string
 		wantNumber, wantOr string
 		wantType, warning  string
 	}{
-		{"token", "MC", yes, yes, "CA", "MC", "{{token:100:2087}}", "Token", "", ""},
-		{"card number", "MC", no, yes, "CA", "MC", "{{card:100:2087}}", "Token", "MC", "card number from the export is sent"},
-		{"setting off", "MC", no, nil, "CA", "CA", "", "", "", "defaultPaymentMethod CA is sent in place of MC"},
-		{"no number", "MC", no, no, "CA", "CA", "", "", "", "defaultPaymentMethod CA is sent in place of MC"},
-		{"no default", "MC", no, no, "", "MC", "", "", "", "set defaultPaymentMethod"},
+		{"token", "MC", yes, yes, nil, "CA", "MC", "{{token:100:2087}}", "Token", "", ""},
+		{"card number", "MC", no, yes, no, "CA", "MC", "{{card:100:2087}}", "Token", "MC", "card number from the export is sent"},
+		// decisions.md 2026-11-21: a masked or partial value goes as is, same shape.
+		{"masked value", "MC", no, yes, yes, "CA", "MC", "{{card:100:2087}}", "Token", "MC", "masked card value from the export is sent as is"},
+		{"setting off", "MC", no, nil, nil, "CA", "CA", "", "", "", "defaultPaymentMethod CA is sent in place of MC"},
+		{"no number", "MC", no, no, nil, "CA", "CA", "", "", "", "defaultPaymentMethod CA is sent in place of MC"},
+		{"no default", "MC", no, no, nil, "", "MC", "", "", "", "set defaultPaymentMethod"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			opt := goldenReservationOptions(t)
 			opt.HasToken, opt.HasCardNumber, opt.DefaultPaymentMethod = tc.hasToken, tc.hasNum, tc.defaultPM
+			opt.CardAsIs = tc.asIs
 			x := minimalReservation()
 			x.ResCreditCards[0].CreditCard.Code = tc.code
 			b, ps := Reservation(x, opt)

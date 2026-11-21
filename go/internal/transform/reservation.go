@@ -42,10 +42,13 @@ type ReservationOptions struct {
 	// HasToken reports whether the token file has a token for the card. Nil: no token file,
 	// the card keeps its placeholder. A card without a token is not posted (decisions.md).
 	HasToken func(reservationID, last4 string) bool
-	// HasCardNumber reports whether the export holds the card's full number (setting
+	// HasCardNumber reports whether the export holds a value of the card (setting
 	// postCardNumbers, decisions.md 2026-10-31): a card without a token is then sent as the
-	// placeholder {{card:...}}, swapped for the number inside the HTTP request only. Nil: off.
+	// placeholder {{card:...}}, swapped for the value inside the HTTP request only. Nil: off.
 	HasCardNumber func(reservationID, last4 string) bool
+	// CardAsIs reports whether that value is masked or partial (not a full number): it is
+	// still sent, as is, and the warning says so (decisions.md 2026-11-21). Nil: none is.
+	CardAsIs func(reservationID, last4 string) bool
 	// ShareRoomless leaves the room number out of the joining leg of a share (setting
 	// combineShares): both V5 legs hold the same room, which OPERA Cloud gives to one
 	// reservation only until they are shared; the share step assigns it after the combine.
@@ -1138,7 +1141,11 @@ func (b *builder) card(c *oxi.CreditCard, rid, method string, opt ReservationOpt
 		// The shape of the hotel's working request (UAT HRSSG 2026-10-31): cardOrToken Token,
 		// cardType the payment method code, cardNumberMasked. With cardOrToken CardNumber and
 		// the spec's cardType (Va) OPERA Cloud answered 201 and stored no payment at all.
-		b.ps.add(SeverityWarning, field, "*"+last4, "no token in the token file: the card number from the export is sent (setting postCardNumbers)")
+		if opt.CardAsIs != nil && opt.CardAsIs(rid, last4) {
+			b.ps.add(SeverityWarning, field, "*"+last4, "no token in the token file: the masked card value from the export is sent as is (setting postCardNumbers); it cannot be charged, add the card in OPERA Cloud")
+		} else {
+			b.ps.add(SeverityWarning, field, "*"+last4, "no token in the token file: the card number from the export is sent (setting postCardNumbers)")
+		}
 		return &ResPaymentCard{
 			CardHolderName:   trim(c.HolderName),
 			CardNumber:       CardPlaceholder(rid, last4),

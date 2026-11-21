@@ -47,6 +47,17 @@ func TestLiveCardNumbers(t *testing.T) {
 	if _, ok := liveCardNumbers(v, true)("29525401", "0000"); ok {
 		t.Error("number for an unknown card")
 	}
+	// A masked or partial value is no guest card: as is on UAT too (decisions.md 2026-11-21).
+	masked := filepath.Join(dir, "masked.xml")
+	os.WriteFile(masked, []byte(`<Reservation xmlns="reservation.fidelio.5.0"><reservationID>7</reservationID>`+
+		`<CreditCard><creditCardCode>MCW</creditCardCode><creditCardNumber>XXXXXXXXXXXX0408</creditCardNumber></CreditCard>`+
+		`<CreditCard><creditCardCode>ZZ</creditCardCode><creditCardNumber>`+cliTestMC[:12]+`9999</creditCardNumber></CreditCard></Reservation>`), 0o644)
+	mv, _ := oxi.ReadCardNumbers([]string{masked})
+	for _, uat := range []bool{true, false} {
+		if n, ok := liveCardNumbers(mv, uat)("7", "0408"); !ok || n != "XXXXXXXXXXXX0408" {
+			t.Errorf("masked value on uat=%v: %v %q", uat, ok, n)
+		}
+	}
 	if liveCardNumbers(nil, true) != nil {
 		t.Error("no vault must give no lookup")
 	}

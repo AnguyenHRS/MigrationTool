@@ -161,7 +161,8 @@ func runLivePost(ctx context.Context, files []string, limit int, g *globals, std
 	cardNumber := liveCardNumbers(cards, client.UAT())
 	if cards != nil {
 		// A card goes as a number only when one can be sent: on UAT, only card types that
-		// have a test number; any other card falls back to defaultPaymentMethod.
+		// have a test number, or a masked or partial value (sent as is, decisions.md
+		// 2026-11-21); any other card falls back to defaultPaymentMethod.
 		ropt.HasCardNumber = func(rid, last4 string) bool { _, ok := cardNumber(rid, last4); return ok }
 	}
 	if err := st.StartRun(ctx, run, "post"); err != nil {

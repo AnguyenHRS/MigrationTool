@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -32,30 +33,43 @@ const cardXML = `<?xml version="1.0"?>
     <ResCreditCard><CreditCard><creditCardCode>VA</creditCardCode><creditCardNumber>` + testVisa + `</creditCardNumber></CreditCard></ResCreditCard>
     <ResCreditCard><CreditCard><creditCardCode>MC</creditCardCode><creditCardNumber>XXXXXXXXXXXX4444</creditCardNumber></CreditCard></ResCreditCard>
     <ResCreditCard><CreditCard><creditCardCode>AX</creditCardCode><creditCardNumber>4111111111111112</creditCardNumber></CreditCard></ResCreditCard>
+    <ResCreditCard><CreditCard><creditCardCode>MCW</creditCardCode><creditCardNumber>0408</creditCardNumber></CreditCard></ResCreditCard>
+    <ResCreditCard><CreditCard><creditCardCode>VAW</creditCardCode><creditCardNumber>XXXXXXXXXXXX1111</creditCardNumber></CreditCard></ResCreditCard>
+    <ResCreditCard><CreditCard><creditCardCode>JC</creditCardCode><creditCardNumber>XXXX</creditCardNumber></CreditCard></ResCreditCard>
   </ResCreditCards>
 </Reservation>`
 
-// TestReadCardNumbers: only full, Luhn-valid numbers are kept, under every reservation ID of
-// the file; masked numbers and numbers failing Luhn are left out.
+// TestReadCardNumbers: full, Luhn-valid numbers are kept, under every reservation ID of the
+// file; any other value ending in 4 digits (masked, last 4 only, or failing Luhn) is kept as
+// is (decisions.md 2026-11-21), and a full number wins over a masked one with the same last 4.
+// A value without 4 trailing digits is left out; only full numbers are secrets.
 func TestReadCardNumbers(t *testing.T) {
 	v, skipped := ReadCardNumbers([]string{writeCardFile(t, cardXML)})
 	if len(skipped) != 0 {
 		t.Fatal(skipped)
 	}
 	for _, rid := range []string{"100", "101"} {
-		n, typ, ok := v.Number(rid, "1111")
-		if !ok || n != testVisa || typ != "VA" {
-			t.Errorf("%s: %v %q", rid, ok, typ)
+		n, typ, asIs, ok := v.Number(rid, "1111")
+		if !ok || n != testVisa || typ != "VA" || asIs || v.AsIs(rid, "1111") {
+			t.Errorf("%s: %v %q as is %v", rid, ok, typ, asIs)
 		}
 	}
-	if v.Has("100", "4444") || v.Has("100", "1112") || v.Has("999", "1111") || v.Len() != 2 {
-		t.Errorf("masked, Luhn-invalid or unknown cards kept: %d entries", v.Len())
+	for last4, want := range map[string]string{"4444": "XXXXXXXXXXXX4444", "1112": "4111111111111112", "0408": "0408"} {
+		n, _, asIs, ok := v.Number("100", last4)
+		if !ok || !asIs || n != want || !v.AsIs("101", last4) {
+			t.Errorf("%s: ok %v as is %v value %q", last4, ok, asIs, n)
+		}
 	}
-	if s := v.Secrets(); len(s) != 1 || s[0] != testVisa {
+	if v.Has("999", "1111") || v.Len() != 8 {
+		t.Errorf("unknown card kept or value without 4 digits kept: %d entries", v.Len())
+	}
+	s := v.Secrets()
+	sort.Strings(s)
+	if len(s) != 2 || s[0] != testVisa || s[1] != "4111111111111112" {
 		t.Errorf("secrets: %d", len(s))
 	}
 	var nilVault *CardVault
-	if nilVault.Has("100", "1111") || nilVault.Len() != 0 {
+	if nilVault.Has("100", "1111") || nilVault.AsIs("100", "1111") || nilVault.Len() != 0 {
 		t.Error("nil vault")
 	}
 }
@@ -69,7 +83,7 @@ func TestReadCardNumbersWindows1252(t *testing.T) {
 	broken := writeCardFile(t, "<Reservation><reservationID>200</reservationID><CreditCard><creditCardNumber>"+testMC)
 	good := writeCardFile(t, body)
 	v, skipped := ReadCardNumbers([]string{broken, good})
-	if n, _, ok := v.Number("100", "1111"); !ok || n != testVisa {
+	if n, _, _, ok := v.Number("100", "1111"); !ok || n != testVisa {
 		t.Error("card of a Windows-1252 file not read")
 	}
 	if len(skipped) != 1 || skipped[0] != broken || v.Has("200", "4444") {
