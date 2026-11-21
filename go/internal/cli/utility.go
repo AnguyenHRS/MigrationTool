@@ -106,7 +106,7 @@ func runUtility(ctx context.Context, args []string, g *globals, stdout, stderr i
 	live := sub == "post" && !*dryRun
 
 	calls := &callLog{stderr: stderr}
-	client, err := connectWith(g, !live, calls.record, stderr)
+	client, err := connectWith(g, !live, calls, stderr)
 	if err != nil {
 		return fail(err)
 	}
@@ -280,7 +280,7 @@ func runUtilityCompare(ctx context.Context, args []string, g *globals, stdout, s
 		return fail(err)
 	}
 	calls := &callLog{stderr: stderr}
-	client, err := connectWith(g, true, calls.record, stderr)
+	client, err := connectWith(g, true, calls, stderr)
 	if err != nil {
 		return fail(err)
 	}

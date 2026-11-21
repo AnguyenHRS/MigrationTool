@@ -160,7 +160,7 @@ func refreshReadback(ctx context.Context, g *globals, ext []v5extract.Reservatio
 		return "", err
 	}
 	calls := &callLog{stderr: stderr}
-	client, err := connectWith(g, true, calls.record, stderr)
+	client, err := connectWith(g, true, calls, stderr)
 	if err != nil {
 		return "", err
 	}

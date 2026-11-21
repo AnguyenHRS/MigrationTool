@@ -266,11 +266,7 @@ func postBlock(ctx context.Context, src blockSource, hash string, opt PostOption
 		case store.Done:
 			return outSkipped
 		}
-		o := p.create(ctx, j, raw, body.Next)
-		if o == outCreated {
-			id, _, _ := st.DstID(ctx, store.EntityBlock, src.code)
-			p.seedBlockVersion(ctx, id)
-		}
+		o := p.create(ctx, j, raw, body.Next, versionSeed(src.file, p.blockVersion()))
 		if o == outCreated || o == outMatched {
 			id, _, _ := st.DstID(ctx, store.EntityBlock, src.code)
 			if so := p.steps(ctx, id, body); so != outSkipped && so != outNone && so != outCreated {
@@ -316,7 +312,8 @@ func (p *blockPoster) steps(ctx context.Context, blockID string, body *transform
 
 // create runs search-then-create (getBlocks by code) until the outcome is known or the
 // verify budget is spent, as for profiles and reservations.
-func (p *blockPoster) create(ctx context.Context, j store.Job, body []byte, next *transform.BlockStatusChange) outcome {
+// seed is the version recorded with the cloud ID when the block is ours.
+func (p *blockPoster) create(ctx context.Context, j store.Job, body []byte, next *transform.BlockStatusChange, seed *store.VersionSeed) outcome {
 	if !p.opt.take(ctx, p.src.file) {
 		return outNotSent // post --limit used up, or stopped: the next run sends it
 	}
@@ -337,7 +334,11 @@ func (p *blockPoster) create(ctx context.Context, j store.Job, body []byte, next
 				p.issue(transform.SeverityError, "", "", err.Error())
 				return outFailed
 			}
-			if _, err := st.Done(ctx, j, found[0].ID); err != nil {
+			var ours *store.VersionSeed
+			if try > 0 {
+				ours = seed // our own create, whose answer was lost
+			}
+			if _, err := st.DoneSeed(ctx, j, found[0].ID, ours); err != nil {
 				p.issue(transform.SeverityError, "", "", err.Error())
 				return outFailed
 			}
@@ -364,7 +365,7 @@ func (p *blockPoster) create(ctx context.Context, j store.Job, body []byte, next
 		id, err := p.opt.Cloud.CreateBlock(ctx, body)
 		switch {
 		case err == nil:
-			if _, err := st.Done(ctx, j, id); err != nil {
+			if _, err := st.DoneSeed(ctx, j, id, seed); err != nil {
 				p.issue(transform.SeverityError, "", "", err.Error())
 				return outFailed
 			}

@@ -76,7 +76,7 @@ func (s *Store) SetConfirmation(ctx context.Context, entity, srcID, confirmation
 	if err := s.writable(); err != nil {
 		return err
 	}
-	_, err := s.db.ExecContext(ctx, `UPDATE jobs SET dst_confirmation = ? WHERE entity = ? AND src_id = ? AND step = ?`,
+	_, err := s.exec(ctx, s.db, `UPDATE jobs SET dst_confirmation = ? WHERE entity = ? AND src_id = ? AND step = ?`,
 		strings.TrimSpace(confirmation), entity, srcID, StepCreate)
 	return err
 }
@@ -162,19 +162,45 @@ type Call struct {
 	Time     time.Time
 	Method   string
 	Path     string // URL path only
-	Status   int    // 0: no answer
+	Status   int    // 0: no answer; CallPending (-1): a write sent, answer not recorded yet
 	Duration time.Duration
 	Problem  string // problem text of a non-2xx answer or the transport error; masked here
 }
 
-// RecordCall adds a call to HttpRequest.
+// RecordCall adds a call to HttpRequest (a read, recorded once answered).
 func (s *Store) RecordCall(ctx context.Context, c Call) error {
+	_, err := s.insertCall(ctx, c)
+	return err
+}
+
+// StartCall adds a write call to HttpRequest before it is sent, with HttpResponseCode -1 (sent,
+// no answer recorded yet), so every write that may have reached OPERA Cloud has its row even
+// when the process dies before the answer (phase 32c). FinishCall completes it.
+func (s *Store) StartCall(ctx context.Context, c Call) (string, error) {
+	c.Status = CallPending
+	return s.insertCall(ctx, c)
+}
+
+// CallPending is the HttpResponseCode of a write call whose answer is not recorded yet.
+const CallPending = -1
+
+// FinishCall records the answer of a call started with StartCall.
+func (s *Store) FinishCall(ctx context.Context, id string, c Call) error {
 	if err := s.writable(); err != nil {
 		return err
 	}
+	_, err := s.exec(ctx, s.db, `UPDATE HttpRequest SET HttpResponseCode = ?, DurationMs = ?, StateDescription = ? WHERE Id = ?`,
+		c.Status, c.Duration.Milliseconds(), s.Mask(c.Problem), id)
+	return err
+}
+
+func (s *Store) insertCall(ctx context.Context, c Call) (string, error) {
+	if err := s.writable(); err != nil {
+		return "", err
+	}
 	var id [16]byte
 	if _, err := rand.Read(id[:]); err != nil {
-		return err
+		return "", err
 	}
 	var prof, resv, blk any
 	switch c.Job.Entity {
@@ -189,13 +215,14 @@ func (s *Store) RecordCall(ctx context.Context, c Call) error {
 	if i := strings.IndexAny(path, "?#"); i >= 0 {
 		path = path[:i] // query strings can hold guest names
 	}
-	_, err := s.db.ExecContext(ctx, `
+	key := hex.EncodeToString(id[:])
+	_, err := s.exec(ctx, s.db, `
 		INSERT INTO HttpRequest (Id, RunId, ProfileSrcId, ReservationSrcId, BlockSrcId, Step, CreateDateTime,
 			RequestMethod, EndPoint, HttpResponseCode, DurationMs, StateDescription)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		hex.EncodeToString(id[:]), c.RunID, prof, resv, blk, c.Job.Step, c.Time.UTC().Format(time.RFC3339Nano),
+		key, c.RunID, prof, resv, blk, c.Job.Step, c.Time.UTC().Format(time.RFC3339Nano),
 		c.Method, s.Mask(path), c.Status, c.Duration.Milliseconds(), s.Mask(c.Problem))
-	return err
+	return key, err
 }
 
 // CallCount is the number of calls per HTTP answer code of a run ("" = every run).

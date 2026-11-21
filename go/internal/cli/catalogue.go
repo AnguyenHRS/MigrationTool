@@ -28,7 +28,7 @@ func connect(g *globals, readOnly bool, stderr io.Writer) (*ohip.Client, error) 
 }
 
 // connectWith is connect with each OHIP call (each try) reported to calls when it is set.
-func connectWith(g *globals, readOnly bool, calls func(ohip.Recorded), stderr io.Writer) (*ohip.Client, error) {
+func connectWith(g *globals, readOnly bool, calls ohip.CallSink, stderr io.Writer) (*ohip.Client, error) {
 	cfg, warnings, err := config.Load(g.env)
 	for _, w := range warnings {
 		fmt.Fprintln(stderr, "warning:", w)
@@ -36,7 +36,11 @@ func connectWith(g *globals, readOnly bool, calls func(ohip.Recorded), stderr io
 	if err != nil {
 		return nil, err
 	}
-	hc := newHTTPClient()
+	// A copy: the wrappers below must not pile up on a client shared between runs (tests hand
+	// out one httptest client; a stale call log would point at a closed store).
+	shared := newHTTPClient()
+	c := *shared
+	hc := &c
 	if readOnly {
 		hc.Transport = ohip.ReadOnly(hc.Transport)
 	}

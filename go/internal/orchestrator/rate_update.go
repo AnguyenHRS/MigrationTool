@@ -170,13 +170,6 @@ func (p *ratePoster) rateVerify() func(context.Context, string) (string, error) 
 	}
 }
 
-// seedRateVersion records the rate just created as the version in OPERA Cloud.
-func (p *ratePoster) seedRateVersion(ctx context.Context, cloudID string) {
-	if raw := p.rateVersion(); raw != nil {
-		seedVersion(ctx, p.opt, store.EntityRate, p.src.code, p.src.file, raw, cloudID)
-	}
-}
-
 // planRateUpdate (phase 19d): a rate plan in the cloud whose export and version changed plans
 // its putRatePlan and putRatePlanSchedules. The schedule ids are read only at post time, so the
 // schedules are shown unpaired and a warning says so.

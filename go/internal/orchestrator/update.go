@@ -149,12 +149,14 @@ func (e readBackErr) Error() string { return e.text }
 
 func readBackError(text string) error { return readBackErr{text} }
 
-// seedVersion records the body of a record just created as the version in OPERA Cloud, so
-// the next export of it sends an update only when its content changed.
-func seedVersion(ctx context.Context, opt PostOptions, entity, srcID, file string, raw []byte, cloudID string) {
-	if err := opt.Store.Seed(ctx, entity, srcID, store.StepUpdate, file, bodyHash(raw), cloudID); err != nil {
-		opt.Log("warning: %s %s: version not recorded: %v", entity, srcID, err)
+// versionSeed is the version of a record just created (its body), recorded with its cloud ID
+// in one transaction (store.DoneSeed), so the next export of it sends an update only when its
+// content changed.
+func versionSeed(file string, raw []byte) *store.VersionSeed {
+	if raw == nil {
+		return nil
 	}
+	return &store.VersionSeed{File: file, Hash: bodyHash(raw)}
 }
 
 // profileUpdater (phase 19b): read the cloud profile, remove the notes whose text changed (own

@@ -137,7 +137,7 @@ func runUpdate(ctx context.Context, args []string, g *globals, stdout, stderr io
 	}
 
 	calls := &callLog{stderr: stderr}
-	client, err := connectWith(g, !live, calls.record, stderr)
+	client, err := connectWith(g, !live, calls, stderr)
 	if err != nil {
 		return fail(err)
 	}

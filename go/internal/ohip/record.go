@@ -3,9 +3,13 @@ package ohip
 import (
 	"bytes"
 	"context"
+	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"time"
+
+	"oxi2ohip/internal/crashpoint"
 )
 
 // Recorded is one OHIP call as the HttpRequest log keeps it: metadata only. The body, the query
@@ -23,10 +27,20 @@ type Recorded struct {
 // problemBodyMax bounds the body read for the problem text of a failed call.
 const problemBodyMax = 64 << 10
 
+// CallSink receives the calls Record sees.
+type CallSink interface {
+	// Record gets a read (GET, HEAD) once it is answered.
+	Record(Recorded)
+	// Start gets a write (POST, PUT, PATCH, DELETE) before it is sent; the returned finish gets
+	// it once answered. An error refuses the send: a write that could not be logged first is
+	// never sent (phase 32c), and the caller sees a call that was not made.
+	Start(Recorded) (finish func(Recorded), err error)
+}
+
 // Record reports every call that goes through base to sink. Placed under the retry layer, each
 // try is one call. A non-2xx body is read for its problem text and handed back unread to the
 // caller, so the client still decodes it.
-func Record(base http.RoundTripper, sink func(Recorded)) http.RoundTripper {
+func Record(base http.RoundTripper, sink CallSink) http.RoundTripper {
 	if base == nil {
 		base = http.DefaultTransport
 	}
@@ -35,13 +49,38 @@ func Record(base http.RoundTripper, sink func(Recorded)) http.RoundTripper {
 
 type recorder struct {
 	base http.RoundTripper
-	sink func(Recorded)
+	sink CallSink
 }
+
+// isWrite: a method that can change something in OPERA Cloud.
+func isWrite(method string) bool {
+	switch method {
+	case http.MethodGet, http.MethodHead, http.MethodOptions, "":
+		return false
+	}
+	return true
+}
+
+// ErrNotLogged: a write refused because its call log row could not be written first.
+var ErrNotLogged = errors.New("not sent: the call could not be logged first")
 
 func (r recorder) RoundTrip(req *http.Request) (*http.Response, error) {
 	start := time.Now()
+	c := Recorded{Ctx: req.Context(), Time: start, Method: req.Method, Path: req.URL.Path}
+	report := r.sink.Record
+	if isWrite(req.Method) {
+		finish, err := r.sink.Start(c)
+		if err != nil {
+			if req.Body != nil {
+				req.Body.Close()
+			}
+			return nil, fmt.Errorf("%w: %v", ErrNotLogged, err)
+		}
+		report = finish
+		crashpoint.Hit("before-send")
+	}
 	resp, err := r.base.RoundTrip(req)
-	c := Recorded{Ctx: req.Context(), Time: start, Method: req.Method, Path: req.URL.Path, Duration: time.Since(start)}
+	c.Duration = time.Since(start)
 	switch {
 	case err != nil:
 		c.Problem = err.Error()
@@ -57,6 +96,6 @@ func (r recorder) RoundTrip(req *http.Request) (*http.Response, error) {
 			c.Problem = problemText(b)
 		}
 	}
-	r.sink(c)
+	report(c)
 	return resp, err
 }

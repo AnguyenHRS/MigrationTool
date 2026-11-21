@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"time"
 
+	"oxi2ohip/internal/crashpoint"
 	"oxi2ohip/internal/jsonout"
 	"oxi2ohip/internal/transform"
 )
@@ -192,6 +193,7 @@ func WritePost(r *PostResult, dir, run string) (PostSummary, error) {
 	if err := writeJSONFile(filepath.Join(dir, "problems.json"), problems); err != nil {
 		return PostSummary{}, err
 	}
+	crashpoint.Hit("write-post")
 	if r.Files != nil {
 		if err := writeJSONFile(filepath.Join(dir, "files.json"), r.Files); err != nil {
 			return PostSummary{}, err

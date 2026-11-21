@@ -405,12 +405,8 @@ func (p *resPoster) run(ctx context.Context, st *store.Store, hash string) outco
 		p.issue(transform.SeverityError, "", "", err.Error())
 		return outFailed
 	}
-	o := p.create(ctx, j, send)
-	if o == outCreated {
-		// The body with its placeholders, never the request with tokens or card numbers.
-		seedVersion(ctx, p.opt, store.EntityReservation, p.rid, p.src.file, raw, p.dstID)
-	}
-	return o
+	// The version is the body with its placeholders, never the request with tokens or card numbers.
+	return p.create(ctx, j, send, versionSeed(p.src.file, raw))
 }
 
 // build transforms the reservation for this run: profile, block and package IDs come from the
@@ -575,7 +571,9 @@ func (p *resPoster) swap(raw []byte, pattern *regexp.Regexp, lookup TokenFunc) (
 
 // create runs search-then-create (PMSID) until the outcome is known or the verify budget is
 // spent, as for profiles: a lost answer is verified, never re-sent blindly.
-func (p *resPoster) create(ctx context.Context, j store.Job, body []byte) outcome {
+// seed is the version recorded with the cloud ID when the reservation is ours (created now, or
+// found after a lost answer).
+func (p *resPoster) create(ctx context.Context, j store.Job, body []byte, seed *store.VersionSeed) outcome {
 	if !p.opt.take(ctx, p.src.file) {
 		return outNotSent // post --limit used up, or stopped: the next run sends it
 	}
@@ -593,7 +591,11 @@ func (p *resPoster) create(ctx context.Context, j store.Job, body []byte) outcom
 		switch len(found) {
 		case 0:
 		case 1:
-			if _, err := st.Done(ctx, j, found[0]); err != nil {
+			var ours *store.VersionSeed
+			if try > 0 {
+				ours = seed // our own create, whose answer was lost
+			}
+			if _, err := st.DoneSeed(ctx, j, found[0], ours); err != nil {
 				p.issue(transform.SeverityError, "", "", err.Error())
 				return outFailed
 			}
@@ -609,7 +611,7 @@ func (p *resPoster) create(ctx context.Context, j store.Job, body []byte) outcom
 		id, err := p.opt.Cloud.CreateReservation(ctx, body)
 		switch {
 		case err == nil:
-			if _, err := st.Done(ctx, j, id); err != nil {
+			if _, err := st.DoneSeed(ctx, j, id, seed); err != nil {
 				p.issue(transform.SeverityError, "", "", err.Error())
 				return outFailed
 			}

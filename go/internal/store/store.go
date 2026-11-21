@@ -17,6 +17,8 @@ import (
 	"sync"
 	"time"
 
+	"oxi2ohip/internal/crashpoint"
+
 	_ "modernc.org/sqlite" // pure Go driver, registered as "sqlite" (go/CLAUDE.md: no cgo)
 )
 
@@ -191,6 +193,8 @@ type Store struct {
 
 	maskMu  sync.RWMutex
 	secrets []string // card tokens of the run, removed from every stored text (SetSecrets)
+
+	dur durable // write-error hook and result journal of the run (phase 32c, durable.go)
 }
 
 // schemaVersion 2 adds the original tool's structure (schema.go); 3 the Stay view (phase 12);
@@ -288,6 +292,7 @@ func OpenReadOnly(path string) (*Store, error) {
 
 // Close closes the database, then frees the run lock.
 func (s *Store) Close() error {
+	s.closeJournal()
 	err := s.db.Close()
 	if s.unlock != nil {
 		if e := s.unlock(); err == nil {
@@ -344,7 +349,7 @@ func (s *Store) Enqueue(ctx context.Context, entity, srcID, step, file, fileHash
 	if s.readOnly {
 		return Job{}, errors.New("job store is read-only")
 	}
-	_, err := s.db.ExecContext(ctx, `
+	_, err := s.exec(ctx, s.db, `
 		INSERT INTO jobs (entity, src_id, step, status, file, file_hash, updated_at, created_at)
 		VALUES (?, ?, ?, 'pending', ?, ?, ?, ?)
 		ON CONFLICT (entity, src_id, step) DO UPDATE SET
@@ -369,7 +374,7 @@ func (s *Store) Requeue(ctx context.Context, entity, srcID, step, file, hash str
 	if s.readOnly {
 		return Job{}, errors.New("job store is read-only")
 	}
-	_, err := s.db.ExecContext(ctx, `
+	_, err := s.exec(ctx, s.db, `
 		INSERT INTO jobs (entity, src_id, step, status, file, file_hash, updated_at, created_at)
 		VALUES (?, ?, ?, 'pending', ?, ?, ?, ?)
 		ON CONFLICT (entity, src_id, step) DO UPDATE SET
@@ -392,26 +397,34 @@ func (s *Store) Requeue(ctx context.Context, entity, srcID, step, file, hash str
 }
 
 // Seed records a job as done without a call (phase 19: the body hash of a record just created,
-// under StepUpdate); an existing job is left as it is.
+// under StepUpdate); an existing job is left as it is. A create seeds its version with DoneSeed.
 func (s *Store) Seed(ctx context.Context, entity, srcID, step, file, hash, dstID string) error {
 	if s.readOnly {
 		return errors.New("job store is read-only")
 	}
-	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO jobs (entity, src_id, step, status, dst_id, file, file_hash, updated_at, created_at)
-		VALUES (?, ?, ?, 'done', ?, ?, ?, ?, ?)
-		ON CONFLICT (entity, src_id, step) DO NOTHING`,
-		entity, srcID, step, dstID, file, hash, now(), now())
-	if err != nil {
+	if _, err := s.exec(ctx, s.db, seedSQL, entity, srcID, step, dstID, file, hash, now(), now()); err != nil {
 		return fmt.Errorf("seed %s %s: %w", entity, srcID, err)
 	}
 	return nil
 }
 
+const seedSQL = `
+	INSERT INTO jobs (entity, src_id, step, status, dst_id, file, file_hash, updated_at, created_at)
+	VALUES (?, ?, ?, 'done', ?, ?, ?, ?, ?)
+	ON CONFLICT (entity, src_id, step) DO NOTHING`
+
 // Get returns a job; ok is false when it does not exist.
 func (s *Store) Get(ctx context.Context, entity, srcID, step string) (Job, bool, error) {
-	row := s.db.QueryRowContext(ctx, `
-		SELECT entity, src_id, step, status, dst_id, attempt, last_error, waiting_on, file, file_hash, `+s.markColumn()+`, updated_at
+	return s.getOn(ctx, s.db, entity, srcID, step)
+}
+
+// jobColumns are the columns scanJob reads.
+func (s *Store) jobColumns() string {
+	return `entity, src_id, step, status, dst_id, attempt, last_error, waiting_on, file, file_hash, ` + s.markColumn() + `, updated_at`
+}
+
+func (s *Store) getOn(ctx context.Context, q querier, entity, srcID, step string) (Job, bool, error) {
+	row := q.QueryRowContext(ctx, `SELECT `+s.jobColumns()+`
 		FROM jobs WHERE entity = ? AND src_id = ? AND step = ?`, entity, srcID, step)
 	j, err := scanJob(row)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -461,24 +474,33 @@ func (s *Store) Begin(ctx context.Context, j Job) (Job, error) {
 	return s.move(ctx, j, []Status{Pending, Inflight}, Inflight, "attempt = attempt + 1")
 }
 
-// Done records the cloud ID (inflight -> done).
+// Done records the cloud ID (inflight -> done). Like Fail and Unknown it is the result of a
+// call already sent, so it is written even when the run is cancelled (DoneSeed).
 func (s *Store) Done(ctx context.Context, j Job, dstID string) (Job, error) {
-	if strings.TrimSpace(dstID) == "" {
-		return Job{}, errors.New("done needs the cloud ID")
-	}
-	// A combine job of a broken share joined again is no longer marked (MarkShareBroken).
-	return s.move(ctx, j, []Status{Inflight}, Done, "dst_id = ?, last_error = '', mark = CASE WHEN mark = '"+MarkShareBroken+"' THEN '' ELSE mark END", dstID)
+	return s.DoneSeed(ctx, j, dstID, nil)
 }
+
+// doneSet is the SET part of a done move. A combine job of a broken share joined again is no
+// longer marked (MarkShareBroken).
+const doneSet = "dst_id = ?, last_error = '', mark = CASE WHEN mark = '" + MarkShareBroken + "' THEN '' ELSE mark END"
 
 // Fail records a definite failure, e.g. a validation error from OHIP (inflight -> failed).
 func (s *Store) Fail(ctx context.Context, j Job, cause string) (Job, error) {
-	return s.move(ctx, j, []Status{Inflight}, Failed, "last_error = ?", Scrub(cause))
+	cause = Scrub(cause)
+	line := ResultLine{Entity: j.Entity, SrcID: j.SrcID, Step: j.Step, Status: Failed, LastError: cause}
+	return s.result(ctx, line, func(ctx context.Context) (Job, error) {
+		return s.moveOnce(ctx, j, []Status{Inflight}, Failed, "last_error = ?", cause)
+	})
 }
 
 // Unknown records that the outcome of a sent call is not known (timeout, 5xx). The job
 // stays inflight, so the next attempt verifies before creating.
 func (s *Store) Unknown(ctx context.Context, j Job, cause string) (Job, error) {
-	return s.move(ctx, j, []Status{Inflight}, Inflight, "last_error = ?", Scrub(cause))
+	cause = Scrub(cause)
+	line := ResultLine{Entity: j.Entity, SrcID: j.SrcID, Step: j.Step, Status: Inflight, LastError: cause}
+	return s.result(ctx, line, func(ctx context.Context) (Job, error) {
+		return s.moveOnce(ctx, j, []Status{Inflight}, Inflight, "last_error = ?", cause)
+	})
 }
 
 // Wait parks a job until the listed records have cloud IDs (pending or waiting -> waiting).
@@ -509,35 +531,55 @@ func (s *Store) Reopen(ctx context.Context, j Job, cause string) (Job, error) {
 }
 
 // move changes the status only if the current one is in from, in one statement, so two
-// workers can never both move the same job.
+// workers can never both move the same job. A failed write is reported to the run.
 func (s *Store) move(ctx context.Context, j Job, from []Status, to Status, set string, args ...any) (Job, error) {
+	out, err := s.moveOnce(ctx, j, from, to, set, args...)
+	if err != nil && ctx.Err() == nil {
+		s.writeFailed(err)
+	}
+	return out, err
+}
+
+// moveOnce is move without the report (a result write reports once, after its retries).
+func (s *Store) moveOnce(ctx context.Context, j Job, from []Status, to Status, set string, args ...any) (Job, error) {
 	if s.readOnly {
 		return Job{}, errors.New("job store is read-only")
 	}
+	if err := crashpoint.StoreFault(); err != nil {
+		return Job{}, err
+	}
+	return s.moveOn(ctx, s.db, j, from, to, set, args...)
+}
+
+// errNoJob: the job to move does not exist (a caller's mistake, never retried).
+var errNoJob = errors.New("no such job")
+
+// moveOn is the move on a database or a transaction: one UPDATE … RETURNING, so the job comes
+// back from the same statement; only a refused move reads the job again, for the message.
+func (s *Store) moveOn(ctx context.Context, q querier, j Job, from []Status, to Status, set string, args ...any) (Job, error) {
 	marks := strings.TrimSuffix(strings.Repeat("?,", len(from)), ",")
-	q := `UPDATE jobs SET status = ?, updated_at = ?, ` + set +
-		` WHERE entity = ? AND src_id = ? AND step = ? AND status IN (` + marks + `)`
+	query := `UPDATE jobs SET status = ?, updated_at = ?, ` + set +
+		` WHERE entity = ? AND src_id = ? AND step = ? AND status IN (` + marks + `) RETURNING ` + s.jobColumns()
 	params := append([]any{to, now()}, args...)
 	params = append(params, j.Entity, j.SrcID, j.Step)
 	for _, f := range from {
 		params = append(params, f)
 	}
-	res, err := s.db.ExecContext(ctx, q, params...)
-	if err != nil {
+	updated, err := scanJob(q.QueryRowContext(ctx, query, params...))
+	if err == nil {
+		return updated, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
 		return Job{}, fmt.Errorf("%s %s -> %s: %w", j.Entity, j.SrcID, to, err)
 	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		cur, ok, err := s.Get(ctx, j.Entity, j.SrcID, j.Step)
-		if err != nil {
-			return Job{}, err
-		}
-		if !ok {
-			return Job{}, fmt.Errorf("%s %s: no such job", j.Entity, j.SrcID)
-		}
-		return Job{}, fmt.Errorf("%s %s: %s -> %s: %w", j.Entity, j.SrcID, cur.Status, to, ErrTransition)
+	cur, ok, err := s.getOn(ctx, q, j.Entity, j.SrcID, j.Step)
+	if err != nil {
+		return Job{}, err
 	}
-	updated, _, err := s.Get(ctx, j.Entity, j.SrcID, j.Step)
-	return updated, err
+	if !ok {
+		return Job{}, fmt.Errorf("%s %s: %w", j.Entity, j.SrcID, errNoJob)
+	}
+	return Job{}, fmt.Errorf("%s %s: %s -> %s: %w", j.Entity, j.SrcID, cur.Status, to, ErrTransition)
 }
 
 // StartRun records a run (mode "dry-run" or "post") and returns its ID.

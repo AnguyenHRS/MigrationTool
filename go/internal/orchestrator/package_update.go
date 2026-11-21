@@ -137,13 +137,6 @@ func (p *packagePoster) packageVerify() func(context.Context, string) (string, e
 	}
 }
 
-// seedPackageVersion records the package just created as the version in OPERA Cloud.
-func (p *packagePoster) seedPackageVersion(ctx context.Context) {
-	if raw := p.packageVersion(); raw != nil {
-		seedVersion(ctx, p.opt, store.EntityPackage, p.src.code, p.src.file, raw, p.src.code)
-	}
-}
-
 // planPackageUpdate (phase 19e): a package in the cloud whose export and version changed plans
 // its putPackage.
 func planPackageUpdate(ctx context.Context, s packageSource, opt transform.PackageOptions, st *store.Store) ([]Request, []transform.Problem) {

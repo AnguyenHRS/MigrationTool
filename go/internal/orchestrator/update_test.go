@@ -20,7 +20,9 @@ func TestUpdateChanged(t *testing.T) {
 	ctx := context.Background()
 	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
 	created := store.Job{Entity: store.EntityProfile, SrcID: "p1", Step: store.StepCreate, Status: store.Done, DstID: "900", FileHash: "file-v1"}
-	seedVersion(ctx, PostOptions{Store: st, Log: func(string, ...any) {}}, store.EntityProfile, "p1", "a.xml", []byte(`{"v":1}`), "900")
+	if err := st.Seed(ctx, store.EntityProfile, "p1", store.StepUpdate, "a.xml", bodyHash([]byte(`{"v":1}`)), "900"); err != nil {
+		t.Fatal(err)
+	}
 
 	var sent []string
 	var fail error

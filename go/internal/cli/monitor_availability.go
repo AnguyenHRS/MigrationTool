@@ -177,7 +177,7 @@ func runMonitorAvailability(ctx context.Context, args []string, g *globals, stdo
 // client refuses anything but a GET; the calls are logged as a run of the job store.
 func refreshAvailability(ctx context.Context, g *globals, rep *v5avail.Report, from, to string, stderr io.Writer) (string, error) {
 	calls := &callLog{stderr: stderr}
-	client, err := connectWith(g, true, calls.record, stderr)
+	client, err := connectWith(g, true, calls, stderr)
 	if err != nil {
 		return "", err
 	}

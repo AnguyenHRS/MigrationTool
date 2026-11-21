@@ -339,11 +339,7 @@ func postPackage(ctx context.Context, src packageSource, hash string, opt PostOp
 		if j.Status == store.Done {
 			return outSkipped
 		}
-		o := p.create(ctx, j, body.PackageCode.Code, raw)
-		if o == outCreated {
-			p.seedPackageVersion(ctx)
-		}
-		return o
+		return p.create(ctx, j, body.PackageCode.Code, raw, versionSeed(src.file, p.packageVersion()))
 	}()
 	opt.Log("package %s: %s", src.code, outcomeName(p.out.profile))
 	return p.out
@@ -352,7 +348,8 @@ func postPackage(ctx context.Context, src packageSource, hash string, opt PostOp
 // create runs read-then-create (getPackage) until the outcome is known or the verify budget is
 // spent. A package found on the first read is the hotel's (matched) unless the job was left
 // inflight by an earlier run, whose create answer was lost: then it is ours.
-func (p *packagePoster) create(ctx context.Context, j store.Job, target string, body []byte) outcome {
+// seed is the version recorded with the code when the package is ours.
+func (p *packagePoster) create(ctx context.Context, j store.Job, target string, body []byte, seed *store.VersionSeed) outcome {
 	if !p.opt.take(ctx, p.src.file) {
 		return outNotSent // post --limit used up, or stopped: the next run sends it
 	}
@@ -368,7 +365,11 @@ func (p *packagePoster) create(ctx context.Context, j store.Job, target string, 
 			return p.settle(ctx, j, outUnfinished, "duplicate check: "+err.Error()+"; verified on the next run")
 		}
 		if found {
-			if _, err := st.Done(ctx, j, target); err != nil {
+			var mine *store.VersionSeed
+			if ours || try > 0 {
+				mine = seed
+			}
+			if _, err := st.DoneSeed(ctx, j, target, mine); err != nil {
 				return p.fail(err)
 			}
 			if ours || try > 0 {
@@ -380,7 +381,7 @@ func (p *packagePoster) create(ctx context.Context, j store.Job, target string, 
 		err = p.opt.Cloud.CreatePackage(ctx, target, body)
 		switch {
 		case err == nil:
-			if _, err := st.Done(ctx, j, target); err != nil {
+			if _, err := st.DoneSeed(ctx, j, target, seed); err != nil {
 				return p.fail(err)
 			}
 			return outCreated

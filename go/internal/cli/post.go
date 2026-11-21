@@ -127,7 +127,7 @@ func runLivePost(ctx context.Context, files []string, limit int, g *globals, std
 	// Connect before the store is opened, so a bad .env never creates one; the call log starts
 	// writing once the store is there (connect makes no call).
 	calls := &callLog{stderr: stderr}
-	client, err := connectWith(g, false, calls.record, stderr)
+	client, err := connectWith(g, false, calls, stderr)
 	if err != nil {
 		return fail(err)
 	}
@@ -146,6 +146,8 @@ func runLivePost(ctx context.Context, files []string, limit int, g *globals, std
 		return fail(err)
 	}
 	calls.start(st, run)
+	// A result the store refuses after a send is kept here (phase 32c; replayed at start, 32d).
+	st.SetResultJournal(filepath.Join(dir, "results.jsonl"), run)
 	in, err := onlineInput(ctx, client, g, files, stderr)
 	if err != nil {
 		return fail(err)
@@ -250,8 +252,9 @@ func liveTokens(g *globals, stderr io.Writer) (orchestrator.TokenFunc, []string,
 }
 
 // callLog writes each OHIP call of a post to the store's HttpRequest table (metadata only,
-// masked) once start has named the store and run. A failed write is reported once and never
-// stops the post.
+// masked) once start has named the store and run. A write gets its row before it is sent
+// (HttpResponseCode -1) and is refused when that row cannot be written (phase 32c). A failed
+// write reaches the store's OnWriteError, which stops a post; here it is reported once.
 type callLog struct {
 	mu     sync.Mutex
 	st     *store.Store
@@ -266,19 +269,48 @@ func (l *callLog) start(st *store.Store, run string) {
 	l.mu.Unlock()
 }
 
-func (l *callLog) record(c ohip.Recorded) {
+func (l *callLog) target() (*store.Store, string) {
 	l.mu.Lock()
-	st, run := l.st, l.run
-	l.mu.Unlock()
-	if st == nil {
-		return
-	}
+	defer l.mu.Unlock()
+	return l.st, l.run
+}
+
+func (l *callLog) call(run string, c ohip.Recorded) store.Call {
 	job, _ := store.JobFrom(c.Ctx)
-	err := st.RecordCall(context.Background(), store.Call{RunID: run, Job: job, Time: c.Time, Method: c.Method,
-		Path: c.Path, Status: c.Status, Duration: c.Duration, Problem: c.Problem})
+	return store.Call{RunID: run, Job: job, Time: c.Time, Method: c.Method,
+		Path: c.Path, Status: c.Status, Duration: c.Duration, Problem: c.Problem}
+}
+
+func (l *callLog) warn(err error) {
 	if err != nil {
 		l.once.Do(func() { fmt.Fprintln(l.stderr, "warning: the call log could not be written:", err) })
 	}
+}
+
+// Record logs a read once it is answered.
+func (l *callLog) Record(c ohip.Recorded) {
+	st, run := l.target()
+	if st == nil {
+		return
+	}
+	l.warn(st.RecordCall(context.Background(), l.call(run, c)))
+}
+
+// Start logs a write before it is sent; the answer is added by the returned finish.
+func (l *callLog) Start(c ohip.Recorded) (func(ohip.Recorded), error) {
+	st, run := l.target()
+	if st == nil {
+		return func(ohip.Recorded) {}, nil // before the store is open (token): nothing to log in
+	}
+	id, err := st.StartCall(context.Background(), l.call(run, c))
+	if err != nil {
+		l.warn(err)
+		return nil, err
+	}
+	return func(c ohip.Recorded) {
+		// Never cancelled: the answer of a sent write is kept.
+		l.warn(st.FinishCall(context.Background(), id, l.call(run, c)))
+	}, nil
 }
 
 // xmlFiles lists the .xml files under folder, sorted.

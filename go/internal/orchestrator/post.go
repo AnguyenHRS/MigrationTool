@@ -261,8 +261,13 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	if opt.Log == nil {
 		opt.Log = func(string, ...any) {}
 	}
+	if ControlFrom(ctx) == nil {
+		ctx = WithControl(ctx, NewControl()) // a store failure must be able to stop the run
+	}
 	opt.gate = newRecordGate(ControlFrom(ctx), opt.Limit)
 	defer ControlFrom(ctx).Posting()()
+	storeErr := stopOnStoreFailure(ctx, opt.Store)
+	defer opt.Store.OnWriteError(nil)
 	// A small limit is a test post ("post 1 record, check it in OPERA Cloud"): it must be
 	// exactly the first n records in plan order, so one at a time. A larger limit is a real
 	// batch (the Post step always sends a number, "Post the rest" included), so it keeps the
@@ -278,7 +283,13 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	profiles, reservations, blocks, stays, rates, problems := collectSourcesSkipping(ctx, files, opt.Reservation, blockSkip(opt.Block))
 	opt.Reservation.SkippedBlocks = skippedBlocks(ctx, blocks, opt.Block, opt.Store)
 	res := &PostResult{Problems: append(changedIssues(changed), problems...), Changed: len(changed), Limit: opt.Limit}
-	defer func() { res.Stopped = opt.gate.stopped() }()
+	defer func() {
+		res.Stopped = opt.gate.stopped()
+		if err := storeErr(); err != nil {
+			res.Problems = append(res.Problems, Issue{Entity: "store", Severity: transform.SeverityError,
+				Problem: "the job store could not be written (" + err.Error() + "); the run stopped after the current records, the next run checks them"})
+		}
+	}()
 	outcomes := newFileOutcomes(files)
 	for f := range changed {
 		outcomes[f] = FileUpdate
@@ -985,13 +996,18 @@ func (p *poster) createProfile(ctx context.Context, j store.Job, body *transform
 		}
 		if len(matches) > 0 {
 			chosen := matches[0].id
-			if _, err := st.Done(ctx, j, chosen); err != nil {
+			// Our own create whose answer was lost: its version is the body sent.
+			ours := try > 0 && len(matches) == 1
+			var seed *store.VersionSeed
+			if ours {
+				seed = versionSeed(p.src.file, raw)
+			}
+			if _, err := st.DoneSeed(ctx, j, chosen, seed); err != nil {
 				p.issue(transform.SeverityError, "", "", err.Error())
 				return outFailed, ""
 			}
-			if try > 0 && len(matches) == 1 {
-				seedVersion(ctx, p.opt, store.EntityProfile, p.src.v5, p.src.file, raw, chosen)
-				return outCreated, chosen // our own create, whose answer was lost
+			if ours {
+				return outCreated, chosen
 			}
 			if len(matches) > 1 {
 				// Equal in every identity field: one person entered more than once in OPERA
@@ -1007,11 +1023,11 @@ func (p *poster) createProfile(ctx context.Context, j store.Job, body *transform
 		cloudID, err := p.opt.Cloud.CreateProfile(ctx, body.Operation(), raw)
 		switch {
 		case err == nil:
-			if _, err := st.Done(ctx, j, cloudID); err != nil {
+			// The cloud ID and the version in one transaction (phase 32c).
+			if _, err := st.DoneSeed(ctx, j, cloudID, versionSeed(p.src.file, raw)); err != nil {
 				p.issue(transform.SeverityError, "", "", err.Error())
 				return outFailed, ""
 			}
-			seedVersion(ctx, p.opt, store.EntityProfile, p.src.v5, p.src.file, raw, cloudID)
 			return outCreated, cloudID
 		case ohip.Definite(err):
 			return p.fail(ctx, j, err.Error()), ""

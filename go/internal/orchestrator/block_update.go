@@ -225,13 +225,6 @@ func (p *blockPoster) blockVerify() func(context.Context, string) (string, error
 	}
 }
 
-// seedBlockVersion records the block just created as the version in OPERA Cloud.
-func (p *blockPoster) seedBlockVersion(ctx context.Context, blockID string) {
-	if raw := p.blockVersion(); raw != nil {
-		seedVersion(ctx, p.opt, store.EntityBlock, p.src.code, p.src.file, raw, blockID)
-	}
-}
-
 // planBlockUpdate (phase 19e): a block in the cloud whose export and version changed plans its
 // putBlock. Dates, grid and status are compared with getBlock at post time, so only the header
 // is shown and a warning says so.

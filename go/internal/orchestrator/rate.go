@@ -424,9 +424,8 @@ func postRate(ctx context.Context, src rateSource, pkgs *packageRun, hash string
 			return outSkipped
 		}
 		target := plan.RatePlan.RatePlanCode
-		o := p.create(ctx, j, target, raw, sched != nil)
+		o := p.create(ctx, j, target, raw, sched != nil, versionSeed(src.file, p.rateVersion()))
 		if o == outCreated {
-			p.seedRateVersion(ctx, target)
 			if so := p.schedules(ctx, target); so == outFailed || so == outUnfinished {
 				return so
 			}
@@ -440,7 +439,8 @@ func postRate(ctx context.Context, src rateSource, pkgs *packageRun, hash string
 // create runs read-then-create (getRatePlan) until the outcome is known or the verify budget
 // is spent. A rate plan found on the first read is the hotel's (matched, nothing more is
 // sent) unless this tool made the schedules job before an earlier create: then it is ours.
-func (p *ratePoster) create(ctx context.Context, j store.Job, target string, body []byte, hasSchedules bool) outcome {
+// seed is the version recorded with the code when the rate plan is ours.
+func (p *ratePoster) create(ctx context.Context, j store.Job, target string, body []byte, hasSchedules bool, seed *store.VersionSeed) outcome {
 	if !p.opt.take(ctx, p.src.file) {
 		return outNotSent // post --limit used up, or stopped: the next run sends it
 	}
@@ -459,7 +459,11 @@ func (p *ratePoster) create(ctx context.Context, j store.Job, target string, bod
 			if err != nil {
 				return p.fail(err)
 			}
-			if _, err := st.Done(ctx, j, target); err != nil {
+			var mine *store.VersionSeed
+			if ours || try > 0 {
+				mine = seed
+			}
+			if _, err := st.DoneSeed(ctx, j, target, mine); err != nil {
 				return p.fail(err)
 			}
 			if ours || try > 0 {
@@ -478,7 +482,7 @@ func (p *ratePoster) create(ctx context.Context, j store.Job, target string, bod
 		err = p.opt.Cloud.CreateRatePlan(ctx, body)
 		switch {
 		case err == nil:
-			if _, err := st.Done(ctx, j, target); err != nil {
+			if _, err := st.DoneSeed(ctx, j, target, seed); err != nil {
 				return p.fail(err)
 			}
 			return outCreated

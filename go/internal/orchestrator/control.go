@@ -200,3 +200,24 @@ func (o PostOptions) event(kind, srcID, file string, out outcome) {
 func notSentResult() jobResult {
 	return jobResult{profile: outNotSent, ar: outNone, routing: outNone, fixed: outNone, keywords: outNone, preferences: outNone, negotiated: outNone, commission: outNone, profileRouting: outNone}
 }
+
+// stopOnStoreFailure stops the run at the first failed store write (phase 32c): a run that
+// cannot record what it sends must not send more. The returned func gives that first error.
+func stopOnStoreFailure(ctx context.Context, st interface{ OnWriteError(func(error)) }) func() error {
+	var mu sync.Mutex
+	var first error
+	ctrl := ControlFrom(ctx)
+	st.OnWriteError(func(err error) {
+		mu.Lock()
+		if first == nil {
+			first = err
+		}
+		mu.Unlock()
+		ctrl.Stop()
+	})
+	return func() error {
+		mu.Lock()
+		defer mu.Unlock()
+		return first
+	}
+}
