@@ -47,6 +47,10 @@ func (a *App) PostRecords(folder string, choice PostChoice, limit int, hotelCode
 	batch := newEventBatcher(func(b PostBatch) { a.Emit("post-batch", b) })
 	ctrl := orchestrator.NewControl()
 	ctrl.Event = batch.event
+	// An outage pause (phase 32f) shows its reason on Step 5, which waits for Resume or Stop: the
+	// app does not try OPERA Cloud again by itself (user, 2026-11-22).
+	ctrl.OnPause = batch.paused
+	ctrl.Manual = true
 	a.mu.Lock()
 	if a.post != nil || a.busy {
 		a.mu.Unlock()

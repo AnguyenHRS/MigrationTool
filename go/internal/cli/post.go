@@ -140,7 +140,14 @@ func runLivePost(ctx context.Context, files []string, limit int, sf storeFlags, 
 	// Connect before the store is opened, so a bad .env never creates one; the call log starts
 	// writing once the store is there (connect makes no call).
 	calls := &callLog{stderr: stderr}
-	client, err := connectWith(g, false, calls, stderr)
+	// The outage breaker (phase 32f) pauses the post's control; one is made when the caller
+	// gave none, so the probe below has it before the post starts.
+	if orchestrator.ControlFrom(ctx) == nil {
+		ctx = orchestrator.WithControl(ctx, orchestrator.NewControl())
+	}
+	ctrl := orchestrator.ControlFrom(ctx)
+	breaker := newPostBreaker(stderr) // off (limit 0) until the settings are read
+	client, err := connectBreaker(g, false, calls, breaker, stderr)
 	if err != nil {
 		return fail(err)
 	}
@@ -210,6 +217,18 @@ func runLivePost(ctx context.Context, files []string, limit int, sf storeFlags, 
 	if err := st.StartRun(ctx, run, "post"); err != nil {
 		return fail(err)
 	}
+	// From here on calls failing in a row pause the post; the CLI tries OPERA Cloud again by
+	// itself, the app (Manual) waits for Resume or Stop.
+	breaker.SetLimit(in.settings.PauseAfterErrors)
+	if !ctrl.Manual {
+		probeDone := make(chan struct{})
+		probed := make(chan struct{})
+		go func() {
+			defer close(probed)
+			probeLoop(ctx, client, breaker, ctrl, probeDone, stderr)
+		}()
+		defer func() { close(probeDone); <-probed }()
+	}
 
 	// Without --verbose the lines go to post.log only (with it, stderr copies them there).
 	logf := func(format string, args ...any) {
@@ -234,6 +253,7 @@ func runLivePost(ctx context.Context, files []string, limit int, sf storeFlags, 
 		Log:                   logf,
 		Trail:                 trail,
 		Limit:                 limit,
+		VerifyDelays:          verifyDelays,
 	})
 	if err != nil {
 		return fail(err)

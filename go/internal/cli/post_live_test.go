@@ -33,6 +33,17 @@ type liveFake struct {
 
 func newLiveFake(t *testing.T) (*httptest.Server, *liveFake) {
 	t.Helper()
+	mux, f := liveFakeHandler()
+	srv := httptest.NewTLSServer(mux)
+	t.Cleanup(srv.Close)
+	old := newHTTPClient
+	newHTTPClient = srv.Client
+	t.Cleanup(func() { newHTTPClient = old })
+	return srv, f
+}
+
+// liveFakeHandler is liveFake's handler, for tests that put something in front of it.
+func liveFakeHandler() (http.Handler, *liveFake) {
 	f := &liveFake{profiles: map[string]json.RawMessage{}, next: 500, resv: map[string]string{}, routing: map[string]string{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /oauth/v1/tokens", func(w http.ResponseWriter, r *http.Request) {
@@ -163,12 +174,7 @@ func newLiveFake(t *testing.T) (*httptest.Server, *liveFake) {
 		f.routing[r.PathValue("id")] = string(body.Criteria.Folio)
 		w.WriteHeader(201)
 	})
-	srv := httptest.NewTLSServer(mux)
-	t.Cleanup(srv.Close)
-	old := newHTTPClient
-	newHTTPClient = srv.Client
-	t.Cleanup(func() { newHTTPClient = old })
-	return srv, f
+	return mux, f
 }
 
 // TestPostLive: `post <folder>` creates a guest and a company with its AR account, prints

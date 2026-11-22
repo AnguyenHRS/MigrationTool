@@ -22,6 +22,8 @@ const (
 type PostBatch struct {
 	Counts map[string]map[string]int `json:"counts"`
 	Lines  []string                  `json:"lines"`
+	// PausedReason: why the outage breaker paused the post (phase 32f); "" when it is not.
+	PausedReason string `json:"pausedReason"`
 }
 
 // eventBatcher gathers a post's events and log lines and sends them as PostBatch. Safe for
@@ -30,6 +32,7 @@ type eventBatcher struct {
 	mu     sync.Mutex
 	counts map[string]map[string]int
 	lines  []string
+	reason string
 	dirty  bool
 	emit   func(PostBatch)
 
@@ -89,6 +92,14 @@ func (b *eventBatcher) line(l string) {
 	b.dirty = true
 }
 
+// paused records the outage pause's reason ("" when it ends) for the next batch.
+func (b *eventBatcher) paused(reason string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.reason = reason
+	b.dirty = true
+}
+
 // flush sends a batch when something changed since the last one. The emit runs outside the
 // lock, on copies, so a slow page never holds up the workers.
 func (b *eventBatcher) flush() {
@@ -97,7 +108,7 @@ func (b *eventBatcher) flush() {
 		b.mu.Unlock()
 		return
 	}
-	batch := PostBatch{Counts: make(map[string]map[string]int, len(b.counts)), Lines: append([]string{}, b.lines...)}
+	batch := PostBatch{Counts: make(map[string]map[string]int, len(b.counts)), Lines: append([]string{}, b.lines...), PausedReason: b.reason}
 	for k, c := range b.counts {
 		batch.Counts[k] = maps.Clone(c)
 	}

@@ -217,3 +217,18 @@ func TestChildBucketsLoaded(t *testing.T) {
 		t.Error("the default buckets are not loaded")
 	}
 }
+
+// TestPauseAfterErrorsSetting (phase 32f): default 5, 0 turns the breaker off, -1 and 101 are refused.
+func TestPauseAfterErrorsSetting(t *testing.T) {
+	if DefaultSettings().PauseAfterErrors != 5 {
+		t.Errorf("default %d, want 5", DefaultSettings().PauseAfterErrors)
+	}
+	if s, err := LoadSettings(writeSettings(t, `{"pauseAfterErrors": 0}`)); err != nil || s.PauseAfterErrors != 0 {
+		t.Errorf("0: %+v, %v", s.PauseAfterErrors, err)
+	}
+	for _, bad := range []string{"-1", "101"} {
+		if _, err := LoadSettings(writeSettings(t, `{"pauseAfterErrors": `+bad+`}`)); err == nil || !strings.Contains(err.Error(), "pauseAfterErrors must be between 0 (off) and 100") {
+			t.Errorf("%s: err %v", bad, err)
+		}
+	}
+}

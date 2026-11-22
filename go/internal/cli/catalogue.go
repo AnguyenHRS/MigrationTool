@@ -27,8 +27,17 @@ func connect(g *globals, readOnly bool, stderr io.Writer) (*ohip.Client, error) 
 	return connectWith(g, readOnly, nil, stderr)
 }
 
+// retryPolicy is the back-off of every OHIP client (a var so tests can shorten it).
+var retryPolicy = ohip.DefaultRetryPolicy
+
 // connectWith is connect with each OHIP call (each try) reported to calls when it is set.
 func connectWith(g *globals, readOnly bool, calls ohip.CallSink, stderr io.Writer) (*ohip.Client, error) {
+	return connectBreaker(g, readOnly, calls, nil, stderr)
+}
+
+// connectBreaker is connectWith with the outage breaker (phase 32f) in front of the retries,
+// so a call tried several times counts once; nil: none.
+func connectBreaker(g *globals, readOnly bool, calls ohip.CallSink, br *ohip.Breaker, stderr io.Writer) (*ohip.Client, error) {
 	cfg, warnings, err := config.Load(g.env)
 	for _, w := range warnings {
 		fmt.Fprintln(stderr, "warning:", w)
@@ -50,7 +59,10 @@ func connectWith(g *globals, readOnly bool, calls ohip.CallSink, stderr io.Write
 	// OPERA Cloud's Date header moves the licence clock forward (phase 30a).
 	hc.Transport = license.ServerDate(hc.Transport)
 	// The retry transport times each try itself; a client-wide timeout would cut the retries short.
-	hc.Transport = ohip.Retry(hc.Transport, ohip.DefaultRetryPolicy)
+	hc.Transport = ohip.Retry(hc.Transport, retryPolicy)
+	if br != nil {
+		hc.Transport = br.Wrap(hc.Transport)
+	}
 	hc.Timeout = 0
 	return ohip.New(cfg, auth.New(cfg, hc), hc)
 }

@@ -358,10 +358,16 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
   const manual = <ManualResolve hotelId={hotelId} active={props.active} onApplied={resolved} onRunning={setResolving} />
   const pending = useMemo(() => hideResolved(problems ?? [], byHand), [problems, byHand])
 
+  // OPERA Cloud stopped answering (phase 32f): Go paused the post and holds the calls under way
+  // until Resume or Stop; the app does not try again by itself.
+  const outage = busy && !!batch?.pausedReason
+  const held = paused || outage
   const pause = () => {
-    if (paused) App.ResumePost()
-    else App.PausePost()
-    setPaused(!paused)
+    if (held) {
+      App.ResumePost()
+      setBatch((b) => b && { ...b, pausedReason: '' })
+    } else App.PausePost()
+    setPaused(!held)
   }
   const stop = () => {
     App.StopPost()
@@ -441,7 +447,12 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
         )}
         {busy ? (
           <>
-            <h2>{closing ? 'Closing after the current records…' : paused ? 'Paused' : stopping ? 'Stopping…' : 'Posting'}</h2>
+            <h2>{closing ? 'Closing after the current records…' : stopping ? 'Stopping…' : outage ? 'Paused: OPERA Cloud is not answering' : paused ? 'Paused' : 'Posting'}</h2>
+            {outage && !stopping && (
+              <p>
+                {batch?.pausedReason}. The records under way wait and nothing new starts. When OPERA Cloud answers again, Resume; or Stop, and the records left stay in the folder for the next post.
+              </p>
+            )}
             <div className="n-bar" role="progressbar" aria-label="Records sent" aria-valuemin={0} aria-valuemax={goal} aria-valuenow={Math.min(sent, goal)}>
               <span style={{ width: Math.min(100, (100 * sent) / goal) + '%' }} />
             </div>
@@ -449,8 +460,8 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
               <span>
                 {sent} of {goal} sent{failed ? ` · ${failed} failed` : ''}
               </span>
-              <button type="button" className="n-btn" onClick={pause} disabled={stopping} title={paused ? 'Go on with the next records' : 'Hold the next records; the ones being sent finish'}>
-                {paused ? 'Resume' : 'Pause'}
+              <button type="button" className="n-btn" onClick={pause} disabled={stopping} title={held ? 'Go on with the next records' : 'Hold the next records; the ones being sent finish'}>
+                {held ? 'Resume' : 'Pause'}
               </button>
               <button type="button" className="n-btn" onClick={stop} disabled={stopping} title="The records being sent finish with their own steps; nothing new starts. Block links, shares and check-ins wait for the next post.">
                 {stopping ? 'Stopping after the current record…' : 'Stop after the current record'}

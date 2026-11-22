@@ -11,6 +11,7 @@ export type Counts = Record<string, number>
 export interface PostBatch {
   counts: Record<string, Counts> // kind -> outcome -> records
   lines: string[] // the last log lines
+  pausedReason?: string // why OPERA Cloud's outage paused the post (phase 32f); '' or absent: not
 }
 
 // The kinds of the post's events and their section in the summaries.

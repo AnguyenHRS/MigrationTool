@@ -63,17 +63,20 @@ type Settings struct {
 	DefaultLanguage *string `json:"defaultLanguage"`
 	// CommissionBankAccount is the hotel's cloud bank account ID (lov getBankAccountsLOV) of every
 	// travel-agent commission account (phase 17m): V5 has no bank account. nil = commissions not sent.
-	CommissionBankAccount       *string  `json:"commissionBankAccount"`
-	UDFStampPrefix              *string  `json:"udfStampPrefix"` // nil = hotel ID
-	LastNameAllCapitals         bool     `json:"lastNameAllCapitals"`
-	SkipSystemComments          bool     `json:"skipSystemComments"`
-	ArrivalDepartureToLocalTime bool     `json:"arrivalDepartureToLocalTime"`
-	HotelTimeZone               *string  `json:"hotelTimeZone"` // IANA name; nil = this machine's zone
-	Workers                     int      `json:"workers"`       // files processed at once
-	ARAccounts                  bool     `json:"arAccounts"`    // create AR accounts from mfARNumber
-	ARAccountType               string   `json:"arAccountType"` // type of those accounts
-	ARAddressType               string   `json:"arAddressType"` // address type the accounts point at
-	ProfileMatchFields          []string `json:"profileMatchFields"`
+	CommissionBankAccount       *string `json:"commissionBankAccount"`
+	UDFStampPrefix              *string `json:"udfStampPrefix"` // nil = hotel ID
+	LastNameAllCapitals         bool    `json:"lastNameAllCapitals"`
+	SkipSystemComments          bool    `json:"skipSystemComments"`
+	ArrivalDepartureToLocalTime bool    `json:"arrivalDepartureToLocalTime"`
+	HotelTimeZone               *string `json:"hotelTimeZone"` // IANA name; nil = this machine's zone
+	Workers                     int     `json:"workers"`       // files processed at once
+	// PauseAfterErrors: calls in a row without an answer, or with a 5xx, 401 or 403, that pause a
+	// live post (the outage breaker, phase 32f); 0 = off.
+	PauseAfterErrors   int      `json:"pauseAfterErrors"`
+	ARAccounts         bool     `json:"arAccounts"`    // create AR accounts from mfARNumber
+	ARAccountType      string   `json:"arAccountType"` // type of those accounts
+	ARAddressType      string   `json:"arAddressType"` // address type the accounts point at
+	ProfileMatchFields []string `json:"profileMatchFields"`
 	// V5IDKeywordType is the OPERA Cloud keyword type that carries the V5 profile ID on every
 	// profile (phase 22b, decisions.md 2026-11-13): the exact key of the duplicate search.
 	// nil = no stamp and no stamp search.
@@ -117,6 +120,12 @@ const (
 	MaxWorkers     = 16
 )
 
+// Outage breaker limits (phase 32f).
+const (
+	DefaultPauseAfterErrors = 5
+	MaxPauseAfterErrors     = 100
+)
+
 // DefaultSettings returns the defaults from docs/cli-contract.md.
 func DefaultSettings() Settings {
 	return Settings{
@@ -124,6 +133,7 @@ func DefaultSettings() Settings {
 		PseudoRoomTypes:    []string{},
 		SkipSystemComments: true,
 		Workers:            DefaultWorkers,
+		PauseAfterErrors:   DefaultPauseAfterErrors,
 		ARAccounts:         true,
 		// Review and Post run these by default and the screens have no switch for them; only
 		// settings.json turns them off, and Review warns when it does.
@@ -185,6 +195,9 @@ func (s Settings) Validate() error {
 	}
 	if s.Workers < 1 || s.Workers > MaxWorkers {
 		errs = append(errs, fmt.Errorf("workers must be between 1 and %d", MaxWorkers))
+	}
+	if s.PauseAfterErrors < 0 || s.PauseAfterErrors > MaxPauseAfterErrors {
+		errs = append(errs, fmt.Errorf("pauseAfterErrors must be between 0 (off) and %d", MaxPauseAfterErrors))
 	}
 	// Ages per V5 bucket, not per OPERA Cloud bucket (phase 26b): V5 has 5 buckets, and an
 	// assumed age outside OPERA Cloud's buckets is fitted or reported by the transform.

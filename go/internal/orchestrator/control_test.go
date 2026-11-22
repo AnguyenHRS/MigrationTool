@@ -362,3 +362,38 @@ func TestPostLimitEmitsNoNotSentEvents(t *testing.T) {
 		t.Errorf("%d events with %d kept back of %d files", len(events), kept, len(sampleFiles(t)))
 	}
 }
+
+// TestControlPauseFor (phase 32f): an outage pause keeps its reason and tells OnPause; Resume
+// clears it (OnPause hears ""), and a held call is let go by Resume and refused after Stop.
+func TestControlPauseFor(t *testing.T) {
+	c := NewControl()
+	var heard []string
+	c.OnPause = func(r string) { heard = append(heard, r) }
+	c.PauseFor("OPERA Cloud did not answer 5 calls in a row")
+	if !c.Paused() || c.Reason() == "" {
+		t.Fatalf("paused %v, reason %q", c.Paused(), c.Reason())
+	}
+	done := make(chan error, 1)
+	go func() { done <- c.WaitHeld(context.Background()) }()
+	select {
+	case err := <-done:
+		t.Fatalf("held call let go while paused: %v", err)
+	case <-time.After(30 * time.Millisecond):
+	}
+	c.Resume()
+	if err := <-done; err != nil || c.Reason() != "" || !slices.Equal(heard, []string{"OPERA Cloud did not answer 5 calls in a row", ""}) {
+		t.Fatalf("err %v, reason %q, heard %q", err, c.Reason(), heard)
+	}
+	// A manual pause has no reason and Resume tells OnPause nothing.
+	c.Pause()
+	c.Resume()
+	if len(heard) != 2 {
+		t.Errorf("heard %q after a manual pause", heard)
+	}
+	c.PauseFor("down")
+	go func() { done <- c.WaitHeld(context.Background()) }()
+	c.Stop()
+	if err := <-done; err == nil {
+		t.Error("a held call was let go after Stop")
+	}
+}

@@ -2,6 +2,7 @@ package orchestrator
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"sync/atomic"
 )
@@ -22,6 +23,14 @@ type Control struct {
 	// live counts the live posts running with this control (Post), so the CLI's first Ctrl+C
 	// knows whether a graceful stop means anything (phase 32b).
 	live atomic.Int32
+	// reason is why the outage breaker paused the post ("" for a pause by the user or none).
+	reason string
+	// OnPause hears the breaker's pause reason, and "" when that pause ends (Resume); nil: none.
+	// Set before the post starts (the app's progress batcher, phase 32f).
+	OnPause func(reason string)
+	// Manual: someone watches the post and decides after an outage pause (the app); the CLI tries
+	// OPERA Cloud again by itself only when this is false (user, 2026-11-22).
+	Manual bool
 }
 
 // Event is one finished record of a live post, for the progress screen. Never a body.
@@ -46,8 +55,52 @@ func (c *Control) change(f func()) {
 // Pause holds every record not started yet; the ones running finish.
 func (c *Control) Pause() { c.change(func() { c.paused = true }) }
 
-// Resume lets a paused post go on.
-func (c *Control) Resume() { c.change(func() { c.paused = false }) }
+// Resume lets a paused post go on (an outage pause too: the held calls are sent).
+func (c *Control) Resume() {
+	had := false
+	c.change(func() { c.paused, had, c.reason = false, c.reason != "", "" })
+	if had && c.OnPause != nil {
+		c.OnPause("")
+	}
+}
+
+// PauseFor pauses the post because OPERA Cloud does not answer (the outage breaker, phase 32f);
+// reason is shown until Resume. A stopped post stays stopped.
+func (c *Control) PauseFor(reason string) {
+	if c == nil {
+		return
+	}
+	c.change(func() { c.paused, c.reason = true, reason })
+	if c.OnPause != nil {
+		c.OnPause(reason)
+	}
+}
+
+// Reason is the outage pause's reason ("" when the post is not paused by the breaker).
+func (c *Control) Reason() string {
+	if c == nil {
+		return ""
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.paused {
+		return ""
+	}
+	return c.reason
+}
+
+// WaitHeld blocks a call held by the breaker while the post is paused; nil when the post goes
+// on, an error when it was stopped or ctx ended (the call is then not sent).
+func (c *Control) WaitHeld(ctx context.Context) error {
+	if c == nil {
+		return nil
+	}
+	c.wait(ctx)
+	if c.Stopped() {
+		return errors.New("post stopped")
+	}
+	return ctx.Err()
+}
 
 // Stop: no record starts any more (also when paused); the ones running finish, the rest are
 // not sent and the post-phases wait for the next run. The run still ends with its summary.

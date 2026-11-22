@@ -78,3 +78,19 @@ func TestEventBatcherTicks(t *testing.T) {
 		t.Errorf("%d batches, last %+v", len(got), got[len(got)-1])
 	}
 }
+
+// TestBatcherCarriesPauseReason (phase 32f): an outage pause reaches the page in the next batch,
+// and Resume clears it there.
+func TestBatcherCarriesPauseReason(t *testing.T) {
+	var got []PostBatch
+	b := newEventBatcher(func(p PostBatch) { got = append(got, p) })
+	ctrl := orchestrator.NewControl()
+	ctrl.OnPause = b.paused
+	ctrl.PauseFor("OPERA Cloud did not answer 5 calls in a row")
+	b.flush()
+	ctrl.Resume()
+	b.flush()
+	if len(got) != 2 || got[0].PausedReason != "OPERA Cloud did not answer 5 calls in a row" || got[1].PausedReason != "" {
+		t.Fatalf("batches %+v", got)
+	}
+}
