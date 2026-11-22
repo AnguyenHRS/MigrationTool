@@ -109,37 +109,55 @@ type FileInfo struct {
 // RecordFile adds a file to RawFile: Operation Create the first time its name is seen, Update when
 // the same name comes with another content. The same name and content again only touches it.
 func (s *Store) RecordFile(ctx context.Context, f FileInfo) error {
-	if err := s.writable(); err != nil {
-		return err
-	}
-	sum := sha256.Sum256([]byte(f.Filename + "\x00" + f.Hash))
-	id := hex.EncodeToString(sum[:16])
-	var seen int
-	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM RawFile WHERE Filename = ?`, f.Filename).Scan(&seen); err != nil {
-		return err
-	}
-	op := "Create"
-	if seen > 0 {
-		op = "Update"
-	}
-	t := now()
-	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO RawFile (Id, Filename, Version, FileSize, LastWriteTime, ContentHash, FileType, Operation, CreateDateTime, UpdateDateTime)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT (Id) DO UPDATE SET UpdateDateTime = excluded.UpdateDateTime`,
-		id, f.Filename, f.Version, f.Size, f.LastWriteTime.UTC().Format(time.RFC3339), f.Hash, f.Type, op, t, t)
-	return err
+	return s.RecordFiles(ctx, []FileInfo{f})
 }
 
-// UpdateFileStatuses sets each RawFile's FileProcessingStatus from the create jobs of the records
-// it holds (a file may hold several, e.g. embedded profiles): the worst of them, Done when all
-// are done. A version of a file that appeared after its records were posted from an older one is
-// NotUpdated (the tool does not update posted records); files with no job keep their status.
-func (s *Store) UpdateFileStatuses(ctx context.Context) error {
+// RecordFiles records the files of a post as RecordFile does, in one transaction: one commit
+// (one fsync under synchronous=FULL) for the folder instead of one per file (phase 32g).
+// Nothing is recorded when a write fails.
+func (s *Store) RecordFiles(ctx context.Context, files []FileInfo) error {
 	if err := s.writable(); err != nil {
 		return err
 	}
-	_, err := s.db.ExecContext(ctx, `
+	if len(files) == 0 {
+		return nil
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	t := now()
+	for _, f := range files {
+		sum := sha256.Sum256([]byte(f.Filename + "\x00" + f.Hash))
+		id := hex.EncodeToString(sum[:16])
+		var seen int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM RawFile WHERE Filename = ?`, f.Filename).Scan(&seen); err != nil {
+			return err
+		}
+		op := "Create"
+		if seen > 0 {
+			op = "Update"
+		}
+		// tx.ExecContext, not s.exec: RawFile is a report table, a failure warns and the
+		// post goes on (phase 32c), as before.
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO RawFile (Id, Filename, Version, FileSize, LastWriteTime, ContentHash, FileType, Operation, CreateDateTime, UpdateDateTime)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			ON CONFLICT (Id) DO UPDATE SET UpdateDateTime = excluded.UpdateDateTime`,
+			id, f.Filename, f.Version, f.Size, f.LastWriteTime.UTC().Format(time.RFC3339), f.Hash, f.Type, op, t, t); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// fileStatusSQL sets a RawFile's FileProcessingStatus from the create jobs of the records it
+// holds (a file may hold several, e.g. embedded profiles): the worst of them, Done when all are
+// done. A version of a file that appeared after its records were posted from an older one is
+// NotUpdated (the tool does not update posted records); files with no job keep their status.
+// One text for both updates below, so the rule cannot drift between them.
+const fileStatusSQL = `
 		UPDATE RawFile SET UpdateDateTime = ?, FileProcessingStatus = COALESCE((
 			SELECT CASE WHEN SUM(j.status = 'failed') > 0 THEN 'Failed'
 				WHEN SUM(j.status = 'inflight') > 0 THEN 'Unknown'
@@ -149,8 +167,52 @@ func (s *Store) UpdateFileStatuses(ctx context.Context) error {
 			FROM jobs j WHERE j.file = RawFile.Filename AND j.file_hash = RawFile.ContentHash AND j.step = 'create'),
 			(SELECT 'NotUpdated' FROM jobs j WHERE j.file = RawFile.Filename AND j.step = 'create' AND j.status = 'done'
 				AND julianday(j.updated_at) < julianday(RawFile.CreateDateTime) LIMIT 1),
-			FileProcessingStatus)`, now())
+			FileProcessingStatus)`
+
+// UpdateFileStatuses sets the FileProcessingStatus of every RawFile (fileStatusSQL). Recovery
+// uses it: a replayed results.jsonl may touch the files of any run.
+func (s *Store) UpdateFileStatuses(ctx context.Context) error {
+	if err := s.writable(); err != nil {
+		return err
+	}
+	_, err := s.db.ExecContext(ctx, fileStatusSQL, now())
 	return err
+}
+
+// fileChunk keeps each IN list well below SQLite's parameter limit.
+const fileChunk = 500
+
+// UpdateRunFileStatuses is UpdateFileStatuses for the files a post read and the files of the
+// jobs the current run moved (a record verified from an earlier run's file not in the folder),
+// in one transaction; the hotel's other files keep their status (phase 32g).
+func (s *Store) UpdateRunFileStatuses(ctx context.Context, files []string) error {
+	if err := s.writable(); err != nil {
+		return err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	t := now()
+	for start := 0; start < len(files); start += fileChunk {
+		part := files[start:min(start+fileChunk, len(files))]
+		args := []any{t}
+		for _, f := range part {
+			args = append(args, f)
+		}
+		marks := strings.TrimSuffix(strings.Repeat("?,", len(part)), ",")
+		if _, err := tx.ExecContext(ctx, fileStatusSQL+` WHERE Filename IN (`+marks+`)`, args...); err != nil {
+			return err
+		}
+	}
+	// Outside a run, run_id '' would name every job of an older store: only the list then.
+	if run := s.currentRun(); run != "" {
+		if _, err := tx.ExecContext(ctx, fileStatusSQL+` WHERE Filename IN (SELECT file FROM jobs WHERE run_id = ? AND file <> '')`, t, run); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 // ---- HttpRequest ----

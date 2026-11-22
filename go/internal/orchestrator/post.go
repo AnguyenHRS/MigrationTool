@@ -311,7 +311,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	hashes := fileHashes{}
 	pkgs, pkgIssues := collectPackages(ctx, files)
 	res.Problems = opt.Trail.add(res.Problems, pkgIssues...)
-	recordFiles(ctx, opt, profiles, reservations, blocks, stays, rates, pkgs, &hashes)
+	runFiles := recordFiles(ctx, opt, profiles, reservations, blocks, stays, rates, pkgs, &hashes)
 	if len(changed) > 0 {
 		// Files set aside are recorded too, so the old tool's RawFile view shows each such
 		// version as NotUpdated (parsed only, never transformed).
@@ -322,10 +322,11 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		sort.Strings(aside)
 		ap, ar, ab, as, art, _ := collectSources(ctx, aside, opt.Reservation)
 		apk, _ := collectPackages(ctx, aside)
-		recordFiles(ctx, opt, ap, ar, ab, as, art, apk, &hashes)
+		runFiles = append(runFiles, recordFiles(ctx, opt, ap, ar, ab, as, art, apk, &hashes)...)
 	}
 	defer func() {
-		if err := opt.Store.UpdateFileStatuses(context.Background()); err != nil {
+		// Only this run's files: the hotel's other RawFile rows cannot have changed (phase 32g).
+		if err := opt.Store.UpdateRunFileStatuses(context.Background(), runFiles); err != nil {
 			opt.Log("warning: file statuses not updated: %v", err)
 		}
 	}()
@@ -750,7 +751,8 @@ func splitCancelled(all []reservationSource, opt transform.ReservationOptions) (
 // recordFiles adds every file of the run to the store's RawFile table (name, size, time and
 // SHA-256; never the content). A file is recorded once, under its own kind (a reservation file
 // that also holds embedded profiles is a Reservation file).
-func recordFiles(ctx context.Context, opt PostOptions, profiles []profileSource, reservations []reservationSource, blocks []blockSource, stays []staySource, rates []rateSource, pkgs []packageSource, hashes *fileHashes) {
+// It returns the names recorded, for the file-status update at the end of the run.
+func recordFiles(ctx context.Context, opt PostOptions, profiles []profileSource, reservations []reservationSource, blocks []blockSource, stays []staySource, rates []rateSource, pkgs []packageSource, hashes *fileHashes) []string {
 	kinds := map[string]string{}
 	var order []string
 	add := func(file, kind string) {
@@ -789,15 +791,19 @@ func recordFiles(ctx context.Context, opt PostOptions, profiles []profileSource,
 		}
 	}
 	versions := map[string]string{"Profile": "profile.fidelio.5.0", "Reservation": "reservation.fidelio.5.0", "Allotment": "allotment.fidelio.6.0", "Stay": "stay.fidelio.3.0", "Rate": "rate.fidelio.6.0", "Package": "packages.fidelio.3.0"}
+	infos := make([]store.FileInfo, 0, len(order))
 	for _, f := range order {
 		info := store.FileInfo{Filename: f, Hash: hashes.of(f), Type: kinds[f], Version: versions[kinds[f]]}
 		if st, err := os.Stat(f); err == nil {
 			info.Size, info.LastWriteTime = st.Size(), st.ModTime()
 		}
-		if err := opt.Store.RecordFile(ctx, info); err != nil {
-			opt.Log("warning: %s not recorded in RawFile: %v", f, err)
-		}
+		infos = append(infos, info)
 	}
+	// One transaction for the folder (phase 32g): one commit instead of one per file.
+	if err := opt.Store.RecordFiles(ctx, infos); err != nil {
+		opt.Log("warning: %d files not recorded in RawFile: %v", len(infos), err)
+	}
+	return order
 }
 
 // notSent counts a record of kind kept back by the limit or a stop.
