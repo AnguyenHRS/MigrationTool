@@ -24,7 +24,7 @@ import (
 	"oxi2ohip/internal/tokens"
 )
 
-const postUsage = "usage: oxi2ohip post [--dry-run | --limit <n>] <folder>"
+const postUsage = "usage: oxi2ohip post [--dry-run | --limit <n>] [--accept-sync-folder | --restore-store | --new-store <hotel code>] <folder>"
 
 // runPost handles `post [--dry-run] <folder>`. With --dry-run it plans every request of the
 // folder into a run folder next to the job store and prints the summary; exit 1 when
@@ -33,6 +33,10 @@ func runPost(ctx context.Context, args []string, g *globals, stdout, stderr io.W
 	fset := newFlagSet("post", g, stderr)
 	dryRun := fset.Bool("dry-run", false, "write the planned requests instead of posting")
 	limit := fset.Int("limit", 0, "post at most n records (files), in plan order; the next run continues")
+	var sf storeFlags
+	fset.BoolVar(&sf.acceptSync, "accept-sync-folder", false, "post although the job store is on a network drive or in a sync folder")
+	fset.BoolVar(&sf.restore, "restore-store", false, "put the newest backup in place of a missing or corrupt job store, then post")
+	fset.StringVar(&sf.newStore, "new-store", "", "start an empty job store in place of a missing or corrupt one (the hotel code), then post")
 	if err := fset.Parse(args); err != nil {
 		return exitError
 	}
@@ -61,8 +65,12 @@ func runPost(ctx context.Context, args []string, g *globals, stdout, stderr io.W
 		fmt.Fprintln(stderr, "post: --limit takes a number of at least 1, and only for a live post")
 		return exitError
 	}
+	if *dryRun && (sf.acceptSync || sf.restore || sf.newStore != "") {
+		fmt.Fprintln(stderr, "post: --accept-sync-folder, --restore-store and --new-store are only for a live post")
+		return exitError
+	}
 	if !*dryRun {
-		return runLivePost(ctx, files, *limit, g, stdout, stderr)
+		return runLivePost(ctx, files, *limit, sf, g, stdout, stderr)
 	}
 	in, err := loadCommonInput(g, firstResort(files), stderr)
 	if err != nil {
@@ -119,7 +127,7 @@ func runPost(ctx context.Context, args []string, g *globals, stdout, stderr io.W
 // each with its AR account, then its reservations, resolving codes against the live
 // catalogue unless --catalogue is given. It prints the summary; exit 1 when anything failed,
 // was invalid, waits or is unfinished.
-func runLivePost(ctx context.Context, files []string, limit int, g *globals, stdout, stderr io.Writer) int {
+func runLivePost(ctx context.Context, files []string, limit int, sf storeFlags, g *globals, stdout, stderr io.Writer) int {
 	// The run trail (phase 32d): every line of stderr also goes to the run's post.log, the
 	// lines before the run folder exists included (held until it is opened).
 	trail := orchestrator.NewTrail(nil)
@@ -140,7 +148,9 @@ func runLivePost(ctx context.Context, files []string, limit int, g *globals, std
 	if err != nil {
 		return fail(err)
 	}
-	st, err := store.Open(g.store)
+	// The store's place and condition are checked before anything is written to it (phase
+	// 32e): sync folder, missing or blank store of a hotel that posted, quick_check.
+	st, err := openForPost(ctx, g.store, client.HotelID(), sf, stderr)
 	if err != nil {
 		return fail(err)
 	}
@@ -186,6 +196,17 @@ func runLivePost(ctx context.Context, files []string, limit int, g *globals, std
 		// 2026-11-21); any other card falls back to defaultPaymentMethod.
 		ropt.HasCardNumber = func(rid, last4 string) bool { _, ok := cardNumber(rid, last4); return ok }
 	}
+	// A copy of the store just before the run starts, once its input is ready (a post that
+	// stops on its input does not rotate a backup out); an empty store has nothing to lose.
+	if used, err := st.HasJobs(ctx); err != nil {
+		return fail(fmt.Errorf("job store: %w", err))
+	} else if used {
+		b, err := st.Backup("store-" + run)
+		if err != nil {
+			return fail(err)
+		}
+		trail.Line("job store backed up to %s", b)
+	}
 	if err := st.StartRun(ctx, run, "post"); err != nil {
 		return fail(err)
 	}
@@ -223,6 +244,9 @@ func runLivePost(ctx context.Context, files []string, limit int, g *globals, std
 	}
 	if b, err := json.Marshal(summary); err == nil {
 		st.FinishRun(ctx, run, string(b))
+	}
+	if err := st.Checkpoint(); err != nil {
+		fmt.Fprintln(stderr, "warning: job store checkpoint:", err)
 	}
 	if err := writeJSON(stdout, summary); err != nil {
 		return fail(err)

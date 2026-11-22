@@ -70,6 +70,10 @@ export function AIXMLChanges() {
   return window['go']['ui']['App']['AIXMLChanges']();
 }
 
+export function AcceptSyncFolder() {
+  return window['go']['ui']['App']['AcceptSyncFolder']();
+}
+
 export function AddExportCodes(arg1, arg2, arg3) {
   return window['go']['ui']['App']['AddExportCodes'](arg1, arg2, arg3);
 }
@@ -322,6 +326,10 @@ export function ResolvedByHand() {
   return window['go']['ui']['App']['ResolvedByHand']();
 }
 
+export function RestoreStore() {
+  return window['go']['ui']['App']['RestoreStore']();
+}
+
 export function ResumePost() {
   return window['go']['ui']['App']['ResumePost']();
 }
@@ -396,6 +404,10 @@ export function SetUtilityFile(arg1, arg2) {
 
 export function SetUtilityReport(arg1, arg2) {
   return window['go']['ui']['App']['SetUtilityReport'](arg1, arg2);
+}
+
+export function StartNewStore(arg1) {
+  return window['go']['ui']['App']['StartNewStore'](arg1);
 }
 
 export function StopPost() {

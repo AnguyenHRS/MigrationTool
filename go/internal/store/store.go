@@ -187,6 +187,7 @@ func (j Job) NextAction() Action {
 // Store wraps one SQLite database file.
 type Store struct {
 	db       *sql.DB
+	path     string // the store file (backups go next to it, phase 32e)
 	readOnly bool
 	version  int          // schema version of the file (a read-only store may be older)
 	unlock   func() error // frees the run lock of a writable store; nil when read-only
@@ -241,7 +242,19 @@ const migrationV12 = `CREATE INDEX IF NOT EXISTS jobs_file ON jobs (file, step);
 // status change survive a killed process or a power cut. It takes the store's run lock until
 // Close: a second writable Open (another post, the app and the CLI at once) fails with
 // ErrLocked instead of racing this run (read-only opens are not locked).
+//
+// It never creates an empty store in place of a lost one (phase 32e): when the file is missing
+// but the runs folder shows a live post, it returns ErrMissing (Restore or StartNew are the two
+// ways out). A damaged file gives ErrCorrupt.
 func Open(path string) (*Store, error) {
+	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) && HasPostHistory(filepath.Dir(path)) {
+		return nil, MissingError(path)
+	}
+	return openNew(path)
+}
+
+// openNew is Open without the missing-store refusal (StartNew, after the user confirmed).
+func openNew(path string) (*Store, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, fmt.Errorf("job store: %w", err)
 	}
@@ -258,9 +271,12 @@ func Open(path string) (*Store, error) {
 	// One connection: SQLite has one writer anyway, and it keeps the busy handling simple
 	// for the worker pool.
 	db.SetMaxOpenConns(1)
-	s := &Store{db: db, unlock: unlock}
+	s := &Store{db: db, path: path, unlock: unlock}
 	if err := s.migrate(); err != nil {
 		s.Close()
+		if isCorrupt(err) {
+			return nil, CorruptError(path, err.Error())
+		}
 		return nil, err
 	}
 	return s, nil
@@ -291,10 +307,19 @@ func OpenReadOnly(path string) (*Store, error) {
 	return s, nil
 }
 
-// Close closes the database, then frees the run lock.
+// Close copies the write-ahead log into the store file as far as no reader needs it (phase
+// 32e; PASSIVE never waits, so a Close is never held by the app reading the store), closes the
+// database, then frees the run lock. A checkpoint that cannot finish is no error: the log
+// keeps the writes and the next open applies them.
 func (s *Store) Close() error {
 	s.closeJournal()
-	err := s.db.Close()
+	var err error
+	if !s.readOnly {
+		s.db.ExecContext(context.Background(), `PRAGMA wal_checkpoint(PASSIVE)`)
+	}
+	if e := s.db.Close(); err == nil {
+		err = e
+	}
 	if s.unlock != nil {
 		if e := s.unlock(); err == nil {
 			err = e
@@ -315,6 +340,14 @@ func (s *Store) migrate() error {
 	}
 	if v > schemaVersion {
 		return fmt.Errorf("job store: schema version %d is newer than this tool (%d)", v, schemaVersion)
+	}
+	// A store of an older version is copied before it is upgraded (phase 32e); without the copy
+	// it is not upgraded. A new file (version 0) has nothing to copy.
+	if v > 0 {
+		name := fmt.Sprintf("store-%s-before-v%d", time.Now().Format("20060102-150405"), schemaVersion)
+		if _, err := s.Backup(name); err != nil {
+			return fmt.Errorf("job store: not upgraded from version %d to %d: %w", v, schemaVersion, err)
+		}
 	}
 	// One transaction from the file's version to the current one, so a store is never left
 	// half migrated.

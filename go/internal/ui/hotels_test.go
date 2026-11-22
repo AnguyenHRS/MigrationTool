@@ -455,6 +455,7 @@ func TestSelectHotelWhileBusy(t *testing.T) {
 func TestGatePerHotel(t *testing.T) {
 	root := legacySetup(t)
 	a, _ := hotelsApp(t, root)
+	replaceStore(t, filepath.Join(root, hotelsDir, "HRSSG-UAT", "runs", "store.db")) // the fixture's placeholder is no store
 	a.AddHotel(AddHotelRequest{HotelID: "OTHER", MappingFrom: "HRSSG-UAT"})
 	in := hotelIn(t, root, "HRSSG-UAT")
 	other := hotelIn(t, root, "OTHER-UAT")

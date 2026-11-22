@@ -22,6 +22,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"oxi2ohip/internal/cli"
+	"oxi2ohip/internal/fsutil"
 	"oxi2ohip/internal/ui"
 )
 
@@ -215,6 +216,11 @@ func hasArg(args []string, want string) bool {
 	return false
 }
 
+const (
+	logMaxBytes = 10 << 20
+	logKeep     = 5
+)
+
 // startLog sends the standard logger to runs/oxi2ohip-ui.log under the working folder (the
 // temp folder when there is no runs folder) and returns the path.
 func startLog(root string) string {
@@ -223,6 +229,9 @@ func startLog(root string) string {
 		dir = os.TempDir()
 	}
 	path := filepath.Join(dir, "oxi2ohip-ui.log")
+	// Over 10 MB the log becomes oxi2ohip-ui.log.1 and so on; five files are kept (phase 32e).
+	// It runs before the file is opened, so the rename works on Windows.
+	fsutil.RotateLog(path, logMaxBytes, logKeep)
 	if f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644); err == nil {
 		log.SetOutput(f)
 		os.Stderr = f

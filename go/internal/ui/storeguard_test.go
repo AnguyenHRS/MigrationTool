@@ -1,0 +1,186 @@
+package ui
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"oxi2ohip/internal/store"
+)
+
+// makeStore puts a real, empty job store at path (replacing any file there), as a post
+// leaves one.
+func makeStore(t *testing.T, path string) {
+	t.Helper()
+	if _, err := os.Stat(path); err == nil {
+		return
+	}
+	if err := store.StartNew(path); err != nil { // Open refuses where the runs show a post
+		t.Fatal(err)
+	}
+}
+
+// replaceStore swaps a placeholder file for a real store.
+func replaceStore(t *testing.T, path string) {
+	t.Helper()
+	for _, f := range []string{path, path + "-wal", path + "-shm"} {
+		os.Remove(f)
+	}
+	makeStore(t, path)
+}
+
+func storeApp(t *testing.T) (*App, *fakeCLI, string) {
+	a, f, root := testApp(t)
+	a.hotel = &Hotel{HotelID: "HRSSG"}
+	return a, f, filepath.Join(root, "runs", "store.db")
+}
+
+// TestMissingStoreGate (phase 32e): no store is fine for a hotel that never posted, closes the
+// gate once the app's lastPost or a post's summary.json says it has, and opens again when the
+// store is back. A dry run's folder is not history.
+func TestMissingStoreGate(t *testing.T) {
+	a, _, path := storeApp(t)
+	root := filepath.Dir(filepath.Dir(path))
+	os.MkdirAll(filepath.Join(root, "runs", "20261101-100000"), 0o755)
+	os.WriteFile(filepath.Join(root, "runs", "20261101-100000", "summary.json"), []byte(`{"mode":"dry-run"}`), 0o644)
+	if g := a.PostGate("in"); g.Store != "" {
+		t.Fatalf("a hotel that never posted: %+v", g)
+	}
+
+	a.mu.Lock()
+	a.lastPost[a.abs("in")] = "somewhere"
+	a.mu.Unlock()
+	g := a.PostGate("in")
+	if g.Store != storeMissing || !strings.Contains(g.Reason, "posted before") {
+		t.Fatalf("lastPost set, no store: %+v", g)
+	}
+	a.mu.Lock()
+	delete(a.lastPost, a.abs("in"))
+	a.mu.Unlock()
+	os.MkdirAll(filepath.Join(root, "runs", "20261102-100000"), 0o755)
+	os.WriteFile(filepath.Join(root, "runs", "20261102-100000", "summary.json"), []byte(`{"mode":"post"}`), 0o644)
+	if g := a.PostGate("in"); g.Store != storeMissing {
+		t.Fatalf("a post's summary.json, no store: %+v", g)
+	}
+	makeStore(t, path)
+	if g := a.PostGate("in"); g.Store != "" {
+		t.Errorf("the store is back: %+v", g)
+	}
+}
+
+// TestRestoreOrStartNewStore: the two ways out of a missing or damaged store. Restore puts the
+// newest backup back; Start new needs the hotel code; neither works on a good store.
+func TestRestoreOrStartNewStore(t *testing.T) {
+	a, _, path := storeApp(t)
+	a.mu.Lock()
+	a.lastPost[a.abs("in")] = "somewhere"
+	a.mu.Unlock()
+
+	st, err := store.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Enqueue(context.Background(), store.EntityProfile, "P1", store.StepCreate, "a.xml", "h"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Backup("store-20261101-100000"); err != nil {
+		t.Fatal(err)
+	}
+	st.Close()
+	if _, err := a.RestoreStore(); err == nil {
+		t.Fatal("restored over a good store")
+	}
+	if err := a.StartNewStore("HRSSG"); err == nil {
+		t.Fatal("started a new store over a good store")
+	}
+
+	os.WriteFile(path, []byte("this is not a database, though it is long enough to have a header"), 0o644)
+	if g := a.PostGate("in"); g.Store != "" {
+		t.Fatalf("the gate read the whole store (phase 32a: only the post checks it): %+v", g)
+	}
+	// The post refuses it (its own quick_check); Step 5 then offers the way out.
+	a.notePostRefusal(Result{ExitCode: 2, Log: []string{"post: " + store.CorruptError(path, "file is not a database").Error()}})
+	g := a.PostGate("in")
+	if g.Store != storeCorrupt || g.Backup != "store-20261101-100000.db" {
+		t.Fatalf("damaged store: %+v", g)
+	}
+	if err := a.StartNewStore("WRONG"); err == nil || !strings.Contains(err.Error(), "type the hotel code HRSSG") {
+		t.Errorf("wrong hotel code: %v", err)
+	}
+	b, err := a.RestoreStore()
+	if err != nil || b != "store-20261101-100000.db" {
+		t.Fatalf("restore: %q %v", b, err)
+	}
+	if g := a.PostGate("in"); g.Store != "" {
+		t.Errorf("after the restore: %+v", g)
+	}
+	ro, err := store.OpenReadOnly(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if has, _ := ro.HasJobs(context.Background()); !has {
+		t.Errorf("the restored store holds no job")
+	}
+	ro.Close()
+
+	os.Remove(path)
+	os.Remove(path + "-wal")
+	os.Remove(path + "-shm")
+	if g := a.PostGate("in"); g.Store != storeMissing {
+		t.Fatalf("store removed: %+v", g)
+	}
+	if err := a.StartNewStore(" hrssg "); err != nil {
+		t.Fatal(err)
+	}
+	if g := a.PostGate("in"); g.Store != "" {
+		t.Errorf("after a new store: %+v", g)
+	}
+}
+
+// TestSyncFolderGate: a store in a sync client's folder closes the gate until the user
+// confirms; the confirmation is passed to the post as --accept-sync-folder.
+func TestSyncFolderGate(t *testing.T) {
+	a, f, root := storeApp(t)
+	a.paths.Store = filepath.Join(root, "OneDrive - Test", "runs", "store.db")
+	os.MkdirAll(filepath.Dir(a.paths.Store), 0o755) // Validate writes its file next to the store
+	if g := a.PostGate("in"); g.Store != storeSync || !strings.Contains(g.Reason, "OneDrive") {
+		t.Fatalf("sync folder: %+v", g)
+	}
+	if err := a.AcceptSyncFolder(); err != nil {
+		t.Fatal(err)
+	}
+	if g := a.PostGate("in"); g.Store != "" {
+		t.Fatalf("accepted: %+v", g)
+	}
+	a.Validate("in", false, false, false)
+	f.errors = 0
+	a.DryRun("in", PostChoice{})
+	if _, err := a.livePost(context.Background(), "in", PostChoice{}, []string{"--limit", "1"}); err != nil {
+		t.Fatal(err)
+	}
+	last := f.calls[len(f.calls)-1]
+	var live bool
+	for _, x := range last {
+		live = live || x == "--accept-sync-folder"
+	}
+	if !live {
+		t.Errorf("the post did not get --accept-sync-folder: %v", last)
+	}
+}
+
+// TestRefusalForgottenWhenStoreChanges: a refusal stands only for the file it was made on; a
+// store put back by hand opens the gate again.
+func TestRefusalForgottenWhenStoreChanges(t *testing.T) {
+	a, _, path := storeApp(t)
+	makeStore(t, path)
+	a.notePostRefusal(Result{ExitCode: 2, Log: []string{"post: " + store.MissingError(path).Error()}})
+	if g := a.PostGate("in"); g.Store != storeMissing {
+		t.Fatalf("blank store refused by the post: %+v", g)
+	}
+	os.WriteFile(path, []byte("another file"), 0o644)
+	if g := a.PostGate("in"); g.Store != "" {
+		t.Errorf("a changed store keeps the old refusal: %+v", g)
+	}
+}

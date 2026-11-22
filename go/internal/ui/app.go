@@ -78,6 +78,10 @@ type Gate struct {
 	Forced    bool   `json:"forced"` // validated with Failed or Ignore files kept in the folder
 	Reason    string `json:"reason"` // why not, "" when allowed
 	Validated bool   `json:"validated"`
+	// Store is the kind of job store problem behind Reason (storeSync, storeMissing or
+	// storeCorrupt, phase 32e); Backup the newest backup's name, "" when there is none.
+	Store  string `json:"store,omitempty"`
+	Backup string `json:"backup,omitempty"`
 }
 
 // App holds the app state. Its exported methods are bound to the front end.
@@ -127,6 +131,7 @@ type App struct {
 	dryOut       map[string]string // folder -> run folder of its last dry run (Step 5 totals)
 	lastPost     map[string]string // folder -> run folder of its last post from Step 5
 	post         *postCtl          // the Step 5 post running now (post.go)
+	guard        storeGuardState   // the job store checks of Step 5 (storeguard.go)
 	utilityFiles map[string]string // utility kind -> CSV file last chosen (saved)
 	reportFiles  map[string]string // ledger kind -> V5 report PDF last chosen (saved)
 	// utility kind -> "<file>|<hash>" of its last check with no error (utility.go)
@@ -1290,6 +1295,7 @@ func (a *App) PostGate(folder string) Gate {
 	}
 	fp, err := a.fingerprint(folder)
 	old := a.listsOld() // before the lock: it takes it
+	storeKind, storeReason, storeBackup := a.storeProblem()
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if err == nil && xmlCount(fp) == 0 {
@@ -1304,6 +1310,10 @@ func (a *App) PostGate(folder string) Gate {
 	switch {
 	case err != nil:
 		g.Reason = err.Error()
+	case storeKind != "":
+		// The store comes before the checks: a post with a lost or damaged store creates
+		// records again, however clean the dry run was.
+		g.Reason, g.Store, g.Backup = storeReason, storeKind, storeBackup
 	case !g.Validated:
 		g.Reason = "run the online check (Step 2 Check) on this folder first, without subfolders, and move its Failed and Ignore files out (or tick Post all files)"
 	case !g.DryRun:
@@ -1369,8 +1379,16 @@ func (a *App) livePost(ctx context.Context, folder string, choice PostChoice, ex
 		return Result{}, err
 	}
 	defer cleanup()
+	a.mu.Lock()
+	accepted := a.guard.syncOK[a.abs(a.paths.Store)]
+	a.mu.Unlock()
+	if accepted {
+		extra = append(append([]string{}, extra...), "--accept-sync-folder")
+	}
 	args := append(append([]string{"post"}, extra...), a.abs(folder))
-	return a.command(ctx, []string{"--settings", settings, "--verbose"}, args...)
+	r, err := a.command(ctx, []string{"--settings", settings, "--verbose"}, args...)
+	a.notePostRefusal(r) // a store refused at the post's start: Step 5 offers the way out
+	return r, err
 }
 
 // Report summarises a run of the job store (latest post when run is "").

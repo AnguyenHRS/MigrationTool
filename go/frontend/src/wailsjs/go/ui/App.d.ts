@@ -39,6 +39,8 @@ export function AIUnlockXML(arg1:string):Promise<ui.AIStatus>;
 
 export function AIXMLChanges():Promise<Array<tools.XMLChange>>;
 
+export function AcceptSyncFolder():Promise<void>;
+
 export function AddExportCodes(arg1:string,arg2:boolean,arg3:boolean):Promise<Array<ui.NewCodes>>;
 
 export function AddHotel(arg1:ui.AddHotelRequest):Promise<ui.HotelCard>;
@@ -165,6 +167,8 @@ export function ResolveUnlock(arg1:string):Promise<void>;
 
 export function ResolvedByHand():Promise<Array<string>>;
 
+export function RestoreStore():Promise<string>;
+
 export function ResumePost():Promise<void>;
 
 export function RunFiles(arg1:string):Promise<Record<string, string>>;
@@ -202,6 +206,8 @@ export function SetTrackingFiles(arg1:string,arg2:string):Promise<void>;
 export function SetUtilityFile(arg1:string,arg2:string):Promise<void>;
 
 export function SetUtilityReport(arg1:string,arg2:string):Promise<void>;
+
+export function StartNewStore(arg1:string):Promise<void>;
 
 export function StopPost():Promise<void>;
 

@@ -535,6 +535,8 @@ export namespace ui {
 	    forced: boolean;
 	    reason: string;
 	    validated: boolean;
+	    store?: string;
+	    backup?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Gate(source);
@@ -547,6 +549,8 @@ export namespace ui {
 	        this.forced = source["forced"];
 	        this.reason = source["reason"];
 	        this.validated = source["validated"];
+	        this.store = source["store"];
+	        this.backup = source["backup"];
 	    }
 	}
 	export class Paths {

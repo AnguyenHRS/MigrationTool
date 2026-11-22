@@ -71,6 +71,52 @@ function fixFor(cls: string): string | undefined {
 // CompletionBanner is the completion line on the results (phase 20h): the hotel's mark, or the
 // notice that a post came after it. A hotel not marked yet shows nothing here: Next: Verify is
 // the way to the completion checks (phase 20k).
+// The job store is not safe to post with (phase 32e): in a sync or network folder (confirm or move
+// it), or missing or damaged after the hotel has posted (restore the newest backup, or start a
+// new store by typing the hotel code: every record posted before is then unknown to the tool).
+// The note of what was done goes to the Post card (onDone): the gate opens and this part goes.
+function StoreProblem(props: { gate: ui.Gate; hotelId: string; onDone: (note: string) => void }) {
+  const { gate } = props
+  const [code, setCode] = useState('')
+  const [err, setErr] = useState('')
+  const run = (f: () => Promise<unknown>, ok: (r: unknown) => string) => {
+    setErr('')
+    f()
+      .then((r) => props.onDone(ok(r)))
+      .catch((e) => {
+        setErr(errorText(e))
+        props.onDone('')
+      })
+  }
+  if (gate.store === 'sync') {
+    return (
+      <div className="n-row">
+        <button type="button" className="n-btn" onClick={() => run(() => App.AcceptSyncFolder(), () => '')} title="Post with the job store where it is, until the app closes">
+          Post from here anyway
+        </button>
+        {err && <div className="n-msg err">{err}</div>}
+      </div>
+    )
+  }
+  const codeOK = code.trim().toUpperCase() === props.hotelId.toUpperCase()
+  return (
+    <>
+      <div className="n-row">
+        <button type="button" className="n-btn primary" disabled={!gate.backup} onClick={() => run(() => App.RestoreStore(), (r) => `Restored from ${String(r)}. Records posted after that backup are not in it; the next post reads OPERA Cloud before it creates anything.`)} title={gate.backup ? `Put ${gate.backup} in place of the store` : 'There is no backup'}>
+          Restore latest backup{gate.backup ? ` (${gate.backup})` : ''}
+        </button>
+      </div>
+      <div className="n-row">
+        <input className="mono" value={code} onChange={(e) => setCode(e.target.value)} title={`Type the hotel code ${props.hotelId} to start a new store`} aria-label="Hotel code to start a new store" />
+        <button type="button" className="n-btn" disabled={!codeOK} onClick={() => run(() => App.StartNewStore(code), () => 'A new empty store was started.')} title="Start an empty store. Every record posted before is then unknown to the tool; use it only when no backup helps.">
+          Start a new store
+        </button>
+      </div>
+      {err && <div className="n-msg err">{err}</div>}
+    </>
+  )
+}
+
 function CompletionBanner(props: { hotel: ui.HotelCard; onVerify: () => void }) {
   const c = props.hotel.completed
   if (!c) return null
@@ -143,6 +189,8 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
   const [live, setLive] = useState<Result>()
   const [err, setErr] = useState('')
   const [sorted, setSorted] = useState('')
+  // What Restore latest backup or Start a new store did (phase 32e), kept once the gate opens.
+  const [storeNote, setStoreNote] = useState('')
   const [report, setReport] = useState<ReportOut>()
   const [problems, setProblems] = useState<Issue[]>()
   const [details, setDetails] = useState(false)
@@ -174,6 +222,7 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
   useEffect(() => {
     setLive(undefined)
     setSorted('')
+    setStoreNote('')
     setReport(undefined)
     setProblems(undefined)
     setErr('')
@@ -453,13 +502,25 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
             ) : (
               <p>{gate?.reason || (folder ? 'Check and Review run first.' : 'Choose the export folder in Step 2 first.')}</p>
             )}
-            <div className="n-row">
-              <button type="button" className="n-btn primary" onClick={gate?.validated || planChange ? props.onReview : props.onCheck} title="Check and Review run again after a file, the mapping or the settings changed">
-                {gate?.validated || planChange ? 'Go to Review' : 'Go to Check'}
-              </button>
-            </div>
+            {gate?.store ? (
+              <StoreProblem
+                gate={gate}
+                hotelId={hotelId}
+                onDone={(note) => {
+                  setStoreNote(note)
+                  refreshGate()
+                }}
+              />
+            ) : (
+              <div className="n-row">
+                <button type="button" className="n-btn primary" onClick={gate?.validated || planChange ? props.onReview : props.onCheck} title="Check and Review run again after a file, the mapping or the settings changed">
+                  {gate?.validated || planChange ? 'Go to Review' : 'Go to Check'}
+                </button>
+              </div>
+            )}
           </>
         )}
+        {storeNote && <div className="n-msg ok">{storeNote}</div>}
         {err && <div className="n-msg err">{err}</div>}
         {!busy && (steps?.open ?? 0) > 0 && (
           <div className="n-row">

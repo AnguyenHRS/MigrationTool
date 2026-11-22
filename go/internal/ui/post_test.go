@@ -31,6 +31,7 @@ func stepFiveApp(t *testing.T) (*App, *fakeCLI, string, func(func(ctx context.Co
 		f.calls = append(f.calls, args)
 		dir := filepath.Join(root, "runs", fmt.Sprint(len(f.calls)))
 		os.MkdirAll(dir, 0o755)
+		makeStore(t, filepath.Join(root, "runs", "store.db")) // a post leaves its store (phase 32e)
 		var out string
 		if slices.Contains(args, "--dry-run") {
 			out = `{"mode":"dry-run","profiles":{"planned":2},"reservations":{"planned":3},"problems":{"errors":0}}`
