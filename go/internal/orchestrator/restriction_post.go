@@ -292,6 +292,9 @@ func (p *restrictionPoster) create(ctx context.Context, j store.Job, blockID str
 	code, rate, start, end, days := p.scope()
 	sentBefore := j.Status == store.Inflight // an earlier run's create had no answer
 	var err error
+	// unsure: a create of this run got no answer (timeout, 5xx). OPERA may store it late, so
+	// the remaining tries only search; a second create could leave an orphan (phase 32k, H1).
+	unsure := false
 	for try := 0; ; try++ {
 		if j, err = st.Begin(ctx, j); err != nil {
 			return p.fail(err)
@@ -321,22 +324,25 @@ func (p *restrictionPoster) create(ctx context.Context, j store.Job, blockID str
 			p.issue(transform.SeverityWarning, "", code, "restriction exists in OPERA Cloud: matched, nothing sent")
 			return outMatched
 		}
-		if blockID != "" {
-			err = cloud.CreateBlockRestriction(ctx, blockID, body)
-		} else {
-			err = cloud.CreateRestriction(ctx, body)
-		}
-		switch {
-		case err == nil:
-			if _, err := st.Done(ctx, j, p.it.key); err != nil {
+		if !unsure {
+			if blockID != "" {
+				err = cloud.CreateBlockRestriction(ctx, blockID, body)
+			} else {
+				err = cloud.CreateRestriction(ctx, body)
+			}
+			switch {
+			case err == nil:
+				if _, err := st.Done(ctx, j, p.it.key); err != nil {
+					return p.fail(err)
+				}
+				return outCreated
+			case ohip.Definite(err):
+				return p.settle(ctx, j, outFailed, err.Error())
+			}
+			if j, err = st.Unknown(ctx, j, store.Scrub(err.Error())); err != nil {
 				return p.fail(err)
 			}
-			return outCreated
-		case ohip.Definite(err):
-			return p.settle(ctx, j, outFailed, err.Error())
-		}
-		if j, err = st.Unknown(ctx, j, store.Scrub(err.Error())); err != nil {
-			return p.fail(err)
+			unsure = true
 		}
 		if try >= len(p.opt.VerifyDelays) || !sleep(ctx, p.opt.VerifyDelays[try]) {
 			p.issue(transform.SeverityError, "", "", "create outcome unknown ("+j.LastError+"); verified on the next run")

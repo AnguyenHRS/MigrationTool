@@ -44,6 +44,8 @@ type fakeCloud struct {
 	// the profile was stored although an error is returned (answer lost on the way back).
 	createErr func(n int) (err error, lost bool)
 	arErr     func(n int) (err error, lost bool)
+	// profileSent: operation and body of every profile create, as sent (phase 32k).
+	profileSent [][2]string
 
 	reservations map[string]string // cloud ID -> PMSID
 	resBodies    []string          // every reservation create body, as sent
@@ -618,6 +620,7 @@ func (f *fakeCloud) CreateProfile(_ context.Context, op string, body []byte) (st
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.creates++
+	f.profileSent = append(f.profileSent, [2]string{op, string(body)})
 	var err error
 	lost := false
 	if f.createErr != nil {
@@ -1204,8 +1207,9 @@ func TestPostLostAnswer(t *testing.T) {
 	}
 }
 
-// TestPostUnknownThenResume: two lost answers with nothing created leave the job inflight;
-// the next run searches first and creates once.
+// TestPostUnknownThenResume: a lost answer with nothing created is searched for twice, never
+// created again in the run (phase 32k); the job stays inflight and the next run searches first
+// and creates once.
 func TestPostUnknownThenResume(t *testing.T) {
 	ctx := context.Background()
 	cloud := newFakeCloud()
@@ -1214,13 +1218,13 @@ func TestPostUnknownThenResume(t *testing.T) {
 	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
 	res, _ := Post(ctx, files, postOptions(t, st, cloud))
 	j, _, _ := st.Get(ctx, store.EntityProfile, "42467", store.StepCreate)
-	if res.Profiles.Unfinished != 1 || cloud.creates != 3 || j.Status != store.Inflight || j.NextAction() != store.ActionVerifyThenCreate {
+	if res.Profiles.Unfinished != 1 || cloud.creates != 1 || j.Status != store.Inflight || j.NextAction() != store.ActionVerifyThenCreate {
 		t.Fatalf("profiles %+v, %d creates, job %+v", res.Profiles, cloud.creates, j)
 	}
 	cloud.createErr = nil
 	searches := cloud.searches
 	res, _ = Post(ctx, files, postOptions(t, st, cloud))
-	if res.Profiles.Created != 1 || cloud.creates != 4 || cloud.searches != searches+1 || len(cloud.profiles) != 1 {
+	if res.Profiles.Created != 1 || cloud.creates != 2 || cloud.searches != searches+1 || len(cloud.profiles) != 1 {
 		t.Errorf("resume %+v, %d creates", res.Profiles, cloud.creates)
 	}
 }

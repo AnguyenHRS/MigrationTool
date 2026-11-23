@@ -356,6 +356,9 @@ func (p *packagePoster) create(ctx context.Context, j store.Job, target string, 
 	st := p.opt.Store
 	ours := j.Status == store.Inflight
 	var err error
+	// unsure: a create of this run got no answer (timeout, 5xx). OPERA may store it late, so
+	// the remaining tries only search; a second create could leave an orphan (phase 32k, H1).
+	unsure := false
 	for try := 0; ; try++ {
 		if j, err = st.Begin(ctx, j); err != nil {
 			return p.fail(err)
@@ -378,18 +381,21 @@ func (p *packagePoster) create(ctx context.Context, j store.Job, target string, 
 			p.issue(transform.SeverityWarning, "packageCode", p.src.code, "package "+target+" exists in OPERA Cloud: matched, nothing sent")
 			return outMatched
 		}
-		err = p.opt.Cloud.CreatePackage(ctx, target, body)
-		switch {
-		case err == nil:
-			if _, err := st.DoneSeed(ctx, j, target, seed); err != nil {
+		if !unsure {
+			err = p.opt.Cloud.CreatePackage(ctx, target, body)
+			switch {
+			case err == nil:
+				if _, err := st.DoneSeed(ctx, j, target, seed); err != nil {
+					return p.fail(err)
+				}
+				return outCreated
+			case ohip.Definite(err):
+				return p.settle(ctx, j, outFailed, err.Error())
+			}
+			if j, err = st.Unknown(ctx, j, store.Scrub(err.Error())); err != nil {
 				return p.fail(err)
 			}
-			return outCreated
-		case ohip.Definite(err):
-			return p.settle(ctx, j, outFailed, err.Error())
-		}
-		if j, err = st.Unknown(ctx, j, store.Scrub(err.Error())); err != nil {
-			return p.fail(err)
+			unsure = true
 		}
 		if try >= len(p.opt.VerifyDelays) || !sleep(ctx, p.opt.VerifyDelays[try]) {
 			p.issue(transform.SeverityError, "", "", "create outcome unknown ("+j.LastError+"); verified on the next run")

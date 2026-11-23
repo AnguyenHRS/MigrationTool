@@ -985,6 +985,9 @@ func (p *poster) createProfile(ctx context.Context, j store.Job, body *transform
 		return outFailed, ""
 	}
 	id := identityOf(d, p.opt.MatchFields)
+	// unsure: a create of this run got no answer (timeout, 5xx). OPERA may store it late, so
+	// the remaining tries only search; a second create could leave an orphan (phase 32k, H1).
+	unsure := false
 	for try := 0; ; try++ {
 		if j, err = st.Begin(ctx, j); err != nil {
 			p.issue(transform.SeverityError, "", "", err.Error())
@@ -1029,26 +1032,29 @@ func (p *poster) createProfile(ctx context.Context, j store.Job, body *transform
 			}
 			return outMatched, chosen
 		}
-		if len(others) > 0 && try == 0 {
-			p.issue(transform.SeverityWarning, "", "", fmt.Sprintf("created beside %d cloud profile(s) found by the same search that differ in an identity field: %s", len(others), idList(others)))
-		}
-
-		cloudID, err := p.opt.Cloud.CreateProfile(ctx, body.Operation(), raw)
-		switch {
-		case err == nil:
-			// The cloud ID and the version in one transaction (phase 32c).
-			if _, err := st.DoneSeed(ctx, j, cloudID, versionSeed(p.src.file, raw)); err != nil {
+		if !unsure {
+			// Issued with the one create of the run (M1: before 32k only at try 0).
+			if len(others) > 0 {
+				p.issue(transform.SeverityWarning, "", "", fmt.Sprintf("created beside %d cloud profile(s) found by the same search that differ in an identity field: %s", len(others), idList(others)))
+			}
+			cloudID, err := p.opt.Cloud.CreateProfile(ctx, body.Operation(), raw)
+			switch {
+			case err == nil:
+				// The cloud ID and the version in one transaction (phase 32c).
+				if _, err := st.DoneSeed(ctx, j, cloudID, versionSeed(p.src.file, raw)); err != nil {
+					p.issue(transform.SeverityError, "", "", err.Error())
+					return outFailed, ""
+				}
+				return outCreated, cloudID
+			case ohip.Definite(err):
+				return p.fail(ctx, j, err.Error()), ""
+			}
+			// Timeout, 5xx or unreadable answer: the profile may exist. Verify after a pause.
+			if j, err = st.Unknown(ctx, j, store.Scrub(err.Error())); err != nil {
 				p.issue(transform.SeverityError, "", "", err.Error())
 				return outFailed, ""
 			}
-			return outCreated, cloudID
-		case ohip.Definite(err):
-			return p.fail(ctx, j, err.Error()), ""
-		}
-		// Timeout, 5xx or unreadable answer: the profile may exist. Verify after a pause.
-		if j, err = st.Unknown(ctx, j, store.Scrub(err.Error())); err != nil {
-			p.issue(transform.SeverityError, "", "", err.Error())
-			return outFailed, ""
+			unsure = true
 		}
 		if try >= len(p.opt.VerifyDelays) || !sleep(ctx, p.opt.VerifyDelays[try]) {
 			p.issue(transform.SeverityError, "", "", "create outcome unknown ("+j.LastError+"); verified on the next run")
@@ -1226,6 +1232,9 @@ func (p *poster) arAccount(ctx context.Context, accountNo, profileID string, d *
 		p.issue(transform.SeverityError, field, accountNo, err.Error())
 		return outFailed
 	}
+	// unsure: a create of this run got no answer (timeout, 5xx). OPERA may store it late, so
+	// the remaining tries only search; a second create could leave an orphan (phase 32k, H1).
+	unsure := false
 	for try := 0; ; try++ {
 		if j, err = st.Begin(ctx, j); err != nil {
 			p.issue(transform.SeverityError, field, accountNo, err.Error())
@@ -1254,20 +1263,23 @@ func (p *poster) arAccount(ctx context.Context, accountNo, profileID string, d *
 			}
 			return outMatched
 		}
-		accID, err := p.opt.Cloud.CreateARAccount(ctx, raw)
-		switch {
-		case err == nil:
-			if _, err := st.Done(ctx, j, accID); err != nil {
+		if !unsure {
+			accID, err := p.opt.Cloud.CreateARAccount(ctx, raw)
+			switch {
+			case err == nil:
+				if _, err := st.Done(ctx, j, accID); err != nil {
+					p.issue(transform.SeverityError, field, accountNo, err.Error())
+					return outFailed
+				}
+				return outCreated
+			case ohip.Definite(err):
+				return p.failAR(ctx, j, accountNo, err.Error())
+			}
+			if j, err = st.Unknown(ctx, j, store.Scrub(err.Error())); err != nil {
 				p.issue(transform.SeverityError, field, accountNo, err.Error())
 				return outFailed
 			}
-			return outCreated
-		case ohip.Definite(err):
-			return p.failAR(ctx, j, accountNo, err.Error())
-		}
-		if j, err = st.Unknown(ctx, j, store.Scrub(err.Error())); err != nil {
-			p.issue(transform.SeverityError, field, accountNo, err.Error())
-			return outFailed
+			unsure = true
 		}
 		if try >= len(p.opt.VerifyDelays) || !sleep(ctx, p.opt.VerifyDelays[try]) {
 			p.issue(transform.SeverityError, field, accountNo, "AR account create outcome unknown ("+j.LastError+"); verified on the next run")

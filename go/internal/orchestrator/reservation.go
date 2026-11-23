@@ -579,6 +579,10 @@ func (p *resPoster) create(ctx context.Context, j store.Job, body []byte, seed *
 	}
 	st := p.opt.Store
 	var err error
+	// unsure: a create of this run got no answer (timeout, 5xx). OPERA may store it late, so
+	// the remaining tries only search; a second create could leave an orphan (phase 32k, H1).
+	// A definite "locked" answer stored nothing and leaves it false: that create is sent again.
+	unsure := false
 	for try := 0; ; try++ {
 		if j, err = st.Begin(ctx, j); err != nil {
 			p.issue(transform.SeverityError, "", "", err.Error())
@@ -608,21 +612,25 @@ func (p *resPoster) create(ctx context.Context, j store.Job, body []byte, seed *
 			return p.fail(ctx, j, fmt.Sprintf("%d cloud reservations carry %s %s (%s); not posted", len(found), PMSID, p.rid, strings.Join(found, ", ")))
 		}
 
-		id, err := p.opt.Cloud.CreateReservation(ctx, body)
-		switch {
-		case err == nil:
-			if _, err := st.DoneSeed(ctx, j, id, seed); err != nil {
+		if !unsure {
+			id, err := p.opt.Cloud.CreateReservation(ctx, body)
+			switch {
+			case err == nil:
+				if _, err := st.DoneSeed(ctx, j, id, seed); err != nil {
+					p.issue(transform.SeverityError, "", "", err.Error())
+					return outFailed
+				}
+				p.dstID = id
+				return outCreated
+			case ohip.Definite(err) && !(isLocked(err) && try < len(p.opt.VerifyDelays)):
+				return p.fail(ctx, j, err.Error())
+			}
+			locked := isLocked(err)
+			if j, err = st.Unknown(ctx, j, p.scrub(err.Error())); err != nil {
 				p.issue(transform.SeverityError, "", "", err.Error())
 				return outFailed
 			}
-			p.dstID = id
-			return outCreated
-		case ohip.Definite(err) && !(isLocked(err) && try < len(p.opt.VerifyDelays)):
-			return p.fail(ctx, j, err.Error())
-		}
-		if j, err = st.Unknown(ctx, j, p.scrub(err.Error())); err != nil {
-			p.issue(transform.SeverityError, "", "", err.Error())
-			return outFailed
+			unsure = !locked
 		}
 		if try >= len(p.opt.VerifyDelays) || !sleep(ctx, p.opt.VerifyDelays[try]) {
 			p.issue(transform.SeverityError, "", "", "create outcome unknown ("+j.LastError+"); verified on the next run")

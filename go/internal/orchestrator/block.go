@@ -319,6 +319,9 @@ func (p *blockPoster) create(ctx context.Context, j store.Job, body []byte, next
 	}
 	st := p.opt.Store
 	var err error
+	// unsure: a create of this run got no answer (timeout, 5xx). OPERA may store it late, so
+	// the remaining tries only search; a second create could leave an orphan (phase 32k, H1).
+	unsure := false
 	for try := 0; ; try++ {
 		if j, err = st.Begin(ctx, j); err != nil {
 			p.issue(transform.SeverityError, "", "", err.Error())
@@ -356,26 +359,29 @@ func (p *blockPoster) create(ctx context.Context, j store.Job, body []byte, next
 			return p.settle(ctx, j, outFailed, fmt.Sprintf("%d cloud blocks carry this code (%s); not posted", len(found), strings.Join(ids, ", ")))
 		}
 
-		// The grid and status jobs are made before the create, so a crash right after it cannot
-		// leave a block without rooms, or in its start status, that reservations treat as ready.
-		if err := p.enqueueSteps(ctx, next); err != nil {
-			p.issue(transform.SeverityError, "", "", err.Error())
-			return outFailed
-		}
-		id, err := p.opt.Cloud.CreateBlock(ctx, body)
-		switch {
-		case err == nil:
-			if _, err := st.DoneSeed(ctx, j, id, seed); err != nil {
+		if !unsure {
+			// The grid and status jobs are made before the create, so a crash right after it cannot
+			// leave a block without rooms, or in its start status, that reservations treat as ready.
+			if err := p.enqueueSteps(ctx, next); err != nil {
 				p.issue(transform.SeverityError, "", "", err.Error())
 				return outFailed
 			}
-			return outCreated
-		case ohip.Definite(err):
-			return p.settle(ctx, j, outFailed, err.Error())
-		}
-		if j, err = st.Unknown(ctx, j, store.Scrub(err.Error())); err != nil {
-			p.issue(transform.SeverityError, "", "", err.Error())
-			return outFailed
+			id, err := p.opt.Cloud.CreateBlock(ctx, body)
+			switch {
+			case err == nil:
+				if _, err := st.DoneSeed(ctx, j, id, seed); err != nil {
+					p.issue(transform.SeverityError, "", "", err.Error())
+					return outFailed
+				}
+				return outCreated
+			case ohip.Definite(err):
+				return p.settle(ctx, j, outFailed, err.Error())
+			}
+			if j, err = st.Unknown(ctx, j, store.Scrub(err.Error())); err != nil {
+				p.issue(transform.SeverityError, "", "", err.Error())
+				return outFailed
+			}
+			unsure = true
 		}
 		if try >= len(p.opt.VerifyDelays) || !sleep(ctx, p.opt.VerifyDelays[try]) {
 			p.issue(transform.SeverityError, "", "", "create outcome unknown ("+j.LastError+"); verified on the next run")

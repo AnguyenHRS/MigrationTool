@@ -157,7 +157,8 @@ func TestPostReservationTokenMissing(t *testing.T) {
 }
 
 // TestPostReservationLostAnswer: a lost answer is verified by PMSID, not sent again; with
-// nothing found twice the job stays inflight and the next run searches before creating.
+// nothing found twice the job stays inflight, created once in the run (phase 32k), and the next
+// run searches before creating.
 func TestPostReservationLostAnswer(t *testing.T) {
 	ctx := context.Background()
 	cloud := newFakeCloud()
@@ -175,13 +176,13 @@ func TestPostReservationLostAnswer(t *testing.T) {
 	files := copyReservations(t, "29525401")
 	res, _ = Post(ctx, files, postOptions(t, st, cloud))
 	j, _, _ = st.Get(ctx, store.EntityReservation, "29525401", store.StepCreate)
-	if res.Reservations.Unfinished != 1 || cloud.resCreates != 3 || j.NextAction() != store.ActionVerifyThenCreate {
+	if res.Reservations.Unfinished != 1 || cloud.resCreates != 1 || j.NextAction() != store.ActionVerifyThenCreate {
 		t.Fatalf("unknown %+v, %d creates, job %+v", res.Reservations, cloud.resCreates, j)
 	}
 	cloud.resErr = nil
 	searches := cloud.resSearches
 	res, _ = Post(ctx, files, postOptions(t, st, cloud))
-	if res.Reservations.Created != 1 || cloud.resCreates != 4 || cloud.resSearches != searches+1 || len(cloud.reservations) != 1 {
+	if res.Reservations.Created != 1 || cloud.resCreates != 2 || cloud.resSearches != searches+1 || len(cloud.reservations) != 1 {
 		t.Errorf("resume %+v, %d creates", res.Reservations, cloud.resCreates)
 	}
 }

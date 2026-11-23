@@ -22,6 +22,10 @@ type restrictionFake struct {
 	posts   int
 	paths   []string // "hotel" or the block ID, per post
 	postErr func(n int) (err error, lost bool)
+	// late: a post refused without "lost" is still stored, but only when stored() runs (OPERA
+	// storing it after the run; phase 32k).
+	late bool
+	held []func()
 }
 
 var allDays = [7]bool{true, true, true, true, true, true, true}
@@ -62,8 +66,11 @@ func (f *fakeCloud) restrictionPost(where string, store func()) error {
 	f.restr.paths = append(f.restr.paths, where)
 	if f.restr.postErr != nil {
 		if err, lost := f.restr.postErr(f.restr.posts); err != nil {
-			if lost {
+			switch {
+			case lost:
 				store()
+			case f.restr.late:
+				f.restr.held = append(f.restr.held, store)
 			}
 			return err
 		}

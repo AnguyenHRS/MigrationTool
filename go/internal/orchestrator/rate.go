@@ -446,6 +446,9 @@ func (p *ratePoster) create(ctx context.Context, j store.Job, target string, bod
 	}
 	st := p.opt.Store
 	var err error
+	// unsure: a create of this run got no answer (timeout, 5xx). OPERA may store it late, so
+	// the remaining tries only search; a second create could leave an orphan (phase 32k, H1).
+	unsure := false
 	for try := 0; ; try++ {
 		if j, err = st.Begin(ctx, j); err != nil {
 			return p.fail(err)
@@ -472,25 +475,28 @@ func (p *ratePoster) create(ctx context.Context, j store.Job, target string, bod
 			p.issue(transform.SeverityWarning, "rateCode", p.src.code, "rate plan "+target+" exists in OPERA Cloud: matched, nothing sent")
 			return outMatched
 		}
-		// The schedules job is made before the create, so a crash right after it cannot leave
-		// the rate plan without its schedules.
-		if hasSchedules {
-			if _, err := st.Enqueue(ctx, store.EntityRate, p.src.code, store.StepRateSchedules, p.src.file, p.hash); err != nil {
+		if !unsure {
+			// The schedules job is made before the create, so a crash right after it cannot leave
+			// the rate plan without its schedules.
+			if hasSchedules {
+				if _, err := st.Enqueue(ctx, store.EntityRate, p.src.code, store.StepRateSchedules, p.src.file, p.hash); err != nil {
+					return p.fail(err)
+				}
+			}
+			err = p.opt.Cloud.CreateRatePlan(ctx, body)
+			switch {
+			case err == nil:
+				if _, err := st.DoneSeed(ctx, j, target, seed); err != nil {
+					return p.fail(err)
+				}
+				return outCreated
+			case ohip.Definite(err):
+				return p.settle(ctx, j, outFailed, err.Error())
+			}
+			if j, err = st.Unknown(ctx, j, store.Scrub(err.Error())); err != nil {
 				return p.fail(err)
 			}
-		}
-		err = p.opt.Cloud.CreateRatePlan(ctx, body)
-		switch {
-		case err == nil:
-			if _, err := st.DoneSeed(ctx, j, target, seed); err != nil {
-				return p.fail(err)
-			}
-			return outCreated
-		case ohip.Definite(err):
-			return p.settle(ctx, j, outFailed, err.Error())
-		}
-		if j, err = st.Unknown(ctx, j, store.Scrub(err.Error())); err != nil {
-			return p.fail(err)
+			unsure = true
 		}
 		if try >= len(p.opt.VerifyDelays) || !sleep(ctx, p.opt.VerifyDelays[try]) {
 			p.issue(transform.SeverityError, "", "", "create outcome unknown ("+j.LastError+"); verified on the next run")
