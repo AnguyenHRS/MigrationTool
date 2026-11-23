@@ -72,22 +72,31 @@ func TestBlockMinimal(t *testing.T) {
 	if c := req.Criteria; c.BlockID != (BlockIDRef{ID: "42", IDContext: "OPERA", Type: "Block"}) || c.HotelID != "AJM" || c.GenericRoomType {
 		t.Errorf("criteria %+v", c)
 	}
-	var got []string
+	// Per room type: the RATES group (rates only) first, then the INITIAL rooms with rate {}
+	// (phase 36c, proven on UAT 164611).
+	var got, rates []string
 	for _, rt := range req.Criteria.AllocationRoomTypes {
-		for _, d := range rt.AllocationGridDates {
-			if d.Allocation != "INITIAL" {
-				t.Errorf("allocation %q", d.Allocation)
+		if len(rt.AllocationGridDates) != 2 || rt.AllocationGridDates[0].Allocation != "RATES" || rt.AllocationGridDates[1].Allocation != "INITIAL" {
+			t.Fatalf("%s groups %+v", rt.RoomType, rt.AllocationGridDates)
+		}
+		for _, n := range rt.AllocationGridDates[0].RoomAllocationInfo {
+			if n.Start != n.End || n.Rate.TwoPerson == nil || n.Inventory.OnePerson != 0 {
+				t.Errorf("rates night %+v", n)
 			}
-			for _, n := range d.RoomAllocationInfo {
-				if n.Start != n.End || n.Inventory.ForceOverbook || n.Rate == nil || n.Rate.TwoPerson == nil {
-					t.Errorf("night %+v", n)
-				}
-				got = append(got, fmt.Sprintf("%s/%s/%d", rt.RoomType, n.Start, n.Inventory.OnePerson))
+			rates = append(rates, rt.RoomType+"/"+n.Start)
+		}
+		for _, n := range rt.AllocationGridDates[1].RoomAllocationInfo {
+			if n.Start != n.End || n.Inventory.ForceOverbook || n.Rate != (BlockGridRate{}) {
+				t.Errorf("rooms night %+v", n)
 			}
+			got = append(got, fmt.Sprintf("%s/%s/%d", rt.RoomType, n.Start, n.Inventory.OnePerson))
 		}
 	}
 	if strings.Join(got, " ") != "SUAK/2026-06-13/4 SUAK/2026-06-14/4 SUAT/2026-06-13/2 SUAT/2026-06-14/2" {
 		t.Errorf("grid %v", got)
+	}
+	if strings.Join(rates, " ") != "SUAK/2026-06-13 SUAK/2026-06-14 SUAT/2026-06-13 SUAT/2026-06-14" {
+		t.Errorf("rates %v", rates)
 	}
 	if r := b.GridRooms(); r["SUAK"]["2026-06-14"] != 4 || r["SUAT"]["2026-06-13"] != 2 || len(r) != 2 {
 		t.Errorf("grid rooms %v", r)
@@ -120,7 +129,8 @@ func TestBlockGridHistory(t *testing.T) {
 		t.Errorf("grid rooms %v", rooms)
 	}
 	for _, rt := range b.Grid {
-		for _, n := range rt.AllocationGridDates[0].RoomAllocationInfo {
+		initial := rt.AllocationGridDates[len(rt.AllocationGridDates)-1] // after the RATES group
+		for _, n := range initial.RoomAllocationInfo {
 			want := ""
 			if rt.RoomType == "SUAT" {
 				want = "2026-06-14"
@@ -146,8 +156,8 @@ func TestBlockProblems(t *testing.T) {
 		{"unmapped status", func(b *oxi.Block) { b.BookingStatus = "ZZZ" }, nil, "mfBookingStatus", SeverityError, false},
 		{"unmapped room type", func(b *oxi.Block) { b.Grid[0].RoomType = "NOPE" }, nil, "InventoryBlocks/InventoryBlock[1]/inventoryCode", SeverityError, false},
 		{"room type twice", func(b *oxi.Block) { b.Grid[1] = b.Grid[2] }, nil, "InventoryBlocks/InventoryBlock[3]", SeverityError, false},
-		{"no grid", func(b *oxi.Block) { b.Grid = nil }, nil, "InventoryBlocks", SeverityError, false},
-		{"no rate", func(b *oxi.Block) { b.RateCodes = nil }, nil, "AllotmentRateCodes", SeverityError, false},
+		{"no grid (header only, phase 36a)", func(b *oxi.Block) { b.Grid = nil }, nil, "InventoryBlocks", SeverityWarning, false},
+		{"no rate (left out, phase 36a)", func(b *oxi.Block) { b.RateCodes = nil }, nil, "AllotmentRateCodes", SeverityWarning, false},
 		{"sub-block", func(b *oxi.Block) { b.SubAllotment = "1" }, nil, "@subAllotment", SeverityError, false},
 		{"other block type", func(b *oxi.Block) { b.BlockType = "SELL" }, nil, "@mfBlockType", SeverityError, false},
 		{"guest left out", func(b *oxi.Block) { b.Profiles[1].ProfileType = "GUEST" }, nil, "AssociatedProfiles/Profile[2]/@profileType", SeverityWarning, false},

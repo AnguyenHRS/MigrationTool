@@ -107,7 +107,7 @@ func TestDayUseBlockLinkLater(t *testing.T) {
 	if len(cloud.gridBodies) != 0 {
 		t.Errorf("grid sent for a zero-day block: %v", cloud.gridBodies)
 	}
-	if !hasProblem(res.Problems, "zero-day block has no rate code") {
+	if !hasProblem(res.Problems, "block has no rate code: left out") {
 		t.Errorf("no rate-code warning: %v", res.Problems)
 	}
 	if len(cloud.linkBodies) != 1 || !strings.Contains(cloud.linkBodies[0], `"reservationBlock":{"blockIdList":[{"id":"`+blockCloud+`","type":"Block"}]}`) ||

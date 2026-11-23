@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 	"time"
@@ -456,6 +457,7 @@ func (p *blockPoster) gridStep(ctx context.Context, blockID string, body *transf
 		}
 	}
 	want := body.GridRooms()
+	wantRates := body.GridRates()
 	done := func() outcome {
 		if j.Status != store.Inflight {
 			var err error
@@ -480,7 +482,12 @@ func (p *blockPoster) gridStep(ctx context.Context, blockID string, body *transf
 		p.issue(transform.SeverityError, field, "", "room grid: "+store.Scrub(err.Error())+"; checked on the next run")
 		return outUnfinished
 	}
-	if len(gridDiff(want, held)) == 0 {
+	rateDiffs, err := p.rateCheck(ctx, blockID, wantRates)
+	if err != nil {
+		p.issue(transform.SeverityError, field, "", "grid rates: "+store.Scrub(err.Error())+"; checked on the next run")
+		return outUnfinished
+	}
+	if len(gridDiff(want, held)) == 0 && len(rateDiffs) == 0 {
 		return done() // already in the cloud (an earlier answer was lost)
 	}
 	// Past its start status the block has no Original grid to write: OPERA Cloud then stores
@@ -551,7 +558,52 @@ func (p *blockPoster) gridStep(ctx context.Context, blockID string, body *transf
 	if diff := gridDiff(want, held); len(diff) > 0 {
 		return settle(outFailed, "room grid accepted by OHIP but the block holds other rooms: "+strings.Join(diff, "; "))
 	}
+	// The rates too: OPERA Cloud answers 200 and drops rates it does not take (phase 36c).
+	if rateDiffs, err = p.rateCheck(ctx, blockID, wantRates); err != nil {
+		return settle(outUnfinished, "grid rates: "+err.Error()+"; checked on the next run")
+	}
+	if len(rateDiffs) > 0 {
+		return settle(outFailed, "grid rates accepted by OHIP but the block holds other rates: "+strings.Join(rateDiffs, "; "))
+	}
 	return done()
+}
+
+// rateCheck reads the block's Rates grid over the nights of want and lists the nights whose
+// rates differ (nil when want is empty: no read).
+func (p *blockPoster) rateCheck(ctx context.Context, blockID string, want map[string]map[string][4]*float64) ([]string, error) {
+	if len(want) == 0 {
+		return nil, nil
+	}
+	nights := map[string]map[string]int{}
+	for rt, ns := range want {
+		nights[rt] = map[string]int{}
+		for n := range ns {
+			nights[rt][n] = 1
+		}
+	}
+	from, n := gridSpan(nights)
+	held, err := p.opt.Cloud.BlockRates(ctx, blockID, from, n)
+	if err != nil {
+		return nil, err
+	}
+	return rateDiff(want, held), nil
+}
+
+// rateDiff lists the nights whose sent rates the block does not hold (to the cent). A rate not
+// sent is not compared: OPERA Cloud fills it (0 on UAT).
+func rateDiff(want map[string]map[string][4]*float64, held map[string]map[string]ohip.BlockRate) []string {
+	var out []string
+	for _, rt := range sortedKeys(want) {
+		for _, n := range sortedKeys(want[rt]) {
+			h := held[rt][n]
+			for i, w := range want[rt][n] {
+				if w != nil && math.Abs(h[i]-*w) >= 0.005 {
+					out = append(out, fmt.Sprintf("%s %s %d-person rate: %v, grid %v", n, rt, i+1, h[i], *w))
+				}
+			}
+		}
+	}
+	return out
 }
 
 // gridSpan returns the first night and the number of nights the grid covers.

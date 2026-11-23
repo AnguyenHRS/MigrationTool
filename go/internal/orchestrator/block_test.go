@@ -270,6 +270,24 @@ func TestPostBlockGridNotStored(t *testing.T) {
 	}
 }
 
+// TestPostBlockGridRatesNotStored (phase 36c): OHIP answers success and stores the rooms but
+// drops the grid rates (as UAT did with rates inside INITIAL): the rate read-back fails the
+// block instead of passing it.
+func TestPostBlockGridRatesNotStored(t *testing.T) {
+	cloud := newFakeCloud()
+	cloud.rateDrop = true
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	res, _ := Post(context.Background(), blockFiles(t, true), postOptions(t, st, cloud))
+	j, _, _ := st.Get(context.Background(), store.EntityBlock, "TST130626X", store.StepBlockGrid)
+	if *res.Blocks != (BlockCounts{Failed: 1}) || j.Status != store.Failed || len(cloud.statusBodies) != 0 ||
+		!hasProblem(res.Problems, "grid rates accepted by OHIP but the block holds other rates") {
+		t.Errorf("%+v job %+v; %v", res.Blocks, j, res.Problems)
+	}
+	if len(cloud.gridBodies) != 1 || !strings.Contains(cloud.gridBodies[0], `"allocation":"RATES"`) {
+		t.Errorf("grid bodies %v", cloud.gridBodies)
+	}
+}
+
 // TestPostBlockGridLost: a grid whose answer is lost is read back on the next run and not
 // sent again.
 func TestPostBlockGridLost(t *testing.T) {

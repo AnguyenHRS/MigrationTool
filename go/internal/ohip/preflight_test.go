@@ -145,3 +145,31 @@ func TestBlockInventory(t *testing.T) {
 		t.Errorf("inventory %v", got)
 	}
 }
+
+// TestBlockRates (phase 36c): the Rates grid is read with getBlock (RateGrid, Rates), 14 nights
+// per call; the Initial group and nights without a rate are not rates.
+func TestBlockRates(t *testing.T) {
+	var reqs []*http.Request
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		reqs = append(reqs, r)
+		d := r.URL.Query().Get("startDate")
+		fmt.Fprintf(w, `{"blocks":{"blockInfo":[{"block":{"roomAllocations":{"roomAllocationType":[`+
+			`{"allocation":"Initial","roomAllocationInfo":[{"stayDate":%q,"roomGridDetails":[{"roomType":"DXKB","inventory":{"onePerson":2}}]}]},`+
+			`{"allocation":"Rates","roomAllocationInfo":[{"stayDate":%q,"roomGridDetails":[{"roomType":"DXKB","rate":{"onePerson":150,"twoPerson":170,"threePerson":0,"fourPerson":0}},{"roomType":"DXTB"}]}]}]}}}]}}`, d, d)
+	}))
+	defer srv.Close()
+	from := time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)
+	got, err := newTestClient(t, srv.URL, stubTokens{}).BlockRates(context.Background(), "164611", from, 16)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := reqs[0].URL.Query()
+	if len(reqs) != 2 || reqs[0].Method != http.MethodGet || !strings.HasSuffix(reqs[0].URL.Path, "/blocks/164611") ||
+		q.Get("numberOfDays") != "14" || q.Get("roomAllocationCriteria") != "Rates" || !strings.Contains(reqs[0].URL.RawQuery, "RateGrid") ||
+		reqs[1].URL.Query().Get("startDate") != "2026-12-29" || reqs[1].URL.Query().Get("numberOfDays") != "2" {
+		t.Errorf("requests %v", reqs)
+	}
+	if got["DXKB"]["2026-12-15"] != (BlockRate{150, 170, 0, 0}) || len(got["DXTB"]) != 0 || len(got) != 1 {
+		t.Errorf("rates %v", got)
+	}
+}

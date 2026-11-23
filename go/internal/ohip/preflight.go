@@ -309,3 +309,70 @@ func (c *Client) BlockInventory(ctx context.Context, blockID string, arrival tim
 	}
 	return out, nil
 }
+
+// BlockRate is the 1-4 person rate of one night of a block's Rates grid.
+type BlockRate [4]float64
+
+// BlockRates reads the block's Rates grid: room type -> night (YYYY-MM-DD) -> rates. getBlock
+// with fetchInstructions RateGrid and roomAllocationCriteria Rates (OPERA-Cloud-Block-Setup-
+// Cases.md D2), 14 nights per call as the availability read. It is the read-back of the grid
+// rates: a putBlockAllocation that drops them still answers 200 (UAT 164413, 164611).
+func (c *Client) BlockRates(ctx context.Context, blockID string, arrival time.Time, nights int) (map[string]map[string]BlockRate, error) {
+	out := map[string]map[string]BlockRate{}
+	for done := 0; done < nights; done += blockAvailabilityMaxNights {
+		n := float32(min(blockAvailabilityMaxNights, nights-done))
+		start := openapi_types.Date{Time: arrival.AddDate(0, 0, done)}
+		var resp struct {
+			Blocks struct {
+				BlockInfo []struct {
+					Block struct {
+						RoomAllocations struct {
+							RoomAllocationType []struct {
+								Allocation         string `json:"allocation"`
+								RoomAllocationInfo []struct {
+									StayDate        string `json:"stayDate"`
+									RoomGridDetails []struct {
+										RoomType string `json:"roomType"`
+										Rate     *struct {
+											OnePerson   float64 `json:"onePerson"`
+											TwoPerson   float64 `json:"twoPerson"`
+											ThreePerson float64 `json:"threePerson"`
+											FourPerson  float64 `json:"fourPerson"`
+										} `json:"rate"`
+									} `json:"roomGridDetails"`
+								} `json:"roomAllocationInfo"`
+							} `json:"roomAllocationType"`
+						} `json:"roomAllocations"`
+					} `json:"block"`
+				} `json:"blockInfo"`
+			} `json:"blocks"`
+		}
+		fetch := []blk.GetBlockParamsFetchInstructions{blk.GetBlockParamsFetchInstructionsBlock, blk.GetBlockParamsFetchInstructionsRateGrid}
+		crit := []blk.GetBlockParamsRoomAllocationCriteria{"Rates"}
+		yes, no := true, false
+		params := &blk.GetBlockParams{FetchInstructions: &fetch, FetchAllocatedRoomTypes: &yes, RoomAllocationCriteria: &crit,
+			StartDate: &start, NumberOfDays: &n, MarkAsRecentlyAccessed: &no}
+		if err := decode("getBlock", &resp)(c.blk.GetBlock(ctx, c.cfg.HotelID, blockID, params)); err != nil {
+			return nil, err
+		}
+		for _, bi := range resp.Blocks.BlockInfo {
+			for _, t := range bi.Block.RoomAllocations.RoomAllocationType {
+				if !strings.EqualFold(t.Allocation, "Rates") {
+					continue
+				}
+				for _, d := range t.RoomAllocationInfo {
+					for _, g := range d.RoomGridDetails {
+						if g.Rate == nil {
+							continue
+						}
+						if out[g.RoomType] == nil {
+							out[g.RoomType] = map[string]BlockRate{}
+						}
+						out[g.RoomType][d.StayDate[:min(len(d.StayDate), 10)]] = BlockRate{g.Rate.OnePerson, g.Rate.TwoPerson, g.Rate.ThreePerson, g.Rate.FourPerson}
+					}
+				}
+			}
+		}
+	}
+	return out, nil
+}

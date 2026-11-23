@@ -2,6 +2,7 @@ package transform
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -60,7 +61,7 @@ func TestBlockGolden(t *testing.T) {
 			if !bytes.Equal(gotGrid, bytes.ReplaceAll(wantGrid, []byte("\r\n"), []byte("\n"))) {
 				t.Errorf("grid differs from expected/block/%s.grid.json\n--- got\n%s", code, gotGrid)
 			}
-			assertNoEmptyValues(t, gotGrid)
+			assertNoEmptyValues(t, withoutGridKeptKeys(t, gotGrid))
 			if bytes.Contains(bytes.ToLower(gotGrid), []byte("pick")) {
 				t.Error("the grid carries V5 pickup")
 			}
@@ -84,4 +85,40 @@ func TestBlockGolden(t *testing.T) {
 			}
 		})
 	}
+}
+
+// withoutGridKeptKeys drops the two empty values a grid night sends on purpose before the
+// empty-value check: an INITIAL night's rate {} (the body proven on UAT 164611) and a missing
+// cutoffDate null (the user's working request keeps every key; decisions.md 2026-11-24). Neither
+// is a code field (CLAUDE.md rule 1); anything else empty still fails.
+func withoutGridKeptKeys(t *testing.T, grid []byte) []byte {
+	t.Helper()
+	var v map[string]any
+	if err := json.Unmarshal(grid, &v); err != nil {
+		t.Fatal(err)
+	}
+	crit, _ := v["criteria"].(map[string]any)
+	rts, _ := crit["allocationRoomTypes"].([]any)
+	for _, rt := range rts {
+		dates, _ := rt.(map[string]any)["allocationGridDates"].([]any)
+		for _, d := range dates {
+			nights, _ := d.(map[string]any)["roomAllocationInfo"].([]any)
+			for _, n := range nights {
+				night := n.(map[string]any)
+				if r, ok := night["rate"].(map[string]any); ok && len(r) == 0 {
+					delete(night, "rate")
+				}
+				if inv, ok := night["inventory"].(map[string]any); ok {
+					if c, ok := inv["cutoffDate"]; ok && c == nil {
+						delete(inv, "cutoffDate")
+					}
+				}
+			}
+		}
+	}
+	out, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
 }

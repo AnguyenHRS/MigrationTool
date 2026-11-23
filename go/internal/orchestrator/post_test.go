@@ -119,8 +119,10 @@ type fakeCloud struct {
 	grids      map[string]map[string]map[string]int // cloud block ID -> room type -> night -> rooms
 	gridBodies []string
 	gridErr    func(n int) (err error, lost bool)
-	gridDrop   bool           // answer success but store nothing, as UAT did with "Initial"
-	free       map[string]int // room type -> free rooms each night; nil = 99 of each test type
+	gridDrop   bool                                            // answer success but store nothing, as UAT did with "Initial"
+	rates      map[string]map[string]map[string]ohip.BlockRate // cloud block ID -> room type -> night -> rates
+	rateDrop   bool                                            // store the rooms, drop the rates (UAT: rates inside INITIAL)
+	free       map[string]int                                  // room type -> free rooms each night; nil = 99 of each test type
 
 	stays         map[string]ohip.ReservationStay // cloud reservation ID -> status and room
 	assignBodies  []string                        // "<reservation ID> <body>" per room assignment
@@ -415,7 +417,43 @@ func (f *fakeCloud) SetBlockAllocation(_ context.Context, id string, body []byte
 		f.grids = map[string]map[string]map[string]int{}
 	}
 	f.grids[id] = b.GridRooms()
+	if f.rates == nil {
+		f.rates = map[string]map[string]map[string]ohip.BlockRate{}
+	}
+	if !f.rateDrop {
+		held := map[string]map[string]ohip.BlockRate{}
+		for rt, ns := range b.GridRates() {
+			held[rt] = map[string]ohip.BlockRate{}
+			for n, r := range ns {
+				var v ohip.BlockRate
+				for i, x := range r {
+					if x != nil {
+						v[i] = *x
+					}
+				}
+				held[rt][n] = v
+			}
+		}
+		f.rates[id] = held
+	}
 	return err
+}
+
+func (f *fakeCloud) BlockRates(_ context.Context, id string, arrival time.Time, nights int) (map[string]map[string]ohip.BlockRate, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := map[string]map[string]ohip.BlockRate{}
+	for rt, g := range f.rates[id] {
+		for n, r := range g {
+			if t, _ := time.Parse(time.DateOnly, n); !t.Before(arrival) && t.Before(arrival.AddDate(0, 0, nights)) {
+				if out[rt] == nil {
+					out[rt] = map[string]ohip.BlockRate{}
+				}
+				out[rt][n] = r
+			}
+		}
+	}
+	return out, nil
 }
 
 func (f *fakeCloud) BlockInventory(_ context.Context, id string, arrival time.Time, nights int) (map[string]map[string]int, error) {

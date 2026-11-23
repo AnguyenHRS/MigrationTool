@@ -4,17 +4,12 @@
       {
         "allocationGridDates": [
           {
-            "allocation": "INITIAL",
+            "allocation": "RATES",
             "roomAllocationInfo": [
               {
                 "end": "2025-09-12",
                 "inventory": {
-                  "cutoffDate": "2025-09-12",
-                  "forceOverbook": false,
-                  "fourPerson": 0,
-                  "onePerson": 22,
-                  "threePerson": 0,
-                  "twoPerson": 0
+                  "forceOverbook": false
                 },
                 "rate": {
                   "fourPerson": 338.0,
@@ -27,12 +22,7 @@
               {
                 "end": "2025-09-13",
                 "inventory": {
-                  "cutoffDate": "2025-09-13",
-                  "forceOverbook": false,
-                  "fourPerson": 0,
-                  "onePerson": 22,
-                  "threePerson": 0,
-                  "twoPerson": 0
+                  "forceOverbook": false
                 },
                 "rate": {
                   "fourPerson": 338.0,
@@ -45,12 +35,7 @@
               {
                 "end": "2025-09-14",
                 "inventory": {
-                  "cutoffDate": "2025-09-14",
-                  "forceOverbook": false,
-                  "fourPerson": 0,
-                  "onePerson": 22,
-                  "threePerson": 0,
-                  "twoPerson": 0
+                  "forceOverbook": false
                 },
                 "rate": {
                   "fourPerson": 338.0,
@@ -63,12 +48,7 @@
               {
                 "end": "2025-09-15",
                 "inventory": {
-                  "cutoffDate": "2025-09-15",
-                  "forceOverbook": false,
-                  "fourPerson": 0,
-                  "onePerson": 22,
-                  "threePerson": 0,
-                  "twoPerson": 0
+                  "forceOverbook": false
                 },
                 "rate": {
                   "fourPerson": 338.0,
@@ -81,12 +61,7 @@
               {
                 "end": "2025-09-16",
                 "inventory": {
-                  "cutoffDate": "2025-09-16",
-                  "forceOverbook": false,
-                  "fourPerson": 0,
-                  "onePerson": 22,
-                  "threePerson": 0,
-                  "twoPerson": 0
+                  "forceOverbook": false
                 },
                 "rate": {
                   "fourPerson": 338.0,
@@ -99,12 +74,7 @@
               {
                 "end": "2025-09-17",
                 "inventory": {
-                  "cutoffDate": "2025-09-17",
-                  "forceOverbook": false,
-                  "fourPerson": 0,
-                  "onePerson": 22,
-                  "threePerson": 0,
-                  "twoPerson": 0
+                  "forceOverbook": false
                 },
                 "rate": {
                   "fourPerson": 338.0,
@@ -112,6 +82,89 @@
                   "threePerson": 338.0,
                   "twoPerson": 338.0
                 },
+                "start": "2025-09-17"
+              }
+            ]
+          },
+          {
+            "allocation": "INITIAL",
+            "roomAllocationInfo": [
+              {
+                "end": "2025-09-12",
+                "inventory": {
+                  "cutoffDate": "2025-09-12",
+                  "forceOverbook": false,
+                  "fourPerson": 0,
+                  "onePerson": 22,
+                  "threePerson": 0,
+                  "twoPerson": 0
+                },
+                "rate": {},
+                "start": "2025-09-12"
+              },
+              {
+                "end": "2025-09-13",
+                "inventory": {
+                  "cutoffDate": "2025-09-13",
+                  "forceOverbook": false,
+                  "fourPerson": 0,
+                  "onePerson": 22,
+                  "threePerson": 0,
+                  "twoPerson": 0
+                },
+                "rate": {},
+                "start": "2025-09-13"
+              },
+              {
+                "end": "2025-09-14",
+                "inventory": {
+                  "cutoffDate": "2025-09-14",
+                  "forceOverbook": false,
+                  "fourPerson": 0,
+                  "onePerson": 22,
+                  "threePerson": 0,
+                  "twoPerson": 0
+                },
+                "rate": {},
+                "start": "2025-09-14"
+              },
+              {
+                "end": "2025-09-15",
+                "inventory": {
+                  "cutoffDate": "2025-09-15",
+                  "forceOverbook": false,
+                  "fourPerson": 0,
+                  "onePerson": 22,
+                  "threePerson": 0,
+                  "twoPerson": 0
+                },
+                "rate": {},
+                "start": "2025-09-15"
+              },
+              {
+                "end": "2025-09-16",
+                "inventory": {
+                  "cutoffDate": "2025-09-16",
+                  "forceOverbook": false,
+                  "fourPerson": 0,
+                  "onePerson": 22,
+                  "threePerson": 0,
+                  "twoPerson": 0
+                },
+                "rate": {},
+                "start": "2025-09-16"
+              },
+              {
+                "end": "2025-09-17",
+                "inventory": {
+                  "cutoffDate": "2025-09-17",
+                  "forceOverbook": false,
+                  "fourPerson": 0,
+                  "onePerson": 22,
+                  "threePerson": 0,
+                  "twoPerson": 0
+                },
+                "rate": {},
                 "start": "2025-09-17"
               }
             ]
@@ -122,17 +175,12 @@
       {
         "allocationGridDates": [
           {
-            "allocation": "INITIAL",
+            "allocation": "RATES",
             "roomAllocationInfo": [
               {
                 "end": "2025-09-12",
                 "inventory": {
-                  "cutoffDate": "2025-09-12",
-                  "forceOverbook": false,
-                  "fourPerson": 0,
-                  "onePerson": 18,
-                  "threePerson": 0,
-                  "twoPerson": 0
+                  "forceOverbook": false
                 },
                 "rate": {
                   "fourPerson": 338.0,
@@ -145,12 +193,7 @@
               {
                 "end": "2025-09-13",
                 "inventory": {
-                  "cutoffDate": "2025-09-13",
-                  "forceOverbook": false,
-                  "fourPerson": 0,
-                  "onePerson": 18,
-                  "threePerson": 0,
-                  "twoPerson": 0
+                  "forceOverbook": false
                 },
                 "rate": {
                   "fourPerson": 338.0,
@@ -163,12 +206,7 @@
               {
                 "end": "2025-09-14",
                 "inventory": {
-                  "cutoffDate": "2025-09-14",
-                  "forceOverbook": false,
-                  "fourPerson": 0,
-                  "onePerson": 18,
-                  "threePerson": 0,
-                  "twoPerson": 0
+                  "forceOverbook": false
                 },
                 "rate": {
                   "fourPerson": 338.0,
@@ -181,12 +219,7 @@
               {
                 "end": "2025-09-15",
                 "inventory": {
-                  "cutoffDate": "2025-09-15",
-                  "forceOverbook": false,
-                  "fourPerson": 0,
-                  "onePerson": 18,
-                  "threePerson": 0,
-                  "twoPerson": 0
+                  "forceOverbook": false
                 },
                 "rate": {
                   "fourPerson": 338.0,
@@ -199,12 +232,7 @@
               {
                 "end": "2025-09-16",
                 "inventory": {
-                  "cutoffDate": "2025-09-16",
-                  "forceOverbook": false,
-                  "fourPerson": 0,
-                  "onePerson": 18,
-                  "threePerson": 0,
-                  "twoPerson": 0
+                  "forceOverbook": false
                 },
                 "rate": {
                   "fourPerson": 338.0,
@@ -217,12 +245,7 @@
               {
                 "end": "2025-09-17",
                 "inventory": {
-                  "cutoffDate": "2025-09-17",
-                  "forceOverbook": false,
-                  "fourPerson": 0,
-                  "onePerson": 18,
-                  "threePerson": 0,
-                  "twoPerson": 0
+                  "forceOverbook": false
                 },
                 "rate": {
                   "fourPerson": 338.0,
@@ -230,6 +253,89 @@
                   "threePerson": 338.0,
                   "twoPerson": 338.0
                 },
+                "start": "2025-09-17"
+              }
+            ]
+          },
+          {
+            "allocation": "INITIAL",
+            "roomAllocationInfo": [
+              {
+                "end": "2025-09-12",
+                "inventory": {
+                  "cutoffDate": "2025-09-12",
+                  "forceOverbook": false,
+                  "fourPerson": 0,
+                  "onePerson": 18,
+                  "threePerson": 0,
+                  "twoPerson": 0
+                },
+                "rate": {},
+                "start": "2025-09-12"
+              },
+              {
+                "end": "2025-09-13",
+                "inventory": {
+                  "cutoffDate": "2025-09-13",
+                  "forceOverbook": false,
+                  "fourPerson": 0,
+                  "onePerson": 18,
+                  "threePerson": 0,
+                  "twoPerson": 0
+                },
+                "rate": {},
+                "start": "2025-09-13"
+              },
+              {
+                "end": "2025-09-14",
+                "inventory": {
+                  "cutoffDate": "2025-09-14",
+                  "forceOverbook": false,
+                  "fourPerson": 0,
+                  "onePerson": 18,
+                  "threePerson": 0,
+                  "twoPerson": 0
+                },
+                "rate": {},
+                "start": "2025-09-14"
+              },
+              {
+                "end": "2025-09-15",
+                "inventory": {
+                  "cutoffDate": "2025-09-15",
+                  "forceOverbook": false,
+                  "fourPerson": 0,
+                  "onePerson": 18,
+                  "threePerson": 0,
+                  "twoPerson": 0
+                },
+                "rate": {},
+                "start": "2025-09-15"
+              },
+              {
+                "end": "2025-09-16",
+                "inventory": {
+                  "cutoffDate": "2025-09-16",
+                  "forceOverbook": false,
+                  "fourPerson": 0,
+                  "onePerson": 18,
+                  "threePerson": 0,
+                  "twoPerson": 0
+                },
+                "rate": {},
+                "start": "2025-09-16"
+              },
+              {
+                "end": "2025-09-17",
+                "inventory": {
+                  "cutoffDate": "2025-09-17",
+                  "forceOverbook": false,
+                  "fourPerson": 0,
+                  "onePerson": 18,
+                  "threePerson": 0,
+                  "twoPerson": 0
+                },
+                "rate": {},
                 "start": "2025-09-17"
               }
             ]
@@ -240,17 +346,12 @@
       {
         "allocationGridDates": [
           {
-            "allocation": "INITIAL",
+            "allocation": "RATES",
             "roomAllocationInfo": [
               {
                 "end": "2025-09-12",
                 "inventory": {
-                  "cutoffDate": "2025-09-12",
-                  "forceOverbook": false,
-                  "fourPerson": 0,
-                  "onePerson": 17,
-                  "threePerson": 0,
-                  "twoPerson": 0
+                  "forceOverbook": false
                 },
                 "rate": {
                   "fourPerson": 338.0,
@@ -263,12 +364,7 @@
               {
                 "end": "2025-09-13",
                 "inventory": {
-                  "cutoffDate": "2025-09-13",
-                  "forceOverbook": false,
-                  "fourPerson": 0,
-                  "onePerson": 17,
-                  "threePerson": 0,
-                  "twoPerson": 0
+                  "forceOverbook": false
                 },
                 "rate": {
                   "fourPerson": 338.0,
@@ -281,12 +377,7 @@
               {
                 "end": "2025-09-14",
                 "inventory": {
-                  "cutoffDate": "2025-09-14",
-                  "forceOverbook": false,
-                  "fourPerson": 0,
-                  "onePerson": 17,
-                  "threePerson": 0,
-                  "twoPerson": 0
+                  "forceOverbook": false
                 },
                 "rate": {
                   "fourPerson": 338.0,
@@ -299,12 +390,7 @@
               {
                 "end": "2025-09-15",
                 "inventory": {
-                  "cutoffDate": "2025-09-15",
-                  "forceOverbook": false,
-                  "fourPerson": 0,
-                  "onePerson": 17,
-                  "threePerson": 0,
-                  "twoPerson": 0
+                  "forceOverbook": false
                 },
                 "rate": {
                   "fourPerson": 338.0,
@@ -317,12 +403,7 @@
               {
                 "end": "2025-09-16",
                 "inventory": {
-                  "cutoffDate": "2025-09-16",
-                  "forceOverbook": false,
-                  "fourPerson": 0,
-                  "onePerson": 17,
-                  "threePerson": 0,
-                  "twoPerson": 0
+                  "forceOverbook": false
                 },
                 "rate": {
                   "fourPerson": 338.0,
@@ -335,12 +416,7 @@
               {
                 "end": "2025-09-17",
                 "inventory": {
-                  "cutoffDate": "2025-09-17",
-                  "forceOverbook": false,
-                  "fourPerson": 0,
-                  "onePerson": 17,
-                  "threePerson": 0,
-                  "twoPerson": 0
+                  "forceOverbook": false
                 },
                 "rate": {
                   "fourPerson": 338.0,
@@ -351,12 +427,178 @@
                 "start": "2025-09-17"
               }
             ]
+          },
+          {
+            "allocation": "INITIAL",
+            "roomAllocationInfo": [
+              {
+                "end": "2025-09-12",
+                "inventory": {
+                  "cutoffDate": "2025-09-12",
+                  "forceOverbook": false,
+                  "fourPerson": 0,
+                  "onePerson": 17,
+                  "threePerson": 0,
+                  "twoPerson": 0
+                },
+                "rate": {},
+                "start": "2025-09-12"
+              },
+              {
+                "end": "2025-09-13",
+                "inventory": {
+                  "cutoffDate": "2025-09-13",
+                  "forceOverbook": false,
+                  "fourPerson": 0,
+                  "onePerson": 17,
+                  "threePerson": 0,
+                  "twoPerson": 0
+                },
+                "rate": {},
+                "start": "2025-09-13"
+              },
+              {
+                "end": "2025-09-14",
+                "inventory": {
+                  "cutoffDate": "2025-09-14",
+                  "forceOverbook": false,
+                  "fourPerson": 0,
+                  "onePerson": 17,
+                  "threePerson": 0,
+                  "twoPerson": 0
+                },
+                "rate": {},
+                "start": "2025-09-14"
+              },
+              {
+                "end": "2025-09-15",
+                "inventory": {
+                  "cutoffDate": "2025-09-15",
+                  "forceOverbook": false,
+                  "fourPerson": 0,
+                  "onePerson": 17,
+                  "threePerson": 0,
+                  "twoPerson": 0
+                },
+                "rate": {},
+                "start": "2025-09-15"
+              },
+              {
+                "end": "2025-09-16",
+                "inventory": {
+                  "cutoffDate": "2025-09-16",
+                  "forceOverbook": false,
+                  "fourPerson": 0,
+                  "onePerson": 17,
+                  "threePerson": 0,
+                  "twoPerson": 0
+                },
+                "rate": {},
+                "start": "2025-09-16"
+              },
+              {
+                "end": "2025-09-17",
+                "inventory": {
+                  "cutoffDate": "2025-09-17",
+                  "forceOverbook": false,
+                  "fourPerson": 0,
+                  "onePerson": 17,
+                  "threePerson": 0,
+                  "twoPerson": 0
+                },
+                "rate": {},
+                "start": "2025-09-17"
+              }
+            ]
           }
         ],
         "roomType": "SUAK"
       },
       {
         "allocationGridDates": [
+          {
+            "allocation": "RATES",
+            "roomAllocationInfo": [
+              {
+                "end": "2025-09-12",
+                "inventory": {
+                  "forceOverbook": false
+                },
+                "rate": {
+                  "fourPerson": 338.0,
+                  "onePerson": 338.0,
+                  "threePerson": 338.0,
+                  "twoPerson": 338.0
+                },
+                "start": "2025-09-12"
+              },
+              {
+                "end": "2025-09-13",
+                "inventory": {
+                  "forceOverbook": false
+                },
+                "rate": {
+                  "fourPerson": 338.0,
+                  "onePerson": 338.0,
+                  "threePerson": 338.0,
+                  "twoPerson": 338.0
+                },
+                "start": "2025-09-13"
+              },
+              {
+                "end": "2025-09-14",
+                "inventory": {
+                  "forceOverbook": false
+                },
+                "rate": {
+                  "fourPerson": 338.0,
+                  "onePerson": 338.0,
+                  "threePerson": 338.0,
+                  "twoPerson": 338.0
+                },
+                "start": "2025-09-14"
+              },
+              {
+                "end": "2025-09-15",
+                "inventory": {
+                  "forceOverbook": false
+                },
+                "rate": {
+                  "fourPerson": 338.0,
+                  "onePerson": 338.0,
+                  "threePerson": 338.0,
+                  "twoPerson": 338.0
+                },
+                "start": "2025-09-15"
+              },
+              {
+                "end": "2025-09-16",
+                "inventory": {
+                  "forceOverbook": false
+                },
+                "rate": {
+                  "fourPerson": 338.0,
+                  "onePerson": 338.0,
+                  "threePerson": 338.0,
+                  "twoPerson": 338.0
+                },
+                "start": "2025-09-16"
+              },
+              {
+                "end": "2025-09-17",
+                "inventory": {
+                  "forceOverbook": false
+                },
+                "rate": {
+                  "fourPerson": 338.0,
+                  "onePerson": 338.0,
+                  "threePerson": 338.0,
+                  "twoPerson": 338.0
+                },
+                "start": "2025-09-17"
+              }
+            ]
+          },
           {
             "allocation": "INITIAL",
             "roomAllocationInfo": [
@@ -370,12 +612,7 @@
                   "threePerson": 0,
                   "twoPerson": 0
                 },
-                "rate": {
-                  "fourPerson": 338.0,
-                  "onePerson": 338.0,
-                  "threePerson": 338.0,
-                  "twoPerson": 338.0
-                },
+                "rate": {},
                 "start": "2025-09-12"
               },
               {
@@ -388,12 +625,7 @@
                   "threePerson": 0,
                   "twoPerson": 0
                 },
-                "rate": {
-                  "fourPerson": 338.0,
-                  "onePerson": 338.0,
-                  "threePerson": 338.0,
-                  "twoPerson": 338.0
-                },
+                "rate": {},
                 "start": "2025-09-13"
               },
               {
@@ -406,12 +638,7 @@
                   "threePerson": 0,
                   "twoPerson": 0
                 },
-                "rate": {
-                  "fourPerson": 338.0,
-                  "onePerson": 338.0,
-                  "threePerson": 338.0,
-                  "twoPerson": 338.0
-                },
+                "rate": {},
                 "start": "2025-09-14"
               },
               {
@@ -424,12 +651,7 @@
                   "threePerson": 0,
                   "twoPerson": 0
                 },
-                "rate": {
-                  "fourPerson": 338.0,
-                  "onePerson": 338.0,
-                  "threePerson": 338.0,
-                  "twoPerson": 338.0
-                },
+                "rate": {},
                 "start": "2025-09-15"
               },
               {
@@ -442,12 +664,7 @@
                   "threePerson": 0,
                   "twoPerson": 0
                 },
-                "rate": {
-                  "fourPerson": 338.0,
-                  "onePerson": 338.0,
-                  "threePerson": 338.0,
-                  "twoPerson": 338.0
-                },
+                "rate": {},
                 "start": "2025-09-16"
               },
               {
@@ -460,12 +677,7 @@
                   "threePerson": 0,
                   "twoPerson": 0
                 },
-                "rate": {
-                  "fourPerson": 338.0,
-                  "onePerson": 338.0,
-                  "threePerson": 338.0,
-                  "twoPerson": 338.0
-                },
+                "rate": {},
                 "start": "2025-09-17"
               }
             ]

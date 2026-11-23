@@ -72,12 +72,12 @@ func TestDayUseBlockPast(t *testing.T) {
 }
 
 // TestDayUseBlockNoRate: a zero-day block without a rate code leaves it out with a warning
-// (never sent empty); a block with nights without one stays an error. Grid rows on a zero-day
-// block are left out with a warning.
+// (never sent empty); so does a block with nights since phase 36a (block_norate_test.go). Grid
+// rows on a zero-day block are left out with a warning.
 func TestDayUseBlockNoRate(t *testing.T) {
 	x := dayUseBlock(t, "block-zeroday.xml")
 	b, ps := Block(x, dayUseBlockOptions(t))
-	if HasErrors(ps) || !dayUseProblem(ps, SeverityWarning, "zero-day block has no rate code: left out") {
+	if HasErrors(ps) || !dayUseProblem(ps, SeverityWarning, "block has no rate code: left out") {
 		t.Fatalf("problems %+v", ps)
 	}
 	raw, err := json.Marshal(b)
@@ -86,12 +86,6 @@ func TestDayUseBlockNoRate(t *testing.T) {
 	}
 	if strings.Contains(string(raw), "ratePlanCode") {
 		t.Errorf("body carries a rate code: %s", raw)
-	}
-
-	nights := *x
-	nights.TimeSpan = &oxi.TimeSpan{StartTime: "2026-12-10", NumberOfTimeUnits: "1"}
-	if _, ps := Block(&nights, dayUseBlockOptions(t)); !dayUseProblem(ps, SeverityError, "block has no rate code") {
-		t.Errorf("block with nights: %+v", ps)
 	}
 
 	withGrid := *x

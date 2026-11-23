@@ -145,12 +145,18 @@ func (p *blockPoster) blockUpdater() updateFunc {
 		}
 		diff := transform.CheckBlockUpdate(plan, after)
 		if gridSent != nil {
-			from, nights := gridSpan(gridSent)
+			rooms := gridSent.GridRooms()
+			from, nights := gridSpan(rooms)
 			held, err := p.opt.Cloud.BlockInventory(ctx, blockID, from, nights)
 			if err != nil {
 				return err
 			}
-			diff = append(diff, gridDiff(gridSent, held)...)
+			diff = append(diff, gridDiff(rooms, held)...)
+			rates, err := p.rateCheck(ctx, blockID, gridSent.GridRates())
+			if err != nil {
+				return err
+			}
+			diff = append(diff, rates...)
 		}
 		if len(diff) > 0 {
 			return readBackError("block " + blockID + " update accepted but the read-back differs: " + strings.Join(diff, "; "))
@@ -166,9 +172,9 @@ func activeReservations(err error) bool {
 }
 
 // updateGrid sends the V5 grid when it differs from what the block holds and the block is
-// still in its start status; past it, a different grid is a warning (the hotel sets it). It
-// returns the rooms sent (nil: nothing sent).
-func (p *blockPoster) updateGrid(ctx context.Context, blockID string, body *transform.BlockBody, plan transform.BlockUpdatePlan, status string) (map[string]map[string]int, error) {
+// still in its start status; past it, a different grid is a warning (the hotel sets it). The
+// rates are compared too (phase 36c). It returns the grid sent (nil: nothing sent).
+func (p *blockPoster) updateGrid(ctx context.Context, blockID string, body *transform.BlockBody, plan transform.BlockUpdatePlan, status string) (*transform.BlockBody, error) {
 	grid := &transform.BlockBody{Grid: plan.Grid}
 	want := grid.GridRooms()
 	if len(want) == 0 {
@@ -180,6 +186,11 @@ func (p *blockPoster) updateGrid(ctx context.Context, blockID string, body *tran
 		return nil, err
 	}
 	diff := gridDiff(want, held)
+	rates, err := p.rateCheck(ctx, blockID, grid.GridRates())
+	if err != nil {
+		return nil, err
+	}
+	diff = append(diff, rates...)
 	if len(diff) == 0 {
 		return nil, nil
 	}
@@ -202,7 +213,7 @@ func (p *blockPoster) updateGrid(ctx context.Context, blockID string, body *tran
 	if err := p.opt.Cloud.SetBlockAllocation(ctx, blockID, raw); err != nil {
 		return nil, schedulesErr("putBlockAllocation", err)
 	}
-	return want, nil
+	return grid, nil
 }
 
 // blockVerify checks a block version recorded as sent against the cloud: dates, status and

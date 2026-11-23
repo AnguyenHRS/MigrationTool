@@ -1,6 +1,7 @@
 package transform
 
 import (
+	"encoding/json"
 	"fmt"
 	"sort"
 	"strconv"
@@ -25,6 +26,14 @@ const (
 // answered success to the spec spelling "Initial" but stored nothing; "INITIAL" is applied
 // (2026-10-22).
 const gridAllocation = "INITIAL"
+
+// gridRatesAllocation: the V5 grid rates go in their own RATES group, one entry per night that
+// has a rate, before the INITIAL rooms (Oracle's B2.2/B3.2 body). Rates inside the INITIAL
+// night were answered 200 and dropped on UAT, with and without a rate code (blocks 159564,
+// 164413, 164611); the RATES group stored them (164611: 150/170, 2026-11-24). The INITIAL night
+// keeps every key of the user's working request (cutoffDate null when V5 has none) and an empty
+// rate {} (decisions.md 2026-11-24).
+const gridRatesAllocation = "RATES"
 
 // DefaultStartStatus: OPERA Cloud creates a block only in a starting status (UAT refused DEF
 // with BLK01122, accepted INQ); the block is then moved to its V5 status with putBlockStatus
@@ -87,22 +96,50 @@ type BlockGridDates struct {
 }
 
 // BlockGridNight is one night of one room type (start = end).
+// BlockGridNight is one night of one room type. In the INITIAL group it carries the rooms and an
+// empty rate {}; in the RATES group the rates and an inventory of forceOverbook only.
 type BlockGridNight struct {
 	End       string             `json:"end"`
 	Inventory BlockGridInventory `json:"inventory"`
-	Rate      *BlockGridRate     `json:"rate,omitempty"`
+	Rate      BlockGridRate      `json:"rate"`
 	Start     string             `json:"start"`
 }
 
 // BlockGridInventory: V5 allots rooms, not occupancies, so they are one-person rooms. No
 // overbooking: a night the house cannot hold is refused (decisions.md 2026-10-22).
 type BlockGridInventory struct {
-	CutoffDate    string `json:"cutoffDate,omitempty"`
+	CutoffDate    string `json:"-"` // sent as cutoffDate, null when empty (MarshalJSON)
 	ForceOverbook bool   `json:"forceOverbook"`
 	FourPerson    int    `json:"fourPerson"`
 	OnePerson     int    `json:"onePerson"`
 	ThreePerson   int    `json:"threePerson"`
 	TwoPerson     int    `json:"twoPerson"`
+	// ratesOnly: a RATES group night carries no rooms, only forceOverbook (Oracle's B2.2).
+	ratesOnly bool
+}
+
+// MarshalJSON keeps the cutoffDate key of an INITIAL night: the V5 date, or null when there is
+// none (user's rule: every key of the working request is sent). A RATES night sends
+// forceOverbook only, as the body proven on UAT.
+func (i BlockGridInventory) MarshalJSON() ([]byte, error) {
+	if i.ratesOnly {
+		return json.Marshal(struct {
+			ForceOverbook bool `json:"forceOverbook"`
+		}{i.ForceOverbook})
+	}
+	var cutoff *string
+	if i.CutoffDate != "" {
+		cutoff = &i.CutoffDate
+	}
+	// Keys in sorted order, as every JSON body of the tool.
+	return json.Marshal(struct {
+		CutoffDate    *string `json:"cutoffDate"`
+		ForceOverbook bool    `json:"forceOverbook"`
+		FourPerson    int     `json:"fourPerson"`
+		OnePerson     int     `json:"onePerson"`
+		ThreePerson   int     `json:"threePerson"`
+		TwoPerson     int     `json:"twoPerson"`
+	}{cutoff, i.ForceOverbook, i.FourPerson, i.OnePerson, i.ThreePerson, i.TwoPerson})
 }
 
 // GridRequest builds the putBlockAllocation body for the created block.
@@ -118,6 +155,9 @@ func (b *BlockBody) GridRooms() map[string]map[string]int {
 	out := map[string]map[string]int{}
 	for _, rt := range b.Grid {
 		for _, d := range rt.AllocationGridDates {
+			if d.Allocation != gridAllocation {
+				continue // the RATES group holds no rooms
+			}
 			for _, n := range d.RoomAllocationInfo {
 				if out[rt.RoomType] == nil {
 					out[rt.RoomType] = map[string]int{}
@@ -257,11 +297,40 @@ type BlockRatePlan struct {
 	RatePlanCode string `json:"ratePlanCode"`
 }
 
+// BlockGridRate: the rates V5 gives (0 and empty are no rate and left out); {} in an INITIAL
+// night.
 type BlockGridRate struct {
 	FourPerson  *Money `json:"fourPerson,omitempty"`
 	OnePerson   *Money `json:"onePerson,omitempty"`
 	ThreePerson *Money `json:"threePerson,omitempty"`
 	TwoPerson   *Money `json:"twoPerson,omitempty"`
+}
+
+// GridRates returns the rates the RATES group sends: room type -> night -> 1-4 person rate (nil:
+// not sent), for the read-back.
+func (b *BlockBody) GridRates() map[string]map[string][4]*float64 {
+	out := map[string]map[string][4]*float64{}
+	for _, rt := range b.Grid {
+		for _, d := range rt.AllocationGridDates {
+			if d.Allocation != gridRatesAllocation {
+				continue
+			}
+			for _, n := range d.RoomAllocationInfo {
+				if out[rt.RoomType] == nil {
+					out[rt.RoomType] = map[string][4]*float64{}
+				}
+				var r [4]*float64
+				for i, m := range []*Money{n.Rate.OnePerson, n.Rate.TwoPerson, n.Rate.ThreePerson, n.Rate.FourPerson} {
+					if m != nil {
+						v := float64(*m)
+						r[i] = &v
+					}
+				}
+				out[rt.RoomType][n.Start] = r
+			}
+		}
+	}
+	return out
 }
 
 // blockProfileTypes: V5 profile type -> blk.json blockProfileTypeType.
@@ -378,7 +447,7 @@ func Block(x *oxi.Block, opt BlockOptions) (*BlockBody, []Problem) {
 		BlockOwners:        b.blockOwners(x, opt.HotelID),
 		BlockProfiles:      b.blockProfiles(x.Profiles, opt),
 		HotelID:            opt.HotelID,
-		ReservationDetails: BlockResDetails{InventoryControl: inventory, RatePlanCode: b.blockRates(x, zeroDay)},
+		ReservationDetails: BlockResDetails{InventoryControl: inventory, RatePlanCode: b.blockRates(x)},
 	}
 	// A zero-day block has no night to allot: V5 writes no grid for it (PSMCQ: none of 96),
 	// and none is sent even if rows are there.
@@ -417,9 +486,10 @@ func (b *builder) blockName(v string) string {
 }
 
 // blockRates: the primary allotment rate code first, then the others; ratePlanCodes when the
-// export has no AllotmentRateCodes. A zero-day block without a rate code is header only in V5
-// (decisions.md 2026-11-18): the rate code is left out with a warning, never sent empty.
-func (b *builder) blockRates(x *oxi.Block, zeroDay bool) []BlockRatePlan {
+// export has no AllotmentRateCodes. A block without a rate code, with nights or not, leaves it
+// out with a warning, never sent empty (decisions.md 2026-11-18 for zero-day blocks, 2026-11-23
+// for blocks with nights: PDXSIN has 265 such blocks; the grid needs no rate plan).
+func (b *builder) blockRates(x *oxi.Block) []BlockRatePlan {
 	type rc struct {
 		v5      string
 		primary bool
@@ -438,11 +508,7 @@ func (b *builder) blockRates(x *oxi.Block, zeroDay bool) []BlockRatePlan {
 		}
 	}
 	if len(in) == 0 {
-		if zeroDay {
-			b.ps.add(SeverityWarning, "AllotmentRateCodes", "", "zero-day block has no rate code: left out")
-		} else {
-			b.ps.add(SeverityError, "AllotmentRateCodes", "", "block has no rate code")
-		}
+		b.ps.add(SeverityWarning, "AllotmentRateCodes", "", "block has no rate code: left out")
 		return nil
 	}
 	sort.SliceStable(in, func(i, j int) bool { return in[i].primary && !in[j].primary })
@@ -542,13 +608,12 @@ func (b *builder) blockGrid(rows []oxi.BlockGridRow, businessDate string) []Bloc
 			if trim(p.v) == "" {
 				continue
 			}
-			if m, ok := b.money(f+"/"+p.field, p.v); ok {
+			// 0 is V5's empty grid rate (PDXSIN: 976 of them): no rate, left out.
+			if m, ok := b.money(f+"/"+p.field, p.v); ok && m != 0 {
 				*p.dst = &m
 			}
 		}
-		if rate != (BlockGridRate{}) {
-			n.Rate = &rate
-		}
+		n.Rate = rate
 		byType[rt] = append(byType[rt], n)
 	}
 	if pastNights > 0 {
@@ -558,8 +623,10 @@ func (b *builder) blockGrid(rows []oxi.BlockGridRow, businessDate string) []Bloc
 		b.ps.add(SeverityWarning, "InventoryBlocks/InventoryBlock/mfCutoffDate", "", fmt.Sprintf("%d cut-off date(s) before the business date %s left out", pastCutoffs, businessDate))
 	}
 	if len(byType) == 0 {
-		if len(seen) == 0 {
-			b.ps.add(SeverityError, "InventoryBlocks", "", "block has no room grid")
+		// No grid rows at all: a V5 header-only block (PDXSIN: 38 blocks with nights), posted
+		// without a grid (decisions.md 2026-11-23). Rows that failed are reported above.
+		if len(rows) == 0 {
+			b.ps.add(SeverityWarning, "InventoryBlocks", "", "block has no room grid: header only")
 		}
 		return nil
 	}
@@ -572,10 +639,20 @@ func (b *builder) blockGrid(rows []oxi.BlockGridRow, businessDate string) []Bloc
 	for _, rt := range types {
 		nights := byType[rt]
 		sort.Slice(nights, func(i, j int) bool { return nights[i].Start < nights[j].Start })
-		out = append(out, BlockGridRoomType{
-			AllocationGridDates: []BlockGridDates{{Allocation: gridAllocation, RoomAllocationInfo: nights}},
-			RoomType:            rt,
-		})
+		// The rates of a night move to the RATES group; the INITIAL night keeps rate {}.
+		var rates []BlockGridNight
+		for i, n := range nights {
+			if n.Rate != (BlockGridRate{}) {
+				rates = append(rates, BlockGridNight{Start: n.Start, End: n.End, Rate: n.Rate, Inventory: BlockGridInventory{ratesOnly: true}})
+				nights[i].Rate = BlockGridRate{}
+			}
+		}
+		var groups []BlockGridDates
+		if len(rates) > 0 {
+			groups = append(groups, BlockGridDates{Allocation: gridRatesAllocation, RoomAllocationInfo: rates})
+		}
+		groups = append(groups, BlockGridDates{Allocation: gridAllocation, RoomAllocationInfo: nights})
+		out = append(out, BlockGridRoomType{AllocationGridDates: groups, RoomType: rt})
 	}
 	return out
 }
