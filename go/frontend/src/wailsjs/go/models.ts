@@ -1115,6 +1115,22 @@ export namespace ui {
 		}
 	}
 	
+	export class StoreState {
+	    backup?: string;
+	    reason?: string;
+	    store?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new StoreState(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.backup = source["backup"];
+	        this.reason = source["reason"];
+	        this.store = source["store"];
+	    }
+	}
 	export class UpdateAction {
 	    name: string;
 	    title: string;

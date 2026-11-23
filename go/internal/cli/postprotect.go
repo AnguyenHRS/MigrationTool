@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"oxi2ohip/internal/config"
 	"oxi2ohip/internal/fsutil"
 	"oxi2ohip/internal/ohip"
+	"oxi2ohip/internal/orchestrator"
 	"oxi2ohip/internal/store"
 )
 
@@ -155,12 +157,27 @@ func hotelKey(g *globals) (store.HotelKey, error) {
 	return store.HotelKey{Host: ohip.HostOf(cfg.OHIPURL), Hotel: cfg.HotelID}, nil
 }
 
-// openLivePostStore opens the job store of a live utility or update post (phase 32m): the
-// hotel's post lock first, then the store's identity (store.CheckIdentity: missing or blank
-// while the hotel has posted, or another store than the hotel's unless adopt). release frees
-// the hotel lock; the caller closes the store. The rest of openForPost (sync folder,
-// quick_check, backup) comes with 32n.
-func openLivePostStore(ctx context.Context, g *globals, adopt bool, stderr io.Writer) (*store.Store, store.HotelKey, func() error, error) {
+// addStoreFlags registers the flags of a live post that deal with the job store (phases 32e,
+// 32m) on post, utility post and update post alike (phase 32n).
+func addStoreFlags(fs *flag.FlagSet, sf *storeFlags) {
+	fs.BoolVar(&sf.acceptSync, "accept-sync-folder", false, "post: post although the job store is on a network drive or in a sync folder")
+	fs.BoolVar(&sf.restore, "restore-store", false, "post: put the newest backup in place of a missing, damaged or blank job store, then post")
+	fs.StringVar(&sf.newStore, "new-store", "", "post: start an empty job store in place of a missing, damaged or blank one (the hotel code), then post")
+	fs.BoolVar(&sf.adopt, "adopt-store", false, "post: make this job store the hotel's although another store posted to the hotel last")
+}
+
+// any tells whether one of the store flags was given (they belong to a live post only).
+func (f storeFlags) any() bool {
+	return f.acceptSync || f.restore || f.newStore != "" || f.adopt
+}
+
+// openLivePostStore opens the job store of a live utility or update post with the post's
+// protections (phases 32m, 32n, review H6): the hotel's post lock first, then openForPost
+// (sync folder, missing or blank store of a hotel that posted, quick_check, identity, and the
+// --restore-store / --new-store ways out). release frees the hotel lock; the caller closes the
+// store. These posts write ledgers and other records that cannot be repeated safely, so they
+// get the same guards as post.
+func openLivePostStore(ctx context.Context, g *globals, sf storeFlags, stderr io.Writer) (*store.Store, store.HotelKey, func() error, error) {
 	key, err := hotelKey(g)
 	if err != nil {
 		return nil, key, nil, err
@@ -169,27 +186,38 @@ func openLivePostStore(ctx context.Context, g *globals, adopt bool, stderr io.Wr
 	if err != nil {
 		return nil, key, nil, err
 	}
-	fail := func(err error) (*store.Store, store.HotelKey, func() error, error) {
+	st, err := openForPost(ctx, g.store, key, sf, stderr)
+	if err != nil {
 		release()
 		return nil, key, nil, err
 	}
-	if _, serr := os.Stat(g.store); errors.Is(serr, os.ErrNotExist) {
-		if err := store.CheckIdentity(ctx, nil, g.store, key, adopt); err != nil {
-			return fail(err)
-		}
-	}
-	st, err := store.Open(g.store)
-	if err != nil {
-		return fail(err)
-	}
-	if err := store.CheckIdentity(ctx, st, g.store, key, adopt); err != nil {
-		st.Close()
-		return fail(err)
-	}
-	if adopt {
-		fmt.Fprintf(stderr, "warning: this job store is made the store of %s (--adopt-store)\n", key)
-	}
 	return st, key, release, nil
+}
+
+// beforeLiveRun is what a live utility or update post does once its input is ready and before
+// its run starts (phase 32n), as post does: a post killed earlier is summed up first, and a
+// used store is copied (backups/store-<run>) so the run can be undone by a restore.
+func beforeLiveRun(ctx context.Context, st *store.Store, runsDir, run string, stderr io.Writer) error {
+	recovered, err := orchestrator.Recover(ctx, st, runsDir)
+	if err != nil {
+		return fmt.Errorf("recovering an interrupted post: %w", err)
+	}
+	for _, r := range recovered {
+		fmt.Fprintf(stderr, "warning: the post %s was interrupted; its summary is in %s\n", r.Run, r.Dir)
+	}
+	used, err := st.HasJobs(ctx)
+	if err != nil {
+		return fmt.Errorf("job store: %w", err)
+	}
+	if !used {
+		return nil // an empty store has nothing to lose
+	}
+	b, err := st.Backup("store-" + run)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(stderr, "job store backed up to %s\n", b)
+	return nil
 }
 
 // hotelsOwn: the blank store is the one the user started for the hotel (store.Adopt: the app's

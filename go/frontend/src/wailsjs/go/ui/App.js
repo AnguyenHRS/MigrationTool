@@ -82,6 +82,10 @@ export function AddHotel(arg1) {
   return window['go']['ui']['App']['AddHotel'](arg1);
 }
 
+export function AdoptStore(arg1) {
+  return window['go']['ui']['App']['AdoptStore'](arg1);
+}
+
 export function Availability(arg1) {
   return window['go']['ui']['App']['Availability'](arg1);
 }
@@ -406,16 +410,16 @@ export function SetUtilityReport(arg1, arg2) {
   return window['go']['ui']['App']['SetUtilityReport'](arg1, arg2);
 }
 
-export function AdoptStore(arg1) {
-  return window['go']['ui']['App']['AdoptStore'](arg1);
-}
-
 export function StartNewStore(arg1) {
   return window['go']['ui']['App']['StartNewStore'](arg1);
 }
 
 export function StopPost() {
   return window['go']['ui']['App']['StopPost']();
+}
+
+export function StoreProblem() {
+  return window['go']['ui']['App']['StoreProblem']();
 }
 
 export function Subfolders(arg1) {

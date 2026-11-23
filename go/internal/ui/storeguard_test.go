@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"oxi2ohip/internal/store"
+	"oxi2ohip/internal/utility"
 )
 
 // makeStore puts a real, empty job store at path (replacing any file there), as a post
@@ -244,5 +245,111 @@ func TestOtherStoreGateAndAdopt(t *testing.T) {
 	}
 	if g := a.PostGate("in"); g.Store != "" {
 		t.Errorf("after a new store: %+v", g)
+	}
+}
+
+// TestUtilityUpdateGateStoreProblem (phase 32n, review H6): a store problem closes the utility
+// and update posts as it closes the main post: UtilityPostReady and the overview card are
+// closed, both posts are refused with the reason before any command runs, and the checks stay
+// valid so the posts open again once the store is back. An accepted sync folder is passed on.
+func TestUtilityUpdateGateStoreProblem(t *testing.T) {
+	a, f, path := storeApp(t)
+	csv := filepath.Join(filepath.Dir(filepath.Dir(path)), "Room_Status.csv")
+	os.WriteFile(csv, []byte("RESORT,ROOM,ROOM_STATUS\nH,0101,DI\n"), 0o644)
+	h, err := utility.FileHash(csv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.mu.Lock()
+	initPostMaps(a)
+	a.utilityChecked["room-status"] = csv + "|" + h
+	a.utilityFiles["room-status"] = csv
+	a.updateReady["remove-stamp"] = ""
+	a.lastPost[a.abs("in")] = "somewhere" // the hotel has posted; there is no store
+	a.mu.Unlock()
+
+	if s := a.StoreProblem(); s.Store != storeMissing {
+		t.Fatalf("StoreProblem: %+v", s)
+	}
+	if a.UtilityPostReady("room-status", csv) {
+		t.Error("utility post open with a missing store")
+	}
+	for _, c := range a.UtilityOverview() {
+		if c.Kind == "room-status" && c.PostOpen {
+			t.Error("overview card open with a missing store")
+		}
+	}
+	calls := len(f.calls)
+	if _, err := a.UtilityPostConfirmed("room-status", csv, nil, "HRSSG"); err == nil || !strings.Contains(err.Error(), "posted before") {
+		t.Errorf("utility post: %v", err)
+	}
+	if _, err := a.UpdatePost("remove-stamp", "", "HRSSG", 0); err == nil || !strings.Contains(err.Error(), "posted before") {
+		t.Errorf("update post: %v", err)
+	}
+	if len(f.calls) != calls {
+		t.Errorf("a refused post ran a command: %v", f.calls[calls:])
+	}
+
+	makeStore(t, path) // the store is back: the same checks open the posts
+	if !a.UtilityPostReady("room-status", csv) {
+		t.Fatal("utility post closed with the store back")
+	}
+	if _, err := a.UtilityPostConfirmed("room-status", csv, nil, "HRSSG"); err != nil {
+		t.Errorf("utility post: %v", err)
+	}
+	if _, err := a.UpdatePost("remove-stamp", "", "HRSSG", 0); err != nil {
+		t.Errorf("update post: %v", err)
+	}
+}
+
+// TestUtilityUpdateSyncFolderAccepted: a sync folder closes the utility and update posts until
+// accepted; once accepted, both get --accept-sync-folder.
+func TestUtilityUpdateSyncFolderAccepted(t *testing.T) {
+	a, f, root := storeApp(t)
+	a.paths.Store = filepath.Join(root, "OneDrive - Test", "runs", "store.db")
+	os.MkdirAll(filepath.Dir(a.paths.Store), 0o755)
+	csv := filepath.Join(root, "Room_Status.csv")
+	os.WriteFile(csv, []byte("RESORT,ROOM,ROOM_STATUS\nH,0101,DI\n"), 0o644)
+	h, _ := utility.FileHash(csv)
+	a.mu.Lock()
+	initPostMaps(a)
+	a.utilityChecked["room-status"] = csv + "|" + h
+	a.updateReady["remove-stamp"] = ""
+	a.mu.Unlock()
+	if a.UtilityPostReady("room-status", csv) {
+		t.Fatal("utility post open in a sync folder")
+	}
+	if _, err := a.UpdatePost("remove-stamp", "", "HRSSG", 0); err == nil || !strings.Contains(err.Error(), "OneDrive") {
+		t.Fatalf("update post in a sync folder: %v", err)
+	}
+	if err := a.AcceptSyncFolder(); err != nil {
+		t.Fatal(err)
+	}
+	has := func(args []string) bool {
+		for _, x := range args {
+			if x == "--accept-sync-folder" {
+				return true
+			}
+		}
+		return false
+	}
+	if _, err := a.UtilityPostConfirmed("room-status", csv, nil, "HRSSG"); err != nil || !has(f.calls[len(f.calls)-1]) {
+		t.Errorf("utility post: %v; %v", err, f.calls[len(f.calls)-1])
+	}
+	if _, err := a.UpdatePost("remove-stamp", "", "HRSSG", 0); err != nil || !has(f.calls[len(f.calls)-1]) {
+		t.Errorf("update post: %v; %v", err, f.calls[len(f.calls)-1])
+	}
+}
+
+// initPostMaps makes the maps a test fills by hand (the app makes them as it goes).
+func initPostMaps(a *App) {
+	if a.utilityChecked == nil {
+		a.utilityChecked = map[string]string{}
+	}
+	if a.utilityFiles == nil {
+		a.utilityFiles = map[string]string{}
+	}
+	if a.updateReady == nil {
+		a.updateReady = map[string]string{}
 	}
 }

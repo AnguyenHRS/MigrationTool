@@ -167,6 +167,8 @@ func TestUtilityOverview(t *testing.T) {
 	write("20261103-100000/summary.json", `{"mode":"post","summary":{"created":5}}`)
 	write("20261103-110000/compare.json", `{"kind":"guest-ledger","summary":{"Match":4}}`)
 	write("20261104-100000/summary.json", `{"kind":"unknown","mode":"post","summary":{}}`)
+	// The main post's summary is post history: the store must be there, or the posts close (32n).
+	makeStore(t, a.paths.Store)
 
 	csv := filepath.Join(root, "in", "Guest_Ledger.csv")
 	os.WriteFile(csv, []byte(guestCSV), 0o644)

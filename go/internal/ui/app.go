@@ -1379,12 +1379,7 @@ func (a *App) livePost(ctx context.Context, folder string, choice PostChoice, ex
 		return Result{}, err
 	}
 	defer cleanup()
-	a.mu.Lock()
-	accepted := a.guard.syncOK[a.abs(a.paths.Store)]
-	a.mu.Unlock()
-	if accepted {
-		extra = append(append([]string{}, extra...), "--accept-sync-folder")
-	}
+	extra = append(append([]string{}, extra...), a.storeArgs()...)
 	args := append(append([]string{"post"}, extra...), a.abs(folder))
 	r, err := a.command(ctx, []string{"--settings", settings, "--verbose"}, args...)
 	a.notePostRefusal(r) // a store refused at the post's start: Step 5 offers the way out

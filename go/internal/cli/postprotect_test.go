@@ -3,6 +3,8 @@ package cli
 import (
 	"bytes"
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -23,7 +25,23 @@ type protectEnv struct {
 }
 
 func newProtectEnv(t *testing.T, dir string) *protectEnv {
-	srv, fake := newLiveFake(t)
+	return newProtectEnvFront(t, dir, nil)
+}
+
+// newProtectEnvFront is newProtectEnv with front, when not nil, put before the live fake (the
+// utility tests add OPERA Cloud's housekeeping calls).
+func newProtectEnvFront(t *testing.T, dir string, front func(http.Handler) http.Handler) *protectEnv {
+	// The fake's port can be one an earlier test used: its hotel record must not be met here.
+	ownStateDir(t)
+	h, fake := liveFakeHandler()
+	if front != nil {
+		h = front(h)
+	}
+	srv := httptest.NewTLSServer(h)
+	t.Cleanup(srv.Close)
+	old := newHTTPClient
+	newHTTPClient = srv.Client
+	t.Cleanup(func() { newHTTPClient = old })
 	env := writeEnv(t, srv.URL, "ALLOW_PRODUCTION=true\n") // the fake is not an oc-test.com host
 	root := filepath.Join(t.TempDir(), dir)
 	in := filepath.Join(root, "in")

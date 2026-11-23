@@ -5,7 +5,7 @@
 import { useEffect, useState } from 'react'
 import { App } from '../../api'
 import type { ui } from '../../wailsjs/go/models'
-import { Hint } from '../parts'
+import { Hint, StoreNotice } from '../parts'
 import ARAccountsTab from './ARAccountsTab'
 import RemoveKeywordsTab from './RemoveKeywordsTab'
 
@@ -50,6 +50,7 @@ export default function UpdateScreen(props: { hotelId: string; active: boolean; 
         {updateTitle}
         <Hint text={updateShort + ' Each tab checks first (read-only), then posts after the hotel code is typed and reads every record back.'} />
       </h1>
+      <StoreNotice active={props.active} recheck={busy} />
       <nav className="n-tabs" role="tablist" aria-label={updateTitle}>
         {actions.map((a) => (
           <button

@@ -45,6 +45,8 @@ export function AddExportCodes(arg1:string,arg2:boolean,arg3:boolean):Promise<Ar
 
 export function AddHotel(arg1:ui.AddHotelRequest):Promise<ui.HotelCard>;
 
+export function AdoptStore(arg1:string):Promise<void>;
+
 export function Availability(arg1:ui.AvailabilityFiles):Promise<ui.Result>;
 
 export function AvailabilityInputs():Promise<ui.AvailabilityFiles>;
@@ -207,11 +209,11 @@ export function SetUtilityFile(arg1:string,arg2:string):Promise<void>;
 
 export function SetUtilityReport(arg1:string,arg2:string):Promise<void>;
 
-export function AdoptStore(arg1:string):Promise<void>;
-
 export function StartNewStore(arg1:string):Promise<void>;
 
 export function StopPost():Promise<void>;
+
+export function StoreProblem():Promise<ui.StoreState>;
 
 export function Subfolders(arg1:string):Promise<boolean>;
 

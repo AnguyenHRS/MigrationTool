@@ -75,9 +75,14 @@ func (a *App) UtilityDryRun(kind, csv string) (Result, error) {
 	return a.command(context.Background(), nil, "utility", "post", "--dry-run", kind, a.abs(csv))
 }
 
-// UtilityPostReady tells whether the post of a CSV file is open: its last check found no error
-// and the file has not changed since.
+// UtilityPostReady tells whether the post of a CSV file is open: its last check found no error,
+// the file has not changed since, and the job store has no problem (phase 32n).
 func (a *App) UtilityPostReady(kind, csv string) bool {
+	return a.utilityFileReady(kind, csv) && a.storeRefusal() == nil
+}
+
+// utilityFileReady: the last check of the file found no error and the file has not changed since.
+func (a *App) utilityFileReady(kind, csv string) bool {
 	path := a.abs(csv)
 	h, err := utility.FileHash(path)
 	if err != nil {
@@ -92,13 +97,17 @@ func (a *App) UtilityPostReady(kind, csv string) bool {
 // lines picks the CSV lines to post (empty: every Ready line). The screens post through the
 // confirmed calls of utility_waiting.go.
 func (a *App) utilityPost(kind, csv string, lines []int) (Result, error) {
-	if !a.UtilityPostReady(kind, csv) {
+	if !a.utilityFileReady(kind, csv) {
 		if ledgerKinds[kind] {
 			return Result{}, errors.New("post refused: check the file first (the last check found no Ready line, or the file changed since)")
 		}
 		return Result{}, errors.New("post refused: check the file first (the last check found errors, or the file changed since)")
 	}
-	args := []string{"utility", "post", kind, a.abs(csv)}
+	if err := a.storeRefusal(); err != nil {
+		return Result{}, err
+	}
+	args := append([]string{"utility", "post"}, a.storeArgs()...)
+	args = append(args, kind, a.abs(csv))
 	if len(lines) > 0 {
 		if !ledgerKinds[kind] {
 			return Result{}, errors.New("posting chosen lines is for the ledgers only")
@@ -110,6 +119,7 @@ func (a *App) utilityPost(kind, csv string, lines []int) (Result, error) {
 		args = append(args, "--lines", strings.Join(s, ","))
 	}
 	r, err := a.command(context.Background(), []string{"--verbose"}, args...)
+	a.notePostRefusal(r) // a store refused at the post's start: Step 5 offers the way out
 	if err == nil {
 		a.mu.Lock()
 		a.rememberWaiting(kind, a.abs(csv), r.Output) // the lines the post left waiting

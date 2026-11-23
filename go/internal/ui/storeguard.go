@@ -86,6 +86,42 @@ func (a *App) storeProblem() (kind, reason, backup string) {
 	return "", "", ""
 }
 
+// StoreState is the store problem that closes the live posts (phase 32n): the utility and
+// update screens show it and send the user to Step 5, where its ways out are. Store is ""
+// when the store is fine.
+type StoreState struct {
+	Backup string `json:"backup,omitempty"`
+	Reason string `json:"reason,omitempty"`
+	Store  string `json:"store,omitempty"` // sync, missing, corrupt or other (as Gate.Store)
+}
+
+// StoreProblem is storeProblem for the screens.
+func (a *App) StoreProblem() StoreState {
+	kind, reason, backup := a.storeProblem()
+	return StoreState{Store: kind, Reason: reason, Backup: backup}
+}
+
+// storeRefusal refuses a live utility or update post while the store has a problem (phase
+// 32n, review H6): these posts write ledgers and other records that cannot be repeated
+// safely, so they close on the same problems as the main post.
+func (a *App) storeRefusal() error {
+	if kind, reason, _ := a.storeProblem(); kind != "" {
+		return errors.New("post refused: " + reason + " The ways out are in Post migration, Step 5.")
+	}
+	return nil
+}
+
+// storeArgs are the store flags of a live post the user chose in the app: the sync folder
+// accepted (phase 32e).
+func (a *App) storeArgs() []string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.guard.syncOK[a.abs(a.paths.Store)] {
+		return []string{"--accept-sync-folder"}
+	}
+	return nil
+}
+
 // hotelKey names the OPERA Cloud hotel of the hotel's .env, as the post's client does; false
 // when the .env does not name one yet.
 func (a *App) hotelKey() (store.HotelKey, bool) {

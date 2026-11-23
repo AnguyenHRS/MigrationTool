@@ -19,7 +19,7 @@ import (
 	"oxi2ohip/internal/utility"
 )
 
-const updateUsage = "usage: oxi2ohip update list | update template <action> | update check <action> [file.csv] | update post [--dry-run] [--limit <n>] [--adopt-store] <action> [file.csv]"
+const updateUsage = "usage: oxi2ohip update list | update template <action> | update check <action> [file.csv] | update post [--dry-run] [--limit <n>] [--accept-sync-folder] [--restore-store | --new-store <hotel code> | --adopt-store] <action> [file.csv]"
 
 // updateAction is one line of `update list`. Fields are in sorted key order.
 type updateAction struct {
@@ -73,7 +73,8 @@ func runUpdate(ctx context.Context, args []string, g *globals, stdout, stderr io
 	fs := newFlagSet("update "+sub, g, stderr)
 	dryRun := fs.Bool("dry-run", false, "post: write the planned requests instead of posting")
 	limit := fs.Int("limit", 0, "post: send at most n lines (0 = all)")
-	adopt := fs.Bool("adopt-store", false, "post: make this job store the hotel's although another store posted to the hotel last")
+	var sf storeFlags
+	addStoreFlags(fs, &sf)
 	if err := fs.Parse(args[1:]); err != nil {
 		return exitError
 	}
@@ -88,7 +89,7 @@ func runUpdate(ctx context.Context, args []string, g *globals, stdout, stderr io
 		}
 		pos = pos[:n]
 	}
-	if len(pos) == 0 || fs.NArg() != 0 || (sub == "check" && (*dryRun || *limit != 0)) || *limit < 0 || (*adopt && (sub != "post" || *dryRun)) {
+	if len(pos) == 0 || fs.NArg() != 0 || (sub == "check" && (*dryRun || *limit != 0)) || *limit < 0 || (sf.any() && (sub != "post" || *dryRun)) {
 		fmt.Fprintln(stderr, updateUsage)
 		return exitError
 	}
@@ -126,11 +127,12 @@ func runUpdate(ctx context.Context, args []string, g *globals, stdout, stderr io
 	// reads a file: one reading the store's records stops when there is none.
 	live := sub == "post" && !*dryRun
 	var key store.HotelKey
-	if _, err := os.Stat(g.store); err == nil || (live && in.File) {
+	_, statErr := os.Stat(g.store)
+	if statErr == nil || (live && (in.File || sf.restore || sf.newStore != "")) {
 		if live {
-			// The hotel's post lock and the store's identity (phase 32m).
+			// The hotel's post lock, then the post's store checks (phases 32e, 32m, 32n).
 			var release func() error
-			if env.Store, key, release, err = openLivePostStore(ctx, g, *adopt, stderr); err != nil {
+			if env.Store, key, release, err = openLivePostStore(ctx, g, sf, stderr); err != nil {
 				return fail(err)
 			}
 			defer release()
@@ -141,9 +143,17 @@ func runUpdate(ctx context.Context, args []string, g *globals, stdout, stderr io
 			defer env.Store.Close()
 		}
 	}
-	// Settings and input an action needs are checked before any call.
-	if err := action.Validate(env); err != nil {
-		return fail(err)
+	// Settings and input an action needs are checked before any call. A live post with no store
+	// file: a hotel that has posted lost its store (phase 32n), which is said as such rather than
+	// as "no job store".
+	verr := action.Validate(env)
+	if live && env.Store == nil {
+		if err := lostStore(ctx, g); err != nil {
+			return fail(err)
+		}
+	}
+	if verr != nil {
+		return fail(verr)
 	}
 
 	calls := &callLog{stderr: stderr}
@@ -159,6 +169,10 @@ func runUpdate(ctx context.Context, args []string, g *globals, stdout, stderr io
 	var dir, run string
 	if live {
 		if dir, run, err = orchestrator.NewRunFolder(filepath.Dir(g.store), time.Now()); err != nil {
+			return fail(err)
+		}
+		// An interrupted post summed up and a used store copied before the run (phase 32n).
+		if err := beforeLiveRun(ctx, env.Store, filepath.Dir(g.store), run, stderr); err != nil {
 			return fail(err)
 		}
 		calls.start(env.Store, run)
@@ -247,4 +261,19 @@ func updateTemplate(name string, stdout, stderr io.Writer) int {
 		return exitError
 	}
 	return exitOK
+}
+
+// lostStore is the refusal of a live update post that finds no job store while the hotel has
+// posted (phase 32n): the hotel's record, or the runs folder's history, says so. A .env that
+// cannot be read is left to the connection, which says why.
+func lostStore(ctx context.Context, g *globals) error {
+	if key, err := hotelKey(g); err == nil {
+		if err := store.CheckIdentity(ctx, nil, g.store, key, false); err != nil {
+			return err
+		}
+	}
+	if store.HasPostHistory(filepath.Dir(g.store)) {
+		return store.MissingError(g.store)
+	}
+	return nil
 }

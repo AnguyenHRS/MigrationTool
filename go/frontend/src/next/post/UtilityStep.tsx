@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { App, errorText, EventsOn, failure, output, Result } from '../../api'
 import type { config, ui } from '../../wailsjs/go/models'
 import { badge, CmpOut, cmpBadge, cmpOrder, cmpValue, ledgerKinds, money, order, reportExt, reportTitle, roomReport, Row, RunOut, UtilityInfo } from '../../utilities'
-import { Attention, Disclose, Hint, Pill } from '../parts'
+import { Attention, Disclose, Hint, Pill, StoreNotice } from '../parts'
 import { countRows, errorGroups, fixText, isWarningLine, linesText, outcome, shownLines, situation, type LineFilter } from './utilityModel'
 import { arTemplateValues } from './resolveModel'
 
@@ -250,6 +250,7 @@ export default function UtilityStep(props: {
         {title}
         <Hint text={props.u.intro} />
       </h1>
+      <StoreNotice active={props.active} recheck={busy} />
 
       <section className="n-card n-form" style={{ maxWidth: 'none' }} aria-live="polite">
         <label>

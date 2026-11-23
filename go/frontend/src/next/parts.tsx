@@ -111,6 +111,26 @@ export function StepBar(props: { steps: Step[]; current: number; onPick: (i: num
 
 // Hint is a small ⓘ next to a heading or a value: the explanation shows on hover (and to
 // screen readers), so the screens keep only short text (user, 2026-11-09).
+// StoreNotice says why the live posts of this screen are closed by the job store (phase 32n): the
+// same problems close the main post, and their ways out (Restore, Start new, Use this store, Post
+// from here anyway) are on Post migration, Step 5. It reads the store again whenever recheck
+// changes (a task ends).
+export function StoreNotice(props: { active: boolean; recheck?: unknown }) {
+  const [s, setS] = useState<ui.StoreState>()
+  useEffect(() => {
+    if (!props.active) return
+    App.StoreProblem()
+      .then(setS)
+      .catch(() => setS(undefined))
+  }, [props.active, props.recheck])
+  if (!s?.store) return null
+  return (
+    <div className="n-msg err" role="alert">
+      {s.reason} Posts are closed until this is put right in Post migration, Step 5{s.backup ? ' (newest backup: ' + s.backup + ')' : ''}.
+    </div>
+  )
+}
+
 export function Hint(props: { text: string }) {
   return (
     <span className="n-hint" title={props.text} aria-label={props.text} role="img" tabIndex={0}>

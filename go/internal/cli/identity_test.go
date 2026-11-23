@@ -153,7 +153,7 @@ func TestHotelPostLock(t *testing.T) {
 		t.Error("the refused post created a store")
 	}
 	// Utility and update posts take the same lock.
-	if _, _, _, err := openLivePostStore(context.Background(), &globals{env: q.env(), store: q.store}, false, io.Discard); !errors.Is(err, store.ErrHotelBusy) {
+	if _, _, _, err := openLivePostStore(context.Background(), &globals{env: q.env(), store: q.store}, storeFlags{}, io.Discard); !errors.Is(err, store.ErrHotelBusy) {
 		t.Errorf("utility/update store open while the hotel posts: %v", err)
 	}
 	// Another hotel on the same host is not held.
@@ -216,23 +216,23 @@ func TestUtilityUpdateOtherStoreRefused(t *testing.T) {
 	}
 	q := p.twin("other")
 	g := &globals{env: q.env(), store: q.store}
-	if _, _, _, err := openLivePostStore(context.Background(), g, false, io.Discard); !errors.Is(err, store.ErrMissing) {
+	if _, _, _, err := openLivePostStore(context.Background(), g, storeFlags{}, io.Discard); !errors.Is(err, store.ErrMissing) {
 		t.Errorf("missing store: %v", err)
 	}
 	st, _ := store.Open(q.store)
 	st.Enqueue(context.Background(), "profile", "1", "create", "a.xml", "h")
 	st.Close()
-	if _, _, _, err := openLivePostStore(context.Background(), g, false, io.Discard); !errors.Is(err, store.ErrOtherStore) {
+	if _, _, _, err := openLivePostStore(context.Background(), g, storeFlags{}, io.Discard); !errors.Is(err, store.ErrOtherStore) {
 		t.Errorf("other store: %v", err)
 	}
-	st, _, release, err := openLivePostStore(context.Background(), g, true, io.Discard)
+	st, _, release, err := openLivePostStore(context.Background(), g, storeFlags{adopt: true}, io.Discard)
 	if err != nil {
 		t.Fatalf("adopted: %v", err)
 	}
 	st.Close()
 	release()
 	// The hotel's own store opens.
-	st, _, release, err = openLivePostStore(context.Background(), &globals{env: p.env(), store: p.store}, false, io.Discard)
+	st, _, release, err = openLivePostStore(context.Background(), &globals{env: p.env(), store: p.store}, storeFlags{}, io.Discard)
 	if err != nil {
 		t.Fatalf("the hotel's store: %v", err)
 	}

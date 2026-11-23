@@ -34,10 +34,7 @@ func runPost(ctx context.Context, args []string, g *globals, stdout, stderr io.W
 	dryRun := fset.Bool("dry-run", false, "write the planned requests instead of posting")
 	limit := fset.Int("limit", 0, "post at most n records (files), in plan order; the next run continues")
 	var sf storeFlags
-	fset.BoolVar(&sf.acceptSync, "accept-sync-folder", false, "post although the job store is on a network drive or in a sync folder")
-	fset.BoolVar(&sf.restore, "restore-store", false, "put the newest backup in place of a missing or corrupt job store, then post")
-	fset.StringVar(&sf.newStore, "new-store", "", "start an empty job store in place of a missing or corrupt one (the hotel code), then post")
-	fset.BoolVar(&sf.adopt, "adopt-store", false, "make this job store the hotel's although another store posted to the hotel last, then post")
+	addStoreFlags(fset, &sf)
 	if err := fset.Parse(args); err != nil {
 		return exitError
 	}

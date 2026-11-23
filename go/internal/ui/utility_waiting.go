@@ -255,11 +255,12 @@ func (a *App) UtilityOverview() []UtilityCard {
 	runs := a.abs(filepath.Dir(a.paths.Store))
 	a.mu.Unlock()
 	last, cmp := newestRuns(runs)
+	storeOK := a.storeRefusal() == nil // read once for the five cards
 	cards := make([]UtilityCard, 0, len(utilityKinds))
 	for _, k := range utilityKinds {
 		c := UtilityCard{Kind: k, File: a.UtilityFile(k), Report: a.UtilityReport(k), Last: last[k], Compare: cmp[k]}
 		if c.File != "" {
-			c.PostOpen = a.UtilityPostReady(k, c.File)
+			c.PostOpen = storeOK && a.utilityFileReady(k, c.File)
 			c.Waiting = len(a.UtilityWaiting(k, c.File))
 		}
 		cards = append(cards, c)

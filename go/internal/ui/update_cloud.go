@@ -116,6 +116,11 @@ func (a *App) UpdatePost(action, file, hotelCode string, limit int) (Result, err
 	if err != nil {
 		return Result{}, err
 	}
+	// The job store's problems close this post as they close the main one (phase 32n); the
+	// check stays valid, so the post opens again once the store is put right.
+	if err := a.storeRefusal(); err != nil {
+		return Result{}, err
+	}
 	a.mu.Lock()
 	want, ok := a.updateReady[action]
 	delete(a.updateReady, action)
@@ -123,11 +128,13 @@ func (a *App) UpdatePost(action, file, hotelCode string, limit int) (Result, err
 	if !ok || want != key {
 		return Result{}, errors.New("post refused: check first (the last check found nothing to send, or the file changed since)")
 	}
-	cmd := []string{"update", "post"}
+	cmd := append([]string{"update", "post"}, a.storeArgs()...)
 	if limit > 0 {
 		cmd = append(cmd, "--limit", strconv.Itoa(limit))
 	}
-	return a.command(context.Background(), []string{"--verbose"}, append(cmd, args...)...)
+	r, err := a.command(context.Background(), []string{"--verbose"}, append(cmd, args...)...)
+	a.notePostRefusal(r) // a store refused at the post's start: Step 5 offers the way out
+	return r, err
 }
 
 // templated returns the field action of a name (Update missing data, phase 24b).
