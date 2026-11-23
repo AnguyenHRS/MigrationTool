@@ -73,6 +73,8 @@ type resPoster struct {
 	// built tells they were read.
 	ageNotes []string
 	built    bool
+	// clean: the reservation was created clean in this run (phase 32o), see readFirst.
+	clean bool
 }
 
 func (p *resPoster) issue(severity, field, code, problem string) {
@@ -175,6 +177,9 @@ func (p *resPoster) routing(ctx context.Context, hash string) outcome {
 	case store.Done:
 		return outSkipped
 	}
+	// OPERA copies a profile's routing onto a new reservation by itself (autoPopulateRouting),
+	// so a clean create skips the read only when no profile on it routes (user, 2026-11-23).
+	first := readFirst(p.clean, j) || p.profileRoutes(ctx)
 	if j, err = st.Begin(ctx, j); err != nil {
 		p.issue(transform.SeverityError, field, "", err.Error())
 		return outFailed
@@ -187,9 +192,13 @@ func (p *resPoster) routing(ctx context.Context, hash string) outcome {
 		}
 		return outUnfinished
 	}
-	have, err := p.opt.Cloud.ReservationRouting(ctx, p.dstID)
-	if err != nil {
-		return unknown("routing: read reservation " + p.dstID + ": " + err.Error())
+	var have []ohip.RoutedFolio
+	if first {
+		if have, err = p.opt.Cloud.ReservationRouting(ctx, p.dstID); err != nil {
+			return unknown("routing: read reservation " + p.dstID + ": " + err.Error())
+		}
+	} else {
+		skippedRead(p.opt, "reservation", p.rid, "routing")
 	}
 	// Folio routings only (room routings have their own step); a window routed to another
 	// payee in the cloud is a changed entry: reported, never added next to the old one.
@@ -287,6 +296,28 @@ func (p *resPoster) routing(ctx context.Context, hash string) outcome {
 		return outMatched
 	}
 	return outCreated
+}
+
+// profileRoutes reports whether a profile on the reservation has routing codes: in the V5
+// export (the copy inside the reservation file) or as a profile-routing step in the store (the
+// profile posted from its own file). A store that cannot be read counts as routing.
+func (p *resPoster) profileRoutes(ctx context.Context) bool {
+	for _, rp := range p.src.res.ResProfiles {
+		if rp.Profile == nil {
+			continue
+		}
+		if len(rp.Profile.ProfRouting) > 0 {
+			return true
+		}
+		v5 := strings.TrimSpace(rp.Profile.ResortProfileID)
+		if v5 == "" {
+			continue
+		}
+		if _, ok, err := p.opt.Store.Get(ctx, store.EntityProfile, v5, store.StepProfileRouting); err != nil || ok {
+			return true
+		}
+	}
+	return false
 }
 
 // countOf counts the routing entries equal to k.
@@ -642,6 +673,8 @@ func (p *resPoster) create(ctx context.Context, j store.Job, body []byte, seed *
 					return outFailed
 				}
 				p.dstID = id
+				// 201 on the first try; a create sent again after "locked" is not clean.
+				p.clean = try == 0
 				return outCreated
 			case ohip.Definite(err) && !(isLocked(err) && try < len(p.opt.VerifyDelays)):
 				return p.fail(ctx, j, err.Error())

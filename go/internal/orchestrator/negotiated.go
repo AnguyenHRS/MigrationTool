@@ -28,8 +28,9 @@ func ratePlanCode(st *store.Store) func(string) string {
 // the rates, so a rate plan the run created is there, and before the reservations booked on
 // them. Only profiles done in the store take part; their link problems (unmapped rate codes,
 // ended links) were already reported when the profile was posted. nil counts: no profile of
-// the run has a link.
-func postNegotiatedRates(ctx context.Context, profiles []profileSource, hashes *fileHashes, opt PostOptions) (*ARCounts, []jobResult) {
+// the run has a link. created holds the profiles' own results (same order): a profile created
+// clean in this run skips the read before its links (phase 32o).
+func postNegotiatedRates(ctx context.Context, profiles []profileSource, created []jobResult, hashes *fileHashes, opt PostOptions) (*ARCounts, []jobResult) {
 	results := make([]jobResult, len(profiles))
 	runJobPool(ctx, opt.Workers, results, func(ctx context.Context, i int) {
 		results[i] = jobResult{ar: outNone, keywords: outNone, negotiated: outNone, preferences: outNone, commission: outNone, profileRouting: outNone}
@@ -45,7 +46,7 @@ func postNegotiatedRates(ctx context.Context, profiles []profileSource, hashes *
 		if len(links) == 0 {
 			return
 		}
-		p := &poster{opt: opt, src: src, out: results[i]}
+		p := &poster{opt: opt, src: src, out: results[i], clean: i < len(created) && created[i].clean}
 		p.out.negotiated = p.negotiatedRates(ctx, id, links, hashes.of(src.file))
 		opt.Log("profile %s: negotiated rates %s", src.v5, outcomeName(p.out.negotiated))
 		results[i] = p.out
@@ -77,6 +78,7 @@ func (p *poster) negotiatedRates(ctx context.Context, profileID string, want []t
 	if j.Status == store.Done {
 		return outSkipped
 	}
+	first := readFirst(p.clean, j)
 	if j, err = st.Begin(ctx, j); err != nil {
 		p.issue(transform.SeverityError, field, "", err.Error())
 		return outFailed
@@ -105,9 +107,13 @@ func (p *poster) negotiatedRates(ctx context.Context, profileID string, want []t
 		}
 		return out
 	}
-	have, err := p.opt.Cloud.ProfileNegotiatedRates(ctx, profileID)
-	if err != nil {
-		return unknown("negotiated rates: read profile " + profileID + ": " + err.Error())
+	var have []ohip.NegotiatedKey
+	if first {
+		if have, err = p.opt.Cloud.ProfileNegotiatedRates(ctx, profileID); err != nil {
+			return unknown("negotiated rates: read profile " + profileID + ": " + err.Error())
+		}
+	} else {
+		skippedRead(p.opt, "profile", p.src.v5, "negotiated rates")
 	}
 	send := missing(have)
 	if len(send) > 0 {

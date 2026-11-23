@@ -248,6 +248,8 @@ type jobResult struct {
 	// profileRouting: profile jobs only: its routing codes (phase 31a)
 	profileRouting outcome
 	problems       []Issue
+	// clean: profile jobs only: created clean in this run (phase 32o), see readFirst.
+	clean bool
 }
 
 // Post creates the profiles of files in OPERA Cloud, each with its AR account when the
@@ -460,7 +462,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	// may be booked on them. After a stop they wait for the next run, as every post-phase.
 	if opt.gate.stopped() {
 		// nothing: the extra steps of the profiles already in the cloud are tried next run
-	} else if counts, nresults := postNegotiatedRates(ctx, profiles, &hashes, opt); counts != nil {
+	} else if counts, nresults := postNegotiatedRates(ctx, profiles, results, &hashes, opt); counts != nil {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
@@ -861,6 +863,21 @@ type poster struct {
 	opt PostOptions
 	src profileSource
 	out jobResult
+	// clean: the profile was created clean in this run (phase 32o), see readFirst.
+	clean bool
+}
+
+// readFirst tells an extra step whether to read the record before its write. A record created
+// clean in this run (its one create answered 2xx; not matched, recovered or verified after an
+// unknown outcome) holds none of the steps' data, which is never in the create body, so the
+// first try of each step skips that read (phase 32o). A step begun before (Attempt > 0) may
+// have sent its write, so it reads first. The read-back after the write always stays (UAT
+// answered 2xx to keywords, folio routing, commission and profile routing it did not store).
+func readFirst(clean bool, j store.Job) bool { return !clean || j.Attempt > 0 }
+
+// skippedRead notes in post.log why a step made no read before its write.
+func skippedRead(opt PostOptions, entity, id, step string) {
+	opt.Log("%s %s: %s: read before skipped (created clean in this run)", entity, id, step)
 }
 
 func (p *poster) issue(severity, field, code, problem string) {
@@ -1045,6 +1062,8 @@ func (p *poster) createProfile(ctx context.Context, j store.Job, body *transform
 					p.issue(transform.SeverityError, "", "", err.Error())
 					return outFailed, ""
 				}
+				// The one create of the run (32k: after an unknown outcome only searches follow).
+				p.clean, p.out.clean = true, true
 				return outCreated, cloudID
 			case ohip.Definite(err):
 				return p.fail(ctx, j, err.Error()), ""

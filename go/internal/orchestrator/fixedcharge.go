@@ -45,6 +45,7 @@ func (p *resPoster) fixedCharges(ctx context.Context, hash string) outcome {
 	if j.Status == store.Done {
 		return outSkipped
 	}
+	first := readFirst(p.clean, j)
 	if j, err = st.Begin(ctx, j); err != nil {
 		p.issue(transform.SeverityError, field, "", err.Error())
 		return outFailed
@@ -64,9 +65,13 @@ func (p *resPoster) fixedCharges(ctx context.Context, hash string) outcome {
 		}
 		return outFailed
 	}
-	have, err := p.opt.Cloud.ReservationFixedCharges(ctx, p.dstID)
-	if err != nil {
-		return unknown("fixed charges: read reservation " + p.dstID + ": " + err.Error())
+	var have []ohip.FixedChargeKey
+	if first {
+		if have, err = p.opt.Cloud.ReservationFixedCharges(ctx, p.dstID); err != nil {
+			return unknown("fixed charges: read reservation " + p.dstID + ": " + err.Error())
+		}
+	} else {
+		skippedRead(p.opt, "reservation", p.rid, "fixed charges")
 	}
 	keys := make([]ohip.FixedChargeKey, len(reqs))
 	for i, rq := range reqs {

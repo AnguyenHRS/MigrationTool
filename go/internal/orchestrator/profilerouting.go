@@ -28,6 +28,7 @@ func (p *poster) profileRouting(ctx context.Context, profileID string, want []st
 	if j.Status == store.Done {
 		return outSkipped
 	}
+	first := readFirst(p.clean, j)
 	if j, err = st.Begin(ctx, j); err != nil {
 		p.issue(transform.SeverityError, field, codes, err.Error())
 		return outFailed
@@ -59,9 +60,13 @@ func (p *poster) profileRouting(ctx context.Context, profileID string, want []st
 	read := func() ([]ohip.CashieringDetail, error) {
 		return p.opt.Cloud.ProfileCashiering(ctx, profileID)
 	}
-	have, err := read()
-	if err != nil {
-		return unknown("profile routing: read profile " + profileID + ": " + err.Error())
+	var have []ohip.CashieringDetail
+	if first {
+		if have, err = read(); err != nil {
+			return unknown("profile routing: read profile " + profileID + ": " + err.Error())
+		}
+	} else {
+		skippedRead(p.opt, "profile", p.src.v5, "routing")
 	}
 	send := missing(have)
 	if len(send) > 0 {

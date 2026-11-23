@@ -29,6 +29,7 @@ func (p *poster) keywords(ctx context.Context, profileID string, want []transfor
 	if j.Status == store.Done {
 		return outSkipped
 	}
+	first := readFirst(p.clean, j)
 	if j, err = st.Begin(ctx, j); err != nil {
 		p.issue(transform.SeverityError, field, "", err.Error())
 		return outFailed
@@ -57,9 +58,13 @@ func (p *poster) keywords(ctx context.Context, profileID string, want []transfor
 		}
 		return out
 	}
-	have, err := p.opt.Cloud.ProfileKeywords(ctx, profileID)
-	if err != nil {
-		return unknown("keywords: read profile " + profileID + ": " + err.Error())
+	var have []ohip.KeywordKey
+	if first {
+		if have, err = p.opt.Cloud.ProfileKeywords(ctx, profileID); err != nil {
+			return unknown("keywords: read profile " + profileID + ": " + err.Error())
+		}
+	} else {
+		skippedRead(p.opt, "profile", p.src.v5, "keywords")
 	}
 	send := missing(have)
 	if len(send) > 0 {

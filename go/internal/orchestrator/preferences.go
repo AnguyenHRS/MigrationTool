@@ -28,6 +28,7 @@ func (p *poster) preferences(ctx context.Context, profileID string, want []trans
 	if j.Status == store.Done {
 		return outSkipped
 	}
+	first := readFirst(p.clean, j)
 	if j, err = st.Begin(ctx, j); err != nil {
 		p.issue(transform.SeverityError, field, "", err.Error())
 		return outFailed
@@ -63,9 +64,13 @@ func (p *poster) preferences(ctx context.Context, profileID string, want []trans
 		}
 		return out
 	}
-	have, err := p.opt.Cloud.ProfilePreferences(ctx, profileID)
-	if err != nil {
-		return unknown("preferences: read profile " + profileID + ": " + err.Error())
+	var have []ohip.PreferenceKey
+	if first {
+		if have, err = p.opt.Cloud.ProfilePreferences(ctx, profileID); err != nil {
+			return unknown("preferences: read profile " + profileID + ": " + err.Error())
+		}
+	} else {
+		skippedRead(p.opt, "profile", p.src.v5, "preferences")
 	}
 	send := missing(have)
 	if len(send) > 0 {

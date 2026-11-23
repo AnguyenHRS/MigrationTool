@@ -30,6 +30,7 @@ func (p *poster) commissionAccount(ctx context.Context, profileID string, want t
 	if j.Status == store.Done {
 		return outSkipped
 	}
+	first := readFirst(p.clean, j)
 	if j, err = st.Begin(ctx, j); err != nil {
 		p.issue(transform.SeverityError, field, want.Code, err.Error())
 		return outFailed
@@ -65,9 +66,13 @@ func (p *poster) commissionAccount(ctx context.Context, profileID string, want t
 	read := func() ([]ohip.CommissionAccountKey, error) {
 		return p.opt.Cloud.ProfileCommissionAccounts(ctx, profileID)
 	}
-	have, err := read()
-	if err != nil {
-		return unknown("commission account: read profile " + profileID + ": " + err.Error())
+	var have []ohip.CommissionAccountKey
+	if first {
+		if have, err = read(); err != nil {
+			return unknown("commission account: read profile " + profileID + ": " + err.Error())
+		}
+	} else {
+		skippedRead(p.opt, "profile", p.src.v5, "commission account")
 	}
 	if there(have) {
 		return done(outMatched)
