@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"unicode/utf8"
 )
 
 // Profile update (phase 19b, decisions.md 2026-10-31, user decisions 2026-11-02). A profile
@@ -277,7 +278,7 @@ func ProfileUpdate(b *ProfileBody, c CloudProfile, profileID string) (removals *
 	sent := func(kind, key, content string) { want.Values[kind] = append(want.Values[kind], key+"\x00"+content) }
 	// match pairs V5 records to cloud ones; unpaired cloud records are reported and left.
 	match := func(kind string, keys, contents []string) []int {
-		m, extra := pair(keys, contents, c.Records[kind])
+		m, extra := pairBy(keys, contents, c.Records[kind], sameContentFor(kind))
 		for _, i := range extra {
 			pr.add(SeverityWarning, kind, "", fmt.Sprintf("the cloud profile has a %s (%s) that the V5 export no longer has; it is left as it is", kind, describe(c.Records[kind][i])))
 		}
@@ -300,13 +301,14 @@ func ProfileUpdate(b *ProfileBody, c CloudProfile, profileID string) (removals *
 	}
 
 	if d.Addresses != nil && len(d.Addresses.AddressInfo) > 0 {
+		addrs := distinctAddresses(d.Addresses.AddressInfo)
 		var keys, contents []string
-		for _, a := range d.Addresses.AddressInfo {
-			keys, contents = append(keys, addressKey(a.Address)), append(contents, addressContent(a.Address))
+		for _, a := range addrs {
+			keys, contents = append(keys, addressKey(a)), append(contents, addressContent(a))
 		}
 		u.Addresses = &PutAddresses{}
 		for i, j := range match(KindAddress, keys, contents) {
-			a := d.Addresses.AddressInfo[i].Address
+			a := addrs[i]
 			e := PutAddressInfo{Address: &a}
 			if j >= 0 {
 				e.ID, e.Type = c.Records[KindAddress][j].ID, c.Records[KindAddress][j].Type
@@ -483,7 +485,7 @@ func CheckUpdate(want UpdateExpect, got CloudProfile) []string {
 		}
 		for _, v := range want.Values[k] {
 			key, content, _ := strings.Cut(v, "\x00")
-			if !hasRecord(got.Records[k], key, content) {
+			if !hasRecordBy(got.Records[k], key, content, sameContentFor(k)) {
 				out = append(out, fmt.Sprintf("%s %s not stored as sent", k, strings.TrimSpace(key)))
 			}
 		}
@@ -524,12 +526,17 @@ func RemovedNotesGone(removals *PutProfileBody, got CloudProfile) []string {
 // then the remaining ones in order. It returns the cloud index per V5 record (-1: none) and
 // the cloud records no V5 record took.
 func pair(keys, contents []string, cloud []CloudRecord) ([]int, []int) {
+	return pairBy(keys, contents, cloud, sameContent)
+}
+
+// pairBy is pair with its own test of "identical" content (cloud content, sent content).
+func pairBy(keys, contents []string, cloud []CloudRecord, same func(cloud, sent string) bool) ([]int, []int) {
 	m := make([]int, len(keys))
 	taken := make([]bool, len(cloud))
 	for i := range m {
 		m[i] = -1
 		for j, r := range cloud {
-			if !taken[j] && r.Key == keys[i] && r.Content == contents[i] {
+			if !taken[j] && r.Key == keys[i] && same(r.Content, contents[i]) {
 				m[i], taken[j] = j, true
 				break
 			}
@@ -556,12 +563,75 @@ func pair(keys, contents []string, cloud []CloudRecord) ([]int, []int) {
 }
 
 func hasRecord(rs []CloudRecord, key, content string) bool {
+	return hasRecordBy(rs, key, content, sameContent)
+}
+
+func hasRecordBy(rs []CloudRecord, key, content string, same func(cloud, sent string) bool) bool {
 	for _, r := range rs {
-		if r.Key == key && (content == "" || r.Content == content) {
+		if r.Key == key && (content == "" || same(r.Content, content)) {
 			return true
 		}
 	}
 	return false
+}
+
+func sameContent(cloud, sent string) bool { return cloud == sent }
+
+// sameContentFor is how a kind's cloud content is compared with what was sent.
+func sameContentFor(kind string) func(cloud, sent string) bool {
+	if kind == KindIdentification {
+		return sameIDNumber
+	}
+	return sameContent
+}
+
+// sameIDNumber: the same document number, also when getProfile answers it masked. UAT
+// PDXSIN 2026-11-23 (profiles 72778423, 72778445, 72781215): idNumber came back as
+// "XXXXXXX0H", the same as idNumberMasked, where HRSSG (2026-11-02) answers it in full; every
+// update read-back then failed with "ID document passport not stored as sent". A masked
+// number is mask characters up front and the end of the real number, same length. Only ID
+// documents get this: an address or note may well start with an x.
+func sameIDNumber(cloud, sent string) bool {
+	if cloud == sent {
+		return true
+	}
+	if utf8.RuneCountInString(cloud) != utf8.RuneCountInString(sent) {
+		return false
+	}
+	tail := strings.TrimLeft(cloud, "x*") // contents are normalised to lower case
+	return len(tail) < len(cloud) && strings.HasSuffix(sent, tail)
+}
+
+// distinctAddresses leaves out a V5 address identical to an earlier one (type, lines, city,
+// postal code, state, country). OPERA Cloud keeps one of them: UAT PDXSIN 2026-11-23, V5
+// profile 2610047 had two HOME addresses holding only the country AD; create and update both
+// left 2 of the 3 addresses, and the update read-back failed with "2 address records in the
+// cloud, 3 expected". When the copy left out is the primary, the one kept becomes primary.
+func distinctAddresses(in []AddressInfo) []Address {
+	var out []Address
+	same := func(a, b Address) bool {
+		return addressKey(a) == addressKey(b) && addressContent(a) == addressContent(b) &&
+			norm(a.State) == norm(b.State) && norm(countryCode(a)) == norm(countryCode(b))
+	}
+next:
+	for _, ai := range in {
+		a := ai.Address
+		for k := range out {
+			if same(out[k], a) {
+				out[k].PrimaryInd = out[k].PrimaryInd || a.PrimaryInd
+				continue next
+			}
+		}
+		out = append(out, a)
+	}
+	return out
+}
+
+func countryCode(a Address) string {
+	if a.Country == nil {
+		return ""
+	}
+	return a.Country.Code
 }
 
 // findMembership: "same" (type and number in the cloud), "other number" (the type with

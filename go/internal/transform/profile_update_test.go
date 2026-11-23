@@ -2,6 +2,7 @@ package transform
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -245,5 +246,84 @@ func TestProfileUpdateIDDocuments(t *testing.T) {
 	// The state OPERA left after the swap is reported by the read-back.
 	if diff := CheckUpdate(want, cloud); len(diff) != 2 {
 		t.Errorf("read-back of the 4 documents: %v", diff)
+	}
+}
+
+// TestProfileUpdateMaskedIDNumber: UAT PDXSIN 2026-11-23. getProfile answered idNumber masked
+// ("XXXXXXX0H", the same as idNumberMasked); the update matched the document and stored it,
+// but the read-back compared the masked number with V5's and failed every time.
+func TestProfileUpdateMaskedIDNumber(t *testing.T) {
+	doc := func(typ, no string) IdentificationInfo {
+		return IdentificationInfo{Identification{IDNumber: no, IDType: typ}}
+	}
+	b := &ProfileBody{ProfileDetails: &ProfileDetails{ProfileType: "Guest", Customer: &Customer{
+		PersonName:      []PersonName{{NameType: "Primary", Surname: "s"}},
+		Identifications: &Identifications{IdentificationInfo: []IdentificationInfo{doc("PASSPORT", "B7QK41D2M"), doc("PASSPORT", "Z1234567")}},
+	}}}
+	cloud := cloudOf(t, `{"customer":{"personName":[{"nameType":"Primary","surname":"s"}],"identifications":{"identificationInfo":[
+		{"id":"7","identification":{"idNumber":"XXXXXX67","idNumberMasked":"XXXXXX67","idType":"PASSPORT"},"type":"DocumentId"},
+		{"id":"6","identification":{"idNumber":"XXXXXXX2M","idNumberMasked":"XXXXXXX2M","idType":"PASSPORT"},"type":"DocumentId"}]}}}`)
+	_, u, want, ps := ProfileUpdate(b, cloud, "72778423")
+	var got []string
+	for _, e := range u.ProfileDetails.Customer.Identifications.IdentificationInfo {
+		got = append(got, e.ID+"="+e.Identification.IDNumber)
+	}
+	// Each V5 passport keeps the cloud id of its own masked number, whatever the cloud order.
+	if strings.Join(got, " ") != "6=B7QK41D2M 7=Z1234567" || want.Counts[KindIdentification] != 2 || len(ps) != 0 {
+		t.Errorf("documents %v, want %v, problems %+v", got, want.Counts, ps)
+	}
+	if diff := CheckUpdate(want, cloud); len(diff) != 0 {
+		t.Errorf("masked read-back: %v", diff)
+	}
+	// Another number (other visible end or length) is still a difference.
+	other := cloudOf(t, `{"customer":{"personName":[{"nameType":"Primary","surname":"s"}],"identifications":{"identificationInfo":[
+		{"id":"6","identification":{"idNumber":"XXXXXXX9M","idType":"PASSPORT"},"type":"DocumentId"},
+		{"id":"7","identification":{"idNumber":"XXXXX67","idType":"PASSPORT"},"type":"DocumentId"}]}}}`)
+	if diff := CheckUpdate(want, other); len(diff) != 2 {
+		t.Errorf("other numbers: %v", diff)
+	}
+	for _, c := range []struct {
+		cloud, sent string
+		same        bool
+	}{
+		{"b7qk41d2m", "b7qk41d2m", true}, {"xxxxxxx2m", "b7qk41d2m", true}, {"*******2m", "b7qk41d2m", true},
+		{"xxxxxxxxx", "b7qk41d2m", true}, {"xxxxxxx2n", "b7qk41d2m", false}, {"xxxxxx2m", "b7qk41d2m", false},
+		{"a7qk41d2m", "b7qk41d2m", false},
+	} {
+		if got := sameIDNumber(c.cloud, c.sent); got != c.same {
+			t.Errorf("sameIDNumber(%q, %q) = %v", c.cloud, c.sent, got)
+		}
+	}
+}
+
+// TestProfileUpdateDuplicateAddress: UAT PDXSIN 2026-11-23, V5 profile 2610047. Two V5 HOME
+// addresses held only the country; OPERA Cloud keeps one, so the update sends one and expects
+// 2 records, not 3. A copy that is the primary passes the flag to the one kept.
+func TestProfileUpdateDuplicateAddress(t *testing.T) {
+	addr := func(typ string, primary bool, lines ...string) AddressInfo {
+		return AddressInfo{Address{AddressLine: lines, Country: &Country{Code: "AD", Value: "AD"}, Language: "E", PrimaryInd: primary, Type: typ}}
+	}
+	b := &ProfileBody{ProfileDetails: &ProfileDetails{ProfileType: "Guest", Addresses: &Addresses{AddressInfo: []AddressInfo{
+		addr("BUSINESS", false), addr("HOME", false), addr("HOME", true), addr("HOME", false, "1 street"),
+	}}}}
+	cloud := cloudOf(t, `{"addresses":{"addressInfo":[
+		{"address":{"country":{"code":"AD","value":"Andorra"},"primaryInd":true,"type":"BUSINESS"},"id":"59419233","type":"BUSINESS"},
+		{"address":{"country":{"code":"AD","value":"Andorra"},"type":"HOME"},"id":"59419235","type":"HOME"}]}}`)
+	_, u, want, ps := ProfileUpdate(b, cloud, "72778423")
+	var got []string
+	for _, e := range u.ProfileDetails.Addresses.AddressInfo {
+		got = append(got, fmt.Sprintf("%s:%s:%v:%d", e.ID, e.Address.Type, e.Address.PrimaryInd, len(e.Address.AddressLine)))
+	}
+	if strings.Join(got, " ") != "59419233:BUSINESS:false:0 59419235:HOME:true:0 :HOME:false:1" || len(ps) != 0 {
+		t.Errorf("addresses %v, problems %+v", got, ps)
+	}
+	if want.Counts[KindAddress] != 3 {
+		t.Errorf("expected %d addresses, want 3", want.Counts[KindAddress])
+	}
+	// Without the street one, the read-back of the two cloud addresses passes.
+	b.ProfileDetails.Addresses.AddressInfo = b.ProfileDetails.Addresses.AddressInfo[:3]
+	_, _, want, _ = ProfileUpdate(b, cloud, "72778423")
+	if diff := CheckUpdate(want, cloud); len(diff) != 0 {
+		t.Errorf("read-back: %v", diff)
 	}
 }
