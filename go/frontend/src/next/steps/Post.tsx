@@ -13,6 +13,7 @@ import { createPortal } from 'react-dom'
 import { App, askAI, errorText, EventsOn, failure, Issue, output, Result } from '../../api'
 import { IssueTable } from '../../components'
 import OpenSteps, { OpenStepsButton, useOpenSteps } from './OpenSteps'
+import SentBodies from './SentBodies'
 import ManualResolve from '../post/ManualResolve'
 import { hideResolved } from '../post/resolveModel'
 import { verifyAgain, verifyAgainText } from './verifyModel'
@@ -614,7 +615,7 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
       {(busy || sum) && (
         <section className="n-card n-more">
           <button type="button" className="n-disclose" aria-expanded={details} onClick={() => setDetails(!details)} title="Counts per kind, the Pending list (what failed or waits, and why; warnings on request), the run files and the AI's error report">
-            <span>Details (counts per kind, Pending list, run files, AI causes)</span>
+            <span>Details (counts per kind, Pending list, run files, AI causes, sent bodies)</span>
             <span aria-hidden="true">{details ? '−' : '+'}</span>
           </button>
           {details && (
@@ -667,6 +668,7 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
                     </div>
                   )}
                   {pending.rows.length > 0 ? <IssueTable issues={pending.rows} /> : <div className="n-dim">Nothing pending from this post.</div>}
+                  <SentBodies run={sum?.run} />
                 </>
               )}
             </div>

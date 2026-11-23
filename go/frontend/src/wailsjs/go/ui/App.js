@@ -154,6 +154,10 @@ export function ExportLegacy(arg1) {
   return window['go']['ui']['App']['ExportLegacy'](arg1);
 }
 
+export function ExportSentBodies(arg1) {
+  return window['go']['ui']['App']['ExportSentBodies'](arg1);
+}
+
 export function FileTimes(arg1) {
   return window['go']['ui']['App']['FileTimes'](arg1);
 }
@@ -368,6 +372,10 @@ export function SaveOpenSteps(arg1, arg2) {
 
 export function SelectHotel(arg1) {
   return window['go']['ui']['App']['SelectHotel'](arg1);
+}
+
+export function SentBodies(arg1, arg2) {
+  return window['go']['ui']['App']['SentBodies'](arg1, arg2);
 }
 
 export function SetAI(arg1) {

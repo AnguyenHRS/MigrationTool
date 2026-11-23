@@ -180,6 +180,8 @@
 .next .n-bar { width: 100%; height: 10px; background: var(--n-chip); border-radius: 999px; overflow: hidden; }
 .next .n-bar > span { display: block; height: 100%; background: var(--n-accent); transition: width 0.2s; }
 .next .n-details { display: flex; flex-direction: column; gap: 12px; }
+.next .n-sent, .next .n-sent-list { display: flex; flex-direction: column; gap: 8px; }
+.next .n-sent details > summary { cursor: pointer; }
 /* Needs attention (phase 20l, shared): the fix first, the reason under it. */
 .next .n-attn { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .next .n-attn > li { border-left: 3px solid var(--n-prod); padding: 2px 0 2px 12px; display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }

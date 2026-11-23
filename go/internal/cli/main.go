@@ -94,6 +94,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return runPost(ctx, cmdArgs, &g, stdout, stderr)
 	case "report":
 		return runReport(ctx, cmdArgs, &g, stdout, stderr)
+	case "audit":
+		return runAudit(ctx, cmdArgs, &g, stdout, stderr)
 	case "resolve":
 		return runResolve(ctx, cmdArgs, &g, stdout, stderr)
 	case "settings":
@@ -152,6 +154,7 @@ func usage(w io.Writer) {
 	fmt.Fprintln(w, "  monitor reservations <extract> [--refresh] [--since <older>]  follow the V5 future reservations into OPERA Cloud (never posts)")
 	fmt.Fprintln(w, "  monitor availability <report> [--refresh] [--from d] [--to d]  V5 availability report against OPERA Cloud (never posts)")
 	fmt.Fprintln(w, "  report [--run <id> | --all]        job counts and error classes from the store, plus report.csv")
+	fmt.Fprintln(w, "  audit [--run <id> | --all] [--entity <e>] [--id <V5 ID>]  the request bodies OPERA Cloud accepted, to files")
 	fmt.Fprintln(w, "  resolve check <kind> <file.csv> [<extract>]   prove records made by hand in OPERA Cloud (read-only)")
 	fmt.Fprintln(w, "  resolve apply --code <day code> <kind> <file.csv> [<extract>]   write them done in the job store (sends nothing)")
 	fmt.Fprintln(w, "  resolve template <kind> [<extract>]   print the CSV to fill (kind: reservation, block, ar)")

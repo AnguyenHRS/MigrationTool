@@ -81,6 +81,8 @@ export function ExportFolder():Promise<string>;
 
 export function ExportLegacy(arg1:string):Promise<ui.Result>;
 
+export function ExportSentBodies(arg1:string):Promise<ui.Result>;
+
 export function FileTimes(arg1:Array<string>):Promise<Array<string>>;
 
 export function FolderFiles(arg1:string,arg2:boolean):Promise<number>;
@@ -188,6 +190,8 @@ export function SaveMapping(arg1:string,arg2:mapping.Doc):Promise<ui.MappingDoc>
 export function SaveOpenSteps(arg1:string,arg2:Array<ui.OpenStepRow>):Promise<string>;
 
 export function SelectHotel(arg1:string):Promise<ui.HotelCard>;
+
+export function SentBodies(arg1:string,arg2:string):Promise<ui.SentBodiesResult>;
 
 export function SetAI(arg1:ui.AISettings):Promise<ui.AIStatus>;
 

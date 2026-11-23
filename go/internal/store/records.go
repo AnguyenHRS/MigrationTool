@@ -319,3 +319,89 @@ func (s *Store) CallCount(ctx context.Context, runID string) (map[int]int, error
 	}
 	return out, rows.Err()
 }
+
+// CallFilter selects write calls for the audit export (phase 33c); empty fields select all.
+type CallFilter struct {
+	Run    string
+	Entity string // profile, reservation or block: HttpRequest attributes no other entity
+	Record string // a V5 ID, or an ID that starts with "<ID>|" (update-post jobs)
+}
+
+// WriteCall is a write as HttpRequest knows it: no body, no operation.
+type WriteCall struct {
+	ID     string
+	RunID  string
+	Entity string // "" when the call belongs to no profile, reservation or block job
+	SrcID  string
+	Step   string
+	Time   string
+	Method string
+	Path   string
+	Status int
+}
+
+// WriteCalls calls fn for each write that changed or may have changed OPERA Cloud (not GET,
+// not the OAuth token request): answered 2xx, or no answer recorded (0: timeout or transport
+// error; CallPending: sent, then the process stopped), matching f, in the order recorded.
+// Failed answers (4xx, 5xx) are left out: OPERA Cloud refused them.
+func (s *Store) WriteCalls(ctx context.Context, f CallFilter, fn func(WriteCall) error) error {
+	if s.version < 2 {
+		return nil // no HttpRequest table yet
+	}
+	cols := map[string]string{EntityProfile: "ProfileSrcId", EntityReservation: "ReservationSrcId", EntityBlock: "BlockSrcId"}
+	q := `SELECT Id, RunId, COALESCE(ProfileSrcId, ''), COALESCE(ReservationSrcId, ''), COALESCE(BlockSrcId, ''),
+		Step, CreateDateTime, RequestMethod, EndPoint, HttpResponseCode FROM HttpRequest
+		WHERE RequestMethod <> 'GET' AND (HttpResponseCode BETWEEN 200 AND 299 OR HttpResponseCode IN (0, -1)) AND EndPoint NOT LIKE '%/oauth/v1/tokens'`
+	var args []any
+	if f.Run != "" {
+		q += ` AND RunId = ?`
+		args = append(args, f.Run)
+	}
+	var match []string // the columns the entity and record filters look at
+	if f.Entity != "" {
+		c, ok := cols[f.Entity]
+		if !ok {
+			return nil // HttpRequest does not attribute calls to this entity
+		}
+		match = []string{c}
+		if f.Record == "" {
+			q += ` AND ` + c + ` IS NOT NULL`
+		}
+	} else if f.Record != "" {
+		match = []string{"ProfileSrcId", "ReservationSrcId", "BlockSrcId"}
+	}
+	if f.Record != "" {
+		from, to := f.Record+"|", f.Record+"}"
+		var or []string
+		for _, c := range match {
+			or = append(or, `(`+c+` = ? OR (`+c+` >= ? AND `+c+` < ?))`)
+			args = append(args, f.Record, from, to)
+		}
+		q += ` AND (` + strings.Join(or, ` OR `) + `)`
+	}
+	q += ` ORDER BY rowid`
+	rows, err := s.db.QueryContext(ctx, q, args...)
+	if err != nil {
+		return fmt.Errorf("job store: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var c WriteCall
+		var prof, resv, blk string
+		if err := rows.Scan(&c.ID, &c.RunID, &prof, &resv, &blk, &c.Step, &c.Time, &c.Method, &c.Path, &c.Status); err != nil {
+			return fmt.Errorf("job store: %w", err)
+		}
+		switch {
+		case prof != "":
+			c.Entity, c.SrcID = EntityProfile, prof
+		case resv != "":
+			c.Entity, c.SrcID = EntityReservation, resv
+		case blk != "":
+			c.Entity, c.SrcID = EntityBlock, blk
+		}
+		if err := fn(c); err != nil {
+			return err
+		}
+	}
+	return rows.Err()
+}

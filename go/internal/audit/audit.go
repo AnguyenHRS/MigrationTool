@@ -304,8 +304,15 @@ func (a *DB) insert(ctx context.Context, rows []prepared) error {
 type Filter struct {
 	Run    string
 	Entity string
-	SrcID  string
+	SrcID  string // exact V5 ID
+	// Record matches a V5 ID or an ID that starts with "<ID>|": an update-post job keys its
+	// record as "49463|<hash>" (phase 33c, user 2026-11-23).
+	Record string
 }
+
+// RecordRange is the half-open text range of the IDs "<id>|...": '}' follows '|', so the
+// range uses the (entity, src_id) index where a LIKE would not (and LIKE ignores case).
+func RecordRange(id string) (from, to string) { return id + "|", id + "}" }
 
 // Rows calls fn for each stored row matching f, in the order sent.
 func (a *DB) Rows(ctx context.Context, f Filter, fn func(Row) error) error {
@@ -324,6 +331,11 @@ func (a *DB) Rows(ctx context.Context, f Filter, fn func(Row) error) error {
 	if f.SrcID != "" {
 		q += ` AND s.src_id = ?`
 		args = append(args, f.SrcID)
+	}
+	if f.Record != "" {
+		from, to := RecordRange(f.Record)
+		q += ` AND (s.src_id = ? OR (s.src_id >= ? AND s.src_id < ?))`
+		args = append(args, f.Record, from, to)
 	}
 	q += ` ORDER BY s.seq`
 	rows, err := a.db.QueryContext(ctx, q, args...)
@@ -346,6 +358,25 @@ func (a *DB) Rows(ctx context.Context, f Filter, fn func(Row) error) error {
 		}
 	}
 	return rows.Err()
+}
+
+// IncompleteRuns lists the runs whose bodies are not all kept (an audit write failed), in
+// the order started.
+func (a *DB) IncompleteRuns(ctx context.Context) ([]string, error) {
+	rows, err := a.db.QueryContext(ctx, `SELECT run FROM runs WHERE incomplete = 1 ORDER BY started, run`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var r string
+		if err := rows.Scan(&r); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
 }
 
 // Count is the number of stored bodies.

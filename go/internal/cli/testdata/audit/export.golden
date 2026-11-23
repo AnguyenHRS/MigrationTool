@@ -1,0 +1,608 @@
+entity,record,step,operation,method,path,cloudId,httpStatus,sentAt,run,mappingHash,body
+profile,49463,create,postProfile,POST,/crm/v1/profiles,501,201,<sentAt>,<run>,<mappingHash>,000000001-profile-49463-postProfile.json
+profile,17250969,create,postProfile,POST,/crm/v1/profiles,502,201,<sentAt>,<run>,<mappingHash>,000000002-profile-17250969-postProfile.json
+profile,12963,create,postCompanyProfile,POST,/crm/v1/companies,503,201,<sentAt>,<run>,<mappingHash>,000000003-profile-12963-postCompanyProfile.json
+reservation,29525401,create,postReservation,POST,/rsv/v1/hotels/AJM/reservations,504,201,<sentAt>,<run>,<mappingHash>,000000004-reservation-29525401-postReservation.json
+reservation,29525401,routing,putRoutingInstructions,PUT,/csh/v1/hotels/AJM/reservations/504/routingInstructions/create,504,201,<sentAt>,<run>,<mappingHash>,000000005-reservation-29525401-putRoutingInstructions.json
+
+== 000000001-profile-49463-postProfile.json
+{
+  "profileDetails": {
+    "addresses": {
+      "addressInfo": [
+        {
+          "address": {
+            "addressLine": [
+              "08-299",
+              "Blk 128",
+              "St 11"
+            ],
+            "cityName": "Yishun",
+            "country": {
+              "code": "SG",
+              "value": "SG"
+            },
+            "language": "E",
+            "postalCode": "760128",
+            "primaryInd": true,
+            "type": "HOME"
+          }
+        },
+        {
+          "address": {
+            "cityName": "Singapore",
+            "country": {
+              "code": "SG",
+              "value": "SG"
+            },
+            "language": "E",
+            "primaryInd": false,
+            "type": "HOME"
+          }
+        }
+      ]
+    },
+    "createDateTime": "2017-05-05T17:29:34+07:00",
+    "creatorId": "MUHAMMAD.RAF",
+    "customer": {
+      "birthDate": "1988-07-16",
+      "gender": "Female",
+      "identifications": {
+        "identificationInfo": [
+          {
+            "identification": {
+              "idNumber": "K0436337D",
+              "idType": "PASSPORT"
+            }
+          },
+          {
+            "identification": {
+              "idNumber": "E3655331D",
+              "idType": "PASSPORT"
+            }
+          }
+        ]
+      },
+      "language": "E",
+      "nationality": "SG",
+      "personName": [
+        {
+          "givenName": "Yvonne",
+          "namePrefix": "Ms",
+          "nameTitle": "Ms",
+          "nameType": "Primary",
+          "surname": "Phua"
+        }
+      ]
+    },
+    "emails": {
+      "emailInfo": [
+        {
+          "email": {
+            "emailAddress": "von_88@hotmail.com",
+            "primaryInd": true,
+            "type": "EMAIL"
+          }
+        },
+        {
+          "email": {
+            "emailAddress": "von_882@hotmail.com",
+            "primaryInd": false,
+            "type": "EMAIL"
+          }
+        }
+      ]
+    },
+    "mailingActions": {
+      "active": true
+    },
+    "markAsRecentlyAccessed": true,
+    "markForHistory": true,
+    "privacyInfo": {
+      "allowEmail": false,
+      "allowPhone": false,
+      "allowSMS": false,
+      "autoEnrollLoyaltyProgram": false,
+      "infoFromThirdParty": true,
+      "optInMarketResearch": true
+    },
+    "profileMemberships": {
+      "profileMembership": [
+        {
+          "centralSetup": false,
+          "inactive": false,
+          "membershipId": "88010221702037",
+          "membershipLevel": "SILVER",
+          "membershipType": "ONYXRWD",
+          "nameOnCard": "YVONNE PHUA",
+          "signupDate": "2017-10-14"
+        }
+      ]
+    },
+    "profileType": "Guest",
+    "requestForHotel": "AJM",
+    "statusCode": "Active",
+    "telephones": {
+      "telephoneInfo": [
+        {
+          "telephone": {
+            "phoneNumber": "65 91784232",
+            "phoneTechType": "PHONE",
+            "phoneUseType": "MOBILE",
+            "primaryInd": true
+          }
+        }
+      ]
+    },
+    "userDefinedFields": {
+      "characterUDFs": [
+        {
+          "name": "UDFC10",
+          "value": "49463"
+        }
+      ]
+    }
+  }
+}
+
+== 000000002-profile-17250969-postProfile.json
+{
+  "profileDetails": {
+    "addresses": {
+      "addressInfo": [
+        {
+          "address": {
+            "country": {
+              "code": "SG",
+              "value": "SG"
+            },
+            "language": "E",
+            "primaryInd": true,
+            "type": "HOME"
+          }
+        }
+      ]
+    },
+    "createDateTime": "2024-09-21T09:54:30+07:00",
+    "creatorId": "*SYNXIS2*",
+    "customer": {
+      "birthDate": "1961-04-26",
+      "gender": "Male",
+      "identifications": {
+        "identificationInfo": [
+          {
+            "identification": {
+              "idNumber": "K2279604K",
+              "idType": "PASSPORT"
+            }
+          }
+        ]
+      },
+      "language": "E",
+      "nationality": "SG",
+      "personName": [
+        {
+          "givenName": "Rosly",
+          "namePrefix": "Mr",
+          "nameTitle": "Mr",
+          "nameType": "Primary",
+          "surname": "Sahmat"
+        }
+      ]
+    },
+    "mailingActions": {
+      "active": true
+    },
+    "markAsRecentlyAccessed": true,
+    "markForHistory": false,
+    "privacyInfo": {
+      "allowEmail": false,
+      "allowPhone": false,
+      "allowSMS": false,
+      "autoEnrollLoyaltyProgram": false,
+      "infoFromThirdParty": true,
+      "optInMarketResearch": true
+    },
+    "profileType": "Guest",
+    "requestForHotel": "AJM",
+    "statusCode": "Active",
+    "telephones": {
+      "telephoneInfo": [
+        {
+          "telephone": {
+            "phoneNumber": "65 96689541",
+            "phoneTechType": "PHONE",
+            "phoneUseType": "MOBILE",
+            "primaryInd": true
+          }
+        }
+      ]
+    },
+    "userDefinedFields": {
+      "characterUDFs": [
+        {
+          "name": "UDFC10",
+          "value": "17250969"
+        }
+      ]
+    }
+  }
+}
+
+== 000000003-profile-12963-postCompanyProfile.json
+{
+  "companyDetails": {
+    "addresses": {
+      "addressInfo": [
+        {
+          "address": {
+            "addressLine": [
+              "999/9 Rama I Road",
+              "The Offices at Central World",
+              "27th floor, Patumwan"
+            ],
+            "cityName": "Bangkok",
+            "country": {
+              "code": "TH",
+              "value": "TH"
+            },
+            "language": "E",
+            "postalCode": "10330",
+            "primaryInd": true,
+            "type": "BUSINESS"
+          }
+        },
+        {
+          "address": {
+            "addressLine": [
+              "30 Cecil Street, #19-08",
+              "Prudential Tower"
+            ],
+            "cityName": "Singapore",
+            "country": {
+              "code": "SG",
+              "value": "SG"
+            },
+            "language": "E",
+            "postalCode": "049712",
+            "primaryInd": false,
+            "type": "BUSINESS"
+          }
+        }
+      ]
+    },
+    "company": {
+      "companyName": "Agoda"
+    },
+    "createDateTime": "2012-05-18T18:04:50+07:00",
+    "creatorId": "ELLENI.CHA",
+    "emails": {
+      "emailInfo": [
+        {
+          "email": {
+            "emailAddress": "biz@agoda.com",
+            "primaryInd": true,
+            "type": "EMAIL"
+          }
+        }
+      ]
+    },
+    "profileType": "Agent",
+    "registeredProperty": "AJM",
+    "statusCode": "Active",
+    "telephones": {
+      "telephoneInfo": [
+        {
+          "telephone": {
+            "phoneNumber": "66 26461225-6",
+            "phoneTechType": "FAX",
+            "phoneUseType": "FAX",
+            "primaryInd": true
+          }
+        },
+        {
+          "telephone": {
+            "phoneNumber": "66 26259216",
+            "phoneTechType": "PHONE",
+            "phoneUseType": "BUSINESS",
+            "primaryInd": true
+          }
+        },
+        {
+          "telephone": {
+            "phoneNumber": "65-63297539",
+            "phoneTechType": "PHONE",
+            "phoneUseType": "BUSINESS",
+            "primaryInd": false
+          }
+        },
+        {
+          "telephone": {
+            "phoneNumber": "65-62484501",
+            "phoneTechType": "FAX",
+            "phoneUseType": "FAX",
+            "primaryInd": false
+          }
+        },
+        {
+          "telephone": {
+            "phoneNumber": "6620164101",
+            "phoneTechType": "PHONE",
+            "phoneUseType": "BUSINESS",
+            "primaryInd": false
+          }
+        },
+        {
+          "telephone": {
+            "phoneNumber": "65-62484615",
+            "phoneTechType": "PHONE",
+            "phoneUseType": "BUSINESS",
+            "primaryInd": false
+          }
+        }
+      ]
+    },
+    "uRLs": {
+      "uRLInfo": [
+        {
+          "url": {
+            "type": "WEB",
+            "typeDescription": "Web Page",
+            "value": "www.agoda.com"
+          }
+        }
+      ]
+    },
+    "userDefinedFields": {
+      "characterUDFs": [
+        {
+          "name": "UDFC10",
+          "value": "12963"
+        }
+      ]
+    }
+  }
+}
+
+== 000000004-reservation-29525401-postReservation.json
+{
+  "reservations": {
+    "reservation": [
+      {
+        "comments": [
+          {
+            "comment": {
+              "commentTitle": "Reservation Notes",
+              "createDateTime": "2026-02-20T14:43:41+07:00",
+              "creatorId": "*SYNXIS2*",
+              "notificationLocation": "RESERVATION",
+              "text": {
+                "value": "NonSmoke, LargeBed, QuietRoom, AdditionalNotes:Request an extra bed!. Requesting Luggage storage  Away from elevator  Car parking."
+              },
+              "type": "GEN"
+            }
+          },
+          {
+            "comment": {
+              "commentTitle": "Reservation Notes",
+              "createDateTime": "2026-02-20T14:43:41+07:00",
+              "creatorId": "*SYNXIS2*",
+              "notificationLocation": "RESERVATION",
+              "text": {
+                "value": "~VCC AuthorizationAmount=1825.22 CurrencyCode=MYR CardActivation=2026-05-28T08:00:00 VCCExpirationDate=2026-10-29 VCC~"
+              },
+              "type": "GEN"
+            }
+          }
+        ],
+        "computedReservationStatus": "Reserved",
+        "externalReferences": [
+          {
+            "id": "77251SG378789",
+            "idContext": "GUESTID",
+            "idExtension": 1
+          },
+          {
+            "id": "29525401",
+            "idContext": "PMSID",
+            "idExtension": 1
+          },
+          {
+            "id": "77251SG378789",
+            "idContext": "SYNXIS2",
+            "idExtension": 1
+          }
+        ],
+        "hotelId": "AJM",
+        "overrideRoomOwnership": true,
+        "overrideRotationRoom": true,
+        "preRegistered": false,
+        "reservationGuests": [
+          {
+            "primary": true,
+            "profileInfo": {
+              "profileIdList": [
+                {
+                  "id": "502",
+                  "type": "Profile"
+                }
+              ]
+            }
+          }
+        ],
+        "reservationPaymentMethods": [
+          {
+            "folioView": 1,
+            "paymentCard": {
+              "cardHolderName": "Agoda Services",
+              "cardNumber": "{{token:29525401:1799}}",
+              "cardNumberLast4Digits": "1799",
+              "cardOrToken": "Token",
+              "expirationDate": "2026-10-31"
+            },
+            "paymentMethod": "MC"
+          }
+        ],
+        "reservationStatus": "Reserved",
+        "roomStay": {
+          "arrivalDate": "2026-05-29",
+          "bookingMedium": "SM",
+          "departureDate": "2026-06-01",
+          "guarantee": {
+            "guaranteeCode": "DPPD"
+          },
+          "roomRates": [
+            {
+              "commissionable": false,
+              "end": "2026-05-31",
+              "fixedRate": true,
+              "guestCounts": {
+                "adults": 3,
+                "children": 0
+              },
+              "marketCode": "OAPR",
+              "numberOfUnits": 1,
+              "pseudoRoom": false,
+              "ratePlanCode": "O15A4",
+              "rates": {
+                "rate": [
+                  {
+                    "base": {
+                      "amountBeforeTax": 548.88,
+                      "currencyCode": "MYR"
+                    },
+                    "discount": {
+                      "amount": 0.0
+                    },
+                    "end": "2026-05-30",
+                    "start": "2026-05-29"
+                  },
+                  {
+                    "base": {
+                      "amountBeforeTax": 474.8,
+                      "currencyCode": "MYR"
+                    },
+                    "discount": {
+                      "amount": 0.0
+                    },
+                    "end": "2026-05-31",
+                    "start": "2026-05-31"
+                  }
+                ]
+              },
+              "roomType": "DXAK",
+              "roomTypeCharged": "DXAK",
+              "sourceCode": "OTA",
+              "start": "2026-05-29",
+              "stayProfiles": [
+                {
+                  "profileIdList": [
+                    {
+                      "id": "503",
+                      "type": "Profile"
+                    }
+                  ],
+                  "reservationProfileType": "TravelAgent"
+                }
+              ],
+              "suppressRate": true
+            }
+          ]
+        },
+        "roomStayReservation": false,
+        "sourceOfSale": {
+          "sourceCode": "AJM",
+          "sourceType": "PMS"
+        },
+        "userDefinedFields": {
+          "characterUDFs": [
+            {
+              "name": "UDFC14",
+              "value": "AJM-29525401"
+            },
+            {
+              "name": "UDFC15",
+              "value": "AJM-17250969"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
+
+== 000000005-reservation-29525401-putRoutingInstructions.json
+{
+  "criteria": {
+    "comp": {},
+    "folio": {
+      "folioWindowNo": 2,
+      "guestInfo": {
+        "profileIdList": [
+          {
+            "id": "502",
+            "type": "Profile"
+          }
+        ]
+      },
+      "instructions": [
+        {
+          "billingInstructions": [
+            {
+              "billingCode": "RO"
+            }
+          ],
+          "duration": {
+            "daily": false,
+            "friday": true,
+            "monday": true,
+            "saturday": true,
+            "sunday": true,
+            "thursday": true,
+            "timeSpan": {
+              "endDate": "2026-06-01",
+              "startDate": "2026-05-29"
+            },
+            "tuesday": true,
+            "wednesday": true
+          }
+        },
+        {
+          "billingInstructions": [
+            {
+              "billingCode": "RB"
+            }
+          ],
+          "duration": {
+            "daily": false,
+            "friday": true,
+            "monday": true,
+            "saturday": true,
+            "sunday": true,
+            "thursday": true,
+            "timeSpan": {
+              "endDate": "2026-06-01",
+              "startDate": "2026-05-29"
+            },
+            "tuesday": true,
+            "wednesday": true
+          }
+        }
+      ],
+      "payeeInfo": {
+        "payeeId": {
+          "id": "503",
+          "type": "Profile"
+        }
+      }
+    },
+    "hotelId": "AJM",
+    "refreshFolio": true,
+    "request": {},
+    "reservationId": {
+      "id": "504",
+      "type": "Reservation"
+    },
+    "retrievePostingsForRoomRouting": false
+  }
+}
