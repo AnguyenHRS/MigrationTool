@@ -49,7 +49,22 @@ Backups are in `runs/backup/` (`store-<run>.db`, one before each post of a used 
 are kept). The files a restore or a new store replaced stay beside the store as
 `store.db.aside-<time>`.
 
-## 4. Rules that prevent most of this
+## 4. Sent bodies (audit.db) after a crash
+
+Every request body OPERA Cloud accepted is kept in `runs/audit.db`, beside the store (`audit` exports them). Bodies are
+written in batches, so after a crash, a kill or a power cut audit.db can miss the last batch: up to 256 bodies, or
+the last half second. Nothing is lost for the post: the store's `HttpRequest` still lists every call, and the next post
+works from the store, never from audit.db.
+
+**What you see.** `audit` lists those calls with body `body not kept` (or `answer lost (may have reached OPERA Cloud)`
+when the call had no answer). Such a run is **not** in `incompleteRuns`: that list only names runs where writing
+audit.db failed while the post went on.
+
+**What you do.** Nothing to repair. Never delete, move or copy `audit.db` or its `-wal` file by hand. A restored backup
+(**Restore latest backup**) keeps using the same audit.db. After **Start a new store** the next post sets the old
+audit.db aside as `audit.db.aside-<time>` (kept, never deleted; `audit` reads only the current audit.db) and starts a new one.
+
+## 5. Rules that prevent most of this
 
 - **One copy of a hotel folder posts.** The tool allows one post per OPERA Cloud hotel at a time on
   this PC ("another post to this hotel is running"). The lock is per PC and Windows user: never post
