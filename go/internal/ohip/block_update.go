@@ -113,17 +113,20 @@ func (c *Client) ReadBlockRaw(ctx context.Context, blockID string) (json.RawMess
 
 // UpdateBlock sends header fields of a block ({"blocks": [{blockIdList, hotelId, ...}]}).
 func (c *Client) UpdateBlock(ctx context.Context, blockID string, body []byte) error {
+	ctx = tagged(ctx, "putBlock", body, blockID)
 	return noContent("putBlock")(c.blk.PutBlockWithBody(ctx, c.cfg.HotelID, blockID, "application/json", bytes.NewReader(body)))
 }
 
 // ShiftBlock moves a block to a new start date, keeping its length ({"criteria": {...}}).
 func (c *Client) ShiftBlock(ctx context.Context, blockID string, body []byte) error {
+	ctx = tagged(ctx, "putBlockShift", body, blockID)
 	return noContent("putBlockShift")(c.blk.PutBlockShiftWithBody(ctx, c.cfg.HotelID, blockID, "application/json", bytes.NewReader(body)))
 }
 
 // UpdatePackage sends a whole package (putPackage), schedules by newTimeSpan with
 // adjustOverlappingRange, as Oracle's sample "put Package".
 func (c *Client) UpdatePackage(ctx context.Context, code string, body []byte) error {
+	ctx = tagged(ctx, "putPackage", body, code)
 	return noContent("putPackage")(c.rtp.PutPackageWithBody(ctx, c.cfg.HotelID, code, "application/json", bytes.NewReader(body)))
 }
 

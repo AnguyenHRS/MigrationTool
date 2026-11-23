@@ -79,10 +79,13 @@ type errorResponse struct {
 	Title string `json:"title"`
 }
 
+// TokenPath is the OAuth token operation's path (the call log knows it is no OPERA data write).
+const TokenPath = "/oauth/v1/tokens"
+
 func (ts *TokenSource) fetch(ctx context.Context) (string, time.Duration, error) {
 	form := url.Values{"grant_type": {"client_credentials"}, "scope": {ts.cfg.Scope}}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
-		ts.cfg.OHIPURL+"/oauth/v1/tokens", strings.NewReader(form.Encode()))
+		ts.cfg.OHIPURL+TokenPath, strings.NewReader(form.Encode()))
 	if err != nil {
 		return "", 0, fmt.Errorf("token request: %w", err)
 	}

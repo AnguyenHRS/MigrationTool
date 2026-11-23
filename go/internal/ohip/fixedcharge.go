@@ -57,6 +57,7 @@ func (c *Client) ReservationFixedCharges(ctx context.Context, reservationID stri
 
 // CreateFixedCharge sends one postFixedCharges body (transform.FixedChargeRequest).
 func (c *Client) CreateFixedCharge(ctx context.Context, reservationID string, body []byte) error {
+	ctx = tagged(ctx, "postFixedCharges", body, reservationID)
 	const op = "postFixedCharges"
 	resp, err := c.csh.PostFixedChargesWithBody(ctx, c.cfg.HotelID, reservationID, "application/json", bytes.NewReader(body))
 	if err != nil {

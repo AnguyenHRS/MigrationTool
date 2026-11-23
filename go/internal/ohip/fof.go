@@ -77,12 +77,14 @@ func (c *Client) GetReservationStay(ctx context.Context, reservationID string) (
 
 // AssignRoom puts a cloud reservation in a room (postRoomAssignment).
 func (c *Client) AssignRoom(ctx context.Context, reservationID string, body []byte) error {
+	ctx = tagged(ctx, "postRoomAssignment", body, reservationID)
 	const op = "postRoomAssignment"
 	return noContent(op)(c.fof.PostRoomAssignmentWithBody(ctx, c.cfg.HotelID, reservationID, "application/json", bytes.NewReader(body)))
 }
 
 // CheckIn checks a cloud reservation in (postCheckIn).
 func (c *Client) CheckIn(ctx context.Context, reservationID string, body []byte) error {
+	ctx = tagged(ctx, "postCheckIn", body, reservationID)
 	const op = "postCheckIn"
 	return noContent(op)(c.fof.PostCheckInWithBody(ctx, c.cfg.HotelID, reservationID, "application/json", bytes.NewReader(body)))
 }

@@ -75,6 +75,7 @@ func (c *Client) DepositState(ctx context.Context, reservationID string) (Deposi
 // PostDeposit posts a deposit payment on a cloud reservation (postDepositPayment) with the body
 // of DepositBody.
 func (c *Client) PostDeposit(ctx context.Context, reservationID string, body []byte) error {
+	ctx = tagged(ctx, "postDepositPayment", body, reservationID)
 	return noContent("postDepositPayment")(c.csh.PostDepositPaymentWithBody(ctx, c.cfg.HotelID, reservationID, "application/json", bytes.NewReader(body)))
 }
 

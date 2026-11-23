@@ -15,7 +15,8 @@ package cli
 // once above which the fake answers 429, default 0 = never), PERF_IDLE ("default" = the
 // transport as the tool builds it: Go's 2 idle connections per host before phase 32j, workers +
 // 4 since; "workers" = the test sets workers + 4 itself, default both),
-// PERF_OUT (file for the result table).
+// PERF_AUDIT (phase 33b: "on", "off" or "on,off", the audit copy of accepted writes; default
+// "on"), PERF_OUT (file for the result table).
 
 import (
 	"bytes"
@@ -295,32 +296,36 @@ func TestPostThroughput(t *testing.T) {
 	}
 	var lines []string
 	lines = append(lines, fmt.Sprintf("records %d (%d profiles, %d reservations), new connection %v, throttle %d", np+nr, np, nr, dial, throttle),
-		"| latency | idle conns | workers | wall | records/min | calls | calls/s | new conns | p50 call | p95 call | 429 | created | failed | unfinished | duplicates |",
-		"|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
-	for _, l := range perfEnvList("PERF_LATENCY", "300ms,1s") {
-		latency, err := time.ParseDuration(l)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, idle := range perfEnvList("PERF_IDLE", "default,workers") {
-			for _, ws := range perfEnvList("PERF_WORKERS", "1,4,8,12,16") {
-				w, err := strconv.Atoi(ws)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if w == 1 && idle == "workers" {
-					continue // one worker uses one connection either way
-				}
-				c := perfCase{workers: w, latency: latency, dial: dial, throttle: throttle, idle: idle}
-				r := runPerfCase(t, c, np, nr)
-				line := fmt.Sprintf("| %v | %s | %d | %.1f s | %.0f | %d | %.1f | %d | %d ms | %d ms | %d | %d | %d | %d | %d |",
-					latency, idle, w, r.wall.Seconds(), float64(r.records)/r.wall.Minutes(), r.calls,
-					float64(r.calls)/r.wall.Seconds(), r.conns, r.p50.Milliseconds(), r.p95.Milliseconds(),
-					r.throttled, r.created, r.failed, r.unfinished, r.duplicates)
-				t.Log(line)
-				lines = append(lines, line)
-				if r.duplicates != 0 {
-					t.Errorf("%+v: %d duplicates", c, r.duplicates)
+		"| audit | latency | idle conns | workers | wall | records/min | calls | calls/s | new conns | p50 call | p95 call | 429 | created | failed | unfinished | duplicates |",
+		"|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+	defer func(old bool) { auditOff = old }(auditOff)
+	for _, a := range perfEnvList("PERF_AUDIT", "on") {
+		auditOff = a == "off"
+		for _, l := range perfEnvList("PERF_LATENCY", "300ms,1s") {
+			latency, err := time.ParseDuration(l)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, idle := range perfEnvList("PERF_IDLE", "default,workers") {
+				for _, ws := range perfEnvList("PERF_WORKERS", "1,4,8,12,16") {
+					w, err := strconv.Atoi(ws)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if w == 1 && idle == "workers" {
+						continue // one worker uses one connection either way
+					}
+					c := perfCase{workers: w, latency: latency, dial: dial, throttle: throttle, idle: idle}
+					r := runPerfCase(t, c, np, nr)
+					line := fmt.Sprintf("| %s | %v | %s | %d | %.1f s | %.0f | %d | %.1f | %d | %d ms | %d ms | %d | %d | %d | %d | %d |",
+						a, latency, idle, w, r.wall.Seconds(), float64(r.records)/r.wall.Minutes(), r.calls,
+						float64(r.calls)/r.wall.Seconds(), r.conns, r.p50.Milliseconds(), r.p95.Milliseconds(),
+						r.throttled, r.created, r.failed, r.unfinished, r.duplicates)
+					t.Log(line)
+					lines = append(lines, line)
+					if r.duplicates != 0 {
+						t.Errorf("%+v: %d duplicates", c, r.duplicates)
+					}
 				}
 			}
 		}

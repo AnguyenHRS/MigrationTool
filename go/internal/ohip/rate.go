@@ -56,22 +56,26 @@ func (c *Client) GetRatePlan(ctx context.Context, code string) (RatePlanHit, err
 // CreateRatePlan posts a rate plan. The cloud key of a rate plan is its code, so no ID is
 // read from the answer.
 func (c *Client) CreateRatePlan(ctx context.Context, body []byte) error {
+	ctx = tagged(ctx, "postRatePlan", body, "")
 	return noContent("postRatePlan")(c.rtp.PostRatePlanWithBody(ctx, c.cfg.HotelID, "application/json", bytes.NewReader(body)))
 }
 
 // CreateRatePlanSchedules posts the schedules of a rate plan.
 func (c *Client) CreateRatePlanSchedules(ctx context.Context, code string, body []byte) error {
+	ctx = tagged(ctx, "postRatePlanSchedules", body, code)
 	return noContent("postRatePlanSchedules")(c.rtp.PostRatePlanSchedulesWithBody(ctx, c.cfg.HotelID, code, "application/json", bytes.NewReader(body)))
 }
 
 // UpdateRatePlan sends the whole rate plan header (putRatePlan, phase 19d).
 func (c *Client) UpdateRatePlan(ctx context.Context, code string, body []byte) error {
+	ctx = tagged(ctx, "putRatePlan", body, code)
 	return noContent("putRatePlan")(c.rtp.PutRatePlanWithBody(ctx, c.cfg.HotelID, code, "application/json", bytes.NewReader(body)))
 }
 
 // UpdateRatePlanSchedules changes schedules already in the cloud, each named by its
 // ratePlanScheduleId (putRatePlanSchedules, phase 19d).
 func (c *Client) UpdateRatePlanSchedules(ctx context.Context, code string, body []byte) error {
+	ctx = tagged(ctx, "putRatePlanSchedules", body, code)
 	return noContent("putRatePlanSchedules")(c.rtp.PutRatePlanSchedulesWithBody(ctx, c.cfg.HotelID, code, "application/json", bytes.NewReader(body)))
 }
 

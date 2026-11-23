@@ -458,7 +458,7 @@ func (p *resPoster) run(ctx context.Context, st *store.Store, hash string) outco
 		return outFailed
 	}
 	// The version is the body with its placeholders, never the request with tokens or card numbers.
-	return p.create(ctx, j, send, versionSeed(p.src.file, raw))
+	return p.create(ctx, j, raw, send, versionSeed(p.src.file, raw))
 }
 
 // build transforms the reservation for this run: profile, block and package IDs come from the
@@ -624,8 +624,9 @@ func (p *resPoster) swap(raw []byte, pattern *regexp.Regexp, lookup TokenFunc) (
 // create runs search-then-create (PMSID) until the outcome is known or the verify budget is
 // spent, as for profiles: a lost answer is verified, never re-sent blindly.
 // seed is the version recorded with the cloud ID when the reservation is ours (created now, or
-// found after a lost answer).
-func (p *resPoster) create(ctx context.Context, j store.Job, body []byte, seed *store.VersionSeed) outcome {
+// found after a lost answer). raw is the body as built (card placeholders), kept by the audit
+// copy; body is the one sent (tokens swapped in).
+func (p *resPoster) create(ctx context.Context, j store.Job, raw, body []byte, seed *store.VersionSeed) outcome {
 	if !p.opt.take(ctx, p.src.file) {
 		return outNotSent // post --limit used up, or stopped: the next run sends it
 	}
@@ -665,7 +666,7 @@ func (p *resPoster) create(ctx context.Context, j store.Job, body []byte, seed *
 		}
 
 		if !unsure {
-			id, err := p.opt.Cloud.CreateReservation(ctx, body)
+			id, err := p.opt.Cloud.CreateReservation(ohip.WithAuditBody(ctx, raw), body)
 			switch {
 			case err == nil:
 				if _, err := st.DoneSeed(ctx, j, id, seed); err != nil {

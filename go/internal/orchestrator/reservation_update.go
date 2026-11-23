@@ -92,9 +92,10 @@ func (p *resPoster) reservationUpdate() (updateFunc, func(context.Context, strin
 			if err != nil {
 				return readBackError(err.Error())
 			}
-			sctx := ctx
+			// The audit copy keeps the built body (card placeholders), never the one sent.
+			sctx := ohip.WithAuditBody(ctx, data)
 			if reservationAdds(want, cloud) {
-				sctx = ohip.NoRepeat(ctx) // a new note, trace, alert or package has no id yet
+				sctx = ohip.NoRepeat(sctx) // a new note, trace, alert or package has no id yet
 			}
 			if err := p.opt.Cloud.UpdateReservation(sctx, cloudID, send); err != nil {
 				return scrubbedErr{err, p.scrub(err.Error())}

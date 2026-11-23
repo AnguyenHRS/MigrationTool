@@ -93,5 +93,6 @@ func (c *Client) arAccountsPage(ctx context.Context, p *ars.GetAccountsParams, o
 // CreateARAccount posts an AR account body (JSON, built by transform.ARAccount) and
 // returns the new account ID from the Location header. Operation postAccount in ars.json.
 func (c *Client) CreateARAccount(ctx context.Context, body []byte) (string, error) {
+	ctx = tagged(ctx, "postAccount", body, "")
 	return created("postAccount")(c.ars.PostAccountWithBody(ctx, c.cfg.HotelID, "application/json", bytes.NewReader(body)))
 }

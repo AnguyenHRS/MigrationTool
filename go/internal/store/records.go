@@ -48,6 +48,14 @@ func (s *Store) SetSecrets(tokens []string) {
 	}
 }
 
+// Secrets are the run's tokens and card numbers named by SetSecrets (the audit copy removes
+// them from the bodies it keeps, phase 33b).
+func (s *Store) Secrets() []string {
+	s.maskMu.RLock()
+	defer s.maskMu.RUnlock()
+	return append([]string(nil), s.secrets...)
+}
+
 // Mask prepares any text for the store: the run's card tokens become [token], card-like numbers
 // keep their last 4 digits, and long texts are cut (Scrub).
 func (s *Store) Mask(text string) string {

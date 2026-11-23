@@ -52,6 +52,7 @@ func (c *Client) readPackage(ctx context.Context, code string, fetch []rtp.GetPa
 // CreatePackage posts a package. The cloud key of a package is its code (in the path), so no
 // ID is read from the answer.
 func (c *Client) CreatePackage(ctx context.Context, code string, body []byte) error {
+	ctx = tagged(ctx, "postPackage", body, code)
 	return noContent("postPackage")(c.rtp.PostPackageWithBody(ctx, c.cfg.HotelID, code, "application/json", bytes.NewReader(body)))
 }
 

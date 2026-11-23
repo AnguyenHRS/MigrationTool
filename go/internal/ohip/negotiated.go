@@ -58,6 +58,7 @@ func (c *Client) ProfileNegotiatedRates(ctx context.Context, profileID string) (
 
 // CreateNegotiatedRates sends one postNegotiatedRates body (transform.NegotiatedRatesBody).
 func (c *Client) CreateNegotiatedRates(ctx context.Context, body []byte) error {
+	ctx = tagged(ctx, "postNegotiatedRates", body, "")
 	const op = "postNegotiatedRates"
 	resp, err := c.rtp.PostNegotiatedRatesWithBody(ctx, c.cfg.HotelID, "application/json", bytes.NewReader(body))
 	if err != nil {

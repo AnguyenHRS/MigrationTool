@@ -49,6 +49,7 @@ func (c *Client) ProfilePreferences(ctx context.Context, profileID string) ([]Pr
 // AddProfilePreferences sends one postPreference (transform.PreferencesBody). Operation
 // postPreference in crm.json.
 func (c *Client) AddProfilePreferences(ctx context.Context, profileID string, body []byte) error {
+	ctx = tagged(ctx, "postPreference", body, profileID)
 	const op = "postPreference"
 	resp, err := c.crm.PostPreferenceWithBody(ctx, profileID, "application/json", bytes.NewReader(body))
 	if err != nil {

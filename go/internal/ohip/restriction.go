@@ -108,6 +108,7 @@ func (c *Client) getRestrictions(ctx context.Context, from, to openapi_types.Dat
 
 // CreateRestriction posts one hotel restriction (createRestriction body).
 func (c *Client) CreateRestriction(ctx context.Context, body []byte) error {
+	ctx = tagged(ctx, "postRestriction", body, "")
 	return noContent("postRestriction")(c.par.PostRestrictionWithBody(ctx, c.cfg.HotelID, "application/json", bytes.NewReader(body)))
 }
 
@@ -159,6 +160,7 @@ func (c *Client) getBlockRestrictions(ctx context.Context, blockID string, from,
 
 // CreateBlockRestriction posts one block restriction (blockRestriction body).
 func (c *Client) CreateBlockRestriction(ctx context.Context, blockID string, body []byte) error {
+	ctx = tagged(ctx, "postBlockRestriction", body, blockID)
 	return noContent("postBlockRestriction")(c.blk.PostBlockRestrictionWithBody(ctx, blockID, "application/json", bytes.NewReader(body)))
 }
 

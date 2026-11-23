@@ -22,6 +22,10 @@ type Recorded struct {
 	Status   int    // 0: no answer
 	Duration time.Duration
 	Problem  string // OHIP's problem text of a non-2xx answer, or the transport error
+	// Audit is the write's audit tag (phase 33b), set on an answered write only: the body as
+	// the tool built it, never the one on the wire. CloudID is the Location header's ID when
+	// the answer has one. nil for a read and for a write its wrapper did not tag.
+	Audit *AuditTag
 }
 
 // problemBodyMax bounds the body read for the problem text of a failed call.
@@ -86,6 +90,13 @@ func (r recorder) RoundTrip(req *http.Request) (*http.Response, error) {
 		c.Problem = err.Error()
 	default:
 		c.Status = resp.StatusCode
+		if t := auditTagOf(req.Context()); t != nil && isWrite(req.Method) {
+			a := *t // one copy per try: a retry must not see this try's answer
+			if id := idFromLocation(resp.Header.Get("Location")); id != "" {
+				a.CloudID = id
+			}
+			c.Audit = &a
+		}
 		if resp.StatusCode < 200 || resp.StatusCode > 299 {
 			b, _ := io.ReadAll(io.LimitReader(resp.Body, problemBodyMax))
 			rest := resp.Body

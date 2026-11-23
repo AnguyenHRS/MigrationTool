@@ -52,6 +52,7 @@ func (c *Client) ProfileCommissionAccounts(ctx context.Context, profileID string
 // (transform.CommissionAccountBody): a profile without a commission account at the hotel. UAT
 // 2026-11-04: the PUT answers HTTP 400 "Profile commission account not found." for such a profile.
 func (c *Client) AddProfileCommissionAccount(ctx context.Context, profileID string, body []byte) error {
+	ctx = tagged(ctx, "postProfileCommissionAccount", body, profileID)
 	const op = "postProfileCommissionAccount"
 	resp, err := c.crm.PostProfileCommissionAccountWithBody(ctx, profileID, "application/json", bytes.NewReader(body))
 	return commissionAnswer(op, resp, err)
@@ -60,6 +61,7 @@ func (c *Client) AddProfileCommissionAccount(ctx context.Context, profileID stri
 // SetProfileCommissionAccount sends one setProfileCommissionAccount body: it changes the
 // profile's existing commission account at the hotel.
 func (c *Client) SetProfileCommissionAccount(ctx context.Context, profileID string, body []byte) error {
+	ctx = tagged(ctx, "setProfileCommissionAccount", body, profileID)
 	const op = "setProfileCommissionAccount"
 	resp, err := c.crm.SetProfileCommissionAccountWithBody(ctx, profileID, "application/json", bytes.NewReader(body))
 	return commissionAnswer(op, resp, err)
@@ -72,6 +74,7 @@ func (c *Client) SetProfileCommissionAccount(ctx context.Context, profileID stri
 // "Profile commission account not found." (with or without bankAccountIdType and validatePending);
 // without hotelId: HTTP 400 "Invalid Webservice Request".
 func (c *Client) DeleteProfileCommissionAccount(ctx context.Context, profileID string, k CommissionAccountKey) error {
+	ctx = tagged(ctx, "deleteProfileCommissionAccount", nil, profileID)
 	const op = "deleteProfileCommissionAccount"
 	// The types and context getProfileCommissionAccount returns for the profile and bank account.
 	profileType, profileContext, bankType := "Profile", "OPERA", "BankAccountId"

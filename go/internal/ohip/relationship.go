@@ -88,6 +88,7 @@ func (c *Client) ProfileRelationships(ctx context.Context, profileID string) ([]
 // AddProfileRelationship sends one postProfileRelationship body (transform.RelationshipBody)
 // linking cloud profile sourceID to targetID.
 func (c *Client) AddProfileRelationship(ctx context.Context, sourceID, targetID string, body []byte) error {
+	ctx = tagged(ctx, "postProfileRelationship", body, sourceID)
 	const op = "postProfileRelationship"
 	resp, err := c.crm.PostProfileRelationshipWithBody(ctx, sourceID, targetID, "application/json", bytes.NewReader(body))
 	if err != nil {

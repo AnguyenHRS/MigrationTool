@@ -148,6 +148,8 @@ func runUtility(ctx context.Context, args []string, g *globals, stdout, stderr i
 		if err := st.StartPostRun(ctx, key, run, "utility "+kind); err != nil {
 			return fail(err)
 		}
+		// Every accepted write's body kept in audit.db (phase 33b), drained when the run ends.
+		defer openAudit(ctx, st, g.store, calls, run, g.mapping, stderr)()
 	}
 	u := newUtilityKind(kind, rows, set, client, st, stderr, g.settings, false)
 	rs, err := u.check(ctx)

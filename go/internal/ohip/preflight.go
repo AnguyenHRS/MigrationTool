@@ -94,6 +94,7 @@ func blockID(l *blk.BlockIdList) string {
 // CreateBlock posts a block ({"blocks": {"blockInfo": [{"block": ...}]}}) and returns the new
 // block ID from the Location header. Operation postBlock in blk.json.
 func (c *Client) CreateBlock(ctx context.Context, body []byte) (string, error) {
+	ctx = tagged(ctx, "postBlock", body, "")
 	return created("postBlock")(c.blk.PostBlockWithBody(ctx, c.cfg.HotelID, "application/json", bytes.NewReader(body)))
 }
 
@@ -231,6 +232,7 @@ func (c *Client) availabilityWindow(ctx context.Context, start, end time.Time, o
 // A hop is not repeated after a lost answer (NoRepeat, phase 32l): the caller reads the
 // block's status before the next hop.
 func (c *Client) ChangeBlockStatus(ctx context.Context, blockID string, body []byte) error {
+	ctx = tagged(ctx, "putBlockStatus", body, blockID)
 	const op = "putBlockStatus"
 	ctx = NoRepeat(ctx)
 	resp, err := c.blk.PutBlockStatusWithBody(ctx, c.cfg.HotelID, blockID, "application/json", bytes.NewReader(body))
@@ -251,6 +253,7 @@ func (c *Client) ChangeBlockStatus(ctx context.Context, blockID string, body []b
 // with allocation "INITIAL" (2026-10-22). The whole request is refused when one night does
 // not fit the house ("No rooms available at ROOM TYPE level").
 func (c *Client) SetBlockAllocation(ctx context.Context, blockID string, body []byte) error {
+	ctx = tagged(ctx, "putBlockAllocation", body, blockID)
 	const op = "putBlockAllocation"
 	resp, err := c.blk.PutBlockAllocationWithBody(ctx, c.cfg.HotelID, blockID, "application/json", bytes.NewReader(body))
 	if err != nil {

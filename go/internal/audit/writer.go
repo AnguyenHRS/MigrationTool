@@ -19,6 +19,9 @@ type WriterOptions struct {
 	Secrets func() []string
 	// Warn reports the first write error of a run; later ones are counted, not repeated.
 	Warn func(string)
+	// BeforeCommit, when set, runs before each commit; an error fails that commit as a disk
+	// error would (tests of a post whose audit copy cannot be written).
+	BeforeCommit func() error
 }
 
 // Writer stores entries from many workers through one goroutine, so audit.db has one writer
@@ -124,7 +127,13 @@ func (w *Writer) prepare(e Entry) prepared {
 func (w *Writer) commit(batch []prepared) {
 	// The rows of a lost answer or a stop must still be kept: never the post's context.
 	ctx := context.Background()
-	err := w.db.insert(ctx, batch)
+	var err error
+	if w.opt.BeforeCommit != nil {
+		err = w.opt.BeforeCommit()
+	}
+	if err == nil {
+		err = w.db.insert(ctx, batch)
+	}
 	if err == nil {
 		return
 	}

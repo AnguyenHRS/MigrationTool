@@ -120,11 +120,13 @@ func (c *Client) GuestPostings(ctx context.Context, reservationID, prefix string
 
 // PostCharge posts the charge of ChargeBody on a reservation (postBillingCharges).
 func (c *Client) PostCharge(ctx context.Context, reservationID string, body []byte) error {
+	ctx = tagged(ctx, "postBillingCharges", body, reservationID)
 	return noContent("postBillingCharges")(c.csh.PostBillingChargesWithBody(ctx, c.cfg.HotelID, reservationID, "application/json", bytes.NewReader(body)))
 }
 
 // PostPayment posts the payment of PaymentBody on a reservation (postBillingPayment).
 func (c *Client) PostPayment(ctx context.Context, reservationID string, body []byte) error {
+	ctx = tagged(ctx, "postBillingPayment", body, reservationID)
 	return noContent("postBillingPayment")(c.csh.PostBillingPaymentWithBody(ctx, c.cfg.HotelID, reservationID, "application/json", bytes.NewReader(body)))
 }
 

@@ -51,6 +51,7 @@ func (c *Client) ReservationLinks(ctx context.Context, reservationID string) ([]
 // AddReservationLink sends one postReservationLinks body (transform.ReservationLinkBody): it
 // links reservationID to the reservation the body names (phase 24f).
 func (c *Client) AddReservationLink(ctx context.Context, reservationID string, body []byte) error {
+	ctx = tagged(ctx, "postReservationLinks", body, reservationID)
 	return noContent("postReservationLinks")(c.rsv.PostReservationLinksWithBody(ctx, c.cfg.HotelID, reservationID, "application/json", bytes.NewReader(body)))
 }
 

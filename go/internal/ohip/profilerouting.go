@@ -63,6 +63,7 @@ func (c *Client) ProfileCashiering(ctx context.Context, profileID string) ([]Cas
 // ChangeProfileCashiering sends one changeProfileCashieringDetails body
 // (transform.ProfileRoutingBody).
 func (c *Client) ChangeProfileCashiering(ctx context.Context, profileID string, body []byte) error {
+	ctx = tagged(ctx, "changeProfileCashieringDetails", body, profileID)
 	const op = "changeProfileCashieringDetails"
 	resp, err := c.crm.ChangeProfileCashieringDetailsWithBody(ctx, profileID, "application/json", bytes.NewReader(body))
 	return commissionAnswer(op, resp, err)

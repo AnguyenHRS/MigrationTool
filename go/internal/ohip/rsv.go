@@ -17,6 +17,7 @@ import (
 // the new reservation ID from the Location header. The body may hold a card token; it is
 // never logged. Operation postReservation in docs/ohip-specs/property/v1/rsv.json.
 func (c *Client) CreateReservation(ctx context.Context, body []byte) (string, error) {
+	ctx = tagged(ctx, "postReservation", body, "")
 	return created("postReservation")(c.rsv.PostReservationWithBody(ctx, c.cfg.HotelID, "application/json", bytes.NewReader(body)))
 }
 
@@ -24,6 +25,7 @@ func (c *Client) CreateReservation(ctx context.Context, body []byte) (string, er
 // returns the cancellation number of the answer ("" when it has none). A POST: never repeated
 // by the retry, so the caller reads the reservation first.
 func (c *Client) CancelReservation(ctx context.Context, reservationID string, body []byte) (string, error) {
+	ctx = tagged(ctx, "postCancelReservation", body, reservationID)
 	const op = "postCancelReservation"
 	var out struct {
 		CxlActivityLog []struct {
@@ -165,6 +167,7 @@ func (c *Client) ReservationRouting(ctx context.Context, reservationID string) (
 // It adds an entry: a lost answer is not repeated (NoRepeat, phase 32l); the caller reads the
 // routing before sending again.
 func (c *Client) CreateRouting(ctx context.Context, reservationID string, body []byte) error {
+	ctx = tagged(ctx, "putRoutingInstructions", body, reservationID)
 	const op = "putRoutingInstructions"
 	ctx = NoRepeat(ctx)
 	resp, err := c.csh.PutRoutingInstructionsWithBody(ctx, c.cfg.HotelID, reservationID, "application/json", bytes.NewReader(body))
@@ -232,6 +235,7 @@ func (c *Client) ReservationShares(ctx context.Context, reservationID string) ([
 // existingReservationId, combineShareInstruction}}). Operation postCombineShareReservations in
 // rsv.json; the path reservation is the one joined to. The caller reads the shares back.
 func (c *Client) CombineShares(ctx context.Context, mainID string, body []byte) error {
+	ctx = tagged(ctx, "postCombineShareReservations", body, mainID)
 	const op = "postCombineShareReservations"
 	resp, err := c.rsv.PostCombineShareReservationsWithBody(ctx, c.cfg.HotelID, mainID, "application/json", bytes.NewReader(body))
 	if err != nil {
@@ -268,6 +272,7 @@ func (c *Client) GetReservationRoomStay(ctx context.Context, reservationID strin
 
 // UpdateReservation sends a putReservation body (the block link).
 func (c *Client) UpdateReservation(ctx context.Context, reservationID string, body []byte) error {
+	ctx = tagged(ctx, "putReservation", body, reservationID)
 	return noContent("putReservation")(c.rsv.PutReservationWithBody(ctx, c.cfg.HotelID, reservationID, "application/json", bytes.NewReader(body)))
 }
 
@@ -301,6 +306,7 @@ func (c *Client) ReservationForUpdate(ctx context.Context, reservationID string)
 // Oracle's sample "Reservation Shares > delete Share Reservation" does: no body,
 // returnShareReservations=false. Phase 19c: a share whose V5 partner changed.
 func (c *Client) BreakShare(ctx context.Context, reservationID string) error {
+	ctx = tagged(ctx, "deleteShareReservation", nil, reservationID)
 	// overrideRateAvailabilityCheck: without it UAT refused the break of a RACK/NORATE share with
 	// "No pricing schedule found for room type … on rate code …" (RSV01491, 2026-11-02).
 	no, yes := false, true

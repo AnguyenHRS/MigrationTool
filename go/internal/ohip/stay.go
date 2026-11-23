@@ -34,6 +34,7 @@ const statsSpan = 89 * 24 * time.Hour
 // "" with no error: UAT answered 201 with a Location ending in "v1" (2026-10-24), so the caller
 // finds the new record with FindStayRecords.
 func (c *Client) CreateStayRecord(ctx context.Context, body []byte) (string, error) {
+	ctx = tagged(ctx, "postStayRecord", body, "")
 	const op = "postStayRecord"
 	resp, err := c.crm.PostStayRecordWithBody(ctx, "application/json", bytes.NewReader(body))
 	if err != nil {

@@ -89,6 +89,7 @@ func (c *Client) arInvoicesPage(ctx context.Context, accountID string, offset in
 
 // PostOldBalance posts the body of OldBalanceBody (postAROldBalances; the hotel is in the body).
 func (c *Client) PostOldBalance(ctx context.Context, body []byte) error {
+	ctx = tagged(ctx, "postAROldBalances", body, "")
 	return noContent("postAROldBalances")(c.ars.PostAROldBalancesWithBody(ctx, "application/json", bytes.NewReader(body)))
 }
 

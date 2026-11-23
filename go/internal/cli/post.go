@@ -14,8 +14,11 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
+	"oxi2ohip/internal/audit"
+	"oxi2ohip/internal/auth"
 	"oxi2ohip/internal/config"
 	"oxi2ohip/internal/ohip"
 	"oxi2ohip/internal/orchestrator"
@@ -247,6 +250,9 @@ func runLivePost(ctx context.Context, files []string, limit int, sf storeFlags, 
 	if err := st.StartPostRun(ctx, key, run, "post"); err != nil {
 		return fail(err)
 	}
+	// Every accepted write's body kept in audit.db (phase 33b); drained when the run returns,
+	// Stop and errors included, before the store closes.
+	defer openAudit(ctx, st, g.store, calls, run, g.mapping, stderr)()
 	// From here on calls failing in a row pause the post; the CLI tries OPERA Cloud again by
 	// itself, the app (Manual) waits for Resume or Stop.
 	breaker.SetLimit(in.settings.PauseAfterErrors)
@@ -358,6 +364,48 @@ type callLog struct {
 	run    string
 	stderr io.Writer
 	once   sync.Once
+
+	// The audit copy of accepted writes (phase 33b), set by openAudit for a live post, utility
+	// post or update post. auditMu is held for reading while a body is queued, so detaching
+	// the writer (before it is drained) waits for the Adds in flight.
+	auditMu     sync.RWMutex
+	audit       *audit.Writer
+	missing     atomic.Int64 // accepted writes without an audit tag (reported once)
+	missingOnce sync.Once
+}
+
+// setAudit hands the accepted writes to w from now on (nil: no longer).
+func (l *callLog) setAudit(w *audit.Writer) {
+	l.auditMu.Lock()
+	l.audit = w
+	l.auditMu.Unlock()
+}
+
+// keep queues the audit copy of an answered write: a 2xx only, so a failed try stays in
+// HttpRequest alone. Never the body on the wire: the one its wrapper tagged (ohip.AuditTag).
+func (l *callLog) keep(id, run string, c ohip.Recorded) {
+	if c.Status < 200 || c.Status > 299 {
+		return
+	}
+	l.auditMu.RLock()
+	defer l.auditMu.RUnlock()
+	if l.audit == nil {
+		return
+	}
+	if c.Audit == nil {
+		if strings.HasSuffix(c.Path, auth.TokenPath) {
+			return // the OAuth token request changes nothing in OPERA (and holds the client secret)
+		}
+		l.missing.Add(1)
+		l.missingOnce.Do(func() {
+			fmt.Fprintf(l.stderr, "warning: audit: a write without a kept body (%s %s)\n", c.Method, c.Path)
+		})
+		return
+	}
+	job, _ := store.JobFrom(c.Ctx)
+	l.audit.Add(audit.Entry{CallID: id, Run: run, Entity: job.Entity, SrcID: job.SrcID, Step: job.Step,
+		Operation: c.Audit.Op, Method: c.Method, Path: c.Path, HTTPStatus: c.Status, DstID: c.Audit.CloudID,
+		SentAt: c.Time, Body: c.Audit.Body})
 }
 
 func (l *callLog) start(st *store.Store, run string) {
@@ -407,6 +455,7 @@ func (l *callLog) Start(c ohip.Recorded) (func(ohip.Recorded), error) {
 	return func(c ohip.Recorded) {
 		// Never cancelled: the answer of a sent write is kept.
 		l.warn(st.FinishCall(context.Background(), id, l.call(run, c)))
+		l.keep(id, run, c)
 	}, nil
 }
 

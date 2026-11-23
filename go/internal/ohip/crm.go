@@ -217,6 +217,7 @@ func (c *Client) ProfileForUpdate(ctx context.Context, id string) (json.RawMessa
 // for companies, agents and groups) and returns the new profile ID from the Location header.
 // The body is already JSON; it is never logged.
 func (c *Client) CreateProfile(ctx context.Context, op string, body []byte) (string, error) {
+	ctx = tagged(ctx, op, body, "")
 	switch op {
 	case "postProfile":
 		return created(op)(c.crm.PostProfileWithBody(ctx, "application/json", bytes.NewReader(body)))

@@ -72,6 +72,7 @@ func (c *Client) SetRoomStatus(ctx context.Context, rooms []string, status strin
 	if err != nil {
 		return fmt.Errorf("%s: %w", op, err)
 	}
+	ctx = tagged(ctx, op, body, "")
 	return noContent(op)(c.hsk.PutRoomRelatedStatusWithBody(ctx, c.cfg.HotelID, "application/json", bytes.NewReader(body)))
 }
 
@@ -170,8 +171,10 @@ func dateOnly(s string) string {
 // OutOfOrderBody (postOutOfOrderRooms / postOutOfServiceRooms).
 func (c *Client) SetOutOfOrder(ctx context.Context, kind string, body []byte) error {
 	if kind == "OS" {
+		ctx = tagged(ctx, "postOutOfServiceRooms", body, "")
 		return noContent("postOutOfServiceRooms")(c.hsk.PostOutOfServiceRoomsWithBody(ctx, c.cfg.HotelID, "application/json", bytes.NewReader(body)))
 	}
+	ctx = tagged(ctx, "postOutOfOrderRooms", body, "")
 	return noContent("postOutOfOrderRooms")(c.hsk.PostOutOfOrderRoomsWithBody(ctx, c.cfg.HotelID, "application/json", bytes.NewReader(body)))
 }
 

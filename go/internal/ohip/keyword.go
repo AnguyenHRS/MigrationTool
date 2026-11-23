@@ -68,6 +68,7 @@ func (c *Client) AddProfileNote(ctx context.Context, profileID string, body []by
 }
 
 func (c *Client) putProfile(ctx context.Context, profileID string, body []byte) error {
+	ctx = tagged(ctx, "putProfile", body, profileID)
 	const op = "putProfile"
 	resp, err := c.crm.PutProfileWithBody(ctx, profileID, "application/json", bytes.NewReader(body))
 	if err != nil {

@@ -179,6 +179,8 @@ func runUpdate(ctx context.Context, args []string, g *globals, stdout, stderr io
 		if err := env.Store.StartPostRun(ctx, key, run, "update "+action.Name()); err != nil {
 			return fail(err)
 		}
+		// Every accepted write's body kept in audit.db (phase 33b), drained when the run ends.
+		defer openAudit(ctx, env.Store, g.store, calls, run, g.mapping, stderr)()
 	}
 	rows, err := action.Check(ctx, env)
 	if err != nil {
