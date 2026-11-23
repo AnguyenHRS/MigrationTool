@@ -247,7 +247,7 @@ func TestPostGateFilesLeave(t *testing.T) {
 func TestPostGateEmptyFolder(t *testing.T) {
 	root := legacySetup(t) // hotel workspaces: the gate is saved with the hotel
 	a, _ := hotelsApp(t, root)
-	replaceStore(t, filepath.Join(root, hotelsDir, "HRSSG-UAT", "runs", "store.db")) // the fixture's placeholder is no store
+	replaceStore(t, filepath.Join(root, hotelsDir, "HRSSG-UAT", "store", "store.db")) // the fixture's placeholder is no store
 	empty := filepath.Join(hotelsDir, "HRSSG-UAT", "empty")
 	os.MkdirAll(a.abs(empty), 0o755)
 	if g := a.PostGate(empty); g.Reason != noFilesReason || g.Files != 0 || g.Validated || g.DryRun {

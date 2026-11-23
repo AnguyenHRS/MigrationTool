@@ -22,6 +22,7 @@ import (
 
 	"oxi2ohip/internal/config"
 	"oxi2ohip/internal/fsutil"
+	"oxi2ohip/internal/store"
 )
 
 const (
@@ -129,13 +130,21 @@ func hotelPaths(dir string) Paths {
 		Env:      filepath.Join(dir, ".env"),
 		Mapping:  filepath.Join(dir, "mapping"),
 		Settings: filepath.Join(dir, "settings.json"),
-		Store:    filepath.Join(dir, "runs", "store.db"),
+		Store:    filepath.Join(dir, store.StoreDirName, "store.db"),
 		Tokens:   filepath.Join(dir, "tokens.csv"),
 	}
 	if c := filepath.Join(dir, "catalogue"); isSnapshot(c) {
 		p.Catalogue = c
 	}
 	return p
+}
+
+// moveHotelStore moves a hotel's job store from runs/ to store/ (phase 34a), once: a folder
+// already moved, or without a store, is left as it is. A refused move (a run holds the store,
+// or a store is in both places) leaves every file where it was.
+func moveHotelStore(dir string) error {
+	_, err := store.MoveStore(filepath.Join(dir, "runs", "store.db"), filepath.Join(dir, store.StoreDirName, "store.db"))
+	return err
 }
 
 func readHotel(dir string) (Hotel, error) {
@@ -190,6 +199,10 @@ func (a *App) useHotel(h Hotel) {
 	}
 	a.hotel = &h
 	dir := a.hotelsPath(h.Key())
+	a.storeMoveErr = ""
+	if err := moveHotelStore(dir); err != nil {
+		a.storeMoveErr = err.Error()
+	}
 	a.paths = hotelPaths(dir)
 	a.writeMissingOptions()
 	var s hotelState
@@ -306,9 +319,9 @@ func (a *App) copyLegacy(h Hotel, dst string) error {
 	files := []struct{ from, to string }{
 		{p.Env, ".env"}, {p.Tokens, "tokens.csv"}, {p.Settings, "settings.json"},
 	}
-	store := a.abs(p.Store)
+	storeFile := a.abs(p.Store)
 	for _, ext := range []string{"", "-wal", "-shm"} {
-		files = append(files, struct{ from, to string }{store + ext, filepath.Join("runs", "store.db"+ext)})
+		files = append(files, struct{ from, to string }{storeFile + ext, filepath.Join(store.StoreDirName, "store.db"+ext)})
 	}
 	for _, f := range files {
 		if f.from == "" || !fileExists(a.abs(f.from)) {
@@ -327,13 +340,13 @@ func (a *App) copyLegacy(h Hotel, dst string) error {
 		}
 	}
 	// AI sessions, without a handover in flight (that belongs to the windows open now).
-	if ai := filepath.Join(filepath.Dir(store), "ai"); dirExists(ai) {
+	if ai := filepath.Join(store.RunsDir(storeFile), "ai"); dirExists(ai) {
 		skip := func(rel string) bool { return rel == "handoff.json" }
 		if err := copyTree(ai, filepath.Join(tmp, "runs", "ai"), skip); err != nil {
 			return err
 		}
 	}
-	for _, d := range []string{"mapping", "catalogue", "runs"} {
+	for _, d := range []string{"mapping", "catalogue", "runs", store.StoreDirName} {
 		if err := os.MkdirAll(filepath.Join(tmp, d), 0o755); err != nil {
 			return err
 		}
@@ -449,6 +462,7 @@ func (a *App) Hotel() HotelCard {
 }
 
 func (a *App) card(h Hotel, selected string) HotelCard {
+	moveErr := moveHotelStore(a.hotelsPath(h.Key()))
 	p := hotelPaths(a.hotelsPath(h.Key()))
 	c := HotelCard{HotelID: h.HotelID, Key: h.Key(), Production: h.Production, Selected: h.Key() == selected, Paths: p}
 	if h.Completed != nil {
@@ -464,6 +478,9 @@ func (a *App) card(h Hotel, selected string) HotelCard {
 		c.Problem = err.Error()
 	} else if err := checkHotelEnv(h, env); err != nil {
 		c.Problem = err.Error()
+	}
+	if moveErr != nil && c.Problem == "" {
+		c.Problem = moveErr.Error()
 	}
 	return c
 }

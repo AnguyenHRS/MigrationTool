@@ -168,11 +168,11 @@ func runUpdate(ctx context.Context, args []string, g *globals, stdout, stderr io
 	defer cancel()
 	var dir, run string
 	if live {
-		if dir, run, err = orchestrator.NewRunFolder(filepath.Dir(g.store), time.Now()); err != nil {
+		if dir, run, err = orchestrator.NewRunFolder(g.runsDir(), time.Now()); err != nil {
 			return fail(err)
 		}
 		// An interrupted post summed up and a used store copied before the run (phase 32n).
-		if err := beforeLiveRun(ctx, env.Store, filepath.Dir(g.store), run, stderr); err != nil {
+		if err := beforeLiveRun(ctx, env.Store, g.runsDir(), run, stderr); err != nil {
 			return fail(err)
 		}
 		calls.start(env.Store, run)
@@ -197,7 +197,7 @@ func runUpdate(ctx context.Context, args []string, g *globals, stdout, stderr io
 	}
 
 	if !live {
-		if dir, run, err = orchestrator.NewRunFolder(filepath.Dir(g.store), time.Now()); err != nil {
+		if dir, run, err = orchestrator.NewRunFolder(g.runsDir(), time.Now()); err != nil {
 			return fail(err)
 		}
 	}
@@ -274,7 +274,7 @@ func lostStore(ctx context.Context, g *globals) error {
 			return err
 		}
 	}
-	if store.HasPostHistory(filepath.Dir(g.store)) {
+	if store.HasPostHistory(g.runsDir()) {
 		return store.MissingError(g.store)
 	}
 	return nil

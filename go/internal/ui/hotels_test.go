@@ -146,7 +146,7 @@ func TestLegacyCopy(t *testing.T) {
 	}
 	dir := filepath.Join(root, hotelsDir, "HRSSG-UAT")
 	for from, to := range map[string]string{".env": ".env", "tokens.csv": "tokens.csv", "settings.json": "settings.json",
-		"runs/store.db": "runs/store.db", "runs/NewMapping/RoomTypes.json": "mapping/RoomTypes.json",
+		"runs/store.db": "store/store.db", "runs/NewMapping/RoomTypes.json": "mapping/RoomTypes.json",
 		"runs/ai/s1/transcript.jsonl": "runs/ai/s1/transcript.jsonl"} {
 		want, _ := os.ReadFile(filepath.Join(root, from))
 		got, err := os.ReadFile(filepath.Join(dir, to))
@@ -231,7 +231,7 @@ func TestAddHotel(t *testing.T) {
 	if env, _ := os.ReadFile(filepath.Join(dir, ".env")); string(env) != "OHIP_HOTEL_ID=OTHER\n" {
 		t.Errorf(".env of a new hotel: %q", env)
 	}
-	for _, absent := range []string{"tokens.csv", "settings.json", "runs/store.db"} {
+	for _, absent := range []string{"tokens.csv", "settings.json", "store/store.db", "runs/store.db"} {
 		if _, err := os.Stat(filepath.Join(dir, absent)); err == nil {
 			t.Errorf("new hotel has %s", absent)
 		}
@@ -265,7 +265,7 @@ func TestHotelPathsSwitch(t *testing.T) {
 	}
 	p := a.Paths()
 	want := Paths{Catalogue: filepath.Join(dir, "catalogue"), Env: filepath.Join(dir, ".env"), Mapping: filepath.Join(dir, "mapping"),
-		Settings: filepath.Join(dir, "settings.json"), Store: filepath.Join(dir, "runs", "store.db"), Tokens: filepath.Join(dir, "tokens.csv")}
+		Settings: filepath.Join(dir, "settings.json"), Store: filepath.Join(dir, "store", "store.db"), Tokens: filepath.Join(dir, "tokens.csv")}
 	if p != want {
 		t.Errorf("paths %+v\nwant  %+v", p, want)
 	}
@@ -455,7 +455,7 @@ func TestSelectHotelWhileBusy(t *testing.T) {
 func TestGatePerHotel(t *testing.T) {
 	root := legacySetup(t)
 	a, _ := hotelsApp(t, root)
-	replaceStore(t, filepath.Join(root, hotelsDir, "HRSSG-UAT", "runs", "store.db")) // the fixture's placeholder is no store
+	replaceStore(t, filepath.Join(root, hotelsDir, "HRSSG-UAT", "store", "store.db")) // the fixture's placeholder is no store
 	a.AddHotel(AddHotelRequest{HotelID: "OTHER", MappingFrom: "HRSSG-UAT"})
 	in := hotelIn(t, root, "HRSSG-UAT")
 	other := hotelIn(t, root, "OTHER-UAT")

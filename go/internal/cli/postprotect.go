@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"oxi2ohip/internal/config"
@@ -113,7 +112,7 @@ func openForPost(ctx context.Context, path string, key store.HotelKey, f storeFl
 				return nil, err
 			}
 			return st, nil
-		case blank && store.HasPostHistory(filepath.Dir(path)) && !hotelsOwn(ctx, st, key):
+		case blank && store.HasPostHistory(store.RunsDir(path)) && !hotelsOwn(ctx, st, key):
 			st.Close()
 			st, err = nil, store.MissingError(path)
 		case wantReplace:

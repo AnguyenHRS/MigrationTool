@@ -30,7 +30,7 @@ func (a *App) SaveFile(title, name string) (string, error) {
 	if a.PickSaveFile == nil {
 		return "", errors.New("no file dialog")
 	}
-	return a.PickSaveFile(title, a.abs(filepath.Dir(a.paths.Store)), name, "excel")
+	return a.PickSaveFile(title, a.runsDir(), name, "excel")
 }
 
 // SaveCSV opens a save dialog for a CSV file (empty result when cancelled), in the folder of
@@ -42,7 +42,7 @@ func (a *App) SaveCSV(title, name, current string) (string, error) {
 	if a.PickSaveFile == nil {
 		return "", errors.New("no file dialog")
 	}
-	dir := a.abs(filepath.Dir(a.paths.Store))
+	dir := a.runsDir()
 	if current != "" {
 		dir = filepath.Dir(a.abs(current))
 	}
@@ -58,7 +58,7 @@ func (a *App) OpenFile(title, kind string) (string, error) {
 	if a.PickOpenFile == nil {
 		return "", errors.New("no file dialog")
 	}
-	return a.PickOpenFile(title, a.abs(filepath.Dir(a.paths.Store)), kind)
+	return a.PickOpenFile(title, a.runsDir(), kind)
 }
 
 // CreateMappingTemplate writes the chosen mapping files (names with .json) of the current folder

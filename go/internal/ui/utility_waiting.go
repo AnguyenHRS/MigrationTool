@@ -252,7 +252,7 @@ var utilityKinds = []string{"guest-ledger", "deposit-ledger", "ar-ledger", "ooo-
 // runs (read from the hotel's run folders; no cloud call).
 func (a *App) UtilityOverview() []UtilityCard {
 	a.mu.Lock()
-	runs := a.abs(filepath.Dir(a.paths.Store))
+	runs := a.runsDir()
 	a.mu.Unlock()
 	last, cmp := newestRuns(runs)
 	storeOK := a.storeRefusal() == nil // read once for the five cards

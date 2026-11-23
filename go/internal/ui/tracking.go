@@ -97,7 +97,7 @@ func (a *App) OpenExtract(title, current string) (string, error) {
 	if a.PickOpenFile == nil {
 		return "", errors.New("no file dialog")
 	}
-	dir := a.abs(filepath.Dir(a.paths.Store))
+	dir := a.runsDir()
 	if current != "" {
 		dir = filepath.Dir(a.abs(current))
 	}

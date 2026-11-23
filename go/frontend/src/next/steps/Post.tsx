@@ -91,6 +91,11 @@ function StoreProblem(props: { gate: ui.Gate; hotelId: string; onDone: (note: st
         props.onDone('')
       })
   }
+  // The store is still in runs/ and could not be moved to store/ (phase 34a): the reason says
+  // why; the move is tried again on the next gate refresh, no button can help.
+  if (gate.store === 'move') {
+    return null
+  }
   if (gate.store === 'sync') {
     return (
       <div className="n-row">

@@ -22,6 +22,7 @@ const (
 	storeMissing = "missing" // no store (or a blank one), but the hotel has posted: Restore latest backup or Start a new store
 	storeCorrupt = "corrupt" // the last post was refused by the store's quick_check: the same two buttons
 	storeOther   = "other"   // another store posted to this OPERA Cloud hotel last (phase 32m): Use this store (AdoptStore)
+	storeMove    = "move"    // the store is still in runs/ and could not move to store/ (phase 34a): no button, retried
 )
 
 // storeGuardState is the app's memory of the checks (guarded by App.mu). The gate reads only
@@ -44,6 +45,16 @@ type refusal struct{ kind, key string }
 // "" when the store is fine. It reads files, so the caller does not hold a.mu.
 func (a *App) storeProblem() (kind, reason, backup string) {
 	a.mu.Lock()
+	if a.storeMoveErr != "" && a.hotel != nil {
+		// Try the move again: the run that held the store may be over (phase 34a).
+		if err := moveHotelStore(a.hotelsPath(a.hotel.Key())); err != nil {
+			a.storeMoveErr = err.Error()
+			msg := a.storeMoveErr
+			a.mu.Unlock()
+			return storeMove, "The job store could not be moved from runs to the store folder: " + msg + ". Close other windows or runs of this hotel; the move is tried again.", ""
+		}
+		a.storeMoveErr = ""
+	}
 	path := a.abs(a.paths.Store)
 	ok := a.guard.syncOK[path]
 	ref := a.guard.refused[path]
@@ -69,7 +80,7 @@ func (a *App) storeProblem() (kind, reason, backup string) {
 	}
 	_, statErr := os.Stat(path)
 	if errors.Is(statErr, os.ErrNotExist) {
-		if posted || a.postHistory(filepath.Dir(path)) {
+		if posted || a.postHistory(store.RunsDir(path)) {
 			return storeMissing, "The job store is missing, but this hotel has posted before. A new empty store would post every record again.", backup
 		}
 	}

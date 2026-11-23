@@ -24,6 +24,7 @@ import (
 	"oxi2ohip/internal/agent/tools"
 	"oxi2ohip/internal/cli"
 	"oxi2ohip/internal/config"
+	"oxi2ohip/internal/store"
 )
 
 // The AI assistant screen (phase 10a): a connection through the Claude API (AI_API_KEY in .env)
@@ -212,7 +213,7 @@ func (a *App) toolEnv() tools.Env {
 	global := a.globalArgs(p)
 	run := a.run
 	return tools.Env{
-		Root: a.root, MappingDir: a.abs(p.Mapping), CatalogueDir: a.abs(p.Catalogue), RunsDir: filepath.Dir(a.abs(p.Store)),
+		Root: a.root, MappingDir: a.abs(p.Mapping), CatalogueDir: a.abs(p.Catalogue), RunsDir: store.RunsDir(a.abs(p.Store)),
 		EnvFile: a.abs(p.Env), StorePath: a.abs(p.Store), ExportFolder: a.abs(export), XMLAccess: xmlAccess,
 		Run: func(ctx context.Context, args []string) ([]byte, string, int) {
 			if err := a.hotelGuard(); err != nil {
@@ -356,7 +357,7 @@ func (a *App) AIAsk(prompt string) error {
 func (a *App) aiDir() string {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	return filepath.Join(filepath.Dir(a.abs(a.paths.Store)), "ai")
+	return filepath.Join(a.runsDir(), "ai")
 }
 
 // transcript appends to runs/ai/<session>/transcript.jsonl; a write failure loses only the log.

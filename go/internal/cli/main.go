@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+
+	"oxi2ohip/internal/store"
 )
 
 // Exit codes from docs/cli-contract.md.
@@ -29,6 +31,10 @@ type globals struct {
 	store     string
 	verbose   bool
 }
+
+// runsDir is where the run folders of g.store go: next to it, or the sibling runs/ of a store
+// kept in a store/ folder (phase 34a, store.RunsDir).
+func (g globals) runsDir() string { return store.RunsDir(g.store) }
 
 // defaultTokens is the token file read when --tokens is not given; it may be absent.
 const defaultTokens = "tokens.csv"

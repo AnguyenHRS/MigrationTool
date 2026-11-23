@@ -32,6 +32,7 @@ import (
 	"oxi2ohip/internal/mapping"
 	"oxi2ohip/internal/preflight"
 	"oxi2ohip/internal/progress"
+	"oxi2ohip/internal/store"
 )
 
 // Paths are the files and folders the commands use (the CLI's global flags).
@@ -132,6 +133,7 @@ type App struct {
 	lastPost     map[string]string // folder -> run folder of its last post from Step 5
 	post         *postCtl          // the Step 5 post running now (post.go)
 	guard        storeGuardState   // the job store checks of Step 5 (storeguard.go)
+	storeMoveErr string            // why the hotel's store could not move from runs/ to store/ (phase 34a)
 	utilityFiles map[string]string // utility kind -> CSV file last chosen (saved)
 	reportFiles  map[string]string // ledger kind -> V5 report PDF last chosen (saved)
 	// utility kind -> "<file>|<hash>" of its last check with no error (utility.go)
@@ -368,6 +370,10 @@ func (a *App) abs(p string) string {
 	return filepath.Join(a.root, p)
 }
 
+// runsDir is the absolute folder of the run folders: <hotel>/runs for a hotel's store in
+// <hotel>/store (phase 34a), else the store's own folder (store.RunsDir).
+func (a *App) runsDir() string { return store.RunsDir(a.abs(a.paths.Store)) }
+
 // ---- Connection ----
 
 // EnvStatus describes the .env file without a credential value.
@@ -436,7 +442,7 @@ func (a *App) Validate(folder string, offline, subfolders, force bool) (Result, 
 	defer cleanup()
 	var outcomes string
 	if !offline {
-		f, err := os.CreateTemp(filepath.Dir(a.abs(a.paths.Store)), "validate-files-*.json")
+		f, err := os.CreateTemp(a.runsDir(), "validate-files-*.json")
 		if err != nil {
 			return Result{}, err
 		}
@@ -800,7 +806,7 @@ func (a *App) CopyMapping(name string) (Paths, error) {
 	if err != nil || len(files) == 0 {
 		return a.Paths(), fmt.Errorf("no mapping files in %s", a.paths.Mapping)
 	}
-	rel := filepath.Join(filepath.Dir(a.paths.Store), "mapping-"+name)
+	rel := filepath.Join(store.RunsDir(a.paths.Store), "mapping-"+name)
 	dst := a.abs(rel)
 	if entries, err := os.ReadDir(dst); err == nil && len(entries) > 0 {
 		return a.Paths(), fmt.Errorf("%s already has files; choose another name", rel)
@@ -1037,7 +1043,7 @@ func (a *App) RefreshCatalogue() (Result, error) {
 // load time is stamped next to the lists (lists.go): the lists' age and the Post gate's
 // fingerprint read it.
 func (a *App) refreshLists(ctx context.Context) (Result, error) {
-	dir := filepath.Join(filepath.Dir(a.paths.Store), "catalogue-ui")
+	dir := filepath.Join(store.RunsDir(a.paths.Store), "catalogue-ui")
 	if a.pathsFixed() {
 		dir = filepath.Join(filepath.Dir(a.Paths().Env), "catalogue") // the hotel folder's own
 	}
@@ -1439,7 +1445,7 @@ func (a *App) settingsWith(values map[string]any) (string, func(), error) {
 	}
 	maps.Copy(s, values)
 	out, _ := json.MarshalIndent(s, "", "  ")
-	f, err := os.CreateTemp(filepath.Dir(a.abs(a.paths.Store)), "settings-ui-*.json")
+	f, err := os.CreateTemp(a.runsDir(), "settings-ui-*.json")
 	if err != nil {
 		return "", nil, err
 	}

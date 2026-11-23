@@ -109,7 +109,7 @@ func runPost(ctx context.Context, args []string, g *globals, stdout, stderr io.W
 		fmt.Fprintln(stderr, "post:", err)
 		return exitError
 	}
-	summary, err := orchestrator.WriteDryRun(plan, filepath.Dir(g.store), time.Now())
+	summary, err := orchestrator.WriteDryRun(plan, g.runsDir(), time.Now())
 	if err != nil {
 		fmt.Fprintln(stderr, "post:", err)
 		return exitError
@@ -188,14 +188,14 @@ func runLivePost(ctx context.Context, files []string, limit int, sf storeFlags, 
 	trail.SetMask(st.Mask) // and in the trail
 	// A post killed earlier is summed up first (phase 32d): its results kept in results.jsonl
 	// are replayed and its run folder gets the summary it never wrote.
-	recovered, err := orchestrator.Recover(ctx, st, filepath.Dir(g.store))
+	recovered, err := orchestrator.Recover(ctx, st, g.runsDir())
 	if err != nil {
 		return fail(fmt.Errorf("recovering an interrupted post: %w", err))
 	}
 	for _, r := range recovered {
 		fmt.Fprintf(stderr, "warning: the post %s was interrupted; its summary is in %s\n", r.Run, r.Dir)
 	}
-	dir, run, err := orchestrator.NewRunFolder(filepath.Dir(g.store), time.Now())
+	dir, run, err := orchestrator.NewRunFolder(g.runsDir(), time.Now())
 	if err != nil {
 		return fail(err)
 	}

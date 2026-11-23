@@ -140,7 +140,7 @@ func runMonitorAvailability(ctx context.Context, args []string, g *globals, stdo
 		}
 		bal = &b
 	}
-	dir, _, err := orchestrator.NewRunFolder(filepath.Dir(g.store), time.Now())
+	dir, _, err := orchestrator.NewRunFolder(g.runsDir(), time.Now())
 	if err != nil {
 		return fail(err)
 	}
@@ -186,7 +186,7 @@ func refreshAvailability(ctx context.Context, g *globals, rep *v5avail.Report, f
 		return "", err
 	}
 	defer st.Close()
-	_, run, err := orchestrator.NewRunFolder(filepath.Dir(g.store), time.Now())
+	_, run, err := orchestrator.NewRunFolder(g.runsDir(), time.Now())
 	if err != nil {
 		return "", err
 	}

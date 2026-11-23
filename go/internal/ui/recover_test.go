@@ -20,7 +20,7 @@ func TestRecoverRunsAtStart(t *testing.T) {
 	ctx := context.Background()
 	a, _, _ := testApp(t)
 	a.hotel = &Hotel{HotelID: "HRSSG"}
-	runs := filepath.Dir(a.abs(a.paths.Store))
+	runs := a.runsDir()
 	file := filepath.Join(a.abs("in"), "a.xml")
 
 	st, err := store.Open(a.abs(a.paths.Store))

@@ -48,6 +48,22 @@ func isCorrupt(err error) bool {
 	return false
 }
 
+// StoreDirName is the folder that holds a hotel's job store and its own files (backups,
+// audit.db) apart from the run folders (phase 34a): <hotel>/store/store.db, <hotel>/runs/<run>.
+const StoreDirName = "store"
+
+// RunsDir is the folder of the run folders that belong to the store at storePath. A store in a
+// folder named "store" has its runs in the sibling "runs" folder (the hotel layout of phase
+// 34a); any other store keeps its runs next to it (the CLI default runs/store.db and the
+// runs/uat-* copies), as before.
+func RunsDir(storePath string) string {
+	dir := filepath.Dir(storePath)
+	if filepath.Base(dir) == StoreDirName {
+		return filepath.Join(filepath.Dir(dir), "runs")
+	}
+	return dir
+}
+
 // BackupDir is the folder of the store's backups, next to the store.
 func BackupDir(storePath string) string { return filepath.Join(filepath.Dir(storePath), "backup") }
 

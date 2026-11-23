@@ -138,7 +138,7 @@ func (a *App) OpenCSV(title, current string) (string, error) {
 	if a.PickOpenFile == nil {
 		return "", errors.New("no file dialog")
 	}
-	dir := a.abs(filepath.Dir(a.paths.Store))
+	dir := a.runsDir()
 	if current != "" {
 		dir = filepath.Dir(a.abs(current))
 	}
@@ -174,7 +174,7 @@ func (a *App) openReport(title, current, csv, ext string) (string, error) {
 	if a.PickOpenFile == nil {
 		return "", errors.New("no file dialog")
 	}
-	dir := a.abs(filepath.Dir(a.paths.Store))
+	dir := a.runsDir()
 	switch {
 	case current != "":
 		dir = filepath.Dir(a.abs(current))

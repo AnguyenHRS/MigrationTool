@@ -43,7 +43,7 @@ func (a *App) recoverRuns() {
 		a.busy, a.busyWhat = false, ""
 		a.mu.Unlock()
 	}()
-	runs := filepath.Dir(storePath)
+	runs := store.RunsDir(storePath)
 	removeRunSettings(runs)
 	if _, err := os.Stat(storePath); err != nil {
 		return // no store yet: nothing was ever posted

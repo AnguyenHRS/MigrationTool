@@ -18,7 +18,7 @@ func (a *App) PendingFiles(folder string) ([]string, error) {
 		return nil, err
 	}
 	a.mu.Lock()
-	runs := filepath.Dir(a.abs(a.paths.Store))
+	runs := a.runsDir()
 	a.mu.Unlock()
 	entries, err := os.ReadDir(runs)
 	if err != nil {

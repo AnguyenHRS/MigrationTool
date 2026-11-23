@@ -11,6 +11,7 @@ import (
 	"oxi2ohip/internal/agent/cloudread"
 	"oxi2ohip/internal/agent/mcp"
 	"oxi2ohip/internal/agent/tools"
+	"oxi2ohip/internal/store"
 )
 
 // runMCP handles `mcp`: serve the agent tools over the Model Context Protocol on stdin/stdout
@@ -61,7 +62,7 @@ func toolEnv(root string, g globals) tools.Env {
 		global = append(global, "--catalogue", abs(g.catalogue))
 	}
 	return tools.Env{
-		Root: root, MappingDir: abs(g.mapping), CatalogueDir: abs(g.catalogue), RunsDir: filepath.Dir(abs(g.store)),
+		Root: root, MappingDir: abs(g.mapping), CatalogueDir: abs(g.catalogue), RunsDir: store.RunsDir(abs(g.store)),
 		EnvFile: abs(g.env), StorePath: abs(g.store),
 		Run: func(ctx context.Context, args []string) ([]byte, string, int) {
 			var out, errb bytes.Buffer

@@ -247,7 +247,7 @@ const migrationV12 = `CREATE INDEX IF NOT EXISTS jobs_file ON jobs (file, step);
 // but the runs folder shows a live post, it returns ErrMissing (Restore or StartNew are the two
 // ways out). A damaged file gives ErrCorrupt.
 func Open(path string) (*Store, error) {
-	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) && HasPostHistory(filepath.Dir(path)) {
+	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) && HasPostHistory(RunsDir(path)) {
 		return nil, MissingError(path)
 	}
 	return openNew(path)

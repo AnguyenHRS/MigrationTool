@@ -137,11 +137,11 @@ func runUtility(ctx context.Context, args []string, g *globals, stdout, stderr i
 	// reads before the post too (a re-run that sends nothing shows its reads only).
 	var dir, run string
 	if live {
-		if dir, run, err = orchestrator.NewRunFolder(filepath.Dir(g.store), time.Now()); err != nil {
+		if dir, run, err = orchestrator.NewRunFolder(g.runsDir(), time.Now()); err != nil {
 			return fail(err)
 		}
 		// An interrupted post summed up and a used store copied before the run (phase 32n).
-		if err := beforeLiveRun(ctx, st, filepath.Dir(g.store), run, stderr); err != nil {
+		if err := beforeLiveRun(ctx, st, g.runsDir(), run, stderr); err != nil {
 			return fail(err)
 		}
 		calls.start(st, run)
@@ -173,7 +173,7 @@ func runUtility(ctx context.Context, args []string, g *globals, stdout, stderr i
 	}
 
 	if !live {
-		if dir, run, err = orchestrator.NewRunFolder(filepath.Dir(g.store), time.Now()); err != nil {
+		if dir, run, err = orchestrator.NewRunFolder(g.runsDir(), time.Now()); err != nil {
 			return fail(err)
 		}
 	}
@@ -332,7 +332,7 @@ func runUtilityCompare(ctx context.Context, args []string, g *globals, stdout, s
 	if err != nil {
 		return fail(err)
 	}
-	dir, _, err := orchestrator.NewRunFolder(filepath.Dir(g.store), time.Now())
+	dir, _, err := orchestrator.NewRunFolder(g.runsDir(), time.Now())
 	if err != nil {
 		return fail(err)
 	}

@@ -111,7 +111,7 @@ func runMonitor(ctx context.Context, args []string, g *globals, stdout, stderr i
 		}
 	}
 	t := monitor.Track(in)
-	dir, _, err := orchestrator.NewRunFolder(filepath.Dir(g.store), time.Now())
+	dir, _, err := orchestrator.NewRunFolder(g.runsDir(), time.Now())
 	if err != nil {
 		return fail(err)
 	}
@@ -169,7 +169,7 @@ func refreshReadback(ctx context.Context, g *globals, ext []v5extract.Reservatio
 		return "", err
 	}
 	defer st.Close()
-	_, run, err := orchestrator.NewRunFolder(filepath.Dir(g.store), time.Now())
+	_, run, err := orchestrator.NewRunFolder(g.runsDir(), time.Now())
 	if err != nil {
 		return "", err
 	}

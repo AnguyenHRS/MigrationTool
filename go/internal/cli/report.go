@@ -62,7 +62,7 @@ func runReport(ctx context.Context, args []string, g *globals, stdout, stderr io
 	}
 	defer st.Close()
 
-	runsDir := filepath.Dir(g.store)
+	runsDir := g.runsDir()
 	if *open {
 		if err := reportOpen(ctx, st, runsDir, stdout); err != nil {
 			return fail(err)

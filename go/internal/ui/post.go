@@ -223,7 +223,7 @@ func (a *App) OpenRunFolder(runFolder string) error {
 		return err
 	}
 	a.mu.Lock()
-	runs := filepath.Dir(a.abs(a.paths.Store))
+	runs := a.runsDir()
 	a.mu.Unlock()
 	dir := filepath.Clean(a.abs(runFolder))
 	rel, err := filepath.Rel(runs, dir)

@@ -44,7 +44,8 @@ indent, trailing newline. Exit code 0 = success, 1 = validation problems found, 
 | `mcp` | mapping folder, catalogue, job store, export folders named by the agent | Serves the AI agent tools over MCP on stdio (JSON-RPC 2.0, one message per line: `initialize`, `ping`, `tools/list`, `tools/call`). Every result is masked (personal fields replaced, card numbers last 4, e-mails replaced); no tool posts, changes a mapping file or reads .env or the token file. Logs on stderr only. The desktop exe serves it too (`oxi2ohip-ui.exe mcp`). Exit 0 when stdin closes |
 
 Global flags: `--env <path>` (default `.env`), `--mapping <dir>` (default `mapping`),
-`--store <path>` (default `runs/store.db`), `--settings <path>` (default `settings.json`),
+`--store <path>` (default `runs/store.db`; run folders go next to the store, or in the sibling `runs/`
+when the store is in a folder named `store`, as in a hotel folder, see Job store), `--settings <path>` (default `settings.json`),
 `--tokens <path>` (default `tokens.csv`), `--catalogue <dir>` (catalogue snapshot used when
 offline; goldens use `testdata/catalogue`), `--verbose`.
 
@@ -103,6 +104,14 @@ its file is `Pending`. `validate` reports that leg as a warning on `RoomStay/mfs
 
 ## Job store
 
+Store folder (phase 34a, decisions.md 2026-11-23): in a hotel folder the job store is `hotels/<X>/store/store.db`; its
+own files sit beside it (`-wal`, `-shm`, `.lock`, `backup/`, `audit.db`), the run folders, `ai/` and the app's state stay
+in `hotels/<X>/runs/`. Rule: a store in a folder named `store` has its runs in the sibling `runs/`; any other store
+(`runs/store.db`, the `runs/uat-*` copies) keeps its runs next to it. The app moves a hotel's store from `runs/` to
+`store/` once, when Home lists the hotels or the hotel is selected: refused, nothing moved, while a run holds the store
+or when a store is in both places (Step 5 shows why; tried again on each refresh). The CLI never moves a store: against
+a hotel give `--store hotels/<X>/store/store.db`; the old path is refused as a missing store once the hotel has posted.
+
 Run lock: a command that writes the store (live `post`, `utility post`, `store import-legacy`, `resolve apply`, and the app's Post) holds `<store>.lock` from opening the store until it ends; a second one on the same store stops before any write with "another run is using this job store … wait for it to finish" (exit 2). The operating system frees the lock when the process ends, also after a crash, so the file left behind never blocks. Read-only commands (`validate`, `post --dry-run`, `report`, `rate show`, `package show`, `restriction show`) are not locked.
 
 Hotel lock and record (phase 32m, decisions.md 2026-11-23): live `post`, `utility post` and `update post` also hold
@@ -112,12 +121,12 @@ whatever folder or store it uses ("another post to this hotel is running", exit 
 store that posted (store ID, path, last post and run); it decides which store may post to the hotel (see `post`). Both
 are per Windows user and PC. `resolve apply` and `monitor` take no hotel lock.
 
-Backups and set-aside files (phase 32e): `<runs>/backup/store-<run>.db` (before each live post, utility post or update
+Backups and set-aside files (phase 32e): `<store folder>/backup/store-<run>.db` (before each live post, utility post or update
 post of a used store; the 5 newest kept) and `store-<time>-before-v<n>.db` (before a schema upgrade; the newest kept);
 `<store>.aside-<time>` (and its `-wal`/`-shm`) are the files `--restore-store` or `--new-store` replaced, never deleted.
 
 Audit file (phases 33a-33c, decisions.md 2026-11-23): `audit.db` (with its `-wal`/`-shm`) in the job store's folder
-(`runs/audit.db` by default) keeps the body of every write OPERA Cloud answered 2xx in a live `post`, `utility post` or
+(`runs/audit.db` by default, `hotels/<X>/store/audit.db` in a hotel folder) keeps the body of every write OPERA Cloud answered 2xx in a live `post`, `utility post` or
 `update post`; a dry run never opens it. Its own SQLite file and connection, written by one goroutine in batches (256
 rows or 500 ms a commit); no purge, always on, guest data kept, tokens and card numbers scrubbed. It is not part of the
 store's backup, `--restore-store`, `--new-store` or the `quick_check` before a post, and nothing reads it to decide what

@@ -145,7 +145,7 @@ func TestRestoreOrStartNewStore(t *testing.T) {
 func TestSyncFolderGate(t *testing.T) {
 	a, f, root := storeApp(t)
 	a.paths.Store = filepath.Join(root, "OneDrive - Test", "runs", "store.db")
-	os.MkdirAll(filepath.Dir(a.paths.Store), 0o755) // Validate writes its file next to the store
+	os.MkdirAll(store.RunsDir(a.paths.Store), 0o755) // Validate writes its file in the runs folder
 	if g := a.PostGate("in"); g.Store != storeSync || !strings.Contains(g.Reason, "OneDrive") {
 		t.Fatalf("sync folder: %+v", g)
 	}
@@ -307,7 +307,7 @@ func TestUtilityUpdateGateStoreProblem(t *testing.T) {
 func TestUtilityUpdateSyncFolderAccepted(t *testing.T) {
 	a, f, root := storeApp(t)
 	a.paths.Store = filepath.Join(root, "OneDrive - Test", "runs", "store.db")
-	os.MkdirAll(filepath.Dir(a.paths.Store), 0o755)
+	os.MkdirAll(store.RunsDir(a.paths.Store), 0o755)
 	csv := filepath.Join(root, "Room_Status.csv")
 	os.WriteFile(csv, []byte("RESORT,ROOM,ROOM_STATUS\nH,0101,DI\n"), 0o644)
 	h, _ := utility.FileHash(csv)

@@ -117,7 +117,7 @@ func TestVerifyAndMarkComplete(t *testing.T) {
 
 	f.tracking, f.avail = verifyFixtures(time.Now().Add(-time.Hour), false)
 	// Phase 21d: an open step in the job store blocks the mark, whatever else passes.
-	storePath := filepath.Join(root, hotelsDir, "HRSSG-UAT", "runs", "store.db")
+	storePath := filepath.Join(root, hotelsDir, "HRSSG-UAT", "store", "store.db")
 	os.Remove(storePath) // the legacy fixture's placeholder bytes
 	ctx := context.Background()
 	st, err := store.Open(storePath)

@@ -96,9 +96,10 @@ func runAudit(ctx context.Context, args []string, g *globals, stdout, stderr io.
 		}
 	}
 
-	runsDir := filepath.Dir(g.store)
+	runsDir := g.runsDir()
 	var db *audit.DB // nil: nothing kept yet
-	if db, err = audit.OpenReadOnly(filepath.Join(runsDir, audit.FileName)); errors.Is(err, os.ErrNotExist) {
+	// audit.db sits beside the store (it moves with it); the export goes with the run folders.
+	if db, err = audit.OpenReadOnly(filepath.Join(filepath.Dir(g.store), audit.FileName)); errors.Is(err, os.ErrNotExist) {
 		db = nil
 	} else if err != nil {
 		return fail(err)

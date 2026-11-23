@@ -108,7 +108,7 @@ func (a *App) OpenAvailabilityInput(kind, current string) (string, error) {
 	if err := a.licensed(); err != nil {
 		return "", err
 	}
-	dir := a.abs(filepath.Dir(a.paths.Store))
+	dir := a.runsDir()
 	if current != "" {
 		dir = filepath.Dir(a.abs(current))
 	}
