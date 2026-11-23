@@ -40,7 +40,7 @@ type Cloud interface {
 	AddProfileKeywords(ctx context.Context, profileID string, body []byte) error
 	ProfileForUpdate(ctx context.Context, id string) (json.RawMessage, error)
 	UpdateProfile(ctx context.Context, profileID string, body []byte) error
-	ProfilePreferences(ctx context.Context, profileID string) ([]ohip.PreferenceKey, error)
+	ProfilePreferences(ctx context.Context, profileID string) ([]ohip.ProfilePreference, error)
 	AddProfilePreferences(ctx context.Context, profileID string, body []byte) error
 	ProfileNegotiatedRates(ctx context.Context, profileID string) ([]ohip.NegotiatedKey, error)
 	CreateNegotiatedRates(ctx context.Context, body []byte) error

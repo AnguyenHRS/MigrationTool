@@ -593,6 +593,21 @@ func TestPostPreferences(t *testing.T) {
 	if res.Preferences == nil || res.Preferences.Failed != 1 || j.Status != store.Failed || !hasProblem(res.Problems, "accepted by OHIP but is not on profile") {
 		t.Errorf("dropped: %+v, job %+v", res.Preferences, j)
 	}
+
+	// Stored with the other global flag (decisions.md 2026-11-23): a failure on the read-back.
+	cloud = newFakeCloud()
+	st = openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	cloud.prefFlip = true
+	res, _ = Post(ctx, copyReservations(t, "29999901"), postOptions(t, st, cloud))
+	if res.Preferences == nil || res.Preferences.Failed != 1 || !hasProblem(res.Problems, "was sent with global false but is on profile") {
+		t.Errorf("other flag: %+v; %v", res.Preferences, errorsOf(res.Problems))
+	}
+	// A re-run finds it there: not sent again, a warning that it is left as it is.
+	cloud.prefFlip = false
+	res, _ = Post(ctx, copyReservations(t, "29999901"), postOptions(t, st, cloud))
+	if cloud.prefPosts != 1 || !hasProblem(res.Problems, "left as it is") {
+		t.Errorf("re-run over the other flag: %d posts; %v", cloud.prefPosts, res.Problems)
+	}
 }
 
 // withNegotiatedRate is a copy of sample 28486651 whose Agoda agent (12963) has one V5

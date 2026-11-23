@@ -62,10 +62,11 @@ type fakeCloud struct {
 
 	keywords map[string][]ohip.KeywordKey // cloud profile ID -> its keywords
 	// prefs: cloud profile ID -> its preferences (phase 17r); prefPosts counts postPreference.
-	prefs     map[string][]ohip.PreferenceKey
+	prefs     map[string][]ohip.ProfilePreference
 	prefPosts int
 	prefBody  string
 	prefDrop  bool // answer success but store nothing
+	prefFlip  bool // store each preference with the other global flag
 	kwPuts    int
 	kwErr     func(n int) (err error, lost bool)
 	kwDrop    bool // answer 200 but store nothing, as UAT did with a "keyword" field
@@ -943,10 +944,10 @@ func (f *fakeCloud) AddProfileKeywords(_ context.Context, id string, body []byte
 	return err
 }
 
-func (f *fakeCloud) ProfilePreferences(_ context.Context, id string) ([]ohip.PreferenceKey, error) {
+func (f *fakeCloud) ProfilePreferences(_ context.Context, id string) ([]ohip.ProfilePreference, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return append([]ohip.PreferenceKey(nil), f.prefs[id]...), nil
+	return append([]ohip.ProfilePreference(nil), f.prefs[id]...), nil
 }
 
 // AddProfilePreferences stores the preferences of a postPreference body, as UAT does with
@@ -964,11 +965,12 @@ func (f *fakeCloud) AddProfilePreferences(_ context.Context, id string, body []b
 		return nil
 	}
 	if f.prefs == nil {
-		f.prefs = map[string][]ohip.PreferenceKey{}
+		f.prefs = map[string][]ohip.ProfilePreference{}
 	}
 	for _, c := range b.PreferenceCollections {
 		for _, p := range c.Preference {
-			f.prefs[id] = append(f.prefs[id], ohip.PreferenceKey{Type: c.PreferenceType, Value: p.PreferenceValue})
+			global := p.Global != f.prefFlip // prefFlip: the cloud stores the other flag
+			f.prefs[id] = append(f.prefs[id], ohip.ProfilePreference{PreferenceKey: ohip.PreferenceKey{Type: c.PreferenceType, Value: p.PreferenceValue}, Global: &global})
 		}
 	}
 	return nil

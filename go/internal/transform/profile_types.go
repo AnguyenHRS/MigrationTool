@@ -259,8 +259,9 @@ type MailingActions struct {
 }
 
 // PreferencesBody is the postPreference body in Oracle's sample shape (Postman "post Preference
-// (v0)"): one entry per cloud group, each preference with its value, description, global false
-// and the hotel; profileIdList and hotels as the sample sends them, an object and a string.
+// (v0)"): one entry per cloud group, each preference with its value, description, global (the
+// code's OPERA Cloud flag, decisions.md 2026-11-23) and the hotel; profileIdList and hotels as
+// the sample sends them, an object and a string.
 type PreferencesBody struct {
 	PreferenceCollections []PreferenceCollectionEntry `json:"preferenceCollections"`
 	ProfileIDList         IDRef                       `json:"profileIdList"`
@@ -284,7 +285,7 @@ func NewPreferencesBody(profileID, hotelID string, groups []PreferenceGroup) Pre
 	for _, g := range groups {
 		e := PreferenceCollectionEntry{PreferenceType: g.PreferenceType}
 		for _, p := range g.Preference {
-			e.Preference = append(e.Preference, PreferenceItem{Description: p.Description, Hotels: hotelID, PreferenceValue: p.PreferenceValue})
+			e.Preference = append(e.Preference, PreferenceItem{Description: p.Description, Global: p.Global, Hotels: hotelID, PreferenceValue: p.PreferenceValue})
 		}
 		out.PreferenceCollections = append(out.PreferenceCollections, e)
 	}
@@ -298,7 +299,10 @@ type PreferenceGroup struct {
 }
 
 type Preference struct {
-	Description     string `json:"description,omitempty"` // V5 requestComments (phase 17q)
+	Description string `json:"description,omitempty"` // V5 requestComments (phase 17q)
+	// Global is the flag postPreference sends: OPERA Cloud's for the code, or the hotel's
+	// override (decisions.md 2026-11-23). Not part of any golden body.
+	Global          bool   `json:"-"`
 	PreferenceValue string `json:"preferenceValue"`
 }
 

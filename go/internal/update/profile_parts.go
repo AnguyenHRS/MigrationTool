@@ -25,7 +25,7 @@ import (
 type ProfilePartCloud interface {
 	ProfileForUpdate(ctx context.Context, id string) (json.RawMessage, error)
 	UpdateProfile(ctx context.Context, profileID string, body []byte) error
-	ProfilePreferences(ctx context.Context, profileID string) ([]ohip.PreferenceKey, error)
+	ProfilePreferences(ctx context.Context, profileID string) ([]ohip.ProfilePreference, error)
 	AddProfilePreferences(ctx context.Context, profileID string, body []byte) error
 }
 
@@ -49,6 +49,16 @@ func yesNo(column, v string) (bool, error) {
 		return false, nil
 	}
 	return false, fmt.Errorf("%s is %q: Y, N or empty", column, v)
+}
+
+// hasError reports whether a resolution has an error problem.
+func hasError(ps []transform.Problem) bool {
+	for _, p := range ps {
+		if p.Severity == transform.SeverityError {
+			return true
+		}
+	}
+	return false
 }
 
 // firstError is the first error problem of a resolution, for the line's message.
@@ -270,7 +280,7 @@ var ProfilePreference = Field{
 		nameIDColumn,
 		{Name: "PREFERENCE_TYPE", Required: true, Mapping: "HotelPreferencesGroupMapping.json", Example: "SPE", Help: "V5 special request type: gives the OPERA Cloud preference group"},
 		{Name: "PREFERENCE", Required: true, Mapping: "HotelPreferencesMapping.json", Example: "NS", Help: "V5 preference code (pairs in HotelPreferencesPairMapping.json)"},
-		{Name: "GLOBAL_YN", Example: "N", Help: "Y = global preference, N or empty = this hotel"},
+		{Name: "GLOBAL_YN", Example: "", Help: "empty = OPERA Cloud's Global flag of the code (or HotelPreferencesGlobalMapping.json); Y = global, N = this hotel"},
 	},
 	Parse: func(env Env, row csvin.Row) (Item, string, error) {
 		typ, v5 := row.Get("PREFERENCE_TYPE"), row.Get("PREFERENCE")
@@ -280,7 +290,8 @@ var ProfilePreference = Field{
 		case v5 == "":
 			return Item{}, "", errors.New("PREFERENCE is empty")
 		}
-		global, err := yesNo("GLOBAL_YN", row.Get("GLOBAL_YN"))
+		given := strings.ToUpper(row.Get("GLOBAL_YN"))
+		global, err := yesNo("GLOBAL_YN", given)
 		if err != nil {
 			return Item{}, row.Get("GLOBAL_YN"), err
 		}
@@ -289,9 +300,21 @@ var ProfilePreference = Field{
 			c, msg := firstError(ps)
 			return Item{}, c, errors.New("PREFERENCE: " + msg)
 		}
+		// Empty GLOBAL_YN takes the flag the migration sends (override file, else OPERA Cloud's);
+		// a Y or N that differs from it is sent as given, and the label says so (user, 2026-11-23).
+		cloud, known, gps := transform.PreferenceGlobal(env.Resolver, group, code)
+		if c, msg := firstError(gps); hasError(gps) {
+			return Item{}, c, errors.New("GLOBAL_YN: " + msg)
+		}
+		if given == "" {
+			global = cloud
+		}
 		label := group + " " + code
 		if global {
 			label += ", global"
+		}
+		if given != "" && known && global != cloud {
+			label += map[bool]string{true: " (OPERA Cloud: global)", false: " (OPERA Cloud: not global)"}[cloud]
 		}
 		return Item{Key: prefKey(group, code), Label: label, Data: prefData{group, code, global}}, "", nil
 	},

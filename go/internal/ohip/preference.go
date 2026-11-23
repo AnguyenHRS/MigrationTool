@@ -15,10 +15,17 @@ type PreferenceKey struct {
 	Value string
 }
 
+// ProfilePreference is one preference on a cloud profile with its global flag (nil when the
+// answer leaves it out).
+type ProfilePreference struct {
+	PreferenceKey
+	Global *bool
+}
+
 // ProfilePreferences reads the preferences of a cloud profile (getProfile with fetchInstructions
 // Preference), for the duplicate check before postPreference and the read-back after it
-// (phase 17r).
-func (c *Client) ProfilePreferences(ctx context.Context, profileID string) ([]PreferenceKey, error) {
+// (phase 17r), with each one's global flag (decisions.md 2026-11-23).
+func (c *Client) ProfilePreferences(ctx context.Context, profileID string) ([]ProfilePreference, error) {
 	const op = "getProfile"
 	fetch := []crm.GetProfileParamsFetchInstructions{crm.GetProfileParamsFetchInstructionsProfile, crm.GetProfileParamsFetchInstructionsPreference}
 	hotel := c.cfg.HotelID
@@ -29,6 +36,7 @@ func (c *Client) ProfilePreferences(ctx context.Context, profileID string) ([]Pr
 					PreferenceType string `json:"preferenceType"`
 					Preference     []struct {
 						PreferenceValue string `json:"preferenceValue"`
+						Global          *bool  `json:"global"`
 					} `json:"preference"`
 				} `json:"preferenceType"`
 			} `json:"preferenceCollection"`
@@ -37,10 +45,10 @@ func (c *Client) ProfilePreferences(ctx context.Context, profileID string) ([]Pr
 	if err := decode(op, &body)(c.crm.GetProfile(ctx, profileID, &crm.GetProfileParams{HotelId: &hotel, FetchInstructions: &fetch})); err != nil {
 		return nil, err
 	}
-	var out []PreferenceKey
+	var out []ProfilePreference
 	for _, g := range body.ProfileDetails.PreferenceCollection.PreferenceType {
 		for _, p := range g.Preference {
-			out = append(out, PreferenceKey{Type: g.PreferenceType, Value: p.PreferenceValue})
+			out = append(out, ProfilePreference{PreferenceKey{Type: g.PreferenceType, Value: p.PreferenceValue}, p.Global})
 		}
 	}
 	return out, nil

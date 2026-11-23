@@ -186,6 +186,14 @@ func (s *Server) Handler() http.Handler {
 			{"code": "HF", "description": "High floor", "preferenceGroup": "FLOOR"},
 		}}
 	})
+	route("GET /crm/config/v1/preferences", func(*http.Request) any {
+		// Global flags of the template preferences: NS/SPECIALS global, HF not; NS/SMOKING has
+		// no template preference, so its flag stays unknown.
+		return map[string]any{"templatePreferences": []map[string]any{
+			{"code": "NS", "preferenceGroup": "SPECIALS", "global": true},
+			{"code": "HF", "preferenceGroup": "FLOOR", "global": false},
+		}}
+	})
 	route("GET /crm/config/v1/profileRestrictionReasons", func(*http.Request) any {
 		return map[string]any{"profileRestrictionReasons": []map[string]any{{"code": "FRAUD", "description": map[string]any{"defaultText": "Fraud"}}}}
 	})

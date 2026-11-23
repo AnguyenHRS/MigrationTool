@@ -30,6 +30,9 @@ type ListItem struct {
 	// Next is set for block statuses only: the statuses OPERA Cloud's flow allows after this
 	// one (nextConfiguredStatusList), in the hotel's order. Nil = the answer holds no flow.
 	Next []string
+	// Global is set for preferences only: the template preference's Global flag (available at
+	// all properties). Nil = the template list does not hold the code.
+	Global *bool
 }
 
 // packagesLimit is the page size for getPackages, which has no paging parameter. A full
@@ -131,19 +134,63 @@ func lovItems(body lov.ListOfValues) []ListItem {
 	return out
 }
 
-// GetPreferences returns every preference code with its group (crmcfg getPreferences).
+// GetPreferences returns every preference code with its group (crmcfg getPreferences) and
+// the Global flag of its template preference (getTemplatePreferences): the hotel list has no
+// such flag, and a profile preference posted with another global than the code's is not
+// shown in OPERA Cloud.
 func (c *Client) GetPreferences(ctx context.Context) ([]ListItem, error) {
 	var body crmcfg.HotelPreferences
 	if err := decode("getPreferences", &body)(c.crmcfg.GetPreferences(ctx, c.cfg.HotelID, nil)); err != nil {
 		return nil, err
 	}
+	global, err := c.templateGlobals(ctx)
+	if err != nil {
+		return nil, err
+	}
 	var out []ListItem
 	if body.HotelPreferences != nil {
 		for _, p := range *body.HotelPreferences {
-			out = appendItem(out, p.Code, p.Description, deref(p.PreferenceGroup))
+			group := deref(p.PreferenceGroup)
+			n := len(out)
+			out = appendItem(out, p.Code, p.Description, group)
+			if len(out) > n {
+				out[n].Global = lookupGlobal(global, group, out[n].Code)
+			}
 		}
 	}
 	return out, nil
+}
+
+// templateGlobals reads the template preferences' Global flags, keyed "GROUP|CODE", and
+// "|CODE" for a template preference without a group.
+func (c *Client) templateGlobals(ctx context.Context) (map[string]bool, error) {
+	var body crmcfg.TemplatePreferences
+	if err := decode("getTemplatePreferences", &body)(c.crmcfg.GetTemplatePreferences(ctx, nil)); err != nil {
+		return nil, err
+	}
+	out := map[string]bool{}
+	if body.TemplatePreferences == nil {
+		return out, nil
+	}
+	for _, t := range *body.TemplatePreferences {
+		if t.Global == nil || deref(t.Code) == "" {
+			continue
+		}
+		out[deref(t.PreferenceGroup)+"|"+deref(t.Code)] = *t.Global
+	}
+	return out, nil
+}
+
+// lookupGlobal finds a preference's flag by group and code, then by code alone when the
+// template preference has no group. Nil = not known.
+func lookupGlobal(global map[string]bool, group, code string) *bool {
+	if g, ok := global[group+"|"+code]; ok {
+		return &g
+	}
+	if g, ok := global["|"+code]; ok {
+		return &g
+	}
+	return nil
 }
 
 // GetProfileRestrictionReasons returns the profile restriction reason codes.

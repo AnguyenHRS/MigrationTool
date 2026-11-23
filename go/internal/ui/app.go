@@ -629,6 +629,11 @@ func (a *App) ReadMapping(name string) (MappingDoc, error) {
 			if items := cat.Items(name); items != nil {
 				out.Cloud = items
 			}
+			// The Global override lists cloud preferences (GROUP|CODE) under Y or N: the editor
+			// shows each preference with OPERA Cloud's flag (decisions.md 2026-11-23).
+			if strings.TrimSuffix(name, ".json") == mapping.PreferenceGlobalFile {
+				out.Cloud = cat.Items(mapping.PreferencePairFile)
+			}
 		}
 	}
 	return out, nil

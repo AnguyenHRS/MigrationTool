@@ -96,13 +96,19 @@ const RelationshipFile = "ProfileRelationshipsMapping"
 // like an empty file (same code, checked against the cloud's block note types).
 const BlockNoteTypeFile = "BlockNoteTypesMapping"
 
+// PreferenceGlobalFile overrides OPERA Cloud's Global flag of a preference (user decision
+// 2026-11-23): keys Y or N, values "GROUP|CODE" (cloud group and code). A preference it does
+// not list takes the flag of its template preference from the catalogue. Not one of the
+// original 44 files, so a folder may lack it.
+const PreferenceGlobalFile = "HotelPreferencesGlobalMapping"
+
 // Exceptions are the files that list only the codes that differ (explicit entries only): a code
 // they do not list is normal, never a mapping gap.
-var Exceptions = map[string]bool{PreferencePairFile: true, PreferenceToGroupFile: true}
+var Exceptions = map[string]bool{PreferencePairFile: true, PreferenceToGroupFile: true, PreferenceGlobalFile: true}
 
 // Optional are the mapping files a folder may lack (name without .json): a missing one has no
 // entries. The 44 original files are all required.
-var Optional = map[string]bool{PreferencePairFile: true, CancellationReasonFile: true, OutOfOrderReasonFile: true, KeywordTypeFile: true, RelationshipFile: true, BlockNoteTypeFile: true}
+var Optional = map[string]bool{PreferencePairFile: true, CancellationReasonFile: true, OutOfOrderReasonFile: true, KeywordTypeFile: true, RelationshipFile: true, BlockNoteTypeFile: true, PreferenceGlobalFile: true}
 
 // File returns the mapping file with this name ("LanguageMappings"), or nil.
 func (s *Set) File(name string) *File { return s.Files[strings.TrimSuffix(name, ".json")] }

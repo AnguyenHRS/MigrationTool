@@ -1,6 +1,7 @@
 package transform
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -865,5 +866,74 @@ func TestEmailTypePhones(t *testing.T) {
 	// An unmapped email type is an error before posting, never "".
 	if pr := findProblem(ps, "PhoneNumbers/PhoneNumber[4]/@phoneNumberType"); pr == nil || pr.Severity != SeverityError || pr.Code != "WORK_EMAIL" || len(ps) != 1 {
 		t.Errorf("problem %+v in %+v", pr, ps)
+	}
+}
+
+// TestPreferenceGlobal (decisions.md 2026-11-23): a preference is sent with its code's OPERA
+// Cloud Global flag; HotelPreferencesGlobalMapping (Y/N over GROUP|CODE) overrides it; a code
+// without a flag is sent as not global with a warning, and a catalogue with no flags at all (an
+// older snapshot) gives no warning per preference.
+func TestPreferenceGlobal(t *testing.T) {
+	p := guest()
+	p.SpecialRequests = []oxi.ProfileRequest{
+		{Type: "PRS", RequestCode: "NS"},  // SMOKING|NS: global in the cloud
+		{Type: "SPE", RequestCode: "EXB"}, // SPECIALS|EXB: not global
+		{Type: "FEA", RequestCode: "EXB"}, // ROOM FEATURES|EXB: no flag
+	}
+	opt := catalogueOptions(t, "preferences", `{"items": [
+	  {"code": "EXB", "description": "", "group": "ROOM FEATURES"},
+	  {"code": "EXB", "description": "", "global": false, "group": "SPECIALS"},
+	  {"code": "NS", "description": "", "global": true, "group": "SMOKING"}
+	], "list": "preferences", "source": "cloud"}`)
+	opt = withFile(t, opt, "HotelPreferencesGroupMapping", "", `{"SMOKING": ["PRS"], "SPECIALS": ["SPE"], "ROOM FEATURES": ["FEA"]}`)
+	flags := func(b *ProfileBody) string {
+		var out []string
+		for _, g := range b.Preferences {
+			for _, pr := range g.Preference {
+				out = append(out, fmt.Sprintf("%s|%s=%v", g.PreferenceType, pr.PreferenceValue, pr.Global))
+			}
+		}
+		return strings.Join(out, " ")
+	}
+	// globalProblems keeps the problems about the flag (EXB in two groups adds its own warning).
+	globalProblems := func(ps []Problem) []Problem {
+		var out []Problem
+		for _, pr := range ps {
+			if strings.Contains(pr.Problem, "Global") || strings.Contains(pr.Problem, mapping.PreferenceGlobalFile) {
+				out = append(out, pr)
+			}
+		}
+		return out
+	}
+	b, ps := Profile(p, opt)
+	if got, want := flags(b), "SMOKING|NS=true SPECIALS|EXB=false ROOM FEATURES|EXB=false"; got != want || HasErrors(ps) {
+		t.Errorf("flags %s, want %s; %+v", got, want, ps)
+	}
+	if g := globalProblems(ps); len(g) != 1 || g[0].Severity != SeverityWarning || g[0].Code != "ROOM FEATURES|EXB" {
+		t.Errorf("no flag: want one warning, got %+v", g)
+	}
+
+	// The override file wins over the cloud and silences the unknown flag.
+	over := withFile(t, opt, mapping.PreferenceGlobalFile, "", `{"N": ["SMOKING|NS"], "Y": ["ROOM FEATURES|EXB"]}`)
+	b, ps = Profile(p, over)
+	if got, want := flags(b), "SMOKING|NS=false SPECIALS|EXB=false ROOM FEATURES|EXB=true"; got != want || len(globalProblems(ps)) > 0 {
+		t.Errorf("override: flags %s, want %s; %+v", got, want, ps)
+	}
+	// A key under a value other than Y or N is an error.
+	_, ps = Profile(p, withFile(t, opt, mapping.PreferenceGlobalFile, "", `{"YES": ["SMOKING|NS"]}`))
+	if g := globalProblems(ps); len(g) != 2 || g[0].Severity != SeverityError || g[0].Code != "SMOKING|NS" {
+		t.Errorf("bad override value: %+v", g)
+	}
+
+	// No flags in the catalogue (older snapshot): all false, no warning per preference.
+	b, ps = Profile(p, withFile(t, preferenceOptions(t), "HotelPreferencesGroupMapping", "", `{"SMOKING": ["PRS"], "SPECIALS": ["SPE"], "ROOM FEATURES": ["FEA"]}`))
+	if got, want := flags(b), "SMOKING|NS=false SPECIALS|EXB=false ROOM FEATURES|EXB=false"; got != want || len(globalProblems(ps)) > 0 {
+		t.Errorf("no flags: %s; %+v", got, ps)
+	}
+
+	// The body carries the flag.
+	body := encode(t, NewPreferencesBody("1", "HRSSG", []PreferenceGroup{{PreferenceType: "SMOKING", Preference: []Preference{{Global: true, PreferenceValue: "NS"}}}}))
+	if !strings.Contains(string(body), `"global": true`) {
+		t.Errorf("body %s", body)
 	}
 }

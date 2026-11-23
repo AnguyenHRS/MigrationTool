@@ -106,6 +106,7 @@ Not called (decided out of scope): `PUT /inv/v1/hotels/{hotelId}/sellLimits` and
 | --- | --- | --- |
 | bof | GET /bof/v1/hotels/{hotelId}/businessDate | getBusinessDate |
 | crmcfg | GET /crm/config/v1/hotels/{hotelId}/preferences | getPreferences |
+| crmcfg | GET /crm/config/v1/preferences (template preferences: each code's `global` flag, which the hotel list lacks; sent as the profile preference's `global`) | getTemplatePreferences |
 | crmcfg | GET /crm/config/v1/profileRestrictionReasons | getProfileRestrictionReasons |
 | crmcfg | GET /crm/config/v1/keywordTypes | getKeywordTypes |
 | crmcfg | GET /crm/config/v1/relationships (no filter: the pairs fromType/fromCode ↔ toType/toCode; types COMPANY, TRAVEL_AGENT, S = source, D = individual) | getProfileRelationships |

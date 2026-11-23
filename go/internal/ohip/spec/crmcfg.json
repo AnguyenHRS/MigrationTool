@@ -110,6 +110,55 @@
         "maxItems": 4000,
         "type": "array"
       },
+      "configTemplatePreferenceType": {
+        "description": "Base details common between both template and property level preferences.",
+        "properties": {
+          "code": {
+            "description": "Specifies the preference code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "description": {
+            "description": "The description about the preference.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "global": {
+            "description": "Specifies whether the preference is to be available for selection at all properties .",
+            "type": "boolean"
+          },
+          "housekeeping": {
+            "description": "Flag to indicate if this preference should be available on the Task Sheet Workflow configuration. It is only applicable for preference types FLOOR and SPECIALS.",
+            "type": "boolean"
+          },
+          "managedBy": {
+            "$ref": "#/components/schemas/managedByOptions"
+          },
+          "orderSequence": {
+            "description": "Display Order sequence.",
+            "type": "number"
+          },
+          "preferenceGroup": {
+            "description": "Specifies the preference group the preference belongs to.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "preferenceSubGroup": {
+            "description": "This is a placeholder element for future use. Functionality may not be available for the current implementation.",
+            "maxLength": 20,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "configTemplatePreferencesType": {
+        "description": "This type holds a collection of preferences at the template level.",
+        "items": {
+          "$ref": "#/components/schemas/configTemplatePreferenceType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
       "errorInstance": {
         "description": "Complex type that contains error instance details for a REST call.",
         "properties": {
@@ -454,6 +503,21 @@
         "maxItems": 4000,
         "type": "array"
       },
+      "templatePreferences": {
+        "description": "Response object for fetching preferences at the template level.",
+        "properties": {
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "templatePreferences": {
+            "$ref": "#/components/schemas/configTemplatePreferencesType"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
       "translationTextType2000": {
         "description": "Contains Multiple translated texts and language codes.",
         "properties": {
@@ -797,6 +861,101 @@
         "summary": "Get Keyword Types",
         "tags": [
           "ChainConfig"
+        ]
+      }
+    },
+    "/crm/config/v1/preferences": {
+      "get": {
+        "description": "You can use this API to get template Preferences. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetTemplatePreferences\u003c/p\u003e",
+        "operationId": "getTemplatePreferences",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "preferenceCodes",
+            "schema": {
+              "items": {
+                "maxItems": 4000,
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "preferenceGroupsCodes",
+            "schema": {
+              "items": {
+                "maxItems": 4000,
+                "type": "string"
+              },
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/templatePreferences"
+                }
+              }
+            },
+            "description": "Response object for fetching preferences at the template level.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "TemplatePreferences not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Get template Preferences",
+        "tags": [
+          "ProfileConfiguration"
         ]
       }
     },

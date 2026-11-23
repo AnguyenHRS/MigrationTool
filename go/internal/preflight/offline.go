@@ -207,6 +207,13 @@ func OfflineFiles(ctx context.Context, files []string, opt Options) ([]Issue, Fa
 		ps = append(ps, nameProblems(s.p)...)
 		out = appendProblems(out, store.EntityProfile, s.v5, s.file, ps)
 	}
+	{
+		ps := make([]*oxi.Profile, len(profiles))
+		for i, s := range profiles {
+			ps[i] = s.p
+		}
+		out = append(out, preferenceGlobalIssues(ps, opt.Profile)...)
+	}
 	// Relationships (phase 17s) need the other profile too: one not in the export must be in
 	// the cloud from an earlier run, or the relationship waits.
 	for _, s := range profiles {

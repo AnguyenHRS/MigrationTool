@@ -23,7 +23,7 @@ type profCloud struct {
 	mu         sync.Mutex
 	addr       map[string][]map[string]any
 	tel        map[string][]map[string]any
-	prefs      map[string][]ohip.PreferenceKey
+	prefs      map[string][]ohip.ProfilePreference
 	puts       []string
 	nextID     int
 	dropOthers bool
@@ -35,7 +35,7 @@ func newProfCloud() *profCloud {
 			"type": "HOME", "addressLine": []string{"1 Old Street"}, "cityName": "Singapore", "postalCode": "100001", "primaryInd": true}}}},
 		tel: map[string][]map[string]any{"C1": {{"id": "601", "type": "Telephone", "telephone": map[string]any{
 			"phoneTechType": "PHONE", "phoneUseType": "HOME", "phoneNumber": "+65 6000 0000", "primaryInd": true}}}},
-		prefs: map[string][]ohip.PreferenceKey{"C1": {{Type: "FLOOR", Value: "HIGH"}}},
+		prefs: map[string][]ohip.ProfilePreference{"C1": {{PreferenceKey: ohip.PreferenceKey{Type: "FLOOR", Value: "HIGH"}}}},
 	}
 }
 
@@ -69,10 +69,10 @@ func (c *profCloud) UpdateProfile(_ context.Context, id string, body []byte) err
 	return nil
 }
 
-func (c *profCloud) ProfilePreferences(_ context.Context, id string) ([]ohip.PreferenceKey, error) {
+func (c *profCloud) ProfilePreferences(_ context.Context, id string) ([]ohip.ProfilePreference, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return append([]ohip.PreferenceKey(nil), c.prefs[id]...), nil
+	return append([]ohip.ProfilePreference(nil), c.prefs[id]...), nil
 }
 
 func (c *profCloud) AddProfilePreferences(_ context.Context, id string, body []byte) error {
@@ -85,7 +85,7 @@ func (c *profCloud) AddProfilePreferences(_ context.Context, id string, body []b
 	}
 	for _, g := range b.PreferenceCollections {
 		for _, p := range g.Preference {
-			c.prefs[id] = append(c.prefs[id], ohip.PreferenceKey{Type: g.PreferenceType, Value: p.PreferenceValue})
+			c.prefs[id] = append(c.prefs[id], ohip.ProfilePreference{PreferenceKey: ohip.PreferenceKey{Type: g.PreferenceType, Value: p.PreferenceValue}, Global: &p.Global})
 		}
 	}
 	return nil
@@ -94,6 +94,13 @@ func (c *profCloud) AddProfilePreferences(_ context.Context, id string, body []b
 // prefCatalogue is the testdata snapshot with preferences in groups: NS in SMOKING, HIGH in
 // FLOOR, DUP in FLOOR and SPECIALS.
 func prefCatalogue(t *testing.T) *catalogue.Catalogue {
+	t.Helper()
+	return prefCatalogueWith(t, `{"code":"NS","description":"","group":"SMOKING"},{"code":"HIGH","description":"","group":"FLOOR"},`+
+		`{"code":"DUP","description":"","group":"FLOOR"},{"code":"DUP","description":"","group":"SPECIALS"}`)
+}
+
+// prefCatalogueWith is prefCatalogue with these preference items (JSON, without brackets).
+func prefCatalogueWith(t *testing.T, items string) *catalogue.Catalogue {
 	t.Helper()
 	src, dir := "../../../testdata/catalogue", t.TempDir()
 	entries, err := os.ReadDir(src)
@@ -104,9 +111,7 @@ func prefCatalogue(t *testing.T) *catalogue.Catalogue {
 		b, _ := os.ReadFile(filepath.Join(src, e.Name()))
 		os.WriteFile(filepath.Join(dir, e.Name()), b, 0o644)
 	}
-	os.WriteFile(filepath.Join(dir, "preferences.json"), []byte(`{"items":[`+
-		`{"code":"NS","description":"","group":"SMOKING"},{"code":"HIGH","description":"","group":"FLOOR"},`+
-		`{"code":"DUP","description":"","group":"FLOOR"},{"code":"DUP","description":"","group":"SPECIALS"}],"list":"preferences","source":"cloud"}`), 0o644)
+	os.WriteFile(filepath.Join(dir, "preferences.json"), []byte(`{"items":[`+items+`],"list":"preferences","source":"cloud"}`), 0o644)
 	os.WriteFile(filepath.Join(dir, "preferenceGroups.json"), []byte(`{"items":[{"code":"FLOOR","description":""},{"code":"SMOKING","description":""},{"code":"SPECIALS","description":""}],"list":"preferenceGroups","source":"cloud"}`), 0o644)
 	cat, err := catalogue.Read(dir)
 	if err != nil {
@@ -270,5 +275,29 @@ func TestProfilePreference(t *testing.T) {
 	reqs, _ = prefAction.Plan(env, rows)
 	if len(reqs) != 1 || !strings.Contains(string(reqs[0].Body), `"global":true`) || rows[0].Target != "SMOKING NS, global" {
 		t.Errorf("global: %+v %s", rows[0], reqs)
+	}
+}
+
+// TestProfilePreferenceGlobal (decisions.md 2026-11-23): an empty GLOBAL_YN takes OPERA Cloud's
+// Global flag of the code; a Y or N that differs is sent as given and the target says so.
+func TestProfilePreferenceGlobal(t *testing.T) {
+	env := profEnv(t, prefAction, "NAME_ID,PREFERENCE_TYPE,PREFERENCE,GLOBAL_YN\n"+
+		"V1,PRS,NS,\n"+ // 2: global in the cloud
+		"V2,FLOOR,HIGH,Y\n"+ // 3: not global in the cloud, Y given
+		"V3,PRS,NS,Y\n", newProfCloud(), "") // 4: Y, as the cloud
+	env.Resolver.Catalogue = prefCatalogueWith(t, `{"code":"NS","description":"","global":true,"group":"SMOKING"},{"code":"HIGH","description":"","global":false,"group":"FLOOR"}`)
+	rows := runCheck(t, prefAction, env)
+	targets := []string{}
+	for _, r := range rows {
+		targets = append(targets, r.Target)
+	}
+	if got, want := strings.Join(targets, " / "), "SMOKING NS, global / FLOOR HIGH, global (OPERA Cloud: not global) / SMOKING NS, global"; got != want {
+		t.Errorf("targets %s\nwant    %s", got, want)
+	}
+	reqs, _ := prefAction.Plan(env, rows)
+	for _, r := range reqs {
+		if !strings.Contains(string(r.Body), `"global":true`) {
+			t.Errorf("%s: %s", r.Path, r.Body)
+		}
 	}
 }

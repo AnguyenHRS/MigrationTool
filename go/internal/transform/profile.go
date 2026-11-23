@@ -666,13 +666,15 @@ func (b *builder) preferences(p *oxi.Profile) []PreferenceGroup {
 				continue
 			}
 			seen[[2]string{group, code}] = true
+			global, _ := b.preferenceGlobal(f+"/requestCode", group, code)
 			at, ok := index[group]
 			if !ok {
 				at = len(groups)
 				index[group] = at
 				groups = append(groups, PreferenceGroup{PreferenceType: group})
 			}
-			groups[at].Preference = append(groups[at].Preference, Preference{Description: b.textField(f+"/requestComments", r.Comments, 2000), PreferenceValue: code})
+			groups[at].Preference = append(groups[at].Preference, Preference{Description: b.textField(f+"/requestComments", r.Comments, 2000),
+				Global: global, PreferenceValue: code})
 		}
 	}
 	if len(groups) == 0 {
@@ -940,6 +942,44 @@ func (b *builder) preferencePair(field, typ, v5 string) (group, code string, fou
 		return "", "", true
 	}
 	return group, code, true
+}
+
+// preferenceGlobal is the global flag a preference is posted with: OPERA Cloud shows a profile
+// preference only when it matches the code's configuration (user, 2026-11-23). An entry in
+// HotelPreferencesGlobalMapping (Y or N over GROUP|CODE) wins; else the Global flag of the
+// code's template preference in the catalogue. Not known = false (as before) with a warning,
+// unless the catalogue holds no flags at all (an older snapshot): validate then says once to
+// reload the cloud lists. known is false when neither gave the flag.
+func (b *builder) preferenceGlobal(field, group, code string) (global, known bool) {
+	key := catalogue.PreferencePair(group, code)
+	if v, found := b.explicitCode(mapping.PreferenceGlobalFile, field, key); found {
+		switch v {
+		case "Y":
+			return true, true
+		case "N":
+			return false, true
+		case "": // the entry cannot be used, already reported as an error
+			return false, false
+		}
+		b.ps.add(SeverityError, field, key, mapping.PreferenceGlobalFile+".json: "+key+" is under "+v+", want Y or N")
+		return false, false
+	}
+	cat := b.res.Catalogue
+	if cat == nil || !cat.PreferenceGlobalsLoaded() {
+		return false, false
+	}
+	if global, known = cat.PreferenceGlobal(group, code); known {
+		return global, true
+	}
+	b.ps.add(SeverityWarning, field, key, "OPERA Cloud's Global flag of preference "+key+" is not known (no template preference); sent as not global. To choose, list it under Y or N in "+mapping.PreferenceGlobalFile+".json")
+	return false, false
+}
+
+// PreferenceGlobal is preferenceGlobal for Update missing data (profile-preference).
+func PreferenceGlobal(res Resolver, group, code string) (global, known bool, ps []Problem) {
+	b := &builder{res: res}
+	global, known = b.preferenceGlobal("PREFERENCE", group, code)
+	return global, known, b.ps
 }
 
 // preferenceGroupOK checks the group taken from the V5 request type against the cloud

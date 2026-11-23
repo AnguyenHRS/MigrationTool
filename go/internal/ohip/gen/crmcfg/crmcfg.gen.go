@@ -120,6 +120,36 @@ type ConfigHotelPreferenceType struct {
 // ConfigHotelPreferencesType This type holds a collection of preferences at the property level.
 type ConfigHotelPreferencesType = []ConfigHotelPreferenceType
 
+// ConfigTemplatePreferenceType Base details common between both template and property level preferences.
+type ConfigTemplatePreferenceType struct {
+	// Code Specifies the preference code.
+	Code *string `json:"code,omitempty"`
+
+	// Description The description about the preference.
+	Description *string `json:"description,omitempty"`
+
+	// Global Specifies whether the preference is to be available for selection at all properties .
+	Global *bool `json:"global,omitempty"`
+
+	// Housekeeping Flag to indicate if this preference should be available on the Task Sheet Workflow configuration. It is only applicable for preference types FLOOR and SPECIALS.
+	Housekeeping *bool `json:"housekeeping,omitempty"`
+
+	// ManagedBy Describes of the Configuration is Managed by Enterprise or Property.
+	ManagedBy *ManagedByOptions `json:"managedBy,omitempty"`
+
+	// OrderSequence Display Order sequence.
+	OrderSequence *float32 `json:"orderSequence,omitempty"`
+
+	// PreferenceGroup Specifies the preference group the preference belongs to.
+	PreferenceGroup *string `json:"preferenceGroup,omitempty"`
+
+	// PreferenceSubGroup This is a placeholder element for future use. Functionality may not be available for the current implementation.
+	PreferenceSubGroup *string `json:"preferenceSubGroup,omitempty"`
+}
+
+// ConfigTemplatePreferencesType This type holds a collection of preferences at the template level.
+type ConfigTemplatePreferencesType = []ConfigTemplatePreferenceType
+
 // ErrorInstance Complex type that contains error instance details for a REST call.
 type ErrorInstance struct {
 	// Detail Human-readable description specific to this occurrence of the problem.
@@ -331,6 +361,17 @@ type ProfileRestrictionReasonsDetails struct {
 // ProfileRestrictionReasonsType List of Profile Restriction Reasons.
 type ProfileRestrictionReasonsType = []ProfileRestrictionReasonType
 
+// TemplatePreferences Response object for fetching preferences at the template level.
+type TemplatePreferences struct {
+	Links *Links `json:"links,omitempty"`
+
+	// TemplatePreferences This type holds a collection of preferences at the template level.
+	TemplatePreferences *ConfigTemplatePreferencesType `json:"templatePreferences,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
 // TranslationTextType2000 Contains Multiple translated texts and language codes.
 type TranslationTextType2000 struct {
 	// DefaultText Default text with Character length from 0 to 2000.
@@ -414,6 +455,12 @@ type GetKeywordTypesParams struct {
 
 	// Description Description of the code.
 	Description *string `form:"description,omitempty" json:"description,omitempty"`
+}
+
+// GetTemplatePreferencesParams defines parameters for GetTemplatePreferences.
+type GetTemplatePreferencesParams struct {
+	PreferenceCodes       *[]string `form:"preferenceCodes,omitempty" json:"preferenceCodes,omitempty"`
+	PreferenceGroupsCodes *[]string `form:"preferenceGroupsCodes,omitempty" json:"preferenceGroupsCodes,omitempty"`
 }
 
 // GetProfileRestrictionReasonsParams defines parameters for GetProfileRestrictionReasons.
@@ -528,6 +575,13 @@ type ClientInterface interface {
 	// Corresponds with GET /crm/config/v1/keywordTypes (the `GetKeywordTypes` operationId).
 	GetKeywordTypes(ctx context.Context, params *GetKeywordTypesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetTemplatePreferences Get template Preferences
+	//
+	// You can use this API to get template Preferences. <p><strong>OperationId:</strong>getTemplatePreferences</p>
+	//
+	// Corresponds with GET /crm/config/v1/preferences (the `GetTemplatePreferences` operationId).
+	GetTemplatePreferences(ctx context.Context, params *GetTemplatePreferencesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetProfileRestrictionReasons Get Profile Restriction Reasons
 	//
 	// Use this API to get Profile Restriction Reasons. <p><strong>OperationId:</strong>getProfileRestrictionReasons</p>
@@ -567,6 +621,23 @@ func (c *Client) GetPreferences(ctx context.Context, hotelId string, params *Get
 // Corresponds with GET /crm/config/v1/keywordTypes (the `GetKeywordTypes` operationId).
 func (c *Client) GetKeywordTypes(ctx context.Context, params *GetKeywordTypesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetKeywordTypesRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetTemplatePreferences Get template Preferences
+//
+// You can use this API to get template Preferences. <p><strong>OperationId:</strong>getTemplatePreferences</p>
+//
+// Corresponds with GET /crm/config/v1/preferences (the `GetTemplatePreferences` operationId).
+func (c *Client) GetTemplatePreferences(ctx context.Context, params *GetTemplatePreferencesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetTemplatePreferencesRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -763,6 +834,72 @@ func NewGetKeywordTypesRequest(server string, params *GetKeywordTypesParams) (*h
 		if params.Description != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description", *params.Description, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetTemplatePreferencesRequest constructs an http.Request for the GetTemplatePreferences method
+func NewGetTemplatePreferencesRequest(server string, params *GetTemplatePreferencesParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/crm/config/v1/preferences")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.PreferenceCodes != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "preferenceCodes", *params.PreferenceCodes, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PreferenceGroupsCodes != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "preferenceGroupsCodes", *params.PreferenceGroupsCodes, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -1004,6 +1141,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /crm/config/v1/keywordTypes (the `GetKeywordTypes` operationId).
 	GetKeywordTypesWithResponse(ctx context.Context, params *GetKeywordTypesParams, reqEditors ...RequestEditorFn) (*GetKeywordTypesResponse, error)
 
+	// GetTemplatePreferencesWithResponse Get template Preferences
+	//
+	// You can use this API to get template Preferences. <p><strong>OperationId:</strong>getTemplatePreferences</p>
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /crm/config/v1/preferences (the `GetTemplatePreferences` operationId).
+	GetTemplatePreferencesWithResponse(ctx context.Context, params *GetTemplatePreferencesParams, reqEditors ...RequestEditorFn) (*GetTemplatePreferencesResponse, error)
+
 	// GetProfileRestrictionReasonsWithResponse Get Profile Restriction Reasons
 	//
 	// Use this API to get Profile Restriction Reasons. <p><strong>OperationId:</strong>getProfileRestrictionReasons</p>
@@ -1155,6 +1301,75 @@ func (r GetKeywordTypesResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetKeywordTypesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetTemplatePreferencesResponse200Headers the declared response headers of an HTTP 200 response for GetTemplatePreferences
+type GetTemplatePreferencesResponse200Headers struct {
+	ContentLanguage *string
+}
+
+type GetTemplatePreferencesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *TemplatePreferences
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetTemplatePreferencesResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r GetTemplatePreferencesResponse) GetApplicationjsonCharsetUTF8200() *TemplatePreferences {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetTemplatePreferencesResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetTemplatePreferencesResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetTemplatePreferencesResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetTemplatePreferencesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetTemplatePreferencesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetTemplatePreferencesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetTemplatePreferencesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -1327,6 +1542,21 @@ func (c *ClientWithResponses) GetKeywordTypesWithResponse(ctx context.Context, p
 		return nil, err
 	}
 	return ParseGetKeywordTypesResponse(rsp)
+}
+
+// GetTemplatePreferencesWithResponse Get template Preferences
+//
+// You can use this API to get template Preferences. <p><strong>OperationId:</strong>getTemplatePreferences</p>
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /crm/config/v1/preferences (the `GetTemplatePreferences` operationId).
+func (c *ClientWithResponses) GetTemplatePreferencesWithResponse(ctx context.Context, params *GetTemplatePreferencesParams, reqEditors ...RequestEditorFn) (*GetTemplatePreferencesResponse, error) {
+	rsp, err := c.GetTemplatePreferences(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetTemplatePreferencesResponse(rsp)
 }
 
 // GetProfileRestrictionReasonsWithResponse Get Profile Restriction Reasons
@@ -1526,6 +1756,96 @@ func ParseGetKeywordTypesResponse(rsp *http.Response) (*GetKeywordTypesResponse,
 	switch {
 	case rsp.StatusCode == 200:
 		var headers GetKeywordTypesResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetTemplatePreferencesResponse parses an HTTP response from a GetTemplatePreferencesWithResponse call
+func ParseGetTemplatePreferencesResponse(rsp *http.Response) (*GetTemplatePreferencesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetTemplatePreferencesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TemplatePreferences
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetTemplatePreferencesResponse200Headers
 		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {

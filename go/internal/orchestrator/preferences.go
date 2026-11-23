@@ -15,7 +15,9 @@ import (
 // preferenceCollection in the create body (UAT 2026-10-27), so they are added with one
 // postPreference in Oracle's sample shape. The profile's preferences are read first and those
 // already there (same group and code) are not sent again, so a lost answer or a re-run never
-// doubles one; after the post they are read back (a 2xx alone is not proof).
+// doubles one; after the post they are read back (a 2xx alone is not proof), with their global
+// flag when OPERA returns it (decisions.md 2026-11-23). A preference already there with the other
+// flag is reported, not changed: no operation to change it is in use.
 func (p *poster) preferences(ctx context.Context, profileID string, want []transform.PreferenceGroup, hash string) outcome {
 	ctx = store.WithJob(ctx, store.EntityProfile, p.src.v5, store.StepPreferences)
 	st := p.opt.Store
@@ -48,13 +50,21 @@ func (p *poster) preferences(ctx context.Context, profileID string, want []trans
 		}
 		return outFailed
 	}
+	// find returns the cloud's preference of this group and code, or nil.
+	find := func(have []ohip.ProfilePreference, group, code string) *ohip.ProfilePreference {
+		i := slices.IndexFunc(have, func(h ohip.ProfilePreference) bool { return h.Type == group && h.Value == code })
+		if i < 0 {
+			return nil
+		}
+		return &have[i]
+	}
 	// missing keeps, per group, the preferences the profile does not have yet.
-	missing := func(have []ohip.PreferenceKey) []transform.PreferenceGroup {
+	missing := func(have []ohip.ProfilePreference) []transform.PreferenceGroup {
 		var out []transform.PreferenceGroup
 		for _, g := range want {
 			left := transform.PreferenceGroup{PreferenceType: g.PreferenceType}
 			for _, pr := range g.Preference {
-				if !slices.Contains(have, ohip.PreferenceKey{Type: g.PreferenceType, Value: pr.PreferenceValue}) {
+				if find(have, g.PreferenceType, pr.PreferenceValue) == nil {
 					left.Preference = append(left.Preference, pr)
 				}
 			}
@@ -64,13 +74,27 @@ func (p *poster) preferences(ctx context.Context, profileID string, want []trans
 		}
 		return out
 	}
-	var have []ohip.PreferenceKey
+	// otherFlag is the first preference of groups the cloud holds with the other global flag.
+	otherFlag := func(have []ohip.ProfilePreference, groups []transform.PreferenceGroup) (string, bool) {
+		for _, g := range groups {
+			for _, pr := range g.Preference {
+				if h := find(have, g.PreferenceType, pr.PreferenceValue); h != nil && h.Global != nil && *h.Global != pr.Global {
+					return g.PreferenceType + "/" + pr.PreferenceValue, *h.Global
+				}
+			}
+		}
+		return "", false
+	}
+	var have []ohip.ProfilePreference
 	if first {
 		if have, err = p.opt.Cloud.ProfilePreferences(ctx, profileID); err != nil {
 			return unknown("preferences: read profile " + profileID + ": " + err.Error())
 		}
 	} else {
 		skippedRead(p.opt, "profile", p.src.v5, "preferences")
+	}
+	if k, cloud := otherFlag(have, want); k != "" {
+		p.issue(transform.SeverityWarning, field, k, fmt.Sprintf("preference %s is on profile %s with global %v, the migration would send %v; left as it is (no operation to change it)", k, profileID, cloud, !cloud))
 	}
 	send := missing(have)
 	if len(send) > 0 {
@@ -90,6 +114,9 @@ func (p *poster) preferences(ctx context.Context, profileID string, want []trans
 		}
 		if left := missing(have); len(left) > 0 {
 			return fail(fmt.Sprintf("preference %s/%s was accepted by OHIP but is not on profile %s", left[0].PreferenceType, left[0].Preference[0].PreferenceValue, profileID))
+		}
+		if k, cloud := otherFlag(have, send); k != "" {
+			return fail(fmt.Sprintf("preference %s was sent with global %v but is on profile %s with global %v", k, !cloud, profileID, cloud))
 		}
 	}
 	if _, err := st.Done(ctx, j, profileID); err != nil {

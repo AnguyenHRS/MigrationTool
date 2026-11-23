@@ -9,6 +9,7 @@ import ExcelImport from './ExcelImport'
 import TemplateFiles from './TemplateFiles'
 import MappingByV5 from './MappingByV5'
 import MappingPairs, { pairFile } from './MappingPairs'
+import MappingGlobal, { globalFile } from './MappingGlobal'
 import { conflicts, Doc, exportNeed, notFound, rows, setCloud } from './mappingModel'
 import AISuggestions from './AISuggestions'
 import { tools } from '../wailsjs/go/models'
@@ -210,13 +211,14 @@ export default function Mapping(props: { folder: string; folderText?: string; fo
   // notInCloud counts a file's OPERA Cloud codes that have V5 codes but are missing from the cloud
   // list (validation errors), from the catalogue snapshot; the open file follows its draft.
   const notInCloud = (f: ui.MappingFile) => {
-    if (f.name === name && draft && doc?.cloud.length) return notFound(draft, doc.cloud, f.excluded ?? []).length
+    // The Global file's keys are Y and N, not cloud codes: its cloud list is the preferences.
+    if (f.name === name && draft && doc?.cloud.length && name !== globalFile) return notFound(draft, doc.cloud, f.excluded ?? []).length
     return f.cloudChecked ? f.notInCloud : 0
   }
   // found is the Y of the list's X→Y: the file's OPERA Cloud codes that are in the cloud list (a
   // Not found code is no OPERA Cloud code); the open file follows its draft.
   const found = (f: ui.MappingFile) => {
-    if (f.name === name && draft && doc?.cloud.length) {
+    if (f.name === name && draft && doc?.cloud.length && name !== globalFile) {
       const known = new Set(doc.cloud.map((c) => c.code))
       return draft.collection.filter((e) => known.has(e.cloud)).length
     }
@@ -322,7 +324,7 @@ export default function Mapping(props: { folder: string; folderText?: string; fo
     if (!draft) return undefined
     const rs = rows(draft)
     const known = new Set(doc?.cloud.map((c) => c.code))
-    const unknown = doc?.cloud.length ? draft.collection.filter((e) => !known.has(e.cloud)).length : 0
+    const unknown = doc?.cloud.length && name !== globalFile ? draft.collection.filter((e) => !known.has(e.cloud)).length : 0
     return {
       v5: new Set(rs.map((r) => r.v5)).size,
       cloud: draft.collection.length - unknown, // a Not found code is no OPERA Cloud code
@@ -575,6 +577,8 @@ export default function Mapping(props: { folder: string; folderText?: string; fo
                 </div>
                 {name === pairFile ? (
                   <MappingPairs draft={draft} cloud={doc.cloud} readOnly={readOnly} onChange={change} exported={exported?.files} />
+                ) : name === globalFile ? (
+                  <MappingGlobal draft={draft} cloud={doc.cloud} readOnly={readOnly} onChange={change} />
                 ) : (
                   <>
                     {['HotelPreferencesMapping.json', 'HotelPreferencesGroupMapping.json', 'HotelPreferencesToGroupMapping.json'].includes(name) && (

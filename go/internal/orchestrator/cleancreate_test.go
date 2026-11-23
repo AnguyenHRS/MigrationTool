@@ -53,7 +53,7 @@ func (c *countingCloud) AddProfileKeywords(ctx context.Context, id string, body 
 	return c.Cloud.AddProfileKeywords(ctx, id, body)
 }
 
-func (c *countingCloud) ProfilePreferences(ctx context.Context, id string) ([]ohip.PreferenceKey, error) {
+func (c *countingCloud) ProfilePreferences(ctx context.Context, id string) ([]ohip.ProfilePreference, error) {
 	c.read("preferences", id)
 	return c.Cloud.ProfilePreferences(ctx, id)
 }

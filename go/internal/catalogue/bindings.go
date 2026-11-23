@@ -27,6 +27,7 @@ var Bindings = map[string]string{
 	"DepositPolicyCodesMapping":        ListDepositPolicies,
 	"EmailTypesMapping":                ListCommunicationTypeEmail,
 	"GuaranteeCodesMapping":            ListGuaranteeCodes,
+	"HotelPreferencesGlobalMapping":    "", // optional; Y/N over GROUP|CODE keys (decisions.md 2026-11-23)
 	"HotelPreferencesGroupMapping":     ListPreferenceGroups,
 	"HotelPreferencesMapping":          ListPreferences,
 	"HotelPreferencesPairMapping":      ListPreferencePairs, // optional; keys GROUP|CODE (decisions.md 2026-10-23)

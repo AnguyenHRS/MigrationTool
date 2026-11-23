@@ -5,6 +5,9 @@
 // by Update missing data (phase 24e), recorded with the user's OK 2026-11-14. The collection's
 // "Profile | Add Preference by Profile ID" sends the same shape. The tool sends
 // preferenceCollections as a list of one entry per cloud group, as the migration does.
+// global (phase 35a, decisions.md 2026-11-23): the code's OPERA Cloud Global flag (template
+// preference) or the hotel's HotelPreferencesGlobalMapping override. The user's working request
+// (2026-11-23) sends "hotels" with global true and with global false alike, so hotels stays.
 {
     "preferenceCollections": [
         {

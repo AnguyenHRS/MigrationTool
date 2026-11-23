@@ -20,6 +20,10 @@ type Item struct {
 	// Next is set for block statuses when OPERA Cloud gave the flow: the statuses allowed after
 	// this one, in the hotel's order. Phase 28a.
 	Next []string `json:"next,omitempty"`
+	// Global is set for preferences when OPERA Cloud's template preference gave it: the code is
+	// available at all properties, so a profile preference must be posted with global true.
+	// Nil = not known (a snapshot written before the flag was read, or no template preference).
+	Global *bool `json:"global,omitempty"`
 }
 
 // Catalogue holds the cloud lists of one run. It is never changed after Fetch or Read, so
@@ -28,6 +32,7 @@ type Catalogue struct {
 	lists   map[string][]Item          // sorted by group, code
 	index   map[string]map[string]bool // list -> code -> present
 	prefs   map[string][]string        // preference code -> groups
+	globals map[string]bool            // "GROUP|CODE" -> Global flag, for the preferences that have one
 	levels  map[string]map[string]bool // membership type -> its levels (empty: not known)
 	sources map[string]string          // list -> SourceCloud or SourceMapping
 }
@@ -173,7 +178,7 @@ func Fetch(ctx context.Context, c *ohip.Client) (*Catalogue, error) {
 		}
 		conv := make([]Item, 0, len(items))
 		for _, it := range items {
-			conv = append(conv, Item{Code: it.Code, Description: it.Description, Group: it.Group, Next: it.Next})
+			conv = append(conv, Item{Code: it.Code, Description: it.Description, Group: it.Group, Next: it.Next, Global: it.Global})
 		}
 		lists[f.list] = conv
 		progress.Report(ctx, progress.Lists, i+1, total)
@@ -200,7 +205,7 @@ func Fetch(ctx context.Context, c *ohip.Client) (*Catalogue, error) {
 
 // build sorts and indexes the lists and records each preference code's groups.
 func build(lists map[string][]Item, sources map[string]string) *Catalogue {
-	c := &Catalogue{lists: map[string][]Item{}, index: map[string]map[string]bool{}, prefs: map[string][]string{}, levels: map[string]map[string]bool{}, sources: sources}
+	c := &Catalogue{lists: map[string][]Item{}, index: map[string]map[string]bool{}, prefs: map[string][]string{}, globals: map[string]bool{}, levels: map[string]map[string]bool{}, sources: sources}
 	for name, items := range lists {
 		c.lists[name] = dedupe(items)
 		idx := map[string]bool{}
@@ -217,8 +222,11 @@ func build(lists map[string][]Item, sources map[string]string) *Catalogue {
 		if it.Group != "" {
 			c.prefs[it.Code] = append(c.prefs[it.Code], it.Group)
 			key := PreferencePair(it.Group, it.Code)
-			pairs = append(pairs, Item{Code: key, Description: it.Description, Group: it.Group})
+			pairs = append(pairs, Item{Code: key, Description: it.Description, Group: it.Group, Global: it.Global})
 			pairIdx[key] = true
+			if it.Global != nil {
+				c.globals[key] = *it.Global
+			}
 		}
 	}
 	if len(pairs) > 0 {
@@ -340,6 +348,20 @@ func (c *Catalogue) RelationshipPairs() []RelationshipPair {
 	}
 	return out
 }
+
+// PreferenceGlobal returns OPERA Cloud's Global flag for a preference (group and code). known
+// is false when the catalogue does not hold the flag: a code not in the list, a code without a
+// template preference, or a snapshot written before the flags were read (see
+// PreferenceGlobalsLoaded).
+func (c *Catalogue) PreferenceGlobal(group, code string) (global, known bool) {
+	global, known = c.globals[PreferencePair(group, code)]
+	return global, known
+}
+
+// PreferenceGlobalsLoaded reports whether the catalogue holds any preference's Global flag. A
+// snapshot written before 2026-11-23 (or the reference catalogue) holds none: then one notice
+// to reload the cloud lists says more than a warning on every preference.
+func (c *Catalogue) PreferenceGlobalsLoaded() bool { return len(c.globals) > 0 }
 
 // PreferenceGroups returns the groups a preference code belongs to (sorted). More than one
 // group means the code alone cannot pick the group (known bug 5).

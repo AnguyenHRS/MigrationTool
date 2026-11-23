@@ -124,6 +124,11 @@ func (a *App) CreateMappingTemplate(path string, names []string, exportFolder st
 				inCloud[it.Code] = true
 			}
 		}
+		// The Global override's "OPERA Cloud codes" are Y and N; its rows are GROUP|CODE keys.
+		if name == mapping.PreferenceGlobalFile {
+			b.Cloud = []excelmap.Code{{Code: "Y", Description: "global (all properties)"}, {Code: "N", Description: "this hotel only"}}
+			inCloud = map[string]bool{"Y": true, "N": true}
+		}
 		// The same for the default value: "DEFAULT" (the original tool's placeholder) or any other
 		// code not in the list is left empty for the hotel to fill.
 		if len(b.Cloud) > 0 && !inCloud[b.Default] {

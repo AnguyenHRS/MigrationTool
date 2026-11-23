@@ -10,3 +10,4 @@ output-options:
     - getPreferences
     - getProfileRelationships
     - getProfileRestrictionReasons
+    - getTemplatePreferences

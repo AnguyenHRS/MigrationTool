@@ -70,6 +70,26 @@ func TestFetch(t *testing.T) {
 	if g := cat.PreferenceGroups("NS"); strings.Join(g, ",") != "SMOKING,SPECIALS" {
 		t.Errorf("NS groups = %v", g)
 	}
+	// Global flags come from the template preferences, per group and code; a preference
+	// without a template preference has none. They survive a snapshot.
+	dir := t.TempDir()
+	if err := cat.Write(dir); err != nil {
+		t.Fatal(err)
+	}
+	back, err := Read(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []*Catalogue{cat, back} {
+		for _, tt := range []struct {
+			group, code   string
+			global, known bool
+		}{{"SPECIALS", "NS", true, true}, {"FLOOR", "HF", false, true}, {"SMOKING", "NS", false, false}, {"FLOOR", "XX", false, false}} {
+			if g, k := c.PreferenceGlobal(tt.group, tt.code); g != tt.global || k != tt.known {
+				t.Errorf("PreferenceGlobal(%s, %s) = %v, %v; want %v, %v", tt.group, tt.code, g, k, tt.global, tt.known)
+			}
+		}
+	}
 
 	// Every list path is called exactly once per run (known bug 7); only the deposit
 	// policies path twice, for its two pages.
@@ -82,8 +102,9 @@ func TestFetch(t *testing.T) {
 			t.Errorf("%s called %d times, want %d", path, n, want)
 		}
 	}
-	// One call per fetcher, plus the levels of each membership type.
-	if got, want := len(fake.Hits()), len(fetchers)+len(catalogtest.Generic["MembershipTypes"]); got != want {
+	// One call per fetcher, plus the levels of each membership type and the template
+	// preferences (their Global flags, read with the preferences).
+	if got, want := len(fake.Hits()), len(fetchers)+len(catalogtest.Generic["MembershipTypes"])+1; got != want {
 		t.Errorf("%d paths called, want %d: %v", got, want, fake.Paths())
 	}
 }
