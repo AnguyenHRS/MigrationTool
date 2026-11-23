@@ -137,10 +137,12 @@ func runUpdate(ctx context.Context, args []string, g *globals, stdout, stderr io
 	}
 
 	calls := &callLog{stderr: stderr}
-	client, err := connectWith(g, !live, calls, stderr)
+	// The actions read and write env.Workers() records at once: one kept connection each (32j).
+	client, closeIdle, err := connectBreaker(g, !live, calls, nil, env.Workers(), stderr)
 	if err != nil {
 		return fail(err)
 	}
+	defer closeIdle()
 	env.Cloud = client
 	ctx, cancel := context.WithTimeout(ctx, 4*time.Hour) // thousands of records, two calls each
 	defer cancel()

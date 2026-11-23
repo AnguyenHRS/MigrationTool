@@ -106,10 +106,13 @@ func runUtility(ctx context.Context, args []string, g *globals, stdout, stderr i
 	live := sub == "post" && !*dryRun
 
 	calls := &callLog{stderr: stderr}
-	client, err := connectWith(g, !live, calls, stderr)
+	// The same connection pool as post and update (phase 32j); the ledgers send one call at a
+	// time today, so it keeps a single connection open.
+	client, closeIdle, err := connectBreaker(g, !live, calls, nil, settingsWorkers(g), stderr)
 	if err != nil {
 		return fail(err)
 	}
+	defer closeIdle()
 	st, err := openUtilityStore(g.store, live)
 	if err != nil {
 		return fail(err)

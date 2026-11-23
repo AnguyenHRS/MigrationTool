@@ -123,6 +123,17 @@ func runPost(ctx context.Context, args []string, g *globals, stdout, stderr io.W
 	return exitOK
 }
 
+// settingsWorkers is the settings' workers, read before connecting so the connection pool fits
+// them (phase 32j). A settings file that does not load gives the default here; the post then
+// stops on it with the usual message when it reads its input.
+func settingsWorkers(g *globals) int {
+	s, err := config.LoadSettings(g.settings)
+	if err != nil || s.Workers < 1 {
+		return config.DefaultWorkers
+	}
+	return s.Workers
+}
+
 // runLivePost posts the folder's profiles to OPERA Cloud (UAT unless ALLOW_PRODUCTION),
 // each with its AR account, then its reservations, resolving codes against the live
 // catalogue unless --catalogue is given. It prints the summary; exit 1 when anything failed,
@@ -147,10 +158,12 @@ func runLivePost(ctx context.Context, files []string, limit int, sf storeFlags, 
 	}
 	ctrl := orchestrator.ControlFrom(ctx)
 	breaker := newPostBreaker(stderr) // off (limit 0) until the settings are read
-	client, err := connectBreaker(g, false, calls, breaker, stderr)
+	client, closeIdle, err := connectBreaker(g, false, calls, breaker, settingsWorkers(g), stderr)
 	if err != nil {
 		return fail(err)
 	}
+	// The pool's kept connections close with the run (an app session runs many posts).
+	defer closeIdle()
 	token, secrets, err := liveTokens(g, stderr)
 	if err != nil {
 		return fail(err)

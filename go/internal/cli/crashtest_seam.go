@@ -17,8 +17,9 @@ import (
 // CrashTestSetup prepares a crashtest child process (internal/crashtest): the licence gate is
 // open and every OHIP call is dialled to the fake server at addr, trusting its certificate
 // (PEM), whatever host the .env names. The .env names a UAT-shaped host that never resolves, so
-// the harness needs no production switch and can never reach a real OPERA Cloud. Only in a
-// build with the tag crashtest.
+// the harness needs no production switch and can never reach a real OPERA Cloud. The post clones this transport with its pool of
+// workers + 4 kept connections (poolTransport, phase 32j), as it does Go's default one. Only
+// in a build with the tag crashtest.
 func CrashTestSetup(caPEM []byte, addr string) error {
 	pool := x509.NewCertPool()
 	if !pool.AppendCertsFromPEM(caPEM) {

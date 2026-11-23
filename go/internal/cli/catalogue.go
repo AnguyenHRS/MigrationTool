@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net/http"
 	"time"
 
 	"oxi2ohip/internal/auth"
@@ -32,24 +33,58 @@ var retryPolicy = ohip.DefaultRetryPolicy
 
 // connectWith is connect with each OHIP call (each try) reported to calls when it is set.
 func connectWith(g *globals, readOnly bool, calls ohip.CallSink, stderr io.Writer) (*ohip.Client, error) {
-	return connectBreaker(g, readOnly, calls, nil, stderr)
+	client, _, err := connectBreaker(g, readOnly, calls, nil, 0, stderr)
+	return client, err
+}
+
+// idleConnTimeout is how long a kept connection may wait for the next call (Go's default).
+const idleConnTimeout = 90 * time.Second
+
+// poolTransport returns a transport that keeps workers + 4 idle connections to OPERA Cloud
+// (phase 32j), and a func that drops them when the run ends. Go's default transport keeps 2
+// idle per host, so with 8-16 workers most calls opened a new TLS connection (32i: 51-90 new
+// connections for 60 records; 8-16 with workers + 4). The base is cloned, never changed: tests
+// and the crashtest seam hand out shared transports (their dialler and TLS config are kept).
+// workers 0 or a transport that is not an *http.Transport (test fakes): base unchanged.
+func poolTransport(base http.RoundTripper, workers int) (http.RoundTripper, func()) {
+	if workers <= 0 {
+		return base, func() {}
+	}
+	if base == nil {
+		base = http.DefaultTransport
+	}
+	t, ok := base.(*http.Transport)
+	if !ok {
+		return base, func() {}
+	}
+	tr := t.Clone()
+	tr.MaxIdleConnsPerHost = workers + 4
+	if tr.MaxIdleConns != 0 && tr.MaxIdleConns < tr.MaxIdleConnsPerHost {
+		tr.MaxIdleConns = tr.MaxIdleConnsPerHost
+	}
+	tr.IdleConnTimeout = idleConnTimeout
+	return tr, tr.CloseIdleConnections
 }
 
 // connectBreaker is connectWith with the outage breaker (phase 32f) in front of the retries,
-// so a call tried several times counts once; nil: none.
-func connectBreaker(g *globals, readOnly bool, calls ohip.CallSink, br *ohip.Breaker, stderr io.Writer) (*ohip.Client, error) {
+// so a call tried several times counts once (nil: none), and, when workers > 0, a connection
+// pool sized for that many calls at once (poolTransport). The returned func drops the pool's
+// idle connections; call it when the run ends.
+func connectBreaker(g *globals, readOnly bool, calls ohip.CallSink, br *ohip.Breaker, workers int, stderr io.Writer) (*ohip.Client, func(), error) {
 	cfg, warnings, err := config.Load(g.env)
 	for _, w := range warnings {
 		fmt.Fprintln(stderr, "warning:", w)
 	}
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	// A copy: the wrappers below must not pile up on a client shared between runs (tests hand
 	// out one httptest client; a stale call log would point at a closed store).
 	shared := newHTTPClient()
 	c := *shared
 	hc := &c
+	var closeIdle func()
+	hc.Transport, closeIdle = poolTransport(hc.Transport, workers)
 	if readOnly {
 		hc.Transport = ohip.ReadOnly(hc.Transport)
 	}
@@ -64,7 +99,12 @@ func connectBreaker(g *globals, readOnly bool, calls ohip.CallSink, br *ohip.Bre
 		hc.Transport = br.Wrap(hc.Transport)
 	}
 	hc.Timeout = 0
-	return ohip.New(cfg, auth.New(cfg, hc), hc)
+	client, err := ohip.New(cfg, auth.New(cfg, hc), hc)
+	if err != nil {
+		closeIdle()
+		return nil, nil, err
+	}
+	return client, closeIdle, nil
 }
 
 // fetchCatalogue loads every cloud list once, read-only.
