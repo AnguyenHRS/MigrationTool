@@ -16,7 +16,7 @@ import (
 // licence tests below put their own gate back.
 func TestMain(m *testing.M) {
 	LicenceGate = func(string) (license.Status, func(), error) { return license.Status{}, func() {}, nil }
-	os.Exit(m.Run())
+	os.Exit(withStateDir(m))
 }
 
 // gateLog swaps in a gate that records the .env files it is asked about and refuses ones

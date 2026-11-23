@@ -25,7 +25,7 @@ import (
 	"oxi2ohip/internal/v5report"
 )
 
-const utilityUsage = "usage: oxi2ohip utility check <kind> <file.csv> | utility post [--dry-run] <kind> <file.csv> | utility compare <kind> <file.csv> <V5 report>  (report: .pdf for the ledgers, the Room Status .txt for room-status and ooo-oos; kinds: room-status, ooo-oos, deposit-ledger, guest-ledger, ar-ledger)"
+const utilityUsage = "usage: oxi2ohip utility check <kind> <file.csv> | utility post [--dry-run] [--adopt-store] <kind> <file.csv> | utility compare <kind> <file.csv> <V5 report>  (report: .pdf for the ledgers, the Room Status .txt for room-status and ooo-oos; kinds: room-status, ooo-oos, deposit-ledger, guest-ledger, ar-ledger)"
 
 // utilityRun is what `utility post` prints, with --dry-run and without. Fields are in sorted
 // key order.
@@ -69,6 +69,7 @@ func runUtility(ctx context.Context, args []string, g *globals, stdout, stderr i
 	fs := newFlagSet("utility "+sub, g, stderr)
 	dryRun := fs.Bool("dry-run", false, "post: write the planned requests instead of posting")
 	onlyLines := fs.String("lines", "", "post, ledger kinds: only these CSV line numbers (e.g. 3,5); every other line is left out")
+	adopt := fs.Bool("adopt-store", false, "post: make this job store the hotel's although another store posted to the hotel last")
 	if err := fs.Parse(args[1:]); err != nil {
 		return exitError
 	}
@@ -79,7 +80,7 @@ func runUtility(ctx context.Context, args []string, g *globals, stdout, stderr i
 		}
 		pos = pos[:2]
 	}
-	if len(pos) != 2 || fs.NArg() != 0 || (sub == "check" && (*dryRun || *onlyLines != "")) {
+	if len(pos) != 2 || fs.NArg() != 0 || (sub == "check" && (*dryRun || *onlyLines != "")) || (*adopt && (sub != "post" || *dryRun)) {
 		fmt.Fprintln(stderr, utilityUsage)
 		return exitError
 	}
@@ -113,8 +114,16 @@ func runUtility(ctx context.Context, args []string, g *globals, stdout, stderr i
 		return fail(err)
 	}
 	defer closeIdle()
-	st, err := openUtilityStore(g.store, live)
-	if err != nil {
+	var st *store.Store
+	var key store.HotelKey
+	if live {
+		// The hotel's post lock and the store's identity (phase 32m).
+		var release func() error
+		if st, key, release, err = openLivePostStore(ctx, g, *adopt, stderr); err != nil {
+			return fail(err)
+		}
+		defer release()
+	} else if st, err = openUtilityStore(g.store, false); err != nil {
 		return fail(err)
 	}
 	if st != nil {
@@ -131,7 +140,7 @@ func runUtility(ctx context.Context, args []string, g *globals, stdout, stderr i
 			return fail(err)
 		}
 		calls.start(st, run)
-		if err := st.StartRun(ctx, run, "utility "+kind); err != nil {
+		if err := st.StartPostRun(ctx, key, run, "utility "+kind); err != nil {
 			return fail(err)
 		}
 	}

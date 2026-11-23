@@ -14,11 +14,12 @@ import (
 	"oxi2ohip/internal/config"
 	"oxi2ohip/internal/csvin"
 	"oxi2ohip/internal/orchestrator"
+	"oxi2ohip/internal/store"
 	"oxi2ohip/internal/update"
 	"oxi2ohip/internal/utility"
 )
 
-const updateUsage = "usage: oxi2ohip update list | update template <action> | update check <action> [file.csv] | update post [--dry-run] [--limit <n>] <action> [file.csv]"
+const updateUsage = "usage: oxi2ohip update list | update template <action> | update check <action> [file.csv] | update post [--dry-run] [--limit <n>] [--adopt-store] <action> [file.csv]"
 
 // updateAction is one line of `update list`. Fields are in sorted key order.
 type updateAction struct {
@@ -72,6 +73,7 @@ func runUpdate(ctx context.Context, args []string, g *globals, stdout, stderr io
 	fs := newFlagSet("update "+sub, g, stderr)
 	dryRun := fs.Bool("dry-run", false, "post: write the planned requests instead of posting")
 	limit := fs.Int("limit", 0, "post: send at most n lines (0 = all)")
+	adopt := fs.Bool("adopt-store", false, "post: make this job store the hotel's although another store posted to the hotel last")
 	if err := fs.Parse(args[1:]); err != nil {
 		return exitError
 	}
@@ -86,7 +88,7 @@ func runUpdate(ctx context.Context, args []string, g *globals, stdout, stderr io
 		}
 		pos = pos[:n]
 	}
-	if len(pos) == 0 || fs.NArg() != 0 || (sub == "check" && (*dryRun || *limit != 0)) || *limit < 0 {
+	if len(pos) == 0 || fs.NArg() != 0 || (sub == "check" && (*dryRun || *limit != 0)) || *limit < 0 || (*adopt && (sub != "post" || *dryRun)) {
 		fmt.Fprintln(stderr, updateUsage)
 		return exitError
 	}
@@ -123,8 +125,16 @@ func runUpdate(ctx context.Context, args []string, g *globals, stdout, stderr io
 	// A check or plan never creates the store. A live post creates it only for an action that
 	// reads a file: one reading the store's records stops when there is none.
 	live := sub == "post" && !*dryRun
+	var key store.HotelKey
 	if _, err := os.Stat(g.store); err == nil || (live && in.File) {
-		if env.Store, err = openUtilityStore(g.store, live); err != nil {
+		if live {
+			// The hotel's post lock and the store's identity (phase 32m).
+			var release func() error
+			if env.Store, key, release, err = openLivePostStore(ctx, g, *adopt, stderr); err != nil {
+				return fail(err)
+			}
+			defer release()
+		} else if env.Store, err = openUtilityStore(g.store, false); err != nil {
 			return fail(err)
 		}
 		if env.Store != nil {
@@ -152,7 +162,7 @@ func runUpdate(ctx context.Context, args []string, g *globals, stdout, stderr io
 			return fail(err)
 		}
 		calls.start(env.Store, run)
-		if err := env.Store.StartRun(ctx, run, "update "+action.Name()); err != nil {
+		if err := env.Store.StartPostRun(ctx, key, run, "update "+action.Name()); err != nil {
 			return fail(err)
 		}
 	}

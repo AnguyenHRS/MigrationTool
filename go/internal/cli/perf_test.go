@@ -201,6 +201,7 @@ func runPerfCase(t *testing.T, c perfCase, np, nr int) perfResult {
 	defer func() { newHTTPClient = old }()
 
 	dir := t.TempDir()
+	ownStateDir(t) // each fake is an OPERA Cloud of its own (phase 32m)
 	env := writeEnv(t, "https://perf.oc-test.com", "")
 	in, tokens := perfInput(t, dir, np, nr)
 	settings := filepath.Join(dir, "settings.json")

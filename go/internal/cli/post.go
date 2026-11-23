@@ -24,7 +24,7 @@ import (
 	"oxi2ohip/internal/tokens"
 )
 
-const postUsage = "usage: oxi2ohip post [--dry-run | --limit <n>] [--accept-sync-folder | --restore-store | --new-store <hotel code>] <folder>"
+const postUsage = "usage: oxi2ohip post [--dry-run | --limit <n>] [--accept-sync-folder] [--restore-store | --new-store <hotel code> | --adopt-store] <folder>"
 
 // runPost handles `post [--dry-run] <folder>`. With --dry-run it plans every request of the
 // folder into a run folder next to the job store and prints the summary; exit 1 when
@@ -37,6 +37,7 @@ func runPost(ctx context.Context, args []string, g *globals, stdout, stderr io.W
 	fset.BoolVar(&sf.acceptSync, "accept-sync-folder", false, "post although the job store is on a network drive or in a sync folder")
 	fset.BoolVar(&sf.restore, "restore-store", false, "put the newest backup in place of a missing or corrupt job store, then post")
 	fset.StringVar(&sf.newStore, "new-store", "", "start an empty job store in place of a missing or corrupt one (the hotel code), then post")
+	fset.BoolVar(&sf.adopt, "adopt-store", false, "make this job store the hotel's although another store posted to the hotel last, then post")
 	if err := fset.Parse(args); err != nil {
 		return exitError
 	}
@@ -65,8 +66,8 @@ func runPost(ctx context.Context, args []string, g *globals, stdout, stderr io.W
 		fmt.Fprintln(stderr, "post: --limit takes a number of at least 1, and only for a live post")
 		return exitError
 	}
-	if *dryRun && (sf.acceptSync || sf.restore || sf.newStore != "") {
-		fmt.Fprintln(stderr, "post: --accept-sync-folder, --restore-store and --new-store are only for a live post")
+	if *dryRun && (sf.acceptSync || sf.restore || sf.newStore != "" || sf.adopt) {
+		fmt.Fprintln(stderr, "post: --accept-sync-folder, --restore-store, --new-store and --adopt-store are only for a live post")
 		return exitError
 	}
 	if !*dryRun {
@@ -168,9 +169,17 @@ func runLivePost(ctx context.Context, files []string, limit int, sf storeFlags, 
 	if err != nil {
 		return fail(err)
 	}
-	// The store's place and condition are checked before anything is written to it (phase
-	// 32e): sync folder, missing or blank store of a hotel that posted, quick_check.
-	st, err := openForPost(ctx, g.store, client.HotelID(), sf, stderr)
+	// One post to an OPERA Cloud hotel at a time, from whichever store or folder (phase 32m).
+	key := store.HotelKey{Host: client.Host(), Hotel: client.HotelID()}
+	releaseHotel, err := store.HotelLock(key)
+	if err != nil {
+		return fail(err)
+	}
+	defer releaseHotel()
+	// The store's place, condition and identity are checked before anything is written to it
+	// (phases 32e, 32m): sync folder, missing or blank store of a hotel that posted, a store
+	// other than the hotel's, quick_check.
+	st, err := openForPost(ctx, g.store, key, sf, stderr)
 	if err != nil {
 		return fail(err)
 	}
@@ -190,13 +199,17 @@ func runLivePost(ctx context.Context, files []string, limit int, sf storeFlags, 
 	if err != nil {
 		return fail(err)
 	}
-	if err := trail.Open(dir); err != nil {
-		return fail(fmt.Errorf("run trail: %w", err))
-	}
+	// The run folder gets its post.log only once the input is read and the hotel checked (phase
+	// 32m, review H4): a post that stops before leaves no trace that reads as post history. Its
+	// lines are held until then; they went to stderr anyway.
+	trailOpen := false
+	defer func() {
+		if !trailOpen {
+			os.Remove(dir) // only while still empty
+		}
+	}()
 	trail.Line("post %s started: %d files, limit %d", run, len(files), limit)
 	calls.start(st, run)
-	// A result the store refuses after a send is kept here (phase 32c; replayed at start, 32d).
-	st.SetResultJournal(filepath.Join(dir, "results.jsonl"), run)
 	in, err := onlineInput(ctx, client, g, files, stderr)
 	if err != nil {
 		return fail(err)
@@ -216,6 +229,12 @@ func runLivePost(ctx context.Context, files []string, limit int, sf storeFlags, 
 		// 2026-11-21); any other card falls back to defaultPaymentMethod.
 		ropt.HasCardNumber = func(rid, last4 string) bool { _, ok := cardNumber(rid, last4); return ok }
 	}
+	if err := trail.Open(dir); err != nil {
+		return fail(fmt.Errorf("run trail: %w", err))
+	}
+	trailOpen = true
+	// A result the store refuses after a send is kept here (phase 32c; replayed at start, 32d).
+	st.SetResultJournal(filepath.Join(dir, "results.jsonl"), run)
 	// A copy of the store just before the run starts, once its input is ready (a post that
 	// stops on its input does not rotate a backup out); an empty store has nothing to lose.
 	if used, err := st.HasJobs(ctx); err != nil {
@@ -227,7 +246,8 @@ func runLivePost(ctx context.Context, files []string, limit int, sf storeFlags, 
 		}
 		trail.Line("job store backed up to %s", b)
 	}
-	if err := st.StartRun(ctx, run, "post"); err != nil {
+	// The run's row, the store's ID and the hotel's record naming this store (phase 32m).
+	if err := st.StartPostRun(ctx, key, run, "post"); err != nil {
 		return fail(err)
 	}
 	// From here on calls failing in a row pause the post; the CLI tries OPERA Cloud again by

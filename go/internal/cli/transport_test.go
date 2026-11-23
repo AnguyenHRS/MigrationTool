@@ -135,6 +135,7 @@ func TestTransportReusesConnections(t *testing.T) {
 		return &http.Client{Transport: shared}
 	}
 	t.Cleanup(func() { newHTTPClient = old })
+	ownStateDir(t) // the fake is an OPERA Cloud of its own (phase 32m)
 	env := writeEnv(t, "https://pool.oc-test.com", "")
 
 	dir := t.TempDir()

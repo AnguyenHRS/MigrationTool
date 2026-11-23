@@ -207,6 +207,8 @@ export function SetUtilityFile(arg1:string,arg2:string):Promise<void>;
 
 export function SetUtilityReport(arg1:string,arg2:string):Promise<void>;
 
+export function AdoptStore(arg1:string):Promise<void>;
+
 export function StartNewStore(arg1:string):Promise<void>;
 
 export function StopPost():Promise<void>;

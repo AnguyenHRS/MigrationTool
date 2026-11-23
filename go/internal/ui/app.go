@@ -79,7 +79,7 @@ type Gate struct {
 	Reason    string `json:"reason"` // why not, "" when allowed
 	Validated bool   `json:"validated"`
 	// Store is the kind of job store problem behind Reason (storeSync, storeMissing or
-	// storeCorrupt, phase 32e); Backup the newest backup's name, "" when there is none.
+	// storeCorrupt, phase 32e; storeOther, phase 32m); Backup the newest backup's name, "" when there is none.
 	Store  string `json:"store,omitempty"`
 	Backup string `json:"backup,omitempty"`
 }

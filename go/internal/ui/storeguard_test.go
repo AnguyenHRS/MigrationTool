@@ -184,3 +184,65 @@ func TestRefusalForgottenWhenStoreChanges(t *testing.T) {
 		t.Errorf("a changed store keeps the old refusal: %+v", g)
 	}
 }
+
+// TestOtherStoreGateAndAdopt (phase 32m): the hotel's record, not the runs folder, closes the
+// gate when another store posted to the OPERA Cloud hotel last ("Use this store" with the hotel
+// code), and when the store is missing; Start a new store makes the new store the hotel's.
+func TestOtherStoreGateAndAdopt(t *testing.T) {
+	t.Setenv(store.StateDirEnv, t.TempDir())
+	ctx := context.Background()
+	a, _, path := storeApp(t)
+	a.mu.Lock()
+	env := a.abs(a.paths.Env)
+	a.mu.Unlock()
+	os.WriteFile(env, []byte("OHIP_URL=https://x.oc-test.com\nOHIP_HOTEL_ID=HRSSG\n"), 0o600)
+	key := store.HotelKey{Host: "x.oc-test.com", Hotel: "HRSSG"}
+
+	// Another folder's store posted to the hotel; this folder's store is used too.
+	otherPath := filepath.Join(t.TempDir(), "runs", "store.db")
+	o, err := store.Open(otherPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := o.StartPostRun(ctx, key, "20261101-100000", "post"); err != nil {
+		t.Fatal(err)
+	}
+	o.Close()
+	st, err := store.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.Enqueue(ctx, store.EntityProfile, "P1", store.StepCreate, "a.xml", "h")
+	st.Close()
+	g := a.PostGate("in")
+	if g.Store != storeOther || !strings.Contains(g.Reason, otherPath) {
+		t.Fatalf("other store: %+v", g)
+	}
+	if err := a.AdoptStore("WRONG"); err == nil || !strings.Contains(err.Error(), "type the hotel code HRSSG") {
+		t.Errorf("wrong hotel code: %v", err)
+	}
+	if err := a.AdoptStore(" hrssg "); err != nil {
+		t.Fatal(err)
+	}
+	if g := a.PostGate("in"); g.Store != "" {
+		t.Fatalf("after Use this store: %+v", g)
+	}
+	if rec, ok, _ := store.LoadHotel(key); !ok || rec.Store != path {
+		t.Errorf("record after the adopt: %+v (want %s)", rec, path)
+	}
+	if err := a.AdoptStore("HRSSG"); err == nil {
+		t.Error("adopted a store that is already the hotel's")
+	}
+
+	// The store is lost, runs folder and all: the record still says the hotel has posted.
+	os.RemoveAll(filepath.Dir(path))
+	if g := a.PostGate("in"); g.Store != storeMissing || !strings.Contains(g.Reason, "posted before") {
+		t.Fatalf("missing store with a record: %+v", g)
+	}
+	if err := a.StartNewStore("HRSSG"); err != nil {
+		t.Fatal(err)
+	}
+	if g := a.PostGate("in"); g.Store != "" {
+		t.Errorf("after a new store: %+v", g)
+	}
+}

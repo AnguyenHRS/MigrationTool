@@ -205,8 +205,8 @@ type Store struct {
 // childages.go); 10 the share legs, the old tool's share columns (phase 18a, share.go); 11 a
 // combine job of a broken share no longer counts as done (phase 18k, share.go); 12 the index
 // jobs_file (UpdateFileStatuses); 13 the run that last moved a job, jobs.run_id (phase 32d,
-// recover.go).
-const schemaVersion = 13
+// recover.go); 14 the store's own ID, table meta (phase 32m, hotel.go).
+const schemaVersion = 14
 
 const schema = `
 CREATE TABLE jobs (
@@ -356,7 +356,7 @@ func (s *Store) migrate() error {
 		return fmt.Errorf("job store: %w", err)
 	}
 	defer tx.Rollback()
-	steps := []string{schema, migrationV2, migrationV3, migrationV4, migrationV5, migrationV6, migrationV7, migrationV8, migrationV9, migrationV10, migrationV11, migrationV12, migrationV13} // to version 1 … 13
+	steps := []string{schema, migrationV2, migrationV3, migrationV4, migrationV5, migrationV6, migrationV7, migrationV8, migrationV9, migrationV10, migrationV11, migrationV12, migrationV13, migrationV14} // to version 1 … 14
 	for _, ddl := range steps[v:] {
 		if ddl == migrationV13 && hasColumn(tx, "jobs", "run_id") {
 			ddl = migrationV13Index // a store set back to an older version keeps its column

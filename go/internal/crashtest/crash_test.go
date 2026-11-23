@@ -21,6 +21,7 @@ import (
 
 	"oxi2ohip/internal/cli"
 	"oxi2ohip/internal/crashpoint"
+	"oxi2ohip/internal/store"
 
 	_ "modernc.org/sqlite"
 )
@@ -134,7 +135,8 @@ func (w *world) post(crash, fail string, kill *killAt, workers, limit int) child
 	cmd := exec.Command(os.Args[0], "-test.run=^$")
 	cmd.Dir = w.dir
 	cmd.Env = append(os.Environ(), envChild+"=1", envCA+"="+w.ca, envAddr+"="+w.addr, envArgs+"="+string(rawArgs),
-		"OXI2OHIP_CRASH_AT="+crash, "OXI2OHIP_STORE_FAIL="+fail)
+		"OXI2OHIP_CRASH_AT="+crash, "OXI2OHIP_STORE_FAIL="+fail,
+		store.StateDirEnv+"="+filepath.Join(w.dir, "state")) // the hotel records of this world only (phase 32m)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	must(t, cmd.Start())

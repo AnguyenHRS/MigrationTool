@@ -126,6 +126,19 @@ func New(cfg config.Config, tokens TokenProvider, hc *http.Client) (*Client, err
 // HotelID is the configured hotel.
 func (c *Client) HotelID() string { return c.cfg.HotelID }
 
+// Host is the OHIP host with its port, if any, in lower case: with the hotel ID it names the
+// OPERA Cloud hotel whose post record and lock the job store checks (phase 32m).
+func (c *Client) Host() string { return HostOf(c.cfg.OHIPURL) }
+
+// HostOf is the host of an OHIP URL with its port, if any, in lower case ("" when unreadable).
+func HostOf(rawURL string) string {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return ""
+	}
+	return strings.ToLower(u.Host)
+}
+
 // UAT reports whether the client talks to a UAT host (oc-test.com): a post then sends the
 // industry test number of a card type, never a real card number (decisions.md 2026-10-31).
 func (c *Client) UAT() bool {

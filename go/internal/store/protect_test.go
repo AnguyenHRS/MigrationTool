@@ -311,7 +311,7 @@ func TestBackupBeforeUpgrade(t *testing.T) {
 	}
 	defer st.Close()
 	got := Backups(path)
-	if len(got) != 1 || !strings.Contains(got[0], "before-v13") {
+	if len(got) != 1 || !strings.Contains(got[0], fmt.Sprintf("before-v%d", schemaVersion)) {
 		t.Fatalf("backups after an upgrade: %v", got)
 	}
 	ro, err := OpenReadOnly(got[0])

@@ -235,13 +235,18 @@ func (s *Store) HasJobs(ctx context.Context) (bool, error) {
 	return has, err
 }
 
-// Blank tells whether the store has neither a job nor a run: a store just created, as an older
-// build (or another command) made in place of a lost one.
+// Blank tells whether the store has neither a job nor a posting run: a store just created, as
+// an older build (or another command) made in place of a lost one. Only post, utility post and
+// update post runs count (phase 32m, review H5): a monitor, resolve or import run writes to the
+// store but posts nothing, so it must not make a blank, lost store look used.
 func (s *Store) Blank(ctx context.Context) (bool, error) {
 	var blank bool
-	err := s.db.QueryRowContext(ctx, `SELECT NOT EXISTS (SELECT 1 FROM jobs) AND NOT EXISTS (SELECT 1 FROM runs)`).Scan(&blank)
+	err := s.db.QueryRowContext(ctx, `SELECT NOT EXISTS (SELECT 1 FROM jobs) AND NOT EXISTS (SELECT 1 FROM runs WHERE `+postRunModes+`)`).Scan(&blank)
 	return blank, err
 }
+
+// postRunModes is the SQL condition of a run that posts to OPERA Cloud (StartRun's mode).
+const postRunModes = `mode = 'post' OR mode LIKE 'utility %' OR mode LIKE 'update %'`
 
 // Checkpoint moves the write-ahead log into the store file and empties it, so the file alone
 // holds everything (a copied or synced store.db is complete). It waits (busy_timeout) for
@@ -346,6 +351,10 @@ func copyFile(from, to string) error {
 // StartNew creates an empty store in place of a missing, damaged or blank one (the old file is
 // set aside, see Restore). The caller has made the user confirm with the hotel code.
 func StartNew(storePath string) error {
+	// The runs folder may be gone with the store (phase 32m: the hotel's record still refuses).
+	if err := os.MkdirAll(filepath.Dir(storePath), 0o755); err != nil {
+		return fmt.Errorf("job store: %w", err)
+	}
 	unlock, err := runLock(storePath)
 	if err != nil {
 		return err

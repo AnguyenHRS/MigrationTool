@@ -74,6 +74,8 @@ function fixFor(cls: string): string | undefined {
 // The job store is not safe to post with (phase 32e): in a sync or network folder (confirm or move
 // it), or missing or damaged after the hotel has posted (restore the newest backup, or start a
 // new store by typing the hotel code: every record posted before is then unknown to the tool).
+// Another store posted to this OPERA Cloud hotel last (phase 32m): use this store for the hotel
+// from now on, by typing the hotel code.
 // The note of what was done goes to the Post card (onDone): the gate opens and this part goes.
 function StoreProblem(props: { gate: ui.Gate; hotelId: string; onDone: (note: string) => void }) {
   const { gate } = props
@@ -99,6 +101,19 @@ function StoreProblem(props: { gate: ui.Gate; hotelId: string; onDone: (note: st
     )
   }
   const codeOK = code.trim().toUpperCase() === props.hotelId.toUpperCase()
+  if (gate.store === 'other') {
+    return (
+      <>
+        <div className="n-row">
+          <input className="mono" value={code} onChange={(e) => setCode(e.target.value)} title={`Type the hotel code ${props.hotelId} to use this store`} aria-label="Hotel code to use this store" />
+          <button type="button" className="n-btn" disabled={!codeOK} onClick={() => run(() => App.AdoptStore(code), () => 'This job store now posts to the hotel. Records the other store posted are found in OPERA Cloud by the next post, not created again.')} title="Use this hotel folder's store for the hotel from now on. Post from the other store instead if it holds the hotel's posts.">
+            Use this store for the hotel
+          </button>
+        </div>
+        {err && <div className="n-msg err">{err}</div>}
+      </>
+    )
+  }
   return (
     <>
       <div className="n-row">

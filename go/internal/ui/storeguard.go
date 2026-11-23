@@ -1,13 +1,17 @@
 package ui
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
+	"oxi2ohip/internal/config"
 	"oxi2ohip/internal/fsutil"
+	"oxi2ohip/internal/ohip"
 	"oxi2ohip/internal/store"
 )
 
@@ -17,6 +21,7 @@ const (
 	storeSync    = "sync"    // on a network drive or in a sync folder: confirm (AcceptSyncFolder) or move it
 	storeMissing = "missing" // no store (or a blank one), but the hotel has posted: Restore latest backup or Start a new store
 	storeCorrupt = "corrupt" // the last post was refused by the store's quick_check: the same two buttons
+	storeOther   = "other"   // another store posted to this OPERA Cloud hotel last (phase 32m): Use this store (AdoptStore)
 )
 
 // storeGuardState is the app's memory of the checks (guarded by App.mu). The gate reads only
@@ -62,12 +67,112 @@ func (a *App) storeProblem() (kind, reason, backup string) {
 		}
 		return storeMissing, "The last post was refused: the job store is empty, but this hotel has posted before. A post with it would create every record again.", backup
 	}
-	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+	_, statErr := os.Stat(path)
+	if errors.Is(statErr, os.ErrNotExist) {
 		if posted || a.postHistory(filepath.Dir(path)) {
 			return storeMissing, "The job store is missing, but this hotel has posted before. A new empty store would post every record again.", backup
 		}
 	}
+	// The hotel's record (phase 32m) knows a post the runs folder may not show, and which store
+	// made it.
+	if key, ok := a.hotelKey(); ok {
+		switch err := identityProblem(path, statErr == nil, key); {
+		case errors.Is(err, store.ErrMissing):
+			return storeMissing, "The job store is missing or empty, but this hotel has posted before" + lastFrom(key) + ". A new empty store would post every record again.", backup
+		case errors.Is(err, store.ErrOtherStore):
+			return storeOther, "Another job store posted to this OPERA Cloud hotel last" + lastFrom(key) + ". Two stores posting to one hotel create every record twice. Post from that store, or use this store for the hotel from now on.", ""
+		}
+	}
 	return "", "", ""
+}
+
+// hotelKey names the OPERA Cloud hotel of the hotel's .env, as the post's client does; false
+// when the .env does not name one yet.
+func (a *App) hotelKey() (store.HotelKey, bool) {
+	a.mu.Lock()
+	envPath := a.abs(a.paths.Env)
+	a.mu.Unlock()
+	env, err := config.ReadEnvStatus(envPath)
+	k := store.HotelKey{Host: ohip.HostOf(env.URL), Hotel: env.HotelID}
+	return k, err == nil && k.Host != "" && k.Hotel != ""
+}
+
+// identityProblem is store.CheckIdentity on a read-only open of the store (the gate never
+// changes or locks it); nil when the store passes, or cannot be read here (the post's own
+// open says why).
+func identityProblem(path string, exists bool, key store.HotelKey) error {
+	if !exists {
+		return store.CheckIdentity(context.Background(), nil, path, key, false)
+	}
+	st, err := store.OpenReadOnly(path)
+	if err != nil {
+		return nil
+	}
+	defer st.Close()
+	return store.CheckIdentity(context.Background(), st, path, key, false)
+}
+
+// lastFrom names the store and time of the hotel's last post, for the gate's reason.
+func lastFrom(key store.HotelKey) string {
+	rec, ok, err := store.LoadHotel(key)
+	if err != nil || !ok {
+		return ""
+	}
+	when := rec.LastPost
+	if t, err := time.Parse(time.RFC3339, rec.LastPost); err == nil {
+		when = t.Format("2006-01-02 15:04")
+	}
+	return " (last from " + rec.Store + ", " + when + ")"
+}
+
+// AdoptStore makes this hotel folder's job store the one that posts to its OPERA Cloud hotel
+// (phase 32m; the CLI's --adopt-store), after the user typed the hotel code. The store that
+// posted last is then unknown to the tool: its records are found in OPERA Cloud by the next
+// post's searches, not created again, but its own unfinished records are not resumed here.
+func (a *App) AdoptStore(hotelCode string) error {
+	if err := a.licensed(); err != nil {
+		return err
+	}
+	if err := a.idle("use this job store"); err != nil {
+		return err
+	}
+	a.mu.Lock()
+	h := a.hotel
+	path := a.abs(a.paths.Store)
+	a.mu.Unlock()
+	if h == nil {
+		return errors.New("use this job store: select a hotel first")
+	}
+	if !strings.EqualFold(strings.TrimSpace(hotelCode), h.HotelID) {
+		return errors.New("use this job store: type the hotel code " + h.HotelID + " to confirm")
+	}
+	if kind, _, _ := a.storeProblem(); kind != storeOther {
+		return errors.New("use this job store: another store has not posted to this hotel")
+	}
+	if _, ok := a.hotelKey(); !ok {
+		return errors.New("use this job store: the .env names no host or hotel")
+	}
+	if err := a.adoptStore(path); err != nil {
+		return err
+	}
+	a.forgetRefusal(path)
+	return nil
+}
+
+// adoptStore makes the store at path the hotel's (store.Adopt) under the hotel's post lock, so
+// never while a post to the hotel runs from another folder. A .env that names no hotel yet has
+// no record to write.
+func (a *App) adoptStore(path string) error {
+	key, ok := a.hotelKey()
+	if !ok {
+		return nil
+	}
+	release, err := store.HotelLock(key)
+	if err != nil {
+		return err
+	}
+	defer release()
+	return store.Adopt(context.Background(), path, key)
 }
 
 // postHistory is store.HasPostHistory, kept while the runs folder is unchanged: a hotel that
@@ -163,6 +268,10 @@ func (a *App) RestoreStore() (string, error) {
 	if err != nil {
 		return "", err
 	}
+	// The restored store is the hotel's from now on (phase 32m): it lacks the last post's run.
+	if err := a.adoptStore(path); err != nil {
+		return "", err
+	}
 	a.forgetRefusal(path)
 	return filepath.Base(b), nil
 }
@@ -190,6 +299,10 @@ func (a *App) StartNewStore(hotelCode string) error {
 		return errors.New("start a new job store: the store is not missing or damaged")
 	}
 	if err := store.StartNew(path); err != nil {
+		return err
+	}
+	// The new store is the hotel's from now on (phase 32m), blank as it is.
+	if err := a.adoptStore(path); err != nil {
 		return err
 	}
 	a.forgetRefusal(path)

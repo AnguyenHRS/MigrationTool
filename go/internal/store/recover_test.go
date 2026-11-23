@@ -107,7 +107,7 @@ func TestMigrateV13(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	if s.version != schemaVersion || schemaVersion != 13 {
+	if s.version != schemaVersion || schemaVersion < 13 {
 		t.Fatalf("version %d, schema %d", s.version, schemaVersion)
 	}
 	tx, _ := s.db.Begin()

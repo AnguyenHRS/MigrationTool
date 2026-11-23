@@ -97,6 +97,7 @@ func breakerHost(t *testing.T, h http.Handler) string {
 		return &http.Client{Transport: tr}
 	}
 	t.Cleanup(func() { newHTTPClient = old })
+	ownStateDir(t) // each fake is an OPERA Cloud of its own: its own hotel records (phase 32m)
 	return writeEnv(t, "https://breaker.oc-test.com", "")
 }
 
