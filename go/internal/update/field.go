@@ -459,7 +459,9 @@ func (a FieldAction) postLine(ctx context.Context, env Env, r *utility.Result, i
 	if j, err = st.Begin(ctx, j); err != nil {
 		return false, err
 	}
-	jctx := store.WithJob(ctx, store.EntityMissingData, j.SrcID, a.F.Name)
+	// Every action here adds missing data: a lost answer is not repeated by Retry (phase 32l);
+	// the next check reads OPERA Cloud first.
+	jctx := ohip.NoRepeat(store.WithJob(ctx, store.EntityMissingData, j.SrcID, a.F.Name))
 	var sendErr error
 	if a.F.SendTo != nil {
 		sendErr = a.F.SendTo(jctx, env.Cloud, id, req)

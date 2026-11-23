@@ -162,8 +162,11 @@ func (c *Client) ReservationRouting(ctx context.Context, reservationID string) (
 // a reservation. Operation putRoutingInstructions in docs/ohip-specs/property/v1/csh.json.
 // Checked on UAT 2026-10-10: this is the call that stores routing; it answers 200 with an
 // empty body, also when it stores nothing, so the caller reads the routing back.
+// It adds an entry: a lost answer is not repeated (NoRepeat, phase 32l); the caller reads the
+// routing before sending again.
 func (c *Client) CreateRouting(ctx context.Context, reservationID string, body []byte) error {
 	const op = "putRoutingInstructions"
+	ctx = NoRepeat(ctx)
 	resp, err := c.csh.PutRoutingInstructionsWithBody(ctx, c.cfg.HotelID, reservationID, "application/json", bytes.NewReader(body))
 	if err != nil {
 		return fmt.Errorf("%s: %w", op, err)
@@ -307,6 +310,7 @@ func (c *Client) BreakShare(ctx context.Context, reservationID string) error {
 
 // AddReservationComment sends one comment-add putReservation (transform.ResCommentAddBody,
 // phase 24c). The body holds the comment text and is never logged.
+// It adds: a lost answer is not repeated (NoRepeat).
 func (c *Client) AddReservationComment(ctx context.Context, reservationID string, body []byte) error {
-	return c.UpdateReservation(ctx, reservationID, body)
+	return c.UpdateReservation(NoRepeat(ctx), reservationID, body)
 }

@@ -29,12 +29,31 @@ var DefaultRetryPolicy = RetryPolicy{Attempts: 4, Base: time.Second, Max: 30 * t
 //   - 409 on PUT only ("being changed by another user").
 //
 // A POST that times out or gets a 5xx is never repeated here: it may have created the record,
-// so the caller must verify before creating again (no blind create retry).
+// so the caller must verify before creating again (no blind create retry). The same holds for
+// a PUT that adds rather than replaces (routing, keyword and note adds, an update with a new
+// sub-record, a block status hop): its caller marks the context with NoRepeat and reads the
+// record before sending again (phase 32l, review H2).
 func Retry(base http.RoundTripper, p RetryPolicy) http.RoundTripper {
 	if base == nil {
 		base = http.DefaultTransport
 	}
 	return retry{base: base, p: p}
+}
+
+type noRepeatKey struct{}
+
+// NoRepeat marks a request whose timeout or 5xx must not be repeated by Retry, because OPERA
+// may have stored the first try and a second one would add the same thing again. A 429 (the
+// gateway refused it) and a 409 on PUT (the record was locked) are still repeated: nothing was
+// stored.
+func NoRepeat(ctx context.Context) context.Context {
+	return context.WithValue(ctx, noRepeatKey{}, true)
+}
+
+// IsNoRepeat reports whether ctx carries NoRepeat.
+func IsNoRepeat(ctx context.Context) bool {
+	v, _ := ctx.Value(noRepeatKey{}).(bool)
+	return v
 }
 
 type retry struct {
@@ -45,7 +64,7 @@ type retry struct {
 func (r retry) RoundTrip(req *http.Request) (*http.Response, error) {
 	for try := 1; ; try++ {
 		resp, err := r.once(req)
-		if try >= r.p.Attempts || !r.retryable(req.Method, resp, err) {
+		if try >= r.p.Attempts || !r.retryable(req.Method, IsNoRepeat(req.Context()), resp, err) {
 			return resp, err
 		}
 		wait := r.backoff(try, resp)
@@ -89,8 +108,8 @@ func (r retry) once(req *http.Request) (*http.Response, error) {
 	return resp, nil
 }
 
-func (r retry) retryable(method string, resp *http.Response, err error) bool {
-	idempotent := method == http.MethodGet || method == http.MethodHead || method == http.MethodPut
+func (r retry) retryable(method string, noRepeat bool, resp *http.Response, err error) bool {
+	idempotent := (method == http.MethodGet || method == http.MethodHead || method == http.MethodPut) && !noRepeat
 	if err != nil {
 		// The caller's own cancellation is final; a try's timeout or a broken connection is not.
 		return idempotent && !errors.Is(err, context.Canceled)

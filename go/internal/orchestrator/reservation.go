@@ -205,6 +205,9 @@ func (p *resPoster) routing(ctx context.Context, hash string) outcome {
 	}
 	changed, extra := resyncKeys(keys, folios, func(k ohip.RoutedFolio) string { return fmt.Sprint(k.Window) })
 	for _, k := range extra {
+		if slices.Contains(keys, k) {
+			continue // a second copy of a V5 entry: reported as a duplicate below
+		}
 		p.issue(transform.SeverityWarning, field, k.PayeeID, fmt.Sprintf("routing to payee %s, folio window %d in OPERA Cloud is not in the V5 export; left as it is", k.PayeeID, k.Window))
 	}
 	posted := 0
@@ -255,6 +258,13 @@ func (p *resPoster) routing(ctx context.Context, hash string) outcome {
 			}
 		}
 	}
+	// have is the read-back, or the first read when nothing was sent: an entry twice (an earlier
+	// tool or a repeat that OPERA stored twice) is reported, never removed by us (phase 32l).
+	for _, k := range keys {
+		if n := countOf(have, k); n > 1 {
+			p.issue(transform.SeverityWarning, field, k.PayeeID, fmt.Sprintf("routing to payee %s, folio window %d is on reservation %s %d times; remove the extra in OPERA Cloud", k.PayeeID, k.Window, p.dstID, n))
+		}
+	}
 	var diffs []string
 	for i, old := range changed {
 		if old != nil {
@@ -277,6 +287,17 @@ func (p *resPoster) routing(ctx context.Context, hash string) outcome {
 		return outMatched
 	}
 	return outCreated
+}
+
+// countOf counts the routing entries equal to k.
+func countOf(have []ohip.RoutedFolio, k ohip.RoutedFolio) int {
+	n := 0
+	for _, h := range have {
+		if h == k {
+			n++
+		}
+	}
+	return n
 }
 
 // cancelling reports whether the reservation is cancelled in V5 and the cancel post-phase

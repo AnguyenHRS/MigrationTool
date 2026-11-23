@@ -228,8 +228,11 @@ func (c *Client) availabilityWindow(ctx context.Context, start, end time.Time, o
 // ChangeBlockStatus moves a block from one status to the next ({"changeBlockStatus":
 // {hotelId, blockId, currentBlockStatus, newBlockStatus, reservationType}}). Operation
 // putBlockStatus in blk.json; OPERA allows only forward moves (e.g. INQ to DEF).
+// A hop is not repeated after a lost answer (NoRepeat, phase 32l): the caller reads the
+// block's status before the next hop.
 func (c *Client) ChangeBlockStatus(ctx context.Context, blockID string, body []byte) error {
 	const op = "putBlockStatus"
+	ctx = NoRepeat(ctx)
 	resp, err := c.blk.PutBlockStatusWithBody(ctx, c.cfg.HotelID, blockID, "application/json", bytes.NewReader(body))
 	if err != nil {
 		return fmt.Errorf("%s: %w", op, err)

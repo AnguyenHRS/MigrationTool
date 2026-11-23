@@ -42,8 +42,9 @@ func (c *Client) ProfileKeywords(ctx context.Context, profileID string) ([]Keywo
 }
 
 // AddProfileKeywords sends one keyword putProfile (transform.KeywordsBody).
+// It adds: a lost answer is not repeated (NoRepeat); the caller reads the keywords first.
 func (c *Client) AddProfileKeywords(ctx context.Context, profileID string, body []byte) error {
-	return c.putProfile(ctx, profileID, body)
+	return c.putProfile(NoRepeat(ctx), profileID, body)
 }
 
 // RemoveProfileKeywords sends one keyword-removal putProfile (transform.RemoveKeywordsBody,
@@ -61,8 +62,9 @@ func (c *Client) UpdateProfile(ctx context.Context, profileID string, body []byt
 
 // AddProfileNote sends one note-add putProfile (transform.NoteAddBody, phase 24a). The body
 // holds the note text and is never logged.
+// It adds: a lost answer is not repeated (NoRepeat).
 func (c *Client) AddProfileNote(ctx context.Context, profileID string, body []byte) error {
-	return c.putProfile(ctx, profileID, body)
+	return c.putProfile(NoRepeat(ctx), profileID, body)
 }
 
 func (c *Client) putProfile(ctx context.Context, profileID string, body []byte) error {

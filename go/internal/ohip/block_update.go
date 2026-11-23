@@ -193,6 +193,7 @@ func (c *Client) BlockComments(ctx context.Context, blockID string) (json.RawMes
 
 // AddBlockNote sends one note-add putBlock (transform.BlockNoteAddBody, phase 24c). The body
 // holds the note text and is never logged.
+// It adds: a lost answer is not repeated (NoRepeat).
 func (c *Client) AddBlockNote(ctx context.Context, blockID string, body []byte) error {
-	return c.UpdateBlock(ctx, blockID, body)
+	return c.UpdateBlock(NoRepeat(ctx), blockID, body)
 }

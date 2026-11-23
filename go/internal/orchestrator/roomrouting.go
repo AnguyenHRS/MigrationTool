@@ -3,6 +3,7 @@ package orchestrator
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -191,6 +192,11 @@ func roomRoute(ctx context.Context, src reservationSource, rid string, reqs []tr
 				if !slices.Contains(have, ohip.RoutedFolio{ToReservation: targets[i]}) {
 					return fail("routing to reservation " + targets[i] + " (V5 " + rq.Target + ") was accepted by OHIP but is not on reservation " + dst)
 				}
+			}
+		}
+		for i, rq := range reqs {
+			if n := countOf(have, ohip.RoutedFolio{ToReservation: targets[i]}); n > 1 {
+				issue(transform.SeverityWarning, rq.Target, fmt.Sprintf("routing to reservation %s (V5 %s) is on reservation %s %d times; remove the extra in OPERA Cloud", targets[i], rq.Target, dst, n))
 			}
 		}
 		if _, err := st.Done(ctx, j, dst); err != nil {

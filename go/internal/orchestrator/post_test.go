@@ -169,6 +169,7 @@ type fakeCloud struct {
 	// Profile updates (phase 19b, profile_update_test.go).
 	profilePuts      int
 	profilePutBodies []string
+	profilePutOnce   []bool // per putProfile update: sent under ohip.NoRepeat (phase 32l)
 	profilePutErr    func(n int) (err error, lost bool)
 	profilePutDrop   bool // answer 200 but store nothing
 	profileReads     int

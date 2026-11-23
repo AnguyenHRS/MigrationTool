@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"oxi2ohip/internal/ohip"
@@ -203,7 +204,15 @@ func profileUpdater(opt PostOptions, issue func(severity, field, code, problem s
 				return readBackError("putProfile accepted the note removal but " + strings.Join(diff, "; "))
 			}
 		}
-		if err := put(update); err != nil {
+		uctx := ctx
+		if profileAdds(want, cloud) {
+			uctx = ohip.NoRepeat(ctx) // a new sub-record has no id: a repeat would add it twice
+		}
+		data, err := json.Marshal(update)
+		if err != nil {
+			return err
+		}
+		if err := opt.Cloud.UpdateProfile(uctx, cloudID, data); err != nil {
 			return err
 		}
 		after, err := read()
@@ -215,6 +224,42 @@ func profileUpdater(opt PostOptions, issue func(severity, field, code, problem s
 		}
 		return nil
 	}
+}
+
+// profileAdds reports whether a profile update adds a sub-record (one without a cloud id):
+// more records expected after it than the cloud holds once the changed notes are removed.
+// Such a PUT is sent under ohip.NoRepeat (phase 32l, review H2); the next run reads first.
+func profileAdds(want transform.UpdateExpect, cloud transform.CloudProfile) bool {
+	for k, n := range want.Counts {
+		have := len(cloud.Records[k])
+		if k == transform.KindComment {
+			have -= len(want.RemovedIDs)
+		}
+		if n > have {
+			return true
+		}
+	}
+	return false
+}
+
+// reservationAdds is profileAdds for a reservation update: a new note, trace, alert, package
+// or preference.
+func reservationAdds(want transform.ReservationUpdateExpect, cloud transform.CloudReservation) bool {
+	for k, n := range want.Counts {
+		have := len(cloud.Records[k])
+		if k == "package" {
+			have = len(cloud.Packages)
+		}
+		if n > have {
+			return true
+		}
+	}
+	for _, k := range want.Preferences {
+		if !slices.Contains(cloud.Preferences, k) {
+			return true
+		}
+	}
+	return false
 }
 
 // adoptVersion: the first post that sees a record resolved by hand (phase 23c) records the

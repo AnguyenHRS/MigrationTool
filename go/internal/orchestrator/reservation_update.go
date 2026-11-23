@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"oxi2ohip/internal/ohip"
 	"oxi2ohip/internal/store"
 	"oxi2ohip/internal/transform"
 )
@@ -91,7 +92,11 @@ func (p *resPoster) reservationUpdate() (updateFunc, func(context.Context, strin
 			if err != nil {
 				return readBackError(err.Error())
 			}
-			if err := p.opt.Cloud.UpdateReservation(ctx, cloudID, send); err != nil {
+			sctx := ctx
+			if reservationAdds(want, cloud) {
+				sctx = ohip.NoRepeat(ctx) // a new note, trace, alert or package has no id yet
+			}
+			if err := p.opt.Cloud.UpdateReservation(sctx, cloudID, send); err != nil {
 				return scrubbedErr{err, p.scrub(err.Error())}
 			}
 			return nil

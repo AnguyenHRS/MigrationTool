@@ -26,9 +26,9 @@ type liveFake struct {
 	accounts []string // accountNo:profileId
 	posts    []string // method + path of every write
 	next     int
-	resv     map[string]string // cloud ID -> PMSID
-	resBody  []string          // reservation create bodies as received
-	routing  map[string]string // cloud reservation ID -> folio routing as received
+	resv     map[string]string   // cloud ID -> PMSID
+	resBody  []string            // reservation create bodies as received
+	routing  map[string][]string // cloud reservation ID -> folio routings as received (OPERA adds)
 }
 
 func newLiveFake(t *testing.T) (*httptest.Server, *liveFake) {
@@ -44,7 +44,7 @@ func newLiveFake(t *testing.T) (*httptest.Server, *liveFake) {
 
 // liveFakeHandler is liveFake's handler, for tests that put something in front of it.
 func liveFakeHandler() (http.Handler, *liveFake) {
-	f := &liveFake{profiles: map[string]json.RawMessage{}, next: 500, resv: map[string]string{}, routing: map[string]string{}}
+	f := &liveFake{profiles: map[string]json.RawMessage{}, next: 500, resv: map[string]string{}, routing: map[string][]string{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /oauth/v1/tokens", func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, `{"access_token":"tok","expires_in":3600}`)
@@ -157,11 +157,11 @@ func liveFakeHandler() (http.Handler, *liveFake) {
 	mux.HandleFunc("GET /rsv/v1/hotels/AJM/reservations/{id}", func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
-		routing := ""
-		if folio, ok := f.routing[r.PathValue("id")]; ok {
-			routing = `{"folio":` + folio + `}`
+		var routing []string
+		for _, folio := range f.routing[r.PathValue("id")] {
+			routing = append(routing, `{"folio":`+folio+`}`)
 		}
-		fmt.Fprint(w, `{"reservations":{"reservation":[{"routingInstructions":[`+routing+`]}]}}`)
+		fmt.Fprint(w, `{"reservations":{"reservation":[{"routingInstructions":[`+strings.Join(routing, ",")+`]}]}}`)
 	})
 	mux.HandleFunc("PUT /csh/v1/hotels/AJM/reservations/{id}/routingInstructions/create", func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
@@ -171,7 +171,7 @@ func liveFakeHandler() (http.Handler, *liveFake) {
 			Criteria struct{ Folio json.RawMessage }
 		}
 		json.NewDecoder(r.Body).Decode(&body)
-		f.routing[r.PathValue("id")] = string(body.Criteria.Folio)
+		f.routing[r.PathValue("id")] = append(f.routing[r.PathValue("id")], string(body.Criteria.Folio))
 		w.WriteHeader(201)
 	})
 	return mux, f

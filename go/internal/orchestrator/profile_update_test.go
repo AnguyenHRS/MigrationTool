@@ -81,11 +81,12 @@ func (f *fakeCloud) ProfileForUpdate(_ context.Context, id string) (json.RawMess
 // UpdateProfile applies a putProfile the way OPERA does: content + id updates that record,
 // content without id adds one, id only removes it; a membership already there is refused
 // (known bug 4); other sections replace what is stored.
-func (f *fakeCloud) UpdateProfile(_ context.Context, id string, body []byte) error {
+func (f *fakeCloud) UpdateProfile(ctx context.Context, id string, body []byte) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.profilePuts++
 	f.profilePutBodies = append(f.profilePutBodies, string(body))
+	f.profilePutOnce = append(f.profilePutOnce, ohip.IsNoRepeat(ctx))
 	var err error
 	lost := false
 	if f.profilePutErr != nil {
