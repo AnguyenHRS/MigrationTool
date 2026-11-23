@@ -14,6 +14,7 @@ import { App, askAI, errorText, EventsOn, failure, Issue, output, Result } from 
 import { IssueTable } from '../../components'
 import OpenSteps, { OpenStepsButton, useOpenSteps } from './OpenSteps'
 import SentBodies from './SentBodies'
+import FailedFiles from './FailedFiles'
 import ManualResolve from '../post/ManualResolve'
 import { hideResolved } from '../post/resolveModel'
 import { verifyAgain, verifyAgainText } from './verifyModel'
@@ -216,6 +217,7 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
   const [problems, setProblems] = useState<Issue[]>()
   const [details, setDetails] = useState(false)
   const [showOpen, setShowOpen] = useState(false)
+  const [showFailed, setShowFailed] = useState(false) // Post failed files again (phase 35c)
   const [steps, stepsErr, readSteps] = useOpenSteps(props.hotel.key + '|' + busy + '|' + (post?.lastPost ?? ''), props.active && !busy)
   // Records resolved by hand (phase 23d): their rows leave the Pending list.
   const [byHand, setByHand] = useState<string[]>([])
@@ -499,7 +501,7 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
         ) : nothingLeft ? (
           <>
             <h2>Nothing left to post</h2>
-            <p>No XML file is left in the folder; the failed files are in its Failed folder. Fix what Needs attention lists, put the files (or the next export) in the folder, then Check.</p>
+            <p>No XML file is left in the folder; the failed files are in its Failed folder. Fix what Needs attention lists, then use Post failed files again (or put the next export in the folder) and Check.</p>
           </>
         ) : ready ? (
           <>
@@ -560,9 +562,17 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
             <OpenStepsButton result={steps} open={showOpen} onToggle={() => setShowOpen(!showOpen)} />
           </div>
         )}
+        {!busy && !!folder && (
+          <div className="n-row">
+            <button type="button" className="n-btn" aria-expanded={showFailed} onClick={() => setShowFailed(!showFailed)} title="List the files of the Failed folder and move them back, to post their failed steps again without a new export">
+              Post failed files again…
+            </button>
+          </div>
+        )}
       </section>
 
       {!busy && showOpen && <OpenSteps result={steps} error={stepsErr} onClose={() => setShowOpen(false)} onRefresh={readSteps} action={manual} />}
+      {!busy && showFailed && !!folder && <FailedFiles folder={folder} onRestored={() => void endRound()} onClose={() => setShowFailed(false)} />}
 
       {!busy && !live && last?.interrupted === true && (
         <section className="n-card" aria-label="Interrupted post">

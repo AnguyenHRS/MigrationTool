@@ -3,6 +3,7 @@ package orchestrator
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"sort"
 	"strings"
 
@@ -78,6 +79,7 @@ type Counts struct {
 	Ignored          int `json:"ignored,omitempty"`          // blocks: status Cancel, Lost or Refused, not migrated (Ignore, phase 28b)
 	Past             int `json:"past,omitempty"`             // reservations: depart by the business date (Ignore)
 	Planned          int `json:"planned"`
+	Retries          int `json:"retries,omitempty"`    // of skipped: failed or unfinished later steps sent again (phase 35c)
 	Skipped          int `json:"skipped"`              // already done in the job store
 	Superseded       int `json:"superseded,omitempty"` // reservations: older messages, not posted (phase 18e)
 	Updates          int `json:"updates,omitempty"`    // in the cloud, export changed, putProfile / putReservation / putBlock planned (phase 19b, 19c, 19e)
@@ -215,7 +217,10 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 				p.Profiles.Updates++
 				p.Requests = append(p.Requests, r.after...)
 			}
-			p.addSkipped(ctx, opt.Store, store.EntityProfile, src.v5, src.file, skipNote(len(r.after) > 0, false))
+			if retry := p.addSkipped(ctx, opt.Store, store.EntityProfile, src.v5, src.file, skipNote(len(r.after) > 0, false)); len(retry) > 0 {
+				p.Profiles.Retries++
+				p.Requests = append(p.Requests, planProfileRetries(ctx, src, retry, opt)...)
+			}
 		case r.req == nil:
 			p.Profiles.Invalid++
 		default:
@@ -301,7 +306,9 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 			case r.skipped:
 				p.Blocks.Skipped++
 				availableBlocks[b.code] = true
-				p.addSkipped(ctx, opt.Store, store.EntityBlock, b.code, b.file, skipNote(updating, false))
+				if retry := p.addSkipped(ctx, opt.Store, store.EntityBlock, b.code, b.file, skipNote(updating, false)); len(retry) > 0 {
+					p.Blocks.Retries++
+				}
 			case r.req == nil:
 				p.Blocks.Invalid++
 			default:
@@ -413,7 +420,9 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 			}
 			p.Operations.countReservation(ctx, t.src, t.rid, false, false, opt)
 			// Without an update, what follows a reservation already in the cloud is its cancel.
-			p.addSkipped(ctx, opt.Store, store.EntityReservation, t.rid, t.src.file, skipNote(r.update, !r.update && len(r.after) > 0))
+			if retry := p.addSkipped(ctx, opt.Store, store.EntityReservation, t.rid, t.src.file, skipNote(r.update, !r.update && len(r.after) > 0)); len(retry) > 0 {
+				p.Reservations.Retries++
+			}
 		case r.req == nil:
 			p.Reservations.Invalid++
 		default:
@@ -734,6 +743,42 @@ func planProfile(ctx context.Context, src profileSource, opt Options) result {
 	return res
 }
 
+// planProfileRetries (phase 35c): a profile in the cloud whose later steps failed or did not
+// finish gets their requests with its cloud ID, in the shape the create branch plans them. The
+// post reads the profile first and sends only what is missing, so the dry run shows the most it
+// may send. Negotiated rates are planned for every profile by planNegotiated; the AR account and
+// relationships are named in the skip reason only.
+func planProfileRetries(ctx context.Context, src profileSource, retry []store.Job, opt Options) []Request {
+	id, ok, err := opt.Store.DstID(ctx, store.EntityProfile, src.v5)
+	if err != nil || !ok {
+		return nil
+	}
+	body, ps := transform.Profile(src.profile, opt.Profile)
+	if body == nil || transform.HasErrors(ps) {
+		return nil // its errors are reported with the profile
+	}
+	var out []Request
+	add := func(op, method, path string, b any) {
+		out = append(out, Request{Entity: store.EntityProfile, SrcID: src.v5, File: src.file, Operation: op, Method: method, Path: path, Body: b})
+	}
+	if hasStep(retry, store.StepKeywords) && len(body.Keywords) > 0 {
+		add("putProfile", "PUT", "/crm/v1/profiles/"+id, transform.NewKeywordsBody(id, body.Keywords))
+	}
+	if hasStep(retry, store.StepCommissionAccount) && body.CommissionAccount != nil {
+		add("postProfileCommissionAccount", "POST", "/crm/v1/profiles/"+id+"/commissionAccount",
+			transform.NewAddCommissionAccountBody(opt.Profile.HotelID, id, *body.CommissionAccount))
+	}
+	if hasStep(retry, store.StepProfileRouting) && len(body.Routing) > 0 {
+		add("changeProfileCashieringDetails", "PUT", "/crm/v1/profiles/"+id+"/cashieringDetails",
+			transform.NewProfileRoutingBody(opt.Profile.HotelID, nil, body.Routing))
+	}
+	if hasStep(retry, store.StepPreferences) && len(body.Preferences) > 0 {
+		add("postPreference", "POST", "/crm/v1/profiles/"+id+"/preferences",
+			transform.NewPreferencesBody(id, opt.Profile.HotelID, body.Preferences))
+	}
+	return out
+}
+
 // planProfileUpdate (phase 19b): a profile in the cloud whose export and body changed plans
 // its putProfile. The cloud ids are read only at post time, so the body is built against an
 // empty cloud profile (every sub-record shown without its id) and a warning says so.
@@ -958,9 +1003,12 @@ func skipNote(update, cancel bool) string {
 }
 
 // addSkipped lists a record that is done in the job store, with its cloud ID and the day it
-// was posted (UTC), so Review says which record is skipped and why.
-func (p *Plan) addSkipped(ctx context.Context, st *store.Store, entity, srcID, file, note string) {
+// was posted (UTC), so Review says which record is skipped and why. A record whose later steps
+// failed or did not finish has them named: the post sends them again (phase 35c). It returns
+// those steps (nil: none).
+func (p *Plan) addSkipped(ctx context.Context, st *store.Store, entity, srcID, file, note string) []store.Job {
 	it := SkippedItem{Entity: entity, SrcID: srcID, File: file, Reason: "already in OPERA Cloud; " + note}
+	var retry []store.Job
 	if st != nil {
 		if j, ok, err := st.Get(ctx, entity, srcID, store.StepCreate); err == nil && ok {
 			it.DstID = j.DstID
@@ -970,8 +1018,54 @@ func (p *Plan) addSkipped(ctx context.Context, st *store.Store, entity, srcID, f
 			}
 			it.Reason = "already in OPERA Cloud as " + j.DstID + posted + "; " + note
 		}
+		retry, _ = st.RetrySteps(ctx, entity, srcID) // a read error only leaves the note out
+		if len(retry) > 0 {
+			// The record is not created again, but the post does send something for it.
+			it.Reason = strings.Replace(it.Reason, "; not sent again", "; not created again", 1) + "; " + retryNote(retry)
+		}
 	}
 	p.Skipped = append(p.Skipped, it)
+	return retry
+}
+
+// retryName is how a step is named in a skip reason.
+var retryName = map[string]string{
+	store.StepKeywords: "keywords", store.StepPreferences: "preferences", store.StepNegotiatedRates: "negotiated rates",
+	store.StepCommissionAccount: "commission account", store.StepProfileRouting: "profile routing",
+	store.StepARAccount: "AR account", store.StepRelationships: "relationships", store.StepRouting: "routing",
+	store.StepFixedCharges: "fixed charges", store.StepRoomRouting: "room routing", store.StepCheckIn: "check-in",
+	store.StepBlockLink: "block link", store.StepCombineShare: "share join", store.StepCancel: "cancel",
+	store.StepBlockGrid: "block grid", store.StepBlockStatus: "block status", store.StepRateSchedules: "rate schedules",
+}
+
+// retryNote: "failed or unfinished steps sent again: preferences (failed: <error>), keywords".
+func retryNote(steps []store.Job) string {
+	var names []string
+	for _, j := range steps {
+		n := retryName[j.Step]
+		if n == "" {
+			n = j.Step
+		}
+		if j.Status == store.Failed && j.LastError != "" {
+			n += " (failed: " + shorten(store.Scrub(j.LastError), 120) + ")"
+		}
+		names = append(names, n)
+	}
+	return "failed or unfinished steps sent again: " + strings.Join(names, ", ")
+}
+
+// shorten cuts s to at most n runes, with "..." when cut.
+func shorten(s string, n int) string {
+	r := []rune(s)
+	if len(r) <= n {
+		return s
+	}
+	return string(r[:n]) + "..."
+}
+
+// hasStep tells whether one of steps is step.
+func hasStep(steps []store.Job, step string) bool {
+	return slices.ContainsFunc(steps, func(j store.Job) bool { return j.Step == step })
 }
 
 func (p *Plan) addProblems(entity, srcID, file string, ps []transform.Problem) {

@@ -531,6 +531,22 @@ export namespace ui {
 	        this.summary = source["summary"];
 	    }
 	}
+	export class FailedFile {
+	    name: string;
+	    path: string;
+	    steps: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new FailedFile(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.path = source["path"];
+	        this.steps = source["steps"];
+	    }
+	}
 	export class Gate {
 	    dryRun: boolean;
 	    files: number;

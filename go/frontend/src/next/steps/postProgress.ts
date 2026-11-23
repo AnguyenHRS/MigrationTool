@@ -26,13 +26,14 @@ export const kinds: { kind: string; section: string; label: string }[] = [
 ]
 
 // planned is what the dry run will send of one kind: a profile inside a reservation file is not
-// a record of its own (with a record limit it is never created, user 2026-11-07).
+// a record of its own (with a record limit it is never created, user 2026-11-07). A record in
+// OPERA Cloud whose later steps failed or did not finish is sent again (retries, phase 35c).
 export function planned(dry: Record<string, unknown> | undefined, section: string): number {
   const v = dry?.[section]
   if (typeof v === 'number') return v // cancels
   const c = v as Counts | undefined
   if (!c) return 0
-  return (c.planned ?? 0) + (c.updates ?? 0) - (section === 'profiles' ? c.fromReservations ?? 0 : 0)
+  return (c.planned ?? 0) + (c.updates ?? 0) + (c.retries ?? 0) - (section === 'profiles' ? c.fromReservations ?? 0 : 0)
 }
 
 export interface KindProgress {

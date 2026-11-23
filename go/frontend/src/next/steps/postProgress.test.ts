@@ -1,7 +1,7 @@
 // Run with `npm test` (node --test; Node strips the types, no extra package).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { progressOf, totalsOf, type PostBatch } from './postProgress.ts'
+import { planned, progressOf, totalsOf, type PostBatch } from './postProgress.ts'
 
 const dry = { profiles: { planned: 3000, fromReservations: 0 }, reservations: { planned: 10 }, cancels: 0 }
 
@@ -43,4 +43,10 @@ test('3,000-record batch is cheap', () => {
   const t0 = performance.now()
   for (let i = 0; i < 3000; i++) progressOf(batch, undefined, dry, true)
   assert.ok(performance.now() - t0 < 500)
+})
+
+test('planned counts the records whose failed steps are sent again (phase 35c)', () => {
+  const d = { profiles: { planned: 0, skipped: 1, retries: 1 }, reservations: { planned: 2, updates: 1, retries: 1 } }
+  assert.equal(planned(d, 'profiles'), 1)
+  assert.equal(planned(d, 'reservations'), 4)
 })

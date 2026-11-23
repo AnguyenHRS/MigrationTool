@@ -158,6 +158,10 @@ export function ExportSentBodies(arg1) {
   return window['go']['ui']['App']['ExportSentBodies'](arg1);
 }
 
+export function FailedFiles(arg1) {
+  return window['go']['ui']['App']['FailedFiles'](arg1);
+}
+
 export function FileTimes(arg1) {
   return window['go']['ui']['App']['FileTimes'](arg1);
 }
@@ -332,6 +336,10 @@ export function ResolveUnlock(arg1) {
 
 export function ResolvedByHand() {
   return window['go']['ui']['App']['ResolvedByHand']();
+}
+
+export function RestoreFailedFiles(arg1, arg2) {
+  return window['go']['ui']['App']['RestoreFailedFiles'](arg1, arg2);
 }
 
 export function RestoreStore() {

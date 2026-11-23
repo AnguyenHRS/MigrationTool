@@ -697,6 +697,28 @@ func (s *Store) Jobs(ctx context.Context, from, to time.Time) ([]Job, error) {
 	return out, rows.Err()
 }
 
+// RetrySteps returns a record's steps after its create that a post of its file sends again:
+// failed, pending or inflight (phase 35c), ordered by step. Waiting steps wait on another
+// record and the create and update steps are planned on their own, so none of them is listed.
+func (s *Store) RetrySteps(ctx context.Context, entity, srcID string) ([]Job, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT `+s.jobColumns()+`
+		FROM jobs WHERE entity = ? AND src_id = ? AND step NOT IN (?, ?) AND status IN (?, ?, ?)
+		ORDER BY step`, entity, srcID, StepCreate, StepUpdate, Failed, Pending, Inflight)
+	if err != nil {
+		return nil, fmt.Errorf("steps of %s %s: %w", entity, srcID, err)
+	}
+	defer rows.Close()
+	var out []Job
+	for rows.Next() {
+		j, err := scanJob(rows)
+		if err != nil {
+			return nil, fmt.Errorf("steps of %s %s: %w", entity, srcID, err)
+		}
+		out = append(out, j)
+	}
+	return out, rows.Err()
+}
+
 type scanner interface{ Scan(...any) error }
 
 func scanJob(r scanner) (Job, error) {

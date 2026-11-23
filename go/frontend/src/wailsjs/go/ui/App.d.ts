@@ -83,6 +83,8 @@ export function ExportLegacy(arg1:string):Promise<ui.Result>;
 
 export function ExportSentBodies(arg1:string):Promise<ui.Result>;
 
+export function FailedFiles(arg1:string):Promise<Array<ui.FailedFile>>;
+
 export function FileTimes(arg1:Array<string>):Promise<Array<string>>;
 
 export function FolderFiles(arg1:string,arg2:boolean):Promise<number>;
@@ -170,6 +172,8 @@ export function ResolveTemplate(arg1:string,arg2:string,arg3:Array<string>):Prom
 export function ResolveUnlock(arg1:string):Promise<void>;
 
 export function ResolvedByHand():Promise<Array<string>>;
+
+export function RestoreFailedFiles(arg1:string,arg2:Array<string>):Promise<Array<string>>;
 
 export function RestoreStore():Promise<string>;
 
