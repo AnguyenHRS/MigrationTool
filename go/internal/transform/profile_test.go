@@ -937,3 +937,36 @@ func TestPreferenceGlobal(t *testing.T) {
 		t.Errorf("body %s", body)
 	}
 }
+
+// TestProfileEmailWarning (phase 37g): offline Validate says why an address is not valid and
+// shows the safe fix partly (first character and domain), never the full address; an address
+// the parser accepts but RFC 5321/5322 refuses is still sent, with a warning; a likely typo is
+// hinted.
+func TestProfileEmailWarning(t *testing.T) {
+	opt := goldenOptions(t)
+	c := company("CORPORATE")
+	c.ElectronicAddresses = []oxi.EAddress{
+		{ElectronicAddressType: "EMAIL", EAddress: "ann.lee@example,com"},
+		{ElectronicAddressType: "EMAIL", EAddress: "bob@localhost"},
+		{ElectronicAddressType: "EMAIL", EAddress: "cat@gmial.com"},
+		{ElectronicAddressType: "EMAIL", EAddress: "dan@example.com", PrimaryYN: "Y"},
+	}
+	b, ps := Profile(c, opt)
+	if e := b.CompanyDetails.Emails.EmailInfo; len(e) != 3 {
+		t.Errorf("only the address the parser refuses is left out: %+v", e)
+	}
+	pr := findProblem(ps, "ElectronicAddresses/ElectronicAddress[1]/eAddress")
+	if pr == nil || !strings.Contains(pr.Problem, "left out") || !strings.Contains(pr.Problem, "fix: a***@example.com") || strings.Contains(pr.Problem, "ann.lee") {
+		t.Errorf("left out with the fix partly shown: %+v", pr)
+	}
+	pr = findProblem(ps, "ElectronicAddresses/ElectronicAddress[2]/eAddress")
+	if pr == nil || pr.Severity != SeverityWarning || !strings.Contains(pr.Problem, "sent as it is") || !strings.Contains(pr.Problem, "domain has no dot") || pr.Code != "" {
+		t.Errorf("RFC warning: %+v", pr)
+	}
+	if pr = findProblem(ps, "ElectronicAddresses/ElectronicAddress[3]/eAddress"); pr == nil || !strings.Contains(pr.Problem, "did you mean gmail.com?") {
+		t.Errorf("typo hint: %+v", pr)
+	}
+	if pr = findProblem(ps, "ElectronicAddresses/ElectronicAddress[4]/eAddress"); pr != nil {
+		t.Errorf("a valid address: %+v", pr)
+	}
+}

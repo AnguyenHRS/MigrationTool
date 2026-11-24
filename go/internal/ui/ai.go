@@ -42,6 +42,9 @@ type AISettings struct {
 	Model     string `json:"model"` // "" = the provider's default
 	Provider  string `json:"provider"`
 	XMLAccess bool   `json:"xmlAccess"` // read_xml and propose_xml_change unlocked with the access code
+	// XMLFullAccess (phase 37g): with XML access, the assistant sees and may change personal
+	// fields (sent to the AI provider); cards never. Turned on by the user, off with XML access.
+	XMLFullAccess bool `json:"xmlFullAccess"`
 }
 
 // AIStatus is what the screen shows about the connection. Fields are in sorted key order.
@@ -50,13 +53,14 @@ type AIStatus struct {
 	CLIs []localcli.Found `json:"clis"` // Claude Code / Codex found on this PC
 	// CloudReads is what cloud_get may read (phase 10d): "uat", "production" (read only, Claude API
 	// connection), "production-off" (production through Claude Code / Codex: refused), "" (no host).
-	CloudReads   string `json:"cloudReads"`
-	DefaultModel string `json:"defaultModel"` // of the Claude API
-	KeySet       bool   `json:"keySet"`       // AI_API_KEY has a value (never the value)
-	Model        string `json:"model"`
-	Provider     string `json:"provider"`
-	Session      string `json:"session"` // the current conversation's folder name, "" before the first question
-	XMLAccess    bool   `json:"xmlAccess"`
+	CloudReads    string `json:"cloudReads"`
+	DefaultModel  string `json:"defaultModel"` // of the Claude API
+	KeySet        bool   `json:"keySet"`       // AI_API_KEY has a value (never the value)
+	Model         string `json:"model"`
+	Provider      string `json:"provider"`
+	Session       string `json:"session"` // the current conversation's folder name, "" before the first question
+	XMLAccess     bool   `json:"xmlAccess"`
+	XMLFullAccess bool   `json:"xmlFullAccess"`
 }
 
 type aiState struct {
@@ -100,7 +104,8 @@ func (a *App) AIStatus() (AIStatus, error) {
 			a.ai.clis = []localcli.Found{}
 		}
 	}
-	st := AIStatus{Away: a.ai.away, CLIs: a.ai.clis, DefaultModel: claudeapi.DefaultModel, Model: a.ai.settings.Model, Provider: a.ai.settings.Provider, Session: a.ai.session, XMLAccess: a.ai.settings.XMLAccess}
+	st := AIStatus{Away: a.ai.away, CLIs: a.ai.clis, DefaultModel: claudeapi.DefaultModel, Model: a.ai.settings.Model, Provider: a.ai.settings.Provider, Session: a.ai.session, XMLAccess: a.ai.settings.XMLAccess,
+		XMLFullAccess: a.ai.settings.XMLAccess && a.ai.settings.XMLFullAccess}
 	a.ai.mu.Unlock()
 	if st.Provider == "" {
 		st.Provider = ProviderClaudeAPI
@@ -139,7 +144,8 @@ func (a *App) SetAI(s AISettings) (AIStatus, error) {
 	s.Model = strings.TrimSpace(s.Model)
 	a.mu.Lock()
 	a.ai.mu.Lock()
-	s.XMLAccess = a.ai.settings.XMLAccess // changed only by AIUnlockXML / AILockXML
+	s.XMLAccess = a.ai.settings.XMLAccess         // changed only by AIUnlockXML
+	s.XMLFullAccess = a.ai.settings.XMLFullAccess // changed only by AISetXMLFullAccess
 	a.ai.settings = s
 	a.ai.provider, a.ai.session, a.ai.restore = nil, "", nil
 	a.ai.mu.Unlock()
@@ -176,7 +182,36 @@ func (a *App) setXMLAccess(on bool) (AIStatus, error) {
 	a.mu.Lock()
 	a.ai.mu.Lock()
 	a.ai.settings.XMLAccess = on
+	if !on {
+		a.ai.settings.XMLFullAccess = false // full access never outlives XML access
+	}
 	a.ai.provider, a.ai.session, a.ai.restore = nil, "", nil // the tool list changes: a new conversation
+	a.ai.mu.Unlock()
+	err := a.saveState()
+	a.mu.Unlock()
+	if err != nil {
+		return AIStatus{}, err
+	}
+	return a.AIStatus()
+}
+
+// AISetXMLFullAccess turns full XML access on or off (phase 37g, decisions.md 2026-11-24): the
+// assistant then sees and may propose changes to personal fields of the export (names, e-mails,
+// addresses), which go to the AI provider; card data stays hidden and unchangeable. It needs XML
+// access; a change starts a new conversation (the tools' view changes).
+func (a *App) AISetXMLFullAccess(on bool) (AIStatus, error) {
+	if err := a.licensed(); err != nil {
+		return AIStatus{}, err
+	}
+	a.mu.Lock()
+	a.ai.mu.Lock()
+	if on && !a.ai.settings.XMLAccess {
+		a.ai.mu.Unlock()
+		a.mu.Unlock()
+		return AIStatus{}, errors.New("full XML access needs XML access first")
+	}
+	a.ai.settings.XMLFullAccess = on
+	a.ai.provider, a.ai.session, a.ai.restore = nil, "", nil
 	a.ai.mu.Unlock()
 	err := a.saveState()
 	a.mu.Unlock()
@@ -209,12 +244,13 @@ func (a *App) toolEnv() tools.Env {
 	a.mu.Unlock()
 	a.ai.mu.Lock()
 	xmlAccess := a.ai.settings.XMLAccess
+	xmlFull := xmlAccess && a.ai.settings.XMLFullAccess
 	a.ai.mu.Unlock()
 	global := a.globalArgs(p)
 	run := a.run
 	return tools.Env{
 		Root: a.root, MappingDir: a.abs(p.Mapping), CatalogueDir: a.abs(p.Catalogue), RunsDir: store.RunsDir(a.abs(p.Store)),
-		EnvFile: a.abs(p.Env), StorePath: a.abs(p.Store), ExportFolder: a.abs(export), XMLAccess: xmlAccess,
+		EnvFile: a.abs(p.Env), StorePath: a.abs(p.Store), ExportFolder: a.abs(export), XMLAccess: xmlAccess, XMLFullAccess: xmlFull,
 		Run: func(ctx context.Context, args []string) ([]byte, string, int) {
 			if err := a.hotelGuard(); err != nil {
 				return nil, err.Error(), cli.ExitError
@@ -274,6 +310,9 @@ func (a *App) newProvider(s AISettings, clis []localcli.Found, dir string) (agen
 	if env.XMLAccess {
 		server = append(server, "--xml-access")
 	}
+	if env.XMLFullAccess {
+		server = append(server, "--xml-full")
+	}
 	// The CLI works in a folder outside the tool's folder: started inside it, Claude Code would
 	// also load the repository's developer instructions (CLAUDE.md) and answer as a developer.
 	// Its transcripts stay in runs/ai.
@@ -281,7 +320,8 @@ func (a *App) newProvider(s AISettings, clis []localcli.Found, dir string) (agen
 	if cache, err := os.UserCacheDir(); err == nil {
 		cliDir = filepath.Join(cache, "oxi2ohip-ai", filepath.Base(dir))
 	}
-	return &localcli.Client{Kind: found.Kind, Exe: found.Path, Server: server, Dir: cliDir, Model: s.Model}, nil
+	return &localcli.Client{Kind: found.Kind, Exe: found.Path, Server: server, Dir: cliDir, Model: s.Model,
+		ServerErr: filepath.Join(dir, "mcp-error.txt")}, nil
 }
 
 // AIAsk sends a question to the assistant. Its steps arrive as "ai" events (agent.Event) and
@@ -394,7 +434,7 @@ func (a *App) AIFiles() ([]string, error) {
 		return out, nil
 	}
 	for _, e := range entries {
-		if n := e.Name(); !e.IsDir() && n != "transcript.jsonl" && n != "mcp.json" {
+		if n := e.Name(); !e.IsDir() && n != "transcript.jsonl" && n != "mcp.json" && n != "mcp-error.txt" {
 			out = append(out, n)
 		}
 	}

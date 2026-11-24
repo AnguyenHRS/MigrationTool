@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"oxi2ohip/internal/catalogue"
+	"oxi2ohip/internal/emailcheck"
 	"oxi2ohip/internal/mapping"
 	"oxi2ohip/internal/oxi"
 )
@@ -560,8 +561,15 @@ func (b *builder) emails(in []oxi.EAddress, phones []oxi.PhoneNumber) *Emails {
 		// ParseAddress also accepts "Name <a@b>"; OHIP wants the bare address only.
 		if parsed, err := mail.ParseAddress(addr); err != nil || parsed.Address != addr {
 			// OHIP rejects it (report, error 9); the address itself is PII, so not in Code.
-			b.ps.add(SeverityWarning, en.f, "", "invalid email address, left out")
+			b.ps.add(SeverityWarning, en.f, "", "invalid email address, left out"+emailAdvice(addr))
 			continue
+		}
+		// Accepted by the parser but not by RFC 5321/5322 (phase 37g): still sent, the user
+		// may fix the export (e-mail check, AI assistant).
+		if p := emailcheck.Check(addr); p != nil {
+			b.ps.add(SeverityWarning, en.f, "", "e-mail not valid (RFC 5321/5322), sent as it is"+emailAdvice(addr))
+		} else if r := emailcheck.Fix(addr); r.Hint != "" {
+			b.ps.add(SeverityWarning, en.f, "", "e-mail domain may be misspelt, sent as it is: "+r.Hint)
 		}
 		out = append(out, EmailInfo{Email{
 			EmailAddress: addr,
@@ -573,6 +581,26 @@ func (b *builder) emails(in []oxi.EAddress, phones []oxi.PhoneNumber) *Emails {
 		return nil
 	}
 	return &Emails{EmailInfo: out}
+}
+
+// emailAdvice says why an address is not valid and, when it can be repaired safely, the
+// repaired address partly shown (first character and domain): the full address is PII.
+func emailAdvice(addr string) string {
+	r := emailcheck.Fix(addr)
+	if r.Problems == nil {
+		return ""
+	}
+	out := ": " + strings.Join(r.Problems, "; ")
+	if r.Fixed != "" {
+		out += "; fix: " + emailcheck.Partly(r.Fixed)
+	}
+	if len(r.Others) > 0 {
+		out += fmt.Sprintf(" (%d more address(es) in the field)", len(r.Others))
+	}
+	if r.Hint != "" {
+		out += "; " + r.Hint
+	}
+	return out
 }
 
 // memberships go into the create body, so nothing is re-posted later (known bug 4).

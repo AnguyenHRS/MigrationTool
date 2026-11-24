@@ -111,3 +111,44 @@ func WholeLines(raw []byte, start, end int) (int, int) {
 	}
 	return start, end
 }
+
+// LocateRoot returns the document's root element.
+func LocateRoot(raw []byte) (Element, error) {
+	view, toRaw := utf8View(raw)
+	d := xml.NewDecoder(bytes.NewReader(view))
+	d.CharsetReader = func(_ string, r io.Reader) (io.Reader, error) { return r, nil }
+	depth := 0
+	var e Element
+	for {
+		before := int(d.InputOffset())
+		tok, err := d.Token()
+		if err == io.EOF {
+			return Element{}, fmt.Errorf("no root element")
+		}
+		if err != nil {
+			return Element{}, fmt.Errorf("not well-formed XML: %w", err)
+		}
+		after := int(d.InputOffset())
+		switch t := tok.(type) {
+		case xml.StartElement:
+			depth++
+			if depth == 1 {
+				e = Element{Path: "/", Start: toRaw(before), Open: toRaw(after), Close: toRaw(after), Chain: []string{t.Name.Local},
+					SelfClosing: bytes.HasSuffix(bytes.TrimRight(view[before:after], " \t\r\n"), []byte("/>"))}
+			}
+		case xml.EndElement:
+			depth--
+			if depth == 0 {
+				e.End = toRaw(after)
+				if !e.SelfClosing {
+					e.Close = toRaw(before)
+				}
+				return e, nil
+			}
+		}
+	}
+}
+
+// View is the document as encoding/xml reads it (Windows-1252 bytes turned into UTF-8) and the
+// function that turns an offset in it back into an offset in raw.
+func View(raw []byte) ([]byte, func(int) int) { return utf8View(raw) }

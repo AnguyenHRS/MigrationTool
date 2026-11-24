@@ -29,6 +29,8 @@ export function AIRejectXMLChange(arg1:string):Promise<void>;
 
 export function AIRemoveProposals(arg1:string,arg2:Array<string>):Promise<Array<tools.Proposal>>;
 
+export function AISetXMLFullAccess(arg1:boolean):Promise<ui.AIStatus>;
+
 export function AIStartOpen():Promise<boolean>;
 
 export function AIStatus():Promise<ui.AIStatus>;

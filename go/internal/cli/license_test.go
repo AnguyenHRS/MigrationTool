@@ -87,11 +87,59 @@ func TestLicenceEnvsLeavesOutMissing(t *testing.T) {
 	root := t.TempDir()
 	a := envIn(t, root, "A")
 	missing := filepath.Join(root, "none", ".env")
-	if got := licenceEnvs([]string{"--env", missing}, a); len(got) != 1 || got[0] != a {
+	if got := licenceEnvs([]string{"--env", missing}, a, true); len(got) != 1 || got[0] != a {
 		t.Errorf("got %v", got)
 	}
-	if got := licenceEnvs(nil, missing); len(got) != 1 || got[0] != missing {
+	if got := licenceEnvs(nil, missing, false); len(got) != 1 || got[0] != missing {
 		t.Errorf("none exists: got %v", got)
+	}
+}
+
+// TestLicenceEnvsDefaultTop: the default .env (not given) is left out only when the command's
+// first argument is an --env, which the command parses before anything else.
+func TestLicenceEnvsDefaultTop(t *testing.T) {
+	root := t.TempDir()
+	top, b := envIn(t, root, "TOP"), envIn(t, root, "B")
+	tests := []struct {
+		name   string
+		args   []string
+		topSet bool
+		want   []string
+	}{
+		{"default top, --env first", []string{"--env", b, "--xml-access"}, false, []string{b}},
+		{"default top, -env=value first", []string{"-env=" + b}, false, []string{b}},
+		{"explicit top, --env first", []string{"--env", b}, true, []string{top, b}},
+		{"default top, --env after a flag", []string{"--run", "x", "--env", b}, false, []string{top, b}},
+		{"default top, --env after a positional", []string{"x", "--env", b}, false, []string{top, b}},
+		{"default top, --env without value", []string{"--env"}, false, []string{top}},
+		{"default top, no --env", []string{"x"}, false, []string{top}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := licenceEnvs(tt.args, top, tt.topSet); strings.Join(got, "|") != strings.Join(tt.want, "|") {
+				t.Errorf("got %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+// TestMCPSkipsDefaultEnv: the app starts the tool server as `mcp --env <hotel .env> ...` from
+// the tool's folder; that folder's own .env has no licence and must not stop the server.
+func TestMCPSkipsDefaultEnv(t *testing.T) {
+	root := t.TempDir()
+	hotel := envIn(t, root, "H")
+	os.WriteFile(filepath.Join(root, ".env"), []byte("OHIP_HOTEL_ID=OTHER\n"), 0o600)
+	wd, _ := os.Getwd()
+	os.Chdir(root)
+	t.Cleanup(func() { os.Chdir(wd) })
+	asked := gateLog(t, map[string]bool{filepath.Base(root): true}, license.Status{})
+	var stdout, stderr bytes.Buffer
+	run(context.Background(), []string{"mcp", "--env", hotel, "--bogus-flag"}, &stdout, &stderr)
+	if strings.Contains(stderr.String(), "licence") {
+		t.Errorf("refused by the folder's .env: %s", stderr.String())
+	}
+	if got := strings.Join(*asked, ","); got != "H" {
+		t.Errorf("asked %q, want H", got)
 	}
 }
 

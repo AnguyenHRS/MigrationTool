@@ -5,13 +5,16 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"embed"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"strings"
 	"time"
 
 	"github.com/wailsapp/wails/v2"
@@ -21,6 +24,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options/windows"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
+	"oxi2ohip/internal/agent/mask"
 	"oxi2ohip/internal/cli"
 	"oxi2ohip/internal/fsutil"
 	"oxi2ohip/internal/ui"
@@ -45,7 +49,7 @@ func main() {
 			}
 			os.Chdir(root)
 		}
-		os.Exit(cli.Run(context.Background(), os.Args[1:], os.Stdout, os.Stderr))
+		os.Exit(serveMCP(os.Args[1:]))
 	}
 	// Paths in the app are relative to the working folder: the start folder, or the repository
 	// when the exe is started from go/build/bin. The process itself stays where it started
@@ -240,4 +244,33 @@ func startLog(root string) string {
 		log.Printf("start %s, working folder %s", time.Now().Format(time.RFC3339), root)
 	}
 	return path
+}
+
+// serveMCP runs `mcp ...` and, when it stops with an error, also writes what it printed to
+// mcp-error.txt in its --out folder (masked): Claude Code reports only "Connection closed", and
+// the app shows this file's reason in the chat instead (localcli).
+func serveMCP(args []string) int {
+	var errb bytes.Buffer
+	code := cli.Run(context.Background(), args, os.Stdout, io.MultiWriter(os.Stderr, &errb))
+	if out := flagValue(args, "out"); code != cli.ExitOK && out != "" {
+		os.WriteFile(filepath.Join(out, "mcp-error.txt"), []byte(mask.Text(errb.String())), 0o644)
+	}
+	return code
+}
+
+// flagValue is the value of -name/--name in args ("" if absent).
+func flagValue(args []string, name string) string {
+	for i, a := range args {
+		n, v, has := strings.Cut(strings.TrimLeft(a, "-"), "=")
+		if !strings.HasPrefix(a, "-") || n != name {
+			continue
+		}
+		if has {
+			return v
+		}
+		if i+1 < len(args) {
+			return args[i+1]
+		}
+	}
+	return ""
 }

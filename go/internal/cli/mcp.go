@@ -23,6 +23,7 @@ func runMCP(ctx context.Context, args []string, g *globals, stdin io.Reader, std
 	export := fs.String("export", "", "the export folder chosen in the app (shown by app_status)")
 	out := fs.String("out", "", "the conversation's folder, where save_file writes (empty: saving is off)")
 	xmlAccess := fs.Bool("xml-access", false, "offer read_xml and propose_xml_change (the app passes it once XML access is unlocked)")
+	xmlFull := fs.Bool("xml-full", false, "with --xml-access: the XML tools show and may change personal fields, never card data (phase 37g)")
 	if err := fs.Parse(args); err != nil {
 		return exitError
 	}
@@ -33,6 +34,7 @@ func runMCP(ctx context.Context, args []string, g *globals, stdin io.Reader, std
 	}
 	env := toolEnv(root, *g)
 	env.ExportFolder, env.OutDir, env.XMLAccess = *export, *out, *xmlAccess
+	env.XMLFullAccess = *xmlAccess && *xmlFull
 	// OPERA Cloud reads (phase 10d) through Claude Code or Codex: UAT only, whatever the .env
 	// says. CLAUDE.md rule 10: Claude Code never sends a request to production.
 	env.Cloud = cloudread.New(cloudread.Options{EnvFile: env.EnvFile, AllowProduction: false, LogDir: *out})

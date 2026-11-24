@@ -58,8 +58,17 @@ func openLicence(cmd string, envs []string, stderr io.Writer) (func(), bool) {
 // (top) and every -env/--env value on the line. The flag package stops at the first
 // positional argument, so which of them the command takes is not known here; all are
 // checked. A file that does not exist is left out (it opens nothing), unless none exists.
-func licenceEnvs(args []string, top string) []string {
+//
+// One exception: a top that was not given (the default .env of the working folder) is left
+// out when the command's first argument is an --env. The command's own flag set parses that
+// one before anything else, so the default is never used. This is how the app starts the
+// assistant's tool server (`<exe> mcp --env hotels\<H>\.env ...`): from the tool's folder,
+// whose own .env has no licence, the server stopped at start.
+func licenceEnvs(args []string, top string, topSet bool) []string {
 	all := append([]string{top}, envValues(args)...)
+	if !topSet && len(all) > 1 && startsWithEnv(args) {
+		all = all[1:]
+	}
 	seen := map[string]bool{}
 	var out []string
 	for _, e := range all {
@@ -76,6 +85,15 @@ func licenceEnvs(args []string, top string) []string {
 		return []string{top}
 	}
 	return out
+}
+
+// startsWithEnv: args begin with -env/--env and its value.
+func startsWithEnv(args []string) bool {
+	if len(args) == 0 || !strings.HasPrefix(args[0], "-") {
+		return false
+	}
+	name, _, hasValue := strings.Cut(strings.TrimLeft(args[0], "-"), "=")
+	return name == "env" && (hasValue || len(args) > 1)
 }
 
 // envValues returns every -env/--env value in args, in order.

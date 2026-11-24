@@ -50,6 +50,10 @@ export function AIRemoveProposals(arg1, arg2) {
   return window['go']['ui']['App']['AIRemoveProposals'](arg1, arg2);
 }
 
+export function AISetXMLFullAccess(arg1) {
+  return window['go']['ui']['App']['AISetXMLFullAccess'](arg1);
+}
+
 export function AIStartOpen() {
   return window['go']['ui']['App']['AIStartOpen']();
 }
