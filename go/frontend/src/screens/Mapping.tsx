@@ -405,11 +405,9 @@ export default function Mapping(props: { folder: string; folderText?: string; fo
           folderError={props.folderError}
           setFolder={props.setFolder}
           readOnly={shared}
-          onLoad={async () => {
-            const problem = await loadExport()
-            if (!problem) props.onSaved?.() // another export folder: the step's to-do follows it
-            return problem
-          }}
+          // The dialog's read (with its own Include subfolders) stays in More tools: Step 3 keeps
+          // its top-level read and is not reloaded (decisions.md 2026-11-24).
+          onLoad={loadExport}
           unsaved={dirty ? name : ''}
           onClose={() => setAddOpen(false)}
           onDone={afterAdd}

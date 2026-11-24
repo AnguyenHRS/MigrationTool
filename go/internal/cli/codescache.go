@@ -19,12 +19,21 @@ import (
 // The kept read is used while the export's files (paths, sizes, times) and the settings file
 // are unchanged; Forget makes the next command read the files again (the screen's explicit
 // "Read the XML files"). The CLI itself never sets one: each command line reads the files.
+//
+// Up to codesKept reads are kept, by key: Step 3 reads the folder's top level and More tools' Load
+// codes dialog may read it with its subfolders (decisions.md 2026-11-24); with one kept read the
+// two pushed each other out and each turn read every file again.
 type CodesCache struct {
-	mu     sync.Mutex
-	key    string
-	resort string
-	counts map[string]map[string]int
+	mu    sync.Mutex
+	reads []codesRead // newest last
 }
+
+type codesRead struct {
+	key, resort string
+	counts      map[string]map[string]int
+}
+
+const codesKept = 4
 
 type codesCacheKey struct{}
 
@@ -38,26 +47,37 @@ func codesCacheFrom(ctx context.Context) *CodesCache {
 	return c
 }
 
-// Forget drops the kept read.
+// Forget drops every kept read.
 func (c *CodesCache) Forget() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.key, c.resort, c.counts = "", "", nil
+	c.reads = nil
 }
 
 func (c *CodesCache) get(key string) (resort string, counts map[string]map[string]int, ok bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.counts == nil || c.key != key {
-		return "", nil, false
+	for _, r := range c.reads {
+		if r.key == key {
+			return r.resort, copyCounts(r.counts), true
+		}
 	}
-	return c.resort, copyCounts(c.counts), true
+	return "", nil, false
 }
 
 func (c *CodesCache) put(key, resort string, counts map[string]map[string]int) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.key, c.resort, c.counts = key, resort, copyCounts(counts)
+	kept := c.reads[:0]
+	for _, r := range c.reads {
+		if r.key != key {
+			kept = append(kept, r)
+		}
+	}
+	if len(kept) >= codesKept {
+		kept = kept[len(kept)-codesKept+1:]
+	}
+	c.reads = append(kept, codesRead{key: key, resort: resort, counts: copyCounts(counts)})
 }
 
 func copyCounts(m map[string]map[string]int) map[string]map[string]int {

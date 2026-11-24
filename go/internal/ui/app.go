@@ -900,6 +900,7 @@ func (a *App) ExportCodes(folder string, subfolders bool) (Result, error) {
 	if err := a.licensed(); err != nil {
 		return Result{}, err
 	}
+	defer timed("ExportCodes")()
 	return a.command(a.codesCtx(), nil, codesArgs(a.abs(folder), subfolders)...)
 }
 

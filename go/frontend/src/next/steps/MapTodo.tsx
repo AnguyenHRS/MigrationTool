@@ -51,6 +51,7 @@ export default function MapTodo(props: {
   onMore: () => void
   onBack: () => void
   onDirty: (list: string) => void // the list with codes picked but not saved, "" for none
+  onLoaded?: () => void // a read finished (Map.tsx starts its mapping check after it)
 }) {
   const [files, setFiles] = useState<ui.MappingFile[]>([])
   const [exported, setExported] = useState<Record<string, ExportCode[]>>()
@@ -103,7 +104,9 @@ export default function MapTodo(props: {
     const fs = (await attempt('Reading the mapping files', () => App.MappingFiles())) ?? []
     let codes: Record<string, ExportCode[]> | undefined
     if (props.m.folder) {
-      const r = await attempt('Reading the XML files', async () => App.ExportCodes(props.m.folder, await App.Subfolders('mapping')))
+      // The folder's top level only, as Step 2's Check and the post (decisions.md 2026-11-24): the
+      // subfolder box of More tools' Load codes dialog is that dialog's alone.
+      const r = await attempt('Reading the XML files', () => App.ExportCodes(props.m.folder, false))
       if (r?.exitCode === 0) codes = output<Record<string, ExportCode[]>>(r)
       else stopped('Reading the XML files', r)
     }
@@ -118,6 +121,7 @@ export default function MapTodo(props: {
     setErrs(problems)
     setLoaded(true)
     setBusy(false)
+    props.onLoaded?.()
   }
   useEffect(() => {
     if (props.active) load()

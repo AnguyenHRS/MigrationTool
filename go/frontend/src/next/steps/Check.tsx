@@ -9,7 +9,7 @@
 // Details. Files the last post left Pending are one line.
 import { useEffect, useRef, useState } from 'react'
 import { App, askAI, errorText, EventsOn, failure, Issue, output, Result } from '../../api'
-import { FolderPicker, IssueTable, Log, ResultFrom, ResultMeta, resultMeta, staleReason, SubfolderBox } from '../../components'
+import { FolderPicker, IssueTable, Log, ResultFrom, ResultMeta, resultMeta, staleReason } from '../../components'
 import { FilesPanel, Outcome, sortFiles } from '../../screens/Validate'
 import MoveSorted from '../../screens/MoveSorted'
 import MovePending from '../../screens/MovePending'
@@ -19,8 +19,8 @@ import { bucketField } from './ChildBuckets'
 import { checkPercent, explainGroup, groupErrors, outcomeLine, plural, unreadableFiles } from './checkModel'
 import { countIssues } from '../../issueModel'
 
-// One saved Include subfolders value for the step (it was one per check before 20m).
-const subfolderKey = 'validateMapping'
+// The check reads the export folder's top level only, as the post does (decisions.md
+// 2026-11-24): Include subfolders is only in More tools' Load codes dialog.
 
 // CheckEvent is one step of a validate's progress (App.Validate's "check" event, Go ui.CheckEvent).
 type CheckEvent = { percent: number; part: string; done: number; total: number }
@@ -40,8 +40,6 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
   const [offRes, setOffRes] = useState<Result>() // the files alone
   const [onRes, setOnRes] = useState<Result>() // with OPERA Cloud; holds the offline problems too
   const [meta, setMeta] = useState<ResultMeta>()
-  const [subfolders, setSubfolders] = useState(false)
-  const [subLoaded, setSubLoaded] = useState(false)
   const [force, setForce] = useState(false)
   const [ranForce, setRanForce] = useState(false)
   const [offlineOnly, setOfflineOnly] = useStored('n-check-offline', false)
@@ -79,14 +77,6 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
       }),
     [],
   )
-  // The step's Include subfolders, read before the check may start by itself (the box under
-  // the closed Options is not mounted).
-  useEffect(() => {
-    App.Subfolders(subfolderKey)
-      .then(setSubfolders)
-      .catch(() => undefined)
-      .finally(() => setSubLoaded(true))
-  }, [])
 
   const run = async (keepMoved = false) => {
     if (running.current || !folder) return
@@ -110,7 +100,7 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
     if (!keepMoved) setMoved('')
     try {
       phase.current = 'offline'
-      const off = await App.Validate(folder, true, subfolders, false)
+      const off = await App.Validate(folder, true, false, false)
       setOffRes(off)
       const offIssues = output<Issue[]>(off) ?? []
       let on: Result | undefined
@@ -118,14 +108,14 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
       if (!offlineOnly && !stopRef.current && !failure(off) && unreadableFiles(offIssues).length === 0) {
         phase.current = 'online'
         setEvent(undefined)
-        on = await App.Validate(folder, false, subfolders, force)
+        on = await App.Validate(folder, false, false, force)
         setOnRes(on)
         setRanForce(force)
       }
       if (stopRef.current) setStopped(true)
       // Online, "clean" is what the Post gate says; offline, no errors.
       const clean = on ? (await App.PostGate(folder)).validated : off.exitCode !== 2 && !offIssues.some((i) => i.severity === 'error')
-      setMeta(await resultMeta(folder, clean, subfolders))
+      setMeta(await resultMeta(folder, clean, false))
       if (!stopRef.current) m.setCheckedFor(folder + '|' + m.round) // Step 3 opens (20y)
     } catch (e) {
       if (stopRef.current) setStopped(true)
@@ -188,11 +178,11 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
   // Go runs one command at a time: the step tells the shell while its check runs (20y).
   useEffect(() => m.setRunning('the check of the files', busy), [busy])
   useEffect(() => {
-    if (!props.active || !folder || !subLoaded || !gate || busy || running.current || m.running) return
+    if (!props.active || !folder || !gate || busy || running.current || m.running) return
     if (gate.validated || gate.files === 0 || autoFor === autoKey) return
     setAutoFor(autoKey)
     run()
-  }, [props.active, folder, subLoaded, gate, busy, autoKey, autoFor, m.running])
+  }, [props.active, folder, gate, busy, autoKey, autoFor, m.running])
   // Back on the step: is the result still about this folder?
   useEffect(() => {
     if (!props.active || !meta) return
@@ -210,7 +200,7 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
   const sev = countIssues(issues)
   const count = (o: Outcome) => sorting?.top.filter((f) => f.outcome === o).length ?? 0
   const out = count('Failed') + count('Ignore') + count('Update')
-  const clean = !!onRes && !!meta?.clean && !stale && !subfolders
+  const clean = !!onRes && !!meta?.clean && !stale
 
   const situation = !folder
     ? 'nofolder'
@@ -315,7 +305,7 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
         detail: 'Until then the files cannot be sorted and the Post gate stays closed.',
       })
     }
-    if (sorting && !sorting.unsorted && out > 0 && !ranForce && !subfolders && !stale) {
+    if (sorting && !sorting.unsorted && out > 0 && !ranForce && !stale) {
       const what = [count('Failed') && `${count('Failed')} Failed`, count('Ignore') && `${count('Ignore')} Ignore`, count('Update') && `${count('Update')} Update`].filter(Boolean).join(', ')
       items.push({
         key: 'move',
@@ -414,7 +404,6 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
                 Post all files: {count('Failed')} Failed and {count('Ignore')} Ignore kept for the post; the post refuses every record with an error.
               </div>
             )}
-            {subfolders && sorting && <div className="n-dim">With Include subfolders the files are not sorted and the Post gate stays closed: the post reads the folder itself only.</div>}
             {onRes && force !== ranForce && <div className="n-msg err">Post all files changed: Check again to {force ? 'keep' : 'sort'} the Failed and Ignore files.</div>}
             {stale && <div className="n-msg err">{stale}</div>}
             <div className="n-row">
@@ -432,7 +421,7 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
       {res && (
         <Disclose label="Details (every file, every problem, the log)" title="Each file with its outcome and reason, each problem with ✦ Explain, and what the check did">
           <ResultFrom label="Checked" meta={meta} stale="" />
-          {sorting && <FilesPanel sorting={sorting} show={show} setShow={setShow} subfolders={subfolders} forced={ranForce} stale={!!stale} gateOpen={!!meta?.clean} onMove={() => setMoving(true)} noActions />}
+          {sorting && <FilesPanel sorting={sorting} show={show} setShow={setShow} subfolders={false} forced={ranForce} stale={!!stale} gateOpen={!!meta?.clean} onMove={() => setMoving(true)} noActions />}
           {issues.length > 0 ? <IssueTable issues={issues} /> : <div className="msg ok">No problems.</div>}
           {offRes && offRes.log.length > 0 && (
             <>
@@ -449,10 +438,7 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
         </Disclose>
       )}
 
-      <Disclose label="Options (subfolders, Post all files, Update changed records, without OPERA Cloud)" title="Choices that are rarely changed; a change counts from the next check">
-        <div className="row">
-          <SubfolderBox screen={subfolderKey} value={subfolders} onChange={setSubfolders} />
-        </div>
+      <Disclose label="Options (Post all files, Update changed records, without OPERA Cloud)" title="Choices that are rarely changed; a change counts from the next check">
         <div className="row">
           <label className="check" title="Failed and Ignore files stay in the folder for the post. Records with errors are still not sent.">
             <input type="checkbox" checked={force} onChange={(e) => setForce(e.target.checked)} />

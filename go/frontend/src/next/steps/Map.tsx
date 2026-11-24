@@ -3,11 +3,11 @@
 // by cloud, pairs, new codes, codes from the export, Excel out and back, AI suggestions, reset,
 // copy, templates, load cloud lists). The step owns the mapping check; its result feeds the
 // step bar.
-// Phase 23e (user, 2026-11-13): the check does not start by itself. Since 2026-11-18 (decisions.md)
-// there is no pop-up either: only the button Check the mapping starts it, against the OPERA Cloud
-// lists Step 2's Check saved. A check without an error is kept by Go with the Post gate's
+// The mapping check starts by itself once each time the step opens (user, 2026-11-24, replaces
+// 2026-11-18's button-only start), against the OPERA Cloud lists Step 2's Check saved; the button
+// Check the mapping runs it again (after a save). No pop-up. A check without an error is kept by Go with the Post gate's
 // fingerprint ("Checked before, files unchanged"). It is advisory: Review needs the Step 2 Check.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { App, errorText, failure, output } from '../../api'
 import Mapping from '../../screens/Mapping'
 import type { Problem } from '../../screens/mappingModel'
@@ -47,8 +47,7 @@ export default function MapStep(props: { m: Migration; active: boolean; onBack: 
   const [toolsKey, setToolsKey] = useState(0)
   const [unsaved, setUnsaved] = useState('')
   const m = props.m
-  // The mapping check: only the button Check the mapping starts it (user, 2026-11-18: nothing
-  // runs when the screen opens). It reads the OPERA Cloud lists saved by Step 2's Check (Go loads
+  // The mapping check: it starts once when the step opens (below) and from the button. It reads the OPERA Cloud lists saved by Step 2's Check (Go loads
   // them once when there are none) and is advisory: Review needs the Step 2 Check, not this.
   const [checking, setChecking] = useState(false)
   const [checkErr, setCheckErr] = useState('')
@@ -103,6 +102,20 @@ export default function MapStep(props: { m: Migration; active: boolean; onBack: 
     await m.refreshMapHeld()
   }
   const fresh = !!m.mapCheck && !!m.mapHeld && m.mapCheckKey === m.mapHeld.key
+  // Opening the step arms one check; it starts once the to-do's read is done (Go runs one command
+  // at a time) and is skipped when a check of this mapping state is there or Go holds one for
+  // unchanged files. A save does not re-arm it: the pill says Not checked and the button stays.
+  // todoReads counts the to-do's finished reads; the check waits for the first one after opening.
+  const [todoReads, setTodoReads] = useState(0)
+  const armedAt = useRef<number>()
+  useEffect(() => {
+    armedAt.current = props.active ? todoReads : undefined
+  }, [props.active])
+  useEffect(() => {
+    if (armedAt.current === undefined || todoReads <= armedAt.current || !m.mapHeld || checking || loadingLists || m.running) return
+    armedAt.current = undefined
+    if (!fresh && !m.mapHeld.held) runCheck()
+  }, [todoReads, m.mapHeld, checking, loadingLists, m.running, fresh])
   // Errors first, then warnings; each in the check's order (file, code).
   const list = [...note.problems.filter((p) => !isWarning(p)), ...note.problems.filter(isWarning)]
   const errors = list.filter((p) => !isWarning(p)).length
@@ -113,7 +126,7 @@ export default function MapStep(props: { m: Migration; active: boolean; onBack: 
     <>
       <StepHead
         title="Map the codes"
-        hint="The lists below hold the V5 codes of the export that still need an OPERA Cloud code. Open a list, pick the codes, save. Check the mapping (read-only, against the saved OPERA Cloud lists) is started by you only; it shows problems in the whole mapping and does not block Review. After a save, check the files again in Step 2: Review needs that clean check. An empty mapping file is fine: its codes go by the same code in OPERA Cloud. More tools holds Excel for the hotel, every mapping file and the AI suggestions."
+        hint="The lists below hold the V5 codes of the export that still need an OPERA Cloud code. Open a list, pick the codes, save. Check the mapping (read-only, against the saved OPERA Cloud lists) runs when the step opens and again from its button; it shows problems in the whole mapping and does not block Review. After a save, check the files again in Step 2: Review needs that clean check. An empty mapping file is fine: its codes go by the same code in OPERA Cloud. More tools holds Excel for the hotel, every mapping file and the AI suggestions."
         note={left}
         back={{ label: 'Back: Check the files again', title: 'Step 2: check the files again with the new mapping', onClick: props.onBack, step: 1 }}
         next={{ label: 'Next: Review', title: 'Step 4: the dry run', onClick: props.onNext, step: 3 }}
@@ -126,6 +139,7 @@ export default function MapStep(props: { m: Migration; active: boolean; onBack: 
         onMore={() => showMore(true)}
         onBack={props.onBack}
         onDirty={setUnsaved}
+        onLoaded={() => setTodoReads((n) => n + 1)}
         check={
           <>
             <span className="n-dim">Mapping check:</span>
