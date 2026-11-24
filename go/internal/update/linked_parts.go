@@ -203,17 +203,18 @@ var LinkedReservation = Field{
 	Entity: store.EntityReservation, Operation: "postReservationLinks",
 	Columns: []Column{
 		resIDColumn,
-		{Name: "LINK_TO_V5_RESERVATION_ID", Required: true, Example: "1234568", Help: "V5 reservation ID of the reservation to link to; it waits until the migration has posted it"},
+		{Name: "LINK_TO_CONFIRMATION_NO", Required: true, Aliases: []string{"LINK_TO_V5_CONFIRMATION_NO"}, Example: "5288794",
+			Help: "V5 confirmation number (the PMSID) of the reservation to link to; it waits until the migration has posted it"},
 	},
 	Parse: func(env Env, row csvin.Row) (Item, string, error) {
-		own, v5 := row.Get("RESV_NAME_ID"), row.Get("LINK_TO_V5_RESERVATION_ID")
+		own, v5 := row.Get(resIDColumn.Name), row.Get("LINK_TO_CONFIRMATION_NO")
 		switch {
 		case v5 == "":
-			return Item{}, "", errors.New("LINK_TO_V5_RESERVATION_ID is empty")
+			return Item{}, "", errors.New("LINK_TO_CONFIRMATION_NO is empty")
 		case v5 == own:
 			return Item{}, v5, errors.New("a reservation cannot be linked to itself")
 		}
-		to, err := otherID(env, store.EntityReservation, v5, "LINK_TO_V5_RESERVATION_ID")
+		to, err := otherID(env, store.EntityReservation, v5, "LINK_TO_CONFIRMATION_NO")
 		if err != nil {
 			return Item{}, v5, err
 		}

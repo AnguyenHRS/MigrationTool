@@ -34,8 +34,10 @@ func fixture(t *testing.T) Input {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The fixture's jobs are posted by RESV_NAME_ID: the hotel's Match by setting (phase 37h).
 	return Input{
-		Extract: ext, RoomTypes: set.File("RoomTypesMapping"), Rates: set.File("RatePlanMapping"),
+		KeyColumn: KeyResvNameID,
+		Extract:   ext, RoomTypes: set.File("RoomTypesMapping"), Rates: set.File("RatePlanMapping"),
 		Jobs: []store.Job{
 			done("7900001", "5001"),
 			{Entity: store.EntityReservation, SrcID: "7900002", Step: store.StepCreate, Status: store.Failed, LastError: "OPERA Cloud: rate code not open on arrival\nmore"},

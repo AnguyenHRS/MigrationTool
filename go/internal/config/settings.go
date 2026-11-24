@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 	_ "time/tzdata" // zone names must load on Windows, which has no zoneinfo database
+
+	"oxi2ohip/internal/v5key"
 )
 
 // Settings are the non-secret behaviour options from docs/cli-contract.md.
@@ -95,6 +97,10 @@ type Settings struct {
 	// MigrationTransactionCode is the OPERA Cloud transaction code of migration charges (guest
 	// ledger: a positive window balance); nil = not set.
 	MigrationTransactionCode *string `json:"migrationTransactionCode"`
+	// ExtractIDColumn is the column of V5 reports whose ID finds a reservation (phase 37h,
+	// Reservation tracking "Match by"): "" (Auto) = CONFIRMATION_NO, the PMSID; RESV_NAME_ID only
+	// for an export that breaks that rule.
+	ExtractIDColumn string `json:"extractIdColumn,omitempty"`
 }
 
 // Identity fields of the profile duplicate search (decisions.md 2026-10-09). The setting
@@ -179,6 +185,9 @@ func LoadSettings(path string) (Settings, error) {
 // Validate checks what a JSON decode cannot.
 func (s Settings) Validate() error {
 	var errs []error
+	if !v5key.Valid(s.ExtractIDColumn) {
+		errs = append(errs, fmt.Errorf("extractIdColumn %q: use RESV_NAME_ID or CONFIRMATION_NO, or leave it out to detect it", s.ExtractIDColumn))
+	}
 	prevMax := -1
 	for i, b := range s.ChildBuckets {
 		if len(b) != 2 {

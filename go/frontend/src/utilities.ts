@@ -106,7 +106,7 @@ export const utilityList: UtilityInfo[] = [
     title: 'Guest ledger',
     short: 'Balances of in-house guests per folio window.',
     intro:
-      'Balances of in-house guests per folio window, from the V5 guest-ledger export (CONFIRMATION_NO, FOLIO_VIEW, GUEST_BALANCE, CURRENCY, ROOM, and RESV_NAME_ID when the report has it). A positive balance is posted as a charge with the Migration postings transaction code, a negative one as a payment with the Migration postings payment method, under its cashier. The reservation is found by RESV_NAME_ID, else as the one in house in ROOM; it must be in house. Each posting carries MIG-GL <confirmation>/<window> and is read back.',
+      'Balances of in-house guests per folio window, from the V5 guest-ledger export (CONFIRMATION_NO, FOLIO_VIEW, GUEST_BALANCE, CURRENCY, ROOM, and RESV_NAME_ID when the report has it). A positive balance is posted as a charge with the Migration postings transaction code, a negative one as a payment with the Migration postings payment method, under its cashier. The reservation is found by CONFIRMATION_NO, the PMSID (by room only when Match by on Reservation tracking is RESV_NAME_ID and the line has none); it must be in house. Each posting carries MIG-GL <confirmation>/<window> and is read back.',
     columns: { cloud: 'OPERA Cloud reservation', target: 'Posting' },
   },
   {
@@ -114,7 +114,7 @@ export const utilityList: UtilityInfo[] = [
     title: 'Deposit ledger',
     short: 'Deposits already paid on future reservations.',
     intro:
-      'Deposits already paid on future reservations, from the V5 deposit-ledger export (RESV_NAME_ID, ARRIVAL, CURRENCY, TOTAL_PAID_AMT, PAYMENT_METHOD through PaymentTypesMapping). Each reservation is found in the job store or by PMSID; one not migrated yet waits. A deposit OPERA Cloud already holds is not posted again; a partial one is an error to check by hand. One deposit payment per reservation, read back.',
+      'Deposits already paid on future reservations, from the V5 deposit-ledger export (RESV_NAME_ID, ARRIVAL, CURRENCY, TOTAL_PAID_AMT, PAYMENT_METHOD through PaymentTypesMapping). Each reservation is found by its CONFIRMATION_NO, the PMSID (job store, else OPERA Cloud); one not migrated yet waits. A deposit OPERA Cloud already holds is not posted again; a partial one is an error to check by hand. One deposit payment per reservation, read back.',
     columns: { cloud: 'OPERA Cloud reservation', target: 'Deposit' },
   },
   {

@@ -12,6 +12,7 @@ import (
 	"oxi2ohip/internal/ohip"
 	"oxi2ohip/internal/store"
 	"oxi2ohip/internal/transform"
+	"oxi2ohip/internal/v5key"
 )
 
 // KindDeposit is the deposit-ledger utility (phase 16c).
@@ -63,13 +64,16 @@ type DepositInput struct {
 	// read in OPERA Cloud too, a partial deposit is read rather than refused, and the posting
 	// settings are not checked (nothing is posted).
 	Verify bool
+	// KeyColumn is the setting extractIdColumn (phase 37h): the column whose ID finds the
+	// reservation; "" = Auto = CONFIRMATION_NO (the PMSID), RESV_NAME_ID only when set.
+	KeyColumn string
 }
 
 // CheckDeposits decides each line (docs/utilities-design.md §4, decisions.md 2026-10-26).
 // Offline first: missing V5 reservation ID, bad dates or amount and a reservation twice are
 // errors; an arrival before the business date or nothing paid is Ignore;
-// a line posted by an earlier run is Done. The others are looked up (job store, else OPERA Cloud
-// by PMSID): not found = Waiting; then compared with the deposit already paid: covered = Done,
+// a line posted by an earlier run is Done. The others are looked up by the ID in the key column
+// (RESV_NAME_ID or CONFIRMATION_NO, phase 37h; job store, else OPERA Cloud by PMSID): not found = Waiting; then compared with the deposit already paid: covered = Done,
 // partly paid = error (checked by hand), other currency = error, else Ready. A line that would be
 // posted is an error while the settings name no cashier or payment method of the hotel.
 func CheckDeposits(ctx context.Context, rows []csvin.Row, in DepositInput, cloud DepositCloud) ([]DepositRow, error) {
@@ -78,6 +82,14 @@ func CheckDeposits(ctx context.Context, rows []csvin.Row, in DepositInput, cloud
 	}
 	if in.Log == nil {
 		in.Log = func(string, ...any) {}
+	}
+	key, err := chooseKey(ctx, rows, in.Store, in.KeyColumn, true)
+	if err != nil {
+		return nil, err
+	}
+	in.Log("deposit ledger: %s", key.Describe())
+	if key.Warning != "" {
+		in.Log("deposit ledger: %s", key.Warning)
 	}
 	seen := map[string]int{}
 	out := make([]DepositRow, 0, len(rows))
@@ -88,7 +100,13 @@ func CheckDeposits(ctx context.Context, rows []csvin.Row, in DepositInput, cloud
 			out = append(out, r)
 			continue
 		}
-		if err := checkDepositCloud(ctx, &r, in, cloud); err != nil {
+		v5 := key.Of(r.Key, r.Confirmation)
+		if v5 == "" {
+			errorf(&r.Result, "", "%s is empty: the reservations are linked by it at this hotel", key.Column)
+			out = append(out, r)
+			continue
+		}
+		if err := checkDepositCloud(ctx, &r, v5, in, cloud); err != nil {
 			return nil, err
 		}
 		if r.Status == Ready && !in.Verify {
@@ -155,13 +173,14 @@ func checkDepositLine(r *DepositRow, row csvin.Row, in DepositInput, seen map[st
 	return true
 }
 
-// checkDepositCloud finds the line's reservation and compares it with the deposit already paid.
-func checkDepositCloud(ctx context.Context, r *DepositRow, in DepositInput, cloud DepositCloud) error {
-	id, err := findReservation(ctx, r.Key, in.Store, cloud)
+// checkDepositCloud finds the line's reservation by v5 (its ID in the key column) and compares
+// it with the deposit already paid.
+func checkDepositCloud(ctx context.Context, r *DepositRow, v5 string, in DepositInput, cloud DepositCloud) error {
+	id, err := findReservation(ctx, v5, in.Store, cloud)
 	if err != nil {
 		var amb ambiguous
 		if errors.As(err, &amb) {
-			errorf(&r.Result, r.Key, "%v", err)
+			errorf(&r.Result, v5, "%v", err)
 			return nil
 		}
 		return err
@@ -336,4 +355,23 @@ func PostDeposits(ctx context.Context, cloud DepositCloud, st *store.Store, hote
 		sum.Changed++
 	}
 	return sum, nil
+}
+
+// chooseKey picks the column whose ID finds a line's reservation (phase 37h, package v5key):
+// the setting, else CONFIRMATION_NO, with a warning when the file's posted reservations are
+// clearly under RESV_NAME_ID. withArrival: the file's ARRIVAL takes part (the guest ledger has none).
+func chooseKey(ctx context.Context, rows []csvin.Row, st *store.Store, setting string, withArrival bool) (v5key.Choice, error) {
+	posted, err := v5key.PostedFromStore(ctx, st)
+	if err != nil {
+		return v5key.Choice{}, err
+	}
+	lines := make([]v5key.Line, 0, len(rows))
+	for _, row := range rows {
+		l := v5key.Line{ResvNameID: row.Get("RESV_NAME_ID"), Confirmation: row.Get("CONFIRMATION_NO")}
+		if withArrival {
+			l.Arrival, _ = parseDate(row.Get("ARRIVAL")) // "" when unreadable: the line's own error
+		}
+		lines = append(lines, l)
+	}
+	return v5key.Choose(lines, posted, setting), nil
 }

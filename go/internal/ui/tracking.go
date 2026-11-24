@@ -3,8 +3,12 @@ package ui
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"time"
+
+	"oxi2ohip/internal/config"
+	"oxi2ohip/internal/v5key"
 )
 
 // Reservation tracking (phase 20f) runs `monitor reservations`: offline from the job store and
@@ -117,4 +121,30 @@ func (a *App) FileTimes(paths []string) []string {
 		}
 	}
 	return out
+}
+
+// ExtractIDColumn is the setting extractIdColumn (phase 37h): the column of V5 reports whose ID
+// finds a reservation; "" = Auto = CONFIRMATION_NO (the PMSID).
+func (a *App) ExtractIDColumn() (string, error) {
+	if err := a.licensed(); err != nil {
+		return "", err
+	}
+	s, err := config.LoadSettings(a.abs(a.paths.Settings))
+	if err != nil {
+		return "", err
+	}
+	return s.ExtractIDColumn, nil
+}
+
+// SetExtractIDColumn saves the setting; "" removes the key (detect).
+func (a *App) SetExtractIDColumn(col string) error {
+	if err := a.licensed(); err != nil {
+		return err
+	}
+	if !v5key.Valid(col) {
+		return fmt.Errorf("unknown extract column %q", col)
+	}
+	return a.updateSettings(func(set func(key string, v any, empty bool)) {
+		set("extractIdColumn", col, col == "")
+	})
 }

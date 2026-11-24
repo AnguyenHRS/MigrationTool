@@ -68,6 +68,8 @@ interface TrackOut {
   since?: { new: Change[]; changed: Change[]; cancelled: Change[] }
   out: string
   run?: string
+  // The extract column the reservations were linked on (phase 37h).
+  key?: { column: string; setting: string; byResvNameId: number; byConfirmation: number; posted: number; warning?: string }
 }
 
 const kinds: Record<Kind, string> = {
@@ -231,6 +233,11 @@ export default function Tracking(props: { active: boolean; round: number; onGo: 
   const listening = useRef(false)
   const stopRef = useRef(false)
   useEffect(() => EventsOn('log', (l: string) => listening.current && setLines((ls) => [...ls, l])), [])
+  // The setting extractIdColumn: '' = detect the column on each comparison.
+  const [keyCol, setKeyCol] = useState('')
+  useEffect(() => {
+    App.ExtractIDColumn().then(setKeyCol).catch(() => undefined)
+  }, [])
 
   useEffect(() => {
     App.TrackingFiles()
@@ -294,6 +301,16 @@ export default function Tracking(props: { active: boolean; round: number; onGo: 
       compare()
     }
   }, [props.active, loaded, extract, since, props.round, busy])
+
+  const chooseKey = async (col: string) => {
+    try {
+      await App.SetExtractIDColumn(col)
+      setKeyCol(col)
+      if (extract) compare()
+    } catch (e) {
+      setErr(errorText(e))
+    }
+  }
 
   const pick = async (current: string, set: (p: string) => void, title: string) => {
     try {
@@ -414,6 +431,24 @@ export default function Tracking(props: { active: boolean; round: number; onGo: 
             {extract ? 'Change' : 'Choose…'}
           </button>
         </div>
+        {extract && (
+          <div className="n-row">
+            <span className="n-dim">Match by</span>
+            <select
+              value={keyCol}
+              disabled={!!busy}
+              onChange={(e) => chooseKey(e.target.value)}
+              aria-label="Extract column of the posted reservation IDs"
+              title="The extract column that holds the reservation ID the tool posted with (the PMSID in OPERA Cloud). The PMSID is the V5 confirmation number, so Auto uses CONFIRMATION_NO and warns when the posted reservations are found under RESV_NAME_ID instead. Saved for this hotel; Availability balance and the deposit and guest ledgers use it too."
+            >
+              <option value="">Auto (CONFIRMATION_NO)</option>
+              <option value="RESV_NAME_ID">RESV_NAME_ID</option>
+              <option value="CONFIRMATION_NO">CONFIRMATION_NO</option>
+            </select>
+            {t?.key && situation === 'done' && <span className="n-dim">{keyLine(t.key)}</span>}
+          </div>
+        )}
+        {extract && situation === 'done' && t?.key?.warning && <div className="n-msg err">{t.key.warning}</div>}
         {!extract && err && <div className="n-msg err">{err}</div>}
       </section>
 
@@ -590,6 +625,14 @@ export default function Tracking(props: { active: boolean; round: number; onGo: 
 
 // attentionSentence is the mock-up's line under the stages: "28 need attention: 13 not posted,
 // 11 with a discrepancy, 2 shares not joined." Kinds with none are left out.
+// keyLine says which column linked the reservations and how many posted ones each holds.
+function keyLine(k: NonNullable<TrackOut['key']>): string {
+  const how = k.setting === 'auto' ? 'Auto' : 'set for this hotel'
+  if (!k.posted) return k.column + ' (' + how + '; no posted reservations yet)'
+  const found = k.column === 'CONFIRMATION_NO' ? k.byConfirmation : k.byResvNameId
+  return `${k.column} (${how}): ${found.toLocaleString()} of ${k.posted.toLocaleString()} posted reservations found; RESV_NAME_ID ${k.byResvNameId.toLocaleString()}, CONFIRMATION_NO ${k.byConfirmation.toLocaleString()}`
+}
+
 function attentionSentence(s: TrackOut['summary']): string {
   const b = s.byKind ?? ({} as Record<Kind, number>)
   const parts: [number, string][] = [

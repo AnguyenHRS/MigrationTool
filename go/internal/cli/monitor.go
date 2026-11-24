@@ -79,6 +79,7 @@ func runMonitor(ctx context.Context, args []string, g *globals, stdout, stderr i
 		return fail(err)
 	}
 	in.UseDefault = settings.UseDefaultMappingValue
+	in.KeyColumn = settings.ExtractIDColumn
 	if set, err := mapping.Load(g.mapping); err == nil {
 		in.RoomTypes, in.Rates = set.File("RoomTypesMapping"), set.File("RatePlanMapping")
 	} else if !errors.Is(err, os.ErrNotExist) {

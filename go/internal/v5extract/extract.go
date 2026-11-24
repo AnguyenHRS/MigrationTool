@@ -22,8 +22,8 @@ import (
 type Reservation struct {
 	Line           int    `json:"line"` // line in the file (sheet row for .xlsx)
 	Resort         string `json:"resort,omitempty"`
-	ID             string `json:"id"`                     // RESV_NAME_ID = the OXI reservationID (PMSID)
-	Confirmation   string `json:"confirmation,omitempty"` // CONFIRMATION_NO
+	ID             string `json:"id"`                     // RESV_NAME_ID (not the PMSID: that is CONFIRMATION_NO, decisions.md 2026-11-24)
+	Confirmation   string `json:"confirmation,omitempty"` // CONFIRMATION_NO = the OXI reservationID (PMSID)
 	Status         string `json:"status"`                 // RESV_STATUS, upper case
 	Arrival        string `json:"arrival"`                // YYYY-MM-DD
 	Departure      string `json:"departure"`              // YYYY-MM-DD

@@ -61,6 +61,9 @@ type GuestInput struct {
 	// Verify is the comparison with a V5 report (phase 16f): lines posted by an earlier run are
 	// read in OPERA Cloud too, and the posting settings are not checked (nothing is posted).
 	Verify bool
+	// KeyColumn is the setting extractIdColumn (phase 37h): "" = Auto = CONFIRMATION_NO (the
+	// PMSID), RESV_NAME_ID only when set.
+	KeyColumn string
 }
 
 // guestReservation is one looked-up reservation, shared by the lines of one confirmation.
@@ -74,8 +77,9 @@ type guestReservation struct {
 
 // CheckGuestLedger decides each line (docs/utilities-design.md §5, decisions.md 2026-10-26): bad
 // window, amount or currency and a window twice are errors; balance 0 is Ignore; a line posted
-// by an earlier run is Done. The reservation is the job store's or the one with PMSID =
-// RESV_NAME_ID when the export has it, else the one in house in ROOM (through RoomsMapping);
+// by an earlier run is Done. The reservation is the job store's or the one with PMSID = the
+// line's ID in the key column (RESV_NAME_ID or CONFIRMATION_NO, phase 37h) when it has one,
+// else the one in house in ROOM (through RoomsMapping);
 // none = Waiting; it must be in house in OPERA Cloud and in the line's currency; a posting with
 // the line's MIG-GL reference already there = Done. A line that would be posted is an error while
 // the settings lack the cashier, or the transaction code (charge) or payment method (credit).
@@ -86,23 +90,32 @@ func CheckGuestLedger(ctx context.Context, rows []csvin.Row, in GuestInput, clou
 	if in.Log == nil {
 		in.Log = func(string, ...any) {}
 	}
+	key, err := chooseKey(ctx, rows, in.Store, in.KeyColumn, false)
+	if err != nil {
+		return nil, err
+	}
+	in.Log("guest ledger: %s", key.Describe())
+	if key.Warning != "" {
+		in.Log("guest ledger: %s", key.Warning)
+	}
 	seen := map[string]int{}
-	cache := map[string]*guestReservation{} // by RESV_NAME_ID or room
+	cache := map[string]*guestReservation{} // by the key column's ID, or room
 	out := make([]GuestRow, 0, len(rows))
 	for _, row := range rows {
 		r := GuestRow{Result: Result{Line: row.Line, Status: Ready}}
 		if checkGuestLine(&r, row, in, seen) {
-			key := "id:" + row.Get("RESV_NAME_ID")
-			if row.Get("RESV_NAME_ID") == "" {
-				key = "room:" + row.Get("ROOM")
+			v5 := key.Of(row.Get("RESV_NAME_ID"), row.Get("CONFIRMATION_NO"))
+			ck := "id:" + v5
+			if v5 == "" {
+				ck = "room:" + row.Get("ROOM")
 			}
-			g, ok := cache[key]
+			g, ok := cache[ck]
 			if !ok {
 				var err error
-				if g, err = lookupGuest(ctx, row, in, cloud); err != nil {
+				if g, err = lookupGuest(ctx, row, v5, in, cloud); err != nil {
 					return nil, err
 				}
-				cache[key] = g
+				cache[ck] = g
 				in.Log("guest ledger: %d reservations read", len(cache))
 			}
 			applyGuest(&r, g, in)
@@ -157,10 +170,11 @@ func checkGuestLine(r *GuestRow, row csvin.Row, in GuestInput, seen map[string]i
 	return true
 }
 
-// lookupGuest finds the reservation of a line and reads what the lines of it need.
-func lookupGuest(ctx context.Context, row csvin.Row, in GuestInput, cloud GuestCloud) (*guestReservation, error) {
+// lookupGuest finds the reservation of a line by v5, its ID in the key column (phase 37h), else
+// as the one in house in its room, and reads what the lines of it need.
+func lookupGuest(ctx context.Context, row csvin.Row, v5 string, in GuestInput, cloud GuestCloud) (*guestReservation, error) {
 	g := &guestReservation{}
-	if v5 := row.Get("RESV_NAME_ID"); v5 != "" {
+	if v5 != "" {
 		id, err := findReservation(ctx, v5, in.Store, cloud)
 		var amb ambiguous
 		switch {

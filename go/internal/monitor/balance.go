@@ -112,6 +112,7 @@ type BalanceInput struct {
 	RoomTypes    []v5avail.RoomType    // nil: rooms per room type unknown
 	OutOfOrder   map[string]int        // V5 room type → out of order rooms on the V5 business date; nil: unknown
 	Blocks       []V5Block             // nil: block grids unknown
+	KeyColumn    string                // setting extractIdColumn ("" = detected, phase 37h)
 }
 
 // CellBalance is one cloud room type on one night: the difference and its causes.
@@ -195,6 +196,7 @@ type Balance struct {
 	Blocks         []BlockDecision      `json:"blocks,omitempty"` // the V5 blocks and whether they deduct
 	NotReadBack    int                  `json:"notReadBack"`      // posted, arrival not in a reservation Refresh: not counted
 	V5Check        *V5Check             `json:"v5Check,omitempty"`
+	Key            KeyChoice            `json:"key"` // the extract column the reservations were linked on
 }
 
 type key struct{ t, n string } // room type, night
@@ -326,6 +328,8 @@ func ComputeBalance(in BalanceInput, a AvailabilityResult) Balance {
 
 	// Reservations: what each takes in V5 and in OPERA Cloud.
 	l := newLinker(in.Jobs, in.Readback)
+	k := ChooseKey(in.Extract, in.Jobs, in.Readback, in.KeyColumn)
+	b.Key = k
 	ext := append([]v5extract.Reservation(nil), in.Extract...)
 	sort.SliceStable(ext, func(i, j int) bool { return ext[i].ID < ext[j].ID })
 	roomNight := map[key]string{} // (V5 room, night) → the share leg that takes it
@@ -392,7 +396,7 @@ func ComputeBalance(in BalanceInput, a AvailabilityResult) Balance {
 		b.Reservations = append(b.Reservations, r)
 	}
 	for _, r := range ext {
-		inExtract[r.ID] = true
+		inExtract[keyOf(k, r)] = true
 		mine, secondLeg := v5Takes(r)
 		if bc := strings.ToUpper(r.BlockCode); bc != "" && v5Counts(r.Status) {
 			if pickup[bc] == nil {
@@ -402,7 +406,7 @@ func ComputeBalance(in BalanceInput, a AvailabilityResult) Balance {
 				pickup[bc][key{r.RoomType, n}]++
 			}
 		}
-		job, hasJob, rb, hasRB := l.find(r.ID)
+		job, hasJob, rb, hasRB := l.find(keyOf(k, r))
 		row := BalanceReservation{V5ID: r.ID, V5Confirmation: r.Confirmation, Arrival: r.Arrival, Departure: r.Departure, RoomType: r.RoomType}
 		if hasRB {
 			row.OCID, row.OCConfirmation = rb.DstID, rb.Confirmation
@@ -441,7 +445,7 @@ func ComputeBalance(in BalanceInput, a AvailabilityResult) Balance {
 			cause = CauseRoomType
 		case r.Arrival != rb.Arrival || r.Departure != rb.Departure:
 			cause = CauseDates
-		case (secondLeg && rb.Shared == 0) || (l.shares[r.ID].Status != "" && l.shares[r.ID].Status != store.Done):
+		case (secondLeg && rb.Shared == 0) || (l.shares[keyOf(k, r)].Status != "" && l.shares[keyOf(k, r)].Status != store.Done):
 			cause = CauseShare
 		case v5Counts(r.Status) != ocHolds(rb.Status):
 			cause = CauseStatus
@@ -468,6 +472,9 @@ func ComputeBalance(in BalanceInput, a AvailabilityResult) Balance {
 		}
 		src := l.source(rb)
 		row := BalanceReservation{V5ID: src, OCID: rb.DstID, OCConfirmation: rb.Confirmation, Arrival: rb.Arrival, Departure: rb.Departure, RoomType: rb.RoomType}
+		if k.Column == KeyConfirmation { // the posted ID is the V5 confirmation at this hotel
+			row.V5ID, row.V5Confirmation = "", src
+		}
 		cause := CauseExtra
 		if _, posted := l.creates[src]; src != "" && posted {
 			cause = CauseCancelled // posted by the tool, gone from the V5 extract

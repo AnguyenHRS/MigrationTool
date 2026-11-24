@@ -85,6 +85,8 @@ export function ExportLegacy(arg1:string):Promise<ui.Result>;
 
 export function ExportSentBodies(arg1:string):Promise<ui.Result>;
 
+export function ExtractIDColumn():Promise<string>;
+
 export function FailedFiles(arg1:string):Promise<Array<ui.FailedFile>>;
 
 export function FileTimes(arg1:Array<string>):Promise<Array<string>>;
@@ -202,6 +204,8 @@ export function SetAvailabilityInputs(arg1:ui.AvailabilityFiles):Promise<void>;
 export function SetChildAges(arg1:boolean,arg2:Array<number>,arg3:any):Promise<ui.ChildBuckets>;
 
 export function SetExportFolder(arg1:string):Promise<void>;
+
+export function SetExtractIDColumn(arg1:string):Promise<void>;
 
 export function SetPostCardNumbers(arg1:boolean,arg2:string):Promise<ui.PostingSettings>;
 

@@ -155,7 +155,7 @@ var resAction, blockAction = FieldAction{ReservationComment}, FieldAction{BlockN
 // repeated line = Ignore; the alias header is read.
 func TestReservationCommentCheck(t *testing.T) {
 	cloud := &commentCloud{items: map[string][]cloudComment{"C1": {{"701", "GEN", "RESERVATION", "", "Already there"}}}}
-	env := commentEnv(t, resAction, store.EntityReservation, "V5_RESERVATION_ID,COMMENT_TYPE,NOTIFICATION_LOCATION,INTERNAL_YN,COMMENTS\n"+
+	env := commentEnv(t, resAction, store.EntityReservation, "V5_CONFIRMATION_NO,COMMENT_TYPE,NOTIFICATION_LOCATION,INTERNAL_YN,COMMENTS\n"+
 		"V1,RESERVATION,,,New comment\n"+ // 2: GEN @ RESERVATION (location from the type), internal
 		"V1,XYZ,,,x\n"+ // 3: unmapped type
 		"V1,GEN,,,x\n"+ // 4: GEN as a location: not mapped
@@ -180,7 +180,7 @@ func TestReservationCommentCheck(t *testing.T) {
 // TestReservationCommentBodyAndPost: the collection's body; post and read-back; an earlier
 // comment lost stops the run; a re-run sends nothing.
 func TestReservationCommentBodyAndPost(t *testing.T) {
-	csv := "RESV_NAME_ID,COMMENT_TYPE,NOTIFICATION_LOCATION,INTERNAL_YN,COMMENTS\nV1,RESERVATION,,,First\nV2,FIN,CASHIER,N,Second\n"
+	csv := "CONFIRMATION_NO,COMMENT_TYPE,NOTIFICATION_LOCATION,INTERNAL_YN,COMMENTS\nV1,RESERVATION,,,First\nV2,FIN,CASHIER,N,Second\n"
 	cloud := &commentCloud{items: map[string][]cloudComment{"C1": {{"701", "GEN", "RESERVATION", "", "Earlier"}}}}
 	env := commentEnv(t, resAction, store.EntityReservation, csv, cloud)
 	rows := runCheck(t, resAction, env)
@@ -209,10 +209,10 @@ func TestReservationCommentBodyAndPost(t *testing.T) {
 	}
 
 	cloud = &commentCloud{items: map[string][]cloudComment{"C1": {{"701", "GEN", "RESERVATION", "", "Earlier"}}}, dropOthers: true}
-	env = commentEnv(t, resAction, store.EntityReservation, "RESV_NAME_ID,COMMENT_TYPE,COMMENTS\nV1,GEN,One\nV1,GEN,Two\n", cloud)
+	env = commentEnv(t, resAction, store.EntityReservation, "CONFIRMATION_NO,COMMENT_TYPE,COMMENTS\nV1,GEN,One\nV1,GEN,Two\n", cloud)
 	env.Settings.Workers = 1
 	// GEN as a location is unmapped: give the location column.
-	env.Rows = csvRows(t, resAction.Input(), "RESV_NAME_ID,COMMENT_TYPE,NOTIFICATION_LOCATION,COMMENTS\nV1,GEN,RESERVATION,One\nV1,GEN,RESERVATION,Two\n")
+	env.Rows = csvRows(t, resAction.Input(), "CONFIRMATION_NO,COMMENT_TYPE,NOTIFICATION_LOCATION,COMMENTS\nV1,GEN,RESERVATION,One\nV1,GEN,RESERVATION,Two\n")
 	rows = runCheck(t, resAction, env)
 	resAction.Post(context.Background(), env, rows)
 	if lineStatuses(rows) != "2:Failed 3:Ready" || !strings.Contains(rows[0].Problem, "id 701") || len(cloud.puts) != 1 {
@@ -306,7 +306,7 @@ func TestFieldGroupsAndOrder(t *testing.T) {
 // code needs one; a snapshot without the list proves nothing, so only explicit entries pass.
 func TestResCommentLocationSameCode(t *testing.T) {
 	cloud := &commentCloud{items: map[string][]cloudComment{}}
-	env := commentEnv(t, resAction, store.EntityReservation, "RESV_NAME_ID,COMMENT_TYPE,NOTIFICATION_LOCATION,COMMENTS\n"+
+	env := commentEnv(t, resAction, store.EntityReservation, "CONFIRMATION_NO,COMMENT_TYPE,NOTIFICATION_LOCATION,COMMENTS\n"+
 		"V1,GEN,IN HOUSE,a\n"+ // 2: same code
 		"V1,GEN,GENERAL,b\n"+ // 3: same code
 		"V1,GEN,CASHIER,c\n"+ // 4: same code

@@ -44,6 +44,9 @@ type Input struct {
 	UseDefault bool          // the setting useDefaultMappingValue
 	Since      []v5extract.Reservation
 	HasSince   bool
+	// KeyColumn is the setting extractIdColumn: the extract column that holds the posted
+	// reservation IDs ("" = detected, phase 37h).
+	KeyColumn string
 }
 
 // Field is one line of the comparison panel.
@@ -116,6 +119,7 @@ type Tracking struct {
 	Rows         []Row                 `json:"rows"`
 	Ranges       []store.ReadbackRange `json:"readback"`
 	Since        *Since                `json:"since,omitempty"`
+	Key          KeyChoice             `json:"key"` // the extract column the reservations were linked on
 }
 
 const none = "—"
@@ -124,7 +128,8 @@ const none = "—"
 func Track(in Input) Tracking {
 	l := newLinker(in.Jobs, in.Readback)
 	creates, shares := l.creates, l.shares
-	t := Tracking{Ranges: in.Ranges, Rows: []Row{}, Resorts: []string{}}
+	k := ChooseKey(in.Extract, in.Jobs, in.Readback, in.KeyColumn)
+	t := Tracking{Ranges: in.Ranges, Rows: []Row{}, Resorts: []string{}, Key: k}
 	t.Summary.ByKind = map[string]int{KindMissing: 0, KindDiffers: 0, KindShare: 0, KindExtra: 0, KindCancelled: 0}
 	inExtract := map[string]bool{}
 	resorts := map[string]bool{}
@@ -140,7 +145,7 @@ func Track(in Input) Tracking {
 		return months[m]
 	}
 	for _, r := range in.Extract {
-		inExtract[r.ID] = true
+		inExtract[keyOf(k, r)] = true
 		if r.Resort != "" {
 			resorts[r.Resort] = true
 		}
@@ -152,7 +157,7 @@ func Track(in Input) Tracking {
 		}
 	}
 	for _, r := range in.Extract {
-		job, hasJob, rb, hasRB := l.find(r.ID)
+		job, hasJob, rb, hasRB := l.find(keyOf(k, r))
 		posted := (hasJob && job.Status == store.Done) || hasRB
 		byHand := hasJob && job.Status == store.Done && job.Mark == store.MarkManual
 		if cancelled(r.Status) {
@@ -189,7 +194,7 @@ func Track(in Input) Tracking {
 		}
 		row := postedRow(r, rb, true, in)
 		row.ByHand = byHand
-		share, isShare := shares[r.ID]
+		share, isShare := shares[keyOf(k, r)]
 		if isShare && share.Status != store.Done {
 			row.Problems = append([]string{shareProblem(share)}, row.Problems...)
 			row.Kind = KindShare
@@ -218,7 +223,7 @@ func Track(in Input) Tracking {
 			continue
 		}
 		_, posted := creates[src]
-		row := cloudRow(rb, src)
+		row := cloudRow(rb, src, k)
 		if src != "" && posted {
 			row.Kind = KindCancelled
 			row.Problems = []string{"posted by the tool, no longer in the V5 extract (cancelled in V5?)"}
@@ -354,14 +359,20 @@ func postedRow(r v5extract.Reservation, rb store.Readback, read bool, in Input) 
 	return row
 }
 
-func cloudRow(rb store.Readback, src string) Row {
-	return Row{V5ID: src, OCID: rb.DstID, OCConfirmation: rb.Confirmation, Arrival: rb.Arrival, Departure: rb.Departure, RoomType: rb.RoomType,
+// cloudRow is a read-back reservation no extract line explains; src is its posted ID, shown
+// as the V5 confirmation when the hotel's OXI ID is CONFIRMATION_NO.
+func cloudRow(rb store.Readback, src string, k KeyChoice) Row {
+	row := Row{V5ID: src, OCID: rb.DstID, OCConfirmation: rb.Confirmation, Arrival: rb.Arrival, Departure: rb.Departure, RoomType: rb.RoomType,
 		Fields: []Field{
 			{Name: "Arrival", V5: none, OC: rb.Arrival}, {Name: "Departure", V5: none, OC: rb.Departure},
 			{Name: "Room type", V5: none, OC: orNone(rb.RoomType)}, {Name: "Booked room type", V5: none, OC: orNone(rb.RoomTypeCharged)},
 			{Name: "Block", V5: none, OC: orNone(rb.BlockCode)}, {Name: "Status", V5: none, OC: orNone(rb.Status)},
 			{Name: "Rate code", V5: none, OC: orNone(rb.RateCode)},
 		}}
+	if k.Column == KeyConfirmation {
+		row.V5ID, row.V5Confirmation = "", src
+	}
+	return row
 }
 
 // fields is the comparison panel: V5 as exported and OPERA Cloud as read back (nil: not read).

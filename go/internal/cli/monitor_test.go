@@ -47,7 +47,12 @@ type monitorOut struct {
 func runMonitorCmd(t *testing.T, env, storePath string, extra ...string) (int, monitorOut, string) {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
-	args := append([]string{"--env", env, "--settings", filepath.Join(t.TempDir(), "none.json"), "--mapping", filepath.Join(t.TempDir(), "none"),
+	// The fixture's jobs are posted by RESV_NAME_ID: the hotel's Match by setting (phase 37h).
+	settings := filepath.Join(t.TempDir(), "settings.json")
+	if err := os.WriteFile(settings, []byte(`{"extractIdColumn": "RESV_NAME_ID"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	args := append([]string{"--env", env, "--settings", settings, "--mapping", filepath.Join(t.TempDir(), "none"),
 		"--store", storePath, "monitor", "reservations", trackingFixture}, extra...)
 	code := run(context.Background(), args, &stdout, &stderr)
 	var out monitorOut

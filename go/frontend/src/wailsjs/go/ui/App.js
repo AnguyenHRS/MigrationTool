@@ -162,6 +162,10 @@ export function ExportSentBodies(arg1) {
   return window['go']['ui']['App']['ExportSentBodies'](arg1);
 }
 
+export function ExtractIDColumn() {
+  return window['go']['ui']['App']['ExtractIDColumn']();
+}
+
 export function FailedFiles(arg1) {
   return window['go']['ui']['App']['FailedFiles'](arg1);
 }
@@ -396,6 +400,10 @@ export function SetChildAges(arg1, arg2, arg3) {
 
 export function SetExportFolder(arg1) {
   return window['go']['ui']['App']['SetExportFolder'](arg1);
+}
+
+export function SetExtractIDColumn(arg1) {
+  return window['go']['ui']['App']['SetExtractIDColumn'](arg1);
 }
 
 export function SetPostCardNumbers(arg1, arg2) {
