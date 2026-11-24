@@ -12,12 +12,13 @@ import (
 // TestSortFolder (decisions.md 2026-11-24): each file of the run goes to the subfolder of its
 // outcome and a file not sent stays; a file of Failed or Pending whose create was posted from
 // that version and whose jobs are all done goes to Success; one with an open job, without a
-// job, or of another version stays.
+// job, or of another version stays. Phase 37c: a refused update goes to Failed_update, and a file
+// there settles once its update is done (its job keeps the body's hash, not the file's).
 func TestSortFolder(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
 	in := func(name string) string { return filepath.Join(dir, name) }
-	for _, n := range []string{"ok.xml", "bad.xml", "wait.xml", "past.xml", "changed.xml", "left.xml"} {
+	for _, n := range []string{"ok.xml", "bad.xml", "wait.xml", "past.xml", "changed.xml", "left.xml", "upd.xml"} {
 		writeFile(t, in(n))
 	}
 	writeFile(t, filepath.Join(dir, "Failed", "fixed.xml"))   // its AR account done since
@@ -26,6 +27,9 @@ func TestSortFolder(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "Failed", "never.xml"))   // invalid, no job
 	writeFile(t, filepath.Join(dir, "Failed", "newer.xml"))   // a changed export, invalid
 	os.WriteFile(filepath.Join(dir, "Failed", "newer.xml"), []byte("<x>v2</x>"), 0o644)
+	writeFile(t, filepath.Join(dir, "Failed_update", "sent.xml"))  // its update sent since
+	writeFile(t, filepath.Join(dir, "Failed_update", "still.xml")) // its update still refused
+	os.WriteFile(filepath.Join(dir, "Failed_update", "sent.xml"), []byte("<x>v2</x>"), 0o644)
 
 	storePath := filepath.Join(t.TempDir(), "store.db")
 	st, err := store.Open(storePath)
@@ -49,11 +53,25 @@ func TestSortFolder(t *testing.T) {
 	job("3", store.StepCreate, in("open.xml"), true)
 	job("3", store.StepPreferences, in("open.xml"), false)
 	job("4", store.StepCreate, in("newer.xml"), true) // posted from v1 (hash h)
+	job("5", store.StepCreate, in("sent.xml"), true)  // created from v1, updated from v2
+	job("6", store.StepCreate, in("still.xml"), true)
+	update := func(src, file string, done bool) {
+		j, _ := st.Requeue(ctx, store.EntityProfile, src, store.StepUpdate, file, "bodyhash")
+		j, _ = st.Begin(ctx, j)
+		if done {
+			st.Done(ctx, j, "1"+src)
+		} else {
+			st.Fail(ctx, j, "refused")
+		}
+	}
+	update("5", in("sent.xml"), true)
+	update("6", in("still.xml"), false)
 	st.Close()
 
 	outcomes := map[string]string{
 		in("ok.xml"): "Success", in("bad.xml"): "Failed", in("wait.xml"): "Pending", in("past.xml"): "Ignore",
 		in("changed.xml"): "Update", in("left.xml"): "NotSent", filepath.Join(t.TempDir(), "other.xml"): "Failed",
+		in("upd.xml"): "FailedUpdate",
 	}
 	if n := unsortedFiles(dir, ""); n != 0 {
 		t.Errorf("no run: %d unsorted", n)
@@ -62,7 +80,7 @@ func TestSortFolder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for sub, name := range map[string]string{"Success": "ok.xml", "Failed": "bad.xml", "Pending": "wait.xml", "Ignore": "past.xml", "UPDATE": "changed.xml"} {
+	for sub, name := range map[string]string{"Success": "ok.xml", "Failed": "bad.xml", "Pending": "wait.xml", "Ignore": "past.xml", "UPDATE": "changed.xml", "Failed_update": "upd.xml"} {
 		if len(r.Moved[sub]) != 1 || !fileExists(filepath.Join(dir, sub, name)) {
 			t.Errorf("%s: %v", sub, r.Moved[sub])
 		}
@@ -70,7 +88,8 @@ func TestSortFolder(t *testing.T) {
 	if len(r.Left) != 1 || !fileExists(in("left.xml")) {
 		t.Errorf("left %v", r.Left)
 	}
-	if len(r.Settled) != 2 || !fileExists(filepath.Join(dir, "Success", "fixed.xml")) || !fileExists(filepath.Join(dir, "Success", "linked.xml")) {
+	if len(r.Settled) != 3 || !fileExists(filepath.Join(dir, "Success", "fixed.xml")) || !fileExists(filepath.Join(dir, "Success", "linked.xml")) ||
+		!fileExists(filepath.Join(dir, "Success", "sent.xml")) || !fileExists(filepath.Join(dir, "Failed_update", "still.xml")) {
 		t.Errorf("settled %v", r.Settled)
 	}
 	for _, f := range []string{"open.xml", "never.xml", "newer.xml"} {
@@ -97,17 +116,19 @@ func TestUnsortedFiles(t *testing.T) {
 	}
 }
 
-// TestRestoreFromPending: Pending files are listed after Failed and come back like them.
+// TestRestoreFromPending: Failed_update (phase 37c) and Pending files are listed after Failed and
+// come back like them.
 func TestRestoreFromPending(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, filepath.Join(dir, "Pending", "w.xml"))
 	writeFile(t, filepath.Join(dir, "Failed", "f.xml"))
+	writeFile(t, filepath.Join(dir, "Failed_update", "u.xml"))
 	got, err := failedFilesIn(dir, nil)
-	if err != nil || len(got) != 2 || got[0].Folder != "Failed" || got[1].Folder != "Pending" || got[1].Name != "w.xml" {
+	if err != nil || len(got) != 3 || got[0].Folder != "Failed" || got[1].Folder != "Failed_update" || got[2].Folder != "Pending" || got[2].Name != "w.xml" {
 		t.Fatalf("files %+v %v", got, err)
 	}
-	moved, err := restoreFailed(dir, []string{got[1].Path})
-	if err != nil || len(moved) != 1 || !fileExists(filepath.Join(dir, "w.xml")) {
+	moved, err := restoreFailed(dir, []string{got[1].Path, got[2].Path})
+	if err != nil || len(moved) != 2 || !fileExists(filepath.Join(dir, "w.xml")) || !fileExists(filepath.Join(dir, "u.xml")) {
 		t.Errorf("restore %v %v", moved, err)
 	}
 }

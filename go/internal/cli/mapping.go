@@ -98,7 +98,7 @@ type ExportCode struct {
 // Codes only, no values of the records; no cloud call.
 func runMappingCodes(ctx context.Context, args []string, g *globals, stdout, stderr io.Writer) int {
 	fs := newFlagSet("mapping codes", g, stderr)
-	subfolders := fs.Bool("subfolders", false, "also the XML files of subfolders (never Success, Failed, Pending, Ignore)")
+	subfolders := fs.Bool("subfolders", false, "also the XML files of subfolders (never Success, Failed, Failed_update, Pending, Ignore)")
 	if err := fs.Parse(args); err != nil {
 		return exitError
 	}

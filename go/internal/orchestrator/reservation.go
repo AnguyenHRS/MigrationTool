@@ -44,7 +44,7 @@ func (c *ResCounts) add(o outcome) {
 		c.Updated++
 	case outSkipped:
 		c.Skipped++
-	case outFailed:
+	case outFailed, outUpdateFailed:
 		c.Failed++
 	case outInvalid:
 		c.Invalid++

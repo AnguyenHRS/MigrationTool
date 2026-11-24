@@ -8,7 +8,7 @@ import (
 )
 
 // File outcomes of a post, for sorting the export folder (decisions.md 2026-10-23, 2026-11-24):
-// the desktop app moves each file into Success, Failed, Pending, Ignore or UPDATE under the
+// the desktop app moves each file into Success, Failed, Failed_update, Pending, Ignore or UPDATE under the
 // folder; only a file the run did not send (FileNotSent) stays in the folder, so a post of every
 // record leaves it empty.
 const (
@@ -16,6 +16,10 @@ const (
 	// FileFailed: a record of the file, or one of its own steps, was refused or is invalid
 	// (decisions.md 2026-11-24, replaces 2026-11-06 (2)). "Post failed files again" moves it back.
 	FileFailed = "Failed"
+	// FileFailedUpdate: the file's records are in OPERA Cloud and the update from this newer
+	// export was refused or read back different (phase 37c): sorted into Failed_update, apart
+	// from the files whose record never reached OPERA Cloud. Moved back like Failed.
+	FileFailedUpdate = "FailedUpdate"
 	// FilePending: a record or one of its steps waits for something (a profile, a block, the
 	// business date) or its outcome is unknown; the job store takes it on a later post.
 	FilePending = "Pending"
@@ -33,8 +37,9 @@ const (
 )
 
 // fileRank orders the outcomes: the worst of a file's records wins. NotSent is above Pending so
-// a file with a record still to send stays in the folder; Failed is above all.
-var fileRank = map[string]int{FileIgnore: 0, FileSuccess: 0, FileUpdate: 1, FilePending: 2, FileNotSent: 3, FileFailed: 4}
+// a file with a record still to send stays in the folder; Failed is above all, then
+// FailedUpdate (a file with a record that is not in OPERA Cloud is Failed).
+var fileRank = map[string]int{FileIgnore: 0, FileSuccess: 0, FileUpdate: 1, FilePending: 2, FileNotSent: 3, FileFailedUpdate: 4, FileFailed: 5}
 
 // fileOutcomes folds every job outcome of a run into its source file.
 type fileOutcomes map[string]string
@@ -57,13 +62,15 @@ func (f fileOutcomes) set(file, outcome string) {
 	}
 }
 
-// fileOutcome is the file outcome of one job outcome: failed or invalid → Failed; waiting or
-// unfinished → Pending; not sent → NotSent; a past stay → Ignore; changed → Update; the rest
+// fileOutcome is the file outcome of one job outcome: failed or invalid → Failed; a refused
+// update of a record in OPERA Cloud → FailedUpdate; waiting or unfinished → Pending; not sent → NotSent; a past stay → Ignore; changed → Update; the rest
 // (created, matched, skipped, nothing to do) → Success.
 func fileOutcome(o outcome) string {
 	switch o {
 	case outFailed, outInvalid:
 		return FileFailed
+	case outUpdateFailed:
+		return FileFailedUpdate
 	case outWaiting, outUnfinished:
 		return FilePending
 	case outNotSent:
@@ -87,7 +94,7 @@ func (f fileOutcomes) note(file string, o outcome) {
 // that file's record (decisions.md 2026-11-06 (1)): its failed create or step only makes the
 // file wait (Pending); the error stays in the problems and the store retries it.
 func (f fileOutcomes) noteEmbedded(file string, o outcome) {
-	if o == outFailed || o == outInvalid {
+	if o == outFailed || o == outInvalid || o == outUpdateFailed {
 		f.set(file, FilePending)
 		return
 	}

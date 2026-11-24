@@ -50,7 +50,7 @@ func (c *RateCounts) add(o outcome) {
 		c.Updated++
 	case outSkipped:
 		c.Skipped++
-	case outFailed:
+	case outFailed, outUpdateFailed:
 		c.Failed++
 	case outInvalid:
 		c.Invalid++
@@ -365,7 +365,7 @@ func postRate(ctx context.Context, src rateSource, pkgs *packageRun, hash string
 				c.verify = p.rateVerify()
 			}
 			o := updateChanged(ctx, opt, c)
-			if o == outChanged || o == outFailed || o == outUnfinished {
+			if o == outChanged || o == outFailed || o == outUpdateFailed || o == outUnfinished {
 				return o
 			}
 			if so := p.schedules(ctx, j.DstID); so == outFailed || so == outUnfinished {

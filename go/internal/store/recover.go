@@ -57,7 +57,8 @@ type InterruptedRun struct {
 	// Jobs counts the run's jobs per entity, step and status (create jobs and extra steps).
 	Jobs []RunJobCount
 	// Files is each file of the run's records and its RawFile status (Done, Failed, Unknown,
-	// Waiting, Pending), after UpdateFileStatuses.
+	// Waiting, Pending), after UpdateFileStatuses; FailedUpdate when its failed jobs are all
+	// updates (phase 37c).
 	Files map[string]string
 }
 
@@ -276,10 +277,41 @@ func (s *Store) runDetails(ctx context.Context, r *InterruptedRun) error {
 			r.Files[file] = status
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	rows.Close()
+	return s.recoverUpdates(ctx, r)
+}
+
+// recoverUpdates adds the files of the run's update jobs (phase 37c): a record created by an
+// earlier run has no create job in this one, so its newer export is only known by its update.
+// Failed → FailedUpdate (in OPERA Cloud, the update refused), inflight → Unknown, done → Done;
+// a file keeps the worst status, so one with a failed create stays Failed.
+func (s *Store) recoverUpdates(ctx context.Context, r *InterruptedRun) error {
+	rows, err := s.db.QueryContext(ctx, `SELECT file, status FROM jobs WHERE run_id = ? AND step = ? AND file <> ''`, r.ID, StepUpdate)
+	if err != nil {
+		return fmt.Errorf("recover run %s updates: %w", r.ID, err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var file string
+		var st Status
+		if err := rows.Scan(&file, &st); err != nil {
+			return err
+		}
+		status := map[Status]string{Done: "Done", Failed: "FailedUpdate", Inflight: "Unknown", Waiting: "Waiting"}[st]
+		if status == "" {
+			status = "Pending"
+		}
+		if fileStatusRank[status] >= fileStatusRank[r.Files[file]] {
+			r.Files[file] = status
+		}
+	}
 	return rows.Err()
 }
 
-var fileStatusRank = map[string]int{"": -1, "Done": 0, "NotUpdated": 0, "Pending": 1, "Waiting": 2, "Unknown": 3, "Failed": 4}
+var fileStatusRank = map[string]int{"": -1, "Done": 0, "NotUpdated": 0, "Pending": 1, "Waiting": 2, "Unknown": 3, "FailedUpdate": 4, "Failed": 5}
 
 // MarkInterrupted finishes an interrupted run with its recovered summary (JSON).
 func (s *Store) MarkInterrupted(ctx context.Context, id, summary string) error {

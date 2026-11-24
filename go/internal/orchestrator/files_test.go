@@ -76,19 +76,29 @@ func TestFileOutcomeRules(t *testing.T) {
 	}{
 		{outFailed, FileFailed}, {outInvalid, FileFailed}, {outWaiting, FilePending}, {outUnfinished, FilePending},
 		{outNotSent, FileNotSent}, {outPast, FileIgnore}, {outChanged, FileUpdate}, {outCreated, FileSuccess}, {outSkipped, FileSuccess},
+		{outUpdateFailed, FileFailedUpdate},
 	} {
 		if got := fileOutcome(c.o); got != c.want {
 			t.Errorf("outcome %d: %s, want %s", c.o, got, c.want)
 		}
 	}
-	f := newFileOutcomes([]string{"r.xml", "s.xml", "old.xml", "left.xml"})
+	f := newFileOutcomes([]string{"r.xml", "s.xml", "old.xml", "left.xml", "u.xml", "mixed.xml", "stay.xml"})
 	f.noteEmbedded("r.xml", outFailed)
+	// Phase 37c: a refused update beats a record still to send; a record not in OPERA Cloud
+	// (Failed) beats a refused update.
+	f.note("u.xml", outNotSent)
+	f.note("u.xml", outUpdateFailed)
+	f.note("mixed.xml", outUpdateFailed)
+	f.note("mixed.xml", outFailed)
+	f.note("stay.xml", outCreated)
+	f.note("stay.xml", outUpdateFailed)
 	f.note("s.xml", outWaiting)
 	f.note("s.xml", outNotSent) // a record still to send keeps the file in the folder
 	f.note("s.xml", outCreated)
 	f.follow("s.xml", []string{"old.xml"})
 	got := f.result()
-	if got["r.xml"] != FilePending || got["s.xml"] != FileNotSent || got["old.xml"] != FileNotSent || got["left.xml"] != FileNotSent {
+	if got["r.xml"] != FilePending || got["s.xml"] != FileNotSent || got["old.xml"] != FileNotSent || got["left.xml"] != FileNotSent ||
+		got["u.xml"] != FileFailedUpdate || got["mixed.xml"] != FileFailed || got["stay.xml"] != FileFailedUpdate {
 		t.Errorf("files %v", got)
 	}
 	for _, c := range []struct {

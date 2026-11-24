@@ -271,8 +271,8 @@ func TestPostProfileUpdateReadBackFails(t *testing.T) {
 
 	cloud.profilePutDrop = true
 	res, _ := Post(ctx, files, opt)
-	if res.Profiles.Failed != 1 || !hasProblem(res.Problems, "read-back differs") {
-		t.Fatalf("dropped update: %+v %v", res.Profiles, res.Problems)
+	if res.Profiles.Failed != 1 || !hasProblem(res.Problems, "read-back differs") || res.Files[files[0]] != FileFailedUpdate {
+		t.Fatalf("dropped update: %+v %v file %s", res.Profiles, res.Problems, res.Files[files[0]])
 	}
 	cloud.profilePutDrop = false
 	if res, _ = Post(ctx, files, opt); res.Profiles.Updated != 1 {
@@ -281,6 +281,31 @@ func TestPostProfileUpdateReadBackFails(t *testing.T) {
 	j, _, _ := st.Get(ctx, store.EntityProfile, "15470", store.StepCreate)
 	if n := len(cloud.stored(t, j.DstID).Records[transform.KindTelephone]); n != 3 {
 		t.Errorf("%d phones after the retry", n)
+	}
+}
+
+// TestPostProfileUpdateRefused (phase 37c): OPERA refuses the update of a profile it holds; the
+// profile counts as failed and its file goes to Failed_update, not Failed.
+func TestPostProfileUpdateRefused(t *testing.T) {
+	ctx := context.Background()
+	cloud := newFakeCloud()
+	_, files := copySamples(t, "15470")
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	opt := postOptions(t, st, cloud)
+	opt.UpdateChanged = true
+	Post(ctx, files, opt)
+	changeFile(t, files[0], "66 2 55 2940", "66 2 55 2999")
+
+	cloud.profilePutErr = func(int) (error, bool) {
+		return &ohip.HTTPError{Op: "putProfile", Status: 400, Detail: "invalid phone"}, false
+	}
+	res, err := Post(ctx, files, opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	j, _, _ := st.Get(ctx, store.EntityProfile, "15470", store.StepUpdate)
+	if res.Profiles.Failed != 1 || j.Status != store.Failed || res.Files[files[0]] != FileFailedUpdate {
+		t.Errorf("counts %+v job %+v file %s", res.Profiles, j, res.Files[files[0]])
 	}
 }
 

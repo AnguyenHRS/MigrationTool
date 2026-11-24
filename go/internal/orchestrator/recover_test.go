@@ -113,8 +113,30 @@ func TestRecoverInterruptedRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// p4 was created by an earlier post; this run only sends its update, which is refused
+	// (phase 37c): its file is known by the update job alone and goes to Failed_update.
+	p4, err := st.Enqueue(ctx, store.EntityProfile, "p4", store.StepCreate, file("p4.xml"), "old")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p4, err = st.Begin(ctx, p4); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Done(ctx, p4, "C4"); err != nil {
+		t.Fatal(err)
+	}
 	st.SetResultJournal(filepath.Join(dir, store.ResultsFile), run)
 	if err := st.StartRun(ctx, run, "post"); err != nil {
+		t.Fatal(err)
+	}
+	u, err := st.Requeue(ctx, store.EntityProfile, "p4", store.StepUpdate, file("p4.xml"), "body")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u, err = st.Begin(ctx, u); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Fail(ctx, u, "HTTP 400"); err != nil {
 		t.Fatal(err)
 	}
 	job := func(src string) store.Job {
@@ -173,7 +195,7 @@ func TestRecoverInterruptedRun(t *testing.T) {
 	}
 	var files map[string]string
 	readJSON(t, filepath.Join(dir, "files.json"), &files)
-	want := map[string]string{file("p1.xml"): FileSuccess, file("p2.xml"): FileFailed, file("p3.xml"): FilePending}
+	want := map[string]string{file("p1.xml"): FileSuccess, file("p2.xml"): FileFailed, file("p3.xml"): FilePending, file("p4.xml"): FileFailedUpdate}
 	if fmt.Sprint(files) != fmt.Sprint(want) {
 		t.Errorf("files.json %v, want %v", files, want)
 	}

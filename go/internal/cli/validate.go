@@ -32,7 +32,7 @@ const validateUsage = "usage: oxi2ohip validate <folder> [--offline] [--subfolde
 func runValidate(ctx context.Context, args []string, g *globals, stdout, stderr io.Writer) int {
 	fset := newFlagSet("validate", g, stderr)
 	offline := fset.Bool("offline", false, "skip the cloud checks (blocks, availability)")
-	subfolders := fset.Bool("subfolders", false, "also the XML files of subfolders (never Success, Failed, Pending, Ignore)")
+	subfolders := fset.Bool("subfolders", false, "also the XML files of subfolders (never Success, Failed, Failed_update, Pending, Ignore)")
 	filesOut := fset.String("files", "", "also write each file's outcome (Ready, Failed, Ignore, Update) to this JSON file")
 	if err := fset.Parse(args); err != nil {
 		return exitError

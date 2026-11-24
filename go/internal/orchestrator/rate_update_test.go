@@ -304,8 +304,8 @@ func TestPostRateUpdateRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	j, _, _ := st.Get(ctx, store.EntityRate, "BNB", store.StepUpdate)
-	if res.Rates.Failed != 1 || j.Status != store.Failed || !strings.Contains(j.LastError, "putRatePlanSchedules") {
-		t.Errorf("counts %+v job %+v", res.Rates, j)
+	if res.Rates.Failed != 1 || j.Status != store.Failed || !strings.Contains(j.LastError, "putRatePlanSchedules") || res.Files[v2] != FileFailedUpdate {
+		t.Errorf("counts %+v job %+v file %s", res.Rates, j, res.Files[v2])
 	}
 }
 

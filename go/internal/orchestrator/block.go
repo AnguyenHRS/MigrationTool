@@ -51,7 +51,7 @@ func (c *BlockCounts) add(o outcome) {
 		c.Updated++
 	case outSkipped:
 		c.Skipped++
-	case outFailed:
+	case outFailed, outUpdateFailed:
 		c.Failed++
 	case outInvalid:
 		c.Invalid++
@@ -195,7 +195,7 @@ func postBlock(ctx context.Context, src blockSource, hash string, opt PostOption
 				c.update, c.gate, c.verify = p.blockUpdater(), p.blockGate(), p.blockVerify()
 			}
 			o := updateChanged(ctx, opt, c)
-			if o == outChanged || o == outFailed || o == outUnfinished {
+			if o == outChanged || o == outFailed || o == outUpdateFailed || o == outUnfinished {
 				return o
 			}
 			// A store from before the grid step has no grid job: the grid is set now. A failed

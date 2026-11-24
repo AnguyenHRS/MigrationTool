@@ -234,6 +234,9 @@ const (
 	outChanged // in the cloud already, export changed, not updated: the file goes to UPDATE
 	outNotSent // kept back by post --limit or a stop: nothing sent, the next run takes it (phase 20d)
 	outIgnored // block: status Cancel, Lost or Refused in OPERA Cloud, not migrated (Ignore, phase 28b)
+	// outUpdateFailed: in OPERA Cloud already, the update from a newer export was refused or read
+	// back different (phase 37c): counted as failed, the file goes to Failed_update.
+	outUpdateFailed
 )
 
 // jobResult is written by exactly one worker into its own slot. Reservation jobs use
@@ -820,7 +823,7 @@ func (c *PostCounts) add(o outcome, embedded bool) {
 		c.Updated++
 	case outSkipped:
 		c.Skipped++
-	case outFailed:
+	case outFailed, outUpdateFailed:
 		c.Failed++
 	case outInvalid:
 		c.Invalid++
@@ -1371,7 +1374,7 @@ func (p *poster) unknownAR(ctx context.Context, j store.Job, accountNo, cause st
 }
 
 func outcomeName(o outcome) string {
-	return [...]string{"created", "matched", "skipped", "failed", "invalid", "unfinished", "none", "waiting", "past", "updated", "changed", "notSent", "ignored"}[o]
+	return [...]string{"created", "matched", "skipped", "failed", "invalid", "unfinished", "none", "waiting", "past", "updated", "changed", "notSent", "ignored", "updateFailed"}[o]
 }
 
 // sleep waits d or until ctx ends; false when ctx ended.

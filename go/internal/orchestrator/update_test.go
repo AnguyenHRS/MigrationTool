@@ -72,7 +72,7 @@ func TestUpdateChanged(t *testing.T) {
 		t.Errorf("same version again: %s, %d sent", outcomeName(o), len(sent))
 	}
 	fail = &ohip.HTTPError{Op: "putProfile", Status: 400, Detail: "refused"}
-	if o := run(true, "file-v4", `{"v":3}`, false, update); o != outFailed || len(sent) != 2 {
+	if o := run(true, "file-v4", `{"v":3}`, false, update); o != outUpdateFailed || len(sent) != 2 { // phase 37c
 		t.Errorf("refused: %s, %d sent", outcomeName(o), len(sent))
 	}
 	fail = errors.New("context deadline exceeded")

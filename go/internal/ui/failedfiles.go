@@ -19,15 +19,15 @@ import (
 // with why they failed and move the chosen ones back to the folder; Check, Review and Post then
 // run as for any file added.
 
-// FailedFile is one XML file of the Failed or Pending subfolder with the open steps of its records.
+// FailedFile is one XML file of the Failed, Failed_update or Pending subfolder with the open steps of its records.
 type FailedFile struct {
 	Name   string   `json:"name"`   // base name
-	Folder string   `json:"folder"` // Failed or Pending
+	Folder string   `json:"folder"` // Failed, Failed_update or Pending
 	Path   string   `json:"path"`   // where it is now
-	Steps []string `json:"steps"` // "Profile 27576967: Preferences, Failed: <reason>"; empty: nothing open in the store
+	Steps  []string `json:"steps"`  // "Profile 27576967: Preferences, Failed: <reason>"; empty: nothing open in the store
 }
 
-// FailedFiles lists the XML files of folder's Failed and Pending subfolders, Failed first, by
+// FailedFiles lists the XML files of folder's Failed, Failed_update and Pending subfolders, in that order, by
 // name. An empty list (never null) when there is none.
 func (a *App) FailedFiles(folder string) ([]FailedFile, error) {
 	if err := a.licensed(); err != nil {
@@ -48,7 +48,7 @@ func (a *App) FailedFiles(folder string) ([]FailedFile, error) {
 }
 
 // retryFolders are the subfolders "Post failed files again" lists and restores from.
-var retryFolders = []string{"Failed", "Pending"}
+var retryFolders = []string{"Failed", "Failed_update", "Pending"}
 
 // failedFilesIn is FailedFiles on a folder path and the store's open steps.
 func failedFilesIn(dir string, steps []report.OpenStep) ([]FailedFile, error) {
@@ -90,7 +90,7 @@ func failedFilesIn(dir string, steps []report.OpenStep) ([]FailedFile, error) {
 	return out, nil
 }
 
-// RestoreFailedFiles moves files of folder's Failed or Pending subfolder back into folder, so the
+// RestoreFailedFiles moves files of folder's Failed, Failed_update or Pending subfolder back into folder, so the
 // next Check and Post read them again. Every file must be directly in Failed and its name free in
 // folder; otherwise nothing is moved (a file of that name there may be a newer export, never
 // overwritten). It returns where each file went.
@@ -120,9 +120,9 @@ func restoreFailed(dir string, files []string) ([]string, error) {
 		base := filepath.Base(f)
 		switch {
 		case !inRetryFolder(dir, f):
-			return []string{}, fmt.Errorf("%s is not in the Failed or Pending folder of %s", base, dir)
+			return []string{}, fmt.Errorf("%s is not in the Failed, Failed_update or Pending folder of %s", base, dir)
 		case !fileExists(f):
-			return []string{}, fmt.Errorf("%s is no longer in its Failed or Pending folder", base)
+			return []string{}, fmt.Errorf("%s is no longer in its Failed, Failed_update or Pending folder", base)
 		case fileExists(filepath.Join(dir, base)):
 			return []string{}, fmt.Errorf("%s is already in the export folder: move or remove one of them first; nothing was moved", base)
 		case seen[strings.ToLower(base)]:
@@ -141,7 +141,7 @@ func restoreFailed(dir string, files []string) ([]string, error) {
 	return moved, nil
 }
 
-// inRetryFolder tells whether f sits directly in dir's Failed or Pending subfolder.
+// inRetryFolder tells whether f sits directly in dir's Failed, Failed_update or Pending subfolder.
 func inRetryFolder(dir, f string) bool {
 	for _, sub := range retryFolders {
 		if strings.EqualFold(filepath.Clean(filepath.Dir(f)), filepath.Clean(filepath.Join(dir, sub))) {

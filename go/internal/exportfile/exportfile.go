@@ -13,8 +13,9 @@ import (
 // desktop app does it): they are never read again, by any command. Ignore holds files with
 // nothing left to migrate (packages that ended before the business date). UPDATE holds files
 // whose records are in OPERA Cloud already and changed, set aside with Update changed records =
-// No (phase 19) for a later batch.
-var SortFolders = []string{"Success", "Failed", "Pending", "Ignore", "UPDATE"}
+// No (phase 19) for a later batch. Failed_update holds files whose records are in OPERA Cloud
+// and whose update was refused (phase 37c).
+var SortFolders = []string{"Success", "Failed", "Failed_update", "Pending", "Ignore", "UPDATE"}
 
 // Top and Gone are the Folder values of a file that is in no sort folder.
 const (
