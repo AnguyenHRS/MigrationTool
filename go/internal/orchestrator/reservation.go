@@ -410,8 +410,13 @@ func (p *resPoster) run(ctx context.Context, st *store.Store, hash string) outco
 		return outFailed
 	}
 	if !hasPMSID(body, p.rid) {
-		// Without it a lost answer could never be verified, so nothing is sent.
-		p.issue(transform.SeverityError, "ReservationReferences", "", "no "+PMSID+" reference equal to the reservation ID; not posted (duplicate check impossible)")
+		// Without it a lost answer could never be verified, so nothing is sent. A PMSID that is
+		// there but another reservation's gets the hint of the setting that fixes it (35e).
+		msg := "no " + PMSID + " reference equal to the reservation ID; not posted (duplicate check impossible)"
+		if otherPMSID(body) {
+			msg += "; " + transform.SharerOwnPMSIDHint
+		}
+		p.issue(transform.SeverityError, "ReservationReferences", "", msg)
 		return outInvalid
 	}
 	if m := leftProfile.Find(raw); m != nil {
@@ -572,6 +577,19 @@ var (
 	leftProfile     = regexp.MustCompile(`\{\{(profile|block):[^}]*\}\}`)
 	leftPlaceholder = regexp.MustCompile(`\{\{[^}]*\}\}`)
 )
+
+// otherPMSID tells whether the body carries a PMSID reference at all (hasPMSID failed, so it is
+// another reservation's).
+func otherPMSID(b *transform.ReservationBody) bool {
+	for _, r := range b.Reservations.Reservation {
+		for _, e := range r.ExternalReferences {
+			if strings.EqualFold(e.IDContext, PMSID) {
+				return true
+			}
+		}
+	}
+	return false
+}
 
 func hasPMSID(b *transform.ReservationBody, rid string) bool {
 	for _, r := range b.Reservations.Reservation {

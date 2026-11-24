@@ -95,7 +95,7 @@ func Online(ctx context.Context, files []string, opt Options, st *store.Store, c
 		resFiles = append(resFiles, orchestrator.ReservationFile{Path: f, Reservation: parsed.Reservation})
 	}
 	// One message per reservation, as the post takes it (phase 18e); its warnings are offline's.
-	kept, _ := orchestrator.SelectReservations(resFiles)
+	kept, _ := orchestrator.SelectReservations(resFiles, ropt.SharerOwnPMSID)
 	if ropt.ShareRoomless && ropt.ShareOverrideInventory {
 		// Phase 25a: a joining leg that will be combined holds no room of its own once joined;
 		// its body carries overrideInventoryCheck and is not counted (the main leg is).

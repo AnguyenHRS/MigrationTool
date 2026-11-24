@@ -30,6 +30,9 @@ type PostingSettings struct {
 	// V5IDKeywordType is the keyword type of the V5 profile ID on every profile (phase 22b);
 	// "" = off.
 	V5IDKeywordType string `json:"v5IdKeywordType"`
+	// SharerOwnPMSID (phase 35e): a reservation whose PMSID is another reservation's (the
+	// export copied the main leg's onto a sharer) is sent with its own ID. Off by default.
+	SharerOwnPMSID bool `json:"sharerOwnPMSID"`
 }
 
 // today is the system date the day code is computed from; tests replace it.
@@ -64,6 +67,7 @@ func (a *App) PostingSettings() (PostingSettings, error) {
 		p.TransactionCode = *s.MigrationTransactionCode
 	}
 	p.PostCardNumbers = s.PostCardNumbers
+	p.SharerOwnPMSID = s.SharerOwnPMSID
 	if s.V5IDKeywordType != nil {
 		p.V5IDKeywordType = *s.V5IDKeywordType
 	}
@@ -94,6 +98,7 @@ func (a *App) SetPostingSettings(p PostingSettings) (PostingSettings, error) {
 		set("migrationPaymentMethod", p.PaymentMethod, p.PaymentMethod == "")
 		set("migrationTransactionCode", p.TransactionCode, p.TransactionCode == "")
 		set("v5IdKeywordType", p.V5IDKeywordType, p.V5IDKeywordType == "")
+		set("sharerOwnPMSID", true, !p.SharerOwnPMSID) // off = key removed (the default)
 	})
 	if err != nil {
 		return PostingSettings{}, err

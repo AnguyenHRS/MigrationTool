@@ -109,9 +109,15 @@ func IsShareRate(code string) bool {
 // own dates, 0 adults, rate code SHARE at 0, mfshareCode naming the main leg. Comments,
 // traces, alerts, routing, packages, fixed charges and items stay with the main leg. host is
 // x without the sharers and their profiles; with no sharer it is x itself.
-func EmbeddedSharers(x *oxi.Reservation) (host *oxi.Reservation, sharers []*oxi.Reservation, ps []Problem) {
+//
+// V5 copies the main leg's PMSID onto each embedded sharer (PDXSIN, 2026-11-24). With ownPMSID
+// (setting sharerOwnPMSID, phase 35e) the sharer's PMSID is set to its own reservation ID
+// (phase 35d), and pmsidFixed names the sharers changed so the caller says it once per run,
+// not once per sharer. Without it the references stay as exported and the transform reports
+// the sharer as an error.
+func EmbeddedSharers(x *oxi.Reservation, ownPMSID bool) (host *oxi.Reservation, sharers []*oxi.Reservation, ps []Problem, pmsidFixed []string) {
 	if x == nil || len(x.RoomStays) == 0 || len(x.ResGuests) < 2 {
-		return x, nil, nil
+		return x, nil, nil, nil
 	}
 	b := &builder{}
 	mainID := trim(x.ReservationID)
@@ -134,7 +140,7 @@ func EmbeddedSharers(x *oxi.Reservation) (host *oxi.Reservation, sharers []*oxi.
 		}
 	}
 	if len(sharerGuests) == 0 {
-		return x, nil, b.ps
+		return x, nil, b.ps, nil
 	}
 	// profile looks a ResProfile up by its resProfileRPH, else by its position.
 	profile := func(rph string) (oxi.ResProfile, bool) {
@@ -189,6 +195,13 @@ func EmbeddedSharers(x *oxi.Reservation) (host *oxi.Reservation, sharers []*oxi.
 	for _, g := range sharerGuests {
 		id := trim(g.ReservationID)
 		g.ResGuestRPH = "0"
+		if ownPMSID {
+			var fixed bool
+			g.References, fixed = ownPMSIDRefs(g.References, id)
+			if fixed {
+				pmsidFixed = append(pmsidFixed, id)
+			}
+		}
 		s := oxi.Reservation{
 			XMLName: x.XMLName, ReservationAction: x.ReservationAction, ShareAction: x.ShareAction, Label: x.Label,
 			ReservationID: id, ReservationOriginatorCode: x.ReservationOriginatorCode, OriginalBookingDate: x.OriginalBookingDate,
@@ -224,7 +237,21 @@ func EmbeddedSharers(x *oxi.Reservation) (host *oxi.Reservation, sharers []*oxi.
 		s.RoomStays = []oxi.RoomStay{stay}
 		sharers = append(sharers, &s)
 	}
-	return host, sharers, b.ps
+	return host, sharers, b.ps, pmsidFixed
+}
+
+// ownPMSIDRefs returns a copy of refs whose PMSID references carry id (the slice is shared
+// with the message the sharer came from, so it is never changed in place); fixed tells
+// whether one differed.
+func ownPMSIDRefs(refs []oxi.Reference, id string) (out []oxi.Reference, fixed bool) {
+	out = append([]oxi.Reference(nil), refs...)
+	for i := range out {
+		if strings.EqualFold(trim(out[i].Type), "PMSID") && trim(out[i].ReferenceNumber) != id {
+			out[i].ReferenceNumber = id
+			fixed = true
+		}
+	}
+	return out, fixed
 }
 
 // ShareRoom maps a share's V5 room to the cloud room the legs are put in after the combine

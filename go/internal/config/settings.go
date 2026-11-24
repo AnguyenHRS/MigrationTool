@@ -36,7 +36,12 @@ type Settings struct {
 	// leg of a share that will be combined is created with overrideInventoryCheck, and pre-flight
 	// counts the share as one room (the main leg). Off by default (decisions.md 2026-10-08/22:
 	// a shortfall is an error).
-	ShareOverrideInventory bool    `json:"shareOverrideInventory"`
+	ShareOverrideInventory bool `json:"shareOverrideInventory"`
+	// SharerOwnPMSID (phase 35e, Connection screen More options): a reservation whose PMSID
+	// reference is another reservation's (an OXI export copies the main leg's PMSID onto each
+	// embedded sharer) is sent with its own ID as PMSID. Off by default: such a reservation is a
+	// validation error, never posted with the other reservation's PMSID (decisions.md 2026-11-24).
+	SharerOwnPMSID         bool    `json:"sharerOwnPMSID"`
 	CancellationSync       bool    `json:"cancellationSync"`
 	UseDefaultMappingValue bool    `json:"useDefaultMappingValue"`
 	ChildBuckets           [][]int `json:"childBuckets"`

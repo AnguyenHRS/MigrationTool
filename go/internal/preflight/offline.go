@@ -154,7 +154,7 @@ func OfflineFiles(ctx context.Context, files []string, opt Options) ([]Issue, Fa
 		for i, r := range reservations {
 			in[i] = orchestrator.ReservationFile{Path: r.file, Reservation: r.r}
 		}
-		kept, issues := orchestrator.SelectReservations(in)
+		kept, issues := orchestrator.SelectReservations(in, opt.Reservation.SharerOwnPMSID)
 		out = append(out, issues...)
 		// Joining share legs that wait for their main leg (phase 21b).
 		out = append(out, orchestrator.ShareWaits(ctx, in, opt.Reservation, opt.Store)...)

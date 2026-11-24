@@ -96,6 +96,16 @@ export function Postings(props: { check?: Result; checkErr?: string; checking?: 
       setMsg({ kind: 'err', text: errorText(e) })
     }
   }
+  // sharerOwnPMSID (phase 35e): saved at once, the other posting settings as they are saved.
+  const sharerPMSID = async (on: boolean) => {
+    if (!saved) return
+    try {
+      setSaved(await App.SetPostingSettings({ ...saved, sharerOwnPMSID: on } as ui.PostingSettings))
+      setMsg({ kind: 'ok', text: on ? 'Sharers are sent with their own PMSID.' : 'Sending sharers with their own PMSID is off.' })
+    } catch (e) {
+      setMsg({ kind: 'err', text: errorText(e) })
+    }
+  }
   return (
     <div className="panel">
       <div className="row" style={{ marginBottom: 12 }}>
@@ -195,6 +205,17 @@ export function Postings(props: { check?: Result; checkErr?: string; checking?: 
             </button>
           </>
         )}
+      </div>
+      <div className="row" style={{ marginTop: 14 }}>
+        <h3 style={{ margin: 0 }}>
+          Send sharers with their own PMSID
+          <Info text="An OXI export can copy the main leg's PMSID onto each sharer. OPERA Cloud finds a migrated reservation by its PMSID, so such a sharer cannot be posted with it. On: the sharer is sent with its own reservation ID as PMSID (one warning per run). Off: each such reservation is an error and is not posted." />
+        </h3>
+        <span className={'badge ' + (saved?.sharerOwnPMSID ? 'warn' : 'ok')}>{saved?.sharerOwnPMSID ? 'on' : 'off'}</span>
+        <span className="grow" />
+        <button className="b" onClick={() => void sharerPMSID(!saved?.sharerOwnPMSID)} disabled={!saved || !!draft}>
+          {saved?.sharerOwnPMSID ? 'Turn off' : 'Turn on'}
+        </button>
       </div>
     </div>
   )

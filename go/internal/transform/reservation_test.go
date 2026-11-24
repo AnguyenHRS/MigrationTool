@@ -1294,3 +1294,113 @@ func TestGuestCountsDisagree(t *testing.T) {
 		})
 	}
 }
+
+// Phase 35d: with sharerOwnPMSID on (35e), a PMSID that is another reservation's (a V5 export
+// copies the main leg's PMSID onto each sharer) is sent as the reservation's own ID, with a
+// warning; an own PMSID is left alone.
+func TestReservationPMSIDOwn(t *testing.T) {
+	guest := oxi.Reference{Type: "GUESTID", ReferenceNumber: "100", LegNumber: "1"}
+	pms := func(n string) oxi.Reference { return oxi.Reference{Type: "PMSID", ReferenceNumber: n, LegNumber: "1"} }
+	cases := []struct {
+		name  string
+		rid   string
+		in    []oxi.Reference
+		want  []string // the IDs sent, in order
+		warns []string // the PMSID warnings expected
+	}{
+		{"own", "100", []oxi.Reference{guest, pms("100")}, []string{"100", "100"}, nil},
+		{"main leg's", "100", []oxi.Reference{guest, pms("99")}, []string{"100", "100"}, []string{"PMSID is not the reservation's own ID"}},
+		{"no PMSID", "100", []oxi.Reference{guest}, []string{"100"}, nil},
+		{"two, none own", "100", []oxi.Reference{guest, pms("98"), pms("99")}, []string{"100", "100"},
+			[]string{"PMSID is not the reservation's own ID", "2 PMSID references: one kept"}},
+		{"two, second own", "100", []oxi.Reference{guest, pms("99"), pms("100")}, []string{"100", "100"}, []string{"2 PMSID references: one kept"}},
+		// A reference left out before the PMSID must not shift the field named in the warning.
+		{"empty reference first", "100", []oxi.Reference{{Type: "LIBRA"}, guest, pms("99")}, []string{"100", "100"}, []string{"PMSID is not the reservation's own ID"}},
+		{"no reservation ID", "", []oxi.Reference{guest, pms("99")}, []string{"100", "99"}, nil},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			x := minimalReservation()
+			x.ReservationID = c.rid
+			x.ResGuests[0].References = c.in
+			opt := goldenReservationOptions(t)
+			opt.SharerOwnPMSID = true
+			b, ps := Reservation(x, opt)
+			refs := resItem(t, b).ExternalReferences
+			var ids []string
+			for _, r := range refs {
+				ids = append(ids, r.ID)
+				if r.IDContext == "PMSID" && (r.IDExtension == nil || *r.IDExtension != 1) {
+					t.Errorf("leg number lost: %+v", r)
+				}
+			}
+			if strings.Join(ids, ",") != strings.Join(c.want, ",") {
+				t.Fatalf("references %v, want %v", ids, c.want)
+			}
+			var got []string
+			for _, p := range ps {
+				if !strings.Contains(p.Problem, "PMSID") {
+					continue
+				}
+				if p.Severity != SeverityWarning || strings.ContainsAny(p.Field, "0123456789") {
+					t.Errorf("PMSID problem: %+v", p)
+				}
+				got = append(got, p.Problem)
+			}
+			if len(got) != len(c.warns) {
+				t.Fatalf("warnings %q, want %q", got, c.warns)
+			}
+			for i, w := range c.warns {
+				if !strings.HasPrefix(got[i], w) {
+					t.Errorf("warning %q, want %q…", got[i], w)
+				}
+			}
+		})
+	}
+}
+
+// Phase 35e: with sharerOwnPMSID off (the default) a PMSID that is another reservation's is an
+// error naming the switch, and the references are sent as exported; an own PMSID among several
+// is still the one kept (no ID is changed).
+func TestReservationPMSIDOwnOff(t *testing.T) {
+	guest := oxi.Reference{Type: "GUESTID", ReferenceNumber: "100", LegNumber: "1"}
+	pms := func(n string) oxi.Reference { return oxi.Reference{Type: "PMSID", ReferenceNumber: n, LegNumber: "1"} }
+	cases := []struct {
+		name    string
+		in      []oxi.Reference
+		want    []string
+		wantErr bool
+	}{
+		{"own", []oxi.Reference{guest, pms("100")}, []string{"100", "100"}, false},
+		{"main leg's", []oxi.Reference{guest, pms("99")}, []string{"100", "99"}, true},
+		{"two, none own", []oxi.Reference{guest, pms("98"), pms("99")}, []string{"100", "98", "99"}, true},
+		{"two, second own", []oxi.Reference{guest, pms("99"), pms("100")}, []string{"100", "100"}, false},
+		{"no PMSID", []oxi.Reference{guest}, []string{"100"}, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			x := minimalReservation()
+			x.ResGuests[0].References = c.in
+			b, ps := Reservation(x, goldenReservationOptions(t)) // sharerOwnPMSID off
+			var ids []string
+			for _, r := range resItem(t, b).ExternalReferences {
+				ids = append(ids, r.ID)
+			}
+			if strings.Join(ids, ",") != strings.Join(c.want, ",") {
+				t.Errorf("references %v, want %v", ids, c.want)
+			}
+			gotErr := false
+			for _, p := range ps {
+				if p.Severity == SeverityError && strings.Contains(p.Problem, "PMSID") {
+					gotErr = true
+					if !strings.Contains(p.Problem, "sharerOwnPMSID") || !strings.Contains(p.Problem, "own ID 100") {
+						t.Errorf("error without the hint: %q", p.Problem)
+					}
+				}
+			}
+			if gotErr != c.wantErr {
+				t.Errorf("PMSID error = %v, want %v: %+v", gotErr, c.wantErr, ps)
+			}
+		})
+	}
+}

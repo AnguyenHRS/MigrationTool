@@ -358,6 +358,7 @@ func baseReservationOptions(in transformInput) transform.ReservationOptions {
 		SkipSystemComments:     s.SkipSystemComments,
 		ShareRoomless:          s.CombineShares,
 		ShareOverrideInventory: s.ShareOverrideInventory,
+		SharerOwnPMSID:         s.SharerOwnPMSID,
 		CancellationSync:       s.CancellationSync,
 		BusinessDate:           in.businessDate,
 	}

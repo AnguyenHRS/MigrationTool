@@ -89,3 +89,19 @@ func TestPostingSettingsDefaultLanguage(t *testing.T) {
 		t.Errorf("empty: %+v %v", p, err)
 	}
 }
+
+// TestPostingSettingsSharerOwnPMSID (phase 35e): the switch is saved as sharerOwnPMSID true and
+// read back; off removes the key (the default).
+func TestPostingSettingsSharerOwnPMSID(t *testing.T) {
+	a, _, root := testApp(t)
+	if p, err := a.PostingSettings(); err != nil || p.SharerOwnPMSID {
+		t.Fatalf("default: %+v %v", p, err)
+	}
+	p, err := a.SetPostingSettings(PostingSettings{SharerOwnPMSID: true})
+	if err != nil || !p.SharerOwnPMSID || !strings.Contains(readFile(t, root), `"sharerOwnPMSID": true`) {
+		t.Fatalf("on: %+v %v", p, err)
+	}
+	if p, err := a.SetPostingSettings(PostingSettings{}); err != nil || p.SharerOwnPMSID || strings.Contains(readFile(t, root), "sharerOwnPMSID") {
+		t.Errorf("off: %+v %v", p, err)
+	}
+}

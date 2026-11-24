@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"oxi2ohip/internal/oxi"
+	"oxi2ohip/internal/transform"
 )
 
 func message(id, file string, label int64, action string) reservationSource {
@@ -85,5 +86,80 @@ func TestPostNewestMessage(t *testing.T) {
 	}
 	if !hasProblem(res.Problems, "share action message") || hasProblem(res.Problems, "same V5 reservation ID") {
 		t.Errorf("problems %v", res.Problems)
+	}
+}
+
+// Phase 35d: the embedded sharers whose PMSID is the main leg's are reported in ONE warning for
+// the run (PDXSIN has thousands), and each kept sharer carries its own ID as PMSID.
+func TestPrepareReservationsPMSIDOnce(t *testing.T) {
+	share := func(main, sharer, file string) reservationSource {
+		pms := []oxi.Reference{{Type: "PMSID", ReferenceNumber: main, LegNumber: "1"}}
+		return reservationSource{file: file, res: &oxi.Reservation{ReservationID: main,
+			RoomStays: []oxi.RoomStay{{ResGuestRPHs: "0", ReservationStatusType: "INHOUSE"}},
+			ResGuests: []oxi.ResGuest{
+				{ResGuestRPH: "0", ReservationID: main, References: pms},
+				{ResGuestRPH: "1", ReservationID: sharer, References: pms},
+			}}}
+	}
+	kept, issues := prepareReservations([]reservationSource{share("100", "101", "a.xml"), share("200", "201", "b.xml")}, true)
+	var pmsid []Issue
+	for _, i := range issues {
+		if strings.Contains(i.Problem, "PMSID") {
+			pmsid = append(pmsid, i)
+		}
+	}
+	if len(pmsid) != 1 || pmsid[0].Problem != PMSIDSharersProblem(2) || !strings.HasPrefix(pmsid[0].Problem, "2 sharers carry") || pmsid[0].SrcID != "" || pmsid[0].File != "" {
+		t.Fatalf("PMSID issues %+v", pmsid)
+	}
+	got := map[string]string{}
+	for _, k := range kept {
+		got[k.res.ReservationID] = k.res.ResGuests[0].References[0].ReferenceNumber
+	}
+	if len(kept) != 4 || got["100"] != "100" || got["101"] != "101" || got["200"] != "200" || got["201"] != "201" {
+		t.Errorf("kept PMSIDs %v", got)
+	}
+	if _, issues := prepareReservations([]reservationSource{message("1", "c.xml", 1, "SYNCH")}, true); len(issues) != 0 {
+		t.Errorf("no sharer: issues %v", issues)
+	}
+	// A sharer whose own newer message supersedes the embedded copy is not counted (35e).
+	own := message("101", "z.xml", 9, "SYNCH")
+	own.res.ResGuests = []oxi.ResGuest{{ReservationID: "101", References: []oxi.Reference{{Type: "PMSID", ReferenceNumber: "101"}}}}
+	_, issues = prepareReservations([]reservationSource{share("100", "101", "a.xml"), share("200", "201", "b.xml"), own}, true)
+	n := 0
+	for _, i := range issues {
+		if strings.Contains(i.Problem, "PMSID") {
+			n++
+			if i.Problem != PMSIDSharersProblem(1) {
+				t.Errorf("superseded sharer counted: %q", i.Problem)
+			}
+		}
+	}
+	if n != 1 {
+		t.Errorf("%d PMSID lines, want 1", n)
+	}
+	// Setting sharerOwnPMSID off (35e): no summary line, and the sharer keeps the exported PMSID
+	// (the transform reports it as an error).
+	kept, issues = prepareReservations([]reservationSource{share("100", "101", "a.xml")}, false)
+	for _, i := range issues {
+		if strings.Contains(i.Problem, "PMSID") {
+			t.Errorf("summary with the setting off: %+v", i)
+		}
+	}
+	for _, k := range kept {
+		if k.res.ReservationID == "101" && k.res.ResGuests[0].References[0].ReferenceNumber != "100" {
+			t.Errorf("sharer corrected with the setting off: %+v", k.res.ResGuests[0].References)
+		}
+	}
+}
+
+// TestOtherPMSID: the post's refusal adds the sharerOwnPMSID hint only when a PMSID is there.
+func TestOtherPMSID(t *testing.T) {
+	body := func(refs ...transform.ExternalReference) *transform.ReservationBody {
+		b := &transform.ReservationBody{}
+		b.Reservations.Reservation = []transform.ReservationItem{{ExternalReferences: refs}}
+		return b
+	}
+	if !otherPMSID(body(transform.ExternalReference{ID: "99", IDContext: "PMSID"})) || otherPMSID(body(transform.ExternalReference{ID: "1", IDContext: "GUESTID"})) {
+		t.Error("otherPMSID")
 	}
 }

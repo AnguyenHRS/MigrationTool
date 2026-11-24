@@ -1059,6 +1059,7 @@ export namespace ui {
 	    migrationTransactionCode: string;
 	    postCardNumbers: boolean;
 	    v5IdKeywordType: string;
+	    sharerOwnPMSID: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new PostingSettings(source);
@@ -1074,6 +1075,7 @@ export namespace ui {
 	        this.migrationTransactionCode = source["migrationTransactionCode"];
 	        this.postCardNumbers = source["postCardNumbers"];
 	        this.v5IdKeywordType = source["v5IdKeywordType"];
+	        this.sharerOwnPMSID = source["sharerOwnPMSID"];
 	    }
 	}
 	export class Result {

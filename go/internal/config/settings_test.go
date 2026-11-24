@@ -232,3 +232,17 @@ func TestPauseAfterErrorsSetting(t *testing.T) {
 		}
 	}
 }
+
+// Phase 35e: sharerOwnPMSID is off unless settings.json switches it on.
+func TestSharerOwnPMSIDDefaultOff(t *testing.T) {
+	if DefaultSettings().SharerOwnPMSID {
+		t.Error("sharerOwnPMSID on by default")
+	}
+	p := filepath.Join(t.TempDir(), "settings.json")
+	if err := os.WriteFile(p, []byte(`{"sharerOwnPMSID": true}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if s, err := LoadSettings(p); err != nil || !s.SharerOwnPMSID {
+		t.Errorf("loaded %v, %v", s.SharerOwnPMSID, err)
+	}
+}

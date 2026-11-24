@@ -60,6 +60,9 @@ type ReservationOptions struct {
 	// ShareOverrideInventory (setting shareOverrideInventory, phase 25a): the joining leg of a
 	// share that will be combined is created with overrideInventoryCheck. Needs ShareRoomless.
 	ShareOverrideInventory bool
+	// SharerOwnPMSID (setting sharerOwnPMSID, phase 35e): a PMSID reference that is another
+	// reservation's is sent as the reservation's own ID (warning). Off: it is an error.
+	SharerOwnPMSID bool
 	// BlockID gives the cloud block ID for a V5 block code. Nil: {{block:<code>}}. "": the
 	// block is left out (linked after the create).
 	BlockID func(code string) string
@@ -181,7 +184,7 @@ func Reservation(x *oxi.Reservation, opt ReservationOptions) (*ReservationBody, 
 			r.ReservationGuests[0].ArrivalTransport = b.transport("ResGuest/ArrivalTransport", resGuest.ArrivalTransport)
 			r.ReservationGuests[0].DepartureTransport = b.transport("ResGuest/DepartureTransport", resGuest.DepartureTransport)
 		}
-		r.ExternalReferences = b.externalRefs(resGuest.References)
+		r.ExternalReferences = b.ownPMSID(b.externalRefs(resGuest.References), rid, opt.SharerOwnPMSID)
 		r.PreRegistered = yes(resGuest.PreRegistered)
 	}
 	r.RoomStay = b.roomStay(x, rs, resGuest, stay, opt)
@@ -305,6 +308,67 @@ func profileRef(opt ReservationOptions, v5 string) string {
 		return opt.ProfileID(v5)
 	}
 	return "{{profile:" + v5 + "}}"
+}
+
+// ownPMSID makes the PMSID reference carry the reservation's own ID (phase 35d, decisions.md
+// 2026-11-24). The post's duplicate check finds a reservation by PMSID = its V5 ID, so a PMSID
+// that is another reservation's would refuse it, or worse find that other one for it. Embedded
+// sharers are already corrected by EmbeddedSharers (said once per run); this covers a message
+// whose own guest carries another reservation's PMSID, with a warning per record. Exactly one
+// PMSID reference is kept: the own one if there is one, else the first, set to the own ID.
+// The correction needs the setting sharerOwnPMSID (phase 35e); off, a PMSID that is not the
+// own ID is an error with the hint to switch it on, and nothing is changed.
+func (b *builder) ownPMSID(refs []ExternalReference, rid string, correct bool) []ExternalReference {
+	if rid == "" {
+		return refs
+	}
+	const field = "ReservationReferences/ReservationReference[@type='PMSID']/@referenceNumber"
+	keep, n := -1, 0
+	for i := range refs {
+		if strings.EqualFold(refs[i].IDContext, "PMSID") {
+			n++
+			if keep < 0 || (refs[i].ID == rid && refs[keep].ID != rid) {
+				keep = i
+			}
+		}
+	}
+	if keep < 0 {
+		return refs // no PMSID: the post refuses it (duplicate check impossible)
+	}
+	if refs[keep].ID != rid && !correct {
+		b.ps.add(SeverityError, field, refs[keep].ID, PMSIDNotOwnProblem(refs[keep].ID, rid))
+		return refs
+	}
+	if refs[keep].ID != rid {
+		b.ps.add(SeverityWarning, field, refs[keep].ID,
+			"PMSID is not the reservation's own ID "+rid+" (the export copied another reservation's): sent as "+rid)
+		refs[keep].ID = rid
+	}
+	if n == 1 {
+		return refs
+	}
+	out := make([]ExternalReference, 0, len(refs)-n+1)
+	var dropped []string
+	for i, r := range refs {
+		if i != keep && strings.EqualFold(r.IDContext, "PMSID") {
+			dropped = append(dropped, r.ID)
+			continue
+		}
+		out = append(out, r)
+	}
+	b.ps.add(SeverityWarning, field, strings.Join(dropped, ", "),
+		fmt.Sprintf("%d PMSID references: one kept as the reservation's own ID %s, the others left out", n, rid))
+	return out
+}
+
+// SharerOwnPMSIDHint names the switch that sends a reservation with its own ID as PMSID.
+const SharerOwnPMSIDHint = `switch on "Send sharers with their own PMSID" (Step 1 Connect, More options; setting sharerOwnPMSID) to send it with its own ID`
+
+// PMSIDNotOwnProblem is the error of a reservation whose PMSID is another reservation's while
+// the setting sharerOwnPMSID is off (phase 35e).
+func PMSIDNotOwnProblem(pmsid, rid string) string {
+	return "PMSID " + pmsid + " is another reservation's, not this reservation's own ID " + rid +
+		": not posted (the duplicate check needs its own ID); " + SharerOwnPMSIDHint + " " + rid
 }
 
 func (b *builder) externalRefs(in []oxi.Reference) []ExternalReference {

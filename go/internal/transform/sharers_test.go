@@ -2,6 +2,7 @@ package transform
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"oxi2ohip/internal/oxi"
@@ -38,7 +39,7 @@ func hostReservation() *oxi.Reservation {
 // comments or traces); the host keeps its guests and accompanying guest, without the sharer.
 func TestEmbeddedSharers(t *testing.T) {
 	x := hostReservation()
-	host, sharers, ps := EmbeddedSharers(x)
+	host, sharers, ps, _ := EmbeddedSharers(x, true)
 	if len(ps) != 0 || len(sharers) != 1 {
 		t.Fatalf("%d sharers, problems %v", len(sharers), ps)
 	}
@@ -75,12 +76,12 @@ func TestEmbeddedSharers(t *testing.T) {
 // own ID that sits on the room stay is a warning and stays.
 func TestEmbeddedSharersNone(t *testing.T) {
 	x := minimalReservation()
-	if host, sharers, ps := EmbeddedSharers(x); host != x || sharers != nil || ps != nil {
+	if host, sharers, ps, _ := EmbeddedSharers(x, true); host != x || sharers != nil || ps != nil {
 		t.Errorf("single guest: %v %v", sharers, ps)
 	}
 	x = hostReservation()
 	x.RoomStays[0].ResGuestRPHs = "0,1,2"
-	host, sharers, ps := EmbeddedSharers(x)
+	host, sharers, ps, _ := EmbeddedSharers(x, true)
 	if host != x || len(sharers) != 0 || len(ps) != 1 || ps[0].Severity != SeverityWarning {
 		t.Errorf("on the room stay: %d sharers %v", len(sharers), ps)
 	}
@@ -105,11 +106,68 @@ func TestAccompanyingGuests(t *testing.T) {
 		t.Errorf("guests\n got %s\nwant %s", raw, want)
 	}
 
-	host, sharers, _ := EmbeddedSharers(hostReservation())
+	host, sharers, _, _ := EmbeddedSharers(hostReservation(), true)
 	if body, _ := Reservation(host, goldenReservationOptions(t)); body == nil || len(body.Reservations.Reservation[0].ReservationGuests) != 2 {
 		t.Errorf("host: main guest and accompanying guest expected")
 	}
 	if body, _ := Reservation(sharers[0], goldenReservationOptions(t)); body == nil || len(body.Reservations.Reservation[0].ReservationGuests) != 1 {
 		t.Errorf("sharer: only its own guest expected")
+	}
+}
+
+// Phase 35d: an embedded sharer carrying the main leg's PMSID (as the PDXSIN export does) gets
+// its own reservation ID as PMSID, leg number kept, counted for the run's one warning and never
+// warned per sharer; the message it came from is not changed. An own PMSID counts nothing.
+func TestEmbeddedSharersOwnPMSID(t *testing.T) {
+	x := hostReservation()
+	x.ResGuests[0].References = []oxi.Reference{{Type: "PMSID", ReferenceNumber: "100", LegNumber: "1"}}
+	x.ResGuests[2].References = []oxi.Reference{{Type: "GUESTID", ReferenceNumber: "200", LegNumber: "1"}, {Type: "PMSID", ReferenceNumber: "100", LegNumber: "1"}}
+	host, sharers, ps, fixed := EmbeddedSharers(x, true)
+	if len(fixed) != 1 || fixed[0] != "200" || len(ps) != 0 || len(sharers) != 1 {
+		t.Fatalf("fixed %v, %d sharers, problems %v", fixed, len(sharers), ps)
+	}
+	refs := sharers[0].ResGuests[0].References
+	if len(refs) != 2 || refs[0] != (oxi.Reference{Type: "GUESTID", ReferenceNumber: "200", LegNumber: "1"}) || refs[1] != (oxi.Reference{Type: "PMSID", ReferenceNumber: "200", LegNumber: "1"}) {
+		t.Errorf("sharer references %+v", refs)
+	}
+	if host.ResGuests[0].References[0].ReferenceNumber != "100" {
+		t.Errorf("host references %+v", host.ResGuests[0].References)
+	}
+	if x.ResGuests[2].References[1].ReferenceNumber != "100" {
+		t.Error("the input's sharer references were changed")
+	}
+	// The sharer's body then carries its own PMSID without a per-record warning.
+	ropt := goldenReservationOptions(t)
+	ropt.SharerOwnPMSID = true
+	_, rps := Reservation(sharers[0], ropt)
+	for _, p := range rps {
+		if strings.Contains(p.Problem, "PMSID") {
+			t.Errorf("sharer body problem: %+v", p)
+		}
+	}
+
+	if _, _, _, fixed := EmbeddedSharers(hostReservation(), true); len(fixed) != 0 {
+		t.Errorf("own PMSID counted: %v", fixed)
+	}
+}
+
+// Phase 35e: with sharerOwnPMSID off the embedded sharer keeps the main leg's PMSID, nothing is
+// counted, and its body is an error naming the switch.
+func TestEmbeddedSharersOwnPMSIDOff(t *testing.T) {
+	x := hostReservation()
+	x.ResGuests[2].References = []oxi.Reference{{Type: "PMSID", ReferenceNumber: "100", LegNumber: "1"}}
+	_, sharers, _, fixed := EmbeddedSharers(x, false)
+	if len(fixed) != 0 || len(sharers) != 1 || sharers[0].ResGuests[0].References[0].ReferenceNumber != "100" {
+		t.Fatalf("fixed %v, sharers %+v", fixed, sharers)
+	}
+	_, ps := Reservation(sharers[0], goldenReservationOptions(t))
+	found := false
+	for _, p := range ps {
+		if p.Severity == SeverityError && p.Problem == PMSIDNotOwnProblem("100", "200") {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("no PMSID error with the hint: %+v", ps)
 	}
 }

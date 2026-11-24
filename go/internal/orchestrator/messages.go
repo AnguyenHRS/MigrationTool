@@ -1,6 +1,8 @@
 package orchestrator
 
 import (
+	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -101,13 +103,14 @@ type ReservationFile struct {
 }
 
 // SelectReservations picks the reservations of an export the way post and dry run do, for
-// validate: the newest full message per V5 reservation (phase 18e).
-func SelectReservations(in []ReservationFile) ([]ReservationFile, []Issue) {
+// validate: the newest full message per V5 reservation (phase 18e). ownPMSID is the setting
+// sharerOwnPMSID (phase 35e).
+func SelectReservations(in []ReservationFile, ownPMSID bool) ([]ReservationFile, []Issue) {
 	srcs := make([]reservationSource, len(in))
 	for i, f := range in {
 		srcs[i] = reservationSource{file: f.Path, res: f.Reservation}
 	}
-	kept, issues := prepareReservations(srcs)
+	kept, issues := prepareReservations(srcs, ownPMSID)
 	out := make([]ReservationFile, len(kept))
 	for i, s := range kept {
 		out[i] = ReservationFile{Path: s.file, Reservation: s.res}
@@ -117,12 +120,13 @@ func SelectReservations(in []ReservationFile) ([]ReservationFile, []Issue) {
 
 // prepareReservations splits in-house share messages into their legs (phase 18f), then keeps
 // the newest message of each reservation (18e): a sharer copied from a newer message wins over
-// the sharer's own older file.
-func prepareReservations(srcs []reservationSource) ([]reservationSource, []Issue) {
+// the sharer's own older file. With ownPMSID (setting sharerOwnPMSID, phase 35e) an embedded
+// sharer carrying the main leg's PMSID gets its own ID, said once for the run.
+func prepareReservations(srcs []reservationSource, ownPMSID bool) ([]reservationSource, []Issue) {
 	var all []reservationSource
 	var issues []Issue
 	for _, s := range srcs {
-		host, sharers, ps := transform.EmbeddedSharers(s.res)
+		host, sharers, ps, fixed := transform.EmbeddedSharers(s.res, ownPMSID)
 		for _, p := range ps {
 			issues = append(issues, Issue{Code: p.Code, Entity: store.EntityReservation, Field: p.Field, File: s.file,
 				Problem: p.Problem, Severity: p.Severity, SrcID: strings.TrimSpace(s.res.ReservationID)})
@@ -133,11 +137,35 @@ func prepareReservations(srcs []reservationSource) ([]reservationSource, []Issue
 		}
 		all = append(all, hs)
 		for _, sh := range sharers {
-			all = append(all, reservationSource{file: s.file, res: sh, embeddedIn: strings.TrimSpace(s.res.ReservationID)})
+			id := strings.TrimSpace(sh.ReservationID)
+			all = append(all, reservationSource{file: s.file, res: sh, embeddedIn: strings.TrimSpace(s.res.ReservationID),
+				pmsidFixed: slices.Contains(fixed, id)})
 		}
 	}
 	kept, older := latestReservations(all)
+	// One line for the run, not one per sharer (phase 35d: PDXSIN has thousands), counting only
+	// the sharers kept: one superseded by a newer message of its own is not posted from here.
+	n := 0
+	for _, k := range kept {
+		if k.pmsidFixed {
+			n++
+		}
+	}
+	if n > 0 {
+		issues = append(issues, Issue{Entity: store.EntityReservation, Field: "ReservationReferences", Severity: transform.SeverityWarning,
+			Problem: PMSIDSharersProblem(n)})
+	}
 	return kept, append(issues, older...)
+}
+
+// PMSIDSharersProblem is the run's one warning for the embedded sharers whose PMSID was the
+// main leg's (phase 35d, decisions.md 2026-11-24).
+func PMSIDSharersProblem(n int) string {
+	noun := "sharers carry"
+	if n == 1 {
+		noun = "sharer carries"
+	}
+	return fmt.Sprintf("%d %s their main leg's PMSID in the export: each is sent with its own reservation ID as PMSID", n, noun)
 }
 
 func shareAction(s reservationSource) bool {

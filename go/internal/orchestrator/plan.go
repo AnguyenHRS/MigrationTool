@@ -121,6 +121,9 @@ type reservationSource struct {
 	// embeddedIn: a sharer built from an in-house share message, the V5 ID of the main leg
 	// whose message it came from (phase 18f); "" for a reservation of its own.
 	embeddedIn string
+	// pmsidFixed: an embedded sharer whose PMSID was the main leg's and is sent as its own
+	// (setting sharerOwnPMSID, phase 35e); counted for the run's one warning when kept.
+	pmsidFixed bool
 	// sharers: on the main leg of an in-house share message, the V5 IDs of the sharers built
 	// from it; its mfshareCode is a share number, not a partner (phase 19c share check).
 	sharers []string
@@ -545,7 +548,7 @@ func collectSourcesSkipping(ctx context.Context, files []string, ropt transform.
 			profiles = append(profiles, profileSource{v5: v5, file: b.file, profile: bp, embedded: true})
 		}
 	}
-	reservations, older := prepareReservations(reservations)
+	reservations, older := prepareReservations(reservations, ropt.SharerOwnPMSID)
 	problems = append(problems, older...)
 	for _, r := range reservations {
 		if _, past := transform.ReservationPast(r.res, ropt); past {

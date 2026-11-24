@@ -128,7 +128,7 @@ func TestDayUsePM(t *testing.T) {
 
 // TestDayUseShare: each leg of a day-use share is a day use (the sharer as split by 18e).
 func TestDayUseShare(t *testing.T) {
-	host, sharers, ps := EmbeddedSharers(dayUseFile(t, "dayuse-share.xml"))
+	host, sharers, ps, _ := EmbeddedSharers(dayUseFile(t, "dayuse-share.xml"), true)
 	if HasErrors(ps) || len(sharers) != 1 || trim(sharers[0].ReservationID) != "8480004" {
 		t.Fatalf("split: %d sharers, %+v", len(sharers), ps)
 	}

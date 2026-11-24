@@ -633,7 +633,7 @@ func ShareWaits(ctx context.Context, in []ReservationFile, ropt transform.Reserv
 	for i, f := range in {
 		srcs[i] = reservationSource{file: f.Path, res: f.Reservation}
 	}
-	kept, _ := prepareReservations(srcs)
+	kept, _ := prepareReservations(srcs, ropt.SharerOwnPMSID)
 	wait := pairShares(kept, ropt, reservationInCloud(ctx, st)).waitMain
 	var out []Issue
 	for _, s := range kept {
@@ -653,7 +653,7 @@ func ShareKeepRoom(ctx context.Context, in []ReservationFile, ropt transform.Res
 	for i, f := range in {
 		srcs[i] = reservationSource{file: f.Path, res: f.Reservation}
 	}
-	kept, _ := prepareReservations(srcs)
+	kept, _ := prepareReservations(srcs, ropt.SharerOwnPMSID)
 	keep := pairShares(kept, ropt, reservationInCloud(ctx, st)).keepRoom
 	return func(rid string) bool { return keep[rid] }
 }
