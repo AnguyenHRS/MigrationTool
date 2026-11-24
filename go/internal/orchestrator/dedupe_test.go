@@ -194,14 +194,21 @@ func TestMatchFieldsSetting(t *testing.T) {
 		t.Error("left-out fields were compared")
 	}
 
-	// Street, phone and membership are compared, not searched (see identity.query).
-	full := identityOf(guestDetails(), config.AllMatchFields).query()
+	// Street, city (phase 37e), phone and membership are compared, not searched (see identity.query).
+	all := identityOf(guestDetails(), config.AllMatchFields)
+	full := all.query()
 	want := ohip.ProfileQuery{
 		ProfileType: "Guest", Name: "Doe", GivenName: "Jane", Email: "jane@x.com", BirthDate: "1980-02-03",
-		IDNumber: "P123", City: "Bangkok", PostalCode: "10110", Country: "TH",
+		IDNumber: "P123", PostalCode: "10110", Country: "TH",
 	}
 	if full != want {
 		t.Errorf("full query %+v", full)
+	}
+	// The city left the search, not the comparison: same postal code and country, another city.
+	moved := guestDetails()
+	moved.Addresses.AddressInfo[0].Address.CityName = "Nonthaburi"
+	if same, _ := sameProfile(all, cloudJSON(t, moved)); same {
+		t.Error("a cloud profile in another city matched: the city is no longer compared")
 	}
 }
 

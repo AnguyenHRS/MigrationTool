@@ -120,6 +120,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return runUpdate(ctx, cmdArgs, &g, stdout, stderr)
 	case "monitor":
 		return runMonitor(ctx, cmdArgs, &g, stdout, stderr)
+	case "probe":
+		return runProbe(ctx, cmdArgs, &g, stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "unknown command %q\n", cmd)
 		usage(stderr)

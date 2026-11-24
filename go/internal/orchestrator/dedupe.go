@@ -24,7 +24,7 @@ type identity struct {
 	use                                     map[string]bool
 	profileType, name, givenName, birthDate string
 	// The primary entry (or the first), for the search filters only.
-	email, city, postalCode, country, idNumber string
+	email, postalCode, country, idNumber string
 	// Every entry of the create body, normalized (see the key functions), for the comparison.
 	emails, phones, addresses, memberships, idNumbers []string
 	// Tie-break values (rank): not part of the match.
@@ -80,7 +80,7 @@ func identityOf(d *transform.ProfileDetails, fields []string) identity {
 	if d.Addresses != nil && id.use[config.MatchAddress] {
 		if i := transform.PrimaryIndex(len(d.Addresses.AddressInfo), func(i int) bool { return d.Addresses.AddressInfo[i].Address.PrimaryInd }); i >= 0 {
 			a := d.Addresses.AddressInfo[i].Address
-			id.city, id.postalCode = a.CityName, a.PostalCode
+			id.postalCode = a.PostalCode
 			if a.Country != nil {
 				id.country = a.Country.Code
 			}
@@ -101,18 +101,31 @@ func identityOf(d *transform.ProfileDetails, fields []string) identity {
 	return id
 }
 
+// DuplicateQuery is the getProfiles search a post sends for a profile's create body b with the
+// match fields of settings (profileMatchFields); false when b has no details. `probe search`
+// times it with the post's own query, so the probe and the post cannot drift apart.
+func DuplicateQuery(b *transform.ProfileBody, fields []string) (ohip.ProfileQuery, bool) {
+	d := profileDetails(b)
+	if d == nil {
+		return ohip.ProfileQuery{}, false
+	}
+	return identityOf(d, fields).query(), true
+}
+
 // query is the getProfiles search for an identity. It sends only the filters whose server
 // matching is at least as loose as sameProfile, so the search can never drop the profile the
 // comparison would accept. Checked on UAT 2026-10-09: email (any case), birth date, ID
 // number, city, postal code and country find the stored profile. Left to the comparison:
 // street (the streetAddress filter found nothing for the joined address lines, which made a
-// duplicate company), phone (compared by digits, so another format must still match) and
-// membership (not verified on UAT).
+// duplicate company), city (phase 37e: city with country made the search 5 to 20 times
+// slower on PDXSIN-UAT, and one search timed out 4 times during a post; the address
+// comparison still holds the city), phone (compared by digits, so another format must still
+// match) and membership (not verified on UAT).
 func (id identity) query() ohip.ProfileQuery {
 	return ohip.ProfileQuery{
 		ProfileType: id.profileType, Name: id.name, GivenName: id.givenName,
 		Email: id.email, BirthDate: id.birthDate, IDNumber: id.idNumber,
-		City: id.city, PostalCode: id.postalCode, Country: id.country,
+		PostalCode: id.postalCode, Country: id.country,
 	}
 }
 
