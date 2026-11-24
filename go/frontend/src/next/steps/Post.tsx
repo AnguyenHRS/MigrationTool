@@ -324,9 +324,9 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
     mark('round ended')
   }
   // Every file of the run goes to its subfolder at once (decisions.md 2026-11-24): Success,
-  // Failed (refused or invalid), Failed_update (in OPERA Cloud, its update refused, phase 37c),
-  // Pending (waits, or its answer was lost), Ignore and UPDATE; only the files the run did not send
-  // (a stop) stay in the folder. Files of Failed, Failed_update and Pending whose records are all
+  // Failed (refused or invalid), UPDATE (in OPERA Cloud, only its update left: refused, phase 37f),
+  // Pending (waits, or its answer was lost) and Ignore; only the files the run did not send
+  // (a stop) stay in the folder. Files of Failed, UPDATE, Pending and Failed_update whose records are all
   // done by now go to Success. Go marks the run sorted.
   const sortFiles = async (runFolder: string) => {
     try {
@@ -335,11 +335,10 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
       const done = n('Success')
       setSorted(
         `${done} file${done === 1 ? '' : 's'} moved to Success, ${n('Failed')} to Failed` +
-          (n('Failed_update') ? `, ${n('Failed_update')} to Failed_update (in OPERA Cloud, update refused)` : '') +
+          (n('UPDATE') ? `, ${n('UPDATE')} to UPDATE (in OPERA Cloud, only the update is left)` : '') +
           (n('Pending') ? `, ${n('Pending')} to Pending (waiting)` : '') +
           (n('Ignore') ? `, ${n('Ignore')} to Ignore` : '') +
-          (n('UPDATE') ? `, ${n('UPDATE')} to UPDATE` : '') +
-          (r.settled?.length ? `; ${r.settled.length} from Failed, Failed_update or Pending to Success (every record done now)` : '') +
+          (r.settled?.length ? `; ${r.settled.length} from Failed, UPDATE or Pending to Success (every record done now)` : '') +
           (r.left?.length ? `; ${r.left.length} left in the folder (not sent: the post was stopped)` : '') +
           '.',
       )
@@ -446,7 +445,7 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
       {closeDialog}
       <StepHead
         title="Post to OPERA Cloud"
-        hint="Send the records to OPERA Cloud. Posting cannot be undone. After the post every file goes to its subfolder: Success, Failed, Failed_update (in OPERA Cloud, update refused), Pending (waits), Ignore or UPDATE. What failed or waits is in the Pending list under Details."
+        hint="Send the records to OPERA Cloud. Posting cannot be undone. After the post every file goes to its subfolder: Success, Failed, UPDATE (in OPERA Cloud, only the update is left), Pending (waits) or Ignore. What failed or waits is in the Pending list under Details."
         note={!busy && sum && open ? open : undefined}
         back={{ label: 'Back: Review', title: 'Step 4: the dry run', onClick: props.onReview, step: 3 }}
         next={{ label: 'Next: Verify', title: 'Step 6: check that the migration is complete', onClick: props.onVerify, primary: !allPosted, step: 5 }}
@@ -492,7 +491,7 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
         ) : nothingLeft ? (
           <>
             <h2>Nothing left to post</h2>
-            <p>No XML file is left in the folder; the failed files are in its Failed folder (Failed_update when the record is in OPERA Cloud and only its update was refused) and the waiting ones in Pending. Fix what Needs attention lists, then use Post failed files again (or put the next export in the folder) and Check.</p>
+            <p>No XML file is left in the folder; the failed files are in its Failed folder (UPDATE when the record is in OPERA Cloud and only its update was refused) and the waiting ones in Pending. Fix what Needs attention lists, then use Post failed files again (or put the next export in the folder) and Check.</p>
           </>
         ) : ready ? (
           <>
@@ -557,14 +556,14 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
             <span>
               {plural(post?.unsorted ?? 0, 'file')} of the last post {post?.unsorted === 1 ? 'is' : 'are'} still in the folder.
             </span>
-            <button type="button" className="n-btn primary" onClick={() => sortFiles(last.out ?? '').then(endRound)} title="Move each file of the last post to Success, Failed, Failed_update, Pending, Ignore or UPDATE; files of Failed, Failed_update and Pending whose records are all done now go to Success">
+            <button type="button" className="n-btn primary" onClick={() => sortFiles(last.out ?? '').then(endRound)} title="Move each file of the last post to Success, Failed, UPDATE, Pending or Ignore; files of Failed, UPDATE and Pending whose records are all done now go to Success">
               Sort files
             </button>
           </div>
         )}
         {!busy && !!folder && (
           <div className="n-row">
-            <button type="button" className="n-btn" aria-expanded={showFailed} onClick={() => setShowFailed(!showFailed)} title="List the files of the Failed, Failed_update and Pending folders and move them back, to post their failed or waiting steps again without a new export">
+            <button type="button" className="n-btn" aria-expanded={showFailed} onClick={() => setShowFailed(!showFailed)} title="List the files of the Failed, UPDATE and Pending folders and move them back, to post their failed or waiting steps again without a new export">
               Post failed files again…
             </button>
           </div>
@@ -581,7 +580,7 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
             unfinished before sending anything.
           </div>
           <div className="n-row">
-            <button type="button" className="n-btn primary" onClick={() => sortFiles(last.out ?? '').then(endRound)} title="Move each file to Success, Failed, Failed_update, Pending, Ignore or UPDATE; only the files the post did not send stay">
+            <button type="button" className="n-btn primary" onClick={() => sortFiles(last.out ?? '').then(endRound)} title="Move each file to Success, Failed, UPDATE, Pending or Ignore; only the files the post did not send stay">
               Sort files
             </button>
             <button type="button" className="n-btn" onClick={() => App.OpenRunFolder(last.out ?? '').catch((e) => setErr(errorText(e)))} title="Open the run folder: summary, problems, post.log and the file outcomes">

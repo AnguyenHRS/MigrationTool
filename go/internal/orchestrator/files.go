@@ -17,7 +17,7 @@ const (
 	// (decisions.md 2026-11-24, replaces 2026-11-06 (2)). "Post failed files again" moves it back.
 	FileFailed = "Failed"
 	// FileFailedUpdate: the file's records are in OPERA Cloud and the update from this newer
-	// export was refused or read back different (phase 37c): sorted into Failed_update, apart
+	// export was refused or read back different (phase 37c): sorted into UPDATE (phase 37f), apart
 	// from the files whose record never reached OPERA Cloud. Moved back like Failed.
 	FileFailedUpdate = "FailedUpdate"
 	// FilePending: a record or one of its steps waits for something (a profile, a block, the

@@ -235,7 +235,7 @@ const (
 	outNotSent // kept back by post --limit or a stop: nothing sent, the next run takes it (phase 20d)
 	outIgnored // block: status Cancel, Lost or Refused in OPERA Cloud, not migrated (Ignore, phase 28b)
 	// outUpdateFailed: in OPERA Cloud already, the update from a newer export was refused or read
-	// back different (phase 37c): counted as failed, the file goes to Failed_update.
+	// back different (phase 37c): counted as failed, the file goes to UPDATE (phase 37f).
 	outUpdateFailed
 )
 

@@ -18,8 +18,9 @@ import (
 
 // Sorting the export folder after a post (decisions.md 2026-11-24). Every file of the run goes
 // to the subfolder of its outcome; only a file the run did not send (a stop) stays, so a post of
-// every record leaves the folder empty. Then the files of Failed, Failed_update and Pending whose
-// records are all done in the job store (a later post finished their steps, or they were resolved by hand)
+// every record leaves the folder empty. A file whose record is in OPERA Cloud and whose update was
+// refused goes to UPDATE (phase 37f; Failed_update before, phase 37c). Then the files of Failed,
+// UPDATE, Pending and the legacy Failed_update whose records are all done in the job store (a later post finished their steps, or they were resolved by hand)
 // go to Success, so every file ends in the folder that says where its records are.
 
 // sortedMark is written in a run folder once its files are sorted: Step 5 offers Sort files
@@ -30,17 +31,17 @@ const sortedMark = "sorted.json"
 type SortResult struct {
 	Moved   map[string][]string `json:"moved"`   // subfolder -> files moved there from the folder
 	Left    []string            `json:"left"`    // not sent by the run: still in the folder
-	Settled []string            `json:"settled"` // from Failed, Failed_update or Pending to Success: every record done
+	Settled []string            `json:"settled"` // from Failed, UPDATE, Pending or Failed_update to Success: every record done
 }
 
 // outcomeFolder is the subfolder of each file outcome; NotSent has none (it stays).
 var outcomeFolder = map[string]string{
 	orchestrator.FileSuccess: "Success", orchestrator.FileFailed: "Failed", orchestrator.FilePending: "Pending",
-	orchestrator.FileIgnore: "Ignore", orchestrator.FileUpdate: "UPDATE", orchestrator.FileFailedUpdate: "Failed_update",
+	orchestrator.FileIgnore: "Ignore", orchestrator.FileUpdate: "UPDATE", orchestrator.FileFailedUpdate: "UPDATE",
 }
 
 // SortPostFiles sorts the files a post left directly in folder by its run's files.json, settles
-// Failed, Failed_update and Pending (see above) and marks the run sorted.
+// Failed, UPDATE, Pending and Failed_update (see above) and marks the run sorted.
 func (a *App) SortPostFiles(folder, runFolder string) (SortResult, error) {
 	if err := a.licensed(); err != nil {
 		return SortResult{}, err
@@ -86,7 +87,7 @@ func sortFolder(dir string, outcomes map[string]string, storePath string, abs fu
 	return r, err
 }
 
-// settle moves to Success the files of dir's Failed, Failed_update and Pending subfolders whose records have
+// settle moves to Success the files of dir's retry subfolders (Failed, UPDATE, Pending, Failed_update) whose records have
 // jobs in the store and all of them done. A file without a job (never posted: invalid, or an
 // older version of a record) stays where it is. No store yet: nothing to settle. abs makes a
 // job's relative file path absolute (from the app's folder).
@@ -139,9 +140,9 @@ func settle(dir, storePath string, abs func(string) string) ([]string, error) {
 			}
 			// Only the version that was posted: a changed export that was invalid has the
 			// earlier version's jobs, all done, but is not in OPERA Cloud itself. A file of
-			// Failed_update was not created from: its update job keeps the body's hash, not the
-			// file's, so a done update of it is enough (phase 37c).
-			sentUpdate := sub == "Failed_update" && updated[key]
+			// UPDATE (or the legacy Failed_update) was not created from: its update job keeps the
+			// body's hash, not the file's, so a done update of it is enough (phase 37c, 37f).
+			sentUpdate := (sub == "UPDATE" || sub == "Failed_update") && updated[key]
 			if h := sha256File(filepath.Join(dir, sub, e.Name())); !sentUpdate && (h == "" || !slices.Contains(created[key], h)) {
 				continue
 			}

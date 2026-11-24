@@ -12,9 +12,10 @@ import (
 // SortFolders are the subfolders an export folder's files are moved into after a post (the
 // desktop app does it): they are never read again, by any command. Ignore holds files with
 // nothing left to migrate (packages that ended before the business date). UPDATE holds files
-// whose records are in OPERA Cloud already and changed, set aside with Update changed records =
-// No (phase 19) for a later batch. Failed_update holds files whose records are in OPERA Cloud
-// and whose update was refused (phase 37c).
+// whose records are in OPERA Cloud already and only their update is left: the update was refused
+// (phase 37f), or the file was set aside with Update changed records = No (phase 19). Failed_update
+// held the refused updates in phase 37c; nothing is sorted there any more, but its files are still
+// listed by Post failed files again and settled.
 var SortFolders = []string{"Success", "Failed", "Failed_update", "Pending", "Ignore", "UPDATE"}
 
 // Top and Gone are the Folder values of a file that is in no sort folder.
