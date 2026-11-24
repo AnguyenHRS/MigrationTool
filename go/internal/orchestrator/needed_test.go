@@ -79,7 +79,7 @@ func TestRoomRoutingFailedKeepsFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	if j := stepJob(t, st, "30081651", store.StepRoomRouting); res.Routing.Failed != 0 || j.Status != store.Failed ||
-		res.Files[files[0]] != FilePending || res.Files[files[1]] != FileSuccess {
+		res.Files[files[0]] != FileFailed || res.Files[files[1]] != FileSuccess {
 		t.Errorf("routing %+v, job %s, files %s %s; %v", res.Routing, j.Status, res.Files[files[0]], res.Files[files[1]], errorsOf(res.Problems))
 	}
 }
@@ -137,7 +137,7 @@ func TestShareOpenKeepsBothFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if j := stepJob(t, st, "30081652", store.StepCombineShare); j.Status != store.Failed || res.Files[files[0]] != FilePending || res.Files[files[1]] != FilePending {
+	if j := stepJob(t, st, "30081652", store.StepCombineShare); j.Status != store.Failed || res.Files[files[0]] != FileFailed || res.Files[files[1]] != FileFailed {
 		t.Errorf("job %s, files %s %s", j.Status, res.Files[files[0]], res.Files[files[1]])
 	}
 }
@@ -163,7 +163,7 @@ func TestStopKeepsPostPhaseFiles(t *testing.T) {
 		if !res.Stopped || res.Reservations.Created != 2 || res.RoomRouting != nil || len(cloud.roomRoutingBodies) != 0 {
 			t.Fatalf("stopped %v, %+v, routing %+v, %d bodies", res.Stopped, res.Reservations, res.RoomRouting, len(cloud.roomRoutingBodies))
 		}
-		if j.Status != store.Pending || j.WaitingOn != "" || j.Attempt != 0 || res.Files[files[0]] != FilePending || res.Files[files[1]] != FileSuccess {
+		if j.Status != store.Pending || j.WaitingOn != "" || j.Attempt != 0 || res.Files[files[0]] != FileNotSent || res.Files[files[1]] != FileSuccess {
 			t.Errorf("job %s (attempt %d, waiting on %q), files %s %s", j.Status, j.Attempt, j.WaitingOn, res.Files[files[0]], res.Files[files[1]])
 		}
 		cloud.resErr = nil
@@ -209,7 +209,7 @@ func TestStopKeepsPostPhaseFiles(t *testing.T) {
 		if j := stepJob(t, st, "30081651", store.StepCombineShare); j.Status != "" {
 			t.Errorf("main leg has a combine job (%s): the job belongs to the joining leg", j.Status)
 		}
-		if res.Files[files[0]] != FilePending || res.Files[files[1]] != FilePending {
+		if res.Files[files[0]] != FileNotSent || res.Files[files[1]] != FileNotSent {
 			t.Errorf("files %s %s", res.Files[files[0]], res.Files[files[1]])
 		}
 		cloud.resErr = nil
@@ -260,7 +260,7 @@ func TestCheckInOtherDateKeepsFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	if j = stepJob(t, st, "30081651", store.StepCheckIn); *res.CheckIns != (CheckInCounts{Invalid: 1}) || j.Status != store.Failed || j.LastError == "" ||
-		j.Attempt != 0 || res.Files[files[0]] != FilePending {
+		j.Attempt != 0 || res.Files[files[0]] != FileFailed {
 		t.Errorf("no room: %+v, job %s (%q, attempt %d), file %s", res.CheckIns, j.Status, j.LastError, j.Attempt, res.Files[files[0]])
 	}
 
@@ -302,7 +302,7 @@ func TestChangedInvalidIsPending(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if res.Reservations.Invalid != 1 || res.Reservations.Skipped != 0 || res.Files[files[0]] != FilePending ||
+		if res.Reservations.Invalid != 1 || res.Reservations.Skipped != 0 || res.Files[files[0]] != FileFailed ||
 			cloud.resCreates != 1 || len(cloud.linkBodies) != 0 || !hasProblem(res.Problems, "the new version is invalid, not updated") {
 			t.Errorf("changed and invalid: %+v, file %s, %d creates %d updates; %v", res.Reservations, res.Files[files[0]],
 				cloud.resCreates, len(cloud.linkBodies), res.Problems)
@@ -341,7 +341,7 @@ func TestChangedInvalidIsPending(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if res.Profiles.Invalid != 1 || res.Profiles.Skipped != 0 || res.Files[files[0]] != FilePending || cloud.creates != 1 || cloud.profilePuts != 0 {
+		if res.Profiles.Invalid != 1 || res.Profiles.Skipped != 0 || res.Files[files[0]] != FileFailed || cloud.creates != 1 || cloud.profilePuts != 0 {
 			t.Errorf("changed and invalid: %+v, file %s, %d creates %d PUTs; %v", res.Profiles, res.Files[files[0]], cloud.creates, cloud.profilePuts, res.Problems)
 		}
 		if j, _, _ := st.Get(ctx, store.EntityProfile, "15470", store.StepCreate); j.Status != store.Done {

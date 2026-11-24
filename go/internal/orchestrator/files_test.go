@@ -11,10 +11,10 @@ import (
 )
 
 // TestFileOutcomes: every file of a run gets one outcome, the worst of its records: a posted
-// reservation (with its embedded profiles) is Success; one whose routing is refused is Pending
-// (the reservation is in the cloud, only an extra step failed, decisions.md 2026-11-06);
+// reservation (with its embedded profiles) is Success; one whose routing is refused is Failed
+// (an own step refused, decisions.md 2026-11-24);
 // one posted before its block, its link waiting, is Pending; a file that cannot be read is
-// Pending; a re-run of a done file is Success.
+// Failed; a re-run of a done file is Success.
 func TestFileOutcomes(t *testing.T) {
 	ctx := context.Background()
 	cloud := &routingRefused{fakeCloud: newFakeCloud(), pmsid: "29525401"}
@@ -26,11 +26,11 @@ func TestFileOutcomes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Files) != 3 || res.Files[bad] != FilePending {
+	if len(res.Files) != 3 || res.Files[bad] != FileFailed {
 		t.Fatalf("files %v", res.Files)
 	}
 	// The routing of 29525401 is refused; 30081651's goes through.
-	if res.Files[files[1]] != FilePending || res.Files[files[0]] != FileSuccess || !hasProblem(res.Problems, "Overlapping instructions") {
+	if res.Files[files[1]] != FileFailed || res.Files[files[0]] != FileSuccess || !hasProblem(res.Problems, "Overlapping instructions") {
 		t.Errorf("files %v; %v", res.Files, errorsOf(res.Problems))
 	}
 	again, _ := Post(ctx, files[:1], postOptions(t, st, cloud))
@@ -64,4 +64,45 @@ func (c *routingRefused) CreateRouting(ctx context.Context, id string, body []by
 		return &ohip.HTTPError{Op: "putRoutingInstructions", Status: 400, Detail: "Overlapping instructions"}
 	}
 	return c.fakeCloud.CreateRouting(ctx, id, body)
+}
+
+// TestFileOutcomeRules (decisions.md 2026-11-24): a refusal or an invalid record goes to Failed,
+// a wait or a lost answer to Pending, a record not sent stays in the folder (NotSent); an
+// embedded profile's failure only makes its file wait; a step a stop left is NotSent.
+func TestFileOutcomeRules(t *testing.T) {
+	for _, c := range []struct {
+		o    outcome
+		want string
+	}{
+		{outFailed, FileFailed}, {outInvalid, FileFailed}, {outWaiting, FilePending}, {outUnfinished, FilePending},
+		{outNotSent, FileNotSent}, {outPast, FileIgnore}, {outChanged, FileUpdate}, {outCreated, FileSuccess}, {outSkipped, FileSuccess},
+	} {
+		if got := fileOutcome(c.o); got != c.want {
+			t.Errorf("outcome %d: %s, want %s", c.o, got, c.want)
+		}
+	}
+	f := newFileOutcomes([]string{"r.xml", "s.xml", "old.xml", "left.xml"})
+	f.noteEmbedded("r.xml", outFailed)
+	f.note("s.xml", outWaiting)
+	f.note("s.xml", outNotSent) // a record still to send keeps the file in the folder
+	f.note("s.xml", outCreated)
+	f.follow("s.xml", []string{"old.xml"})
+	got := f.result()
+	if got["r.xml"] != FilePending || got["s.xml"] != FileNotSent || got["old.xml"] != FileNotSent || got["left.xml"] != FileNotSent {
+		t.Errorf("files %v", got)
+	}
+	for _, c := range []struct {
+		j    store.Job
+		want string
+	}{
+		{store.Job{Status: store.Failed}, FileFailed},
+		{store.Job{Status: store.Pending}, FileNotSent},
+		{store.Job{Status: store.Pending, WaitingOn: "update"}, FilePending},
+		{store.Job{Status: store.Waiting, WaitingOn: "block:G"}, FilePending},
+		{store.Job{Status: store.Inflight}, FilePending},
+	} {
+		if got := stepFileOutcome(c.j); got != c.want {
+			t.Errorf("step job %+v: %s, want %s", c.j, got, c.want)
+		}
+	}
 }

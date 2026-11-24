@@ -138,15 +138,18 @@ func writeInterrupted(ir store.InterruptedRun, runsDir string) (RecoveredRun, er
 }
 
 // fileOutcomeOf turns a RawFile status into a files.json outcome: only a file whose records
-// are all in the cloud is Success; one the run left unfinished stays in the folder (Pending).
+// are all in the cloud is Success; a failed one goes to Failed; one waiting or with an answer the
+// run lost goes to Pending; one the run did not start stays in the folder (decisions.md 2026-11-24).
 func fileOutcomeOf(status string) string {
 	switch status {
 	case "Done":
 		return FileSuccess
 	case "Failed":
 		return FileFailed
+	case "Waiting", "Unknown":
+		return FilePending
 	}
-	return FilePending
+	return FileNotSent
 }
 
 func readProblemsJSON(dir string) ([]Issue, bool) {

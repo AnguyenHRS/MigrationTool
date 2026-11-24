@@ -149,7 +149,7 @@ func TestCancelUnmapped(t *testing.T) {
 		if *res.Cancels != (CancelCounts{Invalid: 1}) || cloud.resCreates+len(cloud.cancelBodies) != 0 || !hasProblem(res.Problems, c.want) || !hasProblem(res.Problems, "not created: its cancellation") {
 			t.Errorf("code %q: %+v, %d creates; %v", c.code, res.Cancels, cloud.resCreates, res.Problems)
 		}
-		if res.Files[files[0]] != FilePending || res.Files[files[1]] != FilePending {
+		if res.Files[files[0]] != FileFailed || res.Files[files[1]] != FileFailed {
 			t.Errorf("code %q: file outcomes %v", c.code, res.Files)
 		}
 	}

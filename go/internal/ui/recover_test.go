@@ -63,7 +63,7 @@ func TestRecoverRunsAtStart(t *testing.T) {
 	if s.LastPost["interrupted"] != true || s.Done {
 		t.Errorf("post state %+v: want the interrupted run, not done", s)
 	}
-	files, err := a.RunFiles(dir)
+	files, err := a.runFiles(dir)
 	if err != nil || files[file] != orchestrator.FileSuccess {
 		t.Errorf("files.json %v %v, want %s Success", files, err, file)
 	}

@@ -1,8 +1,9 @@
 // Post failed files again (phase 35c). Step 5 moves the files whose records failed into the
-// export folder's Failed subfolder, which Check and Post never read. A record already in OPERA
+// export folder's Failed subfolder, and the ones that wait into Pending (decisions.md
+// 2026-11-24); Check and Post never read them. A record already in OPERA
 // Cloud whose later step failed (preferences, negotiated rates, ...) is retried by posting the
 // same file again: the job store sends only the steps that are not done. This panel lists the
-// Failed files with why they failed and moves the chosen ones back; the gate then asks for
+// Failed and Pending files with why they failed and moves the chosen ones back; the gate then asks for
 // Check and Review as for any file added, and a mapping fixed meanwhile is used.
 import { useEffect, useState } from 'react'
 import { App, errorText } from '../../api'
@@ -55,10 +56,10 @@ export default function FailedFiles(props: { folder: string; onRestored: () => v
       <h2>Post failed files again</h2>
       <p className="n-dim">
         Fix the cause first (the mapping, or the record in OPERA Cloud), then move the files back. A record already in OPERA Cloud is not created again: the post sends only its
-        failed or unfinished steps, after reading OPERA Cloud.
+        failed or unfinished steps, after reading OPERA Cloud. Pending files wait for something (a block, a profile, the business date); a later post finishes them where they are.
       </p>
-      {files === undefined && !err && <p className="n-dim">Reading the Failed folder…</p>}
-      {files?.length === 0 && <p>No XML file in the Failed folder.</p>}
+      {files === undefined && !err && <p className="n-dim">Reading the Failed and Pending folders…</p>}
+      {files?.length === 0 && <p>No XML file in the Failed or Pending folder.</p>}
       {!!files?.length && (
         <div className="n-tablebox">
           <table className="n-table n-list">
@@ -66,6 +67,7 @@ export default function FailedFiles(props: { folder: string; onRestored: () => v
               <tr>
                 <th />
                 <th>File</th>
+                <th>Folder</th>
                 <th>Why (open steps in the job store)</th>
               </tr>
             </thead>
@@ -76,6 +78,7 @@ export default function FailedFiles(props: { folder: string; onRestored: () => v
                     <input type="checkbox" checked={picked.has(f.path)} onChange={() => toggle(f.path)} aria-label={'Move back ' + f.name} />
                   </td>
                   <td className="mono">{f.name}</td>
+                  <td>{f.folder}</td>
                   <td>{f.steps.length ? f.steps.map((s) => <div key={s}>{s}</div>) : <span className="n-dim">Nothing open: the record failed before its create, see Needs attention</span>}</td>
                 </tr>
               ))}
@@ -84,7 +87,7 @@ export default function FailedFiles(props: { folder: string; onRestored: () => v
         </div>
       )}
       <div className="n-row">
-        <button type="button" className="n-btn primary" disabled={busy || picked.size === 0} onClick={restore} title="Move the ticked files from Failed back into the export folder">
+        <button type="button" className="n-btn primary" disabled={busy || picked.size === 0} onClick={restore} title="Move the ticked files from Failed or Pending back into the export folder">
           Move back to the folder ({picked.size})
         </button>
         <button type="button" className="n-btn" onClick={props.onClose}>

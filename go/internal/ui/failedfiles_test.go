@@ -60,7 +60,7 @@ func TestRestoreFailedFiles(t *testing.T) {
 	}
 	other := filepath.Join(dir, "Success", "c.xml")
 	writeFile(t, other)
-	if _, err := restoreFailed(dir, []string{other}); err == nil || !strings.Contains(err.Error(), "not in the Failed folder") {
+	if _, err := restoreFailed(dir, []string{other}); err == nil || !strings.Contains(err.Error(), "not in the Failed or Pending folder") {
 		t.Errorf("outside Failed: %v", err)
 	}
 	moved, err := restoreFailed(dir, []string{a})

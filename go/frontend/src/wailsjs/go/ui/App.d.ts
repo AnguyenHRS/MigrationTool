@@ -117,8 +117,6 @@ export function MarkComplete(arg1:string):Promise<ui.HotelCard>;
 
 export function Mode():Promise<string>;
 
-export function MoveFileGroups(arg1:string,arg2:Record<string, Array<string>>):Promise<Record<string, Array<string>>>;
-
 export function MoveFiles(arg1:string,arg2:Array<string>,arg3:string):Promise<Array<string>>;
 
 export function OpenAvailabilityInput(arg1:string,arg2:string):Promise<string>;
@@ -179,8 +177,6 @@ export function RestoreStore():Promise<string>;
 
 export function ResumePost():Promise<void>;
 
-export function RunFiles(arg1:string):Promise<Record<string, string>>;
-
 export function RunProblems(arg1:string):Promise<string>;
 
 export function SaveCSV(arg1:string,arg2:string,arg3:string):Promise<string>;
@@ -216,6 +212,8 @@ export function SetTrackingFiles(arg1:string,arg2:string):Promise<void>;
 export function SetUtilityFile(arg1:string,arg2:string):Promise<void>;
 
 export function SetUtilityReport(arg1:string,arg2:string):Promise<void>;
+
+export function SortPostFiles(arg1:string,arg2:string):Promise<ui.SortResult>;
 
 export function StartNewStore(arg1:string):Promise<void>;
 

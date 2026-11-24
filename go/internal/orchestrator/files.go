@@ -7,12 +7,21 @@ import (
 	"oxi2ohip/internal/store"
 )
 
-// File outcomes of a post, for sorting the export folder (decisions.md 2026-10-23): the desktop
-// app moves each file into Success, Failed, Pending or Ignore under the folder.
+// File outcomes of a post, for sorting the export folder (decisions.md 2026-10-23, 2026-11-24):
+// the desktop app moves each file into Success, Failed, Pending, Ignore or UPDATE under the
+// folder; only a file the run did not send (FileNotSent) stays in the folder, so a post of every
+// record leaves it empty.
 const (
 	FileSuccess = "Success" // every record of the file is in OPERA Cloud (created, matched, done before)
-	FileFailed  = "Failed"  // a record of the file failed during the post
-	FilePending = "Pending" // a record failed validation, waits or is unfinished; or the file was not read
+	// FileFailed: a record of the file, or one of its own steps, was refused or is invalid
+	// (decisions.md 2026-11-24, replaces 2026-11-06 (2)). "Post failed files again" moves it back.
+	FileFailed = "Failed"
+	// FilePending: a record or one of its steps waits for something (a profile, a block, the
+	// business date) or its outcome is unknown; the job store takes it on a later post.
+	FilePending = "Pending"
+	// FileNotSent: the run did not send the file (a stop, post --limit): it stays in the folder
+	// for the next post.
+	FileNotSent = "NotSent"
 	// FileIgnore: nothing in the file can be migrated any more (a package whose details all
 	// ended before the business date, a reservation that departs by it; decisions.md
 	// 2026-10-25), so it is set aside, never posted.
@@ -23,8 +32,9 @@ const (
 	FileUpdate = "Update"
 )
 
-// fileRank orders the outcomes: the worst of a file's records wins.
-var fileRank = map[string]int{FileIgnore: 0, FileSuccess: 0, FileUpdate: 1, FilePending: 2, FileFailed: 3}
+// fileRank orders the outcomes: the worst of a file's records wins. NotSent is above Pending so
+// a file with a record still to send stays in the folder; Failed is above all.
+var fileRank = map[string]int{FileIgnore: 0, FileSuccess: 0, FileUpdate: 1, FilePending: 2, FileNotSent: 3, FileFailed: 4}
 
 // fileOutcomes folds every job outcome of a run into its source file.
 type fileOutcomes map[string]string
@@ -32,7 +42,7 @@ type fileOutcomes map[string]string
 func newFileOutcomes(files []string) fileOutcomes {
 	f := fileOutcomes{}
 	for _, name := range files {
-		f[name] = "" // no outcome yet: Pending at the end
+		f[name] = "" // no outcome yet: NotSent at the end
 	}
 	return f
 }
@@ -47,63 +57,73 @@ func (f fileOutcomes) set(file, outcome string) {
 	}
 }
 
-// note records one job outcome: failed → Failed; invalid, waiting, unfinished, not sent → Pending; a
-// past stay → Ignore; the rest (created, matched, skipped, nothing to do) → Success.
-func (f fileOutcomes) note(file string, o outcome) {
+// fileOutcome is the file outcome of one job outcome: failed or invalid → Failed; waiting or
+// unfinished → Pending; not sent → NotSent; a past stay → Ignore; changed → Update; the rest
+// (created, matched, skipped, nothing to do) → Success.
+func fileOutcome(o outcome) string {
 	switch o {
-	case outFailed:
-		f.set(file, FileFailed)
-	case outInvalid, outWaiting, outUnfinished, outNotSent:
-		f.set(file, FilePending)
+	case outFailed, outInvalid:
+		return FileFailed
+	case outWaiting, outUnfinished:
+		return FilePending
+	case outNotSent:
+		return FileNotSent
 	case outPast, outIgnored:
-		f.set(file, FileIgnore)
+		return FileIgnore
 	case outChanged:
-		f.set(file, FileUpdate)
-	default:
-		f.set(file, FileSuccess)
+		return FileUpdate
 	}
+	return FileSuccess
 }
 
-// noteStep records the outcome of an extra step of a record that is in the cloud (AR account,
-// keywords, preferences, negotiated rates, commission, relationships, routing, fixed charges):
-// a failed step makes the file Pending, not Failed, since its own record was created
-// (decisions.md 2026-11-06). Its error stays in the run's problems and the store retries it.
-func (f fileOutcomes) noteStep(file string, o outcome) {
-	if o == outFailed {
+// note records one job outcome of the file's own record or of one of its own steps (routing,
+// fixed charges, AR account, keywords, preferences, negotiated rates, commission,
+// relationships): a refused step makes the file Failed too (decisions.md 2026-11-24).
+func (f fileOutcomes) note(file string, o outcome) {
+	f.set(file, fileOutcome(o))
+}
+
+// noteEmbedded records an outcome of a profile inside a reservation or block file. It is not
+// that file's record (decisions.md 2026-11-06 (1)): its failed create or step only makes the
+// file wait (Pending); the error stays in the problems and the store retries it.
+func (f fileOutcomes) noteEmbedded(file string, o outcome) {
+	if o == outFailed || o == outInvalid {
 		f.set(file, FilePending)
 		return
 	}
 	f.note(file, o)
 }
 
-// follow gives files superseded by file its outcome: Success or Ignore once it is settled, else
-// Pending (decisions.md 2026-10-25 for rates; phase 18e for reservations).
+// follow gives files superseded by file its outcome, so the versions of a record are sorted
+// together and "Post failed files again" brings them back together (decisions.md 2026-10-25 for
+// rates; phase 18e for reservations).
 func (f fileOutcomes) follow(file string, superseded []string) {
 	o := f[file]
+	if o == "" {
+		o = FileNotSent
+	}
 	for _, s := range superseded {
-		switch o {
-		case FileSuccess, FileIgnore, FileUpdate:
-			f.set(s, o)
-		default:
-			f.set(s, FilePending)
-		}
+		f.set(s, o)
 	}
 }
 
 // notePostPhases adds the steps run after the reservations. Block link and cancel come from
-// the store, where each job ended: done → Success, anything else → Pending. A failed block
-// link is an extra step of a reservation that was created (decisions.md 2026-11-06); a failed
-// cancel is the file's own action and stays Failed. Room routing, share join and check-in come
-// from the steps the run's reservations need (phase 21a): a needed step whose job is not done
-// (waiting, failed, unfinished, not started, or missing) makes each of its files Pending. A
-// job of a step the record no longer needs holds no file.
+// the store, where each job ended. Room routing, share join and check-in come from the steps the
+// run's reservations need (phase 21a); a job of a step the record no longer needs holds no file.
+// A step that is not done sorts its files by its job (stepFileOutcome): failed → Failed,
+// waiting or unfinished → Pending, not started after a stop → NotSent (decisions.md 2026-11-24).
 func (f fileOutcomes) notePostPhases(ctx context.Context, st *store.Store, needed []neededStep) {
 	for _, n := range needed {
-		if done, err := isStepDone(ctx, st, n.rid, n.step); err == nil && done {
+		j, ok, err := st.Get(ctx, store.EntityReservation, n.rid, n.step)
+		if err == nil && ok && j.Status == store.Done {
 			continue
 		}
+		o := FilePending // no job or unreadable: a later post takes it
+		if err == nil && ok {
+			o = stepFileOutcome(j)
+		}
 		for _, file := range n.files {
-			f.set(file, FilePending)
+			f.set(file, o)
 		}
 	}
 	jobs, err := st.Jobs(ctx, time.Time{}, time.Time{})
@@ -114,27 +134,34 @@ func (f fileOutcomes) notePostPhases(ctx context.Context, st *store.Store, neede
 		if j.Step != store.StepBlockLink && j.Step != store.StepCancel {
 			continue
 		}
-		switch j.Status {
-		case store.Done:
+		if j.Status == store.Done {
 			f.set(j.File, FileSuccess)
-		case store.Failed:
-			if j.Step == store.StepCancel {
-				f.set(j.File, FileFailed)
-			} else {
-				f.set(j.File, FilePending)
-			}
-		default:
-			f.set(j.File, FilePending)
+		} else {
+			f.set(j.File, stepFileOutcome(j))
 		}
 	}
 }
 
-// result gives each file its outcome; a file no job came from (not readable, ignored) is Pending.
+// stepFileOutcome is the file outcome of a step job that is not done: failed → Failed; pending
+// without a wait (a step a stop left, phase 21a (4)) → NotSent; waiting, inflight or pending
+// with a wait → Pending.
+func stepFileOutcome(j store.Job) string {
+	switch {
+	case j.Status == store.Failed:
+		return FileFailed
+	case j.Status == store.Pending && j.WaitingOn == "":
+		return FileNotSent
+	}
+	return FilePending
+}
+
+// result gives each file its outcome; a file no job came from (the run stopped before it) is
+// NotSent: it stays in the folder for the next post.
 func (f fileOutcomes) result() map[string]string {
 	out := map[string]string{}
 	for file, o := range f {
 		if o == "" {
-			o = FilePending
+			o = FileNotSent
 		}
 		out[file] = o
 	}

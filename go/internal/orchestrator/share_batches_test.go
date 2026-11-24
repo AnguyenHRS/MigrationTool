@@ -233,7 +233,7 @@ func TestPairSharesFromStore(t *testing.T) {
 		}
 		j := stepJob(t, st, batchJoin, store.StepCombineShare)
 		if *res.Shares != (ShareCounts{Failed: 1}) || cloud.sharePosts != 0 || len(cloud.assignBodies) != 0 || j.Status != store.Failed ||
-			!hasProblem(res.Problems, "share legs hold different rooms") || res.Files[join] != FilePending {
+			!hasProblem(res.Problems, "share legs hold different rooms") || res.Files[join] != FileFailed {
 			t.Errorf("%+v, %d posts, %d assigns, job %s, file %s; %v", res.Shares, cloud.sharePosts, len(cloud.assignBodies), j.Status, res.Files[join], res.Problems)
 		}
 	})

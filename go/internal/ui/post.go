@@ -131,6 +131,10 @@ type PostState struct {
 	// DryChoice: the post options the last dry run was made with (phase 20x); nil when there is
 	// none, or it was made before 20x.
 	DryChoice *PostChoice `json:"dryChoice,omitempty"`
+	// Unsorted: files of the folder the last post gave a subfolder and that are still in it, the
+	// post not marked sorted (the app closed, or the move failed): Step 5 offers Sort files
+	// (decisions.md 2026-11-24).
+	Unsorted int `json:"unsorted"`
 }
 
 // PostState reads the folder's last dry run and last post summaries from their run folders.
@@ -154,6 +158,7 @@ func (a *App) PostState(folder string) PostState {
 		p, errP := os.Stat(filepath.Join(post, "summary.json"))
 		// An interrupted post (phase 32d) has no counts of what is left: the dry run's total is.
 		s.PostAfterDry = errD == nil && errP == nil && p.ModTime().After(d.ModTime()) && s.LastPost["interrupted"] != true
+		s.Unsorted = unsortedFiles(a.abs(folder), post)
 	}
 	return s
 }

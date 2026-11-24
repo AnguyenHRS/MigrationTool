@@ -286,7 +286,7 @@ func TestPostRestrictionReplayError(t *testing.T) {
 		t.Errorf("counts %+v, gets %d, posts %d", r, cloud.restr.gets, cloud.restr.posts)
 	}
 	for _, f := range files {
-		if res.Files[f] != FilePending {
+		if res.Files[f] != FileFailed {
 			t.Errorf("%s: %s", filepath.Base(f), res.Files[f])
 		}
 	}

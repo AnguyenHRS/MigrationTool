@@ -1190,7 +1190,7 @@ func (a *App) MoveFiles(folder string, files []string, target string) ([]string,
 	return a.moveFiles(folder, files, target)
 }
 
-// moveFiles is MoveFiles without the licence check and the timing (MoveFileGroups has both).
+// moveFiles is MoveFiles without the licence check and the timing.
 func (a *App) moveFiles(folder string, files []string, target string) ([]string, error) {
 	if !cli.IsSortFolder(target) {
 		return nil, fmt.Errorf("%q is not one of %s", target, strings.Join(cli.SortFolders, ", "))
@@ -1225,26 +1225,6 @@ func (a *App) moveFiles(folder string, files []string, target string) ([]string,
 	return moved, nil
 }
 
-// MoveFileGroups moves the files of each group into its subfolder (target -> files, as
-// MoveFiles), in one call: Step 5 sorts Success, Failed, Ignore and UPDATE after a post
-// (phase 32a). It returns where each group's files went; on an error, what was moved so far.
-func (a *App) MoveFileGroups(folder string, groups map[string][]string) (map[string][]string, error) {
-	if err := a.licensed(); err != nil {
-		return nil, err
-	}
-	defer timed("MoveFileGroups")()
-	out := map[string][]string{}
-	targets := slices.Sorted(maps.Keys(groups))
-	for _, target := range targets {
-		moved, err := a.moveFiles(folder, groups[target], target)
-		out[target] = moved
-		if err != nil {
-			return out, err
-		}
-	}
-	return out, nil
-}
-
 // LogClientError writes an error of the page (a screen that failed to render, an unhandled
 // promise) to the app log, so a blank or broken screen can be explained. Message and stack
 // only: the page never sends form values here.
@@ -1276,12 +1256,8 @@ func (a *App) RunProblems(runFolder string) (string, error) {
 	return string(raw), nil
 }
 
-// RunFiles reads the outcome of each file of a live post (files.json in its run folder).
-func (a *App) RunFiles(runFolder string) (map[string]string, error) {
-	if err := a.licensed(); err != nil {
-		return nil, err
-	}
-	defer timed("RunFiles")()
+// runFiles reads the outcome of each file of a live post (files.json in its run folder).
+func (a *App) runFiles(runFolder string) (map[string]string, error) {
 	raw, err := os.ReadFile(filepath.Join(a.abs(runFolder), "files.json"))
 	if err != nil {
 		return nil, err

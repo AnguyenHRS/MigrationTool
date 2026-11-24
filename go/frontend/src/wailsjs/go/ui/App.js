@@ -226,10 +226,6 @@ export function Mode() {
   return window['go']['ui']['App']['Mode']();
 }
 
-export function MoveFileGroups(arg1, arg2) {
-  return window['go']['ui']['App']['MoveFileGroups'](arg1, arg2);
-}
-
 export function MoveFiles(arg1, arg2, arg3) {
   return window['go']['ui']['App']['MoveFiles'](arg1, arg2, arg3);
 }
@@ -350,10 +346,6 @@ export function ResumePost() {
   return window['go']['ui']['App']['ResumePost']();
 }
 
-export function RunFiles(arg1) {
-  return window['go']['ui']['App']['RunFiles'](arg1);
-}
-
 export function RunProblems(arg1) {
   return window['go']['ui']['App']['RunProblems'](arg1);
 }
@@ -424,6 +416,10 @@ export function SetUtilityFile(arg1, arg2) {
 
 export function SetUtilityReport(arg1, arg2) {
   return window['go']['ui']['App']['SetUtilityReport'](arg1, arg2);
+}
+
+export function SortPostFiles(arg1, arg2) {
+  return window['go']['ui']['App']['SortPostFiles'](arg1, arg2);
 }
 
 export function StartNewStore(arg1) {

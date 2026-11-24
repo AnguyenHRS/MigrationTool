@@ -212,7 +212,7 @@ type PostResult struct {
 	NotSent map[string]int
 	Stopped bool
 	// Files is each XML file of the run and its outcome (FileSuccess, FileFailed, FilePending,
-	// FileIgnore),
+	// FileNotSent, FileIgnore, FileUpdate),
 	// for sorting the export folder; written to files.json.
 	Files    map[string]string
 	Problems []Issue
@@ -307,7 +307,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	}
 	for _, p := range problems {
 		if p.Severity == transform.SeverityError {
-			outcomes.set(p.File, FilePending) // not readable or not usable: not posted
+			outcomes.set(p.File, FileFailed) // not readable or not usable: not posted, fixed in the file or the mapping
 		}
 	}
 
@@ -392,12 +392,12 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		// (decisions.md 2026-11-06); their errors stay in the problems.
 		f := profiles[i].file
 		if profiles[i].embedded {
-			outcomes.noteStep(f, r.profile)
+			outcomes.noteEmbedded(f, r.profile)
 			continue
 		}
 		outcomes.note(f, r.profile)
 		for _, o := range []outcome{r.commission, r.profileRouting, r.preferences, r.ar, r.keywords} {
-			outcomes.noteStep(f, o)
+			outcomes.note(f, o)
 		}
 	}
 
@@ -414,20 +414,14 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 			res.Problems = append(res.Problems, r.problems...)
 			res.notSent("packages", r.profile)
 			files := append([]string{pkgs[i].file}, pkgs[i].superseded...)
-			for j, f := range files {
+			for _, f := range files {
 				switch r.profile {
 				case outNone: // every detail ended before the business date: set aside
 					outcomes.set(f, FileIgnore)
 				case outCreated, outMatched, outSkipped, outUpdated:
 					outcomes.set(f, FileSuccess)
-				case outChanged:
-					outcomes.set(f, FileUpdate)
-				default:
-					if j == 0 || r.profile == outNotSent {
-						outcomes.note(f, r.profile)
-					} else {
-						outcomes.set(f, FilePending)
-					}
+				default: // the versions of a package are sorted together (decisions.md 2026-11-24)
+					outcomes.note(f, r.profile)
 				}
 			}
 		}
@@ -445,16 +439,10 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		for i, r := range rresults {
 			res.Problems = append(res.Problems, r.problems...)
 			res.notSent("rates", r.profile)
-			outcomes.note(rates[i].file, r.profile)
-			for _, f := range rates[i].superseded {
-				switch r.profile {
-				case outCreated, outMatched, outSkipped, outUpdated:
-					outcomes.set(f, FileSuccess)
-				case outChanged:
-					outcomes.set(f, FileUpdate)
-				default:
-					outcomes.set(f, FilePending)
-				}
+			// A superseded version shares the newest one's outcome, failed included, so the
+			// versions are sorted and brought back together (decisions.md 2026-11-24).
+			for _, f := range append([]string{rates[i].file}, rates[i].superseded...) {
+				outcomes.note(f, r.profile)
 			}
 		}
 	}
@@ -471,7 +459,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		for i, r := range nresults {
 			res.Problems = opt.Trail.add(res.Problems, r.problems...)
 			if !profiles[i].embedded {
-				outcomes.noteStep(profiles[i].file, r.negotiated)
+				outcomes.note(profiles[i].file, r.negotiated)
 			}
 		}
 	}
@@ -486,7 +474,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		res.Relationships = counts
 		for _, r := range rresults {
 			res.Problems = opt.Trail.add(res.Problems, r.problems...)
-			outcomes.noteStep(r.file, r.out)
+			outcomes.note(r.file, r.out)
 		}
 	}
 
@@ -550,7 +538,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		if first, dup := seen[rid]; dup && rid != "" {
 			res.Problems = opt.Trail.add(res.Problems, Issue{Entity: store.EntityReservation, File: r.file, SrcID: rid, Problem: "same V5 reservation ID as " + first + "; this file is ignored", Severity: transform.SeverityError})
 			res.Reservations.Invalid++
-			outcomes.set(r.file, FilePending)
+			outcomes.set(r.file, FileFailed)
 			continue
 		}
 		seen[rid] = r.file
@@ -595,8 +583,8 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 			res.FixedCharges.add(r.fixed)
 		}
 		outcomes.note(jobs[i].src.file, r.profile)
-		outcomes.noteStep(jobs[i].src.file, r.routing)
-		outcomes.noteStep(jobs[i].src.file, r.fixed)
+		outcomes.note(jobs[i].src.file, r.routing)
+		outcomes.note(jobs[i].src.file, r.fixed)
 	}
 
 	// Block links, after every block and reservation: reservations posted before their block

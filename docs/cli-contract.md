@@ -55,18 +55,22 @@ issued in a particular environment.
 Folders: `post` and `post --dry-run` read only the XML files directly in the folder; `validate`
 and `mapping codes` do the same unless `--subfolders` is given. Subfolders named `Success`,
 `Failed`, `Pending`, `Ignore` or `UPDATE` (any case) are never read by any command: the desktop app moves the
-files of a post into them (Success, Failed, Ignore and UPDATE at once after the post, from `files.json`;
-Pending only after asking, also for files with errors in "Validate with mapping"; UPDATE also with
+files of a post into them (Success, Failed, Pending, Ignore and UPDATE at once after the post, from `files.json`, phase 37b;
+only `NotSent` files stay; Pending after asking for files with errors in "Validate with mapping"; UPDATE also with
 Failed and Ignore after "Validate with mapping": files set aside with `updateChangedRecords` off). A name already there gets
-`-2`, `-3`, …; nothing is overwritten. Step 5's "Post failed files again" (phase 35c) lists the files of `Failed` with the open steps of
+`-2`, `-3`, …; nothing is overwritten. After the sort, a file of `Failed` or `Pending` whose create was posted from that file and whose
+jobs are all done goes to `Success`; the run folder gets `sorted.json`. Step 5's "Post failed files again" (phase 35c; `Pending` too since 37b) lists the files of `Failed` and `Pending` with the open steps of
 their records and moves the chosen ones back into the folder (refused, nothing moved, when a file of that name is there); the gate then
 asks for Check and Review as for any file added.
 
-File outcomes (`files.json`, phase 21a, decisions.md 2026-11-13): a reservation's file is `Success` only when every step its
-record needs is done in the job store (room routing, share join, check-in, block link, cancel); a needed step
-that waits, failed, is unfinished or did not start makes it `Pending` (a failed cancel: `Failed`). An open share
+File outcomes (`files.json`, phase 21a, decisions.md 2026-11-13 and 2026-11-24): `Success`, `Failed`, `Pending`, `NotSent`,
+`Ignore`, `Update`; the worst of a file's records wins (Failed > NotSent > Pending > Update > Success, Ignore). The file's
+own record or one of its own steps refused, or the record invalid → `Failed`; a record or step that waits or is
+unfinished → `Pending`; not sent (a stop, `--limit`, a step a stop left) → `NotSent`. A reservation's file is
+`Success` only when every step its record needs is done in the job store (room routing, share join, check-in,
+block link, cancel). A profile inside a reservation or block file only makes that file `Pending`. An open share
 join holds the files of both legs. A record already in OPERA Cloud whose export changed and whose new version
-is invalid counts as `invalid` (file `Pending`) in `post` and `post --dry-run`, not `skipped`; an unchanged file stays `skipped`.
+is invalid counts as `invalid` (file `Failed`) in `post` and `post --dry-run`, not `skipped`; an unchanged file stays `skipped`.
 
 Severities (phase 23a, decisions.md 2026-11-13): every problem in `problems.json`, `validate`'s list and the utilities'
 lines has `severity` `error`, `pending` or `warning`. `error`: the record is not sent until it is fixed. `pending`: the record

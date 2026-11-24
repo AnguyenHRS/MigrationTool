@@ -533,6 +533,7 @@ export namespace ui {
 	}
 	export class FailedFile {
 	    name: string;
+	    folder: string;
 	    path: string;
 	    steps: string[];
 	
@@ -543,6 +544,7 @@ export namespace ui {
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.name = source["name"];
+	        this.folder = source["folder"];
 	        this.path = source["path"];
 	        this.steps = source["steps"];
 	    }
@@ -1018,6 +1020,7 @@ export namespace ui {
 	    done: boolean;
 	    postAfterDry: boolean;
 	    dryChoice?: PostChoice;
+	    unsorted: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new PostState(source);
@@ -1030,6 +1033,7 @@ export namespace ui {
 	        this.done = source["done"];
 	        this.postAfterDry = source["postAfterDry"];
 	        this.dryChoice = this.convertValues(source["dryChoice"], PostChoice);
+	        this.unsorted = source["unsorted"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -1208,6 +1212,22 @@ export namespace ui {
 		}
 	}
 	
+	export class SortResult {
+	    moved: Record<string, Array<string>>;
+	    left: string[];
+	    settled: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new SortResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.moved = source["moved"];
+	        this.left = source["left"];
+	        this.settled = source["settled"];
+	    }
+	}
 	export class StoreState {
 	    backup?: string;
 	    reason?: string;

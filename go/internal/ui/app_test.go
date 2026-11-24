@@ -792,7 +792,7 @@ func TestRunFiles(t *testing.T) {
 	a, _, root := testApp(t)
 	os.MkdirAll(filepath.Join(root, "runs", "r1"), 0o755)
 	os.WriteFile(filepath.Join(root, "runs", "r1", "files.json"), []byte(`{"D:/x/a.xml":"Success","D:/x/b.xml":"Pending"}`), 0o644)
-	got, err := a.RunFiles(filepath.Join("runs", "r1"))
+	got, err := a.runFiles(filepath.Join("runs", "r1"))
 	if err != nil || got["D:/x/a.xml"] != "Success" || got["D:/x/b.xml"] != "Pending" {
 		t.Errorf("%v %v", got, err)
 	}
@@ -1309,29 +1309,5 @@ func TestNewCodesWarning(t *testing.T) {
 	}
 	if _, ok := newCodesWarning(nil, b); ok {
 		t.Error("no snapshot, got a warning")
-	}
-}
-
-// TestMoveFileGroups (phase 32a): the four groups of a post are sorted in one call, each as
-// MoveFiles would; an empty group gives an empty list, and a bad target stops with an error.
-func TestMoveFileGroups(t *testing.T) {
-	a, _, root := testApp(t)
-	in := filepath.Join(root, "in")
-	os.WriteFile(filepath.Join(in, "b.xml"), []byte("<b/>"), 0o644)
-	os.WriteFile(filepath.Join(in, "c.xml"), []byte("<c/>"), 0o644)
-	got, err := a.MoveFileGroups("in", map[string][]string{
-		"Success": {filepath.Join(in, "a.xml"), filepath.Join(in, "b.xml")},
-		"Failed":  {filepath.Join(in, "c.xml")},
-		"Ignore":  nil,
-		"UPDATE":  {},
-	})
-	if err != nil || len(got["Success"]) != 2 || len(got["Failed"]) != 1 || got["Ignore"] == nil || len(got["UPDATE"]) != 0 {
-		t.Fatalf("%v %v", got, err)
-	}
-	if _, err := os.Stat(filepath.Join(in, "Failed", "c.xml")); err != nil {
-		t.Error("c.xml not in Failed")
-	}
-	if _, err := a.MoveFileGroups("in", map[string][]string{"Archive": {filepath.Join(in, "x.xml")}}); err == nil {
-		t.Error("other target accepted")
 	}
 }

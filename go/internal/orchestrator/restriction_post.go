@@ -129,7 +129,7 @@ func postRestrictions(ctx context.Context, files []oxi.RavrFile, hashes *fileHas
 	if failed {
 		counts.Invalid = len(items)
 		for _, f := range files {
-			outcomes.set(f.Path, FilePending)
+			outcomes.set(f.Path, FileFailed)
 		}
 		return counts, issues
 	}

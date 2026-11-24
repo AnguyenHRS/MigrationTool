@@ -149,7 +149,7 @@ func TestPostLimitEmbeddedProfiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cloud.creates != 0 || res.Reservations.Waiting != 1 || cloud.resCreates != 0 || res.Files[files[0]] != FilePending {
+	if cloud.creates != 0 || res.Reservations.Waiting != 1 || cloud.resCreates != 0 || res.Files[files[0]] != FileNotSent {
 		t.Fatalf("%d profile creates, %+v, file %s", cloud.creates, res.Reservations, res.Files[files[0]])
 	}
 	if res.NotSent["profiles"] != 0 {
