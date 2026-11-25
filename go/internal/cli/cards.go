@@ -26,6 +26,7 @@ func withCardNumbers(opt *transform.ReservationOptions, files []string, s config
 	}
 	opt.HasCardNumber = v.Has
 	opt.CardAsIs = v.AsIs
+	opt.CardBrand = v.Brand
 	if opt.HasToken == nil {
 		// No token file: the card number comes next in the order, not the token placeholder.
 		opt.HasToken = func(string, string) bool { return false }
@@ -47,14 +48,20 @@ func liveCardNumbers(v *oxi.CardVault, uat bool) orchestrator.TokenFunc {
 			return "", false
 		}
 		if uat && !asIs {
-			return testCardNumber(cardType)
+			// The brand of the number first, as cardType (decisions.md 2026-11-25): a hotel's
+			// own V5 type (VAW, MCW) has a test number too.
+			brand := oxi.CardBrand(number)
+			if brand == "" {
+				brand = oxi.BrandOfCode(cardType)
+			}
+			return testCardNumber(brand)
 		}
 		return number, true
 	}
 }
 
-// testCardNumber is the industry test number of a V5 card type (Visa, Mastercard and
-// Eurocard, Amex, JCB, UnionPay, Diners, Discover); false for any other type.
+// testCardNumber is the industry test number of a card brand or V5 card type (Visa,
+// Mastercard and Eurocard, Amex, JCB, UnionPay, Diners, Discover); false for any other type.
 func testCardNumber(v5Type string) (string, bool) {
 	n, ok := map[string]string{
 		"VA": "4111111111111111",
@@ -63,6 +70,7 @@ func testCardNumber(v5Type string) (string, bool) {
 		"AX": "378282246310005",
 		"JC": "3530111333300000",
 		"UP": "6200000000000005",
+		"CU": "6200000000000005",
 		"DC": "30569309025904",
 		"DS": "6011111111111117",
 	}[strings.ToUpper(strings.TrimSpace(v5Type))]

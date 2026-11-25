@@ -2,6 +2,55 @@ package transform
 
 import "testing"
 
+// TestReservationCardBrand: decisions.md 2026-11-25. cardType is the card brand, never the
+// hotel's payment method (PLVA: OPERAWS-GEN01242): the number's first digits, else the V5 card
+// type or the payment method when it is a brand; none of them is an error (hard rule 1).
+func TestReservationCardBrand(t *testing.T) {
+	yes := func(string, string) bool { return true }
+	no := func(string, string) bool { return false }
+	visa := func(string, string) string { return "VA" }
+	// The shared mapping sends V5 method DC as cloud CA: a method code that is no brand, as
+	// PLVA is at PDXSIN.
+	for _, tc := range []struct {
+		name     string
+		code     string // V5 creditCardCode
+		v5Method string // V5 mfPaymentMethod
+		method   string // its cloud payment method
+		brand    func(string, string) string
+		asIs     func(string, string) bool
+		wantType string // "": an error, no card
+	}{
+		{"brand from the number", "VAW", "DC", "CA", visa, no, "VA"},
+		{"V5 type is a brand", "MC", "DC", "CA", nil, yes, "MC"},
+		{"Eurocard", "EC", "DC", "CA", nil, yes, "MC"},
+		{"method is a brand", "VAW", "VA", "VA", nil, yes, "VA"},
+		{"no brand anywhere", "VAW", "DC", "CA", nil, yes, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			opt := goldenReservationOptions(t)
+			opt.HasToken, opt.HasCardNumber, opt.CardAsIs, opt.CardBrand = no, yes, tc.asIs, tc.brand
+			opt.DefaultPaymentMethod = "CA"
+			x := minimalReservation()
+			x.ResCreditCards[0].CreditCard.Code = tc.code
+			x.RoomStays[0].PaymentInstructions[0].PaymentMethod = tc.v5Method
+			b, ps := Reservation(x, opt)
+			if tc.wantType == "" {
+				if !HasErrors(ps) || !hasProblemText(ps, "card brand unknown") {
+					t.Fatalf("want a card brand error: %+v", ps)
+				}
+				return
+			}
+			if HasErrors(ps) {
+				t.Fatalf("errors: %+v", ps)
+			}
+			pm := resItem(t, b).ReservationPaymentMethods[0]
+			if pm.PaymentMethod != tc.method || pm.PaymentCard == nil || pm.PaymentCard.CardType != tc.wantType {
+				t.Errorf("method %q card %+v, want cardType %q", pm.PaymentMethod, pm.PaymentCard, tc.wantType)
+			}
+		})
+	}
+}
+
 // TestReservationCardOrder: decisions.md 2026-10-31. A card goes as its token, else as the
 // export's card number (placeholder only, in the hotel's working shape), else it is left out
 // and defaultPaymentMethod takes the place of the card method (OPERA Cloud refuses to check a

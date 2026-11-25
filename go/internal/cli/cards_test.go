@@ -58,6 +58,19 @@ func TestLiveCardNumbers(t *testing.T) {
 			t.Errorf("masked value on uat=%v: %v %q", uat, ok, n)
 		}
 	}
+	// A hotel's own V5 type (VAW) gets the test number of the number's brand on UAT
+	// (decisions.md 2026-11-25); the brand of the number wins over the V5 type.
+	own := filepath.Join(dir, "own.xml")
+	os.WriteFile(own, []byte(`<Reservation xmlns="reservation.fidelio.5.0"><reservationID>8</reservationID>`+
+		`<CreditCard><creditCardCode>VAW</creditCardCode><creditCardNumber>4012888888881881</creditCardNumber></CreditCard>`+
+		`<CreditCard><creditCardCode>VA</creditCardCode><creditCardNumber>`+cliTestMC[:12]+`4444</creditCardNumber></CreditCard></Reservation>`), 0o644)
+	ov, _ := oxi.ReadCardNumbers([]string{own})
+	if n, ok := liveCardNumbers(ov, true)("8", "1881"); !ok || n != "4111111111111111" {
+		t.Errorf("VAW on UAT: %v %q", ok, n)
+	}
+	if n, ok := liveCardNumbers(ov, true)("8", "4444"); !ok || n != "5555555555554444" {
+		t.Errorf("MC number under V5 type VA on UAT: %v %q", ok, n)
+	}
 	if liveCardNumbers(nil, true) != nil {
 		t.Error("no vault must give no lookup")
 	}

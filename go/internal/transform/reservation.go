@@ -49,6 +49,9 @@ type ReservationOptions struct {
 	// CardAsIs reports whether that value is masked or partial (not a full number): it is
 	// still sent, as is, and the warning says so (decisions.md 2026-11-21). Nil: none is.
 	CardAsIs func(reservationID, last4 string) bool
+	// CardBrand gives the brand of the card from the first digits of its full number (VA, MC,
+	// AX, ...; decisions.md 2026-11-25), "" when unknown. Nil: the brand comes from the codes.
+	CardBrand func(reservationID, last4 string) string
 	// ShareRoomless leaves the room number out of the joining leg of a share (setting
 	// combineShares): both V5 legs hold the same room, which OPERA Cloud gives to one
 	// reservation only until they are shared; the share step assigns it after the combine.
@@ -1315,8 +1318,16 @@ func (b *builder) card(c *oxi.CreditCard, rid, method string, opt ReservationOpt
 	}
 	if opt.HasCardNumber != nil && opt.HasCardNumber(rid, last4) {
 		// The shape of the hotel's working request (UAT HRSSG 2026-10-31): cardOrToken Token,
-		// cardType the payment method code, cardNumberMasked. With cardOrToken CardNumber and
-		// the spec's cardType (Va) OPERA Cloud answered 201 and stored no payment at all.
+		// cardType the card brand, cardNumberMasked. With cardOrToken CardNumber and the
+		// spec's cardType (Va) OPERA Cloud answered 201 and stored no payment at all.
+		brand := b.cardBrand(c, rid, method, opt)
+		if brand == "" {
+			// Hard rule 1: no cardType guessed or left empty; the reservation is not posted.
+			b.ps.add(SeverityError, "ResCreditCard/CreditCard/creditCardCode", "*"+last4,
+				"card brand unknown: the card value has no brand in its first digits, and neither the V5 card type "+
+					trim(c.Code)+" nor the payment method "+method+" is a brand (VA, MC, AX, JC, DC, DS, CU)")
+			return nil, true
+		}
 		if opt.CardAsIs != nil && opt.CardAsIs(rid, last4) {
 			b.ps.add(SeverityWarning, field, "*"+last4, "no token in the token file: the masked card value from the export is sent as is (setting postCardNumbers); it cannot be charged, add the card in OPERA Cloud")
 		} else {
@@ -1327,12 +1338,28 @@ func (b *builder) card(c *oxi.CreditCard, rid, method string, opt ReservationOpt
 			CardNumber:       CardPlaceholder(rid, last4),
 			CardNumberMasked: "XXXXXXXXXXXX" + last4,
 			CardOrToken:      "Token",
-			CardType:         method,
+			CardType:         brand,
 			ExpirationDate:   b.date("ResCreditCard/CreditCard/creditCardExpire", c.Expire),
 		}, true
 	}
 	b.ps.add(SeverityWarning, field, "*"+last4, "no token in the token file; card not posted")
 	return nil, false
+}
+
+// cardBrand: the cardType of a card sent from the export (decisions.md 2026-11-25). OPERA
+// Cloud takes a brand only, not the hotel's payment method (PLVA: OPERAWS-GEN01242), so it is
+// the brand of the number's first digits, else the V5 card type or the cloud payment method
+// when that code is a brand; "" when none is.
+func (b *builder) cardBrand(c *oxi.CreditCard, rid, method string, opt ReservationOptions) string {
+	if opt.CardBrand != nil {
+		if brand := opt.CardBrand(rid, c.Last4()); brand != "" {
+			return brand
+		}
+	}
+	if brand := oxi.BrandOfCode(c.Code); brand != "" {
+		return brand
+	}
+	return oxi.BrandOfCode(method)
 }
 
 // cardlessMethod: the V5 method of a card that is not posted. A card method without its card
