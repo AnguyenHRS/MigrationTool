@@ -87,7 +87,7 @@ const kindTone: Record<Kind, string> = {
   extra: 'k-extra',
   cancelled: 'k-cancel',
 }
-const linkLabel: Record<Link, string> = {
+export const linkLabel: Record<Link, string> = {
   post: 'Go to Step 5 Post',
   map: 'Go to Step 3 Map',
   review: 'Go to Step 4 Review',
@@ -97,7 +97,7 @@ const linkLabel: Record<Link, string> = {
 
 const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 // day is "26 Sep 2024" (no year: "26 Sep").
-function day(d: string, year = true): string {
+export function day(d: string, year = true): string {
   const [y, m, dd] = d.split('-')
   if (!y || !m || !dd) return d || '—'
   return dd + ' ' + monthNames[Number(m) - 1] + (year ? ' ' + y : '')
@@ -345,7 +345,7 @@ export default function Tracking(props: { active: boolean; round: number; onGo: 
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div>
         <h1>
-          Reservation tracking
+          Future reservations
           <Hint text="Every future reservation from the V5 extract, followed until it is in OPERA Cloud with the same dates, room type, block and status. The extract is the hotel's one extract: Availability balance and Verify read the same file. The monitor never posts: each reservation links to the migration step that fixes it." />
         </h1>
         {/* This comparison, under the title (user, 2026-11-12). */}

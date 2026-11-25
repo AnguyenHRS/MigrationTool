@@ -106,6 +106,9 @@ func runMonitor(ctx context.Context, args []string, g *globals, stdout, stderr i
 		if err == nil {
 			in.Ranges, err = st.ReadbackRanges(ctx)
 		}
+		if err == nil {
+			in.ShareLegs, err = st.ShareLegRows(ctx)
+		}
 		st.Close()
 		if err != nil {
 			return fail(err)
@@ -128,6 +131,9 @@ func runMonitor(ctx context.Context, args []string, g *globals, stdout, stderr i
 		return fail(err)
 	}
 	if err := writeTrackingCSV(filepath.Join(dir, "tracking.csv"), t); err != nil {
+		return fail(err)
+	}
+	if err := writeSharesCSV(filepath.Join(dir, "shares.csv"), t.Shares); err != nil {
 		return fail(err)
 	}
 	if err := writeJSON(stdout, out); err != nil {
@@ -213,6 +219,29 @@ func writeTrackingCSV(path string, t monitor.Tracking) error {
 	w.Write([]string{"kind", "v5_id", "v5_confirmation", "oc_id", "oc_confirmation", "arrival", "departure", "room_type", "issue", "next"})
 	for _, r := range t.Rows {
 		w.Write([]string{r.Kind, r.V5ID, r.V5Confirmation, r.OCID, r.OCConfirmation, r.Arrival, r.Departure, r.RoomType, r.Issue, r.Next})
+	}
+	w.Flush()
+	if err := w.Error(); err != nil {
+		f.Close()
+		return err
+	}
+	return f.Close()
+}
+
+// writeSharesCSV writes Share tracking (37i): one line per leg other than the main one (IDs
+// and states, no names). A group whose legs are all unknown still has a line per leg.
+func writeSharesCSV(path string, groups []monitor.ShareGroup) error {
+	f, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	w := csv.NewWriter(f)
+	w.Write([]string{"main_v5", "main_oc", "leg_v5", "leg_oc", "state", "reason", "joined_expected"})
+	for _, g := range groups {
+		count := fmt.Sprintf("%d/%d", g.Joined, g.Expected)
+		for _, l := range g.Legs {
+			w.Write([]string{g.MainV5, g.MainOC, l.V5, l.OC, l.State, l.Reason, count})
+		}
 	}
 	w.Flush()
 	if err := w.Error(); err != nil {

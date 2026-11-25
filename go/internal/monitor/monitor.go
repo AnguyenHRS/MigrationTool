@@ -44,6 +44,8 @@ type Input struct {
 	UseDefault bool          // the setting useDefaultMappingValue
 	Since      []v5extract.Reservation
 	HasSince   bool
+	// ShareLegs are the job store's share records (37i, Share tracking).
+	ShareLegs []store.ShareLegRow
 	// KeyColumn is the setting extractIdColumn: the extract column that holds the posted
 	// reservation IDs ("" = detected, phase 37h).
 	KeyColumn string
@@ -92,6 +94,7 @@ type Summary struct {
 	NeedAttention int            `json:"needAttention"`
 	ByKind        map[string]int `json:"byKind"`
 	ByHand        int            `json:"byHand"` // posted reservations resolved by hand (`resolve apply`, phase 23d)
+	Shares        ShareSummary   `json:"shares"` // Share tracking (37i); not in NeedAttention
 }
 
 // Change is a reservation that differs between the older and the newer extract.
@@ -119,7 +122,8 @@ type Tracking struct {
 	Rows         []Row                 `json:"rows"`
 	Ranges       []store.ReadbackRange `json:"readback"`
 	Since        *Since                `json:"since,omitempty"`
-	Key          KeyChoice             `json:"key"` // the extract column the reservations were linked on
+	Key          KeyChoice             `json:"key"`    // the extract column the reservations were linked on
+	Shares       []ShareGroup          `json:"shares"` // Share tracking (37i): incomplete groups first
 }
 
 const none = "—"
@@ -256,6 +260,7 @@ func Track(in Input) Tracking {
 		}
 		return t.Rows[i].V5ID+t.Rows[i].OCID < t.Rows[j].V5ID+t.Rows[j].OCID
 	})
+	t.Shares, t.Summary.Shares = shareGroups(in, l, k)
 	if in.HasSince {
 		s := compareExtracts(in.Since, in.Extract)
 		t.Since = &s
@@ -287,32 +292,35 @@ func active(status string) bool {
 
 func missingRow(r v5extract.Reservation, j store.Job, hasJob bool) Row {
 	row := Row{Kind: KindMissing, V5ID: r.ID, V5Confirmation: r.Confirmation, Arrival: r.Arrival, Departure: r.Departure,
-		RoomType: r.RoomType, Link: LinkPost}
+		RoomType: r.RoomType}
 	var problem string
+	problem, row.Next, row.Link = missingReason(j, hasJob)
+	row.Problems = []string{problem}
+	row.Fields = fields(r, nil, nil)
+	return row
+}
+
+// missingReason says why a reservation is not posted, its next step and the screen that takes
+// it; Reservation tracking and Share tracking (37i) say the same.
+func missingReason(j store.Job, hasJob bool) (problem, next, link string) {
 	switch {
 	case !hasJob:
-		problem = "not in any posted export"
-		row.Next = "Export this reservation from V5 (OXI) into the migration folder, then Step 2 Check and Step 5 Post."
-		row.Link = LinkCheck
+		return "not in any posted export",
+			"Export this reservation from V5 (OXI) into the migration folder, then Step 2 Check and Step 5 Post.", LinkCheck
 	case j.Status == store.Failed:
 		problem = firstLine(j.LastError)
 		if problem == "" {
 			problem = "the post failed"
 		}
-		row.Next = "Fix the cause (mapping, cloud setup or the export), then post again in Step 5 Post: a failed reservation is tried again."
+		return problem, "Fix the cause (mapping, cloud setup or the export), then post again in Step 5 Post: a failed reservation is tried again.", LinkPost
 	case j.Status == store.Waiting:
-		problem = "waits for " + j.WaitingOn
-		row.Next = "Post what it waits for first (profiles, block, items); the next post in Step 5 sends it once they are in OPERA Cloud."
+		return "waits for " + j.WaitingOn,
+			"Post what it waits for first (profiles, block, items); the next post in Step 5 sends it once they are in OPERA Cloud.", LinkPost
 	case j.Status == store.Inflight:
-		problem = "sent, the answer was not received (unfinished)"
-		row.Next = "Post again in Step 5: the tool reads OPERA Cloud first and never creates it twice."
-	default:
-		problem = "not sent yet"
-		row.Next = "Post again in Step 5 Post (Post X records sends the rest in plan order)."
+		return "sent, the answer was not received (unfinished)",
+			"Post again in Step 5: the tool reads OPERA Cloud first and never creates it twice.", LinkPost
 	}
-	row.Problems = []string{problem}
-	row.Fields = fields(r, nil, nil)
-	return row
+	return "not sent yet", "Post again in Step 5 Post (Post X records sends the rest in plan order).", LinkPost
 }
 
 func cancelledRow(r v5extract.Reservation, rb store.Readback, in Input) Row {
