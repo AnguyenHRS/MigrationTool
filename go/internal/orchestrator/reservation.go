@@ -212,7 +212,7 @@ func (p *resPoster) routing(ctx context.Context, hash string) outcome {
 	for i, rq := range reqs {
 		keys[i] = ohip.RoutedFolio{PayeeID: rq.Criteria.Folio.PayeeInfo.PayeeID.ID, Window: rq.Criteria.Folio.FolioWindowNo}
 	}
-	changed, extra := resyncKeys(keys, folios, func(k ohip.RoutedFolio) string { return fmt.Sprint(k.Window) })
+	_, changed, extra := resyncKeys(keys, folios, func(k ohip.RoutedFolio) string { return fmt.Sprint(k.Window) })
 	for _, k := range extra {
 		if slices.Contains(keys, k) {
 			continue // a second copy of a V5 entry: reported as a duplicate below

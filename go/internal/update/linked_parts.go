@@ -80,9 +80,15 @@ func fixedChargeKey(code, start, end, freq string, amount float64) string {
 	return strings.ToUpper(code) + "|" + start + "|" + end + "|" + strings.ToUpper(freq) + "|" + amountText(amount)
 }
 
+func fixedChargeLabel(code, start, end, freq string, amount float64) string {
+	return fmt.Sprintf("%s %s %s..%s %s", code, strings.ToUpper(freq), start, end, amountText(amount))
+}
+
 // ReservationFixedCharge adds one fixed charge per CSV line with postFixedCharges in the
 // migration's shape. A list: Done when a charge with the same code, dates, frequency and amount
-// is there.
+// is there; Differs, never added, when the reservation holds a charge of that code with other
+// dates, frequency or amount that no line of the file matches (it would bill twice, as the
+// migration's own fixed-charge step refuses).
 var ReservationFixedCharge = Field{
 	Name: "reservation-fixed-charge", Title: "Reservation fixed charge", Group: "Reservation",
 	Entity: store.EntityReservation, Operation: "postFixedCharges",
@@ -142,8 +148,7 @@ var ReservationFixedCharge = Field{
 			},
 			Schedule: transform.FixedChargeSchedule{Start: start, End: end, Frequency: freq},
 		}}
-		label := fmt.Sprintf("%s %s %s..%s %s", code, freq, start, end, amountText(price))
-		return Item{Key: fixedChargeKey(code, start, end, freq, price), Label: label,
+		return Item{Key: fixedChargeKey(code, start, end, freq, price), Label: fixedChargeLabel(code, start, end, freq, price), Group: strings.ToUpper(code),
 			Data: fixedChargeData{Req: req, Currency: strings.ToUpper(row.Get("CURRENCY"))}}, "", nil
 	},
 	Resolve: func(ctx context.Context, env Env, id string, it Item) (Item, string, error) {
@@ -172,7 +177,8 @@ var ReservationFixedCharge = Field{
 		ks, err := c.ReservationFixedCharges(ctx, id)
 		var out []CloudItem
 		for _, k := range ks {
-			out = append(out, CloudItem{Key: fixedChargeKey(k.Code, k.Start, k.End, k.Frequency, k.Amount)})
+			out = append(out, CloudItem{Key: fixedChargeKey(k.Code, k.Start, k.End, k.Frequency, k.Amount),
+				Group: strings.ToUpper(k.Code), Value: fixedChargeLabel(k.Code, k.Start, k.End, k.Frequency, k.Amount)})
 		}
 		return out, err
 	},

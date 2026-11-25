@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"slices"
 	"strings"
 
 	"oxi2ohip/internal/ohip"
@@ -23,8 +22,9 @@ func fixedChargeKey(rq transform.FixedChargeRequest) ohip.FixedChargeKey {
 
 // fixedCharges makes sure the reservation has its V5 fixed charges (phase 17c), sent after the
 // create with postFixedCharges as Oracle's sample does. The reservation's fixed charges are read
-// first and those already there (same code, dates, frequency and amount) are left alone, so a
-// lost answer or a re-run never doubles one; after posting they are read back.
+// first and those already there (same code, dates, frequency and amount, counted one for one:
+// a charge V5 has twice needs two in the cloud) are left alone, so a lost answer or a re-run
+// never doubles one nor drops the second copy; after posting they are read back.
 func (p *resPoster) fixedCharges(ctx context.Context, hash string) outcome {
 	ctx = store.WithJob(ctx, store.EntityReservation, p.rid, store.StepFixedCharges)
 	st := p.opt.Store
@@ -77,13 +77,14 @@ func (p *resPoster) fixedCharges(ctx context.Context, hash string) outcome {
 	for i, rq := range reqs {
 		keys[i] = fixedChargeKey(rq)
 	}
-	changed, extra := resyncKeys(keys, have, func(k ohip.FixedChargeKey) string { return k.Code })
+	byCode := func(k ohip.FixedChargeKey) string { return k.Code }
+	exact, changed, extra := resyncKeys(keys, have, byCode)
 	for _, k := range extra {
 		p.issue(transform.SeverityWarning, field, k.Code, fmt.Sprintf("fixed charge %s in OPERA Cloud is not in the V5 export; left as it is", fixedChargeText(k)))
 	}
 	posted := 0
 	for i, rq := range reqs {
-		if slices.Contains(have, keys[i]) || changed[i] != nil {
+		if exact[i] || changed[i] != nil {
 			continue
 		}
 		raw, err := json.Marshal(rq)
@@ -106,8 +107,9 @@ func (p *resPoster) fixedCharges(ctx context.Context, hash string) outcome {
 		if have, err = p.opt.Cloud.ReservationFixedCharges(ctx, p.dstID); err != nil {
 			return unknown("fixed charges: read reservation " + p.dstID + ": " + err.Error())
 		}
-		for i, rq := range reqs {
-			if k := fixedChargeKey(rq); changed[i] == nil && !slices.Contains(have, k) {
+		back, _, _ := resyncKeys(keys, have, byCode)
+		for i := range reqs {
+			if k := keys[i]; changed[i] == nil && !back[i] {
 				return fail(fmt.Sprintf("fixed charge %s %s..%s (%v) was accepted by OHIP but is not on reservation %s", k.Code, k.Start, k.End, k.Amount, p.dstID))
 			}
 		}
@@ -137,12 +139,13 @@ func fixedChargeText(k ohip.FixedChargeKey) string {
 	return fmt.Sprintf("%s %s..%s %s %v", k.Code, k.Start, k.End, k.Frequency, k.Amount)
 }
 
-// resyncKeys compares what V5 wants with what the cloud has (phase 19c). changed[i] is the cloud
+// resyncKeys compares what V5 wants with what the cloud has (phase 19c). exact[i]: want[i] is
+// in the cloud, paired one for one (an entry V5 has twice needs two cloud copies). changed[i] is the cloud
 // entry that want[i] replaces: same group (fixed charge code, routing folio window), other
 // values, not matched exactly by another V5 entry. extra are cloud entries V5 does not have.
-func resyncKeys[K comparable](want, have []K, group func(K) string) (changed []*K, extra []K) {
+func resyncKeys[K comparable](want, have []K, group func(K) string) (exact []bool, changed []*K, extra []K) {
 	taken := make([]bool, len(have))
-	exact := make([]bool, len(want))
+	exact = make([]bool, len(want))
 	for i, w := range want {
 		for j, h := range have {
 			if !taken[j] && h == w {
@@ -169,5 +172,5 @@ func resyncKeys[K comparable](want, have []K, group func(K) string) (changed []*
 			extra = append(extra, h)
 		}
 	}
-	return changed, extra
+	return exact, changed, extra
 }

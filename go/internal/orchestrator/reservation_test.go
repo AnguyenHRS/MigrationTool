@@ -442,6 +442,40 @@ func TestPostFixedCharges(t *testing.T) {
 	}
 }
 
+// TestPostFixedChargesTwice: V5 has the same fixed charge twice. The answer to the first post is
+// lost (stored), so the run stops; the next run finds one copy in the cloud and posts only the
+// second (counted one for one, not "the charge is there"); a third run sends nothing.
+func TestPostFixedChargesTwice(t *testing.T) {
+	ctx := context.Background()
+	want := ohip.FixedChargeKey{Code: "1034", Start: "2026-05-29", End: "2026-05-30", Frequency: "D", Amount: 100}
+	files := withFixedCharge(t)
+	one := "<ReservationFixedCharge><transactionCode>1034</transactionCode><quantity>1</quantity>" +
+		"<price>100</price><frequency>D</frequency><beginDate>2026-05-29</beginDate><endDate>2026-05-30</endDate></ReservationFixedCharge>"
+	changeFile(t, files[0], "</ReservationFixedCharges>", one+"</ReservationFixedCharges>")
+
+	cloud := newFakeCloud()
+	cloud.fixedErr = func(n int) (error, bool) {
+		if n == 1 {
+			return errors.New("context deadline exceeded"), true
+		}
+		return nil, false
+	}
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	res, _ := Post(ctx, files, postOptions(t, st, cloud))
+	resID, _, _ := st.DstID(ctx, store.EntityReservation, "29525401")
+	if *res.FixedCharges != (ARCounts{Unfinished: 1}) || cloud.fixedPosts != 1 {
+		t.Fatalf("lost answer: %+v, %d posts", res.FixedCharges, cloud.fixedPosts)
+	}
+	res, _ = Post(ctx, files, postOptions(t, st, cloud))
+	if *res.FixedCharges != (ARCounts{Created: 1}) || cloud.fixedPosts != 2 || !slices.Equal(cloud.fixed[resID], []ohip.FixedChargeKey{want, want}) {
+		t.Fatalf("after lost answer: %+v, %d posts, charges %v; %v", res.FixedCharges, cloud.fixedPosts, cloud.fixed[resID], errorsOf(res.Problems))
+	}
+	res, _ = Post(ctx, files, postOptions(t, st, cloud))
+	if *res.FixedCharges != (ARCounts{Existing: 1}) || cloud.fixedPosts != 2 {
+		t.Errorf("re-run: %+v, %d posts", res.FixedCharges, cloud.fixedPosts)
+	}
+}
+
 // TestPostWaitsForItems: sample 30241901 takes inventory item BBC on 2026-05-31 and 06-01. A
 // short or unsellable item makes the reservation wait (nothing sent) until a run finds it
 // available; two reservations competing for the last one get it in turn, never both.

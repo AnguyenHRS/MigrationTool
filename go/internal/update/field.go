@@ -45,6 +45,10 @@ type Item struct {
 	Value string // the CSV's value, shown beside the cloud's for Differs
 	Label string // short description for the result (never free text such as a note)
 	Data  any    // what the field's Body needs
+	// Group, for an item of a list: a cloud item of the same group (a fixed charge's transaction
+	// code) that no line of the file for that record matches is another version of this one, so
+	// the line is Differs and never added beside it (it would bill twice; nothing is deleted).
+	Group string
 }
 
 // CloudItem is one item the cloud record holds.
@@ -52,7 +56,8 @@ type CloudItem struct {
 	ID    string // cloud id when OPERA Cloud gives one; read-back compares by it, else by Key
 	Key   string
 	Slot  string
-	Value string
+	Value string // shown beside the CSV's value for Differs
+	Group string // see Item.Group
 }
 
 // Field is one kind of missing data.
@@ -216,11 +221,20 @@ func cloudOf(r utility.Result, entity string) string {
 	return r.Profile
 }
 
-// decide compares a line's item with the cloud record's items.
-func decide(it Item, have []CloudItem) (status, cloud string) {
+// decide compares a line's item with the cloud record's items. claimed holds the keys of every
+// line of the file for the same record: a cloud item of the item's Group that one of them
+// matches is that line's, not another version of this one.
+func decide(it Item, have []CloudItem, claimed map[string]bool) (status, cloud string) {
 	for _, h := range have {
 		if h.Key == it.Key {
 			return utility.Done, ""
+		}
+	}
+	if it.Group != "" {
+		for _, h := range have {
+			if h.Group == it.Group && !claimed[h.Key] {
+				return utility.Differs, h.Value
+			}
 		}
 	}
 	if it.Slot != "" {
@@ -261,6 +275,10 @@ func (a FieldAction) Check(ctx context.Context, env Env) ([]utility.Result, erro
 	read := make([]bool, len(rows))
 	forEach(ctx, env.Workers(), len(ids), func(n int) {
 		have, err := a.F.Read(ctx, env.Cloud, ids[n])
+		claimed := map[string]bool{}
+		for _, i := range groups[ids[n]] {
+			claimed[ls[i].it.Key] = true
+		}
 		for _, i := range groups[ids[n]] {
 			r := &rows[i]
 			read[i] = true
@@ -268,7 +286,7 @@ func (a FieldAction) Check(ctx context.Context, env Env) ([]utility.Result, erro
 				r.Status, r.Severity, r.Problem = utility.Error, "error", fmt.Sprintf("read %s %s: %v", a.F.Entity, ids[n], err)
 				continue
 			}
-			r.Status, r.Cloud = decide(ls[i].it, have)
+			r.Status, r.Cloud = decide(ls[i].it, have, claimed)
 			if r.Status == utility.Differs {
 				r.Severity, r.Code, r.Problem = "error", ls[i].it.Value, "OPERA Cloud holds another value: never overwritten, fix it by hand"
 			} else if r.Status == utility.Done {
@@ -386,13 +404,24 @@ func (a FieldAction) Post(ctx context.Context, env Env, rows []utility.Result) (
 	var stopped atomic.Bool
 	dispatch, stop := context.WithCancel(ctx) // stops handing out records; running calls finish
 	defer stop()
+	// The lines of each record that the check matched or kept: see decide.
+	claimed := map[string]map[string]bool{}
+	for _, r := range rows {
+		if it, ok := its[r.Line]; ok && (r.Status == utility.Ready || r.Status == utility.Done || r.Status == utility.Differs) {
+			id := cloudOf(r, a.F.Entity)
+			if claimed[id] == nil {
+				claimed[id] = map[string]bool{}
+			}
+			claimed[id][it.Key] = true
+		}
+	}
 	errs := make([]error, len(ids))
 	forEach(dispatch, env.Workers(), len(ids), func(n int) {
 		for _, i := range groups[ids[n]] {
 			if stopped.Load() {
 				return
 			}
-			failed, err := a.postLine(ctx, env, &rows[i], its[rows[i].Line], ids[n])
+			failed, err := a.postLine(ctx, env, &rows[i], its[rows[i].Line], ids[n], claimed[ids[n]])
 			if err != nil || failed {
 				stopped.Store(true)
 				stop()
@@ -414,8 +443,8 @@ func (a FieldAction) Post(ctx context.Context, env Env, rows []utility.Result) (
 }
 
 // postLine reads the record, sends the line's request and reads it back. failed reports a
-// Failed line; err only a store error.
-func (a FieldAction) postLine(ctx context.Context, env Env, r *utility.Result, it Item, id string) (failed bool, err error) {
+// Failed line; err only a store error. claimed: the keys of the file's lines for this record.
+func (a FieldAction) postLine(ctx context.Context, env Env, r *utility.Result, it Item, id string, claimed map[string]bool) (failed bool, err error) {
 	st := env.Store
 	j, err := st.Enqueue(ctx, store.EntityMissingData, jobKey(r.Key, it), a.F.Name, filepath.Base(env.File), "")
 	if err == nil && j.Status == store.Done { // sent before, gone from OPERA Cloud since
@@ -441,7 +470,7 @@ func (a FieldAction) postLine(ctx context.Context, env Env, r *utility.Result, i
 	if err != nil {
 		return fail(true, fmt.Sprintf("read %s %s before sending: %v", a.F.Entity, id, err))
 	}
-	status, cloud := decide(it, before)
+	status, cloud := decide(it, before, claimed)
 	if status != utility.Ready {
 		r.Status, r.Cloud = status, cloud
 		if status == utility.Done {
@@ -478,7 +507,7 @@ func (a FieldAction) postLine(ctx context.Context, env Env, r *utility.Result, i
 	if err != nil {
 		return fail(false, fmt.Sprintf("read back failed (%v); the next check reads OPERA Cloud first", err))
 	}
-	if s, _ := decide(it, back); s != utility.Done {
+	if s, _ := decide(it, back, nil); s != utility.Done {
 		return fail(true, "read back: the new item is not in OPERA Cloud")
 	}
 	if lost := missing(before, back); len(lost) > 0 {
