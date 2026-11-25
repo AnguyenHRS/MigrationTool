@@ -543,11 +543,14 @@ func (p *resPoster) changed(ctx context.Context, st *store.Store, created store.
 	return updateChanged(ctx, p.opt, c)
 }
 
-// guestV5 is the V5 ID of the reservation's guest profile (the first GUEST, as in transform).
+// guestV5 is the V5 ID of the reservation's guest profile: the first GUEST, else the first
+// CONTACT (phase 37k), as in transform.
 func guestV5(r *oxi.Reservation) string {
-	for _, rp := range r.ResProfiles {
-		if rp.Profile != nil && strings.EqualFold(strings.TrimSpace(rp.Profile.ProfileType), "GUEST") {
-			return strings.TrimSpace(rp.Profile.ResortProfileID)
+	for _, typ := range []string{"GUEST", "CONTACT"} {
+		for _, rp := range r.ResProfiles {
+			if rp.Profile != nil && strings.EqualFold(strings.TrimSpace(rp.Profile.ProfileType), typ) {
+				return strings.TrimSpace(rp.Profile.ResortProfileID)
+			}
 		}
 	}
 	return ""

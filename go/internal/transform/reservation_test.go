@@ -675,9 +675,13 @@ func TestDefaultRatePlan(t *testing.T) {
 	opt := goldenReservationOptions(t)
 	x := minimalReservation()
 	x.RoomStays[0].RatePlans[0].RatePlanCode = ""
-	_, ps := Reservation(x, opt)
-	if pr := findProblem(ps, "RatePlan/ratePlanCode"); pr == nil || pr.Severity != SeverityError {
-		t.Errorf("no rate and no default must be an error: %+v", ps)
+	// phase 37k: no rate and no default is posted without a rate code (warning), never ""
+	b0, ps := Reservation(x, opt)
+	if pr := findProblem(ps, "RatePlan/ratePlanCode"); pr == nil || pr.Severity != SeverityWarning || HasErrors(ps) {
+		t.Errorf("no rate and no default must be a warning: %+v", ps)
+	}
+	if raw, _ := json.Marshal(b0); strings.Contains(string(raw), `"ratePlanCode"`) {
+		t.Errorf("ratePlanCode sent without a code: %s", raw)
 	}
 	opt.DefaultRatePlanCode = "NORATE"
 	b, ps := Reservation(x, opt)
@@ -1029,6 +1033,103 @@ func TestReservationAttachedTypes(t *testing.T) {
 	want := map[string]string{"{{profile:600}}": "TravelAgent", "{{profile:700}}": "Source", "{{profile:800}}": "ReservationContact"}
 	if !maps.Equal(got, want) {
 		t.Errorf("stay profiles %v, want %v", got, want)
+	}
+}
+
+// TestReservationContactAsGuest: with no GUEST the first CONTACT is the primary guest and stays
+// linked as ReservationContact (phase 37k); a GUEST always wins; other types never stand in.
+func TestReservationContactAsGuest(t *testing.T) {
+	contact := oxi.ResProfile{Profile: &oxi.Profile{ProfileType: "CONTACT", ResortProfileID: "800"}}
+	company := oxi.ResProfile{Profile: &oxi.Profile{ProfileType: "CORPORATE", ResortProfileID: "900"}}
+	guestOf := func(b *ReservationBody) string {
+		g := resItem(t, b).ReservationGuests
+		if len(g) != 1 || !g[0].Primary {
+			t.Fatalf("guests %+v, want one primary", g)
+		}
+		return g[0].ProfileInfo.ProfileIDList[0].ID
+	}
+	stayOf := func(b *ReservationBody) map[string]string {
+		got := map[string]string{}
+		for _, s := range resItem(t, b).RoomStay.RoomRates[0].StayProfiles {
+			got[s.ProfileIDList[0].ID] = s.ReservationProfileType
+		}
+		return got
+	}
+
+	// CONTACT + CORPORATE (V5 6459535): the contact is the guest, the company stays attached
+	x := minimalReservation()
+	x.ResProfiles = []oxi.ResProfile{contact, company}
+	b, ps := Reservation(x, goldenReservationOptions(t))
+	if HasErrors(ps) {
+		t.Fatalf("problems: %+v", ps)
+	}
+	if g := guestOf(b); g != "{{profile:800}}" {
+		t.Errorf("guest %s, want the contact 800", g)
+	}
+	if want := map[string]string{"{{profile:800}}": "ReservationContact", "{{profile:900}}": "Company"}; !maps.Equal(stayOf(b), want) {
+		t.Errorf("stay profiles %v, want %v", stayOf(b), want)
+	}
+	if !dayUseProblem(ps, SeverityWarning, "the contact profile 800 is the guest") {
+		t.Errorf("no contact-as-guest warning: %+v", ps)
+	}
+
+	// a GUEST stays the guest; the contact is only attached
+	x = minimalReservation()
+	x.ResProfiles = append(x.ResProfiles, contact)
+	b, ps = Reservation(x, goldenReservationOptions(t))
+	if g := guestOf(b); g != "{{profile:500}}" || dayUseProblem(ps, SeverityWarning, "contact profile") {
+		t.Errorf("guest %s, want the GUEST 500 and no warning: %+v", g, ps)
+	}
+
+	// a company alone never stands in for the guest on a real room
+	x = minimalReservation()
+	x.ResProfiles = []oxi.ResProfile{company}
+	if _, ps := Reservation(x, goldenReservationOptions(t)); !dayUseProblem(ps, SeverityError, "reservation has no guest profile") {
+		t.Errorf("company only: %+v", ps)
+	}
+}
+
+// TestReservationRatePlans (phase 37l): each V5 RatePlan of the stay is a roomRates entry on its
+// own nights; the plans must cover the stay night by night.
+func TestReservationRatePlans(t *testing.T) {
+	plan := func(start string, nights, amount string) oxi.RatePlan {
+		return oxi.RatePlan{
+			RatePlanCode: "O15A4",
+			TimeSpan:     &oxi.TimeSpan{StartTime: start + "T00:00:00.000", NumberOfTimeUnits: nights},
+			Rates: []oxi.Rate{{
+				Amount:   &oxi.Amount{CurrencyCode: "MYR", ValueNum: amount},
+				TimeSpan: &oxi.TimeSpan{StartTime: start + "T00:00:00.000", NumberOfTimeUnits: nights},
+				Adults:   "2", Children: "0", RateRoomType: "SUAT",
+			}},
+		}
+	}
+	// listed out of order on purpose: the entries follow the dates
+	x := minimalReservation()
+	x.RoomStays[0].RatePlans = []oxi.RatePlan{plan("2026-07-01", "1", "400"), plan("2026-06-30", "1", "382.5")}
+	b, ps := Reservation(x, goldenReservationOptions(t))
+	if HasErrors(ps) {
+		t.Fatalf("problems: %+v", ps)
+	}
+	rrs := resItem(t, b).RoomStay.RoomRates
+	if len(rrs) != 2 {
+		t.Fatalf("roomRates %+v, want 2", rrs)
+	}
+	for i, want := range [][3]string{{"2026-06-30", "2026-06-30", "382.5"}, {"2026-07-01", "2026-07-01", "400"}} {
+		rr := rrs[i]
+		got := [3]string{rr.Start, rr.End, strconv.FormatFloat(float64(rr.Rates.Rate[0].Base.AmountBeforeTax), 'f', -1, 64)}
+		if got != want || rr.RatePlanCode == "" || rr.RoomType != rrs[0].RoomType || len(rr.StayProfiles) != len(rrs[0].StayProfiles) {
+			t.Errorf("entry %d = %v %+v, want %v", i, got, rr, want)
+		}
+	}
+
+	// a gap (or an overlap) is an error: OPERA Cloud needs a rate on every night
+	x.RoomStays[0].RatePlans = []oxi.RatePlan{plan("2026-06-30", "1", "382.5"), plan("2026-07-02", "1", "400")}
+	if _, ps := Reservation(x, goldenReservationOptions(t)); !dayUseProblem(ps, SeverityError, "do not cover the stay night by night") {
+		t.Errorf("gap: %+v", ps)
+	}
+	x.RoomStays[0].RatePlans = []oxi.RatePlan{plan("2026-06-30", "2", "382.5"), plan("2026-07-01", "1", "400")}
+	if _, ps := Reservation(x, goldenReservationOptions(t)); !dayUseProblem(ps, SeverityError, "do not cover the stay night by night") {
+		t.Errorf("overlap: %+v", ps)
 	}
 }
 
