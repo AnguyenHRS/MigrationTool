@@ -1,6 +1,7 @@
 package transform
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -87,34 +88,32 @@ func TestPackageTaxType(t *testing.T) {
 	}
 }
 
-// TestPackageBusinessDate: details ending before the business date are left out, earlier
-// starts move to it, both with warnings (decisions.md 2026-10-25); offline the dates stay.
-func TestPackageBusinessDate(t *testing.T) {
+// TestPackageAllDetails: every V5 detail is sent with its own dates, past ones included, with
+// no date warning (decisions.md 2026-11-24); a package without any detail is not migrated.
+func TestPackageAllDetails(t *testing.T) {
 	x := testPackage()
 	x.Details = []oxi.PackageDetail{
-		{Start: "2020-11-03T00:00:00.000", End: "2020-11-30T00:00:00.000", Price: "92520"},
-		{Start: "2020-12-01T00:00:00.000", End: "2030-11-03T00:00:00.000", Price: "0"},
+		{Start: "2019-09-13T00:00:00.000", End: "2020-07-31T00:00:00.000", Price: "92520"},
+		{Start: "2020-08-01T00:00:00.000", End: "2029-09-13T19:34:49.000", Price: "0"},
 	}
-	opt := packageGoldenOptions(t)
-	b, ps := Package(x, opt)
-	if HasErrors(ps) || len(b.PackageCode.Schedules) != 2 || b.PackageCode.Schedules[0].NewTimeSpan.StartDate != "2020-11-03" {
-		t.Fatalf("offline: %+v %+v", b, ps)
+	b, ps := Package(x, packageGoldenOptions(t))
+	if HasErrors(ps) || b == nil || len(b.PackageCode.Schedules) != 2 {
+		t.Fatalf("got %+v %+v", b, ps)
 	}
-	opt.BusinessDate = "2025-11-20"
-	b, ps = Package(x, opt)
-	if HasErrors(ps) || len(b.PackageCode.Schedules) != 1 {
-		t.Fatalf("with business date: %+v %+v", b, ps)
+	want := []PackageTimeSpan{{StartDate: "2019-09-13", EndDate: "2020-07-31"}, {StartDate: "2020-08-01", EndDate: "2029-09-13"}}
+	for i, s := range b.PackageCode.Schedules {
+		if s.NewTimeSpan != want[i] {
+			t.Errorf("schedule %d %+v, want %+v", i+1, s.NewTimeSpan, want[i])
+		}
 	}
-	if s := b.PackageCode.Schedules[0].NewTimeSpan; s.StartDate != "2025-11-20" || s.EndDate != "2030-11-03" {
-		t.Errorf("schedule %+v", s)
+	for _, p := range ps {
+		if strings.Contains(p.Field, "Date") {
+			t.Errorf("date problem: %+v", p)
+		}
 	}
-	if !hasProblem(ps, SeverityWarning, "PackageDetails/PackageDetail[1]/endDate") || !hasProblem(ps, SeverityWarning, "PackageDetails/PackageDetail[2]/startDate") {
-		t.Errorf("problems: %+v", ps)
-	}
-	// Nothing left: no body, one warning.
-	opt.BusinessDate = "2031-01-01"
-	if b, ps = Package(x, opt); b != nil || HasErrors(ps) || !hasProblem(ps, SeverityWarning, "PackageDetails") {
-		t.Errorf("all past: %+v %+v", b, ps)
+	x.Details = nil
+	if b, ps = Package(x, packageGoldenOptions(t)); b != nil || HasErrors(ps) || !hasProblem(ps, SeverityWarning, "PackageDetails") {
+		t.Errorf("no detail: %+v %+v", b, ps)
 	}
 }
 
@@ -156,5 +155,38 @@ func TestPackageTargetCode(t *testing.T) {
 		if got, err := PackageTargetCode(res, v5); err != nil || got != want {
 			t.Errorf("%s: got %q, %v, want %q", v5, got, err, want)
 		}
+	}
+}
+
+// TestPackageBuckets (phase 38d, user 2026-11-24): the V5 price is the base entry (Bucket1),
+// sent even at 0; bucket2Price and bucket3Price add one entry each, only when present.
+func TestPackageBuckets(t *testing.T) {
+	for _, tc := range []struct {
+		name, b2, b3, want string
+		wantErr            bool
+	}{
+		{"base and bucket 2", "30.8", "", `[{"unitPrice":0},{"bucket":"Bucket2","unitPrice":30.8}]`, false},
+		{"base, bucket 2 and 3", "7.5", "4", `[{"unitPrice":0},{"bucket":"Bucket2","unitPrice":7.5},{"bucket":"Bucket3","unitPrice":4}]`, false},
+		{"no bucket prices", "", "", `[{"unitPrice":0}]`, false},
+		{"bad bucket price", "x", "", "", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			x := testPackage()
+			x.Details = []oxi.PackageDetail{{Start: "2020-08-01T00:00:00.000", End: "2029-09-13T00:00:00.000", Price: "0", Bucket2Price: tc.b2, Bucket3Price: tc.b3}}
+			b, ps := Package(x, packageGoldenOptions(t))
+			if tc.wantErr {
+				if !hasProblem(ps, SeverityError, "PackageDetails/PackageDetail[1]/bucket2Price") {
+					t.Errorf("problems %+v", ps)
+				}
+				return
+			}
+			if HasErrors(ps) || b == nil {
+				t.Fatalf("%+v %+v", b, ps)
+			}
+			got, _ := json.Marshal(b.PackageCode.Schedules[0].SchedulePrices)
+			if string(got) != tc.want {
+				t.Errorf("prices %s, want %s", got, tc.want)
+			}
+		})
 	}
 }

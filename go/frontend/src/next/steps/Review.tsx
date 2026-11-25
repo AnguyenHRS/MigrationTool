@@ -20,6 +20,7 @@ const kindLabel: Record<string, string> = {
   block: 'Block',
   rate: 'Rate',
   package: 'Package',
+  packageGroup: 'Package group',
   stay: 'Stay',
   restriction: 'Restriction',
   file: 'File',
@@ -224,6 +225,10 @@ export default function Review(props: { m: Migration; active: boolean; onBack: (
       <section className="n-card n-form" style={{ maxWidth: 'none' }} aria-live="polite">
         <OptionsWarning options={m.options} busy={busy} reset={() => App.ResetPostOptions().then(() => m.refreshOptions()).catch((e) => setErr(String(e?.message ?? e)))} />
         <PostOptions m={m} ops={ops} />
+        <label className="n-row" title="Packages this tool created are read back from OPERA Cloud and sent again with every V5 period (putPackage) when one is missing, for packages posted before 2026-11-24, when past periods were left out. Packages matched to the hotel's own are never sent. Not saved: tick it for each post that needs it.">
+          <input type="checkbox" checked={!!m.choice.resendPackages} disabled={busy} onChange={(e) => m.setChoice({ ...m.choice, resendPackages: e.target.checked } as typeof m.choice)} />
+          <span>Resend packages with all V5 periods</span>
+        </label>
         {situation === 'nofolder' && (
           <div className="n-row">
             <Pill tone="idle">No folder</Pill>

@@ -57,6 +57,7 @@ func ChangedFiles(ctx context.Context, st *store.Store, files []string, ropt tra
 		check(store.EntityBlock, b.code, b.file, "block", nil)
 	}
 	pkgs, _ := collectPackages(ctx, files)
+	pkgs, _ = splitGroups(pkgs) // a package group is never updated (phase 39)
 	for _, p := range pkgs {
 		check(store.EntityPackage, p.code, p.file, "package", p.superseded)
 	}

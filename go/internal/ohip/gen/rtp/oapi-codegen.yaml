@@ -9,11 +9,13 @@ output-options:
     - getHotelPackageForecastGroups
     - getNegotiatedRatesForGivenProfile
     - getPackage
+    - getPackageGroups
     - getPackages
     - getRatePlan
     - getRatePlanSchedules
     - postNegotiatedRates
     - postPackage
+    - postPackageGroup
     - postRatePlan
     - postRatePlanSchedules
     - putPackage

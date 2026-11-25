@@ -53,6 +53,40 @@ func TestPackageSamples(t *testing.T) {
 	}
 }
 
+// TestPackageGroupSamples (phase 39): the VPIRH package groups parse with nothing unread, their
+// members in Members, in export order.
+func TestPackageGroupSamples(t *testing.T) {
+	paths, err := filepath.Glob(filepath.Join("..", "transform", "testdata", "packagegroup", "*.xml"))
+	if err != nil || len(paths) != 3 {
+		t.Fatalf("samples %v %v", paths, err)
+	}
+	for _, path := range paths {
+		f, err := ParseFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(f.Unknown) != 0 {
+			t.Errorf("%s not read: %v", path, f.Unknown)
+		}
+		p := f.Package
+		if !p.IsGroup() || p.Code == "" || len(p.Members) < 2 || len(p.Details) != 0 {
+			t.Errorf("%s: %+v", path, p)
+		}
+		raw, _ := os.ReadFile(path)
+		out, err := xml.Marshal(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if missing, extra := diff(leaves(t, raw), leaves(t, out)); len(missing)+len(extra) > 0 {
+			t.Errorf("%s lost in parse: %v\nadded by parse: %v", path, missing, extra)
+		}
+	}
+	f, _ := ParseFile(filepath.Join("..", "transform", "testdata", "packagegroup", "vpirh.packages.31504225.xml"))
+	if got := strings.Join(f.Package.Members, ","); f.Package.Code != "BB-BPV-OTA" || got != "BFBPVADOT,BFBPVCDOT" {
+		t.Errorf("BB-BPV-OTA members %s", got)
+	}
+}
+
 // TestPackageAllowanceSample: the repeated alternates and the posting codes of BFADV land in
 // their own fields, not in the header price.
 func TestPackageAllowanceSample(t *testing.T) {
@@ -84,5 +118,26 @@ func TestLatestPackages(t *testing.T) {
 		if len(superseded) != 1 || superseded[0].Path != "b.xml" {
 			t.Errorf("superseded = %+v", superseded)
 		}
+	}
+}
+
+// TestPackageBucketPrices (phase 38d): bucket2Price and bucket3Price are read, nothing left
+// unread (VPIRH BVHAVCD shape).
+func TestPackageBucketPrices(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "p.xml")
+	src := `<?xml version = '1.0' encoding = 'UTF-8'?><?Label VPIRH|PACKAGES|7|SUCCESS?>
+<Package xmlns="packages.fidelio.3.0" calculationRule="C" packageElement="ELEMENT"><packageCode>BVHAVCD</packageCode>
+<PackageDetails><PackageDetail><startDate>2019-09-13T00:00:00.000</startDate><endDate>2020-07-31T00:00:00.000</endDate>
+<price>0</price><bucket2Price>30.8</bucket2Price><bucket3Price>4</bucket3Price></PackageDetail></PackageDetails></Package>`
+	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f, err := ParseFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := f.Package.Details[0]
+	if len(f.Unknown) != 0 || d.Price != "0" || d.Bucket2Price != "30.8" || d.Bucket3Price != "4" {
+		t.Errorf("unknown %v detail %+v", f.Unknown, d)
 	}
 }

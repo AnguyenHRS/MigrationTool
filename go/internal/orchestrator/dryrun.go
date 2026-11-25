@@ -20,23 +20,24 @@ const RunFolderLayout = "20060102-150405"
 
 // Summary is what `post --dry-run` prints and saves. Fields are in sorted key order.
 type Summary struct {
-	Blocks       *Counts            `json:"blocks,omitempty"`  // only when the run has block files
-	Cancels      int                `json:"cancels,omitempty"` // reservations to cancel (cancellationSync on)
-	Changed      int                `json:"changed,omitempty"` // files set aside into UPDATE (Update changed records = No)
-	Mode         string             `json:"mode"`
-	Operations   Operations         `json:"operations"` // what the optional operations would touch, whatever their switches (phase 20x)
-	Out          string             `json:"out"`
-	Packages     *PackagePlanCounts `json:"packages,omitempty"` // only when the run has package files
-	Problems     ProblemCounts      `json:"problems"`
-	Profiles     Counts             `json:"profiles"`
-	Rates        *RatePlanCounts    `json:"rates,omitempty"` // only when the run has rate files
-	Requests     int                `json:"requests"`
-	Reservations Counts             `json:"reservations"`
-	Restrictions *RestrictionCounts `json:"restrictions,omitempty"` // only when the run has restriction files
-	Run          string             `json:"run"`
-	Skipped      []SkippedItem      `json:"skipped"`         // records not sent, with the reason (phase 20t)
-	Stays        *Counts            `json:"stays,omitempty"` // only when the run has stay files
-	Waiting      []WaitingItem      `json:"waiting"`
+	Blocks        *Counts                 `json:"blocks,omitempty"`  // only when the run has block files
+	Cancels       int                     `json:"cancels,omitempty"` // reservations to cancel (cancellationSync on)
+	Changed       int                     `json:"changed,omitempty"` // files set aside into UPDATE (Update changed records = No)
+	Mode          string                  `json:"mode"`
+	Operations    Operations              `json:"operations"` // what the optional operations would touch, whatever their switches (phase 20x)
+	Out           string                  `json:"out"`
+	Packages      *PackagePlanCounts      `json:"packages,omitempty"`      // only when the run has package files
+	PackageGroups *PackageGroupPlanCounts `json:"packageGroups,omitempty"` // only when the run has package group files (phase 39)
+	Problems      ProblemCounts           `json:"problems"`
+	Profiles      Counts                  `json:"profiles"`
+	Rates         *RatePlanCounts         `json:"rates,omitempty"` // only when the run has rate files
+	Requests      int                     `json:"requests"`
+	Reservations  Counts                  `json:"reservations"`
+	Restrictions  *RestrictionCounts      `json:"restrictions,omitempty"` // only when the run has restriction files
+	Run           string                  `json:"run"`
+	Skipped       []SkippedItem           `json:"skipped"`         // records not sent, with the reason (phase 20t)
+	Stays         *Counts                 `json:"stays,omitempty"` // only when the run has stay files
+	Waiting       []WaitingItem           `json:"waiting"`
 }
 
 type ProblemCounts struct {
@@ -83,7 +84,7 @@ func WriteDryRun(p *Plan, runsDir string, now time.Time) (Summary, error) {
 	s := Summary{
 		Mode: "dry-run", Out: dir, Run: run, Requests: len(p.Requests), Changed: p.Changed,
 		Profiles: p.Profiles, Reservations: p.Reservations, Waiting: p.Waiting, Blocks: p.Blocks,
-		Cancels: cancelRequests(p.Requests), Stays: p.Stays, Rates: p.Rates, Restrictions: p.Restrictions, Packages: p.Packages,
+		Cancels: cancelRequests(p.Requests), Stays: p.Stays, Rates: p.Rates, Restrictions: p.Restrictions, Packages: p.Packages, PackageGroups: p.PackageGroups,
 		Operations: p.Operations,
 	}
 	if s.Waiting == nil {
@@ -170,7 +171,8 @@ type PostSummary struct {
 	Blocks        *BlockCounts               `json:"blocks,omitempty"`          // only when the run has block files
 	Mode          string                     `json:"mode"`
 	Out           string                     `json:"out"`
-	Packages      *PackageCounts             `json:"packages,omitempty"` // only when the run has package files
+	Packages      *PackageCounts             `json:"packages,omitempty"`      // only when the run has package files
+	PackageGroups *PackageGroupCounts        `json:"packageGroups,omitempty"` // only when the run has package group files (phase 39)
 	Problems      ProblemCounts              `json:"problems"`
 	Profiles      PostCounts                 `json:"profiles"`
 	Rates         *RateCounts                `json:"rates,omitempty"` // only when the run has rate files
@@ -207,7 +209,7 @@ func WritePost(r *PostResult, dir, run string) (PostSummary, error) {
 	s := PostSummary{
 		ARAccounts: r.ARAccounts, Mode: "post", Out: dir, Profiles: r.Profiles,
 		Reservations: r.Reservations, Routing: r.Routing, Run: run, Shares: r.Shares, Blocks: r.Blocks,
-		CheckIns: r.CheckIns, BlockLinks: r.BlockLinks, Cancels: r.Cancels, Stays: r.Stays, Rates: r.Rates, Packages: r.Packages,
+		CheckIns: r.CheckIns, BlockLinks: r.BlockLinks, Cancels: r.Cancels, Stays: r.Stays, Rates: r.Rates, Packages: r.Packages, PackageGroups: r.PackageGroups,
 		Restrictions: r.Restrictions, FixedCharges: r.FixedCharges, Keywords: r.Keywords, Negotiated: r.Negotiated, Preferences: r.Preferences,
 		RoomRouting: r.RoomRouting, Changed: r.Changed, Relationships: r.Relationships, Commissions: r.Commissions, ProfileRouting: r.ProfileRouting,
 		Limit: r.Limit, NotSent: r.NotSent, Stopped: r.Stopped,

@@ -40,7 +40,9 @@ type CloudPackageCode struct {
 
 type CloudPackageCodeSchedule struct {
 	Start, End string
-	Price      *float64
+	Price      *float64 // the base price (no bucket, or Bucket1)
+	// Buckets are the child age group prices by bucket (Bucket2, Bucket3; phase 38d).
+	Buckets map[string]*float64
 }
 
 // CheckPackageUpdate lists what the read-back lacks: the header fields sent and every V5
@@ -76,15 +78,21 @@ func CheckPackageUpdate(want PutPackageBody, got CloudPackageCode) []string {
 			diff = append(diff, "schedule "+span+" not found")
 			continue
 		}
-		if len(s.SchedulePrices) > 0 && s.SchedulePrices[0].UnitPrice != nil {
-			w := *s.SchedulePrices[0].UnitPrice
+		for _, p := range s.SchedulePrices {
+			if p.UnitPrice == nil {
+				continue
+			}
+			have, label := found.Price, "price"
+			if p.Bucket != "" {
+				have, label = found.Buckets[p.Bucket], p.Bucket+" price"
+			}
 			// OPERA keeps prices as float32: compare to the cent.
-			if found.Price == nil || math.Abs(*found.Price-w) > 0.005 {
-				have := "none"
-				if found.Price != nil {
-					have = strconv.FormatFloat(*found.Price, 'f', -1, 64)
+			if w := *p.UnitPrice; have == nil || math.Abs(*have-w) > 0.005 {
+				got := "none"
+				if have != nil {
+					got = strconv.FormatFloat(*have, 'f', -1, 64)
 				}
-				diff = append(diff, "schedule "+span+" price "+have+", sent "+strconv.FormatFloat(w, 'f', -1, 64))
+				diff = append(diff, "schedule "+span+" "+label+" "+got+", sent "+strconv.FormatFloat(w, 'f', -1, 64))
 			}
 		}
 	}

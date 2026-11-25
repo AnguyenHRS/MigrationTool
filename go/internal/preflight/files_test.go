@@ -77,8 +77,8 @@ func TestOfflineFilesPastStay(t *testing.T) {
 }
 
 // TestOfflineFilesPackageVersions: the versions of one package are one group, newest first.
-// Every detail of the sample ends before the business date, but its transaction code is not
-// mapped: an error is never Ignore, so both versions are Failed together.
+// Its transaction code is not mapped: an error is never Ignore, so both versions are Failed
+// together.
 func TestOfflineFilesPackageVersions(t *testing.T) {
 	dir := t.TempDir()
 	src, err := os.ReadFile(filepath.Join(testdataDir, "samples", "package", "eh.packages.1521.xml"))
@@ -90,7 +90,7 @@ func TestOfflineFilesPackageVersions(t *testing.T) {
 	writeFile(t, older, string(src))
 	writeFile(t, newer, string(src)) // same OXI label: the later path is the newest
 	opt := testOptions(t)
-	opt.Package = transform.PackageOptions{Resolver: opt.Reservation.Resolver, HotelID: "AJM", BusinessDate: "2099-01-01"}
+	opt.Package = transform.PackageOptions{Resolver: opt.Reservation.Resolver, HotelID: "AJM"}
 	issues, facts := OfflineFiles(context.Background(), []string{older, newer}, opt)
 	if len(facts.Groups) != 1 || len(facts.Groups[0]) != 2 {
 		t.Fatalf("groups %v; issues %+v", facts.Groups, issues)

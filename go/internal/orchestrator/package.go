@@ -34,7 +34,7 @@ type PackageCounts struct {
 	Failed     int `json:"failed"`
 	Invalid    int `json:"invalid"`
 	Matched    int `json:"matched"` // the package code exists in the cloud: nothing sent
-	Past       int `json:"past"`    // every detail ended before the business date: not migrated
+	Past       int `json:"past"`    // no valid detail: not migrated (name kept from the old date rule)
 	Skipped    int `json:"skipped"` // done in an earlier run
 	Superseded int `json:"superseded"`
 	Unfinished int `json:"unfinished"`
@@ -114,6 +114,19 @@ func (r *packageRun) missing(x *oxi.RateHeader, st *store.Store, res transform.R
 	if r == nil {
 		return nil
 	}
+	codes := append([]string{}, x.Packages...)
+	for _, d := range x.Details {
+		codes = append(codes, d.Packages...)
+	}
+	return r.missingCodes(codes, st, res)
+}
+
+// missingCodes lists the V5 package codes ("package:<V5 code>") that the run creates but that
+// are not in the cloud yet: a rate or a package group (phase 39) holding them waits.
+func (r *packageRun) missingCodes(codes []string, st *store.Store, res transform.Resolver) []string {
+	if r == nil {
+		return nil
+	}
 	have := r.lookup(st)
 	seen := map[string]bool{}
 	var out []string
@@ -130,10 +143,7 @@ func (r *packageRun) missing(x *oxi.RateHeader, st *store.Store, res transform.R
 			out = append(out, "package:"+v)
 		}
 	}
-	check(x.Packages)
-	for _, d := range x.Details {
-		check(d.Packages)
-	}
+	check(codes)
 	sort.Strings(out)
 	return out
 }
@@ -185,7 +195,8 @@ func latestPackageSources(files []oxi.PackageFile) ([]packageSource, []Issue) {
 // CheckPackages is the package part of `validate`: superseded versions and every transform
 // problem. It returns the lookup that lets the rates of the same files use these packages.
 func CheckPackages(files []oxi.PackageFile, opt transform.PackageOptions) ([]Issue, func(string) string) {
-	srcs, out := latestPackageSources(files)
+	all, out := latestPackageSources(files)
+	srcs, groups := splitGroups(all)
 	run := newPackageRun(srcs)
 	for _, s := range srcs {
 		_, ps := transform.Package(s.pkg, opt)
@@ -198,6 +209,8 @@ func CheckPackages(files []oxi.PackageFile, opt transform.PackageOptions) ([]Iss
 			run.created[s.code] = c
 		}
 	}
+	// Package groups (phase 39): their members made from the same files count as created.
+	out = append(out, checkPackageGroups(groups, opt, run)...)
 	return out, run.lookup(nil)
 }
 
@@ -217,8 +230,8 @@ func planPackages(ctx context.Context, p *Plan, pkgs []packageSource, opt Option
 			p.Packages.Skipped++
 			run.created[s.code] = id
 			updating := false
-			if opt.UpdateChanged {
-				reqs, ps := planPackageUpdate(ctx, s, opt.Package, opt.Store)
+			if opt.UpdateChanged || opt.ResendPackages {
+				reqs, ps := planPackageUpdate(ctx, s, opt.Package, opt.Store, opt.UpdateChanged, opt.ResendPackages)
 				p.addProblems(store.EntityPackage, s.code, s.file, ps)
 				if len(reqs) > 0 {
 					p.Packages.Updates++
@@ -309,10 +322,12 @@ func postPackage(ctx context.Context, src packageSource, hash string, opt PostOp
 		if ok && j.Status == store.Done {
 			// Phase 19e: a changed export updates the package (putPackage).
 			c := change{entity: store.EntityPackage, srcID: src.code, file: src.file, fileHash: hash, label: "package", created: j, issue: p.issue}
-			if j.FileHash != hash && opt.UpdateChanged {
+			// Phase 38b: post --resend-packages checks an unchanged package the tool created.
+			c.force = opt.ResendPackages && j.FileHash == hash && packageOurs(ctx, st, src.code)
+			if (j.FileHash != hash && opt.UpdateChanged) || c.force {
 				if c.raw = p.packageVersion(); c.raw == nil {
 					_, _ = p.putBody(true) // reports the problems
-					p.issue(transform.SeverityWarning, "", "", "export changed since the package was posted ("+j.DstID+"); the new version is invalid, not updated")
+					p.issue(transform.SeverityWarning, "", "", "package "+j.DstID+": the export is invalid, not updated")
 					return outInvalid
 				}
 				c.update, c.verify = p.packageUpdater(), p.packageVerify()
@@ -327,7 +342,7 @@ func postPackage(ctx context.Context, src packageSource, hash string, opt PostOp
 			return outInvalid
 		}
 		if body == nil {
-			return outNone // every detail ended before the business date (warning above)
+			return outNone // no valid detail at all (warning above)
 		}
 		raw, err := json.Marshal(body)
 		if err != nil {

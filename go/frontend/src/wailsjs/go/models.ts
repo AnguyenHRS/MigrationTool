@@ -983,6 +983,7 @@ export namespace ui {
 	    arAccounts: boolean;
 	    checkIn: boolean;
 	    combineShares: boolean;
+	    resendPackages: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new PostChoice(source);
@@ -994,6 +995,7 @@ export namespace ui {
 	        this.arAccounts = source["arAccounts"];
 	        this.checkIn = source["checkIn"];
 	        this.combineShares = source["combineShares"];
+	        this.resendPackages = source["resendPackages"];
 	    }
 	}
 	export class PostOptionState {

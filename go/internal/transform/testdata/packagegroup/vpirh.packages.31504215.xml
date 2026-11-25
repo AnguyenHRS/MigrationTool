@@ -1,0 +1,16 @@
+<?xml version = '1.0' encoding = 'UTF-8'?><?Label VPIRH|PACKAGES|31504215|SUCCESS?>
+<Package xmlns="packages.fidelio.3.0" packageAction="SYNCHRONIZE" packageElement="GROUP">
+   <hotelCode>VPIRH</hotelCode>
+   <packageCode>AI-LAG-OTA</packageCode>
+   <packageDescription>All Inclusive Lagoon OTA</packageDescription>
+   <packageList>BFHAVADOT</packageList>
+   <packageList>BFHAVCDOT</packageList>
+   <packageList>BVHAVADOT</packageList>
+   <packageList>BVHAVCDOT</packageList>
+   <packageList>DIHAVADOT</packageList>
+   <packageList>DIHAVCDOT</packageList>
+   <packageList>LUHAVADOT</packageList>
+   <packageList>LUHAVCDOT</packageList>
+   <sellSeparate>1</sellSeparate>
+   <containsInactiveDetails>1</containsInactiveDetails>
+</Package>

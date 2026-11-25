@@ -18,6 +18,7 @@ export interface PostBatch {
 export const kinds: { kind: string; section: string; label: string }[] = [
   { kind: 'profile', section: 'profiles', label: 'Profiles' },
   { kind: 'package', section: 'packages', label: 'Packages' },
+  { kind: 'packageGroup', section: 'packageGroups', label: 'Package groups' },
   { kind: 'rate', section: 'rates', label: 'Rates' },
   { kind: 'block', section: 'blocks', label: 'Blocks' },
   { kind: 'reservation', section: 'reservations', label: 'Reservations' },

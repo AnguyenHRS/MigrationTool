@@ -27,7 +27,7 @@ import (
 	"oxi2ohip/internal/tokens"
 )
 
-const postUsage = "usage: oxi2ohip post [--dry-run | --limit <n>] [--accept-sync-folder] [--restore-store | --new-store <hotel code> | --adopt-store] <folder>"
+const postUsage = "usage: oxi2ohip post [--dry-run | --limit <n>] [--resend-packages] [--accept-sync-folder] [--restore-store | --new-store <hotel code> | --adopt-store] <folder>"
 
 // runPost handles `post [--dry-run] <folder>`. With --dry-run it plans every request of the
 // folder into a run folder next to the job store and prints the summary; exit 1 when
@@ -36,6 +36,7 @@ func runPost(ctx context.Context, args []string, g *globals, stdout, stderr io.W
 	fset := newFlagSet("post", g, stderr)
 	dryRun := fset.Bool("dry-run", false, "write the planned requests instead of posting")
 	limit := fset.Int("limit", 0, "post at most n records (files), in plan order; the next run continues")
+	resend := fset.Bool("resend-packages", false, "read back each package the tool created and send it again (putPackage) when OPERA Cloud lacks a V5 detail; packages matched to the hotel's own are never sent")
 	var sf storeFlags
 	addStoreFlags(fset, &sf)
 	if err := fset.Parse(args); err != nil {
@@ -71,7 +72,7 @@ func runPost(ctx context.Context, args []string, g *globals, stdout, stderr io.W
 		return exitError
 	}
 	if !*dryRun {
-		return runLivePost(ctx, files, *limit, sf, g, stdout, stderr)
+		return runLivePost(ctx, files, *limit, *resend, sf, g, stdout, stderr)
 	}
 	in, err := loadCommonInput(g, firstResort(files), stderr)
 	if err != nil {
@@ -103,7 +104,7 @@ func runPost(ctx context.Context, args []string, g *globals, stdout, stderr io.W
 
 	plan, err := orchestrator.BuildPlan(ctx, files, orchestrator.Options{
 		Profile: profileOptions(in), Reservation: ropt, Block: blockOptions(in), Package: packageOptions(in), Rate: rateOptions(in), Restriction: restrictionOptions(in), Workers: in.settings.Workers, Store: st,
-		UpdateChanged: in.settings.UpdateChangedRecords,
+		UpdateChanged: in.settings.UpdateChangedRecords, ResendPackages: *resend,
 	})
 	if err != nil {
 		fmt.Fprintln(stderr, "post:", err)
@@ -139,7 +140,7 @@ func settingsWorkers(g *globals) int {
 // each with its AR account, then its reservations, resolving codes against the live
 // catalogue unless --catalogue is given. It prints the summary; exit 1 when anything failed,
 // was invalid, waits or is unfinished.
-func runLivePost(ctx context.Context, files []string, limit int, sf storeFlags, g *globals, stdout, stderr io.Writer) int {
+func runLivePost(ctx context.Context, files []string, limit int, resend bool, sf storeFlags, g *globals, stdout, stderr io.Writer) int {
 	// The run trail (phase 32d): every line of stderr also goes to the run's post.log, the
 	// lines before the run folder exists included (held until it is opened).
 	trail := orchestrator.NewTrail(nil)
@@ -285,6 +286,7 @@ func runLivePost(ctx context.Context, files []string, limit int, sf storeFlags, 
 		CheckIn:               in.settings.CheckIn,
 		CheckInIgnoreWarnings: in.settings.CheckInIgnoreWarnings,
 		UpdateChanged:         in.settings.UpdateChangedRecords,
+		ResendPackages:        resend,
 		CancellationSync:      in.settings.CancellationSync,
 		Log:                   logf,
 		Trail:                 trail,

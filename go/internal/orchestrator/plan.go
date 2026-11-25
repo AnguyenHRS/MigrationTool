@@ -28,6 +28,9 @@ type Options struct {
 	// UpdateChanged (setting updateChangedRecords): off, files whose records are in the cloud
 	// already and changed are set aside (UPDATE), as the live post does (phase 19).
 	UpdateChanged bool
+	// ResendPackages (post --resend-packages, phase 38b): plans the read-back and putPackage of
+	// each package the tool created, export changed or not.
+	ResendPackages bool
 }
 
 // Request is one planned OHIP call.
@@ -89,18 +92,19 @@ type Counts struct {
 // Plan is the ordered list of calls of a run: profiles, then packages, then rates, then
 // blocks, then restrictions, then reservations.
 type Plan struct {
-	Requests     []Request
-	Problems     []Issue
-	Waiting      []WaitingItem
-	Skipped      []SkippedItem // records not sent, with the reason
-	Profiles     Counts
-	Blocks       *Counts            // nil when the run has no block files
-	Packages     *PackagePlanCounts // nil when the run has no package files
-	Rates        *RatePlanCounts    // nil when the run has no rate files
-	Restrictions *RestrictionCounts // nil when the run has no restriction files
-	Reservations Counts
-	Stays        *Counts // nil when the run has no stay files
-	Changed      int     // files set aside into UPDATE (Update changed records = No)
+	Requests      []Request
+	Problems      []Issue
+	Waiting       []WaitingItem
+	Skipped       []SkippedItem // records not sent, with the reason
+	Profiles      Counts
+	Blocks        *Counts                 // nil when the run has no block files
+	Packages      *PackagePlanCounts      // nil when the run has no package files
+	PackageGroups *PackageGroupPlanCounts // nil when the run has no package group files (phase 39)
+	Rates         *RatePlanCounts         // nil when the run has no rate files
+	Restrictions  *RestrictionCounts      // nil when the run has no restriction files
+	Reservations  Counts
+	Stays         *Counts // nil when the run has no stay files
+	Changed       int     // files set aside into UPDATE (Update changed records = No)
 	// Operations: what the optional operations of the live post would touch (phase 20x).
 	Operations Operations
 }
@@ -241,8 +245,13 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 	// Packages, after the profiles, before the rates that reference them.
 	pkgs, pkgIssues := collectPackages(ctx, files)
 	p.Problems = append(p.Problems, pkgIssues...)
+	pkgs, groups := splitGroups(pkgs)
 	pkgRun, err := planPackages(ctx, p, pkgs, opt)
 	if err != nil {
+		return nil, err
+	}
+	// Package groups (phase 39), after the packages they hold.
+	if err := planPackageGroups(ctx, p, groups, pkgRun, opt); err != nil {
 		return nil, err
 	}
 

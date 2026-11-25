@@ -921,6 +921,24 @@
         "maxItems": 4000,
         "type": "array"
       },
+      "hotelPackageGroupsType": {
+        "properties": {
+          "hotelId": {
+            "description": "Hotel code for the packages.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "packageGroup": {
+            "description": "Information about the each package group.",
+            "items": {
+              "$ref": "#/components/schemas/packageGroupType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "hotelPackageSchedulePriceType": {
         "description": "A Hotel Package Schedule Pricing.",
         "properties": {
@@ -1327,6 +1345,14 @@
         },
         "type": "object"
       },
+      "packageCodeListType": {
+        "description": "Package Full Information",
+        "items": {
+          "$ref": "#/components/schemas/packageCodeType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
       "packageCodeShortInfoType": {
         "properties": {
           "code": {
@@ -1421,6 +1447,101 @@
           "totalResults": {
             "description": "Total number of rows queried",
             "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "packageGroup": {
+        "properties": {
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "packageGroups": {
+            "$ref": "#/components/schemas/hotelPackageGroupsType"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "packageGroupType": {
+        "description": "Information about a package group common to all usages.",
+        "properties": {
+          "code": {
+            "description": "Package group Code.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "description": {
+            "description": "Package group description.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "managedBy": {
+            "$ref": "#/components/schemas/managedByOptions"
+          },
+          "membersList": {
+            "$ref": "#/components/schemas/packageCodeListType"
+          },
+          "sellSeparate": {
+            "description": "Can Package group be sold separately?",
+            "type": "boolean"
+          },
+          "shortDescription": {
+            "description": "The short description of the package group.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "translatedDescription": {
+            "$ref": "#/components/schemas/translationTextType2000"
+          },
+          "translatedShortDescription": {
+            "$ref": "#/components/schemas/translationTextType40"
+          },
+          "webBookable": {
+            "description": "Is Package group web bookable?",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "packageGroupsInfo": {
+        "description": "Response object to fetch package groups.",
+        "properties": {
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "masterInfoList": {
+            "description": "Refer to Generic common types document.",
+            "items": {
+              "$ref": "#/components/schemas/masterInfoType"
+            },
+            "type": "array"
+          },
+          "packageGroupList": {
+            "description": "List of package groups.",
+            "properties": {
+              "allRowsFetched": {
+                "description": "Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.",
+                "type": "boolean"
+              },
+              "packageGroups": {
+                "description": "Package Groups of each hotel.",
+                "items": {
+                  "$ref": "#/components/schemas/hotelPackageGroupsType"
+                },
+                "type": "array"
+              },
+              "totalRows": {
+                "description": "Total number of rows queried",
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
           }
         },
         "type": "object"
@@ -3965,6 +4086,234 @@
           }
         },
         "summary": "Get Hotel Package Forecast Groups",
+        "tags": [
+          "RatePlan"
+        ]
+      }
+    },
+    "/rtp/v1/hotels/{hotelId}/packageGroups": {
+      "get": {
+        "description": "This API allows you to fetch package group. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetPackageGroups\u003c/p\u003e \u003cp\u003eThe maximum allowable limit for this API is \u003cstrong\u003e1000\u003c/strong\u003e.\u003c/p\u003e",
+        "operationId": "getPackageGroups",
+        "parameters": [
+          {
+            "description": "Unique ID that identifies a single hotel property.",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Hotel code.",
+            "in": "query",
+            "name": "hotelIds",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Indicates maximum number of records a Web Service should return.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Package code or group to be searched.",
+            "in": "query",
+            "name": "code",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The description or a part of the description based on which results should be filtered.",
+            "in": "query",
+            "name": "descriptionWildCard",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "If set to true, the API returns only those package groups where all package codes are configured as Add to Rate - Separate Line packages. If false or omitted, no additional filtering is applied.",
+            "in": "query",
+            "name": "includeOnlySeparateLinePackages",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/packageGroupsInfo"
+                }
+              }
+            },
+            "description": "Response object to fetch package groups.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "PackageGroups not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Get package groups",
+        "tags": [
+          "RatePlan"
+        ]
+      },
+      "post": {
+        "description": "This API allows you to create package group. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003epostPackageGroup\u003c/p\u003e",
+        "operationId": "postPackageGroup",
+        "parameters": [
+          {
+            "description": "Unique ID that identifies a single hotel property.",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/packageGroup"
+                  }
+                ]
+              }
+            }
+          },
+          "required": true,
+          "x-originalParamName": "packageGroup"
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/status"
+                }
+              }
+            },
+            "description": "HATEOAS links which help the consumer to navigate to resources",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              },
+              "Location": {
+                "description": "Location of newly created resource",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Create package group",
         "tags": [
           "RatePlan"
         ]

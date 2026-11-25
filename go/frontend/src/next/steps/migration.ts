@@ -279,7 +279,9 @@ export function useMigration(hotelKey: string | undefined): Migration {
       ? `The dry run was made with Cancel reservations ${onOff(cancelOf)}`
       : dryOf && dryOf.combineShares !== choice.combineShares
         ? `The dry run was made with Combine shares ${onOff(dryOf.combineShares)}`
-        : ''
+        : dryOf && !!dryOf.resendPackages !== !!choice.resendPackages
+          ? `The dry run was made with Resend packages ${onOff(!!dryOf.resendPackages)}`
+          : ''
 
   const running = testing ? 'the connection test' : checkingPostings ? 'the posting settings check' : (Object.keys(tasks).find((k) => tasks[k]) ?? '')
 

@@ -217,3 +217,21 @@ func TestBlockNameCut(t *testing.T) {
 		t.Errorf("name %q problems %+v", got, b.ps)
 	}
 }
+
+// TestCheckPackageUpdateBuckets (phase 38d): each child age group price is compared by bucket;
+// one missing or different in the cloud is a difference.
+func TestCheckPackageUpdateBuckets(t *testing.T) {
+	base, b2 := 0.0, 30.8
+	put := PutPackageBody{PutPackageInfo{AdjustOverlappingRange: true, PackageInfo: PackageInfo{Code: "C",
+		Schedules: []PackageSchedule{{NewTimeSpan: PackageTimeSpan{StartDate: "2019-09-13", EndDate: "2020-07-31"},
+			SchedulePrices: []PackagePrice{{UnitPrice: &base}, {Bucket: "Bucket2", UnitPrice: &b2}}}}}}}
+	keep := float64(float32(30.8))
+	good := CloudPackageCode{Schedules: []CloudPackageCodeSchedule{{Start: "2019-09-13", End: "2020-07-31", Price: &base, Buckets: map[string]*float64{"Bucket2": &keep}}}}
+	if diff := CheckPackageUpdate(put, good); len(diff) != 0 {
+		t.Errorf("good read-back: %v", diff)
+	}
+	none := CloudPackageCode{Schedules: []CloudPackageCodeSchedule{{Start: "2019-09-13", End: "2020-07-31", Price: &base}}}
+	if diff := strings.Join(CheckPackageUpdate(put, none), ";"); diff != "schedule 2019-09-13 to 2020-07-31 Bucket2 price none, sent 30.8" {
+		t.Errorf("diff %q", diff)
+	}
+}

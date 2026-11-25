@@ -34,7 +34,7 @@ func runTransform(args []string, g *globals, stdout, stderr io.Writer) int {
 	routing := fs.Bool("routing", false, "reservation: print the routing requests sent after the create")
 	grid := fs.Bool("grid", false, "block: print the room grid request sent after the create")
 	schedules := fs.Bool("schedules", false, "rate: print the schedules request sent after the create")
-	businessDate := fs.String("business-date", "", "restriction, package: leave out dates before this day (YYYY-MM-DD)")
+	businessDate := fs.String("business-date", "", "restriction: leave out dates before this day (YYYY-MM-DD); packages keep every V5 date (decisions.md 2026-11-24)")
 	if err := fs.Parse(args[1:]); err != nil {
 		return exitError
 	}
@@ -64,8 +64,8 @@ func runTransform(args []string, g *globals, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "transform: --schedules applies to rates only")
 		return exitError
 	}
-	if *businessDate != "" && kind != "restriction" && kind != "package" {
-		fmt.Fprintln(stderr, "transform: --business-date applies to restrictions and packages only")
+	if *businessDate != "" && kind != "restriction" {
+		fmt.Fprintln(stderr, "transform: --business-date applies to restrictions only")
 		return exitError
 	}
 	if kind == "restriction" {
@@ -135,14 +135,15 @@ func runTransform(args []string, g *globals, stdout, stderr io.Writer) int {
 				body = b
 			}
 		}
-	case kind == "package" && f.Kind == oxi.KindPackage:
-		if *businessDate != "" {
-			if _, err := time.Parse(time.DateOnly, *businessDate); err != nil {
-				fmt.Fprintln(stderr, "transform: --business-date is not a YYYY-MM-DD date")
-				return exitError
-			}
+	case kind == "package" && f.Kind == oxi.KindPackage && f.Package.IsGroup():
+		// A package group (phase 39): the postPackageGroup body. Offline the members are only
+		// mapped; a member made from another file of the run is not known here.
+		popt := packageOptions(in)
+		var b *transform.PackageGroupBody
+		if b, problems = transform.PackageGroup(f.Package, transform.PackageGroupOptions{Resolver: popt.Resolver, HotelID: popt.HotelID, MemberExists: popt.PackageExists}); b != nil {
+			body = b
 		}
-		in.businessDate = *businessDate
+	case kind == "package" && f.Kind == oxi.KindPackage:
 		var b *transform.PackageBody
 		if b, problems = transform.Package(f.Package, packageOptions(in)); b != nil {
 			body = b
@@ -234,6 +235,9 @@ type transformInput struct {
 	businessDate string
 	// forecastGroups is the hotel's package forecast group list; nil offline (not checked).
 	forecastGroups map[string]bool
+	// packageExists answers whether the hotel has a package code (online validate, package
+	// group members, phase 39); nil offline.
+	packageExists func(code string) bool
 }
 
 func loadTransformInput(path string, g *globals, stderr io.Writer) (*oxi.File, transformInput, error) {
@@ -417,7 +421,7 @@ func restrictionOptions(in transformInput) transform.RestrictionOptions {
 // packageOptions are the package transformer options. The forecast groups come from the cloud
 // in online commands; offline the V5 group is sent unchecked.
 func packageOptions(in transformInput) transform.PackageOptions {
-	return transform.PackageOptions{Resolver: in.resolver, HotelID: in.hotel, BusinessDate: in.businessDate, ForecastGroups: in.forecastGroups}
+	return transform.PackageOptions{Resolver: in.resolver, HotelID: in.hotel, ForecastGroups: in.forecastGroups, PackageExists: in.packageExists}
 }
 
 // rateOptions are the rate transformer options; the orchestrator adds the base rates it posts.

@@ -155,25 +155,25 @@ func TestTransformRate(t *testing.T) {
 
 // TestTransformRestriction: the sample folder is replayed as one export and prints the
 // signed-off result; --business-date is checked and limited to restrictions.
-// TestTransformPackage: the postPackage body; with --business-date the past detail of BF4$ is
-// left out and the later one starts on that day (warnings).
+// TestTransformPackage: the postPackage body keeps every V5 detail with its dates, the 2020
+// detail of BF4$ included (decisions.md 2026-11-24); --business-date is for restrictions only.
 func TestTransformPackage(t *testing.T) {
 	var stdout, stderr bytes.Buffer
-	args := append(transformKindArgs(t, "package", "eh.packages.1533.xml"), "--business-date", "2025-11-20")
+	args := transformKindArgs(t, "package", "eh.packages.1533.xml")
 	code := run(context.Background(), args, &stdout, &stderr)
 	out := stdout.String()
-	if code != exitProblems || !strings.Contains(out, `"code": "BF4$"`) || strings.Contains(out, "2020-11-03") ||
-		!strings.Contains(out, `"startDate": "2025-11-20"`) || strings.Contains(out, `""`) {
+	if code != exitProblems || !strings.Contains(out, `"code": "BF4$"`) || !strings.Contains(out, `"startDate": "2020-11-03"`) ||
+		!strings.Contains(out, `"startDate": "2020-12-01"`) || strings.Contains(out, `""`) {
 		t.Errorf("exit %d stdout %s", code, out)
 	}
-	if !strings.Contains(stderr.String(), "not migrated") || !strings.Contains(stderr.String(), "posted from 2025-11-20") {
+	if strings.Contains(stderr.String(), "not migrated") || strings.Contains(stderr.String(), "posted from") {
 		t.Errorf("stderr %q", stderr.String())
 	}
 	stdout.Reset()
 	stderr.Reset()
-	args = append(transformKindArgs(t, "package", "eh.packages.1533.xml"), "--business-date", "20251120")
-	if code := run(context.Background(), args, &stdout, &stderr); code != exitError || !strings.Contains(stderr.String(), "not a YYYY-MM-DD date") {
-		t.Errorf("bad date: exit %d stderr %q", code, stderr.String())
+	args = append(transformKindArgs(t, "package", "eh.packages.1533.xml"), "--business-date", "2025-11-20")
+	if code := run(context.Background(), args, &stdout, &stderr); code != exitError || !strings.Contains(stderr.String(), "restrictions only") {
+		t.Errorf("--business-date on a package: exit %d stderr %q", code, stderr.String())
 	}
 }
 
@@ -205,5 +205,38 @@ func TestTransformRestriction(t *testing.T) {
 		if code := run(context.Background(), args, &stdout, &stderr); code != exitError || !strings.Contains(stderr.String(), "--business-date") {
 			t.Errorf("%s %s: exit %d, stderr %q", tc.kind, tc.date, code, stderr.String())
 		}
+	}
+}
+
+// TestTransformPackageGroup (phase 39): a GROUP file prints the postPackageGroup body; an
+// unmapped member is an error and no body is printed.
+func TestTransformPackageGroup(t *testing.T) {
+	write := func(members ...string) string {
+		var list string
+		for _, m := range members {
+			list += "<packageList>" + m + "</packageList>"
+		}
+		path := filepath.Join(t.TempDir(), "eh.packages.1900.xml")
+		src := `<?xml version = "1.0" encoding = "UTF-8"?><?Label EH|PACKAGES|1900|SUCCESS?>` +
+			`<Package xmlns="packages.fidelio.3.0" packageAction="SYNCHRONIZE" packageElement="GROUP"><hotelCode>EH</hotelCode>` +
+			`<packageCode>GRP</packageCode><packageDescription>Test group</packageDescription>` + list +
+			`<sellSeparate>1</sellSeparate><containsInactiveDetails>1</containsInactiveDetails></Package>`
+		if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	args := transformKindArgs(t, "package", "eh.packages.1533.xml")
+	args[len(args)-1] = write("BFA-IA2P", "BFA-IBN")
+	var stdout, stderr bytes.Buffer
+	code := run(context.Background(), args, &stdout, &stderr)
+	if out := stdout.String(); code != exitOK || !strings.Contains(out, `"code": "GRP"`) || !strings.Contains(out, `"code": "BFA-IBN"`) || strings.Contains(out, `""`) {
+		t.Errorf("exit %d stdout %s stderr %s", code, out, stderr.String())
+	}
+	stdout.Reset()
+	stderr.Reset()
+	args[len(args)-1] = write("BFA-IA2P", "NOPE")
+	if code := run(context.Background(), args, &stdout, &stderr); code == exitOK || !strings.Contains(stderr.String(), "packageList[2]") {
+		t.Errorf("unmapped: exit %d stdout %s stderr %s", code, stdout.String(), stderr.String())
 	}
 }

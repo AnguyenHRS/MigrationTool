@@ -168,6 +168,7 @@ type fakeCloud struct {
 	rateUpd rateUpdateFake    // rate plans as OPERA keeps them (phase 19d, rate_update_test.go)
 	blkUpd  blockUpdateFake   // block headers and dates (phase 19e, block_update_test.go)
 	pkgUpd  packageUpdateFake // packages as OPERA keeps them (phase 19e, block_update_test.go)
+	groups  groupFake         // package groups (phase 39, package_group_test.go)
 
 	// Profile updates (phase 19b, profile_update_test.go).
 	profilePuts      int

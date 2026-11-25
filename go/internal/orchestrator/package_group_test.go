@@ -1,0 +1,216 @@
+package orchestrator
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"testing"
+
+	"oxi2ohip/internal/ohip"
+	"oxi2ohip/internal/store"
+	"oxi2ohip/internal/transform"
+)
+
+// groupFake keeps package groups as OPERA does: code -> members.
+type groupFake struct {
+	groups map[string][]string
+	bodies []string // every postPackageGroup body
+	gets   int
+	err    func(n int) (err error, lost bool)
+	drop   string // a member OPERA leaves out on create
+}
+
+func (f *fakeCloud) GetPackageGroup(_ context.Context, code string) ([]string, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.groups.gets++
+	m, ok := f.groups.groups[code]
+	return m, ok, nil
+}
+
+func (f *fakeCloud) CreatePackageGroup(_ context.Context, code string, body []byte) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.groups.bodies = append(f.groups.bodies, string(body))
+	var err error
+	lost := false
+	if f.groups.err != nil {
+		err, lost = f.groups.err(len(f.groups.bodies))
+	}
+	if err != nil && !lost {
+		return err
+	}
+	var b transform.PackageGroupBody
+	if e := json.Unmarshal(body, &b); e != nil || b.PackageGroups.PackageGroup[0].Code != code {
+		return errors.New("body does not hold the group code")
+	}
+	var members []string
+	for _, m := range b.PackageGroups.PackageGroup[0].MembersList {
+		if m.Code != f.groups.drop {
+			members = append(members, m.Code)
+		}
+	}
+	sort.Strings(members)
+	if f.groups.groups == nil {
+		f.groups.groups = map[string][]string{}
+	}
+	f.groups.groups[code] = members
+	return err
+}
+
+// groupFile writes package group GRP (EH) with the given V5 members into dir.
+func groupFile(t *testing.T, dir string, members ...string) string {
+	t.Helper()
+	var list strings.Builder
+	for _, m := range members {
+		list.WriteString("   <packageList>" + m + "</packageList>\n")
+	}
+	src := "<?xml version = '1.0' encoding = 'UTF-8'?><?Label EH|PACKAGES|1900|SUCCESS?>\n" +
+		`<Package xmlns="packages.fidelio.3.0" packageAction="SYNCHRONIZE" packageElement="GROUP">` + "\n" +
+		"   <hotelCode>EH</hotelCode>\n   <packageCode>GRP</packageCode>\n" +
+		"   <packageDescription>Test group</packageDescription>\n   <shortDescription>Test group</shortDescription>\n" +
+		list.String() +
+		"   <sellSeparate>1</sellSeparate>\n   <containsInactiveDetails>1</containsInactiveDetails>\n</Package>"
+	path := filepath.Join(dir, "eh.packages.1900.xml")
+	if err := os.WriteFile(path, []byte(src), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// groupRun: the BENARAS and BF4$ package files plus group GRP of BF4$, BENARAS and the hotel's
+// own ITSBE (in the catalogue and the cloud).
+func groupRun(t *testing.T) (files []string, cloud *fakeCloud, opt PostOptions, st *store.Store) {
+	t.Helper()
+	dir := t.TempDir()
+	bf := packageFile(t, dir, "eh.packages.1533.xml", func(s string) string { return s })
+	ben := filepath.Join(dir, "eh.packages.1521.xml")
+	raw, err := os.ReadFile(filepath.Join(testdata, "samples", "package", "eh.packages.1521.xml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(ben, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	st = openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	cloud = newFakeCloud()
+	cloud.packages = map[string]bool{"ITSBE": true}
+	return []string{ben, bf, groupFile(t, dir, "BF4$", "BENARAS", "ITSBE")}, cloud, packagePostOptions(t, st, cloud), st
+}
+
+// TestPostPackageGroup: created after its member packages, with their cloud codes once each,
+// read back; files Success; a re-run sends nothing.
+func TestPostPackageGroup(t *testing.T) {
+	ctx := context.Background()
+	files, cloud, opt, st := groupRun(t)
+	res, err := Post(ctx, files, opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Packages.Created != 2 || res.PackageGroups == nil || res.PackageGroups.Created != 1 || len(cloud.groups.bodies) != 1 {
+		t.Fatalf("packages %+v groups %+v bodies %d problems %+v", res.Packages, res.PackageGroups, len(cloud.groups.bodies), res.Problems)
+	}
+	if b := cloud.groups.bodies[0]; !strings.Contains(b, `"membersList":[{"code":"BF4$"},{"code":"BENARAS"},{"code":"ITSBE"}]`) || !strings.Contains(b, `"hotelId":"EH"`) {
+		t.Errorf("body %s", b)
+	}
+	if res.Files[files[2]] != FileSuccess {
+		t.Errorf("group file %s", res.Files[files[2]])
+	}
+	if j, ok, _ := st.Get(ctx, store.EntityPackageGroup, "GRP", store.StepCreate); !ok || j.Status != store.Done || j.DstID != "GRP" {
+		t.Errorf("job %+v", j)
+	}
+	if res, _ = Post(ctx, files, opt); res.PackageGroups.Skipped != 1 || len(cloud.groups.bodies) != 1 {
+		t.Errorf("re-run %+v bodies %d", res.PackageGroups, len(cloud.groups.bodies))
+	}
+}
+
+// TestPostPackageGroupMatched: a group code the hotel has is matched with one read; never sent.
+func TestPostPackageGroupMatched(t *testing.T) {
+	files, cloud, opt, _ := groupRun(t)
+	cloud.groups.groups = map[string][]string{"GRP": {"OTHER"}}
+	res, err := Post(context.Background(), files, opt)
+	if err != nil || res.PackageGroups.Matched != 1 || len(cloud.groups.bodies) != 0 {
+		t.Errorf("%v %+v bodies %d", err, res.PackageGroups, len(cloud.groups.bodies))
+	}
+}
+
+// TestPostPackageGroupWaits: a member package of the run that is refused makes the group wait;
+// once it is posted, the group goes.
+func TestPostPackageGroupWaits(t *testing.T) {
+	ctx := context.Background()
+	files, cloud, opt, _ := groupRun(t)
+	cloud.pkgErr = func(n int) (error, bool) {
+		if n == 2 { // BF4$, the second package posted
+			return &ohip.HTTPError{Op: "postPackage", Status: 400, Detail: "INVALID"}, false
+		}
+		return nil, false
+	}
+	res, err := Post(ctx, files, opt)
+	if err != nil || res.PackageGroups.Waiting != 1 || len(cloud.groups.bodies) != 0 || res.Files[files[2]] != FilePending {
+		t.Fatalf("%v %+v bodies %d file %s", err, res.PackageGroups, len(cloud.groups.bodies), res.Files[files[2]])
+	}
+	cloud.pkgErr = nil
+	if res, _ = Post(ctx, files, opt); res.PackageGroups.Created != 1 || len(cloud.groups.bodies) != 1 {
+		t.Errorf("second run %+v bodies %d problems %+v", res.PackageGroups, len(cloud.groups.bodies), res.Problems)
+	}
+}
+
+// TestPostPackageGroupInvalid: an unmapped member, or one OPERA Cloud does not have, keeps the
+// group from being sent (user, 2026-11-24).
+func TestPostPackageGroupInvalid(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		members []string
+		cloud   map[string]bool
+	}{
+		{"unmapped member", []string{"BF4$", "NOPE"}, map[string]bool{"ITSBE": true}},
+		{"member not in the cloud", []string{"BF4$", "ITSBE"}, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			files, cloud, opt, _ := groupRun(t)
+			files[2] = groupFile(t, t.TempDir(), tc.members...)
+			cloud.packages = tc.cloud
+			res, err := Post(context.Background(), files, opt)
+			if err != nil || res.PackageGroups.Invalid != 1 || len(cloud.groups.bodies) != 0 || res.Files[files[2]] != FileFailed {
+				t.Errorf("%v %+v bodies %d file %s problems %+v", err, res.PackageGroups, len(cloud.groups.bodies), res.Files[files[2]], res.Problems)
+			}
+		})
+	}
+}
+
+// TestPostPackageGroupAnswers: a lost create answer is found by reading (one create only); a
+// member OPERA left out fails the job.
+func TestPostPackageGroupAnswers(t *testing.T) {
+	files, cloud, opt, _ := groupRun(t)
+	cloud.groups.err = func(int) (error, bool) { return errors.New("timeout"), true }
+	res, err := Post(context.Background(), files, opt)
+	if err != nil || res.PackageGroups.Created != 1 || len(cloud.groups.bodies) != 1 {
+		t.Errorf("lost answer: %v %+v bodies %d", err, res.PackageGroups, len(cloud.groups.bodies))
+	}
+
+	files, cloud, opt, st := groupRun(t)
+	cloud.groups.drop = "ITSBE"
+	res, err = Post(context.Background(), files, opt)
+	j, _, _ := st.Get(context.Background(), store.EntityPackageGroup, "GRP", store.StepCreate)
+	if err != nil || res.PackageGroups.Failed != 1 || j.Status != store.Failed || !strings.Contains(j.LastError, "without member(s) ITSBE") {
+		t.Errorf("read-back: %v %+v job %+v", err, res.PackageGroups, j)
+	}
+}
+
+// TestPlanPackageGroup: the dry run plans getPackageGroups and postPackageGroup after the
+// packages; members the same post creates first count as created.
+func TestPlanPackageGroup(t *testing.T) {
+	files, _, _, _ := groupRun(t)
+	p, err := BuildPlan(context.Background(), files, packagePlanOptions(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := strings.Join(ops(p.Requests), ",")
+	if p.PackageGroups == nil || p.PackageGroups.Planned != 1 || !strings.HasSuffix(got, "getPackageGroups GRP,postPackageGroup GRP") {
+		t.Errorf("requests %s groups %+v problems %+v", got, p.PackageGroups, p.Problems)
+	}
+}

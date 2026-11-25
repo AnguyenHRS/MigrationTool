@@ -1,0 +1,11 @@
+<?xml version = '1.0' encoding = 'UTF-8'?><?Label VPIRH|PACKAGES|31504225|SUCCESS?>
+<Package xmlns="packages.fidelio.3.0" packageAction="SYNCHRONIZE" packageElement="GROUP">
+   <hotelCode>VPIRH</hotelCode>
+   <packageCode>BB-BPV-OTA</packageCode>
+   <packageDescription>Breakfast - Beach Pool Villa OTA</packageDescription>
+   <shortDescription>BB-BPV-OTA</shortDescription>
+   <packageList>BFBPVADOT</packageList>
+   <packageList>BFBPVCDOT</packageList>
+   <sellSeparate>1</sellSeparate>
+   <containsInactiveDetails>1</containsInactiveDetails>
+</Package>

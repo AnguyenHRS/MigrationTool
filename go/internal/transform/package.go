@@ -26,13 +26,15 @@ var PackageNotMigrated = map[string]string{
 type PackageOptions struct {
 	Resolver Resolver
 	HotelID  string
-	// BusinessDate (YYYY-MM-DD): a detail ending before it is left out and one that started
-	// earlier starts on it, with warnings (decisions.md 2026-10-25). "" = no check (offline).
-	BusinessDate string
+	// There is no business date: every V5 detail is sent with its own dates, past ones
+	// included (decisions.md 2026-11-24, replacing the 2026-10-25 date rule).
 	// ForecastGroups is the cloud list of package forecast groups (getHotelPackageForecastGroups).
 	// Nil = not known (offline): the V5 group is sent unchanged. Known: a group missing from it
 	// is an error, as there is no mapping file for it.
 	ForecastGroups map[string]bool
+	// PackageExists reports whether OPERA Cloud has a package code (online validate); nil =
+	// not known. Package groups use it for their members (phase 39).
+	PackageExists func(cloudCode string) bool
 }
 
 // PackageBody is the postPackage body (packageInfo).
@@ -108,8 +110,10 @@ type PackageTimeSpan struct {
 	StartDate string `json:"startDate"`
 }
 
-// PackagePrice is hotelPackageSchedulePriceType.
+// PackagePrice is hotelPackageSchedulePriceType. Bucket names a child age group (Bucket2,
+// Bucket3); the entry without one is the base price, which is Bucket1 (phase 38d).
 type PackagePrice struct {
+	Bucket        string   `json:"bucket,omitempty"`
 	UnitAllowance *float64 `json:"unitAllowance,omitempty"`
 	UnitPoints    *float64 `json:"unitPoints,omitempty"`
 	UnitPrice     *float64 `json:"unitPrice,omitempty"`
@@ -155,8 +159,7 @@ func PackageTargetCode(res Resolver, v5 string) (string, error) {
 }
 
 // Package builds the postPackage body. Codes that cannot be mapped are error problems and are
-// left out, never sent empty. The body is nil when the package has no code or no detail is
-// left after the business date.
+// left out, never sent empty. The body is nil when the package has no code or no valid detail.
 func Package(x *oxi.Package, opt PackageOptions) (*PackageBody, []Problem) {
 	b := &builder{res: opt.Resolver}
 	v5 := PackageCode(x)
@@ -187,7 +190,7 @@ func Package(x *oxi.Package, opt PackageOptions) (*PackageBody, []Problem) {
 			PostingAttributes:  b.packagePosting(x),
 		},
 	}
-	p.Schedules = b.packageSchedules(x, opt.BusinessDate)
+	p.Schedules = b.packageSchedules(x)
 	if len(p.Schedules) == 0 {
 		if !HasErrors(b.ps) {
 			b.ps.add(SeverityWarning, "PackageDetails", v5, "no package detail left to migrate; package not migrated")
@@ -300,9 +303,9 @@ func (b *builder) packagePosting(x *oxi.Package) *PackagePostingAttributes {
 	return &a
 }
 
-// packageSchedules builds one schedule per V5 detail, in export order, applying the business
-// date rule (decisions.md 2026-10-25).
-func (b *builder) packageSchedules(x *oxi.Package, businessDate string) []PackageSchedule {
+// packageSchedules builds one schedule per V5 detail, in export order, with the V5 dates:
+// past details are kept so the cloud holds the package's price history (decisions.md 2026-11-24).
+func (b *builder) packageSchedules(x *oxi.Package) []PackageSchedule {
 	var out []PackageSchedule
 	for i, d := range x.Details {
 		field := "PackageDetails/PackageDetail[" + strconv.Itoa(i+1) + "]"
@@ -324,17 +327,19 @@ func (b *builder) packageSchedules(x *oxi.Package, businessDate string) []Packag
 			b.ps.add(SeverityError, field+"/price", "", "detail has no price")
 			continue
 		}
-		if businessDate != "" && end < businessDate {
-			b.ps.add(SeverityWarning, field+"/endDate", end, "detail ends before the business date "+businessDate+"; not migrated")
-			continue
-		}
-		if businessDate != "" && start < businessDate {
-			b.ps.add(SeverityWarning, field+"/startDate", start, "detail starts before the business date; posted from "+businessDate)
-			start = businessDate
+		prices := []PackagePrice{price}
+		// Child age groups 2 and 3 (phase 38d, user 2026-11-24): one more entry each, only
+		// when the export has the price; the base entry above is the first group.
+		for _, bp := range []struct{ bucket, field, v string }{
+			{"Bucket2", "bucket2Price", d.Bucket2Price}, {"Bucket3", "bucket3Price", d.Bucket3Price},
+		} {
+			if p := b.amount(field+"/"+bp.field, bp.v); p != nil {
+				prices = append(prices, PackagePrice{Bucket: bp.bucket, UnitPrice: p})
+			}
 		}
 		out = append(out, PackageSchedule{
 			NewTimeSpan:    PackageTimeSpan{StartDate: start, EndDate: end},
-			SchedulePrices: []PackagePrice{price},
+			SchedulePrices: prices,
 		})
 	}
 	return out

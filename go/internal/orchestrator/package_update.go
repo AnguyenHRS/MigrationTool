@@ -12,11 +12,9 @@ import (
 // Package update (phase 19e): a package in the cloud whose export changed is sent whole with
 // putPackage (adjustOverlappingRange true, schedules as newTimeSpan + prices) and read back.
 
-// packageVersion is the version body of this package: built without the business date.
+// packageVersion is the version body of this package (the create body: every V5 detail).
 func (p *packagePoster) packageVersion() []byte {
-	opt := p.opt.Package
-	opt.BusinessDate = ""
-	body, ps := transform.Package(p.src.pkg, opt)
+	body, ps := transform.Package(p.src.pkg, p.opt.Package)
 	if body == nil || transform.HasErrors(ps) {
 		return nil
 	}
@@ -27,7 +25,7 @@ func (p *packagePoster) packageVersion() []byte {
 	return raw
 }
 
-// putBody builds the putPackage body (with the business date).
+// putBody builds the putPackage body.
 func (p *packagePoster) putBody(report bool) (*transform.PutPackageBody, error) {
 	body, ps := transform.Package(p.src.pkg, p.opt.Package)
 	if report {
@@ -36,7 +34,7 @@ func (p *packagePoster) putBody(report bool) (*transform.PutPackageBody, error) 
 		}
 	}
 	if body == nil || transform.HasErrors(ps) {
-		return nil, invalidUpdateErr("the new version of the package is invalid or every detail ended before the business date; not updated")
+		return nil, invalidUpdateErr("the new version of the package is invalid; not updated")
 	}
 	put := transform.PackageUpdate(body)
 	return &put, nil
@@ -78,6 +76,7 @@ func cloudPackageCode(raw json.RawMessage) (transform.CloudPackageCode, error) {
 			Start          string `json:"start"`
 			End            string `json:"end"`
 			SchedulePrices []struct {
+				Bucket    string   `json:"bucket"`
 				UnitPrice *float64 `json:"unitPrice"`
 			} `json:"schedulePrices"`
 		} `json:"schedules"`
@@ -89,8 +88,20 @@ func cloudPackageCode(raw json.RawMessage) (transform.CloudPackageCode, error) {
 		TransactionCode: p.Header.TransactionDetails.PackagePostingRules.TransactionCode.Code,
 		CalculationRule: p.Header.PostingAttributes.PriceCalculationRule, Rhythm: p.Header.PostingAttributes.PostingRhythm.Type}
 	for _, s := range p.Schedules {
-		c := transform.CloudPackageCodeSchedule{Start: s.Start, End: s.End}
-		if len(s.SchedulePrices) > 0 {
+		c := transform.CloudPackageCodeSchedule{Start: s.Start, End: s.End, Buckets: map[string]*float64{}}
+		// The base price is the entry without a bucket (or Bucket1); the others are the child
+		// age groups (phase 38d). Without any of those, the first entry, as before.
+		for _, sp := range s.SchedulePrices {
+			switch sp.Bucket {
+			case "", "Bucket1":
+				if c.Price == nil {
+					c.Price = sp.UnitPrice
+				}
+			default:
+				c.Buckets[sp.Bucket] = sp.UnitPrice
+			}
+		}
+		if c.Price == nil && len(s.SchedulePrices) > 0 && s.SchedulePrices[0].Bucket == "" {
 			c.Price = s.SchedulePrices[0].UnitPrice
 		}
 		out.Schedules = append(out.Schedules, c)
@@ -137,22 +148,46 @@ func (p *packagePoster) packageVerify() func(context.Context, string) (string, e
 	}
 }
 
+// packageOurs: the package was created by the tool, not matched to the hotel's own: only a
+// create seeds a StepUpdate version (store.DoneSeed).
+func packageOurs(ctx context.Context, st *store.Store, code string) bool {
+	_, ok, err := st.Get(ctx, store.EntityPackage, code, store.StepUpdate)
+	return err == nil && ok
+}
+
 // planPackageUpdate (phase 19e): a package in the cloud whose export and version changed plans
-// its putPackage.
-func planPackageUpdate(ctx context.Context, s packageSource, opt transform.PackageOptions, st *store.Store) ([]Request, []transform.Problem) {
+// its putPackage. With resend (phase 38b), a package the tool created plans its read-back and
+// putPackage even when nothing changed; the live post sends the PUT only when the cloud lacks a
+// V5 detail.
+func planPackageUpdate(ctx context.Context, s packageSource, opt transform.PackageOptions, st *store.Store, update, resend bool) ([]Request, []transform.Problem) {
 	created, ok, err := st.Get(ctx, store.EntityPackage, s.code, store.StepCreate)
-	if err != nil || !ok || created.FileHash == (&fileHashes{}).of(s.file) {
+	if err != nil || !ok {
 		return nil, nil
 	}
-	vopt := opt
-	vopt.BusinessDate = ""
-	v, _ := transform.Package(s.pkg, vopt)
-	body, ps := transform.Package(s.pkg, opt)
-	if v == nil || body == nil || transform.HasErrors(ps) {
-		return nil, append(ps, transform.Problem{Severity: transform.SeverityWarning,
-			Problem: "export changed since the package was posted (" + created.DstID + "); the new version is invalid or ended, not updated"})
+	changed := created.FileHash != (&fileHashes{}).of(s.file)
+	if changed && !update {
+		return nil, nil // set aside (UPDATE), as the live post does
 	}
-	raw, err := json.Marshal(v)
+	if !changed {
+		if !resend || !packageOurs(ctx, st, s.code) {
+			return nil, nil
+		}
+		body, ps := transform.Package(s.pkg, opt)
+		if body == nil || transform.HasErrors(ps) {
+			return nil, ps
+		}
+		path := "/rtp/v1/hotels/" + opt.HotelID + "/packages/" + created.DstID
+		return []Request{
+			{Entity: store.EntityPackage, SrcID: s.code, File: s.file, Operation: "getPackage", Method: "GET", Path: path},
+			{Entity: store.EntityPackage, SrcID: s.code, File: s.file, Operation: "putPackage", Method: "PUT", Path: path, Body: transform.PackageUpdate(body)},
+		}, ps
+	}
+	body, ps := transform.Package(s.pkg, opt)
+	if body == nil || transform.HasErrors(ps) {
+		return nil, append(ps, transform.Problem{Severity: transform.SeverityWarning,
+			Problem: "export changed since the package was posted (" + created.DstID + "); the new version is invalid, not updated"})
+	}
+	raw, err := json.Marshal(body)
 	if err != nil {
 		return nil, nil
 	}

@@ -75,6 +75,7 @@ var entityRecord = map[string]string{
 	store.EntityStay:         "Stay",
 	store.EntityRate:         "Rate",
 	store.EntityPackage:      "Package",
+	store.EntityPackageGroup: "Package group",
 	store.EntityRestriction:  "Restriction",
 	store.EntityRoomStatus:   "Room",
 	store.EntityOutOfOrder:   "Room",

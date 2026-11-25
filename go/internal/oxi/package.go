@@ -5,6 +5,7 @@ import (
 	"encoding/xml"
 	"os"
 	"sort"
+	"strings"
 )
 
 // PackageNS is the namespace of a V5 package export (phase 15, EH samples). Rates embed the
@@ -18,17 +19,20 @@ type Package struct {
 	Action          string   `xml:"packageAction,attr,omitempty"`   // SYNCHRONIZE in all samples
 	CalculationRule string   `xml:"calculationRule,attr,omitempty"` // F, P, A, C, R
 	PostingRhythm   string   `xml:"postingRhythm,attr,omitempty"`   // D, A
-	Element         string   `xml:"packageElement,attr,omitempty"`  // ELEMENT in all samples
+	Element         string   `xml:"packageElement,attr,omitempty"`  // ELEMENT, or GROUP (phase 39)
 	AddToRateMode   string   `xml:"addToRateMode,attr,omitempty"`   // INCLUDE, SEPARATE, COMBINED
 
 	// Label is the OXI message number from <?Label hotel|PACKAGES|<n>|...?>; 0 when absent. Of
 	// several files with one package code the highest wins (decisions.md 2026-10-25).
 	Label int64 `xml:"-"`
 
-	HotelCode          string          `xml:"hotelCode,omitempty"`
-	Code               string          `xml:"packageCode,omitempty"`
-	Description        string          `xml:"packageDescription,omitempty"`
-	ShortDescription   string          `xml:"shortDescription,omitempty"`
+	HotelCode        string `xml:"hotelCode,omitempty"`
+	Code             string `xml:"packageCode,omitempty"`
+	Description      string `xml:"packageDescription,omitempty"`
+	ShortDescription string `xml:"shortDescription,omitempty"`
+	// Members are the element package codes of a package group (packageElement GROUP, phase
+	// 39, VPIRH exports); an element package has none.
+	Members            []string        `xml:"packageList"`
 	ForecastGroup      string          `xml:"forecastGroup,omitempty"`
 	PrintSeparately    string          `xml:"printSeperately,omitempty"` // sic
 	AddToRate          string          `xml:"addToRate,omitempty"`
@@ -56,11 +60,15 @@ type Package struct {
 
 // PackageDetail is one V5 price row: a date range with its unit price, allowance and points.
 type PackageDetail struct {
-	Start     string `xml:"startDate,omitempty"`
-	End       string `xml:"endDate,omitempty"`
-	Price     string `xml:"price,omitempty"`
-	Allowance string `xml:"posAllowance,omitempty"`
-	Points    string `xml:"points,omitempty"`
+	Start string `xml:"startDate,omitempty"`
+	End   string `xml:"endDate,omitempty"`
+	Price string `xml:"price,omitempty"`
+	// Bucket2Price and Bucket3Price are the prices of the second and third child age groups of
+	// a Child package (VPIRH); Price is the first (phase 38d, decisions.md 2026-11-24).
+	Bucket2Price string `xml:"bucket2Price,omitempty"`
+	Bucket3Price string `xml:"bucket3Price,omitempty"`
+	Allowance    string `xml:"posAllowance,omitempty"`
+	Points       string `xml:"points,omitempty"`
 }
 
 // PackageFile is a parsed package file with its path, for LatestPackages.
@@ -91,6 +99,11 @@ func LatestPackages(files []PackageFile) (latest, superseded []PackageFile) {
 	sort.Slice(latest, func(i, j int) bool { return latest[i].Package.Code < latest[j].Package.Code })
 	sort.Slice(superseded, func(i, j int) bool { return superseded[i].Path < superseded[j].Path })
 	return latest, superseded
+}
+
+// IsGroup reports whether the package is a V5 package group (members, no prices).
+func (p *Package) IsGroup() bool {
+	return strings.EqualFold(strings.TrimSpace(p.Element), "GROUP")
 }
 
 // IsPackageFile reports whether a file's root element is a V5 package, without parsing the

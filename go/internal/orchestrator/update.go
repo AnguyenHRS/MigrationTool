@@ -52,12 +52,16 @@ type change struct {
 	// its packages). Without it a recorded version is trusted.
 	verify func(ctx context.Context, cloudID string) (diff string, err error)
 	issue  func(severity, field, code, problem string)
+	// force (post --resend-packages, phase 38b): the export is unchanged, but the cloud record
+	// is checked with verify and sent again when it differs, whatever updateChangedRecords
+	// says. Only set for a record the tool created (it has a StepUpdate version).
+	force bool
 }
 
 // updateChanged: unchanged export or the same version already in the cloud = skipped; changed
 // = updated when allowed, else skipped with a warning that says why.
 func updateChanged(ctx context.Context, opt PostOptions, c change) outcome {
-	if c.created.FileHash == c.fileHash {
+	if c.created.FileHash == c.fileHash && !c.force {
 		return outSkipped
 	}
 	st := opt.Store
@@ -65,7 +69,7 @@ func updateChanged(ctx context.Context, opt PostOptions, c change) outcome {
 	if c.raw != nil {
 		h = bodyHash(c.raw)
 		if u, ok, err := st.Get(ctx, c.entity, c.srcID, store.StepUpdate); err == nil && ok && u.Status == store.Done && u.FileHash == h {
-			if c.verify == nil || !opt.UpdateChanged {
+			if c.verify == nil || !(opt.UpdateChanged || c.force) {
 				return outSkipped // this version is in OPERA Cloud already
 			}
 			diff, err := c.verify(ctx, c.created.DstID)
@@ -89,7 +93,7 @@ func updateChanged(ctx context.Context, opt PostOptions, c change) outcome {
 	case c.embedded:
 		c.issue(transform.SeverityWarning, "", "", what+"; a profile inside a reservation file is never updated (decisions.md 2026-10-10)")
 		return outSkipped
-	case !opt.UpdateChanged:
+	case !opt.UpdateChanged && !c.force:
 		c.issue(transform.SeverityWarning, "", "", what+"; it is not updated (setting updateChangedRecords is off): the file goes to UPDATE")
 		return outChanged
 	case c.update == nil || c.raw == nil:

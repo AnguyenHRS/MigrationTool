@@ -111,8 +111,9 @@ func TestValidatePackagesOffline(t *testing.T) {
 	}
 }
 
-// TestValidatePackagesOnline: online, a forecast group missing from the cloud list is an error
-// and the business date moves past starts (warnings); the list is read once.
+// TestValidatePackagesOnline: online, a forecast group missing from the cloud list is an error;
+// the business date neither moves nor drops a package detail (decisions.md 2026-11-24); the list
+// is read once.
 func TestValidatePackagesOnline(t *testing.T) {
 	env, calls := fakePreflightOHIP(t, 0)
 	args := packageArgs(t, packageCatalogue(t), "validate", packageSampleFolder(t))
@@ -133,8 +134,7 @@ func TestValidatePackagesOnline(t *testing.T) {
 			dropped++
 		}
 	}
-	// One start moved per package; BF4$ also drops its 2020 detail.
-	if forecast != 1 || moved != 4 || dropped != 1 {
+	if forecast != 1 || moved != 0 || dropped != 0 {
 		t.Errorf("forecast %d moved %d dropped %d: %s", forecast, moved, dropped, stdout.String())
 	}
 	reads := 0

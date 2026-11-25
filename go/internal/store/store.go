@@ -49,6 +49,8 @@ const (
 	EntityRate        = "rate"  // SrcID = V5 rate code; DstID = cloud rate plan code (phase 13)
 	// EntityPackage: SrcID = V5 package code; DstID = cloud package code (phase 15).
 	EntityPackage = "package"
+	// EntityPackageGroup: SrcID = V5 package group code; DstID = cloud group code (phase 39).
+	EntityPackageGroup = "packageGroup"
 	// EntityRestriction: one replayed closing (phase 14); SrcID = its key
 	// ("hotel|<rate or *>|<code>|<start>..<end>" or "block:<code>|<code>|<start>..<end>").
 	EntityRestriction = "restriction"

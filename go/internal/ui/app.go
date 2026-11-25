@@ -67,6 +67,18 @@ type PostChoice struct {
 	ARAccounts    bool `json:"arAccounts"`
 	CheckIn       bool `json:"checkIn"`
 	CombineShares bool `json:"combineShares"`
+	// ResendPackages (post --resend-packages, phase 38b): packages the tool created are read
+	// back and sent again with every V5 period when OPERA Cloud lacks one. Off by default and
+	// never saved, so it runs only when ticked for this post.
+	ResendPackages bool `json:"resendPackages"`
+}
+
+// resendArgs is the post flag of the Resend packages choice.
+func resendArgs(c PostChoice) []string {
+	if c.ResendPackages {
+		return []string{"--resend-packages"}
+	}
+	return nil
 }
 
 // Gate tells the Post screen whether a live post of a folder is allowed: only after a clean
@@ -1106,7 +1118,7 @@ func (a *App) DryRun(folder string, choice PostChoice) (Result, error) {
 	}
 	defer cleanup()
 	gen := a.switchCount()
-	r, err := a.command(context.Background(), []string{"--settings", settings}, "post", "--dry-run", a.abs(folder))
+	r, err := a.command(context.Background(), []string{"--settings", settings}, append(append([]string{"post", "--dry-run"}, resendArgs(choice)...), a.abs(folder))...)
 	if err != nil {
 		return r, err
 	}
@@ -1362,12 +1374,16 @@ func (a *App) livePost(ctx context.Context, folder string, choice PostChoice, ex
 		// requests would not be the ones the dry run showed (phase 20x).
 		return Result{}, errors.New("live post refused: the dry run was made with Combine shares " + onOff(dry.CombineShares) + "; run the dry run again")
 	}
+	if known && dry.ResendPackages != choice.ResendPackages {
+		// The resend adds package reads and updates the dry run did not show (phase 38b).
+		return Result{}, errors.New("live post refused: the dry run was made with Resend packages " + onOff(dry.ResendPackages) + "; run the dry run again")
+	}
 	settings, cleanup, err := a.runSettings(choice)
 	if err != nil {
 		return Result{}, err
 	}
 	defer cleanup()
-	extra = append(append([]string{}, extra...), a.storeArgs()...)
+	extra = append(append(append([]string{}, extra...), resendArgs(choice)...), a.storeArgs()...)
 	args := append(append([]string{"post"}, extra...), a.abs(folder))
 	r, err := a.command(ctx, []string{"--settings", settings, "--verbose"}, args...)
 	a.notePostRefusal(r) // a store refused at the post's start: Step 5 offers the way out

@@ -84,6 +84,8 @@ type Cloud interface {
 	CreatePackage(ctx context.Context, code string, body []byte) error
 	ReadPackage(ctx context.Context, code string) (json.RawMessage, error)
 	UpdatePackage(ctx context.Context, code string, body []byte) error
+	GetPackageGroup(ctx context.Context, code string) (members []string, found bool, err error)
+	CreatePackageGroup(ctx context.Context, code string, body []byte) error
 	UpdateReservation(ctx context.Context, reservationID string, body []byte) error
 	ReservationForUpdate(ctx context.Context, reservationID string) (json.RawMessage, error)
 
@@ -110,6 +112,10 @@ type PostOptions struct {
 	// UpdateChanged (setting updateChangedRecords): records already in the cloud whose export
 	// changed are updated (phase 19); off: they are skipped with a warning.
 	UpdateChanged bool
+	// ResendPackages (post --resend-packages, phase 38b): each package the tool created whose
+	// export is unchanged is read back (getPackage) and sent again with putPackage when the
+	// cloud lacks a V5 detail (decisions.md 2026-11-24). Matched packages are never sent.
+	ResendPackages bool
 	// runReservations are this run's reservation exports by V5 ID, set by Post: a block shift
 	// moves the block's reservations only when their exports are in the run (phase 19f).
 	runReservations map[string]reservationSource
@@ -202,6 +208,7 @@ type PostResult struct {
 	Blocks         *BlockCounts           // nil when the run has no block files
 	Rates          *RateCounts            // nil when the run has no rate files
 	Packages       *PackageCounts         // nil when the run has no package files
+	PackageGroups  *PackageGroupCounts    // nil when the run has no package group files (phase 39)
 	Restrictions   *RestrictionPostCounts // nil when the run has no restriction files
 	// Changed is the number of files set aside into UPDATE (Update changed records = No).
 	Changed int
@@ -318,6 +325,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	pkgs, pkgIssues := collectPackages(ctx, files)
 	res.Problems = opt.Trail.add(res.Problems, pkgIssues...)
 	runFiles := recordFiles(ctx, opt, profiles, reservations, blocks, stays, rates, pkgs, &hashes)
+	pkgs, groups := splitGroups(pkgs)
 	if len(changed) > 0 {
 		// Files set aside are recorded too, so the old tool's RawFile view shows each such
 		// version as NotUpdated (parsed only, never transformed).
@@ -424,6 +432,27 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 				case outCreated, outMatched, outSkipped, outUpdated:
 					outcomes.set(f, FileSuccess)
 				default: // the versions of a package are sorted together (decisions.md 2026-11-24)
+					outcomes.note(f, r.profile)
+				}
+			}
+		}
+	}
+
+	// Package groups (phase 39), after the packages they hold, before the rates.
+	if len(groups) > 0 {
+		counts, gresults := postPackageGroups(ctx, groups, pkgRun, &hashes, opt)
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		res.PackageGroups = &counts
+		for i, r := range gresults {
+			res.Problems = append(res.Problems, r.problems...)
+			res.notSent("packageGroups", r.profile)
+			for _, f := range append([]string{groups[i].file}, groups[i].superseded...) {
+				switch r.profile {
+				case outCreated, outMatched, outSkipped:
+					outcomes.set(f, FileSuccess)
+				default:
 					outcomes.note(f, r.profile)
 				}
 			}

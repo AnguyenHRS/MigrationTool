@@ -284,28 +284,94 @@ func TestPostPackageAnswers(t *testing.T) {
 	}
 }
 
-// TestPostPackagePast: every detail ended before the business date: nothing is sent, no job is
-// made (warning) and the file is set aside in Ignore (user, 2026-10-25).
-func TestPostPackagePast(t *testing.T) {
+// TestPostPackageAllDetails: every V5 detail is posted with its own dates, past ones included
+// (decisions.md 2026-11-24): BF4$ keeps its 2020 detail.
+func TestPostPackageAllDetails(t *testing.T) {
 	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
 	cloud := newFakeCloud()
-	opt := packagePostOptions(t, st, cloud)
-	opt.Package.BusinessDate = "2034-01-01"
-	res, err := Post(context.Background(), packageSamples(t), opt)
+	f := packageFile(t, t.TempDir(), "eh.packages.1533.xml", func(s string) string { return s })
+	res, err := Post(context.Background(), []string{f}, packagePostOptions(t, st, cloud))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Packages.Past != 4 || len(cloud.pkgBodies)+cloud.pkgGets != 0 {
-		t.Errorf("counts %+v bodies %d gets %d", res.Packages, len(cloud.pkgBodies), cloud.pkgGets)
+	if res.Packages.Created != 1 || res.Packages.Past != 0 || len(cloud.pkgBodies) != 1 {
+		t.Fatalf("counts %+v bodies %d", res.Packages, len(cloud.pkgBodies))
 	}
-	if _, ok, _ := st.Get(context.Background(), store.EntityPackage, "BENARAS", store.StepCreate); ok {
-		t.Error("a job for a past package")
+	if s := cloud.pkgUpd.pkgs["BF4$"].Schedules; len(s) < 2 || s[0].NewTimeSpan.StartDate >= "2021-01-01" {
+		t.Errorf("schedules %+v", s)
 	}
-	// The files go to Ignore: nothing in them can be posted any more.
-	for f, o := range res.Files {
-		if o != FileIgnore {
-			t.Errorf("%s: %s, want %s", f, o, FileIgnore)
+}
+
+// TestPostPackageResend (phase 38b): post --resend-packages reads back an unchanged package the
+// tool created and sends it whole when the cloud lacks a V5 detail; a second run sends nothing;
+// without the flag nothing is read; a package matched to the hotel's own is never sent.
+func TestPostPackageResend(t *testing.T) {
+	ctx := context.Background()
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	cloud := newFakeCloud()
+	opt := packagePostOptions(t, st, cloud)
+	f := packageFile(t, t.TempDir(), "eh.packages.1533.xml", func(s string) string { return s })
+	if res, err := Post(ctx, []string{f}, opt); err != nil || res.Packages.Created != 1 {
+		t.Fatalf("create: %v %+v", err, res.Packages)
+	}
+	// As the old rule left it: only the last detail in the cloud.
+	p := cloud.pkgUpd.pkgs["BF4$"]
+	all := len(p.Schedules)
+	p.Schedules = p.Schedules[all-1:]
+	cloud.pkgUpd.set("BF4$", p)
+
+	if res, _ := Post(ctx, []string{f}, opt); res.Packages.Skipped != 1 || len(cloud.pkgUpd.puts) != 0 {
+		t.Fatalf("without the flag: %+v puts %d", res.Packages, len(cloud.pkgUpd.puts))
+	}
+	opt.ResendPackages = true
+	res, err := Post(ctx, []string{f}, opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Packages.Updated != 1 || len(cloud.pkgUpd.puts) != 1 || len(cloud.pkgUpd.pkgs["BF4$"].Schedules) != all {
+		t.Fatalf("resend: %+v puts %d problems %+v", res.Packages, len(cloud.pkgUpd.puts), res.Problems)
+	}
+	if !strings.Contains(cloud.pkgUpd.puts[0], `"adjustOverlappingRange":true`) {
+		t.Errorf("putPackage %s", cloud.pkgUpd.puts[0])
+	}
+	if res, _ = Post(ctx, []string{f}, opt); res.Packages.Skipped != 1 || len(cloud.pkgUpd.puts) != 1 {
+		t.Errorf("second resend: %+v puts %d", res.Packages, len(cloud.pkgUpd.puts))
+	}
+
+	// Matched: the hotel's package, never sent.
+	st2 := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	cloud2 := newFakeCloud()
+	cloud2.packages = map[string]bool{"BF4$": true}
+	opt2 := packagePostOptions(t, st2, cloud2)
+	opt2.ResendPackages = true
+	for range 2 {
+		if res, _ := Post(ctx, []string{f}, opt2); len(cloud2.pkgBodies)+len(cloud2.pkgUpd.puts) != 0 {
+			t.Fatalf("matched: %+v bodies %d puts %d", res.Packages, len(cloud2.pkgBodies), len(cloud2.pkgUpd.puts))
 		}
+	}
+}
+
+// TestPlanPackageResend: the dry run plans getPackage and putPackage for a package the tool
+// created, export unchanged, only with --resend-packages.
+func TestPlanPackageResend(t *testing.T) {
+	ctx := context.Background()
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	f := packageFile(t, t.TempDir(), "eh.packages.1533.xml", func(s string) string { return s })
+	if res, err := Post(ctx, []string{f}, packagePostOptions(t, st, newFakeCloud())); err != nil || res.Packages.Created != 1 {
+		t.Fatalf("create: %v %+v", err, res.Packages)
+	}
+	o := packagePlanOptions(t)
+	o.Store = st
+	p, err := BuildPlan(ctx, []string{f}, o)
+	if err != nil || len(p.Requests) != 0 {
+		t.Fatalf("without the flag: %v %v", err, ops(p.Requests))
+	}
+	o.ResendPackages = true
+	if p, err = BuildPlan(ctx, []string{f}, o); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(ops(p.Requests), ","); got != "getPackage BF4$,putPackage BF4$" || p.Packages.Updates != 1 {
+		t.Errorf("requests %s counts %+v", got, p.Packages)
 	}
 }
 
@@ -334,5 +400,40 @@ func TestPostRateWaitsForPackage(t *testing.T) {
 	// BF is a detail package of BNB, so it is in the schedules.
 	if res.Packages.Created != 1 || res.Rates.Created != 1 || len(cloud.schedBodies) != 1 || !strings.Contains(cloud.schedBodies[0], `{"code":"BF"}`) {
 		t.Errorf("packages %+v rates %+v schedules %v", res.Packages, res.Rates, cloud.schedBodies)
+	}
+}
+
+// TestPostPackageResendBuckets (phase 38d): a package in the cloud without its Bucket2 price
+// (posted before the tool read bucket prices) is resent whole and read back with it.
+func TestPostPackageResendBuckets(t *testing.T) {
+	ctx := context.Background()
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	cloud := newFakeCloud()
+	opt := packagePostOptions(t, st, cloud)
+	f := packageFile(t, t.TempDir(), "eh.packages.1533.xml", func(s string) string {
+		return strings.Replace(s, "<price>92520</price>", "<price>0</price><bucket2Price>30.8</bucket2Price>", 1)
+	})
+	if res, err := Post(ctx, []string{f}, opt); err != nil || res.Packages.Created != 1 {
+		t.Fatalf("create: %v %+v", err, res.Packages)
+	}
+	if !strings.Contains(cloud.pkgBodies[0], `{"bucket":"Bucket2","unitPrice":30.8}`) {
+		t.Fatalf("postPackage %s", cloud.pkgBodies[0])
+	}
+	// As a post before phase 38d left it: the base price only.
+	p := cloud.pkgUpd.pkgs["BF4$"]
+	for i := range p.Schedules {
+		p.Schedules[i].SchedulePrices = p.Schedules[i].SchedulePrices[:1]
+	}
+	cloud.pkgUpd.set("BF4$", p)
+	opt.ResendPackages = true
+	res, err := Post(ctx, []string{f}, opt)
+	if err != nil || res.Packages.Updated != 1 || len(cloud.pkgUpd.puts) != 1 {
+		t.Fatalf("resend: %v %+v puts %d problems %+v", err, res.Packages, len(cloud.pkgUpd.puts), res.Problems)
+	}
+	if got := cloud.pkgUpd.pkgs["BF4$"].Schedules[0].SchedulePrices; len(got) != 2 || got[1].Bucket != "Bucket2" {
+		t.Errorf("cloud prices %+v", got)
+	}
+	if res, _ = Post(ctx, []string{f}, opt); res.Packages.Skipped != 1 || len(cloud.pkgUpd.puts) != 1 {
+		t.Errorf("second resend: %+v puts %d", res.Packages, len(cloud.pkgUpd.puts))
 	}
 }

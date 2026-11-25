@@ -211,6 +211,21 @@ func onlineInput(ctx context.Context, client *ohip.Client, g *globals, files []s
 		// Package forecast groups have no mapping file: the cloud list decides (decisions.md
 		// 2026-10-25). Read only when the run has packages.
 		in.forecastGroups, err = client.GetPackageForecastGroups(cctx)
+		// Package group members (phase 39): each code is read once (getPackage). A read that
+		// fails is not taken as an absent package; the post checks again.
+		seen := map[string]bool{}
+		in.packageExists = func(code string) bool {
+			if v, ok := seen[code]; ok {
+				return v
+			}
+			found, gerr := client.GetPackage(cctx, code)
+			if gerr != nil {
+				fmt.Fprintf(stderr, "warning: package %s: %v; not checked\n", code, gerr)
+				found = true
+			}
+			seen[code] = found
+			return found
+		}
 	}
 	return in, err
 }

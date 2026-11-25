@@ -1,0 +1,17 @@
+<?xml version = '1.0' encoding = 'UTF-8'?><?Label VPIRH|PACKAGES|31504201|SUCCESS?>
+<Package xmlns="packages.fidelio.3.0" packageAction="SYNCHRONIZE" packageElement="GROUP">
+   <hotelCode>VPIRH</hotelCode>
+   <packageCode>AI-BPV-OTA</packageCode>
+   <packageDescription>All Inclusive - Beach Pool Villa OTA</packageDescription>
+   <shortDescription>BPV OTA AI</shortDescription>
+   <packageList>BFBPVADOT</packageList>
+   <packageList>BFBPVCDOT</packageList>
+   <packageList>BVBPVADOT</packageList>
+   <packageList>BVBPVCDOT</packageList>
+   <packageList>BVDPVADOT</packageList>
+   <packageList>BVDPVCDOT</packageList>
+   <packageList>DIBPVADOT</packageList>
+   <packageList>DIBPVCDOT</packageList>
+   <sellSeparate>1</sellSeparate>
+   <containsInactiveDetails>1</containsInactiveDetails>
+</Package>
