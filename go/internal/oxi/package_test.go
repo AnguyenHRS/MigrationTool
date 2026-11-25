@@ -141,3 +141,24 @@ func TestPackageBucketPrices(t *testing.T) {
 		t.Errorf("unknown %v detail %+v", f.Unknown, d)
 	}
 }
+
+// TestPackageCustomScheduleParse (phase 38e): both V5 custom schedule elements are read,
+// nothing left unread (VPIRH LEPAIAD shape).
+func TestPackageCustomScheduleParse(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "p.xml")
+	src := `<?xml version = '1.0' encoding = 'UTF-8'?><?Label VPIRH|PACKAGES|7|SUCCESS?>
+<Package xmlns="packages.fidelio.3.0" calculationRule="A" postingRhythm="C" packageElement="ELEMENT"><packageCode>LEPAIAD</packageCode>
+<customPostingRhythm>00000010000000</customPostingRhythm>
+<PostingRhythmAttributes><customPostingSchedule>00000010000001</customPostingSchedule></PostingRhythmAttributes></Package>`
+	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f, err := ParseFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := f.Package
+	if len(f.Unknown) != 0 || p.PostingRhythm != "C" || p.CustomRhythm != "00000010000000" || p.CustomSchedule != "00000010000001" {
+		t.Errorf("unknown %v package %+v", f.Unknown, p)
+	}
+}

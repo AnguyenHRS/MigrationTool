@@ -68,7 +68,9 @@ func cloudPackageCode(raw json.RawMessage) (transform.CloudPackageCode, error) {
 			PostingAttributes struct {
 				PriceCalculationRule string `json:"priceCalculationRule"`
 				PostingRhythm        struct {
-					Type string `json:"type"`
+					Type                string          `json:"type"`
+					CustomStaySchedule  map[string]bool `json:"customStaySchedule"`
+					CustomNightSchedule map[string]bool `json:"customNightSchedule"`
 				} `json:"postingRhythm"`
 			} `json:"postingAttributes"`
 		} `json:"header"`
@@ -87,6 +89,12 @@ func cloudPackageCode(raw json.RawMessage) (transform.CloudPackageCode, error) {
 	out := transform.CloudPackageCode{Description: p.Header.PrimaryDetails.Description,
 		TransactionCode: p.Header.TransactionDetails.PackagePostingRules.TransactionCode.Code,
 		CalculationRule: p.Header.PostingAttributes.PriceCalculationRule, Rhythm: p.Header.PostingAttributes.PostingRhythm.Type}
+	// Only one custom schedule goes with a rhythm (phase 38e).
+	if r := p.Header.PostingAttributes.PostingRhythm; r.CustomStaySchedule != nil {
+		out.Nights = r.CustomStaySchedule
+	} else {
+		out.Nights = r.CustomNightSchedule
+	}
 	for _, s := range p.Schedules {
 		c := transform.CloudPackageCodeSchedule{Start: s.Start, End: s.End, Buckets: map[string]*float64{}}
 		// The base price is the entry without a bucket (or Bucket1); the others are the child

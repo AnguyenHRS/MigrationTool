@@ -94,8 +94,12 @@ type PackagePostingAttributes struct {
 	SellSeparate         *bool                 `json:"sellSeparate,omitempty"`
 }
 
+// PackagePostingRhythm is packagePostingRhythmType. The two custom schedules hold night1 to
+// night14 (rtp.json); a map so the keys print sorted.
 type PackagePostingRhythm struct {
-	Type string `json:"type"`
+	CustomNightSchedule map[string]bool `json:"customNightSchedule,omitempty"`
+	CustomStaySchedule  map[string]bool `json:"customStaySchedule,omitempty"`
+	Type                string          `json:"type"`
 }
 
 // PackageSchedule is configPackageScheduleType for one V5 detail: newTimeSpan is the range
@@ -125,8 +129,92 @@ var packageCalculationRule = map[string]string{
 	"F": "FlatRate", "P": "PerPerson", "A": "PerAdult", "C": "PerChild", "R": "PerRoom",
 }
 
-// packagePostingRhythm maps V5 postingRhythm to postingRhythmType (same rule).
-var packagePostingRhythm = map[string]string{"D": "EveryNight", "A": "ArrivalNight"}
+// packagePostingRhythm maps V5 postingRhythm to postingRhythmType (phase 38e, decisions.md
+// 2026-11-25): the V5 XSD lists the rhythms in OPERA 5.6's order, which is the OPERA Cloud
+// enum's order (D line 1 = EveryNight, V line 5 = LastNight). The user corrected two letters
+// against that order: C is the schedule based on stay, P (not in the XSD, VPIRH exports it)
+// the one based on night. Any other letter is an error, never a guess.
+var packagePostingRhythm = map[string]string{
+	"D": "EveryNight", "A": "ArrivalNight", "V": "LastNight",
+	"F": "EveryNightExceptArrivalNight", "L": "EveryNightExceptLast", "M": "EveryNightExceptFirstAndLast",
+	"C": "CustomStaySchedule", "P": "CustomNightSchedule",
+	"EA": "FloatingAllowancePerStay", "ED": "TicketPosting",
+}
+
+// packageRhythmNoSample are V5 rhythms whose extra values (X and Y nights, the weekdays) sit
+// in V5 elements no export has shown yet: an error until one does.
+var packageRhythmNoSample = map[string]string{
+	"I": "every X nights starting night Y",
+	"W": "certain nights of the week",
+}
+
+// packageCustomNights is the length of a V5 custom posting schedule: one digit per night.
+const packageCustomNights = 14
+
+// packageRhythm builds postingRhythm; nil (with an error) when the letter is not known or its
+// custom schedule is not usable.
+func (b *builder) packageRhythm(x *oxi.Package) *PackagePostingRhythm {
+	v := strings.ToUpper(trim(x.PostingRhythm))
+	if v == "" {
+		return nil
+	}
+	if what, ok := packageRhythmNoSample[v]; ok {
+		b.ps.add(SeverityError, "@postingRhythm", v, "posting rhythm "+what+" has no V5 sample yet: its values are unknown")
+		return nil
+	}
+	c, ok := packagePostingRhythm[v]
+	if !ok {
+		b.ps.add(SeverityError, "@postingRhythm", v, "posting rhythm not known")
+		return nil
+	}
+	r := &PackagePostingRhythm{Type: c}
+	sched, rhythm := trim(x.CustomSchedule), trim(x.CustomRhythm)
+	switch c {
+	case "CustomStaySchedule", "CustomNightSchedule":
+		digits, field := sched, "PostingRhythmAttributes/customPostingSchedule"
+		if digits == "" {
+			digits, field = rhythm, "customPostingRhythm"
+		}
+		if sched != "" && rhythm != "" && sched != rhythm {
+			b.ps.add(SeverityError, "customPostingRhythm", rhythm, "differs from customPostingSchedule "+sched)
+			return nil
+		}
+		nights, msg := packageNights(digits)
+		if msg != "" {
+			b.ps.add(SeverityError, field, digits, msg)
+			return nil
+		}
+		if c == "CustomStaySchedule" {
+			r.CustomStaySchedule = nights
+		} else {
+			r.CustomNightSchedule = nights
+		}
+	default:
+		if sched != "" || rhythm != "" {
+			b.ps.add(SeverityWarning, "customPostingRhythm", sched+rhythm, "custom posting schedule ignored: posting rhythm "+v+" is not a custom schedule")
+		}
+	}
+	return r
+}
+
+// packageNights reads a V5 custom schedule ("00010000000000": night 4) into night1..night14;
+// the message is not empty when the digits are not usable.
+func packageNights(digits string) (map[string]bool, string) {
+	if digits == "" {
+		return nil, "custom posting schedule missing"
+	}
+	if len(digits) != packageCustomNights || strings.Trim(digits, "01") != "" {
+		return nil, "custom posting schedule must be " + strconv.Itoa(packageCustomNights) + " digits of 0 or 1"
+	}
+	if !strings.Contains(digits, "1") {
+		return nil, "custom posting schedule posts on no night"
+	}
+	nights := make(map[string]bool, packageCustomNights)
+	for i, d := range digits {
+		nights["night"+strconv.Itoa(i+1)] = d == '1'
+	}
+	return nights, ""
+}
 
 // packageAddToRateMode gives the addToRate and printSeperately flags each V5 mode stands for,
 // as all 44 EH samples show them.
@@ -280,13 +368,7 @@ func (b *builder) packagePosting(x *oxi.Package) *PackagePostingAttributes {
 			b.ps.add(SeverityError, "@calculationRule", v, "calculation rule not known")
 		}
 	}
-	if v := strings.ToUpper(trim(x.PostingRhythm)); v != "" {
-		if c, ok := packagePostingRhythm[v]; ok {
-			a.PostingRhythm = &PackagePostingRhythm{Type: c}
-		} else {
-			b.ps.add(SeverityError, "@postingRhythm", v, "posting rhythm not known")
-		}
-	}
+	a.PostingRhythm = b.packageRhythm(x)
 	// addToRateMode is not sent; it must agree with the two flags that are.
 	if m := strings.ToUpper(trim(x.AddToRateMode)); m != "" {
 		want, ok := packageAddToRateMode[m]

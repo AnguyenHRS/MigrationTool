@@ -35,7 +35,10 @@ type CloudPackageCode struct {
 	TransactionCode string
 	CalculationRule string
 	Rhythm          string
-	Schedules       []CloudPackageCodeSchedule
+	// Nights is the custom posting schedule (customStaySchedule or customNightSchedule) by
+	// night1..night14, as OPERA keeps it (phase 38e).
+	Nights    map[string]bool
+	Schedules []CloudPackageCodeSchedule
 }
 
 type CloudPackageCodeSchedule struct {
@@ -43,6 +46,22 @@ type CloudPackageCodeSchedule struct {
 	Price      *float64 // the base price (no bucket, or Bucket1)
 	// Buckets are the child age group prices by bucket (Bucket2, Bucket3; phase 38d).
 	Buckets map[string]*float64
+}
+
+// checkNights lists the custom schedule nights OPERA does not hold as sent (phase 38e).
+func checkNights(r *PackagePostingRhythm, got map[string]bool) []string {
+	want := r.CustomStaySchedule
+	if want == nil {
+		want = r.CustomNightSchedule
+	}
+	var diff []string
+	for i := 1; i <= packageCustomNights; i++ {
+		n := "night" + strconv.Itoa(i)
+		if w, ok := want[n]; ok && got[n] != w {
+			diff = append(diff, "postingRhythm "+n+" "+strconv.FormatBool(got[n])+", sent "+strconv.FormatBool(w))
+		}
+	}
+	return diff
 }
 
 // CheckPackageUpdate lists what the read-back lacks: the header fields sent and every V5
@@ -61,8 +80,9 @@ func CheckPackageUpdate(want PutPackageBody, got CloudPackageCode) []string {
 	}
 	if a := p.Header.PostingAttributes; a != nil {
 		cmp("priceCalculationRule", a.PriceCalculationRule, got.CalculationRule)
-		if a.PostingRhythm != nil {
-			cmp("postingRhythm", a.PostingRhythm.Type, got.Rhythm)
+		if r := a.PostingRhythm; r != nil {
+			cmp("postingRhythm", r.Type, got.Rhythm)
+			diff = append(diff, checkNights(r, got.Nights)...)
 		}
 	}
 	for _, s := range p.Schedules {

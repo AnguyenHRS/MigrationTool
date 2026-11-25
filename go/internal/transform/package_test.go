@@ -49,7 +49,7 @@ func TestPackageEnums(t *testing.T) {
 	}
 	// A letter no sample has shown is an error, never a guess.
 	x := testPackage()
-	x.CalculationRule, x.PostingRhythm = "X", "L"
+	x.CalculationRule, x.PostingRhythm = "X", "Z"
 	b, ps := Package(x, opt)
 	if !hasProblem(ps, SeverityError, "@calculationRule") || !hasProblem(ps, SeverityError, "@postingRhythm") {
 		t.Errorf("problems: %+v", ps)

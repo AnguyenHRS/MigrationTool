@@ -18,7 +18,7 @@ type Package struct {
 	XMLName         xml.Name `xml:"Package"`
 	Action          string   `xml:"packageAction,attr,omitempty"`   // SYNCHRONIZE in all samples
 	CalculationRule string   `xml:"calculationRule,attr,omitempty"` // F, P, A, C, R
-	PostingRhythm   string   `xml:"postingRhythm,attr,omitempty"`   // D, A
+	PostingRhythm   string   `xml:"postingRhythm,attr,omitempty"`   // D, A, I, W, V, F, L, M, N, C, P, EA, ED (phase 38e)
 	Element         string   `xml:"packageElement,attr,omitempty"`  // ELEMENT, or GROUP (phase 39)
 	AddToRateMode   string   `xml:"addToRateMode,attr,omitempty"`   // INCLUDE, SEPARATE, COMBINED
 
@@ -32,7 +32,12 @@ type Package struct {
 	ShortDescription string `xml:"shortDescription,omitempty"`
 	// Members are the element package codes of a package group (packageElement GROUP, phase
 	// 39, VPIRH exports); an element package has none.
-	Members            []string        `xml:"packageList"`
+	Members []string `xml:"packageList"`
+	// CustomRhythm and CustomSchedule are the 14 nights of a custom posting schedule (rhythm C
+	// or P, phase 38e), one digit per night, 1 = post: VPIRH exports C with both, P with
+	// customPostingRhythm only.
+	CustomRhythm       string          `xml:"customPostingRhythm,omitempty"`
+	CustomSchedule     string          `xml:"PostingRhythmAttributes>customPostingSchedule,omitempty"`
 	ForecastGroup      string          `xml:"forecastGroup,omitempty"`
 	PrintSeparately    string          `xml:"printSeperately,omitempty"` // sic
 	AddToRate          string          `xml:"addToRate,omitempty"`
