@@ -243,6 +243,8 @@ func TestOnlineShareOverrideInventory(t *testing.T) {
 			t.Errorf("setting on: the share is one room, 2 of 2 fit: %+v", is)
 		case !on && (len(is) != 2 || !strings.Contains(is[0].Problem, "needs 3 room(s) of room type SUAT")):
 			t.Errorf("setting off: three legs count, want a shortfall of 3 on each of the 2 nights: %+v", is)
+		case !on && !strings.Contains(is[0].Problem, "; 1 of them are joining share legs counted as a room each: switch on shareOverrideInventory"):
+			t.Errorf("setting off: the finding names the joining leg: %+v", is)
 		}
 	}
 }
@@ -394,5 +396,77 @@ func TestOnlineBlockGrid(t *testing.T) {
 	}
 	if is, err := Online(ctx, files, testOptions(t), st, cloud); err != nil || len(is) != 0 {
 		t.Errorf("grid done, still counted: %v %+v", err, is)
+	}
+}
+
+// typedStatuses gives the block statuses OPERA's room status types (as PDXSIN's catalogue):
+// no flow, so a block is created in INQ and moved in one hop.
+const typedStatuses = `{"items": [
+	{"code": "CXL", "description": "", "group": "Cancel"},
+	{"code": "DEF", "description": "", "group": "DeductInv"},
+	{"code": "INQ", "description": "", "group": "Inquiry"},
+	{"code": "TEN", "description": "", "group": "NonDeductInv"}
+], "list": "blockStatuses", "source": "cloud"}`
+
+// blockCopy writes the sample block KEM080725X (DXAK: 26 rooms on 2025-07-09) under another
+// code and V5 status.
+func blockCopy(t *testing.T, dir, code, status string) string {
+	t.Helper()
+	b := readFile(t, filepath.Join(testdataDir, "samples", "block", "KEM080725X.xml"))
+	b = strings.ReplaceAll(b, "KEM080725X", code)
+	b = strings.Replace(b, "<mfBookingStatus>DEF<", "<mfBookingStatus>"+status+"<", 1)
+	p := filepath.Join(dir, code+".xml")
+	writeFile(t, p, b)
+	return p
+}
+
+// TestOnlineBlockStatusTypes: only deducting blocks add up in the house demand. Two DEF grids
+// of 26 need 52 DXAK rooms; two INQ or TEN grids are each checked alone against the 30
+// available, and fit; a CXL block is not migrated and not counted. Without the status types
+// (reference catalogue) every block counts, as before.
+func TestOnlineBlockStatusTypes(t *testing.T) {
+	ctx := context.Background()
+	nights := []string{"2025-07-08", "2025-07-09", "2025-07-10"}
+	avail := func(dxak int) ohip.Availability {
+		a := ohip.Availability{House: map[string]int{}, RoomTypes: map[string]map[string]int{"DXAK": {}, "DXAT": {}}}
+		for _, n := range nights {
+			a.House[n], a.RoomTypes["DXAK"][n], a.RoomTypes["DXAT"][n] = 500, 99, 99
+		}
+		a.RoomTypes["DXAK"]["2025-07-09"] = dxak
+		return a
+	}
+	typed := map[string]string{"blockStatuses.json": typedStatuses}
+	for _, c := range []struct {
+		name     string
+		statuses []string
+		lists    map[string]string
+		dxak     int
+		want     string // the one finding's start; "" = none
+	}{
+		{"DEF adds up", []string{"DEF", "DEF"}, typed, 30, "2025-07-09: the run needs 52 room(s) of room type DXAK, the cloud has 30 available (block A1, block A2)"},
+		{"INQ alone fits", []string{"INQ", "INQ"}, typed, 30, ""},
+		{"TEN alone fits", []string{"TEN", "TEN"}, typed, 30, ""},
+		{"INQ alone too big", []string{"INQ"}, typed, 20, "2025-07-09: the grid of block A1 (status INQ, not deducting) needs 26 room(s) of room type DXAK, the cloud has 20 available"},
+		{"CXL not counted", []string{"CXL"}, typed, 0, ""},
+		{"no status types", []string{"INQ", "INQ"}, nil, 30, "2025-07-09: the run needs 52 room(s) of room type DXAK"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := t.TempDir()
+			var files []string
+			for i, s := range c.statuses {
+				files = append(files, blockCopy(t, dir, fmt.Sprintf("A%d", i+1), s))
+			}
+			cloud := &fakeCloud{businessDate: "2025-07-01", avail: avail(c.dxak)}
+			is, err := Online(ctx, files, testOptionsWith(t, c.lists), nil, cloud)
+			if err != nil {
+				t.Fatal(err)
+			}
+			switch {
+			case c.want == "" && len(is) != 0:
+				t.Errorf("want no finding: %+v", is)
+			case c.want != "" && (len(is) != 1 || !strings.HasPrefix(is[0].Problem, c.want) || is[0].Code != "DXAK"):
+				t.Errorf("want %q: %+v", c.want, is)
+			}
+		})
 	}
 }

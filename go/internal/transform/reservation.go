@@ -120,6 +120,10 @@ var reservationStatuses = map[string]string{
 // a share that will be combined: combine shares is on and the post has not named it as a leg
 // that keeps its room (partner's stay over, rooms differ). One definition for "will be combined":
 // the room is left out of it and, with ShareOverrideInventory, it gets overrideInventoryCheck.
+// JoiningLeg tells pre-flight whether the reservation is a share leg that joins a main leg
+// (combined, without a room of its own once joined).
+func JoiningLeg(x *oxi.Reservation, opt ReservationOptions) bool { return joiningLeg(x, opt) }
+
 func joiningLeg(x *oxi.Reservation, opt ReservationOptions) bool {
 	sh, ok := Share(x)
 	return ok && opt.ShareRoomless && !sh.Rated &&

@@ -109,18 +109,41 @@ var skippedStatusTypes = map[string]bool{"Cancel": true, "Lost": true, "Refused"
 // snapshot, or one from before phase 20g2) nothing is skipped and the block is posted as
 // before; an unmapped status is left to Block() to report.
 func BlockSkipped(x *oxi.Block, opt BlockOptions) (string, bool) {
-	cat := opt.Resolver.Catalogue
-	v5 := strings.TrimSpace(x.BookingStatus)
-	if cat == nil || v5 == "" || opt.Resolver.Mapping == nil {
-		return "", false
-	}
-	status, err := opt.Resolver.Code(mapBlockStatus, v5)
-	if err != nil {
-		return "", false
-	}
-	typ := cat.BlockStatusType(status)
+	status, typ := blockStatusType(x, opt)
 	if !skippedStatusTypes[typ] {
 		return "", false
 	}
-	return fmt.Sprintf("V5 block status %s is %s in OPERA Cloud (%s): not migrated", v5, typ, status), true
+	return fmt.Sprintf("V5 block status %s is %s in OPERA Cloud (%s): not migrated", trim(x.BookingStatus), typ, status), true
+}
+
+// deductStatusTypes are the room status types whose block takes its rooms out of the house
+// (catalogue of PDXSIN and HRSSG: TENT, DEF, ALLO are DeductInv, ACT is Actual). Inquiry,
+// NonDeductInv (PRO) and Waitlist blocks hold no house rooms.
+var deductStatusTypes = map[string]bool{"DeductInv": true, "Actual": true}
+
+// BlockDeducts tells whether the V5 block's status maps to an OPERA Cloud status that deducts
+// house inventory, with the cloud status. known is false when the catalogue does not give the
+// status's type (no snapshot, an older one, an unmapped status): the caller then keeps
+// counting the block as deducting, as before.
+func BlockDeducts(x *oxi.Block, opt BlockOptions) (status string, deducts, known bool) {
+	status, typ := blockStatusType(x, opt)
+	if typ == "" {
+		return status, true, false
+	}
+	return status, deductStatusTypes[typ], true
+}
+
+// blockStatusType is the block's cloud status and that status's room status type; "" for
+// what the mapping or the catalogue does not give.
+func blockStatusType(x *oxi.Block, opt BlockOptions) (status, typ string) {
+	cat := opt.Resolver.Catalogue
+	v5 := strings.TrimSpace(x.BookingStatus)
+	if cat == nil || v5 == "" || opt.Resolver.Mapping == nil {
+		return "", ""
+	}
+	status, err := opt.Resolver.Code(mapBlockStatus, v5)
+	if err != nil {
+		return "", ""
+	}
+	return status, cat.BlockStatusType(status)
 }
