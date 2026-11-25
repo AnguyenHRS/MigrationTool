@@ -103,6 +103,12 @@ export function ImportLegacy(arg1:string):Promise<ui.Result>;
 
 export function ImportMappingExcel(arg1:string,arg2:boolean):Promise<ui.ImportResult>;
 
+export function InHouse(arg1:string):Promise<ui.Result>;
+
+export function InHouseFile():Promise<string>;
+
+export function InHouseRefresh(arg1:string):Promise<ui.Result>;
+
 export function InstallLicence(arg1:string):Promise<ui.LicenceState>;
 
 export function Licence():Promise<ui.LicenceState>;
@@ -206,6 +212,8 @@ export function SetChildAges(arg1:boolean,arg2:Array<number>,arg3:any):Promise<u
 export function SetExportFolder(arg1:string):Promise<void>;
 
 export function SetExtractIDColumn(arg1:string):Promise<void>;
+
+export function SetInHouseFile(arg1:string):Promise<void>;
 
 export function SetPostCardNumbers(arg1:boolean,arg2:string):Promise<ui.PostingSettings>;
 

@@ -81,3 +81,40 @@ func TestTrackedWithoutLinks(t *testing.T) {
 		t.Errorf("%+v", g)
 	}
 }
+
+// TestReservationsInHouse (37j): searchType InHouse with the PMSID, 100 a page until hasMore is
+// false, only GETs; the room comes from roomStay.roomId (rsv.json stayInfoType).
+func TestReservationsInHouse(t *testing.T) {
+	var queries []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			t.Errorf("%s %s", r.Method, r.URL.Path)
+		}
+		q := r.URL.Query()
+		queries = append(queries, q.Get("searchType")+" "+q.Get("limit")+" "+q.Get("offset")+" "+q.Get("resvExternalReferencesToFetch")+" "+q.Get("arrivalStartDate"))
+		if q.Get("offset") == "100" {
+			io.WriteString(w, `{"reservations":{"reservationInfo":[{"reservationIdList":[{"id":"902","type":"Reservation"}],"reservationStatus":"InHouse",
+				"roomStay":{"arrivalDate":"2026-11-25","departureDate":"2026-11-27","roomId":"0102"}}],"hasMore":false}}`)
+			return
+		}
+		var infos []string
+		for i := 0; i < 100; i++ {
+			infos = append(infos, fmt.Sprintf(`{"reservationIdList":[{"id":"9%02d","type":"Reservation"}],"externalReferences":[{"id":"74%05d","idContext":"PMSID"}],
+				"reservationStatus":"InHouse","roomStay":{"arrivalDate":"2026-11-25","departureDate":"2026-11-28","roomType":"SK","roomId":"0121"}}`, i, i))
+		}
+		fmt.Fprintf(w, `{"reservations":{"reservationInfo":[%s],"hasMore":true}}`, strings.Join(infos, ","))
+	}))
+	defer srv.Close()
+	c := newTestClient(t, srv.URL, stubTokens{})
+	got, err := c.ReservationsInHouse(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := TrackedReservation{ID: "900", PMSID: "7400000", Arrival: "2026-11-25", Departure: "2026-11-28", RoomType: "SK", Status: "InHouse", Room: "0121"}
+	if len(got) != 101 || got[0] != want || got[100].ID != "902" || got[100].Room != "0102" {
+		t.Errorf("got %d: %+v / %+v", len(got), got[0], got[len(got)-1])
+	}
+	if w := "InHouse 100 0 PMSID |InHouse 100 100 PMSID "; strings.Join(queries, "|") != w {
+		t.Errorf("queries %q, want %q", strings.Join(queries, "|"), w)
+	}
+}

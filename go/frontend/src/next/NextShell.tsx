@@ -25,6 +25,7 @@ import UpdateScreen, { updateKind } from './post/UpdateScreen'
 import MissingDataScreen, { missingKind } from './post/MissingDataScreen'
 import Tracking, { type Link } from './tracking/Tracking'
 import Shares from './tracking/Shares'
+import InHouse from './tracking/InHouse'
 import Availability from './availability/Availability'
 import { utilityList } from '../utilities'
 import './fonts'
@@ -73,9 +74,11 @@ const steps: Page[] = [
   },
 ]
 // The sub tabs of Reservation tracking (user, 2026-11-25).
-const trackSubs: { id: 'future' | 'shares'; label: string; title: string }[] = [
+type TrackSub = 'future' | 'shares' | 'inhouse'
+const trackSubs: { id: TrackSub; label: string; title: string }[] = [
   { id: 'future', label: 'Future reservations', title: 'Every V5 future reservation followed into OPERA Cloud' },
   { id: 'shares', label: 'Shares reservation', title: 'Each V5 share, its main leg and the legs joined to it' },
+  { id: 'inhouse', label: 'In-house reservations', title: 'Every V5 in-house guest followed until in house in OPERA Cloud' },
 ]
 const stepLabels = ['Connect', 'Check files', 'Map codes', 'Review', 'Post', 'Verify']
 
@@ -83,7 +86,7 @@ const tabs: Record<Exclude<HotelTab, 'migration'>, Page> = {
   tracking: {
     title: 'Reservation tracking',
     text: 'Follow every V5 reservation into OPERA Cloud.',
-    help: 'Two tabs: Future reservations and Shares reservation. Future reservations: choose the V5 future reservations extract (.xlsx or .csv; the guest columns are not read); Availability balance and Verify use the same file. The comparison with the job store and the last read-back of OPERA Cloud runs by itself when the file is chosen, offline. Read back again reads OPERA Cloud for the arrival dates of the extract (read-only) and saves it. Each reservation that needs attention says what to do and links to the step that does it: this screen never changes OPERA Cloud. An older extract shows what V5 added, changed and cancelled since; those changes reach OPERA Cloud through a new OXI export.',
+    help: 'Three tabs: Future reservations, Shares reservation and In-house reservations. In-house reservations: choose the V5 in-house extract (RESERVATION_GENERAL_VIEW with RESV_STATUS CHECKED IN, .csv or .xlsx; the guest columns are not read); each guest is followed until in house in OPERA Cloud in the V5 room with its share joined, and Refresh from OPERA Cloud there reads the in-house list and the business date (read-only). Future reservations: choose the V5 future reservations extract (.xlsx or .csv; the guest columns are not read); Availability balance and Verify use the same file. The comparison with the job store and the last read-back of OPERA Cloud runs by itself when the file is chosen, offline. Read back again reads OPERA Cloud for the arrival dates of the extract (read-only) and saves it. Each reservation that needs attention says what to do and links to the step that does it: this screen never changes OPERA Cloud. An older extract shows what V5 added, changed and cancelled since; those changes reach OPERA Cloud through a new OXI export.',
   },
   availability: {
     title: 'Availability balance',
@@ -169,13 +172,16 @@ export default function NextShell() {
   useEffect(() => setTrackOpened(false), [hotel?.key])
   // Reservation tracking has two sub tabs (user, 2026-11-25): Future reservations (20f) and
   // Shares reservation (37i). Shares reservation stays mounted once opened, like the others.
-  const [trackSub, setTrackSub] = useState<'future' | 'shares'>('future')
+  const [trackSub, setTrackSub] = useState<TrackSub>('future')
   const [sharesOpened, setSharesOpened] = useState(false)
+  const [inHouseOpened, setInHouseOpened] = useState(false) // In-house reservations (37j), likewise
   useEffect(() => {
     if (tab === 'tracking' && trackSub === 'shares') setSharesOpened(true)
+    if (tab === 'tracking' && trackSub === 'inhouse') setInHouseOpened(true)
   }, [tab, trackSub])
   useEffect(() => {
     setSharesOpened(false)
+    setInHouseOpened(false)
     setTrackSub('future')
   }, [hotel?.key])
   // Availability balance likewise.
@@ -443,6 +449,11 @@ export default function NextShell() {
                   {sharesOpened && (
                     <div role="tabpanel" hidden={trackSub !== 'shares'}>
                       <Shares key={hotel.key} round={m.round} active={tab === 'tracking' && trackSub === 'shares'} onGo={go} onTracking={() => setTrackSub('future')} />
+                    </div>
+                  )}
+                  {inHouseOpened && (
+                    <div role="tabpanel" hidden={trackSub !== 'inhouse'}>
+                      <InHouse key={hotel.key} round={m.round} active={tab === 'tracking' && trackSub === 'inhouse'} onGo={go} onShares={() => setTrackSub('shares')} />
                     </div>
                   )}
                 </div>

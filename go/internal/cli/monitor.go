@@ -20,7 +20,8 @@ import (
 )
 
 const monitorUsage = "usage: oxi2ohip monitor reservations <extract.xlsx|.csv> [--refresh] [--since <older extract>]\n" +
-	"       oxi2ohip monitor availability <report.txt> [<extract>] [--room-types f] [--room-status f] [--blocks dir] [--refresh] [--from YYYY-MM-DD] [--to YYYY-MM-DD]"
+	"       oxi2ohip monitor availability <report.txt> [<extract>] [--room-types f] [--room-status f] [--blocks dir] [--refresh] [--from YYYY-MM-DD] [--to YYYY-MM-DD]\n" +
+	"       oxi2ohip monitor inhouse <in-house extract.csv|.xlsx> [--refresh]"
 
 // trackingOutput is the command's JSON: the tracking plus where it was written.
 type trackingOutput struct {
@@ -41,6 +42,9 @@ func runMonitor(ctx context.Context, args []string, g *globals, stdout, stderr i
 	}
 	if len(args) > 0 && args[0] == "availability" {
 		return runMonitorAvailability(ctx, args[1:], g, stdout, stderr)
+	}
+	if len(args) > 0 && args[0] == "inhouse" {
+		return runMonitorInHouse(ctx, args[1:], g, stdout, stderr)
 	}
 	if len(args) == 0 || args[0] != "reservations" {
 		fmt.Fprintln(stderr, monitorUsage)
@@ -204,7 +208,7 @@ func readbacks(found []ohip.TrackedReservation) []store.Readback {
 		}
 		out = append(out, store.Readback{DstID: f.ID, Confirmation: f.Confirmation, PMSID: f.PMSID, Arrival: f.Arrival,
 			Departure: f.Departure, RoomType: f.RoomType, RoomTypeCharged: f.RoomTypeCharged, RateCode: f.RateCode,
-			BlockCode: f.BlockCode, Status: f.Status, Shared: f.Shared})
+			BlockCode: f.BlockCode, Status: f.Status, Shared: f.Shared, Room: f.Room})
 	}
 	return out
 }

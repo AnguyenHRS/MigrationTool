@@ -148,3 +148,49 @@ func (a *App) SetExtractIDColumn(col string) error {
 		set("extractIdColumn", col, col == "")
 	})
 }
+
+// In-house tracking (phase 37j) runs `monitor inhouse` on the V5 in-house extract (RESV_STATUS
+// CHECKED IN), its own file for the hotel (key inhouseKind): offline, or with --refresh, which
+// reads OPERA Cloud's in-house list and business date with GETs only. It never posts.
+const inhouseKind = "inhouse-extract"
+
+// InHouse compares the in-house extract with the job store and the saved in-house read-back
+// (no cloud call).
+func (a *App) InHouse(extract string) (Result, error) {
+	if err := a.licensed(); err != nil {
+		return Result{}, err
+	}
+	return a.inHouse(extract, false)
+}
+
+// InHouseRefresh reads OPERA Cloud's in-house reservations first (GETs only), then compares.
+func (a *App) InHouseRefresh(extract string) (Result, error) {
+	if err := a.licensed(); err != nil {
+		return Result{}, err
+	}
+	return a.inHouse(extract, true)
+}
+
+func (a *App) inHouse(extract string, refresh bool) (Result, error) {
+	if extract == "" {
+		return Result{}, errors.New("choose the V5 in-house extract first")
+	}
+	args := []string{"monitor", "inhouse", a.abs(extract)}
+	if refresh {
+		args = append(args, "--refresh")
+	}
+	return a.command(context.Background(), nil, args...)
+}
+
+// InHouseFile is the in-house extract last chosen for this hotel ("" for none).
+func (a *App) InHouseFile() string {
+	return a.UtilityFile(inhouseKind)
+}
+
+// SetInHouseFile remembers the in-house extract ("" forgets it).
+func (a *App) SetInHouseFile(p string) error {
+	if err := a.licensed(); err != nil {
+		return err
+	}
+	return a.SetUtilityFile(inhouseKind, p)
+}

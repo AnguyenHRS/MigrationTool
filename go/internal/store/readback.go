@@ -48,7 +48,8 @@ type Readback struct {
 	RateCode        string `json:"rateCode,omitempty"`
 	BlockCode       string `json:"blockCode,omitempty"`
 	Status          string `json:"status"`
-	Shared          int    `json:"shared"` // guests sharing the reservation (sharedGuests)
+	Shared          int    `json:"shared"`         // guests sharing the reservation (sharedGuests)
+	Room            string `json:"room,omitempty"` // the room, kept by the in-house read-back only (37j)
 	ReadAt          string `json:"readAt"`
 }
 
