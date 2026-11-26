@@ -75,7 +75,8 @@ func splitGroups(srcs []packageSource) (elements, groups []packageSource) {
 // groupOptions are the group transformer's options: the package options' resolver and hotel,
 // the packages the tool makes, and (online) whether the cloud has a package code.
 func groupOptions(opt transform.PackageOptions, run *packageRun, st *store.Store) transform.PackageGroupOptions {
-	return transform.PackageGroupOptions{Resolver: opt.Resolver, HotelID: opt.HotelID, Created: run.lookup(st), MemberExists: opt.PackageExists}
+	return transform.PackageGroupOptions{Resolver: opt.Resolver, HotelID: opt.HotelID, Created: run.lookup(st),
+		MemberExists: opt.PackageExists, MemberDescription: opt.PackageDescription}
 }
 
 func groupIssues(s packageSource, ps []transform.Problem) []Issue {
@@ -155,22 +156,29 @@ func postPackageGroups(ctx context.Context, groups []packageSource, run *package
 	return counts, results
 }
 
-// packageExists answers whether the cloud has a package code; err when it could not be read.
-type packageExists func(code string) (bool, error)
+// packageExists answers whether the cloud has a package code and the description it holds;
+// err when it could not be read.
+type packageExists func(code string) (desc string, found bool, err error)
 
-// packageExistsCache reads each member package code once per run (getPackage).
+type memberRead struct {
+	desc  string
+	found bool
+}
+
+// packageExistsCache reads each member package code once per run (getPackage): the one read
+// answers both the member check and the member's description (phase 39c).
 func packageExistsCache(opt PostOptions) packageExists {
-	seen := map[string]bool{}
-	return func(code string) (bool, error) {
+	seen := map[string]memberRead{}
+	return func(code string) (string, bool, error) {
 		if v, ok := seen[code]; ok {
-			return v, nil
+			return v.desc, v.found, nil
 		}
-		found, err := opt.Cloud.GetPackage(context.Background(), code)
+		desc, found, err := opt.Cloud.PackageDescription(context.Background(), code)
 		if err != nil {
-			return false, err
+			return "", false, err
 		}
-		seen[code] = found
-		return found, nil
+		seen[code] = memberRead{desc, found}
+		return desc, found, nil
 	}
 }
 
@@ -218,13 +226,15 @@ func postPackageGroup(ctx context.Context, src packageSource, hash string, run *
 		}
 		gopt := groupOptions(opt.Package, run, st)
 		var readErr error
-		gopt.MemberExists = func(code string) bool {
-			found, err := exists(code)
+		read := func(code string) (string, bool) {
+			desc, found, err := exists(code)
 			if err != nil && readErr == nil {
 				readErr = err
 			}
-			return found || err != nil // a failed read is not an absent package
+			return desc, found || err != nil // a failed read is not an absent package
 		}
+		gopt.MemberExists = func(code string) bool { _, found := read(code); return found }
+		gopt.MemberDescription = func(code string) string { desc, _ := read(code); return desc }
 		body, ps := transform.PackageGroup(src.pkg, gopt)
 		for _, pr := range ps {
 			p.issue(pr.Severity, pr.Field, pr.Code, pr.Problem)

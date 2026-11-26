@@ -238,6 +238,9 @@ type transformInput struct {
 	// packageExists answers whether the hotel has a package code (online validate, package
 	// group members, phase 39); nil offline.
 	packageExists func(code string) bool
+	// packageDescription is the description the hotel holds for a package code, read with
+	// packageExists (package group members, phase 39c); nil offline.
+	packageDescription func(code string) string
 }
 
 func loadTransformInput(path string, g *globals, stderr io.Writer) (*oxi.File, transformInput, error) {
@@ -421,7 +424,8 @@ func restrictionOptions(in transformInput) transform.RestrictionOptions {
 // packageOptions are the package transformer options. The forecast groups come from the cloud
 // in online commands; offline the V5 group is sent unchecked.
 func packageOptions(in transformInput) transform.PackageOptions {
-	return transform.PackageOptions{Resolver: in.resolver, HotelID: in.hotel, ForecastGroups: in.forecastGroups, PackageExists: in.packageExists}
+	return transform.PackageOptions{Resolver: in.resolver, HotelID: in.hotel, ForecastGroups: in.forecastGroups, PackageExists: in.packageExists,
+		PackageDescription: in.packageDescription}
 }
 
 // rateOptions are the rate transformer options; the orchestrator adds the base rates it posts.

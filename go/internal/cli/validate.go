@@ -213,19 +213,30 @@ func onlineInput(ctx context.Context, client *ohip.Client, g *globals, files []s
 		in.forecastGroups, err = client.GetPackageForecastGroups(cctx)
 		// Package group members (phase 39): each code is read once (getPackage). A read that
 		// fails is not taken as an absent package; the post checks again.
-		seen := map[string]bool{}
-		in.packageExists = func(code string) bool {
+		// The check runs after onlineInput returns (in the offline stage of validate), so each
+		// read takes its own timeout from the caller's ctx: cctx is cancelled by then (39c).
+		// The same read gives the member's description, sent in the dry run's body as in the post's.
+		type member struct {
+			desc  string
+			found bool
+		}
+		seen := map[string]member{}
+		read := func(code string) member {
 			if v, ok := seen[code]; ok {
 				return v
 			}
-			found, gerr := client.GetPackage(cctx, code)
+			pctx, pcancel := context.WithTimeout(ctx, 2*time.Minute)
+			desc, found, gerr := client.PackageDescription(pctx, code)
+			pcancel()
 			if gerr != nil {
 				fmt.Fprintf(stderr, "warning: package %s: %v; not checked\n", code, gerr)
 				found = true
 			}
-			seen[code] = found
-			return found
+			seen[code] = member{desc, found}
+			return seen[code]
 		}
+		in.packageExists = func(code string) bool { return read(code).found }
+		in.packageDescription = func(code string) string { return read(code).desc }
 	}
 	return in, err
 }

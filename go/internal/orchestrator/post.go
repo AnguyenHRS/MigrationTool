@@ -81,6 +81,7 @@ type Cloud interface {
 	UpdateRatePlanSchedules(ctx context.Context, code string, body []byte) error
 	ReadRatePlan(ctx context.Context, code string) (*ohip.RatePlanDetails, error)
 	GetPackage(ctx context.Context, code string) (bool, error)
+	PackageDescription(ctx context.Context, code string) (desc string, found bool, err error)
 	CreatePackage(ctx context.Context, code string, body []byte) error
 	ReadPackage(ctx context.Context, code string) (json.RawMessage, error)
 	UpdatePackage(ctx context.Context, code string, body []byte) error

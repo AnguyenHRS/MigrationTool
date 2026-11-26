@@ -21,7 +21,23 @@ type groupFake struct {
 	bodies []string // every postPackageGroup body
 	gets   int
 	err    func(n int) (err error, lost bool)
-	drop   string // a member OPERA leaves out on create
+	drop   string         // a member OPERA leaves out on create
+	reads  map[string]int // member package reads (PackageDescription) by code
+}
+
+// PackageDescription answers as getPackage's header: the fake's package description is
+// "<code> package".
+func (f *fakeCloud) PackageDescription(_ context.Context, code string) (string, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.groups.reads == nil {
+		f.groups.reads = map[string]int{}
+	}
+	f.groups.reads[code]++
+	if !f.packages[code] {
+		return "", false, nil
+	}
+	return code + " package", true, nil
 }
 
 func (f *fakeCloud) GetPackageGroup(_ context.Context, code string) ([]string, bool, error) {
@@ -50,6 +66,9 @@ func (f *fakeCloud) CreatePackageGroup(_ context.Context, code string, body []by
 	}
 	var members []string
 	for _, m := range b.PackageGroups.PackageGroup[0].MembersList {
+		if m.Description == "" { // as HRSSG-UAT answered members with their code only (39c)
+			return &ohip.HTTPError{Op: "postPackageGroup", Status: 400, Detail: "Value Package Codes cannot be empty"}
+		}
 		if m.Code != f.groups.drop {
 			members = append(members, m.Code)
 		}
@@ -114,8 +133,13 @@ func TestPostPackageGroup(t *testing.T) {
 	if res.Packages.Created != 2 || res.PackageGroups == nil || res.PackageGroups.Created != 1 || len(cloud.groups.bodies) != 1 {
 		t.Fatalf("packages %+v groups %+v bodies %d problems %+v", res.Packages, res.PackageGroups, len(cloud.groups.bodies), res.Problems)
 	}
-	if b := cloud.groups.bodies[0]; !strings.Contains(b, `"membersList":[{"code":"BF4$"},{"code":"BENARAS"},{"code":"ITSBE"}]`) || !strings.Contains(b, `"hotelId":"EH"`) {
+	// Each member with the description OPERA holds (phase 39c), the tool's own packages too.
+	if b := cloud.groups.bodies[0]; !strings.Contains(b, `"membersList":[{"code":"BF4$","description":"BF4$ package"},{"code":"BENARAS","description":"BENARAS package"},{"code":"ITSBE","description":"ITSBE package"}]`) || !strings.Contains(b, `"hotelId":"EH"`) {
 		t.Errorf("body %s", b)
+	}
+	// One read per member code answers both the member check and the description.
+	if r := cloud.groups.reads; len(r) != 3 || r["BF4$"] != 1 || r["BENARAS"] != 1 || r["ITSBE"] != 1 {
+		t.Errorf("member reads %v", r)
 	}
 	if res.Files[files[2]] != FileSuccess {
 		t.Errorf("group file %s", res.Files[files[2]])

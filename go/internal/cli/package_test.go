@@ -148,6 +148,50 @@ func TestValidatePackagesOnline(t *testing.T) {
 	}
 }
 
+// TestValidatePackageGroupMemberCheckedOnline (phase 39c): online validate reads each group
+// member with getPackage after the inputs are loaded; a member the cloud does not have is an
+// error. Before the fix the reads ran on a cancelled context, were reported "not checked" and
+// taken as found, so validate passed a group whose members were never read.
+func TestValidatePackageGroupMemberCheckedOnline(t *testing.T) {
+	env, calls := fakePreflightOHIP(t, 0) // the fake has no hotel packages: getPackage answers 404
+	folder := t.TempDir()
+	src := `<?xml version = "1.0" encoding = "UTF-8"?><?Label EH|PACKAGES|1900|SUCCESS?>` +
+		`<Package xmlns="packages.fidelio.3.0" packageAction="SYNCHRONIZE" packageElement="GROUP"><hotelCode>EH</hotelCode>` +
+		`<packageCode>GRP</packageCode><packageDescription>Test group</packageDescription>` +
+		`<packageList>BFA-IA2P</packageList><packageList>BFA-IBN</packageList>` +
+		`<sellSeparate>1</sellSeparate><containsInactiveDetails>1</containsInactiveDetails></Package>`
+	if err := os.WriteFile(filepath.Join(folder, "eh.packages.1900.xml"), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	args := packageArgs(t, packageCatalogue(t), "validate", folder)
+	args[1] = env
+	var stdout, stderr bytes.Buffer
+	if code := run(context.Background(), args, &stdout, &stderr); code != exitProblems {
+		t.Fatalf("exit %d; stdout %s stderr %s", code, stdout.String(), stderr.String())
+	}
+	if strings.Contains(stderr.String(), "not checked") {
+		t.Errorf("member reads failed: %s", stderr.String())
+	}
+	missing := map[string]bool{}
+	for _, i := range issuesOf(t, stdout.Bytes()) {
+		if p, _ := i["problem"].(string); i["severity"] == "error" && strings.Contains(p, "is not in OPERA Cloud") {
+			missing[i["code"].(string)] = true
+		}
+	}
+	if !missing["BFA-IA2P"] || !missing["BFA-IBN"] {
+		t.Errorf("missing members %v: %s", missing, stdout.String())
+	}
+	reads := map[string]int{}
+	for _, c := range *calls {
+		if strings.HasPrefix(c, "GET /rtp/v1/hotels/AJM/packages/") {
+			reads[c]++
+		}
+	}
+	if len(reads) != 2 || reads["GET /rtp/v1/hotels/AJM/packages/BFA-IA2P"] != 1 || reads["GET /rtp/v1/hotels/AJM/packages/BFA-IBN"] != 1 {
+		t.Errorf("member reads %v", reads)
+	}
+}
+
 // TestPostDryRunPackages: the dry run plans getPackage and postPackage per package and
 // reports the package counts.
 func TestPostDryRunPackages(t *testing.T) {

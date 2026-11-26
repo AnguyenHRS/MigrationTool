@@ -22,6 +22,21 @@ func (c *Client) GetPackage(ctx context.Context, code string) (bool, error) {
 	return p != nil, err
 }
 
+// PackageDescription reads a package's header once: found as GetPackage, and the description
+// OPERA holds (header.primaryDetails.description, "" when it has none). A package group member
+// is sent with it, as in Oracle's "post Package Groups" sample: UAT refused members with the
+// code only ("Value Package Codes cannot be empty", HRSSG 2026-11-25, phase 39c).
+func (c *Client) PackageDescription(ctx context.Context, code string) (desc string, found bool, err error) {
+	p, err := c.readPackage(ctx, code, []rtp.GetPackageParamsFetchInstructions{"Header"})
+	if p == nil || err != nil {
+		return "", false, err
+	}
+	if h := p.Header; h != nil && h.PrimaryDetails != nil && h.PrimaryDetails.Description != nil {
+		desc = strings.TrimSpace(*h.PrimaryDetails.Description)
+	}
+	return desc, true, nil
+}
+
 // ReadPackage reads a package with its header, posting rules and schedules as OPERA returns
 // them (`package show`). Nil when the hotel has no such package. Read only.
 func (c *Client) ReadPackage(ctx context.Context, code string) (json.RawMessage, error) {

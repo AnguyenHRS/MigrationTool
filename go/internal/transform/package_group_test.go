@@ -62,6 +62,36 @@ func TestPackageGroupBody(t *testing.T) {
 	}
 }
 
+// TestPackageGroupMemberDescriptions (phase 39c): each member is sent with the description the
+// cloud holds for its code (the tool's own member too); without one, or offline, it is left
+// out, never sent empty.
+func TestPackageGroupMemberDescriptions(t *testing.T) {
+	asked := map[string]int{}
+	opt := PackageGroupOptions{Resolver: groupResolver(t, nil), HotelID: "VPIRH",
+		Created: func(v5 string) string { return map[string]string{"BFBPVADOT": "BFNEW"}[v5] },
+		MemberDescription: func(c string) string {
+			asked[c]++
+			return map[string]string{"BFNEW": "New breakfast", "BFBGCCHN": "Child breakfast"}[c]
+		}}
+	b, ps := PackageGroup(groupSample(t, "31504225"), opt)
+	if HasErrors(ps) || b == nil {
+		t.Fatalf("%+v %+v", b, ps)
+	}
+	got, _ := json.Marshal(b.PackageGroups.PackageGroup[0].MembersList)
+	if want := `[{"code":"BFNEW","description":"New breakfast"},{"code":"BFBGCCHN","description":"Child breakfast"}]`; string(got) != want {
+		t.Errorf("members %s, want %s", got, want)
+	}
+	if len(asked) != 2 || asked["BFNEW"] != 1 || asked["BFBGCCHN"] != 1 {
+		t.Errorf("asked %v", asked)
+	}
+	// The cloud holds no description: the member keeps its code only, no "".
+	opt.MemberDescription = func(string) string { return "" }
+	b, _ = PackageGroup(groupSample(t, "31504225"), opt)
+	if got, _ := json.Marshal(b); strings.Contains(string(got), `"description":""`) {
+		t.Errorf("empty description sent: %s", got)
+	}
+}
+
 // TestPackageGroupRules: the group code mapping, the tool's own member, a group without a short
 // description, and each error that keeps the group from being sent.
 func TestPackageGroupRules(t *testing.T) {

@@ -35,6 +35,9 @@ type PackageOptions struct {
 	// PackageExists reports whether OPERA Cloud has a package code (online validate); nil =
 	// not known. Package groups use it for their members (phase 39).
 	PackageExists func(cloudCode string) bool
+	// PackageDescription gives the description OPERA Cloud holds for a package code (online,
+	// read with PackageExists); a package group member is sent with it (phase 39c). Nil = none.
+	PackageDescription func(cloudCode string) string
 }
 
 // PackageBody is the postPackage body (packageInfo).

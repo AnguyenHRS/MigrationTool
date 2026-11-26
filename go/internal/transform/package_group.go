@@ -10,7 +10,7 @@ import (
 // Package group transformer (phase 39, decisions.md 2026-11-24): a V5 package export with
 // packageElement GROUP becomes one postPackageGroup body (rtp.json packageGroup), built from
 // Oracle's sample "post Package Groups": code, descriptions, sellSeparate and the members'
-// package codes. A group has no prices or dates of its own.
+// package codes with their descriptions. A group has no prices or dates of its own.
 
 const mapPackageGroup = "PackageGroupsMapping"
 
@@ -33,6 +33,9 @@ type PackageGroupOptions struct {
 	// MemberExists reports whether OPERA Cloud has a package code (online). Nil = not known
 	// (offline): members are only mapped. A member the tool makes is never asked about.
 	MemberExists func(cloudCode string) bool
+	// MemberDescription gives the description OPERA Cloud holds for a member package, asked for
+	// every member (the tool's own too). Nil or "" = the member is sent without one (offline).
+	MemberDescription func(cloudCode string) string
 }
 
 // PackageGroupBody is the postPackageGroup body.
@@ -54,10 +57,12 @@ type PackageGroupInfo struct {
 	ShortDescription string               `json:"shortDescription,omitempty"`
 }
 
-// PackageGroupMember is one member (packageCodeType with its code only). Oracle's sample also
-// sends the member's description; the code alone is sent until UAT asks for more (39c).
+// PackageGroupMember is one member (packageCodeType: code and description, as Oracle's
+// sample). UAT refused members with the code only (phase 39c, decisions.md 2026-11-25). V5
+// group exports carry no member descriptions, so it is the one OPERA Cloud holds.
 type PackageGroupMember struct {
-	Code string `json:"code"`
+	Code        string `json:"code"`
+	Description string `json:"description,omitempty"`
 }
 
 // PackageGroupTargetCode is the cloud code a V5 group is created under: its PackageGroupsMapping
@@ -136,7 +141,11 @@ func (b *builder) groupMembers(v5 []string, opt PackageGroupOptions) []PackageGr
 			continue
 		}
 		seen[c] = true
-		out = append(out, PackageGroupMember{Code: c})
+		m := PackageGroupMember{Code: c}
+		if opt.MemberDescription != nil {
+			m.Description = opt.MemberDescription(c)
+		}
+		out = append(out, m)
 	}
 	return out
 }
