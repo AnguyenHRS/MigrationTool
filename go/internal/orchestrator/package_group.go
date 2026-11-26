@@ -118,7 +118,9 @@ func planPackageGroups(ctx context.Context, p *Plan, groups []packageSource, run
 			p.Waiting = append(p.Waiting, WaitingItem{File: s.file, Missing: missing, SrcID: s.code})
 			continue
 		}
-		body, ps := transform.PackageGroup(s.pkg, groupOptions(opt.Package, run, opt.Store))
+		gopt := groupOptions(opt.Package, run, opt.Store)
+		gopt.MemberDescription = run.plannedDescription
+		body, ps := transform.PackageGroup(s.pkg, gopt)
 		p.Problems = append(p.Problems, groupIssues(s, ps)...)
 		if body == nil {
 			p.PackageGroups.Invalid++
@@ -132,6 +134,17 @@ func planPackageGroups(ctx context.Context, p *Plan, groups []packageSource, run
 			Request{Entity: store.EntityPackageGroup, SrcID: s.code, File: s.file, Operation: "postPackageGroup", Method: "POST", Path: path, Body: body})
 	}
 	return nil
+}
+
+// plannedDescription is a member's description in a dry run's group body (phase 39f). The live
+// post reads it from OPERA Cloud (phase 39c); the dry run is offline, so a member the run
+// creates gets the description of its own planned create body, and any other member the
+// placeholder the post fills in.
+func (r *packageRun) plannedDescription(code string) string {
+	if d, ok := r.planned[code]; ok {
+		return d
+	}
+	return "{{packageDescription:" + code + "}}"
 }
 
 // postPackageGroups posts the groups one after the other, after the packages of the run.

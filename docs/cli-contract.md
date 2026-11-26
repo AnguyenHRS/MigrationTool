@@ -51,7 +51,9 @@ when the store is in a folder named `store`, as in a hotel folder, see Job store
 offline; goldens use `testdata/catalogue`), `--verbose`.
 
 Placeholders let `transform` work offline and keep golden files independent of the cloud IDs
-issued in a particular environment.
+issued in a particular environment. In a dry run's `postPackageGroup` body, a member package the
+run does not create has the description `{{packageDescription:<cloud code>}}`: the live post
+reads it from OPERA Cloud (phase 39f). A member the run creates has its create body's description.
 
 Folders: `post` and `post --dry-run` read only the XML files directly in the folder; `validate`
 and `mapping codes` do the same unless `--subfolders` is given. Subfolders named `Success`,

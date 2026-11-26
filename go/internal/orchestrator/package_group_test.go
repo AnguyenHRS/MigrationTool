@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -236,5 +237,20 @@ func TestPlanPackageGroup(t *testing.T) {
 	got := strings.Join(ops(p.Requests), ",")
 	if p.PackageGroups == nil || p.PackageGroups.Planned != 1 || !strings.HasSuffix(got, "getPackageGroups GRP,postPackageGroup GRP") {
 		t.Errorf("requests %s groups %+v problems %+v", got, p.PackageGroups, p.Problems)
+	}
+	// Phase 39f: the members the run creates carry their planned create body's description; a
+	// member already in the cloud (ITSBE) the placeholder the live post fills in.
+	descs := map[string]string{}
+	for _, r := range p.Requests {
+		if r.Operation == "postPackage" {
+			descs[r.Body.(*transform.PackageBody).PackageCode.Code] = r.Body.(*transform.PackageBody).PackageCode.Header.PrimaryDetails.Description
+		}
+	}
+	body := p.Requests[len(p.Requests)-1].Body.(*transform.PackageGroupBody)
+	members := body.PackageGroups.PackageGroup[0].MembersList
+	want := []transform.PackageGroupMember{{Code: "BF4$", Description: descs["BF4$"]}, {Code: "BENARAS", Description: descs["BENARAS"]},
+		{Code: "ITSBE", Description: "{{packageDescription:ITSBE}}"}}
+	if len(descs) != 2 || descs["BF4$"] == "" || descs["BENARAS"] == "" || !slices.Equal(members, want) {
+		t.Errorf("members %+v, want %+v", members, want)
 	}
 }

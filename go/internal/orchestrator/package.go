@@ -79,10 +79,13 @@ type PackagePlanCounts struct {
 type packageRun struct {
 	inRun   map[string]bool
 	created map[string]string // V5 code -> cloud code
+	// planned is the description a dry run's create body gives each package it plans (cloud
+	// code -> description): what OPERA will hold once the post creates it (phase 39f).
+	planned map[string]string
 }
 
 func newPackageRun(pkgs []packageSource) *packageRun {
-	r := &packageRun{inRun: map[string]bool{}, created: map[string]string{}}
+	r := &packageRun{inRun: map[string]bool{}, created: map[string]string{}, planned: map[string]string{}}
 	for _, p := range pkgs {
 		r.inRun[p.code] = true
 	}
@@ -251,6 +254,7 @@ func planPackages(ctx context.Context, p *Plan, pkgs []packageSource, opt Option
 		p.Packages.Planned++
 		target := body.PackageCode.Code
 		run.created[s.code] = target
+		run.planned[target] = body.PackageCode.Header.PrimaryDetails.Description
 		path := "/rtp/v1/hotels/" + opt.Package.HotelID + "/packages/" + target
 		req := func(op, method string, body any) Request {
 			return Request{Entity: store.EntityPackage, SrcID: s.code, File: s.file, Operation: op, Method: method, Path: path, Body: body}
