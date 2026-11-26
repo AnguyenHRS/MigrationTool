@@ -36,7 +36,9 @@ export function sortFiles(files: Record<string, string> | undefined, issues: Iss
     const own = byFile.get(norm(file)) ?? []
     const why =
       o === 'Failed'
-        ? (own.find((i) => i.severity === 'error')?.problem ?? 'another version of this record has an error')
+        ? (own.find((i) => i.severity === 'error')?.problem ??
+          own.find((i) => i.field === 'version')?.problem ?? // validate names the version and its error
+          'another version of this record has an error')
         : o === 'Ignore'
           ? (own.find((i) => /not migrated/.test(i.problem))?.problem ?? 'nothing left to migrate')
           : o === 'Update'

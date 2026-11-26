@@ -72,6 +72,53 @@ func groups(nl int, latest func(int) (string, string), no int, older func(int) (
 	return multi
 }
 
+// VersionField marks the issue VersionNotes adds to a version that is Failed because another
+// version of its record has an error.
+const VersionField = "version"
+
+// VersionNotes adds, to each version of a record that has no error of its own while another
+// version has one, a warning naming that version and its first error. Only the newest version
+// of a rate or package is checked (it is the one posted), so an older one is Failed by its
+// group without an issue of its own, and "another version has an error" said neither which
+// version nor what (VPIRH DISC-AI, 2026-11-26).
+func VersionNotes(issues []Issue, facts Facts) []Issue {
+	norm := filepath.ToSlash
+	first := map[string]Issue{} // file -> its first error
+	for _, i := range issues {
+		if i.Severity != transform.SeverityError || i.File == "" {
+			continue
+		}
+		if _, ok := first[norm(i.File)]; !ok {
+			first[norm(i.File)] = i
+		}
+	}
+	var out []Issue
+	for _, g := range facts.Groups {
+		var bad Issue
+		for _, f := range g {
+			if i, ok := first[norm(f)]; ok {
+				bad = i
+				break
+			}
+		}
+		if bad.File == "" {
+			continue
+		}
+		for _, f := range g {
+			if _, ok := first[norm(f)]; ok {
+				continue
+			}
+			role := "an older version, not posted"
+			if norm(f) == norm(g[0]) {
+				role = "the newest version"
+			}
+			out = append(out, Issue{Entity: bad.Entity, File: f, SrcID: bad.SrcID, Field: VersionField, Severity: transform.SeverityWarning,
+				Problem: role + "; version " + filepath.Base(bad.File) + " of " + bad.Entity + " " + bad.SrcID + " has an error: " + bad.Problem})
+		}
+	}
+	return out
+}
+
 // FileOutcomes sorts the validated files: Failed when a file has an error, Ignore when it has
 // nothing left to migrate and no error, Ready otherwise. All versions of one record get the
 // outcome of the group (Failed if any is, else the newest's), so moving the newest never leaves

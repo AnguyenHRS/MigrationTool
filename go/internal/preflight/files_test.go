@@ -144,3 +144,24 @@ func TestOfflineInactivePackageDetails(t *testing.T) {
 		})
 	}
 }
+
+// TestVersionNotes (2026-11-26): an older version Failed by the newest version's error gets a
+// warning naming that version and its error; a version with its own error, and a group
+// without any error, get none.
+func TestVersionNotes(t *testing.T) {
+	newer, older, other := "d:/x/vpirh.rate.31536732.xml", "d:/x/vpirh.rate.31536118.xml", "d:/x/vpirh.rate.1.xml"
+	issues := []Issue{
+		{Entity: "rate", File: newer, SrcID: "DISC-AI", Field: "roomTypeList", Severity: transform.SeverityError, Problem: `RoomTypesMapping.json: V5 code "GDN": no mapping`},
+		{Entity: "rate", File: newer, SrcID: "DISC-AI", Severity: transform.SeverityError, Problem: "second error"},
+	}
+	facts := Facts{Groups: [][]string{{newer, older}, {other, "d:/x/vpirh.rate.0.xml"}}}
+	got := VersionNotes(issues, facts)
+	want := `an older version, not posted; version vpirh.rate.31536732.xml of rate DISC-AI has an error: RoomTypesMapping.json: V5 code "GDN": no mapping`
+	if len(got) != 1 || got[0].File != older || got[0].Field != VersionField || got[0].Severity != transform.SeverityWarning || got[0].Problem != want {
+		t.Errorf("notes %+v", got)
+	}
+	// The file stays Failed (a warning does not change the outcome).
+	if o := FileOutcomes([]string{newer, older}, append(issues, got...), facts); o[older] != FileFailed {
+		t.Errorf("outcomes %v", o)
+	}
+}

@@ -54,6 +54,8 @@ func runValidate(ctx context.Context, args []string, g *globals, stdout, stderr 
 		fmt.Fprintln(stderr, "validate:", err)
 		return exitError
 	}
+	// A version Failed by another version's error says which version and what (2026-11-26).
+	issues = append(issues, preflight.VersionNotes(issues, facts)...)
 	if issues == nil {
 		issues = []preflight.Issue{} // print [] rather than null
 	}
