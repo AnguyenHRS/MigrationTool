@@ -367,15 +367,43 @@ func TestRateAmounts(t *testing.T) {
 		t.Errorf("own room price: %+v", a)
 	}
 
+	// Phase 40i (user, 2026-11-26): every V5 child bucket price is sent, not checked against
+	// the cloud's buckets: with the cloud bucket's ages where OPERA has the bucket, without ages
+	// where it does not. No error, no warning.
+	for _, tc := range []struct {
+		name    string
+		edit    func(d *oxi.RateDetail)
+		buckets [][]int
+		want    string
+	}{
+		{"bucket 3 not in the cloud", func(d *oxi.RateDetail) { d.Child3ParentRoom = "56.35" }, two,
+			`[{"maximumAge":1,"minimumAge":0,"rateAmount":0},{"maximumAge":12,"minimumAge":2,"rateAmount":167},{"rateAmount":56.35}]`},
+		{"buckets not loaded", func(d *oxi.RateDetail) {}, nil, `[{"rateAmount":0},{"rateAmount":167}]`},
+		{"no cloud buckets", func(d *oxi.RateDetail) {}, [][]int{}, `[{"rateAmount":0},{"rateAmount":167}]`},
+	} {
+		x := detail()
+		tc.edit(&x.Details[0])
+		a, ps := amounts(x, tc.buckets)
+		if a == nil {
+			t.Fatalf("%s: no amounts: %+v", tc.name, ps)
+		}
+		got, _ := json.Marshal(a.RateByAgeBuckets)
+		for _, p := range ps {
+			if strings.Contains(p.Field, "RateParentRoom") {
+				t.Errorf("%s: a problem on a bucket price: %+v", tc.name, p)
+			}
+		}
+		if HasErrors(ps) || string(got) != tc.want || a.OnePersonRate == nil || *a.OnePersonRate != 3125.6 {
+			t.Errorf("%s: buckets %s, want %s; %+v", tc.name, got, tc.want, ps)
+		}
+	}
+
 	for _, tc := range []struct {
 		name    string
 		edit    func(d *oxi.RateDetail)
 		buckets [][]int
 		field   string
 	}{
-		{"bucket 3 not in the cloud", func(d *oxi.RateDetail) { d.Child3ParentRoom = "56.35" }, two, "child3RateParentRoom"},
-		{"buckets not loaded", func(d *oxi.RateDetail) {}, nil, "child1RateParentRoom"},
-		{"bucket price, no cloud buckets", func(d *oxi.RateDetail) {}, [][]int{}, "child2RateParentRoom"},
 		{"threshold", func(d *oxi.RateDetail) { d.ChildExc2 = "1" }, two, "childExcThreshold2"},
 		{"not a number", func(d *oxi.RateDetail) { d.Rate2 = "abc" }, two, "rate2"},
 	} {
@@ -414,9 +442,11 @@ func TestRateBasedOnAmounts(t *testing.T) {
 // TestRateAmountsReadBack (phase 40a): the rate read-back reports a price OPERA Cloud does not
 // hold as sent, whatever the order of the age buckets; prices not sent are not compared.
 func TestRateAmountsReadBack(t *testing.T) {
-	one, two := 100.0, 167.0
+	one, two, three := 100.0, 167.0, 56.35
+	lo, hi := 2, 12
+	// The bucket without ages (no cloud bucket, phase 40i) cannot be matched: not compared.
 	want := RateSchedule{Start: "2026-11-01", End: "2026-12-23", RateAmounts: &RateAmounts{OnePersonRate: &one,
-		RateByAgeBuckets: []RateAgeBucket{{MinimumAge: 2, MaximumAge: 12, RateAmount: &two}}}}
+		RateByAgeBuckets: []RateAgeBucket{{MinimumAge: &lo, MaximumAge: &hi, RateAmount: &two}, {RateAmount: &three}}}}
 	got := CloudSchedule{Start: "2026-11-01", End: "2026-12-23", Amounts: map[string]float64{"onePersonRate": 100, "bucket 2-12": 167, "twoPersonRate": 5}}
 	if d := scheduleDiff("s", want, got); len(d) != 0 {
 		t.Errorf("same amounts: %v", d)

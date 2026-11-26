@@ -73,8 +73,9 @@ func AmountsOf(a *RateAmounts) map[string]float64 {
 		}
 	}
 	for _, bk := range a.RateByAgeBuckets {
-		if bk.RateAmount != nil {
-			out["bucket "+strconv.Itoa(bk.MinimumAge)+"-"+strconv.Itoa(bk.MaximumAge)] = *bk.RateAmount
+		// A bucket sent without ages (no cloud bucket, phase 40i) cannot be matched: not compared.
+		if bk.RateAmount != nil && bk.MinimumAge != nil && bk.MaximumAge != nil {
+			out["bucket "+strconv.Itoa(*bk.MinimumAge)+"-"+strconv.Itoa(*bk.MaximumAge)] = *bk.RateAmount
 		}
 	}
 	return out

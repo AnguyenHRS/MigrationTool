@@ -234,8 +234,8 @@ type RateAmounts struct {
 // RateAgeBucket is one rateByAgeBuckets entry: a child age bucket's price, with the ages of
 // the hotel's OPERA Cloud bucket (Oracle's samples always send the ages).
 type RateAgeBucket struct {
-	MaximumAge int      `json:"maximumAge"`
-	MinimumAge int      `json:"minimumAge"`
+	MaximumAge *int     `json:"maximumAge,omitempty"` // nil: no cloud bucket for it (phase 40i)
+	MinimumAge *int     `json:"minimumAge,omitempty"`
 	RateAmount *float64 `json:"rateAmount,omitempty"`
 }
 
@@ -457,38 +457,35 @@ func (b *builder) rateAmounts(field string, d oxi.RateDetail, buckets [][]int) *
 			b.ps.add(SeverityError, field+"/"+n.name, n.v, n.name+" has no OPERA Cloud field and is not migrated")
 		}
 	}
-	var prices [3]*float64 // V5 child bucket 1-3 prices in the parents' room
+	// V5 child bucket 1-3 prices in the parents' room. Each is sent as rateByAgeBuckets entry n,
+	// with the ages of the hotel's cloud bucket n when OPERA Cloud has it, without ages when it
+	// does not: not checked against the cloud's buckets (user, 2026-11-26, phase 40i).
+	var prices [3]*float64
 	for i, v := range []string{d.Child1ParentRoom, d.Child2ParentRoom, d.Child3ParentRoom} {
-		name := field + "/child" + strconv.Itoa(i+1) + "RateParentRoom"
-		if prices[i] = b.amount(name, v); prices[i] == nil {
-			continue
-		}
-		switch {
-		case buckets == nil:
-			b.ps.add(SeverityError, name, v, "child bucket price needs the hotel's child buckets: load them on the Connection screen")
-		case len(buckets) == 0:
-			b.ps.add(SeverityError, name, v, "OPERA Cloud has no child buckets, so this bucket price cannot be sent")
-		case i >= len(buckets):
-			b.ps.add(SeverityError, name, v, "OPERA Cloud has "+strconv.Itoa(len(buckets))+" child buckets, so this bucket "+strconv.Itoa(i+1)+" price cannot be sent")
-		}
+		prices[i] = b.amount(field+"/child"+strconv.Itoa(i+1)+"RateParentRoom", v)
 	}
 	if len(buckets) == 0 {
 		// No age buckets in the cloud (or not loaded): the child shares the parents' room at
 		// extraChildRate.
 		a.ExtraChildRate = child
-	} else {
-		for i, bk := range buckets {
-			var price *float64
-			if i < len(prices) {
-				price = prices[i]
-			}
-			if price == nil {
-				price = child // V5 `child` fills a bucket the detail gives no price for
-			}
-			if price != nil {
-				a.RateByAgeBuckets = append(a.RateByAgeBuckets, RateAgeBucket{MinimumAge: bk[0], MaximumAge: bk[1], RateAmount: price})
-			}
+	}
+	for i := 0; i < max(len(buckets), len(prices)); i++ {
+		var price *float64
+		if i < len(prices) {
+			price = prices[i]
 		}
+		if price == nil && i < len(buckets) {
+			price = child // V5 `child` fills a cloud bucket the detail gives no price for
+		}
+		if price == nil {
+			continue
+		}
+		e := RateAgeBucket{RateAmount: price}
+		if i < len(buckets) {
+			lo, hi := buckets[i][0], buckets[i][1]
+			e.MinimumAge, e.MaximumAge = &lo, &hi
+		}
+		a.RateByAgeBuckets = append(a.RateByAgeBuckets, e)
 	}
 	if reflect.ValueOf(a).IsZero() {
 		return nil
