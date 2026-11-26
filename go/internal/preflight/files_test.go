@@ -100,3 +100,40 @@ func TestOfflineFilesPackageVersions(t *testing.T) {
 		t.Errorf("outcomes %v, groups %v, past %v; issues %+v", got, facts.Groups, facts.Past, issues)
 	}
 }
+
+// TestOfflineInactivePackageDetails: inactive price rows are not read. The warning says when
+// that leaves the package with nothing to migrate (VPIRH CHEGDC-EV), and keeps the "not read
+// by the tool" start the app's hide box filters on.
+func TestOfflineInactivePackageDetails(t *testing.T) {
+	inactive := `<InactivePackageDetails><PackageTieredDetail><PackageDetail><startDate>2021-12-24T00:00:00.000</startDate>` +
+		`<endDate>2021-12-24T00:00:00.000</endDate><price>0</price></PackageDetail></PackageTieredDetail></InactivePackageDetails>`
+	active := `<PackageDetails><PackageDetail><startDate>2025-01-01T00:00:00.000</startDate>` +
+		`<endDate>2030-12-31T00:00:00.000</endDate><price>5</price></PackageDetail></PackageDetails>`
+	pkg := func(body string) string {
+		return `<?xml version="1.0" encoding="UTF-8"?><Package xmlns="packages.fidelio.3.0" calculationRule="A" postingRhythm="D">` +
+			`<hotelCode>AJM</hotelCode><packageCode>PK1</packageCode>` + body + `</Package>`
+	}
+	for _, tt := range []struct {
+		name, body, want string
+	}{
+		{"only inactive", inactive, "not read by the tool: the package has only inactive price rows (no PackageDetails), so the whole package is not migrated"},
+		{"with active", active + inactive, "not read by the tool: inactive price rows are not migrated; the active PackageDetails are"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.ToSlash(filepath.Join(t.TempDir(), "p.xml"))
+			writeFile(t, path, pkg(tt.body))
+			opt := testOptions(t)
+			opt.Package = transform.PackageOptions{Resolver: opt.Reservation.Resolver, HotelID: "AJM"}
+			issues, _ := OfflineFiles(context.Background(), []string{path}, opt)
+			for _, i := range issues {
+				if i.Field == "InactivePackageDetails" {
+					if i.Problem != tt.want || i.Severity != transform.SeverityWarning {
+						t.Errorf("got %q (%s), want %q", i.Problem, i.Severity, tt.want)
+					}
+					return
+				}
+			}
+			t.Errorf("no InactivePackageDetails warning; issues %+v", issues)
+		})
+	}
+}

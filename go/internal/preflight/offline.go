@@ -145,7 +145,7 @@ func OfflineFiles(ctx context.Context, files []string, opt Options) ([]Issue, Fa
 		}
 		for _, path := range parsed.Unknown {
 			add(Issue{Entity: entity, File: f, SrcID: id, Field: path, Severity: transform.SeverityWarning,
-				Problem: "not read by the tool: this data is not migrated"})
+				Problem: unreadProblem(parsed, path)})
 		}
 	}
 	// One message per reservation, as the post takes it (phase 18e).
@@ -317,4 +317,19 @@ func Sort(is []Issue) {
 // HasErrors reports whether any issue blocks posting.
 func HasErrors(is []Issue) bool {
 	return slices.ContainsFunc(is, func(i Issue) bool { return i.Severity == transform.SeverityError })
+}
+
+// unreadProblem words the warning for data the structs do not read. The text always starts
+// with "not read by the tool" (the app's hide box filters on it). A package's
+// InactivePackageDetails get their own text: alone, they mean the whole package is skipped,
+// which the plain text did not say (VPIRH CHEGDC-EV, 2026-11-26).
+func unreadProblem(parsed *oxi.File, path string) string {
+	const prefix = "not read by the tool: "
+	if parsed.Kind == oxi.KindPackage && path == "InactivePackageDetails" {
+		if len(parsed.Package.Details) == 0 {
+			return prefix + "the package has only inactive price rows (no PackageDetails), so the whole package is not migrated"
+		}
+		return prefix + "inactive price rows are not migrated; the active PackageDetails are"
+	}
+	return prefix + "this data is not migrated"
 }
