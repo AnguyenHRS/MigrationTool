@@ -36,6 +36,9 @@ type Env struct {
 	ExportFolder string // the export folder chosen in the app ("" outside the app)
 	OutDir       string // the conversation's folder: save_file writes here only ("" = saving is off)
 	XMLAccess    bool   // read_xml and propose_xml_change: off unless unlocked with the code in the AI panel
+	// XMLFullAccess (phase 37g, with XMLAccess): the XML tools show and may change personal
+	// fields; card data stays masked and unchangeable. Their results are masked for cards only.
+	XMLFullAccess bool
 	// Cloud runs cloud_get (phase 10d): GET calls to OPERA Cloud, masked; nil = not offered.
 	// One Reader per conversation (it counts the calls).
 	Cloud *cloudread.Reader
@@ -92,7 +95,7 @@ func All() []Tool {
 		{Name: "run_problems", ReadOnly: true, handle: runProblems, Schema: object([]string{"run"}, map[string]any{"run": str("run ID (a folder under runs/)")}),
 			Description: "The problems a dry run or live post recorded (problems.json of the run)."},
 		{Name: "read_xml", ReadOnly: true, handle: readXML, Schema: object([]string{"file"}, map[string]any{"file": str("path of an OXI .xml file")}),
-			Description: "Read one OXI XML file, masked: names, contacts, addresses, birth dates, document and membership numbers and free text are replaced, card numbers keep their last 4 digits. Codes, dates of stay, statuses and IDs are readable."},
+			Description: "Read one OXI XML file, masked: names, contacts, addresses, birth dates, document and membership numbers and free text are replaced, card numbers keep their last 4 digits. Codes, dates of stay, statuses and IDs are readable. With full XML access only card data is hidden: each card block shows as a placeholder comment <!--oxi2ohip-card-N--> (keep it where the card goes when you replace an element)."},
 		{Name: "propose_mapping", ReadOnly: false, handle: proposeMapping,
 			Schema: object([]string{"file", "v5", "cloud", "reason"}, map[string]any{
 				"file":   str("mapping file name, e.g. MarketCodesMapping.json"),
@@ -109,20 +112,24 @@ func All() []Tool {
 				"to":     str("the new value"),
 				"reason": str("one short sentence: why (e.g. arrival before the business date, BLK00093)"),
 			}),
-			Description: "Propose a change to one field of an export XML file for the user to accept or reject in the assistant panel; the app then changes only that value, after a backup. Never for personal or card fields (names, contacts, addresses, birth dates, documents, membership numbers, comments, cards): those are refused. One call per field. It does not change the file."},
+			Description: "Propose a change to one field of an export XML file for the user to accept or reject in the assistant panel; the app then changes only that value, after a backup. Personal fields (names, contacts, addresses, birth dates, documents, membership numbers, comments) are refused unless full XML access is on; card fields are always refused. One call per field. It does not change the file."},
 		{Name: "propose_xml_changes", ReadOnly: false, handle: proposeXMLChanges,
 			Schema: object([]string{"file", "changes", "reason"}, map[string]any{
 				"file": str("path of the export .xml file"),
 				"changes": map[string]any{"type": "array", "description": "the changes (up to 5000), each {op, path, from, to, xml}", "items": object([]string{"path"}, map[string]any{
-					"op":   str("set (default): one field from -> to; replace_all: every field the path matches (steps without an index match any sibling) that holds from, set to to; remove: delete the element at path; add: insert xml as the last content of the element at path"),
-					"path": str("field path (set, replace_all) or element path (remove, add)"),
+					"op":   str("set (default): one field from -> to; replace_all: every field the path matches (steps without an index match any sibling) that holds from, set to to; remove: delete the element at path; add: insert xml as the last content of the element at path; replace: the whole element at path (\"/\" = the whole document) becomes xml"),
+					"path": str("field path (set, replace_all) or element path (remove, add, replace; \"/\" for the root with replace)"),
 					"from": str("value now (set, replace_all)"),
 					"to":   str("new value (set, replace_all)"),
-					"xml":  str("add only: the XML to insert, e.g. <RoomRate ... />"),
+					"xml":  str("add: the XML to insert, e.g. <RoomRate ... />; replace: the new element (card placeholders <!--oxi2ohip-card-N--> of the old element kept, each once)"),
 				})},
 				"reason": str("one short sentence: why"),
 			}),
-			Description: "Propose many changes to ONE export XML file at once: set fields, replace a value in every matching field (op replace_all), remove elements (op remove) or add an element (op add). E.g. shift every stay date, fix a code in all reservations of the file, drop a block. Elements that are or hold personal or card data cannot be added or removed. The result must be well-formed XML. The user accepts or rejects them together; the app backs the file up and changes only those values. All or none: one personal/card field, stale value or unknown path refuses the whole proposal. Paths of set, remove and add must name exactly one field or element. It does not change the file."},
+			Description: "Propose many changes to ONE export XML file at once: set fields, replace a value in every matching field (op replace_all), remove elements (op remove), add an element (op add) or rewrite a whole element or the whole document (op replace). E.g. shift every stay date, fix a code in all reservations of the file, drop a block. Elements that are or hold personal data can be added, removed or rewritten only with full XML access; card data never (keep the card placeholders). The result must be well-formed XML. The user accepts or rejects them together; the app backs the file up and changes only those values. All or none: one personal/card field, stale value or unknown path refuses the whole proposal. Paths of set, remove and add must name exactly one field or element. It does not change the file."},
+		{Name: "check_emails", ReadOnly: true, handle: checkEmails, Schema: object(nil, map[string]any{"path": str("an export .xml file or folder (its files directly in it); empty = the export folder chosen in the app")}),
+			Description: "Check every e-mail field of the export (ElectronicAddress/eAddress and e-mail-type phone entries such as ALT_EMAIL, in profiles and in profiles inside reservations) against RFC 5322 (address syntax) and RFC 5321 (64 characters before the @, 255 for the domain, 254 in all). Lists file, field path, problem, the safe fix (spaces, mailto:, Name <a@b>, several addresses in one field, stray dots, a comma or semicolon in the domain, upper case domain) or 'check by hand', and likely typos (gmial.com), which are never changed. Addresses are shown partly unless full XML access is on."},
+		{Name: "fix_emails", ReadOnly: false, handle: fixEmails, Schema: object(nil, map[string]any{"path": str("an export .xml file or folder; empty = the export folder chosen in the app")}),
+			Description: "Propose the safe e-mail fixes check_emails lists: one proposal per file (set the field from its value to the fix), which the user accepts or rejects in the assistant panel; the app backs the file up and changes only those values. Needs full XML access (an e-mail is a personal field). Addresses without a safe fix and typos are left for the user. It does not change the files."},
 		{Name: "list_store_tables", ReadOnly: true, handle: listStoreTables, Schema: object(nil, map[string]any{}),
 			Description: "The tables of the job store (SQLite) with their columns and the schema version. Read-only. Use it before query_store."},
 		{Name: "query_store", ReadOnly: true, handle: queryStore,
@@ -165,7 +172,7 @@ func cloudGet(ctx context.Context, env Env, in map[string]any) (string, error) {
 }
 
 // xmlTools work on the export XML files: offered only when XML access is unlocked.
-var xmlTools = map[string]bool{"read_xml": true, "propose_xml_change": true, "propose_xml_changes": true}
+var xmlTools = map[string]bool{"read_xml": true, "propose_xml_change": true, "propose_xml_changes": true, "check_emails": true, "fix_emails": true}
 
 // AllFor returns the tools this environment offers: All without the XML tools unless XML access
 // is unlocked.
@@ -208,11 +215,16 @@ func Call(ctx context.Context, env Env, name string, input json.RawMessage) (str
 	if err := check(t.Schema, in); err != nil {
 		return "", err
 	}
+	// With full XML access the XML tools' results keep personal data; card numbers never.
+	hide := mask.Text
+	if xmlTools[name] && env.XMLFullAccess {
+		hide = mask.Cards
+	}
 	out, err := t.handle(ctx, env, in)
 	if err != nil {
-		return "", errors.New(mask.Text(err.Error()))
+		return "", errors.New(hide(err.Error()))
 	}
-	out = mask.Text(out)
+	out = hide(out)
 	if len(out) > maxResult {
 		out = out[:maxResult] + fmt.Sprintf("\n... cut: %d more characters", len(out)-maxResult)
 	}
@@ -425,6 +437,9 @@ func readXML(_ context.Context, env Env, in map[string]any) (string, error) {
 	// Show ü, not broken bytes, so the values the agent quotes match what the edit tools read.
 	if b, err = asUTF8(b); err != nil {
 		return "", err
+	}
+	if env.XMLFullAccess {
+		return mask.XMLCardsOnly(string(b)), nil
 	}
 	return mask.XML(string(b)), nil
 }

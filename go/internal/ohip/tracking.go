@@ -24,6 +24,7 @@ type TrackedReservation struct {
 	RoomType, RoomTypeCharged   string
 	RateCode, BlockCode, Status string
 	Shared                      int
+	Room                        string // roomStay.roomId (rsv.json stayInfoType); read for in-house tracking (37j)
 }
 
 // trackingLimit is the page size of Oracle's sample "get Hotel Reservations -> Future Arrivals".
@@ -84,6 +85,38 @@ func (c *Client) reservationsArriving(ctx context.Context, from, to time.Time) (
 		from.Format("2006-01-02"), to.Format("2006-01-02"))
 }
 
+// ReservationsInHouse reads every reservation OPERA Cloud has in house (getHotelReservations
+// with searchType InHouse, as the guest ledger's room search; phase 37j), page by page, with
+// the PMSID. Only GETs: the caller passes a read-only client.
+func (c *Client) ReservationsInHouse(ctx context.Context) ([]TrackedReservation, error) {
+	const op = "getHotelReservations"
+	search, systems, limit := rsv.GetHotelReservationsParamsSearchTypeInHouse, []string{"PMSID"}, trackingLimit
+	var out []TrackedReservation
+	for page := 0; page < trackingPages; page++ {
+		offset := page * limit
+		p := &rsv.GetHotelReservationsParams{SearchType: &search, ResvExternalReferencesToFetch: &systems, Limit: &limit, Offset: &offset}
+		var body trackingPage
+		resp, err := c.rsv.GetHotelReservations(ctx, c.cfg.HotelID, p)
+		if resp != nil && resp.StatusCode == http.StatusNoContent {
+			resp.Body.Close()
+			return out, nil
+		}
+		if err := decode(op, &body)(resp, err); err != nil {
+			return nil, err
+		}
+		if body.Reservations == nil {
+			return out, nil
+		}
+		for _, ri := range body.Reservations.ReservationInfo {
+			out = append(out, ri.tracked())
+		}
+		if !body.Reservations.HasMore || len(body.Reservations.ReservationInfo) == 0 {
+			return out, nil
+		}
+	}
+	return nil, fmt.Errorf("%s: more than %d reservations in house", op, trackingPages*trackingLimit)
+}
+
 type trackingPage struct {
 	Reservations *struct {
 		ReservationInfo []trackingInfo `json:"reservationInfo"`
@@ -104,6 +137,7 @@ type trackingInfo struct {
 		RoomType         string `json:"roomType"`
 		RoomTypeCharged  string `json:"roomTypeCharged"`
 		RatePlanCode     string `json:"ratePlanCode"`
+		RoomID           string `json:"roomId"`
 		ReservationBlock *struct {
 			BlockIDList []idEntry `json:"blockIdList"`
 		} `json:"reservationBlock"`
@@ -114,7 +148,7 @@ type trackingInfo struct {
 func (ri trackingInfo) tracked() TrackedReservation {
 	rs := ri.RoomStay
 	t := TrackedReservation{Arrival: rs.ArrivalDate, Departure: rs.DepartureDate, RoomType: rs.RoomType,
-		RoomTypeCharged: rs.RoomTypeCharged, RateCode: rs.RatePlanCode, Status: ri.ReservationStatus, Shared: len(ri.SharedGuests)}
+		RoomTypeCharged: rs.RoomTypeCharged, RateCode: rs.RatePlanCode, Status: ri.ReservationStatus, Shared: len(ri.SharedGuests), Room: rs.RoomID}
 	for _, e := range ri.ReservationIDList {
 		switch {
 		case strings.EqualFold(e.Type, "Reservation") && t.ID == "":

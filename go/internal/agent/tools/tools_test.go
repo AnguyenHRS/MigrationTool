@@ -172,7 +172,7 @@ func TestXMLAccessOff(t *testing.T) {
 			t.Errorf("%s offered without XML access", tool.Name)
 		}
 	}
-	if len(AllFor(env)) != len(All())-3 {
+	if len(AllFor(env)) != len(All())-len(xmlTools) {
 		t.Errorf("%d tools offered", len(AllFor(env)))
 	}
 	f := filepath.Join(t.TempDir(), "p.xml")

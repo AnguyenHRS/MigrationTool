@@ -67,7 +67,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	cmd, cmdArgs := rest[0], rest[1:]
 	// The licence opens the whole tool (phase 30a): every command but version and license.
 	// Every .env on the line is checked, so an --env after the command name cannot slip past.
-	done, ok := openLicence(cmd, licenceEnvs(cmdArgs, g.env), stderr)
+	topSet := false
+	top.Visit(func(f *flag.Flag) { topSet = topSet || f.Name == "env" })
+	done, ok := openLicence(cmd, licenceEnvs(cmdArgs, g.env, topSet), stderr)
 	if !ok {
 		return exitError
 	}
@@ -120,6 +122,10 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return runUpdate(ctx, cmdArgs, &g, stdout, stderr)
 	case "monitor":
 		return runMonitor(ctx, cmdArgs, &g, stdout, stderr)
+	case "probe":
+		return runProbe(ctx, cmdArgs, &g, stdout, stderr)
+	case "emails":
+		return runEmails(ctx, cmdArgs, &g, stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "unknown command %q\n", cmd)
 		usage(stderr)
@@ -167,5 +173,6 @@ func usage(w io.Writer) {
 	fmt.Fprintln(w, "  settings check                      check the Migration postings settings against OPERA Cloud (read-only)")
 	fmt.Fprintln(w, "  store import-legacy <data.db>       take over what the old tool already created (read-only on data.db)")
 	fmt.Fprintln(w, "  store export-legacy <data.db>       write oxi2ohip's records into the old tool's data.db (backup first)")
+	fmt.Fprintln(w, "  emails check|fix <folder|file.xml> [--json] [--apply]  e-mails against RFC 5321/5322; fix --apply backs up and repairs (offline)")
 	fmt.Fprintln(w, "  mcp                                 serve the AI agent tools over MCP on stdio (for Claude Code / Codex)")
 }

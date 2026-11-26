@@ -24,6 +24,8 @@ import UtilityStep from './post/UtilityStep'
 import UpdateScreen, { updateKind } from './post/UpdateScreen'
 import MissingDataScreen, { missingKind } from './post/MissingDataScreen'
 import Tracking, { type Link } from './tracking/Tracking'
+import Shares from './tracking/Shares'
+import InHouse from './tracking/InHouse'
 import Availability from './availability/Availability'
 import { utilityList } from '../utilities'
 import './fonts'
@@ -71,13 +73,20 @@ const steps: Page[] = [
     help: 'Four checks decide whether the migration is complete: every future reservation of the V5 extract is posted; every V5 booking is found in the extract file (needs the Room Type report); OPERA Cloud availability matches V5 on every room type and night; and OPERA Cloud was read after the last post and after the extract was taken. The files are the ones chosen in Reservation tracking and Availability balance. Records left out on purpose (Ignore, superseded messages, shares of 3+ legs, not sent by choice) are listed apart with their reason and do not block. The check runs by itself when the step opens (no cloud call); Read OPERA Cloud again only reads OPERA Cloud and is offered first when the read is older than the last post or the extract. Mark migration complete appears once every check passes and needs the hotel code typed; a later post keeps the mark and asks to verify again.',
   },
 ]
+// The sub tabs of Reservation tracking (user, 2026-11-25).
+type TrackSub = 'future' | 'shares' | 'inhouse'
+const trackSubs: { id: TrackSub; label: string; title: string }[] = [
+  { id: 'future', label: 'Future reservations', title: 'Every V5 future reservation followed into OPERA Cloud' },
+  { id: 'shares', label: 'Shares reservation', title: 'Each V5 share, its main leg and the legs joined to it' },
+  { id: 'inhouse', label: 'In-house reservations', title: 'Every V5 in-house guest followed until in house in OPERA Cloud' },
+]
 const stepLabels = ['Connect', 'Check files', 'Map codes', 'Review', 'Post', 'Verify']
 
 const tabs: Record<Exclude<HotelTab, 'migration'>, Page> = {
   tracking: {
     title: 'Reservation tracking',
     text: 'Follow every V5 reservation into OPERA Cloud.',
-    help: 'Choose the V5 future reservations extract (.xlsx or .csv; the guest columns are not read); Availability balance and Verify use the same file. The comparison with the job store and the last read-back of OPERA Cloud runs by itself when the file is chosen, offline. Read back again reads OPERA Cloud for the arrival dates of the extract (read-only) and saves it. Each reservation that needs attention says what to do and links to the step that does it: this screen never changes OPERA Cloud. An older extract shows what V5 added, changed and cancelled since; those changes reach OPERA Cloud through a new OXI export.',
+    help: 'Three tabs: Future reservations, Shares reservation and In-house reservations. In-house reservations: choose the V5 in-house extract (RESERVATION_GENERAL_VIEW with RESV_STATUS CHECKED IN, .csv or .xlsx; the guest columns are not read); each guest is followed until in house in OPERA Cloud in the V5 room with its share joined, and Refresh from OPERA Cloud there reads the in-house list and the business date (read-only). Future reservations: choose the V5 future reservations extract (.xlsx or .csv; the guest columns are not read); Availability balance and Verify use the same file. The comparison with the job store and the last read-back of OPERA Cloud runs by itself when the file is chosen, offline. Read back again reads OPERA Cloud for the arrival dates of the extract (read-only) and saves it. Each reservation that needs attention says what to do and links to the step that does it: this screen never changes OPERA Cloud. An older extract shows what V5 added, changed and cancelled since; those changes reach OPERA Cloud through a new OXI export.',
   },
   availability: {
     title: 'Availability balance',
@@ -161,6 +170,20 @@ export default function NextShell() {
     if (tab === 'tracking') setTrackOpened(true)
   }, [tab])
   useEffect(() => setTrackOpened(false), [hotel?.key])
+  // Reservation tracking has two sub tabs (user, 2026-11-25): Future reservations (20f) and
+  // Shares reservation (37i). Shares reservation stays mounted once opened, like the others.
+  const [trackSub, setTrackSub] = useState<TrackSub>('future')
+  const [sharesOpened, setSharesOpened] = useState(false)
+  const [inHouseOpened, setInHouseOpened] = useState(false) // In-house reservations (37j), likewise
+  useEffect(() => {
+    if (tab === 'tracking' && trackSub === 'shares') setSharesOpened(true)
+    if (tab === 'tracking' && trackSub === 'inhouse') setInHouseOpened(true)
+  }, [tab, trackSub])
+  useEffect(() => {
+    setSharesOpened(false)
+    setInHouseOpened(false)
+    setTrackSub('future')
+  }, [hotel?.key])
   // Availability balance likewise.
   const [availOpened, setAvailOpened] = useState(false)
   useEffect(() => {
@@ -404,7 +427,35 @@ export default function NextShell() {
             <ScreenBoundary name={(tab === 'migration' ? stepLabels[step] : tabLabel)}>
               {trackOpened && (
                 <div className="n-stepbody" hidden={tab !== 'tracking'}>
-                  <Tracking key={hotel.key} round={m.round} active={tab === 'tracking'} onGo={go} onAvailability={() => setTab('availability')} />
+                  <nav className="n-tabs" role="tablist" aria-label="Reservation tracking">
+                    {trackSubs.map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        role="tab"
+                        className="n-tab"
+                        aria-selected={trackSub === t.id}
+                        aria-current={trackSub === t.id ? 'page' : undefined}
+                        onClick={() => setTrackSub(t.id)}
+                        title={t.title}
+                      >
+                        {t.label}
+                      </button>
+                    ))}
+                  </nav>
+                  <div role="tabpanel" hidden={trackSub !== 'future'}>
+                    <Tracking key={hotel.key} round={m.round} active={tab === 'tracking' && trackSub === 'future'} onGo={go} onAvailability={() => setTab('availability')} />
+                  </div>
+                  {sharesOpened && (
+                    <div role="tabpanel" hidden={trackSub !== 'shares'}>
+                      <Shares key={hotel.key} round={m.round} active={tab === 'tracking' && trackSub === 'shares'} onGo={go} onTracking={() => setTrackSub('future')} />
+                    </div>
+                  )}
+                  {inHouseOpened && (
+                    <div role="tabpanel" hidden={trackSub !== 'inhouse'}>
+                      <InHouse key={hotel.key} round={m.round} active={tab === 'tracking' && trackSub === 'inhouse'} onGo={go} onShares={() => setTrackSub('shares')} />
+                    </div>
+                  )}
                 </div>
               )}
               {availOpened && (

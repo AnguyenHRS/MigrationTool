@@ -703,6 +703,9 @@ func (k *depositKind) check(ctx context.Context) ([]utility.Result, error) {
 	k.cashier = setup.CashierID
 	in := utility.DepositInput{PostingSetup: setup, HotelID: k.client.HotelID(), Store: k.st, Verify: k.verify,
 		Log: func(format string, a ...any) { fmt.Fprintf(k.stderr, format+"\n", a...) }}
+	if in.KeyColumn, err = keyColumn(k.settings); err != nil {
+		return nil, err
+	}
 	if in.BusinessDate, err = k.client.GetBusinessDate(ctx); err != nil {
 		return nil, err
 	}
@@ -734,6 +737,16 @@ func (k *depositKind) plan(dir string) (utility.Summary, error) {
 func (k *depositKind) post(ctx context.Context, file, hash string) (utility.Summary, []utility.Result, error) {
 	sum, err := utility.PostDeposits(ctx, k.client, k.st, k.client.HotelID(), k.cashier, file, hash, k.lines)
 	return sum, utility.DepositResults(k.lines), err
+}
+
+// keyColumn is the setting extractIdColumn (phase 37h): the column whose ID finds a ledger
+// line's reservation ("" = Auto = CONFIRMATION_NO, the PMSID).
+func keyColumn(settingsPath string) (string, error) {
+	s, err := config.LoadSettings(settingsPath)
+	if err != nil {
+		return "", err
+	}
+	return s.ExtractIDColumn, nil
 }
 
 // loadPostingSetup reads the settings every migration posting uses (cashier, payment method,
@@ -794,8 +807,8 @@ type guestKind struct {
 	verify   bool
 }
 
-// check reads the posting settings and lists and the hotel's rooms (for lines without
-// RESV_NAME_ID), then each reservation once.
+// check reads the posting settings and lists and the hotel's rooms (for lines without the ID of
+// the key column, phase 37h), then each reservation once.
 func (k *guestKind) check(ctx context.Context) ([]utility.Result, error) {
 	var err error
 	if !k.verify {
@@ -806,6 +819,9 @@ func (k *guestKind) check(ctx context.Context) ([]utility.Result, error) {
 	in := utility.GuestInput{PostingSetup: k.setup, Rooms: k.set.File("RoomsMapping"), CloudRooms: map[string]bool{},
 		HotelID: k.client.HotelID(), Store: k.st, Verify: k.verify,
 		Log: func(format string, a ...any) { fmt.Fprintf(k.stderr, format+"\n", a...) }}
+	if in.KeyColumn, err = keyColumn(k.settings); err != nil {
+		return nil, err
+	}
 	rooms, err := k.client.HousekeepingRooms(ctx)
 	if err != nil {
 		return nil, err

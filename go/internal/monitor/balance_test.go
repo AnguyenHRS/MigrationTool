@@ -96,7 +96,7 @@ func TestBalanceCauseOrder(t *testing.T) {
 	s6b := resv("6b", "RESERVED", d2, d3, "KGB")
 	s6a.Room, s6b.Room = "101", "101"
 	in := BalanceInput{
-		Availability: av,
+		Availability: av, KeyColumn: KeyResvNameID, // the fixture posts by RESV_NAME_ID (37h)
 		Extract: []v5extract.Reservation{
 			resv("1", "RESERVED", d1, d3, "KGB"), // not posted, 2 nights
 			resv("2", "RESERVED", d1, d2, "TWB"), // posted alike
@@ -179,9 +179,9 @@ func TestBalanceBlockNotPickedUp(t *testing.T) {
 	b1 := resv("B1", "RESERVED", d1, d2, "KGB")
 	b1.BlockCode = "BLK"
 	in := BalanceInput{
-		Availability: av,
-		Extract:      []v5extract.Reservation{b1},
-		RoomTypes:    []v5avail.RoomType{{Code: "KGB", Rooms: 10}},
+		Availability: av, KeyColumn: KeyResvNameID, // the fixture posts by RESV_NAME_ID (37h)
+		Extract:   []v5extract.Reservation{b1},
+		RoomTypes: []v5avail.RoomType{{Code: "KGB", Rooms: 10}},
 		Blocks: []V5Block{
 			{Code: "BLK", Status: "DEF", Grid: map[string]map[string]int{"KGB": {d1: 3}}},
 			{Code: "TENT", Status: "TEN", Grid: map[string]map[string]int{"KGB": {d1: 5, d2: 5}}},
@@ -208,7 +208,7 @@ func TestBalanceV5Check(t *testing.T) {
 	s1, s2 := resv("S1", "RESERVED", d1, d4, "TWB"), resv("S2", "RESERVED", d1, d4, "TWB")
 	s1.Room, s2.Room = "201", "201"
 	in := BalanceInput{
-		Availability: AvailabilityInput{Report: rep, Today: d1},
+		Availability: AvailabilityInput{Report: rep, Today: d1}, KeyColumn: KeyResvNameID,
 		Extract: []v5extract.Reservation{
 			resv("1", "RESERVED", d1, d4, "KGB"), resv("2", "CHECKED IN", d1, d4, "KGB"), resv("3", "RESERVED", d1, d4, "KGB"), // 3 sold, 2 rooms: −1
 			resv("4", "PROSPECT", d1, d4, "KGB"), resv("5", "RESERVED", d2, d2, "KGB"), // not counted, day use
@@ -240,10 +240,10 @@ func TestBalanceRequestedHoldsNoRoom(t *testing.T) {
 	cloud := cloudFor(v5, want, nil, func(k key) store.CloudAvailability { return store.CloudAvailability{Physical: 10} })
 	av := AvailabilityInput{Report: report(t, v5), Cloud: cloud, Ranges: readRange(), Today: d1}
 	in := BalanceInput{
-		Availability: av,
-		Extract:      []v5extract.Reservation{resv("1", "RESERVED", d1, d3, "KGB")},
-		Readback:     []store.Readback{rbk("o1", "1", "Requested", d1, d3, "KGB", 0), rbk("o9", "", "Requested", d1, d3, "KGB", 0)},
-		Ranges:       []store.ReadbackRange{{From: d1, To: d4}},
+		Availability: av, KeyColumn: KeyResvNameID, // the fixture posts by RESV_NAME_ID (37h)
+		Extract:  []v5extract.Reservation{resv("1", "RESERVED", d1, d3, "KGB")},
+		Readback: []store.Readback{rbk("o1", "1", "Requested", d1, d3, "KGB", 0), rbk("o9", "", "Requested", d1, d3, "KGB", 0)},
+		Ranges:   []store.ReadbackRange{{From: d1, To: d4}},
 	}
 	b := ComputeBalance(in, CompareAvailability(av))
 	if b.NotExplained != 0 || len(b.Causes) != 1 || b.Causes[0].Cause != CauseStatus || b.Causes[0].Net != 2 || len(b.Reservations) != 1 {
@@ -259,7 +259,7 @@ func TestBalanceCloudShareOnce(t *testing.T) {
 	cloud := cloudFor(v5, want, nil, func(k key) store.CloudAvailability { return store.CloudAvailability{Physical: 10} })
 	av := AvailabilityInput{Report: report(t, v5), Cloud: cloud, Ranges: readRange(), Today: d1}
 	in := BalanceInput{
-		Availability: av,
+		Availability: av, KeyColumn: KeyResvNameID, // the fixture posts by RESV_NAME_ID (37h)
 		Readback: []store.Readback{rbk("o1", "", "Reserved", d1, d2, "KGB", 0),
 			rbk("o2", "", "Reserved", d1, d2, "KGB", 1), rbk("o3", "", "Reserved", d1, d2, "KGB", 1),
 			rbk("o4", "", "Reserved", d1, d2, "KGB", 1), rbk("o5", "", "Reserved", d1, d2, "KGB", 1)},
@@ -293,7 +293,7 @@ func TestBlockDeducts(t *testing.T) {
 	v5 := map[string]int{"KGB": 5}
 	cloud := cloudFor(v5, nil, nil, func(k key) store.CloudAvailability { return store.CloudAvailability{Physical: 10} })
 	av := AvailabilityInput{Report: report(t, v5), Cloud: cloud, Ranges: readRange(), Today: d1}
-	in := BalanceInput{Availability: av, RoomTypes: []v5avail.RoomType{{Code: "KGB", Rooms: 10}},
+	in := BalanceInput{Availability: av, KeyColumn: KeyResvNameID, RoomTypes: []v5avail.RoomType{{Code: "KGB", Rooms: 10}},
 		Blocks: []V5Block{{Code: "B", Status: "DEF", ReservationType: "DBLK", CloudStatus: "DEF", StatusType: "NonDeductInv",
 			Grid: map[string]map[string]int{"KGB": {d1: 4}}}}}
 	b := ComputeBalance(in, CompareAvailability(av))

@@ -310,7 +310,7 @@ func postRates(ctx context.Context, rates []rateSource, pkgs *packageRun, hashes
 		} else {
 			results[i] = postRate(ctx, r, pkgs, hashes.of(r.file), opt)
 		}
-		opt.event("rate", r.code, r.file, results[i])
+		opt.event("rate", r.code, r.file, results[i], r.superseded...)
 		counts.add(results[i].profile)
 		counts.Superseded += len(r.superseded)
 	}

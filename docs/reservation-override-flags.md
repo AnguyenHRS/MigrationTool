@@ -398,6 +398,22 @@ block reservation has picked up that room; the house still has rooms of the room
 B5 is the test for the wedding case and should be read with A6: the same steps, the same figures
 after each step, plus the block grid.
 
+#### Results, phase 38a (UAT HRSSG, 2026-11-26)
+
+Block SHB140427X = 165546, DEF, DXKB 1 room on 2027-04-14 and 15 (not elastic). First guest
+8480201 = 1028880 (RACK, in the block) holds the room. Second guests on SHARE (mapped to NORATE),
+the tool's own bodies; job store copy `hotels/HRSSG-UAT/runs/uat-38a`.
+
+| # | Result |
+| --- | --- |
+| B0 | 8480202, no flag: HTTP 400, "There are no more rooms available for room type DXKB on 2027-04-14 for Block SHB140427X; There are no more rooms available for room type DXKB on 2027-04-15 for Block SHB140427X" (no code in the text) |
+| B3 / B5 (a) | 8480203, `overrideInventoryCheck: true`: HTTP 400, the same text. The inventory flag does not pass a full block grid |
+| B5 (b) | 8480204, `autoBorrowFromHouse: true` (setting `shareAutoBorrow`, run 20261126-094510): HTTP 400, the same text. No borrow from the house on this non-elastic block |
+
+| B6 | 8480205 created **without** the block (test switch `shareWithoutBlock`, run 20261126-094607): POST 201 = 1029012 (a house DXKB room for the moment); joined onto 1028880 in the same run (`postCombineShareReservations` 201, read back as a sharer). Link run 20261126-094701: the read of 1029012 shows block 165546 on every night, so no link was sent (`matched`). **The join puts the second guest into the first guest's block by itself** |
+
+Not run yet: B1, B2, B5 (c). Not read: block pickup and DXKB house availability after the join (expected: pickup 1, the house room back).
+
 ### Order
 
 A0, A1 (A2 only if needed), A4, A5: the flag itself. Then A6 and A7: the main use case. Then B0,

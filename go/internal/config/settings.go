@@ -11,6 +11,9 @@ import (
 	"strings"
 	"time"
 	_ "time/tzdata" // zone names must load on Windows, which has no zoneinfo database
+
+	"oxi2ohip/internal/oxi"
+	"oxi2ohip/internal/v5key"
 )
 
 // Settings are the non-secret behaviour options from docs/cli-contract.md.
@@ -27,6 +30,13 @@ type Settings struct {
 	// partial value goes as is on every host (decisions.md 2026-11-21). Off by default; the
 	// Connection screen switches it on with the day code.
 	PostCardNumbers bool `json:"postCardNumbers"`
+	// CardBrands (phase 39a, settings.json only) gives the brand of the hotel's own V5 card types
+	// (VAW -> VA), used for cardType when the number gives none (masked export value) and the V5
+	// type is no brand itself. Values must be brands (oxi.Brands); nil = no hotel types.
+	CardBrands map[string]string `json:"cardBrands"`
+	// OverwriteCardType (phase 39d, settings.json only): when set, every card sent from the export
+	// goes with this cardType (e.g. ZZ), the brand lookup skipped; nil = the card's brand.
+	OverwriteCardType *string `json:"overwriteCardType"`
 	// UpdateChangedRecords: a record already in OPERA Cloud whose export changed is updated
 	// with the whole record from V5 (phase 19, decisions.md 2026-10-31). Off by default, so a
 	// re-run of an old folder never overwrites what the hotel changed in OPERA Cloud.
@@ -37,6 +47,13 @@ type Settings struct {
 	// counts the share as one room (the main leg). Off by default (decisions.md 2026-10-08/22:
 	// a shortfall is an error).
 	ShareOverrideInventory bool `json:"shareOverrideInventory"`
+	// ShareAutoBorrow (phase 38a test, settings.json only): with combineShares on, the joining
+	// leg of a share that will be combined and carries a block is created with
+	// autoBorrowFromHouse (UAT 2026-11-26: overrideInventoryCheck does not pass a full block).
+	ShareAutoBorrow bool `json:"shareAutoBorrow"`
+	// ShareWithoutBlock (phase 38a test B6, settings.json only): with combineShares on, that
+	// joining leg is created without its block and linked once the share is joined.
+	ShareWithoutBlock bool `json:"shareWithoutBlock"`
 	// SharerOwnPMSID (phase 35e, Connection screen More options): a reservation whose PMSID
 	// reference is another reservation's (an OXI export copies the main leg's PMSID onto each
 	// embedded sharer) is sent with its own ID as PMSID. Off by default: such a reservation is a
@@ -99,6 +116,10 @@ type Settings struct {
 	// MigrationTransactionCode is the OPERA Cloud transaction code of migration charges (guest
 	// ledger: a positive window balance); nil = not set.
 	MigrationTransactionCode *string `json:"migrationTransactionCode"`
+	// ExtractIDColumn is the column of V5 reports whose ID finds a reservation (phase 37h,
+	// Reservation tracking "Match by"): "" (Auto) = CONFIRMATION_NO, the PMSID; RESV_NAME_ID only
+	// for an export that breaks that rule.
+	ExtractIDColumn string `json:"extractIdColumn,omitempty"`
 }
 
 // Identity fields of the profile duplicate search (decisions.md 2026-10-09). The setting
@@ -183,6 +204,9 @@ func LoadSettings(path string) (Settings, error) {
 // Validate checks what a JSON decode cannot.
 func (s Settings) Validate() error {
 	var errs []error
+	if !v5key.Valid(s.ExtractIDColumn) {
+		errs = append(errs, fmt.Errorf("extractIdColumn %q: use RESV_NAME_ID or CONFIRMATION_NO, or leave it out to detect it", s.ExtractIDColumn))
+	}
 	prevMax := -1
 	for i, b := range s.ChildBuckets {
 		if len(b) != 2 {
@@ -266,12 +290,43 @@ func (s Settings) Validate() error {
 		errs = append(errs, errors.New("arAddressType must not be empty while arAccounts is on"))
 	}
 	errs = append(errs, validateMatchFields(s.ProfileMatchFields)...)
+	errs = append(errs, validateCardBrands(s.CardBrands)...)
+	if s.OverwriteCardType != nil && !slices.Contains(oxi.CardTypes, *s.OverwriteCardType) {
+		errs = append(errs, fmt.Errorf("overwriteCardType %q is not an OPERA Cloud card type (%s); remove the key to send the card's brand", *s.OverwriteCardType, strings.Join(oxi.CardTypes, ", ")))
+	}
 	if s.HotelTimeZone != nil {
 		if _, err := s.Location(); err != nil {
 			errs = append(errs, err)
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// validateCardBrands: hard rule 1, a cardType is never guessed, so a typo in the hotel's table
+// (VISA, va) is an error before any file is read, not a brand silently missing later.
+func validateCardBrands(m map[string]string) []error {
+	var errs []error
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	seen := map[string]string{}
+	for _, k := range keys {
+		key := strings.ToUpper(strings.TrimSpace(k))
+		if key == "" {
+			errs = append(errs, errors.New("cardBrands: a V5 card type is empty"))
+			continue
+		}
+		if !oxi.IsBrand(m[k]) {
+			errs = append(errs, fmt.Errorf("cardBrands %q: %q is not a card brand (%s)", k, m[k], strings.Join(oxi.Brands, ", ")))
+		}
+		if prev, ok := seen[key]; ok {
+			errs = append(errs, fmt.Errorf("cardBrands: %q and %q are the same V5 card type", prev, k))
+		}
+		seen[key] = k
+	}
+	return errs
 }
 
 func validateMatchFields(fields []string) []error {

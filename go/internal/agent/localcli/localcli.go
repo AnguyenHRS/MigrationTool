@@ -87,6 +87,9 @@ type Client struct {
 	Dir     string   // the session folder (working directory of the CLI; masked material only)
 	Model   string   // "" for the CLI's default
 	Command func(ctx context.Context, name string, args ...string) *exec.Cmd
+	// ServerErr is the file where the MCP server writes why it stopped at start (main.go
+	// serveMCP); shown in the chat when Claude Code reports the server failed. "" = none.
+	ServerErr string
 
 	mu      sync.Mutex
 	session string // Claude Code session ID, to continue the conversation
@@ -169,6 +172,9 @@ func (c *Client) askClaude(ctx context.Context, prompt string, emit func(agent.E
 	if err != nil {
 		return err
 	}
+	if c.ServerErr != "" {
+		os.Remove(c.ServerErr) // a reason left from an earlier question is not this one's
+	}
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("starting Claude Code: %w", err)
 	}
@@ -177,7 +183,12 @@ func (c *Client) askClaude(ctx context.Context, prompt string, emit func(agent.E
 	sc.Buffer(make([]byte, 1<<20), 16<<20)
 	for sc.Scan() {
 		var ev struct {
-			Type      string `json:"type"`
+			Type       string `json:"type"`
+			Subtype    string `json:"subtype"`
+			MCPServers []struct {
+				Name   string `json:"name"`
+				Status string `json:"status"`
+			} `json:"mcp_servers"`
 			SessionID string `json:"session_id"`
 			IsError   bool   `json:"is_error"`
 			Result    string `json:"result"`
@@ -199,6 +210,12 @@ func (c *Client) askClaude(ctx context.Context, prompt string, emit func(agent.E
 			c.session = ev.SessionID
 		}
 		switch ev.Type {
+		case "system":
+			for _, srv := range ev.MCPServers {
+				if ev.Subtype == "init" && srv.Name == "oxi2ohip" && srv.Status == "failed" {
+					emit(agent.Event{Kind: agent.KindError, Text: c.serverFailed()})
+				}
+			}
 		case "assistant":
 			for _, b := range ev.Message.Content {
 				switch b.Type {
@@ -230,6 +247,30 @@ func (c *Client) askClaude(ctx context.Context, prompt string, emit func(agent.E
 		return fmt.Errorf("Claude Code stopped: %v %s", waitErr, lastLine(stderr.String()))
 	}
 	return nil
+}
+
+// serverFailed says the app's tools did not start, with the reason the server wrote if any.
+func (c *Client) serverFailed() string {
+	msg := "The app's tools did not start, so the assistant cannot read the job store, the mapping or the XML files"
+	reason := ""
+	if c.ServerErr != "" {
+		// The server writes the file just before it exits; Claude Code may report it a moment
+		// earlier, so wait briefly for it.
+		for i := 0; i < 10 && reason == ""; i++ {
+			if b, err := os.ReadFile(c.ServerErr); err == nil {
+				reason = strings.TrimSpace(string(b))
+			} else {
+				time.Sleep(100 * time.Millisecond)
+			}
+		}
+	}
+	if reason == "" {
+		return msg + " (no reason given)."
+	}
+	if lines := strings.Split(reason, "\n"); len(lines) > 5 {
+		reason = strings.Join(lines[:5], "\n")
+	}
+	return msg + ": " + reason
 }
 
 // askCodex runs `codex exec --json` with the oxi2ohip MCP server. Not tried on a PC with Codex

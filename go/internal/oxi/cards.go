@@ -163,6 +163,20 @@ func (v *CardVault) Number(reservationID, last4 string) (number, cardType string
 	return c.number, c.cardType, c.asIs, ok
 }
 
+// Brand gives the brand of the reservation's card from the first digits of its full number
+// (CardBrand); "" for a masked or partial value or an unknown card. Only the brand leaves the
+// vault, so the transformer can send cardType without seeing the number.
+func (v *CardVault) Brand(reservationID, last4 string) string {
+	if v == nil {
+		return ""
+	}
+	c, ok := v.cards[cardKey{reservationID, last4}]
+	if !ok || c.asIs {
+		return ""
+	}
+	return CardBrand(c.number)
+}
+
 // AsIs tells whether the reservation's card is a masked or partial value, sent as is.
 func (v *CardVault) AsIs(reservationID, last4 string) bool {
 	if v == nil {

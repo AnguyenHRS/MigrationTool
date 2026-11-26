@@ -50,6 +50,10 @@ export function AIRemoveProposals(arg1, arg2) {
   return window['go']['ui']['App']['AIRemoveProposals'](arg1, arg2);
 }
 
+export function AISetXMLFullAccess(arg1) {
+  return window['go']['ui']['App']['AISetXMLFullAccess'](arg1);
+}
+
 export function AIStartOpen() {
   return window['go']['ui']['App']['AIStartOpen']();
 }
@@ -158,6 +162,10 @@ export function ExportSentBodies(arg1) {
   return window['go']['ui']['App']['ExportSentBodies'](arg1);
 }
 
+export function ExtractIDColumn() {
+  return window['go']['ui']['App']['ExtractIDColumn']();
+}
+
 export function FailedFiles(arg1) {
   return window['go']['ui']['App']['FailedFiles'](arg1);
 }
@@ -188,6 +196,18 @@ export function ImportLegacy(arg1) {
 
 export function ImportMappingExcel(arg1, arg2) {
   return window['go']['ui']['App']['ImportMappingExcel'](arg1, arg2);
+}
+
+export function InHouse(arg1) {
+  return window['go']['ui']['App']['InHouse'](arg1);
+}
+
+export function InHouseFile() {
+  return window['go']['ui']['App']['InHouseFile']();
+}
+
+export function InHouseRefresh(arg1) {
+  return window['go']['ui']['App']['InHouseRefresh'](arg1);
 }
 
 export function InstallLicence(arg1) {
@@ -392,6 +412,14 @@ export function SetChildAges(arg1, arg2, arg3) {
 
 export function SetExportFolder(arg1) {
   return window['go']['ui']['App']['SetExportFolder'](arg1);
+}
+
+export function SetExtractIDColumn(arg1) {
+  return window['go']['ui']['App']['SetExtractIDColumn'](arg1);
+}
+
+export function SetInHouseFile(arg1) {
+  return window['go']['ui']['App']['SetInHouseFile'](arg1);
 }
 
 export function SetPostCardNumbers(arg1, arg2) {

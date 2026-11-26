@@ -1540,8 +1540,8 @@ func TestPostARAccountRules(t *testing.T) {
 		if res.Profiles.Created != 1 || res.ARAccounts != (ARCounts{Failed: 1}) || cloud.arPosts != 0 || !hasProblem(res.Problems, "belongs to cloud profile 555") {
 			t.Errorf("%+v %+v %v", res.Profiles, res.ARAccounts, res.Problems)
 		}
-		// The profile is created, its AR account was refused: Failed (decisions.md 2026-11-24).
-		if res.Files[files[0]] != FileFailed {
+		// The profile is created, its AR account was refused: Pending (phase 39b).
+		if res.Files[files[0]] != FilePending {
 			t.Errorf("file %v", res.Files)
 		}
 	})

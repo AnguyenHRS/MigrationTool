@@ -26,7 +26,7 @@ func TestReadExtractXLSXAndCSV(t *testing.T) {
 		}
 	}
 	want := Reservation{Line: 13, Resort: "HRSSG", ID: "7900012", Confirmation: "8900012", Status: "RESERVED",
-		Arrival: "2024-11-06", Departure: "2024-11-08", RateCode: "BAR", RoomType: "BSX", BookedRoomType: "SK"}
+		Arrival: "2024-11-06", Departure: "2024-11-08", RateCode: "BAR", RoomType: "BSX", BookedRoomType: "SK", Adults: "1", Children: "0"}
 	if x[11] != want {
 		t.Errorf("last xlsx row %+v, want %+v", x[11], want)
 	}
@@ -80,5 +80,35 @@ func TestDate(t *testing.T) {
 	}
 	if got, err := Date("45561", true); err != nil || got != "2024-09-26" {
 		t.Errorf("serial: %q %v", got, err)
+	}
+}
+
+// The in-house extract (phase 37j, RESERVATION_GENERAL_VIEW WHERE RESV_STATUS='CHECKED IN'):
+// its share and count columns are read; the guest, company, agent, group, payment and amount
+// columns are not.
+func TestReadInHouseCSV(t *testing.T) {
+	in := "RESORT,RESV_NAME_ID,CONFIRMATION_NO,COMPUTED_RESV_STATUS,RESV_STATUS,ARRIVAL,DEPARTURE,PAYMENT_METHOD,GUEST_NAME,GUEST_FIRST_NAME," +
+		"ADULTS,CHILDREN,SHARE_AMOUNT,COMPANY_NAME,TRAVEL_AGENT_NAME,GROUP_NAME,RATE_CODE,BLOCK_CODE,ROOM_CATEGORY_LABEL,BOOKED_ROOM_CATEGORY_LABEL,ROOM,SHARE_ID,SHARE_YN\n" +
+		"HRSSG,7413747,8413747,CHECKED IN,CHECKED IN,20-NOV-26,28-NOV-26,VISA,SURNAMEX,FIRSTX,2,1,99.5,COMPANYX,AGENTX,GROUPX,BAR,,SK,SK,0121,555.0,y\n"
+	rows, err := ReadCSV(strings.NewReader(in))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Reservation{Line: 2, Resort: "HRSSG", ID: "7413747", Confirmation: "8413747", Status: "CHECKED IN", Arrival: "2026-11-20",
+		Departure: "2026-11-28", RateCode: "BAR", RoomType: "SK", BookedRoomType: "SK", Room: "0121", ShareID: "555", ShareYN: "Y",
+		Adults: "2", Children: "1"}
+	if len(rows) != 1 || rows[0] != want {
+		t.Fatalf("rows %+v, want %+v", rows, want)
+	}
+	// Some exports name the share flag SHARED_YN.
+	alt, err := ReadCSV(strings.NewReader(strings.Replace(in, "SHARE_YN", "SHARED_YN", 1)))
+	if err != nil || len(alt) != 1 || alt[0].ShareYN != "Y" {
+		t.Errorf("SHARED_YN: %+v %v", alt, err)
+	}
+	b, _ := json.Marshal(rows)
+	for _, s := range []string{"SURNAMEX", "FIRSTX", "COMPANYX", "AGENTX", "GROUPX", "VISA", "99.5"} {
+		if strings.Contains(string(b), s) {
+			t.Errorf("%q reached the rows", s)
+		}
 	}
 }

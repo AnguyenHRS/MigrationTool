@@ -126,12 +126,19 @@ func EmbeddedSharers(x *oxi.Reservation, ownPMSID bool) (host *oxi.Reservation, 
 	for _, r := range strings.Split(rs.ResGuestRPHs, ",") {
 		onStay[trim(r)] = true
 	}
-	var keepGuests, sharerGuests []oxi.ResGuest
+	// V5 does not always list the main guest first (PDXSIN 6249280: a sharer at index 0, the
+	// main guest second, resGuestRPHs naming it). The main guest goes first in the host, as the
+	// reservation transform reads its guest, references and transport from the first one.
+	mainIdx := mainResGuest(x.ResGuests, mainID, onStay)
+	keepGuests := []oxi.ResGuest{x.ResGuests[mainIdx]}
+	var sharerGuests []oxi.ResGuest
 	for i, g := range x.ResGuests {
 		id := trim(g.ReservationID)
 		switch {
-		case i == 0 || id == "" || id == mainID:
-			keepGuests = append(keepGuests, g) // the main guest, or an accompanying guest
+		case i == mainIdx:
+			// already first
+		case id == "" || id == mainID:
+			keepGuests = append(keepGuests, g) // an accompanying guest
 		case onStay[trim(g.ResGuestRPH)]:
 			b.ps.add(SeverityWarning, "ResGuests/ResGuest/reservationID", id, "guest with its own reservation ID but on the room stay: not migrated as a sharer")
 			keepGuests = append(keepGuests, g)
@@ -238,6 +245,22 @@ func EmbeddedSharers(x *oxi.Reservation, ownPMSID bool) (host *oxi.Reservation, 
 		sharers = append(sharers, &s)
 	}
 	return host, sharers, b.ps, pmsidFixed
+}
+
+// mainResGuest finds the main guest of a share message: the guest with the message's own
+// reservation ID, else the first guest on the room stay, else the first guest.
+func mainResGuest(guests []oxi.ResGuest, mainID string, onStay map[string]bool) int {
+	for i, g := range guests {
+		if trim(g.ReservationID) == mainID {
+			return i
+		}
+	}
+	for i, g := range guests {
+		if onStay[trim(g.ResGuestRPH)] {
+			return i
+		}
+	}
+	return 0
 }
 
 // ownPMSIDRefs returns a copy of refs whose PMSID references carry id (the slice is shared

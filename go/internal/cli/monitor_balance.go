@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"oxi2ohip/internal/catalogue"
+	"oxi2ohip/internal/config"
 	"oxi2ohip/internal/mapping"
 	"oxi2ohip/internal/monitor"
 	"oxi2ohip/internal/oxi"
@@ -38,7 +39,11 @@ func absPath(p string) string {
 // balance reads the V5 files and the job store (read-only) and explains the comparison.
 func balance(ctx context.Context, g *globals, av monitor.AvailabilityInput, res monitor.AvailabilityResult, f balanceFiles) (monitor.Balance, error) {
 	in := monitor.BalanceInput{Availability: av}
-	var err error
+	settings, err := config.LoadSettings(g.settings)
+	if err != nil {
+		return monitor.Balance{}, err
+	}
+	in.KeyColumn = settings.ExtractIDColumn
 	if in.Extract, err = v5extract.Load(f.Extract); err != nil {
 		return monitor.Balance{}, err
 	}

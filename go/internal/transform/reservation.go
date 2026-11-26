@@ -49,6 +49,15 @@ type ReservationOptions struct {
 	// CardAsIs reports whether that value is masked or partial (not a full number): it is
 	// still sent, as is, and the warning says so (decisions.md 2026-11-21). Nil: none is.
 	CardAsIs func(reservationID, last4 string) bool
+	// CardBrand gives the brand of the card from the first digits of its full number (VA, MC,
+	// AX, ...; decisions.md 2026-11-25), "" when unknown. Nil: the brand comes from the codes.
+	CardBrand func(reservationID, last4 string) string
+	// CardBrands (setting cardBrands, phase 39a) gives the brand of the hotel's own V5 card
+	// types (VAW -> VA) when the number gives none. Nil: brand codes only.
+	CardBrands map[string]string
+	// OverwriteCardType (setting overwriteCardType, phase 39d): when not "", the cardType of every
+	// card sent from the export, the brand lookup skipped.
+	OverwriteCardType string
 	// ShareRoomless leaves the room number out of the joining leg of a share (setting
 	// combineShares): both V5 legs hold the same room, which OPERA Cloud gives to one
 	// reservation only until they are shared; the share step assigns it after the combine.
@@ -60,6 +69,12 @@ type ReservationOptions struct {
 	// ShareOverrideInventory (setting shareOverrideInventory, phase 25a): the joining leg of a
 	// share that will be combined is created with overrideInventoryCheck. Needs ShareRoomless.
 	ShareOverrideInventory bool
+	// ShareAutoBorrow (setting shareAutoBorrow, phase 38a test): that joining leg, when it
+	// carries a block, is created with autoBorrowFromHouse.
+	ShareAutoBorrow bool
+	// ShareWithoutBlock (setting shareWithoutBlock, phase 38a test B6): that joining leg is
+	// created without its block; the post links it once the share is joined.
+	ShareWithoutBlock bool
 	// SharerOwnPMSID (setting sharerOwnPMSID, phase 35e): a PMSID reference that is another
 	// reservation's is sent as the reservation's own ID (warning). Off: it is an error.
 	SharerOwnPMSID bool
@@ -120,10 +135,28 @@ var reservationStatuses = map[string]string{
 // a share that will be combined: combine shares is on and the post has not named it as a leg
 // that keeps its room (partner's stay over, rooms differ). One definition for "will be combined":
 // the room is left out of it and, with ShareOverrideInventory, it gets overrideInventoryCheck.
+// JoiningLeg tells pre-flight whether the reservation is a share leg that joins a main leg
+// (combined, without a room of its own once joined).
+func JoiningLeg(x *oxi.Reservation, opt ReservationOptions) bool { return joiningLeg(x, opt) }
+
 func joiningLeg(x *oxi.Reservation, opt ReservationOptions) bool {
 	sh, ok := Share(x)
 	return ok && opt.ShareRoomless && !sh.Rated &&
 		(opt.ShareKeepsRoom == nil || !opt.ShareKeepsRoom(trim(x.ReservationID)))
+}
+
+// ShareLeavesBlock gives the block a joining leg is created without (setting
+// shareWithoutBlock, phase 38a test B6): its first room stay's block, "" when the setting is
+// off, the leg will not be combined or it has no block. The post links it after the share join.
+func ShareLeavesBlock(x *oxi.Reservation, opt ReservationOptions) string {
+	if !opt.ShareWithoutBlock || len(x.RoomStays) == 0 || !joiningLeg(x, opt) {
+		return ""
+	}
+	code := trim(x.RoomStays[0].InventoryBlockCode)
+	if _, skipped := opt.SkippedBlocks[code]; skipped {
+		return ""
+	}
+	return code
 }
 
 // Reservation builds the create body for one V5 reservation (one room stay). Values that
@@ -202,11 +235,20 @@ func Reservation(x *oxi.Reservation, opt ReservationOptions) (*ReservationBody, 
 			b.ps.add(SeverityWarning, "RoomStays/RoomStay/inventoryBlockCode", code, "block "+code+" is not migrated ("+why+"): posted without the block link")
 			id = ""
 		}
+		// Checked whatever BlockID gave: the post already answers "" for this leg's block.
+		if ShareLeavesBlock(x, opt) == code {
+			b.ps.add(SeverityWarning, "RoomStays/RoomStay/inventoryBlockCode", code, "joining share leg posted without block "+code+
+				" (setting shareWithoutBlock): linked once the share is joined")
+			id = ""
+		}
 		for i := range r.RoomStay.RoomRates {
 			if id != "" {
 				r.RoomStay.RoomRates[i].ReservationBlock = &ResBlock{BlockIDList: []IDRef{{ID: id, Type: "Block"}}}
 			}
 		}
+		// Only a joining leg in a block: the block cannot take it until the join (UAT
+		// 2026-11-26), so OPERA may borrow the room from the house for that moment.
+		r.AutoBorrowFromHouse = id != "" && opt.ShareAutoBorrow && joiningLeg(x, opt)
 	}
 	r.ReservationPaymentMethods = b.paymentMethods(x, rs, rid, opt)
 	if resGuest != nil {
@@ -244,6 +286,8 @@ func (b *builder) resProfiles(in []oxi.ResProfile, opt ReservationOptions, group
 	seen := map[string]bool{}
 	var stay []StayProfile
 	groupV5 := map[string]string{} // profile reference → V5 profile ID of the GROUP profiles
+	var contactRef []IDRef         // the first CONTACT profile, the guest when there is no GUEST (phase 37k)
+	contactV5 := ""
 	for i, rp := range in {
 		f := fmt.Sprintf("ResProfiles/ResProfile[%d]/Profile", i+1)
 		if rp.Profile == nil {
@@ -278,6 +322,9 @@ func (b *builder) resProfiles(in []oxi.ResProfile, opt ReservationOptions, group
 		if typ == "GROUP" {
 			groupV5[ref[0].ID] = v5
 		}
+		if typ == "CONTACT" && contactRef == nil {
+			contactRef, contactV5 = ref, v5
+		}
 	}
 	if guest == nil && groupAsGuest {
 		// A V5 posting master (pseudo room) often has only its GROUP profile: V5 shows the group
@@ -289,6 +336,13 @@ func (b *builder) resProfiles(in []oxi.ResProfile, opt ReservationOptions, group
 				break
 			}
 		}
+	}
+	if guest == nil && contactRef != nil {
+		// V5 lets a contact person be the name on a reservation (an individual-name profile of type
+		// CONTACT): with no GUEST it is the primary guest and stays linked as ReservationContact
+		// (phase 37k, user 2026-11-25).
+		guest, guestID = &ResGuestInfo{Primary: true, ProfileInfo: ProfileInfo{ProfileIDList: contactRef}}, contactV5
+		b.ps.add(SeverityWarning, "ResProfiles", guestID, "no guest profile: the contact profile "+guestID+" is the guest")
 	}
 	if guest == nil {
 		b.ps.add(SeverityError, "ResProfiles", "", "reservation has no guest profile")
@@ -412,8 +466,99 @@ func (b *builder) roomStay(x *oxi.Reservation, rs *oxi.RoomStay, g *oxi.ResGuest
 			out.Guarantee = &ResGuarantee{GuaranteeCode: gc}
 		}
 	}
-	out.RoomRates = []ResRoomRate{b.roomRate(x, rs, arrival, departure, stay, opt)}
+	out.RoomRates = b.roomRates(x, rs, arrival, departure, stay, opt)
 	return out
+}
+
+// roomRates: one roomRates entry per V5 RatePlan of the stay (phase 37l), each on its own
+// nights with its own rate code, market, source and amounts; room, room type and profiles are
+// the same on every entry. One plan, a day use or a due-out: one entry, as before.
+func (b *builder) roomRates(x *oxi.Reservation, rs *oxi.RoomStay, arrival, departure string, stay []StayProfile, opt ReservationOptions) []ResRoomRate {
+	base := b.roomRateBase(x, rs, stay, opt)
+	plans := rs.RatePlans
+	if len(plans) <= 1 || arrival == "" || departure == "" || arrival == departure {
+		rr := base
+		var plan *oxi.RatePlan
+		if len(plans) > 0 {
+			plan = b.planOn(plans, arrival)
+		}
+		b.applyPlan(&rr, x, rs, plan, arrival, departure, true, opt)
+		return []ResRoomRate{rr}
+	}
+	periods, ok := b.planPeriods(plans, arrival, departure)
+	if !ok {
+		return []ResRoomRate{base}
+	}
+	out := make([]ResRoomRate, 0, len(periods))
+	for i, p := range periods {
+		rr := base
+		b.applyPlan(&rr, x, rs, p.plan, p.start, p.departure, i == 0, opt)
+		out = append(out, rr)
+	}
+	return out
+}
+
+// planPeriod is one V5 RatePlan on its nights: start..departure (exclusive), clipped to the stay.
+type planPeriod struct {
+	plan             *oxi.RatePlan
+	start, departure string
+}
+
+// planPeriods orders the rate plans by date and clips them to the stay (an in-house stay moved
+// to the business date drops the plans before it). The plans must cover the stay night by night:
+// a gap or an overlap is an error, as OPERA Cloud needs one rate on every night.
+func (b *builder) planPeriods(plans []oxi.RatePlan, arrival, departure string) ([]planPeriod, bool) {
+	var out []planPeriod
+	for i := range plans {
+		p := &plans[i]
+		f := fmt.Sprintf("RoomStay/RatePlans/RatePlan[%d]/TimeSpan", i+1)
+		if p.TimeSpan == nil {
+			b.ps.add(SeverityError, f, "", "rate plan without its dates, with more than one rate plan on the stay")
+			return nil, false
+		}
+		start, n, ok := b.spanMin(f, p.TimeSpan, 1)
+		if !ok {
+			return nil, false
+		}
+		s, d := start.Format(time.DateOnly), start.AddDate(0, 0, n).Format(time.DateOnly)
+		s, d = max(s, arrival), min(d, departure)
+		if s >= d {
+			continue // ends before the (moved) arrival or starts after the departure
+		}
+		out = append(out, planPeriod{plan: p, start: s, departure: d})
+	}
+	slices.SortFunc(out, func(a, c planPeriod) int { return strings.Compare(a.start, c.start) })
+	at := arrival
+	for _, p := range out {
+		if p.start != at {
+			b.ps.add(SeverityError, "RoomStay/RatePlans", p.start, "the rate plans do not cover the stay night by night (a gap or an overlap at "+min(p.start, at)+")")
+			return nil, false
+		}
+		at = p.departure
+	}
+	if at != departure {
+		b.ps.add(SeverityError, "RoomStay/RatePlans", at, "the rate plans do not cover the stay night by night (no rate from "+at+")")
+		return nil, false
+	}
+	return out, true
+}
+
+// planOn is the rate plan whose nights include day (a due-out's business date), else the first.
+func (b *builder) planOn(plans []oxi.RatePlan, day string) *oxi.RatePlan {
+	for i := range plans {
+		p := &plans[i]
+		if p.TimeSpan == nil || day == "" {
+			continue
+		}
+		if start, err := time.Parse(time.DateOnly, firstN(trim(p.TimeSpan.StartTime), 10)); err == nil {
+			n, _ := strconv.Atoi(trim(p.TimeSpan.NumberOfTimeUnits))
+			s, d := start.Format(time.DateOnly), start.AddDate(0, 0, max(n, 1)).Format(time.DateOnly)
+			if s <= day && day < d {
+				return p
+			}
+		}
+	}
+	return &plans[0]
 }
 
 // stayOn applies the business date to the stay (decisions.md 2026-10-23); offline ("") the V5
@@ -564,22 +709,16 @@ func (b *builder) spanMin(field string, ts *oxi.TimeSpan, min int) (time.Time, i
 	return start, n, true
 }
 
-func (b *builder) roomRate(x *oxi.Reservation, rs *oxi.RoomStay, arrival, departure string, stay []StayProfile, opt ReservationOptions) ResRoomRate {
+// roomRateBase: what every roomRates entry of the stay shares (room, room type, units, flags,
+// profiles); applyPlan adds the rate plan's part.
+func (b *builder) roomRateBase(x *oxi.Reservation, rs *oxi.RoomStay, stay []StayProfile, opt ReservationOptions) ResRoomRate {
 	rr := ResRoomRate{
 		Commissionable: false, // as the original; commission is handled on the agent profile
 		FixedRate:      true,
-		Start:          arrival,
 		StayProfiles:   stay,
 		SuppressRate:   yes(rs.ConfidentialRate), // V5 mfconfidentialRate, as for rate plans (decisions.md 2026-10-27)
 		Complimentary:  yes(x.Complementary),
 		NumberOfUnits:  1,
-	}
-	dueOut := DueOut(x, opt)
-	dayUse := arrival != "" && arrival == departure // a V5 day use or a due-out
-	if d, err := time.Parse(time.DateOnly, departure); err == nil && !dayUse {
-		rr.End = d.AddDate(0, 0, -1).Format(time.DateOnly) // the last night
-	} else if dayUse {
-		rr.End = arrival // a day use: arrival = departure (the business date for a due-out)
 	}
 	if x.Image != nil && trim(x.Image.NumRooms) != "" {
 		if n, err := strconv.Atoi(trim(x.Image.NumRooms)); err == nil && n > 0 {
@@ -598,14 +737,22 @@ func (b *builder) roomRate(x *oxi.Reservation, rs *oxi.RoomStay, arrival, depart
 	} else {
 		rr.RoomID = b.code(mapRoom, "RoomStay/roomID", rs.RoomID, SeverityError)
 	}
+	return rr
+}
 
-	var plan *oxi.RatePlan
-	if len(rs.RatePlans) > 0 {
-		plan = &rs.RatePlans[0]
-		if len(rs.RatePlans) > 1 {
-			b.ps.add(SeverityError, "RoomStay/RatePlans", "", "more than one rate plan per room stay is not supported")
-		}
+// applyPlan sets one rate plan on rr for the nights start..departure (exclusive; a day use or a
+// due-out has start = departure). first: the stay's first entry, where the guest counts of the
+// whole reservation are checked once.
+func (b *builder) applyPlan(rr *ResRoomRate, x *oxi.Reservation, rs *oxi.RoomStay, plan *oxi.RatePlan, start, departure string, first bool, opt ReservationOptions) {
+	rr.Start = start
+	dueOut := DueOut(x, opt)
+	dayUse := start != "" && start == departure // a V5 day use or a due-out
+	if d, err := time.Parse(time.DateOnly, departure); err == nil && !dayUse {
+		rr.End = d.AddDate(0, 0, -1).Format(time.DateOnly) // the last night
+	} else if dayUse {
+		rr.End = start // a day use: arrival = departure (the business date for a due-out)
 	}
+	arrival := start
 	rr.RatePlanCode = b.ratePlan(plan, opt)
 	if dueOut {
 		rr.RatePlanCode = b.dueOutRate(opt)
@@ -617,20 +764,21 @@ func (b *builder) roomRate(x *oxi.Reservation, rs *oxi.RoomStay, arrival, depart
 	} else if plan != nil {
 		rr.Rates.Rate = b.rates(plan.Rates, arrival, dayUse)
 		if len(plan.Rates) > 0 {
-			first := &plan.Rates[0]
-			rr.RoomTypeCharged = b.code(mapRoomType, "Rate/rateRoomType", firstSet(first.RateRoomType, rs.RoomInventoryCode), SeverityError)
+			r0 := &plan.Rates[0]
+			rr.RoomTypeCharged = b.code(mapRoomType, "Rate/rateRoomType", firstSet(r0.RateRoomType, rs.RoomInventoryCode), SeverityError)
 			var guestAges []oxi.ChildAge
 			if len(x.ResGuests) > 0 {
 				guestAges = x.ResGuests[0].ChildAges
 			}
-			rr.GuestCounts = b.guestCounts(first, opt, guestAges)
-			b.checkGuestCounts(first, map[string][]oxi.GuestCount{"GuestCounts": x.GuestCounts, "RoomStay/GuestCounts": rs.GuestCounts})
+			rr.GuestCounts = b.guestCounts(r0, opt, guestAges)
+			if first {
+				b.checkGuestCounts(r0, map[string][]oxi.GuestCount{"GuestCounts": x.GuestCounts, "RoomStay/GuestCounts": rs.GuestCounts})
+			}
 		}
 	}
 	if len(rr.Rates.Rate) == 0 {
 		b.ps.add(SeverityError, "RatePlan/Rates", "", "room stay has no rate")
 	}
-	return rr
 }
 
 // ratePlan resolves the rate code; an empty code takes defaultRatePlanCode (NORATE at the
@@ -644,7 +792,9 @@ func (b *builder) ratePlan(plan *oxi.RatePlan, opt ReservationOptions) string {
 		return b.code(mapRatePlan, "RatePlan/ratePlanCode", v5, SeverityError)
 	}
 	if opt.DefaultRatePlanCode == "" {
-		b.ps.add(SeverityError, "RatePlan/ratePlanCode", "", "no rate code and no defaultRatePlanCode setting")
+		// Left out of the body, never sent empty (hard rule 1); OPERA Cloud takes it when the hotel
+		// allows reservations without a rate code (phase 37k, user 2026-11-25).
+		b.ps.add(SeverityWarning, "RatePlan/ratePlanCode", "", "no rate code in V5 and no defaultRatePlanCode: posted without a rate code (OPERA Cloud must allow reservations without one)")
 		return ""
 	}
 	b.ps.add(SeverityWarning, "RatePlan/ratePlanCode", "", "no rate code: using defaultRatePlanCode "+opt.DefaultRatePlanCode)
@@ -1203,8 +1353,21 @@ func (b *builder) card(c *oxi.CreditCard, rid, method string, opt ReservationOpt
 	}
 	if opt.HasCardNumber != nil && opt.HasCardNumber(rid, last4) {
 		// The shape of the hotel's working request (UAT HRSSG 2026-10-31): cardOrToken Token,
-		// cardType the payment method code, cardNumberMasked. With cardOrToken CardNumber and
-		// the spec's cardType (Va) OPERA Cloud answered 201 and stored no payment at all.
+		// cardType the card brand, cardNumberMasked. With cardOrToken CardNumber and the
+		// spec's cardType (Va) OPERA Cloud answered 201 and stored no payment at all.
+		brand := opt.OverwriteCardType
+		if brand != "" {
+			b.ps.add(SeverityWarning, field, "*"+last4, "cardType sent as "+brand+", not the card's brand (setting overwriteCardType)")
+		} else {
+			brand = b.cardBrand(c, rid, method, opt)
+		}
+		if brand == "" {
+			// Hard rule 1: no cardType guessed or left empty; the reservation is not posted.
+			b.ps.add(SeverityError, "ResCreditCard/CreditCard/creditCardCode", "*"+last4,
+				"card brand unknown: the card value has no brand in its first digits, and neither the V5 card type "+
+					trim(c.Code)+" nor the payment method "+method+" is a brand (VA, MC, AX, JC, DC, DS, CU); add the card type to the setting cardBrands")
+			return nil, true
+		}
 		if opt.CardAsIs != nil && opt.CardAsIs(rid, last4) {
 			b.ps.add(SeverityWarning, field, "*"+last4, "no token in the token file: the masked card value from the export is sent as is (setting postCardNumbers); it cannot be charged, add the card in OPERA Cloud")
 		} else {
@@ -1215,12 +1378,29 @@ func (b *builder) card(c *oxi.CreditCard, rid, method string, opt ReservationOpt
 			CardNumber:       CardPlaceholder(rid, last4),
 			CardNumberMasked: "XXXXXXXXXXXX" + last4,
 			CardOrToken:      "Token",
-			CardType:         method,
+			CardType:         brand,
 			ExpirationDate:   b.date("ResCreditCard/CreditCard/creditCardExpire", c.Expire),
 		}, true
 	}
 	b.ps.add(SeverityWarning, field, "*"+last4, "no token in the token file; card not posted")
 	return nil, false
+}
+
+// cardBrand: the cardType of a card sent from the export (decisions.md 2026-11-25). OPERA
+// Cloud takes a brand only, not the hotel's payment method (PLVA: OPERAWS-GEN01242), so it is
+// the brand of the number's first digits, else the V5 card type when it is a brand or is in the
+// hotel's table (setting cardBrands, phase 39a), else the cloud payment method when that code is
+// a brand; "" when none is.
+func (b *builder) cardBrand(c *oxi.CreditCard, rid, method string, opt ReservationOptions) string {
+	if opt.CardBrand != nil {
+		if brand := opt.CardBrand(rid, c.Last4()); brand != "" {
+			return brand
+		}
+	}
+	if brand := oxi.BrandOf(c.Code, opt.CardBrands); brand != "" {
+		return brand
+	}
+	return oxi.BrandOfCode(method)
 }
 
 // cardlessMethod: the V5 method of a card that is not posted. A card method without its card

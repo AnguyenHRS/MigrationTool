@@ -1,8 +1,10 @@
 package transform
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -113,10 +115,22 @@ func TestDayUsePM(t *testing.T) {
 		t.Errorf("no group-as-guest warning: %+v", ps)
 	}
 
-	// hard rule 1: no rate code and no defaultRatePlanCode stays an error, never ""
+	// on a pseudo room the group stays the guest when a contact is attached too (phase 37k)
+	withContact := *x
+	withContact.ResProfiles = append(slices.Clone(x.ResProfiles), oxi.ResProfile{Profile: &oxi.Profile{ProfileType: "CONTACT", ResortProfileID: "800"}})
+	if b3, _ := Reservation(&withContact, opt); resItem(t, b3).ReservationGuests[0].ProfileInfo.ProfileIDList[0].ID != "{{profile:9480001}}" {
+		t.Errorf("group + contact: guest %+v, want the group", resItem(t, b3).ReservationGuests)
+	}
+
+	// no rate code and no defaultRatePlanCode: posted without one (phase 37k), the key left out,
+	// never "" (hard rule 1)
 	opt.DefaultRatePlanCode = ""
-	if _, ps := Reservation(x, opt); !dayUseProblem(ps, SeverityError, "no rate code and no defaultRatePlanCode") {
+	b2, ps := Reservation(x, opt)
+	if HasErrors(ps) || !dayUseProblem(ps, SeverityWarning, "posted without a rate code") {
 		t.Errorf("unset default rate: %+v", ps)
+	}
+	if raw, _ := json.Marshal(b2); strings.Contains(string(raw), `"ratePlanCode"`) {
+		t.Errorf("ratePlanCode sent without a code: %s", raw)
 	}
 	// the group stands in for the guest on a pseudo room only
 	opt = dayUseOptions(t)

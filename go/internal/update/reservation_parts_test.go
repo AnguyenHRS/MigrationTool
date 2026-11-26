@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 
+	"oxi2ohip/internal/csvin"
 	"oxi2ohip/internal/store"
 	"oxi2ohip/internal/transform"
 )
@@ -115,7 +116,7 @@ func partsCloud() *resCloud {
 // body is the collection's without its reservation-level flags.
 func TestReservationAlertCheckAndBody(t *testing.T) {
 	cloud := partsCloud()
-	env := commentEnv(t, alertAction, store.EntityReservation, "RESV_NAME_ID,ALERT_CODE,AREA,DESCRIPTION\n"+
+	env := commentEnv(t, alertAction, store.EntityReservation, "CONFIRMATION_NO,ALERT_CODE,AREA,DESCRIPTION\n"+
 		"V1,PARK,,Parking paid\n"+ // 2: Reservation by default
 		"V1,PARK,CHECK-IN,Parking paid\n"+ // 3: CheckIn
 		"V1,PARK,LOBBY,x\n"+ // 4: unknown area
@@ -151,7 +152,7 @@ func TestReservationAlertCheckAndBody(t *testing.T) {
 // stops the run; a re-run sends nothing.
 func TestReservationAlertPostLostStops(t *testing.T) {
 	cloud := partsCloud()
-	env := commentEnv(t, alertAction, store.EntityReservation, "RESV_NAME_ID,ALERT_CODE,AREA,DESCRIPTION\nV1,PARK,,One\nV1,PARK,,Two\n", cloud)
+	env := commentEnv(t, alertAction, store.EntityReservation, "CONFIRMATION_NO,ALERT_CODE,AREA,DESCRIPTION\nV1,PARK,,One\nV1,PARK,,Two\n", cloud)
 	env.Settings.Workers = 1
 	rows := runCheck(t, alertAction, env)
 	alertAction.Post(context.Background(), env, rows)
@@ -167,7 +168,7 @@ func TestReservationAlertPostLostStops(t *testing.T) {
 
 	cloud = partsCloud()
 	cloud.dropOthers = true
-	env = commentEnv(t, alertAction, store.EntityReservation, "RESV_NAME_ID,ALERT_CODE,AREA,DESCRIPTION\nV1,PARK,,One\nV1,PARK,,Two\n", cloud)
+	env = commentEnv(t, alertAction, store.EntityReservation, "CONFIRMATION_NO,ALERT_CODE,AREA,DESCRIPTION\nV1,PARK,,One\nV1,PARK,,Two\n", cloud)
 	env.Settings.Workers = 1
 	rows = runCheck(t, alertAction, env)
 	alertAction.Post(context.Background(), env, rows)
@@ -181,7 +182,7 @@ func TestReservationAlertPostLostStops(t *testing.T) {
 // added with the collection's body; the earlier references stay; a re-run sends nothing.
 func TestReservationExternalReference(t *testing.T) {
 	cloud := partsCloud()
-	env := commentEnv(t, extRefAction, store.EntityReservation, "V5_RESERVATION_ID,EXT_REF_TYPE,EXT_REF\n"+
+	env := commentEnv(t, extRefAction, store.EntityReservation, "V5_CONFIRMATION_NO,EXT_REF_TYPE,EXT_REF\n"+
 		"V1,GUESTID,76706SF\n"+ // 2: new type
 		"V1,synxis,AB12\n"+ // 3: same type and value
 		"V1,SYNXIS,ZZ99\n"+ // 4: another value
@@ -220,7 +221,7 @@ func TestReservationExternalReference(t *testing.T) {
 // in its own list, a number as a JSON number.
 func TestReservationUDF(t *testing.T) {
 	cloud := partsCloud()
-	env := commentEnv(t, udfAction, store.EntityReservation, "RESV_NAME_ID,UDF_NAME,UDF_VALUE\n"+
+	env := commentEnv(t, udfAction, store.EntityReservation, "CONFIRMATION_NO,UDF_NAME,UDF_VALUE\n"+
 		"V1,UDFC30,Gold guest\n"+ // 2: empty in OPERA
 		"V1,udfc23,5040121077\n"+ // 3: same
 		"V1,UDFC23,999\n"+ // 4: another value
@@ -280,5 +281,17 @@ func TestParseCloudResParts(t *testing.T) {
 	if err != nil || len(p.Alerts) != 1 || p.Alerts[0].ID != "183156" || len(p.ExtRefs) != 2 || p.ExtRefs[1].Context != "PMSID" ||
 		len(p.UDFs) != 2 || p.UDFs[1].Name != "UDFN01" || p.UDFs[1].Value != "7" {
 		t.Errorf("%v %+v", err, p)
+	}
+}
+
+// A reservation file names its reservation by CONFIRMATION_NO, the PMSID (phase 37h): a file with
+// only RESV_NAME_ID, another series, is refused rather than read as confirmations.
+func TestReservationFileNeedsConfirmation(t *testing.T) {
+	for _, act := range []FieldAction{alertAction, extRefAction, udfAction, resAction, fcAction, linkAction} {
+		in := act.Input()
+		_, err := csvin.ReadAliased(strings.NewReader("RESV_NAME_ID,X\n1,2\n"), in.RequiredColumns(), in.Aliases)
+		if err == nil || !strings.Contains(err.Error(), "CONFIRMATION_NO") {
+			t.Errorf("%s: err = %v, want a missing CONFIRMATION_NO", act.F.Name, err)
+		}
 	}
 }

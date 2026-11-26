@@ -12,6 +12,7 @@ import (
 	"oxi2ohip/internal/csvin"
 	"oxi2ohip/internal/ohip"
 	"oxi2ohip/internal/store"
+	"oxi2ohip/internal/v5key"
 )
 
 // fakeDeposits is an OPERA Cloud with reservations by PMSID and their deposits; refuse fails a
@@ -63,7 +64,8 @@ func (f *fakeDeposits) PostDeposit(_ context.Context, id string, body []byte) er
 
 func depositInput(t *testing.T, st *store.Store) DepositInput {
 	return DepositInput{PostingSetup: PostingSetup{PaymentMethod: "CA", CloudMethods: map[string]bool{"CA": true, "BK": true}, CashierID: 7, Cashiers: map[int]string{7: "MIGRATION", 2: "FRONT"}},
-		BusinessDate: "2025-11-20", HotelID: "H", Store: st}
+		BusinessDate: "2025-11-20", HotelID: "H", Store: st,
+		KeyColumn: v5key.ResvNameID} // the fixtures' PMSIDs are RESV_NAME_IDs (Match by, phase 37h)
 }
 
 func depositRows(t *testing.T, lines ...string) []csvin.Row {

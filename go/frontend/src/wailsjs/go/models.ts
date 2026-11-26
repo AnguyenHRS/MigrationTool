@@ -301,6 +301,7 @@ export namespace tools {
 	    reason: string;
 	    to: string;
 	    items?: XMLItem[];
+	    full?: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new XMLChange(source);
@@ -316,6 +317,7 @@ export namespace tools {
 	        this.reason = source["reason"];
 	        this.to = source["to"];
 	        this.items = this.convertValues(source["items"], XMLItem);
+	        this.full = source["full"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -345,6 +347,7 @@ export namespace ui {
 	    model: string;
 	    provider: string;
 	    xmlAccess: boolean;
+	    xmlFullAccess: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new AISettings(source);
@@ -355,6 +358,7 @@ export namespace ui {
 	        this.model = source["model"];
 	        this.provider = source["provider"];
 	        this.xmlAccess = source["xmlAccess"];
+	        this.xmlFullAccess = source["xmlFullAccess"];
 	    }
 	}
 	export class AIStatus {
@@ -367,6 +371,7 @@ export namespace ui {
 	    provider: string;
 	    session: string;
 	    xmlAccess: boolean;
+	    xmlFullAccess: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new AIStatus(source);
@@ -383,6 +388,7 @@ export namespace ui {
 	        this.provider = source["provider"];
 	        this.session = source["session"];
 	        this.xmlAccess = source["xmlAccess"];
+	        this.xmlFullAccess = source["xmlFullAccess"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

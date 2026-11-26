@@ -368,7 +368,10 @@ func baseReservationOptions(in transformInput) transform.ReservationOptions {
 		SkipSystemComments:     s.SkipSystemComments,
 		ShareRoomless:          s.CombineShares,
 		ShareOverrideInventory: s.ShareOverrideInventory,
+		ShareAutoBorrow:        s.ShareAutoBorrow,
+		ShareWithoutBlock:      s.ShareWithoutBlock,
 		SharerOwnPMSID:         s.SharerOwnPMSID,
+		CardBrands:             s.CardBrands,
 		CancellationSync:       s.CancellationSync,
 		BusinessDate:           in.businessDate,
 	}
@@ -383,6 +386,9 @@ func baseReservationOptions(in transformInput) transform.ReservationOptions {
 	}
 	if s.DefaultPaymentMethod != nil {
 		opt.DefaultPaymentMethod = *s.DefaultPaymentMethod
+	}
+	if s.OverwriteCardType != nil {
+		opt.OverwriteCardType = *s.OverwriteCardType
 	}
 	return opt
 }

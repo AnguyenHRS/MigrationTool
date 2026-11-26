@@ -146,8 +146,8 @@ func fileOutcomeOf(status string) string {
 		return FileSuccess
 	case "Failed":
 		return FileFailed
-	case "FailedUpdate": // phase 37c
-		return FileFailedUpdate
+	case "FailedUpdate": // phase 37c; in OPERA Cloud, only the update was refused: waits (phase 39b)
+		return FilePending
 	case "Waiting", "Unknown":
 		return FilePending
 	}

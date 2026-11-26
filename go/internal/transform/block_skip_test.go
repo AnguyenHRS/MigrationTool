@@ -76,6 +76,30 @@ func TestBlockSkipNoCatalogue(t *testing.T) {
 	}
 }
 
+// TestBlockDeducts: only DeductInv and Actual statuses take house rooms; without the type
+// the block counts as deducting, as before.
+func TestBlockDeducts(t *testing.T) {
+	opt := flowOptions(t, skipStatuses)
+	for _, c := range []struct {
+		v5             string
+		deducts, known bool
+	}{
+		{"DEF", true, true}, {"ACT", true, true}, {"INQ", false, true}, {"TEN", false, true}, {"CXL", false, true},
+	} {
+		x := minimalBlock()
+		x.BookingStatus = c.v5
+		if status, deducts, known := BlockDeducts(x, opt); deducts != c.deducts || known != c.known || status != c.v5 {
+			t.Errorf("%s: status %q deducts %v known %v", c.v5, status, deducts, known)
+		}
+	}
+	x := minimalBlock()
+	x.BookingStatus = "INQ"
+	opt.Resolver.Catalogue = nil
+	if _, deducts, known := BlockDeducts(x, opt); !deducts || known {
+		t.Errorf("no catalogue: deducts %v known %v, want counted as before", deducts, known)
+	}
+}
+
 // TestReservationOfSkippedBlock: the reservation of a block that is not migrated is posted
 // without reservationBlock, with a warning that names the block.
 func TestReservationOfSkippedBlock(t *testing.T) {

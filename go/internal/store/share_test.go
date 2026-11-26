@@ -4,6 +4,7 @@ import (
 	"context"
 	"path/filepath"
 	"reflect"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -179,6 +180,10 @@ func TestShareLegsFromJobs(t *testing.T) {
 	if got := norm(shareFlags(t, ro)); !reflect.DeepEqual(got, want) {
 		t.Errorf("read-only v9 %v", got)
 	}
+	// Share tracking (37i) reads the same derived rows: the main leg rated, the joining legs not.
+	if got := legRows(t, ro); !reflect.DeepEqual(got, map[string]string{"10": "1 11", "11": "0 10", "20": "1 21,22", "21": "0 20,22", "22": "0 20,21"}) {
+		t.Errorf("read-only v9 share leg rows %v", got)
+	}
 	ro.Close()
 
 	st, err = Open(path)
@@ -192,5 +197,43 @@ func TestShareLegsFromJobs(t *testing.T) {
 	legs, err := st.ShareLegs(ctx)
 	if err != nil || len(legs) != 5 {
 		t.Errorf("share legs %v %v", legs, err)
+	}
+}
+
+// legRows reads ShareLegRows as "rated partners" by V5 ID, the partners sorted.
+func legRows(t *testing.T, st *Store) map[string]string {
+	t.Helper()
+	rows, err := st.ShareLegRows(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, r := range rows {
+		p := append([]string(nil), r.Partners...)
+		sort.Strings(p)
+		rated := "0"
+		if r.Rated {
+			rated = "1"
+		}
+		got[r.SrcID] = rated + " " + strings.Join(p, ",")
+	}
+	return got
+}
+
+// TestShareLegRows: the records SetShareLeg writes, partners and rate flag as given.
+func TestShareLegRows(t *testing.T) {
+	ctx := context.Background()
+	st, err := Open(filepath.Join(t.TempDir(), "store.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	st.SetShareLeg(ctx, "10", []string{"12", "11"}, true)
+	st.SetShareLeg(ctx, "11", []string{"10", "12"}, false)
+	st.SetShareLeg(ctx, "12", []string{"10", "11"}, false)
+	st.SetShareLeg(ctx, "12", nil, false) // V5 dropped the share of 12
+	want := map[string]string{"10": "1 11,12", "11": "0 10,12"}
+	if got := legRows(t, st); !reflect.DeepEqual(got, want) {
+		t.Errorf("share leg rows %v", got)
 	}
 }

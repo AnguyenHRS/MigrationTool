@@ -126,3 +126,32 @@ func (s *Store) withShareLegs() string {
 	}
 	return `WITH share_legs AS (` + shareLegsFromJobs + `) `
 }
+
+// ShareLegRow is one reservation's share record: its V5 partners and whether it carries the
+// rate amount (phase 37i, Share tracking).
+type ShareLegRow struct {
+	SrcID    string
+	Partners []string
+	Rated    bool
+}
+
+// ShareLegRows returns every share record by V5 ID. A read-only store older than version 10
+// gives those of its combined shares, the main leg taken as the rated one.
+func (s *Store) ShareLegRows(ctx context.Context) ([]ShareLegRow, error) {
+	rows, err := s.db.QueryContext(ctx, s.withShareLegs()+`SELECT src_id, partners, rated FROM share_legs ORDER BY src_id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []ShareLegRow
+	for rows.Next() {
+		var r ShareLegRow
+		var partners string
+		if err := rows.Scan(&r.SrcID, &partners, &r.Rated); err != nil {
+			return nil, err
+		}
+		r.Partners = strings.Split(partners, ",")
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}

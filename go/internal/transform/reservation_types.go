@@ -32,6 +32,7 @@ type ReservationList struct {
 // ReservationItem is one entry of reservations.reservation.
 type ReservationItem struct {
 	Alerts                    []ResAlert           `json:"alerts,omitempty"`
+	AutoBorrowFromHouse       bool                 `json:"autoBorrowFromHouse,omitempty"`
 	Comments                  []ResCommentInfo     `json:"comments,omitempty"`
 	ComputedReservationStatus string               `json:"computedReservationStatus,omitempty"`
 	ExternalReferences        []ExternalReference  `json:"externalReferences,omitempty"`
@@ -173,7 +174,7 @@ type ResPaymentCard struct {
 	CardNumberLast4Digits string `json:"cardNumberLast4Digits,omitempty"` // token cards
 	CardNumberMasked      string `json:"cardNumberMasked,omitempty"`      // card-number cards
 	CardOrToken           string `json:"cardOrToken"`
-	CardType              string `json:"cardType,omitempty"` // card-number cards: the payment method code
+	CardType              string `json:"cardType,omitempty"` // card-number cards: the card brand (VA, MC, ...)
 	ExpirationDate        string `json:"expirationDate,omitempty"`
 }
 

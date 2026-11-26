@@ -319,7 +319,7 @@ func TestPostRateUpdateRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	j, _, _ := st.Get(ctx, store.EntityRate, "BNB", store.StepUpdate)
-	if res.Rates.Failed != 1 || j.Status != store.Failed || !strings.Contains(j.LastError, "putRatePlanSchedules") || res.Files[v2] != FileFailedUpdate {
+	if res.Rates.Failed != 1 || j.Status != store.Failed || !strings.Contains(j.LastError, "putRatePlanSchedules") || res.Files[v2] != FilePending { // phase 39b
 		t.Errorf("counts %+v job %+v file %s", res.Rates, j, res.Files[v2])
 	}
 }

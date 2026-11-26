@@ -3,8 +3,12 @@ package ui
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"time"
+
+	"oxi2ohip/internal/config"
+	"oxi2ohip/internal/v5key"
 )
 
 // Reservation tracking (phase 20f) runs `monitor reservations`: offline from the job store and
@@ -117,4 +121,76 @@ func (a *App) FileTimes(paths []string) []string {
 		}
 	}
 	return out
+}
+
+// ExtractIDColumn is the setting extractIdColumn (phase 37h): the column of V5 reports whose ID
+// finds a reservation; "" = Auto = CONFIRMATION_NO (the PMSID).
+func (a *App) ExtractIDColumn() (string, error) {
+	if err := a.licensed(); err != nil {
+		return "", err
+	}
+	s, err := config.LoadSettings(a.abs(a.paths.Settings))
+	if err != nil {
+		return "", err
+	}
+	return s.ExtractIDColumn, nil
+}
+
+// SetExtractIDColumn saves the setting; "" removes the key (detect).
+func (a *App) SetExtractIDColumn(col string) error {
+	if err := a.licensed(); err != nil {
+		return err
+	}
+	if !v5key.Valid(col) {
+		return fmt.Errorf("unknown extract column %q", col)
+	}
+	return a.updateSettings(func(set func(key string, v any, empty bool)) {
+		set("extractIdColumn", col, col == "")
+	})
+}
+
+// In-house tracking (phase 37j) runs `monitor inhouse` on the V5 in-house extract (RESV_STATUS
+// CHECKED IN), its own file for the hotel (key inhouseKind): offline, or with --refresh, which
+// reads OPERA Cloud's in-house list and business date with GETs only. It never posts.
+const inhouseKind = "inhouse-extract"
+
+// InHouse compares the in-house extract with the job store and the saved in-house read-back
+// (no cloud call).
+func (a *App) InHouse(extract string) (Result, error) {
+	if err := a.licensed(); err != nil {
+		return Result{}, err
+	}
+	return a.inHouse(extract, false)
+}
+
+// InHouseRefresh reads OPERA Cloud's in-house reservations first (GETs only), then compares.
+func (a *App) InHouseRefresh(extract string) (Result, error) {
+	if err := a.licensed(); err != nil {
+		return Result{}, err
+	}
+	return a.inHouse(extract, true)
+}
+
+func (a *App) inHouse(extract string, refresh bool) (Result, error) {
+	if extract == "" {
+		return Result{}, errors.New("choose the V5 in-house extract first")
+	}
+	args := []string{"monitor", "inhouse", a.abs(extract)}
+	if refresh {
+		args = append(args, "--refresh")
+	}
+	return a.command(context.Background(), nil, args...)
+}
+
+// InHouseFile is the in-house extract last chosen for this hotel ("" for none).
+func (a *App) InHouseFile() string {
+	return a.UtilityFile(inhouseKind)
+}
+
+// SetInHouseFile remembers the in-house extract ("" forgets it).
+func (a *App) SetInHouseFile(p string) error {
+	if err := a.licensed(); err != nil {
+		return err
+	}
+	return a.SetUtilityFile(inhouseKind, p)
 }

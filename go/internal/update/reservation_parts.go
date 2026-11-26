@@ -29,8 +29,11 @@ type ReservationCloud interface {
 	UpdateReservation(ctx context.Context, reservationID string, body []byte) error
 }
 
-var resIDColumn = Column{Name: "RESV_NAME_ID", Required: true, Aliases: []string{"V5_RESERVATION_ID", "RESERVATION_ID"}, Example: "1234567",
-	Help: "V5 reservation ID (RESV_NAME_ID); the OPERA Cloud reservation is the one the migration posted it to"}
+// resIDColumn names the reservation by its V5 confirmation number, the PMSID the migration posted
+// it with (decisions.md 2026-11-24, phase 37h). RESV_NAME_ID is not an alias: it is another
+// series that overlaps the confirmations on other reservations, so it could name another guest's.
+var resIDColumn = Column{Name: "CONFIRMATION_NO", Required: true, Aliases: []string{"V5_CONFIRMATION_NO"}, Example: "5288793",
+	Help: "V5 confirmation number (CONFIRMATION_NO, the PMSID); the OPERA Cloud reservation is the one the migration posted it to. Not RESV_NAME_ID"}
 
 func readResParts(ctx context.Context, cloud any, id string) (transform.CloudResParts, error) {
 	c, ok := cloud.(ReservationCloud)

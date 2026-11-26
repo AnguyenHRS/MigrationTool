@@ -54,6 +54,68 @@ func TestBlockLinkLater(t *testing.T) {
 	}
 }
 
+// TestShareWithoutBlockLinkAfterJoin (phase 38a test B6, setting shareWithoutBlock): a share
+// in a block that is in the cloud. The main leg is created in the block, the joining leg
+// without it; its block link waits in the run that creates and joins it (block links run
+// before the shares) and is sent by the next run, after the join. A third run sends nothing.
+// Off, both legs carry the block and no link job is made.
+func TestShareWithoutBlockLinkAfterJoin(t *testing.T) {
+	ctx := context.Background()
+	legs := shareFiles(t, "30081651", "30081652")
+	block := filepath.Join(filepath.Dir(legs[0]), "a.allotment.TST130626X.xml")
+	if err := os.WriteFile(block, []byte(testBlock), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range legs {
+		b := strings.Replace(string(mustRead(t, f)), "</RoomStay>", "<inventoryBlockCode>TST130626X</inventoryBlockCode></RoomStay>", 1)
+		if err := os.WriteFile(f, []byte(b), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	files := append([]string{block}, legs...)
+	opts := func(st *store.Store, cloud Cloud, on bool) PostOptions {
+		o := shareOptions(t, st, cloud)
+		o.Reservation.ShareWithoutBlock = on
+		return o
+	}
+
+	cloud := newFakeCloud()
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	res, err := Post(ctx, files, opts(st, cloud, true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Reservations.Created != 2 || *res.Shares != (ShareCounts{Created: 1}) || res.BlockLinks == nil ||
+		*res.BlockLinks != (BlockLinkCounts{Waiting: 1}) || len(cloud.linkBodies) != 0 ||
+		!hasProblem(res.Problems, "waits until its share is joined") || !hasProblem(res.Problems, "joining share leg posted without block TST130626X") {
+		t.Fatalf("run 1: %+v shares %+v links %+v, %d puts; %v", res.Reservations, res.Shares, res.BlockLinks, len(cloud.linkBodies), res.Problems)
+	}
+	for _, b := range cloud.resBodies {
+		inBlock := strings.Contains(b, "reservationBlock")
+		if joining := strings.Contains(b, `"id":"30081652"`); joining == inBlock {
+			t.Errorf("joining leg %v, block in body %v", joining, inBlock)
+		}
+	}
+	res, _ = Post(ctx, files, opts(st, cloud, true))
+	if res.BlockLinks == nil || *res.BlockLinks != (BlockLinkCounts{Created: 1}) || len(cloud.linkBodies) != 1 || cloud.sharePosts != 1 {
+		t.Fatalf("run 2: links %+v, %d puts, %d combines; %v", res.BlockLinks, len(cloud.linkBodies), cloud.sharePosts, res.Problems)
+	}
+	if res, _ = Post(ctx, files, opts(st, cloud, true)); res.BlockLinks != nil || len(cloud.linkBodies) != 1 {
+		t.Errorf("run 3: links %+v, %d puts", res.BlockLinks, len(cloud.linkBodies))
+	}
+
+	off := newFakeCloud()
+	st = openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	if res, _ = Post(ctx, files, opts(st, off, false)); res.BlockLinks != nil || res.Reservations.Created != 2 {
+		t.Fatalf("off: links %+v %+v; %v", res.BlockLinks, res.Reservations, res.Problems)
+	}
+	for _, b := range off.resBodies {
+		if !strings.Contains(b, "reservationBlock") {
+			t.Error("off: a leg was posted without its block")
+		}
+	}
+}
+
 // TestBlockLinkRefused: OPERA refuses the link (no room left in the block): the job fails with
 // its answer; the next run reads the reservation and sends the link again.
 func TestBlockLinkRefused(t *testing.T) {
@@ -67,8 +129,8 @@ func TestBlockLinkRefused(t *testing.T) {
 	if *res.BlockLinks != (BlockLinkCounts{Failed: 1}) || !hasProblem(res.Problems, "no more rooms available") {
 		t.Fatalf("refused: %+v; %v", res.BlockLinks, res.Problems)
 	}
-	// The reservation is in the cloud, its link was refused: Failed (decisions.md 2026-11-24); the block file Success.
-	if res.Files[files[1]] != FileFailed || res.Files[files[0]] != FileSuccess {
+	// The reservation is in the cloud, its link was refused: Pending (phase 39b); the block file Success.
+	if res.Files[files[1]] != FilePending || res.Files[files[0]] != FileSuccess {
 		t.Errorf("files %v", res.Files)
 	}
 	res, _ = Post(ctx, files, postOptions(t, st, cloud))

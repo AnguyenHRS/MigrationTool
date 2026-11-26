@@ -2,6 +2,7 @@ package store
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -43,10 +44,10 @@ func TestMigrateV14(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	if st.version != 14 {
+	if st.version != schemaVersion {
 		t.Fatalf("version %d", st.version)
 	}
-	if b := Backups(path); len(b) != 1 || !strings.Contains(b[0], "before-v14") {
+	if b := Backups(path); len(b) != 1 || !strings.Contains(b[0], fmt.Sprintf("before-v%d", schemaVersion)) {
 		t.Errorf("backups: %v", b)
 	}
 	if _, found, err := st.Get(ctx, EntityProfile, "P1", StepCreate); err != nil || !found {

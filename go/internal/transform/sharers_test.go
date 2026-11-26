@@ -72,6 +72,51 @@ func TestEmbeddedSharers(t *testing.T) {
 	}
 }
 
+// TestEmbeddedSharersMainNotFirst: V5 may list a sharer before the main guest (PDXSIN 6249280:
+// sharer 6249288 first, resGuestRPHs naming the main guest). The main guest leads the host, so
+// its GUEST profile is the reservation's guest, and the first guest becomes a sharer with its
+// own dates; a guest without an ID in first position stays an accompanying guest.
+func TestEmbeddedSharersMainNotFirst(t *testing.T) {
+	x := hostReservation()
+	x.RoomStays[0].ResGuestRPHs = "1"
+	x.ResGuests = []oxi.ResGuest{
+		{ResGuestRPH: "0", ProfileRPHs: "0", ReservationID: "300",
+			InHouseTimeSpan: &oxi.TimeSpan{StartTime: "2026-07-01T00:00:00.000", NumberOfTimeUnits: "1"}},
+		{ResGuestRPH: "1", ProfileRPHs: "1", ReservationID: "100",
+			References: []oxi.Reference{{Type: "GUESTID", ReferenceNumber: "100"}}},
+		{ResGuestRPH: "2", ProfileRPHs: "2", ReservationID: "200"},
+	}
+	x.ResProfiles = []oxi.ResProfile{
+		{ResProfileRPH: "0", Profile: &oxi.Profile{ProfileType: "GUEST", ResortProfileID: "503"}},
+		{ResProfileRPH: "1", Profile: &oxi.Profile{ProfileType: "GUEST", ResortProfileID: "500"}},
+		{ResProfileRPH: "2", Profile: &oxi.Profile{ProfileType: "GUEST", ResortProfileID: "700"}},
+	}
+	host, sharers, ps, _ := EmbeddedSharers(x, true)
+	if len(ps) != 0 || len(sharers) != 2 || sharers[0].ReservationID != "300" || sharers[1].ReservationID != "200" {
+		t.Fatalf("sharers %d, problems %v", len(sharers), ps)
+	}
+	if len(host.ResGuests) != 1 || host.ResGuests[0].ReservationID != "100" || host.ResGuests[0].References[0].ReferenceNumber != "100" ||
+		len(host.ResProfiles) != 1 || host.ResProfiles[0].Profile.ResortProfileID != "500" {
+		t.Errorf("host guests %+v profiles %+v", host.ResGuests, host.ResProfiles)
+	}
+	if s := sharers[0]; s.ResProfiles[0].Profile.ResortProfileID != "503" || s.RoomStays[0].TimeSpan.StartTime != "2026-07-01T00:00:00.000" || s.RoomStays[0].ShareCode != "100.1" {
+		t.Errorf("first guest's sharer %+v", s.RoomStays[0])
+	}
+	body, _ := Reservation(host, goldenReservationOptions(t))
+	raw, _ := json.Marshal(body.Reservations.Reservation[0].ReservationGuests)
+	if want := `[{"primary":true,"profileInfo":{"profileIdList":[{"id":"{{profile:500}}","type":"Profile"}]}}]`; string(raw) != want {
+		t.Errorf("host guests\n got %s\nwant %s", raw, want)
+	}
+
+	// A guest without a reservation ID ahead of the main guest stays, after the main guest.
+	x.ResGuests[0].ReservationID = ""
+	host, sharers, _, _ = EmbeddedSharers(x, true)
+	if len(sharers) != 1 || sharers[0].ReservationID != "200" || len(host.ResGuests) != 2 ||
+		host.ResGuests[0].ReservationID != "100" || host.ResProfiles[0].Profile.ResortProfileID != "500" || host.ResProfiles[1].Profile.ResortProfileID != "503" {
+		t.Errorf("accompanying first: %d sharers, host guests %+v", len(sharers), host.ResGuests)
+	}
+}
+
 // TestEmbeddedSharersNone: a message without a sharer is returned as it is; a guest with its
 // own ID that sits on the room stay is a warning and stays.
 func TestEmbeddedSharersNone(t *testing.T) {

@@ -22,8 +22,8 @@ import (
 type Reservation struct {
 	Line           int    `json:"line"` // line in the file (sheet row for .xlsx)
 	Resort         string `json:"resort,omitempty"`
-	ID             string `json:"id"`                     // RESV_NAME_ID = the OXI reservationID (PMSID)
-	Confirmation   string `json:"confirmation,omitempty"` // CONFIRMATION_NO
+	ID             string `json:"id"`                     // RESV_NAME_ID (not the PMSID: that is CONFIRMATION_NO, decisions.md 2026-11-24)
+	Confirmation   string `json:"confirmation,omitempty"` // CONFIRMATION_NO = the OXI reservationID (PMSID)
 	Status         string `json:"status"`                 // RESV_STATUS, upper case
 	Arrival        string `json:"arrival"`                // YYYY-MM-DD
 	Departure      string `json:"departure"`              // YYYY-MM-DD
@@ -32,6 +32,11 @@ type Reservation struct {
 	RoomType       string `json:"roomType,omitempty"`       // ROOM_CATEGORY_LABEL, the room type held
 	BookedRoomType string `json:"bookedRoomType,omitempty"` // BOOKED_ROOM_CATEGORY_LABEL, the one charged
 	Room           string `json:"room,omitempty"`           // ROOM, when assigned (shares hold the same room)
+	// The in-house extract (phase 37j) also has these; counts and share flags only, no guest.
+	ShareID  string `json:"shareId,omitempty"`  // SHARE_ID: the legs of one V5 share have the same
+	ShareYN  string `json:"shareYn,omitempty"`  // SHARE_YN (or SHARED_YN): Y on each leg of a share
+	Adults   string `json:"adults,omitempty"`   // ADULTS
+	Children string `json:"children,omitempty"` // CHILDREN
 }
 
 // Columns the extract must have (by header name, any order).
@@ -39,7 +44,7 @@ var Columns = []string{"RESV_NAME_ID", "CONFIRMATION_NO", "RESV_STATUS", "ARRIVA
 	"RATE_CODE", "BLOCK_CODE", "ROOM_CATEGORY_LABEL", "BOOKED_ROOM_CATEGORY_LABEL"}
 
 // optional columns read when present; every other column (the guest ones) is skipped.
-var optional = []string{"RESORT", "ROOM"}
+var optional = []string{"RESORT", "ROOM", "SHARE_ID", "SHARE_YN", "SHARED_YN", "ADULTS", "CHILDREN"}
 
 // bom starts the first header cell of a CSV saved by Excel as UTF-8.
 const bom = "\xef\xbb\xbf"
@@ -219,6 +224,7 @@ func build(line int, rec []string, col map[string]int, excel bool) (Reservation,
 		Line: line, Resort: get("RESORT"), Room: get("ROOM"), ID: number(id), Confirmation: number(get("CONFIRMATION_NO")),
 		Status: strings.ToUpper(get("RESV_STATUS")), RateCode: get("RATE_CODE"), BlockCode: get("BLOCK_CODE"),
 		RoomType: get("ROOM_CATEGORY_LABEL"), BookedRoomType: get("BOOKED_ROOM_CATEGORY_LABEL"),
+		ShareID: number(get("SHARE_ID")), ShareYN: strings.ToUpper(firstOf(get("SHARE_YN"), get("SHARED_YN"))), Adults: number(get("ADULTS")), Children: number(get("CHILDREN")),
 	}
 	if r.ID == "" {
 		return r, false, fmt.Errorf("line %d: RESV_NAME_ID is empty", line)
@@ -231,6 +237,17 @@ func build(line int, rec []string, col map[string]int, excel bool) (Reservation,
 		return r, false, fmt.Errorf("line %d: DEPARTURE: %w", line, err)
 	}
 	return r, true, nil
+}
+
+// firstOf is the first value that is not empty (a column known under two names: SHARE_YN is
+// SHARED_YN in some exports, user 2026-11-25).
+func firstOf(vs ...string) string {
+	for _, v := range vs {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
 }
 
 // number drops the ".0" a spreadsheet may add to an ID.

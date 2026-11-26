@@ -41,6 +41,20 @@ type demand struct {
 	who       map[string]map[string][]string // "house" or room type -> night -> reservation IDs and "block <code>"
 	items     map[string]map[string]int      // inventory item code -> date -> quantity
 	itemWho   map[string]map[string][]string // inventory item code -> date -> reservation IDs
+	// joining is the part of house/roomTypes that comes from joining share legs counted as a
+	// room each (shareOverrideInventory off): "house" or room type -> night -> rooms.
+	joining map[string]map[string]int
+	// alone are the grids of blocks whose status does not deduct (INQ, PRO, waitlist): they
+	// take no house rooms, but OPERA Cloud still checks the grid when it is written, so each
+	// is checked on its own instead of being added to the run's demand.
+	// A pointer: demand's methods take it by value.
+	alone *[]blockGrid
+}
+
+// blockGrid is the grid of one non-deducting block: room type -> night -> rooms.
+type blockGrid struct {
+	code, status string
+	rooms        map[string]map[string]int
 }
 
 // blockLabel marks a block in demand.who (reservation IDs are listed bare).
@@ -73,7 +87,7 @@ func Online(ctx context.Context, files []string, opt Options, st *store.Store, c
 	var restrictions []oxi.RavrFile
 	var resFiles []orchestrator.ReservationFile
 	d := demand{house: map[string]int{}, roomTypes: map[string]map[string]int{}, who: map[string]map[string][]string{},
-		items: map[string]map[string]int{}, itemWho: map[string]map[string][]string{}}
+		items: map[string]map[string]int{}, itemWho: map[string]map[string][]string{}, joining: map[string]map[string]int{}, alone: &[]blockGrid{}}
 	for _, f := range files {
 		f = filepath.ToSlash(f)
 		parsed, err := oxi.ParseFileCtx(ctx, f)
@@ -96,9 +110,10 @@ func Online(ctx context.Context, files []string, opt Options, st *store.Store, c
 	}
 	// One message per reservation, as the post takes it (phase 18e); its warnings are offline's.
 	kept, _ := orchestrator.SelectReservations(resFiles, ropt.SharerOwnPMSID)
-	if ropt.ShareRoomless && ropt.ShareOverrideInventory {
+	if ropt.ShareRoomless {
 		// Phase 25a: a joining leg that will be combined holds no room of its own once joined;
-		// its body carries overrideInventoryCheck and is not counted (the main leg is).
+		// with shareOverrideInventory its body carries overrideInventoryCheck and is not counted
+		// (the main leg is). Without it the leg is counted and named in the shortfall's hint.
 		ropt.ShareKeepsRoom = orchestrator.ShareKeepRoom(ctx, kept, ropt, st)
 	}
 	for _, k := range kept {
@@ -192,7 +207,7 @@ func Online(ctx context.Context, files []string, opt Options, st *store.Store, c
 			Severity: transform.SeverityPending, Problem: "block not found in the cloud nor in this export: the restriction waits for it"})
 	}
 
-	if len(d.house) > 0 {
+	if len(d.house) > 0 || len(*d.alone) > 0 {
 		short, err := d.shortfalls(ctx, cloud, bd)
 		if err != nil {
 			return nil, err
@@ -230,12 +245,13 @@ func (d demand) addReservation(rid string, r *oxi.Reservation, ropt transform.Re
 	if body == nil || transform.HasErrors(ps) {
 		return nil
 	}
+	joining := transform.JoiningLeg(r, ropt)
 	for _, item := range body.Reservations.Reservation {
 		if item.OverrideInventoryCheck {
 			continue // joining share leg (phase 25a): not counted, its share is one room
 		}
 		for _, rr := range item.RoomStay.RoomRates {
-			d.add(rid, rr, bd)
+			d.add(rid, rr, bd, joining)
 		}
 	}
 	needs, _, _ := transform.ItemNeeds(body)
@@ -306,8 +322,8 @@ func (d demand) itemShortfalls(ctx context.Context, cloud Cloud) ([]Issue, error
 }
 
 // add counts one room rate's rooms on each of its nights (start..end, end = last night)
-// from the business date on.
-func (d demand) add(rid string, rr transform.ResRoomRate, businessDate string) {
+// from the business date on; joining marks a joining share leg counted as a room of its own.
+func (d demand) add(rid string, rr transform.ResRoomRate, businessDate string, joining bool) {
 	if rr.PseudoRoom || rr.RoomType == "" {
 		return // pseudo rooms hold no inventory
 	}
@@ -329,6 +345,14 @@ func (d demand) add(rid string, rr transform.ResRoomRate, businessDate string) {
 		d.roomTypes[rr.RoomType][night] += units
 		d.note("house", night, rid)
 		d.note(rr.RoomType, night, rid)
+		if joining {
+			for _, key := range []string{"house", rr.RoomType} {
+				if d.joining[key] == nil {
+					d.joining[key] = map[string]int{}
+				}
+				d.joining[key][night] += units
+			}
+		}
 	}
 }
 
@@ -344,8 +368,30 @@ func (d demand) addBlock(ctx context.Context, code string, b *oxi.Block, opt tra
 			return nil // the block holds its rooms already
 		}
 	}
+	if _, skipped := transform.BlockSkipped(b, opt); skipped {
+		return nil // cancelled, lost or refused: not migrated
+	}
 	body, ps := transform.Block(b, opt)
 	if body == nil || transform.HasErrors(ps) {
+		return nil
+	}
+	if status, deducts, _ := transform.BlockDeducts(b, opt); !deducts {
+		// Not deducting in OPERA Cloud: its grid holds no house rooms, checked on its own.
+		g := blockGrid{code: code, status: status, rooms: map[string]map[string]int{}}
+		for rt, nights := range body.GridRooms() {
+			for night, rooms := range nights {
+				if night < opt.BusinessDate || rooms <= 0 {
+					continue
+				}
+				if g.rooms[rt] == nil {
+					g.rooms[rt] = map[string]int{}
+				}
+				g.rooms[rt][night] = rooms
+			}
+		}
+		if len(g.rooms) > 0 {
+			*d.alone = append(*d.alone, g)
+		}
 		return nil
 	}
 	for rt, nights := range body.GridRooms() {
@@ -380,14 +426,30 @@ func (d demand) shortfalls(ctx context.Context, cloud Cloud, businessDate string
 		nights = append(nights, n)
 	}
 	sort.Strings(nights)
-	from, _ := time.Parse(time.DateOnly, nights[0])
-	to, _ := time.Parse(time.DateOnly, nights[len(nights)-1])
+	first, last := "", ""
+	if len(nights) > 0 {
+		first, last = nights[0], nights[len(nights)-1]
+	}
+	for _, g := range *d.alone {
+		for _, ns := range g.rooms {
+			for n := range ns {
+				if first == "" || n < first {
+					first = n
+				}
+				if n > last {
+					last = n
+				}
+			}
+		}
+	}
+	from, _ := time.Parse(time.DateOnly, first)
+	to, _ := time.Parse(time.DateOnly, last)
 	avail, err := cloud.GetAvailability(ctx, from, to)
 	if err != nil {
 		return nil, err
 	}
 
-	var out []Issue
+	out := aloneShortfalls(*d.alone, avail)
 	for _, n := range nights {
 		if is, ok := d.check("house", "", n, d.house[n], avail.House); ok {
 			out = append(out, is)
@@ -451,7 +513,47 @@ func (d demand) check(field, roomType, night string, need int, avail map[string]
 	if !known {
 		msg = fmt.Sprintf("%s: the run needs %d room(s) of %s, the cloud reports no availability for it (%s)", night, need, what, listed)
 	}
+	if j := d.joining[key][night]; j > 0 {
+		msg += fmt.Sprintf("; %d of them are joining share legs counted as a room each: switch on shareOverrideInventory to count a share as one room", j)
+	}
 	return Issue{Code: roomType, Entity: EntityAvailability, Field: field, Problem: msg, Severity: transform.SeverityError}, true
+}
+
+// aloneShortfalls checks each non-deducting block's grid on its own: the grid is written
+// while the block is in its start status and OPERA Cloud refuses it when a night does not fit
+// (decisions.md 2026-10-22), but it takes no house rooms, so other records do not add to it.
+func aloneShortfalls(grids []blockGrid, avail ohip.Availability) []Issue {
+	var out []Issue
+	issue := func(g blockGrid, field, roomType, night string, need int, have map[string]int) {
+		n, known := have[night]
+		if known && need <= n {
+			return
+		}
+		what := "the house"
+		if roomType != "" {
+			what = "room type " + roomType
+		}
+		msg := fmt.Sprintf("%s: the grid of block %s (status %s, not deducting) needs %d room(s) of %s, the cloud has %d available; free rooms or raise the sell limit in OPERA Cloud",
+			night, g.code, g.status, need, what, n)
+		if !known {
+			msg = fmt.Sprintf("%s: the grid of block %s (status %s, not deducting) needs %d room(s) of %s, the cloud reports no availability for it",
+				night, g.code, g.status, need, what)
+		}
+		out = append(out, Issue{Code: roomType, Entity: EntityAvailability, Field: field, Problem: msg, Severity: transform.SeverityError})
+	}
+	for _, g := range grids {
+		house := map[string]int{}
+		for _, rt := range slices.Sorted(maps.Keys(g.rooms)) {
+			for _, n := range slices.Sorted(maps.Keys(g.rooms[rt])) {
+				house[n] += g.rooms[rt][n]
+				issue(g, "roomType", rt, n, g.rooms[rt][n], avail.RoomTypes[rt])
+			}
+		}
+		for _, n := range slices.Sorted(maps.Keys(house)) {
+			issue(g, "house", "", n, house[n], avail.House)
+		}
+	}
+	return out
 }
 
 // blockKnown reports whether block code c needs no cloud call: this run creates it, or the job

@@ -1,10 +1,10 @@
 // Post failed files again (phase 35c). Step 5 moves the files whose records failed into the
-// export folder's Failed subfolder (Failed_update when the record is in OPERA Cloud and only its
-// update was refused, phase 37c), and the ones that wait into Pending (decisions.md 2026-11-24);
+// export folder's Failed subfolder (UPDATE when the record is in OPERA Cloud and only its
+// update was refused, phase 37f; Failed_update before), and the ones that wait into Pending (decisions.md 2026-11-24);
 // Check and Post never read them. A record already in OPERA
 // Cloud whose later step failed (preferences, negotiated rates, ...) is retried by posting the
 // same file again: the job store sends only the steps that are not done. This panel lists the
-// Failed, Failed_update and Pending files with why they failed and moves the chosen ones back; the gate then asks for
+// Failed, UPDATE, Pending and (from before 37f) Failed_update files with why they failed and moves the chosen ones back; the gate then asks for
 // Check and Review as for any file added, and a mapping fixed meanwhile is used.
 import { useEffect, useState } from 'react'
 import { App, errorText } from '../../api'
@@ -57,10 +57,10 @@ export default function FailedFiles(props: { folder: string; onRestored: () => v
       <h2>Post failed files again</h2>
       <p className="n-dim">
         Fix the cause first (the mapping, or the record in OPERA Cloud), then move the files back. A record already in OPERA Cloud is not created again: the post sends only its
-        failed or unfinished steps, after reading OPERA Cloud. Failed_update files are in OPERA Cloud already: their newer version is sent as an update again (with Update changed records on). Pending files wait for something (a block, a profile, the business date); a later post finishes them where they are.
+        failed or unfinished steps, after reading OPERA Cloud. UPDATE files are in OPERA Cloud already: only their update is left, and their newer version is sent as an update again. Pending files wait for something (a block, a profile, the business date); a later post finishes them where they are.
       </p>
-      {files === undefined && !err && <p className="n-dim">Reading the Failed, Failed_update and Pending folders…</p>}
-      {files?.length === 0 && <p>No XML file in the Failed, Failed_update or Pending folder.</p>}
+      {files === undefined && !err && <p className="n-dim">Reading the Failed, UPDATE and Pending folders…</p>}
+      {files?.length === 0 && <p>No XML file in the Failed, UPDATE or Pending folder.</p>}
       {!!files?.length && (
         <div className="n-tablebox">
           <table className="n-table n-list">
@@ -88,7 +88,7 @@ export default function FailedFiles(props: { folder: string; onRestored: () => v
         </div>
       )}
       <div className="n-row">
-        <button type="button" className="n-btn primary" disabled={busy || picked.size === 0} onClick={restore} title="Move the ticked files from Failed, Failed_update or Pending back into the export folder">
+        <button type="button" className="n-btn primary" disabled={busy || picked.size === 0} onClick={restore} title="Move the ticked files from Failed, UPDATE or Pending back into the export folder">
           Move back to the folder ({picked.size})
         </button>
         <button type="button" className="n-btn" onClick={props.onClose}>

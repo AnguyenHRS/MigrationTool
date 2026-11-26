@@ -133,7 +133,7 @@ func updateChanged(ctx context.Context, opt PostOptions, c change) outcome {
 		if ohip.Definite(err) || errors.As(err, &rb) {
 			st.Fail(ctx, j, text)
 			c.issue(transform.SeverityError, "", "", c.label+" update: "+text)
-			return outUpdateFailed // in OPERA Cloud, the update refused: Failed_update (phase 37c)
+			return outUpdateFailed // in OPERA Cloud, the update refused: UPDATE (phase 37c, 37f)
 		}
 		st.Unknown(ctx, j, text)
 		c.issue(transform.SeverityError, "", "", c.label+" update outcome unknown ("+text+"); sent again on the next run")

@@ -75,6 +75,9 @@ type resPoster struct {
 	built    bool
 	// clean: the reservation was created clean in this run (phase 32o), see readFirst.
 	clean bool
+	// waitOn: a joining share leg posted with its main leg as one unit (phase 38b) whose main
+	// leg is not done: it waits on that V5 ID instead of being created.
+	waitOn string
 }
 
 func (p *resPoster) issue(severity, field, code, problem string) {
@@ -94,9 +97,10 @@ func (p *resPoster) scrub(s string) string {
 }
 
 // postReservation creates one reservation once every profile it needs has a cloud ID.
-// Profiles are never updated from a reservation (decisions.md 2026-10-09).
-func postReservation(ctx context.Context, src reservationSource, rid, hash string, locks *keyedLocks, opt PostOptions) jobResult {
-	p := &resPoster{opt: opt, src: src, rid: rid, locks: locks, out: jobResult{ar: outNone, routing: outNone, fixed: outNone}}
+// Profiles are never updated from a reservation (decisions.md 2026-10-09). waitOn (phase 38b,
+// "" = none) is the main leg of a joining share leg that is not done: the leg is not created.
+func postReservation(ctx context.Context, src reservationSource, rid, hash string, locks *keyedLocks, opt PostOptions, waitOn string) jobResult {
+	p := &resPoster{opt: opt, src: src, rid: rid, locks: locks, waitOn: waitOn, out: jobResult{ar: outNone, routing: outNone, fixed: outNone}}
 	// OPERA updates the guest profile when a reservation is made or changed; two calls for
 	// one guest at the same moment answer "being changed by another user" (seen on UAT).
 	defer locks.lock("guest|" + guestV5(src.res))()
@@ -212,7 +216,7 @@ func (p *resPoster) routing(ctx context.Context, hash string) outcome {
 	for i, rq := range reqs {
 		keys[i] = ohip.RoutedFolio{PayeeID: rq.Criteria.Folio.PayeeInfo.PayeeID.ID, Window: rq.Criteria.Folio.FolioWindowNo}
 	}
-	changed, extra := resyncKeys(keys, folios, func(k ohip.RoutedFolio) string { return fmt.Sprint(k.Window) })
+	_, changed, extra := resyncKeys(keys, folios, func(k ohip.RoutedFolio) string { return fmt.Sprint(k.Window) })
 	for _, k := range extra {
 		if slices.Contains(keys, k) {
 			continue // a second copy of a V5 entry: reported as a duplicate below
@@ -372,16 +376,10 @@ func (p *resPoster) run(ctx context.Context, st *store.Store, hash string) outco
 	}
 	if main, ok := p.opt.waitMain[p.rid]; ok {
 		// A joining share leg is created only once its main leg is in OPERA Cloud (phase 21b).
-		j, err := st.Enqueue(ctx, store.EntityReservation, p.rid, store.StepCreate, p.src.file, hash)
-		if err == nil && (j.Status == store.Pending || j.Status == store.Waiting) {
-			_, err = st.Wait(ctx, j, []string{waitsFor(main)})
-		}
-		if err != nil {
-			p.issue(transform.SeverityError, "", "", err.Error())
-			return outFailed
-		}
-		p.issue(transform.SeverityPending, shareField, main, waitMainProblem(main))
-		return outWaiting
+		return p.waitOnMain(ctx, main, hash, waitMainProblem(main))
+	}
+	if p.waitOn != "" {
+		return p.waitOnMain(ctx, p.waitOn, hash, unitWaitProblem(p.waitOn))
 	}
 	if missing := missingProfiles(ctx, p.src.res, nil, st); len(missing) > 0 {
 		j, err := st.Enqueue(ctx, store.EntityReservation, p.rid, store.StepCreate, p.src.file, hash)
@@ -462,14 +460,38 @@ func (p *resPoster) run(ctx context.Context, st *store.Store, hash string) outco
 		p.issue(transform.SeverityError, "", "", err.Error())
 		return outFailed
 	}
+	// A joining leg created without its block (shareWithoutBlock, phase 38a test B6): its
+	// share job is opened now, so the block link, which runs before the shares, waits for it.
+	if transform.ShareLeavesBlock(p.src.res, p.opt.Reservation) != "" {
+		if _, err := st.Enqueue(ctx, store.EntityReservation, p.rid, store.StepCombineShare, p.src.file, hash); err != nil {
+			p.issue(transform.SeverityError, "", "", err.Error())
+			return outFailed
+		}
+	}
 	// The version is the body with its placeholders, never the request with tokens or card numbers.
 	return p.create(ctx, j, raw, send, versionSeed(p.src.file, raw))
+}
+
+// waitOnMain leaves the create job of a joining share leg waiting on its main leg: no request
+// is sent, the file stays Pending, and the next run creates it once the main leg is done.
+func (p *resPoster) waitOnMain(ctx context.Context, main, hash, problem string) outcome {
+	st := p.opt.Store
+	j, err := st.Enqueue(ctx, store.EntityReservation, p.rid, store.StepCreate, p.src.file, hash)
+	if err == nil && (j.Status == store.Pending || j.Status == store.Waiting) {
+		_, err = st.Wait(ctx, j, []string{waitsFor(main)})
+	}
+	if err != nil {
+		p.issue(transform.SeverityError, "", "", err.Error())
+		return outFailed
+	}
+	p.issue(transform.SeverityPending, shareField, main, problem)
+	return outWaiting
 }
 
 // build transforms the reservation for this run: profile, block and package IDs come from the
 // store; later names the blocks not in the cloud yet (linked after their post).
 func (p *resPoster) build(ctx context.Context, st *store.Store) (*transform.ReservationBody, []transform.Problem, []string) {
-	later := missingBlocks(ctx, p.src.res, nil, p.opt.Reservation.SkippedBlocks, st)
+	later := withShareBlock(missingBlocks(ctx, p.src.res, nil, p.opt.Reservation.SkippedBlocks, st), p.src.res, p.opt.Reservation)
 	ropt := p.opt.Reservation
 	ropt.ProfileID, ropt.BlockID = profileID(st), laterBlockID(st, later)
 	ropt.Package = packageLookup(st)
@@ -543,11 +565,14 @@ func (p *resPoster) changed(ctx context.Context, st *store.Store, created store.
 	return updateChanged(ctx, p.opt, c)
 }
 
-// guestV5 is the V5 ID of the reservation's guest profile (the first GUEST, as in transform).
+// guestV5 is the V5 ID of the reservation's guest profile: the first GUEST, else the first
+// CONTACT (phase 37k), as in transform.
 func guestV5(r *oxi.Reservation) string {
-	for _, rp := range r.ResProfiles {
-		if rp.Profile != nil && strings.EqualFold(strings.TrimSpace(rp.Profile.ProfileType), "GUEST") {
-			return strings.TrimSpace(rp.Profile.ResortProfileID)
+	for _, typ := range []string{"GUEST", "CONTACT"} {
+		for _, rp := range r.ResProfiles {
+			if rp.Profile != nil && strings.EqualFold(strings.TrimSpace(rp.Profile.ProfileType), typ) {
+				return strings.TrimSpace(rp.Profile.ResortProfileID)
+			}
 		}
 	}
 	return ""

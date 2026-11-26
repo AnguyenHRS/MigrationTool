@@ -56,6 +56,39 @@ func TestShareOverrideInventorySetting(t *testing.T) {
 	}
 }
 
+// TestShareBlockTestSettings (phase 38a): both test switches default to off and load.
+func TestShareBlockTestSettings(t *testing.T) {
+	if d := DefaultSettings(); d.ShareAutoBorrow || d.ShareWithoutBlock {
+		t.Error("shareAutoBorrow and shareWithoutBlock must default to off")
+	}
+	s, err := LoadSettings(writeSettings(t, `{"shareAutoBorrow": true, "shareWithoutBlock": true}`))
+	if err != nil || !s.ShareAutoBorrow || !s.ShareWithoutBlock {
+		t.Errorf("got %+v, %v", s, err)
+	}
+}
+
+// TestCardBrandsSetting: phase 39a, the hotel's own V5 card types and their brands.
+func TestCardBrandsSetting(t *testing.T) {
+	if DefaultSettings().CardBrands != nil {
+		t.Error("cardBrands must default to none")
+	}
+	s, err := LoadSettings(writeSettings(t, `{"cardBrands": {"VAW": "VA", "MCW": "MC", "JCP": "JC"}}`))
+	if err != nil || s.CardBrands["VAW"] != "VA" || s.CardBrands["JCP"] != "JC" || len(s.CardBrands) != 3 {
+		t.Errorf("got %v, %v", s.CardBrands, err)
+	}
+}
+
+// TestOverwriteCardTypeSetting: phase 39d, off by default, a card type of the spec loads.
+func TestOverwriteCardTypeSetting(t *testing.T) {
+	if DefaultSettings().OverwriteCardType != nil {
+		t.Error("overwriteCardType must default to none")
+	}
+	s, err := LoadSettings(writeSettings(t, `{"overwriteCardType": "ZZ"}`))
+	if err != nil || s.OverwriteCardType == nil || *s.OverwriteCardType != "ZZ" {
+		t.Errorf("got %v, %v", s.OverwriteCardType, err)
+	}
+}
+
 func TestLoadSettingsErrors(t *testing.T) {
 	tests := []struct{ name, content, wantErr string }{
 		{"unknown key", `{"chekIn": true}`, `unknown field "chekIn"`},
@@ -73,6 +106,13 @@ func TestLoadSettingsErrors(t *testing.T) {
 		{"empty commission bank account", `{"commissionBankAccount": ""}`, "commissionBankAccount must not be empty"},
 		{"empty default language", `{"defaultLanguage": ""}`, "defaultLanguage must not be empty"},
 		{"bad time zone", `{"hotelTimeZone": "Mars/Base"}`, "not a time zone name"},
+		{"card brand not a brand", `{"cardBrands": {"VAW": "VISA"}}`, `"VISA" is not a card brand`},
+		{"card brand lower case", `{"cardBrands": {"VAW": "va"}}`, `"va" is not a card brand`},
+		{"card brand empty type", `{"cardBrands": {" ": "VA"}}`, "a V5 card type is empty"},
+		{"card brand twice", `{"cardBrands": {"VAW": "VA", "vaw": "VA"}}`, "the same V5 card type"},
+		{"overwrite card type unknown", `{"overwriteCardType": "VISA"}`, `overwriteCardType "VISA" is not an OPERA Cloud card type`},
+		{"overwrite card type empty", `{"overwriteCardType": ""}`, `overwriteCardType "" is not`},
+		{"overwrite card type lower case", `{"overwriteCardType": "zz"}`, `overwriteCardType "zz" is not`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

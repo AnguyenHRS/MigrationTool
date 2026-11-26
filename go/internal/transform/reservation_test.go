@@ -675,9 +675,13 @@ func TestDefaultRatePlan(t *testing.T) {
 	opt := goldenReservationOptions(t)
 	x := minimalReservation()
 	x.RoomStays[0].RatePlans[0].RatePlanCode = ""
-	_, ps := Reservation(x, opt)
-	if pr := findProblem(ps, "RatePlan/ratePlanCode"); pr == nil || pr.Severity != SeverityError {
-		t.Errorf("no rate and no default must be an error: %+v", ps)
+	// phase 37k: no rate and no default is posted without a rate code (warning), never ""
+	b0, ps := Reservation(x, opt)
+	if pr := findProblem(ps, "RatePlan/ratePlanCode"); pr == nil || pr.Severity != SeverityWarning || HasErrors(ps) {
+		t.Errorf("no rate and no default must be a warning: %+v", ps)
+	}
+	if raw, _ := json.Marshal(b0); strings.Contains(string(raw), `"ratePlanCode"`) {
+		t.Errorf("ratePlanCode sent without a code: %s", raw)
 	}
 	opt.DefaultRatePlanCode = "NORATE"
 	b, ps := Reservation(x, opt)
@@ -1032,6 +1036,103 @@ func TestReservationAttachedTypes(t *testing.T) {
 	}
 }
 
+// TestReservationContactAsGuest: with no GUEST the first CONTACT is the primary guest and stays
+// linked as ReservationContact (phase 37k); a GUEST always wins; other types never stand in.
+func TestReservationContactAsGuest(t *testing.T) {
+	contact := oxi.ResProfile{Profile: &oxi.Profile{ProfileType: "CONTACT", ResortProfileID: "800"}}
+	company := oxi.ResProfile{Profile: &oxi.Profile{ProfileType: "CORPORATE", ResortProfileID: "900"}}
+	guestOf := func(b *ReservationBody) string {
+		g := resItem(t, b).ReservationGuests
+		if len(g) != 1 || !g[0].Primary {
+			t.Fatalf("guests %+v, want one primary", g)
+		}
+		return g[0].ProfileInfo.ProfileIDList[0].ID
+	}
+	stayOf := func(b *ReservationBody) map[string]string {
+		got := map[string]string{}
+		for _, s := range resItem(t, b).RoomStay.RoomRates[0].StayProfiles {
+			got[s.ProfileIDList[0].ID] = s.ReservationProfileType
+		}
+		return got
+	}
+
+	// CONTACT + CORPORATE (V5 6459535): the contact is the guest, the company stays attached
+	x := minimalReservation()
+	x.ResProfiles = []oxi.ResProfile{contact, company}
+	b, ps := Reservation(x, goldenReservationOptions(t))
+	if HasErrors(ps) {
+		t.Fatalf("problems: %+v", ps)
+	}
+	if g := guestOf(b); g != "{{profile:800}}" {
+		t.Errorf("guest %s, want the contact 800", g)
+	}
+	if want := map[string]string{"{{profile:800}}": "ReservationContact", "{{profile:900}}": "Company"}; !maps.Equal(stayOf(b), want) {
+		t.Errorf("stay profiles %v, want %v", stayOf(b), want)
+	}
+	if !dayUseProblem(ps, SeverityWarning, "the contact profile 800 is the guest") {
+		t.Errorf("no contact-as-guest warning: %+v", ps)
+	}
+
+	// a GUEST stays the guest; the contact is only attached
+	x = minimalReservation()
+	x.ResProfiles = append(x.ResProfiles, contact)
+	b, ps = Reservation(x, goldenReservationOptions(t))
+	if g := guestOf(b); g != "{{profile:500}}" || dayUseProblem(ps, SeverityWarning, "contact profile") {
+		t.Errorf("guest %s, want the GUEST 500 and no warning: %+v", g, ps)
+	}
+
+	// a company alone never stands in for the guest on a real room
+	x = minimalReservation()
+	x.ResProfiles = []oxi.ResProfile{company}
+	if _, ps := Reservation(x, goldenReservationOptions(t)); !dayUseProblem(ps, SeverityError, "reservation has no guest profile") {
+		t.Errorf("company only: %+v", ps)
+	}
+}
+
+// TestReservationRatePlans (phase 37l): each V5 RatePlan of the stay is a roomRates entry on its
+// own nights; the plans must cover the stay night by night.
+func TestReservationRatePlans(t *testing.T) {
+	plan := func(start string, nights, amount string) oxi.RatePlan {
+		return oxi.RatePlan{
+			RatePlanCode: "O15A4",
+			TimeSpan:     &oxi.TimeSpan{StartTime: start + "T00:00:00.000", NumberOfTimeUnits: nights},
+			Rates: []oxi.Rate{{
+				Amount:   &oxi.Amount{CurrencyCode: "MYR", ValueNum: amount},
+				TimeSpan: &oxi.TimeSpan{StartTime: start + "T00:00:00.000", NumberOfTimeUnits: nights},
+				Adults:   "2", Children: "0", RateRoomType: "SUAT",
+			}},
+		}
+	}
+	// listed out of order on purpose: the entries follow the dates
+	x := minimalReservation()
+	x.RoomStays[0].RatePlans = []oxi.RatePlan{plan("2026-07-01", "1", "400"), plan("2026-06-30", "1", "382.5")}
+	b, ps := Reservation(x, goldenReservationOptions(t))
+	if HasErrors(ps) {
+		t.Fatalf("problems: %+v", ps)
+	}
+	rrs := resItem(t, b).RoomStay.RoomRates
+	if len(rrs) != 2 {
+		t.Fatalf("roomRates %+v, want 2", rrs)
+	}
+	for i, want := range [][3]string{{"2026-06-30", "2026-06-30", "382.5"}, {"2026-07-01", "2026-07-01", "400"}} {
+		rr := rrs[i]
+		got := [3]string{rr.Start, rr.End, strconv.FormatFloat(float64(rr.Rates.Rate[0].Base.AmountBeforeTax), 'f', -1, 64)}
+		if got != want || rr.RatePlanCode == "" || rr.RoomType != rrs[0].RoomType || len(rr.StayProfiles) != len(rrs[0].StayProfiles) {
+			t.Errorf("entry %d = %v %+v, want %v", i, got, rr, want)
+		}
+	}
+
+	// a gap (or an overlap) is an error: OPERA Cloud needs a rate on every night
+	x.RoomStays[0].RatePlans = []oxi.RatePlan{plan("2026-06-30", "1", "382.5"), plan("2026-07-02", "1", "400")}
+	if _, ps := Reservation(x, goldenReservationOptions(t)); !dayUseProblem(ps, SeverityError, "do not cover the stay night by night") {
+		t.Errorf("gap: %+v", ps)
+	}
+	x.RoomStays[0].RatePlans = []oxi.RatePlan{plan("2026-06-30", "2", "382.5"), plan("2026-07-01", "1", "400")}
+	if _, ps := Reservation(x, goldenReservationOptions(t)); !dayUseProblem(ps, SeverityError, "do not cover the stay night by night") {
+		t.Errorf("overlap: %+v", ps)
+	}
+}
+
 // TestReservationShare: mfshareCode names the partner; the leg with a rate is the main one.
 // With ShareRoomless the joining leg is sent without its room, the main leg keeps it.
 func TestReservationShare(t *testing.T) {
@@ -1113,6 +1214,73 @@ func TestReservationShareOverrideInventory(t *testing.T) {
 		}
 		if has := strings.Contains(string(raw), "overrideInventoryCheck"); has != tc.want {
 			t.Errorf("%s: key in the body %v, want %v", name, has, tc.want)
+		}
+	}
+}
+
+// TestReservationShareBlockSettings (phase 38a tests B5 b and B6): shareAutoBorrow puts
+// autoBorrowFromHouse on a joining leg that carries its block, and only there;
+// shareWithoutBlock leaves the block out of that leg with a warning (no autoBorrowFromHouse
+// then: the leg has no block). Main legs, legs not combined and reservations without a block
+// keep their block and get no flag; both off, no body has the key.
+func TestReservationShareBlockSettings(t *testing.T) {
+	main, join, plain, noBlock := minimalReservation(), minimalReservation(), minimalReservation(), minimalReservation()
+	main.RoomStays[0].ShareCode, join.RoomStays[0].ShareCode = "J1", "M1"
+	noBlock.RoomStays[0].ShareCode = "M1"
+	for _, x := range []*oxi.Reservation{join, noBlock} {
+		x.RoomStays[0].RatePlans[0].Rates[0].Amount.ValueNum = "0"
+		x.ReservationID = "J1"
+	}
+	main.ReservationID = "M1"
+	for _, x := range []*oxi.Reservation{main, join, plain} {
+		x.RoomStays[0].InventoryBlockCode = "SHB140427X"
+	}
+	opt := goldenReservationOptions(t)
+	opt.ShareRoomless = true
+	opt.BlockID = func(string) string { return "165546" }
+	for name, tc := range map[string]struct {
+		x                     *oxi.Reservation
+		borrow, without, keep bool
+		wantBorrow, wantBlock bool
+		wantWarn              bool
+	}{
+		"joining, borrow":             {join, true, false, false, true, true, false},
+		"joining, both off":           {join, false, false, false, false, true, false},
+		"joining, without block":      {join, false, true, false, false, false, true},
+		"joining, both on":            {join, true, true, false, false, false, true},
+		"joining, not combined":       {join, true, true, true, false, true, false},
+		"main leg, both on":           {main, true, true, false, false, true, false},
+		"plain reservation, both on":  {plain, true, true, false, false, true, false},
+		"joining without block in V5": {noBlock, true, true, false, false, false, false},
+	} {
+		o := opt
+		o.ShareAutoBorrow, o.ShareWithoutBlock = tc.borrow, tc.without
+		if tc.keep {
+			o.ShareKeepsRoom = func(rid string) bool { return rid == "J1" }
+		}
+		b, ps := Reservation(tc.x, o)
+		if HasErrors(ps) {
+			t.Fatalf("%s: %+v", name, ps)
+		}
+		item := resItem(t, b)
+		if item.AutoBorrowFromHouse != tc.wantBorrow {
+			t.Errorf("%s: autoBorrowFromHouse %v, want %v", name, item.AutoBorrowFromHouse, tc.wantBorrow)
+		}
+		if got := item.RoomStay.RoomRates[0].ReservationBlock != nil; got != tc.wantBlock {
+			t.Errorf("%s: block on the room rate %v, want %v", name, got, tc.wantBlock)
+		}
+		if got := findProblem(ps, "RoomStays/RoomStay/inventoryBlockCode") != nil; got != tc.wantWarn {
+			t.Errorf("%s: warning %v, want %v (%+v)", name, got, tc.wantWarn, ps)
+		}
+		if want := map[bool]string{true: "SHB140427X", false: ""}[tc.wantWarn]; ShareLeavesBlock(tc.x, o) != want {
+			t.Errorf("%s: ShareLeavesBlock %q, want %q", name, ShareLeavesBlock(tc.x, o), want)
+		}
+		raw, err := json.Marshal(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if has := strings.Contains(string(raw), "autoBorrowFromHouse"); has != tc.wantBorrow {
+			t.Errorf("%s: key in the body %v, want %v", name, has, tc.wantBorrow)
 		}
 	}
 }

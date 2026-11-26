@@ -320,7 +320,7 @@ func TestUtilityDeposit(t *testing.T) {
 	dir := t.TempDir()
 	mapDir := t.TempDir()
 	settings := filepath.Join(dir, "settings.json")
-	os.WriteFile(settings, []byte(`{"cashierId": 7, "migrationPaymentMethod": "CA"}`), 0o644)
+	os.WriteFile(settings, []byte(`{"cashierId": 7, "migrationPaymentMethod": "CA", "extractIdColumn": "RESV_NAME_ID"}`), 0o644)
 	storePath := filepath.Join(dir, "runs", "store.db")
 	base := []string{"--env", env, "--settings", settings, "--mapping", mapDir, "--store", storePath, "utility"}
 	csv := filepath.Join(dir, "Deposit_Ledger.csv")
@@ -447,7 +447,7 @@ func TestUtilityGuestLedger(t *testing.T) {
 	env := writeEnv(t, srv.URL, "ALLOW_PRODUCTION=true\n")
 	dir := t.TempDir()
 	settings := filepath.Join(dir, "settings.json")
-	os.WriteFile(settings, []byte(`{"cashierId": 24, "migrationPaymentMethod": "CA", "migrationTransactionCode": "9451"}`), 0o644)
+	os.WriteFile(settings, []byte(`{"cashierId": 24, "migrationPaymentMethod": "CA", "migrationTransactionCode": "9451", "extractIdColumn": "RESV_NAME_ID"}`), 0o644)
 	base := []string{"--env", env, "--settings", settings, "--mapping", t.TempDir(), "--store", filepath.Join(dir, "runs", "store.db"), "utility"}
 	csv := filepath.Join(dir, "Guest_Ledger.csv")
 	os.WriteFile(csv, []byte(`"CONFIRMATION_NO","EXTERNAL_REFERENCE","CURRENCY","GUEST_BALANCE","FOLIO_VIEW","GUEST_NAME","ROOM"`+"\n"+

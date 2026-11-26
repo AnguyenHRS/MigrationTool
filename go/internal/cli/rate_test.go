@@ -22,7 +22,8 @@ func TestRateShow(t *testing.T) {
 	})
 	mux.HandleFunc("GET /rtp/v1/hotels/AJM/ratePlans/BAR", func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, `{"ratePlans":[{"ratePlanCode":"BAR","advancedDailyBase":true,"daily":false,
-			"primaryDetails":{"baseType":"Flat","startSellDate":"2020-01-01"},"ratePlanScheduleInfo":{"schedulesDefined":true}}]}`)
+			"primaryDetails":{"baseType":"Flat","startSellDate":"2020-01-01"},"ratePlanScheduleInfo":{"schedulesDefined":true},
+			"classifications":{"sourceCode":"TRP"},"controls":{"sell":{"minimumOccupancy":1,"maximumOccupancy":3}}}]}`)
 	})
 	mux.HandleFunc("GET /rtp/v1/hotels/AJM/ratePlans/BAR/schedules", func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, `{"ratePlanScheduleList":{"ratePlanSchedule":[{"ratePlanScheduleDetail":{"start":"2026-01-01","end":"2026-12-31",
@@ -58,6 +59,9 @@ func TestRateShow(t *testing.T) {
 			AdvancedDailyBase *bool
 			BaseType          string
 			SchedulesDefined  *bool
+			SourceCode        string
+			MinimumOccupancy  *int
+			MaximumOccupancy  *int
 			Schedules         []struct {
 				Start, End             string
 				RoomTypeList           []string
@@ -71,6 +75,10 @@ func TestRateShow(t *testing.T) {
 	}
 	if len(got) != 2 || !got[0].Found || got[1].Found || got[1].Plan != nil {
 		t.Fatalf("got %s", stdout.String())
+	}
+	// Phase 40a: the header's source code and occupancy are read back.
+	if p := got[0].Plan; p.SourceCode != "TRP" || p.MinimumOccupancy == nil || *p.MinimumOccupancy != 1 || *p.MaximumOccupancy != 3 {
+		t.Errorf("source/occupancy %s", stdout.String())
 	}
 	p := got[0].Plan
 	if !*p.AdvancedDailyBase || p.BaseType != "Flat" || !*p.SchedulesDefined || len(p.Schedules) != 1 ||

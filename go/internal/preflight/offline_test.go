@@ -22,6 +22,12 @@ const (
 // where EXB is in two cloud groups (the reference catalogue has no group data).
 func testOptions(t *testing.T) Options {
 	t.Helper()
+	return testOptionsWith(t, nil)
+}
+
+// testOptionsWith is testOptions with catalogue files replaced (file name -> JSON).
+func testOptionsWith(t *testing.T, lists map[string]string) Options {
+	t.Helper()
 	set, err := mapping.Load(mappingDir)
 	if err != nil {
 		t.Fatal(err)
@@ -43,6 +49,9 @@ func testOptions(t *testing.T) Options {
 	  {"code": "EXB", "description": "", "group": "SPECIALS"},
 	  {"code": "NS", "description": "", "group": "SMOKING"}
 	], "list": "preferences", "source": "cloud"}`)
+	for name, data := range lists {
+		writeFile(t, filepath.Join(dir, name), data)
+	}
 	cat, err := catalogue.Read(dir)
 	if err != nil {
 		t.Fatal(err)

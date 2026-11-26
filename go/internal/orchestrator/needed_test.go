@@ -79,7 +79,7 @@ func TestRoomRoutingFailedKeepsFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	if j := stepJob(t, st, "30081651", store.StepRoomRouting); res.Routing.Failed != 0 || j.Status != store.Failed ||
-		res.Files[files[0]] != FileFailed || res.Files[files[1]] != FileSuccess {
+		res.Files[files[0]] != FilePending || res.Files[files[1]] != FileSuccess {
 		t.Errorf("routing %+v, job %s, files %s %s; %v", res.Routing, j.Status, res.Files[files[0]], res.Files[files[1]], errorsOf(res.Problems))
 	}
 }
@@ -137,7 +137,7 @@ func TestShareOpenKeepsBothFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if j := stepJob(t, st, "30081652", store.StepCombineShare); j.Status != store.Failed || res.Files[files[0]] != FileFailed || res.Files[files[1]] != FileFailed {
+	if j := stepJob(t, st, "30081652", store.StepCombineShare); j.Status != store.Failed || res.Files[files[0]] != FilePending || res.Files[files[1]] != FilePending {
 		t.Errorf("job %s, files %s %s", j.Status, res.Files[files[0]], res.Files[files[1]])
 	}
 }
@@ -260,7 +260,7 @@ func TestCheckInOtherDateKeepsFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	if j = stepJob(t, st, "30081651", store.StepCheckIn); *res.CheckIns != (CheckInCounts{Invalid: 1}) || j.Status != store.Failed || j.LastError == "" ||
-		j.Attempt != 0 || res.Files[files[0]] != FileFailed {
+		j.Attempt != 0 || res.Files[files[0]] != FilePending {
 		t.Errorf("no room: %+v, job %s (%q, attempt %d), file %s", res.CheckIns, j.Status, j.LastError, j.Attempt, res.Files[files[0]])
 	}
 
@@ -302,7 +302,7 @@ func TestChangedInvalidIsPending(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if res.Reservations.Invalid != 1 || res.Reservations.Skipped != 0 || res.Files[files[0]] != FileFailed ||
+		if res.Reservations.Invalid != 1 || res.Reservations.Skipped != 0 || res.Files[files[0]] != FilePending ||
 			cloud.resCreates != 1 || len(cloud.linkBodies) != 0 || !hasProblem(res.Problems, "the new version is invalid, not updated") {
 			t.Errorf("changed and invalid: %+v, file %s, %d creates %d updates; %v", res.Reservations, res.Files[files[0]],
 				cloud.resCreates, len(cloud.linkBodies), res.Problems)
@@ -341,7 +341,7 @@ func TestChangedInvalidIsPending(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if res.Profiles.Invalid != 1 || res.Profiles.Skipped != 0 || res.Files[files[0]] != FileFailed || cloud.creates != 1 || cloud.profilePuts != 0 {
+		if res.Profiles.Invalid != 1 || res.Profiles.Skipped != 0 || res.Files[files[0]] != FilePending || cloud.creates != 1 || cloud.profilePuts != 0 {
 			t.Errorf("changed and invalid: %+v, file %s, %d creates %d PUTs; %v", res.Profiles, res.Files[files[0]], cloud.creates, cloud.profilePuts, res.Problems)
 		}
 		if j, _, _ := st.Get(ctx, store.EntityProfile, "15470", store.StepCreate); j.Status != store.Done {

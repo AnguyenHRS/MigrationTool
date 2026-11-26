@@ -2,6 +2,7 @@
 import { useMemo } from 'react'
 import { Issue } from '../api'
 import { useRowLimit } from '../components'
+import { ignoreReason } from './validateModel'
 
 export type Outcome = 'Ready' | 'Failed' | 'Ignore' | 'Update'
 
@@ -40,7 +41,7 @@ export function sortFiles(files: Record<string, string> | undefined, issues: Iss
           own.find((i) => i.field === 'version')?.problem ?? // validate names the version and its error
           'another version of this record has an error')
         : o === 'Ignore'
-          ? (own.find((i) => /not migrated/.test(i.problem))?.problem ?? 'nothing left to migrate')
+          ? (own.find((i) => ignoreReason.test(i.problem))?.problem ?? 'nothing left to migrate')
           : o === 'Update'
             ? (own.find((i) => /moved to UPDATE/.test(i.problem))?.problem ?? 'in OPERA Cloud already, export changed')
             : ''

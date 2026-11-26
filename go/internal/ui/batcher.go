@@ -24,6 +24,10 @@ type PostBatch struct {
 	Lines  []string                  `json:"lines"`
 	// PausedReason: why the outage breaker paused the post (phase 32f); "" when it is not.
 	PausedReason string `json:"pausedReason"`
+	// Files: the files processed so far (their own record has a result, older versions with it);
+	// FilesTotal: the files the post takes, 0 until it says (phase 39c).
+	Files      int `json:"files"`
+	FilesTotal int `json:"filesTotal"`
 }
 
 // eventBatcher gathers a post's events and log lines and sends them as PostBatch. Safe for
@@ -31,6 +35,8 @@ type PostBatch struct {
 type eventBatcher struct {
 	mu     sync.Mutex
 	counts map[string]map[string]int
+	files  map[string]bool // the files processed so far (phase 39c)
+	total  int
 	lines  []string
 	reason string
 	dirty  bool
@@ -41,7 +47,7 @@ type eventBatcher struct {
 }
 
 func newEventBatcher(emit func(PostBatch)) *eventBatcher {
-	return &eventBatcher{counts: map[string]map[string]int{}, lines: []string{}, emit: emit}
+	return &eventBatcher{counts: map[string]map[string]int{}, files: map[string]bool{}, lines: []string{}, emit: emit}
 }
 
 // start sends a batch every interval while something changed, until close.
@@ -79,6 +85,21 @@ func (b *eventBatcher) event(e orchestrator.Event) {
 		b.counts[e.Kind] = map[string]int{}
 	}
 	b.counts[e.Kind][e.Outcome]++
+	// Every event is a file's own record (a profile inside a reservation file sends none), so
+	// its file, and the older versions sorted with it, are processed.
+	for _, f := range append([]string{e.File}, e.Also...) {
+		if f != "" {
+			b.files[f] = true
+		}
+	}
+	b.dirty = true
+}
+
+// filesTotal records how many files the post takes (Control.OnFiles).
+func (b *eventBatcher) filesTotal(n int) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.total = n
 	b.dirty = true
 }
 
@@ -108,7 +129,8 @@ func (b *eventBatcher) flush() {
 		b.mu.Unlock()
 		return
 	}
-	batch := PostBatch{Counts: make(map[string]map[string]int, len(b.counts)), Lines: append([]string{}, b.lines...), PausedReason: b.reason}
+	batch := PostBatch{Counts: make(map[string]map[string]int, len(b.counts)), Lines: append([]string{}, b.lines...), PausedReason: b.reason,
+		Files: len(b.files), FilesTotal: b.total}
 	for k, c := range b.counts {
 		batch.Counts[k] = maps.Clone(c)
 	}

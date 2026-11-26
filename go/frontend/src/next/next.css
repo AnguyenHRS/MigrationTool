@@ -140,6 +140,9 @@
 .next .n-stepbody[hidden] { display: none; }
 .next .n-body[hidden] { display: none; }
 .next .n-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+/* Last post (phase 39c): one row per kind, inside the card. */
+.next .n-lastpost { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.next .n-lastpost .n-row > span { overflow-wrap: anywhere; }
 .next .n-card h2, .next .n-stage h2 { margin: 0; font-size: 17px; font-weight: 600; }
 .next .n-card > p { margin: 0; color: var(--n-muted); font-size: 14px; }
 .next .n-stage { align-items: stretch; }

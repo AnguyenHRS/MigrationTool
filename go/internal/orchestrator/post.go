@@ -222,8 +222,12 @@ type PostResult struct {
 	// Files is each XML file of the run and its outcome (FileSuccess, FileFailed, FilePending,
 	// FileNotSent, FileIgnore, FileUpdate),
 	// for sorting the export folder; written to files.json.
-	Files    map[string]string
-	Problems []Issue
+	Files map[string]string
+	// FileKinds counts the processed files per kind of their own record, FilesProcessed all of
+	// them (phase 39c): the kinds add up to the files the sort moves into a folder.
+	FileKinds      map[string]*FileKindCounts
+	FilesProcessed int
+	Problems       []Issue
 }
 
 type outcome int
@@ -243,7 +247,7 @@ const (
 	outNotSent // kept back by post --limit or a stop: nothing sent, the next run takes it (phase 20d)
 	outIgnored // block: status Cancel, Lost or Refused in OPERA Cloud, not migrated (Ignore, phase 28b)
 	// outUpdateFailed: in OPERA Cloud already, the update from a newer export was refused or read
-	// back different (phase 37c): counted as failed, the file goes to Failed_update.
+	// back different (phase 37c): counted as failed, the file goes to UPDATE (phase 37f).
 	outUpdateFailed
 )
 
@@ -308,6 +312,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		}
 	}()
 	outcomes := newFileOutcomes(files)
+	own := ownRecords(profiles, reservations, blocks)
 	for f := range changed {
 		outcomes[f] = FileUpdate
 		opt.Log("file %s: %s", f, ChangedProblem(changed[f]))
@@ -325,6 +330,10 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	hashes := fileHashes{}
 	pkgs, pkgIssues := collectPackages(ctx, files)
 	res.Problems = opt.Trail.add(res.Problems, pkgIssues...)
+	// Phase 39c: each file's kind and own records, and which were in OPERA Cloud before the post.
+	recs := mainRecords(profiles, reservations, blocks, stays, rates, pkgs)
+	before := doneBefore(ctx, opt.Store, recs)
+	opt.filesTotal(filesToTake(files, len(changed), opt.Limit))
 	runFiles := recordFiles(ctx, opt, profiles, reservations, blocks, stays, rates, pkgs, &hashes)
 	pkgs, groups := splitGroups(pkgs)
 	if len(changed) > 0 {
@@ -559,7 +568,8 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		rid string
 	}
 	var jobs []resJob
-	seen := map[string]string{} // V5 reservation ID -> first file
+	seen := map[string]string{}    // V5 reservation ID -> first file
+	dupOf := map[string][]string{} // first file -> the files of the same V5 reservation ID after it
 	var cancelled []reservationSource
 	if opt.CancellationSync {
 		var issues []Issue
@@ -573,9 +583,10 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	for _, r := range reservations {
 		rid := strings.TrimSpace(r.res.ReservationID)
 		if first, dup := seen[rid]; dup && rid != "" {
-			res.Problems = opt.Trail.add(res.Problems, Issue{Entity: store.EntityReservation, File: r.file, SrcID: rid, Problem: "same V5 reservation ID as " + first + "; this file is ignored", Severity: transform.SeverityError})
-			res.Reservations.Invalid++
-			outcomes.set(r.file, FileFailed)
+			// Another message of a reservation already in the run: not posted, and sorted with
+			// the file that is, as a superseded version (phase 39b, user).
+			res.Problems = opt.Trail.add(res.Problems, Issue{Entity: store.EntityReservation, File: r.file, SrcID: rid, Problem: "same V5 reservation ID as " + first + "; this file is not posted and goes where " + first + " goes", Severity: transform.SeverityWarning})
+			dupOf[first] = append(dupOf[first], r.file)
 			continue
 		}
 		seen[rid] = r.file
@@ -585,28 +596,55 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	for _, j := range jobs {
 		all = append(all, j.src)
 	}
+	rids := make([]string, len(jobs))
+	for i, j := range jobs {
+		rids[i] = j.rid
+	}
+	var units [][]int
+	var pairOf map[int]sharePair
 	if opt.CombineShares {
 		// A joining leg that will not be combined keeps its room (phase 18b, 18c).
 		set := pairShares(all, opt.Reservation, reservationInCloud(ctx, opt.Store))
 		keep := set.keepRoom
 		opt.Reservation.ShareKeepsRoom = func(rid string) bool { return keep[rid] }
 		opt.waitMain = set.waitMain
+		// A share with every leg in the run is one unit: main leg first (phase 38b).
+		units, pairOf = shareUnits(rids, set.pairs)
+	} else {
+		for i := range jobs {
+			units = append(units, []int{i})
+		}
 	}
 	rresults := make([]jobResult, len(jobs))
-	reservationPanic := func(i int, p any) {
-		rresults[i] = panicResult(store.EntityReservation, jobs[i].src.file, jobs[i].rid, p)
-		opt.event("reservation", jobs[i].rid, jobs[i].src.file, rresults[i])
-	}
-	runPoolOnPanic(ctx, opt.Workers, len(jobs), func(ctx context.Context, i int) {
-		if opt.closed(jobs[i].src.file) {
-			rresults[i] = notSentResult()
-		} else {
-			rresults[i] = postReservation(ctx, jobs[i].src, jobs[i].rid, hashes.of(jobs[i].src.file), locks, opt)
+	filled := make([]bool, len(jobs))
+	combined := make([]*jobResult, len(jobs)) // shares joined in the pool, at the joining leg
+	reservationPanic := func(u int, p any) {
+		for _, i := range units[u] {
+			if !filled[i] {
+				rresults[i] = panicResult(store.EntityReservation, jobs[i].src.file, jobs[i].rid, p)
+				opt.event("reservation", jobs[i].rid, jobs[i].src.file, rresults[i], jobs[i].src.superseded...)
+			}
 		}
-		opt.event("reservation", jobs[i].rid, jobs[i].src.file, rresults[i])
+	}
+	runPoolOnPanic(ctx, opt.Workers, len(units), func(ctx context.Context, u int) {
+		postUnit(ctx, units[u], pairOf, all, rids, &hashes, locks, opt, rresults, filled, combined)
 	}, reservationPanic)
 	if err := ctx.Err(); err != nil {
 		return nil, err
+	}
+	// Shares joined in the pool are counted here, so a stop that skips the post-phases keeps
+	// them; the share post-phase leaves those pairs out.
+	unitShared := map[string]bool{}
+	var unitShares ShareCounts
+	for i, r := range combined {
+		if r != nil {
+			unitShares.add(r.profile)
+			res.Problems = opt.Trail.add(res.Problems, r.problems...)
+			unitShared[sharePairKey(pairOf[i].mainID, pairOf[i].joinID)] = true
+		}
+	}
+	if len(unitShared) > 0 {
+		res.Shares = &unitShares
 	}
 	for i, r := range rresults {
 		res.Problems = append(res.Problems, r.problems...)
@@ -661,10 +699,11 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		res.Problems = opt.Trail.add(res.Problems, issues...)
 	}
 	if opt.CombineShares && !stopped {
-		counts, issues := combineShares(ctx, all, &hashes, opt) // a partner whose stay is over is reported
+		counts, issues := combineShares(ctx, all, &hashes, opt, unitShared) // a partner whose stay is over is reported
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
+		counts.plus(unitShares)
 		res.Shares = &counts
 		res.Problems = opt.Trail.add(res.Problems, issues...)
 	}
@@ -710,11 +749,17 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		}
 	}
 	outcomes.notePostPhases(ctx, opt.Store, needed)
-	// Older messages of a reservation follow the one posted (phase 18e), as for rates.
+	outcomes.settleInCloud(ctx, opt.Store, own)
+	// Older messages of a reservation follow the one posted (phase 18e), as for rates, and so
+	// does a file of the same V5 reservation ID (phase 39b).
 	for _, r := range append(reservations, cancelled...) {
 		outcomes.follow(r.file, r.superseded)
 	}
+	for first, dups := range dupOf {
+		outcomes.follow(first, dups)
+	}
 	res.Files = outcomes.result()
+	res.FileKinds, res.FilesProcessed = fileKindCounts(ctx, opt.Store, res.Files, recs, before)
 	return res, nil
 }
 
@@ -1473,4 +1518,25 @@ func (h *fileHashes) of(path string) string {
 	sum := sha256.Sum256(data)
 	h.m[path] = hex.EncodeToString(sum[:])
 	return h.m[path]
+}
+
+// ownRecords lists each file's own records for settleInCloud: its profiles (not one embedded in
+// a reservation or block file), its reservations (embedded sharers included: they are records of
+// the file) and its blocks.
+func ownRecords(profiles []profileSource, reservations []reservationSource, blocks []blockSource) map[string][]ownKey {
+	own := map[string][]ownKey{}
+	for _, p := range profiles {
+		if !p.embedded {
+			own[p.file] = append(own[p.file], ownKey{store.EntityProfile, p.v5})
+		}
+	}
+	for _, r := range reservations {
+		if rid := strings.TrimSpace(r.res.ReservationID); rid != "" {
+			own[r.file] = append(own[r.file], ownKey{store.EntityReservation, rid})
+		}
+	}
+	for _, b := range blocks {
+		own[b.file] = append(own[b.file], ownKey{store.EntityBlock, b.code})
+	}
+	return own
 }

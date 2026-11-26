@@ -54,14 +54,7 @@ var emailRe = regexp.MustCompile(`[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}
 // Text masks free text (tool output, problem texts): card numbers that pass the Luhn check keep
 // their last four digits, e-mail addresses are replaced. Other numbers (record IDs) stay.
 func Text(s string) string {
-	s = panRe.ReplaceAllStringFunc(s, func(m string) string {
-		digits := strings.NewReplacer(" ", "", "-", "").Replace(m)
-		if !luhn(digits) {
-			return m
-		}
-		return "****" + digits[len(digits)-4:]
-	})
-	return emailRe.ReplaceAllString(s, Masked)
+	return emailRe.ReplaceAllString(Cards(s), Masked)
 }
 
 func luhn(d string) bool {

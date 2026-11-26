@@ -55,6 +55,16 @@ export default function Assistant(props: { onClose?: () => void; onPopOut?: () =
     setChat([])
     setCode('')
   }
+  // Full XML access (phase 37g): shown only once XML access is on. The assistant then sees and may
+  // change personal fields, which go to the AI provider; card data never. A new conversation starts.
+  const setFullAccess = async (on: boolean) => {
+    try {
+      setStatus(await App.AISetXMLFullAccess(on))
+      setChat([])
+    } catch (e) {
+      setMsg({ kind: 'err', text: errorText(e) })
+    }
+  }
   const [changes, setChanges] = useState<tools.XMLChange[]>([])
   const loadChanges = () =>
     App.AIXMLChanges()
@@ -312,6 +322,21 @@ export default function Assistant(props: { onClose?: () => void; onPopOut?: () =
             <input type="password" value={code} onChange={(e) => setCode(e.target.value)} style={{ width: 140 }} onKeyDown={(e) => e.key === 'Enter' && unlockXML()} />
             <button className="b small blank" onClick={unlockXML} disabled={busy} aria-label=" " />
           </span>
+          {status?.xmlAccess && (
+            <>
+              <span>Full XML access</span>
+              <span className="row">
+                <span className={status.xmlFullAccess ? 'badge warn' : 'sub'}>
+                  {status.xmlFullAccess
+                    ? 'On: names, e-mails and addresses of the export are sent to the AI provider; cards never'
+                    : 'Off: personal data is masked and cannot be changed'}
+                </span>
+                <button className="b small" onClick={() => setFullAccess(!status.xmlFullAccess)} disabled={busy}>
+                  {status.xmlFullAccess ? 'Turn off' : 'Turn on'}
+                </button>
+              </span>
+            </>
+          )}
           <span>Model</span>
           <input
             className="mono"
@@ -377,6 +402,7 @@ export default function Assistant(props: { onClose?: () => void; onPopOut?: () =
               <div key={c.id} className="ai-change">
                 <div className="mono">
                   {baseName(c.file)}{c.path ? ` · ${c.path}` : ''}
+                  {c.full && <span className="badge warn"> full access</span>}
                 </div>
                 {c.items?.length ? (
                   <div>
@@ -385,6 +411,11 @@ export default function Assistant(props: { onClose?: () => void; onPopOut?: () =
                       <div key={`${it.op}${it.path}${it.from}`} className="mono">
                         {it.op === 'remove' ? (
                           <>remove {it.path}</>
+                        ) : it.op === 'replace' ? (
+                          <>
+                            replace {it.path === '/' ? 'the whole file' : it.path} ({(it.xml ?? '').length} characters):{' '}
+                            <span className="new">{(it.xml ?? '').slice(0, 400)}{(it.xml ?? '').length > 400 ? ' …' : ''}</span>
+                          </>
                         ) : it.op === 'add' ? (
                           <>
                             add to {it.path}: <span className="new">{it.xml}</span>

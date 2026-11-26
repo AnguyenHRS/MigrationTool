@@ -20,7 +20,8 @@ import (
 
 const trackingFixture = "../v5extract/testdata/futures.xlsx"
 
-// trackingStore is a job store where 7900001 was posted as cloud reservation 5001.
+// trackingStore is a job store where 7900001 was posted as cloud reservation 5001; V5 shares it
+// with 7900002, never posted (Share tracking, 37i).
 func trackingStore(t *testing.T) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "runs", "store.db")
@@ -31,6 +32,8 @@ func trackingStore(t *testing.T) string {
 	if err := st.Seed(context.Background(), store.EntityReservation, "7900001", store.StepCreate, "a.xml", "h", "5001"); err != nil {
 		t.Fatal(err)
 	}
+	st.SetShareLeg(context.Background(), "7900001", []string{"7900002"}, true)
+	st.SetShareLeg(context.Background(), "7900002", []string{"7900001"}, false)
 	st.Close()
 	return path
 }
@@ -38,6 +41,12 @@ func trackingStore(t *testing.T) string {
 type monitorOut struct {
 	Summary struct {
 		InExtract, Posted, ReadBackOK, NotReadBack, NeedAttention int
+		Shares                                                    struct{ Groups, Complete, Incomplete, LegsMissing int }
+	}
+	Shares []struct {
+		MainV5, MainOC   string
+		Expected, Joined int
+		Legs             []struct{ V5, State string }
 	}
 	Rows     []struct{ Kind, V5ID string }
 	Readback []store.ReadbackRange
@@ -47,7 +56,12 @@ type monitorOut struct {
 func runMonitorCmd(t *testing.T, env, storePath string, extra ...string) (int, monitorOut, string) {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
-	args := append([]string{"--env", env, "--settings", filepath.Join(t.TempDir(), "none.json"), "--mapping", filepath.Join(t.TempDir(), "none"),
+	// The fixture's jobs are posted by RESV_NAME_ID: the hotel's Match by setting (phase 37h).
+	settings := filepath.Join(t.TempDir(), "settings.json")
+	if err := os.WriteFile(settings, []byte(`{"extractIdColumn": "RESV_NAME_ID"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	args := append([]string{"--env", env, "--settings", settings, "--mapping", filepath.Join(t.TempDir(), "none"),
 		"--store", storePath, "monitor", "reservations", trackingFixture}, extra...)
 	code := run(context.Background(), args, &stdout, &stderr)
 	var out monitorOut
@@ -80,7 +94,16 @@ func TestMonitorOffline(t *testing.T) {
 	if out.Summary.InExtract != 11 || out.Summary.Posted != 1 || out.Summary.NotReadBack != 1 || out.Summary.NeedAttention != 10 || out.Run != "" {
 		t.Errorf("summary %+v run %q", out.Summary, out.Run)
 	}
-	for _, name := range []string{"tracking.json", "tracking.csv"} {
+	if sh := out.Summary.Shares; sh.Groups != 1 || sh.Incomplete != 1 || sh.LegsMissing != 1 || len(out.Shares) != 1 ||
+		out.Shares[0].MainV5 != "7900001" || out.Shares[0].MainOC != "5001" || len(out.Shares[0].Legs) != 1 ||
+		out.Shares[0].Legs[0].State != "notPosted" {
+		t.Errorf("shares %+v %+v", sh, out.Shares)
+	}
+	if b, err := os.ReadFile(filepath.Join(out.Out, "shares.csv")); err != nil ||
+		!strings.Contains(string(b), "7900001,5001,7900002,,notPosted,not in any posted export,0/1") {
+		t.Errorf("shares.csv %v\n%s", err, b)
+	}
+	for _, name := range []string{"tracking.json", "tracking.csv", "shares.csv"} {
 		b, err := os.ReadFile(filepath.Join(out.Out, name))
 		if err != nil {
 			t.Fatal(err)

@@ -3,10 +3,12 @@ package orchestrator
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"time"
 
 	"oxi2ohip/internal/ohip"
+	"oxi2ohip/internal/oxi"
 	"oxi2ohip/internal/store"
 	"oxi2ohip/internal/transform"
 )
@@ -50,6 +52,24 @@ func laterBlockID(st *store.Store, later []string) func(string) string {
 		}
 		return ids(code)
 	}
+}
+
+// withShareBlock adds to later the block a joining share leg is created without (setting
+// shareWithoutBlock, phase 38a test B6), so its block link job is recorded like that of a
+// reservation whose block is not in the cloud yet.
+func withShareBlock(later []string, r *oxi.Reservation, ropt transform.ReservationOptions) []string {
+	code := transform.ShareLeavesBlock(r, ropt)
+	if code == "" || slices.Contains(later, "block:"+code) {
+		return later
+	}
+	return append(later, "block:"+code)
+}
+
+// shareJoinOpen tells whether the reservation is a joining share leg whose join is not done:
+// with shareWithoutBlock its block link waits for the join (phase 38a test B6).
+func shareJoinOpen(ctx context.Context, st *store.Store, rid string) bool {
+	j, ok, err := st.Get(ctx, store.EntityReservation, rid, store.StepCombineShare)
+	return err == nil && ok && j.Status != store.Done
 }
 
 // enqueueBlockLink records that the reservation must be linked to its block once the block
@@ -159,6 +179,10 @@ func linkBlock(ctx context.Context, j store.Job, opt PostOptions) jobResult {
 				}
 			}
 			issue(transform.SeverityPending, "block "+code+" is not in the cloud yet: reservation "+cloudID+" is posted without it and linked once the block is posted")
+			return outWaiting
+		}
+		if opt.Reservation.ShareWithoutBlock && shareJoinOpen(ctx, st, j.SrcID) {
+			issue(transform.SeverityPending, "block link of reservation "+cloudID+" waits until its share is joined (setting shareWithoutBlock)")
 			return outWaiting
 		}
 		blockCloud, _, err := st.DstID(ctx, store.EntityBlock, code)

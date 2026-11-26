@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"oxi2ohip/internal/ohip"
+	"oxi2ohip/internal/v5key"
 	"oxi2ohip/internal/v5report"
 )
 
@@ -166,7 +167,7 @@ func TestVerifyChecks(t *testing.T) {
 	}
 	fd := &fakeDeposits{byPMS: map[string][]string{"1": {"R1"}, "2": {"R2"}}, paid: map[string]float64{"R1": 50}, currency: map[string]string{}}
 	dep, err := CheckDeposits(ctx, depositRows(t, `H,1,01-DEC-25,C1,BTN,100.50,,CS`, `H,2,01-DEC-25,C2,BTN,7,,CS`),
-		DepositInput{BusinessDate: "2025-11-20", HotelID: "H", Verify: true}, fd)
+		DepositInput{BusinessDate: "2025-11-20", HotelID: "H", Verify: true, KeyColumn: v5key.ResvNameID}, fd)
 	if err != nil {
 		t.Fatal(err)
 	}

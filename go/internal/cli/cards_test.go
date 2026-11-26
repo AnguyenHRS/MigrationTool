@@ -38,13 +38,13 @@ func TestLiveCardNumbers(t *testing.T) {
 	if len(skipped) != 0 || !v.Has("29525401", "4444") {
 		t.Fatalf("vault: skipped %v", skipped)
 	}
-	if n, ok := liveCardNumbers(v, true)("29525401", "4444"); !ok || n != "5555555555554444" {
+	if n, ok := liveCardNumbers(v, true, nil)("29525401", "4444"); !ok || n != "5555555555554444" {
 		t.Errorf("UAT number ok=%v", ok)
 	}
-	if n, ok := liveCardNumbers(v, false)("29525401", "4444"); !ok || n != cliTestMC {
+	if n, ok := liveCardNumbers(v, false, nil)("29525401", "4444"); !ok || n != cliTestMC {
 		t.Errorf("production number ok=%v", ok)
 	}
-	if _, ok := liveCardNumbers(v, true)("29525401", "0000"); ok {
+	if _, ok := liveCardNumbers(v, true, nil)("29525401", "0000"); ok {
 		t.Error("number for an unknown card")
 	}
 	// A masked or partial value is no guest card: as is on UAT too (decisions.md 2026-11-21).
@@ -54,11 +54,36 @@ func TestLiveCardNumbers(t *testing.T) {
 		`<CreditCard><creditCardCode>ZZ</creditCardCode><creditCardNumber>`+cliTestMC[:12]+`9999</creditCardNumber></CreditCard></Reservation>`), 0o644)
 	mv, _ := oxi.ReadCardNumbers([]string{masked})
 	for _, uat := range []bool{true, false} {
-		if n, ok := liveCardNumbers(mv, uat)("7", "0408"); !ok || n != "XXXXXXXXXXXX0408" {
+		if n, ok := liveCardNumbers(mv, uat, nil)("7", "0408"); !ok || n != "XXXXXXXXXXXX0408" {
 			t.Errorf("masked value on uat=%v: %v %q", uat, ok, n)
 		}
 	}
-	if liveCardNumbers(nil, true) != nil {
+	// A hotel's own V5 type (VAW) gets the test number of the number's brand on UAT
+	// (decisions.md 2026-11-25); the brand of the number wins over the V5 type.
+	own := filepath.Join(dir, "own.xml")
+	os.WriteFile(own, []byte(`<Reservation xmlns="reservation.fidelio.5.0"><reservationID>8</reservationID>`+
+		`<CreditCard><creditCardCode>VAW</creditCardCode><creditCardNumber>4012888888881881</creditCardNumber></CreditCard>`+
+		`<CreditCard><creditCardCode>VA</creditCardCode><creditCardNumber>`+cliTestMC[:12]+`4444</creditCardNumber></CreditCard></Reservation>`), 0o644)
+	ov, _ := oxi.ReadCardNumbers([]string{own})
+	if n, ok := liveCardNumbers(ov, true, nil)("8", "1881"); !ok || n != "4111111111111111" {
+		t.Errorf("VAW on UAT: %v %q", ok, n)
+	}
+	if n, ok := liveCardNumbers(ov, true, nil)("8", "4444"); !ok || n != "5555555555554444" {
+		t.Errorf("MC number under V5 type VA on UAT: %v %q", ok, n)
+	}
+	// Phase 39a: a full (Luhn-valid) number with no known brand and the hotel's own type (VAW) has no test
+	// number on UAT, unless cardBrands names its brand.
+	odd := filepath.Join(dir, "odd.xml")
+	os.WriteFile(odd, []byte(`<Reservation xmlns="reservation.fidelio.5.0"><reservationID>9</reservationID>`+
+		`<CreditCard><creditCardCode>VAW</creditCardCode><creditCardNumber>7000000000011234</creditCardNumber></CreditCard></Reservation>`), 0o644)
+	dv, _ := oxi.ReadCardNumbers([]string{odd})
+	if _, ok := liveCardNumbers(dv, true, nil)("9", "1234"); ok {
+		t.Error("VAW with no brand in its number got a UAT test number without cardBrands")
+	}
+	if n, ok := liveCardNumbers(dv, true, map[string]string{"VAW": "VA"})("9", "1234"); !ok || n != "4111111111111111" {
+		t.Errorf("VAW through cardBrands on UAT: %v %q", ok, n)
+	}
+	if liveCardNumbers(nil, true, nil) != nil {
 		t.Error("no vault must give no lookup")
 	}
 	for typ, want := range map[string]bool{"VA": true, "mc": true, "EC": true, "AX": true, "JC": true, "UP": true, "ZZ": false} {

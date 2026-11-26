@@ -140,3 +140,27 @@ func TestRateDetailAmountsParse(t *testing.T) {
 		t.Errorf("unknown %v detail %+v", f.Unknown, d)
 	}
 }
+
+// TestRateAmountsAreRead: phase 40a. The fields of a priced V5 rate (PDXSIN TCBAR) are read:
+// detail amounts, occupancy, source code and the BAR / ROD / daily base offsets.
+func TestRateAmountsAreRead(t *testing.T) {
+	xml := `<RateHeader xmlns="rate.fidelio.6.0" rateStatus="ACTIVE"><rateCode>TCB</rateCode>
+<sourceCode>TRP</sourceCode><RateDetails><RateDetail><rateCode>TCB</rateCode><startDate>2026-01-01</startDate>
+<endDate>2026-12-31</endDate><roomTypeList>BKO</roomTypeList><rate1>999</rate1><rate2>998</rate2><rate3>997</rate3>
+<rate4>996</rate4><rate5>995</rate5><extraBed>80</extraBed></RateDetail></RateDetails><minOccupancy>1</minOccupancy>
+<maxOccupancy>3</maxOccupancy><rodBaseFltPct>FLT</rodBaseFltPct><rodBaseRounding>N</rodBaseRounding>
+<bbarBaseFltPct>FLT</bbarBaseFltPct><bbarBaseRounding>N</bbarBaseRounding><bbarBaseAmount>0</bbarBaseAmount>
+<dbaseFltPct>FLT</dbaseFltPct><dbaseRounding>N</dbaseRounding></RateHeader>`
+	f, err := parseBytes([]byte(xml))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(f.Unknown) > 0 {
+		t.Errorf("unknown %q", f.Unknown)
+	}
+	r := f.Rate
+	d := r.Details[0]
+	if d.Rate1 != "999" || d.Rate5 != "995" || d.ExtraBed != "80" || r.MinOccupancy != "1" || r.MaxOccupancy != "3" || r.SourceCode != "TRP" {
+		t.Errorf("rate %+v detail %+v", r, d)
+	}
+}

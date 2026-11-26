@@ -147,7 +147,7 @@ var fcAction, linkAction, relAction, negAction = FieldAction{ReservationFixedCha
 // Done; the 17c body (one object, no currency); post, read-back and a re-run that sends nothing.
 func TestReservationFixedCharge(t *testing.T) {
 	cloud := newLinkCloud()
-	env := linkEnv(t, fcAction, store.EntityReservation, "RESV_NAME_ID,TRX_CODE,BEGIN_DATE,END_DATE,FREQUENCY,QUANTITY,PRICE,CURRENCY,PERCENTAGE,SUPPLEMENT\n"+
+	env := linkEnv(t, fcAction, store.EntityReservation, "CONFIRMATION_NO,TRX_CODE,BEGIN_DATE,END_DATE,FREQUENCY,QUANTITY,PRICE,CURRENCY,PERCENTAGE,SUPPLEMENT\n"+
 		"V1,1001,2026-12-01,2026-12-03,d,2,25.50,,,Late checkout\n"+ // 2: new
 		"V1,1000,2026-12-01,2026-12-03,D,,10,sgd,,\n"+ // 3: the cloud's, currency the reservation's
 		"V1,1001,2026-12-01,2026-12-03,W,,1,,,\n"+ // 4: weekly
@@ -178,24 +178,51 @@ func TestReservationFixedCharge(t *testing.T) {
 	}
 }
 
+// TestReservationFixedChargeChanged: a line whose transaction code the reservation already holds
+// with other values is Differs and never added beside it (it would bill twice); a file that adds
+// one code for two periods posts both (the first one posted is its own line's, not a conflict).
+func TestReservationFixedChargeChanged(t *testing.T) {
+	cloud := newLinkCloud()
+	env := linkEnv(t, fcAction, store.EntityReservation, "CONFIRMATION_NO,TRX_CODE,BEGIN_DATE,END_DATE,FREQUENCY,QUANTITY,PRICE,CURRENCY,PERCENTAGE,SUPPLEMENT\n"+
+		"V1,1000,2026-12-01,2026-12-03,D,,12,,,\n"+ // 2: the cloud has 1000 at 10
+		"V1,1001,2026-12-01,2026-12-01,O,,5,,,\n"+ // 3: new code, first period
+		"V1,1001,2026-12-03,2026-12-03,O,,5,,,\n", cloud) // 4: same code, second period
+	rows := runCheck(t, fcAction, env)
+	if got, want := lineStatuses(rows), "2:Differs 3:Ready 4:Ready"; got != want {
+		t.Fatalf("statuses = %s, want %s", got, want)
+	}
+	if rows[0].Cloud != "1000 D 2026-12-01..2026-12-03 10" || rows[0].Severity != "error" {
+		t.Errorf("differs row = %+v", rows[0])
+	}
+	fcAction.Post(context.Background(), env, rows)
+	if got := lineStatuses(rows); got != "2:Differs 3:Changed 4:Changed" || len(cloud.calls) != 2 {
+		t.Fatalf("post %s %v", got, cloud.calls)
+	}
+	rows = runCheck(t, fcAction, env)
+	fcAction.Post(context.Background(), env, rows)
+	if got := lineStatuses(rows); got != "2:Differs 3:Done 4:Done" || len(cloud.calls) != 2 {
+		t.Errorf("re-run %s %v", got, cloud.calls)
+	}
+}
+
 // TestLinkedReservation: the other reservation's cloud ID from the job store (not there =
 // Waiting, a second V5 ID); itself = Error; already linked = Done; Oracle's sample body sent to
 // the other reservation's path; post, read-back and a re-run that sends nothing.
 func TestLinkedReservation(t *testing.T) {
 	cloud := newLinkCloud()
-	env := linkEnv(t, linkAction, store.EntityReservation, "RESV_NAME_ID,LINK_TO_V5_RESERVATION_ID\n"+
+	env := linkEnv(t, linkAction, store.EntityReservation, "CONFIRMATION_NO,LINK_TO_CONFIRMATION_NO\n"+
 		"V1,V2\n"+ // 2: new link C1 -> C2
 		"V1,V9\n"+ // 3: V9 not migrated
 		"V1,V1\n"+ // 4: itself
 		"V9,V2\n", cloud) // 5: own not migrated
 	cloud.links["C1"] = append(cloud.links["C1"], "C3")
-	env.Rows = append(env.Rows, csvRows(t, linkAction.Input(), "RESV_NAME_ID,LINK_TO_V5_RESERVATION_ID\nV1,V3\n")[0])
+	env.Rows = append(env.Rows, csvRows(t, linkAction.Input(), "CONFIRMATION_NO,LINK_TO_CONFIRMATION_NO\nV1,V3\n")[0])
 	env.Rows[len(env.Rows)-1].Line = 6 // 6: already linked to C3
 	rows := runCheck(t, linkAction, env)
 	if got, want := lineStatuses(rows), "2:Ready 3:Waiting 4:Error 5:Waiting 6:Done"; got != want {
 		t.Fatalf("statuses = %s, want %s", got, want)
 	}
-	if !strings.Contains(rows[1].Problem, "V9 (LINK_TO_V5_RESERVATION_ID)") || rows[1].Severity != transform.SeverityPending {
+	if !strings.Contains(rows[1].Problem, "V9 (LINK_TO_CONFIRMATION_NO)") || rows[1].Severity != transform.SeverityPending {
 		t.Errorf("waiting row = %+v", rows[1])
 	}
 	reqs, _ := linkAction.Plan(env, rows)

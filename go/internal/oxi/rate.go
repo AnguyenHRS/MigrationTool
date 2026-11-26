@@ -64,12 +64,24 @@ type RateHeader struct {
 	BBAR               string        `xml:"bbar,omitempty"`
 	BBARBased          string        `xml:"bbarBased,omitempty"`
 	DBaseCompare       string        `xml:"dbaseCompare,omitempty"`
-	RoomTypes          []string      `xml:"roomTypeList"`
-	MFNUpload          string        `xml:"mfnUpload,omitempty"`
-	RateFloor          string        `xml:"rateFloor,omitempty"`
-	Membership         string        `xml:"membership,omitempty"`
-	AdvBaseRateCode    string        `xml:"advBaseRateCode,omitempty"`
-	AdvBaseRounding    string        `xml:"advBaseRounding,omitempty"`
+	MinOccupancy       string        `xml:"minOccupancy,omitempty"`
+	MaxOccupancy       string        `xml:"maxOccupancy,omitempty"`
+	SourceCode         string        `xml:"sourceCode,omitempty"`
+	// BAR / ROD / daily base offsets: no OHIP rate plan field (decisions.md 2026-11-26), read so
+	// they are reported as not migrated rather than unread.
+	RODBaseFltPct    string   `xml:"rodBaseFltPct,omitempty"`
+	RODBaseRounding  string   `xml:"rodBaseRounding,omitempty"`
+	BBARBaseFltPct   string   `xml:"bbarBaseFltPct,omitempty"`
+	BBARBaseRounding string   `xml:"bbarBaseRounding,omitempty"`
+	BBARBaseAmount   string   `xml:"bbarBaseAmount,omitempty"`
+	DBaseFltPct      string   `xml:"dbaseFltPct,omitempty"`
+	DBaseRounding    string   `xml:"dbaseRounding,omitempty"`
+	RoomTypes        []string `xml:"roomTypeList"`
+	MFNUpload        string   `xml:"mfnUpload,omitempty"`
+	RateFloor        string   `xml:"rateFloor,omitempty"`
+	Membership       string   `xml:"membership,omitempty"`
+	AdvBaseRateCode  string   `xml:"advBaseRateCode,omitempty"`
+	AdvBaseRounding  string   `xml:"advBaseRounding,omitempty"`
 	// BaseRateCode is the V5 rate this one is based on (not the advanced base rate). Its link
 	// is not migrated yet (phase 40d): the rate is posted with its own exported amounts.
 	BaseRateCode       string `xml:"baseRateCode,omitempty"`
@@ -84,15 +96,21 @@ type RateHeader struct {
 	DiscountPercentage string `xml:"discountRatePercentage,omitempty"`
 }
 
-// RateDetail is one V5 rate detail row: a date range with its room types, packages, weekdays,
-// and either its amounts (VPIRH: fixed prices, phase 40a) or the offset from the advanced base
-// rate (KIBKK1 samples, no amounts).
+// RateDetail is one V5 rate detail row: a date range with its room types, packages, weekdays
+// and its own amounts and/or the offset from the advanced base rate (KIBKK1 carries only the
+// offset, PDXSIN TCBAR and VPIRH only amounts).
 type RateDetail struct {
 	RateCode      string   `xml:"rateCode,omitempty"`
 	Start         string   `xml:"startDate,omitempty"`
 	End           string   `xml:"endDate,omitempty"`
 	RoomTypes     []string `xml:"roomTypeList"`
 	Packages      []string `xml:"packages"`
+	Rate1         string   `xml:"rate1,omitempty"` // 1 to 5 persons
+	Rate2         string   `xml:"rate2,omitempty"`
+	Rate3         string   `xml:"rate3,omitempty"`
+	Rate4         string   `xml:"rate4,omitempty"`
+	Rate5         string   `xml:"rate5,omitempty"`
+	ExtraBed      string   `xml:"extraBed,omitempty"` // extra adult (decisions.md 2026-11-26)
 	Monday        string   `xml:"RateDaysOfWeek>monday,omitempty"`
 	Tuesday       string   `xml:"RateDaysOfWeek>tuesday,omitempty"`
 	Wednesday     string   `xml:"RateDaysOfWeek>wednesday,omitempty"`
@@ -107,15 +125,9 @@ type RateDetail struct {
 	BARFltPct     string   `xml:"barFltPct,omitempty"`
 	BARRounding   string   `xml:"barRounding,omitempty"`
 
-	// Amounts (phase 40a, decisions.md 2026-11-26): the price for 1-5 adults, the extra adult
-	// (extraBed) and extra child (child) prices, and the child age-bucket prices in the
-	// parents' room. Child1OwnRoom and the ChildExc thresholds have no OPERA Cloud field.
-	Rate1            string `xml:"rate1,omitempty"`
-	Rate2            string `xml:"rate2,omitempty"`
-	Rate3            string `xml:"rate3,omitempty"`
-	Rate4            string `xml:"rate4,omitempty"`
-	Rate5            string `xml:"rate5,omitempty"`
-	ExtraBed         string `xml:"extraBed,omitempty"`
+	// Child prices (phases 40a/40e local, decisions.md 2026-11-26): the extra child (child), the
+	// child in its own room, and the child age-bucket prices in the parents' room. The ChildExc
+	// thresholds have no OPERA Cloud field.
 	Child            string `xml:"child,omitempty"`
 	Child1OwnRoom    string `xml:"child1RateOwnRoom,omitempty"`
 	Child1ParentRoom string `xml:"child1RateParentRoom,omitempty"`

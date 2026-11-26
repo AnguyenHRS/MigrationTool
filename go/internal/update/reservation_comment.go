@@ -39,8 +39,7 @@ var ReservationComment = Field{
 	Name: "reservation-comment", Title: "Reservation comment", Group: "Reservation",
 	Entity: store.EntityReservation, Operation: "putReservation",
 	Columns: []Column{
-		{Name: "RESV_NAME_ID", Required: true, Aliases: []string{"V5_RESERVATION_ID", "RESERVATION_ID"}, Example: "1234567",
-			Help: "V5 reservation ID (RESV_NAME_ID); the OPERA Cloud reservation is the one the migration posted it to"},
+		resIDColumn,
 		{Name: "COMMENT_TYPE", Required: true, Mapping: mapResCommentType + ".json", Example: "RESERVATION",
 			Help: "V5 comment type, mapped to the OPERA Cloud reservation note type"},
 		{Name: "NOTIFICATION_LOCATION", Mapping: mapResCommentLoc + ".json", Example: "RESERVATION",

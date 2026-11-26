@@ -26,10 +26,11 @@ const (
 // have no OHIP field, or their meaning in OPERA Cloud is not confirmed; a value is never
 // guessed (CLAUDE.md). Validation can name them.
 var RateNotMigrated = map[string]string{
-	"RatePackages/RatePackage/Package":                                                         "packages are referenced by code only, never created (decisions.md 2026-10-25)",
-	"rod, rodBased, bbar, bbarBased, bbarCompare, dbaseCompare, defaultToHighestBar":           "V5 BAR / ROD controls with no OHIP rate plan field",
-	"fullDailyRateDetails, apartmentBillingCycle, repeatPostingRhythm, discountRatePercentage": "V5 settings with no OHIP rate plan field (repeat rhythm 1 = every night, the default)",
-	"RateCategory/catDescription":                                                              "the category is sent by code",
+	"RatePackages/RatePackage/Package":                                                                             "packages are referenced by code only, never created (decisions.md 2026-10-25)",
+	"rod, rodBased, bbar, bbarBased, bbarCompare, dbaseCompare, defaultToHighestBar":                               "V5 BAR / ROD controls with no OHIP rate plan field",
+	"fullDailyRateDetails, apartmentBillingCycle, repeatPostingRhythm, discountRatePercentage":                     "V5 settings with no OHIP rate plan field (repeat rhythm 1 = every night, the default)",
+	"RateCategory/catDescription":                                                                                  "the category is sent by code",
+	"bbarBaseAmount, bbarBaseFltPct, bbarBaseRounding, rodBaseFltPct, rodBaseRounding, dbaseFltPct, dbaseRounding": "BAR / ROD / daily base offsets with no OHIP rate plan field (decisions.md 2026-11-26)",
 }
 
 // RateOptions configure the rate transformer.
@@ -115,6 +116,7 @@ type RatePrimaryDetails struct {
 type RateClassification struct {
 	MarketCode   string `json:"marketCode,omitempty"`
 	RateCategory string `json:"rateCategory,omitempty"`
+	SourceCode   string `json:"sourceCode,omitempty"`
 }
 
 type RateTransaction struct {
@@ -159,7 +161,9 @@ type RateControls struct {
 
 type RateSellControls struct {
 	MaximumLengthOfStay *int `json:"maximumLengthOfStay,omitempty"`
+	MaximumOccupancy    *int `json:"maximumOccupancy,omitempty"`
 	MinimumLengthOfStay *int `json:"minimumLengthOfStay,omitempty"`
+	MinimumOccupancy    *int `json:"minimumOccupancy,omitempty"`
 }
 
 type RateYieldControls struct {
@@ -325,6 +329,7 @@ func RatePlanCreate(x *oxi.RateHeader, opt RateOptions) (*RatePlanBody, []Proble
 	if c := (RateClassification{
 		RateCategory: b.code(mapRateCategory, "RateCategory/category", x.Category, SeverityError),
 		MarketCode:   b.code(mapMarket, "marketCode", x.MarketCode, SeverityError),
+		SourceCode:   b.code(mapSource, "sourceCode", x.SourceCode, SeverityError),
 	}); c != (RateClassification{}) {
 		p.Classifications = &c
 	}
@@ -571,8 +576,11 @@ func (b *builder) rounding(field, v string) string {
 
 func (b *builder) rateControls(x *oxi.RateHeader) *RateControls {
 	var c RateControls
-	if minL, maxL := b.optCount("minLos", x.MinLOS), b.optCount("maxLos", x.MaxLOS); minL != nil || maxL != nil {
-		c.Sell = &RateSellControls{MinimumLengthOfStay: minL, MaximumLengthOfStay: maxL}
+	if sell := (RateSellControls{
+		MinimumLengthOfStay: b.optCount("minLos", x.MinLOS), MaximumLengthOfStay: b.optCount("maxLos", x.MaxLOS),
+		MinimumOccupancy: b.optCount("minOccupancy", x.MinOccupancy), MaximumOccupancy: b.optCount("maxOccupancy", x.MaxOccupancy),
+	}); sell != (RateSellControls{}) {
+		c.Sell = &sell
 	}
 	if y := strings.ToUpper(trim(x.YieldStatus)); y != "" {
 		if v, ok := rateYieldable[y]; ok {
