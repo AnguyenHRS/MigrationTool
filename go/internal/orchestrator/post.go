@@ -551,28 +551,55 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	for _, j := range jobs {
 		all = append(all, j.src)
 	}
+	rids := make([]string, len(jobs))
+	for i, j := range jobs {
+		rids[i] = j.rid
+	}
+	var units [][]int
+	var pairOf map[int]sharePair
 	if opt.CombineShares {
 		// A joining leg that will not be combined keeps its room (phase 18b, 18c).
 		set := pairShares(all, opt.Reservation, reservationInCloud(ctx, opt.Store))
 		keep := set.keepRoom
 		opt.Reservation.ShareKeepsRoom = func(rid string) bool { return keep[rid] }
 		opt.waitMain = set.waitMain
+		// A share with every leg in the run is one unit: main leg first (phase 38b).
+		units, pairOf = shareUnits(rids, set.pairs)
+	} else {
+		for i := range jobs {
+			units = append(units, []int{i})
+		}
 	}
 	rresults := make([]jobResult, len(jobs))
-	reservationPanic := func(i int, p any) {
-		rresults[i] = panicResult(store.EntityReservation, jobs[i].src.file, jobs[i].rid, p)
-		opt.event("reservation", jobs[i].rid, jobs[i].src.file, rresults[i])
-	}
-	runPoolOnPanic(ctx, opt.Workers, len(jobs), func(ctx context.Context, i int) {
-		if opt.closed(jobs[i].src.file) {
-			rresults[i] = notSentResult()
-		} else {
-			rresults[i] = postReservation(ctx, jobs[i].src, jobs[i].rid, hashes.of(jobs[i].src.file), locks, opt)
+	filled := make([]bool, len(jobs))
+	combined := make([]*jobResult, len(jobs)) // shares joined in the pool, at the joining leg
+	reservationPanic := func(u int, p any) {
+		for _, i := range units[u] {
+			if !filled[i] {
+				rresults[i] = panicResult(store.EntityReservation, jobs[i].src.file, jobs[i].rid, p)
+				opt.event("reservation", jobs[i].rid, jobs[i].src.file, rresults[i])
+			}
 		}
-		opt.event("reservation", jobs[i].rid, jobs[i].src.file, rresults[i])
+	}
+	runPoolOnPanic(ctx, opt.Workers, len(units), func(ctx context.Context, u int) {
+		postUnit(ctx, units[u], pairOf, all, rids, &hashes, locks, opt, rresults, filled, combined)
 	}, reservationPanic)
 	if err := ctx.Err(); err != nil {
 		return nil, err
+	}
+	// Shares joined in the pool are counted here, so a stop that skips the post-phases keeps
+	// them; the share post-phase leaves those pairs out.
+	unitShared := map[string]bool{}
+	var unitShares ShareCounts
+	for i, r := range combined {
+		if r != nil {
+			unitShares.add(r.profile)
+			res.Problems = opt.Trail.add(res.Problems, r.problems...)
+			unitShared[sharePairKey(pairOf[i].mainID, pairOf[i].joinID)] = true
+		}
+	}
+	if len(unitShared) > 0 {
+		res.Shares = &unitShares
 	}
 	for i, r := range rresults {
 		res.Problems = append(res.Problems, r.problems...)
@@ -627,10 +654,11 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		res.Problems = opt.Trail.add(res.Problems, issues...)
 	}
 	if opt.CombineShares && !stopped {
-		counts, issues := combineShares(ctx, all, &hashes, opt) // a partner whose stay is over is reported
+		counts, issues := combineShares(ctx, all, &hashes, opt, unitShared) // a partner whose stay is over is reported
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
+		counts.plus(unitShares)
 		res.Shares = &counts
 		res.Problems = opt.Trail.add(res.Problems, issues...)
 	}

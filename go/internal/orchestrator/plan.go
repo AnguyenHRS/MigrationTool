@@ -354,6 +354,9 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 		// As the post does (post.go): a leg that will not be combined keeps its room and gets no
 		// share override, so the dry-run body is the body that is sent (phase 25a).
 		ropt.ShareKeepsRoom = func(rid string) bool { return set.keepRoom[rid] }
+		// The post sends a share with every leg in the run as one unit, main leg first (phase
+		// 38b): the plan lists them in that order too.
+		reservations = unitOrder(reservations, set.pairs)
 	}
 	for _, r := range reservations {
 		rid := strings.TrimSpace(r.res.ReservationID)

@@ -342,9 +342,12 @@ func firstRoom(main, join transform.ShareLeg) string {
 // combineShares joins each pair's joining leg to its main leg once both are posted, then puts
 // both legs in the V5 room (phase 18b). The shares of the main leg are read first (a lost
 // answer or a re-run never combines twice) and read back after a success, as for routing. The
-// job belongs to the joining leg. srcs include the legs whose stay is over (phase 18c).
-func combineShares(ctx context.Context, srcs []reservationSource, hashes *fileHashes, opt PostOptions) (ShareCounts, []Issue) {
+// job belongs to the joining leg. srcs include the legs whose stay is over (phase 18c). The
+// pairs in joined (sharePairKey) were joined in the reservation pool this run (phase 38b): they are
+// left out, so nothing is sent or counted twice.
+func combineShares(ctx context.Context, srcs []reservationSource, hashes *fileHashes, opt PostOptions, joined map[string]bool) (ShareCounts, []Issue) {
 	set := pairShares(srcs, opt.Reservation, reservationInCloud(ctx, opt.Store))
+	set.pairs = slices.DeleteFunc(set.pairs, func(pr sharePair) bool { return joined[sharePairKey(pr.mainID, pr.joinID)] })
 	counts, issues := set.counts, set.issues
 	results := make([]jobResult, len(set.pairs))
 	// The legs of one share join their main leg one after the other (phase 18j): two combines
@@ -372,6 +375,17 @@ func combineShares(ctx context.Context, srcs []reservationSource, hashes *fileHa
 		counts.add(r.profile)
 	}
 	return counts, issues
+}
+
+// plus adds the counts of o.
+func (c *ShareCounts) plus(o ShareCounts) {
+	c.Created += o.Created
+	c.Existing += o.Existing
+	c.Failed += o.Failed
+	c.Invalid += o.Invalid
+	c.PartnerOver += o.PartnerOver
+	c.Unfinished += o.Unfinished
+	c.Waiting += o.Waiting
 }
 
 func (c *ShareCounts) add(o outcome) {
