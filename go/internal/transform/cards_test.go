@@ -117,3 +117,40 @@ func TestReservationCardOrder(t *testing.T) {
 		})
 	}
 }
+
+// TestReservationOverwriteCardType (phase 39d): with the setting, every card sent from the export
+// goes with that cardType, the brand lookup skipped (a known brand too, an unknown one no error),
+// on every folio window, with a warning; without it, the brand as before.
+func TestReservationOverwriteCardType(t *testing.T) {
+	yes := func(string, string) bool { return true }
+	no := func(string, string) bool { return false }
+	for _, tc := range []struct {
+		name, code, overwrite, want string
+		brand                       func(string, string) string
+	}{
+		{"known brand overwritten", "MC", "ZZ", "ZZ", func(string, string) string { return "MC" }},
+		{"unknown brand, no error", "VAW", "ZZ", "ZZ", nil},
+		{"off: the brand", "MC", "", "MC", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			opt := goldenReservationOptions(t)
+			opt.HasToken, opt.HasCardNumber, opt.CardAsIs, opt.CardBrand = no, yes, yes, tc.brand
+			opt.DefaultPaymentMethod = "CA"
+			opt.OverwriteCardType = tc.overwrite
+			x := minimalReservation()
+			x.ResCreditCards[0].CreditCard.Code = tc.code
+			x.RoomStays[0].PaymentInstructions[0].PaymentMethod = "DC"
+			b, ps := Reservation(x, opt)
+			if HasErrors(ps) {
+				t.Fatalf("errors: %+v", ps)
+			}
+			pm := resItem(t, b).ReservationPaymentMethods[0]
+			if pm.PaymentCard == nil || pm.PaymentCard.CardType != tc.want {
+				t.Errorf("card %+v, want cardType %q", pm.PaymentCard, tc.want)
+			}
+			if got := hasProblemText(ps, "setting overwriteCardType"); got != (tc.overwrite != "") {
+				t.Errorf("warning %v: %+v", got, ps)
+			}
+		})
+	}
+}

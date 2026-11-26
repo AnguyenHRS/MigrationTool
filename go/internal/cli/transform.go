@@ -377,6 +377,9 @@ func baseReservationOptions(in transformInput) transform.ReservationOptions {
 	if s.DefaultPaymentMethod != nil {
 		opt.DefaultPaymentMethod = *s.DefaultPaymentMethod
 	}
+	if s.OverwriteCardType != nil {
+		opt.OverwriteCardType = *s.OverwriteCardType
+	}
 	return opt
 }
 

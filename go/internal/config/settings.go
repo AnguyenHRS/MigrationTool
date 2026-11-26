@@ -34,6 +34,9 @@ type Settings struct {
 	// (VAW -> VA), used for cardType when the number gives none (masked export value) and the V5
 	// type is no brand itself. Values must be brands (oxi.Brands); nil = no hotel types.
 	CardBrands map[string]string `json:"cardBrands"`
+	// OverwriteCardType (phase 39d, settings.json only): when set, every card sent from the export
+	// goes with this cardType (e.g. ZZ), the brand lookup skipped; nil = the card's brand.
+	OverwriteCardType *string `json:"overwriteCardType"`
 	// UpdateChangedRecords: a record already in OPERA Cloud whose export changed is updated
 	// with the whole record from V5 (phase 19, decisions.md 2026-10-31). Off by default, so a
 	// re-run of an old folder never overwrites what the hotel changed in OPERA Cloud.
@@ -279,6 +282,9 @@ func (s Settings) Validate() error {
 	}
 	errs = append(errs, validateMatchFields(s.ProfileMatchFields)...)
 	errs = append(errs, validateCardBrands(s.CardBrands)...)
+	if s.OverwriteCardType != nil && !slices.Contains(oxi.CardTypes, *s.OverwriteCardType) {
+		errs = append(errs, fmt.Errorf("overwriteCardType %q is not an OPERA Cloud card type (%s); remove the key to send the card's brand", *s.OverwriteCardType, strings.Join(oxi.CardTypes, ", ")))
+	}
 	if s.HotelTimeZone != nil {
 		if _, err := s.Location(); err != nil {
 			errs = append(errs, err)

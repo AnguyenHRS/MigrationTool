@@ -78,6 +78,17 @@ func TestCardBrandsSetting(t *testing.T) {
 	}
 }
 
+// TestOverwriteCardTypeSetting: phase 39d, off by default, a card type of the spec loads.
+func TestOverwriteCardTypeSetting(t *testing.T) {
+	if DefaultSettings().OverwriteCardType != nil {
+		t.Error("overwriteCardType must default to none")
+	}
+	s, err := LoadSettings(writeSettings(t, `{"overwriteCardType": "ZZ"}`))
+	if err != nil || s.OverwriteCardType == nil || *s.OverwriteCardType != "ZZ" {
+		t.Errorf("got %v, %v", s.OverwriteCardType, err)
+	}
+}
+
 func TestLoadSettingsErrors(t *testing.T) {
 	tests := []struct{ name, content, wantErr string }{
 		{"unknown key", `{"chekIn": true}`, `unknown field "chekIn"`},
@@ -99,6 +110,9 @@ func TestLoadSettingsErrors(t *testing.T) {
 		{"card brand lower case", `{"cardBrands": {"VAW": "va"}}`, `"va" is not a card brand`},
 		{"card brand empty type", `{"cardBrands": {" ": "VA"}}`, "a V5 card type is empty"},
 		{"card brand twice", `{"cardBrands": {"VAW": "VA", "vaw": "VA"}}`, "the same V5 card type"},
+		{"overwrite card type unknown", `{"overwriteCardType": "VISA"}`, `overwriteCardType "VISA" is not an OPERA Cloud card type`},
+		{"overwrite card type empty", `{"overwriteCardType": ""}`, `overwriteCardType "" is not`},
+		{"overwrite card type lower case", `{"overwriteCardType": "zz"}`, `overwriteCardType "zz" is not`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

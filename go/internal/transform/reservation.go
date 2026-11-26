@@ -55,6 +55,9 @@ type ReservationOptions struct {
 	// CardBrands (setting cardBrands, phase 39a) gives the brand of the hotel's own V5 card
 	// types (VAW -> VA) when the number gives none. Nil: brand codes only.
 	CardBrands map[string]string
+	// OverwriteCardType (setting overwriteCardType, phase 39d): when not "", the cardType of every
+	// card sent from the export, the brand lookup skipped.
+	OverwriteCardType string
 	// ShareRoomless leaves the room number out of the joining leg of a share (setting
 	// combineShares): both V5 legs hold the same room, which OPERA Cloud gives to one
 	// reservation only until they are shared; the share step assigns it after the combine.
@@ -1352,7 +1355,12 @@ func (b *builder) card(c *oxi.CreditCard, rid, method string, opt ReservationOpt
 		// The shape of the hotel's working request (UAT HRSSG 2026-10-31): cardOrToken Token,
 		// cardType the card brand, cardNumberMasked. With cardOrToken CardNumber and the
 		// spec's cardType (Va) OPERA Cloud answered 201 and stored no payment at all.
-		brand := b.cardBrand(c, rid, method, opt)
+		brand := opt.OverwriteCardType
+		if brand != "" {
+			b.ps.add(SeverityWarning, field, "*"+last4, "cardType sent as "+brand+", not the card's brand (setting overwriteCardType)")
+		} else {
+			brand = b.cardBrand(c, rid, method, opt)
+		}
 		if brand == "" {
 			// Hard rule 1: no cardType guessed or left empty; the reservation is not posted.
 			b.ps.add(SeverityError, "ResCreditCard/CreditCard/creditCardCode", "*"+last4,

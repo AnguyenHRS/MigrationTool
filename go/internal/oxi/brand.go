@@ -47,6 +47,10 @@ func BrandOfCode(code string) string {
 // Brands are the cardType values OPERA Cloud takes, in the order error texts list them.
 var Brands = []string{"VA", "MC", "AX", "JC", "DC", "DS", "CU"}
 
+// CardTypes are the values of OPERA Cloud's cardType (cardTypeType in rsv.json), upper case as
+// the tool sends them: the setting overwriteCardType must be one of them (phase 39d).
+var CardTypes = []string{"AB", "AM", "AX", "CB", "DC", "DS", "DT", "EC", "ER", "JC", "JL", "MC", "NB", "SO", "ST", "SW", "VA", "XY", "ZZ", "CP", "CU"}
+
 // IsBrand tells whether code is one of Brands (exactly, upper case): the values the setting
 // cardBrands may hold.
 func IsBrand(code string) bool {
