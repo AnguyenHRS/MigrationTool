@@ -55,6 +55,11 @@ type Package struct {
 	SellSeparate       string          `xml:"sellSeparate,omitempty"`
 	PostNextDay        string          `xml:"postNextDay,omitempty"`
 	Details            []PackageDetail `xml:"PackageDetails>PackageDetail"`
+	// Inactive are the V5 inactive price rows. They are migrated only when the export has no
+	// PackageDetails: then they are the package's Details and FromInactive is set (phase 39d,
+	// user 2026-11-26, VPIRH CHEGDC-EV). Otherwise they are not migrated.
+	Inactive           []PackageDetail `xml:"InactivePackageDetails>PackageTieredDetail>PackageDetail"`
+	FromInactive       bool            `xml:"-"`
 	Catering           string          `xml:"cateringPackage,omitempty"`
 	Redemption         string          `xml:"redemption,omitempty"`
 	ForecastNextDay    string          `xml:"forecastNextDay,omitempty"`
@@ -104,6 +109,14 @@ func LatestPackages(files []PackageFile) (latest, superseded []PackageFile) {
 	sort.Slice(latest, func(i, j int) bool { return latest[i].Package.Code < latest[j].Package.Code })
 	sort.Slice(superseded, func(i, j int) bool { return superseded[i].Path < superseded[j].Path })
 	return latest, superseded
+}
+
+// useInactiveDetails makes the inactive price rows the package's details when it has no
+// active ones (phase 39d), so every reader of Details (transform, preflight) sees the same.
+func (p *Package) useInactiveDetails() {
+	if len(p.Details) == 0 && len(p.Inactive) > 0 {
+		p.Details, p.FromInactive = p.Inactive, true
+	}
 }
 
 // IsGroup reports whether the package is a V5 package group (members, no prices).

@@ -1,0 +1,11 @@
+<?xml version = '1.0' encoding = 'UTF-8'?><?Label HRSSG|PACKAGES|39102|SUCCESS?>
+<Package xmlns="packages.fidelio.3.0" packageAction="SYNCHRONIZE" packageElement="GROUP">
+   <hotelCode>HRSSG</hotelCode>
+   <packageCode>MIG39DG</packageCode>
+   <packageDescription>Phase 39d test group (EV-GALA)</packageDescription>
+   <shortDescription>Phase 39d group</shortDescription>
+   <packageList>MIG39D</packageList>
+   <packageList>MIG38A</packageList>
+   <sellSeparate>1</sellSeparate>
+   <containsInactiveDetails>1</containsInactiveDetails>
+</Package>

@@ -190,3 +190,25 @@ func TestPackageBuckets(t *testing.T) {
 		})
 	}
 }
+
+// TestPackageInactiveOnly (phase 39d): a package whose details came from its inactive rows is
+// created from them, each with its bucket prices, and says so in a warning.
+func TestPackageInactiveOnly(t *testing.T) {
+	x := testPackage()
+	x.Details = []oxi.PackageDetail{
+		{Start: "2021-12-24T00:00:00.000", End: "2021-12-24T00:00:00.000", Price: "0", Bucket2Price: "42.68"},
+		{Start: "2021-12-25T00:00:00.000", End: "2030-09-21T00:00:00.000", Price: "0"},
+	}
+	x.FromInactive = true
+	b, ps := Package(x, packageGoldenOptions(t))
+	if HasErrors(ps) || b == nil || len(b.PackageCode.Schedules) != 2 || len(b.PackageCode.Schedules[0].SchedulePrices) != 2 {
+		t.Fatalf("got %+v %+v", b, ps)
+	}
+	if !hasProblem(ps, SeverityWarning, "InactivePackageDetails") {
+		t.Errorf("no warning: %+v", ps)
+	}
+	x.FromInactive = false
+	if _, ps = Package(x, packageGoldenOptions(t)); hasProblem(ps, SeverityWarning, "InactivePackageDetails") {
+		t.Errorf("warning without inactive rows: %+v", ps)
+	}
+}

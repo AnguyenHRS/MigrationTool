@@ -101,9 +101,10 @@ func TestOfflineFilesPackageVersions(t *testing.T) {
 	}
 }
 
-// TestOfflineInactivePackageDetails: inactive price rows are not read. The warning says when
-// that leaves the package with nothing to migrate (VPIRH CHEGDC-EV), and keeps the "not read
-// by the tool" start the app's hide box filters on.
+// TestOfflineInactivePackageDetails: inactive price rows beside active ones are not migrated;
+// the warning keeps the "not read by the tool" start the app's hide box filters on. A package
+// with inactive rows only is created from them (phase 39d, VPIRH CHEGDC-EV): the transformer's
+// warning says so (not hideable), and the file is not set aside as Ignore.
 func TestOfflineInactivePackageDetails(t *testing.T) {
 	inactive := `<InactivePackageDetails><PackageTieredDetail><PackageDetail><startDate>2021-12-24T00:00:00.000</startDate>` +
 		`<endDate>2021-12-24T00:00:00.000</endDate><price>0</price></PackageDetail></PackageTieredDetail></InactivePackageDetails>`
@@ -116,7 +117,7 @@ func TestOfflineInactivePackageDetails(t *testing.T) {
 	for _, tt := range []struct {
 		name, body, want string
 	}{
-		{"only inactive", inactive, "not read by the tool: the package has only inactive price rows (no PackageDetails), so the whole package is not migrated"},
+		{"only inactive", inactive, "package has no active price rows (PackageDetails); created from its inactive price rows"},
 		{"with active", active + inactive, "not read by the tool: inactive price rows are not migrated; the active PackageDetails are"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -124,16 +125,22 @@ func TestOfflineInactivePackageDetails(t *testing.T) {
 			writeFile(t, path, pkg(tt.body))
 			opt := testOptions(t)
 			opt.Package = transform.PackageOptions{Resolver: opt.Reservation.Resolver, HotelID: "AJM"}
-			issues, _ := OfflineFiles(context.Background(), []string{path}, opt)
+			issues, facts := OfflineFiles(context.Background(), []string{path}, opt)
+			if facts.Past[path] {
+				t.Errorf("package set aside as having nothing to migrate")
+			}
+			got := ""
 			for _, i := range issues {
 				if i.Field == "InactivePackageDetails" {
-					if i.Problem != tt.want || i.Severity != transform.SeverityWarning {
-						t.Errorf("got %q (%s), want %q", i.Problem, i.Severity, tt.want)
+					if i.Severity != transform.SeverityWarning {
+						t.Errorf("severity %s", i.Severity)
 					}
-					return
+					got = i.Problem
 				}
 			}
-			t.Errorf("no InactivePackageDetails warning; issues %+v", issues)
+			if got != tt.want {
+				t.Errorf("got %q, want %q; issues %+v", got, tt.want, issues)
+			}
 		})
 	}
 }

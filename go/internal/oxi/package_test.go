@@ -162,3 +162,43 @@ func TestPackageCustomScheduleParse(t *testing.T) {
 		t.Errorf("unknown %v package %+v", f.Unknown, p)
 	}
 }
+
+// TestPackageInactiveOnlyParse (phase 39d): an export with inactive price rows only (VPIRH
+// CHEGDC-EV shape) takes them as its details; beside active rows they stay apart. Nothing is
+// left unread either way.
+func TestPackageInactiveOnlyParse(t *testing.T) {
+	inactive := `<InactivePackageDetails>` +
+		`<PackageTieredDetail><PackageDetail><startDate>2020-09-21T00:00:00.000</startDate><endDate>2020-12-23T00:00:00.000</endDate>` +
+		`<price>0</price><bucket2Price>0</bucket2Price></PackageDetail></PackageTieredDetail>` +
+		`<PackageTieredDetail><PackageDetail><startDate>2021-12-24T00:00:00.000</startDate><endDate>2021-12-24T00:00:00.000</endDate>` +
+		`<price>0</price><bucket2Price>42.68</bucket2Price></PackageDetail></PackageTieredDetail>` +
+		`<PackageTieredDetail><PackageDetail><startDate>2021-12-25T00:00:00.000</startDate><endDate>2030-09-21T00:00:00.000</endDate>` +
+		`<price>0</price></PackageDetail></PackageTieredDetail></InactivePackageDetails>`
+	active := `<PackageDetails><PackageDetail><startDate>2025-01-01T00:00:00.000</startDate>` +
+		`<endDate>2030-12-31T00:00:00.000</endDate><price>5</price></PackageDetail></PackageDetails>`
+	parse := func(body string) *File {
+		path := filepath.Join(t.TempDir(), "p.xml")
+		src := `<?xml version = '1.0' encoding = 'UTF-8'?><?Label VPIRH|PACKAGES|31503896|SUCCESS?>` +
+			`<Package xmlns="packages.fidelio.3.0" calculationRule="C" postingRhythm="D" packageElement="ELEMENT">` +
+			`<packageCode>CHEGDC-EV</packageCode>` + body + `<containsInactiveDetails>1</containsInactiveDetails></Package>`
+		if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		f, err := ParseFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return f
+	}
+	f := parse(inactive)
+	p := f.Package
+	if len(f.Unknown) != 0 || !p.FromInactive || len(p.Details) != 3 || p.Details[1].Bucket2Price != "42.68" ||
+		p.Details[2].End != "2030-09-21T00:00:00.000" {
+		t.Errorf("only inactive: unknown %v package %+v", f.Unknown, p)
+	}
+	f = parse(active + inactive)
+	p = f.Package
+	if len(f.Unknown) != 0 || p.FromInactive || len(p.Details) != 1 || p.Details[0].Price != "5" || len(p.Inactive) != 3 {
+		t.Errorf("with active: unknown %v package %+v", f.Unknown, p)
+	}
+}

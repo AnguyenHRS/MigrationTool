@@ -196,6 +196,7 @@ func parseBytes(data []byte) (*File, error) {
 			return nil, err
 		}
 		maskStruct(&pk)
+		pk.useInactiveDetails()
 		pk.Label = oxiLabel(data)
 		out = &File{Kind: KindPackage, Package: &pk}
 	default:

@@ -282,6 +282,10 @@ func Package(x *oxi.Package, opt PackageOptions) (*PackageBody, []Problem) {
 		},
 	}
 	p.Schedules = b.packageSchedules(x)
+	if x.FromInactive && len(p.Schedules) > 0 {
+		b.ps.add(SeverityWarning, "InactivePackageDetails", v5,
+			"package has no active price rows (PackageDetails); created from its inactive price rows")
+	}
 	if len(p.Schedules) == 0 {
 		if !HasErrors(b.ps) {
 			b.ps.add(SeverityWarning, "PackageDetails", v5, "no package detail left to migrate; package not migrated")

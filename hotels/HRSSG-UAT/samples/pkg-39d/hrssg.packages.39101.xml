@@ -1,0 +1,63 @@
+<?xml version = '1.0' encoding = 'UTF-8'?><?Label HRSSG|PACKAGES|39101|SUCCESS?>
+<Package xmlns="packages.fidelio.3.0" packageAction="SYNCHRONIZE" calculationRule="C" postingRhythm="D" packageElement="ELEMENT" addToRateMode="SEPARATE">
+   <hotelCode>HRSSG</hotelCode>
+   <packageCode>MIG39D</packageCode>
+   <packageDescription>Phase 39d test - inactive rows only (CHEGDC-EV)</packageDescription>
+   <shortDescription>Phase 39d inactive only</shortDescription>
+   <printSeperately>1</printSeperately>
+   <addToRate>0</addToRate>
+   <departmentCode>10000</departmentCode>
+   <price>0</price>
+   <taxIncluded>1</taxIncluded>
+   <allowance>0</allowance>
+   <currencyCode>SGD</currencyCode>
+   <sellSeparate>1</sellSeparate>
+   <postNextDay>0</postNextDay>
+   <cateringPackage>0</cateringPackage>
+   <redemption>0</redemption>
+   <forecastNextDay>0</forecastNextDay>
+   <overrideFixedRate>0</overrideFixedRate>
+   <InactivePackageDetails>
+      <PackageTieredDetail>
+         <PackageDetail>
+            <startDate>2020-09-21T00:00:00.000</startDate>
+            <endDate>2020-12-23T00:00:00.000</endDate>
+            <price>0</price>
+            <bucket2Price>0</bucket2Price>
+         </PackageDetail>
+      </PackageTieredDetail>
+      <PackageTieredDetail>
+         <PackageDetail>
+            <startDate>2020-12-24T00:00:00.000</startDate>
+            <endDate>2020-12-24T00:00:00.000</endDate>
+            <price>0</price>
+            <bucket2Price>0</bucket2Price>
+         </PackageDetail>
+      </PackageTieredDetail>
+      <PackageTieredDetail>
+         <PackageDetail>
+            <startDate>2020-12-25T00:00:00.000</startDate>
+            <endDate>2021-12-23T00:00:00.000</endDate>
+            <price>0</price>
+         </PackageDetail>
+      </PackageTieredDetail>
+      <PackageTieredDetail>
+         <PackageDetail>
+            <startDate>2021-12-24T00:00:00.000</startDate>
+            <endDate>2021-12-24T00:00:00.000</endDate>
+            <price>0</price>
+            <bucket2Price>42.68</bucket2Price>
+         </PackageDetail>
+      </PackageTieredDetail>
+      <PackageTieredDetail>
+         <PackageDetail>
+            <startDate>2021-12-25T00:00:00.000</startDate>
+            <endDate>2030-09-21T00:00:00.000</endDate>
+            <price>0</price>
+            <bucket2Price>0</bucket2Price>
+         </PackageDetail>
+      </PackageTieredDetail>
+   </InactivePackageDetails>
+   <containsInactiveDetails>1</containsInactiveDetails>
+   <hasInvItems>0</hasInvItems>
+</Package>

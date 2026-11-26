@@ -129,6 +129,13 @@ func OfflineFiles(ctx context.Context, files []string, opt Options) ([]Issue, Fa
 			} else {
 				packages = append(packages, oxi.PackageFile{Path: f, Package: parsed.Package})
 			}
+			// Inactive rows beside active ones are read but not migrated (phase 39d); the text
+			// keeps the "not read by the tool" start the app's hide box filters on. A package
+			// with inactive rows only is created from them: the transformer warns about that.
+			if p := parsed.Package; len(p.Inactive) > 0 && !p.FromInactive {
+				add(Issue{Entity: entity, File: f, SrcID: id, Field: "InactivePackageDetails", Severity: transform.SeverityWarning,
+					Problem: "not read by the tool: inactive price rows are not migrated; the active PackageDetails are"})
+			}
 		case oxi.KindBlock:
 			entity, id = store.EntityBlock, transform.BlockCode(parsed.Block)
 			blocks = append(blocks, struct {
@@ -145,7 +152,7 @@ func OfflineFiles(ctx context.Context, files []string, opt Options) ([]Issue, Fa
 		}
 		for _, path := range parsed.Unknown {
 			add(Issue{Entity: entity, File: f, SrcID: id, Field: path, Severity: transform.SeverityWarning,
-				Problem: unreadProblem(parsed, path)})
+				Problem: unreadProblem})
 		}
 	}
 	// One message per reservation, as the post takes it (phase 18e).
@@ -320,16 +327,6 @@ func HasErrors(is []Issue) bool {
 }
 
 // unreadProblem words the warning for data the structs do not read. The text always starts
-// with "not read by the tool" (the app's hide box filters on it). A package's
-// InactivePackageDetails get their own text: alone, they mean the whole package is skipped,
-// which the plain text did not say (VPIRH CHEGDC-EV, 2026-11-26).
-func unreadProblem(parsed *oxi.File, path string) string {
-	const prefix = "not read by the tool: "
-	if parsed.Kind == oxi.KindPackage && path == "InactivePackageDetails" {
-		if len(parsed.Package.Details) == 0 {
-			return prefix + "the package has only inactive price rows (no PackageDetails), so the whole package is not migrated"
-		}
-		return prefix + "inactive price rows are not migrated; the active PackageDetails are"
-	}
-	return prefix + "this data is not migrated"
-}
+// with "not read by the tool" (the app's hide box filters on it). A package's inactive price
+// rows are read since phase 39d and get their own check above.
+const unreadProblem = "not read by the tool: this data is not migrated"
