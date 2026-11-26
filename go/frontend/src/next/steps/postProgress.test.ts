@@ -1,7 +1,7 @@
 // Run with `npm test` (node --test; Node strips the types, no extra package).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { fileBar, fileKindLine, folderLine, planned, progressOf, totalsOf, type PostBatch } from './postProgress.ts'
+import { fileBar, fileKindLine, fileKindRows, folderLine, planned, progressOf, totalsOf, type PostBatch } from './postProgress.ts'
 
 const dry = { profiles: { planned: 3000, fromReservations: 0 }, reservations: { planned: 10 }, cancels: 0 }
 
@@ -54,9 +54,9 @@ test('planned counts the records whose failed steps are sent again (phase 35c)',
 test('phase 39c: the result in files, one kind per file, the kinds add up to the files processed', () => {
   // PDXSIN-UAT run 20261126-115920: 25 reservation files; their guest profiles are not counted.
   const sum = { filesProcessed: 25, fileKinds: { reservation: { created: 9, skipped: 13, failed: 3 } }, profiles: { skipped: 74 } }
-  assert.equal(fileKindLine(sum), '25 files processed. Reservations: 9 created, 13 already in OPERA Cloud, 3 failed.')
+  assert.equal(fileKindLine(sum), '25 files processed. Reservations: 9 created · 13 already in OPERA Cloud · 3 failed.')
   const two = { filesProcessed: 4, fileKinds: { block: { created: 1, waiting: 1 }, reservation: { skipped: 2 } } }
-  assert.equal(fileKindLine(two), '4 files processed. Blocks: 1 created, 0 already in OPERA Cloud, 0 failed, 1 waiting. Reservations: 0 created, 2 already in OPERA Cloud, 0 failed.')
+  assert.equal(fileKindLine(two), '4 files processed. Blocks: 1 created · 0 already in OPERA Cloud · 0 failed · 1 waiting. Reservations: 0 created · 2 already in OPERA Cloud · 0 failed.')
   assert.equal(fileKindLine({ reservations: { created: 1 } }), '')
 })
 
@@ -70,4 +70,16 @@ test('phase 39c: the bar counts files, never past the total', () => {
   assert.equal(fileBar({ counts: {}, lines: [] }), undefined)
   assert.deepEqual(fileBar({ counts: {}, lines: [], files: 12, filesTotal: 25 }), { done: 12, total: 25 })
   assert.deepEqual(fileBar({ counts: {}, lines: [], files: 27, filesTotal: 25 }), { done: 25, total: 25 })
+})
+
+test('the Last post lines: one row per kind, its tone from failed and waiting', () => {
+  const sum = { filesProcessed: 400, fileKinds: { reservation: { created: 227, skipped: 94, failed: 75, waiting: 3, setAside: 1 }, profile: { created: 2 } } }
+  assert.deepEqual(fileKindRows(sum), {
+    processed: 400,
+    rows: [
+      { label: 'Profiles', text: '2 created · 0 already in OPERA Cloud · 0 failed', tone: 'ok' },
+      { label: 'Reservations', text: '227 created · 94 already in OPERA Cloud · 75 failed · 3 waiting · 1 set aside (UPDATE)', tone: 'bad' },
+    ],
+  })
+  assert.equal(fileKindRows({}), undefined)
 })

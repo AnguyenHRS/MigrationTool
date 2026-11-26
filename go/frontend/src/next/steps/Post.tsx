@@ -22,7 +22,7 @@ import { Summary, troubleshootPrompt } from '../../screens/Post'
 import { Hint, Pill, StepHead } from '../parts'
 import { operationsOf, OptionsWarning, PostOptions } from './PostOptions'
 import type { Migration } from './migration'
-import { fileBar, fileKindLine, folderLine, kinds, planned, progressOf, totalsOf, type Counts, type PostBatch } from './postProgress'
+import { fileBar, fileKindRows, folderLine, kinds, planned, progressOf, totalsOf, type Counts, type PostBatch } from './postProgress'
 import type { ui } from '../../wailsjs/go/models'
 
 interface ReportOut {
@@ -390,9 +390,9 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
   const { sent, failed, left, already } = totalsOf(progress)
   const goal = Math.min(countOK ? n : 1, remaining || n || 1)
   const open = [failed ? `${failed} failed` : '', left ? `${left} still to post` : ''].filter(Boolean).join(', ')
-  // The last post in files, one kind per file (phase 39c); a summary from before 39c keeps the records line.
+  // The last post in files, one line per kind (phase 39c); a summary from before 39c keeps the records line.
+  const lastFiles = fileKindRows(sum as Record<string, unknown> | undefined)
   const outcome =
-    fileKindLine(sum as Record<string, unknown> | undefined) ||
     [`${sent} sent`, already > 0 ? `${already} already in OPERA Cloud` : '', failed ? `${failed} failed` : '', left ? `${left} still to post` : ''].filter(Boolean).join(' · ')
   // While posting, the bar counts files once the post has said how many it takes (phase 39c).
   const bar = fileBar(batch)
@@ -448,7 +448,21 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
       />
 
       <section className="n-card n-form">
-        {!busy && sum && (
+        {!busy && sum && lastFiles && (
+          <div className="n-lastpost">
+            <div className="n-row">
+              <span className="n-dim">Last post:</span>
+              {lastFiles.processed !== undefined && <span>{plural(lastFiles.processed, 'file')} processed</span>}
+            </div>
+            {lastFiles.rows.map((r) => (
+              <div key={r.label} className="n-row">
+                <Pill tone={r.tone}>{r.label}</Pill>
+                <span>{r.text}</span>
+              </div>
+            ))}
+          </div>
+        )}
+        {!busy && sum && !lastFiles && (
           <div className="n-row">
             <span className="n-dim">Last post:</span>
             <Pill tone={failed ? 'bad' : left ? 'warn' : 'ok'}>{outcome}</Pill>
