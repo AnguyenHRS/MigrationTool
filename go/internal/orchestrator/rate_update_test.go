@@ -414,3 +414,18 @@ func TestCloudAmounts(t *testing.T) {
 		t.Errorf("unreadable amounts should be nil")
 	}
 }
+
+// TestRoomTransactionDiff (phase 40c): the read-back names a room type whose transaction code
+// OPERA does not hold as sent, or holds none for.
+func TestRoomTransactionDiff(t *testing.T) {
+	sent := []transform.RateRoomTransactionCode{{RoomType: "OS", TransactionCode: "1106001"}, {RoomType: "WV", TransactionCode: "1103001"}}
+	got := []json.RawMessage{json.RawMessage(`{"roomType":"OS","transactionCode":"1106001"}`), json.RawMessage(`{"roomType":"PM","transactionCode":"1101001"}`)}
+	d := roomTransactionDiff(sent, got)
+	if len(d) != 1 || d[0] != "room type WV transaction code none, sent 1103001" {
+		t.Errorf("diff %v", d)
+	}
+	got = append(got, json.RawMessage(`{"roomType":"wv","transactionCode":"1103001"}`))
+	if d := roomTransactionDiff(sent, got); len(d) != 0 {
+		t.Errorf("all held: %v", d)
+	}
+}

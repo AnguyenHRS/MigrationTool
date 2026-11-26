@@ -594,10 +594,41 @@ func (p *ratePoster) readBackSchedules(ctx context.Context, j store.Job, target 
 	if got == nil {
 		return p.settle(ctx, j, outFailed, "schedules read-back: rate plan "+target+" not found")
 	}
-	if diff := transform.CheckSchedulesCreated(sent, cloudRatePlan(got).Schedules); len(diff) > 0 {
+	diff := transform.CheckSchedulesCreated(sent, cloudRatePlan(got).Schedules)
+	// Room transaction codes (phase 40c): compared when OPERA returns some. A hotel without
+	// transaction codes by room type (UAT HRSSG) keeps none and returns none; VPIRH returns them.
+	if plan, _, _ := rateBodies(p.src.rate, p.ropt); plan != nil && plan.RatePlan.TransactionDetails != nil && len(got.RoomTransactionCodes) > 0 {
+		diff = append(diff, roomTransactionDiff(plan.RatePlan.TransactionDetails.RoomTransactionCodes, got.RoomTransactionCodes)...)
+	}
+	if len(diff) > 0 {
 		return p.settle(ctx, j, outFailed, "schedules read-back: OPERA Cloud does not hold what was sent: "+strings.Join(diff, "; "))
 	}
 	return outNone
+}
+
+// roomTransactionDiff names each room type whose transaction code OPERA Cloud does not hold as
+// sent (phase 40c).
+func roomTransactionDiff(sent []transform.RateRoomTransactionCode, got []json.RawMessage) []string {
+	have := map[string]string{}
+	for _, raw := range got {
+		var r struct {
+			RoomType        string `json:"roomType"`
+			TransactionCode string `json:"transactionCode"`
+		}
+		if json.Unmarshal(raw, &r) == nil && r.RoomType != "" {
+			have[strings.ToUpper(r.RoomType)] = r.TransactionCode
+		}
+	}
+	var diff []string
+	for _, s := range sent {
+		if h, ok := have[strings.ToUpper(s.RoomType)]; !ok || h != s.TransactionCode {
+			if !ok {
+				h = "none"
+			}
+			diff = append(diff, "room type "+s.RoomType+" transaction code "+h+", sent "+s.TransactionCode)
+		}
+	}
+	return diff
 }
 
 // settle records a failure (failed) or an unknown outcome (unfinished, verified next run).

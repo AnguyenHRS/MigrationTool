@@ -24,49 +24,52 @@ type RateHeader struct {
 	// several files with one rate code the highest wins (decisions.md 2026-10-25).
 	Label int64 `xml:"-"`
 
-	HotelCode          string        `xml:"hotelCode,omitempty"`
-	CategoryText       string        `xml:"RateCategory>catDescription,omitempty"`
-	Category           string        `xml:"RateCategory>category,omitempty"`
-	Code               string        `xml:"rateCode,omitempty"`
-	StartSell          string        `xml:"startSell,omitempty"`
-	EndSell            string        `xml:"endSell,omitempty"`
-	DisplayText        string        `xml:"displayText,omitempty"`
-	FolioText          string        `xml:"folioText,omitempty"`
-	LongInfo           string        `xml:"longInfo,omitempty"`
-	ShortInfo          string        `xml:"shortInfo,omitempty"`
-	MinLOS             string        `xml:"minLos,omitempty"`
-	MaxLOS             string        `xml:"maxLos,omitempty"`
-	Packages           []string      `xml:"packages"`
-	MarketCode         string        `xml:"marketCode,omitempty"`
-	CommissionCode     string        `xml:"commissionCode,omitempty"`
-	Commission         string        `xml:"commission,omitempty"`
-	CurrencyCode       string        `xml:"foreignCurrencyDepartmentCode,omitempty"` // THB: the rate currency
-	TransactionCode    string        `xml:"departmentCode,omitempty"`
-	Confidential       string        `xml:"confidential,omitempty"` // Y / N
-	PrintRate          string        `xml:"printRate,omitempty"`
-	Tiered             string        `xml:"rateTiered,omitempty"`
-	Negotiated         string        `xml:"negotiated,omitempty"`
-	DayUse             string        `xml:"dayUse,omitempty"`
-	Complimentary      string        `xml:"complimentary,omitempty"`
-	HouseUse           string        `xml:"houseUse,omitempty"`
-	DayType            string        `xml:"dayType,omitempty"`
-	Discount           string        `xml:"discount,omitempty"`
-	PackageTxnCode     string        `xml:"packageTxnCode,omitempty"`
-	Details            []RateDetail  `xml:"RateDetails>RateDetail"`
-	GDSAllowed         string        `xml:"gdsAllowed,omitempty"`
-	RatePackages       []RatePackage `xml:"RatePackages>RatePackage>Package"`
-	RegionalAvail      string        `xml:"regionalAvailability,omitempty"`
-	ChannelRestriction string        `xml:"channelRestriction,omitempty"`
-	ChannelRateUpdate  string        `xml:"channelRateUpdate,omitempty"`
-	DailyRate          string        `xml:"dailyRate,omitempty"`
-	ROD                string        `xml:"rod,omitempty"`
-	RODBased           string        `xml:"rodBased,omitempty"`
-	BBAR               string        `xml:"bbar,omitempty"`
-	BBARBased          string        `xml:"bbarBased,omitempty"`
-	DBaseCompare       string        `xml:"dbaseCompare,omitempty"`
-	MinOccupancy       string        `xml:"minOccupancy,omitempty"`
-	MaxOccupancy       string        `xml:"maxOccupancy,omitempty"`
-	SourceCode         string        `xml:"sourceCode,omitempty"`
+	HotelCode       string   `xml:"hotelCode,omitempty"`
+	CategoryText    string   `xml:"RateCategory>catDescription,omitempty"`
+	Category        string   `xml:"RateCategory>category,omitempty"`
+	Code            string   `xml:"rateCode,omitempty"`
+	StartSell       string   `xml:"startSell,omitempty"`
+	EndSell         string   `xml:"endSell,omitempty"`
+	DisplayText     string   `xml:"displayText,omitempty"`
+	FolioText       string   `xml:"folioText,omitempty"`
+	LongInfo        string   `xml:"longInfo,omitempty"`
+	ShortInfo       string   `xml:"shortInfo,omitempty"`
+	MinLOS          string   `xml:"minLos,omitempty"`
+	MaxLOS          string   `xml:"maxLos,omitempty"`
+	Packages        []string `xml:"packages"`
+	MarketCode      string   `xml:"marketCode,omitempty"`
+	CommissionCode  string   `xml:"commissionCode,omitempty"`
+	Commission      string   `xml:"commission,omitempty"`
+	CurrencyCode    string   `xml:"foreignCurrencyDepartmentCode,omitempty"` // THB: the rate currency
+	TransactionCode string   `xml:"departmentCode,omitempty"`
+	Confidential    string   `xml:"confidential,omitempty"` // Y / N
+	PrintRate       string   `xml:"printRate,omitempty"`
+	Tiered          string   `xml:"rateTiered,omitempty"`
+	Negotiated      string   `xml:"negotiated,omitempty"`
+	DayUse          string   `xml:"dayUse,omitempty"`
+	Complimentary   string   `xml:"complimentary,omitempty"`
+	HouseUse        string   `xml:"houseUse,omitempty"`
+	DayType         string   `xml:"dayType,omitempty"`
+	Discount        string   `xml:"discount,omitempty"`
+	PackageTxnCode  string   `xml:"packageTxnCode,omitempty"`
+	// TransactionCodes are the transaction codes by room type (entityType ROOM_TYPE) or room
+	// class; phase 40c (VPIRH: every rate; its OPERA Cloud refuses a rate plan without them).
+	TransactionCodes   []RateTransactionCode `xml:"RateTransactionCodes>RateTransactionCode"`
+	Details            []RateDetail          `xml:"RateDetails>RateDetail"`
+	GDSAllowed         string                `xml:"gdsAllowed,omitempty"`
+	RatePackages       []RatePackage         `xml:"RatePackages>RatePackage>Package"`
+	RegionalAvail      string                `xml:"regionalAvailability,omitempty"`
+	ChannelRestriction string                `xml:"channelRestriction,omitempty"`
+	ChannelRateUpdate  string                `xml:"channelRateUpdate,omitempty"`
+	DailyRate          string                `xml:"dailyRate,omitempty"`
+	ROD                string                `xml:"rod,omitempty"`
+	RODBased           string                `xml:"rodBased,omitempty"`
+	BBAR               string                `xml:"bbar,omitempty"`
+	BBARBased          string                `xml:"bbarBased,omitempty"`
+	DBaseCompare       string                `xml:"dbaseCompare,omitempty"`
+	MinOccupancy       string                `xml:"minOccupancy,omitempty"`
+	MaxOccupancy       string                `xml:"maxOccupancy,omitempty"`
+	SourceCode         string                `xml:"sourceCode,omitempty"`
 	// BAR / ROD / daily base offsets: no OHIP rate plan field (decisions.md 2026-11-26), read so
 	// they are reported as not migrated rather than unread.
 	RODBaseFltPct    string   `xml:"rodBaseFltPct,omitempty"`
@@ -136,6 +139,13 @@ type RateDetail struct {
 	ChildExc1        string `xml:"childExcThreshold1,omitempty"`
 	ChildExc2        string `xml:"childExcThreshold2,omitempty"`
 	ChildExc3        string `xml:"childExcThreshold3,omitempty"`
+}
+
+// RateTransactionCode is one V5 rate transaction code for a room type or a room class.
+type RateTransactionCode struct {
+	TransactionCode string `xml:"transactionCode,attr,omitempty"`
+	EntityType      string `xml:"entityType,omitempty"` // ROOM_TYPE (all VPIRH exports) or ROOM_CLASS
+	EntityValue     string `xml:"entityValue,omitempty"`
 }
 
 // RatePackage is the V5 package definition embedded in a rate (namespace

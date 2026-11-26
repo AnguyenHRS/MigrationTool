@@ -100,6 +100,9 @@ type RatePlanDetails struct {
 	StartSell         string                 `json:"startSellDate,omitempty"`
 	EndSell           string                 `json:"endSellDate,omitempty"`
 	SupressRate       *bool                  `json:"supressRate,omitempty"`
+	// RoomTypes and RoomTransactionCodes as OPERA returns them (phase 40c read-back).
+	RoomTypes            []string          `json:"roomTypeList,omitempty"`
+	RoomTransactionCodes []json.RawMessage `json:"roomTransactionCodes,omitempty"`
 }
 
 // RatePlanBasedOn is one ratePlanBasedOnRates entry: its type and parent rate code.
@@ -146,9 +149,13 @@ func (c *Client) ReadRatePlan(ctx context.Context, code string) (*RatePlanDetail
 				EndSellDate   string `json:"endSellDate"`
 			} `json:"primaryDetails"`
 			TransactionDetails struct {
-				ExchangePosting string `json:"exchangePosting"`
-				CurrencyCode    string `json:"currencyCode"`
+				ExchangePosting      string            `json:"exchangePosting"`
+				CurrencyCode         string            `json:"currencyCode"`
+				RoomTransactionCodes []json.RawMessage `json:"roomTransactionCodes"`
 			} `json:"transactionDetails"`
+			RoomTypeList []struct {
+				Code string `json:"code"`
+			} `json:"roomTypeList"`
 			Classifications struct {
 				SourceCode string `json:"sourceCode"`
 			} `json:"classifications"`
@@ -197,6 +204,10 @@ func (c *Client) ReadRatePlan(ctx context.Context, code string) (*RatePlanDetail
 			Schedules:        []RatePlanScheduleRead{},
 			SourceCode:       p.Classifications.SourceCode,
 			MinimumOccupancy: p.Controls.Sell.MinimumOccupancy, MaximumOccupancy: p.Controls.Sell.MaximumOccupancy,
+			RoomTransactionCodes: p.TransactionDetails.RoomTransactionCodes,
+		}
+		for _, r := range p.RoomTypeList {
+			out.RoomTypes = append(out.RoomTypes, r.Code)
 		}
 		for _, b := range p.RatePlanBasedOnRates {
 			parent := b.AdvancedDynamicBaseRate.BasedOnRatePlan

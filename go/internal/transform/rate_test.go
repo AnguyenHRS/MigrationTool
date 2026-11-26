@@ -283,11 +283,68 @@ func TestRateStartSellBusinessDate(t *testing.T) {
 	if plan.RatePlan.PrimaryDetails.StartSellDate != "2010-02-17" || len(ps) != 0 {
 		t.Errorf("offline: %q %+v", plan.RatePlan.PrimaryDetails.StartSellDate, ps)
 	}
+	// Phase 40j (user, 2026-11-26): the sell dates are sent as the export has them, also when the
+	// start is before the business date, and even when the sale ended before it.
 	opt.BusinessDate = "2025-11-20"
 	plan, ps = RatePlanCreate(x, opt)
-	if d := plan.RatePlan.PrimaryDetails; d.StartSellDate != "2025-11-20" || d.EndSellDate != "2026-12-31" ||
-		len(ps) != 1 || ps[0].Field != "startSell" || ps[0].Severity != SeverityWarning {
+	if d := plan.RatePlan.PrimaryDetails; d.StartSellDate != "2010-02-17" || d.EndSellDate != "2026-12-31" || len(ps) != 0 {
 		t.Errorf("business date: %+v %+v", d, ps)
+	}
+	opt.BusinessDate = "2027-06-01"
+	if d := mustPlan(t, x, opt).PrimaryDetails; d.StartSellDate != "2010-02-17" || d.EndSellDate != "2026-12-31" {
+		t.Errorf("sale over: %+v", d)
+	}
+}
+
+func mustPlan(t *testing.T, x *oxi.RateHeader, opt RateOptions) RatePlan {
+	t.Helper()
+	plan, ps := RatePlanCreate(x, opt)
+	if plan == nil || HasErrors(ps) {
+		t.Fatalf("plan %+v problems %+v", plan, ps)
+	}
+	return plan.RatePlan
+}
+
+// TestRateRoomTransactionCodes (phase 40c, user 2026-11-26): each room type of the rate plan
+// gets its V5 RateTransactionCode (ROOM_TYPE, both codes mapped), else the header's
+// transaction code; a retired room type is left out; a room class code is an error. A header
+// without room types takes the room types of its details (VPIRH BAR-AI).
+func TestRateRoomTransactionCodes(t *testing.T) {
+	opt := rateGoldenOptions(t)
+	x := rateSample(t, "197384125")
+	rooms := mustPlan(t, x, opt).RoomTypeList
+	if len(rooms) < 3 {
+		t.Fatalf("sample has %d room types", len(rooms))
+	}
+	header := mustPlan(t, x, opt).TransactionDetails.TransactionCode
+	// The second room type posts to its own code (the header's code doubles as a valid one).
+	x.TransactionCodes = []oxi.RateTransactionCode{
+		{TransactionCode: header, EntityType: "ROOM_TYPE", EntityValue: rooms[1].Code},
+		{TransactionCode: header, EntityType: "ROOM_TYPE", EntityValue: "FBV"}, // retired
+	}
+	opt.RetiredRoomTypes = []string{"FBV"}
+	p := mustPlan(t, x, opt)
+	got := p.TransactionDetails.RoomTransactionCodes
+	if len(got) != len(rooms) {
+		t.Fatalf("room transaction codes %+v for %d room types", got, len(rooms))
+	}
+	for i, r := range rooms {
+		if got[i].RoomType != r.Code || got[i].TransactionCode != header {
+			t.Errorf("entry %d %+v, want %s -> %s", i, got[i], r.Code, header)
+		}
+	}
+	// A room class code is not migrated yet: an error, never a guess.
+	x.TransactionCodes = []oxi.RateTransactionCode{{TransactionCode: header, EntityType: "ROOM_CLASS", EntityValue: "STD"}}
+	if _, ps := RatePlanCreate(x, opt); !HasErrors(ps) {
+		t.Error("room class transaction code accepted")
+	}
+	// No header room types: the details' room types are used (with a warning).
+	x.TransactionCodes = nil
+	x.RoomTypes = nil
+	plan, ps := RatePlanCreate(x, opt)
+	if plan == nil || HasErrors(ps) || len(plan.RatePlan.RoomTypeList) == 0 || len(plan.RatePlan.TransactionDetails.RoomTransactionCodes) != len(plan.RatePlan.RoomTypeList) ||
+		!hasProblem(ps, SeverityWarning, "roomTypeList") {
+		t.Errorf("header without room types: %+v %+v", plan, ps)
 	}
 }
 

@@ -125,7 +125,17 @@ type RateTransaction struct {
 	FolioText              *RateText `json:"folioText,omitempty"`
 	PackageTransactionCode string    `json:"packageTransactionCode,omitempty"`
 	RateIncludesTax        *bool     `json:"rateIncludesTax,omitempty"`
-	TransactionCode        string    `json:"transactionCode,omitempty"`
+	// RoomTransactionCodes is ratePlanRoomTransactionCodesType: the transaction code of each
+	// room type of the rate plan (phase 40c). VPIRH's OPERA Cloud refuses a rate plan without
+	// it ("Value Room Transaction Codes cannot be empty", post 20261126-213641).
+	RoomTransactionCodes []RateRoomTransactionCode `json:"roomTransactionCodes,omitempty"`
+	TransactionCode      string                    `json:"transactionCode,omitempty"`
+}
+
+// RateRoomTransactionCode is ratePlanRoomTransactionCodeType for one room type.
+type RateRoomTransactionCode struct {
+	RoomType        string `json:"roomType"`
+	TransactionCode string `json:"transactionCode"`
 }
 
 type RateCommission struct {
@@ -315,13 +325,9 @@ func RatePlanCreate(x *oxi.RateHeader, opt RateOptions) (*RatePlanBody, []Proble
 		Redemption: flag(x.Redemption), MembershipEligible: flag(x.Membership),
 		FloorAmount: b.amount("rateFloor", x.RateFloor),
 	}
-	// A rate that started selling in the past starts at the business date: OPERA Cloud wants the
-	// sell dates inside the rate category's dates (UAT 2026-10-25, INVALID_RATE_CATEGORY_FOR_DATE),
-	// and the nights before cannot be sold any more (user, 2026-10-25).
-	if sd := p.PrimaryDetails.StartSellDate; opt.BusinessDate != "" && sd != "" && sd < opt.BusinessDate {
-		b.ps.add(SeverityWarning, "startSell", sd, "rate starts selling before the business date; posted from "+opt.BusinessDate)
-		p.PrimaryDetails.StartSellDate = opt.BusinessDate
-	}
+	// The sell dates are sent as the export has them (user, 2026-11-26, phase 40j; replaces the
+	// 2026-10-25 move of a past start to the business date, which made OPERA refuse a rate whose
+	// sale had ended: "End Date cannot be earlier than Begin Date").
 	if base := trim(x.BaseRateCode); base != "" {
 		b.ps.add(SeverityWarning, "baseRateCode", base, "rate is based on V5 rate "+base+
 			"; posted with its own exported amounts, the link to its base rate is not migrated (phase 40d)")
@@ -333,15 +339,13 @@ func RatePlanCreate(x *oxi.RateHeader, opt RateOptions) (*RatePlanBody, []Proble
 	}); c != (RateClassification{}) {
 		p.Classifications = &c
 	}
-	if t := (RateTransaction{
+	t := RateTransaction{
 		FolioText:              b.rateText("folioText", x.FolioText),
 		TransactionCode:        b.code(mapTrxCode, "departmentCode", x.TransactionCode, SeverityError),
 		PackageTransactionCode: b.code(mapTrxCode, "packageTxnCode", x.PackageTxnCode, SeverityError),
 		CurrencyCode:           trim(x.CurrencyCode),
 		ExchangePosting:        b.exchangePosting(x.ExchangePosting),
 		RateIncludesTax:        flag(x.TaxIncluded),
-	}); t != (RateTransaction{}) {
-		p.TransactionDetails = &t
 	}
 	if code, pct := b.code(mapCommission, "commissionCode", x.CommissionCode, SeverityError), b.amount("commission", x.Commission); code != "" || pct != nil {
 		p.RateCommission = &RateCommission{CommissionCode: code, CommissionPercentage: pct}
@@ -349,13 +353,27 @@ func RatePlanCreate(x *oxi.RateHeader, opt RateOptions) (*RatePlanBody, []Proble
 	if d := (RateDescriptions{ShortInfo: b.rateText("shortInfo", x.ShortInfo), LongInfo: b.rateText("longInfo", x.LongInfo)}); d != (RateDescriptions{}) {
 		p.Descriptions = &d
 	}
-	live, retired := b.retiredSplit("roomTypeList", x.RoomTypes, opt.RetiredRoomTypes)
+	headerRooms := x.RoomTypes
+	if len(headerRooms) == 0 {
+		// A V5 header may list no room types (VPIRH BAR-AI/BB/FB/HB/RO) while OPERA Cloud needs
+		// them: the room types of the details are the rate's (phase 40j).
+		headerRooms = detailRoomTypes(x)
+		if len(headerRooms) > 0 {
+			b.ps.add(SeverityWarning, "roomTypeList", "", "the rate header lists no room types: sent with the room types of its details")
+		}
+	}
+	live, retired := b.retiredSplit("roomTypeList", headerRooms, opt.RetiredRoomTypes)
 	if len(retired) > 0 {
 		b.ps.add(SeverityWarning, "roomTypeList", strings.Join(retired, ","),
 			"retired room types "+strings.Join(retired, ", ")+" are not migrated (setting retiredRoomTypes); details with only these are left out")
 	}
-	for _, rt := range b.rateCodes(mapRoomType, "roomTypeList", live) {
+	rooms := b.rateCodes(mapRoomType, "roomTypeList", live)
+	for _, rt := range rooms {
 		p.RoomTypeList = append(p.RoomTypeList, RateRoomType{Code: rt})
+	}
+	t.RoomTransactionCodes = b.roomTransactionCodes(x, rooms, t.TransactionCode, opt)
+	if !reflect.ValueOf(t).IsZero() {
+		p.TransactionDetails = &t
 	}
 	p.RatePackages = b.ratePackages("packages", x.Packages, opt)
 	p.Controls = b.rateControls(x)
@@ -612,6 +630,69 @@ func (b *builder) rateCodes(file, field string, v5 []string) []string {
 		if c := b.code(file, field, v, SeverityError); c != "" && !seen[c] {
 			seen[c] = true
 			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// detailRoomTypes lists the room types of a rate's details, each once, in first-seen order.
+func detailRoomTypes(x *oxi.RateHeader) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, d := range x.Details {
+		for _, rt := range d.RoomTypes {
+			if rt = trim(rt); rt != "" && !seen[strings.ToUpper(rt)] {
+				seen[strings.ToUpper(rt)] = true
+				out = append(out, rt)
+			}
+		}
+	}
+	return out
+}
+
+// roomTransactionCodes gives each room type of the rate plan (cloud codes, as sent in
+// roomTypeList) its transaction code (phase 40c, user 2026-11-26): the V5 RateTransactionCode of
+// that room type (entityType ROOM_TYPE, both codes mapped as usual), else the header's
+// transaction code, so the list is complete and never empty. Retired room types are left out;
+// a V5 code for a room class is an error until an export shows one.
+func (b *builder) roomTransactionCodes(x *oxi.RateHeader, rooms []string, header string, opt RateOptions) []RateRoomTransactionCode {
+	if len(rooms) == 0 {
+		return nil
+	}
+	byRoom := map[string]string{}
+	for i, c := range x.TransactionCodes {
+		field := "RateTransactionCodes/RateTransactionCode[" + strconv.Itoa(i+1) + "]"
+		switch strings.ToUpper(trim(c.EntityType)) {
+		case "ROOM_TYPE":
+		case "":
+			continue
+		default:
+			b.ps.add(SeverityError, field+"/entityType", trim(c.EntityType), "transaction codes by "+trim(c.EntityType)+" are not migrated: only ROOM_TYPE")
+			continue
+		}
+		live, _ := b.retiredSplit(field+"/entityValue", []string{c.EntityValue}, opt.RetiredRoomTypes)
+		if len(live) == 0 {
+			continue // a retired room type: not in the rate
+		}
+		rt := b.code(mapRoomType, field+"/entityValue", live[0], SeverityError)
+		tc := b.code(mapTrxCode, field+"/@transactionCode", c.TransactionCode, SeverityError)
+		if rt == "" || tc == "" {
+			continue // the problem is reported
+		}
+		if prev, ok := byRoom[rt]; ok && prev != tc {
+			b.ps.add(SeverityError, field, trim(c.EntityValue), "room type "+rt+" has two transaction codes ("+prev+", "+tc+")")
+			continue
+		}
+		byRoom[rt] = tc
+	}
+	var out []RateRoomTransactionCode
+	for _, rt := range rooms {
+		tc := byRoom[rt]
+		if tc == "" {
+			tc = header // no V5 code for this room type: the rate's own transaction code
+		}
+		if tc != "" {
+			out = append(out, RateRoomTransactionCode{RoomType: rt, TransactionCode: tc})
 		}
 	}
 	return out

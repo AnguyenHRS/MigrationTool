@@ -113,6 +113,48 @@
       },
       "packageTransactionCode": "1900",
       "rateIncludesTax": false,
+      "roomTransactionCodes": [
+        {
+          "roomType": "PM",
+          "transactionCode": "1000"
+        },
+        {
+          "roomType": "PX",
+          "transactionCode": "1000"
+        },
+        {
+          "roomType": "RD1",
+          "transactionCode": "1000"
+        },
+        {
+          "roomType": "E1K",
+          "transactionCode": "1000"
+        },
+        {
+          "roomType": "E2T",
+          "transactionCode": "1000"
+        },
+        {
+          "roomType": "D1K",
+          "transactionCode": "1000"
+        },
+        {
+          "roomType": "D2T",
+          "transactionCode": "1000"
+        },
+        {
+          "roomType": "F1K",
+          "transactionCode": "1000"
+        },
+        {
+          "roomType": "F2T",
+          "transactionCode": "1000"
+        },
+        {
+          "roomType": "RD2",
+          "transactionCode": "1000"
+        }
+      ],
       "transactionCode": "1000"
     }
   }
