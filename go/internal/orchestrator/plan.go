@@ -339,6 +339,9 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 		rid   string
 		wait  []string
 		later []string // blocks left out ("block:<code>")
+		// missing: the first missing entries of later are blocks not in the cloud yet; the
+		// rest is a block a joining share leg leaves out (shareWithoutBlock, phase 38a test B6).
+		missing int
 	}
 	var todo []pending
 	p.Operations.countShares(ctx, reservations, opt)
@@ -362,7 +365,9 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 		if main, ok := waitMain[rid]; ok {
 			wait = append(wait, waitsFor(main))
 		}
-		todo = append(todo, pending{src: r, rid: rid, wait: wait, later: missingBlocks(ctx, r.res, availableBlocks, opt.Reservation.SkippedBlocks, opt.Store)})
+		missing := missingBlocks(ctx, r.res, availableBlocks, opt.Reservation.SkippedBlocks, opt.Store)
+		todo = append(todo, pending{src: r, rid: rid, wait: wait, missing: len(missing),
+			later: withShareBlock(missing, r.res, ropt)})
 	}
 	rres := make([]result, len(todo))
 	runPool(ctx, opt.Workers, len(todo), func(ctx context.Context, i int) {
@@ -393,7 +398,7 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 			continue
 		}
 		p.addProblems(store.EntityReservation, t.rid, t.src.file, r.problems)
-		for _, l := range t.later {
+		for _, l := range t.later[:t.missing] { // the share case has its warning from the transform
 			code := strings.TrimPrefix(l, "block:")
 			p.addProblems(store.EntityReservation, t.rid, t.src.file, []transform.Problem{{Field: blockLinkField, Code: code, Severity: transform.SeverityPending,
 				Problem: "block " + code + " is not in the cloud nor in this export: the reservation is posted without it and linked once the block is posted"}})

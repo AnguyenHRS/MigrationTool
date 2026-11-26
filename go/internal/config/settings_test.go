@@ -56,6 +56,17 @@ func TestShareOverrideInventorySetting(t *testing.T) {
 	}
 }
 
+// TestShareBlockTestSettings (phase 38a): both test switches default to off and load.
+func TestShareBlockTestSettings(t *testing.T) {
+	if d := DefaultSettings(); d.ShareAutoBorrow || d.ShareWithoutBlock {
+		t.Error("shareAutoBorrow and shareWithoutBlock must default to off")
+	}
+	s, err := LoadSettings(writeSettings(t, `{"shareAutoBorrow": true, "shareWithoutBlock": true}`))
+	if err != nil || !s.ShareAutoBorrow || !s.ShareWithoutBlock {
+		t.Errorf("got %+v, %v", s, err)
+	}
+}
+
 func TestLoadSettingsErrors(t *testing.T) {
 	tests := []struct{ name, content, wantErr string }{
 		{"unknown key", `{"chekIn": true}`, `unknown field "chekIn"`},

@@ -1218,6 +1218,73 @@ func TestReservationShareOverrideInventory(t *testing.T) {
 	}
 }
 
+// TestReservationShareBlockSettings (phase 38a tests B5 b and B6): shareAutoBorrow puts
+// autoBorrowFromHouse on a joining leg that carries its block, and only there;
+// shareWithoutBlock leaves the block out of that leg with a warning (no autoBorrowFromHouse
+// then: the leg has no block). Main legs, legs not combined and reservations without a block
+// keep their block and get no flag; both off, no body has the key.
+func TestReservationShareBlockSettings(t *testing.T) {
+	main, join, plain, noBlock := minimalReservation(), minimalReservation(), minimalReservation(), minimalReservation()
+	main.RoomStays[0].ShareCode, join.RoomStays[0].ShareCode = "J1", "M1"
+	noBlock.RoomStays[0].ShareCode = "M1"
+	for _, x := range []*oxi.Reservation{join, noBlock} {
+		x.RoomStays[0].RatePlans[0].Rates[0].Amount.ValueNum = "0"
+		x.ReservationID = "J1"
+	}
+	main.ReservationID = "M1"
+	for _, x := range []*oxi.Reservation{main, join, plain} {
+		x.RoomStays[0].InventoryBlockCode = "SHB140427X"
+	}
+	opt := goldenReservationOptions(t)
+	opt.ShareRoomless = true
+	opt.BlockID = func(string) string { return "165546" }
+	for name, tc := range map[string]struct {
+		x                     *oxi.Reservation
+		borrow, without, keep bool
+		wantBorrow, wantBlock bool
+		wantWarn              bool
+	}{
+		"joining, borrow":             {join, true, false, false, true, true, false},
+		"joining, both off":           {join, false, false, false, false, true, false},
+		"joining, without block":      {join, false, true, false, false, false, true},
+		"joining, both on":            {join, true, true, false, false, false, true},
+		"joining, not combined":       {join, true, true, true, false, true, false},
+		"main leg, both on":           {main, true, true, false, false, true, false},
+		"plain reservation, both on":  {plain, true, true, false, false, true, false},
+		"joining without block in V5": {noBlock, true, true, false, false, false, false},
+	} {
+		o := opt
+		o.ShareAutoBorrow, o.ShareWithoutBlock = tc.borrow, tc.without
+		if tc.keep {
+			o.ShareKeepsRoom = func(rid string) bool { return rid == "J1" }
+		}
+		b, ps := Reservation(tc.x, o)
+		if HasErrors(ps) {
+			t.Fatalf("%s: %+v", name, ps)
+		}
+		item := resItem(t, b)
+		if item.AutoBorrowFromHouse != tc.wantBorrow {
+			t.Errorf("%s: autoBorrowFromHouse %v, want %v", name, item.AutoBorrowFromHouse, tc.wantBorrow)
+		}
+		if got := item.RoomStay.RoomRates[0].ReservationBlock != nil; got != tc.wantBlock {
+			t.Errorf("%s: block on the room rate %v, want %v", name, got, tc.wantBlock)
+		}
+		if got := findProblem(ps, "RoomStays/RoomStay/inventoryBlockCode") != nil; got != tc.wantWarn {
+			t.Errorf("%s: warning %v, want %v (%+v)", name, got, tc.wantWarn, ps)
+		}
+		if want := map[bool]string{true: "SHB140427X", false: ""}[tc.wantWarn]; ShareLeavesBlock(tc.x, o) != want {
+			t.Errorf("%s: ShareLeavesBlock %q, want %q", name, ShareLeavesBlock(tc.x, o), want)
+		}
+		raw, err := json.Marshal(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if has := strings.Contains(string(raw), "autoBorrowFromHouse"); has != tc.wantBorrow {
+			t.Errorf("%s: key in the body %v, want %v", name, has, tc.wantBorrow)
+		}
+	}
+}
+
 // TestReservationOldTraces: with the business date known, a trace dated before it is left out
 // with a warning (UAT answers HTTP 500 to it); without it (offline) every trace is sent.
 func TestReservationOldTraces(t *testing.T) {

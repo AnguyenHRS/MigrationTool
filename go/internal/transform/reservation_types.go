@@ -32,6 +32,7 @@ type ReservationList struct {
 // ReservationItem is one entry of reservations.reservation.
 type ReservationItem struct {
 	Alerts                    []ResAlert           `json:"alerts,omitempty"`
+	AutoBorrowFromHouse       bool                 `json:"autoBorrowFromHouse,omitempty"`
 	Comments                  []ResCommentInfo     `json:"comments,omitempty"`
 	ComputedReservationStatus string               `json:"computedReservationStatus,omitempty"`
 	ExternalReferences        []ExternalReference  `json:"externalReferences,omitempty"`

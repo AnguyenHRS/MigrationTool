@@ -63,6 +63,12 @@ type ReservationOptions struct {
 	// ShareOverrideInventory (setting shareOverrideInventory, phase 25a): the joining leg of a
 	// share that will be combined is created with overrideInventoryCheck. Needs ShareRoomless.
 	ShareOverrideInventory bool
+	// ShareAutoBorrow (setting shareAutoBorrow, phase 38a test): that joining leg, when it
+	// carries a block, is created with autoBorrowFromHouse.
+	ShareAutoBorrow bool
+	// ShareWithoutBlock (setting shareWithoutBlock, phase 38a test B6): that joining leg is
+	// created without its block; the post links it once the share is joined.
+	ShareWithoutBlock bool
 	// SharerOwnPMSID (setting sharerOwnPMSID, phase 35e): a PMSID reference that is another
 	// reservation's is sent as the reservation's own ID (warning). Off: it is an error.
 	SharerOwnPMSID bool
@@ -131,6 +137,20 @@ func joiningLeg(x *oxi.Reservation, opt ReservationOptions) bool {
 	sh, ok := Share(x)
 	return ok && opt.ShareRoomless && !sh.Rated &&
 		(opt.ShareKeepsRoom == nil || !opt.ShareKeepsRoom(trim(x.ReservationID)))
+}
+
+// ShareLeavesBlock gives the block a joining leg is created without (setting
+// shareWithoutBlock, phase 38a test B6): its first room stay's block, "" when the setting is
+// off, the leg will not be combined or it has no block. The post links it after the share join.
+func ShareLeavesBlock(x *oxi.Reservation, opt ReservationOptions) string {
+	if !opt.ShareWithoutBlock || len(x.RoomStays) == 0 || !joiningLeg(x, opt) {
+		return ""
+	}
+	code := trim(x.RoomStays[0].InventoryBlockCode)
+	if _, skipped := opt.SkippedBlocks[code]; skipped {
+		return ""
+	}
+	return code
 }
 
 // Reservation builds the create body for one V5 reservation (one room stay). Values that
@@ -209,11 +229,20 @@ func Reservation(x *oxi.Reservation, opt ReservationOptions) (*ReservationBody, 
 			b.ps.add(SeverityWarning, "RoomStays/RoomStay/inventoryBlockCode", code, "block "+code+" is not migrated ("+why+"): posted without the block link")
 			id = ""
 		}
+		// Checked whatever BlockID gave: the post already answers "" for this leg's block.
+		if ShareLeavesBlock(x, opt) == code {
+			b.ps.add(SeverityWarning, "RoomStays/RoomStay/inventoryBlockCode", code, "joining share leg posted without block "+code+
+				" (setting shareWithoutBlock): linked once the share is joined")
+			id = ""
+		}
 		for i := range r.RoomStay.RoomRates {
 			if id != "" {
 				r.RoomStay.RoomRates[i].ReservationBlock = &ResBlock{BlockIDList: []IDRef{{ID: id, Type: "Block"}}}
 			}
 		}
+		// Only a joining leg in a block: the block cannot take it until the join (UAT
+		// 2026-11-26), so OPERA may borrow the room from the house for that moment.
+		r.AutoBorrowFromHouse = id != "" && opt.ShareAutoBorrow && joiningLeg(x, opt)
 	}
 	r.ReservationPaymentMethods = b.paymentMethods(x, rs, rid, opt)
 	if resGuest != nil {

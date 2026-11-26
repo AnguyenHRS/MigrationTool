@@ -39,6 +39,13 @@ type Settings struct {
 	// counts the share as one room (the main leg). Off by default (decisions.md 2026-10-08/22:
 	// a shortfall is an error).
 	ShareOverrideInventory bool `json:"shareOverrideInventory"`
+	// ShareAutoBorrow (phase 38a test, settings.json only): with combineShares on, the joining
+	// leg of a share that will be combined and carries a block is created with
+	// autoBorrowFromHouse (UAT 2026-11-26: overrideInventoryCheck does not pass a full block).
+	ShareAutoBorrow bool `json:"shareAutoBorrow"`
+	// ShareWithoutBlock (phase 38a test B6, settings.json only): with combineShares on, that
+	// joining leg is created without its block and linked once the share is joined.
+	ShareWithoutBlock bool `json:"shareWithoutBlock"`
 	// SharerOwnPMSID (phase 35e, Connection screen More options): a reservation whose PMSID
 	// reference is another reservation's (an OXI export copies the main leg's PMSID onto each
 	// embedded sharer) is sent with its own ID as PMSID. Off by default: such a reservation is a

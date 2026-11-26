@@ -462,6 +462,14 @@ func (p *resPoster) run(ctx context.Context, st *store.Store, hash string) outco
 		p.issue(transform.SeverityError, "", "", err.Error())
 		return outFailed
 	}
+	// A joining leg created without its block (shareWithoutBlock, phase 38a test B6): its
+	// share job is opened now, so the block link, which runs before the shares, waits for it.
+	if transform.ShareLeavesBlock(p.src.res, p.opt.Reservation) != "" {
+		if _, err := st.Enqueue(ctx, store.EntityReservation, p.rid, store.StepCombineShare, p.src.file, hash); err != nil {
+			p.issue(transform.SeverityError, "", "", err.Error())
+			return outFailed
+		}
+	}
 	// The version is the body with its placeholders, never the request with tokens or card numbers.
 	return p.create(ctx, j, raw, send, versionSeed(p.src.file, raw))
 }
@@ -469,7 +477,7 @@ func (p *resPoster) run(ctx context.Context, st *store.Store, hash string) outco
 // build transforms the reservation for this run: profile, block and package IDs come from the
 // store; later names the blocks not in the cloud yet (linked after their post).
 func (p *resPoster) build(ctx context.Context, st *store.Store) (*transform.ReservationBody, []transform.Problem, []string) {
-	later := missingBlocks(ctx, p.src.res, nil, p.opt.Reservation.SkippedBlocks, st)
+	later := withShareBlock(missingBlocks(ctx, p.src.res, nil, p.opt.Reservation.SkippedBlocks, st), p.src.res, p.opt.Reservation)
 	ropt := p.opt.Reservation
 	ropt.ProfileID, ropt.BlockID = profileID(st), laterBlockID(st, later)
 	ropt.Package = packageLookup(st)
