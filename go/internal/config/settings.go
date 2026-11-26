@@ -58,8 +58,12 @@ type Settings struct {
 	ChildAgeNoBucket *int `json:"childAgeNoBucket"`
 	// ChildBucketsLoaded is when childBuckets was read from OPERA Cloud (Connection screen,
 	// phase 26a), RFC 3339; "" = not loaded (typed or the default buckets).
-	ChildBucketsLoaded   string   `json:"childBucketsLoaded"`
-	PseudoRoomTypes      []string `json:"pseudoRoomTypes"`
+	ChildBucketsLoaded string   `json:"childBucketsLoaded"`
+	PseudoRoomTypes    []string `json:"pseudoRoomTypes"`
+	// RetiredRoomTypes are V5 room types the hotel no longer uses (phase 40h, user 2026-11-26):
+	// left out of the rates (a rate detail with only retired room types is left out whole),
+	// each with a warning, and not offered for mapping. Empty = none.
+	RetiredRoomTypes     []string `json:"retiredRoomTypes"`
 	DefaultRatePlanCode  *string  `json:"defaultRatePlanCode"`
 	DueOutRatePlanCode   *string  `json:"dueOutRatePlanCode"`   // cloud rate of due-outs posted as day use (phase 18g); nil = Ignore
 	DefaultPaymentMethod *string  `json:"defaultPaymentMethod"` // cloud code for reservations without one
@@ -226,6 +230,11 @@ func (s Settings) Validate() error {
 	for i, rt := range s.PseudoRoomTypes {
 		if rt == "" {
 			errs = append(errs, fmt.Errorf("pseudoRoomTypes[%d] is empty", i))
+		}
+	}
+	for i, rt := range s.RetiredRoomTypes {
+		if strings.TrimSpace(rt) == "" {
+			errs = append(errs, fmt.Errorf("retiredRoomTypes[%d] is empty", i))
 		}
 	}
 	// Hard rule 1: a code is never sent as "". Leave the key out to mean "not set".

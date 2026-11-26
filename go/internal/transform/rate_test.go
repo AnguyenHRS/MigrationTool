@@ -442,3 +442,61 @@ func TestRateGroupReadBack(t *testing.T) {
 		t.Errorf("diff %v", d)
 	}
 }
+
+// TestRateRetiredRoomTypes (phase 40h, user 2026-11-26): room types in setting
+// retiredRoomTypes are left out of the header (one warning) and of each detail; a detail with
+// only retired room types is left out whole (never sent without room types); a retired code
+// that OPERA Cloud has is an error; nothing retired is listed for mapping.
+func TestRateRetiredRoomTypes(t *testing.T) {
+	x := rateSample(t, "197379736")
+	opt := rateGoldenOptions(t)
+	plan, _ := RatePlanCreate(x, opt)
+	sched, _ := RateSchedules(x, opt)
+	if plan == nil || sched == nil || len(x.RoomTypes) < 2 || len(x.Details) == 0 {
+		t.Fatalf("sample: %d room types, %d details", len(x.RoomTypes), len(x.Details))
+	}
+	// Two V5 room types the cloud does not have: FBV (header and detail 1 with another room
+	// type) and GDN (alone in a new detail).
+	x.RoomTypes = append(x.RoomTypes, "FBV")
+	x.Details[0].RoomTypes = append(x.Details[0].RoomTypes, "FBV")
+	only := x.Details[0]
+	only.RoomTypes = []string{"gdn"}
+	x.Details = append(x.Details, only)
+	opt.RetiredRoomTypes = []string{"FBV", "GDN"}
+	seen := map[string]bool{}
+	opt.Resolver.Seen = func(file, v5 string) {
+		if file == "RoomTypesMapping" {
+			seen[v5] = true
+		}
+	}
+	plan2, ps := RatePlanCreate(x, opt)
+	sched2, sps := RateSchedules(x, opt)
+	ps = append(ps, sps...)
+	if HasErrors(ps) || plan2 == nil || sched2 == nil {
+		t.Fatalf("problems %+v", ps)
+	}
+	if len(plan2.RatePlan.RoomTypeList) != len(plan.RatePlan.RoomTypeList) || len(sched2.RatePlanScheduleList) != len(sched.RatePlanScheduleList) {
+		t.Errorf("header %d room types (want %d), %d schedules (want %d)", len(plan2.RatePlan.RoomTypeList), len(plan.RatePlan.RoomTypeList),
+			len(sched2.RatePlanScheduleList), len(sched.RatePlanScheduleList))
+	}
+	if got, want := strings.Join(sched2.RatePlanScheduleList[0].RoomTypeList, ","), strings.Join(sched.RatePlanScheduleList[0].RoomTypeList, ","); got != want {
+		t.Errorf("detail 1 room types %s, want %s", got, want)
+	}
+	if !hasProblem(ps, SeverityWarning, "roomTypeList") || seen["FBV"] || seen["GDN"] || seen["gdn"] {
+		t.Errorf("warnings %+v; listed for mapping %v", ps, seen)
+	}
+	found := false
+	for _, p := range ps {
+		if strings.Contains(p.Problem, "only for retired room types gdn") {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("no warning for the left-out detail: %+v", ps)
+	}
+	// A retired code the cloud has is an error: the setting must not drop a sold room type.
+	opt.RetiredRoomTypes = []string{x.Details[0].RoomTypes[0]}
+	if _, ps = RateSchedules(x, opt); !HasErrors(ps) {
+		t.Errorf("a live room type was retired without an error: %+v", ps)
+	}
+}

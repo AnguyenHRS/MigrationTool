@@ -50,6 +50,9 @@ type RateOptions struct {
 	// whether OPERA Cloud has a package group code; nil offline.
 	PackageGroup       func(v5 string) string
 	PackageGroupExists func(cloudCode string) bool
+	// RetiredRoomTypes are V5 room types the hotel no longer uses (setting retiredRoomTypes,
+	// phase 40h): left out of the rate, a detail with only these left out whole.
+	RetiredRoomTypes []string
 	// ChildBuckets are OPERA Cloud's child age buckets ([min,max] each) as loaded on the
 	// Connection screen (settings childBuckets, CloudBuckets); nil = not loaded. V5 child bucket
 	// n prices go to cloud bucket n (phase 40a).
@@ -341,7 +344,12 @@ func RatePlanCreate(x *oxi.RateHeader, opt RateOptions) (*RatePlanBody, []Proble
 	if d := (RateDescriptions{ShortInfo: b.rateText("shortInfo", x.ShortInfo), LongInfo: b.rateText("longInfo", x.LongInfo)}); d != (RateDescriptions{}) {
 		p.Descriptions = &d
 	}
-	for _, rt := range b.rateCodes(mapRoomType, "roomTypeList", x.RoomTypes) {
+	live, retired := b.retiredSplit("roomTypeList", x.RoomTypes, opt.RetiredRoomTypes)
+	if len(retired) > 0 {
+		b.ps.add(SeverityWarning, "roomTypeList", strings.Join(retired, ","),
+			"retired room types "+strings.Join(retired, ", ")+" are not migrated (setting retiredRoomTypes); details with only these are left out")
+	}
+	for _, rt := range b.rateCodes(mapRoomType, "roomTypeList", live) {
 		p.RoomTypeList = append(p.RoomTypeList, RateRoomType{Code: rt})
 	}
 	p.RatePackages = b.ratePackages("packages", x.Packages, opt)
@@ -377,11 +385,18 @@ func RateSchedules(x *oxi.RateHeader, opt RateOptions) (*RateSchedulesBody, []Pr
 			b.ps.add(SeverityError, field+"/rateCode", rc, "detail belongs to another rate code")
 			continue
 		}
+		live, retired := b.retiredSplit(field+"/roomTypeList", d.RoomTypes, opt.RetiredRoomTypes)
+		if len(retired) > 0 && len(live) == 0 {
+			// Never sent without room types: a schedule without any holds every room type.
+			b.ps.add(SeverityWarning, field+"/roomTypeList", strings.Join(retired, ","), "detail "+trim(d.Start)+" to "+trim(d.End)+
+				" is only for retired room types "+strings.Join(retired, ", ")+": not migrated (setting retiredRoomTypes)")
+			continue
+		}
 		s := RateSchedule{
 			Start: b.rateDate(field+"/startDate", d.Start), End: b.rateDate(field+"/endDate", d.End),
 			Monday: yes(d.Monday), Tuesday: yes(d.Tuesday), Wednesday: yes(d.Wednesday), Thursday: yes(d.Thursday),
 			Friday: yes(d.Friday), Saturday: yes(d.Saturday), Sunday: yes(d.Sunday),
-			RoomTypeList:         b.rateCodes(mapRoomType, field+"/roomTypeList", d.RoomTypes),
+			RoomTypeList:         b.rateCodes(mapRoomType, field+"/roomTypeList", live),
 			RateSchedulePackages: b.ratePackages(field+"/packages", d.Packages, opt),
 		}
 		s.RateAmounts = b.rateAmounts(field, d, opt.ChildBuckets)
@@ -597,8 +612,34 @@ func (b *builder) rateCodes(file, field string, v5 []string) []string {
 	return out
 }
 
-// ratePackages resolves the rate's packages: the orchestrator's code for a package the tool
-// creates (phase 15), else hard rule 4 through PackageProductMapping.
+// retiredSplit separates the V5 room types the hotel no longer uses (setting retiredRoomTypes,
+// phase 40h) from the live ones. A retired code that OPERA Cloud has, or that the mapping maps,
+// is an error: a typo in the setting must not drop a room type that is sold.
+func (b *builder) retiredSplit(field string, v5 []string, retired []string) (live, gone []string) {
+	if len(retired) == 0 {
+		return v5, nil
+	}
+	isRetired := map[string]bool{}
+	for _, r := range retired {
+		isRetired[strings.ToUpper(trim(r))] = true
+	}
+	for _, v := range v5 {
+		if !isRetired[strings.ToUpper(trim(v))] {
+			live = append(live, v)
+			continue
+		}
+		quiet := b.res
+		quiet.Seen = nil // a retired code is not offered for mapping
+		if c, err := quiet.Code(mapRoomType, trim(v)); err == nil {
+			b.ps.add(SeverityError, field, trim(v), "room type "+trim(v)+" is in setting retiredRoomTypes but resolves to "+c+
+				" in OPERA Cloud: remove it from the setting or from the mapping")
+			continue
+		}
+		gone = append(gone, trim(v))
+	}
+	return live, gone
+}
+
 // ratePackages resolves the codes of a V5 `packages` list. V5 lists packages and package
 // groups together (VPIRH: AI-BPV-OTA is a group in 30 rates), so a code is a package first (one
 // the tool makes, else hard rule 4 on PackageProductMapping) and, when it is none, a package
