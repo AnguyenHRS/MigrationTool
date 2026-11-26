@@ -11,8 +11,8 @@ import (
 )
 
 // TestFileOutcomes: every file of a run gets one outcome, the worst of its records: a posted
-// reservation (with its embedded profiles) is Success; one whose routing is refused is Failed
-// (an own step refused, decisions.md 2026-11-24);
+// reservation (with its embedded profiles) is Success; one whose routing is refused is Pending
+// (created, only a later step refused: phase 39b);
 // one posted before its block, its link waiting, is Pending; a file that cannot be read is
 // Failed; a re-run of a done file is Success.
 func TestFileOutcomes(t *testing.T) {
@@ -30,7 +30,7 @@ func TestFileOutcomes(t *testing.T) {
 		t.Fatalf("files %v", res.Files)
 	}
 	// The routing of 29525401 is refused; 30081651's goes through.
-	if res.Files[files[1]] != FileFailed || res.Files[files[0]] != FileSuccess || !hasProblem(res.Problems, "Overlapping instructions") {
+	if res.Files[files[1]] != FilePending || res.Files[files[0]] != FileSuccess || !hasProblem(res.Problems, "Overlapping instructions") {
 		t.Errorf("files %v; %v", res.Files, errorsOf(res.Problems))
 	}
 	again, _ := Post(ctx, files[:1], postOptions(t, st, cloud))
@@ -76,7 +76,7 @@ func TestFileOutcomeRules(t *testing.T) {
 	}{
 		{outFailed, FileFailed}, {outInvalid, FileFailed}, {outWaiting, FilePending}, {outUnfinished, FilePending},
 		{outNotSent, FileNotSent}, {outPast, FileIgnore}, {outChanged, FileUpdate}, {outCreated, FileSuccess}, {outSkipped, FileSuccess},
-		{outUpdateFailed, FileFailedUpdate},
+		{outUpdateFailed, FilePending}, // phase 39b: the record is in OPERA Cloud
 	} {
 		if got := fileOutcome(c.o); got != c.want {
 			t.Errorf("outcome %d: %s, want %s", c.o, got, c.want)
@@ -84,8 +84,8 @@ func TestFileOutcomeRules(t *testing.T) {
 	}
 	f := newFileOutcomes([]string{"r.xml", "s.xml", "old.xml", "left.xml", "u.xml", "mixed.xml", "stay.xml"})
 	f.noteEmbedded("r.xml", outFailed)
-	// Phase 37c: a refused update beats a record still to send; a record not in OPERA Cloud
-	// (Failed) beats a refused update.
+	// Phase 39b: a refused update waits (Pending): a record still to send keeps the file in the
+	// folder, and a record not in OPERA Cloud (Failed) beats it.
 	f.note("u.xml", outNotSent)
 	f.note("u.xml", outUpdateFailed)
 	f.note("mixed.xml", outUpdateFailed)
@@ -98,7 +98,7 @@ func TestFileOutcomeRules(t *testing.T) {
 	f.follow("s.xml", []string{"old.xml"})
 	got := f.result()
 	if got["r.xml"] != FilePending || got["s.xml"] != FileNotSent || got["old.xml"] != FileNotSent || got["left.xml"] != FileNotSent ||
-		got["u.xml"] != FileFailedUpdate || got["mixed.xml"] != FileFailed || got["stay.xml"] != FileFailedUpdate {
+		got["u.xml"] != FileNotSent || got["mixed.xml"] != FileFailed || got["stay.xml"] != FilePending {
 		t.Errorf("files %v", got)
 	}
 	for _, c := range []struct {

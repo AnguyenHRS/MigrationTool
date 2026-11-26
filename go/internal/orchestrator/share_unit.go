@@ -145,7 +145,7 @@ func postUnit(ctx context.Context, unit []int, pairOf map[int]sharePair, srcs []
 			results[i] = postReservation(ctx, src, rid, hashes.of(src.file), locks, opt, waitOn)
 		}
 		filled[i] = true
-		opt.event("reservation", rid, src.file, results[i])
+		opt.event("reservation", rid, src.file, results[i], src.superseded...)
 		if joining && combineNow(ctx, pr, opt) {
 			here, _, _ := pr.here()
 			r := combinePair(ctx, pr, hashes.of(here.file), opt)

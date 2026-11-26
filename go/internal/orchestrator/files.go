@@ -63,14 +63,16 @@ func (f fileOutcomes) set(file, outcome string) {
 }
 
 // fileOutcome is the file outcome of one job outcome: failed or invalid → Failed; a refused
-// update of a record in OPERA Cloud → FailedUpdate; waiting or unfinished → Pending; not sent → NotSent; a past stay → Ignore; changed → Update; the rest
+// update of a record in OPERA Cloud → Pending (phase 39b); waiting or unfinished → Pending; not sent → NotSent; a past stay → Ignore; changed → Update; the rest
 // (created, matched, skipped, nothing to do) → Success.
 func fileOutcome(o outcome) string {
 	switch o {
 	case outFailed, outInvalid:
 		return FileFailed
 	case outUpdateFailed:
-		return FileFailedUpdate
+		// The record is in OPERA Cloud and only its update was refused: it waits for the next
+		// post like any other step of a created record (phase 39b, user; was UPDATE, 37f).
+		return FilePending
 	case outWaiting, outUnfinished:
 		return FilePending
 	case outNotSent:
@@ -160,6 +162,40 @@ func stepFileOutcome(j store.Job) string {
 		return FileNotSent
 	}
 	return FilePending
+}
+
+// ownKey names one of a file's own records in the job store: the file's reservation(s), its
+// profile (not one embedded in a reservation or block file) or its block.
+type ownKey struct{ entity, id string }
+
+// settleInCloud: a file goes to Failed only when one of its own records is not in OPERA Cloud
+// (phase 39b, user 2026-11-26; replaces point (1) of 37b for the steps). A Failed file whose own
+// records all have their create done in the job store (created now or before, found, resolved by
+// hand) had only a later step refused (routing, fixed charges, keywords, a block's grid, a share
+// join, a check-in, a cancel, an update, an invalid newer export): it waits in Pending, the error
+// stays in the problems and the next post sends that step again. A file with no own record (not
+// readable, rates, packages, restrictions, stays) keeps its outcome.
+func (f fileOutcomes) settleInCloud(ctx context.Context, st *store.Store, own map[string][]ownKey) {
+	for file, o := range f {
+		if o != FileFailed && o != FileFailedUpdate {
+			continue
+		}
+		keys := own[file]
+		if len(keys) == 0 {
+			continue
+		}
+		inCloud := true
+		for _, k := range keys {
+			j, ok, err := st.Get(ctx, k.entity, k.id, store.StepCreate)
+			if err != nil || !ok || j.Status != store.Done {
+				inCloud = false
+				break
+			}
+		}
+		if inCloud {
+			f[file] = FilePending
+		}
+	}
 }
 
 // result gives each file its outcome; a file no job came from (the run stopped before it) is

@@ -22,7 +22,7 @@ import { Summary, troubleshootPrompt } from '../../screens/Post'
 import { Hint, Pill, StepHead } from '../parts'
 import { operationsOf, OptionsWarning, PostOptions } from './PostOptions'
 import type { Migration } from './migration'
-import { kinds, planned, progressOf, totalsOf, type Counts, type PostBatch } from './postProgress'
+import { fileBar, fileKindLine, folderLine, kinds, planned, progressOf, totalsOf, type Counts, type PostBatch } from './postProgress'
 import type { ui } from '../../wailsjs/go/models'
 
 interface ReportOut {
@@ -331,17 +331,8 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
   const sortFiles = async (runFolder: string) => {
     try {
       const r = await App.SortPostFiles(folder, runFolder)
-      const n = (sub: string) => r.moved?.[sub]?.length ?? 0
-      const done = n('Success')
-      setSorted(
-        `${done} file${done === 1 ? '' : 's'} moved to Success, ${n('Failed')} to Failed` +
-          (n('UPDATE') ? `, ${n('UPDATE')} to UPDATE (in OPERA Cloud, only the update is left)` : '') +
-          (n('Pending') ? `, ${n('Pending')} to Pending (waiting)` : '') +
-          (n('Ignore') ? `, ${n('Ignore')} to Ignore` : '') +
-          (r.settled?.length ? `; ${r.settled.length} from Failed, UPDATE or Pending to Success (every record done now)` : '') +
-          (r.left?.length ? `; ${r.left.length} left in the folder (not sent: the post was stopped)` : '') +
-          '.',
-      )
+      // Every folder with its count (phase 39c, user 2026-11-26).
+      setSorted(folderLine(r.moved as Record<string, string[] | undefined> | undefined, r.settled?.length ?? 0, r.left?.length ?? 0))
     } catch (e) {
       setErr('The files were not sorted: ' + errorText(e) + '. Use Sort files to try again.')
     }
@@ -399,7 +390,12 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
   const { sent, failed, left, already } = totalsOf(progress)
   const goal = Math.min(countOK ? n : 1, remaining || n || 1)
   const open = [failed ? `${failed} failed` : '', left ? `${left} still to post` : ''].filter(Boolean).join(', ')
-  const outcome = [`${sent} sent`, already > 0 ? `${already} already in OPERA Cloud` : '', failed ? `${failed} failed` : '', left ? `${left} still to post` : ''].filter(Boolean).join(' · ')
+  // The last post in files, one kind per file (phase 39c); a summary from before 39c keeps the records line.
+  const outcome =
+    fileKindLine(sum as Record<string, unknown> | undefined) ||
+    [`${sent} sent`, already > 0 ? `${already} already in OPERA Cloud` : '', failed ? `${failed} failed` : '', left ? `${left} still to post` : ''].filter(Boolean).join(' · ')
+  // While posting, the bar counts files once the post has said how many it takes (phase 39c).
+  const bar = fileBar(batch)
   // Done only when no XML file is left; a new export in the folder needs Check and Review.
   const allPosted = empty && !!post?.done
   const nothingLeft = empty && !!last && !post?.done
@@ -466,12 +462,19 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
                 {batch?.pausedReason}. The records under way wait and nothing new starts. When OPERA Cloud answers again, Resume; or Stop, and the records left stay in the folder for the next post.
               </p>
             )}
-            <div className="n-bar" role="progressbar" aria-label="Records sent" aria-valuemin={0} aria-valuemax={goal} aria-valuenow={Math.min(sent, goal)}>
-              <span style={{ width: Math.min(100, (100 * sent) / goal) + '%' }} />
-            </div>
+            {bar ? (
+              <div className="n-bar" role="progressbar" aria-label="Files processed" aria-valuemin={0} aria-valuemax={bar.total} aria-valuenow={bar.done}>
+                <span style={{ width: Math.min(100, (100 * bar.done) / bar.total) + '%' }} />
+              </div>
+            ) : (
+              <div className="n-bar" role="progressbar" aria-label="Records sent" aria-valuemin={0} aria-valuemax={goal} aria-valuenow={Math.min(sent, goal)}>
+                <span style={{ width: Math.min(100, (100 * sent) / goal) + '%' }} />
+              </div>
+            )}
             <div className="n-row">
               <span>
-                {sent} of {goal} sent{failed ? ` · ${failed} failed` : ''}
+                {bar ? `${bar.done} of ${bar.total} files processed` : `${sent} of ${goal} sent`}
+                {failed ? ` · ${failed} failed` : ''}
               </span>
               <button type="button" className="n-btn" onClick={pause} disabled={stopping} title={held ? 'Go on with the next records' : 'Hold the next records; the ones being sent finish'}>
                 {held ? 'Resume' : 'Pause'}

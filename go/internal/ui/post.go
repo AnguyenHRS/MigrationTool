@@ -50,6 +50,7 @@ func (a *App) PostRecords(folder string, choice PostChoice, limit int, hotelCode
 	// An outage pause (phase 32f) shows its reason on Step 5, which waits for Resume or Stop: the
 	// app does not try OPERA Cloud again by itself (user, 2026-11-22).
 	ctrl.OnPause = batch.paused
+	ctrl.OnFiles = batch.filesTotal
 	ctrl.Manual = true
 	a.mu.Lock()
 	if a.post != nil || a.busy {

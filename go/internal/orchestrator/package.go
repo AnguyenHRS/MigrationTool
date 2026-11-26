@@ -271,7 +271,7 @@ func postPackages(ctx context.Context, pkgs []packageSource, hashes *fileHashes,
 		} else {
 			results[i] = postPackage(ctx, s, hashes.of(s.file), opt)
 		}
-		opt.event("package", s.code, s.file, results[i])
+		opt.event("package", s.code, s.file, results[i], s.superseded...)
 		counts.add(results[i].profile)
 		counts.Superseded += len(s.superseded)
 	}

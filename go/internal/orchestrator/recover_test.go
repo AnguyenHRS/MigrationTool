@@ -195,7 +195,7 @@ func TestRecoverInterruptedRun(t *testing.T) {
 	}
 	var files map[string]string
 	readJSON(t, filepath.Join(dir, "files.json"), &files)
-	want := map[string]string{file("p1.xml"): FileSuccess, file("p2.xml"): FileFailed, file("p3.xml"): FilePending, file("p4.xml"): FileFailedUpdate}
+	want := map[string]string{file("p1.xml"): FileSuccess, file("p2.xml"): FileFailed, file("p3.xml"): FilePending, file("p4.xml"): FilePending}
 	if fmt.Sprint(files) != fmt.Sprint(want) {
 		t.Errorf("files.json %v, want %v", files, want)
 	}

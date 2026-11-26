@@ -155,6 +155,9 @@ type PostSummary struct {
 	Commissions    *ARCounts        `json:"commissionAccounts,omitempty"` // only when a commission account is sent (phase 17m)
 	ProfileRouting *ARCounts        `json:"profileRouting,omitempty"`     // only when a profile has routing codes (phase 31a)
 	Changed        int              `json:"changed,omitempty"`            // files set aside into UPDATE (Update changed records = No, phase 19)
+	// FileKinds and FilesProcessed (phase 39c): the processed files per kind of their own record.
+	FileKinds      map[string]*FileKindCounts `json:"fileKinds,omitempty"`
+	FilesProcessed int                        `json:"filesProcessed,omitempty"`
 	// Interrupted: the run was killed midway and summed up at the next start (phase 32d,
 	// recover.go): its counts are in Recovered, the per-kind counts above stay 0.
 	Interrupted   bool                       `json:"interrupted,omitempty"`
@@ -210,7 +213,7 @@ func WritePost(r *PostResult, dir, run string) (PostSummary, error) {
 		CheckIns: r.CheckIns, BlockLinks: r.BlockLinks, Cancels: r.Cancels, Stays: r.Stays, Rates: r.Rates, Packages: r.Packages,
 		Restrictions: r.Restrictions, FixedCharges: r.FixedCharges, Keywords: r.Keywords, Negotiated: r.Negotiated, Preferences: r.Preferences,
 		RoomRouting: r.RoomRouting, Changed: r.Changed, Relationships: r.Relationships, Commissions: r.Commissions, ProfileRouting: r.ProfileRouting,
-		Limit: r.Limit, NotSent: r.NotSent, Stopped: r.Stopped,
+		Limit: r.Limit, NotSent: r.NotSent, Stopped: r.Stopped, FileKinds: r.FileKinds, FilesProcessed: r.FilesProcessed,
 	}
 	for _, i := range r.Problems {
 		if i.Severity == transform.SeverityError {

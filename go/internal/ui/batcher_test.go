@@ -94,3 +94,18 @@ func TestBatcherCarriesPauseReason(t *testing.T) {
 		t.Fatalf("batches %+v", got)
 	}
 }
+
+// TestBatcherCountsFiles (phase 39c): the batch counts files, once each, with the older versions
+// sorted with a record, and carries the total the post takes.
+func TestBatcherCountsFiles(t *testing.T) {
+	var got []PostBatch
+	b := newEventBatcher(func(p PostBatch) { got = append(got, p) })
+	b.filesTotal(25)
+	b.event(orchestrator.Event{Kind: "reservation", Outcome: "created", File: "a.xml"})
+	b.event(orchestrator.Event{Kind: "reservation", Outcome: "created", File: "a.xml"}) // a sharer in the same file
+	b.event(orchestrator.Event{Kind: "reservation", Outcome: "failed", File: "b.xml", Also: []string{"b-old.xml"}})
+	b.flush()
+	if len(got) != 1 || got[0].Files != 3 || got[0].FilesTotal != 25 {
+		t.Errorf("batches %+v", got)
+	}
+}

@@ -31,6 +31,8 @@ type Control struct {
 	// Manual: someone watches the post and decides after an outage pause (the app); the CLI tries
 	// OPERA Cloud again by itself only when this is false (user, 2026-11-22).
 	Manual bool
+	// OnFiles hears, once at the start of a post, how many files it takes (phase 39c); nil: none.
+	OnFiles func(total int)
 }
 
 // Event is one finished record of a live post, for the progress screen. Never a body.
@@ -39,6 +41,9 @@ type Event struct {
 	Outcome string `json:"outcome"`
 	File    string `json:"file"`
 	SrcID   string `json:"srcId"`
+	// Also: the files of the record's older versions, sorted with it (phase 39c: the progress
+	// counts files).
+	Also []string `json:"also,omitempty"`
 }
 
 // NewControl returns a running (not paused, not stopped) control.
@@ -245,7 +250,7 @@ func (o PostOptions) closed(file string) bool { return o.gate.closed(file) }
 //
 // The record also goes to the run's trail (phase 32d), with its problems, before the screen
 // hears of it.
-func (o PostOptions) event(kind, srcID, file string, r jobResult) {
+func (o PostOptions) event(kind, srcID, file string, r jobResult, also ...string) {
 	if r.profile == outNotSent {
 		return
 	}
@@ -253,7 +258,14 @@ func (o PostOptions) event(kind, srcID, file string, r jobResult) {
 	if o.gate == nil || o.gate.ctrl == nil || o.gate.ctrl.Event == nil {
 		return
 	}
-	o.gate.ctrl.Event(Event{Kind: kind, SrcID: srcID, File: file, Outcome: outcomeName(r.profile)})
+	o.gate.ctrl.Event(Event{Kind: kind, SrcID: srcID, File: file, Outcome: outcomeName(r.profile), Also: also})
+}
+
+// filesTotal tells the progress screen how many files the post takes (phase 39c).
+func (o PostOptions) filesTotal(n int) {
+	if o.gate != nil && o.gate.ctrl != nil && o.gate.ctrl.OnFiles != nil {
+		o.gate.ctrl.OnFiles(n)
+	}
 }
 
 // notSentResult is the result of a record the gate kept back: nothing read or sent.

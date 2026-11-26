@@ -129,8 +129,8 @@ func TestBlockLinkRefused(t *testing.T) {
 	if *res.BlockLinks != (BlockLinkCounts{Failed: 1}) || !hasProblem(res.Problems, "no more rooms available") {
 		t.Fatalf("refused: %+v; %v", res.BlockLinks, res.Problems)
 	}
-	// The reservation is in the cloud, its link was refused: Failed (decisions.md 2026-11-24); the block file Success.
-	if res.Files[files[1]] != FileFailed || res.Files[files[0]] != FileSuccess {
+	// The reservation is in the cloud, its link was refused: Pending (phase 39b); the block file Success.
+	if res.Files[files[1]] != FilePending || res.Files[files[0]] != FileSuccess {
 		t.Errorf("files %v", res.Files)
 	}
 	res, _ = Post(ctx, files, postOptions(t, st, cloud))

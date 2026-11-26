@@ -271,7 +271,7 @@ func TestPostProfileUpdateReadBackFails(t *testing.T) {
 
 	cloud.profilePutDrop = true
 	res, _ := Post(ctx, files, opt)
-	if res.Profiles.Failed != 1 || !hasProblem(res.Problems, "read-back differs") || res.Files[files[0]] != FileFailedUpdate {
+	if res.Profiles.Failed != 1 || !hasProblem(res.Problems, "read-back differs") || res.Files[files[0]] != FilePending {
 		t.Fatalf("dropped update: %+v %v file %s", res.Profiles, res.Problems, res.Files[files[0]])
 	}
 	cloud.profilePutDrop = false
@@ -304,7 +304,7 @@ func TestPostProfileUpdateRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	j, _, _ := st.Get(ctx, store.EntityProfile, "15470", store.StepUpdate)
-	if res.Profiles.Failed != 1 || j.Status != store.Failed || res.Files[files[0]] != FileFailedUpdate {
+	if res.Profiles.Failed != 1 || j.Status != store.Failed || res.Files[files[0]] != FilePending { // phase 39b
 		t.Errorf("counts %+v job %+v file %s", res.Profiles, j, res.Files[files[0]])
 	}
 }
