@@ -6,8 +6,10 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"oxi2ohip/internal/catalogue"
 	"oxi2ohip/internal/mapping"
@@ -53,6 +55,9 @@ func (f *fakeCloud) CreateRatePlanSchedules(_ context.Context, code string, body
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.schedBodies = append(f.schedBodies, code+" "+string(body))
+	if f.schedMax > 0 && len(body) > f.schedMax {
+		return &ohip.HTTPError{Op: "postRatePlanSchedules", Status: 413, Detail: "answer: Request content length " + strconv.Itoa(len(body)) + " bytes exceeds max allowed"}
+	}
 	var err error
 	lost := false
 	if f.schedErr != nil {
@@ -552,5 +557,86 @@ func TestPostRateScheduleReadBack(t *testing.T) {
 		if len(cloud.schedBodies) != 1 || res.Rates.Failed != 1 || j.Status != store.Failed {
 			t.Errorf("%s re-run: schedules %d counts %+v job %+v", tc.name, len(cloud.schedBodies), res.Rates, j)
 		}
+	}
+}
+
+// manyDetails gives the newest BNB sample n details, one per week from 2026-01-05, so its
+// schedules body is far above OPERA's 102,400 bytes (VPIRH BAR-AI: 12,814 schedules).
+func manyDetails(n int) func(string) string {
+	return func(s string) string {
+		i := strings.Index(s, "<RateDetail>")
+		j := strings.Index(s, "</RateDetail>") + len("</RateDetail>")
+		one := s[i:j]
+		start := strings.Index(one, "<startDate>")
+		end := strings.Index(one, "</endDate>") + len("</endDate>")
+		var b strings.Builder
+		day := time.Date(2026, 1, 5, 0, 0, 0, 0, time.UTC)
+		for k := 0; k < n; k++ {
+			d0, d1 := day.AddDate(0, 0, 7*k), day.AddDate(0, 0, 7*k+6)
+			b.WriteString(one[:start] + "<startDate>" + d0.Format("2006-01-02") + "</startDate><endDate>" + d1.Format("2006-01-02") + "</endDate>" + one[end:])
+		}
+		return s[:i] + b.String() + s[j:]
+	}
+}
+
+// TestPostRateScheduleBatches (phase 40k, user 2026-11-26): the schedules go in batches under
+// 102,400 bytes, one call after another; a batch still answered 413 is split in two; a post that
+// stops between batches sends only the schedules OPERA does not hold on the next run, so none
+// is created twice; the read-back checks them all.
+func TestPostRateScheduleBatches(t *testing.T) {
+	ctx := context.Background()
+	const n = 600
+	files := []string{rateFile(t, t.TempDir(), "kibkk1.rate.197384125.xml", manyDetails(n))}
+	stored := func(c *fakeCloud) int { return len(c.rateUpd.scheds["BNB"]) }
+
+	// All in one run, OPERA's real limit and a smaller one that forces a split.
+	for _, limit := range []int{102_400, 60_000} {
+		st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+		cloud := newFakeCloud()
+		cloud.schedMax = limit
+		opt := ratePostOptions(t, st, cloud, true)
+		res, err := Post(ctx, files, opt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.Rates.Created != 1 || stored(cloud) != n || len(cloud.schedBodies) < 3 {
+			t.Fatalf("limit %d: counts %+v, %d schedules stored in %d calls, problems %+v", limit, res.Rates, stored(cloud), len(cloud.schedBodies), res.Problems)
+		}
+		for _, b := range cloud.schedBodies {
+			if len(b) > 102_400 {
+				t.Errorf("limit %d: a call of %d bytes", limit, len(b))
+			}
+		}
+	}
+
+	// The second batch has no answer: the run stops there; the next sends only what is missing.
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	cloud := newFakeCloud()
+	cloud.schedMax = 102_400
+	cloud.schedErr = func(k int) (error, bool) {
+		if k == 2 {
+			return &ohip.HTTPError{Op: "postRatePlanSchedules", Status: 502}, false
+		}
+		return nil, false
+	}
+	opt := ratePostOptions(t, st, cloud, true)
+	res, err := Post(ctx, files, opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := stored(cloud)
+	if res.Rates.Unfinished != 1 || first == 0 || first >= n {
+		t.Fatalf("stopped run: counts %+v, %d stored", res.Rates, first)
+	}
+	cloud.schedErr = nil
+	res, err = Post(ctx, files, opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stored(cloud) != n || res.Rates.Failed+res.Rates.Unfinished != 0 {
+		t.Errorf("next run: %d stored (want %d, none twice), counts %+v, problems %+v", stored(cloud), n, res.Rates, res.Problems)
+	}
+	if j, _, _ := st.Get(ctx, store.EntityRate, "BNB", store.StepRateSchedules); j.Status != store.Done {
+		t.Errorf("schedules job %+v", j)
 	}
 }

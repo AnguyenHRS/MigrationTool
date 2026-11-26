@@ -278,6 +278,46 @@ func CheckSchedulesCreated(sent *RateSchedulesBody, got []CloudSchedule) []strin
 	return diff
 }
 
+// MissingSchedules lists the schedules of sent that OPERA Cloud does not hold yet (phase 40k):
+// each cloud schedule answers for one sent schedule with the same dates, room types and
+// weekdays. A post that stopped between schedule batches sends only these on the next run, so
+// nothing is created twice.
+func MissingSchedules(sent *RateSchedulesBody, got []CloudSchedule) []RateSchedule {
+	if sent == nil {
+		return nil
+	}
+	used := make([]bool, len(got))
+	var missing []RateSchedule
+	for _, w := range sent.RatePlanScheduleList {
+		days := map[string]bool{"monday": w.Monday, "tuesday": w.Tuesday, "wednesday": w.Wednesday,
+			"thursday": w.Thursday, "friday": w.Friday, "saturday": w.Saturday, "sunday": w.Sunday}
+		found := false
+		for i, g := range got {
+			if used[i] || g.Start != w.Start || g.End != w.End || !sameSet(w.RoomTypeList, g.RoomTypes) {
+				continue
+			}
+			if g.Weekdays != nil && !sameDays(days, g.Weekdays) {
+				continue
+			}
+			used[i], found = true, true
+			break
+		}
+		if !found {
+			missing = append(missing, w)
+		}
+	}
+	return missing
+}
+
+func sameDays(a, b map[string]bool) bool {
+	for _, d := range []string{"monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"} {
+		if a[d] != b[d] {
+			return false
+		}
+	}
+	return true
+}
+
 func findSchedule(list []CloudSchedule, match func(CloudSchedule) bool) (CloudSchedule, bool) {
 	for _, s := range list {
 		if match(s) {

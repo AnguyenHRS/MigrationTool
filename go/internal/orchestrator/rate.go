@@ -3,6 +3,8 @@ package orchestrator
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"net/http"
 	"strconv"
 	"strings"
 
@@ -551,35 +553,108 @@ func (p *ratePoster) schedules(ctx context.Context, target string) outcome {
 	if err != nil {
 		return p.settle(ctx, j, outUnfinished, "schedules check: "+err.Error()+"; verified on the next run")
 	}
+	toSend := body.RatePlanScheduleList
 	if hit.SchedulesDefined {
-		// An earlier post arrived (its answer was lost, or its read-back failed): what OPERA
-		// holds is checked again, so a failed read-back is not passed over on the next run.
-		if o := p.readBackSchedules(ctx, j, target, body); o != outNone {
-			return o
+		// An earlier post arrived, whole or in part (an answer lost, a stop between batches, a
+		// failed read-back): only the schedules OPERA does not hold yet are sent (phase 40k).
+		got, err := p.opt.Cloud.ReadRatePlan(ctx, target)
+		if err != nil {
+			return p.settle(ctx, j, outUnfinished, "schedules check: "+err.Error()+"; verified on the next run")
 		}
-		if _, err := st.Done(ctx, j, target); err != nil {
-			return p.fail(err)
+		if got == nil {
+			return p.settle(ctx, j, outFailed, "schedules check: rate plan "+target+" not found")
 		}
-		return outSkipped
+		if toSend = transform.MissingSchedules(body, cloudRatePlan(got).Schedules); len(toSend) == 0 {
+			if o := p.readBackSchedules(ctx, j, target, body); o != outNone {
+				return o
+			}
+			if _, err := st.Done(ctx, j, target); err != nil {
+				return p.fail(err)
+			}
+			return outSkipped
+		}
 	}
-	raw, err := json.Marshal(body)
+	if o := p.sendSchedules(ctx, j, target, toSend); o != outNone {
+		return o
+	}
+	if o := p.readBackSchedules(ctx, j, target, body); o != outNone {
+		return o
+	}
+	if _, err := st.Done(ctx, j, target); err != nil {
+		return p.fail(err)
+	}
+	return outCreated
+}
+
+// scheduleRequestMax is the size a postRatePlanSchedules body is kept under (phase 40k): VPIRH's
+// OPERA Cloud answers HTTP 413 above 102,400 bytes ("Request content length 1300114 bytes exceeds
+// max allowed 102400 bytes", BAR-AI, post 20261126-223449); the margin leaves room for the
+// headers and envelope.
+const scheduleRequestMax = 95_000
+
+// sendSchedules posts the schedules in batches that stay under scheduleRequestMax, one call after
+// the other. A batch OPERA still answers 413 is split in two and sent again. outNone: all sent. A
+// refusal fails the step; an unknown outcome leaves it unfinished, and the next run sends only the
+// schedules OPERA does not hold (MissingSchedules), so none is created twice.
+func (p *ratePoster) sendSchedules(ctx context.Context, j store.Job, target string, list []transform.RateSchedule) outcome {
+	batches, err := scheduleBatches(p.opt.Rate.HotelID, target, list)
 	if err != nil {
 		return p.fail(err)
 	}
-	err = p.opt.Cloud.CreateRatePlanSchedules(ctx, target, raw)
-	switch {
-	case err == nil:
-		if o := p.readBackSchedules(ctx, j, target, body); o != outNone {
-			return o
-		}
-		if _, err := st.Done(ctx, j, target); err != nil {
+	var send func(b []transform.RateSchedule) outcome
+	send = func(b []transform.RateSchedule) outcome {
+		raw, err := json.Marshal(transform.RateSchedulesBody{HotelID: p.opt.Rate.HotelID, RatePlanCode: target, RatePlanScheduleList: b})
+		if err != nil {
 			return p.fail(err)
 		}
-		return outCreated
-	case ohip.Definite(err):
-		return p.settle(ctx, j, outFailed, "schedules: "+err.Error())
+		err = p.opt.Cloud.CreateRatePlanSchedules(ctx, target, raw)
+		var he *ohip.HTTPError
+		switch {
+		case err == nil:
+			return outNone
+		case errors.As(err, &he) && he.Status == http.StatusRequestEntityTooLarge && len(b) > 1:
+			if o := send(b[:len(b)/2]); o != outNone {
+				return o
+			}
+			return send(b[len(b)/2:])
+		case ohip.Definite(err):
+			return p.settle(ctx, j, outFailed, "schedules: "+err.Error())
+		}
+		return p.settle(ctx, j, outUnfinished, "schedules outcome unknown ("+err.Error()+"); the next run sends the schedules OPERA does not hold")
 	}
-	return p.settle(ctx, j, outUnfinished, "schedules outcome unknown ("+err.Error()+"); verified on the next run")
+	for _, b := range batches {
+		if o := send(b); o != outNone {
+			return o
+		}
+	}
+	return outNone
+}
+
+// scheduleBatches cuts the schedules into batches whose postRatePlanSchedules body stays under
+// scheduleRequestMax, in export order.
+func scheduleBatches(hotel, target string, list []transform.RateSchedule) ([][]transform.RateSchedule, error) {
+	empty, err := json.Marshal(transform.RateSchedulesBody{HotelID: hotel, RatePlanCode: target, RatePlanScheduleList: []transform.RateSchedule{}})
+	if err != nil {
+		return nil, err
+	}
+	var out [][]transform.RateSchedule
+	var cur []transform.RateSchedule
+	size := len(empty)
+	for _, s := range list {
+		raw, err := json.Marshal(s)
+		if err != nil {
+			return nil, err
+		}
+		if len(cur) > 0 && size+len(raw)+1 > scheduleRequestMax {
+			out, cur, size = append(out, cur), nil, len(empty)
+		}
+		cur = append(cur, s)
+		size += len(raw) + 1 // the comma between schedules
+	}
+	if len(cur) > 0 {
+		out = append(out, cur)
+	}
+	return out, nil
 }
 
 // readBackSchedules reads the rate plan back after its schedules were sent (phase 40e, user

@@ -162,6 +162,7 @@ type fakeCloud struct {
 	pkgErr      func(n int) (err error, lost bool)
 	schedBodies []string // "<code> <body>" per postRatePlanSchedules
 	schedErr    func(n int) (err error, lost bool)
+	schedMax    int // a postRatePlanSchedules body above this many bytes is answered 413 (VPIRH: 102,400)
 
 	restr restrictionFake // restrictions (restriction_post_test.go)
 
