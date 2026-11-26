@@ -142,6 +142,18 @@ func cloudRatePlan(d *ohip.RatePlanDetails) transform.CloudRatePlan {
 		if len(s.AdvancedBaseRateOffset) > 0 && json.Unmarshal(s.AdvancedBaseRateOffset, &off) == nil {
 			cs.Offset, cs.FlatOrPct = off.Offset, off.FlatOrPercentage
 		}
+		// Only the numbers: rateByAgeBuckets and overrideFloorAmount are OPERA's own.
+		var amounts map[string]any
+		if len(s.RateAmounts) > 0 && json.Unmarshal(s.RateAmounts, &amounts) == nil {
+			for k, v := range amounts {
+				if f, ok := v.(float64); ok {
+					if cs.Amounts == nil {
+						cs.Amounts = map[string]float64{}
+					}
+					cs.Amounts[k] = f
+				}
+			}
+		}
 		out.Schedules = append(out.Schedules, cs)
 	}
 	return out

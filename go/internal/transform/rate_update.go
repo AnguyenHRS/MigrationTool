@@ -48,11 +48,12 @@ type CloudSchedule struct {
 	Start     string
 	End       string
 	RoomTypes []string
-	Base      string          // advancedDailyBaseRatePlanCode
-	Weekdays  map[string]bool // monday..sunday
-	Packages  []string        // rateSchedulePackages.packages[].code
-	Offset    *float64        // advancedBaseRateOffset.offset
-	FlatOrPct string          // advancedBaseRateOffset.flatOrPercentage
+	Base      string             // advancedDailyBaseRatePlanCode
+	Weekdays  map[string]bool    // monday..sunday
+	Packages  []string           // rateSchedulePackages.packages[].code
+	Offset    *float64           // advancedBaseRateOffset.offset
+	FlatOrPct string             // advancedBaseRateOffset.flatOrPercentage
+	Amounts   map[string]float64 // rateAmounts numbers (onePersonRate, ...)
 }
 
 // RateScheduleID is ratePlanScheduleId (uniqueID_Type).
@@ -270,9 +271,37 @@ func scheduleDiff(name string, want RateSchedule, got CloudSchedule) []string {
 			diff = append(diff, name+" offset type "+got.FlatOrPct+", sent "+o.FlatOrPercentage)
 		}
 	}
+	diff = append(diff, amountDiff(name, want.RateAmounts, got.Amounts)...)
 	// Packages are compared where they were sent: only an added schedule carries them.
 	if codes := packageCodes(want.RateSchedulePackages); len(codes) > 0 && !sameSet(codes, got.Packages) {
 		diff = append(diff, name+" packages "+listOrNone(got.Packages)+", sent "+strings.Join(codes, ","))
+	}
+	return diff
+}
+
+// amountDiff names each amount sent that the cloud schedule does not hold (decisions.md
+// 2026-11-26). An amount not sent is not compared.
+func amountDiff(name string, want *RateAmounts, got map[string]float64) []string {
+	if want == nil {
+		return nil
+	}
+	var diff []string
+	for _, a := range []struct {
+		key  string
+		sent *float64
+	}{{"onePersonRate", want.OnePersonRate}, {"twoPersonRate", want.TwoPersonRate}, {"threePersonRate", want.ThreePersonRate},
+		{"fourPersonRate", want.FourPersonRate}, {"fivePersonRate", want.FivePersonRate}, {"extraPersonRate", want.ExtraPersonRate}} {
+		if a.sent == nil {
+			continue
+		}
+		have, ok := got[a.key]
+		if !ok || have != *a.sent {
+			h := "none"
+			if ok {
+				h = strconv.FormatFloat(have, 'f', -1, 64)
+			}
+			diff = append(diff, name+" "+a.key+" "+h+", sent "+strconv.FormatFloat(*a.sent, 'f', -1, 64))
+		}
 	}
 	return diff
 }

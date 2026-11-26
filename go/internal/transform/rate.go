@@ -24,10 +24,11 @@ const (
 // have no OHIP field, or their meaning in OPERA Cloud is not confirmed; a value is never
 // guessed (CLAUDE.md). Validation can name them.
 var RateNotMigrated = map[string]string{
-	"RatePackages/RatePackage/Package":                                                         "packages are referenced by code only, never created (decisions.md 2026-10-25)",
-	"rod, rodBased, bbar, bbarBased, bbarCompare, dbaseCompare, defaultToHighestBar":           "V5 BAR / ROD controls with no OHIP rate plan field",
-	"fullDailyRateDetails, apartmentBillingCycle, repeatPostingRhythm, discountRatePercentage": "V5 settings with no OHIP rate plan field (repeat rhythm 1 = every night, the default)",
-	"RateCategory/catDescription":                                                              "the category is sent by code",
+	"RatePackages/RatePackage/Package":                                                                             "packages are referenced by code only, never created (decisions.md 2026-10-25)",
+	"rod, rodBased, bbar, bbarBased, bbarCompare, dbaseCompare, defaultToHighestBar":                               "V5 BAR / ROD controls with no OHIP rate plan field",
+	"fullDailyRateDetails, apartmentBillingCycle, repeatPostingRhythm, discountRatePercentage":                     "V5 settings with no OHIP rate plan field (repeat rhythm 1 = every night, the default)",
+	"RateCategory/catDescription":                                                                                  "the category is sent by code",
+	"bbarBaseAmount, bbarBaseFltPct, bbarBaseRounding, rodBaseFltPct, rodBaseRounding, dbaseFltPct, dbaseRounding": "BAR / ROD / daily base offsets with no OHIP rate plan field (decisions.md 2026-11-26)",
 }
 
 // RateOptions configure the rate transformer.
@@ -101,6 +102,7 @@ type RatePrimaryDetails struct {
 type RateClassification struct {
 	MarketCode   string `json:"marketCode,omitempty"`
 	RateCategory string `json:"rateCategory,omitempty"`
+	SourceCode   string `json:"sourceCode,omitempty"`
 }
 
 type RateTransaction struct {
@@ -142,7 +144,9 @@ type RateControls struct {
 
 type RateSellControls struct {
 	MaximumLengthOfStay *int `json:"maximumLengthOfStay,omitempty"`
+	MaximumOccupancy    *int `json:"maximumOccupancy,omitempty"`
 	MinimumLengthOfStay *int `json:"minimumLengthOfStay,omitempty"`
+	MinimumOccupancy    *int `json:"minimumOccupancy,omitempty"`
 }
 
 type RateYieldControls struct {
@@ -194,10 +198,17 @@ type RateSchedule struct {
 	Wednesday                     bool          `json:"wednesday"`
 }
 
-// RateAmounts is scheduleRateAmountsType. The V5 details carry no amounts (the rate follows
-// its base); only the free-children count is sent.
+// RateAmounts is scheduleRateAmountsType: the V5 detail's own prices (rate1-rate5, extraBed as
+// the extra adult; decisions.md 2026-11-26) and the free-children count. A rate on an advanced
+// base sends them beside its offset. 0 is a price (pseudo rooms), so it is sent.
 type RateAmounts struct {
-	MinimumChildrenForFreeStay *int `json:"minimumChildrenForFreeStay,omitempty"`
+	ExtraPersonRate            *float64 `json:"extraPersonRate,omitempty"`
+	FivePersonRate             *float64 `json:"fivePersonRate,omitempty"`
+	FourPersonRate             *float64 `json:"fourPersonRate,omitempty"`
+	MinimumChildrenForFreeStay *int     `json:"minimumChildrenForFreeStay,omitempty"`
+	OnePersonRate              *float64 `json:"onePersonRate,omitempty"`
+	ThreePersonRate            *float64 `json:"threePersonRate,omitempty"`
+	TwoPersonRate              *float64 `json:"twoPersonRate,omitempty"`
 }
 
 // RateOffset is advancedBaseRateOffsetType: the schedule's offset from its base rate (and
@@ -286,6 +297,7 @@ func RatePlanCreate(x *oxi.RateHeader, opt RateOptions) (*RatePlanBody, []Proble
 	if c := (RateClassification{
 		RateCategory: b.code(mapRateCategory, "RateCategory/category", x.Category, SeverityError),
 		MarketCode:   b.code(mapMarket, "marketCode", x.MarketCode, SeverityError),
+		SourceCode:   b.code(mapSource, "sourceCode", x.SourceCode, SeverityError),
 	}); c != (RateClassification{}) {
 		p.Classifications = &c
 	}
@@ -348,9 +360,7 @@ func RateSchedules(x *oxi.RateHeader, opt RateOptions) (*RateSchedulesBody, []Pr
 			RoomTypeList:         b.rateCodes(mapRoomType, field+"/roomTypeList", d.RoomTypes),
 			RateSchedulePackages: b.ratePackages(field+"/packages", d.Packages, opt.Package),
 		}
-		if n := b.optCount(field+"/freeChildren", d.FreeChildren); n != nil {
-			s.RateAmounts = &RateAmounts{MinimumChildrenForFreeStay: n}
-		}
+		s.RateAmounts = b.rateAmounts(field, d)
 		if s.Start == "" || s.End == "" {
 			continue // the date problem is reported
 		}
@@ -405,6 +415,23 @@ func (b *builder) rateBase(x *oxi.RateHeader, opt RateOptions) string {
 	return b.code(mapRatePlan, "advBaseRateCode", v5, SeverityError)
 }
 
+// rateAmounts reads the detail's own prices and free-children count; nil when it has none.
+func (b *builder) rateAmounts(field string, d oxi.RateDetail) *RateAmounts {
+	a := RateAmounts{
+		OnePersonRate:              b.amount(field+"/rate1", d.Rate1),
+		TwoPersonRate:              b.amount(field+"/rate2", d.Rate2),
+		ThreePersonRate:            b.amount(field+"/rate3", d.Rate3),
+		FourPersonRate:             b.amount(field+"/rate4", d.Rate4),
+		FivePersonRate:             b.amount(field+"/rate5", d.Rate5),
+		ExtraPersonRate:            b.amount(field+"/extraBed", d.ExtraBed),
+		MinimumChildrenForFreeStay: b.optCount(field+"/freeChildren", d.FreeChildren),
+	}
+	if a == (RateAmounts{}) {
+		return nil
+	}
+	return &a
+}
+
 func (b *builder) rateOffset(field string, d oxi.RateDetail) *RateOffset {
 	o := &RateOffset{
 		Offset:           b.amount(field+"/advBaseAmount", d.AdvBaseAmount),
@@ -456,8 +483,11 @@ func (b *builder) rounding(field, v string) string {
 
 func (b *builder) rateControls(x *oxi.RateHeader) *RateControls {
 	var c RateControls
-	if minL, maxL := b.optCount("minLos", x.MinLOS), b.optCount("maxLos", x.MaxLOS); minL != nil || maxL != nil {
-		c.Sell = &RateSellControls{MinimumLengthOfStay: minL, MaximumLengthOfStay: maxL}
+	if sell := (RateSellControls{
+		MinimumLengthOfStay: b.optCount("minLos", x.MinLOS), MaximumLengthOfStay: b.optCount("maxLos", x.MaxLOS),
+		MinimumOccupancy: b.optCount("minOccupancy", x.MinOccupancy), MaximumOccupancy: b.optCount("maxOccupancy", x.MaxOccupancy),
+	}); sell != (RateSellControls{}) {
+		c.Sell = &sell
 	}
 	if y := strings.ToUpper(trim(x.YieldStatus)); y != "" {
 		if v, ok := rateYieldable[y]; ok {

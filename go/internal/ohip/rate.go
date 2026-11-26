@@ -91,6 +91,9 @@ type RatePlanDetails struct {
 	CurrencyCode      string                 `json:"currencyCode,omitempty"`
 	Daily             *bool                  `json:"daily,omitempty"`
 	ExchangePosting   string                 `json:"exchangePosting,omitempty"`
+	MaximumOccupancy  *int                   `json:"maximumOccupancy,omitempty"`
+	MinimumOccupancy  *int                   `json:"minimumOccupancy,omitempty"`
+	SourceCode        string                 `json:"sourceCode,omitempty"`
 	SchedulesDefined  *bool                  `json:"schedulesDefined,omitempty"`
 	TotalSchedules    *int                   `json:"totalSchedules,omitempty"` // OPERA's totalResults
 	Schedules         []RatePlanScheduleRead `json:"schedules"`
@@ -146,6 +149,15 @@ func (c *Client) ReadRatePlan(ctx context.Context, code string) (*RatePlanDetail
 				ExchangePosting string `json:"exchangePosting"`
 				CurrencyCode    string `json:"currencyCode"`
 			} `json:"transactionDetails"`
+			Classifications struct {
+				SourceCode string `json:"sourceCode"`
+			} `json:"classifications"`
+			Controls struct {
+				Sell struct {
+					MinimumOccupancy *int `json:"minimumOccupancy"`
+					MaximumOccupancy *int `json:"maximumOccupancy"`
+				} `json:"sell"`
+			} `json:"controls"`
 			RatePlanBasedOnRates []struct {
 				BasedOnRatePlanType     string `json:"basedOnRatePlanType"`
 				AdvancedDynamicBaseRate struct {
@@ -182,7 +194,9 @@ func (c *Client) ReadRatePlan(ctx context.Context, code string) (*RatePlanDetail
 			Daily: p.Daily, SupressRate: p.SupressRate, BaseType: p.PrimaryDetails.BaseType,
 			StartSell: p.PrimaryDetails.StartSellDate, EndSell: p.PrimaryDetails.EndSellDate,
 			ExchangePosting: p.TransactionDetails.ExchangePosting, CurrencyCode: p.TransactionDetails.CurrencyCode, SchedulesDefined: p.RatePlanScheduleInfo.SchedulesDefined,
-			Schedules: []RatePlanScheduleRead{},
+			Schedules:        []RatePlanScheduleRead{},
+			SourceCode:       p.Classifications.SourceCode,
+			MinimumOccupancy: p.Controls.Sell.MinimumOccupancy, MaximumOccupancy: p.Controls.Sell.MaximumOccupancy,
 		}
 		for _, b := range p.RatePlanBasedOnRates {
 			parent := b.AdvancedDynamicBaseRate.BasedOnRatePlan

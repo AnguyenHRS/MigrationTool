@@ -64,31 +64,50 @@ type RateHeader struct {
 	BBAR               string        `xml:"bbar,omitempty"`
 	BBARBased          string        `xml:"bbarBased,omitempty"`
 	DBaseCompare       string        `xml:"dbaseCompare,omitempty"`
-	RoomTypes          []string      `xml:"roomTypeList"`
-	MFNUpload          string        `xml:"mfnUpload,omitempty"`
-	RateFloor          string        `xml:"rateFloor,omitempty"`
-	Membership         string        `xml:"membership,omitempty"`
-	AdvBaseRateCode    string        `xml:"advBaseRateCode,omitempty"`
-	AdvBaseRounding    string        `xml:"advBaseRounding,omitempty"`
-	ExchangePosting    string        `xml:"exchangePostingType,omitempty"`
-	BBARCompare        string        `xml:"bbarCompare,omitempty"`
-	FullDailyDetails   string        `xml:"fullDailyRateDetails,omitempty"`
-	Redemption         string        `xml:"redemption,omitempty"`
-	ApartmentBilling   string        `xml:"apartmentBillingCycle,omitempty"`
-	AdvBaseCompare     string        `xml:"advBaseCompare,omitempty"`
-	DefaultHighestBar  string        `xml:"defaultToHighestBar,omitempty"`
-	RepeatRhythm       string        `xml:"repeatPostingRhythm,omitempty"`
-	DiscountPercentage string        `xml:"discountRatePercentage,omitempty"`
+	MinOccupancy       string        `xml:"minOccupancy,omitempty"`
+	MaxOccupancy       string        `xml:"maxOccupancy,omitempty"`
+	SourceCode         string        `xml:"sourceCode,omitempty"`
+	// BAR / ROD / daily base offsets: no OHIP rate plan field (decisions.md 2026-11-26), read so
+	// they are reported as not migrated rather than unread.
+	RODBaseFltPct      string   `xml:"rodBaseFltPct,omitempty"`
+	RODBaseRounding    string   `xml:"rodBaseRounding,omitempty"`
+	BBARBaseFltPct     string   `xml:"bbarBaseFltPct,omitempty"`
+	BBARBaseRounding   string   `xml:"bbarBaseRounding,omitempty"`
+	BBARBaseAmount     string   `xml:"bbarBaseAmount,omitempty"`
+	DBaseFltPct        string   `xml:"dbaseFltPct,omitempty"`
+	DBaseRounding      string   `xml:"dbaseRounding,omitempty"`
+	RoomTypes          []string `xml:"roomTypeList"`
+	MFNUpload          string   `xml:"mfnUpload,omitempty"`
+	RateFloor          string   `xml:"rateFloor,omitempty"`
+	Membership         string   `xml:"membership,omitempty"`
+	AdvBaseRateCode    string   `xml:"advBaseRateCode,omitempty"`
+	AdvBaseRounding    string   `xml:"advBaseRounding,omitempty"`
+	ExchangePosting    string   `xml:"exchangePostingType,omitempty"`
+	BBARCompare        string   `xml:"bbarCompare,omitempty"`
+	FullDailyDetails   string   `xml:"fullDailyRateDetails,omitempty"`
+	Redemption         string   `xml:"redemption,omitempty"`
+	ApartmentBilling   string   `xml:"apartmentBillingCycle,omitempty"`
+	AdvBaseCompare     string   `xml:"advBaseCompare,omitempty"`
+	DefaultHighestBar  string   `xml:"defaultToHighestBar,omitempty"`
+	RepeatRhythm       string   `xml:"repeatPostingRhythm,omitempty"`
+	DiscountPercentage string   `xml:"discountRatePercentage,omitempty"`
 }
 
 // RateDetail is one V5 rate detail row: a date range with its room types, packages, weekdays
-// and the offset from the advanced base rate (the samples carry no amounts).
+// and its own amounts and/or the offset from the advanced base rate (KIBKK1 carries only the
+// offset, PDXSIN TCBAR only amounts).
 type RateDetail struct {
 	RateCode      string   `xml:"rateCode,omitempty"`
 	Start         string   `xml:"startDate,omitempty"`
 	End           string   `xml:"endDate,omitempty"`
 	RoomTypes     []string `xml:"roomTypeList"`
 	Packages      []string `xml:"packages"`
+	Rate1         string   `xml:"rate1,omitempty"` // 1 to 5 persons
+	Rate2         string   `xml:"rate2,omitempty"`
+	Rate3         string   `xml:"rate3,omitempty"`
+	Rate4         string   `xml:"rate4,omitempty"`
+	Rate5         string   `xml:"rate5,omitempty"`
+	ExtraBed      string   `xml:"extraBed,omitempty"` // extra adult (decisions.md 2026-11-26)
 	Monday        string   `xml:"RateDaysOfWeek>monday,omitempty"`
 	Tuesday       string   `xml:"RateDaysOfWeek>tuesday,omitempty"`
 	Wednesday     string   `xml:"RateDaysOfWeek>wednesday,omitempty"`
