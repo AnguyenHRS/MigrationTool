@@ -240,6 +240,24 @@ func onlineInput(ctx context.Context, client *ohip.Client, g *globals, files []s
 		in.packageExists = func(code string) bool { return read(code).found }
 		in.packageDescription = func(code string) string { return read(code).desc }
 	}
+	if err == nil {
+		// A rate package code that is no package may be a package group OPERA Cloud has (phase
+		// 40f): one getPackageGroups per code, each with its own timeout (see above).
+		groups := map[string]bool{}
+		in.packageGroupExists = func(code string) bool {
+			if v, ok := groups[code]; ok {
+				return v
+			}
+			gctx, gcancel := context.WithTimeout(ctx, 2*time.Minute)
+			_, found, gerr := client.GetPackageGroup(gctx, code)
+			gcancel()
+			if gerr != nil {
+				fmt.Fprintf(stderr, "warning: package group %s: %v; not checked\n", code, gerr)
+			}
+			groups[code] = found && gerr == nil
+			return groups[code]
+		}
+	}
 	return in, err
 }
 

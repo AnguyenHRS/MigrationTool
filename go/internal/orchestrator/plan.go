@@ -250,6 +250,7 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 	if err != nil {
 		return nil, err
 	}
+	pkgRun.addGroups(groups, opt.Package.Resolver) // the rates may name them (phase 40f)
 	// Package groups (phase 39), after the packages they hold.
 	if err := planPackageGroups(ctx, p, groups, pkgRun, opt); err != nil {
 		return nil, err

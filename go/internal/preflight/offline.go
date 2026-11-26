@@ -261,6 +261,8 @@ func OfflineFiles(ctx context.Context, files []string, opt Options) ([]Issue, Fa
 	// (the rate waits) and the transform problems, as the post sees them.
 	rateOpt := opt.Rate
 	rateOpt.Package = pkgCode
+	// A rate package code that is no package may be a package group (phase 40f).
+	rateOpt.PackageGroup = orchestrator.PackageGroupCodes(packages, opt.Package.Resolver, opt.Store)
 	out = append(out, orchestrator.CheckRates(rates, rateOpt)...)
 	// Restrictions: the files are replayed as one export, as the post does; a block
 	// restriction whose block is not in the files waits unless the block is in the cloud.

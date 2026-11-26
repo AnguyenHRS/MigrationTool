@@ -51,6 +51,7 @@ type CloudSchedule struct {
 	Base      string             // advancedDailyBaseRatePlanCode
 	Weekdays  map[string]bool    // monday..sunday
 	Packages  []string           // rateSchedulePackages.packages[].code
+	Groups    []string           // rateSchedulePackages.packageGroups[].code (phase 40f)
 	Offset    *float64           // advancedBaseRateOffset.offset
 	FlatOrPct string             // advancedBaseRateOffset.flatOrPercentage
 	Amounts   map[string]float64 // rateAmounts, keyed as AmountsOf (phase 40a); nil = none
@@ -339,6 +340,15 @@ func scheduleDiff(name string, want RateSchedule, got CloudSchedule) []string {
 	// Packages are compared where they were sent: only an added schedule carries them.
 	if codes := packageCodes(want.RateSchedulePackages); len(codes) > 0 && !sameSet(codes, got.Packages) {
 		diff = append(diff, name+" packages "+listOrNone(got.Packages)+", sent "+strings.Join(codes, ","))
+	}
+	if want.RateSchedulePackages != nil {
+		var groups []string
+		for _, g := range want.RateSchedulePackages.PackageGroups {
+			groups = append(groups, g.Code)
+		}
+		if len(groups) > 0 && !sameSet(groups, got.Groups) {
+			diff = append(diff, name+" package groups "+listOrNone(got.Groups)+", sent "+strings.Join(groups, ","))
+		}
 	}
 	return diff
 }

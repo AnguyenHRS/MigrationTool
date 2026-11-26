@@ -241,6 +241,9 @@ type transformInput struct {
 	// packageDescription is the description the hotel holds for a package code, read with
 	// packageExists (package group members, phase 39c); nil offline.
 	packageDescription func(code string) string
+	// packageGroupExists answers whether the hotel has a package group code (online validate,
+	// rate packages that are no package, phase 40f); nil offline.
+	packageGroupExists func(code string) bool
 }
 
 func loadTransformInput(path string, g *globals, stderr io.Writer) (*oxi.File, transformInput, error) {
@@ -431,5 +434,5 @@ func packageOptions(in transformInput) transform.PackageOptions {
 // rateOptions are the rate transformer options; the orchestrator adds the base rates it posts.
 func rateOptions(in transformInput) transform.RateOptions {
 	return transform.RateOptions{Resolver: in.resolver, HotelID: in.hotel, BusinessDate: in.businessDate,
-		ChildBuckets: in.settings.CloudBuckets()}
+		ChildBuckets: in.settings.CloudBuckets(), PackageGroupExists: in.packageGroupExists}
 }

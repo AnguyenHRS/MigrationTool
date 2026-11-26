@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"oxi2ohip/internal/ohip"
+	"oxi2ohip/internal/oxi"
 	"oxi2ohip/internal/store"
 	"oxi2ohip/internal/transform"
 )
@@ -252,5 +253,46 @@ func TestPlanPackageGroup(t *testing.T) {
 		{Code: "ITSBE", Description: "{{packageDescription:ITSBE}}"}}
 	if len(descs) != 2 || descs["BF4$"] == "" || descs["BENARAS"] == "" || !slices.Equal(members, want) {
 		t.Errorf("members %+v, want %+v", members, want)
+	}
+}
+
+// TestRateWaitsForGroup (phase 40f): a rate naming a package group of the run waits for it
+// (packageGroup:<code>) until the group is ready: planned in a dry run, or done in the job
+// store; a group not of the run never makes a rate wait.
+func TestRateWaitsForGroup(t *testing.T) {
+	ctx := context.Background()
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	res := packagePostOptions(t, st, newFakeCloud()).Package.Resolver
+	run := newPackageRun(nil)
+	run.addGroups([]packageSource{{code: "AI-BPV-OTA"}}, res)
+	if got := run.missingCodes([]string{"AI-BPV-OTA", "OTHER-GRP"}, st, res); len(got) != 1 || got[0] != "packageGroup:AI-BPV-OTA" {
+		t.Errorf("missing %v", got)
+	}
+	if run.groupLookup(st)("AI-BPV-OTA") != "" {
+		t.Error("a group not posted yet is ready")
+	}
+	// Done in the job store: ready, nothing missing.
+	j, err := st.Enqueue(ctx, store.EntityPackageGroup, "AI-BPV-OTA", store.StepCreate, "g.xml", "h")
+	if err == nil {
+		j, err = st.Begin(ctx, j)
+	}
+	if err == nil {
+		_, err = st.Done(ctx, j, "AI-BPV-OTA")
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := run.missingCodes([]string{"AI-BPV-OTA"}, st, res); len(got) != 0 || run.groupLookup(st)("AI-BPV-OTA") != "AI-BPV-OTA" {
+		t.Errorf("after the group is done: missing %v", got)
+	}
+	// Validate: every group of the files counts, as their packages do.
+	dir := t.TempDir()
+	gf := groupFile(t, dir, "BF4$", "BENARAS")
+	p, err := oxi.ParseFile(gf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c := PackageGroupCodes([]oxi.PackageFile{{Path: gf, Package: p.Package}}, res, nil)(p.Package.Code); c == "" {
+		t.Errorf("validate does not see the group %s", p.Package.Code)
 	}
 }

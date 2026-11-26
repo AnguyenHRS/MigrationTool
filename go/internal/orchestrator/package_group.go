@@ -106,9 +106,12 @@ func planPackageGroups(ctx context.Context, p *Plan, groups []packageSource, run
 	p.PackageGroups = &PackageGroupPlanCounts{}
 	for _, s := range groups {
 		p.PackageGroups.Superseded += len(s.superseded)
-		if _, ok, err := dstID(ctx, opt.Store, store.EntityPackageGroup, s.code); err != nil {
+		if id, ok, err := dstID(ctx, opt.Store, store.EntityPackageGroup, s.code); err != nil {
 			return err
 		} else if ok {
+			if run != nil && run.groupsReady != nil {
+				run.groupsReady[s.code] = id
+			}
 			p.PackageGroups.Skipped++
 			p.addSkipped(ctx, opt.Store, store.EntityPackageGroup, s.code, s.file, skipNote(false, false))
 			continue
@@ -128,6 +131,9 @@ func planPackageGroups(ctx context.Context, p *Plan, groups []packageSource, run
 		}
 		p.PackageGroups.Planned++
 		code := body.PackageGroups.PackageGroup[0].Code
+		if run != nil && run.groupsReady != nil {
+			run.groupsReady[s.code] = code // the rates of the dry run may use it (phase 40f)
+		}
 		path := "/rtp/v1/hotels/" + opt.Package.HotelID + "/packageGroups"
 		p.Requests = append(p.Requests,
 			Request{Entity: store.EntityPackageGroup, SrcID: s.code, File: s.file, Operation: "getPackageGroups", Method: "GET", Path: path + "?code=" + url.QueryEscape(code)},
@@ -167,6 +173,21 @@ func postPackageGroups(ctx context.Context, groups []packageSource, run *package
 		counts.Superseded += len(s.superseded)
 	}
 	return counts, results
+}
+
+// groupExistsCache answers whether OPERA Cloud has a package group code (getPackageGroups,
+// one read per code and rate run; phase 40f). A read that fails answers no: the rate is then
+// reported with the code it could not resolve and tried again on the next run.
+func groupExistsCache(cloud Cloud) func(string) bool {
+	seen := map[string]bool{}
+	return func(code string) bool {
+		if v, ok := seen[code]; ok {
+			return v
+		}
+		_, found, err := cloud.GetPackageGroup(context.Background(), code)
+		seen[code] = found && err == nil
+		return seen[code]
+	}
 }
 
 // packageExists answers whether the cloud has a package code and the description it holds;

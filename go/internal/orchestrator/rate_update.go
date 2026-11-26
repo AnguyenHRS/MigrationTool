@@ -129,10 +129,16 @@ func cloudRatePlan(d *ohip.RatePlanDetails) transform.CloudRatePlan {
 			Packages []struct {
 				Code string `json:"code"`
 			} `json:"packages"`
+			PackageGroups []struct {
+				Code string `json:"code"`
+			} `json:"packageGroups"`
 		}
 		if len(s.RateSchedulePackages) > 0 && json.Unmarshal(s.RateSchedulePackages, &pk) == nil {
 			for _, p := range pk.Packages {
 				cs.Packages = append(cs.Packages, p.Code)
+			}
+			for _, g := range pk.PackageGroups {
+				cs.Groups = append(cs.Groups, g.Code)
 			}
 		}
 		var off struct {

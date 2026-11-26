@@ -82,6 +82,44 @@ type packageRun struct {
 	// planned is the description a dry run's create body gives each package it plans (cloud
 	// code -> description): what OPERA will hold once the post creates it (phase 39f).
 	planned map[string]string
+	// groups are the package groups of the run (V5 code -> cloud code) and groupsReady the ones
+	// a rate may use now (planned in a dry run; in the job store when done): a rate that names
+	// a group of the run waits until it is there (phase 40f).
+	groups      map[string]string
+	groupsReady map[string]string
+}
+
+// addGroups notes the package groups of the run for the rates (phase 40f).
+func (r *packageRun) addGroups(groups []packageSource, res transform.Resolver) {
+	if r == nil {
+		return
+	}
+	if r.groups == nil {
+		r.groups, r.groupsReady = map[string]string{}, map[string]string{}
+	}
+	for _, g := range groups {
+		if c, err := transform.PackageGroupTargetCode(res, g.code); err == nil {
+			r.groups[g.code] = c
+		}
+	}
+}
+
+// groupLookup gives a rate the cloud code of a V5 package group it may use: ready in this run
+// (planned, or every group of the files in a validate) or done in the job store; "" otherwise.
+func (r *packageRun) groupLookup(st *store.Store) func(string) string {
+	return func(v5 string) string {
+		if r != nil {
+			if c, ok := r.groupsReady[v5]; ok {
+				return c
+			}
+		}
+		if st != nil {
+			if id, ok, err := st.DstID(context.Background(), store.EntityPackageGroup, v5); err == nil && ok {
+				return id
+			}
+		}
+		return ""
+	}
 }
 
 func newPackageRun(pkgs []packageSource) *packageRun {
@@ -131,11 +169,18 @@ func (r *packageRun) missingCodes(codes []string, st *store.Store, res transform
 		return nil
 	}
 	have := r.lookup(st)
+	ready := r.groupLookup(st)
 	seen := map[string]bool{}
 	var out []string
 	check := func(codes []string) {
 		for _, v := range codes {
 			v = strings.TrimSpace(v)
+			if _, group := r.groups[v]; group && !seen[v] && !r.inRun[v] && ready(v) == "" {
+				// A package group of the run not in the cloud yet (phase 40f).
+				seen[v] = true
+				out = append(out, "packageGroup:"+v)
+				continue
+			}
 			if v == "" || seen[v] || !r.inRun[v] || have(v) != "" {
 				continue
 			}
@@ -215,6 +260,20 @@ func CheckPackages(files []oxi.PackageFile, opt transform.PackageOptions) ([]Iss
 	// Package groups (phase 39): their members made from the same files count as created.
 	out = append(out, checkPackageGroups(groups, opt, run)...)
 	return out, run.lookup(nil)
+}
+
+// PackageGroupCodes gives the rates of a validate the cloud code of each package group of
+// these files (phase 40f): created before the rates, as their packages are; and of each group
+// an earlier post created (the job store, read only; st may be nil).
+func PackageGroupCodes(files []oxi.PackageFile, res transform.Resolver, st *store.Store) func(string) string {
+	all, _ := latestPackageSources(files)
+	_, groups := splitGroups(all)
+	run := newPackageRun(nil)
+	run.addGroups(groups, res)
+	for v5, c := range run.groups {
+		run.groupsReady[v5] = c
+	}
+	return run.groupLookup(st)
 }
 
 // planPackages plans getPackage (the duplicate check) and postPackage of each package. It

@@ -142,3 +142,42 @@ func TestPackageGroupRules(t *testing.T) {
 		})
 	}
 }
+
+// TestRatePackageGroups (phase 40f, user 2026-11-26): a rate package code is a package first;
+// one that is no package is a package group when the run or job store has it, when
+// PackageGroupsMapping maps it, or (online) when OPERA Cloud has it. It then goes to
+// packageGroups, and Map codes lists it under PackageGroupsMapping. Neither: one error that
+// says no group was found either.
+func TestRatePackageGroups(t *testing.T) {
+	res := groupResolver(t, map[string][]string{"AI-BPV-GRP": {"AI-BPV-USD"}})
+	seen := map[string]string{}
+	res.Seen = func(file, v5 string) { seen[v5] = file }
+	run := func(v5 string) string { return map[string]string{"AI-BPV-OTA": "AI-BPV-OTA"}[v5] }
+	cloud := func(code string) bool { return code == "FB-WV-USD" }
+	b := &builder{res: res}
+	p := b.ratePackages("RateDetails/RateDetail[1]/packages",
+		[]string{"BFBPVADOT", "AI-BPV-OTA", "AI-BPV-USD", "FB-WV-USD", "NOPE"},
+		RateOptions{PackageGroup: run, PackageGroupExists: cloud})
+	if p == nil {
+		t.Fatal("no packages")
+	}
+	got, _ := json.Marshal(p)
+	want := `{"packageGroups":[{"code":"AI-BPV-OTA"},{"code":"AI-BPV-GRP"},{"code":"FB-WV-USD"}],"packages":[{"code":"BFBGCADN"}]}`
+	if string(got) != want {
+		t.Errorf("packages\n got %s\nwant %s", got, want)
+	}
+	if len(b.ps) != 1 || b.ps[0].Code != "NOPE" || !strings.Contains(b.ps[0].Problem, "not a package group either") {
+		t.Errorf("problems %+v", b.ps)
+	}
+	for v5, file := range map[string]string{"BFBPVADOT": mapPackage, "AI-BPV-OTA": mapPackageGroup, "AI-BPV-USD": mapPackageGroup,
+		"FB-WV-USD": mapPackageGroup, "NOPE": mapPackage} {
+		if seen[v5] != file {
+			t.Errorf("Map codes lists %s under %q, want %q", v5, seen[v5], file)
+		}
+	}
+	// Offline, with nothing known of a group, the code stays a package error, as before.
+	b = &builder{res: res}
+	if p := b.ratePackages("packages", []string{"AI-BPV-OTA"}, RateOptions{}); p != nil || len(b.ps) != 1 {
+		t.Errorf("offline: %+v %+v", p, b.ps)
+	}
+}

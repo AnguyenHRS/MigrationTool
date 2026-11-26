@@ -1,6 +1,7 @@
 package transform
 
 import (
+	"errors"
 	"reflect"
 	"strconv"
 	"strings"
@@ -44,6 +45,11 @@ type RateOptions struct {
 	// Package gives the cloud code of a V5 package the tool creates (phase 15: done in the job
 	// store or posted in the same run). Nil, or "" from it: hard rule 4 against the catalogue.
 	Package func(v5 string) string
+	// PackageGroup gives the cloud code of a V5 package group of these files or done in the job
+	// store (phase 40f); nil, or "", = not known as one. PackageGroupExists (online) tells
+	// whether OPERA Cloud has a package group code; nil offline.
+	PackageGroup       func(v5 string) string
+	PackageGroupExists func(cloudCode string) bool
 	// ChildBuckets are OPERA Cloud's child age buckets ([min,max] each) as loaded on the
 	// Connection screen (settings childBuckets, CloudBuckets); nil = not loaded. V5 child bucket
 	// n prices go to cloud bucket n (phase 40a).
@@ -132,8 +138,11 @@ type RateRoomType struct {
 }
 
 // RatePackages is ratePackagesType with package codes only (ratePackageCodeType.code).
+// RatePackages is ratePackagesType: the packages and (phase 40f) the package groups a rate or
+// a schedule carries. V5 lists both in one `packages` element.
 type RatePackages struct {
-	Packages []RatePackageCode `json:"packages"`
+	PackageGroups []RatePackageCode `json:"packageGroups,omitempty"`
+	Packages      []RatePackageCode `json:"packages"`
 }
 
 type RatePackageCode struct {
@@ -335,7 +344,7 @@ func RatePlanCreate(x *oxi.RateHeader, opt RateOptions) (*RatePlanBody, []Proble
 	for _, rt := range b.rateCodes(mapRoomType, "roomTypeList", x.RoomTypes) {
 		p.RoomTypeList = append(p.RoomTypeList, RateRoomType{Code: rt})
 	}
-	p.RatePackages = b.ratePackages("packages", x.Packages, opt.Package)
+	p.RatePackages = b.ratePackages("packages", x.Packages, opt)
 	p.Controls = b.rateControls(x)
 	p.Distribution = rateDistribution(x)
 	if base := b.rateBase(x, opt); base != "" {
@@ -373,7 +382,7 @@ func RateSchedules(x *oxi.RateHeader, opt RateOptions) (*RateSchedulesBody, []Pr
 			Monday: yes(d.Monday), Tuesday: yes(d.Tuesday), Wednesday: yes(d.Wednesday), Thursday: yes(d.Thursday),
 			Friday: yes(d.Friday), Saturday: yes(d.Saturday), Sunday: yes(d.Sunday),
 			RoomTypeList:         b.rateCodes(mapRoomType, field+"/roomTypeList", d.RoomTypes),
-			RateSchedulePackages: b.ratePackages(field+"/packages", d.Packages, opt.Package),
+			RateSchedulePackages: b.ratePackages(field+"/packages", d.Packages, opt),
 		}
 		s.RateAmounts = b.rateAmounts(field, d, opt.ChildBuckets)
 		if s.Start == "" || s.End == "" {
@@ -590,30 +599,86 @@ func (b *builder) rateCodes(file, field string, v5 []string) []string {
 
 // ratePackages resolves the rate's packages: the orchestrator's code for a package the tool
 // creates (phase 15), else hard rule 4 through PackageProductMapping.
-func (b *builder) ratePackages(field string, v5 []string, created func(string) string) *RatePackages {
-	var codes []string
+// ratePackages resolves the codes of a V5 `packages` list. V5 lists packages and package
+// groups together (VPIRH: AI-BPV-OTA is a group in 30 rates), so a code is a package first (one
+// the tool makes, else hard rule 4 on PackageProductMapping) and, when it is none, a package
+// group (phase 40f, user 2026-11-26; rateGroup). Neither: the package error, saying no group
+// was found either.
+func (b *builder) ratePackages(field string, v5 []string, opt RateOptions) *RatePackages {
+	p := &RatePackages{}
 	seen := map[string]bool{}
-	for _, v := range v5 {
-		c := ""
-		if created != nil {
-			c = created(trim(v))
-		}
-		if c == "" {
-			c = b.code(mapPackage, field, v, SeverityError)
-		}
+	add := func(list *[]RatePackageCode, c string) {
 		if c != "" && !seen[c] {
 			seen[c] = true
-			codes = append(codes, c)
+			*list = append(*list, RatePackageCode{Code: c})
 		}
 	}
-	if len(codes) == 0 {
+	quiet := b.res
+	quiet.Seen = nil // tried quietly: Map codes lists the code under the file that resolves it
+	for _, v := range v5 {
+		v = trim(v)
+		if v == "" {
+			continue
+		}
+		if opt.Package != nil {
+			if c := opt.Package(v); c != "" {
+				add(&p.Packages, c)
+				continue
+			}
+		}
+		c, err := quiet.Code(mapPackage, v)
+		if err == nil {
+			b.seen(mapPackage, v)
+			add(&p.Packages, c)
+			continue
+		}
+		if errors.Is(err, mapping.ErrUnmapped) && mapping.IsExcluded(mapPackage, v) {
+			continue // excluded on purpose (phase 29f): nothing sent, nothing reported
+		}
+		if g := b.rateGroup(v, opt); g != "" {
+			add(&p.PackageGroups, g)
+			continue
+		}
+		b.seen(mapPackage, v)
+		b.ps.add(SeverityError, field, v, err.Error()+"; not a package group either (not in these files, the job store, "+
+			mapPackageGroup+" or OPERA Cloud)")
+	}
+	if len(p.Packages) == 0 && len(p.PackageGroups) == 0 {
 		return nil
 	}
-	p := &RatePackages{}
-	for _, c := range codes {
-		p.Packages = append(p.Packages, RatePackageCode{Code: c})
+	if p.Packages == nil {
+		p.Packages = []RatePackageCode{} // groups only: [] as Oracle's samples send, never null
 	}
 	return p
+}
+
+// rateGroup is the cloud code of the package group a V5 rate package code names, "" when it
+// names none: a group of these files or done in the job store (opt.PackageGroup), an explicit
+// PackageGroupsMapping entry, or (online, opt.PackageGroupExists) a group OPERA Cloud has.
+func (b *builder) rateGroup(v5 string, opt RateOptions) string {
+	if opt.PackageGroup != nil {
+		if g := opt.PackageGroup(v5); g != "" {
+			b.seen(mapPackageGroup, v5)
+			return g
+		}
+	}
+	if g, ok := PackageGroupMapped(b.res, v5); ok {
+		b.seen(mapPackageGroup, v5)
+		return g
+	}
+	if opt.PackageGroupExists != nil {
+		if g, err := PackageGroupTargetCode(b.res, v5); err == nil && opt.PackageGroupExists(g) {
+			return g // PackageGroupTargetCode told Seen
+		}
+	}
+	return ""
+}
+
+// seen tells the resolver's Seen (Map codes) that a V5 code was looked up in a mapping file.
+func (b *builder) seen(file, v5 string) {
+	if b.res.Seen != nil {
+		b.res.Seen(file, v5)
+	}
 }
 
 func (b *builder) rateText(field, v string) *RateText {

@@ -52,7 +52,11 @@ func readOf(id string, s transform.RateSchedule) ohip.RatePlanScheduleRead {
 		for _, c := range p.Packages {
 			pk = append(pk, map[string]any{"code": c.Code, "description": c.Code + " package"})
 		}
-		r.RateSchedulePackages, _ = json.Marshal(map[string]any{"packages": pk, "packageGroups": []any{}})
+		gr := []map[string]any{}
+		for _, g := range p.PackageGroups {
+			gr = append(gr, map[string]any{"code": g.Code})
+		}
+		r.RateSchedulePackages, _ = json.Marshal(map[string]any{"packages": pk, "packageGroups": gr})
 	}
 	return r
 }

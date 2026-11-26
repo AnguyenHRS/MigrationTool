@@ -241,6 +241,7 @@ func planRates(ctx context.Context, p *Plan, rates []rateSource, pkgs *packageRu
 				o := opt.Rate
 				o.BaseRate = baseRateID(opt.Store, run, opt.Rate)
 				o.Package = pkgs.lookup(opt.Store)
+				o.PackageGroup = pkgs.groupLookup(opt.Store)
 				reqs, ps := planRateUpdate(ctx, r, o, opt.Store)
 				p.addProblems(store.EntityRate, r.code, r.file, ps)
 				if len(reqs) > 0 {
@@ -267,6 +268,7 @@ func planRates(ctx context.Context, p *Plan, rates []rateSource, pkgs *packageRu
 		o := opt.Rate
 		o.BaseRate = baseRateID(opt.Store, run, opt.Rate)
 		o.Package = pkgs.lookup(opt.Store)
+		o.PackageGroup = pkgs.groupLookup(opt.Store)
 		plan, sched, ps := rateBodies(r.rate, o)
 		p.addProblems(store.EntityRate, r.code, r.file, ps)
 		if plan == nil || transform.HasErrors(ps) {
@@ -295,6 +297,9 @@ func planRates(ctx context.Context, p *Plan, rates []rateSource, pkgs *packageRu
 func postRates(ctx context.Context, rates []rateSource, pkgs *packageRun, hashes *fileHashes, opt PostOptions) (RateCounts, []jobResult) {
 	var counts RateCounts
 	results := make([]jobResult, len(rates))
+	if opt.Rate.PackageGroupExists == nil && opt.Cloud != nil {
+		opt.Rate.PackageGroupExists = groupExistsCache(opt.Cloud) // one read per code and run (phase 40f)
+	}
 	for i, r := range rates {
 		ControlFrom(ctx).wait(ctx) // a paused post holds the next rate back
 		if ctx.Err() != nil {
@@ -340,6 +345,7 @@ func postRate(ctx context.Context, src rateSource, pkgs *packageRun, hash string
 	p.ropt = opt.Rate
 	p.ropt.BaseRate = baseRateID(st, nil, opt.Rate)
 	p.ropt.Package = pkgs.lookup(st)
+	p.ropt.PackageGroup = pkgs.groupLookup(st)
 	p.out.profile = func() outcome {
 		j, ok, err := st.Get(ctx, store.EntityRate, src.code, store.StepCreate)
 		if err != nil {

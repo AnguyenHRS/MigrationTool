@@ -80,6 +80,20 @@ func PackageGroupTargetCode(res Resolver, v5 string) (string, error) {
 	return r.Code, err
 }
 
+// PackageGroupMapped is the cloud code of an explicit PackageGroupsMapping entry for a V5 code
+// (phase 40f); false when the file has none for it (the same-code rule does not count here).
+func PackageGroupMapped(res Resolver, v5 string) (string, bool) {
+	f := res.Mapping.File(mapPackageGroup)
+	if f == nil || trim(v5) == "" {
+		return "", false
+	}
+	r, err := f.Resolve(trim(v5), func(string) bool { return false }, false)
+	if err != nil || r.Code == "" || r.Rule != mapping.RuleExplicit { // migrateAsIs is no proof of a group
+		return "", false
+	}
+	return r.Code, true
+}
+
 // PackageGroup builds the postPackageGroup body. A member that cannot be mapped, or that is not
 // in OPERA Cloud and not made by the tool, is an error (user, 2026-11-24): the group is not
 // sent with members missing. The body is nil when the group has errors.

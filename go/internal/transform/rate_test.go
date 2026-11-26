@@ -427,3 +427,18 @@ func TestRateAmountsReadBack(t *testing.T) {
 		t.Errorf("diff %v", d)
 	}
 }
+
+// TestRateGroupReadBack (phase 40f): a package group sent on a schedule must be read back; one
+// OPERA did not keep is reported.
+func TestRateGroupReadBack(t *testing.T) {
+	want := RateSchedule{Start: "2026-12-01", End: "2026-12-23", RateSchedulePackages: &RatePackages{
+		Packages: []RatePackageCode{}, PackageGroups: []RatePackageCode{{Code: "MIG39G"}}}}
+	got := CloudSchedule{Start: "2026-12-01", End: "2026-12-23", Groups: []string{"MIG39G"}}
+	if d := scheduleDiff("s", want, got); len(d) != 0 {
+		t.Errorf("same groups: %v", d)
+	}
+	got.Groups = nil
+	if d := scheduleDiff("s", want, got); len(d) != 1 || d[0] != "s package groups none, sent MIG39G" {
+		t.Errorf("diff %v", d)
+	}
+}

@@ -441,6 +441,10 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 
 	// Package groups (phase 39), after the packages they hold, before the rates.
 	if len(groups) > 0 {
+		if pkgRun == nil {
+			pkgRun = newPackageRun(nil)
+		}
+		pkgRun.addGroups(groups, opt.Package.Resolver) // a rate naming one waits for it (phase 40f)
 		counts, gresults := postPackageGroups(ctx, groups, pkgRun, &hashes, opt)
 		if err := ctx.Err(); err != nil {
 			return nil, err
