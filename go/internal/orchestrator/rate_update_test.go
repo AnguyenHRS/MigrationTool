@@ -25,6 +25,7 @@ type rateUpdateFake struct {
 	reads     int
 	putErr    func(n int) (err error, lost bool) // on putRatePlanSchedules
 	keepOld   bool                               // accept putRatePlanSchedules but store nothing
+	dropPrice string                             // a rateAmounts field OPERA accepts and does not keep (40e)
 }
 
 func (r *rateUpdateFake) setPlan(p transform.RatePlan) {
@@ -66,7 +67,17 @@ func (r *rateUpdateFake) addSchedules(code string, body []byte) error {
 	}
 	for _, s := range b.RatePlanScheduleList {
 		r.nextID++
-		r.scheds[code] = append(r.scheds[code], readOf(strconv.Itoa(199800+r.nextID), s))
+		read := readOf(strconv.Itoa(199800+r.nextID), s)
+		if s.RateAmounts != nil {
+			// OPERA returns the prices it keeps; dropPrice is one it accepted and dropped, as
+			// HRSSG-UAT did with extraChildRate (phase 40b).
+			var a map[string]any
+			raw, _ := json.Marshal(s.RateAmounts)
+			_ = json.Unmarshal(raw, &a)
+			delete(a, r.dropPrice)
+			read.RateAmounts, _ = json.Marshal(a)
+		}
+		r.scheds[code] = append(r.scheds[code], read)
 	}
 	return nil
 }
@@ -378,5 +389,24 @@ func TestPostRateResentWhenCloudDiffers(t *testing.T) {
 	}
 	if res, _ = Post(ctx, []string{v2}, opt); res.Rates.Skipped != 1 || len(cloud.rateUpd.putScheds) != 2 {
 		t.Errorf("third run %+v puts %d", res.Rates, len(cloud.rateUpd.putScheds))
+	}
+}
+
+// TestCloudAmounts (phase 40a): the read-back takes OPERA Cloud's rateAmounts as numbers or
+// strings (Oracle's samples send strings), age buckets by their ages.
+func TestCloudAmounts(t *testing.T) {
+	got := cloudAmounts(json.RawMessage(`{"onePersonRate":3125.6,"twoPersonRate":"3213.2","extraChildRate":214.1,` +
+		`"rateByAgeBuckets":[{"minimumAge":"2","maximumAge":12,"rateAmount":"167"},{"minimumAge":0,"maximumAge":1}],"overrideFloorAmount":true}`))
+	want := map[string]float64{"onePersonRate": 3125.6, "twoPersonRate": 3213.2, "extraChildRate": 214.1, "bucket 2-12": 167}
+	if len(got) != len(want) {
+		t.Fatalf("got %v", got)
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("%s = %v, want %v", k, got[k], v)
+		}
+	}
+	if cloudAmounts(nil) != nil || cloudAmounts(json.RawMessage(`[1]`)) != nil {
+		t.Errorf("unreadable amounts should be nil")
 	}
 }

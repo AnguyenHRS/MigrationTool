@@ -546,6 +546,11 @@ func (p *ratePoster) schedules(ctx context.Context, target string) outcome {
 		return p.settle(ctx, j, outUnfinished, "schedules check: "+err.Error()+"; verified on the next run")
 	}
 	if hit.SchedulesDefined {
+		// An earlier post arrived (its answer was lost, or its read-back failed): what OPERA
+		// holds is checked again, so a failed read-back is not passed over on the next run.
+		if o := p.readBackSchedules(ctx, j, target, body); o != outNone {
+			return o
+		}
 		if _, err := st.Done(ctx, j, target); err != nil {
 			return p.fail(err)
 		}
@@ -558,6 +563,9 @@ func (p *ratePoster) schedules(ctx context.Context, target string) outcome {
 	err = p.opt.Cloud.CreateRatePlanSchedules(ctx, target, raw)
 	switch {
 	case err == nil:
+		if o := p.readBackSchedules(ctx, j, target, body); o != outNone {
+			return o
+		}
 		if _, err := st.Done(ctx, j, target); err != nil {
 			return p.fail(err)
 		}
@@ -566,6 +574,24 @@ func (p *ratePoster) schedules(ctx context.Context, target string) outcome {
 		return p.settle(ctx, j, outFailed, "schedules: "+err.Error())
 	}
 	return p.settle(ctx, j, outUnfinished, "schedules outcome unknown ("+err.Error()+"); verified on the next run")
+}
+
+// readBackSchedules reads the rate plan back after its schedules were sent (phase 40e, user
+// 2026-11-26) and compares each schedule, prices included: OPERA accepted an extraChildRate on
+// a hotel with age buckets and kept nothing (UAT HRSSG, phase 40b). outNone: all held as sent.
+// A difference fails the step; a read that fails leaves it unfinished, checked on the next run.
+func (p *ratePoster) readBackSchedules(ctx context.Context, j store.Job, target string, sent *transform.RateSchedulesBody) outcome {
+	got, err := p.opt.Cloud.ReadRatePlan(ctx, target)
+	if err != nil {
+		return p.settle(ctx, j, outUnfinished, "schedules read-back: "+err.Error()+"; checked on the next run")
+	}
+	if got == nil {
+		return p.settle(ctx, j, outFailed, "schedules read-back: rate plan "+target+" not found")
+	}
+	if diff := transform.CheckSchedulesCreated(sent, cloudRatePlan(got).Schedules); len(diff) > 0 {
+		return p.settle(ctx, j, outFailed, "schedules read-back: OPERA Cloud does not hold what was sent: "+strings.Join(diff, "; "))
+	}
+	return outNone
 }
 
 // settle records a failure (failed) or an unknown outcome (unfinished, verified next run).

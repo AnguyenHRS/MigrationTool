@@ -114,3 +114,29 @@ func TestLatestRateSamples(t *testing.T) {
 		t.Errorf("latest %+v, %d superseded", latest, len(superseded))
 	}
 }
+
+// TestRateDetailAmountsParse (phase 40a): the VPIRH amount fields and baseRateCode are read,
+// none of them is left unread.
+func TestRateDetailAmountsParse(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "r.xml")
+	src := `<?xml version = '1.0' encoding = 'UTF-8'?><?Label VPIRH|RATE|31536115|SUCCESS?>` +
+		`<RateHeader xmlns="rate.fidelio.6.0" rateMessageType="HEADERWITHDETAIL"><hotelCode>VPIRH</hotelCode><rateCode>DER</rateCode>` +
+		`<baseRateCode>MVEBO25K-AI</baseRateCode><RateDetails><RateDetail><rateCode>DER</rateCode><startDate>2026-11-01</startDate>` +
+		`<endDate>2026-12-23</endDate><roomTypeList>OS</roomTypeList><rate1>3125.6</rate1><rate2>3213.2</rate2><rate3>3300.8</rate3>` +
+		`<rate4>3388.4</rate4><rate5>3400</rate5><extraBed>507.6</extraBed><child>214.1</child><child1RateOwnRoom>0</child1RateOwnRoom>` +
+		`<child1RateParentRoom>0</child1RateParentRoom><child2RateParentRoom>167</child2RateParentRoom><child3RateParentRoom>56.35</child3RateParentRoom>` +
+		`<childExcThreshold1>0</childExcThreshold1><childExcThreshold2>0</childExcThreshold2><childExcThreshold3>0</childExcThreshold3>` +
+		`</RateDetail></RateDetails></RateHeader>`
+	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f, err := ParseFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := f.Rate.Details[0]
+	if len(f.Unknown) != 0 || f.Rate.BaseRateCode != "MVEBO25K-AI" || d.Rate1 != "3125.6" || d.Rate5 != "3400" || d.ExtraBed != "507.6" ||
+		d.Child != "214.1" || d.Child1OwnRoom != "0" || d.Child2ParentRoom != "167" || d.Child3ParentRoom != "56.35" || d.ChildExc3 != "0" {
+		t.Errorf("unknown %v detail %+v", f.Unknown, d)
+	}
+}

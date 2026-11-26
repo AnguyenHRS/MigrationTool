@@ -48,11 +48,35 @@ type CloudSchedule struct {
 	Start     string
 	End       string
 	RoomTypes []string
-	Base      string          // advancedDailyBaseRatePlanCode
-	Weekdays  map[string]bool // monday..sunday
-	Packages  []string        // rateSchedulePackages.packages[].code
-	Offset    *float64        // advancedBaseRateOffset.offset
-	FlatOrPct string          // advancedBaseRateOffset.flatOrPercentage
+	Base      string             // advancedDailyBaseRatePlanCode
+	Weekdays  map[string]bool    // monday..sunday
+	Packages  []string           // rateSchedulePackages.packages[].code
+	Offset    *float64           // advancedBaseRateOffset.offset
+	FlatOrPct string             // advancedBaseRateOffset.flatOrPercentage
+	Amounts   map[string]float64 // rateAmounts, keyed as AmountsOf (phase 40a); nil = none
+}
+
+// AmountsOf lists a schedule's prices by name (onePersonRate.., extraPersonRate,
+// extraChildRate, oneChildRate, and "bucket <min>-<max>" per age bucket), so the read-back compares what
+// was sent with what OPERA Cloud holds, whatever the order of the age buckets.
+func AmountsOf(a *RateAmounts) map[string]float64 {
+	if a == nil {
+		return nil
+	}
+	out := map[string]float64{}
+	for name, v := range map[string]*float64{"onePersonRate": a.OnePersonRate, "twoPersonRate": a.TwoPersonRate,
+		"threePersonRate": a.ThreePersonRate, "fourPersonRate": a.FourPersonRate, "fivePersonRate": a.FivePersonRate,
+		"extraPersonRate": a.ExtraPersonRate, "extraChildRate": a.ExtraChildRate, "oneChildRate": a.OneChildRate} {
+		if v != nil {
+			out[name] = *v
+		}
+	}
+	for _, bk := range a.RateByAgeBuckets {
+		if bk.RateAmount != nil {
+			out["bucket "+strconv.Itoa(bk.MinimumAge)+"-"+strconv.Itoa(bk.MaximumAge)] = *bk.RateAmount
+		}
+	}
+	return out
 }
 
 // RateScheduleID is ratePlanScheduleId (uniqueID_Type).
@@ -229,6 +253,29 @@ func CheckRateUpdate(plan *RatePlanBody, put *PutRateSchedulesBody, post *RateSc
 	return diff
 }
 
+// CheckSchedulesCreated lists what OPERA Cloud does not hold of the schedules a create sent
+// (phase 40e, user 2026-11-26): each one is found by its dates and room types and compared as
+// a rate update's are, prices included. UAT HRSSG accepted an extraChildRate and stored
+// nothing (phase 40b): only a read-back sees that.
+func CheckSchedulesCreated(sent *RateSchedulesBody, got []CloudSchedule) []string {
+	var diff []string
+	if sent == nil {
+		return nil
+	}
+	for _, w := range sent.RatePlanScheduleList {
+		name := "schedule " + w.Start + " to " + w.End + " " + strings.Join(w.RoomTypeList, ",")
+		s, ok := findSchedule(got, func(s CloudSchedule) bool {
+			return s.Start == w.Start && s.End == w.End && sameSet(w.RoomTypeList, s.RoomTypes)
+		})
+		if !ok {
+			diff = append(diff, name+" is not in OPERA Cloud")
+			continue
+		}
+		diff = append(diff, scheduleDiff(name, w, s)...)
+	}
+	return diff
+}
+
 func findSchedule(list []CloudSchedule, match func(CloudSchedule) bool) (CloudSchedule, bool) {
 	for _, s := range list {
 		if match(s) {
@@ -268,6 +315,25 @@ func scheduleDiff(name string, want RateSchedule, got CloudSchedule) []string {
 		}
 		if o.FlatOrPercentage != "" && got.FlatOrPct != "" && !strings.EqualFold(o.FlatOrPercentage, got.FlatOrPct) {
 			diff = append(diff, name+" offset type "+got.FlatOrPct+", sent "+o.FlatOrPercentage)
+		}
+	}
+	// Each price sent must be held as sent (phases 40a, 40e); a price not sent is not compared.
+	// A cloud schedule without rateAmounts holds none of them.
+	{
+		sent := AmountsOf(want.RateAmounts)
+		names := make([]string, 0, len(sent))
+		for n := range sent {
+			names = append(names, n)
+		}
+		sort.Strings(names)
+		for _, n := range names {
+			if have, ok := got.Amounts[n]; !ok || have != sent[n] {
+				h := "none"
+				if ok {
+					h = strconv.FormatFloat(have, 'f', -1, 64)
+				}
+				diff = append(diff, name+" "+n+" "+h+", sent "+strconv.FormatFloat(sent[n], 'f', -1, 64))
+			}
 		}
 	}
 	// Packages are compared where they were sent: only an added schedule carries them.

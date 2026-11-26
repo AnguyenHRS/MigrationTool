@@ -501,3 +501,56 @@ func TestCheckRates(t *testing.T) {
 		}
 	}
 }
+
+// TestPostRateScheduleReadBack (phase 40e, user 2026-11-26): after a create the schedules are
+// read back, prices included. A price OPERA accepted and did not keep fails the schedules step
+// with what is missing; the next run sends nothing again and fails it again while OPERA still
+// lacks it. With every price kept, the rate is created.
+func TestPostRateScheduleReadBack(t *testing.T) {
+	ctx := context.Background()
+	withPrices := func(s string) string {
+		return strings.ReplaceAll(s, "<freeChildren>", "<rate1>100</rate1><rate2>120</rate2><child>25</child><freeChildren>")
+	}
+	for _, tc := range []struct {
+		name, drop string
+		created    bool
+	}{
+		{"all kept", "", true},
+		{"price dropped", "twoPersonRate", false},
+	} {
+		dir := t.TempDir()
+		files := []string{rateFile(t, dir, "kibkk1.rate.197384125.xml", withPrices)}
+		st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+		cloud := newFakeCloud()
+		cloud.rateUpd.dropPrice = tc.drop
+		opt := ratePostOptions(t, st, cloud, true)
+		opt.Rate.ChildBuckets = [][]int{{0, 6}, {7, 12}}
+		res, err := Post(ctx, files, opt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(cloud.schedBodies) != 1 || !strings.Contains(cloud.schedBodies[0], `"onePersonRate":100`) ||
+			!strings.Contains(cloud.schedBodies[0], `"rateByAgeBuckets":[{"maximumAge":6,"minimumAge":0,"rateAmount":25}`) {
+			t.Fatalf("%s: schedules sent %v", tc.name, cloud.schedBodies)
+		}
+		j, _, _ := st.Get(ctx, store.EntityRate, "BNB", store.StepRateSchedules)
+		if tc.created {
+			if res.Rates.Created != 1 || j.Status != store.Done || res.Files[files[0]] != FileSuccess {
+				t.Errorf("%s: counts %+v job %+v problems %+v", tc.name, res.Rates, j, res.Problems)
+			}
+			continue
+		}
+		if res.Rates.Failed != 1 || j.Status != store.Failed || !strings.Contains(j.LastError, "twoPersonRate none, sent 120") || res.Files[files[0]] != FileFailed {
+			t.Errorf("%s: counts %+v job %+v problems %+v", tc.name, res.Rates, j, res.Problems)
+		}
+		// The next run finds the schedules defined, sends nothing and checks again.
+		res, err = Post(ctx, files, opt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		j, _, _ = st.Get(ctx, store.EntityRate, "BNB", store.StepRateSchedules)
+		if len(cloud.schedBodies) != 1 || res.Rates.Failed != 1 || j.Status != store.Failed {
+			t.Errorf("%s re-run: schedules %d counts %+v job %+v", tc.name, len(cloud.schedBodies), res.Rates, j)
+		}
+	}
+}

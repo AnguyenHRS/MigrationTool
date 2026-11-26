@@ -1,6 +1,7 @@
 package transform
 
 import (
+	"reflect"
 	"strconv"
 	"strings"
 
@@ -43,6 +44,10 @@ type RateOptions struct {
 	// Package gives the cloud code of a V5 package the tool creates (phase 15: done in the job
 	// store or posted in the same run). Nil, or "" from it: hard rule 4 against the catalogue.
 	Package func(v5 string) string
+	// ChildBuckets are OPERA Cloud's child age buckets ([min,max] each) as loaded on the
+	// Connection screen (settings childBuckets, CloudBuckets); nil = not loaded. V5 child bucket
+	// n prices go to cloud bucket n (phase 40a).
+	ChildBuckets [][]int
 }
 
 // RatePlanBody is the postRatePlan body.
@@ -194,10 +199,28 @@ type RateSchedule struct {
 	Wednesday                     bool          `json:"wednesday"`
 }
 
-// RateAmounts is scheduleRateAmountsType. The V5 details carry no amounts (the rate follows
-// its base); only the free-children count is sent.
+// RateAmounts is scheduleRateAmountsType: the V5 detail's prices (phase 40a; field names as
+// Oracle's "Create Rate Plan Schedules" sample) and the free-children count. A rate that
+// follows its advanced base carries no prices. Amounts are sent as exported, 0 included.
 type RateAmounts struct {
-	MinimumChildrenForFreeStay *int `json:"minimumChildrenForFreeStay,omitempty"`
+	ExtraChildRate             *float64        `json:"extraChildRate,omitempty"`
+	ExtraPersonRate            *float64        `json:"extraPersonRate,omitempty"`
+	FivePersonRate             *float64        `json:"fivePersonRate,omitempty"`
+	FourPersonRate             *float64        `json:"fourPersonRate,omitempty"`
+	MinimumChildrenForFreeStay *int            `json:"minimumChildrenForFreeStay,omitempty"`
+	OneChildRate               *float64        `json:"oneChildRate,omitempty"` // Child Own Room: one child in its own room
+	OnePersonRate              *float64        `json:"onePersonRate,omitempty"`
+	RateByAgeBuckets           []RateAgeBucket `json:"rateByAgeBuckets,omitempty"`
+	ThreePersonRate            *float64        `json:"threePersonRate,omitempty"`
+	TwoPersonRate              *float64        `json:"twoPersonRate,omitempty"`
+}
+
+// RateAgeBucket is one rateByAgeBuckets entry: a child age bucket's price, with the ages of
+// the hotel's OPERA Cloud bucket (Oracle's samples always send the ages).
+type RateAgeBucket struct {
+	MaximumAge int      `json:"maximumAge"`
+	MinimumAge int      `json:"minimumAge"`
+	RateAmount *float64 `json:"rateAmount,omitempty"`
 }
 
 // RateOffset is advancedBaseRateOffsetType: the schedule's offset from its base rate (and
@@ -283,6 +306,10 @@ func RatePlanCreate(x *oxi.RateHeader, opt RateOptions) (*RatePlanBody, []Proble
 		b.ps.add(SeverityWarning, "startSell", sd, "rate starts selling before the business date; posted from "+opt.BusinessDate)
 		p.PrimaryDetails.StartSellDate = opt.BusinessDate
 	}
+	if base := trim(x.BaseRateCode); base != "" {
+		b.ps.add(SeverityWarning, "baseRateCode", base, "rate is based on V5 rate "+base+
+			"; posted with its own exported amounts, the link to its base rate is not migrated (phase 40d)")
+	}
 	if c := (RateClassification{
 		RateCategory: b.code(mapRateCategory, "RateCategory/category", x.Category, SeverityError),
 		MarketCode:   b.code(mapMarket, "marketCode", x.MarketCode, SeverityError),
@@ -348,9 +375,7 @@ func RateSchedules(x *oxi.RateHeader, opt RateOptions) (*RateSchedulesBody, []Pr
 			RoomTypeList:         b.rateCodes(mapRoomType, field+"/roomTypeList", d.RoomTypes),
 			RateSchedulePackages: b.ratePackages(field+"/packages", d.Packages, opt.Package),
 		}
-		if n := b.optCount(field+"/freeChildren", d.FreeChildren); n != nil {
-			s.RateAmounts = &RateAmounts{MinimumChildrenForFreeStay: n}
-		}
+		s.RateAmounts = b.rateAmounts(field, d, opt.ChildBuckets)
 		if s.Start == "" || s.End == "" {
 			continue // the date problem is reported
 		}
@@ -374,6 +399,72 @@ func RateSchedules(x *oxi.RateHeader, opt RateOptions) (*RateSchedulesBody, []Pr
 		return nil, b.ps
 	}
 	return body, b.ps
+}
+
+// rateAmounts builds a schedule's rateAmounts from a V5 detail (phases 40a, 40e; decisions.md
+// 2026-11-26); nil when the detail has none. V5 fields with no OPERA Cloud field are left out
+// when 0 and an error otherwise, so no price is dropped without a word.
+//
+// Child prices (Rate API document, "Child Rates"): a hotel uses either extraChildRate (no age
+// buckets) or rateByAgeBuckets, never both, and OPERA drops extraChildRate on a bucket hotel
+// without an error (UAT HRSSG, phase 40b). So on a hotel with buckets V5 `child` becomes the
+// price of each cloud bucket the detail gives no bucket price for (user, 2026-11-26).
+func (b *builder) rateAmounts(field string, d oxi.RateDetail, buckets [][]int) *RateAmounts {
+	a := RateAmounts{
+		OnePersonRate:              b.amount(field+"/rate1", d.Rate1),
+		TwoPersonRate:              b.amount(field+"/rate2", d.Rate2),
+		ThreePersonRate:            b.amount(field+"/rate3", d.Rate3),
+		FourPersonRate:             b.amount(field+"/rate4", d.Rate4),
+		FivePersonRate:             b.amount(field+"/rate5", d.Rate5),
+		ExtraPersonRate:            b.amount(field+"/extraBed", d.ExtraBed),
+		OneChildRate:               b.amount(field+"/child1RateOwnRoom", d.Child1OwnRoom), // child in its own room
+		MinimumChildrenForFreeStay: b.optCount(field+"/freeChildren", d.FreeChildren),
+	}
+	child := b.amount(field+"/child", d.Child)
+	for _, n := range []struct{ name, v string }{
+		{"childExcThreshold1", d.ChildExc1}, {"childExcThreshold2", d.ChildExc2}, {"childExcThreshold3", d.ChildExc3},
+	} {
+		if v := b.amount(field+"/"+n.name, n.v); v != nil && *v != 0 {
+			b.ps.add(SeverityError, field+"/"+n.name, n.v, n.name+" has no OPERA Cloud field and is not migrated")
+		}
+	}
+	var prices [3]*float64 // V5 child bucket 1-3 prices in the parents' room
+	for i, v := range []string{d.Child1ParentRoom, d.Child2ParentRoom, d.Child3ParentRoom} {
+		name := field + "/child" + strconv.Itoa(i+1) + "RateParentRoom"
+		if prices[i] = b.amount(name, v); prices[i] == nil {
+			continue
+		}
+		switch {
+		case buckets == nil:
+			b.ps.add(SeverityError, name, v, "child bucket price needs the hotel's child buckets: load them on the Connection screen")
+		case len(buckets) == 0:
+			b.ps.add(SeverityError, name, v, "OPERA Cloud has no child buckets, so this bucket price cannot be sent")
+		case i >= len(buckets):
+			b.ps.add(SeverityError, name, v, "OPERA Cloud has "+strconv.Itoa(len(buckets))+" child buckets, so this bucket "+strconv.Itoa(i+1)+" price cannot be sent")
+		}
+	}
+	if len(buckets) == 0 {
+		// No age buckets in the cloud (or not loaded): the child shares the parents' room at
+		// extraChildRate.
+		a.ExtraChildRate = child
+	} else {
+		for i, bk := range buckets {
+			var price *float64
+			if i < len(prices) {
+				price = prices[i]
+			}
+			if price == nil {
+				price = child // V5 `child` fills a bucket the detail gives no price for
+			}
+			if price != nil {
+				a.RateByAgeBuckets = append(a.RateByAgeBuckets, RateAgeBucket{MinimumAge: bk[0], MaximumAge: bk[1], RateAmount: price})
+			}
+		}
+	}
+	if reflect.ValueOf(a).IsZero() {
+		return nil
+	}
+	return &a
 }
 
 func (b *builder) rateTarget(x *oxi.RateHeader) string {

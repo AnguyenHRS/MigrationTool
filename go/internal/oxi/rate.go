@@ -70,19 +70,23 @@ type RateHeader struct {
 	Membership         string        `xml:"membership,omitempty"`
 	AdvBaseRateCode    string        `xml:"advBaseRateCode,omitempty"`
 	AdvBaseRounding    string        `xml:"advBaseRounding,omitempty"`
-	ExchangePosting    string        `xml:"exchangePostingType,omitempty"`
-	BBARCompare        string        `xml:"bbarCompare,omitempty"`
-	FullDailyDetails   string        `xml:"fullDailyRateDetails,omitempty"`
-	Redemption         string        `xml:"redemption,omitempty"`
-	ApartmentBilling   string        `xml:"apartmentBillingCycle,omitempty"`
-	AdvBaseCompare     string        `xml:"advBaseCompare,omitempty"`
-	DefaultHighestBar  string        `xml:"defaultToHighestBar,omitempty"`
-	RepeatRhythm       string        `xml:"repeatPostingRhythm,omitempty"`
-	DiscountPercentage string        `xml:"discountRatePercentage,omitempty"`
+	// BaseRateCode is the V5 rate this one is based on (not the advanced base rate). Its link
+	// is not migrated yet (phase 40d): the rate is posted with its own exported amounts.
+	BaseRateCode       string `xml:"baseRateCode,omitempty"`
+	ExchangePosting    string `xml:"exchangePostingType,omitempty"`
+	BBARCompare        string `xml:"bbarCompare,omitempty"`
+	FullDailyDetails   string `xml:"fullDailyRateDetails,omitempty"`
+	Redemption         string `xml:"redemption,omitempty"`
+	ApartmentBilling   string `xml:"apartmentBillingCycle,omitempty"`
+	AdvBaseCompare     string `xml:"advBaseCompare,omitempty"`
+	DefaultHighestBar  string `xml:"defaultToHighestBar,omitempty"`
+	RepeatRhythm       string `xml:"repeatPostingRhythm,omitempty"`
+	DiscountPercentage string `xml:"discountRatePercentage,omitempty"`
 }
 
-// RateDetail is one V5 rate detail row: a date range with its room types, packages, weekdays
-// and the offset from the advanced base rate (the samples carry no amounts).
+// RateDetail is one V5 rate detail row: a date range with its room types, packages, weekdays,
+// and either its amounts (VPIRH: fixed prices, phase 40a) or the offset from the advanced base
+// rate (KIBKK1 samples, no amounts).
 type RateDetail struct {
 	RateCode      string   `xml:"rateCode,omitempty"`
 	Start         string   `xml:"startDate,omitempty"`
@@ -102,6 +106,24 @@ type RateDetail struct {
 	BAR           string   `xml:"bar,omitempty"`
 	BARFltPct     string   `xml:"barFltPct,omitempty"`
 	BARRounding   string   `xml:"barRounding,omitempty"`
+
+	// Amounts (phase 40a, decisions.md 2026-11-26): the price for 1-5 adults, the extra adult
+	// (extraBed) and extra child (child) prices, and the child age-bucket prices in the
+	// parents' room. Child1OwnRoom and the ChildExc thresholds have no OPERA Cloud field.
+	Rate1            string `xml:"rate1,omitempty"`
+	Rate2            string `xml:"rate2,omitempty"`
+	Rate3            string `xml:"rate3,omitempty"`
+	Rate4            string `xml:"rate4,omitempty"`
+	Rate5            string `xml:"rate5,omitempty"`
+	ExtraBed         string `xml:"extraBed,omitempty"`
+	Child            string `xml:"child,omitempty"`
+	Child1OwnRoom    string `xml:"child1RateOwnRoom,omitempty"`
+	Child1ParentRoom string `xml:"child1RateParentRoom,omitempty"`
+	Child2ParentRoom string `xml:"child2RateParentRoom,omitempty"`
+	Child3ParentRoom string `xml:"child3RateParentRoom,omitempty"`
+	ChildExc1        string `xml:"childExcThreshold1,omitempty"`
+	ChildExc2        string `xml:"childExcThreshold2,omitempty"`
+	ChildExc3        string `xml:"childExcThreshold3,omitempty"`
 }
 
 // RatePackage is the V5 package definition embedded in a rate (namespace

@@ -1,6 +1,7 @@
 package transform
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -287,5 +288,142 @@ func TestRateStartSellBusinessDate(t *testing.T) {
 	if d := plan.RatePlan.PrimaryDetails; d.StartSellDate != "2025-11-20" || d.EndSellDate != "2026-12-31" ||
 		len(ps) != 1 || ps[0].Field != "startSell" || ps[0].Severity != SeverityWarning {
 		t.Errorf("business date: %+v %+v", d, ps)
+	}
+}
+
+// TestRateAmounts (phases 40a, 40e; decisions.md 2026-11-26): a VPIRH-shaped detail sends
+// rate1-5 and extraBed (extraPersonRate) as exported, 0 included, and child1RateOwnRoom as
+// oneChildRate; the child bucket prices go to the hotel's cloud buckets with their ages, and
+// on a hotel with buckets V5 `child` fills the buckets the detail gives no price for (no
+// extraChildRate, which OPERA drops there). V5 fields with no cloud field are left out at 0
+// and an error otherwise.
+func TestRateAmounts(t *testing.T) {
+	two := [][]int{{0, 1}, {2, 12}}
+	detail := func() *oxi.RateHeader {
+		x := rateSample(t, "197379736")
+		d := &x.Details[0]
+		d.Rate1, d.Rate2, d.Rate3, d.Rate4, d.Rate5 = "3125.6", "3213.2", "3300.8", "3388.4", "0"
+		d.ExtraBed, d.Child = "507.6", "214.1"
+		d.Child1ParentRoom, d.Child2ParentRoom, d.Child1OwnRoom = "0", "167", "0"
+		d.ChildExc1, d.ChildExc2, d.ChildExc3 = "0", "0", "0"
+		return x
+	}
+	amounts := func(x *oxi.RateHeader, buckets [][]int) (*RateAmounts, []Problem) {
+		opt := rateGoldenOptions(t)
+		opt.ChildBuckets = buckets
+		body, ps := RateSchedules(x, opt)
+		if body == nil {
+			return nil, ps
+		}
+		return body.RatePlanScheduleList[0].RateAmounts, ps
+	}
+	a, ps := amounts(detail(), two)
+	if HasErrors(ps) || a == nil {
+		t.Fatalf("%+v %+v", a, ps)
+	}
+	got, _ := json.Marshal(a)
+	want := `{"extraPersonRate":507.6,"fivePersonRate":0,"fourPersonRate":3388.4,"minimumChildrenForFreeStay":1,"oneChildRate":0,` +
+		`"onePersonRate":3125.6,"rateByAgeBuckets":[{"maximumAge":1,"minimumAge":0,"rateAmount":0},{"maximumAge":12,"minimumAge":2,"rateAmount":167}],` +
+		`"threePersonRate":3300.8,"twoPersonRate":3213.2}`
+	if string(got) != want {
+		t.Errorf("amounts\n got %s\nwant %s", got, want)
+	}
+
+	// V5 `child` by the hotel's buckets: it fills the cloud buckets the detail gives no price
+	// for; a hotel without buckets (or not loaded) gets it as extraChildRate.
+	childOnly := func() *oxi.RateHeader {
+		x := detail()
+		x.Details[0].Child1ParentRoom, x.Details[0].Child2ParentRoom = "", ""
+		return x
+	}
+	withBucket2 := childOnly()
+	withBucket2.Details[0].Child2ParentRoom = "167"
+	three := [][]int{{0, 6}, {7, 12}, {13, 18}}
+	for _, tc := range []struct {
+		name    string
+		x       *oxi.RateHeader
+		buckets [][]int
+		want    string
+	}{
+		{"child only, 3 buckets", childOnly(), three,
+			`"rateByAgeBuckets":[{"maximumAge":6,"minimumAge":0,"rateAmount":214.1},{"maximumAge":12,"minimumAge":7,"rateAmount":214.1},{"maximumAge":18,"minimumAge":13,"rateAmount":214.1}]`},
+		{"child and bucket 2, 3 buckets", withBucket2, three,
+			`"rateByAgeBuckets":[{"maximumAge":6,"minimumAge":0,"rateAmount":214.1},{"maximumAge":12,"minimumAge":7,"rateAmount":167},{"maximumAge":18,"minimumAge":13,"rateAmount":214.1}]`},
+		{"no buckets in the cloud", childOnly(), [][]int{}, `"extraChildRate":214.1`},
+		{"buckets not loaded", childOnly(), nil, `"extraChildRate":214.1`},
+	} {
+		a, ps := amounts(tc.x, tc.buckets)
+		got, _ := json.Marshal(a)
+		if HasErrors(ps) || !strings.Contains(string(got), tc.want) {
+			t.Errorf("%s: %s, want %s; %+v", tc.name, got, tc.want, ps)
+		}
+		if len(tc.buckets) > 0 && strings.Contains(string(got), "extraChildRate") {
+			t.Errorf("%s: extraChildRate sent on a hotel with buckets: %s", tc.name, got)
+		}
+	}
+	ownRoom := detail()
+	ownRoom.Details[0].Child1OwnRoom = "20"
+	if a, _ := amounts(ownRoom, two); a.OneChildRate == nil || *a.OneChildRate != 20 {
+		t.Errorf("own room price: %+v", a)
+	}
+
+	for _, tc := range []struct {
+		name    string
+		edit    func(d *oxi.RateDetail)
+		buckets [][]int
+		field   string
+	}{
+		{"bucket 3 not in the cloud", func(d *oxi.RateDetail) { d.Child3ParentRoom = "56.35" }, two, "child3RateParentRoom"},
+		{"buckets not loaded", func(d *oxi.RateDetail) {}, nil, "child1RateParentRoom"},
+		{"bucket price, no cloud buckets", func(d *oxi.RateDetail) {}, [][]int{}, "child2RateParentRoom"},
+		{"threshold", func(d *oxi.RateDetail) { d.ChildExc2 = "1" }, two, "childExcThreshold2"},
+		{"not a number", func(d *oxi.RateDetail) { d.Rate2 = "abc" }, two, "rate2"},
+	} {
+		x := detail()
+		tc.edit(&x.Details[0])
+		_, ps := amounts(x, tc.buckets)
+		found := false
+		for _, p := range ps {
+			if p.Severity == SeverityError && strings.HasSuffix(p.Field, "/"+tc.field) {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("%s: no error on %s: %+v", tc.name, tc.field, ps)
+		}
+	}
+
+	// The KIBKK1 detail (advanced base offset, no prices) keeps its free-children count only.
+	a, _ = amounts(rateSample(t, "197379736"), nil)
+	if got, _ := json.Marshal(a); string(got) != `{"minimumChildrenForFreeStay":1}` {
+		t.Errorf("KIBKK1 amounts %s", got)
+	}
+}
+
+// TestRateBasedOnAmounts (phase 40a): a rate based on another V5 rate is posted with its own
+// amounts and a warning that the link is not migrated.
+func TestRateBasedOnAmounts(t *testing.T) {
+	x := rateSample(t, "197379736")
+	x.BaseRateCode = "MVEBO25K-AI"
+	_, ps := RatePlanCreate(x, rateGoldenOptions(t))
+	if HasErrors(ps) || !hasProblem(ps, SeverityWarning, "baseRateCode") {
+		t.Errorf("problems %+v", ps)
+	}
+}
+
+// TestRateAmountsReadBack (phase 40a): the rate read-back reports a price OPERA Cloud does not
+// hold as sent, whatever the order of the age buckets; prices not sent are not compared.
+func TestRateAmountsReadBack(t *testing.T) {
+	one, two := 100.0, 167.0
+	want := RateSchedule{Start: "2026-11-01", End: "2026-12-23", RateAmounts: &RateAmounts{OnePersonRate: &one,
+		RateByAgeBuckets: []RateAgeBucket{{MinimumAge: 2, MaximumAge: 12, RateAmount: &two}}}}
+	got := CloudSchedule{Start: "2026-11-01", End: "2026-12-23", Amounts: map[string]float64{"onePersonRate": 100, "bucket 2-12": 167, "twoPersonRate": 5}}
+	if d := scheduleDiff("s", want, got); len(d) != 0 {
+		t.Errorf("same amounts: %v", d)
+	}
+	got.Amounts = map[string]float64{"onePersonRate": 90}
+	d := scheduleDiff("s", want, got)
+	if len(d) != 2 || d[0] != "s bucket 2-12 none, sent 167" || d[1] != "s onePersonRate 90, sent 100" {
+		t.Errorf("diff %v", d)
 	}
 }

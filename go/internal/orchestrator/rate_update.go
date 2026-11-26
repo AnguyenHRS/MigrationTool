@@ -142,7 +142,47 @@ func cloudRatePlan(d *ohip.RatePlanDetails) transform.CloudRatePlan {
 		if len(s.AdvancedBaseRateOffset) > 0 && json.Unmarshal(s.AdvancedBaseRateOffset, &off) == nil {
 			cs.Offset, cs.FlatOrPct = off.Offset, off.FlatOrPercentage
 		}
+		cs.Amounts = cloudAmounts(s.RateAmounts)
 		out.Schedules = append(out.Schedules, cs)
+	}
+	return out
+}
+
+// cloudAmounts reads a cloud schedule's rateAmounts into transform.AmountsOf's keys (phase
+// 40a). Numbers may come as JSON numbers or strings (Oracle's samples send strings); a value
+// that is neither is left out, and nil means nothing could be read, so nothing is compared.
+func cloudAmounts(raw json.RawMessage) map[string]float64 {
+	if len(raw) == 0 {
+		return nil
+	}
+	var prices map[string]json.RawMessage
+	var in struct {
+		Buckets []struct {
+			MinimumAge json.RawMessage `json:"minimumAge"`
+			MaximumAge json.RawMessage `json:"maximumAge"`
+			RateAmount json.RawMessage `json:"rateAmount"`
+		} `json:"rateByAgeBuckets"`
+	}
+	if json.Unmarshal(raw, &prices) != nil || json.Unmarshal(raw, &in) != nil {
+		return nil
+	}
+	num := func(r json.RawMessage) (float64, bool) {
+		f, err := strconv.ParseFloat(strings.Trim(string(r), `"`), 64)
+		return f, err == nil
+	}
+	out := map[string]float64{}
+	for _, n := range []string{"onePersonRate", "twoPersonRate", "threePersonRate", "fourPersonRate", "fivePersonRate",
+		"extraPersonRate", "extraChildRate", "oneChildRate"} {
+		if f, ok := num(prices[n]); ok {
+			out[n] = f
+		}
+	}
+	for _, bk := range in.Buckets {
+		lo, ok1 := num(bk.MinimumAge)
+		hi, ok2 := num(bk.MaximumAge)
+		if f, ok := num(bk.RateAmount); ok && ok1 && ok2 {
+			out["bucket "+strconv.Itoa(int(lo))+"-"+strconv.Itoa(int(hi))] = f
+		}
 	}
 	return out
 }

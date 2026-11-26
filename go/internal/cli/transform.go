@@ -430,5 +430,6 @@ func packageOptions(in transformInput) transform.PackageOptions {
 
 // rateOptions are the rate transformer options; the orchestrator adds the base rates it posts.
 func rateOptions(in transformInput) transform.RateOptions {
-	return transform.RateOptions{Resolver: in.resolver, HotelID: in.hotel, BusinessDate: in.businessDate}
+	return transform.RateOptions{Resolver: in.resolver, HotelID: in.hotel, BusinessDate: in.businessDate,
+		ChildBuckets: in.settings.CloudBuckets()}
 }
