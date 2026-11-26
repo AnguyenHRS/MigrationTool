@@ -28,6 +28,10 @@ type Options struct {
 	// UpdateChanged (setting updateChangedRecords): off, files whose records are in the cloud
 	// already and changed are set aside (UPDATE), as the live post does (phase 19).
 	UpdateChanged bool
+	// CreateEmbedded (setting createProfileFromReservationXML, phase 40b): a profile inside a
+	// reservation or block file is planned from that copy. Off: it is not, and its
+	// reservation waits, as the live post does.
+	CreateEmbedded bool
 }
 
 // Request is one planned OHIP call.
@@ -224,6 +228,9 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 				p.Profiles.Retries++
 				p.Requests = append(p.Requests, planProfileRetries(ctx, src, retry, opt)...)
 			}
+		case r.notCreated:
+			// Inside a reservation or block file, setting createProfileFromReservationXML off:
+			// not a record of its file, counted nowhere; its reservation waits (phase 40b).
 		case r.req == nil:
 			p.Profiles.Invalid++
 		default:
@@ -699,6 +706,9 @@ func planProfile(ctx context.Context, src profileSource, opt Options) result {
 			res.changedInvalid = len(res.after) == 0 && transform.HasErrors(res.problems)
 		}
 		return res
+	}
+	if src.embedded && !opt.CreateEmbedded {
+		return result{notCreated: true, problems: []transform.Problem{{Severity: transform.SeverityWarning, Problem: EmbeddedNotCreated}}}
 	}
 	body, ps := transform.Profile(src.profile, opt.Profile)
 	if body == nil || transform.HasErrors(ps) {

@@ -198,6 +198,32 @@ func (f fileOutcomes) settleInCloud(ctx context.Context, st *store.Store, own ma
 	}
 }
 
+// limitFailed: a file the post took whose own records are not all in OPERA Cloud because a
+// profile inside it was not created (a record limit: reservations use profiles posted from profile
+// files, user 2026-11-07) goes to Failed, not left in the folder (user 2026-11-26: they were
+// NotSent, so every post took them again). A file the limit did not reach stays NotSent; one whose
+// own records are all in OPERA Cloud keeps its outcome (Pending or Success, phase 39b).
+func (f fileOutcomes) limitFailed(ctx context.Context, st *store.Store, own map[string][]ownKey, skipped map[string]bool) {
+	for file := range skipped {
+		o, ok := f[file]
+		if !ok || o == "" || o == FileNotSent || o == FileIgnore || o == FileUpdate {
+			continue
+		}
+		keys := own[file]
+		created := len(keys) > 0
+		for _, k := range keys {
+			j, found, err := st.Get(ctx, k.entity, k.id, store.StepCreate)
+			if err != nil || !found || j.Status != store.Done {
+				created = false
+				break
+			}
+		}
+		if !created {
+			f[file] = FileFailed
+		}
+	}
+}
+
 // result gives each file its outcome; a file no job came from (the run stopped before it) is
 // NotSent: it stays in the folder for the next post.
 func (f fileOutcomes) result() map[string]string {

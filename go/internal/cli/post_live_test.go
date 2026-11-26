@@ -330,7 +330,7 @@ func TestPostLiveReservation(t *testing.T) {
 	os.WriteFile(tokens, []byte("reservationId,last4,expiry,token\n29525401,1799,2027-12,"+tok+"\n"), 0o644)
 	storePath := filepath.Join(dir, "runs", "store.db")
 	settings := filepath.Join(dir, "settings.json")
-	os.WriteFile(settings, []byte(`{"hotelTimeZone": "Asia/Bangkok", "defaultLanguage": "E"}`), 0o644)
+	os.WriteFile(settings, []byte(`{"createProfileFromReservationXML": true, "hotelTimeZone": "Asia/Bangkok", "defaultLanguage": "E"}`), 0o644)
 	args := []string{
 		"--env", env, "--settings", settings, "--store", storePath, "--tokens", tokens,
 		"--mapping", "../../../mapping", "--catalogue", "../../../testdata/catalogue",

@@ -50,7 +50,7 @@ func newAuditPost(t *testing.T, front func(h http.Handler) http.Handler, setting
 	tokens := filepath.Join(dir, "tokens.csv")
 	os.WriteFile(tokens, []byte("reservationId,last4,expiry,token\n29525401,1799,2027-12,"+auditTestToken+"\n"), 0o644)
 	if settings == "" {
-		settings = `{"hotelTimeZone": "Asia/Bangkok", "defaultLanguage": "E"}`
+		settings = `{"createProfileFromReservationXML": true, "hotelTimeZone": "Asia/Bangkok", "defaultLanguage": "E"}`
 	}
 	sp := filepath.Join(dir, "settings.json")
 	os.WriteFile(sp, []byte(settings), 0o644)
@@ -205,7 +205,7 @@ func TestAuditNoCardData(t *testing.T) {
 		checkAuditCards(t, p, auditTestToken, "{{token:29525401:1799}}")
 	})
 	t.Run("postCardNumbers", func(t *testing.T) {
-		p := newAuditPost(t, nil, `{"hotelTimeZone": "Asia/Bangkok", "defaultLanguage": "E", "postCardNumbers": true}`)
+		p := newAuditPost(t, nil, `{"createProfileFromReservationXML": true, "hotelTimeZone": "Asia/Bangkok", "defaultLanguage": "E", "postCardNumbers": true}`)
 		// No token for the card: it goes as a number. The export holds the test number.
 		os.WriteFile(filepath.Join(p.dir, "tokens.csv"), []byte("reservationId,last4,expiry,token\n"), 0o644)
 		in := p.args[len(p.args)-1]

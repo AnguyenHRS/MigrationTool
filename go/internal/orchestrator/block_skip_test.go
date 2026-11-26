@@ -84,7 +84,7 @@ func TestPostReservationOfSkippedBlock(t *testing.T) {
 // TestPlanBlockSkipped: the dry run plans nothing for a cancelled block and counts it ignored.
 func TestPlanBlockSkipped(t *testing.T) {
 	o := withCatalogue(t, postOptions(t, nil, nil), skipFlow)
-	plan, err := BuildPlan(context.Background(), cancelledBlockFiles(t, false), Options{Profile: o.Profile, Reservation: o.Reservation, Block: o.Block, Workers: 2})
+	plan, err := BuildPlan(context.Background(), cancelledBlockFiles(t, false), Options{CreateEmbedded: true, Profile: o.Profile, Reservation: o.Reservation, Block: o.Block, Workers: 2})
 	if err != nil {
 		t.Fatal(err)
 	}

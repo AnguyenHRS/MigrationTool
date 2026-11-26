@@ -110,6 +110,10 @@ type PostOptions struct {
 	// UpdateChanged (setting updateChangedRecords): records already in the cloud whose export
 	// changed are updated (phase 19); off: they are skipped with a warning.
 	UpdateChanged bool
+	// CreateEmbedded (setting createProfileFromReservationXML, phase 40b): a profile inside a
+	// reservation or block file is created from that copy. It uses its file's limit slot, so
+	// it is created only for a file the limit takes. Off: never created.
+	CreateEmbedded bool
 	// runReservations are this run's reservation exports by V5 ID, set by Post: a block shift
 	// moves the block's reservations only when their exports are in the run (phase 19f).
 	runReservations map[string]reservationSource
@@ -143,9 +147,8 @@ type PostOptions struct {
 	// and problems.jsonl of the run, phase 32d); nil: none.
 	Trail *Trail
 	// Limit (post --limit, phase 20d): at most Limit files have their own records written
-	// (created, updated or cancelled), in plan order; 0 = no limit. With a limit the records
-	// go one at a time (plan order), and a profile inside a reservation or block file is never
-	// created: the reservation uses profiles posted from profile files and waits for them.
+	// (created, updated or cancelled), in plan order; 0 = no limit. A profile inside a
+	// reservation or block file is created only with CreateEmbedded, limit or not.
 	Limit int
 	// gate is set by Post from Limit and the context's Control.
 	gate *recordGate
@@ -258,6 +261,9 @@ type jobResult struct {
 	problems       []Issue
 	// clean: profile jobs only: created clean in this run (phase 32o), see readFirst.
 	clean bool
+	// limitSkipped: profile jobs only: a profile inside a reservation or block file not created
+	// because the post has a record limit (user 2026-11-07); its file is sorted by limitFailed.
+	limitSkipped bool
 }
 
 // Post creates the profiles of files in OPERA Cloud, each with its AR account when the
@@ -305,6 +311,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	}()
 	outcomes := newFileOutcomes(files)
 	own := ownRecords(profiles, reservations, blocks)
+	limitSkipped := map[string]bool{} // files with a profile inside not created because of the limit
 	for f := range changed {
 		outcomes[f] = FileUpdate
 		opt.Log("file %s: %s", f, ChangedProblem(changed[f]))
@@ -404,6 +411,11 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		// (decisions.md 2026-11-06); their errors stay in the problems.
 		f := profiles[i].file
 		if profiles[i].embedded {
+			if r.limitSkipped {
+				// Not "not sent": the file itself may be taken; limitFailed sorts it at the end.
+				limitSkipped[f] = true
+				continue
+			}
 			outcomes.noteEmbedded(f, r.profile)
 			continue
 		}
@@ -716,6 +728,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	}
 	outcomes.notePostPhases(ctx, opt.Store, needed)
 	outcomes.settleInCloud(ctx, opt.Store, own)
+	outcomes.limitFailed(ctx, opt.Store, own, limitSkipped)
 	// Older messages of a reservation follow the one posted (phase 18e), as for rates, and so
 	// does a file of the same V5 reservation ID (phase 39b).
 	for _, r := range append(reservations, cancelled...) {
@@ -924,17 +937,23 @@ func (p *poster) issue(severity, field, code, problem string) {
 	})
 }
 
+// EmbeddedNotCreated is the warning of a profile inside a reservation or block file that is
+// not created because the setting createProfileFromReservationXML is off (phase 40b).
+const EmbeddedNotCreated = "profile inside the file not created (setting createProfileFromReservationXML is off): reservations and blocks use profiles posted from profile files"
+
 func postProfile(ctx context.Context, src profileSource, hash string, locks *keyedLocks, opt PostOptions) jobResult {
 	ctx = store.WithJob(ctx, store.EntityProfile, src.v5, store.StepCreate)
 	p := &poster{opt: opt, src: src, out: jobResult{ar: outNone, keywords: outNone, negotiated: outNone, preferences: outNone, commission: outNone, profileRouting: outNone}}
-	if src.embedded && opt.Limit > 0 {
-		// Post X records (phase 20d): a reservation or block uses only profiles posted from
-		// profile files (user, 2026-11-07); its own copy of the profile sends nothing.
+	if src.embedded && !opt.CreateEmbedded {
+		// Setting createProfileFromReservationXML off (phase 40b; with a limit since phase 20d):
+		// a reservation or block uses only profiles posted from profile files; its own copy of
+		// the profile sends nothing.
 		if j, ok, err := opt.Store.Get(ctx, store.EntityProfile, src.v5, store.StepCreate); err == nil && ok && j.Status == store.Done {
 			p.out.profile = outSkipped
 		} else {
 			p.out.profile = outNotSent
-			p.issue(transform.SeverityWarning, "", "", "profile inside the file not created: with a record limit, reservations use profiles posted from profile files")
+			p.out.limitSkipped = true
+			p.issue(transform.SeverityWarning, "", "", EmbeddedNotCreated)
 		}
 		return p.out
 	}

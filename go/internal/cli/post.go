@@ -103,7 +103,7 @@ func runPost(ctx context.Context, args []string, g *globals, stdout, stderr io.W
 
 	plan, err := orchestrator.BuildPlan(ctx, files, orchestrator.Options{
 		Profile: profileOptions(in), Reservation: ropt, Block: blockOptions(in), Package: packageOptions(in), Rate: rateOptions(in), Restriction: restrictionOptions(in), Workers: in.settings.Workers, Store: st,
-		UpdateChanged: in.settings.UpdateChangedRecords,
+		UpdateChanged: in.settings.UpdateChangedRecords, CreateEmbedded: in.settings.CreateProfileFromReservationXML,
 	})
 	if err != nil {
 		fmt.Fprintln(stderr, "post:", err)
@@ -285,6 +285,7 @@ func runLivePost(ctx context.Context, files []string, limit int, sf storeFlags, 
 		CheckIn:               in.settings.CheckIn,
 		CheckInIgnoreWarnings: in.settings.CheckInIgnoreWarnings,
 		UpdateChanged:         in.settings.UpdateChangedRecords,
+		CreateEmbedded:        in.settings.CreateProfileFromReservationXML,
 		CancellationSync:      in.settings.CancellationSync,
 		Log:                   logf,
 		Trail:                 trail,

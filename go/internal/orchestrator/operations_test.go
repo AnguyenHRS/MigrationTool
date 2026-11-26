@@ -26,7 +26,7 @@ func TestPlanOperations(t *testing.T) {
 	t.Run("check-in on and off the business date", func(t *testing.T) {
 		files := inHouseFile(t, "1209") // arrives 2026-06-13
 		o := checkInOptions(t, nil, nil, "2026-06-13")
-		opt := Options{Profile: o.Profile, Reservation: o.Reservation, Workers: 1}
+		opt := Options{CreateEmbedded: true, Profile: o.Profile, Reservation: o.Reservation, Workers: 1}
 		if got := planOps(t, files, opt); got.CheckIns != (CheckInPlan{Planned: 1}) {
 			t.Errorf("arrival day: %+v", got)
 		}
@@ -50,7 +50,7 @@ func TestPlanOperations(t *testing.T) {
 		if res, err := Post(ctx, files, o); err != nil || res.CheckIns == nil || res.CheckIns.Created != 1 {
 			t.Fatalf("post %+v %v", res, err)
 		}
-		opt := Options{Profile: o.Profile, Reservation: o.Reservation, Workers: 1, Store: st}
+		opt := Options{CreateEmbedded: true, Profile: o.Profile, Reservation: o.Reservation, Workers: 1, Store: st}
 		if got := planOps(t, files, opt); got.CheckIns != (CheckInPlan{}) {
 			t.Errorf("after the check-in: %+v", got)
 		}
@@ -58,7 +58,7 @@ func TestPlanOperations(t *testing.T) {
 
 	t.Run("share pair", func(t *testing.T) {
 		o := shareOptions(t, nil, nil)
-		opt := Options{Profile: o.Profile, Reservation: o.Reservation, Workers: 1}
+		opt := Options{CreateEmbedded: true, Profile: o.Profile, Reservation: o.Reservation, Workers: 1}
 		if got := planOps(t, shareFiles(t, "30081651", "30081652"), opt); got.Shares != 1 {
 			t.Errorf("%+v", got)
 		}
@@ -109,7 +109,7 @@ func TestPlanOperations(t *testing.T) {
 
 	t.Run("block at the create and later", func(t *testing.T) {
 		o := postOptions(t, nil, nil)
-		opt := Options{Profile: o.Profile, Reservation: o.Reservation, Block: o.Block, Workers: 2}
+		opt := Options{CreateEmbedded: true, Profile: o.Profile, Reservation: o.Reservation, Block: o.Block, Workers: 2}
 		files := blockFiles(t, true) // the block and its reservation
 		if got := planOps(t, files, opt); got.BlockLinks != (BlockLinkPlan{AtCreate: 1}) {
 			t.Errorf("block in the run: %+v", got)

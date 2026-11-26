@@ -162,7 +162,7 @@ func TestPostBlockPast(t *testing.T) {
 // carries {{block:<code>}}.
 func TestPlanBlock(t *testing.T) {
 	o := postOptions(t, nil, nil)
-	plan, err := BuildPlan(context.Background(), blockFiles(t, true), Options{Profile: o.Profile, Reservation: o.Reservation, Block: o.Block, Workers: 2})
+	plan, err := BuildPlan(context.Background(), blockFiles(t, true), Options{CreateEmbedded: true, Profile: o.Profile, Reservation: o.Reservation, Block: o.Block, Workers: 2})
 	if err != nil {
 		t.Fatal(err)
 	}

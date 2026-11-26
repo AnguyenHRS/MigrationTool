@@ -93,7 +93,7 @@ func TestPostBlockStatusPathResumes(t *testing.T) {
 // TestPlanBlockStatusPath: the dry run lists one putBlockStatus per hop.
 func TestPlanBlockStatusPath(t *testing.T) {
 	o := withCatalogue(t, postOptions(t, nil, nil), pathFlow)
-	plan, err := BuildPlan(context.Background(), blockFiles(t, false), Options{Profile: o.Profile, Reservation: o.Reservation, Block: o.Block, Workers: 2})
+	plan, err := BuildPlan(context.Background(), blockFiles(t, false), Options{CreateEmbedded: true, Profile: o.Profile, Reservation: o.Reservation, Block: o.Block, Workers: 2})
 	if err != nil {
 		t.Fatal(err)
 	}

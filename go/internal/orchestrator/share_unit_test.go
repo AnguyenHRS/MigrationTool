@@ -371,7 +371,7 @@ func TestPlanShareUnitOrder(t *testing.T) {
 	legs := shareFiles(t, "30081652", "30081651") // main 30081652
 	files := append(legs, withSingle(t, filepath.Dir(legs[0]), "30252401"))
 	o := shareOptions(t, openStore(t, filepath.Join(t.TempDir(), "store.db")), newFakeCloud())
-	plan, err := BuildPlan(context.Background(), files, Options{Profile: o.Profile, Reservation: o.Reservation, Block: o.Block, Workers: 2})
+	plan, err := BuildPlan(context.Background(), files, Options{CreateEmbedded: true, Profile: o.Profile, Reservation: o.Reservation, Block: o.Block, Workers: 2})
 	if err != nil {
 		t.Fatal(err)
 	}

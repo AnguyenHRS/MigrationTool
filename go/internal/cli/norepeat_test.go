@@ -42,7 +42,7 @@ func TestRoutingNotDuplicatedOnTimeout(t *testing.T) {
 	tokens := filepath.Join(dir, "tokens.csv")
 	os.WriteFile(tokens, []byte("reservationId,last4,expiry,token\n29525401,1799,2027-12,tok_norepeat_1a2b\n"), 0o644)
 	settings := filepath.Join(dir, "settings.json")
-	os.WriteFile(settings, []byte(`{"hotelTimeZone": "Asia/Bangkok", "defaultLanguage": "E"}`), 0o644)
+	os.WriteFile(settings, []byte(`{"createProfileFromReservationXML": true, "hotelTimeZone": "Asia/Bangkok", "defaultLanguage": "E"}`), 0o644)
 	args := []string{
 		"--env", env, "--settings", settings, "--store", filepath.Join(dir, "runs", "store.db"), "--tokens", tokens,
 		"--mapping", "../../../mapping", "--catalogue", "../../../testdata/catalogue",

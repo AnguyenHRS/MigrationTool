@@ -99,7 +99,7 @@ func TestJoiningLegWaitsForMain(t *testing.T) {
 
 	t.Run("dry run", func(t *testing.T) {
 		for _, withStore := range []bool{false, true} {
-			po := Options{Profile: o.Profile, Reservation: o.Reservation, Workers: 1}
+			po := Options{CreateEmbedded: true, Profile: o.Profile, Reservation: o.Reservation, Workers: 1}
 			if withStore {
 				po.Store = st
 			}

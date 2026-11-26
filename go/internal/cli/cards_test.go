@@ -151,7 +151,7 @@ func TestPostCardNumberNoLeak(t *testing.T) {
 	in := cardSample(t, dir)
 	storePath := filepath.Join(dir, "runs", "store.db")
 	settings := filepath.Join(dir, "settings.json")
-	os.WriteFile(settings, []byte(`{"hotelTimeZone": "Asia/Bangkok", "defaultLanguage": "E", "postCardNumbers": true}`), 0o644)
+	os.WriteFile(settings, []byte(`{"createProfileFromReservationXML": true, "hotelTimeZone": "Asia/Bangkok", "defaultLanguage": "E", "postCardNumbers": true}`), 0o644)
 	// No --tokens: the default token file is absent, so no card has a token.
 	base := []string{"--env", env, "--settings", settings, "--store", storePath,
 		"--mapping", "../../../mapping", "--catalogue", "../../../testdata/catalogue"}

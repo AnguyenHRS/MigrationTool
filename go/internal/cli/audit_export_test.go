@@ -53,7 +53,7 @@ func (p *auditPost) auditExport(t *testing.T, flags ...string) (auditSummary, []
 // file a kept body; run, times and the mapping hash are normalised, the rest is golden.
 func TestAuditExportGolden(t *testing.T) {
 	// One worker: the fake's cloud IDs follow the order sent, so the export is the same each run.
-	p := newAuditPost(t, nil, `{"hotelTimeZone": "Asia/Bangkok", "defaultLanguage": "E", "workers": 1}`)
+	p := newAuditPost(t, nil, `{"createProfileFromReservationXML": true, "hotelTimeZone": "Asia/Bangkok", "defaultLanguage": "E", "workers": 1}`)
 	p.post(t)
 	s, rows := p.auditExport(t, "--all")
 	if s.Bodies == 0 || s.NotKept != 0 || s.Rows != s.Bodies || len(rows) != s.Rows {

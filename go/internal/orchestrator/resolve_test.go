@@ -48,7 +48,7 @@ func TestResolveApplyReleasesWaiting(t *testing.T) {
 	ctx := context.Background()
 	cloud, st, files := resolvedBlockSetup(t)
 	o := postOptions(t, st, cloud)
-	plan, err := BuildPlan(ctx, files, Options{Profile: o.Profile, Reservation: o.Reservation, Block: o.Block, Workers: 2, Store: st})
+	plan, err := BuildPlan(ctx, files, Options{CreateEmbedded: true, Profile: o.Profile, Reservation: o.Reservation, Block: o.Block, Workers: 2, Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}

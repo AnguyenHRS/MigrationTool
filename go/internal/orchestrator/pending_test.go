@@ -60,7 +60,7 @@ func TestPendingSeverity(t *testing.T) {
 		}},
 		{"dry run: block not in the export", "is not in the cloud nor in this export: the reservation is posted without it", func(t *testing.T) []Issue {
 			o := postOptions(t, nil, nil)
-			return plan(t, blockFiles(t, true)[1:], Options{Profile: o.Profile, Reservation: o.Reservation, Block: o.Block, Workers: 2})
+			return plan(t, blockFiles(t, true)[1:], Options{CreateEmbedded: true, Profile: o.Profile, Reservation: o.Reservation, Block: o.Block, Workers: 2})
 		}},
 		{"share waits for both legs", "waits until both legs are posted", func(t *testing.T) []Issue {
 			cloud := newFakeCloud()

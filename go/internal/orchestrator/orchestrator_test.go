@@ -81,7 +81,8 @@ func options(t *testing.T, workers int, st *store.Store) Options {
 	res := transform.Resolver{Mapping: set, Catalogue: cat}
 	s := config.DefaultSettings()
 	return Options{
-		Profile: transform.ProfileOptions{Resolver: res, HotelID: "AJM", Location: loc, DefaultLanguage: "E"}, // sample addresses without a language (phase 23i)
+		CreateEmbedded: true,                                                                                         // most fixtures carry their guest inside the reservation file
+		Profile:        transform.ProfileOptions{Resolver: res, HotelID: "AJM", Location: loc, DefaultLanguage: "E"}, // sample addresses without a language (phase 23i)
 		Reservation: transform.ReservationOptions{
 			Resolver: res, HotelID: "AJM", Location: loc, BucketAges: s.BucketAges(),
 			PseudoRoomTypes: s.PseudoRoomTypes, SkipSystemComments: s.SkipSystemComments,

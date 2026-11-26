@@ -89,6 +89,17 @@ func TestOverwriteCardTypeSetting(t *testing.T) {
 	}
 }
 
+// TestCreateProfileFromReservationXMLSetting (phase 40b): off by default, read from settings.json.
+func TestCreateProfileFromReservationXMLSetting(t *testing.T) {
+	if DefaultSettings().CreateProfileFromReservationXML {
+		t.Error("createProfileFromReservationXML must default to off")
+	}
+	s, err := LoadSettings(writeSettings(t, `{"createProfileFromReservationXML": true}`))
+	if err != nil || !s.CreateProfileFromReservationXML {
+		t.Errorf("got %v, %v", s.CreateProfileFromReservationXML, err)
+	}
+}
+
 func TestLoadSettingsErrors(t *testing.T) {
 	tests := []struct{ name, content, wantErr string }{
 		{"unknown key", `{"chekIn": true}`, `unknown field "chekIn"`},

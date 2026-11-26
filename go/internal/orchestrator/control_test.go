@@ -135,9 +135,10 @@ func TestPostLimitParallel(t *testing.T) {
 	}
 }
 
-// TestPostLimitEmbeddedProfiles: with a limit a reservation uses only profiles posted from
-// profile files (user, 2026-11-07): its own copies are never created and it waits; once its
-// profiles are in the cloud it takes one slot.
+// TestPostLimitEmbeddedProfiles: with a limit and createProfileFromReservationXML off a
+// reservation uses only profiles posted from profile files (user, 2026-11-07): its own copies
+// are never created and it waits, its file in Failed (user, 2026-11-26); once its profiles are
+// in the cloud it takes one slot.
 func TestPostLimitEmbeddedProfiles(t *testing.T) {
 	ctx := context.Background()
 	cloud := newFakeCloud()
@@ -145,11 +146,13 @@ func TestPostLimitEmbeddedProfiles(t *testing.T) {
 	files := copyReservations(t, "29525401")
 	opt := postOptions(t, st, cloud)
 	opt.Limit = 1
+	opt.CreateEmbedded = false
 	res, err := Post(ctx, files, opt)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cloud.creates != 0 || res.Reservations.Waiting != 1 || cloud.resCreates != 0 || res.Files[files[0]] != FileNotSent {
+	// Its file was taken: Failed, not left in the folder (user 2026-11-26; was NotSent).
+	if cloud.creates != 0 || res.Reservations.Waiting != 1 || cloud.resCreates != 0 || res.Files[files[0]] != FileFailed {
 		t.Fatalf("%d profile creates, %+v, file %s", cloud.creates, res.Reservations, res.Files[files[0]])
 	}
 	if res.NotSent["profiles"] != 0 {
@@ -395,5 +398,34 @@ func TestControlPauseFor(t *testing.T) {
 	c.Stop()
 	if err := <-done; err == nil {
 		t.Error("a held call was let go after Stop")
+	}
+}
+
+// TestPostLimitEmbeddedNotReached (user, 2026-11-26): a file whose profile inside was skipped by
+// the limit goes to Failed only when the post took it (TestPostLimitEmbeddedProfiles); a file the
+// limit did not reach stays in the folder.
+func TestPostLimitEmbeddedNotReached(t *testing.T) {
+	ctx := context.Background()
+	cloud := newFakeCloud()
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	files := copyReservations(t, "29525401", "30081651")
+	// 29525401's profiles are in the cloud: it is created and uses the one slot; 30081651 is not
+	// reached.
+	for _, v5 := range []string{"12963", "17250969"} {
+		id, _ := cloud.CreateProfile(ctx, "postGuestProfile", []byte(`{"profileDetails":{}}`))
+		if err := st.Seed(ctx, store.EntityProfile, v5, store.StepCreate, "profile-"+v5+".xml", "h", id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	opt := postOptions(t, st, cloud)
+	opt.Limit = 1
+	opt.Workers = 1
+	opt.CreateEmbedded = false
+	res, err := Post(ctx, files, opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Reservations.Created != 1 || res.Files[files[0]] == FileFailed || res.Files[files[1]] != FileNotSent {
+		t.Errorf("%+v files %v, want 29525401 created and 30081651 left in the folder (not reached)", res.Reservations, res.Files)
 	}
 }

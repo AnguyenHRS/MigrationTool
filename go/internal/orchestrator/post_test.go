@@ -1126,7 +1126,7 @@ func postOptions(t *testing.T, st *store.Store, cloud Cloud) PostOptions {
 	ropt.HasToken = func(string, string) bool { return false } // no token file
 	return PostOptions{
 		Profile: profile, Reservation: ropt, Block: o.Block, Workers: 4, Store: st, Cloud: cloud,
-		MatchFields: config.AllMatchFields, ARAccounts: true, ARType: "DFT",
+		MatchFields: config.AllMatchFields, ARAccounts: true, ARType: "DFT", CreateEmbedded: true,
 		VerifyDelays: []time.Duration{0, 0},
 	}
 }

@@ -207,7 +207,7 @@ func TestPostPastStay(t *testing.T) {
 		*res.CheckIns != (CheckInCounts{}) || res.Files[files[0]] != FileIgnore || len(errorsOf(res.Problems)) != 0 || !hasProblem(res.Problems, "the stay is over") {
 		t.Errorf("%+v check-ins %+v, files %v, %d profile creates; %v", res.Reservations, res.CheckIns, res.Files, cloud.creates, res.Problems)
 	}
-	plan, err := BuildPlan(context.Background(), files, Options{Profile: opt.Profile, Reservation: opt.Reservation, Workers: 1})
+	plan, err := BuildPlan(context.Background(), files, Options{CreateEmbedded: true, Profile: opt.Profile, Reservation: opt.Reservation, Workers: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -243,7 +243,7 @@ func TestPostPastAnyStatus(t *testing.T) {
 				(res.Cancels != nil && *res.Cancels != (CancelCounts{})) || res.Files[f] != FileIgnore || len(errorsOf(res.Problems)) != 0 {
 				t.Errorf("%+v cancels %+v, files %v; %v", res.Reservations, res.Cancels, res.Files, res.Problems)
 			}
-			plan, err := BuildPlan(context.Background(), []string{f}, Options{Profile: opt.Profile, Reservation: opt.Reservation, Workers: 1})
+			plan, err := BuildPlan(context.Background(), []string{f}, Options{CreateEmbedded: true, Profile: opt.Profile, Reservation: opt.Reservation, Workers: 1})
 			if err != nil {
 				t.Fatal(err)
 			}

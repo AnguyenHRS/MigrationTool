@@ -41,7 +41,12 @@ type Settings struct {
 	// with the whole record from V5 (phase 19, decisions.md 2026-10-31). Off by default, so a
 	// re-run of an old folder never overwrites what the hotel changed in OPERA Cloud.
 	UpdateChangedRecords bool `json:"updateChangedRecords"`
-	CombineShares        bool `json:"combineShares"`
+	// CreateProfileFromReservationXML (phase 40b, settings.json only): a profile found only
+	// inside a reservation or block file is created from that copy (searched by the V5 ID
+	// keyword, then by identity, first). Off by default: such a profile is never created and
+	// its reservation or block waits for the profile's own file (decisions.md 2026-11-26).
+	CreateProfileFromReservationXML bool `json:"createProfileFromReservationXML"`
+	CombineShares                   bool `json:"combineShares"`
 	// ShareOverrideInventory (phase 25a, settings.json only): with combineShares on, the joining
 	// leg of a share that will be combined is created with overrideInventoryCheck, and pre-flight
 	// counts the share as one room (the main leg). Off by default (decisions.md 2026-10-08/22:

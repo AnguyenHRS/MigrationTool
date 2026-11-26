@@ -144,7 +144,7 @@ func relFiles(t *testing.T, dir string, sub bool) []string {
 func relPostOptions(t *testing.T, st *store.Store, cloud Cloud) PostOptions {
 	t.Helper()
 	opt := postOptions(t, st, cloud)
-	o := withRelationshipPairs(t, Options{Profile: opt.Profile, Reservation: opt.Reservation, Block: opt.Block})
+	o := withRelationshipPairs(t, Options{CreateEmbedded: true, Profile: opt.Profile, Reservation: opt.Reservation, Block: opt.Block})
 	opt.Profile, opt.Reservation, opt.Block = o.Profile, o.Reservation, o.Block
 	return opt
 }
