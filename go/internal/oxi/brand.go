@@ -44,6 +44,39 @@ func BrandOfCode(code string) string {
 	return brandCodes[strings.ToUpper(strings.TrimSpace(code))]
 }
 
+// Brands are the cardType values OPERA Cloud takes, in the order error texts list them.
+var Brands = []string{"VA", "MC", "AX", "JC", "DC", "DS", "CU"}
+
+// IsBrand tells whether code is one of Brands (exactly, upper case): the values the setting
+// cardBrands may hold.
+func IsBrand(code string) bool {
+	for _, b := range Brands {
+		if code == b {
+			return true
+		}
+	}
+	return false
+}
+
+// BrandOf gives the brand of a V5 card type: the code itself when it is a brand (BrandOfCode),
+// else the hotel's own table (setting cardBrands, phase 39a: VAW -> VA), keys matched upper case
+// and trimmed; "" when neither knows it. A brand code is never overridden by the table.
+func BrandOf(code string, hotel map[string]string) string {
+	if b := BrandOfCode(code); b != "" {
+		return b
+	}
+	key := strings.ToUpper(strings.TrimSpace(code))
+	if key == "" {
+		return ""
+	}
+	for k, v := range hotel {
+		if strings.ToUpper(strings.TrimSpace(k)) == key {
+			return v
+		}
+	}
+	return ""
+}
+
 func atoi(s string) int {
 	v := 0
 	for i := 0; i < len(s); i++ {

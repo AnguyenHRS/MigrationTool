@@ -37,8 +37,9 @@ func withCardNumbers(opt *transform.ReservationOptions, files []string, s config
 // liveCardNumbers fills the {{card:...}} placeholders of a live post: on a production host the
 // export's number, on UAT always the industry test number of the card type, so no real guest
 // card reaches a test system. A masked or partial value is no guest card: it goes as is on
-// every host (decisions.md 2026-11-21).
-func liveCardNumbers(v *oxi.CardVault, uat bool) orchestrator.TokenFunc {
+// every host (decisions.md 2026-11-21). brands is the setting cardBrands (phase 39a): the
+// brand of a hotel's own V5 type, used on UAT when the number has no known brand.
+func liveCardNumbers(v *oxi.CardVault, uat bool, brands map[string]string) orchestrator.TokenFunc {
 	if v == nil {
 		return nil
 	}
@@ -52,7 +53,7 @@ func liveCardNumbers(v *oxi.CardVault, uat bool) orchestrator.TokenFunc {
 			// own V5 type (VAW, MCW) has a test number too.
 			brand := oxi.CardBrand(number)
 			if brand == "" {
-				brand = oxi.BrandOfCode(cardType)
+				brand = oxi.BrandOf(cardType, brands)
 			}
 			return testCardNumber(brand)
 		}

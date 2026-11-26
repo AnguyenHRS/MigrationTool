@@ -361,6 +361,7 @@ func baseReservationOptions(in transformInput) transform.ReservationOptions {
 		ShareAutoBorrow:        s.ShareAutoBorrow,
 		ShareWithoutBlock:      s.ShareWithoutBlock,
 		SharerOwnPMSID:         s.SharerOwnPMSID,
+		CardBrands:             s.CardBrands,
 		CancellationSync:       s.CancellationSync,
 		BusinessDate:           in.businessDate,
 	}

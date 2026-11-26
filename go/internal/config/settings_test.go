@@ -67,6 +67,17 @@ func TestShareBlockTestSettings(t *testing.T) {
 	}
 }
 
+// TestCardBrandsSetting: phase 39a, the hotel's own V5 card types and their brands.
+func TestCardBrandsSetting(t *testing.T) {
+	if DefaultSettings().CardBrands != nil {
+		t.Error("cardBrands must default to none")
+	}
+	s, err := LoadSettings(writeSettings(t, `{"cardBrands": {"VAW": "VA", "MCW": "MC", "JCP": "JC"}}`))
+	if err != nil || s.CardBrands["VAW"] != "VA" || s.CardBrands["JCP"] != "JC" || len(s.CardBrands) != 3 {
+		t.Errorf("got %v, %v", s.CardBrands, err)
+	}
+}
+
 func TestLoadSettingsErrors(t *testing.T) {
 	tests := []struct{ name, content, wantErr string }{
 		{"unknown key", `{"chekIn": true}`, `unknown field "chekIn"`},
@@ -84,6 +95,10 @@ func TestLoadSettingsErrors(t *testing.T) {
 		{"empty commission bank account", `{"commissionBankAccount": ""}`, "commissionBankAccount must not be empty"},
 		{"empty default language", `{"defaultLanguage": ""}`, "defaultLanguage must not be empty"},
 		{"bad time zone", `{"hotelTimeZone": "Mars/Base"}`, "not a time zone name"},
+		{"card brand not a brand", `{"cardBrands": {"VAW": "VISA"}}`, `"VISA" is not a card brand`},
+		{"card brand lower case", `{"cardBrands": {"VAW": "va"}}`, `"va" is not a card brand`},
+		{"card brand empty type", `{"cardBrands": {" ": "VA"}}`, "a V5 card type is empty"},
+		{"card brand twice", `{"cardBrands": {"VAW": "VA", "vaw": "VA"}}`, "the same V5 card type"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

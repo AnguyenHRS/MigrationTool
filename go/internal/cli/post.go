@@ -222,7 +222,7 @@ func runLivePost(ctx context.Context, files []string, limit int, sf storeFlags, 
 	ropt.HasToken = func(rid, last4 string) bool { _, ok := token(rid, last4); return ok }
 	cards := withCardNumbers(&ropt, files, in.settings, stderr)
 	st.SetSecrets(append(secrets, cards.Secrets()...)) // card numbers are masked like tokens
-	cardNumber := liveCardNumbers(cards, client.UAT())
+	cardNumber := liveCardNumbers(cards, client.UAT(), in.settings.CardBrands)
 	if cards != nil {
 		// A card goes as a number only when one can be sent: on UAT, only card types that
 		// have a test number, or a masked or partial value (sent as is, decisions.md

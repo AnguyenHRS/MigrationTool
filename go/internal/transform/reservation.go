@@ -52,6 +52,9 @@ type ReservationOptions struct {
 	// CardBrand gives the brand of the card from the first digits of its full number (VA, MC,
 	// AX, ...; decisions.md 2026-11-25), "" when unknown. Nil: the brand comes from the codes.
 	CardBrand func(reservationID, last4 string) string
+	// CardBrands (setting cardBrands, phase 39a) gives the brand of the hotel's own V5 card
+	// types (VAW -> VA) when the number gives none. Nil: brand codes only.
+	CardBrands map[string]string
 	// ShareRoomless leaves the room number out of the joining leg of a share (setting
 	// combineShares): both V5 legs hold the same room, which OPERA Cloud gives to one
 	// reservation only until they are shared; the share step assigns it after the combine.
@@ -1354,7 +1357,7 @@ func (b *builder) card(c *oxi.CreditCard, rid, method string, opt ReservationOpt
 			// Hard rule 1: no cardType guessed or left empty; the reservation is not posted.
 			b.ps.add(SeverityError, "ResCreditCard/CreditCard/creditCardCode", "*"+last4,
 				"card brand unknown: the card value has no brand in its first digits, and neither the V5 card type "+
-					trim(c.Code)+" nor the payment method "+method+" is a brand (VA, MC, AX, JC, DC, DS, CU)")
+					trim(c.Code)+" nor the payment method "+method+" is a brand (VA, MC, AX, JC, DC, DS, CU); add the card type to the setting cardBrands")
 			return nil, true
 		}
 		if opt.CardAsIs != nil && opt.CardAsIs(rid, last4) {
@@ -1377,15 +1380,16 @@ func (b *builder) card(c *oxi.CreditCard, rid, method string, opt ReservationOpt
 
 // cardBrand: the cardType of a card sent from the export (decisions.md 2026-11-25). OPERA
 // Cloud takes a brand only, not the hotel's payment method (PLVA: OPERAWS-GEN01242), so it is
-// the brand of the number's first digits, else the V5 card type or the cloud payment method
-// when that code is a brand; "" when none is.
+// the brand of the number's first digits, else the V5 card type when it is a brand or is in the
+// hotel's table (setting cardBrands, phase 39a), else the cloud payment method when that code is
+// a brand; "" when none is.
 func (b *builder) cardBrand(c *oxi.CreditCard, rid, method string, opt ReservationOptions) string {
 	if opt.CardBrand != nil {
 		if brand := opt.CardBrand(rid, c.Last4()); brand != "" {
 			return brand
 		}
 	}
-	if brand := oxi.BrandOfCode(c.Code); brand != "" {
+	if brand := oxi.BrandOf(c.Code, opt.CardBrands); brand != "" {
 		return brand
 	}
 	return oxi.BrandOfCode(method)

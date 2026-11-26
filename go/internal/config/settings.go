@@ -12,6 +12,7 @@ import (
 	"time"
 	_ "time/tzdata" // zone names must load on Windows, which has no zoneinfo database
 
+	"oxi2ohip/internal/oxi"
 	"oxi2ohip/internal/v5key"
 )
 
@@ -29,6 +30,10 @@ type Settings struct {
 	// partial value goes as is on every host (decisions.md 2026-11-21). Off by default; the
 	// Connection screen switches it on with the day code.
 	PostCardNumbers bool `json:"postCardNumbers"`
+	// CardBrands (phase 39a, settings.json only) gives the brand of the hotel's own V5 card types
+	// (VAW -> VA), used for cardType when the number gives none (masked export value) and the V5
+	// type is no brand itself. Values must be brands (oxi.Brands); nil = no hotel types.
+	CardBrands map[string]string `json:"cardBrands"`
 	// UpdateChangedRecords: a record already in OPERA Cloud whose export changed is updated
 	// with the whole record from V5 (phase 19, decisions.md 2026-10-31). Off by default, so a
 	// re-run of an old folder never overwrites what the hotel changed in OPERA Cloud.
@@ -273,12 +278,40 @@ func (s Settings) Validate() error {
 		errs = append(errs, errors.New("arAddressType must not be empty while arAccounts is on"))
 	}
 	errs = append(errs, validateMatchFields(s.ProfileMatchFields)...)
+	errs = append(errs, validateCardBrands(s.CardBrands)...)
 	if s.HotelTimeZone != nil {
 		if _, err := s.Location(); err != nil {
 			errs = append(errs, err)
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// validateCardBrands: hard rule 1, a cardType is never guessed, so a typo in the hotel's table
+// (VISA, va) is an error before any file is read, not a brand silently missing later.
+func validateCardBrands(m map[string]string) []error {
+	var errs []error
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	seen := map[string]string{}
+	for _, k := range keys {
+		key := strings.ToUpper(strings.TrimSpace(k))
+		if key == "" {
+			errs = append(errs, errors.New("cardBrands: a V5 card type is empty"))
+			continue
+		}
+		if !oxi.IsBrand(m[k]) {
+			errs = append(errs, fmt.Errorf("cardBrands %q: %q is not a card brand (%s)", k, m[k], strings.Join(oxi.Brands, ", ")))
+		}
+		if prev, ok := seen[key]; ok {
+			errs = append(errs, fmt.Errorf("cardBrands: %q and %q are the same V5 card type", prev, k))
+		}
+		seen[key] = k
+	}
+	return errs
 }
 
 func validateMatchFields(fields []string) []error {

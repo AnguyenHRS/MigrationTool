@@ -18,24 +18,34 @@ func TestReservationCardBrand(t *testing.T) {
 		method   string // its cloud payment method
 		brand    func(string, string) string
 		asIs     func(string, string) bool
-		wantType string // "": an error, no card
+		hotel    map[string]string // setting cardBrands (phase 39a)
+		wantType string            // "": an error, no card
 	}{
-		{"brand from the number", "VAW", "DC", "CA", visa, no, "VA"},
-		{"V5 type is a brand", "MC", "DC", "CA", nil, yes, "MC"},
-		{"Eurocard", "EC", "DC", "CA", nil, yes, "MC"},
-		{"method is a brand", "VAW", "VA", "VA", nil, yes, "VA"},
-		{"no brand anywhere", "VAW", "DC", "CA", nil, yes, ""},
+		{"brand from the number", "VAW", "DC", "CA", visa, no, nil, "VA"},
+		{"V5 type is a brand", "MC", "DC", "CA", nil, yes, nil, "MC"},
+		{"Eurocard", "EC", "DC", "CA", nil, yes, nil, "MC"},
+		{"method is a brand", "VAW", "VA", "VA", nil, yes, nil, "VA"},
+		{"no brand anywhere", "VAW", "DC", "CA", nil, yes, nil, ""},
+		// Phase 39a: a masked value with the hotel's own type, brand from cardBrands.
+		{"hotel type in cardBrands", "VAW", "DC", "CA", nil, yes, map[string]string{"VAW": "VA"}, "VA"},
+		{"cardBrands key in lower case", "mcw", "DC", "CA", nil, yes, map[string]string{"MCW": "MC"}, "MC"},
+		{"cardBrands key with spaces", "AXW", "DC", "CA", nil, yes, map[string]string{" axw ": "AX"}, "AX"},
+		{"number wins over cardBrands", "VAW", "DC", "CA", func(string, string) string { return "MC" }, no, map[string]string{"VAW": "VA"}, "MC"},
+		{"brand code not overridden", "MC", "DC", "CA", nil, yes, map[string]string{"MC": "VA"}, "MC"},
+		{"hotel type not in cardBrands", "VAE", "DC", "CA", nil, yes, map[string]string{"VAW": "VA"}, ""},
+		{"cardBrands before the method", "MCW", "VA", "VA", nil, yes, map[string]string{"MCW": "MC"}, "MC"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			opt := goldenReservationOptions(t)
 			opt.HasToken, opt.HasCardNumber, opt.CardAsIs, opt.CardBrand = no, yes, tc.asIs, tc.brand
+			opt.CardBrands = tc.hotel
 			opt.DefaultPaymentMethod = "CA"
 			x := minimalReservation()
 			x.ResCreditCards[0].CreditCard.Code = tc.code
 			x.RoomStays[0].PaymentInstructions[0].PaymentMethod = tc.v5Method
 			b, ps := Reservation(x, opt)
 			if tc.wantType == "" {
-				if !HasErrors(ps) || !hasProblemText(ps, "card brand unknown") {
+				if !HasErrors(ps) || !hasProblemText(ps, "card brand unknown") || !hasProblemText(ps, "cardBrands") {
 					t.Fatalf("want a card brand error: %+v", ps)
 				}
 				return
