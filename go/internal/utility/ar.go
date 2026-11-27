@@ -18,8 +18,9 @@ import (
 const KindAR = "ar-ledger"
 
 // ARColumns are the columns of the V5 AR-ledger export the utility needs. ACCOUNT_NAME and AMOUNT
-// are not needed: the name sent is OPERA Cloud's, and only the open balance is posted.
-var ARColumns = []string{"RESORT", "ACCOUNT_NO", "TRX_DATE", "INVOICE_NO", "FOLIO_NO", "CURRENCY", "OPEN"}
+// are not needed: the name sent is OPERA Cloud's, and only the open balance is posted. RESORT is
+// optional (phase 45b): the hotel's query filters on its resort; when present, one hotel per file.
+var ARColumns = []string{"ACCOUNT_NO", "TRX_DATE", "INVOICE_NO", "FOLIO_NO", "CURRENCY", "OPEN"}
 
 // arRef is the prefix of the reference that finds an AR old balance again.
 const arRef = "MIG-AR "

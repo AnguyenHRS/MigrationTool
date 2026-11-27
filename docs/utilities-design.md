@@ -167,7 +167,7 @@ Rules: balance 0 = `Ignore`; not in house = error; the window must exist or be c
                  "paid":   { "amount": 0, "currencyCode": "THB" },
                  "postingReference": "41193", "postingRemark": "V5 invoice 41193" } } ] }
 ```
-**Superseded where they differ by decisions.md (phase 16e row) and the hotel's template docs/ohip-templates/postAROldBalances.jsonc:** the open balance is the amount, `paid` is empty, the account's profile, ID and name come from `getAccounts`, the reference is `MIG-AR <invoice>`, the cashier is sent; a negative OPEN is an error.
+**Superseded where they differ by decisions.md (phase 16e row) and the hotel's template docs/ohip-templates/postAROldBalances.jsonc:** the open balance is the amount, `paid` is empty, the account's profile, ID and name come from `getAccounts`, the reference is `MIG-AR <invoice>`, the cashier is sent; a negative OPEN is posted as a credit old balance (phase 45a; was an error); `RESORT` is optional (the hotel's export query has none).
 
 User decision 2026-10-26: old balances (OPERA's "old balances from external accounting systems"),
 not `postInvoice`: the invoice keeps its V5 date, folio number, amount and paid part

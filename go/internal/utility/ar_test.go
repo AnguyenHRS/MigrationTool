@@ -175,6 +175,14 @@ func TestCheckARLedger(t *testing.T) {
 	if err != nil || got[0].Status != Ready || got[1].Status != Error || !strings.Contains(got[1].Problem, "also on line 2") {
 		t.Errorf("duplicate %+v %v", got, err)
 	}
+	// The hotel's export query has no RESORT column (phase 45b): read all the same.
+	noResort, err := csvin.Read(strings.NewReader("ACCOUNT_NO,ACCOUNT_NAME,TRX_DATE,INVOICE_NO,FOLIO_NO,AMOUNT,CURRENCY,OPEN\nCO1,N,2026-08-12,100,500,20,SGD,10\n"), ARColumns)
+	if err != nil {
+		t.Fatalf("export without RESORT: %v", err)
+	}
+	if got, err = CheckARLedger(context.Background(), noResort, arInput(nil), cloud); err != nil || got[0].Status != Ready {
+		t.Errorf("export without RESORT %+v %v", got, err)
+	}
 	// A credit goes out with its sign: the amount is the negative open balance.
 	got, err = CheckARLedger(context.Background(), arRows(t, `X,CO1,N,2026-08-12,100,500,-20,SGD,-5.25`), arInput(nil), cloud)
 	if err != nil || got[0].Status != Ready {
