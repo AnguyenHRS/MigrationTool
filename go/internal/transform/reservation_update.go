@@ -68,6 +68,7 @@ type CloudPackage struct {
 // CloudNight is what the read-back compares of one night.
 type CloudNight struct {
 	RatePlan, RoomType, Room string
+	RoomTypeCharged          string // phase 42a: the room type the rate is charged on
 	Amount                   float64
 	Adults, Children         int
 }
@@ -162,9 +163,10 @@ type cloudRoomStay struct {
 				Start string `json:"start"`
 			} `json:"rate"`
 		} `json:"rates"`
-		RoomID   string `json:"roomId"`
-		RoomType string `json:"roomType"`
-		Start    string `json:"start"`
+		RoomID          string `json:"roomId"`
+		RoomType        string `json:"roomType"`
+		RoomTypeCharged string `json:"roomTypeCharged"`
+		Start           string `json:"start"`
 	} `json:"roomRates"`
 }
 
@@ -224,7 +226,7 @@ func ParseCloudReservation(raw json.RawMessage) (CloudReservation, error) {
 				}
 			}
 			for _, d := range days(rr.Start, rr.End) {
-				c.Nights[d] = CloudNight{RatePlan: rr.RatePlanCode, RoomType: rr.RoomType, Room: rr.RoomID, Amount: amounts[d],
+				c.Nights[d] = CloudNight{RatePlan: rr.RatePlanCode, RoomType: rr.RoomType, RoomTypeCharged: rr.RoomTypeCharged, Room: rr.RoomID, Amount: amounts[d],
 					Adults: rr.GuestCounts.Adults, Children: rr.GuestCounts.Children}
 			}
 		}
@@ -569,7 +571,7 @@ func v5Nights(rs *ResRoomStay) (map[string]CloudNight, bool) {
 			rooms = true
 		}
 		for _, d := range days(rr.Start, rr.End) {
-			out[d] = CloudNight{RatePlan: rr.RatePlanCode, RoomType: rr.RoomType, Room: rr.RoomID, Amount: amounts[d],
+			out[d] = CloudNight{RatePlan: rr.RatePlanCode, RoomType: rr.RoomType, RoomTypeCharged: rr.RoomTypeCharged, Room: rr.RoomID, Amount: amounts[d],
 				Adults: rr.GuestCounts.Adults, Children: rr.GuestCounts.Children}
 		}
 	}
@@ -600,6 +602,10 @@ func CheckReservationUpdate(want ReservationUpdateExpect, got CloudReservation) 
 			w.Adults != g.Adults || w.Children != g.Children || math.Abs(w.Amount-g.Amount) > 0.005 {
 			add("night %s: %s/%s room %q %v, %d+%d in the cloud; %s/%s room %q %v, %d+%d sent", d,
 				g.RatePlan, g.RoomType, g.Room, g.Amount, g.Adults, g.Children, w.RatePlan, w.RoomType, w.Room, w.Amount, w.Adults, w.Children)
+		}
+		// Compared only when sent: a body without it leaves OPERA Cloud's own choice.
+		if w.RoomTypeCharged != "" && !strings.EqualFold(w.RoomTypeCharged, g.RoomTypeCharged) {
+			add("night %s: room type to charge %s in the cloud, %s sent", d, g.RoomTypeCharged, w.RoomTypeCharged)
 		}
 	}
 	for _, kind := range []string{KindResNote, KindResTrace, KindResAlert} {

@@ -761,11 +761,14 @@ func (b *builder) applyPlan(rr *ResRoomRate, x *oxi.Reservation, rs *oxi.RoomSta
 	rr.SourceCode = b.code(mapSource, "RoomStay/mfsourceCode", firstSet(rs.SourceCode, planField(plan, func(p *oxi.RatePlan) string { return p.SourceCode })), SeverityError)
 	if plan != nil && dueOut {
 		rr.Rates.Rate = b.dayUseRate(plan.Rates, arrival)
+		if len(plan.Rates) > 0 { // the day use is charged on the room type of the stay (phase 42a)
+			rr.RoomTypeCharged = b.roomTypeCharged(&plan.Rates[0], rs)
+		}
 	} else if plan != nil {
 		rr.Rates.Rate = b.rates(plan.Rates, arrival, dayUse)
 		if len(plan.Rates) > 0 {
 			r0 := &plan.Rates[0]
-			rr.RoomTypeCharged = b.code(mapRoomType, "Rate/rateRoomType", firstSet(r0.RateRoomType, rs.RoomInventoryCode), SeverityError)
+			rr.RoomTypeCharged = b.roomTypeCharged(r0, rs)
 			var guestAges []oxi.ChildAge
 			if len(x.ResGuests) > 0 {
 				guestAges = x.ResGuests[0].ChildAges
@@ -778,6 +781,21 @@ func (b *builder) applyPlan(rr *ResRoomRate, x *oxi.Reservation, rs *oxi.RoomSta
 	}
 	if len(rr.Rates.Rate) == 0 {
 		b.ps.add(SeverityError, "RatePlan/Rates", "", "room stay has no rate")
+	}
+}
+
+// roomTypeCharged: the room type the rate is charged on. V5 writes mfcomplementaryCode only when
+// it differs from the room type held (an upgrade: PDXSIN 989 of 22,214 files, none with
+// rateRoomType), so without it the room type held is charged (phase 42a). The error names the
+// field the code came from; the fallback keeps the label it always had.
+func (b *builder) roomTypeCharged(r0 *oxi.Rate, rs *oxi.RoomStay) string {
+	switch {
+	case trim(r0.RateRoomType) != "":
+		return b.code(mapRoomType, "Rate/rateRoomType", r0.RateRoomType, SeverityError)
+	case trim(rs.ComplementaryCode) != "":
+		return b.code(mapRoomType, "RoomStay/mfcomplementaryCode", rs.ComplementaryCode, SeverityError)
+	default:
+		return b.code(mapRoomType, "Rate/rateRoomType", rs.RoomInventoryCode, SeverityError)
 	}
 }
 

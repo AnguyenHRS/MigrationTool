@@ -225,8 +225,20 @@ func TestReservationUpdateReadBack(t *testing.T) {
 	if d := CheckReservationUpdate(want, before); len(d) == 0 {
 		t.Fatal("read-back of the old version passes")
 	}
-	// The cloud after the update: new stay, note text in place, the trace added.
-	after := strings.NewReplacer(
+	after := cloudAfterUpdate()
+	if d := CheckReservationUpdate(want, parsedCloud(t, after)); len(d) > 0 {
+		t.Errorf("read-back differs: %v", d)
+	}
+	doubled := strings.Replace(after, `"id": "72"}`, `"id": "72"}, {"timeInfo": {"traceOn": "2025-12-31 09:00:00.0"}, "departmentId": "FO", "traceText": "Late checkout", "id": "73"}`, 1)
+	if d := CheckReservationUpdate(want, parsedCloud(t, doubled)); len(d) == 0 {
+		t.Error("a doubled trace passes the read-back")
+	}
+}
+
+// cloudAfterUpdate is cloudRes as OPERA Cloud holds it after updBody was put: new stay, note
+// text in place, the trace added.
+func cloudAfterUpdate() string {
+	return strings.NewReplacer(
 		`"departureDate": "2026-01-01"`, `"departureDate": "2026-01-02"`,
 		`"end": "2025-12-31", "ratePlanCode"`, `"end": "2026-01-01", "ratePlanCode"`,
 		`"amountBeforeTax": 100}, "start": "2025-12-30", "end": "2025-12-31"`, `"amountBeforeTax": 120}, "start": "2025-12-30", "end": "2026-01-01"`,
@@ -234,12 +246,35 @@ func TestReservationUpdateReadBack(t *testing.T) {
 		`"preferenceValue": "NS", "preferenceId": "1"}`, `"preferenceValue": "NS"}, {"preferenceValue": "EAR"}`,
 		`"id": "71"}`, `"id": "71"}, {"timeInfo": {"traceOn": "2025-12-31 09:00:00.0"}, "departmentId": "FO", "traceText": "Late checkout", "id": "72"}`,
 	).Replace(cloudRes)
-	if d := CheckReservationUpdate(want, parsedCloud(t, after)); len(d) > 0 {
-		t.Errorf("read-back differs: %v", d)
+}
+
+// TestReservationUpdateRoomTypeCharged (phase 42a): the update body carries the room type to
+// charge; the read-back flags a night charged on another room type, and leaves it alone when
+// the body did not send one.
+func TestReservationUpdateRoomTypeCharged(t *testing.T) {
+	body := updBody()
+	body.Reservations.Reservation[0].RoomStay.RoomRates[0].RoomTypeCharged = "DK"
+	r, want, _ := updated(t, body, cloudRes)
+	rates := r["roomStay"].(map[string]any)["roomRates"].([]any)
+	if got := rates[0].(map[string]any)["roomTypeCharged"]; got != "DK" {
+		t.Errorf("update body roomTypeCharged = %v", got)
 	}
-	doubled := strings.Replace(after, `"id": "72"}`, `"id": "72"}, {"timeInfo": {"traceOn": "2025-12-31 09:00:00.0"}, "departmentId": "FO", "traceText": "Late checkout", "id": "73"}`, 1)
-	if d := CheckReservationUpdate(want, parsedCloud(t, doubled)); len(d) == 0 {
-		t.Error("a doubled trace passes the read-back")
+	charged := func(code string) CloudReservation {
+		return parsedCloud(t, strings.Replace(cloudAfterUpdate(), `"roomType": "SK"`, `"roomType": "SK", "roomTypeCharged": "`+code+`"`, 1))
+	}
+	if d := CheckReservationUpdate(want, charged("dk")); len(d) > 0 {
+		t.Errorf("same charged type differs: %v", d)
+	}
+	d := CheckReservationUpdate(want, charged("SK"))
+	if len(d) != 3 || !strings.Contains(d[0], "room type to charge SK in the cloud, DK sent") {
+		t.Errorf("wrong charged type: %v", d)
+	}
+	if c := charged("SK"); c.Nights["2025-12-30"].RoomTypeCharged != "SK" {
+		t.Errorf("parsed night %+v", c.Nights["2025-12-30"])
+	}
+	_, plain, _ := updated(t, updBody(), cloudRes)
+	if d := CheckReservationUpdate(plain, charged("SK")); len(d) > 0 {
+		t.Errorf("charged type compared though not sent: %v", d)
 	}
 }
 
