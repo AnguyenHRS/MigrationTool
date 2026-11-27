@@ -5,6 +5,7 @@ import type { ui } from '../../wailsjs/go/models'
 import { utilityList } from '../../utilities'
 import { updateKind, updateShort, updateTitle } from './UpdateScreen'
 import { missingKind, missingShort, missingTitle } from './MissingDataScreen'
+import { reservationKind, reservationShort, reservationTitle } from './ReservationUtilitiesScreen'
 import { Hint, Pill, type Tone } from '../parts'
 
 // state is the card's pill: where the utility stands, from its newest run and its post gate.
@@ -68,6 +69,16 @@ export default function Overview(props: { cards?: ui.UtilityCard[]; onOpen: (kin
           </h2>
           <Pill tone="idle">After the migration</Pill>
           <button type="button" className="n-btn primary" onClick={() => props.onOpen(updateKind)} title={'Open ' + updateTitle}>
+            Open
+          </button>
+        </section>
+        <section className="n-card n-hotel-card" aria-label={reservationTitle}>
+          <h2>
+            {reservationTitle}
+            <Hint text={reservationShort + ' Run it once the reservations are migrated.'} />
+          </h2>
+          <Pill tone="idle">After the migration</Pill>
+          <button type="button" className="n-btn primary" onClick={() => props.onOpen(reservationKind)} title={'Open ' + reservationTitle}>
             Open
           </button>
         </section>

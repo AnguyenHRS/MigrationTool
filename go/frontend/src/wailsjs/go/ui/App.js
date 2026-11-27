@@ -210,6 +210,10 @@ export function InHouseRefresh(arg1) {
   return window['go']['ui']['App']['InHouseRefresh'](arg1);
 }
 
+export function InHouseSaveCSV(arg1, arg2) {
+  return window['go']['ui']['App']['InHouseSaveCSV'](arg1, arg2);
+}
+
 export function InstallLicence(arg1) {
   return window['go']['ui']['App']['InstallLicence'](arg1);
 }

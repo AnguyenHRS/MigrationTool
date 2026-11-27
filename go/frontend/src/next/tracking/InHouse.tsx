@@ -124,6 +124,7 @@ export default function InHouse(props: {
   const [show, setShow] = useState<"attention" | "all" | State>("attention");
   const [text, setText] = useState("");
   const [open, setOpen] = useState("");
+  const [saved, setSaved] = useState("");
 
   useEffect(() => {
     App.InHouseFile()
@@ -189,6 +190,35 @@ export default function InHouse(props: {
       (x) => x && x.includes(q),
     );
   });
+  // Export CSV: the rows shown (filter and search applied), V5 and OPERA Cloud confirmation and
+  // status. CONFIRMATION_NO first, so the file goes into Reservation utilities as it is.
+  const exportCSV = async () => {
+    setSaved("");
+    try {
+      const name =
+        "inhouse-" + show + ".csv";
+      const path = await App.SaveCSV("Export the reservations shown", name, extract);
+      if (!path) return;
+      const ocStatus = (r: Row) => {
+        const v = r.fields?.find((f) => f.name === "Status")?.oc ?? "";
+        return v === "—" ? "" : v;
+      };
+      const k = await App.InHouseSaveCSV(
+        path,
+        rows.map((r) => ({
+          v5Confirmation: r.v5Confirmation ?? "",
+          v5Id: r.v5Id ?? "",
+          ocConfirmation: r.ocConfirmation ?? "",
+          state: stateText[r.state] ?? r.state,
+          ocStatus: ocStatus(r),
+          issue: r.issue,
+        })),
+      );
+      setSaved(n(k) + (k === 1 ? " reservation" : " reservations") + " saved to " + path);
+    } catch (e) {
+      setSaved(errorText(e));
+    }
+  };
   const tone: Tone = err
     ? "bad"
     : !s || busy
@@ -342,6 +372,16 @@ export default function InHouse(props: {
             <span className="n-dim">
               Showing {n(rows.length)} of {n(out?.rows.length ?? 0)}
             </span>
+            <button
+              type="button"
+              className="n-btn"
+              onClick={exportCSV}
+              disabled={rows.length === 0 || !!busy}
+              title="Saves the reservations shown (this filter and search) to a CSV file: V5 confirmation (CONFIRMATION_NO), V5 RESV_NAME_ID, OPERA Cloud confirmation, state, OPERA Cloud status and issue. The file can be chosen as is in Reservation utilities (Check in, Cancel)."
+            >
+              Export CSV ({n(rows.length)})
+            </button>
+            {saved && <span className="n-dim">{saved}</span>}
           </div>
           {rows.length === 0 ? (
             <p>

@@ -27,6 +27,7 @@ type updateAction struct {
 	File     bool            `json:"file"`
 	Group    string          `json:"group,omitempty"` // Update missing data: Profile, Reservation, Block
 	Name     string          `json:"name"`
+	Screen   string          `json:"screen,omitempty"`   // an app screen of its own (phase 41a)
 	Template []update.Column `json:"template,omitempty"` // the CSV template's columns
 	Title    string          `json:"title"`
 }
@@ -54,6 +55,9 @@ func runUpdate(ctx context.Context, args []string, g *globals, stdout, stderr io
 			u := updateAction{Columns: in.Columns, File: in.File, Name: a.Name(), Title: a.Title()}
 			if t, ok := a.(update.Templated); ok {
 				u.Group, u.Template = t.Group(), t.Template()
+			}
+			if sc, ok := a.(update.Screened); ok {
+				u.Screen = sc.Screen()
 			}
 			out = append(out, u)
 		}

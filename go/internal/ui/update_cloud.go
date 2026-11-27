@@ -25,6 +25,9 @@ type UpdateAction struct {
 	// shown on its own screen, not as a tab of Update OPERA Cloud.
 	Group    string          `json:"group"`
 	Template []update.Column `json:"template"`
+	// Screen: an action shown on an app screen of its own (phase 41a: "reservation", the
+	// Reservation utilities), not as a tab of Update OPERA Cloud.
+	Screen string `json:"screen"`
 }
 
 // UpdateActions lists the Update OPERA Cloud actions in tab order.
@@ -35,6 +38,9 @@ func (a *App) UpdateActions() []UpdateAction {
 		ua := UpdateAction{Name: u.Name(), Title: u.Title(), File: in.File, Columns: in.Columns}
 		if t, ok := u.(update.Templated); ok {
 			ua.Group, ua.Template = t.Group(), t.Template()
+		}
+		if sc, ok := u.(update.Screened); ok {
+			ua.Screen = sc.Screen()
 		}
 		out = append(out, ua)
 	}

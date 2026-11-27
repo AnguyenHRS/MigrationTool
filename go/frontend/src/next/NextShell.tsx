@@ -23,6 +23,7 @@ import Overview from './post/Overview'
 import UtilityStep from './post/UtilityStep'
 import UpdateScreen, { updateKind } from './post/UpdateScreen'
 import MissingDataScreen, { missingKind } from './post/MissingDataScreen'
+import ReservationUtilitiesScreen, { reservationKind } from './post/ReservationUtilitiesScreen'
 import Tracking, { type Link } from './tracking/Tracking'
 import Shares from './tracking/Shares'
 import InHouse from './tracking/InHouse'
@@ -497,6 +498,11 @@ export default function NextShell() {
                   {opened.includes(missingKind) && (
                     <div className="n-stepbody" hidden={util !== missingKind}>
                       <MissingDataScreen hotelId={hotel?.hotelId ?? ''} active={util === missingKind} running={m.running} onBack={() => setUtil('')} onRunning={(title, on) => m.setRunning(title, on)} />
+                    </div>
+                  )}
+                  {opened.includes(reservationKind) && (
+                    <div className="n-stepbody" hidden={util !== reservationKind}>
+                      <ReservationUtilitiesScreen hotelId={hotel?.hotelId ?? ''} active={util === reservationKind} running={m.running} onBack={() => setUtil('')} onRunning={(title, on) => m.setRunning(title, on)} />
                     </div>
                   )}
                 </>

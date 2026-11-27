@@ -27,9 +27,10 @@ export default function UpdateScreen(props: { hotelId: string; active: boolean; 
   const [tab, setTab] = useState('')
   const [busy, setBusy] = useState('')
   useEffect(() => {
-    // The actions with a group are Update missing data fields (phase 24b): their own screen.
+    // The actions with a group are Update missing data fields (phase 24b), those with a screen the
+    // Reservation utilities (phase 41a): their own screens.
     App.UpdateActions().then((all) => {
-      const a = (all ?? []).filter((x) => !x.group)
+      const a = (all ?? []).filter((x) => !x.group && !x.screen)
       setActions(a)
       setTab((t) => t || a[0]?.name || '')
     })

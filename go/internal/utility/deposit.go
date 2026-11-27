@@ -243,6 +243,14 @@ func findReservation(ctx context.Context, v5 string, st *store.Store, cloud rese
 	return "", nil
 }
 
+// FindReservation is findReservation for the Update OPERA Cloud actions (phase 41a): the cloud
+// reservation of a V5 confirmation number, "" when OPERA Cloud has none.
+func FindReservation(ctx context.Context, v5 string, st *store.Store, cloud interface {
+	FindReservations(ctx context.Context, extSystem, id string) ([]string, error)
+}) (string, error) {
+	return findReservation(ctx, v5, st, cloud)
+}
+
 // parseCents reads an amount ("147601.24", "0") into cents; negative amounts are refused.
 func parseCents(s string) (int64, error) {
 	s = strings.TrimSpace(s)

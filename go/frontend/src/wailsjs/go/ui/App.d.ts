@@ -109,6 +109,8 @@ export function InHouseFile():Promise<string>;
 
 export function InHouseRefresh(arg1:string):Promise<ui.Result>;
 
+export function InHouseSaveCSV(arg1:string,arg2:Array<ui.InHouseCSVRow>):Promise<number>;
+
 export function InstallLicence(arg1:string):Promise<ui.LicenceState>;
 
 export function Licence():Promise<ui.LicenceState>;

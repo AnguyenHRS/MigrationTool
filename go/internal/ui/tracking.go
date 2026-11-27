@@ -1,10 +1,14 @@
 package ui
 
 import (
+	"bytes"
 	"context"
+	"encoding/csv"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"oxi2ohip/internal/config"
@@ -193,4 +197,49 @@ func (a *App) SetInHouseFile(p string) error {
 		return err
 	}
 	return a.SetUtilityFile(inhouseKind, p)
+}
+
+// InHouseCSVRow is one row of the In-house tracking screen as shown (its filter applied).
+type InHouseCSVRow struct {
+	V5Confirmation string `json:"v5Confirmation"`
+	V5ID           string `json:"v5Id"`
+	OCConfirmation string `json:"ocConfirmation"`
+	State          string `json:"state"`    // the screen's state text
+	OCStatus       string `json:"ocStatus"` // OPERA Cloud's reservation status at the last read
+	Issue          string `json:"issue"`
+}
+
+// inHouseCSVHeader starts with CONFIRMATION_NO, the column the Reservation utilities read
+// (phase 41a), so an export can be checked in or cancelled as it is.
+var inHouseCSVHeader = []string{"CONFIRMATION_NO", "V5_RESV_NAME_ID", "OC_CONFIRMATION_NO", "STATE", "OC_STATUS", "ISSUE"}
+
+// inHouseCSV is the CSV of the rows, in their order.
+func inHouseCSV(rows []InHouseCSVRow) ([]byte, error) {
+	var b bytes.Buffer
+	w := csv.NewWriter(&b)
+	w.Write(inHouseCSVHeader)
+	for _, r := range rows {
+		w.Write([]string{r.V5Confirmation, r.V5ID, r.OCConfirmation, r.State, r.OCStatus, r.Issue})
+	}
+	w.Flush()
+	return b.Bytes(), w.Error()
+}
+
+// InHouseSaveCSV writes the rows the In-house tracking screen shows to a CSV file and returns how
+// many it wrote. Nothing is read from OPERA Cloud.
+func (a *App) InHouseSaveCSV(path string, rows []InHouseCSVRow) (int, error) {
+	if err := a.licensed(); err != nil {
+		return 0, err
+	}
+	if strings.TrimSpace(path) == "" {
+		return 0, errors.New("choose where to save the CSV file")
+	}
+	body, err := inHouseCSV(rows)
+	if err != nil {
+		return 0, err
+	}
+	if err := os.WriteFile(a.abs(path), body, 0o644); err != nil {
+		return 0, err
+	}
+	return len(rows), nil
 }

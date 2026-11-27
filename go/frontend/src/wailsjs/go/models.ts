@@ -707,6 +707,28 @@ export namespace ui {
 		    return a;
 		}
 	}
+	export class InHouseCSVRow {
+	    v5Confirmation: string;
+	    v5Id: string;
+	    ocConfirmation: string;
+	    state: string;
+	    ocStatus: string;
+	    issue: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new InHouseCSVRow(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.v5Confirmation = source["v5Confirmation"];
+	        this.v5Id = source["v5Id"];
+	        this.ocConfirmation = source["ocConfirmation"];
+	        this.state = source["state"];
+	        this.ocStatus = source["ocStatus"];
+	        this.issue = source["issue"];
+	    }
+	}
 	export class LastRun {
 	    mode: string;
 	    run: string;
@@ -1257,6 +1279,7 @@ export namespace ui {
 	    columns: string[];
 	    group: string;
 	    template: update.Column[];
+	    screen: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new UpdateAction(source);
@@ -1270,6 +1293,7 @@ export namespace ui {
 	        this.columns = source["columns"];
 	        this.group = source["group"];
 	        this.template = this.convertValues(source["template"], update.Column);
+	        this.screen = source["screen"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
