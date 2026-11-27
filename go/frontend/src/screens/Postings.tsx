@@ -33,7 +33,7 @@ const tone: Record<PostingField['status'], string> = { ok: 'var(--ok)', notInClo
 // again after a save. Without them the card works as before.
 export function Postings(props: { check?: Result; checkErr?: string; checking?: boolean; onSaved?: () => void } = {}) {
   const [saved, setSaved] = useState<ui.PostingSettings>()
-  const [draft, setDraft] = useState<{ cashier: string; method: string; code: string; dueOut: string; defaultPm: string; lang: string; stamp: string }>()
+  const [draft, setDraft] = useState<{ cashier: string; method: string; code: string; dueOut: string; defaultPm: string; lang: string; stamp: string; retired: string }>()
   const [msg, setMsg] = useState<{ kind: string; text: string }>()
   // dayCode is the code box of the card-number switch; undefined = the box is closed.
   const [dayCode, setDayCode] = useState<string>()
@@ -50,7 +50,7 @@ export function Postings(props: { check?: Result; checkErr?: string; checking?: 
       return
     }
     try {
-      setSaved(await App.SetPostingSettings({ cashierId: id, migrationPaymentMethod: draft.method, migrationTransactionCode: draft.code, dueOutRatePlanCode: draft.dueOut, defaultPaymentMethod: draft.defaultPm, defaultLanguage: draft.lang, v5IdKeywordType: draft.stamp } as ui.PostingSettings))
+      setSaved(await App.SetPostingSettings({ cashierId: id, migrationPaymentMethod: draft.method, migrationTransactionCode: draft.code, dueOutRatePlanCode: draft.dueOut, defaultPaymentMethod: draft.defaultPm, defaultLanguage: draft.lang, v5IdKeywordType: draft.stamp, retiredRoomTypes: draft.retired.split(',') } as ui.PostingSettings))
       setDraft(undefined)
       setMsg({ kind: 'ok', text: 'Saved in the settings file.' })
       props.onSaved?.()
@@ -65,6 +65,8 @@ export function Postings(props: { check?: Result; checkErr?: string; checking?: 
   const defaultPm = draft ? draft.defaultPm : (saved?.defaultPaymentMethod ?? '')
   const stamp = draft ? draft.stamp : (saved?.v5IdKeywordType ?? '')
   const lang = draft ? draft.lang : (saved?.defaultLanguage ?? '')
+  // retired is the comma list of retired room types (phase 40l); Go trims and upper-cases it.
+  const retired = draft ? draft.retired : (saved?.retiredRoomTypes ?? []).join(', ')
   // The check's line under a field; while editing it is hidden (it is about the saved value).
   const fields = postingFields(props.check)
   const checkLine = (key: string) => {
@@ -116,7 +118,7 @@ export function Postings(props: { check?: Result; checkErr?: string; checking?: 
         <span className={'badge ' + (draft ? 'warn' : 'ok')}>{draft ? 'editing' : 'locked'}</span>
         <span className="grow" />
         {!draft ? (
-          <button className="b" onClick={() => setDraft({ cashier, method, code, dueOut, defaultPm, lang, stamp })} disabled={!saved}>
+          <button className="b" onClick={() => setDraft({ cashier, method, code, dueOut, defaultPm, lang, stamp, retired })} disabled={!saved}>
             Edit
           </button>
         ) : (
@@ -175,6 +177,13 @@ export function Postings(props: { check?: Result; checkErr?: string; checking?: 
         </label>
         <input id="post-stamp" className="mono" style={boxStyle('v5IdKeywordType')} disabled={!draft} value={stamp} title="Not set: profiles get no V5 ID keyword." onChange={(e) => draft && setDraft({ ...draft, stamp: e.target.value })} />
         {checkLine('v5IdKeywordType')}
+        <label
+          htmlFor="post-retired"
+          title="V5 room types this hotel no longer sells, separated by commas (e.g. GDN, DV). The rates leave them out with a warning, and a rate detail with only retired room types is left out whole. Each hotel has its own list. A room type OPERA Cloud still has, or that the room type mapping maps, is refused at Save."
+        >
+          Retired room types
+        </label>
+        <input id="post-retired" className="mono" disabled={!draft} value={retired} title="Not set: every room type is migrated in the rates." onChange={(e) => draft && setDraft({ ...draft, retired: e.target.value })} />
       </div>
       <div className="row" style={{ marginTop: 14 }}>
         <h3 style={{ margin: 0 }}>

@@ -2,6 +2,8 @@ package ui
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -87,6 +89,40 @@ func TestPostingSettingsDefaultLanguage(t *testing.T) {
 	p, err = a.SetPostingSettings(PostingSettings{DefaultPaymentMethod: "CA"})
 	if err != nil || p.DefaultLanguage != "" || strings.Contains(readFile(t, root), "defaultLanguage") {
 		t.Errorf("empty: %+v %v", p, err)
+	}
+}
+
+// TestPostingSettingsRetiredRoomTypes (phase 40l): the retired room types are saved trimmed,
+// upper-cased and without repeats, read back, and an empty list removes the key. A code the
+// room type mapping maps or OPERA Cloud's snapshot lists is refused and nothing is saved.
+func TestPostingSettingsRetiredRoomTypes(t *testing.T) {
+	a, _, root := testApp(t)
+	os.MkdirAll(filepath.Join(root, "mapping"), 0o755)
+	os.WriteFile(filepath.Join(root, "mapping", "RoomTypesMapping.json"), []byte(`{"defaultValue":"","migrateAsIs":false,"collection":{"DXAT":["DV"]}}`), 0o644)
+	cat, err := filepath.Abs("../../../testdata/catalogue") // read only; its room types include DXAK
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.paths.Catalogue = cat
+
+	if p, err := a.PostingSettings(); err != nil || p.RetiredRoomTypes == nil || len(p.RetiredRoomTypes) != 0 {
+		t.Fatalf("default: %+v %v", p, err)
+	}
+	p, err := a.SetPostingSettings(PostingSettings{RetiredRoomTypes: []string{" gdn ", "", "SBX", "GDN"}})
+	if err != nil || strings.Join(p.RetiredRoomTypes, ",") != "GDN,SBX" || !strings.Contains(readFile(t, root), `"retiredRoomTypes": [`) {
+		t.Fatalf("save: %+v %v", p, err)
+	}
+	for _, code := range []string{"dv", "dxak"} { // mapped; in the cloud
+		_, err := a.SetPostingSettings(PostingSettings{RetiredRoomTypes: []string{"GDN", code}})
+		if err == nil || !strings.Contains(err.Error(), strings.ToUpper(code)) {
+			t.Errorf("%s: %v", code, err)
+		}
+	}
+	if p, _ := a.PostingSettings(); strings.Join(p.RetiredRoomTypes, ",") != "GDN,SBX" {
+		t.Errorf("a refused save changed the file: %+v", p)
+	}
+	if p, err := a.SetPostingSettings(PostingSettings{}); err != nil || len(p.RetiredRoomTypes) != 0 || strings.Contains(readFile(t, root), "retiredRoomTypes") {
+		t.Errorf("clear: %+v %v", p, err)
 	}
 }
 

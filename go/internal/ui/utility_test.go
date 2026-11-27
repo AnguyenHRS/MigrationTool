@@ -3,6 +3,7 @@ package ui
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -60,11 +61,11 @@ func TestUtilityRemembered(t *testing.T) {
 // with every other key kept; empty values remove their keys; a missing file is created.
 func TestPostingSettings(t *testing.T) {
 	a, _, root := testApp(t)
-	if p, err := a.PostingSettings(); err != nil || p != (PostingSettings{}) {
+	if p, err := a.PostingSettings(); err != nil || !reflect.DeepEqual(p, PostingSettings{RetiredRoomTypes: []string{}}) {
 		t.Fatalf("defaults %+v %v", p, err)
 	}
 	p, err := a.SetPostingSettings(PostingSettings{CashierID: 24, PaymentMethod: " ca ", TransactionCode: " 9451 ", DueOutRate: " cutoff "})
-	if err != nil || p != (PostingSettings{CashierID: 24, PaymentMethod: "CA", TransactionCode: "9451", DueOutRate: "CUTOFF"}) {
+	if err != nil || !reflect.DeepEqual(p, PostingSettings{CashierID: 24, PaymentMethod: "CA", TransactionCode: "9451", DueOutRate: "CUTOFF", RetiredRoomTypes: []string{}}) {
 		t.Fatalf("saved %+v %v", p, err)
 	}
 	raw, _ := os.ReadFile(filepath.Join(root, "settings.json"))
@@ -73,7 +74,7 @@ func TestPostingSettings(t *testing.T) {
 			t.Errorf("settings lack %s:\n%s", want, raw)
 		}
 	}
-	if p, err := a.SetPostingSettings(PostingSettings{}); err != nil || p != (PostingSettings{}) || strings.Contains(readFile(t, root), "cashierId") || strings.Contains(readFile(t, root), "dueOutRatePlanCode") {
+	if p, err := a.SetPostingSettings(PostingSettings{}); err != nil || !reflect.DeepEqual(p, PostingSettings{RetiredRoomTypes: []string{}}) || strings.Contains(readFile(t, root), "cashierId") || strings.Contains(readFile(t, root), "dueOutRatePlanCode") {
 		t.Errorf("cleared %+v %v", p, err)
 	}
 	if _, err := a.SetPostingSettings(PostingSettings{CashierID: -1}); err == nil {

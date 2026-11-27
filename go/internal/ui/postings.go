@@ -9,8 +9,11 @@ import (
 	"strings"
 	"time"
 
+	"oxi2ohip/internal/catalogue"
 	"oxi2ohip/internal/config"
 	"oxi2ohip/internal/fsutil"
+	"oxi2ohip/internal/mapping"
+	"oxi2ohip/internal/transform"
 )
 
 // PostingSettings are the settings every migration posting uses (Connection screen, phase 16c):
@@ -33,6 +36,10 @@ type PostingSettings struct {
 	// SharerOwnPMSID (phase 35e): a reservation whose PMSID is another reservation's (the
 	// export copied the main leg's onto a sharer) is sent with its own ID. Off by default.
 	SharerOwnPMSID bool `json:"sharerOwnPMSID"`
+	// RetiredRoomTypes (phase 40l) are the V5 room types this hotel no longer sells (setting
+	// retiredRoomTypes, phase 40h): left out of the rates. Each hotel keeps its own list, typed
+	// here instead of in the settings file. Empty = none (the key is removed).
+	RetiredRoomTypes []string `json:"retiredRoomTypes"`
 }
 
 // today is the system date the day code is computed from; tests replace it.
@@ -71,8 +78,57 @@ func (a *App) PostingSettings() (PostingSettings, error) {
 	if s.V5IDKeywordType != nil {
 		p.V5IDKeywordType = *s.V5IDKeywordType
 	}
+	p.RetiredRoomTypes = append([]string{}, s.RetiredRoomTypes...) // never null for the screen
 	return p, nil
 }
+
+// cleanRoomTypes trims and upper-cases the typed room types and drops empty and repeated ones,
+// keeping the order they were typed in.
+func cleanRoomTypes(in []string) []string {
+	out := []string{}
+	seen := map[string]bool{}
+	for _, c := range in {
+		c = strings.ToUpper(strings.TrimSpace(c))
+		if c == "" || seen[c] {
+			continue
+		}
+		seen[c] = true
+		out = append(out, c)
+	}
+	return out
+}
+
+// checkRetired refuses a retired room type that the hotel still has: one OPERA Cloud's
+// snapshot lists or the room type mapping maps. The rates would refuse it anyway (rate.go
+// retiredSplit); saying so at save time keeps a typo from failing every rate with that room.
+// Without a snapshot only the mapping is checked.
+func (a *App) checkRetired(codes []string, useDefault bool) error {
+	if len(codes) == 0 {
+		return nil
+	}
+	set, err := mapping.Load(a.abs(a.paths.Mapping))
+	if err != nil {
+		return err
+	}
+	var cat *catalogue.Catalogue
+	if a.paths.Catalogue != "" {
+		cat, _ = catalogue.Read(a.abs(a.paths.Catalogue)) // no snapshot: the mapping alone
+	}
+	res := transform.Resolver{Mapping: set, Catalogue: cat, UseDefault: useDefault}
+	var live []string
+	for _, c := range codes {
+		if cloud, err := res.Code(roomTypesMapping, c); err == nil {
+			live = append(live, c+" (OPERA Cloud "+cloud+")")
+		}
+	}
+	if len(live) > 0 {
+		return fmt.Errorf("not saved: still room types of this hotel: %s; remove them from the retired room types, or from the room type mapping", strings.Join(live, ", "))
+	}
+	return nil
+}
+
+// roomTypesMapping is the mapping file of room types (transform's mapRoomType).
+const roomTypesMapping = "RoomTypesMapping"
 
 // SetPostingSettings writes them into the settings file, every other key kept as it is (the
 // file is created when missing); an empty value removes its key. postCardNumbers is left as
@@ -90,7 +146,15 @@ func (a *App) SetPostingSettings(p PostingSettings) (PostingSettings, error) {
 	p.TransactionCode = strings.TrimSpace(p.TransactionCode)
 	p.DueOutRate = strings.ToUpper(strings.TrimSpace(p.DueOutRate))
 	p.V5IDKeywordType = strings.ToUpper(strings.TrimSpace(p.V5IDKeywordType))
-	err := a.updateSettings(func(set func(key string, v any, empty bool)) {
+	p.RetiredRoomTypes = cleanRoomTypes(p.RetiredRoomTypes)
+	s, err := config.LoadSettings(a.abs(a.paths.Settings))
+	if err != nil {
+		return PostingSettings{}, err
+	}
+	if err := a.checkRetired(p.RetiredRoomTypes, s.UseDefaultMappingValue); err != nil {
+		return PostingSettings{}, err
+	}
+	err = a.updateSettings(func(set func(key string, v any, empty bool)) {
 		set("cashierId", p.CashierID, p.CashierID == 0)
 		set("defaultLanguage", p.DefaultLanguage, p.DefaultLanguage == "")
 		set("defaultPaymentMethod", p.DefaultPaymentMethod, p.DefaultPaymentMethod == "")
@@ -99,6 +163,7 @@ func (a *App) SetPostingSettings(p PostingSettings) (PostingSettings, error) {
 		set("migrationTransactionCode", p.TransactionCode, p.TransactionCode == "")
 		set("v5IdKeywordType", p.V5IDKeywordType, p.V5IDKeywordType == "")
 		set("sharerOwnPMSID", true, !p.SharerOwnPMSID) // off = key removed (the default)
+		set("retiredRoomTypes", p.RetiredRoomTypes, len(p.RetiredRoomTypes) == 0)
 	})
 	if err != nil {
 		return PostingSettings{}, err
