@@ -28,6 +28,7 @@ import Tracking, { type Link } from './tracking/Tracking'
 import Shares from './tracking/Shares'
 import InHouse from './tracking/InHouse'
 import Availability from './availability/Availability'
+import SettingsTab from './settings/SettingsTab'
 import { utilityList } from '../utilities'
 import './fonts'
 import './next.css'
@@ -93,6 +94,11 @@ const tabs: Record<Exclude<HotelTab, 'migration'>, Page> = {
     title: 'Availability balance',
     text: 'Compare availability per room type and night between V5 and OPERA Cloud.',
     help: 'Choose the V5 availability report saved as delimited data (detail_avail*.txt). The comparison with the last read of OPERA Cloud availability runs by itself, offline. Refresh from OPERA Cloud reads the business date and the rooms available per room type from OPERA Cloud (read-only) and saves it. V5 room types go through the room type mapping. OPERA Cloud counts overbooking, so a different overbooking setup shows as a difference. Add the V5 future reservations extract to see why each night differs: hotel causes first (rooms, out of order, overbooking, blocks), then each reservation under its first problem; what is left is Cause not defined. The Room Type and Room Status reports and the V5 block files add the hotel causes. Read the reservations back in Reservation tracking first. This screen never changes OPERA Cloud.',
+  },
+  settings: {
+    title: 'Setting',
+    text: 'The hotel settings that have no other screen.',
+    help: 'Every setting of the hotel (settings.json) that has no other screen, grouped, with its description on hover: post operations, share test switches, cards, codes, profiles, time, run and V5 reports. The OPERA Cloud postings, card numbers and child ages stay on Step 1 Connect. A switch saves at once; other values open with Edit; Default removes the key so the default applies. A value the tool would refuse is not saved. This tab never calls OPERA Cloud.',
   },
   post: {
     title: 'Post migration',
@@ -361,6 +367,7 @@ export default function NextShell() {
     tracking: tabs.tracking.help,
     availability: tabs.availability.help,
     post: tabs.post.help,
+    settings: tabs.settings.help,
   }
 
   return (
@@ -464,7 +471,12 @@ export default function NextShell() {
                   <Availability key={hotel.key} round={m.round} active={tab === 'availability'} onMap={() => go('map')} onTracking={() => setTab('tracking')} onPost={() => go('post')} />
                 </div>
               )}
-              {tab === 'tracking' || tab === 'availability' ? null : tab === 'post' ? (
+              {tab === 'settings' && (
+                <div className="n-stepbody">
+                  <SettingsTab key={hotel.key} running={m.running} />
+                </div>
+              )}
+              {tab === 'tracking' || tab === 'availability' || tab === 'settings' ? null : tab === 'post' ? (
                 <>
                   <div className="n-stepbody" hidden={!!util}>
                     <Overview cards={cards} onOpen={openUtil} />

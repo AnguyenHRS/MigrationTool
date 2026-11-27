@@ -12,12 +12,13 @@ export function Pill(props: { tone: Tone; children: React.ReactNode }) {
 
 // The OHIP credentials are not a tab (phase 23g): they open from Edit on a hotel's card and on
 // the Step 1 Connect card.
-export type HotelTab = 'migration' | 'tracking' | 'availability' | 'post'
+export type HotelTab = 'migration' | 'tracking' | 'availability' | 'post' | 'settings'
 export const hotelTabs: { id: HotelTab; label: string }[] = [
   { id: 'migration', label: 'Migration' },
   { id: 'tracking', label: 'Reservation tracking' },
   { id: 'availability', label: 'Availability balance' },
   { id: 'post', label: 'Post migration' },
+  { id: 'settings', label: 'Setting' },
 ]
 
 // HotelBar shows the hotel being worked on (its folder, <HotelID>-UAT or -PRD), its tabs and

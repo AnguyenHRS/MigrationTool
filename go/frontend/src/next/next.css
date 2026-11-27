@@ -454,3 +454,14 @@
 @media (max-width: 1000px) {
   .next .n-pair { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Setting tab (phase 41c): one row per setting, label | value | buttons. */
+.next .n-setcard { align-items: stretch; gap: 0; }
+.next .n-setcard h2 { margin-bottom: 8px; }
+.next .n-setrow { display: grid; grid-template-columns: minmax(220px, 1.1fr) minmax(0, 1.4fr) 180px; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--n-line); }
+.next .n-setlabel { font-size: 14px; font-weight: 600; cursor: help; }
+.next .n-setlabel .n-dim { font-weight: 400; font-size: 12px; }
+.next .n-setvalue { display: flex; flex-direction: column; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.next .n-setvalue input, .next .n-setvalue select, .next .n-setvalue textarea { min-height: 32px; border: 1px solid var(--n-line-strong); border-radius: var(--n-r-s); padding: 4px 8px; font-size: 14px; background: var(--n-panel); color: var(--n-text); max-width: 100%; }
+.next .n-setvalue label.n-check { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.next .n-setbtns { justify-content: flex-end; }

@@ -182,6 +182,10 @@ export function ForgetExportCodes() {
   return window['go']['ui']['App']['ForgetExportCodes']();
 }
 
+export function GeneralSettings() {
+  return window['go']['ui']['App']['GeneralSettings']();
+}
+
 export function Hotel() {
   return window['go']['ui']['App']['Hotel']();
 }
@@ -420,6 +424,10 @@ export function SetExportFolder(arg1) {
 
 export function SetExtractIDColumn(arg1) {
   return window['go']['ui']['App']['SetExtractIDColumn'](arg1);
+}
+
+export function SetGeneralSetting(arg1, arg2, arg3) {
+  return window['go']['ui']['App']['SetGeneralSetting'](arg1, arg2, arg3);
 }
 
 export function SetInHouseFile(arg1) {

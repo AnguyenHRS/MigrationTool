@@ -1240,6 +1240,24 @@ export namespace ui {
 		}
 	}
 	
+	export class SettingRow {
+	    default: string;
+	    key: string;
+	    set: boolean;
+	    value: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new SettingRow(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.default = source["default"];
+	        this.key = source["key"];
+	        this.set = source["set"];
+	        this.value = source["value"];
+	    }
+	}
 	export class SortResult {
 	    moved: Record<string, Array<string>>;
 	    left: string[];

@@ -95,6 +95,8 @@ export function FolderFiles(arg1:string,arg2:boolean):Promise<number>;
 
 export function ForgetExportCodes():Promise<void>;
 
+export function GeneralSettings():Promise<Array<ui.SettingRow>>;
+
 export function Hotel():Promise<ui.HotelCard>;
 
 export function Hotels():Promise<Array<ui.HotelCard>>;
@@ -214,6 +216,8 @@ export function SetChildAges(arg1:boolean,arg2:Array<number>,arg3:any):Promise<u
 export function SetExportFolder(arg1:string):Promise<void>;
 
 export function SetExtractIDColumn(arg1:string):Promise<void>;
+
+export function SetGeneralSetting(arg1:string,arg2:string,arg3:boolean):Promise<Array<ui.SettingRow>>;
 
 export function SetInHouseFile(arg1:string):Promise<void>;
 
