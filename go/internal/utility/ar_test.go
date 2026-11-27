@@ -144,7 +144,8 @@ func TestCheckARLedger(t *testing.T) {
 		{"posted", ok, Done, "already has MIG-AR 100", acc, []ohip.ARPosting{{Reference: "MIG-AR 10"}, {Reference: "MIG-AR 100"}}, nil},
 		{"other invoice posted", ok, Ready, "", acc, []ohip.ARPosting{{Reference: "MIG-AR 10"}, {Reference: "MIG-AR 1000"}}, nil},
 		{"open 0", `X,CO1,N,2026-08-12,100,500,20,SGD,0`, Ignore, "open balance 0", nil, nil, nil},
-		{"open negative", `X,CO1,N,2026-08-12,100,500,20,SGD,-5`, Error, "never negative", nil, nil, nil},
+		// A credit invoice (refund, card adjustment) is posted as a negative old balance (phase 45a).
+		{"open negative", `X,CO1,N,2026-08-12,100,500,-20,SGD,-5`, Ready, "", acc, nil, nil},
 		{"bad open", `X,CO1,N,2026-08-12,100,500,20,SGD,abc`, Error, "OPEN", nil, nil, nil},
 		{"bad date", `X,CO1,N,2026-13-40,100,500,20,SGD,10`, Error, "TRX_DATE", nil, nil, nil},
 		{"bad folio", `X,CO1,N,2026-08-12,100,F1,20,SGD,10`, Error, "FOLIO_NO", nil, nil, nil},
@@ -173,6 +174,15 @@ func TestCheckARLedger(t *testing.T) {
 	got, err := CheckARLedger(context.Background(), arRows(t, ok, ok), arInput(nil), cloud)
 	if err != nil || got[0].Status != Ready || got[1].Status != Error || !strings.Contains(got[1].Problem, "also on line 2") {
 		t.Errorf("duplicate %+v %v", got, err)
+	}
+	// A credit goes out with its sign: the amount is the negative open balance.
+	got, err = CheckARLedger(context.Background(), arRows(t, `X,CO1,N,2026-08-12,100,500,-20,SGD,-5.25`), arInput(nil), cloud)
+	if err != nil || got[0].Status != Ready {
+		t.Fatalf("credit %+v %v", got, err)
+	}
+	body, err := ARBody(got[0], "X", 24)
+	if err != nil || !strings.Contains(string(body), `"amount":{"amount":-5.25,"currencyCode":"SGD"}`) {
+		t.Errorf("credit body %s %v", body, err)
 	}
 }
 

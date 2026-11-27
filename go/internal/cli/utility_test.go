@@ -747,10 +747,10 @@ func TestUtilityPostLines(t *testing.T) {
 	settings := filepath.Join(dir, "settings.json")
 	os.WriteFile(settings, []byte(`{"cashierId": 24}`), 0o644)
 	csvPath := filepath.Join(dir, "AR_Ledger.csv")
-	// Line 2 Ready, line 3 Ready, line 4 Error (negative open balance), line 5 waits (account not in OC).
+	// Line 2 Ready, line 3 Ready, line 4 Error (folio number not a number), line 5 waits (account not in OC).
 	os.WriteFile(csvPath, []byte("RESORT,ACCOUNT_NO,ACCOUNT_NAME,TRX_DATE,INVOICE_NO,FOLIO_NO,AMOUNT,CURRENCY,OPEN\n"+
 		"AJM,CO001,A,2026-08-12,41100,1,10,SGD,10\nAJM,CO001,A,2026-08-12,41101,2,5,SGD,5\n"+
-		"AJM,CO001,A,2026-08-12,41102,3,5,SGD,-5\nAJM,CO999,B,2026-08-12,41103,4,7,SGD,7\n"), 0o644)
+		"AJM,CO001,A,2026-08-12,41102,F3,5,SGD,5\nAJM,CO999,B,2026-08-12,41103,4,7,SGD,7\n"), 0o644)
 	runU := func(args ...string) (int, string, string) {
 		var stdout, stderr bytes.Buffer
 		base := []string{"--env", env, "--settings", settings, "--mapping", t.TempDir(), "--store", filepath.Join(dir, "runs", "store.db"), "utility"}

@@ -139,9 +139,6 @@ func checkARLine(r *ARRow, row csvin.Row, in ARInput, seen map[string]int) bool 
 		errorf(&r.Result, row.Get("FOLIO_NO"), "FOLIO_NO %q is not a number", row.Get("FOLIO_NO"))
 	case errO != nil:
 		errorf(&r.Result, "", "OPEN: %v", errO)
-	case cents < 0:
-		// V5 open balances are never negative (user, 2026-10-26): a negative one is bad data.
-		errorf(&r.Result, "", "OPEN %s is negative: V5 open balances are never negative", open)
 	case r.Currency == "":
 		errorf(&r.Result, "", "CURRENCY is empty")
 	}
