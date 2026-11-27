@@ -294,7 +294,7 @@ func fullReservationBody() *ReservationBody {
 			RoomRates: []ResRoomRate{{
 				End: "2026-01-01", GuestCounts: ResGuestCounts{Adults: 2, ChildAges: []ChildAge{{Age: 9}}, Children: 1},
 				MarketCode: "M", NumberOfUnits: 1, RatePlanCode: "R",
-				Rates:  ResRates{Rate: []ResRate{{Base: RateBase{AmountBeforeTax: 1.5, CurrencyCode: "MYR"}, Discount: RateDiscount{Amount: 0.5}, End: "2026-01-01", Start: "2026-01-01"}}},
+				Rates:  ResRates{Rate: []ResRate{{Base: RateBase{AmountBeforeTax: 1.5, CurrencyCode: "MYR"}, Discount: RateDiscount{Amount: moneyPtr(0.5), CurrencyCode: "MYR", DiscountReason: "HS"}, End: "2026-01-01", Start: "2026-01-01"}}},
 				RoomID: "101", RoomType: "SUAT", RoomTypeCharged: "SUAT", SourceCode: "OTA", Start: "2026-01-01",
 				StayProfiles: []StayProfile{{ProfileIDList: ref, ReservationProfileType: "TravelAgent"}},
 			}},

@@ -243,8 +243,14 @@ type RateBase struct {
 	CurrencyCode    string `json:"currencyCode,omitempty"`
 }
 
+// RateDiscount is the spec's discountType (rsv.json; no Oracle sample sends one): a percent or an
+// amount, never both (phase 43b). Without a V5 discount, or with sendDiscounts off, it is
+// amount 0, as before 43b.
 type RateDiscount struct {
-	Amount Money `json:"amount"`
+	Amount         *Money   `json:"amount,omitempty"`
+	CurrencyCode   string   `json:"currencyCode,omitempty"`
+	DiscountReason string   `json:"discountReason,omitempty"`
+	Percent        *float64 `json:"percent,omitempty"`
 }
 
 type StayProfile struct {

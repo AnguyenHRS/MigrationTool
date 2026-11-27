@@ -25,6 +25,7 @@ var Bindings = map[string]string{
 	"BlockNoteTypesMapping":            ListNoteTypesBlock, // optional file (phase 24c), department BOOKING
 	"DepartmentCodesMapping":           ListDepartments,
 	"DepositPolicyCodesMapping":        ListDepositPolicies,
+	"DiscountReasonCodesMapping":       ListDiscountReasons, // optional (phase 43b), only with sendDiscounts
 	"EmailTypesMapping":                ListCommunicationTypeEmail,
 	"GuaranteeCodesMapping":            ListGuaranteeCodes,
 	"HotelPreferencesGlobalMapping":    "", // optional; Y/N over GROUP|CODE keys (decisions.md 2026-11-23)
@@ -81,6 +82,7 @@ const (
 	ListCommunicationTypeEmail    = "communicationTypeEmail"
 	ListDepartments               = "departments"
 	ListDepositPolicies           = "depositPolicies"
+	ListDiscountReasons           = "discountReasons" // phase 43b
 	ListGuaranteeCodes            = "guaranteeCodes"
 	ListIdentificationTypes       = "identificationTypes"
 	ListInvItemsClasses           = "invItemsClasses"

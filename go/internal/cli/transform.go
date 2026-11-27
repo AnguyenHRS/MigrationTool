@@ -363,6 +363,7 @@ func baseReservationOptions(in transformInput) transform.ReservationOptions {
 		SharerOwnPMSID:         s.SharerOwnPMSID,
 		CardBrands:             s.CardBrands,
 		CancellationSync:       s.CancellationSync,
+		SendDiscounts:          s.SendDiscounts,
 		BusinessDate:           in.businessDate,
 	}
 	if s.UDFStampPrefix != nil {

@@ -224,6 +224,7 @@ func readExportCodes(ctx context.Context, g *globals, files, csvs []string, stde
 			return transformInput{}, "", nil, err
 		}
 		ropt.CancellationSync = true // every code the export uses, the cancellation reasons too
+		ropt.SendDiscounts = true    // and the discount reasons (phase 43b), whatever the setting
 		if ropt.HasToken == nil {
 			ropt.HasToken = func(string, string) bool { return false }
 		}

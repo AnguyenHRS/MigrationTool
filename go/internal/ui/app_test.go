@@ -353,14 +353,15 @@ func TestMappingEditor(t *testing.T) {
 	p.Mapping = "runs/mapping-copy"
 	a.setPaths(p)
 	files, _ := a.MappingFiles()
-	if len(files) != 8 || files[2].CloudCodes != 1 || files[2].V5Codes != 4 || files[2].Conflicts != 0 || files[2].Optional ||
+	if len(files) != 9 || files[3].CloudCodes != 1 || files[3].V5Codes != 4 || files[3].Conflicts != 0 || files[3].Optional ||
 		files[0].Name != mapping.BlockNoteTypeFile+".json" || !files[0].Missing || files[0].Optional ||
-		files[3].Name != mapping.PreferenceGlobalFile+".json" || !files[3].Missing || !files[3].Optional ||
-		files[4].Name != mapping.PreferencePairFile+".json" || !files[4].Missing || !files[4].Optional ||
+		files[2].Name != mapping.DiscountReasonFile+".json" || !files[2].Missing || files[2].Optional ||
+		files[4].Name != mapping.PreferenceGlobalFile+".json" || !files[4].Missing || !files[4].Optional ||
+		files[5].Name != mapping.PreferencePairFile+".json" || !files[5].Missing || !files[5].Optional ||
 		files[1].Name != mapping.CancellationReasonFile+".json" || !files[1].Missing || files[1].Optional ||
-		files[5].Name != mapping.KeywordTypeFile+".json" || !files[5].Missing || files[5].Optional ||
-		files[6].Name != mapping.OutOfOrderReasonFile+".json" || !files[6].Missing || files[6].Optional ||
-		files[7].Name != mapping.RelationshipFile+".json" || !files[7].Missing || files[7].Optional {
+		files[6].Name != mapping.KeywordTypeFile+".json" || !files[6].Missing || files[6].Optional ||
+		files[7].Name != mapping.OutOfOrderReasonFile+".json" || !files[7].Missing || files[7].Optional ||
+		files[8].Name != mapping.RelationshipFile+".json" || !files[8].Missing || files[8].Optional {
 		t.Errorf("files %+v", files) // the optional files are listed though the folder lacks them; only the pair and Global files list exceptions
 	}
 	d, _ = a.ReadMapping("EmailTypesMapping.json")
@@ -400,7 +401,7 @@ func TestPreferencePairFile(t *testing.T) {
 	if err != nil || len(set.Problems) > 0 || strings.Join(set.File(mapping.PreferencePairFile).Collection["SMOKING|NS"], ",") != "SPE|NS" {
 		t.Fatalf("saved pair file: %v %v", err, set)
 	}
-	if files, _ := a.MappingFiles(); len(files) != 7 || files[3].Missing || !files[3].Optional || files[3].V5Codes != 1 {
+	if files, _ := a.MappingFiles(); len(files) != 8 || files[4].Missing || !files[4].Optional || files[4].V5Codes != 1 {
 		t.Errorf("files %+v", files)
 	}
 }

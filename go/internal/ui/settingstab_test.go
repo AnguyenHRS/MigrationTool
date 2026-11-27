@@ -103,3 +103,17 @@ func TestSetDefaultCancellationReason(t *testing.T) {
 		t.Errorf("Default: %v", err)
 	}
 }
+
+// TestSetSendDiscounts (phase 43b): the switch is a row of the Setting tab, off by default, saved
+// and read back.
+func TestSetSendDiscounts(t *testing.T) {
+	a, _, root := testApp(t)
+	rows, err := a.GeneralSettings()
+	if r := rowOf(t, rows, "sendDiscounts"); err != nil || r.Default != "false" {
+		t.Fatalf("default %+v %v", r, err)
+	}
+	rows, err = a.SetGeneralSetting("sendDiscounts", "true", false)
+	if err != nil || rowOf(t, rows, "sendDiscounts").Value != "true" || !strings.Contains(readFile(t, root), `"sendDiscounts": true`) {
+		t.Fatalf("save: %+v %v", rowOf(t, rows, "sendDiscounts"), err)
+	}
+}

@@ -95,6 +95,7 @@ type RoomStay struct {
 	SelectedMembershipRPHs string               `xml:"selectedMembershipRPHs,omitempty"` // links SelectedMemberships (phase 17k)
 	InventoryBlockCode     string               `xml:"inventoryBlockCode,omitempty"`     // not in samples
 	ShareCode              string               `xml:"mfshareCode,omitempty"`            // "<partner V5 reservation ID>.<leg>"
+	DiscountReason         string               `xml:"mfdiscountReason,omitempty"`       // fallback of Rate/Discount/mfdiscountReason (phase 43b)
 }
 
 type RatePlan struct {
@@ -144,9 +145,12 @@ type Transport struct {
 	Location string `xml:"locationCode,omitempty"`
 }
 
+// Discount is a V5 rate period's discount: type PERCENT or AMOUNT, the value and its reason
+// (phase 43b).
 type Discount struct {
 	Type     string `xml:"type,attr,omitempty"`
 	ValueNum string `xml:"valueNum,omitempty"`
+	Reason   string `xml:"mfdiscountReason,omitempty"`
 }
 
 type GuaranteeInfo struct {

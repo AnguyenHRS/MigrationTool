@@ -100,6 +100,10 @@ type ReservationOptions struct {
 	// the reason of a V5 cancellation without mfCancellationCode. "": such a cancellation is an
 	// error. A V5 code always goes through CancellationReasonCodesMapping, never this.
 	DefaultCancellationReason string
+	// SendDiscounts (settings sendDiscounts, phase 43b): a non-zero V5 discount goes as
+	// discount.percent or discount.amount with its reason (DiscountReasonCodesMapping). Off: the
+	// discount is 0 and a warning names the V5 one; the reason is not resolved.
+	SendDiscounts bool
 	// Package gives the cloud code of a V5 package the tool creates (phase 15: done in the job
 	// store or planned in the same run). Nil, or "" from it: hard rule 4 against the catalogue.
 	Package func(v5 string) string
@@ -480,6 +484,7 @@ func (b *builder) roomStay(x *oxi.Reservation, rs *oxi.RoomStay, g *oxi.ResGuest
 // profiles are the same on every entry. A day use or a due-out: one entry.
 func (b *builder) roomRates(x *oxi.Reservation, rs *oxi.RoomStay, arrival, departure string, stay []StayProfile, opt ReservationOptions) []ResRoomRate {
 	base := b.roomRateBase(x, rs, stay, opt)
+	b.discountWarning(rs, newDiscountRule(rs, opt))
 	plans := rs.RatePlans
 	if len(plans) == 0 || arrival == "" || departure == "" || arrival == departure {
 		rr := base
@@ -513,7 +518,7 @@ func (b *builder) roomRates(x *oxi.Reservation, rs *oxi.RoomStay, arrival, depar
 	var out []ResRoomRate
 	var all []segment
 	for _, p := range periods {
-		for _, s := range b.segments(p.plan, rs, p.start, p.departure) {
+		for _, s := range b.segments(p.plan, rs, p.start, p.departure, newDiscountRule(rs, opt)) {
 			rr := base
 			b.applyPlan(&rr, x, rs, p.plan, s, len(out) == 0, opt)
 			out = append(out, rr)
@@ -799,12 +804,12 @@ func (b *builder) applyPlan(rr *ResRoomRate, x *oxi.Reservation, rs *oxi.RoomSta
 	source, sourceField := sourceOf(seg.key, plan, rs)
 	rr.SourceCode = b.code(mapSource, sourceField, source, SeverityError)
 	if plan != nil && dueOut {
-		rr.Rates.Rate = b.dayUseRate(plan.Rates, arrival)
+		rr.Rates.Rate = b.dayUseRate(plan.Rates, arrival, newDiscountRule(rs, opt))
 		if seg.key != nil { // the day use is charged on the room type of the stay (phase 42a)
 			rr.RoomTypeCharged = b.roomTypeCharged(seg.key, rs)
 		}
 	} else if plan != nil {
-		rr.Rates.Rate = b.rates(seg.rates, arrival, dayUse)
+		rr.Rates.Rate = b.rates(seg.rates, arrival, dayUse, newDiscountRule(rs, opt))
 		if seg.key != nil {
 			r0 := seg.key
 			rr.RoomTypeCharged = b.roomTypeCharged(r0, rs)
@@ -861,7 +866,7 @@ func (b *builder) ratePlan(plan *oxi.RatePlan, opt ReservationOptions) string {
 // rates: one row per V5 rate period; a row ends on its last night. Nights before from (the
 // arrival, later than V5's for an in-house stay moved to the business date) are left out.
 // On a day use (dayUse) V5 gives the rate 0 days: the row is the one day (phase 27a).
-func (b *builder) rates(in []oxi.Rate, from string, dayUse bool) []ResRate {
+func (b *builder) rates(in []oxi.Rate, from string, dayUse bool, disc discountRule) []ResRate {
 	min := 1
 	if dayUse {
 		min = 0
@@ -892,11 +897,7 @@ func (b *builder) rates(in []oxi.Rate, from string, dayUse bool) []ResRate {
 		if from != "" && row.Start < from {
 			row.Start = from
 		}
-		if r.Discount != nil && trim(r.Discount.ValueNum) != "" {
-			if d, ok := b.money(f+"/Discount/valueNum", r.Discount.ValueNum); ok {
-				row.Discount.Amount = d
-			}
-		}
+		row.Discount = b.discount(&in[i], f, disc)
 		out = append(out, row)
 	}
 	return out
@@ -915,8 +916,8 @@ func (b *builder) dueOutRate(opt ReservationOptions) string {
 
 // dayUseRate is the one rate row of a due-out (phase 18g): dated the business date, with the
 // V5 amount of the last night (the rate row that starts last) as the override.
-func (b *builder) dayUseRate(in []oxi.Rate, day string) []ResRate {
-	all := b.rates(in, "", false)
+func (b *builder) dayUseRate(in []oxi.Rate, day string, disc discountRule) []ResRate {
+	all := b.rates(in, "", false, disc)
 	if len(all) == 0 {
 		return nil
 	}

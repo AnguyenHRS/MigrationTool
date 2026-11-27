@@ -61,6 +61,7 @@ var fetchers = []struct {
 	{ListCommunicationTypeEmail, generic("CommunicationTypeEmail")},
 	{ListDepartments, generic("Departments")},
 	{ListDepositPolicies, (*ohip.Client).GetDepositPolicies},
+	{ListDiscountReasons, generic("DiscountReasons")}, // phase 43b
 	{ListGuaranteeCodes, generic("GuaranteeCodes")},
 	{ListIdentificationTypes, generic("IdentificationTypes")},
 	{ListInvItemsClasses, hotelLOV("getInvItemsClassesLOV")},

@@ -28,7 +28,7 @@ type datedRate struct {
 // segments splits a plan period at every V5 rate period whose key changes (segmentKey). Rate
 // periods that do not cover the plan period night by night (a gap, an overlap, a period without
 // dates) leave the plan one entry, as before 43a: the 37l cover check stays the only error.
-func (b *builder) segments(plan *oxi.RatePlan, rs *oxi.RoomStay, start, departure string) []segment {
+func (b *builder) segments(plan *oxi.RatePlan, rs *oxi.RoomStay, start, departure string, disc discountRule) []segment {
 	whole := []segment{{rates: plan.Rates, start: start, departure: departure}}
 	if len(plan.Rates) > 0 {
 		whole[0].key = &plan.Rates[0]
@@ -58,7 +58,7 @@ func (b *builder) segments(plan *oxi.RatePlan, rs *oxi.RoomStay, start, departur
 	}
 	var out []segment
 	for _, r := range dated {
-		if n := len(out); n > 0 && segmentKey(out[n-1].key, plan, rs) == segmentKey(r.rate, plan, rs) {
+		if n := len(out); n > 0 && segmentKey(out[n-1].key, plan, rs, disc) == segmentKey(r.rate, plan, rs, disc) {
 			out[n-1].rates = append(out[n-1].rates, *r.rate)
 			out[n-1].departure = r.departure
 			continue
@@ -87,8 +87,9 @@ func rateNights(r *oxi.Rate) (string, string, bool) {
 // segmentKey is what OPERA Cloud holds once per roomRates entry and V5 per night: market and
 // source (rate period → plan → room stay), room type to charge, adults, children per bucket and
 // child ages. The rate code is the plan's, the same within a period. V5 values, compared trimmed
-// and upper-cased, so one V5 code is never split from itself.
-func segmentKey(r *oxi.Rate, plan *oxi.RatePlan, rs *oxi.RoomStay) string {
+// and upper-cased, so one V5 code is never split from itself. While discounts are sent, the
+// discount reason too (phase 43b, discountKey).
+func segmentKey(r *oxi.Rate, plan *oxi.RatePlan, rs *oxi.RoomStay, disc discountRule) string {
 	market, _ := marketOf(r, plan, rs)
 	source, _ := sourceOf(r, plan, rs)
 	ages := make([]string, len(r.ChildAges))
@@ -96,7 +97,7 @@ func segmentKey(r *oxi.Rate, plan *oxi.RatePlan, rs *oxi.RoomStay) string {
 		ages[i] = trim(a.Age)
 	}
 	parts := []string{market, source, trim(r.RateRoomType), count0(r.Adults), count0(r.Children),
-		count0(r.Children1), count0(r.Children2), count0(r.Children3), count0(r.Children4), count0(r.Children5), strings.Join(ages, ",")}
+		count0(r.Children1), count0(r.Children2), count0(r.Children3), count0(r.Children4), count0(r.Children5), strings.Join(ages, ","), discountKey(r, disc)}
 	return strings.ToUpper(strings.Join(parts, "|"))
 }
 

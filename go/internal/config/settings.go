@@ -87,7 +87,12 @@ type Settings struct {
 	// DefaultCancellationReason is the cloud cancellation reason of a V5 cancellation without
 	// mfCancellationCode (phase 42b); nil = such a cancellation is an error.
 	DefaultCancellationReason *string `json:"defaultCancellationReason"`
-	DefaultPaymentMethod      *string `json:"defaultPaymentMethod"` // cloud code for reservations without one
+	// SendDiscounts (phase 43b, user 2026-11-27): a V5 rate discount is sent as discount.percent
+	// or discount.amount with its discountReason, and OPERA Cloud takes it off the V5 amount.
+	// Off (default): the V5 amount is sent as it is, with a zero discount and a warning, as the
+	// V5 amount may already be after the discount (HRSSG exports).
+	SendDiscounts        bool    `json:"sendDiscounts"`
+	DefaultPaymentMethod *string `json:"defaultPaymentMethod"` // cloud code for reservations without one
 	// DefaultLanguage is the OPERA Cloud language code sent for a person's or an address's
 	// language that is empty in V5 (phase 23i, known bug 1); nil = such a profile is an error.
 	DefaultLanguage *string `json:"defaultLanguage"`
