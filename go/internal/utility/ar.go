@@ -138,8 +138,6 @@ func checkARLine(r *ARRow, row csvin.Row, in ARInput, seen map[string]int) bool 
 	switch {
 	case no == "":
 		errorf(&r.Result, "", "ACCOUNT_NO is empty")
-	case inv == "":
-		errorf(&r.Result, "", "INVOICE_NO is empty")
 	case errD != nil:
 		errorf(&r.Result, row.Get("TRX_DATE"), "TRX_DATE: %v", errD)
 	case errF != nil:
@@ -151,6 +149,10 @@ func checkARLine(r *ARRow, row csvin.Row, in ARInput, seen map[string]int) bool 
 	}
 	if r.Status == Error {
 		return false
+	}
+	if inv == "" {
+		inv = noInvoiceKey(no, date, cents, seen)
+		r.Key = no + "/" + inv
 	}
 	if line, dup := seen[r.Key]; dup {
 		errorf(&r.Result, inv, "account %s invoice %s is also on line %d", no, inv, line)
@@ -169,6 +171,26 @@ func checkARLine(r *ARRow, row csvin.Row, in ARInput, seen map[string]int) bool 
 		return in.Verify
 	}
 	return true
+}
+
+// noInvoiceKey is the invoice number of a line without one: an unapplied payment (V5 prints
+// "*Bank Transfers" with no invoice number; the export query keeps INVOICE_NO null). It is built
+// from the line itself, "NOINV-<yyyymmdd>-<amount>" with CR for a credit, so a later export of the
+// same line gets the same key (the job and the MIG-AR reference find it again) whatever the line
+// order; another line of the account with the same date and amount gets "-2", "-3".
+func noInvoiceKey(account, date string, cents int64, seen map[string]int) string {
+	amount := strconv.FormatFloat(math.Abs(float64(cents))/100, 'f', 2, 64)
+	if cents < 0 {
+		amount += "CR"
+	}
+	base := "NOINV-" + strings.ReplaceAll(date, "-", "") + "-" + amount
+	key := base
+	for n := 2; ; n++ {
+		if _, used := seen[account+"/"+key]; !used {
+			return key
+		}
+		key = fmt.Sprintf("%s-%d", base, n)
+	}
 }
 
 // lookupAR finds the AR account of a V5 account number: the one resolved by hand when the job

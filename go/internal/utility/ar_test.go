@@ -150,7 +150,7 @@ func TestCheckARLedger(t *testing.T) {
 		{"bad date", `X,CO1,N,2026-13-40,100,500,20,SGD,10`, Error, "TRX_DATE", nil, nil, nil},
 		{"bad folio", `X,CO1,N,2026-08-12,100,F1,20,SGD,10`, Error, "FOLIO_NO", nil, nil, nil},
 		{"no currency", `X,CO1,N,2026-08-12,100,500,20,,10`, Error, "CURRENCY is empty", nil, nil, nil},
-		{"no invoice", `X,CO1,N,2026-08-12,,500,20,SGD,10`, Error, "INVOICE_NO is empty", nil, nil, nil},
+		{"no invoice", `X,CO1,N,2026-08-12,,500,20,SGD,10`, Ready, "", acc, nil, nil},
 		{"no cashier", ok, Error, "cashierId is not set", acc, nil, &PostingSetup{Cashiers: map[int]string{24: "DEMO"}}},
 	}
 	for _, c := range cases {
@@ -264,5 +264,42 @@ func TestPostARLedger(t *testing.T) {
 	}
 	if j, _, _ := st.Get(ctx, store.EntityARLedger, "CO1/103", store.StepPosting); j.Status != store.Done {
 		t.Errorf("missed job not closed %+v", j)
+	}
+}
+
+// TestARNoInvoiceKey: a line without an invoice number (V5 "*Bank Transfers", an unapplied
+// payment) gets a key from its date and amount, the same whatever the line order; a second line
+// of the account with the same date and amount gets "-2"; the key is the MIG-AR reference.
+func TestARNoInvoiceKey(t *testing.T) {
+	acc := []ohip.ARAccount{arAcc("1", "CO1")}
+	cloud := &fakeAR{accounts: map[string][]ohip.ARAccount{"CO1": acc}, postings: map[string][]ohip.ARPosting{}}
+	lines := []string{
+		`X,CO1,N,2026-11-25,,,-370978.19,SGD,-370978.19`,
+		`X,CO1,N,25-NOV-26,,,-15.00,SGD,-15`,
+		`X,CO1,N,2026-11-25,,,-15.00,SGD,-15.00`,
+		`X,CO1,N,2026-11-24,,,20,SGD,20`,
+	}
+	keys := func(ls ...string) []string {
+		got, err := CheckARLedger(context.Background(), arRows(t, ls...), arInput(nil), cloud)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var ks []string
+		for _, r := range got {
+			if r.Status != Ready || r.Reference != "MIG-AR "+strings.TrimPrefix(r.Key, "CO1/") {
+				t.Errorf("%+v", r)
+			}
+			ks = append(ks, r.Key)
+		}
+		return ks
+	}
+	want := "CO1/NOINV-20261125-370978.19CR CO1/NOINV-20261125-15.00CR CO1/NOINV-20261125-15.00CR-2 CO1/NOINV-20261124-20.00"
+	if got := strings.Join(keys(lines...), " "); got != want {
+		t.Errorf("keys\n%s\nwant\n%s", got, want)
+	}
+	// Another export with the lines in another order: the same keys for the distinct lines.
+	got := keys(lines[3], lines[0])
+	if got[0] != "CO1/NOINV-20261124-20.00" || got[1] != "CO1/NOINV-20261125-370978.19CR" {
+		t.Errorf("reordered %v", got)
 	}
 }
