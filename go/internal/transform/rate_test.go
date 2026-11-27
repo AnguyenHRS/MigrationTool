@@ -530,6 +530,84 @@ func TestRateGroupReadBack(t *testing.T) {
 	}
 }
 
+// TestRateOverlaps (phase 40m, user 2026-11-27): a room type with its own line and a shared
+// line for the same nights takes the shared line's price; a line that only repeats another
+// (that one adds a child price) is left out; any other overlap is an error before posting.
+func TestRateOverlaps(t *testing.T) {
+	x := rateSample(t, "197379736")
+	opt := rateGoldenOptions(t)
+	opt.BusinessDate = ""
+	if len(x.RoomTypes) < 2 || len(x.Details) == 0 {
+		t.Fatalf("sample: %d room types, %d details", len(x.RoomTypes), len(x.Details))
+	}
+	a, c := x.RoomTypes[0], x.RoomTypes[1]
+	line := func(rate1, child2 string, start, end string, rooms ...string) oxi.RateDetail {
+		d := x.Details[0]
+		d.RoomTypes, d.Rate1, d.Child2ParentRoom, d.Start, d.End = rooms, rate1, child2, start, end
+		return d
+	}
+	run := func(details ...oxi.RateDetail) ([]RateSchedule, []Problem) {
+		x.Details = details
+		body, ps := RateSchedules(x, opt)
+		if body == nil {
+			return nil, ps
+		}
+		return body.RatePlanScheduleList, ps
+	}
+	warned := func(ps []Problem, text string) bool {
+		for _, p := range ps {
+			if p.Severity == SeverityWarning && strings.Contains(p.Problem, text) {
+				return true
+			}
+		}
+		return false
+	}
+
+	// Rule 1: VRIRH M3EBO25K-AI, "SBV, BV" 406.80 and "BV" 383.76 on the same nights.
+	got, ps := run(line("406.8", "", "2027-11-01", "2027-12-23", c, a), line("383.76", "", "2027-11-01", "2027-12-23", a))
+	if HasErrors(ps) || len(got) != 1 || *got[0].RateAmounts.OnePersonRate != 406.8 || !warned(ps, "sent with that line's price") {
+		t.Errorf("shared line: %+v %+v", got, ps)
+	}
+	// Rule 2: VRIRH M2EBO15K-FB, the same line twice, the second with a child price.
+	got, ps = run(line("390.1", "", "2027-11-01", "2027-12-23", a), line("390.1", "83", "2027-11-01", "2027-12-23", a))
+	if HasErrors(ps) || len(got) != 1 || len(got[0].RateAmounts.RateByAgeBuckets) == 0 || !warned(ps, "repeats") {
+		t.Errorf("repeated line: %+v %+v", got, ps)
+	}
+	// Different prices for the same room type and nights, no shared line: the hotel decides.
+	if _, ps = run(line("390.1", "", "2027-11-01", "2027-12-23", a), line("363.54", "", "2027-11-01", "2027-12-23", a)); !HasErrors(ps) {
+		t.Errorf("two prices: no error %+v", ps)
+	}
+	// Dates that only cross are an error too; following dates and other room types are not.
+	if _, ps = run(line("1", "", "2027-11-01", "2027-12-23", a), line("2", "", "2027-12-01", "2028-01-10", a)); !HasErrors(ps) {
+		t.Errorf("crossing dates: no error %+v", ps)
+	}
+	if got, ps = run(line("1", "", "2027-11-01", "2027-12-23", a), line("2", "", "2027-12-24", "2028-01-10", a), line("3", "", "2027-11-01", "2027-12-23", c)); HasErrors(ps) || len(got) != 3 {
+		t.Errorf("no overlap: %d schedules %+v", len(got), ps)
+	}
+	// Other days of the week do not overlap.
+	wk, we := line("1", "", "2027-11-01", "2027-12-23", a), line("2", "", "2027-11-01", "2027-12-23", a)
+	wk.Saturday, wk.Sunday, we.Monday, we.Tuesday, we.Wednesday, we.Thursday, we.Friday = "0", "0", "0", "0", "0", "0", "0"
+	wk.Monday, wk.Tuesday, wk.Wednesday, wk.Thursday, wk.Friday, we.Saturday, we.Sunday = "1", "1", "1", "1", "1", "1", "1"
+	if got, ps = run(wk, we); HasErrors(ps) || len(got) != 2 {
+		t.Errorf("weekdays and weekend: %d schedules %+v", len(got), ps)
+	}
+}
+
+// TestRateCodeLength (phase 40m): OPERA Cloud takes at most 12 characters (OPERAWS-PAR01288);
+// a longer cloud code is an error before posting, a mapping to a shorter one clears it.
+func TestRateCodeLength(t *testing.T) {
+	x := rateSample(t, "197379736")
+	opt := rateGoldenOptions(t)
+	x.Code = "DER3EBO25K-AI"
+	if _, ps := RatePlanCreate(x, opt); !hasProblem(ps, SeverityError, "rateCode") {
+		t.Errorf("13 characters: %+v", ps)
+	}
+	x.Code = "DER3EBO25KAI"
+	if _, ps := RatePlanCreate(x, opt); hasProblem(ps, SeverityError, "rateCode") {
+		t.Errorf("12 characters: %+v", ps)
+	}
+}
+
 // TestRateRetiredRoomTypes (phase 40h, user 2026-11-26): room types in setting
 // retiredRoomTypes are left out of the header (one warning) and of each detail; a detail with
 // only retired room types is left out whole (never sent without room types); a retired code

@@ -2,9 +2,11 @@ package transform
 
 import (
 	"errors"
+	"fmt"
 	"reflect"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"oxi2ohip/internal/mapping"
 	"oxi2ohip/internal/oxi"
@@ -307,6 +309,12 @@ func RatePlanCreate(x *oxi.RateHeader, opt RateOptions) (*RatePlanBody, []Proble
 	if target == "" {
 		return nil, b.ps
 	}
+	// OPERA Cloud refuses a longer code ("Rate Code length should not exceed more than 12
+	// characters", OPERAWS-PAR01288, VRIRH DER3EBO25K-AI, post 20261127-110719); said before
+	// posting so the hotel can map it to a shorter code (phase 40m).
+	if n := utf8.RuneCountInString(target); n > rateCodeMax {
+		b.ps.add(SeverityError, "rateCode", target, fmt.Sprintf("rate code %s has %d characters; OPERA Cloud allows at most %d: map it to a shorter code in RatePlanMapping", target, n, rateCodeMax))
+	}
 	if !RateActive(x) {
 		b.ps.add(SeverityError, "@rateStatus", strings.ToUpper(trim(x.Status)), "only ACTIVE rates are migrated")
 	}
@@ -402,6 +410,7 @@ func RateSchedules(x *oxi.RateHeader, opt RateOptions) (*RateSchedulesBody, []Pr
 	}
 	base := b.rateBase(x, opt)
 	body := &RateSchedulesBody{HotelID: opt.HotelID, RatePlanCode: target}
+	var fields []string // each schedule's detail, for the overlap problems (phase 40m)
 	for i, d := range x.Details {
 		field := "RateDetails/RateDetail[" + strconv.Itoa(i+1) + "]"
 		if rc := trim(d.RateCode); rc != "" && rc != RateCode(x) {
@@ -441,7 +450,9 @@ func RateSchedules(x *oxi.RateHeader, opt RateOptions) (*RateSchedulesBody, []Pr
 			s.AdvancedBaseRateOffset = b.rateOffset(field, d)
 		}
 		body.RatePlanScheduleList = append(body.RatePlanScheduleList, s)
+		fields = append(fields, field)
 	}
+	body.RatePlanScheduleList = b.resolveOverlaps(body.RatePlanScheduleList, fields)
 	if len(body.RatePlanScheduleList) == 0 {
 		return nil, b.ps
 	}
