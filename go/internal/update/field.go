@@ -82,6 +82,10 @@ type Field struct {
 	// 24f: the profiles' types of a relationship, the reservation's currency); read-only. An error
 	// is the line's problem. Called by the check, the plan and the post alike.
 	Resolve func(ctx context.Context, env Env, id string, it Item) (Item, string, error)
+	// Locate, when set, finds the cloud record of a line's key instead of the job store's create
+	// job (phase 44: an AR account by its number). A waitError makes the line wait; another
+	// error is the line's problem.
+	Locate func(ctx context.Context, env Env, key string) (string, error)
 }
 
 // waitError is a Parse result for a line whose second record (the other reservation of a link,
@@ -183,7 +187,18 @@ func (a FieldAction) lines(ctx context.Context, env Env) ([]line, []utility.Resu
 		}
 		seen[k] = row.Line
 		id, ok := "", false
-		if env.Store != nil {
+		if a.F.Locate != nil {
+			id, err = a.F.Locate(ctx, env, r.Key)
+			if errors.As(err, &w) {
+				r.Status, r.Severity, r.Problem = utility.Waiting, transform.SeverityPending, w.msg
+				continue
+			}
+			if err != nil {
+				r.Status, r.Severity, r.Code, r.Problem = utility.Error, "error", r.Key, err.Error()
+				continue
+			}
+			ok = true
+		} else if env.Store != nil {
 			if id, ok, err = env.Store.DstID(ctx, a.F.Entity, r.Key); err != nil {
 				return nil, nil, err
 			}
@@ -206,6 +221,8 @@ func setCloud(r *utility.Result, entity, id string) {
 		r.Reservation = id
 	case store.EntityBlock:
 		r.Block = id
+	case store.EntityARAccount:
+		r.Account = id
 	default:
 		r.Profile = id
 	}
@@ -217,6 +234,8 @@ func cloudOf(r utility.Result, entity string) string {
 		return r.Reservation
 	case store.EntityBlock:
 		return r.Block
+	case store.EntityARAccount:
+		return r.Account
 	}
 	return r.Profile
 }

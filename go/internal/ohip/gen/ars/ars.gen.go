@@ -819,18 +819,66 @@ func (e GetAccountsParamsOrderType) Valid() bool {
 	}
 }
 
+// Defines values for GetAccountParamsFetchInstructions.
+const (
+	GetAccountParamsFetchInstructionsAccount      GetAccountParamsFetchInstructions = "Account"
+	GetAccountParamsFetchInstructionsAging        GetAccountParamsFetchInstructions = "Aging"
+	GetAccountParamsFetchInstructionsComments     GetAccountParamsFetchInstructions = "Comments"
+	GetAccountParamsFetchInstructionsFixedCharges GetAccountParamsFetchInstructions = "FixedCharges"
+	GetAccountParamsFetchInstructionsIndicators   GetAccountParamsFetchInstructions = "Indicators"
+	GetAccountParamsFetchInstructionsInvoices     GetAccountParamsFetchInstructions = "Invoices"
+	GetAccountParamsFetchInstructionsPayments     GetAccountParamsFetchInstructions = "Payments"
+	GetAccountParamsFetchInstructionsReminder     GetAccountParamsFetchInstructions = "Reminder"
+	GetAccountParamsFetchInstructionsStatement    GetAccountParamsFetchInstructions = "Statement"
+	GetAccountParamsFetchInstructionsSummary      GetAccountParamsFetchInstructions = "Summary"
+	GetAccountParamsFetchInstructionsTraces       GetAccountParamsFetchInstructions = "Traces"
+	GetAccountParamsFetchInstructionsYearView     GetAccountParamsFetchInstructions = "YearView"
+)
+
+// Valid indicates whether the value is a known member of the GetAccountParamsFetchInstructions enum.
+func (e GetAccountParamsFetchInstructions) Valid() bool {
+	switch e {
+	case GetAccountParamsFetchInstructionsAccount:
+		return true
+	case GetAccountParamsFetchInstructionsAging:
+		return true
+	case GetAccountParamsFetchInstructionsComments:
+		return true
+	case GetAccountParamsFetchInstructionsFixedCharges:
+		return true
+	case GetAccountParamsFetchInstructionsIndicators:
+		return true
+	case GetAccountParamsFetchInstructionsInvoices:
+		return true
+	case GetAccountParamsFetchInstructionsPayments:
+		return true
+	case GetAccountParamsFetchInstructionsReminder:
+		return true
+	case GetAccountParamsFetchInstructionsStatement:
+		return true
+	case GetAccountParamsFetchInstructionsSummary:
+		return true
+	case GetAccountParamsFetchInstructionsTraces:
+		return true
+	case GetAccountParamsFetchInstructionsYearView:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetInvoicesPaymentsParamsFetchInstructions.
 const (
-	Invoices GetInvoicesPaymentsParamsFetchInstructions = "Invoices"
-	Payments GetInvoicesPaymentsParamsFetchInstructions = "Payments"
+	GetInvoicesPaymentsParamsFetchInstructionsInvoices GetInvoicesPaymentsParamsFetchInstructions = "Invoices"
+	GetInvoicesPaymentsParamsFetchInstructionsPayments GetInvoicesPaymentsParamsFetchInstructions = "Payments"
 )
 
 // Valid indicates whether the value is a known member of the GetInvoicesPaymentsParamsFetchInstructions enum.
 func (e GetInvoicesPaymentsParamsFetchInstructions) Valid() bool {
 	switch e {
-	case Invoices:
+	case GetInvoicesPaymentsParamsFetchInstructionsInvoices:
 		return true
-	case Payments:
+	case GetInvoicesPaymentsParamsFetchInstructionsPayments:
 		return true
 	default:
 		return false
@@ -871,6 +919,45 @@ func (e GetInvoicesPaymentsParamsSortOrder) Valid() bool {
 	default:
 		return false
 	}
+}
+
+// ARAccountCommentCriteriaType The comments on the AR Account.
+type ARAccountCommentCriteriaType struct {
+	// AccountId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	AccountId *UniqueIDType `json:"accountId,omitempty"`
+
+	// AccountNo Account Number for the AR Account.
+	AccountNo *string `json:"accountNo,omitempty"`
+
+	// Comment An indication of a new paragraph for a sub-section of a formatted text message.
+	Comment *CommentType `json:"comment,omitempty"`
+
+	// CreateDateTime Time stamp of the creation. Uses database time zone.
+	CreateDateTime *time.Time `json:"createDateTime,omitempty"`
+
+	// CreatorId ID of creator. The creator could be a software system identifier or an identifier of an employee responsible for the creation.
+	CreatorId *string `json:"creatorId,omitempty"`
+
+	// HotelId The resort where the AR Account exists.
+	HotelId *string `json:"hotelId,omitempty"`
+
+	// Id A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
+	Id *string `json:"id,omitempty"`
+
+	// LastModifierId Identifies the last software system or person to modify a record.
+	LastModifierId *string `json:"lastModifierId,omitempty"`
+
+	// LastModifyDateTime Time stamp of last modification. Uses database time zone.
+	LastModifyDateTime *time.Time `json:"lastModifyDateTime,omitempty"`
+
+	// ProfileId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	ProfileId *ProfileId `json:"profileId,omitempty"`
+
+	// PurgeDate Date an item will be purged from a database (e.g., from a live database to an archive).
+	PurgeDate *openapi_types.Date `json:"purgeDate,omitempty"`
+
+	// Type A reference to the type of object defined by the UniqueID element.
+	Type *string `json:"type,omitempty"`
 }
 
 // ARAccountCriteriaType Criteria type for an AR Account.
@@ -1419,6 +1506,26 @@ type ARYearViewType struct {
 
 	// RunningTotal A monetary value expressed with a currency code.
 	RunningTotal *CurrencyAmountType `json:"runningTotal,omitempty"`
+}
+
+// Account Response for the request to fetch details for an AR Account.
+type Account struct {
+	// AccountDetails Accounts Receivabales Account details type.
+	AccountDetails *ARAccountType `json:"accountDetails,omitempty"`
+	Links          *Links         `json:"links,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
+// AccountComment Request to create a Comment for an Account.
+type AccountComment struct {
+	// CommentInfo The comments on the AR Account.
+	CommentInfo *ARAccountCommentCriteriaType `json:"commentInfo,omitempty"`
+	Links       *Links                        `json:"links,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
 }
 
 // AccountCriteria Request to create a new AR Account
@@ -3682,6 +3789,33 @@ type GetAccountsParamsOrderType string
 // PostAccountApplicationJSONCharsetUTF8Body defines parameters for PostAccount.
 type PostAccountApplicationJSONCharsetUTF8Body = AccountCriteria
 
+// GetAccountParams defines parameters for GetAccount.
+type GetAccountParams struct {
+	// AccountNo Account Number for the Account.
+	AccountNo *string `form:"accountNo,omitempty" json:"accountNo,omitempty"`
+
+	// ProfileId A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
+	ProfileId *string `form:"profileId,omitempty" json:"profileId,omitempty"`
+
+	// ProfileIdContext Used to identify the source of the identifier (e.g., IATA, ABTA).
+	ProfileIdContext *string `form:"profileIdContext,omitempty" json:"profileIdContext,omitempty"`
+
+	// ProfileType A reference to the type of object defined by the UniqueID element.
+	ProfileType *string `form:"profileType,omitempty" json:"profileType,omitempty"`
+
+	// FetchInstructions Instructions to fetch AR Account details.
+	FetchInstructions *[]GetAccountParamsFetchInstructions `form:"fetchInstructions,omitempty" json:"fetchInstructions,omitempty"`
+}
+
+// GetAccountParamsFetchInstructions defines parameters for GetAccount.
+type GetAccountParamsFetchInstructions string
+
+// PutAccountApplicationJSONCharsetUTF8Body defines parameters for PutAccount.
+type PutAccountApplicationJSONCharsetUTF8Body = Account
+
+// PostAccountCommentApplicationJSONCharsetUTF8Body defines parameters for PostAccountComment.
+type PostAccountCommentApplicationJSONCharsetUTF8Body = AccountComment
+
 // GetInvoicesPaymentsParams defines parameters for GetInvoicesPayments.
 type GetInvoicesPaymentsParams struct {
 	// InclDetails Flag to indicate if Invoice Details are required.
@@ -3771,6 +3905,12 @@ type PostAROldBalancesApplicationJSONCharsetUTF8Body = ArOldBalances
 
 // PostAccountApplicationJSONCharsetUTF8RequestBody defines body for PostAccount for application/json;charset=UTF-8 ContentType.
 type PostAccountApplicationJSONCharsetUTF8RequestBody = PostAccountApplicationJSONCharsetUTF8Body
+
+// PutAccountApplicationJSONCharsetUTF8RequestBody defines body for PutAccount for application/json;charset=UTF-8 ContentType.
+type PutAccountApplicationJSONCharsetUTF8RequestBody = PutAccountApplicationJSONCharsetUTF8Body
+
+// PostAccountCommentApplicationJSONCharsetUTF8RequestBody defines body for PostAccountComment for application/json;charset=UTF-8 ContentType.
+type PostAccountCommentApplicationJSONCharsetUTF8RequestBody = PostAccountCommentApplicationJSONCharsetUTF8Body
 
 // PostAROldBalancesApplicationJSONCharsetUTF8RequestBody defines body for PostAROldBalances for application/json;charset=UTF-8 ContentType.
 type PostAROldBalancesApplicationJSONCharsetUTF8RequestBody = PostAROldBalancesApplicationJSONCharsetUTF8Body
@@ -3874,6 +4014,49 @@ type ClientInterface interface {
 	// Corresponds with POST /ars/v1/hotels/{hotelId}/accounts (the `PostAccount` operationId).
 	PostAccountWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, body PostAccountApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetAccount Get account
+	//
+	// Use this API to search for account receivable type account's  detail for given account id. <p><strong>OperationId:</strong>getAccount</p>
+	//
+	// Corresponds with GET /ars/v1/hotels/{hotelId}/accounts/{accountId} (the `GetAccount` operationId).
+	GetAccount(ctx context.Context, hotelId string, accountId string, params *GetAccountParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutAccountWithBody Update a account receivable account
+	//
+	// Use this API to update existing account using account id and further detail. Use get account to get account detail prior updating. <p><strong>OperationId:</strong>putAccount</p>
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /ars/v1/hotels/{hotelId}/accounts/{accountId} (the `PutAccount` operationId).
+	PutAccountWithBody(ctx context.Context, hotelId string, accountId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutAccountWithApplicationJSONCharsetUTF8Body Update a account receivable account
+	//
+	// Use this API to update existing account using account id and further detail. Use get account to get account detail prior updating. <p><strong>OperationId:</strong>putAccount</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type.
+	//
+	// Corresponds with PUT /ars/v1/hotels/{hotelId}/accounts/{accountId} (the `PutAccount` operationId).
+	PutAccountWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, accountId string, body PutAccountApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostAccountCommentWithBody Create Account Comment
+	//
+	// Use this API to add a note for a given account id. Use get accounts to find account id. <p><strong>OperationId:</strong>postAccountComment</p>
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /ars/v1/hotels/{hotelId}/accounts/{accountId}/comments (the `PostAccountComment` operationId).
+	PostAccountCommentWithBody(ctx context.Context, hotelId string, accountId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostAccountCommentWithApplicationJSONCharsetUTF8Body Create Account Comment
+	//
+	// Use this API to add a note for a given account id. Use get accounts to find account id. <p><strong>OperationId:</strong>postAccountComment</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type.
+	//
+	// Corresponds with POST /ars/v1/hotels/{hotelId}/accounts/{accountId}/comments (the `PostAccountComment` operationId).
+	PostAccountCommentWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, accountId string, body PostAccountCommentApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetInvoicesPayments Get payment detail for account's invoices
 	//
 	// Use this API to get payment data for account receivable invoices. <p><strong>OperationId:</strong>getInvoicesPayments</p> <p>The maximum allowable limit for this API is <strong>50</strong>.</p>
@@ -3945,6 +4128,99 @@ func (c *Client) PostAccountWithBody(ctx context.Context, hotelId string, conten
 // Corresponds with POST /ars/v1/hotels/{hotelId}/accounts (the `PostAccount` operationId).
 func (c *Client) PostAccountWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, body PostAccountApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPostAccountRequestWithApplicationJSONCharsetUTF8Body(c.Server, hotelId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetAccount Get account
+//
+// Use this API to search for account receivable type account's  detail for given account id. <p><strong>OperationId:</strong>getAccount</p>
+//
+// Corresponds with GET /ars/v1/hotels/{hotelId}/accounts/{accountId} (the `GetAccount` operationId).
+func (c *Client) GetAccount(ctx context.Context, hotelId string, accountId string, params *GetAccountParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAccountRequest(c.Server, hotelId, accountId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutAccountWithBody Update a account receivable account
+//
+// Use this API to update existing account using account id and further detail. Use get account to get account detail prior updating. <p><strong>OperationId:</strong>putAccount</p>
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /ars/v1/hotels/{hotelId}/accounts/{accountId} (the `PutAccount` operationId).
+func (c *Client) PutAccountWithBody(ctx context.Context, hotelId string, accountId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutAccountRequestWithBody(c.Server, hotelId, accountId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutAccountWithApplicationJSONCharsetUTF8Body Update a account receivable account
+//
+// Use this API to update existing account using account id and further detail. Use get account to get account detail prior updating. <p><strong>OperationId:</strong>putAccount</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type.
+//
+// Corresponds with PUT /ars/v1/hotels/{hotelId}/accounts/{accountId} (the `PutAccount` operationId).
+func (c *Client) PutAccountWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, accountId string, body PutAccountApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutAccountRequestWithApplicationJSONCharsetUTF8Body(c.Server, hotelId, accountId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostAccountCommentWithBody Create Account Comment
+//
+// Use this API to add a note for a given account id. Use get accounts to find account id. <p><strong>OperationId:</strong>postAccountComment</p>
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /ars/v1/hotels/{hotelId}/accounts/{accountId}/comments (the `PostAccountComment` operationId).
+func (c *Client) PostAccountCommentWithBody(ctx context.Context, hotelId string, accountId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostAccountCommentRequestWithBody(c.Server, hotelId, accountId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostAccountCommentWithApplicationJSONCharsetUTF8Body Create Account Comment
+//
+// Use this API to add a note for a given account id. Use get accounts to find account id. <p><strong>OperationId:</strong>postAccountComment</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type.
+//
+// Corresponds with POST /ars/v1/hotels/{hotelId}/accounts/{accountId}/comments (the `PostAccountComment` operationId).
+func (c *Client) PostAccountCommentWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, accountId string, body PostAccountCommentApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostAccountCommentRequestWithApplicationJSONCharsetUTF8Body(c.Server, hotelId, accountId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -4332,6 +4608,230 @@ func NewPostAccountRequestWithBody(server string, hotelId string, contentType st
 	}
 
 	operationPath := fmt.Sprintf("/ars/v1/hotels/%s/accounts", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetAccountRequest constructs an http.Request for the GetAccount method
+func NewGetAccountRequest(server string, hotelId string, accountId string, params *GetAccountParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "hotelId", hotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "accountId", accountId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/ars/v1/hotels/%s/accounts/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.AccountNo != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "accountNo", *params.AccountNo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ProfileId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "profileId", *params.ProfileId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ProfileIdContext != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "profileIdContext", *params.ProfileIdContext, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ProfileType != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "profileType", *params.ProfileType, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.FetchInstructions != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fetchInstructions", *params.FetchInstructions, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutAccountRequestWithApplicationJSONCharsetUTF8Body calls the generic PutAccount builder with application/json;charset=UTF-8 body
+func NewPutAccountRequestWithApplicationJSONCharsetUTF8Body(server string, hotelId string, accountId string, body PutAccountApplicationJSONCharsetUTF8RequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutAccountRequestWithBody(server, hotelId, accountId, "application/json;charset=UTF-8", bodyReader)
+}
+
+// NewPutAccountRequestWithBody constructs an http.Request for the PutAccount method, with any body, and a specified content type
+func NewPutAccountRequestWithBody(server string, hotelId string, accountId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "hotelId", hotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "accountId", accountId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/ars/v1/hotels/%s/accounts/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPostAccountCommentRequestWithApplicationJSONCharsetUTF8Body calls the generic PostAccountComment builder with application/json;charset=UTF-8 body
+func NewPostAccountCommentRequestWithApplicationJSONCharsetUTF8Body(server string, hotelId string, accountId string, body PostAccountCommentApplicationJSONCharsetUTF8RequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostAccountCommentRequestWithBody(server, hotelId, accountId, "application/json;charset=UTF-8", bodyReader)
+}
+
+// NewPostAccountCommentRequestWithBody constructs an http.Request for the PostAccountComment method, with any body, and a specified content type
+func NewPostAccountCommentRequestWithBody(server string, hotelId string, accountId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "hotelId", hotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "accountId", accountId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/ars/v1/hotels/%s/accounts/%s/comments", pathParam0, pathParam1)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -4799,6 +5299,51 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /ars/v1/hotels/{hotelId}/accounts (the `PostAccount` operationId).
 	PostAccountWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, body PostAccountApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostAccountResponse, error)
 
+	// GetAccountWithResponse Get account
+	//
+	// Use this API to search for account receivable type account's  detail for given account id. <p><strong>OperationId:</strong>getAccount</p>
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /ars/v1/hotels/{hotelId}/accounts/{accountId} (the `GetAccount` operationId).
+	GetAccountWithResponse(ctx context.Context, hotelId string, accountId string, params *GetAccountParams, reqEditors ...RequestEditorFn) (*GetAccountResponse, error)
+
+	// PutAccountWithBodyWithResponse Update a account receivable account
+	//
+	// Use this API to update existing account using account id and further detail. Use get account to get account detail prior updating. <p><strong>OperationId:</strong>putAccount</p>
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /ars/v1/hotels/{hotelId}/accounts/{accountId} (the `PutAccount` operationId).
+	PutAccountWithBodyWithResponse(ctx context.Context, hotelId string, accountId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutAccountResponse, error)
+
+	// PutAccountWithApplicationJSONCharsetUTF8BodyWithResponse Update a account receivable account
+	//
+	// Use this API to update existing account using account id and further detail. Use get account to get account detail prior updating. <p><strong>OperationId:</strong>putAccount</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /ars/v1/hotels/{hotelId}/accounts/{accountId} (the `PutAccount` operationId).
+	PutAccountWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, accountId string, body PutAccountApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PutAccountResponse, error)
+
+	// PostAccountCommentWithBodyWithResponse Create Account Comment
+	//
+	// Use this API to add a note for a given account id. Use get accounts to find account id. <p><strong>OperationId:</strong>postAccountComment</p>
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /ars/v1/hotels/{hotelId}/accounts/{accountId}/comments (the `PostAccountComment` operationId).
+	PostAccountCommentWithBodyWithResponse(ctx context.Context, hotelId string, accountId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostAccountCommentResponse, error)
+
+	// PostAccountCommentWithApplicationJSONCharsetUTF8BodyWithResponse Create Account Comment
+	//
+	// Use this API to add a note for a given account id. Use get accounts to find account id. <p><strong>OperationId:</strong>postAccountComment</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /ars/v1/hotels/{hotelId}/accounts/{accountId}/comments (the `PostAccountComment` operationId).
+	PostAccountCommentWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, accountId string, body PostAccountCommentApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostAccountCommentResponse, error)
+
 	// GetInvoicesPaymentsWithResponse Get payment detail for account's invoices
 	//
 	// Use this API to get payment data for account receivable invoices. <p><strong>OperationId:</strong>getInvoicesPayments</p> <p>The maximum allowable limit for this API is <strong>50</strong>.</p>
@@ -4960,6 +5505,215 @@ func (r PostAccountResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PostAccountResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetAccountResponse200Headers the declared response headers of an HTTP 200 response for GetAccount
+type GetAccountResponse200Headers struct {
+	ContentLanguage *string
+}
+
+type GetAccountResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *Account
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetAccountResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r GetAccountResponse) GetApplicationjsonCharsetUTF8200() *Account {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetAccountResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetAccountResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetAccountResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAccountResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAccountResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAccountResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAccountResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// PutAccountResponse200Headers the declared response headers of an HTTP 200 response for PutAccount
+type PutAccountResponse200Headers struct {
+	ContentLanguage *string
+	Location        *string
+}
+
+type PutAccountResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *Status
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *PutAccountResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r PutAccountResponse) GetApplicationjsonCharsetUTF8200() *Status {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PutAccountResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PutAccountResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r PutAccountResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r PutAccountResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutAccountResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutAccountResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutAccountResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// PostAccountCommentResponse201Headers the declared response headers of an HTTP 201 response for PostAccountComment
+type PostAccountCommentResponse201Headers struct {
+	ContentLanguage *string
+	Location        *string
+}
+
+type PostAccountCommentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8201 the response for an HTTP 201 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8201 *Status
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers201 the parsed response headers for an HTTP 201 response
+	Headers201 *PostAccountCommentResponse201Headers
+}
+
+// GetApplicationjsonCharsetUTF8201 returns the response for an HTTP 201 `application/json;charset=UTF-8` response
+func (r PostAccountCommentResponse) GetApplicationjsonCharsetUTF8201() *Status {
+	return r.ApplicationjsonCharsetUTF8201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostAccountCommentResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostAccountCommentResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r PostAccountCommentResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r PostAccountCommentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostAccountCommentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostAccountCommentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostAccountCommentResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -5148,6 +5902,81 @@ func (c *ClientWithResponses) PostAccountWithApplicationJSONCharsetUTF8BodyWithR
 		return nil, err
 	}
 	return ParsePostAccountResponse(rsp)
+}
+
+// GetAccountWithResponse Get account
+//
+// Use this API to search for account receivable type account's  detail for given account id. <p><strong>OperationId:</strong>getAccount</p>
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /ars/v1/hotels/{hotelId}/accounts/{accountId} (the `GetAccount` operationId).
+func (c *ClientWithResponses) GetAccountWithResponse(ctx context.Context, hotelId string, accountId string, params *GetAccountParams, reqEditors ...RequestEditorFn) (*GetAccountResponse, error) {
+	rsp, err := c.GetAccount(ctx, hotelId, accountId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAccountResponse(rsp)
+}
+
+// PutAccountWithBodyWithResponse Update a account receivable account
+//
+// Use this API to update existing account using account id and further detail. Use get account to get account detail prior updating. <p><strong>OperationId:</strong>putAccount</p>
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /ars/v1/hotels/{hotelId}/accounts/{accountId} (the `PutAccount` operationId).
+func (c *ClientWithResponses) PutAccountWithBodyWithResponse(ctx context.Context, hotelId string, accountId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutAccountResponse, error) {
+	rsp, err := c.PutAccountWithBody(ctx, hotelId, accountId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutAccountResponse(rsp)
+}
+
+// PutAccountWithApplicationJSONCharsetUTF8BodyWithResponse Update a account receivable account
+//
+// Use this API to update existing account using account id and further detail. Use get account to get account detail prior updating. <p><strong>OperationId:</strong>putAccount</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /ars/v1/hotels/{hotelId}/accounts/{accountId} (the `PutAccount` operationId).
+func (c *ClientWithResponses) PutAccountWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, accountId string, body PutAccountApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PutAccountResponse, error) {
+	rsp, err := c.PutAccountWithApplicationJSONCharsetUTF8Body(ctx, hotelId, accountId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutAccountResponse(rsp)
+}
+
+// PostAccountCommentWithBodyWithResponse Create Account Comment
+//
+// Use this API to add a note for a given account id. Use get accounts to find account id. <p><strong>OperationId:</strong>postAccountComment</p>
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /ars/v1/hotels/{hotelId}/accounts/{accountId}/comments (the `PostAccountComment` operationId).
+func (c *ClientWithResponses) PostAccountCommentWithBodyWithResponse(ctx context.Context, hotelId string, accountId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostAccountCommentResponse, error) {
+	rsp, err := c.PostAccountCommentWithBody(ctx, hotelId, accountId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostAccountCommentResponse(rsp)
+}
+
+// PostAccountCommentWithApplicationJSONCharsetUTF8BodyWithResponse Create Account Comment
+//
+// Use this API to add a note for a given account id. Use get accounts to find account id. <p><strong>OperationId:</strong>postAccountComment</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /ars/v1/hotels/{hotelId}/accounts/{accountId}/comments (the `PostAccountComment` operationId).
+func (c *ClientWithResponses) PostAccountCommentWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, accountId string, body PostAccountCommentApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostAccountCommentResponse, error) {
+	rsp, err := c.PostAccountCommentWithApplicationJSONCharsetUTF8Body(ctx, hotelId, accountId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostAccountCommentResponse(rsp)
 }
 
 // GetInvoicesPaymentsWithResponse Get payment detail for account's invoices
@@ -5359,6 +6188,284 @@ func ParsePostAccountResponse(rsp *http.Response) (*PostAccountResponse, error) 
 	switch {
 	case rsp.StatusCode == 201:
 		var headers PostAccountResponse201Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		response.Headers201 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetAccountResponse parses an HTTP response from a GetAccountWithResponse call
+func ParseGetAccountResponse(rsp *http.Response) (*GetAccountResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAccountResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Account
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetAccountResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParsePutAccountResponse parses an HTTP response from a PutAccountWithResponse call
+func ParsePutAccountResponse(rsp *http.Response) (*PutAccountResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutAccountResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers PutAccountResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParsePostAccountCommentResponse parses an HTTP response from a PostAccountCommentWithResponse call
+func ParsePostAccountCommentResponse(rsp *http.Response) (*PostAccountCommentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostAccountCommentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 201:
+		var headers PostAccountCommentResponse201Headers
 		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {

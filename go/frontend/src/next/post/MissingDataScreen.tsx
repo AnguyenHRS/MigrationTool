@@ -15,7 +15,7 @@ export const missingKind = 'missing-data'
 export const missingTitle = 'Update missing data'
 export const missingShort = 'Fills data fields the migration left empty (profile notes, and more fields to come) from a CSV file per field, during the migration.'
 
-const groups = ['Profile', 'Reservation', 'Block']
+const groups = ['Profile', 'Reservation', 'Block', 'AR']
 const fileKey = (field: string) => 'missing:' + field
 
 // What each status means on this screen, for the outcome line and the filter.
@@ -30,7 +30,7 @@ const statusText: Record<Row['status'], string> = {
   Ignore: 'not sent (repeated or over the limit)',
 }
 
-const cloudID = (r: Row) => r.profile || r.reservation || r.block || ''
+const cloudID = (r: Row) => r.profile || r.reservation || r.block || r.account || ''
 
 export default function MissingDataScreen(props: { hotelId: string; active: boolean; running: string; onBack: () => void; onRunning: (title: string, on: boolean) => void }) {
   const [fields, setFields] = useState<ui.UpdateAction[]>([])
@@ -194,7 +194,7 @@ export default function MissingDataScreen(props: { hotelId: string; active: bool
       </div>
       <h1>
         {missingTitle}
-        <Hint text={missingShort + ' The CSV holds the V5 ID; the OPERA Cloud record is the one the migration posted it to (job store). Codes are V5 codes, mapped as in the migration. OPERA Cloud is read first: what is already there is not sent, and a value OPERA Cloud holds differently is never overwritten.'} />
+        <Hint text={missingShort + ' The CSV holds the V5 ID; the OPERA Cloud record is the one the migration posted it to (job store). Codes are V5 codes, mapped as in the migration. OPERA Cloud is read first: what is already there is not sent, and a value OPERA Cloud holds differently is never overwritten (except the AR type, which replaces the type the account was created with). AR fields name the account by its AR number.'} />
       </h1>
 
       <section className="n-card n-form" style={{ maxWidth: 'none' }}>

@@ -60,6 +60,67 @@
       }
     },
     "schemas": {
+      "aRAccountCommentCriteriaType": {
+        "description": "The comments on the AR Account.",
+        "properties": {
+          "accountId": {
+            "$ref": "#/components/schemas/uniqueID_Type"
+          },
+          "accountNo": {
+            "description": "Account Number for the AR Account.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "comment": {
+            "$ref": "#/components/schemas/commentType"
+          },
+          "createDateTime": {
+            "description": "Time stamp of the creation. Uses database time zone.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "creatorId": {
+            "description": "ID of creator. The creator could be a software system identifier or an identifier of an employee responsible for the creation.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "hotelId": {
+            "description": "The resort where the AR Account exists.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "id": {
+            "description": "A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "lastModifierId": {
+            "description": "Identifies the last software system or person to modify a record.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "lastModifyDateTime": {
+            "description": "Time stamp of last modification. Uses database time zone.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "profileId": {
+            "$ref": "#/components/schemas/profileId"
+          },
+          "purgeDate": {
+            "description": "Date an item will be purged from a database (e.g., from a live database to an archive).",
+            "format": "date",
+            "maxLength": 8,
+            "type": "string"
+          },
+          "type": {
+            "description": "A reference to the type of object defined by the UniqueID element.",
+            "maxLength": 40,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "aRAccountCriteriaType": {
         "description": "Criteria type for an AR Account.",
         "properties": {
@@ -903,6 +964,36 @@
           },
           "runningTotal": {
             "$ref": "#/components/schemas/currencyAmountType"
+          }
+        },
+        "type": "object"
+      },
+      "account": {
+        "description": "Response for the request to fetch details for an AR Account.",
+        "properties": {
+          "accountDetails": {
+            "$ref": "#/components/schemas/aRAccountType"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "accountComment": {
+        "description": "Request to create a Comment for an Account.",
+        "properties": {
+          "commentInfo": {
+            "$ref": "#/components/schemas/aRAccountCommentCriteriaType"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
           }
         },
         "type": "object"
@@ -4964,6 +5055,385 @@
           }
         },
         "summary": "Create an account receivable account",
+        "tags": [
+          "AccountsReceivables"
+        ]
+      }
+    },
+    "/ars/v1/hotels/{hotelId}/accounts/{accountId}": {
+      "get": {
+        "description": "Use this API to search for account receivable type account's  detail for given account id. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetAccount\u003c/p\u003e",
+        "operationId": "getAccount",
+        "parameters": [
+          {
+            "description": "Unique ID of the account",
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Unique ID of the hotel",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Account Number for the Account.",
+            "in": "query",
+            "name": "accountNo",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.",
+            "in": "query",
+            "name": "profileId",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Used to identify the source of the identifier (e.g., IATA, ABTA).",
+            "in": "query",
+            "name": "profileIdContext",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A reference to the type of object defined by the UniqueID element.",
+            "in": "query",
+            "name": "profileType",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Instructions to fetch AR Account details.",
+            "in": "query",
+            "name": "fetchInstructions",
+            "schema": {
+              "items": {
+                "enum": [
+                  "Account",
+                  "Aging",
+                  "FixedCharges",
+                  "Invoices",
+                  "Payments",
+                  "Summary",
+                  "Comments",
+                  "Traces",
+                  "Reminder",
+                  "Statement",
+                  "Indicators",
+                  "YearView"
+                ],
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/account"
+                }
+              }
+            },
+            "description": "Response for the request to fetch details for an AR Account.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "Account not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Get account",
+        "tags": [
+          "AccountsReceivables"
+        ]
+      },
+      "put": {
+        "description": "Use this API to update existing account using account id and further detail. Use get account to get account detail prior updating. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003eputAccount\u003c/p\u003e",
+        "operationId": "putAccount",
+        "parameters": [
+          {
+            "description": "Unique ID of the account",
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Unique ID of the hotel",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/account"
+                  }
+                ]
+              }
+            }
+          },
+          "description": "Request to change and existing AR Account. The Account No, Credit Limit, Address, Email, Telephone information, Permanent Flag, Primary Account Flag, Contact Name are the details that can be changed on an existing account.",
+          "required": true,
+          "x-originalParamName": "account"
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/status"
+                }
+              }
+            },
+            "description": "Response Body.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              },
+              "Location": {
+                "description": "Location of newly created resource",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Update a account receivable account",
+        "tags": [
+          "AccountsReceivables"
+        ]
+      }
+    },
+    "/ars/v1/hotels/{hotelId}/accounts/{accountId}/comments": {
+      "post": {
+        "description": "Use this API to add a note for a given account id. Use get accounts to find account id. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003epostAccountComment\u003c/p\u003e",
+        "operationId": "postAccountComment",
+        "parameters": [
+          {
+            "description": "Unique ID of the account",
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Unique ID of the hotel",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/accountComment"
+                  }
+                ]
+              }
+            }
+          },
+          "description": "Request to create a Comment for an Account.",
+          "required": true,
+          "x-originalParamName": "accountComment"
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/status"
+                }
+              }
+            },
+            "description": "HATEOAS links which help the consumer to navigate to resources",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              },
+              "Location": {
+                "description": "Location of newly created resource",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Create Account Comment",
         "tags": [
           "AccountsReceivables"
         ]

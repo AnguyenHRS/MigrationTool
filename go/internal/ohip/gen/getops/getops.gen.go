@@ -19,6 +19,9 @@ type Op struct {
 
 // All is every listed GET operation, sorted by ID and spec.
 var All = []Op{
+	{ID: "getAccount", Spec: "ars", Path: "/ars/v1/hotels/{hotelId}/accounts/{accountId}", Summary: "Get account",
+		PathParams: []string{"accountId", "hotelId"},
+		Query:      []Param{{"accountNo", "string", false}, {"fetchInstructions", "array", false}, {"profileId", "string", false}, {"profileIdContext", "string", false}, {"profileType", "string", false}}},
 	{ID: "getAccounts", Spec: "ars", Path: "/ars/v1/accounts", Summary: "Get given profile's account receivable detail",
 		PathParams: []string(nil),
 		Query:      []Param{{"accountId", "array", false}, {"accountIdContext", "array", false}, {"accountName", "string", false}, {"accountNo", "array", false}, {"accountType", "array", false}, {"attributeName", "array", false}, {"balance", "string", false}, {"batchStatement", "boolean", false}, {"hotelIds", "array", false}, {"includeReminderHistoryIndicator", "boolean", false}, {"includeStatementHistoryIndicator", "boolean", false}, {"limit", "integer", false}, {"minimumBalance", "number", false}, {"offset", "integer", false}, {"orderType", "array", false}, {"profileId", "string", false}, {"profileIdContext", "string", false}, {"profileType", "string", false}, {"searchHotelIds", "array", false}, {"superSearch", "string", false}, {"type", "string", false}}},

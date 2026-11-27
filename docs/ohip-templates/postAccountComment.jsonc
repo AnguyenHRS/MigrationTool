@@ -1,0 +1,31 @@
+// postAccountComment (POST /ars/v1/hotels/{{hotelidd}}/accounts/{{accountid}}/comments), the
+// user's working request "add AR Notes", recorded with the user's OK 2026-11-27 for Update
+// missing data, AR note (phase 44b). The account is read first (getAccount): accountNo and
+// profileId come from it; title and text from the CSV (an empty title is left out). Read back
+// with getAccount fetchInstructions Comments (accountDetails.notes[]).
+{
+  "commentInfo": {
+    "comment": {
+      "text": {
+        "value": "{{accountnotes}}",
+        "language": "en"
+      },
+      "commentTitle": "{{accountnotestitle}}",
+      "notificationLocation": "AR_NOTES",
+      "type": "AR_NOTES",
+      "internal": false,
+      "hotelId": "{{hotelidd}}"
+    },
+    "hotelId": "{{hotelidd}}",
+    "accountId": {
+      "id": "{{accountid}}",
+      "type": "AccountId"
+    },
+    "accountNo": "{{arnumber}}",
+    "profileId": {
+      "type": "Profile",
+      "idContext": "OPERA",
+      "id": "{{profileid}}"
+    }
+  }
+}

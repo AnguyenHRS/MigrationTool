@@ -3,6 +3,7 @@ package ohip
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 
 	"oxi2ohip/internal/ohip/gen/ars"
 )
@@ -95,4 +96,26 @@ func (c *Client) arAccountsPage(ctx context.Context, p *ars.GetAccountsParams, o
 func (c *Client) CreateARAccount(ctx context.Context, body []byte) (string, error) {
 	ctx = tagged(ctx, "postAccount", body, "")
 	return created("postAccount")(c.ars.PostAccountWithBody(ctx, c.cfg.HotelID, "application/json", bytes.NewReader(body)))
+}
+
+// GetARAccount reads one AR account with its comments (getAccount, fetchInstructions Account and
+// Comments), as OPERA Cloud returns it: Update missing data, AR type and AR note (phase 44).
+func (c *Client) GetARAccount(ctx context.Context, accountID string) (json.RawMessage, error) {
+	fetch := []ars.GetAccountParamsFetchInstructions{"Account", "Comments"}
+	var raw json.RawMessage
+	err := decode("getAccount", &raw)(c.ars.GetAccount(ctx, c.cfg.HotelID, accountID, &ars.GetAccountParams{FetchInstructions: &fetch}))
+	return raw, err
+}
+
+// UpdateARAccount sends a putAccount body (transform.ARAccountTypeBody, phase 44a). Never
+// repeated by Retry: the next check reads OPERA Cloud first.
+func (c *Client) UpdateARAccount(ctx context.Context, accountID string, body []byte) error {
+	ctx = tagged(NoRepeat(ctx), "putAccount", body, accountID)
+	return noContent("putAccount")(c.ars.PutAccountWithBody(ctx, c.cfg.HotelID, accountID, "application/json", bytes.NewReader(body)))
+}
+
+// AddARNote posts one AR_NOTES comment (transform.ARNoteBody, phase 44b); never repeated by Retry.
+func (c *Client) AddARNote(ctx context.Context, accountID string, body []byte) error {
+	ctx = tagged(NoRepeat(ctx), "postAccountComment", body, accountID)
+	return noContent("postAccountComment")(c.ars.PostAccountCommentWithBody(ctx, c.cfg.HotelID, accountID, "application/json", bytes.NewReader(body)))
 }

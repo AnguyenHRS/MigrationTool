@@ -4,6 +4,7 @@
 
 // One CSV line and its outcome (utility.Result in Go).
 export interface Row {
+  account?: string // the cloud AR account (Update missing data, phase 44)
   block?: string // the cloud block (Update missing data, phase 24c)
   cloud?: string // the value OPERA Cloud holds (Differs, Update missing data, phase 24b)
   code?: string

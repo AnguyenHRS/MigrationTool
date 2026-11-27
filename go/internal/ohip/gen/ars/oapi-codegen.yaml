@@ -6,7 +6,10 @@ generate:
 output: ars/ars.gen.go
 output-options:
   include-operation-ids:
+    - getAccount
     - getAccounts
     - getInvoicesPayments
     - postAROldBalances
     - postAccount
+    - postAccountComment
+    - putAccount

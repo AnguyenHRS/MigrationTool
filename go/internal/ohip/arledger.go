@@ -52,7 +52,7 @@ func (c *Client) ARPostings(ctx context.Context, accountID string) ([]ARPosting,
 func (c *Client) arInvoicesPage(ctx context.Context, accountID string, offset int) ([]ARPosting, bool, error) {
 	const op = "getInvoicesPayments"
 	hotels, incl, limit := []string{c.cfg.HotelID}, true, arInvoiceLimit
-	fetch := []ars.GetInvoicesPaymentsParamsFetchInstructions{ars.Invoices}
+	fetch := []ars.GetInvoicesPaymentsParamsFetchInstructions{ars.GetInvoicesPaymentsParamsFetchInstructionsInvoices}
 	p := &ars.GetInvoicesPaymentsParams{HotelIds: &hotels, InclZeroBalance: &incl, Limit: &limit, FetchInstructions: &fetch}
 	if offset > 0 {
 		p.Offset = &offset

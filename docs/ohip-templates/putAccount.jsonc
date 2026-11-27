@@ -1,0 +1,33 @@
+// putAccount (PUT /ars/v1/hotels/{{hotelidd}}/accounts/{{accountid}}), the user's working
+// request "update AR type", recorded with the user's OK 2026-11-27 for Update missing data,
+// AR type (phase 44a). The tool fills hotelId, accountNo, profileId and address.id from getAccount
+// (fetchInstructions Account), the type and credit limit from the CSV (credit limit: the
+// account's own when the CSV leaves it empty, left out when neither has one). status.restricted,
+// batchStatement, emailStatementsReminders, primary and permanent are the account's own values
+// as read; the values below are used only when the read leaves one out. Read back with getAccount.
+{
+    "accountDetails": {
+        "hotelId": "{{hotelidd}}",
+        "accountNo": "{{arnumber}}",
+        "profileId": {
+            "type": "Profile",
+            "idContext": "OPERA",
+            "id": "{{profileid}}"
+        },
+        "creditLimit": {
+            "amount": {{accountcredit}}
+        },
+        "address": {
+            "id": "{{addressid}}",
+            "type": "Address"
+        },
+        "status": {
+            "restricted": false
+        },
+        "batchStatement": true,
+        "emailStatementsReminders": false,
+        "primary": true,
+        "type": "{{accounttype}}",
+        "permanent": true
+    }
+}
