@@ -24,6 +24,40 @@ type Glyph struct {
 type Cell struct {
 	X, End float64
 	Text   string
+	// marks are where its glyphs start, so a cell that runs into the next column can be split
+	// there (a truncated name printed right up to its account or confirmation number).
+	marks []mark
+}
+
+// mark is one glyph's start: its x and its byte offset in the cell's Text.
+type mark struct {
+	x   float64
+	off int
+}
+
+// splitAt cuts the cell at the glyph that starts nearest x (within column): the text before it
+// and the text from it on, both trimmed; ok is false when no glyph starts there or a side is empty.
+func (c Cell) splitAt(x float64) (left, right Cell, ok bool) {
+	at := -1
+	for i, m := range c.marks {
+		if m.off > 0 && math.Abs(m.x-x) <= column && (at < 0 || math.Abs(m.x-x) < math.Abs(c.marks[at].x-x)) {
+			at = i
+		}
+	}
+	if at < 0 {
+		return Cell{}, Cell{}, false
+	}
+	m := c.marks[at]
+	l, r := strings.TrimSpace(c.Text[:m.off]), strings.TrimSpace(c.Text[m.off:])
+	if l == "" || r == "" {
+		return Cell{}, Cell{}, false
+	}
+	left = Cell{X: c.X, End: m.x, Text: l, marks: c.marks[:at]}
+	right = Cell{X: m.x, End: c.End, Text: r}
+	for _, n := range c.marks[at:] {
+		right.marks = append(right.marks, mark{n.x, n.off - m.off})
+	}
+	return left, right, true
 }
 
 // Line is the cells on one baseline of a page, left to right.
@@ -72,7 +106,16 @@ func Lines(page int, gs []Glyph) []Line {
 		var cur *Cell
 		flush := func() {
 			if cur != nil {
-				if cur.Text = strings.TrimSpace(b.String()); cur.Text != "" {
+				raw := b.String()
+				lead := len(raw) - len(strings.TrimLeft(raw, " 	"))
+				if cur.Text = strings.TrimSpace(raw); cur.Text != "" {
+					var ms []mark
+					for _, m := range cur.marks {
+						if off := m.off - lead; off >= 0 && off < len(cur.Text) {
+							ms = append(ms, mark{m.x, off})
+						}
+					}
+					cur.marks = ms
 					line.Cells = append(line.Cells, *cur)
 				}
 			}
@@ -83,6 +126,7 @@ func Lines(page int, gs []Glyph) []Line {
 				flush()
 				cur = &Cell{X: g.X}
 			}
+			cur.marks = append(cur.marks, mark{g.X, b.Len()})
 			b.WriteString(g.S)
 			cur.End = math.Max(cur.End, g.X+g.W)
 		}

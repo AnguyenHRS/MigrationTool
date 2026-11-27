@@ -254,3 +254,57 @@ func TestParseTextKeys(t *testing.T) {
 		t.Errorf("AR text invoice: %v %+v", err, rep)
 	}
 }
+
+// glued builds a line from glyphs, one per character 4 points wide, as Read does: each x, text
+// pair starts at x, so a name that ends where the next column starts runs into it with no gap.
+func glued(page int, y float64, xt ...any) Line {
+	var gs []Glyph
+	for i := 0; i < len(xt); i += 2 {
+		x := float64(xt[i].(int))
+		for j, r := range xt[i+1].(string) {
+			gs = append(gs, Glyph{X: x + float64(j)*4, Y: y, W: 4, S: string(r)})
+		}
+	}
+	return Lines(page, gs)[0]
+}
+
+// TestParseGluedKey: V5 cuts a long name at its column's width and prints the account or
+// confirmation number right after it (PDXSIN 25 Nov: "Air New Zealand Ltd (SingapAIRN008",
+// "DBS Bank Ltd - Room Rental - 6674047"); the cell is split under the key header.
+func TestParseGluedKey(t *testing.T) {
+	// AR: the account header of TI267 glued to its 27-character name (8 + 27*4 = 116).
+	ar := arLines("1,500.00")
+	ar[4] = glued(1, 477, 8, "Tour Operator Company Singa", 116, "TI267")
+	if len(ar[4].Cells) != 1 {
+		t.Fatalf("not glued: %+v", ar[4].Cells)
+	}
+	rep, err := Parse(KindAR, ar)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rep.Entries) != 4 || rep.Entries[0].Account != "TI267" || rep.Entries[1].Account != "TI267" {
+		t.Errorf("AR entries %+v", rep.Entries)
+	}
+
+	// Deposit: the name runs into the confirmation number (11 + 27*4 = 119, under its header).
+	dep := depositLines("- 1,954,006.82")
+	dep[4] = glued(1, 681, 11, "DBS Bank Ltd - Room Rental ", 119, "9599258", 240, "20/09/26", 545, "- 59,350.00")
+	rep, err = Parse(KindDeposit, dep)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rep.Entries) != 3 || rep.Entries[1].Key != "9599258" || rep.Entries[1].Cents != -5935000 {
+		t.Errorf("deposit entries %+v", rep.Entries)
+	}
+	// The last digit of a name glued to the number is the name's, not the key's.
+	dep[4] = glued(1, 681, 11, "Winnie Ng, Thursday, 24 De2", 119, "9599258", 240, "20/09/26", 545, "- 59,350.00")
+	if rep, err = Parse(KindDeposit, dep); err != nil || rep.Entries[1].Key != "9599258" {
+		t.Errorf("name ending in a digit: %+v %v", rep, err)
+	}
+
+	// Text with no key under the header is left as read: still refused.
+	dep[4] = glued(1, 681, 8, "A name that runs on and on and on", 240, "20/09/26", 545, "- 59,350.00")
+	if _, err := Parse(KindDeposit, dep); err == nil || !strings.Contains(err.Error(), "has no confirmation number") {
+		t.Errorf("no key: %v", err)
+	}
+}

@@ -147,7 +147,7 @@ func Parse(kind string, lines []Line) (*Report, error) {
 		if hdr == nil {
 			continue // the title block above the header
 		}
-		if err := p.line(l, *hdr); err != nil {
+		if err := p.line(splitKey(l, *hdr), *hdr); err != nil {
 			return nil, err
 		}
 	}
@@ -312,6 +312,31 @@ func totalLabel(l Line, h page) string {
 		}
 	}
 	return ""
+}
+
+// splitKey separates a key glued to the text before it: V5 cuts a long name at its column's width
+// and prints the next column right after it with no gap ("Air New Zealand Ltd (SingapAIRN008",
+// "DBS Bank Ltd - Room Rental - 6674047"), so the PDF draws one run of glyphs across the key
+// column. The cell is cut at the glyph that starts under the key header when what follows is a
+// key with a digit (an account, invoice or confirmation number); else the line is left as read.
+func splitKey(l Line, h page) Line {
+	if _, ok := cellAt(l, h.keyX); ok {
+		return l
+	}
+	for i, c := range l.Cells {
+		if c.X >= h.keyX-column || c.End <= h.keyX {
+			continue
+		}
+		left, right, ok := c.splitAt(h.keyX)
+		if !ok || !keyRe.MatchString(right.Text) || !strings.ContainsAny(right.Text, "0123456789") {
+			return l
+		}
+		cells := append([]Cell{}, l.Cells[:i]...)
+		cells = append(cells, left, right)
+		l.Cells = append(cells, l.Cells[i+1:]...)
+		return l
+	}
+	return l
 }
 
 // cellAt is the left-aligned cell under a header.
