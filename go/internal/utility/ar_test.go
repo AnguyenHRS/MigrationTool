@@ -192,6 +192,17 @@ func TestCheckARLedger(t *testing.T) {
 	if err != nil || !strings.Contains(string(body), `"amount":{"amount":-5.25,"currencyCode":"SGD"}`) {
 		t.Errorf("credit body %s %v", body, err)
 	}
+	// FOLIO_NO 0 is sent as 0, and so is an empty one (OPERA refuses an old balance without folioNo).
+	for _, c := range []struct{ folio, want string }{{"0", `"folioNo":0,`}, {"", `"folioNo":0,`}} {
+		got, err = CheckARLedger(context.Background(), arRows(t, `X,CO1,N,2026-08-12,101,`+c.folio+`,-20,SGD,-5`), arInput(nil), cloud)
+		if err != nil || got[0].Status != Ready {
+			t.Fatalf("folio %q: %+v %v", c.folio, got, err)
+		}
+		body, err := ARBody(got[0], "X", 24)
+		if err != nil || !strings.Contains(string(body), c.want) {
+			t.Errorf("folio %q body %s %v", c.folio, body, err)
+		}
+	}
 }
 
 // TestPostARLedger: one old balance per line with the open amount, read back by reference; a

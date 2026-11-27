@@ -30,7 +30,7 @@ type ARRow struct {
 	Result
 	Account   ohip.ARAccount
 	Date      string
-	FolioNo   int64
+	FolioNo   int64 // FOLIO_NO; 0 when empty (an unapplied payment has none)
 	Cents     int64 // OPEN in cents
 	Currency  string
 	Reference string // MIG-AR <invoice number>
@@ -125,7 +125,13 @@ func checkARLine(r *ARRow, row csvin.Row, in ARInput, seen map[string]int) bool 
 	no, inv := row.Get("ACCOUNT_NO"), row.Get("INVOICE_NO")
 	r.Key = no + "/" + inv
 	date, errD := parseARDate(row.Get("TRX_DATE"))
-	folio, errF := strconv.ParseInt(row.Get("FOLIO_NO"), 10, 64)
+	// An empty FOLIO_NO is sent as 0: OPERA refuses an old balance without folioNo
+	// (OPERAWS-FOF01127 "Folio Number cannot be empty") and takes 0 (HRSSG-UAT 2026-11-27).
+	var folio int64
+	var errF error
+	if f := row.Get("FOLIO_NO"); f != "" {
+		folio, errF = strconv.ParseInt(f, 10, 64)
+	}
 	open := row.Get("OPEN")
 	cents, errO := parseSignedCents(open)
 	r.Date, r.FolioNo, r.Cents, r.Currency = date, folio, cents, strings.ToUpper(row.Get("CURRENCY"))
