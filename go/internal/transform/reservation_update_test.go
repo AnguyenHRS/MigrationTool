@@ -332,3 +332,32 @@ func TestReservationUpdateTraceLostTime(t *testing.T) {
 		t.Errorf("traces after = %d (want 2 + the new FO one), problems %v", want.Counts[KindResTrace], ps)
 	}
 }
+
+// TestReservationUpdateMarketSource (phase 43a): the read-back flags a night on another market or
+// source, compared only when the body sent one.
+func TestReservationUpdateMarketSource(t *testing.T) {
+	body := updBody()
+	body.Reservations.Reservation[0].RoomStay.RoomRates[0].MarketCode = "CLS"
+	body.Reservations.Reservation[0].RoomStay.RoomRates[0].SourceCode = "WEB"
+	_, want, _ := updated(t, body, cloudRes)
+	cloud := func(mkt, src string) CloudReservation {
+		return parsedCloud(t, strings.Replace(cloudAfterUpdate(), `"roomType": "SK"`, `"roomType": "SK", "marketCode": "`+mkt+`", "sourceCode": "`+src+`"`, 1))
+	}
+	if d := CheckReservationUpdate(want, cloud("cls", "WEB")); len(d) > 0 {
+		t.Errorf("same market and source differ: %v", d)
+	}
+	d := CheckReservationUpdate(want, cloud("CIV", "WEB"))
+	if len(d) != 3 || !strings.Contains(d[0], "market CIV in the cloud, CLS sent") {
+		t.Errorf("wrong market: %v", d)
+	}
+	if d := CheckReservationUpdate(want, cloud("CLS", "GDS")); len(d) != 3 || !strings.Contains(d[0], "source GDS in the cloud, WEB sent") {
+		t.Errorf("wrong source: %v", d)
+	}
+	if c := cloud("CIV", "GDS"); c.Nights["2025-12-30"].Market != "CIV" || c.Nights["2025-12-30"].Source != "GDS" {
+		t.Errorf("parsed night %+v", c.Nights["2025-12-30"])
+	}
+	_, plain, _ := updated(t, updBody(), cloudRes)
+	if d := CheckReservationUpdate(plain, cloud("CIV", "GDS")); len(d) > 0 {
+		t.Errorf("market compared though not sent: %v", d)
+	}
+}

@@ -69,6 +69,7 @@ type CloudPackage struct {
 type CloudNight struct {
 	RatePlan, RoomType, Room string
 	RoomTypeCharged          string // phase 42a: the room type the rate is charged on
+	Market, Source           string // phase 43a: V5 holds them per night
 	Amount                   float64
 	Adults, Children         int
 }
@@ -153,7 +154,9 @@ type cloudRoomStay struct {
 			Adults   int `json:"adults"`
 			Children int `json:"children"`
 		} `json:"guestCounts"`
+		MarketCode   string `json:"marketCode"`
 		RatePlanCode string `json:"ratePlanCode"`
+		SourceCode   string `json:"sourceCode"`
 		Rates        struct {
 			Rate []struct {
 				Base struct {
@@ -227,7 +230,7 @@ func ParseCloudReservation(raw json.RawMessage) (CloudReservation, error) {
 			}
 			for _, d := range days(rr.Start, rr.End) {
 				c.Nights[d] = CloudNight{RatePlan: rr.RatePlanCode, RoomType: rr.RoomType, RoomTypeCharged: rr.RoomTypeCharged, Room: rr.RoomID, Amount: amounts[d],
-					Adults: rr.GuestCounts.Adults, Children: rr.GuestCounts.Children}
+					Adults: rr.GuestCounts.Adults, Children: rr.GuestCounts.Children, Market: rr.MarketCode, Source: rr.SourceCode}
 			}
 		}
 	}
@@ -572,7 +575,7 @@ func v5Nights(rs *ResRoomStay) (map[string]CloudNight, bool) {
 		}
 		for _, d := range days(rr.Start, rr.End) {
 			out[d] = CloudNight{RatePlan: rr.RatePlanCode, RoomType: rr.RoomType, RoomTypeCharged: rr.RoomTypeCharged, Room: rr.RoomID, Amount: amounts[d],
-				Adults: rr.GuestCounts.Adults, Children: rr.GuestCounts.Children}
+				Adults: rr.GuestCounts.Adults, Children: rr.GuestCounts.Children, Market: rr.MarketCode, Source: rr.SourceCode}
 		}
 	}
 	return out, rooms
@@ -606,6 +609,12 @@ func CheckReservationUpdate(want ReservationUpdateExpect, got CloudReservation) 
 		// Compared only when sent: a body without it leaves OPERA Cloud's own choice.
 		if w.RoomTypeCharged != "" && !strings.EqualFold(w.RoomTypeCharged, g.RoomTypeCharged) {
 			add("night %s: room type to charge %s in the cloud, %s sent", d, g.RoomTypeCharged, w.RoomTypeCharged)
+		}
+		if w.Market != "" && !strings.EqualFold(w.Market, g.Market) {
+			add("night %s: market %s in the cloud, %s sent", d, g.Market, w.Market)
+		}
+		if w.Source != "" && !strings.EqualFold(w.Source, g.Source) {
+			add("night %s: source %s in the cloud, %s sent", d, g.Source, w.Source)
 		}
 	}
 	for _, kind := range []string{KindResNote, KindResTrace, KindResAlert} {

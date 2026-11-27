@@ -474,32 +474,63 @@ func (b *builder) roomStay(x *oxi.Reservation, rs *oxi.RoomStay, g *oxi.ResGuest
 	return out
 }
 
-// roomRates: one roomRates entry per V5 RatePlan of the stay (phase 37l), each on its own
-// nights with its own rate code, market, source and amounts; room, room type and profiles are
-// the same on every entry. One plan, a day use or a due-out: one entry, as before.
+// roomRates: one roomRates entry per V5 RatePlan of the stay (phase 37l), split again wherever
+// a per-night value of the segment key changes (phase 43a, segmentKey): each entry on its own
+// nights with its own rate code, market, source, guest counts and amounts; room, room type and
+// profiles are the same on every entry. A day use or a due-out: one entry.
 func (b *builder) roomRates(x *oxi.Reservation, rs *oxi.RoomStay, arrival, departure string, stay []StayProfile, opt ReservationOptions) []ResRoomRate {
 	base := b.roomRateBase(x, rs, stay, opt)
 	plans := rs.RatePlans
-	if len(plans) <= 1 || arrival == "" || departure == "" || arrival == departure {
+	if len(plans) == 0 || arrival == "" || departure == "" || arrival == departure {
 		rr := base
 		var plan *oxi.RatePlan
-		if len(plans) > 0 {
+		var seg segment
+		switch {
+		case len(plans) > 0 && DueOut(x, opt):
+			// the key of the last night before the business date, whose amount dayUseRate takes
+			plan = b.planOn(plans, dayBefore(arrival))
+			seg.key = lastRate(plan.Rates)
+		case len(plans) > 0:
 			plan = b.planOn(plans, arrival)
+			if len(plan.Rates) > 0 {
+				seg.key = &plan.Rates[0]
+			}
 		}
-		b.applyPlan(&rr, x, rs, plan, arrival, departure, true, opt)
+		if plan != nil {
+			seg.rates = plan.Rates
+		}
+		seg.start, seg.departure = arrival, departure
+		b.applyPlan(&rr, x, rs, plan, seg, true, opt)
 		return []ResRoomRate{rr}
 	}
-	periods, ok := b.planPeriods(plans, arrival, departure)
-	if !ok {
-		return []ResRoomRate{base}
+	periods := []planPeriod{{plan: &plans[0], start: arrival, departure: departure}}
+	if len(plans) > 1 {
+		var ok bool
+		if periods, ok = b.planPeriods(plans, arrival, departure); !ok {
+			return []ResRoomRate{base}
+		}
 	}
-	out := make([]ResRoomRate, 0, len(periods))
-	for i, p := range periods {
-		rr := base
-		b.applyPlan(&rr, x, rs, p.plan, p.start, p.departure, i == 0, opt)
-		out = append(out, rr)
+	var out []ResRoomRate
+	var all []segment
+	for _, p := range periods {
+		for _, s := range b.segments(p.plan, rs, p.start, p.departure) {
+			rr := base
+			b.applyPlan(&rr, x, rs, p.plan, s, len(out) == 0, opt)
+			out = append(out, rr)
+			all = append(all, s)
+		}
 	}
+	b.checkExtras(all)
 	return out
+}
+
+// dayBefore is the date before day ("" when day is not a date).
+func dayBefore(day string) string {
+	d, err := time.Parse(time.DateOnly, day)
+	if err != nil {
+		return ""
+	}
+	return d.AddDate(0, 0, -1).Format(time.DateOnly)
 }
 
 // planPeriod is one V5 RatePlan on its nights: start..departure (exclusive), clipped to the stay.
@@ -744,10 +775,12 @@ func (b *builder) roomRateBase(x *oxi.Reservation, rs *oxi.RoomStay, stay []Stay
 	return rr
 }
 
-// applyPlan sets one rate plan on rr for the nights start..departure (exclusive; a day use or a
-// due-out has start = departure). first: the stay's first entry, where the guest counts of the
-// whole reservation are checked once.
-func (b *builder) applyPlan(rr *ResRoomRate, x *oxi.Reservation, rs *oxi.RoomStay, plan *oxi.RatePlan, start, departure string, first bool, opt ReservationOptions) {
+// applyPlan sets one rate plan's segment on rr for the nights seg.start..seg.departure
+// (exclusive; a day use or a due-out has start = departure): the amounts of seg.rates, the rest
+// from seg.key. first: the stay's first entry, where the guest counts of the whole reservation
+// are checked once.
+func (b *builder) applyPlan(rr *ResRoomRate, x *oxi.Reservation, rs *oxi.RoomStay, plan *oxi.RatePlan, seg segment, first bool, opt ReservationOptions) {
+	start, departure := seg.start, seg.departure
 	rr.Start = start
 	dueOut := DueOut(x, opt)
 	dayUse := start != "" && start == departure // a V5 day use or a due-out
@@ -761,17 +794,19 @@ func (b *builder) applyPlan(rr *ResRoomRate, x *oxi.Reservation, rs *oxi.RoomSta
 	if dueOut {
 		rr.RatePlanCode = b.dueOutRate(opt)
 	}
-	rr.MarketCode = b.code(mapMarket, "RoomStay/marketSegmentCode", firstSet(rs.MarketSegmentCode, planField(plan, func(p *oxi.RatePlan) string { return p.MarketCode })), SeverityError)
-	rr.SourceCode = b.code(mapSource, "RoomStay/mfsourceCode", firstSet(rs.SourceCode, planField(plan, func(p *oxi.RatePlan) string { return p.SourceCode })), SeverityError)
+	market, marketField := marketOf(seg.key, plan, rs)
+	rr.MarketCode = b.code(mapMarket, marketField, market, SeverityError)
+	source, sourceField := sourceOf(seg.key, plan, rs)
+	rr.SourceCode = b.code(mapSource, sourceField, source, SeverityError)
 	if plan != nil && dueOut {
 		rr.Rates.Rate = b.dayUseRate(plan.Rates, arrival)
-		if len(plan.Rates) > 0 { // the day use is charged on the room type of the stay (phase 42a)
-			rr.RoomTypeCharged = b.roomTypeCharged(&plan.Rates[0], rs)
+		if seg.key != nil { // the day use is charged on the room type of the stay (phase 42a)
+			rr.RoomTypeCharged = b.roomTypeCharged(seg.key, rs)
 		}
 	} else if plan != nil {
-		rr.Rates.Rate = b.rates(plan.Rates, arrival, dayUse)
-		if len(plan.Rates) > 0 {
-			r0 := &plan.Rates[0]
+		rr.Rates.Rate = b.rates(seg.rates, arrival, dayUse)
+		if seg.key != nil {
+			r0 := seg.key
 			rr.RoomTypeCharged = b.roomTypeCharged(r0, rs)
 			var guestAges []oxi.ChildAge
 			if len(x.ResGuests) > 0 {
