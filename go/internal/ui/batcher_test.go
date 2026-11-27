@@ -95,17 +95,38 @@ func TestBatcherCarriesPauseReason(t *testing.T) {
 	}
 }
 
-// TestBatcherCountsFiles (phase 39c): the batch counts files, once each, with the older versions
-// sorted with a record, and carries the total the post takes.
+// TestBatcherCountsFiles (phase 39c, 41b): the batch counts files, once each, with the older
+// versions sorted with a record, in the worst group of their records, and carries the total the
+// post takes. A guest profile that waits keeps its file out of Success; an item with no file (kept
+// back) only moves the stage.
 func TestBatcherCountsFiles(t *testing.T) {
 	var got []PostBatch
 	b := newEventBatcher(func(p PostBatch) { got = append(got, p) })
 	b.filesTotal(25)
-	b.event(orchestrator.Event{Kind: "reservation", Outcome: "created", File: "a.xml"})
-	b.event(orchestrator.Event{Kind: "reservation", Outcome: "created", File: "a.xml"}) // a sharer in the same file
-	b.event(orchestrator.Event{Kind: "reservation", Outcome: "failed", File: "b.xml", Also: []string{"b-old.xml"}})
+	b.stageStart("profiles", 3)
+	b.item(orchestrator.Item{Kind: "profile", Embedded: true, File: "c.xml", Folder: orchestrator.FilePending})
+	b.item(orchestrator.Item{Kind: "profile", Embedded: true, File: "a.xml"})
+	b.item(orchestrator.Item{Kind: "profile"}) // kept back by the limit
 	b.flush()
-	if len(got) != 1 || got[0].Files != 3 || got[0].FilesTotal != 25 {
-		t.Errorf("batches %+v", got)
+	if g := got[0]; g.Files != 0 || g.Stage != "profiles" || g.StageDone != 3 || g.StageTotal != 3 {
+		t.Errorf("profiles stage %+v", g)
+	}
+	b.stageStart("reservations", 4)
+	b.item(orchestrator.Item{Kind: "reservation", File: "a.xml", Folder: orchestrator.FileSuccess})
+	b.item(orchestrator.Item{Kind: "reservation", File: "a.xml", Folder: orchestrator.FilePending}) // a sharer in the same file
+	b.item(orchestrator.Item{Kind: "reservation", File: "b.xml", Also: []string{"b-old.xml"}, Folder: orchestrator.FileFailed})
+	b.item(orchestrator.Item{Kind: "reservation", File: "c.xml", Folder: orchestrator.FileSuccess})
+	b.flush()
+	g := got[1]
+	if g.Files != 4 || g.FilesTotal != 25 || g.Final || g.StageDone != 4 || g.Folders != (FolderCounts{Failed: 2, Pending: 2}) {
+		t.Errorf("live batch %+v", g)
+	}
+	// The post's exact outcomes replace the live groups: UPDATE and Ignore are Pending, NotSent
+	// is not processed.
+	b.folders(map[string]string{"a.xml": "Success", "b.xml": "Failed", "b-old.xml": "Failed", "c.xml": "Pending", "d.xml": "Update", "e.xml": "Ignore", "f.xml": "NotSent", "g.xml": "FailedUpdate"})
+	b.flush()
+	g = got[2]
+	if g.Files != 7 || !g.Final || g.Folders != (FolderCounts{Success: 1, Failed: 3, Pending: 3}) {
+		t.Errorf("final batch %+v", g)
 	}
 }

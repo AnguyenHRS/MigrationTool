@@ -455,6 +455,22 @@
   .next .n-pair { grid-template-columns: minmax(0, 1fr); }
 }
 
+/* Step 5 (phase 41b): the files by folder, bigger, and the end-of-post summary. */
+.next .n-bar.n-bar-big { height: 16px; }
+.next .n-postcount { align-items: baseline; gap: 8px 16px; flex-wrap: wrap; font-size: 16px; }
+.next .n-ftiles { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 4px 0; }
+.next .n-ftile { align-items: flex-start; padding: 16px 20px; font-size: 15px; }
+.next .n-ftile .n-tile-n { font-size: 34px; line-height: 1.1; }
+.next .n-ftile-note { grid-column: 1 / -1; }
+.next .modal.n-summary { width: min(760px, 100%); background: var(--n-panel); }
+.next .n-summary h4 { margin: 16px 0 6px; }
+.next .n-sumtable { width: 100%; border-collapse: collapse; }
+.next .n-sumtable th, .next .n-sumtable td { text-align: right; padding: 5px 8px; border-bottom: 1px solid var(--n-line); }
+.next .n-sumtable th:first-child, .next .n-sumtable td:first-child { text-align: left; }
+.next .n-sumtable .n-sumtotal td { font-weight: 600; }
+.next .n-sumtable td.n-bad { color: var(--n-bad-text); font-weight: 600; }
+.next .n-sumtable td.n-warn { color: var(--n-warn-text); font-weight: 600; }
+
 /* Setting tab (phase 41c): one row per setting, label | value | buttons. */
 .next .n-setcard { align-items: stretch; gap: 0; }
 .next .n-setcard h2 { margin-bottom: 8px; }

@@ -1,7 +1,6 @@
 package orchestrator
 
 import (
-	"context"
 	"path/filepath"
 	"strings"
 
@@ -13,14 +12,13 @@ import (
 // counted), so the kinds add up to the files processed. The other steps (shares, fixed charges,
 // block links, ...) stay in the counts per kind, the problems and the report.
 
-// FileKindCounts are the files of one kind processed by a post. Fields are in sorted key order.
+// FileKindCounts are the files of one kind processed by a post, by the folder the sort moves them
+// to (phase 41b, user 2026-11-27: the same numbers as the folders; replaces 39c's created and
+// skipped, which left a Pending file under created). Fields are in sorted key order.
 type FileKindCounts struct {
-	Created  int `json:"created,omitempty"`  // its own records all in OPERA Cloud, one of them created by this post
-	Failed   int `json:"failed,omitempty"`   // an own record not in OPERA Cloud (file Failed)
-	Ignored  int `json:"ignored,omitempty"`  // nothing left to migrate (file Ignore)
-	SetAside int `json:"setAside,omitempty"` // set aside into UPDATE
-	Skipped  int `json:"skipped,omitempty"`  // its own records were all in OPERA Cloud before this post
-	Waiting  int `json:"waiting,omitempty"`  // an own record waits or its answer was lost (file Pending)
+	Failed  int `json:"failed,omitempty"`  // Failed and Failed_update
+	Pending int `json:"pending,omitempty"` // Pending, UPDATE and Ignore
+	Success int `json:"success,omitempty"`
 }
 
 // mainFile is a file's kind and the store keys of its own records (none for a restriction file
@@ -72,22 +70,6 @@ func mainRecords(profiles []profileSource, reservations []reservationSource, blo
 	return m
 }
 
-// doneBefore lists the own records whose create was done before the post, so the count can tell
-// a record created now from one already in OPERA Cloud.
-func doneBefore(ctx context.Context, st *store.Store, recs map[string]*mainFile) map[ownKey]bool {
-	before := map[ownKey]bool{}
-	for _, f := range recs {
-		for _, k := range f.keys {
-			if _, seen := before[k]; seen || k.id == "" {
-				continue
-			}
-			j, ok, err := st.Get(ctx, k.entity, k.id, store.StepCreate)
-			before[k] = err == nil && ok && j.Status == store.Done
-		}
-	}
-	return before
-}
-
 // kindOfName guesses the kind of a file the run read no record from (a restriction file, one
 // that could not be read) from the OXI file name: <hotel>.<kind>.<id>.xml.
 func kindOfName(file string) string {
@@ -103,66 +85,37 @@ func kindOfName(file string) string {
 	return "other"
 }
 
-// fileKindCounts counts the run's files per kind from their final outcome (files.json) and the
-// job store. A file not sent (NotSent) is not processed and not counted, so the total is the
-// files the sort moves into a folder.
-func fileKindCounts(ctx context.Context, st *store.Store, files map[string]string, recs map[string]*mainFile, before map[ownKey]bool) (map[string]*FileKindCounts, int) {
+// fileKindCounts counts the run's files per kind by their final outcome (files.json), grouped as
+// FolderGroup does. A file not sent (NotSent) is not processed and not counted, so the total is
+// the files the sort moves into a folder.
+func fileKindCounts(files map[string]string, recs map[string]*mainFile) (map[string]*FileKindCounts, int) {
 	out := map[string]*FileKindCounts{}
 	processed := 0
 	for file, o := range files {
-		if o == FileNotSent || o == "" {
+		g := FolderGroup(o)
+		if g == "" {
 			continue
 		}
 		processed++
 		kind := kindOfName(file)
-		var keys []ownKey
 		if f := recs[file]; f != nil {
-			kind, keys = f.kind, f.keys
+			kind = f.kind
 		}
 		c := out[kind]
 		if c == nil {
 			c = &FileKindCounts{}
 			out[kind] = c
 		}
-		switch {
-		case o == FileUpdate:
-			c.SetAside++
-		case o == FileIgnore:
-			c.Ignored++
-		case len(keys) > 0 && allCreated(ctx, st, keys):
-			if createdNow(keys, before) {
-				c.Created++
-			} else {
-				c.Skipped++
-			}
-		case o == FileFailed:
+		switch g {
+		case FileSuccess:
+			c.Success++
+		case FileFailed:
 			c.Failed++
-		case o == FilePending:
-			c.Waiting++
-		default: // Success without own records in the store (a restriction file)
-			c.Created++
+		default:
+			c.Pending++
 		}
 	}
 	return out, processed
-}
-
-func allCreated(ctx context.Context, st *store.Store, keys []ownKey) bool {
-	for _, k := range keys {
-		j, ok, err := st.Get(ctx, k.entity, k.id, store.StepCreate)
-		if err != nil || !ok || j.Status != store.Done {
-			return false
-		}
-	}
-	return true
-}
-
-func createdNow(keys []ownKey, before map[ownKey]bool) bool {
-	for _, k := range keys {
-		if !before[k] {
-			return true
-		}
-	}
-	return false
 }
 
 // filesToTake is the number of files a post processes, for the progress bar: the run's files

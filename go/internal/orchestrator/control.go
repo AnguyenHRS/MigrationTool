@@ -33,6 +33,29 @@ type Control struct {
 	Manual bool
 	// OnFiles hears, once at the start of a post, how many files it takes (phase 39c); nil: none.
 	OnFiles func(total int)
+	// Phase 41b (user, 2026-11-27): the progress screen counts files by the folder they go to.
+	// OnStage hears each stage of the post as it starts, with the items it takes (0: not known,
+	// the steps after the reservations); OnItem hears every item of a stage that finished, the
+	// ones kept back by a limit or a stop and the profiles inside reservation files included, so
+	// the stage's count always moves; OnFolders hears, once at the end, the exact folder of every
+	// file processed (the same as files.json and the sort). Called from the workers; nil: none.
+	OnStage   func(stage string, total int)
+	OnItem    func(Item)
+	OnFolders func(folders map[string]string)
+}
+
+// Item is one finished item of a post stage, for the progress screen (phase 41b). Never a body.
+type Item struct {
+	Kind string // profile, package, rate, block, reservation, cancel, stay
+	// File and Also (its older versions) are set for a file's own record; Folder is where that
+	// record alone sends the file so far (Success, Failed or Pending, see FolderGroup). The steps
+	// after the reservations can still move it: OnFolders has the last word.
+	File   string
+	Also   []string
+	Folder string
+	// Embedded: a profile inside a reservation or block file. Not the file's record: only a
+	// failed or waiting one sends the file to Pending (Folder), never to Success.
+	Embedded bool
 }
 
 // Event is one finished record of a live post, for the progress screen. Never a body.
@@ -252,13 +275,48 @@ func (o PostOptions) closed(file string) bool { return o.gate.closed(file) }
 // hears of it.
 func (o PostOptions) event(kind, srcID, file string, r jobResult, also ...string) {
 	if r.profile == outNotSent {
+		o.item(Item{Kind: kind}) // counted in its stage, no file: it stays in the folder
 		return
 	}
+	o.item(Item{Kind: kind, File: file, Also: also, Folder: recordFolder(r)})
 	o.Trail.Record(kind, srcID, file, outcomeName(r.profile), r.problems)
 	if o.gate == nil || o.gate.ctrl == nil || o.gate.ctrl.Event == nil {
 		return
 	}
 	o.gate.ctrl.Event(Event{Kind: kind, SrcID: srcID, File: file, Outcome: outcomeName(r.profile), Also: also})
+}
+
+// embeddedEvent counts a profile inside a reservation or block file in its stage (phase 41b): the
+// stage of a folder of reservation files moves while their guests are created.
+func (o PostOptions) embeddedEvent(file string, r jobResult) {
+	it := Item{Kind: "profile", Embedded: true}
+	if r.profile != outNotSent {
+		it.File = file
+		if f := fileOutcome(r.profile); f == FileFailed || f == FilePending {
+			it.Folder = FilePending // noteEmbedded: the file waits, never fails for its guest
+		}
+	}
+	o.item(it)
+}
+
+func (o PostOptions) item(it Item) {
+	if o.gate != nil && o.gate.ctrl != nil && o.gate.ctrl.OnItem != nil {
+		o.gate.ctrl.OnItem(it)
+	}
+}
+
+// stage tells the progress screen which stage starts and how many items it takes (phase 41b).
+func (o PostOptions) stage(name string, total int) {
+	if o.gate != nil && o.gate.ctrl != nil && o.gate.ctrl.OnStage != nil {
+		o.gate.ctrl.OnStage(name, total)
+	}
+}
+
+// folders gives the progress screen the files' exact outcomes at the end (phase 41b).
+func (o PostOptions) folders(files map[string]string) {
+	if o.gate != nil && o.gate.ctrl != nil && o.gate.ctrl.OnFolders != nil {
+		o.gate.ctrl.OnFolders(files)
+	}
 }
 
 // filesTotal tells the progress screen how many files the post takes (phase 39c).

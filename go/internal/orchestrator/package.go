@@ -30,15 +30,16 @@ type packageSource struct {
 
 // PackageCounts are the package outcomes of a live post. Fields are in sorted key order.
 type PackageCounts struct {
-	Created    int `json:"created"`
-	Failed     int `json:"failed"`
-	Invalid    int `json:"invalid"`
-	Matched    int `json:"matched"` // the package code exists in the cloud: nothing sent
-	Past       int `json:"past"`    // every detail ended before the business date: not migrated
-	Skipped    int `json:"skipped"` // done in an earlier run
-	Superseded int `json:"superseded"`
-	Unfinished int `json:"unfinished"`
-	Updated    int `json:"updated,omitempty"` // in the cloud already, updated from a newer export (phase 19)
+	Created      int `json:"created"`
+	Failed       int `json:"failed"`
+	Invalid      int `json:"invalid"`
+	Matched      int `json:"matched"` // the package code exists in the cloud: nothing sent
+	Past         int `json:"past"`    // every detail ended before the business date: not migrated
+	Skipped      int `json:"skipped"` // done in an earlier run
+	Superseded   int `json:"superseded"`
+	Unfinished   int `json:"unfinished"`
+	UpdateFailed int `json:"updateFailed,omitempty"` // of Failed: in OPERA Cloud already, the update refused (phase 41b)
+	Updated      int `json:"updated,omitempty"`      // in the cloud already, updated from a newer export (phase 19)
 }
 
 func (c *PackageCounts) add(o outcome) {
@@ -55,6 +56,9 @@ func (c *PackageCounts) add(o outcome) {
 		c.Skipped++
 	case outFailed, outUpdateFailed:
 		c.Failed++
+		if o == outUpdateFailed {
+			c.UpdateFailed++
+		}
 	case outInvalid:
 		c.Invalid++
 	case outUnfinished:

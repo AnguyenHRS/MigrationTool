@@ -85,6 +85,41 @@ func fileOutcome(o outcome) string {
 	return FileSuccess
 }
 
+// FolderGroup folds a file outcome into the three groups Step 5 shows (phase 41b, user
+// 2026-11-27): Failed and FailedUpdate → Failed; Pending, UPDATE and Ignore → Pending; Success →
+// Success; NotSent (stays in the folder) and "" → "".
+func FolderGroup(o string) string {
+	switch o {
+	case FileSuccess:
+		return FileSuccess
+	case FileFailed, FileFailedUpdate:
+		return FileFailed
+	case FilePending, FileUpdate, FileIgnore:
+		return FilePending
+	}
+	return ""
+}
+
+// recordFolder is the group one finished record sends its file to (phase 41b), by the rules of
+// note and settleInCloud: its own record not in OPERA Cloud → Failed; in OPERA Cloud with a step
+// refused, waiting or unfinished, or set aside or ignored → Pending; else Success.
+func recordFolder(r jobResult) string {
+	own := fileOutcome(r.profile)
+	if own == FileFailed || own == FileNotSent {
+		return FolderGroup(own)
+	}
+	g := FolderGroup(own)
+	for _, o := range []outcome{r.ar, r.routing, r.fixed, r.keywords, r.preferences, r.negotiated, r.commission, r.profileRouting} {
+		if o == outNone {
+			continue
+		}
+		if s := fileOutcome(o); s == FileFailed || s == FilePending {
+			g = FilePending // the record is in OPERA Cloud: a refused step waits (settleInCloud)
+		}
+	}
+	return g
+}
+
 // note records one job outcome of the file's own record or of one of its own steps (routing,
 // fixed charges, AR account, keywords, preferences, negotiated rates, commission,
 // relationships): a refused step makes the file Failed too (decisions.md 2026-11-24).

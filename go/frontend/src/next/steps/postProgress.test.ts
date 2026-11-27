@@ -1,48 +1,68 @@
 // Run with `npm test` (node --test; Node strips the types, no extra package).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { fileBar, fileKindLine, fileKindRows, folderLine, planned, progressOf, totalsOf, type PostBatch } from './postProgress.ts'
+import { fileBar, fileRows, folderLine, folderTiles, planned, recordRows, stageLine, summaryCsv, updateTotals, type PostBatch } from './postProgress.ts'
 
-const dry = { profiles: { planned: 3000, fromReservations: 0 }, reservations: { planned: 10 }, cancels: 0 }
+// PDXSIN-UAT run 20261127-115833 (user, 2026-11-27: Details showed 713 / 266): 566 reservation
+// files, Success 351, Pending 203, Failed 12 in files.json; 914 guests inside them.
+const pdxsin = {
+  run: '20261127-115833',
+  fileFolders: { reservation: { success: 351, pending: 203, failed: 12 } },
+  filesProcessed: 566,
+  profiles: { created: 150, failed: 0, fromReservations: 150, invalid: 0, matched: 0, skipped: 764, unfinished: 0 },
+  reservations: { created: 138, failed: 91, invalid: 0, matched: 0, skipped: 573, superseded: 46, unfinished: 0, updated: 2, waiting: 1 },
+}
 
-test('live batch: running totals per kind, nothing kept back counted while posting', () => {
-  const batch: PostBatch = { counts: { profile: { created: 1, matched: 2, failed: 1, waiting: 1 } }, lines: [] }
-  const p = progressOf(batch, undefined, dry, true)
+test('phase 41b: after the post the tiles are the folders of files.json', () => {
+  assert.deepEqual(folderTiles(undefined, pdxsin, false), { success: 351, failed: 12, pending: 203, processed: 566, total: 566, final: true })
+  assert.equal(folderTiles(undefined, { reservations: { created: 1 } }, false), undefined) // before 41b
+})
+
+test('phase 41b: while posting the tiles are the live groups, the total the files the post takes', () => {
+  const b: PostBatch = { counts: {}, lines: [], filesTotal: 566, folders: { success: 40, failed: 2, pending: 8 } }
+  assert.deepEqual(folderTiles(b, undefined, true), { success: 40, failed: 2, pending: 8, processed: 50, total: 566, final: false })
+  assert.deepEqual(folderTiles({ ...b, final: true }, undefined, true)?.final, true)
+  assert.deepEqual(folderTiles(undefined, undefined, true), { success: 0, failed: 0, pending: 0, processed: 0, total: 0, final: false })
+})
+
+test('the bar counts files, never past the total', () => {
+  assert.equal(fileBar({ counts: {}, lines: [] }), undefined)
+  assert.deepEqual(fileBar({ counts: {}, lines: [], files: 12, filesTotal: 25 }), { done: 12, total: 25 })
+  assert.deepEqual(fileBar({ counts: {}, lines: [], files: 27, filesTotal: 25 }), { done: 25, total: 25 })
+  assert.deepEqual(fileBar({ counts: {}, lines: [], filesTotal: 25, folders: { success: 3, failed: 1, pending: 1 } }), { done: 5, total: 25 })
+})
+
+test('phase 41b: the stage line moves while the guests inside reservation files are created', () => {
+  assert.equal(stageLine({ counts: {}, lines: [] }), '')
+  assert.equal(stageLine({ counts: {}, lines: [], stage: 'profiles', stageDone: 120, stageTotal: 914 }), 'Profiles, with the guests inside reservation and block files: 120 of 914')
+  assert.equal(stageLine({ counts: {}, lines: [], stage: 'steps', stageDone: 3, stageTotal: 0 }), 'Block links, room routing, shares and check-ins…')
+})
+
+test('phase 41b: the summary counts every record inside the files, updates apart', () => {
+  const rows = recordRows(pdxsin)
   assert.deepEqual(
-    p.map((k) => [k.kind, k.total, k.done, k.created, k.failed, k.waiting, k.kept]),
+    rows.map((r) => [r.label, r.created, r.already, r.updated, r.updateFailed, r.failed, r.waiting, r.note]),
     [
-      ['profile', 3000, 3, 1, 1, 1, 0],
-      ['reservation', 10, 0, 0, 0, 0, 0],
+      ['Profiles', 150, 764, 0, 0, 0, 0, '150 from inside reservation or block files'],
+      ['Reservations', 138, 573, 2, 0, 91, 1, undefined],
     ],
   )
-  assert.deepEqual(totalsOf(p), { sent: 1, failed: 1, left: 1, already: 2 })
+  // A refused update is counted in failed by Go; the summary shows it as a failed update only.
+  const upd = recordRows({ reservations: { created: 0, failed: 3, updateFailed: 2, updated: 5 }, notSent: { reservations: 4 } })
+  assert.deepEqual([upd[0].failed, upd[0].updateFailed, upd[0].updated, upd[0].notSent], [1, 2, 5, 4])
+  assert.deepEqual(updateTotals(upd), { updated: 5, failed: 2 })
+  assert.deepEqual(recordRows(undefined), [])
 })
 
-test('a later batch replaces the earlier one (totals, not changes)', () => {
-  const first: PostBatch = { counts: { profile: { created: 5 } }, lines: [] }
-  const later: PostBatch = { counts: { profile: { created: 9 } }, lines: [] }
-  assert.equal(progressOf(first, undefined, dry, true)[0].done, 5)
-  assert.equal(progressOf(later, undefined, dry, true)[0].done, 9)
-})
-
-test('after the post: the summary decides, with the records not sent', () => {
-  const sum = { profiles: { created: 1, skipped: 3, invalid: 1 }, reservations: { waiting: 2, unfinished: 1 }, notSent: { profiles: 2995 } }
-  const batch: PostBatch = { counts: { profile: { created: 99 } }, lines: [] }
-  const p = progressOf(batch, sum, dry, false)
-  const prof = p.find((k) => k.kind === 'profile')!
-  assert.deepEqual([prof.done, prof.created, prof.failed, prof.kept], [4, 1, 1, 2995])
-  assert.deepEqual(totalsOf(p), { sent: 1, failed: 1, left: 2998, already: 3 })
-})
-
-test('no dry run and no post: no tiles', () => {
-  assert.deepEqual(progressOf(undefined, undefined, undefined, false), [])
-})
-
-test('3,000-record batch is cheap', () => {
-  const batch: PostBatch = { counts: { profile: { created: 1 } }, lines: [] }
-  const t0 = performance.now()
-  for (let i = 0; i < 3000; i++) progressOf(batch, undefined, dry, true)
-  assert.ok(performance.now() - t0 < 500)
+test('phase 41b: Export CSV holds the files per folder and the records per kind', () => {
+  const csv = summaryCsv(pdxsin).split('\r\n')
+  assert.equal(csv[0], 'Run,20261127-115833')
+  assert.equal(csv[2], 'Files,Success,Failed,Pending,Total')
+  assert.equal(csv[3], 'Reservations,351,12,203,566')
+  assert.equal(csv[4], 'All files,351,12,203,566')
+  assert.equal(csv[7], 'Profiles,150,764,0,0,0,0,0,0,150 from inside reservation or block files')
+  assert.equal(csv[8], 'Reservations,138,573,2,0,91,1,0,0,')
+  assert.deepEqual(fileRows({}), [])
 })
 
 test('planned counts the records whose failed steps are sent again (phase 35c)', () => {
@@ -51,35 +71,8 @@ test('planned counts the records whose failed steps are sent again (phase 35c)',
   assert.equal(planned(d, 'reservations'), 4)
 })
 
-test('phase 39c: the result in files, one kind per file, the kinds add up to the files processed', () => {
-  // PDXSIN-UAT run 20261126-115920: 25 reservation files; their guest profiles are not counted.
-  const sum = { filesProcessed: 25, fileKinds: { reservation: { created: 9, skipped: 13, failed: 3 } }, profiles: { skipped: 74 } }
-  assert.equal(fileKindLine(sum), '25 files processed. Reservations: 9 created · 13 already in OPERA Cloud · 3 failed.')
-  const two = { filesProcessed: 4, fileKinds: { block: { created: 1, waiting: 1 }, reservation: { skipped: 2 } } }
-  assert.equal(fileKindLine(two), '4 files processed. Blocks: 1 created · 0 already in OPERA Cloud · 0 failed · 1 waiting. Reservations: 0 created · 2 already in OPERA Cloud · 0 failed.')
-  assert.equal(fileKindLine({ reservations: { created: 1 } }), '')
-})
-
 test('phase 39c: every folder is named with its count', () => {
   const moved = { Failed: Array(16).fill('f'), Pending: Array(9).fill('p') }
   assert.equal(folderLine(moved, 0, 0), 'Files moved (25): Success 0 · Failed 16 · Pending 9 · UPDATE 0 · Ignore 0.')
   assert.equal(folderLine({ Success: ['a'] }, 2, 3), 'Files moved (1): Success 1 · Failed 0 · Pending 0 · UPDATE 0 · Ignore 0; 2 from Failed, UPDATE or Pending to Success (every record done now); 3 left in the folder (not sent: the post was stopped).')
-})
-
-test('phase 39c: the bar counts files, never past the total', () => {
-  assert.equal(fileBar({ counts: {}, lines: [] }), undefined)
-  assert.deepEqual(fileBar({ counts: {}, lines: [], files: 12, filesTotal: 25 }), { done: 12, total: 25 })
-  assert.deepEqual(fileBar({ counts: {}, lines: [], files: 27, filesTotal: 25 }), { done: 25, total: 25 })
-})
-
-test('the Last post lines: one row per kind, its tone from failed and waiting', () => {
-  const sum = { filesProcessed: 400, fileKinds: { reservation: { created: 227, skipped: 94, failed: 75, waiting: 3, setAside: 1 }, profile: { created: 2 } } }
-  assert.deepEqual(fileKindRows(sum), {
-    processed: 400,
-    rows: [
-      { label: 'Profiles', text: '2 created · 0 already in OPERA Cloud · 0 failed', tone: 'ok' },
-      { label: 'Reservations', text: '227 created · 94 already in OPERA Cloud · 75 failed · 3 waiting · 1 set aside (UPDATE)', tone: 'bad' },
-    ],
-  })
-  assert.equal(fileKindRows({}), undefined)
 })

@@ -51,6 +51,7 @@ func (a *App) PostRecords(folder string, choice PostChoice, limit int, hotelCode
 	// app does not try OPERA Cloud again by itself (user, 2026-11-22).
 	ctrl.OnPause = batch.paused
 	ctrl.OnFiles = batch.filesTotal
+	ctrl.OnStage, ctrl.OnItem, ctrl.OnFolders = batch.stageStart, batch.item, batch.folders
 	ctrl.Manual = true
 	a.mu.Lock()
 	if a.post != nil || a.busy {

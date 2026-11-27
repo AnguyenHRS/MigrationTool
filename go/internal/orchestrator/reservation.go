@@ -20,16 +20,17 @@ const PMSID = "PMSID"
 
 // ResCounts are the reservation outcomes of a run. Fields are in sorted key order.
 type ResCounts struct {
-	Created    int `json:"created"`
-	Failed     int `json:"failed"`               // this run, or earlier and the file is unchanged
-	Invalid    int `json:"invalid"`              // not posted: error problems
-	Matched    int `json:"matched"`              // a cloud reservation with this PMSID exists; its ID is used
-	Past       int `json:"past,omitempty"`       // departs by the business date: not migrated
-	Skipped    int `json:"skipped"`              // done in an earlier run
-	Superseded int `json:"superseded,omitempty"` // older messages of a reservation, not posted (phase 18e)
-	Unfinished int `json:"unfinished"`
-	Updated    int `json:"updated,omitempty"` // in the cloud already, updated from a newer export (phase 19)
-	Waiting    int `json:"waiting"`           // a profile it needs has no cloud ID yet
+	Created      int `json:"created"`
+	Failed       int `json:"failed"`               // this run, or earlier and the file is unchanged
+	Invalid      int `json:"invalid"`              // not posted: error problems
+	Matched      int `json:"matched"`              // a cloud reservation with this PMSID exists; its ID is used
+	Past         int `json:"past,omitempty"`       // departs by the business date: not migrated
+	Skipped      int `json:"skipped"`              // done in an earlier run
+	Superseded   int `json:"superseded,omitempty"` // older messages of a reservation, not posted (phase 18e)
+	Unfinished   int `json:"unfinished"`
+	UpdateFailed int `json:"updateFailed,omitempty"` // of Failed: in OPERA Cloud already, the update refused (phase 41b)
+	Updated      int `json:"updated,omitempty"`      // in the cloud already, updated from a newer export (phase 19)
+	Waiting      int `json:"waiting"`                // a profile it needs has no cloud ID yet
 }
 
 func (c *ResCounts) add(o outcome) {
@@ -46,6 +47,9 @@ func (c *ResCounts) add(o outcome) {
 		c.Skipped++
 	case outFailed, outUpdateFailed:
 		c.Failed++
+		if o == outUpdateFailed {
+			c.UpdateFailed++
+		}
 	case outInvalid:
 		c.Invalid++
 	case outUnfinished:

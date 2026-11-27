@@ -27,15 +27,16 @@ type rateSource struct {
 
 // RateCounts are the rate outcomes of a live post. Fields are in sorted key order.
 type RateCounts struct {
-	Created    int `json:"created"`
-	Failed     int `json:"failed"` // incl. rates that are not ACTIVE in V5
-	Invalid    int `json:"invalid"`
-	Matched    int `json:"matched"` // the rate code exists in the cloud: nothing sent
-	Skipped    int `json:"skipped"` // done in an earlier run
-	Superseded int `json:"superseded"`
-	Unfinished int `json:"unfinished"`
-	Updated    int `json:"updated,omitempty"` // in the cloud already, updated from a newer export (phase 19)
-	Waiting    int `json:"waiting"`           // its base rate does not exist yet
+	Created      int `json:"created"`
+	Failed       int `json:"failed"` // incl. rates that are not ACTIVE in V5
+	Invalid      int `json:"invalid"`
+	Matched      int `json:"matched"` // the rate code exists in the cloud: nothing sent
+	Skipped      int `json:"skipped"` // done in an earlier run
+	Superseded   int `json:"superseded"`
+	Unfinished   int `json:"unfinished"`
+	UpdateFailed int `json:"updateFailed,omitempty"` // of Failed: in OPERA Cloud already, the update refused (phase 41b)
+	Updated      int `json:"updated,omitempty"`      // in the cloud already, updated from a newer export (phase 19)
+	Waiting      int `json:"waiting"`                // its base rate does not exist yet
 }
 
 func (c *RateCounts) add(o outcome) {
@@ -52,6 +53,9 @@ func (c *RateCounts) add(o outcome) {
 		c.Skipped++
 	case outFailed, outUpdateFailed:
 		c.Failed++
+		if o == outUpdateFailed {
+			c.UpdateFailed++
+		}
 	case outInvalid:
 		c.Invalid++
 	case outUnfinished:

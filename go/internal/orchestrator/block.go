@@ -27,16 +27,17 @@ type blockSource struct {
 
 // BlockCounts are the block outcomes of a run. Fields are in sorted key order.
 type BlockCounts struct {
-	Created    int `json:"created"`
-	Failed     int `json:"failed"`
-	Ignored    int `json:"ignored,omitempty"` // status Cancel, Lost or Refused in OPERA Cloud: not migrated (phase 28b)
-	Invalid    int `json:"invalid"`
-	Matched    int `json:"matched"` // a cloud block with this code exists; its ID is used
-	Past       int `json:"past"`    // ended before the business date: not migrated
-	Skipped    int `json:"skipped"` // done in an earlier run
-	Unfinished int `json:"unfinished"`
-	Updated    int `json:"updated,omitempty"` // in the cloud already, updated from a newer export (phase 19)
-	Waiting    int `json:"waiting"`           // a profile it needs has no cloud ID yet, or the house lacks its rooms
+	Created      int `json:"created"`
+	Failed       int `json:"failed"`
+	Ignored      int `json:"ignored,omitempty"` // status Cancel, Lost or Refused in OPERA Cloud: not migrated (phase 28b)
+	Invalid      int `json:"invalid"`
+	Matched      int `json:"matched"` // a cloud block with this code exists; its ID is used
+	Past         int `json:"past"`    // ended before the business date: not migrated
+	Skipped      int `json:"skipped"` // done in an earlier run
+	Unfinished   int `json:"unfinished"`
+	UpdateFailed int `json:"updateFailed,omitempty"` // of Failed: in OPERA Cloud already, the update refused (phase 41b)
+	Updated      int `json:"updated,omitempty"`      // in the cloud already, updated from a newer export (phase 19)
+	Waiting      int `json:"waiting"`                // a profile it needs has no cloud ID yet, or the house lacks its rooms
 }
 
 func (c *BlockCounts) add(o outcome) {
@@ -53,6 +54,9 @@ func (c *BlockCounts) add(o outcome) {
 		c.Skipped++
 	case outFailed, outUpdateFailed:
 		c.Failed++
+		if o == outUpdateFailed {
+			c.UpdateFailed++
+		}
 	case outInvalid:
 		c.Invalid++
 	case outUnfinished:

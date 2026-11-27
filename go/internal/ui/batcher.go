@@ -28,6 +28,24 @@ type PostBatch struct {
 	// FilesTotal: the files the post takes, 0 until it says (phase 39c).
 	Files      int `json:"files"`
 	FilesTotal int `json:"filesTotal"`
+	// Phase 41b (user, 2026-11-27): the files processed so far by the folder they go to
+	// (Success, Failed, Pending as orchestrator.FolderGroup folds them). While the post runs
+	// each file's group comes from its own records; Final: the post's exact outcomes (files.json),
+	// the numbers the sort moves into each folder.
+	Folders FolderCounts `json:"folders"`
+	Final   bool         `json:"final"`
+	// Stage: the stage running (profiles, packages, rates, blocks, reservations, steps, cancels,
+	// stays; "" before the first); its items finished and the items it takes (0: not known).
+	Stage      string `json:"stage"`
+	StageDone  int    `json:"stageDone"`
+	StageTotal int    `json:"stageTotal"`
+}
+
+// FolderCounts are files per folder group.
+type FolderCounts struct {
+	Failed  int `json:"failed"`
+	Pending int `json:"pending"`
+	Success int `json:"success"`
 }
 
 // eventBatcher gathers a post's events and log lines and sends them as PostBatch. Safe for
@@ -35,8 +53,13 @@ type PostBatch struct {
 type eventBatcher struct {
 	mu     sync.Mutex
 	counts map[string]map[string]int
-	files  map[string]bool // the files processed so far (phase 39c)
+	files  map[string]string // the files processed so far (phase 39c) -> their group (41b)
+	embed  map[string]bool   // files whose guest profile failed or waits: Pending at least (41b)
+	final  map[string]string // the post's exact outcomes, once it sent them (41b)
 	total  int
+	stage  string
+	sDone  int
+	sTotal int
 	lines  []string
 	reason string
 	dirty  bool
@@ -47,7 +70,7 @@ type eventBatcher struct {
 }
 
 func newEventBatcher(emit func(PostBatch)) *eventBatcher {
-	return &eventBatcher{counts: map[string]map[string]int{}, files: map[string]bool{}, lines: []string{}, emit: emit}
+	return &eventBatcher{counts: map[string]map[string]int{}, files: map[string]string{}, embed: map[string]bool{}, lines: []string{}, emit: emit}
 }
 
 // start sends a batch every interval while something changed, until close.
@@ -85,14 +108,88 @@ func (b *eventBatcher) event(e orchestrator.Event) {
 		b.counts[e.Kind] = map[string]int{}
 	}
 	b.counts[e.Kind][e.Outcome]++
-	// Every event is a file's own record (a profile inside a reservation file sends none), so
-	// its file, and the older versions sorted with it, are processed.
-	for _, f := range append([]string{e.File}, e.Also...) {
-		if f != "" {
-			b.files[f] = true
+	b.dirty = true
+}
+
+// groupRank: the worst group of a file's records wins, as orchestrator's fileRank.
+var groupRank = map[string]int{"": 0, orchestrator.FileSuccess: 1, orchestrator.FilePending: 2, orchestrator.FileFailed: 3}
+
+// item counts one finished item of the stage running (Control.OnItem, phase 41b). A file's own
+// record makes the file processed, with the worst group of its records; a guest profile that
+// failed or waits only keeps its file out of Success.
+func (b *eventBatcher) item(it orchestrator.Item) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.sDone++
+	b.dirty = true
+	if it.File == "" {
+		return
+	}
+	if it.Embedded {
+		if it.Folder != "" {
+			b.embed[it.File] = true
+		}
+		return
+	}
+	for _, f := range append([]string{it.File}, it.Also...) {
+		if cur, seen := b.files[f]; !seen || groupRank[it.Folder] > groupRank[cur] {
+			b.files[f] = it.Folder
 		}
 	}
+}
+
+// stageStart records the stage that starts (Control.OnStage).
+func (b *eventBatcher) stageStart(name string, total int) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.stage, b.sDone, b.sTotal = name, 0, total
 	b.dirty = true
+}
+
+// folders records the post's exact outcomes (Control.OnFolders): from now on the batch counts
+// them, so the screen shows what the sort moves.
+func (b *eventBatcher) folders(files map[string]string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.final = maps.Clone(files)
+	b.dirty = true
+}
+
+// folderCounts counts the files processed by group: the exact outcomes once the post sent them,
+// else the live groups.
+func (b *eventBatcher) folderCounts() (FolderCounts, int) {
+	var c FolderCounts
+	add := func(g string) bool {
+		switch g {
+		case orchestrator.FileSuccess:
+			c.Success++
+		case orchestrator.FileFailed:
+			c.Failed++
+		case orchestrator.FilePending:
+			c.Pending++
+		default:
+			return false
+		}
+		return true
+	}
+	n := 0
+	if b.final != nil {
+		for _, o := range b.final {
+			if add(orchestrator.FolderGroup(o)) {
+				n++
+			}
+		}
+		return c, n
+	}
+	for f, g := range b.files {
+		if g == orchestrator.FileSuccess && b.embed[f] {
+			g = orchestrator.FilePending
+		}
+		if add(g) {
+			n++
+		}
+	}
+	return c, n
 }
 
 // filesTotal records how many files the post takes (Control.OnFiles).
@@ -129,8 +226,9 @@ func (b *eventBatcher) flush() {
 		b.mu.Unlock()
 		return
 	}
+	folders, files := b.folderCounts()
 	batch := PostBatch{Counts: make(map[string]map[string]int, len(b.counts)), Lines: append([]string{}, b.lines...), PausedReason: b.reason,
-		Files: len(b.files), FilesTotal: b.total}
+		Files: files, FilesTotal: b.total, Folders: folders, Final: b.final != nil, Stage: b.stage, StageDone: b.sDone, StageTotal: b.sTotal}
 	for k, c := range b.counts {
 		batch.Counts[k] = maps.Clone(c)
 	}

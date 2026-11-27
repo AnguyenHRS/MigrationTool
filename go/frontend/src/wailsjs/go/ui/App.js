@@ -398,6 +398,10 @@ export function SaveOpenSteps(arg1, arg2) {
   return window['go']['ui']['App']['SaveOpenSteps'](arg1, arg2);
 }
 
+export function SavePostSummary(arg1, arg2) {
+  return window['go']['ui']['App']['SavePostSummary'](arg1, arg2);
+}
+
 export function SelectHotel(arg1) {
   return window['go']['ui']['App']['SelectHotel'](arg1);
 }

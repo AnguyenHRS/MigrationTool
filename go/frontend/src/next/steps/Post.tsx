@@ -22,7 +22,8 @@ import { Summary, troubleshootPrompt } from '../../screens/Post'
 import { Hint, Pill, StepHead } from '../parts'
 import { operationsOf, OptionsWarning, PostOptions } from './PostOptions'
 import type { Migration } from './migration'
-import { fileBar, fileKindRows, folderLine, kinds, planned, progressOf, totalsOf, type Counts, type PostBatch } from './postProgress'
+import { fileBar, folderLine, folderTiles, kinds, planned, stageLine, type Counts, type FolderTiles as FolderTilesData, type PostBatch } from './postProgress'
+import PostSummary from './PostSummary'
 import type { ui } from '../../wailsjs/go/models'
 
 interface ReportOut {
@@ -186,6 +187,25 @@ function leftBy(s: Summary | undefined): number {
   }, kept)
 }
 
+// FolderTiles: the files of the post by the folder they go to (phase 41b). Failed holds
+// Failed_update; Pending holds UPDATE and Ignore (user, 2026-11-27).
+function FolderTiles({ t }: { t: FolderTilesData }) {
+  const tile = (label: string, n: number, tone: string, title: string) => (
+    <div className={'n-tile n-ftile ' + tone} title={title}>
+      <span className="n-tile-n">{n}</span>
+      <span>{label}</span>
+    </div>
+  )
+  return (
+    <div className="n-tiles n-ftiles" aria-label="Files by folder">
+      {tile('Success', t.success, 'ok', 'Files whose records are all in OPERA Cloud: moved to Success')}
+      {tile('Failed', t.failed, t.failed ? 'bad' : 'ok', 'Files with a record not in OPERA Cloud (refused or invalid): moved to Failed; a refused update of a record in OPERA Cloud goes to Failed_update')}
+      {tile('Pending', t.pending, t.pending ? 'warn' : 'ok', 'Files whose records are in OPERA Cloud with a step that waits or was refused: moved to Pending; files set aside go to UPDATE, files with nothing to migrate to Ignore')}
+      {!t.final && <span className="n-dim n-ftile-note">So far. A file can still move to Pending in the steps after the reservations (block links, shares, check-ins); the numbers at the end are the folders.</span>}
+    </div>
+  )
+}
+
 export default function Post(props: { m: Migration; hotel: ui.HotelCard; active: boolean; onCheck: () => void; onReview: () => void; onVerify: () => void }) {
   const hotelId = props.hotel.hotelId
   const { folder, choice, gate, refreshGate, post, refreshPost, planChange, endRound } = props.m
@@ -209,6 +229,7 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
   const [details, setDetails] = useState(false)
   const [showOpen, setShowOpen] = useState(false)
   const [showFailed, setShowFailed] = useState(false) // Post failed files again (phase 35c)
+  const [showSummary, setShowSummary] = useState(false) // the end-of-post summary (phase 41b), opens after each post
   const [steps, stepsErr, readSteps] = useOpenSteps(props.hotel.key + '|' + busy + '|' + (post?.lastPost ?? ''), props.active && !busy)
   // Records resolved by hand (phase 23d): their rows leave the Pending list.
   const [byHand, setByHand] = useState<string[]>([])
@@ -291,6 +312,7 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
     setReport(undefined)
     setProblems(undefined)
     setSorted('')
+    setShowSummary(false)
     setPaused(false)
     setStopping(false)
     listening.current = true
@@ -308,6 +330,7 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
         mark('files sorted')
         await Promise.all([loadProblems(s.out), loadReport(s.run)])
         mark('problems and report read')
+        setShowSummary(true) // user, 2026-11-27: the summary opens by itself after a post
       } else if (failure(r)) {
         setErr('The post could not run: ' + failure(r))
       }
@@ -384,18 +407,13 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
     App.CloseAfterPost()
   }
 
-  // Progress per kind: from the live batch while posting, else from the summary shown.
-  const progress = progressOf(batch, sum as Record<string, unknown> | undefined, dry, busy)
-  // The one line of the main card: every kind together.
-  const { sent, failed, left, already } = totalsOf(progress)
-  const goal = Math.min(countOK ? n : 1, remaining || n || 1)
-  const open = [failed ? `${failed} failed` : '', left ? `${left} still to post` : ''].filter(Boolean).join(', ')
-  // The last post in files, one line per kind (phase 39c); a summary from before 39c keeps the records line.
-  const lastFiles = fileKindRows(sum as Record<string, unknown> | undefined)
-  const outcome =
-    [`${sent} sent`, already > 0 ? `${already} already in OPERA Cloud` : '', failed ? `${failed} failed` : '', left ? `${left} still to post` : ''].filter(Boolean).join(' · ')
-  // While posting, the bar counts files once the post has said how many it takes (phase 39c).
+  // Phase 41b (user, 2026-11-27): files only, by the folder the sort moves them to, folded into
+  // Success, Failed (and Failed_update) and Pending (and UPDATE, Ignore). Live while posting, the
+  // exact numbers once the post sent them.
+  const tiles = folderTiles(batch, sum as Record<string, unknown> | undefined, busy)
+  const open = [tiles?.failed ? `${plural(tiles.failed, 'file')} failed` : '', tiles?.pending ? `${plural(tiles.pending, 'file')} pending` : ''].filter(Boolean).join(', ')
   const bar = fileBar(batch)
+  const stage = stageLine(batch)
   // Done only when no XML file is left; a new export in the folder needs Check and Review.
   const allPosted = empty && !!post?.done
   const nothingLeft = empty && !!last && !post?.done
@@ -448,24 +466,23 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
       />
 
       <section className="n-card n-form">
-        {!busy && sum && lastFiles && (
+        {!busy && sum && tiles && (
           <div className="n-lastpost">
             <div className="n-row">
-              <span className="n-dim">Last post:</span>
-              {lastFiles.processed !== undefined && <span>{plural(lastFiles.processed, 'file')} processed</span>}
+              <span className="n-dim">Last post: {plural(tiles.processed, 'file')} processed</span>
+              <button type="button" className="n-btn" onClick={() => setShowSummary(true)} title="Files per folder and records per kind of the last post, with Export CSV">
+                Summary
+              </button>
             </div>
-            {lastFiles.rows.map((r) => (
-              <div key={r.label} className="n-row">
-                <Pill tone={r.tone}>{r.label}</Pill>
-                <span>{r.text}</span>
-              </div>
-            ))}
+            <FolderTiles t={tiles} />
           </div>
         )}
-        {!busy && sum && !lastFiles && (
+        {!busy && sum && !tiles && !sum.interrupted && (
           <div className="n-row">
-            <span className="n-dim">Last post:</span>
-            <Pill tone={failed ? 'bad' : left ? 'warn' : 'ok'}>{outcome}</Pill>
+            <span className="n-dim">Last post: made before the files were counted by folder; the next post shows them.</span>
+            <button type="button" className="n-btn" onClick={() => setShowSummary(true)} title="Records per kind of the last post, with Export CSV">
+              Summary
+            </button>
           </div>
         )}
         {busy ? (
@@ -476,20 +493,15 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
                 {batch?.pausedReason}. The records under way wait and nothing new starts. When OPERA Cloud answers again, Resume; or Stop, and the records left stay in the folder for the next post.
               </p>
             )}
-            {bar ? (
-              <div className="n-bar" role="progressbar" aria-label="Files processed" aria-valuemin={0} aria-valuemax={bar.total} aria-valuenow={bar.done}>
-                <span style={{ width: Math.min(100, (100 * bar.done) / bar.total) + '%' }} />
-              </div>
-            ) : (
-              <div className="n-bar" role="progressbar" aria-label="Records sent" aria-valuemin={0} aria-valuemax={goal} aria-valuenow={Math.min(sent, goal)}>
-                <span style={{ width: Math.min(100, (100 * sent) / goal) + '%' }} />
-              </div>
-            )}
+            <div className="n-bar n-bar-big" role="progressbar" aria-label="Files processed" aria-valuemin={0} aria-valuemax={bar?.total ?? 0} aria-valuenow={bar?.done ?? 0}>
+              <span style={{ width: bar ? Math.min(100, (100 * bar.done) / bar.total) + '%' : '0%' }} />
+            </div>
+            <div className="n-row n-postcount">
+              <b>{bar ? `${bar.done} of ${plural(bar.total, 'file')} processed` : 'Starting…'}</b>
+              {stage && <span className="n-dim">{stage}</span>}
+            </div>
+            {tiles && <FolderTiles t={tiles} />}
             <div className="n-row">
-              <span>
-                {bar ? `${bar.done} of ${bar.total} files processed` : `${sent} of ${goal} sent`}
-                {failed ? ` · ${failed} failed` : ''}
-              </span>
               <button type="button" className="n-btn" onClick={pause} disabled={stopping} title={held ? 'Go on with the next records' : 'Hold the next records; the ones being sent finish'}>
                 {held ? 'Resume' : 'Pause'}
               </button>
@@ -587,6 +599,7 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
         )}
       </section>
 
+      {!busy && showSummary && sum && <PostSummary sum={sum as Record<string, unknown>} sorted={sorted} onClose={() => setShowSummary(false)} />}
       {!busy && showOpen && <OpenSteps result={steps} error={stepsErr} onClose={() => setShowOpen(false)} onRefresh={readSteps} action={manual} />}
       {!busy && showFailed && !!folder && <FailedFiles folder={folder} onRestored={() => void endRound()} onClose={() => setShowFailed(false)} />}
 
@@ -645,8 +658,8 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
 
       {(busy || sum) && (
         <section className="n-card n-more">
-          <button type="button" className="n-disclose" aria-expanded={details} onClick={() => setDetails(!details)} title="Counts per kind, the Pending list (what failed or waits, and why; warnings on request), the run files and the AI's error report">
-            <span>Details (counts per kind, Pending list, run files, AI causes, sent bodies)</span>
+          <button type="button" className="n-disclose" aria-expanded={details} onClick={() => setDetails(!details)} title="The Pending list (what failed or waits, and why; warnings on request), the run files and the AI's error report">
+            <span>Details (Pending list, run files, AI causes, sent bodies)</span>
             <span aria-hidden="true">{details ? '−' : '+'}</span>
           </button>
           {details && (
@@ -669,22 +682,6 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
               {!busy && sorted && <div className="n-msg ok">{sorted}</div>}
               {!busy && report && <div className="n-dim mono">Error report: {report.csv}</div>}
               {!busy && byHandText(report?.byHand) && <div className="n-dim">Resolved by hand (in the job store): {byHandText(report?.byHand)}</div>}
-              {progress.length > 0 && (
-                <div className="n-tiles" aria-label="Progress per kind">
-                  {progress.map((p) => (
-                    <div key={p.kind} className={'n-tile ' + (p.failed || p.waiting ? 'bad' : 'ok')} title={`dry run ${p.total}; done ${p.done} (sent now ${p.created}); failed ${p.failed}; waiting or unfinished ${p.waiting}; not sent yet ${p.kept}`}>
-                      <span className="n-tile-n">
-                        {p.done}
-                        {p.total > 0 && <span className="n-dim"> / {p.total}</span>}
-                      </span>
-                      <span>{p.label}</span>
-                      {p.failed > 0 && <span className="n-dim">{p.failed} failed</span>}
-                      {p.waiting > 0 && <span className="n-dim">{p.waiting} waiting</span>}
-                      {p.kept > 0 && <span className="n-dim">{p.kept} not sent yet</span>}
-                    </div>
-                  ))}
-                </div>
-              )}
               {busy && (batch?.lines.length ?? 0) > 0 && <pre className="log" style={{ maxHeight: 180, overflow: 'auto' }}>{batch?.lines.join('\n')}</pre>}
               {!busy && (
                 <>

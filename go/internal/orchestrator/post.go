@@ -165,13 +165,14 @@ var DefaultVerifyDelays = []time.Duration{5 * time.Second, 20 * time.Second}
 // PostCounts are the profile outcomes of a run. Fields are in sorted key order.
 type PostCounts struct {
 	Created          int `json:"created"`
-	Failed           int `json:"failed"`            // this run, or earlier and the file is unchanged
-	FromReservations int `json:"fromReservations"`  // of created + matched: from an embedded copy
-	Invalid          int `json:"invalid"`           // not posted: error problems
-	Matched          int `json:"matched"`           // an identical cloud profile exists; its ID is used
-	Skipped          int `json:"skipped"`           // done in an earlier run
-	Unfinished       int `json:"unfinished"`        // outcome unknown; verified on the next run
-	Updated          int `json:"updated,omitempty"` // in the cloud already, updated from a newer export (phase 19)
+	Failed           int `json:"failed"`                 // this run, or earlier and the file is unchanged
+	FromReservations int `json:"fromReservations"`       // of created + matched: from an embedded copy
+	Invalid          int `json:"invalid"`                // not posted: error problems
+	Matched          int `json:"matched"`                // an identical cloud profile exists; its ID is used
+	Skipped          int `json:"skipped"`                // done in an earlier run
+	Unfinished       int `json:"unfinished"`             // outcome unknown; verified on the next run
+	UpdateFailed     int `json:"updateFailed,omitempty"` // of Failed: in OPERA Cloud already, the update refused (phase 41b)
+	Updated          int `json:"updated,omitempty"`      // in the cloud already, updated from a newer export (phase 19)
 }
 
 // ARCounts are the AR account outcomes of a run. Fields are in sorted key order.
@@ -331,7 +332,6 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	res.Problems = opt.Trail.add(res.Problems, pkgIssues...)
 	// Phase 39c: each file's kind and own records, and which were in OPERA Cloud before the post.
 	recs := mainRecords(profiles, reservations, blocks, stays, rates, pkgs)
-	before := doneBefore(ctx, opt.Store, recs)
 	opt.filesTotal(filesToTake(files, len(changed), opt.Limit))
 	runFiles := recordFiles(ctx, opt, profiles, reservations, blocks, stays, rates, pkgs, &hashes)
 	if len(changed) > 0 {
@@ -358,6 +358,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		results[i] = panicResult(store.EntityProfile, profiles[i].file, profiles[i].v5, p)
 		opt.event("profile", profiles[i].v5, profiles[i].file, results[i])
 	}
+	opt.stage("profiles", len(profiles))
 	runPoolOnPanic(ctx, opt.Workers, len(profiles), func(ctx context.Context, i int) {
 		if opt.closed(profiles[i].file) {
 			results[i] = notSentResult()
@@ -366,7 +367,10 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		}
 		if !profiles[i].embedded {
 			opt.event("profile", profiles[i].v5, profiles[i].file, results[i])
-		} else if results[i].profile != outNotSent {
+			return
+		}
+		opt.embeddedEvent(profiles[i].file, results[i])
+		if results[i].profile != outNotSent {
 			// Not a record of its file for the screen, but a record of the store: post.log
 			// has a line for it too (phase 32d).
 			opt.Trail.Record("profile", profiles[i].v5, profiles[i].file, outcomeName(results[i].profile), results[i].problems)
@@ -429,6 +433,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	// shares the outcome of the newest one, as for rates.
 	var pkgRun *packageRun
 	if len(pkgs) > 0 {
+		opt.stage("packages", len(pkgs))
 		counts, presults, run := postPackages(ctx, pkgs, &hashes, opt)
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -455,6 +460,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	// superseded version shares the outcome of the newest one: Success once it is in the
 	// cloud, else Pending (user, 2026-10-25).
 	if len(rates) > 0 {
+		opt.stage("rates", len(rates))
 		counts, rresults := postRates(ctx, rates, pkgRun, &hashes, opt)
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -510,6 +516,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 			bresults[i] = panicResult(store.EntityBlock, blocks[i].file, blocks[i].code, p)
 			opt.event("block", blocks[i].code, blocks[i].file, bresults[i])
 		}
+		opt.stage("blocks", len(blocks))
 		runPoolOnPanic(ctx, opt.Workers, len(blocks), func(ctx context.Context, i int) {
 			if opt.closed(blocks[i].file) {
 				bresults[i] = notSentResult()
@@ -604,6 +611,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 			}
 		}
 	}
+	opt.stage("reservations", len(jobs))
 	runPoolOnPanic(ctx, opt.Workers, len(units), func(ctx context.Context, u int) {
 		postUnit(ctx, units[u], pairOf, all, rids, &hashes, locks, opt, rresults, filled, combined)
 	}, reservationPanic)
@@ -646,6 +654,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	// next run: the user asked for nothing new to start (phase 20d).
 	stopped := opt.gate.stopped()
 	if !stopped {
+		opt.stage("steps", 0) // block links, room routing, shares, check-ins: counted at the end
 		links, issues, err := linkBlocks(ctx, opt)
 		if err != nil {
 			return nil, err
@@ -694,6 +703,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		res.Problems = opt.Trail.add(res.Problems, issues...)
 	}
 	if opt.CancellationSync {
+		opt.stage("cancels", len(cancelled))
 		counts, results := cancels(ctx, cancelled, &hashes, opt)
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -707,6 +717,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	}
 	// Stays, last: they need their profiles only and change nothing the others read.
 	if len(stays) > 0 {
+		opt.stage("stays", len(stays))
 		counts, results := postStays(ctx, stays, &hashes, opt)
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -738,7 +749,8 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		outcomes.follow(first, dups)
 	}
 	res.Files = outcomes.result()
-	res.FileKinds, res.FilesProcessed = fileKindCounts(ctx, opt.Store, res.Files, recs, before)
+	res.FileKinds, res.FilesProcessed = fileKindCounts(res.Files, recs)
+	opt.folders(res.Files)
 	return res, nil
 }
 
@@ -883,6 +895,9 @@ func (c *PostCounts) add(o outcome, embedded bool) {
 		c.Skipped++
 	case outFailed, outUpdateFailed:
 		c.Failed++
+		if o == outUpdateFailed {
+			c.UpdateFailed++
+		}
 	case outInvalid:
 		c.Invalid++
 	case outUnfinished:

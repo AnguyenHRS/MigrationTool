@@ -155,8 +155,9 @@ type PostSummary struct {
 	Commissions    *ARCounts        `json:"commissionAccounts,omitempty"` // only when a commission account is sent (phase 17m)
 	ProfileRouting *ARCounts        `json:"profileRouting,omitempty"`     // only when a profile has routing codes (phase 31a)
 	Changed        int              `json:"changed,omitempty"`            // files set aside into UPDATE (Update changed records = No, phase 19)
-	// FileKinds and FilesProcessed (phase 39c): the processed files per kind of their own record.
-	FileKinds      map[string]*FileKindCounts `json:"fileKinds,omitempty"`
+	// FileKinds and FilesProcessed (phase 39c): the processed files per kind of their own record, by
+	// folder group (phase 41b: fileFolders, so a summary from before 41b is told apart).
+	FileKinds      map[string]*FileKindCounts `json:"fileFolders,omitempty"`
 	FilesProcessed int                        `json:"filesProcessed,omitempty"`
 	// Interrupted: the run was killed midway and summed up at the next start (phase 32d,
 	// recover.go): its counts are in Recovered, the per-kind counts above stay 0.
