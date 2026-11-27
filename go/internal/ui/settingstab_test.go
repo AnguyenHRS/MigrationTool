@@ -85,3 +85,21 @@ func TestSetGeneralSetting(t *testing.T) {
 		t.Error("another key was lost")
 	}
 }
+
+// TestSetDefaultCancellationReason (phase 42b): the key is a row of the Setting tab, saved
+// trimmed and upper-cased, read back; an empty value or Default removes it.
+func TestSetDefaultCancellationReason(t *testing.T) {
+	a, _, root := testApp(t)
+	rows, err := a.SetGeneralSetting("defaultCancellationReason", `" guest "`, false)
+	if err != nil || rowOf(t, rows, "defaultCancellationReason").Value != `"GUEST"` || !strings.Contains(readFile(t, root), `"defaultCancellationReason": "GUEST"`) {
+		t.Fatalf("save: %+v %v", rowOf(t, rows, "defaultCancellationReason"), err)
+	}
+	if _, err := a.SetGeneralSetting("defaultCancellationReason", `"  "`, false); err != nil || strings.Contains(readFile(t, root), "defaultCancellationReason") {
+		t.Errorf("empty value kept: %v", err)
+	}
+	a.SetGeneralSetting("defaultCancellationReason", `"CXL"`, false)
+	rows, err = a.SetGeneralSetting("defaultCancellationReason", "", true)
+	if err != nil || rowOf(t, rows, "defaultCancellationReason").Set || strings.Contains(readFile(t, root), "defaultCancellationReason") {
+		t.Errorf("Default: %v", err)
+	}
+}

@@ -3,6 +3,7 @@ package transform
 import (
 	"strings"
 
+	"oxi2ohip/internal/catalogue"
 	"oxi2ohip/internal/mapping"
 	"oxi2ohip/internal/oxi"
 )
@@ -40,12 +41,27 @@ func Cancel(x *oxi.Reservation, opt ReservationOptions) (Cancellation, []Problem
 	arrival, _ := b.stayDates(x, &x.RoomStays[0])
 	b.ps = nil // its problems are the reservation's, reported there
 	c := Cancellation{Arrival: arrival, Description: trim(x.CancellationComment), Number: trim(x.CancellationID)}
-	if trim(x.CancellationCode) == "" {
-		b.ps.add(SeverityError, cancelField, "", "cancelled reservation has no cancellation code; OPERA Cloud needs a reason")
-	} else {
+	switch {
+	case trim(x.CancellationCode) != "": // a V5 code wins; unmapped = error, never the default
 		c.Reason = b.code(mapping.CancellationReasonFile, cancelField, x.CancellationCode, SeverityError)
+	case opt.DefaultCancellationReason != "":
+		c.Reason = b.cancelDefault(opt.DefaultCancellationReason)
+	default:
+		b.ps.add(SeverityError, cancelField, "", "cancelled reservation has no cancellation code; OPERA Cloud needs a reason (set defaultCancellationReason)")
 	}
 	return c, b.ps, true
+}
+
+// cancelDefault is the reason of a V5 cancellation without a code (phase 42b): the setting, with
+// a warning. With the catalogue loaded it must be one of the hotel's cancellation reasons (hard
+// rule 1: never an unknown code), so the error comes before posting.
+func (b *builder) cancelDefault(code string) string {
+	if c := b.res.Catalogue; c != nil && c.Len(catalogue.ListCancellationReasons) > 0 && !c.Has(catalogue.ListCancellationReasons, code) {
+		b.ps.add(SeverityError, cancelField, code, "defaultCancellationReason "+code+" is not a cancellation reason in OPERA Cloud")
+		return ""
+	}
+	b.ps.add(SeverityWarning, cancelField, "", "no cancellation code in V5: using defaultCancellationReason "+code)
+	return code
 }
 
 // NotCreated reports whether a cancelled reservation is never created: its arrival is before

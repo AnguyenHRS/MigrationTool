@@ -20,7 +20,7 @@ var generalKeys = []string{
 	"arAccountType", "arAddressType", "updateChangedRecords", "createProfileFromReservationXML",
 	"shareOverrideInventory", "shareAutoBorrow", "shareWithoutBlock",
 	"cardBrands", "overwriteCardType",
-	"useDefaultMappingValue", "defaultRatePlanCode", "pseudoRoomTypes", "commissionBankAccount",
+	"useDefaultMappingValue", "defaultRatePlanCode", "defaultCancellationReason", "pseudoRoomTypes", "commissionBankAccount",
 	"profileMatchFields", "lastNameAllCapitals", "skipSystemComments", "udfStampPrefix",
 	"arrivalDepartureToLocalTime", "hotelTimeZone",
 	"workers", "pauseAfterErrors",
@@ -32,7 +32,7 @@ var readOnlyKeys = []string{"combineShares"}
 
 // upperKeys hold OPERA Cloud codes (or a column name): saved trimmed and upper-cased, as the
 // Migration postings card does.
-var upperKeys = []string{"arAccountType", "arAddressType", "overwriteCardType", "defaultRatePlanCode", "commissionBankAccount", "extractIdColumn"}
+var upperKeys = []string{"arAccountType", "arAddressType", "overwriteCardType", "defaultRatePlanCode", "defaultCancellationReason", "commissionBankAccount", "extractIdColumn"}
 
 // SettingRow is one key of the Setting tab. Value and Default are JSON text (the key's type
 // varies); Set: the key is in the settings file (else the default applies).

@@ -2,6 +2,7 @@ package orchestrator
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -207,6 +208,53 @@ func TestCancelLostAnswer(t *testing.T) {
 	again, _ := Post(ctx, files, cancelOptions(t, st, cloud))
 	if *again.Cancels != (CancelCounts{Existing: 1}) || len(cloud.cancelBodies) != 1 {
 		t.Errorf("%+v, %d cancels; %v", again.Cancels, len(cloud.cancelBodies), again.Problems)
+	}
+}
+
+// TestCancelDefaultReason (phase 42b): a cancellation without a V5 code and with
+// defaultCancellationReason is planned and posted alike: created, then cancelled with the
+// default, the warning in both; without the setting it is invalid in both and nothing is sent.
+func TestCancelDefaultReason(t *testing.T) {
+	ctx := context.Background()
+	files := []string{cancelled(t, t.TempDir(), "c.xml", "")}
+	for _, def := range []string{"GUEST", ""} {
+		opt := options(t, 4, nil)
+		opt.Reservation.Resolver.Mapping.Files[mapping.CancellationReasonFile] = cancelOptions(t, nil, nil).Reservation.Resolver.Mapping.File(mapping.CancellationReasonFile)
+		opt.Reservation.CancellationSync, opt.Reservation.DefaultCancellationReason = true, def
+		p, err := BuildPlan(ctx, files, opt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var planned []string
+		for _, r := range p.Requests {
+			if r.Operation == "postCancelReservation" {
+				b, _ := json.Marshal(r.Body)
+				planned = append(planned, string(b))
+			}
+		}
+
+		cloud := newFakeCloud()
+		o := cancelOptions(t, openStore(t, filepath.Join(t.TempDir(), "store.db")), cloud)
+		o.Reservation.DefaultCancellationReason = def
+		res, err := Post(ctx, files, o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if def == "" {
+			if len(planned) != 0 || !hasProblem(p.Problems, "set defaultCancellationReason") ||
+				*res.Cancels != (CancelCounts{Invalid: 1}) || cloud.resCreates+len(cloud.cancelBodies) != 0 || !hasProblem(res.Problems, "set defaultCancellationReason") {
+				t.Errorf("no setting: plan %v %v; post %+v, %d creates; %v", planned, p.Problems, res.Cancels, cloud.resCreates, res.Problems)
+			}
+			continue
+		}
+		warn := "using defaultCancellationReason GUEST"
+		if len(planned) != 1 || !strings.Contains(planned[0], `"reason":{"code":"GUEST","description":"Weather"}`) || !strings.Contains(planned[0], `"externalCancellationId":"9001"`) || !hasProblem(p.Problems, warn) {
+			t.Errorf("plan: %v; %v", planned, p.Problems)
+		}
+		if res.Reservations.Created != 1 || *res.Cancels != (CancelCounts{Cancelled: 1}) || len(cloud.cancelBodies) != 1 ||
+			!strings.Contains(cloud.cancelBodies[0], `"code":"GUEST"`) || !hasProblem(res.Problems, warn) || len(errorsOf(res.Problems)) != 0 {
+			t.Errorf("post: %+v %+v, %v; %v", res.Reservations, res.Cancels, cloud.cancelBodies, res.Problems)
+		}
 	}
 }
 

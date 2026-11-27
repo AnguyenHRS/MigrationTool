@@ -80,11 +80,14 @@ type Settings struct {
 	ChildAgeNoBucket *int `json:"childAgeNoBucket"`
 	// ChildBucketsLoaded is when childBuckets was read from OPERA Cloud (Connection screen,
 	// phase 26a), RFC 3339; "" = not loaded (typed or the default buckets).
-	ChildBucketsLoaded   string   `json:"childBucketsLoaded"`
-	PseudoRoomTypes      []string `json:"pseudoRoomTypes"`
-	DefaultRatePlanCode  *string  `json:"defaultRatePlanCode"`
-	DueOutRatePlanCode   *string  `json:"dueOutRatePlanCode"`   // cloud rate of due-outs posted as day use (phase 18g); nil = Ignore
-	DefaultPaymentMethod *string  `json:"defaultPaymentMethod"` // cloud code for reservations without one
+	ChildBucketsLoaded  string   `json:"childBucketsLoaded"`
+	PseudoRoomTypes     []string `json:"pseudoRoomTypes"`
+	DefaultRatePlanCode *string  `json:"defaultRatePlanCode"`
+	DueOutRatePlanCode  *string  `json:"dueOutRatePlanCode"` // cloud rate of due-outs posted as day use (phase 18g); nil = Ignore
+	// DefaultCancellationReason is the cloud cancellation reason of a V5 cancellation without
+	// mfCancellationCode (phase 42b); nil = such a cancellation is an error.
+	DefaultCancellationReason *string `json:"defaultCancellationReason"`
+	DefaultPaymentMethod      *string `json:"defaultPaymentMethod"` // cloud code for reservations without one
 	// DefaultLanguage is the OPERA Cloud language code sent for a person's or an address's
 	// language that is empty in V5 (phase 23i, known bug 1); nil = such a profile is an error.
 	DefaultLanguage *string `json:"defaultLanguage"`
@@ -263,6 +266,9 @@ func (s Settings) Validate() error {
 	}
 	if s.DueOutRatePlanCode != nil && *s.DueOutRatePlanCode == "" {
 		errs = append(errs, errors.New("dueOutRatePlanCode must not be empty; remove the key instead"))
+	}
+	if s.DefaultCancellationReason != nil && *s.DefaultCancellationReason == "" {
+		errs = append(errs, errors.New("defaultCancellationReason must not be empty; remove the key instead"))
 	}
 	if s.V5IDKeywordType != nil && *s.V5IDKeywordType == "" {
 		errs = append(errs, errors.New("v5IdKeywordType must not be empty; remove the key instead"))

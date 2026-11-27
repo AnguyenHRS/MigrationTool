@@ -33,11 +33,11 @@ func TestLoadSettingsMissingFileGivesDefaults(t *testing.T) {
 }
 
 func TestLoadSettingsOverridesOnlyGivenKeys(t *testing.T) {
-	s, err := LoadSettings(writeSettings(t, `{"checkIn": true, "defaultRatePlanCode": "NORATE"}`))
+	s, err := LoadSettings(writeSettings(t, `{"checkIn": true, "defaultRatePlanCode": "NORATE", "defaultCancellationReason": "GUEST"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !s.CheckIn || s.DefaultRatePlanCode == nil || *s.DefaultRatePlanCode != "NORATE" {
+	if !s.CheckIn || s.DefaultRatePlanCode == nil || *s.DefaultRatePlanCode != "NORATE" || s.DefaultCancellationReason == nil || *s.DefaultCancellationReason != "GUEST" {
 		t.Errorf("override not applied: %+v", s)
 	}
 	if !s.SkipSystemComments || len(s.ChildBuckets) != 3 {
@@ -110,6 +110,7 @@ func TestLoadSettingsErrors(t *testing.T) {
 		{"bucket min>max", `{"childBuckets": [[9,0]]}`, "min <= max"},
 		{"bucket overlap", `{"childBuckets": [[0,9],[9,12]]}`, "overlaps"},
 		{"empty rate code", `{"defaultRatePlanCode": ""}`, "must not be empty"},
+		{"empty cancellation reason", `{"defaultCancellationReason": ""}`, "defaultCancellationReason must not be empty; remove the key instead"},
 		{"empty pseudo room", `{"pseudoRoomTypes": ["PF",""]}`, "pseudoRoomTypes[1] is empty"},
 		{"no workers", `{"workers": 0}`, "workers must be between 1 and 16"},
 		{"too many workers", `{"workers": 17}`, "workers must be between 1 and 16"},

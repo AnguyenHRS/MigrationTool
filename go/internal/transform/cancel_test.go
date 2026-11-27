@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"oxi2ohip/internal/catalogue"
 	"oxi2ohip/internal/mapping"
 	"oxi2ohip/internal/oxi"
 )
@@ -67,6 +68,67 @@ func TestCancelledReason(t *testing.T) {
 		if c, ps, _ := Cancel(x, opt); !HasErrors(ps) || c.Reason != "" || ps[0].Field != cancelField {
 			t.Errorf("code %q: %+v %+v", code, c, ps)
 		}
+	}
+}
+
+// TestCancelDefaultReason (phase 42b): a cancellation without a V5 code gets
+// defaultCancellationReason with a warning; without the setting the error names it; a V5 code
+// still goes through the mapping (unmapped = error, never the default); with the catalogue's
+// cancellation reasons loaded the default must be one of them. Description and number unchanged.
+func TestCancelDefaultReason(t *testing.T) {
+	reasons := `{"items":[{"code":"CXL","description":""},{"code":"GUEST","description":""}],"list":"cancellationReasons","source":"cloud"}`
+	withReasons := func(t *testing.T, opt ReservationOptions) ReservationOptions {
+		p := withCatalogueLists(t, ProfileOptions{Resolver: opt.Resolver}, map[string]string{catalogue.ListCancellationReasons: reasons})
+		opt.Resolver = p.Resolver
+		return opt
+	}
+	cases := []struct {
+		name, code, def string
+		catalogue       bool
+		reason          string
+		err, warn       string
+	}{
+		{"no code, default", "", "GUEST", false, "GUEST", "", "using defaultCancellationReason GUEST"},
+		{"no code, no default", "", "", false, "", "set defaultCancellationReason", ""},
+		{"V5 code wins", "03", "GUEST", false, "CXL", "", ""},
+		{"unmapped code, default", "99", "GUEST", false, "", "99", ""},
+		{"default in catalogue", "", "GUEST", true, "GUEST", "", "using defaultCancellationReason GUEST"},
+		{"default not in catalogue", "", "NOPE", true, "", "defaultCancellationReason NOPE is not a cancellation reason", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			opt := cancelOptions(t)
+			if tc.catalogue {
+				opt = withReasons(t, opt)
+			}
+			opt.DefaultCancellationReason = tc.def
+			x := cancelledReservation()
+			x.CancellationCode = tc.code
+			c, ps, ok := Cancel(x, opt)
+			if !ok || c.Reason != tc.reason || c.Description != "Weather" || c.Number != "9001" {
+				t.Fatalf("%v %+v %+v", ok, c, ps)
+			}
+			if HasErrors(ps) != (tc.err != "") || (tc.err != "" && !hasField(ps, tc.err)) {
+				t.Errorf("errors: want %q, got %+v", tc.err, ps)
+			}
+			if tc.warn != "" && (len(ps) != 1 || ps[0].Severity != SeverityWarning || !strings.Contains(ps[0].Problem, tc.warn) || ps[0].Field != cancelField) {
+				t.Errorf("warning: want %q, got %+v", tc.warn, ps)
+			}
+			if tc.err == "" && tc.warn == "" && len(ps) > 0 {
+				t.Errorf("no problem expected: %+v", ps)
+			}
+		})
+	}
+	// the default changes only the reason of the body
+	opt := cancelOptions(t)
+	opt.DefaultCancellationReason = "GUEST"
+	x := cancelledReservation()
+	x.CancellationCode = ""
+	c, _, _ := Cancel(x, opt)
+	raw, _ := json.Marshal(CancelBody("AJM", "77", c))
+	want := `{"reason":{"code":"GUEST","description":"Weather"},"reservations":[{"externalCancellationId":"9001","hotelId":"AJM","reservationIdList":[{"id":"77","type":"Reservation"}]}]}`
+	if string(raw) != want {
+		t.Errorf("body\n%s\nwant\n%s", raw, want)
 	}
 }
 

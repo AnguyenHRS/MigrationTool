@@ -96,6 +96,10 @@ type ReservationOptions struct {
 	// Reserved when the cloud lacks it and cancelled by the post-phase (decisions.md
 	// 2026-10-24). Off: a cancelled reservation is an error.
 	CancellationSync bool
+	// DefaultCancellationReason (cloud code, settings defaultCancellationReason, phase 42b) is
+	// the reason of a V5 cancellation without mfCancellationCode. "": such a cancellation is an
+	// error. A V5 code always goes through CancellationReasonCodesMapping, never this.
+	DefaultCancellationReason string
 	// Package gives the cloud code of a V5 package the tool creates (phase 15: done in the job
 	// store or planned in the same run). Nil, or "" from it: hard rule 4 against the catalogue.
 	Package func(v5 string) string

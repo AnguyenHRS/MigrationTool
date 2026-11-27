@@ -63,9 +63,10 @@ func cancels(ctx context.Context, srcs []reservationSource, hashes *fileHashes, 
 	var counts CancelCounts
 	var out []cancelResult
 	type job struct {
-		src reservationSource
-		rid string
-		c   transform.Cancellation
+		src      reservationSource
+		rid      string
+		c        transform.Cancellation
+		warnings []Issue // e.g. the defaultCancellationReason warning (phase 42b), kept with the result
 	}
 	var jobs []job
 	for _, s := range srcs {
@@ -84,7 +85,7 @@ func cancels(ctx context.Context, srcs []reservationSource, hashes *fileHashes, 
 			out = append(out, r)
 			continue
 		}
-		jobs = append(jobs, job{s, rid, c})
+		jobs = append(jobs, job{s, rid, c, r.problems})
 	}
 	results := make([]jobResult, len(jobs))
 	runJobPool(ctx, opt.Workers, results, func(ctx context.Context, i int) {
@@ -97,6 +98,7 @@ func cancels(ctx context.Context, srcs []reservationSource, hashes *fileHashes, 
 	})
 	for i, r := range results {
 		counts.add(r.profile)
+		r.problems = append(jobs[i].warnings, r.problems...)
 		out = append(out, cancelResult{file: jobs[i].src.file, jobResult: r})
 	}
 	return counts, out
