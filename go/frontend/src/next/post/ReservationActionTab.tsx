@@ -87,8 +87,12 @@ export default function ReservationActionTab(props: { text: ResActionText; hotel
   }
   const check = () =>
     step('Checking', () => App.UpdateCheck(action, file), (r) => {
-      setRows(output<Row[]>(r) ?? [])
+      const checked = output<Row[]>(r) ?? []
+      setRows(checked)
       setLast(undefined)
+      // Lines to send starts at every ready line (a start of 1 left a long list mostly unsent); the
+      // button still says "X of Y" and the user can lower it to try one line first.
+      setCount(String(countRows(checked).Ready || 1))
     })
   const dryRun = () => step('Dry run', () => App.UpdateDryRun(action, file), (r) => setDry(output<RunOut>(r)))
   const n = Math.max(0, Math.floor(Number(count) || 0))
