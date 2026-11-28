@@ -224,6 +224,20 @@ func TestReservationPackages(t *testing.T) {
 	}
 }
 
+// The end sent for a V5 charge without one, by frequency (user, 2026-11-28).
+func TestOpenEnd(t *testing.T) {
+	for _, tc := range []struct{ freq, start, last, want string }{
+		{"O", "2026-06-30", "2026-07-01", "2026-06-30"}, // once: its begin date
+		{"O", "2026-06-30", "", "2026-06-30"},
+		{"D", "2026-06-30", "2026-07-01", "2026-07-01"}, // daily: the last night
+		{"D", "2026-06-30", "", ""},                     // no departure: no end
+	} {
+		if got := openEnd(tc.freq, tc.start, tc.last); got != tc.want {
+			t.Errorf("openEnd(%q, %q, %q) = %q, want %q", tc.freq, tc.start, tc.last, got, tc.want)
+		}
+	}
+}
+
 func TestLastNight(t *testing.T) {
 	for _, tc := range []struct{ arr, dep, want string }{
 		{"2026-06-30", "2026-07-02", "2026-07-01"},
@@ -248,6 +262,11 @@ func TestReservationFixedCharges(t *testing.T) {
 			Schedule: FixedChargeSchedule{Start: start, End: end, Frequency: "D"},
 		}}
 	}
+	once := func(start, end string, amount Money, q int) FixedChargeRequest {
+		r := req(start, end, amount, q)
+		r.FixedCharges.Schedule.Frequency = "O"
+		return r
+	}
 	const f1 = "RoomStay/ReservationFixedCharges/ReservationFixedCharge[1]"
 	for _, tc := range []struct {
 		name    string
@@ -265,6 +284,20 @@ func TestReservationFixedCharges(t *testing.T) {
 			[]FixedChargeRequest{req("2026-06-30", "2026-07-01", 100, 1)}, f1 + "/endDate", false},
 		{"ends on the departure: last night", []oxi.FixedCharge{fc("1034", "100", "D", "2026-06-30", "2026-07-02", "1")},
 			[]FixedChargeRequest{req("2026-06-30", "2026-07-01", 100, 1)}, f1 + "/endDate", false},
+		{"daily, no end date: last night", []oxi.FixedCharge{fc("1034", "100", "D", "2026-06-30", "", "1")},
+			[]FixedChargeRequest{req("2026-06-30", "2026-07-01", 100, 1)}, f1 + "/endDate", false},
+		{"daily, no end date, begins before the arrival", []oxi.FixedCharge{fc("1034", "100", "D", "2026-06-01", "", "1")},
+			[]FixedChargeRequest{req("2026-06-30", "2026-07-01", 100, 1)}, f1 + "/endDate", false},
+		{"once, no end date: its begin date", []oxi.FixedCharge{fc("1034", "100", "O", "2026-07-01", "", "1")},
+			[]FixedChargeRequest{once("2026-07-01", "2026-07-01", 100, 1)}, f1 + "/endDate", false},
+		{"once with an end date: kept", []oxi.FixedCharge{fc("1034", "100", "O", "2026-06-30", "2026-07-01", "1")},
+			[]FixedChargeRequest{once("2026-06-30", "2026-07-01", 100, 1)}, "", false},
+		{"weekly, no end date: not supported", []oxi.FixedCharge{fc("1034", "100", "W", "2026-06-30", "", "1")},
+			nil, f1 + "/frequency", true},
+		{"end date not a date", []oxi.FixedCharge{fc("1034", "100", "D", "2026-06-30", "07/01/2026", "1")},
+			nil, f1 + "/endDate", true},
+		{"no end date, begins after the stay: left out", []oxi.FixedCharge{fc("1034", "100", "D", "2026-07-02", "", "1")},
+			nil, f1, false},
 		{"outside the stay: left out", []oxi.FixedCharge{fc("1034", "100", "D", "2026-07-05", "2026-07-06", "1")},
 			nil, f1, false},
 		{"unknown transaction code", []oxi.FixedCharge{fc("ZZZ9", "100", "D", "2026-06-30", "2026-07-01", "1")},

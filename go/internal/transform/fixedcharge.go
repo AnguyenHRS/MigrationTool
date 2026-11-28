@@ -2,6 +2,7 @@ package transform
 
 import (
 	"fmt"
+	"time"
 
 	"oxi2ohip/internal/oxi"
 )
@@ -34,7 +35,8 @@ type CodeOnly struct {
 	Code string `json:"code"`
 }
 
-// FixedChargeSchedule is fixedChargeScheduleType; start and end are inclusive dates.
+// FixedChargeSchedule is fixedChargeScheduleType; start and end are inclusive dates. OPERA
+// Cloud requires end (OPERAWS-FOF00059): a V5 charge without one gets it from openEnd.
 type FixedChargeSchedule struct {
 	End       string `json:"end"`
 	Frequency string `json:"frequency"`
@@ -42,8 +44,22 @@ type FixedChargeSchedule struct {
 }
 
 // fixedChargeFrequencies are the V5 frequencies the tool sends: once and daily. Weekly and
-// longer ones also need the day or date to execute, which no export has shown yet.
+// longer ones (W, M, Q, Y in OHIP) also need the day or date to execute, which no export has
+// shown yet.
 var fixedChargeFrequencies = map[string]bool{"O": true, "D": true}
+
+// openEnd is the end sent for a V5 charge without an end date (user, 2026-11-28), by
+// frequency: once (O) ends on its begin date, the one day it posts; daily (D) runs to the
+// stay's last night. Another frequency would also run to the last night, but is refused
+// before (fixedChargeFrequencies). "" when the stay has no last night.
+func openEnd(freq, start, last string) string {
+	if freq == "O" {
+		return start
+	}
+	return last
+}
+
+var openEndText = map[string]string{"O": "posted once, ends on its begin date", "D": "daily, ends on the last night"}
 
 // lastNight is the last revenue date of the stay: the day before departure, since OPERA Cloud
 // refuses a fixed charge on the departure date (FOF01976). A day use (arrival = departure) has
@@ -69,17 +85,34 @@ func (b *builder) fixedCharges(in []oxi.FixedCharge, arrival, departure string) 
 			freq = ""
 		}
 		amount, okAmount := b.money(f+"/price", c.Price)
-		start, end := b.date(f+"/beginDate", firstN(trim(c.BeginDate), 10)), b.date(f+"/endDate", firstN(trim(c.EndDate), 10))
-		if start == "" || end == "" {
-			b.ps.add(SeverityError, f, trim(c.TransactionCode), "fixed charge has no begin or end date")
+		start := b.date(f+"/beginDate", firstN(trim(c.BeginDate), 10))
+		end := ""
+		if v := firstN(trim(c.EndDate), 10); v != "" {
+			if _, err := time.Parse(time.DateOnly, v); err != nil {
+				b.ps.add(SeverityError, f+"/endDate", v, "fixed charge end date is not a date (YYYY-MM-DD)")
+				continue
+			}
+			end = v
 		}
-		if code == "" || freq == "" || !okAmount || start == "" || end == "" {
+		if start == "" {
+			b.ps.add(SeverityError, f, trim(c.TransactionCode), "fixed charge has no begin date")
+		}
+		if code == "" || freq == "" || !okAmount || start == "" {
 			continue
 		}
 		if arrival != "" && start < arrival {
 			start = arrival
 		}
-		if last := lastNight(arrival, departure); last != "" && end > last {
+		last := lastNight(arrival, departure)
+		if end == "" {
+			// OPERA Cloud requires an end (OPERAWS-FOF00059, UAT HRSSG 2026-11-28).
+			if end = openEnd(freq, start, last); end == "" {
+				b.ps.add(SeverityError, f+"/endDate", trim(c.TransactionCode), "fixed charge has no end date and the stay has no departure")
+				continue
+			}
+			b.ps.add(SeverityWarning, f+"/endDate", end, "fixed charge has no end date: "+openEndText[freq]+" "+end)
+		}
+		if last != "" && end > last {
 			b.ps.add(SeverityWarning, f+"/endDate", end, "fixed charge ends on or after the departure "+departure+
 				": ends on the last night "+last+" (OPERA Cloud posts no revenue on the departure date)")
 			end = last
