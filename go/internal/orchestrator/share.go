@@ -525,7 +525,7 @@ func combinePair(ctx context.Context, pr sharePair, hash string, opt PostOptions
 			if err != nil {
 				return unknown("share room: read reservation " + cloudID + ": " + err.Error()), false
 			}
-			body := transform.RoomAssignment(opt.Reservation.HotelID, room)
+			past := false
 			switch {
 			case strings.EqualFold(stay.Room, room):
 				return 0, true
@@ -533,12 +533,12 @@ func combinePair(ctx context.Context, pr sharePair, hash string, opt PostOptions
 				// The joining leg of a share combined again holds the room it had on its own
 				// (user, 2026-11-17): moved to the share room past the rotation and sleep
 				// checks, as a leg that leaves a share.
-				body = transform.RoomAssignmentOverride(opt.Reservation.HotelID, room)
+				past = true
 				issue(transform.SeverityWarning, "cloud reservation "+cloudID+" moved from room "+stay.Room+" to the share room "+room+" (share combined again)")
 			case stay.Room != "":
 				return fail("cloud reservation " + cloudID + " holds room " + stay.Room + ", V5 share room " + room), false
 			}
-			raw, err := json.Marshal(body)
+			raw, err := json.Marshal(transform.AssignRoomBody(opt.Reservation.HotelID, cloudID, room, past, opt.ForceAssignRoom))
 			if err != nil {
 				return fail(err.Error()), false
 			}
@@ -548,6 +548,9 @@ func combinePair(ctx context.Context, pr sharePair, hash string, opt PostOptions
 				return fail("share room " + room + ": " + err.Error()), false
 			default:
 				return unknown("share room " + room + ": " + err.Error()), false
+			}
+			if opt.ForceAssignRoom {
+				issue(transform.SeverityWarning, transform.ForceAssignWarning(room)+" (cloud reservation "+cloudID+")")
 			}
 			if stay, err = opt.Cloud.GetReservationStay(ctx, cloudID); err != nil {
 				return unknown("share room: read reservation " + cloudID + ": " + err.Error()), false

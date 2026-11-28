@@ -132,12 +132,15 @@ func (p *resPoster) reservationUpdate() (updateFunc, func(context.Context, strin
 				return err
 			}
 			if v5Room != "" {
-				raw, err := json.Marshal(transform.RoomAssignmentOverride(p.opt.Reservation.HotelID, v5Room))
+				raw, err := json.Marshal(transform.AssignRoomBody(p.opt.Reservation.HotelID, cloudID, v5Room, true, p.opt.ForceAssignRoom))
 				if err != nil {
 					return err
 				}
 				if err := p.opt.Cloud.AssignRoom(ctx, cloudID, raw); err != nil {
 					return scrubbedErr{err, "room " + v5Room + ": " + p.scrub(err.Error())}
+				}
+				if p.opt.ForceAssignRoom {
+					p.issue(transform.SeverityWarning, "RoomStay/roomID", v5Room, transform.ForceAssignWarning(v5Room))
 				}
 			}
 		} else if err := send(put); err != nil {

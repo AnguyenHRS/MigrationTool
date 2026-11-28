@@ -1,0 +1,29 @@
+// User's working request for postRoomAssignment with every override flag, received 2026-11-28
+// (phase 46a, setting forceAssignRoom). The comma missing after "dirtyRoom": true in the pasted
+// body is added. Sent only when forceAssignRoom is on; off = the plain body (hotelId, roomId).
+// POST {{HostName}}/fof/v1/hotels/{{RESORT}}/reservations/{{ReservationId}}/roomAssignments
+{
+    "criteria": {
+        "hotelId": "{{RESORT}}",
+        "reservationIdList": [
+            {
+                "id": "{{ReservationId}}",
+                "type": "Reservation"
+            }
+        ],
+        "roomId": "{{ROOM}}",
+        "overrideInstructions": {
+            "dirtyRoom": true, // also a Clean room where Inspected is required (FOF00081)
+            "outOfServiceRoom": true,
+            "sleepDiscrepantRoom": true, // a room an earlier guest still holds (FOF00041)
+            "occupancyRestriction": true,
+            "rateRestriction": true,
+            "inventoryRestriction": true,
+            "roomNumberLocked": true,
+            "holdRoom": true
+        },
+        "updateRoomTypeCharged": false,
+        "includeDepartureRooms": true,
+        "roomNumberLocked": false
+    }
+}

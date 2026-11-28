@@ -134,6 +134,9 @@ type PostOptions struct {
 	// CheckInIgnoreWarnings: postCheckIn with ignoreWarnings true (settings
 	// checkInIgnoreWarnings).
 	CheckInIgnoreWarnings bool
+	// ForceAssignRoom: every postRoomAssignment with all the override flags (settings
+	// forceAssignRoom, phase 46a); each room so assigned is reported.
+	ForceAssignRoom bool
 	// CancellationSync runs the cancel post-phase (settings cancellationSync), last: a
 	// reservation cancelled in V5 is cancelled in the cloud. Off: no cancel call. Must match
 	// Reservation.CancellationSync.

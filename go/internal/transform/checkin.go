@@ -62,18 +62,38 @@ type RoomAssignmentRequest struct {
 	Criteria RoomAssignmentCriteria `json:"criteria"`
 }
 
+// The pointer fields are sent only by the forceAssignRoom body (phase 46a), so the plain and
+// override bodies stay as they were proven on UAT.
 type RoomAssignmentCriteria struct {
-	HotelID              string               `json:"hotelId"`
-	RoomID               string               `json:"roomId"`
-	OverrideInstructions *RoomAssignOverrides `json:"overrideInstructions,omitempty"`
+	HotelID               string               `json:"hotelId"`
+	ReservationIDList     []ReservationIDRef   `json:"reservationIdList,omitempty"`
+	RoomID                string               `json:"roomId"`
+	OverrideInstructions  *RoomAssignOverrides `json:"overrideInstructions,omitempty"`
+	UpdateRoomTypeCharged *bool                `json:"updateRoomTypeCharged,omitempty"`
+	IncludeDepartureRooms *bool                `json:"includeDepartureRooms,omitempty"`
+	RoomNumberLocked      *bool                `json:"roomNumberLocked,omitempty"`
+}
+
+// ReservationIDRef is one entry of reservationIdList.
+type ReservationIDRef struct {
+	ID   string `json:"id"`
+	Type string `json:"type"`
 }
 
 // RoomAssignOverrides are the postRoomAssignment overrides (fof.json overrideInstructions) the
 // room of a leg leaving a share needs: UAT refused 0106 with "sleep discrepancy … Verify room
-// occupancy" and "not next in the room rotation sequence" (2026-11-02).
+// occupancy" and "not next in the room rotation sequence" (2026-11-02). The others are sent
+// only with forceAssignRoom on (phase 46a).
 type RoomAssignOverrides struct {
-	OverrideRotationRoom bool `json:"overrideRotationRoom"`
-	SleepDiscrepantRoom  bool `json:"sleepDiscrepantRoom"`
+	DirtyRoom            bool `json:"dirtyRoom,omitempty"`
+	OutOfServiceRoom     bool `json:"outOfServiceRoom,omitempty"`
+	SleepDiscrepantRoom  bool `json:"sleepDiscrepantRoom,omitempty"`
+	OccupancyRestriction bool `json:"occupancyRestriction,omitempty"`
+	RateRestriction      bool `json:"rateRestriction,omitempty"`
+	InventoryRestriction bool `json:"inventoryRestriction,omitempty"`
+	RoomNumberLocked     bool `json:"roomNumberLocked,omitempty"`
+	HoldRoom             bool `json:"holdRoom,omitempty"`
+	OverrideRotationRoom bool `json:"overrideRotationRoom,omitempty"`
 }
 
 // RoomAssignment builds the request that puts the reservation in the V5 room.
@@ -87,4 +107,48 @@ func RoomAssignmentOverride(hotelID, room string) RoomAssignmentRequest {
 	r := RoomAssignment(hotelID, room)
 	r.Criteria.OverrideInstructions = &RoomAssignOverrides{OverrideRotationRoom: true, SleepDiscrepantRoom: true}
 	return r
+}
+
+// RoomAssignmentForce is the room assignment past every override check (setting
+// forceAssignRoom, phase 46a), from the user's working request
+// (docs/ohip-templates/postRoomAssignment-force.json): room status (a Clean room where
+// Inspected is required), out of service, a room an earlier guest still holds (sleep
+// discrepancy, departure rooms), occupancy, rate and inventory restrictions, hold and lock.
+func RoomAssignmentForce(hotelID, reservationID, room string) RoomAssignmentRequest {
+	off, on := false, true
+	return RoomAssignmentRequest{Criteria: RoomAssignmentCriteria{
+		HotelID:           hotelID,
+		ReservationIDList: []ReservationIDRef{{ID: reservationID, Type: "Reservation"}},
+		RoomID:            room,
+		OverrideInstructions: &RoomAssignOverrides{
+			DirtyRoom: true, OutOfServiceRoom: true, SleepDiscrepantRoom: true,
+			OccupancyRestriction: true, RateRestriction: true, InventoryRestriction: true,
+			RoomNumberLocked: true, HoldRoom: true,
+		},
+		UpdateRoomTypeCharged: &off,
+		IncludeDepartureRooms: &on,
+		RoomNumberLocked:      &off,
+	}}
+}
+
+// AssignRoomBody picks the room assignment body of a call: force (setting forceAssignRoom) wins;
+// past adds the room-rotation and sleep overrides a leg leaving or rejoining a share needs
+// (RoomAssignmentOverride), which the force body gets too.
+func AssignRoomBody(hotelID, reservationID, room string, past, force bool) RoomAssignmentRequest {
+	switch {
+	case force:
+		r := RoomAssignmentForce(hotelID, reservationID, room)
+		if past {
+			r.Criteria.OverrideInstructions.OverrideRotationRoom = true
+		}
+		return r
+	case past:
+		return RoomAssignmentOverride(hotelID, room)
+	}
+	return RoomAssignment(hotelID, room)
+}
+
+// ForceAssignWarning is reported for each room assigned with forceAssignRoom on.
+func ForceAssignWarning(room string) string {
+	return "room " + room + " assigned with forceAssignRoom on: room status, occupancy, restrictions and inventory were not checked, and a room an earlier guest still holds is taken; review the reservation"
 }

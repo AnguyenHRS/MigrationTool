@@ -237,6 +237,44 @@ func TestCheckInPlanAndPost(t *testing.T) {
 	}
 }
 
+// TestCheckInForceAssignRoom (phase 46a): with forceAssignRoom on, the check says
+// "force-assign", the dry run and the post send the force body (every override flag, the
+// reservation in reservationIdList) and the checked-in line carries the warning.
+func TestCheckInForceAssignRoom(t *testing.T) {
+	cloud := &stayCloud{today: "2026-11-27", stays: map[string]*ohip.ReservationStay{
+		"C1": {Status: "Reserved", Arrival: "2026-11-27"},
+	}}
+	a := ReservationCheckIn{}
+	env := resActionEnvFor(t, a, "CONFIRMATION_NO,ROOM\nV1,0101\n", cloud)
+	env.Settings.ForceAssignRoom = true
+	ctx := context.Background()
+	rows, err := a.Check(ctx, env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rows[0].Status != utility.Ready || rows[0].Target != "force-assign room 101, check in" {
+		t.Fatalf("row = %+v", rows[0])
+	}
+	reqs, err := a.Plan(env, rows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"dirtyRoom":true`, `"includeDepartureRooms":true`, `"reservationIdList":[{"id":"C1","type":"Reservation"}]`} {
+		if !strings.Contains(string(reqs[0].Body), want) {
+			t.Errorf("planned room body lacks %s: %s", want, reqs[0].Body)
+		}
+	}
+	if _, err := a.Post(ctx, env, rows); err != nil {
+		t.Fatal(err)
+	}
+	if len(cloud.calls) != 2 || !strings.Contains(cloud.calls[0], `"holdRoom":true`) {
+		t.Fatalf("calls = %v", cloud.calls)
+	}
+	if rows[0].Status != utility.Changed || rows[0].Severity != "warning" || !strings.Contains(rows[0].Problem, "forceAssignRoom on") {
+		t.Errorf("row = %+v", rows[0])
+	}
+}
+
 // TestCheckInLostAnswer: a lost answer leaves the job inflight and the line Failed; the next check
 // reads In house and the post closes the job without a second call. A refusal fails the job.
 func TestCheckInLostAnswer(t *testing.T) {

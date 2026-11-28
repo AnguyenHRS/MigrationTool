@@ -16,7 +16,7 @@ import (
 // child ages) stay there only, so they are not on this list and SetGeneralSetting refuses them.
 // combineShares is shown but read-only: always on in the app (decisions.md 2026-11-18).
 var generalKeys = []string{
-	"checkIn", "checkInIgnoreWarnings", "combineShares", "cancellationSync", "sendDiscounts", "arAccounts",
+	"checkIn", "checkInIgnoreWarnings", "forceAssignRoom", "combineShares", "cancellationSync", "sendDiscounts", "arAccounts",
 	"arAccountType", "arAddressType", "updateChangedRecords", "createProfileFromReservationXML",
 	"shareOverrideInventory", "shareAutoBorrow", "shareWithoutBlock",
 	"cardBrands", "overwriteCardType",

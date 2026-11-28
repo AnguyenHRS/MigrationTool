@@ -355,6 +355,9 @@ func checkInLine(ctx context.Context, env Env, cloud CheckInCloud, r *utility.Re
 	r.Status, r.Room, r.Target = utility.Ready, room, "check in to room "+room
 	if stay.Room == "" {
 		r.Target = "assign room " + room + ", check in"
+		if env.Settings.ForceAssignRoom {
+			r.Target = "force-assign room " + room + ", check in"
+		}
 	}
 }
 
@@ -383,7 +386,7 @@ func (a ReservationCheckIn) Plan(env Env, rows []utility.Result) ([]Request, err
 		}
 		base := "/fof/v1/hotels/" + env.HotelID + "/reservations/" + r.Reservation
 		if stay.Room == "" {
-			body, err := json.Marshal(transform.RoomAssignment(env.HotelID, r.Room))
+			body, err := json.Marshal(transform.AssignRoomBody(env.HotelID, r.Reservation, r.Room, false, env.Settings.ForceAssignRoom))
 			if err != nil {
 				return nil, err
 			}
@@ -431,8 +434,9 @@ func checkInPost(ctx context.Context, env Env, cloud CheckInCloud, r *utility.Re
 	}
 	// A POST is never repeated by the retry: the next check reads OPERA Cloud first.
 	jctx := ohip.NoRepeat(ctx)
+	forced := stay.Room == "" && env.Settings.ForceAssignRoom
 	if stay.Room == "" {
-		body, err := json.Marshal(transform.RoomAssignment(env.HotelID, r.Room))
+		body, err := json.Marshal(transform.AssignRoomBody(env.HotelID, r.Reservation, r.Room, false, env.Settings.ForceAssignRoom))
 		if err != nil {
 			return o.fail(true, err.Error())
 		}
@@ -457,8 +461,15 @@ func checkInPost(ctx context.Context, env Env, cloud CheckInCloud, r *utility.Re
 	if err := o.done(r.Reservation); err != nil {
 		return err
 	}
+	var warn []string
+	if forced {
+		warn = append(warn, transform.ForceAssignWarning(r.Room))
+	}
 	if env.Settings.CheckInIgnoreWarnings {
-		r.Severity, r.Problem = "warning", "checked in with checkInIgnoreWarnings on: OPERA Cloud warnings (room status, payment) were not checked; review the reservation"
+		warn = append(warn, "checked in with checkInIgnoreWarnings on: OPERA Cloud warnings (room status, payment) were not checked; review the reservation")
+	}
+	if len(warn) > 0 {
+		r.Severity, r.Problem = "warning", strings.Join(warn, "; ")
 	}
 	return nil
 }

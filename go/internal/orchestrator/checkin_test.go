@@ -254,6 +254,35 @@ func TestPostPastAnyStatus(t *testing.T) {
 	}
 }
 
+// TestCheckInForceAssignRoom (phase 46a): with forceAssignRoom on, a cloud reservation without a
+// room gets the force body (every override flag, its cloud ID in reservationIdList) and the
+// assignment is reported as a warning.
+func TestCheckInForceAssignRoom(t *testing.T) {
+	ctx := context.Background()
+	cloud := newFakeCloud()
+	files := inHouseFile(t, "1209")
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	Post(ctx, files, postOptions(t, st, cloud)) // created, not checked in
+	id, _, _ := st.DstID(ctx, store.EntityReservation, "30081651")
+	s := cloud.stays[id]
+	s.Room = ""
+	cloud.stays[id] = s
+	o := checkInOptions(t, st, cloud, "2026-06-13")
+	o.ForceAssignRoom = true
+	res, _ := Post(ctx, files, o)
+	if *res.CheckIns != (CheckInCounts{Created: 1}) || len(cloud.assignBodies) != 1 {
+		t.Fatalf("%+v, %d assigns; %v", res.CheckIns, len(cloud.assignBodies), res.Problems)
+	}
+	for _, want := range []string{`"roomId":"1209"`, `"dirtyRoom":true`, `"includeDepartureRooms":true`, `"id":"` + id + `"`} {
+		if !strings.Contains(cloud.assignBodies[0], want) {
+			t.Errorf("assignment lacks %s: %s", want, cloud.assignBodies[0])
+		}
+	}
+	if !hasProblem(res.Problems, "assigned with forceAssignRoom on") {
+		t.Errorf("forced assignment not reported: %v", res.Problems)
+	}
+}
+
 // TestCheckInIgnoreWarnings: with checkInIgnoreWarnings on, postCheckIn is sent with
 // ignoreWarnings true (the Oracle samples' body) and the check-in is reported as a warning.
 func TestCheckInIgnoreWarnings(t *testing.T) {

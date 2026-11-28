@@ -25,6 +25,11 @@ type Settings struct {
 	// the screen would ask about. Off by default (decisions.md 2026-10-22: a warning stops the
 	// check-in); each check-in made with it on is reported.
 	CheckInIgnoreWarnings bool `json:"checkInIgnoreWarnings"`
+	// ForceAssignRoom (phase 46a, user 2026-11-28) sends every postRoomAssignment with all the
+	// override flags of the user's working request (transform.RoomAssignmentForce): PDXSIN-UAT
+	// refused rooms that were Clean, not Inspected (FOF00081), and rooms an earlier guest still
+	// held (FOF00041). Off by default; each room assigned with it on is reported.
+	ForceAssignRoom bool `json:"forceAssignRoom"`
 	// PostCardNumbers: a card without a token is sent with its full number from the export
 	// (decisions.md 2026-10-31); on a UAT host the test number of its type instead. A masked or
 	// partial value goes as is on every host (decisions.md 2026-11-21). Off by default; the

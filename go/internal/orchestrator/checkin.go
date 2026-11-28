@@ -234,12 +234,15 @@ func checkIn(ctx context.Context, src reservationSource, rid string, stay transf
 		}
 		switch {
 		case have.Room == "":
-			raw, err := json.Marshal(transform.RoomAssignment(opt.Reservation.HotelID, stay.Room))
+			raw, err := json.Marshal(transform.AssignRoomBody(opt.Reservation.HotelID, cloudID, stay.Room, false, opt.ForceAssignRoom))
 			if err != nil {
 				return fail(err.Error())
 			}
 			if o, ok := send(opt.Cloud.AssignRoom(ctx, cloudID, raw)); !ok {
 				return o
+			}
+			if opt.ForceAssignRoom {
+				issue(transform.SeverityWarning, transform.ForceAssignWarning(stay.Room))
 			}
 		case !strings.EqualFold(have.Room, stay.Room):
 			return fail("cloud reservation " + cloudID + " holds room " + have.Room + ", V5 room " + stay.Room + ": not checked in")
