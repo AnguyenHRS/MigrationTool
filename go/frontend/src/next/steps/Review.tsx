@@ -12,7 +12,7 @@ import { Attention, AttentionItem, Disclose, Hint, Pill, StepHead } from '../par
 import { explainGroup, groupErrors, plural } from './checkModel'
 import type { Migration } from './migration'
 import { operationsOf, OptionsWarning, PostOptions } from './PostOptions'
-import { kindCounts, planOutcome, Skipped } from './reviewModel'
+import { kindCounts, planOutcome, skippedSplit, Skipped } from './reviewModel'
 
 const kindLabel: Record<string, string> = {
   profile: 'Profile',
@@ -133,6 +133,7 @@ export default function Review(props: { m: Migration; active: boolean; onBack: (
   const saved = !dry && gate?.dryRun ? (m.post?.dryRun as Summary | undefined) : undefined
   const sum = output<Summary>(dry) ?? saved
   const skipped = (sum?.skipped as Skipped[] | undefined) ?? []
+  const split = skippedSplit(skipped)
   const ops = operationsOf(sum)
   // The problems of the dry run shown, read once per run folder.
   const out = sum?.out ?? ''
@@ -316,7 +317,8 @@ export default function Review(props: { m: Migration; active: boolean; onBack: (
                 <thead>
                   <tr>
                     <th>Kind</th>
-                    <th>To send</th>
+                    <th title="New in OPERA Cloud: created by the post">To create</th>
+                    <th title="In OPERA Cloud already: the changed export is sent as an update">To update</th>
                     <th>With errors</th>
                     <th>Waiting</th>
                   </tr>
@@ -325,7 +327,8 @@ export default function Review(props: { m: Migration; active: boolean; onBack: (
                   {kindCounts(sum).map((k) => (
                     <tr key={k.name} title={k.title}>
                       <td>{k.name}</td>
-                      <td>{k.send}</td>
+                      <td>{k.create}</td>
+                      <td>{k.update}</td>
                       <td>{k.invalid}</td>
                       <td>{k.waiting}</td>
                     </tr>
@@ -350,8 +353,8 @@ export default function Review(props: { m: Migration; active: boolean; onBack: (
           {skipped.length > 0 && (
             <>
               <h3 style={{ margin: 0 }}>
-                Not sent: already done or left out ({skipped.length})
-                <Hint text="Records of the folder this dry run does not send, and why: already in OPERA Cloud (with its OPERA Cloud ID and the day it was posted), set aside to UPDATE, cancelled before the business date, or a stay that is over." />
+                Already in OPERA Cloud or left out ({skipped.length}): {split.updates.length} to update, {split.retries.length} with failed steps sent again, {split.notSent.length} not sent
+                <Hint text="Records of the folder this dry run does not create, and why: already in OPERA Cloud (with its OPERA Cloud ID and the day it was posted), where a changed export is sent as an update and failed or unfinished steps are sent again; or not sent at all: already in OPERA Cloud with nothing new, set aside to UPDATE, cancelled before the business date, or a stay that is over." />
               </h3>
               <div className="n-tablebox" style={{ maxHeight: 360 }}>
                 <table className="n-table">
