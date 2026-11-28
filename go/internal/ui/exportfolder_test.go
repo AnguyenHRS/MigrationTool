@@ -98,7 +98,7 @@ func TestExportFolderInsideHotel(t *testing.T) {
 	if g.Validated || g.DryRun || !strings.Contains(g.Reason, "choose a folder inside") {
 		t.Errorf("gate of a folder outside %+v", g)
 	}
-	if _, err := a.PostRecords("in", PostChoice{}, 1, "HRSSG"); err == nil || !strings.Contains(err.Error(), "choose a folder inside") {
+	if _, err := a.PostRecords("in", PostChoice{}, 1); err == nil || !strings.Contains(err.Error(), "choose a folder inside") {
 		t.Errorf("PostRecords of a folder outside: %v", err)
 	}
 	if len(f.calls) != before {

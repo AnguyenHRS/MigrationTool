@@ -1,6 +1,6 @@
 // Step 5 Post (phase 20d; one card since 20k, decisions.md 2026-11-10). The card follows the
 // situation: not ready (the gate's reason and the way to Check or Review), ready (the number of
-// records, 1 the first time, and the hotel code typed), posting (one progress line from the
+// records, 1 the first time), posting (one progress line from the
 // run's events, Pause, "Stop after the current record"), everything posted. After a post one
 // line says what was sent, what failed and what is still to post; Needs attention lists each
 // error class with its fix. The counts per kind, the Pending list (errors and what waits; the
@@ -209,7 +209,6 @@ function FolderTiles({ t }: { t: FolderTilesData }) {
 export default function Post(props: { m: Migration; hotel: ui.HotelCard; active: boolean; onCheck: () => void; onReview: () => void; onVerify: () => void }) {
   const hotelId = props.hotel.hotelId
   const { folder, choice, gate, refreshGate, post, refreshPost, planChange, endRound } = props.m
-  const [code, setCode] = useState('')
   const [count, setCount] = useState('1')
   const [busy, setBusy] = useState(false)
   const [paused, setPaused] = useState(false)
@@ -262,15 +261,13 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
     setProblems(undefined)
     setErr('')
     setBatch(undefined)
-    setCode('')
     setCount('1')
   }, [folder, props.hotel.key])
 
   const n = Number(count)
   const countOK = Number.isInteger(n) && n >= 1
-  const codeOK = code.trim().toUpperCase() === hotelId.toUpperCase()
   const ready = !!gate && !gate.reason && !planChange
-  const canPost = ready && countOK && codeOK && !busy
+  const canPost = ready && countOK && !busy
   const dry = post?.dryRun as Record<string, unknown> | undefined
   const total = kinds.reduce((t, k) => t + planned(dry, k.section), 0)
   // Shown from the run just made, else from the folder's last post (also after a restart).
@@ -278,8 +275,7 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
   const sum: Summary | undefined = output<Summary>(live) ?? last
 
   // The field offers every record of the folder each time the gate opens (decisions.md
-  // 2026-11-24, replaces the one record first of 2026-11-10); the hotel code is typed every time
-  // and the number can still be changed. Each file counts as one record, so the folder's XML
+  // 2026-11-24, replaces the one record first of 2026-11-10); the number can still be changed. Each file counts as one record, so the folder's XML
   // files cover all of it, the steps sent again included.
   // What is left: the gate stays open after a post (files that left the folder do not close
   // it), so the last post's own count of waiting, unfinished and not sent records; after a new
@@ -320,7 +316,7 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
     const t0 = performance.now()
     const mark = (what: string) => console.debug(`step 5: ${what} at ${Math.round(performance.now() - t0)} ms`)
     try {
-      const r = await App.PostRecords(folder, choice, n, code)
+      const r = await App.PostRecords(folder, choice, n)
       mark('post returned')
       listening.current = false
       setLive(r)
@@ -341,7 +337,6 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
     App.PostFinished().catch(() => undefined)
     listening.current = false
     setBusy(false)
-    setCode('') // the next post is confirmed again
     // The files are sorted: a new round (gate, post state, hotel card and the other steps).
     await endRound()
     mark('round ended')
@@ -533,12 +528,8 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
               <span>Number of records</span>
               <input className="mono" type="number" min={1} step={1} value={count} onChange={(e) => setCount(e.target.value)} style={{ maxWidth: 140 }} />
             </label>
-            <label title="Type the OPERA Cloud Hotel ID of this hotel to confirm the post.">
-              <span>Type the hotel code {hotelId} to confirm</span>
-              <input className="mono" value={code} onChange={(e) => setCode(e.target.value)} />
-            </label>
             <div className="n-row">
-              <button type="button" className="n-btn primary" onClick={start} disabled={!canPost} title={!codeOK ? 'Type the hotel code first' : !countOK ? 'A whole number of at least 1' : 'Sends the records to OPERA Cloud. This cannot be undone.'}>
+              <button type="button" className="n-btn primary" onClick={start} disabled={!canPost} title={!countOK ? 'A whole number of at least 1' : 'Sends the records to OPERA Cloud. This cannot be undone.'}>
                 {all ? `Post all (${n})` : `Post ${countOK ? n : 'X'} record${n === 1 ? '' : 's'}`}
               </button>
             </div>

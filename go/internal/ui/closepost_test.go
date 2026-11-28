@@ -46,7 +46,7 @@ func TestCloseDuringPostStops(t *testing.T) {
 	})
 	done := make(chan Result)
 	go func() {
-		r, err := a.PostRecords("in", PostChoice{}, 4, "HRSSG")
+		r, err := a.PostRecords("in", PostChoice{}, 4)
 		if err != nil {
 			t.Error(err)
 		}

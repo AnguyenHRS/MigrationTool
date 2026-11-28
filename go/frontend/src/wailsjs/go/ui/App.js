@@ -310,8 +310,8 @@ export function PostOptions() {
   return window['go']['ui']['App']['PostOptions']();
 }
 
-export function PostRecords(arg1, arg2, arg3, arg4) {
-  return window['go']['ui']['App']['PostRecords'](arg1, arg2, arg3, arg4);
+export function PostRecords(arg1, arg2, arg3) {
+  return window['go']['ui']['App']['PostRecords'](arg1, arg2, arg3);
 }
 
 export function PostState(arg1) {

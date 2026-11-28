@@ -63,14 +63,11 @@ func stepFiveApp(t *testing.T) (*App, *fakeCLI, string, func(func(ctx context.Co
 	}
 }
 
-// TestPostRecords: Step 5 posts with --limit only after the hotel code is typed; the dry run's
+// TestPostRecords: Step 5 posts with --limit; the dry run's
 // summary gives the totals and the post's summary the results, also after a restart.
 func TestPostRecords(t *testing.T) {
 	a, f, _, _ := stepFiveApp(t)
-	if _, err := a.PostRecords("in", PostChoice{}, 1, "OTHER"); err == nil || !strings.Contains(err.Error(), "HRSSG") {
-		t.Fatalf("wrong hotel code: %v", err)
-	}
-	if _, err := a.PostRecords("in", PostChoice{}, 0, "HRSSG"); err == nil {
+	if _, err := a.PostRecords("in", PostChoice{}, 0); err == nil {
 		t.Fatal("0 records accepted")
 	}
 	before := len(f.calls)
@@ -80,7 +77,7 @@ func TestPostRecords(t *testing.T) {
 	}
 	old := time.Now().Add(-time.Minute) // the dry run was made before the post
 	os.Chtimes(filepath.Join(a.dryOut[a.abs("in")], "summary.json"), old, old)
-	r, err := a.PostRecords("in", PostChoice{}, 5, "hrssg")
+	r, err := a.PostRecords("in", PostChoice{}, 5)
 	if err != nil || r.ExitCode != 0 {
 		t.Fatalf("post %+v %v", r, err)
 	}
@@ -95,14 +92,14 @@ func TestPostRecords(t *testing.T) {
 	// The gate is unchanged by the post itself; a file added to the folder closes it (files that
 	// leave do not, TestPostGateFilesLeave).
 	os.WriteFile(filepath.Join(a.abs("in"), "b.xml"), []byte("<x/>"), 0o644)
-	if _, err := a.PostRecords("in", PostChoice{}, 1, "HRSSG"); err == nil || !strings.Contains(err.Error(), "online check") {
+	if _, err := a.PostRecords("in", PostChoice{}, 1); err == nil || !strings.Contains(err.Error(), "online check") {
 		t.Errorf("post after a change: %v", err)
 	}
 	// An empty folder is refused, and no post runs (phase 20u).
 	os.Remove(filepath.Join(a.abs("in"), "a.xml"))
 	os.Remove(filepath.Join(a.abs("in"), "b.xml"))
 	before = len(f.calls)
-	if _, err := a.PostRecords("in", PostChoice{}, 1, "HRSSG"); err == nil || !strings.Contains(err.Error(), "no XML file") || len(f.calls) != before {
+	if _, err := a.PostRecords("in", PostChoice{}, 1); err == nil || !strings.Contains(err.Error(), "no XML file") || len(f.calls) != before {
 		t.Errorf("post of an empty folder: %v", err)
 	}
 }
@@ -140,7 +137,7 @@ func TestPostRecordsStop(t *testing.T) {
 	}
 	done := make(chan out)
 	go func() {
-		r, err := a.PostRecords("in", PostChoice{}, 2, "HRSSG")
+		r, err := a.PostRecords("in", PostChoice{}, 2)
 		done <- out{r, err}
 	}()
 	<-started

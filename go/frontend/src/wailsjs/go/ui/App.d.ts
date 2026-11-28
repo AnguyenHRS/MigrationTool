@@ -159,7 +159,7 @@ export function PostGate(arg1:string):Promise<ui.Gate>;
 
 export function PostOptions():Promise<ui.PostOptionState>;
 
-export function PostRecords(arg1:string,arg2:ui.PostChoice,arg3:number,arg4:string):Promise<ui.Result>;
+export function PostRecords(arg1:string,arg2:ui.PostChoice,arg3:number):Promise<ui.Result>;
 
 export function PostState(arg1:string):Promise<ui.PostState>;
 

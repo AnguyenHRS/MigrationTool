@@ -14,7 +14,7 @@ import (
 	"oxi2ohip/internal/orchestrator"
 )
 
-// Step 5 Post of the new layout (phase 20d): "Post X records" after typing the hotel code,
+// Step 5 Post of the new layout (phase 20d): "Post X records" (no hotel code typed since 2026-11-28),
 // progress from the post's own events, pause and "stop after the current record", and the
 // last post's results. The live post itself is the same `post` command as the old Post
 // screen, behind the same gate (Check and Review of this folder, unchanged since).
@@ -23,11 +23,11 @@ import (
 type postCtl struct{ ctrl *orchestrator.Control }
 
 // PostRecords posts at most limit records (files, in plan order) of folder: `post --limit`.
-// hotelCode must be the selected hotel's ID, typed by the user to confirm. The progress goes
+// The progress goes
 // to the page as "post-batch" events (PostBatch: the finished records per kind and outcome and
 // the last log lines), at most one every 200 ms, the last one sent before this returns. The
 // result holds no log lines (phase 32a), except the reason when the post could not run.
-func (a *App) PostRecords(folder string, choice PostChoice, limit int, hotelCode string) (Result, error) {
+func (a *App) PostRecords(folder string, choice PostChoice, limit int) (Result, error) {
 	if err := a.licensed(); err != nil {
 		return Result{}, err
 	}
@@ -37,9 +37,6 @@ func (a *App) PostRecords(folder string, choice PostChoice, limit int, hotelCode
 	a.mu.Unlock()
 	if h == nil {
 		return Result{}, errors.New("live post refused: select a hotel first")
-	}
-	if !strings.EqualFold(strings.TrimSpace(hotelCode), h.HotelID) {
-		return Result{}, errors.New("live post refused: type the hotel code " + h.HotelID + " to confirm")
 	}
 	if limit < 1 {
 		return Result{}, errors.New("live post refused: the number of records must be at least 1")
