@@ -45,8 +45,19 @@ type FixedChargeSchedule struct {
 // longer ones also need the day or date to execute, which no export has shown yet.
 var fixedChargeFrequencies = map[string]bool{"O": true, "D": true}
 
+// lastNight is the last revenue date of the stay: the day before departure, since OPERA Cloud
+// refuses a fixed charge on the departure date (FOF01976). A day use (arrival = departure) has
+// its one day only. "" when departure is not a date.
+func lastNight(arrival, departure string) string {
+	if departure == "" || arrival == departure {
+		return departure
+	}
+	return dayBefore(departure)
+}
+
 // fixedCharges turns the V5 fixed charges into postFixedCharges bodies, kept inside the posted
-// stay (arrival, which for an in-house stay is the business date, to departure).
+// stay's nights (arrival, which for an in-house stay is the business date, to the night before
+// departure).
 func (b *builder) fixedCharges(in []oxi.FixedCharge, arrival, departure string) []FixedChargeRequest {
 	var out []FixedChargeRequest
 	for i, c := range in {
@@ -68,9 +79,10 @@ func (b *builder) fixedCharges(in []oxi.FixedCharge, arrival, departure string) 
 		if arrival != "" && start < arrival {
 			start = arrival
 		}
-		if departure != "" && end > departure {
-			b.ps.add(SeverityWarning, f+"/endDate", end, "fixed charge ends after the departure "+departure+": ends on the departure")
-			end = departure
+		if last := lastNight(arrival, departure); last != "" && end > last {
+			b.ps.add(SeverityWarning, f+"/endDate", end, "fixed charge ends on or after the departure "+departure+
+				": ends on the last night "+last+" (OPERA Cloud posts no revenue on the departure date)")
+			end = last
 		}
 		if start > end {
 			b.ps.add(SeverityWarning, f, trim(c.TransactionCode), "fixed charge has no date in the stay "+arrival+".."+departure+": not migrated")

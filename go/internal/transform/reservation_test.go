@@ -224,6 +224,18 @@ func TestReservationPackages(t *testing.T) {
 	}
 }
 
+func TestLastNight(t *testing.T) {
+	for _, tc := range []struct{ arr, dep, want string }{
+		{"2026-06-30", "2026-07-02", "2026-07-01"},
+		{"2026-12-10", "2026-12-10", "2026-12-10"}, // day use: its one day
+		{"2026-06-30", "", ""},
+	} {
+		if got := lastNight(tc.arr, tc.dep); got != tc.want {
+			t.Errorf("lastNight(%q, %q) = %q, want %q", tc.arr, tc.dep, got, tc.want)
+		}
+	}
+}
+
 // The minimal stay is 2026-06-30..2026-07-02; 1034 is a transaction code in mapping/ and the
 // catalogue.
 func TestReservationFixedCharges(t *testing.T) {
@@ -250,7 +262,9 @@ func TestReservationFixedCharges(t *testing.T) {
 		{"quantity and cents", []oxi.FixedCharge{fc("1034", "74.07", "D", "2026-06-30", "2026-06-30", "2")},
 			[]FixedChargeRequest{req("2026-06-30", "2026-06-30", 74.07, 2)}, "", false},
 		{"after the departure: cut", []oxi.FixedCharge{fc("1034", "100", "D", "2026-06-29", "2026-07-09", "1")},
-			[]FixedChargeRequest{req("2026-06-30", "2026-07-02", 100, 1)}, f1 + "/endDate", false},
+			[]FixedChargeRequest{req("2026-06-30", "2026-07-01", 100, 1)}, f1 + "/endDate", false},
+		{"ends on the departure: last night", []oxi.FixedCharge{fc("1034", "100", "D", "2026-06-30", "2026-07-02", "1")},
+			[]FixedChargeRequest{req("2026-06-30", "2026-07-01", 100, 1)}, f1 + "/endDate", false},
 		{"outside the stay: left out", []oxi.FixedCharge{fc("1034", "100", "D", "2026-07-05", "2026-07-06", "1")},
 			nil, f1, false},
 		{"unknown transaction code", []oxi.FixedCharge{fc("ZZZ9", "100", "D", "2026-06-30", "2026-07-01", "1")},
