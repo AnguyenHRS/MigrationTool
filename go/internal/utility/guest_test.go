@@ -91,7 +91,7 @@ func guestInput(st *store.Store) GuestInput {
 			TransactionCode: "9451", CloudCodes: map[string]bool{"9451": true}},
 		CloudRooms: map[string]bool{"0101": true, "0102": true, "0103": true, "0104": true, "0105": true},
 		HotelID:    "H", Store: st,
-		KeyColumn:  v5key.ResvNameID, // the fixtures' PMSIDs are RESV_NAME_IDs, else the room (Match by, phase 37h)
+		KeyColumn: v5key.ResvNameID, // the fixtures' PMSIDs are RESV_NAME_IDs, else the room (Match by, phase 37h)
 	}
 }
 
