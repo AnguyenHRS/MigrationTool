@@ -239,14 +239,21 @@ func (p *blockPoster) blockVerify() func(context.Context, string) (string, error
 // planBlockUpdate (phase 19e): a block in the cloud whose export and version changed plans its
 // putBlock. Dates, grid and status are compared with getBlock at post time, so only the header
 // is shown and a warning says so.
-func planBlockUpdate(ctx context.Context, src blockSource, opt transform.BlockOptions, st *store.Store) ([]Request, []transform.Problem) {
+func planBlockUpdate(ctx context.Context, src blockSource, opt transform.BlockOptions, st *store.Store, ag again) ([]Request, []transform.Problem) {
 	created, ok, err := st.Get(ctx, store.EntityBlock, src.code, store.StepCreate)
-	if err != nil || !ok || created.AwaitsVersion() || created.FileHash == (&fileHashes{}).of(src.file) {
+	if err != nil || !ok || created.AwaitsVersion() {
+		return nil, nil
+	}
+	unchanged := created.FileHash == (&fileHashes{}).of(src.file)
+	if ag.skip(unchanged, false) {
 		return nil, nil
 	}
 	v := transform.BlockVersionOf(src.block, opt)
 	body, ps := transform.Block(src.block, opt)
 	if v == nil || body == nil || transform.HasErrors(ps) {
+		if unchanged {
+			return nil, nil // a re-send of a version invalid or ended now: not sent again (phase 47)
+		}
 		return nil, append(ps, transform.Problem{Severity: transform.SeverityWarning,
 			Problem: "export changed since the block was posted (cloud ID " + created.DstID + "); the new version is invalid or ended, not updated"})
 	}
@@ -254,16 +261,21 @@ func planBlockUpdate(ctx context.Context, src blockSource, opt transform.BlockOp
 	if err != nil {
 		return nil, nil
 	}
-	if u, ok, err := st.Get(ctx, store.EntityBlock, src.code, store.StepUpdate); err == nil && ok && u.Status == store.Done && u.FileHash == bodyHash(raw) {
+	sent := versionSent(ctx, st, store.EntityBlock, src.code, bodyHash(raw))
+	if ag.skip(unchanged, sent) {
 		return nil, nil // this version is in OPERA Cloud already
+	}
+	what := "export changed: block " + created.DstID + " is updated"
+	if resent := ag.note(unchanged, sent, "block "+created.DstID); resent != "" {
+		what = resent
 	}
 	d := body.Blocks.BlockInfo[0].Block.BlockDetails
 	plan, _ := transform.BlockUpdate(body, transform.CloudBlock{Start: d.TimeSpan.StartDate, End: d.TimeSpan.EndDate}, created.DstID, opt.HotelID, "")
 	return []Request{{
 		Entity: store.EntityBlock, SrcID: src.code, File: src.file,
 		Operation: "putBlock", Method: "PUT", Path: "/blk/v1/hotels/" + opt.HotelID + "/blocks/" + created.DstID, Body: plan.Header,
-	}}, append(ps, transform.Problem{Severity: transform.SeverityWarning, Problem: "export changed: block " + created.DstID +
-		" is updated; getBlock at post time decides the shift (putBlockShift), the grid (putBlockAllocation, only in the start status) and the status (putBlockStatus)"},
+	}}, append(ps, transform.Problem{Severity: transform.SeverityWarning, Problem: what +
+		"; getBlock at post time decides the shift (putBlockShift), the grid (putBlockAllocation, only in the start status) and the status (putBlockStatus)"},
 		transform.Problem{Severity: transform.SeverityWarning, Problem: "if OPERA Cloud refuses the shift of block " + created.DstID +
 			" because it holds reservations (BLK11043), the post takes them out of the block (putReservation), shifts it, updates each from its export and links it back; " +
 			"only when every active reservation of the block was posted by this tool and its export in the same run is in the block and inside the new dates"})

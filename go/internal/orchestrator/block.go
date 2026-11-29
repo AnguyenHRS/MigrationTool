@@ -189,14 +189,19 @@ func postBlock(ctx context.Context, src blockSource, hash string, opt PostOption
 			}
 			// Phase 19e: a changed export updates the block (shift, header, grid, status).
 			c := change{entity: store.EntityBlock, srcID: src.code, file: src.file, fileHash: hash, label: "block", created: j, issue: p.issue}
-			updating := j.FileHash != hash && opt.UpdateChanged
+			// With resendUnchangedRecords (phase 47) an unchanged export is built too, to be sent
+			// again; one invalid or ended now is not re-sent (no raw) and stays skipped.
+			changed := j.FileHash != hash
+			updating := opt.UpdateChanged && (changed || opt.ResendUnchanged)
 			if updating {
-				if c.raw = p.blockVersion(); c.raw == nil {
+				if c.raw = p.blockVersion(); c.raw == nil && changed {
 					p.transform() // reports the problems
 					p.issue(transform.SeverityWarning, "", "", "export changed since the block was posted (cloud ID "+j.DstID+"); the new version is invalid or ended, not updated")
 					return outInvalid
 				}
-				c.update, c.gate, c.verify = p.blockUpdater(), p.blockGate(), p.blockVerify()
+				if c.raw != nil {
+					c.update, c.gate, c.verify = p.blockUpdater(), p.blockGate(), p.blockVerify()
+				}
 			}
 			o := updateChanged(ctx, opt, c)
 			if o == outChanged || o == outFailed || o == outUpdateFailed || o == outUnfinished {

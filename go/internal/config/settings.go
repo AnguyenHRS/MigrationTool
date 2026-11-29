@@ -46,6 +46,12 @@ type Settings struct {
 	// with the whole record from V5 (phase 19, decisions.md 2026-10-31). Off by default, so a
 	// re-run of an old folder never overwrites what the hotel changed in OPERA Cloud.
 	UpdateChangedRecords bool `json:"updateChangedRecords"`
+	// ResendUnchangedRecords (phase 47, user 2026-11-28): every done record met again is sent
+	// again through the update path, also when its export is unchanged or its version is in
+	// OPERA Cloud already (production profiles matched without their UDFs and notes). Off by
+	// default; it stays on until switched off, so every run re-sends all done records. Needs
+	// updateChangedRecords on in the CLI (the app always runs with it on).
+	ResendUnchangedRecords bool `json:"resendUnchangedRecords"`
 	// CreateProfileFromReservationXML (phase 40b, settings.json only): a profile found only
 	// inside a reservation or block file is created from that copy (searched by the V5 ID
 	// keyword, then by identity, first). Off by default: such a profile is never created and
@@ -213,6 +219,16 @@ func LoadSettings(path string) (Settings, error) {
 		return s, fmt.Errorf("settings %s: %w", path, err)
 	}
 	return s, nil
+}
+
+// CheckCLI is the CLI's settings check on top of Validate (phase 47): a combination the app
+// makes right by itself (it runs every post with updateChangedRecords on) but a CLI run would
+// not. The app's Setting tab does not call it, so it never refuses a save there.
+func (s Settings) CheckCLI() error {
+	if s.ResendUnchangedRecords && !s.UpdateChangedRecords {
+		return errors.New("resendUnchangedRecords is on but updateChangedRecords is off: a record is re-sent through the update path, so switch updateChangedRecords on, or resendUnchangedRecords off")
+	}
+	return nil
 }
 
 // Validate checks what a JSON decode cannot.

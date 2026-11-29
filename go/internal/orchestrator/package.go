@@ -222,7 +222,7 @@ func planPackages(ctx context.Context, p *Plan, pkgs []packageSource, opt Option
 			run.created[s.code] = id
 			updating := false
 			if opt.UpdateChanged {
-				reqs, ps := planPackageUpdate(ctx, s, opt.Package, opt.Store)
+				reqs, ps := planPackageUpdate(ctx, s, opt.Package, opt.Store, opt.again())
 				p.addProblems(store.EntityPackage, s.code, s.file, ps)
 				if len(reqs) > 0 {
 					p.Packages.Updates++
@@ -313,13 +313,18 @@ func postPackage(ctx context.Context, src packageSource, hash string, opt PostOp
 		if ok && j.Status == store.Done {
 			// Phase 19e: a changed export updates the package (putPackage).
 			c := change{entity: store.EntityPackage, srcID: src.code, file: src.file, fileHash: hash, label: "package", created: j, issue: p.issue}
-			if j.FileHash != hash && opt.UpdateChanged {
-				if c.raw = p.packageVersion(); c.raw == nil {
+			// With resendUnchangedRecords (phase 47) an unchanged export is built too, to be sent
+			// again; one invalid or ended now is not re-sent (no raw) and stays skipped.
+			changed := j.FileHash != hash
+			if opt.UpdateChanged && (changed || opt.ResendUnchanged) {
+				if c.raw = p.packageVersion(); c.raw == nil && changed {
 					_, _ = p.putBody(true) // reports the problems
 					p.issue(transform.SeverityWarning, "", "", "export changed since the package was posted ("+j.DstID+"); the new version is invalid, not updated")
 					return outInvalid
 				}
-				c.update, c.verify = p.packageUpdater(), p.packageVerify()
+				if c.raw != nil {
+					c.update, c.verify = p.packageUpdater(), p.packageVerify()
+				}
 			}
 			return updateChanged(ctx, opt, c)
 		}

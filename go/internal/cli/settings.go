@@ -32,6 +32,9 @@ func runSettings(ctx context.Context, args []string, g *globals, stdout, stderr 
 		return exitError
 	}
 	s, err := config.LoadSettings(g.settings)
+	if err == nil {
+		err = s.CheckCLI()
+	}
 	if err != nil {
 		fmt.Fprintln(stderr, "settings check:", err)
 		return exitError

@@ -26,39 +26,58 @@ func createdHere(ctx context.Context, st *store.Store, j store.Job) (bool, error
 	return ok, err
 }
 
-// sharedProfileGuard is the guard of a profile update (phase 48, user 2026-11-29): a cloud
-// profile that holds more than one V5 profile is not updated, since each V5 profile would write
-// its own data onto it (a production profile held 25 V5 ID stamps). Two checks: another V5 ID
-// whose create in this job store points to the same cloud profile, and stamps of another V5 ID
-// of the stamp type on the cloud profile (that one also covers a store that has not met the
-// other V5 profiles yet).
+// sharedProfileGuard is the guard of a profile re-send (phase 48, user 2026-11-29; since phase
+// 47 a re-send only): a cloud profile that holds more than one V5 profile is not sent again,
+// since each V5 profile would write its own data onto it on every run (a production profile
+// held 25 V5 ID stamps). One V5 ID belongs to one OPERA Cloud profile (user, 2026-11-29), so
+// such a profile is split (docs/shared-cloud-profiles.md). Two checks: another V5 ID whose
+// create in this job store points to the same cloud profile, and, with the stamp on, stamps of
+// another V5 ID on the cloud profile (that one also covers a store that has not met the other
+// V5 profiles yet). Without the stamp it reads the job store only, no OHIP call.
 func sharedProfileGuard(opt PostOptions, srcID string) func(ctx context.Context, cloudID string) (string, error) {
 	return func(ctx context.Context, cloudID string) (string, error) {
-		others, err := opt.Store.CreatesWithCloudID(ctx, store.EntityProfile, cloudID)
+		v5, err := sharedInStore(ctx, opt.Store, srcID, cloudID)
 		if err != nil {
 			return "", err
 		}
-		var v5 []string
-		for _, o := range others {
-			if o != srcID {
-				v5 = append(v5, o)
+		if opt.StampType != "" {
+			ks, err := opt.Cloud.ProfileKeywords(ctx, cloudID)
+			if err != nil {
+				return "", err
+			}
+			for _, k := range ks {
+				if id := strings.TrimSpace(k.Keyword); strings.EqualFold(k.Type, opt.StampType) && id != srcID && !slices.Contains(v5, id) {
+					v5 = append(v5, id)
+				}
 			}
 		}
-		ks, err := opt.Cloud.ProfileKeywords(ctx, cloudID)
-		if err != nil {
-			return "", err
-		}
-		for _, k := range ks {
-			if id := strings.TrimSpace(k.Keyword); strings.EqualFold(k.Type, opt.StampType) && id != srcID && !slices.Contains(v5, id) {
-				v5 = append(v5, id)
-			}
-		}
-		if len(v5) == 0 {
-			return "", nil
-		}
-		slices.Sort(v5)
-		return "it also holds the V5 profile(s) " + strings.Join(v5, ", ") + "; each would write its own data onto it: merge or split it in OPERA Cloud", nil
+		return sharedReason(v5), nil
 	}
+}
+
+// sharedInStore lists the other V5 profiles whose create in this job store points to cloudID.
+func sharedInStore(ctx context.Context, st *store.Store, srcID, cloudID string) ([]string, error) {
+	others, err := st.CreatesWithCloudID(ctx, store.EntityProfile, cloudID)
+	if err != nil {
+		return nil, err
+	}
+	var v5 []string
+	for _, o := range others {
+		if o != srcID {
+			v5 = append(v5, o)
+		}
+	}
+	return v5, nil
+}
+
+// sharedReason is the guard's reason for the other V5 profiles v5 ("" = none).
+func sharedReason(v5 []string) string {
+	if len(v5) == 0 {
+		return ""
+	}
+	slices.Sort(v5)
+	return "it also holds the V5 profile(s) " + strings.Join(v5, ", ") + " (matched to this one cloud profile before phase 48; one V5 ID belongs to one OPERA Cloud profile); " +
+		"a changed export is still updated; split it: docs/shared-cloud-profiles.md"
 }
 
 // hasStampType reports whether keywords ks hold a stamp of type t (any V5 ID).

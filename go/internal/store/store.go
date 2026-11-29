@@ -337,7 +337,7 @@ func (s *Store) migrate() error {
 	}
 	if v == schemaVersion {
 		s.version = v
-		return nil
+		return s.ensureIndexes()
 	}
 	if v > schemaVersion {
 		return fmt.Errorf("job store: schema version %d is newer than this tool (%d)", v, schemaVersion)
@@ -373,6 +373,17 @@ func (s *Store) migrate() error {
 		return err
 	}
 	s.version = schemaVersion
+	return s.ensureIndexes()
+}
+
+// ensureIndexes adds the indexes that need no schema version (phase 47): an older build opens
+// a store that has them, so they never lock a store to this build. jobs_dst serves
+// CreatesWithCloudID, run for every profile re-sent with resendUnchangedRecords (the
+// shared-profile guard) and for every share leg.
+func (s *Store) ensureIndexes() error {
+	if _, err := s.db.Exec(`CREATE INDEX IF NOT EXISTS jobs_dst ON jobs (entity, step, dst_id)`); err != nil {
+		return fmt.Errorf("job store index: %w", err)
+	}
 	return nil
 }
 

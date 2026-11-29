@@ -172,11 +172,20 @@ func TestStampSharedProfileGuard(t *testing.T) {
 	_, files := copySamples(t, "49463")
 	cloud := seedCopies(t, files, 1, func(_ int, m map[string]any) { delete(m, "telephones") })
 	cloud.keywords = map[string][]ohip.KeywordKey{"100": {{Type: "V5ID", Keyword: "555"}, {Type: "V5ID", Keyword: "49463"}}}
-	res, _ := Post(ctx, files, stampOptions(t, openStore(t, filepath.Join(t.TempDir(), "a.db")), cloud))
-	if res.Profiles != (PostCounts{Matched: 1}) || cloud.profilePuts != 0 {
-		t.Errorf("%+v, %d puts; %v", res.Profiles, cloud.profilePuts, errorsOf(res.Problems))
+	st := openStore(t, filepath.Join(t.TempDir(), "a.db"))
+	// Phase 47: the update right after the match is not guarded (add-only: the phone is added).
+	res, _ := Post(ctx, files, stampOptions(t, st, cloud))
+	if res.Profiles != (PostCounts{Matched: 1}) || cloud.profilePuts != 1 || warned(res.Problems, "also holds") {
+		t.Errorf("match: %+v, %d puts; %v", res.Profiles, cloud.profilePuts, res.Problems)
 	}
-	if !warned(res.Problems, "also holds the V5 profile(s) 555") {
+	// A re-send of the unchanged export is: the cloud profile holds 555 too.
+	o := stampOptions(t, st, cloud)
+	o.UpdateChanged, o.ResendUnchanged = true, true
+	res, _ = Post(ctx, files, o)
+	if res.Profiles != (PostCounts{Skipped: 1}) || cloud.profilePuts != 1 {
+		t.Errorf("re-send: %+v, %d puts; %v", res.Profiles, cloud.profilePuts, errorsOf(res.Problems))
+	}
+	if !warned(res.Problems, "also holds the V5 profile(s) 555") || !warned(res.Problems, "docs/shared-cloud-profiles.md") {
 		t.Errorf("no guard warning: %+v", res.Problems)
 	}
 }

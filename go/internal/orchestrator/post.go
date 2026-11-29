@@ -110,6 +110,11 @@ type PostOptions struct {
 	// UpdateChanged (setting updateChangedRecords): records already in the cloud whose export
 	// changed are updated (phase 19); off: they are skipped with a warning.
 	UpdateChanged bool
+	// ResendUnchanged (setting resendUnchangedRecords, phase 47): a done record whose export is
+	// unchanged, or whose version is in OPERA Cloud already, is sent again through the update
+	// path. The CLI refuses it with UpdateChanged off. resent counts them (set by Post).
+	ResendUnchanged bool
+	resent          *resends
 	// CreateEmbedded (setting createProfileFromReservationXML, phase 40b): a profile inside a
 	// reservation or block file is created from that copy. It uses its file's limit slot, so
 	// it is created only for a file the limit takes. Off: never created.
@@ -288,6 +293,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		ctx = WithControl(ctx, NewControl()) // a store failure must be able to stop the run
 	}
 	opt.gate = newRecordGate(ControlFrom(ctx), opt.Limit)
+	opt.resent = &resends{}
 	defer ControlFrom(ctx).Posting()()
 	storeErr := stopOnStoreFailure(ctx, opt.Store)
 	defer opt.Store.OnWriteError(nil)
@@ -308,6 +314,9 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	res := &PostResult{Problems: opt.Trail.add(nil, append(changedIssues(changed), problems...)...), Changed: len(changed), Limit: opt.Limit}
 	defer func() {
 		res.Stopped = opt.gate.stopped()
+		if w := resendWarning(opt.resent.count(), "sent"); w != "" {
+			res.Problems = opt.Trail.add(res.Problems, Issue{Entity: "run", Severity: transform.SeverityWarning, Problem: w})
+		}
 		if err := storeErr(); err != nil {
 			res.Problems = opt.Trail.add(res.Problems, Issue{Entity: "store", Severity: transform.SeverityError,
 				Problem: "the job store could not be written (" + err.Error() + "); the run stopped after the current records, the next run checks them"})
@@ -1011,8 +1020,8 @@ func postProfile(ctx context.Context, src profileSource, hash string, locks *key
 			entity: store.EntityProfile, srcID: src.v5, file: src.file, fileHash: hash, label: "profile",
 			created: j, raw: raw, version: profileVersion(body), embedded: src.embedded, update: profileUpdater(opt, p.issue, false), issue: p.issue,
 		}
-		if opt.StampType != "" && !src.embedded {
-			if err := p.stampedChange(ctx, &c); err != nil {
+		if !src.embedded {
+			if err := p.profileChange(ctx, &c); err != nil {
 				p.issue(transform.SeverityError, "", "", err.Error())
 				p.out.profile = outFailed
 				return p.out
@@ -1068,11 +1077,14 @@ func postProfile(ctx context.Context, src profileSource, hash string, locks *key
 	return p.out
 }
 
-// stampedChange sets the phase 48 parts of a done profile's change (stamp on, not embedded):
-// updated also with updateChangedRecords off, an unfinished update sent again, the shared-profile
-// guard, and add-only when this store did not create the profile. That decision is kept as the
-// mark matched, since an add-only update leaves a StepUpdate job behind.
-func (p *poster) stampedChange(ctx context.Context, c *change) error {
+// profileChange sets the parts of a done profile's change that depend on who created it (not
+// embedded): add-only when this store did not create the profile (phase 48), kept as the mark
+// matched before any update, since an update leaves a StepUpdate job behind that would make it
+// look created here (phase 47: also without the stamp, so a profile matched before phase 48
+// stays add-only once a hotel sets v5IdKeywordType). The shared-profile guard is set for every
+// profile and holds a re-send only (phase 47). With the stamp (phase 48): updated also with
+// updateChangedRecords off, and an unfinished update sent again.
+func (p *poster) profileChange(ctx context.Context, c *change) error {
 	here, err := createdHere(ctx, p.opt.Store, c.created)
 	if err != nil {
 		return err
@@ -1083,12 +1095,14 @@ func (p *poster) stampedChange(ctx context.Context, c *change) error {
 		}
 	}
 	c.update = profileUpdater(p.opt, p.issue, !here)
-	c.stamped, c.guard = true, sharedProfileGuard(p.opt, c.srcID)
+	c.guard = sharedProfileGuard(p.opt, c.srcID)
+	c.stamped = p.opt.StampType != ""
 	return nil
 }
 
-// matchUpdate is the add-only update of a profile just matched (phase 48): the guard, then the
-// update with read-back; its version is recorded, so an unchanged re-run sends nothing.
+// matchUpdate is the add-only update of a profile just matched (phase 48): the update with
+// read-back, not guarded (phase 47: only a re-send is, and add-only never overwrites); its
+// version is recorded, so an unchanged re-run sends nothing.
 func (p *poster) matchUpdate(ctx context.Context, j store.Job, body *transform.ProfileBody, hash string) outcome {
 	raw, err := json.Marshal(body)
 	if err != nil {
@@ -1098,8 +1112,8 @@ func (p *poster) matchUpdate(ctx context.Context, j store.Job, body *transform.P
 	o := sendUpdate(ctx, p.opt, change{
 		entity: store.EntityProfile, srcID: p.src.v5, file: p.src.file, fileHash: hash, label: "profile",
 		created: j, raw: raw, version: profileVersion(body), issue: p.issue,
-		update: profileUpdater(p.opt, p.issue, true), stamped: true, guard: sharedProfileGuard(p.opt, p.src.v5),
-	}, false)
+		update: profileUpdater(p.opt, p.issue, true), stamped: true,
+	}, false) // not guarded: only a re-send is (phase 47)
 	p.opt.Log("profile %s: add-only update of matched %s %s", p.src.v5, j.DstID, outcomeName(o))
 	return o
 }

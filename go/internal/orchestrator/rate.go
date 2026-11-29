@@ -245,7 +245,7 @@ func planRates(ctx context.Context, p *Plan, rates []rateSource, pkgs *packageRu
 				o := opt.Rate
 				o.BaseRate = baseRateID(opt.Store, run, opt.Rate)
 				o.Package = pkgs.lookup(opt.Store)
-				reqs, ps := planRateUpdate(ctx, r, o, opt.Store)
+				reqs, ps := planRateUpdate(ctx, r, o, opt.Store, opt.again())
 				p.addProblems(store.EntityRate, r.code, r.file, ps)
 				if len(reqs) > 0 {
 					p.Rates.Updates++
@@ -352,8 +352,11 @@ func postRate(ctx context.Context, src rateSource, pkgs *packageRun, hash string
 		if ok && j.Status == store.Done {
 			// Phase 19d: a changed export updates the rate plan (header and schedules).
 			c := change{entity: store.EntityRate, srcID: src.code, file: src.file, fileHash: hash, label: "rate plan", created: j, issue: p.issue}
-			if j.FileHash != hash && opt.UpdateChanged {
-				if c.raw = p.rateVersion(); c.raw == nil {
+			// With resendUnchangedRecords (phase 47) an unchanged export is built too, to be sent
+			// again; one invalid now is not re-sent (no raw) and stays skipped.
+			changed := j.FileHash != hash
+			if opt.UpdateChanged && (changed || opt.ResendUnchanged) {
+				if c.raw = p.rateVersion(); c.raw == nil && changed {
 					_, _, ps := rateBodies(src.rate, p.ropt)
 					for _, pr := range ps {
 						p.issue(pr.Severity, pr.Field, pr.Code, pr.Problem)
@@ -361,12 +364,16 @@ func postRate(ctx context.Context, src rateSource, pkgs *packageRun, hash string
 					p.issue(transform.SeverityWarning, "", "", "export changed since the rate plan was posted (cloud ID "+j.DstID+"); the new version is invalid, not updated")
 					return outInvalid
 				}
-				if missing := pkgs.missing(src.rate, st, p.ropt.Resolver); len(missing) > 0 {
-					p.issue(transform.SeverityError, "packages", "", "rate plan update waits for "+strings.Join(missing, ", ")+"; tried again on the next run")
-					return outUnfinished
+				if c.raw != nil {
+					if missing := pkgs.missing(src.rate, st, p.ropt.Resolver); len(missing) > 0 {
+						p.issue(transform.SeverityError, "packages", "", "rate plan update waits for "+strings.Join(missing, ", ")+"; tried again on the next run")
+						return outUnfinished
+					}
+					// A re-send sends the header only (phase 47, user 2026-11-29).
+					again := opt.ResendUnchanged && (!changed || versionSent(ctx, st, store.EntityRate, src.code, bodyHash(c.raw)))
+					c.update = p.rateUpdater(again)
+					c.verify = p.rateVerify()
 				}
-				c.update = p.rateUpdater()
-				c.verify = p.rateVerify()
 			}
 			o := updateChanged(ctx, opt, c)
 			if o == outChanged || o == outFailed || o == outUpdateFailed || o == outUnfinished {

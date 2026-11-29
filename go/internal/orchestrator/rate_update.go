@@ -35,7 +35,11 @@ func invalidUpdateErr(text string) error { return readBackError(text) }
 // rateUpdater sends the update of one rate plan. Every attempt starts from a fresh read, so
 // after a lost answer a schedule added by the earlier attempt is paired by its dates and
 // changed, never added twice.
-func (p *ratePoster) rateUpdater() updateFunc {
+//
+// headerOnly (a re-send, setting resendUnchangedRecords; user 2026-11-29): the schedules OPERA
+// Cloud has are not sent again, since UAT's putRatePlanSchedules drops their packages; only the
+// header goes, and a V5 schedule OPERA Cloud lacks is still added.
+func (p *ratePoster) rateUpdater(headerOnly bool) updateFunc {
 	return func(ctx context.Context, code string, _ []byte) error {
 		plan, sched, ps := rateBodies(p.src.rate, p.ropt)
 		for _, pr := range ps {
@@ -71,6 +75,9 @@ func (p *ratePoster) rateUpdater() updateFunc {
 		}
 		if transform.HasErrors(sps) {
 			return invalidUpdateErr("the schedules of rate plan " + code + " cannot be paired; not updated")
+		}
+		if headerOnly {
+			put = nil
 		}
 		if put != nil {
 			body, err := json.Marshal(put)
@@ -185,14 +192,21 @@ func (p *ratePoster) rateVerify() func(context.Context, string) (string, error) 
 // planRateUpdate (phase 19d): a rate plan in the cloud whose export and version changed plans
 // its putRatePlan and putRatePlanSchedules. The schedule ids are read only at post time, so the
 // schedules are shown unpaired and a warning says so.
-func planRateUpdate(ctx context.Context, r rateSource, opt transform.RateOptions, st *store.Store) ([]Request, []transform.Problem) {
+func planRateUpdate(ctx context.Context, r rateSource, opt transform.RateOptions, st *store.Store, ag again) ([]Request, []transform.Problem) {
 	created, ok, err := st.Get(ctx, store.EntityRate, r.code, store.StepCreate)
-	if err != nil || !ok || created.FileHash == (&fileHashes{}).of(r.file) {
+	if err != nil || !ok {
+		return nil, nil
+	}
+	unchanged := created.FileHash == (&fileHashes{}).of(r.file)
+	if ag.skip(unchanged, false) {
 		return nil, nil
 	}
 	v := transform.RateVersionOf(r.rate, opt)
 	plan, sched, ps := rateBodies(r.rate, opt)
 	if v == nil || plan == nil || transform.HasErrors(ps) {
+		if unchanged {
+			return nil, nil // a re-send of a version invalid now: not sent again (phase 47)
+		}
 		return nil, append(ps, transform.Problem{Severity: transform.SeverityWarning,
 			Problem: "export changed since the rate plan was posted (cloud ID " + created.DstID + "); the new version is invalid, not updated"})
 	}
@@ -200,15 +214,21 @@ func planRateUpdate(ctx context.Context, r rateSource, opt transform.RateOptions
 	if err != nil {
 		return nil, nil
 	}
-	if u, ok, err := st.Get(ctx, store.EntityRate, r.code, store.StepUpdate); err == nil && ok && u.Status == store.Done && u.FileHash == bodyHash(raw) {
+	sent := versionSent(ctx, st, store.EntityRate, r.code, bodyHash(raw))
+	if ag.skip(unchanged, sent) {
 		return nil, nil // this version is in OPERA Cloud already
+	}
+	resent := ag.note(unchanged, sent, "rate plan "+created.DstID)
+	if resent != "" {
+		ps = append(ps, transform.Problem{Severity: transform.SeverityWarning, Problem: resent +
+			"; its header only: the schedules OPERA Cloud has are not sent again (putRatePlanSchedules drops their packages)"})
 	}
 	path := "/rtp/v1/hotels/" + opt.HotelID + "/ratePlans/" + created.DstID
 	req := func(op, method, path string, body any) Request {
 		return Request{Entity: store.EntityRate, SrcID: r.code, File: r.file, Operation: op, Method: method, Path: path, Body: body}
 	}
 	reqs := []Request{req("putRatePlan", "PUT", path, plan)}
-	if sched != nil {
+	if sched != nil && resent == "" {
 		// Shown in the shape sent: each detail with a placeholder for the cloud schedule id.
 		put := transform.PutRateSchedulesBody{HotelID: sched.HotelID, RatePlanCode: sched.RatePlanCode}
 		for i, s := range sched.RatePlanScheduleList {

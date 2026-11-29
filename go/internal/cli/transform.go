@@ -268,6 +268,9 @@ func loadCommonInputWith(g *globals, resort string, cat *catalogue.Catalogue, st
 	if in.settings, err = config.LoadSettings(g.settings); err != nil {
 		return in, err
 	}
+	if err := in.settings.CheckCLI(); err != nil {
+		return in, fmt.Errorf("settings %s: %w", g.settings, err)
+	}
 	set, err := mapping.Load(g.mapping)
 	if err != nil {
 		return in, err

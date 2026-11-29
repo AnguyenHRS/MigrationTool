@@ -55,12 +55,14 @@ type fakeCloud struct {
 
 	routing    map[string][]ohip.RoutedFolio // cloud reservation ID -> its folio routings
 	routePosts int
+	routeReads int // ReservationRouting calls (phase 47: a re-send compares no routing)
 	routeErr   func(n int) (err error, lost bool)
 	routeDrop  bool // answer success but store nothing, as UAT did
 	// roomRoutingBodies are the room-routing bodies posted (phase 17l).
 	roomRoutingBodies []string
 
 	keywords map[string][]ohip.KeywordKey // cloud profile ID -> its keywords
+	kwReads  int                          // ProfileKeywords calls
 	// prefs: cloud profile ID -> its preferences (phase 17r); prefPosts counts postPreference.
 	prefs     map[string][]ohip.ProfilePreference
 	prefPosts int
@@ -951,6 +953,7 @@ func (f *fakeCloud) CreateNegotiatedRates(_ context.Context, body []byte) error 
 func (f *fakeCloud) ProfileKeywords(_ context.Context, id string) ([]ohip.KeywordKey, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.kwReads++
 	return append([]ohip.KeywordKey(nil), f.keywords[id]...), nil
 }
 
@@ -1072,6 +1075,7 @@ func (f *fakeCloud) CreateFixedCharge(_ context.Context, id string, body []byte)
 func (f *fakeCloud) ReservationRouting(_ context.Context, id string) ([]ohip.RoutedFolio, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.routeReads++
 	return append([]ohip.RoutedFolio(nil), f.routing[id]...), nil
 }
 

@@ -332,6 +332,18 @@ func ProfileUpdate(b *ProfileBody, c CloudProfile, profileID, hotelID string) (r
 	if d.Company != nil {
 		want.Company = d.Company.CompanyName
 	}
+	// The read-back checks every character UDF sent (phase 47): a whole-record update OPERA
+	// Cloud accepts but stores without a UDF fails, so the next run sends it again.
+	if d.UserDefinedFields != nil {
+		for _, x := range d.UserDefinedFields.CharacterUDFs {
+			if name, v := strings.ToUpper(strings.TrimSpace(x.Name)), strings.TrimSpace(x.Value); name != "" && v != "" {
+				if want.Fields == nil {
+					want.Fields = map[string]string{}
+				}
+				want.Fields["udf:"+name] = v
+			}
+		}
+	}
 
 	if d.Addresses != nil && len(d.Addresses.AddressInfo) > 0 {
 		addrs := distinctAddresses(d.Addresses.AddressInfo)

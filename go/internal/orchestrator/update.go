@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync/atomic"
 
 	"oxi2ohip/internal/ohip"
 	"oxi2ohip/internal/store"
@@ -58,20 +59,58 @@ type change struct {
 	// updateChangedRecords off, and an update begun earlier that did not finish (the update sent
 	// right after a stamp or identity match) is sent again on an unchanged file.
 	stamped bool
-	// guard, when set, reads before anything is queued; a reason means the record is not updated
-	// (a cloud profile that holds more than one V5 profile, phase 48): a warning, nothing sent.
+	// guard, when set, reads before a re-send is queued; a reason means the record is not sent
+	// again (a cloud profile that holds more than one V5 profile, phase 48): a warning, nothing
+	// sent. Only a re-send is guarded (phase 47, user 2026-11-29): a changed export and the update
+	// right after a match are sent, so the V5 profile still in use updates a shared profile while
+	// the old duplicates, whose exports never change, do not write onto it on every run.
 	guard func(ctx context.Context, cloudID string) (reason string, err error)
+	// resend: set when the record is sent again with resendUnchangedRecords (phase 47): its
+	// export is unchanged, or its version is in OPERA Cloud already.
+	resend bool
 }
 
-// updateChanged: unchanged export or the same version already in the cloud = skipped; changed
-// = updated when allowed, else skipped with a warning that says why.
+// resends counts the records a run sends again with resendUnchangedRecords (phase 47), for the
+// run warning. A nil counter counts nothing.
+type resends struct{ n atomic.Int64 }
+
+func (r *resends) add() {
+	if r != nil {
+		r.n.Add(1)
+	}
+}
+
+func (r *resends) count() int {
+	if r == nil {
+		return 0
+	}
+	return int(r.n.Load())
+}
+
+// resendWarning is the run warning of resendUnchangedRecords (phase 47); "" when none.
+func resendWarning(n int, verb string) string {
+	if n == 0 {
+		return ""
+	}
+	return fmt.Sprintf("resendUnchangedRecords is on: %d records already in OPERA Cloud are %s again", n, verb)
+}
+
+// updateChanged: unchanged export or the same version already in the cloud = skipped (sent
+// again with resendUnchangedRecords, phase 47); changed = updated when allowed, else skipped
+// with a warning that says why.
 func updateChanged(ctx context.Context, opt PostOptions, c change) outcome {
 	st := opt.Store
+	// A copy inside a reservation file is never updated, and a record whose update is not built
+	// (or whose new version is invalid: no raw) is not re-sent.
+	again := opt.ResendUnchanged && !c.embedded && c.update != nil && c.raw != nil
 	if c.created.FileHash == c.fileHash {
 		if c.stamped && c.update != nil && c.raw != nil {
 			if u, ok, err := st.Get(ctx, c.entity, c.srcID, store.StepUpdate); err == nil && ok && u.Status != store.Done {
 				return sendUpdate(ctx, opt, c, true) // begun and not finished: sent again
 			}
+		}
+		if again {
+			return resendUpdate(ctx, opt, c)
 		}
 		return outSkipped
 	}
@@ -82,6 +121,9 @@ func updateChanged(ctx context.Context, opt PostOptions, c change) outcome {
 			h = bodyHash(c.raw)
 		}
 		if u, ok, err := st.Get(ctx, c.entity, c.srcID, store.StepUpdate); err == nil && ok && u.Status == store.Done && u.FileHash == h {
+			if again {
+				return resendUpdate(ctx, opt, c) // this version is in OPERA Cloud already: sent again
+			}
 			if c.verify == nil || !opt.UpdateChanged {
 				return outSkipped // this version is in OPERA Cloud already
 			}
@@ -127,23 +169,42 @@ func updateChanged(ctx context.Context, opt PostOptions, c change) outcome {
 	return sendUpdate(ctx, opt, c, true)
 }
 
-// sendUpdate sends the update of c and records its version: the guard first, then (with slot)
-// a record-limit slot, the StepUpdate job, the update and its read-back. Without slot it is the
-// update right after a match, which used the create's slot (phase 48).
+// resendUpdate sends a done record again (setting resendUnchangedRecords, phase 47): the gate
+// still holds (a reservation in house or checked out is not sent), then the update path. The
+// export did not change, so a record the gate refuses is skipped, not set aside to UPDATE.
+func resendUpdate(ctx context.Context, opt PostOptions, c change) outcome {
+	c.resend = true
+	if c.gate != nil {
+		reason, err := c.gate(ctx, c.created.DstID)
+		if err != nil {
+			c.issue(transform.SeverityError, "", "", c.label+" update: read "+c.created.DstID+": "+store.Scrub(err.Error())+"; tried again on the next run")
+			return outUnfinished
+		}
+		if reason != "" {
+			c.issue(transform.SeverityWarning, "", "", c.label+" "+c.created.DstID+" not sent again ("+reason+"; setting resendUnchangedRecords)")
+			return outSkipped
+		}
+	}
+	return sendUpdate(ctx, opt, c, true)
+}
+
+// sendUpdate sends the update of c and records its version: the guard first (a re-send only),
+// then (with slot) a record-limit slot, the StepUpdate job, the update and its read-back.
+// Without slot it is the update right after a match, which used the create's slot (phase 48).
 func sendUpdate(ctx context.Context, opt PostOptions, c change, slot bool) outcome {
 	st := opt.Store
 	h := c.version
 	if h == "" {
 		h = bodyHash(c.raw)
 	}
-	if c.guard != nil {
+	if c.guard != nil && c.resend {
 		reason, err := c.guard(ctx, c.created.DstID)
 		if err != nil {
 			c.issue(transform.SeverityError, "", "", c.label+" update: check of "+c.created.DstID+": "+store.Scrub(err.Error())+"; tried again on the next run")
 			return outUnfinished
 		}
 		if reason != "" {
-			c.issue(transform.SeverityWarning, "", "", c.label+" "+c.created.DstID+" not updated: "+reason)
+			c.issue(transform.SeverityWarning, "", "", c.label+" "+c.created.DstID+" not sent again: "+reason)
 			return outSkipped
 		}
 	}
@@ -151,6 +212,20 @@ func sendUpdate(ctx context.Context, opt PostOptions, c change, slot bool) outco
 		return outNotSent // an update uses a slot like a create (user, 2026-11-07)
 	}
 	ctx = store.WithJob(ctx, c.entity, c.srcID, store.StepUpdate)
+	if c.resend {
+		// The version sent last is done: reopened only now, after the slot, so a record the
+		// limit leaves out keeps its done update (a pending one would hold a reservation's
+		// routing and re-send a stamped profile on the next run).
+		if u, ok, err := st.Get(ctx, c.entity, c.srcID, store.StepUpdate); err != nil {
+			c.issue(transform.SeverityError, "", "", err.Error())
+			return outFailed
+		} else if ok && u.Status == store.Done {
+			if _, err := st.Reopen(ctx, u, "sent again (setting resendUnchangedRecords)"); err != nil {
+				c.issue(transform.SeverityError, "", "", err.Error())
+				return outFailed
+			}
+		}
+	}
 	j, err := st.Requeue(ctx, c.entity, c.srcID, store.StepUpdate, c.file, h)
 	if err != nil {
 		c.issue(transform.SeverityError, "", "", err.Error())
@@ -162,6 +237,9 @@ func sendUpdate(ctx context.Context, opt PostOptions, c change, slot bool) outco
 	if j, err = st.Begin(ctx, j); err != nil {
 		c.issue(transform.SeverityError, "", "", err.Error())
 		return outFailed
+	}
+	if c.resend {
+		opt.resent.add()
 	}
 	if err := c.update(ctx, c.created.DstID, c.raw); err != nil {
 		text := store.Scrub(err.Error())

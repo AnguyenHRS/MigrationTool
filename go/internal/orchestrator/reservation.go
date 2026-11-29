@@ -77,6 +77,9 @@ type resPoster struct {
 	// built tells they were read.
 	ageNotes []string
 	built    bool
+	// resend: the update of this run is a re-send (setting resendUnchangedRecords, phase 47),
+	// so done routing and fixed charges are not compared again after it.
+	resend bool
 	// clean: the reservation was created clean in this run (phase 32o), see readFirst.
 	clean bool
 	// waitOn: a joining share leg posted with its main leg as one unit (phase 38b) whose main
@@ -128,8 +131,8 @@ func postReservation(ctx context.Context, src reservationSource, rid, hash strin
 		}
 	}
 	if p.dstID != "" {
-		if p.out.profile == outUpdated {
-			p.resync(ctx, hash)
+		if p.out.profile == outUpdated && !p.resend {
+			p.resync(ctx, hash) // a re-send (phase 47) leaves done routing and fixed charges done
 		}
 		p.out.routing = p.routing(ctx, hash)
 		if p.out.routing != outNone {
@@ -358,13 +361,15 @@ func (p *resPoster) run(ctx context.Context, st *store.Store, hash string) outco
 		if j.AwaitsVersion() {
 			return adoptVersion(ctx, st, j, hash, p.issue)
 		}
-		if j.FileHash == hash || p.cancelling() {
+		if p.cancelling() || j.FileHash == hash && !p.opt.ResendUnchanged {
 			return outSkipped
 		}
-		// A failed block link is tried again when the export changed.
-		if l, ok, err := st.Get(ctx, store.EntityReservation, p.rid, store.StepBlockLink); err == nil && ok && l.Status == store.Failed {
-			code, _, _ := strings.Cut(l.FileHash, "|")
-			st.Enqueue(ctx, store.EntityReservation, p.rid, store.StepBlockLink, p.src.file, code+"|"+hash)
+		if j.FileHash != hash {
+			// A failed block link is tried again when the export changed.
+			if l, ok, err := st.Get(ctx, store.EntityReservation, p.rid, store.StepBlockLink); err == nil && ok && l.Status == store.Failed {
+				code, _, _ := strings.Cut(l.FileHash, "|")
+				st.Enqueue(ctx, store.EntityReservation, p.rid, store.StepBlockLink, p.src.file, code+"|"+hash)
+			}
 		}
 		return p.changed(ctx, st, j, hash)
 	}
@@ -537,14 +542,29 @@ func (p *resPoster) recordShareLeg(ctx context.Context) {
 	}
 }
 
-// changed: the reservation is in the cloud and its export changed (phase 19). The new version
-// is transformed; an invalid one is reported and not sent.
+// changed: the reservation is in the cloud and its export changed (phase 19), or it is sent
+// again unchanged (setting resendUnchangedRecords, phase 47). The new version is transformed;
+// an invalid one is reported and not sent.
 func (p *resPoster) changed(ctx context.Context, st *store.Store, created store.Job, hash string) outcome {
 	c := change{
 		entity: store.EntityReservation, srcID: p.rid, file: p.src.file, fileHash: hash,
 		label: "reservation", created: created, issue: p.issue,
 	}
 	c.update, c.gate = p.reservationUpdate()
+	if p.opt.UpdateChanged && created.FileHash == hash {
+		// A re-send: a stay that is over or a version invalid now is not sent again and stays
+		// skipped, without the "export changed" warnings.
+		if _, past := transform.ReservationPast(p.src.res, p.opt.Reservation); past {
+			return outSkipped
+		}
+		body, ps, _ := p.build(ctx, st)
+		raw, err := json.Marshal(body)
+		if body == nil || transform.HasErrors(ps) || err != nil {
+			return outSkipped
+		}
+		c.raw, p.resend = raw, true
+		return updateChanged(ctx, p.opt, c)
+	}
 	if p.opt.UpdateChanged {
 		if departure, past := transform.ReservationPast(p.src.res, p.opt.Reservation); past {
 			p.issue(transform.SeverityWarning, "RoomStay/TimeSpan/startTime", "", "export changed since the reservation was posted (cloud ID "+created.DstID+
@@ -565,8 +585,16 @@ func (p *resPoster) changed(ctx context.Context, st *store.Store, created store.
 			return outFailed
 		}
 		c.raw = raw
+		// The same version already in OPERA Cloud is a re-send too (phase 47).
+		p.resend = p.opt.ResendUnchanged && versionSent(ctx, st, store.EntityReservation, p.rid, bodyHash(raw))
 	}
 	return updateChanged(ctx, p.opt, c)
+}
+
+// versionSent reports whether version h of a record is recorded as sent (its StepUpdate done).
+func versionSent(ctx context.Context, st *store.Store, entity, srcID, h string) bool {
+	u, ok, err := st.Get(ctx, entity, srcID, store.StepUpdate)
+	return err == nil && ok && u.Status == store.Done && u.FileHash == h
 }
 
 // guestV5 is the V5 ID of the reservation's guest profile: the first GUEST, else the first

@@ -28,10 +28,36 @@ type Options struct {
 	// UpdateChanged (setting updateChangedRecords): off, files whose records are in the cloud
 	// already and changed are set aside (UPDATE), as the live post does (phase 19).
 	UpdateChanged bool
+	// ResendUnchanged (setting resendUnchangedRecords, phase 47): a done record whose export is
+	// unchanged, or whose version is in OPERA Cloud already, is planned again, as the live post
+	// sends it. resent counts them (set by BuildPlan).
+	ResendUnchanged bool
+	resent          *resends
 	// CreateEmbedded (setting createProfileFromReservationXML, phase 40b): a profile inside a
 	// reservation or block file is planned from that copy. Off: it is not, and its
 	// reservation waits, as the live post does.
 	CreateEmbedded bool
+}
+
+// again is the re-send part of a dry run's update planning (phase 47).
+type again struct {
+	on bool     // setting resendUnchangedRecords
+	n  *resends // counts the records planned again
+}
+
+func (o Options) again() again { return again{on: o.ResendUnchanged, n: o.resent} }
+
+// skip reports whether a record in the cloud is not planned: an unchanged export, or a version
+// already sent, without the setting. A changed export is always planned.
+func (a again) skip(unchanged, sent bool) bool { return (unchanged || sent) && !a.on }
+
+// note counts a re-send and gives its warning; "" when the record is a plain update.
+func (a again) note(unchanged, sent bool, what string) string {
+	if !unchanged && !sent {
+		return ""
+	}
+	a.n.add()
+	return "resendUnchangedRecords is on: " + what + " is sent again (its export is unchanged, or this version was sent)"
 }
 
 // Request is one planned OHIP call.
@@ -158,6 +184,12 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 	files = append([]string(nil), files...)
 	sort.Strings(files)
 	p := &Plan{}
+	opt.resent = &resends{}
+	defer func() {
+		if w := resendWarning(opt.resent.count(), "planned to be sent"); w != "" {
+			p.Problems = append(p.Problems, Issue{Entity: "run", Severity: transform.SeverityWarning, Problem: w})
+		}
+	}()
 	if !opt.UpdateChanged {
 		changed := ChangedFilesStamped(ctx, opt.Store, files, opt.Reservation, opt.Profile.V5IDKeywordType != "")
 		files = notIn(files, changed)
@@ -301,7 +333,7 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 			}
 			updating := false
 			if r.skipped && opt.UpdateChanged {
-				reqs, ps := planBlockUpdate(ctx, b, bopt, opt.Store)
+				reqs, ps := planBlockUpdate(ctx, b, bopt, opt.Store, opt.again())
 				r.problems = append(r.problems, ps...)
 				if len(reqs) > 0 {
 					p.Blocks.Updates++
@@ -390,7 +422,7 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 		}
 		rres[i] = planReservation(ctx, todo[i].src, todo[i].rid, o, opt.Store)
 		if rres[i].skipped && rres[i].err == nil && opt.UpdateChanged {
-			reqs, ps := planReservationUpdate(ctx, todo[i].src, todo[i].rid, o, opt.Store)
+			reqs, ps := planReservationUpdate(ctx, todo[i].src, todo[i].rid, o, opt.Store, opt.again())
 			rres[i].after = append(reqs, rres[i].after...)
 			rres[i].problems = append(rres[i].problems, ps...)
 			rres[i].update = len(reqs) > 0
@@ -806,38 +838,61 @@ func planProfileRetries(ctx context.Context, src profileSource, retry []store.Jo
 // empty cloud profile (every sub-record shown without its id) and a warning says so.
 func planProfileUpdate(ctx context.Context, src profileSource, opt Options) ([]Request, []transform.Problem) {
 	created, ok, err := opt.Store.Get(ctx, store.EntityProfile, src.v5, store.StepCreate)
-	if err != nil || !ok || created.FileHash == (&fileHashes{}).of(src.file) {
+	if err != nil || !ok {
+		return nil, nil
+	}
+	ag := opt.again()
+	unchanged := created.FileHash == (&fileHashes{}).of(src.file)
+	if ag.skip(unchanged, false) {
 		return nil, nil
 	}
 	body, ps := transform.Profile(src.profile, opt.Profile)
 	if body == nil || transform.HasErrors(ps) {
+		if unchanged {
+			return nil, nil // a re-send of a version invalid now: not sent again (phase 47)
+		}
 		return nil, append(ps, transform.Problem{Severity: transform.SeverityWarning,
 			Problem: "export changed since the profile was posted (cloud ID " + created.DstID + "); the new version is invalid, not updated"})
 	}
-	if u, ok, err := opt.Store.Get(ctx, store.EntityProfile, src.v5, store.StepUpdate); err == nil && ok && u.Status == store.Done && u.FileHash == profileVersion(body) {
+	sent := versionSent(ctx, opt.Store, store.EntityProfile, src.v5, profileVersion(body))
+	if ag.skip(unchanged, sent) {
 		return nil, nil // this version is in OPERA Cloud already
 	}
-	if opt.Profile.V5IDKeywordType != "" {
-		// A profile this store did not create gets the add-only update (phase 48).
-		if here, err := createdHere(ctx, opt.Store, created); err == nil && !here {
-			add, _, aps := transform.ProfileAddOnly(body, transform.CloudProfile{}, created.DstID, opt.Profile.HotelID)
-			ps = append(ps, aps...)
-			if add == nil {
-				return nil, ps
-			}
-			return []Request{{
-				Entity: store.EntityProfile, SrcID: src.v5, File: src.file,
-				Operation: "putProfile", Method: "PUT", Path: "/crm/v1/profiles/" + created.DstID, Body: *add,
-			}}, append(ps, transform.Problem{Severity: transform.SeverityWarning, Problem: "export changed: profile " + created.DstID +
-				" was not created by this job store and is updated add-only; the post reads it with getProfile first and sends only what OPERA Cloud lacks"})
+	if unchanged || sent {
+		// The guard of a re-send, its job store half (the post also reads the stamps).
+		if v5, err := sharedInStore(ctx, opt.Store, src.v5, created.DstID); err == nil && len(v5) > 0 {
+			return nil, append(ps, transform.Problem{Severity: transform.SeverityWarning, Problem: "profile " + created.DstID + " not sent again: " + sharedReason(v5)})
 		}
+	}
+	resent := ag.note(unchanged, sent, "profile "+created.DstID)
+	// A profile this store did not create gets the add-only update (phase 48; phase 47: also
+	// without the stamp).
+	if here, err := createdHere(ctx, opt.Store, created); err == nil && !here {
+		add, _, aps := transform.ProfileAddOnly(body, transform.CloudProfile{}, created.DstID, opt.Profile.HotelID)
+		ps = append(ps, aps...)
+		if add == nil {
+			return nil, ps
+		}
+		what := "export changed: profile " + created.DstID
+		if resent != "" {
+			what = resent + "; profile " + created.DstID
+		}
+		return []Request{{
+			Entity: store.EntityProfile, SrcID: src.v5, File: src.file,
+			Operation: "putProfile", Method: "PUT", Path: "/crm/v1/profiles/" + created.DstID, Body: *add,
+		}}, append(ps, transform.Problem{Severity: transform.SeverityWarning, Problem: what +
+			" was not created by this job store and is updated add-only; the post reads it with getProfile first and sends only what OPERA Cloud lacks"})
+	}
+	what := "export changed: profile " + created.DstID + " is updated"
+	if resent != "" {
+		what = resent
 	}
 	_, update, _, _ := transform.ProfileUpdate(body, transform.CloudProfile{}, created.DstID, opt.Profile.HotelID)
 	return []Request{{
 		Entity: store.EntityProfile, SrcID: src.v5, File: src.file,
 		Operation: "putProfile", Method: "PUT", Path: "/crm/v1/profiles/" + created.DstID, Body: update,
-	}}, append(ps, transform.Problem{Severity: transform.SeverityWarning, Problem: "export changed: profile " + created.DstID +
-		" is updated; the cloud ids of its sub-records (and any note removal) are read with getProfile at post time"})
+	}}, append(ps, transform.Problem{Severity: transform.SeverityWarning, Problem: what +
+		"; the cloud ids of its sub-records (and any note removal) are read with getProfile at post time"})
 }
 
 func planReservation(ctx context.Context, src reservationSource, rid string, opt transform.ReservationOptions, st *store.Store) result {
@@ -907,9 +962,13 @@ func planReservation(ctx context.Context, src reservationSource, rid string, opt
 // (only one before arrival is updated) and the room stay fields kept from the cloud are read
 // with getReservation at post time, and a warning says so. A reservation cancelled in V5 is the
 // cancel step's; one whose stay is over is not updated.
-func planReservationUpdate(ctx context.Context, src reservationSource, rid string, opt transform.ReservationOptions, st *store.Store) ([]Request, []transform.Problem) {
+func planReservationUpdate(ctx context.Context, src reservationSource, rid string, opt transform.ReservationOptions, st *store.Store, ag again) ([]Request, []transform.Problem) {
 	created, ok, err := st.Get(ctx, store.EntityReservation, rid, store.StepCreate)
-	if err != nil || !ok || created.Status != store.Done || created.AwaitsVersion() || created.FileHash == (&fileHashes{}).of(src.file) {
+	if err != nil || !ok || created.Status != store.Done || created.AwaitsVersion() {
+		return nil, nil
+	}
+	unchanged := created.FileHash == (&fileHashes{}).of(src.file)
+	if ag.skip(unchanged, false) {
 		return nil, nil
 	}
 	if _, _, cancelling := transform.Cancel(src.res, opt); cancelling {
@@ -917,19 +976,29 @@ func planReservationUpdate(ctx context.Context, src reservationSource, rid strin
 	}
 	what := "export changed since the reservation was posted (cloud ID " + created.DstID + ")"
 	if departure, past := transform.ReservationPast(src.res, opt); past {
+		if unchanged {
+			return nil, nil // a stay that is over is not sent again (phase 47)
+		}
 		return nil, []transform.Problem{{Severity: transform.SeverityWarning, Field: "RoomStay/TimeSpan/startTime",
 			Problem: what + "; it is not updated (the V5 stay departs " + departure + ", on or before the business date)"}}
 	}
 	body, ps := transform.Reservation(src.res, opt)
 	if body == nil || transform.HasErrors(ps) {
+		if unchanged {
+			return nil, nil
+		}
 		return nil, append(ps, transform.Problem{Severity: transform.SeverityWarning, Problem: what + "; the new version is invalid, not updated"})
 	}
 	raw, err := json.Marshal(body)
 	if err != nil {
 		return nil, nil
 	}
-	if u, ok, err := st.Get(ctx, store.EntityReservation, rid, store.StepUpdate); err == nil && ok && u.Status == store.Done && u.FileHash == bodyHash(raw) {
+	sent := versionSent(ctx, st, store.EntityReservation, rid, bodyHash(raw))
+	if ag.skip(unchanged, sent) {
 		return nil, nil // this version is in OPERA Cloud already
+	}
+	if resent := ag.note(unchanged, sent, "reservation "+created.DstID); resent != "" {
+		what = resent
 	}
 	put, _, ups := transform.ReservationUpdate(body, transform.CloudReservation{}, created.DstID)
 	for _, pr := range ups {

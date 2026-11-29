@@ -139,9 +139,13 @@ func (p *packagePoster) packageVerify() func(context.Context, string) (string, e
 
 // planPackageUpdate (phase 19e): a package in the cloud whose export and version changed plans
 // its putPackage.
-func planPackageUpdate(ctx context.Context, s packageSource, opt transform.PackageOptions, st *store.Store) ([]Request, []transform.Problem) {
+func planPackageUpdate(ctx context.Context, s packageSource, opt transform.PackageOptions, st *store.Store, ag again) ([]Request, []transform.Problem) {
 	created, ok, err := st.Get(ctx, store.EntityPackage, s.code, store.StepCreate)
-	if err != nil || !ok || created.FileHash == (&fileHashes{}).of(s.file) {
+	if err != nil || !ok {
+		return nil, nil
+	}
+	unchanged := created.FileHash == (&fileHashes{}).of(s.file)
+	if ag.skip(unchanged, false) {
 		return nil, nil
 	}
 	vopt := opt
@@ -149,6 +153,9 @@ func planPackageUpdate(ctx context.Context, s packageSource, opt transform.Packa
 	v, _ := transform.Package(s.pkg, vopt)
 	body, ps := transform.Package(s.pkg, opt)
 	if v == nil || body == nil || transform.HasErrors(ps) {
+		if unchanged {
+			return nil, nil // a re-send of a version invalid or ended now: not sent again (phase 47)
+		}
 		return nil, append(ps, transform.Problem{Severity: transform.SeverityWarning,
 			Problem: "export changed since the package was posted (" + created.DstID + "); the new version is invalid or ended, not updated"})
 	}
@@ -156,8 +163,12 @@ func planPackageUpdate(ctx context.Context, s packageSource, opt transform.Packa
 	if err != nil {
 		return nil, nil
 	}
-	if u, ok, err := st.Get(ctx, store.EntityPackage, s.code, store.StepUpdate); err == nil && ok && u.Status == store.Done && u.FileHash == bodyHash(raw) {
+	sent := versionSent(ctx, st, store.EntityPackage, s.code, bodyHash(raw))
+	if ag.skip(unchanged, sent) {
 		return nil, nil
+	}
+	if resent := ag.note(unchanged, sent, "package "+created.DstID); resent != "" {
+		ps = append(ps, transform.Problem{Severity: transform.SeverityWarning, Problem: resent})
 	}
 	return []Request{{Entity: store.EntityPackage, SrcID: s.code, File: s.file, Operation: "putPackage", Method: "PUT",
 		Path: "/rtp/v1/hotels/" + opt.HotelID + "/packages/" + created.DstID, Body: transform.PackageUpdate(body)}}, ps
