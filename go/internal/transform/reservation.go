@@ -286,8 +286,9 @@ func Reservation(x *oxi.Reservation, opt ReservationOptions) (*ReservationBody, 
 // further GUEST an accompanying guest (a reservationGuests entry with primary false, as in
 // Oracle's "with Accompanying Guest" sample; phase 18h), the others stay profiles. Sharers
 // were taken out before (EmbeddedSharers), so a further GUEST shares the room without a
-// reservation of its own.
-func (b *builder) resProfiles(in []oxi.ResProfile, opt ReservationOptions, groupAsGuest bool) (*ResGuestInfo, string, []ResGuestInfo, []StayProfile) {
+// reservation of its own. With no GUEST the guest is, in this order: the GROUP on a pseudo room
+// (27a), the first CONTACT (37k), the first CORPORATE on a pseudo room (51); else an error.
+func (b *builder) resProfiles(in []oxi.ResProfile, opt ReservationOptions, pseudo bool) (*ResGuestInfo, string, []ResGuestInfo, []StayProfile) {
 	var guest *ResGuestInfo
 	guestID := ""
 	var accompany []ResGuestInfo
@@ -296,6 +297,8 @@ func (b *builder) resProfiles(in []oxi.ResProfile, opt ReservationOptions, group
 	groupV5 := map[string]string{} // profile reference → V5 profile ID of the GROUP profiles
 	var contactRef []IDRef         // the first CONTACT profile, the guest when there is no GUEST (phase 37k)
 	contactV5 := ""
+	var companyRef []IDRef // the first CORPORATE profile, the guest of a pseudo room with nothing else (phase 51)
+	companyV5 := ""
 	for i, rp := range in {
 		f := fmt.Sprintf("ResProfiles/ResProfile[%d]/Profile", i+1)
 		if rp.Profile == nil {
@@ -333,8 +336,11 @@ func (b *builder) resProfiles(in []oxi.ResProfile, opt ReservationOptions, group
 		if typ == "CONTACT" && contactRef == nil {
 			contactRef, contactV5 = ref, v5
 		}
+		if typ == "CORPORATE" && companyRef == nil {
+			companyRef, companyV5 = ref, v5
+		}
 	}
-	if guest == nil && groupAsGuest {
+	if guest == nil && pseudo {
 		// A V5 posting master (pseudo room) often has only its GROUP profile: V5 shows the group
 		// name as the guest, so the group is the primary guest and stays linked as Group (phase 27a).
 		for _, s := range stay {
@@ -351,6 +357,13 @@ func (b *builder) resProfiles(in []oxi.ResProfile, opt ReservationOptions, group
 		// (phase 37k, user 2026-11-25).
 		guest, guestID = &ResGuestInfo{Primary: true, ProfileInfo: ProfileInfo{ProfileIDList: contactRef}}, contactV5
 		b.ps.add(SeverityWarning, "ResProfiles", guestID, "no guest profile: the contact profile "+guestID+" is the guest")
+	}
+	if guest == nil && pseudo && companyRef != nil {
+		// A V5 posting master can carry only the company it bills (PDXSIN 6417465): on a pseudo
+		// room the company is the primary guest and stays linked as Company (phase 51, user
+		// 2026-11-29). On a real room a company alone stays an error.
+		guest, guestID = &ResGuestInfo{Primary: true, ProfileInfo: ProfileInfo{ProfileIDList: companyRef}}, companyV5
+		b.ps.add(SeverityWarning, "ResProfiles", guestID, "pseudo room without a guest profile: the company profile "+guestID+" is the guest")
 	}
 	if guest == nil {
 		b.ps.add(SeverityError, "ResProfiles", "", "reservation has no guest profile")

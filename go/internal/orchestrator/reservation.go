@@ -598,7 +598,9 @@ func versionSent(ctx context.Context, st *store.Store, entity, srcID, h string) 
 }
 
 // guestV5 is the V5 ID of the reservation's guest profile: the first GUEST, else the first
-// CONTACT (phase 37k), as in transform.
+// CONTACT (phase 37k), as in transform. It is only the lock key: a group or company standing in
+// for the guest (27a, 51) gives "", so those posts share one lock, which also keeps two posting
+// masters of one company apart.
 func guestV5(r *oxi.Reservation) string {
 	for _, typ := range []string{"GUEST", "CONTACT"} {
 		for _, rp := range r.ResProfiles {

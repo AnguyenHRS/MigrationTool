@@ -122,6 +122,42 @@ func TestDayUsePM(t *testing.T) {
 		t.Errorf("group + contact: guest %+v, want the group", resItem(t, b3).ReservationGuests)
 	}
 
+	// phase 51: a posting master with only its company (PDXSIN 6417465): the company is the
+	// guest and stays linked as Company; with a group or a contact those stay the guest
+	company := oxi.ResProfile{Profile: &oxi.Profile{ProfileType: "CORPORATE", ResortProfileID: "900"}}
+	contact := oxi.ResProfile{Profile: &oxi.Profile{ProfileType: "CONTACT", ResortProfileID: "800"}}
+	for _, tt := range []struct {
+		name     string
+		profiles []oxi.ResProfile
+		guest    string
+	}{
+		{"company only", []oxi.ResProfile{company}, "{{profile:900}}"},
+		{"group + company", append(slices.Clone(x.ResProfiles), company), "{{profile:9480001}}"},
+		{"contact + company", []oxi.ResProfile{contact, company}, "{{profile:800}}"},
+	} {
+		y := *x
+		y.ResProfiles = tt.profiles
+		b4, ps4 := Reservation(&y, opt)
+		if HasErrors(ps4) {
+			t.Errorf("%s: problems %+v", tt.name, ps4)
+			continue
+		}
+		g := resItem(t, b4).ReservationGuests
+		if len(g) != 1 || !g[0].Primary || g[0].ProfileInfo.ProfileIDList[0].ID != tt.guest {
+			t.Errorf("%s: guest %+v, want %s", tt.name, g, tt.guest)
+		}
+		linked := false
+		for _, s := range resItem(t, b4).RoomStay.RoomRates[0].StayProfiles {
+			linked = linked || (s.ProfileIDList[0].ID == "{{profile:900}}" && s.ReservationProfileType == "Company")
+		}
+		if !linked {
+			t.Errorf("%s: company not linked as Company: %+v", tt.name, resItem(t, b4).RoomStay.RoomRates[0].StayProfiles)
+		}
+		if got := dayUseProblem(ps4, SeverityWarning, "the company profile 900 is the guest"); got != (tt.name == "company only") {
+			t.Errorf("%s: company-as-guest warning %v: %+v", tt.name, got, ps4)
+		}
+	}
+
 	// no rate code and no defaultRatePlanCode: posted without one (phase 37k), the key left out,
 	// never "" (hard rule 1)
 	opt.DefaultRatePlanCode = ""
@@ -137,6 +173,12 @@ func TestDayUsePM(t *testing.T) {
 	opt.PseudoRoomTypes = nil
 	if _, ps := Reservation(x, opt); !dayUseProblem(ps, SeverityError, "reservation has no guest profile") {
 		t.Errorf("not a pseudo room: %+v", ps)
+	}
+	// ... and so does the company (phase 51)
+	y := *x
+	y.ResProfiles = []oxi.ResProfile{company}
+	if _, ps := Reservation(&y, opt); !dayUseProblem(ps, SeverityError, "reservation has no guest profile") {
+		t.Errorf("company on a real room: %+v", ps)
 	}
 }
 
