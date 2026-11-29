@@ -152,6 +152,30 @@ func TestMembershipLevelsPerType(t *testing.T) {
 	}
 }
 
+// TestDepartmentsOfTheHotel: departments are read with HotelCode = the run's hotel. Without it
+// OPERA Cloud answers another property's list (ORS on UAT HRSSG, 2026-11-29), which hid the
+// hotel's own codes and let the other property's pass.
+func TestDepartmentsOfTheHotel(t *testing.T) {
+	fake := &catalogtest.Server{}
+	cat, err := fetchFake(t, fake)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, code := range catalogtest.Generic["Departments"] {
+		if !cat.Has(ListDepartments, code) {
+			t.Errorf("hotel department %s missing", code)
+		}
+	}
+	for _, code := range catalogtest.OtherPropertyDepartments {
+		if cat.Has(ListDepartments, code) {
+			t.Errorf("other property's department %s in the catalogue", code)
+		}
+	}
+	if n := fake.Hits()["/lov/v1/listOfValues/Departments?parameterValue="+catalogtest.HotelID]; n != 1 {
+		t.Errorf("Departments read %d times with the hotel parameter, want 1: %v", n, fake.Paths())
+	}
+}
+
 func TestFetchFailsOnAnyList(t *testing.T) {
 	fake := &catalogtest.Server{FailPath: "/lov/v1/listOfValues/hotels/AJM/rooms"}
 	_, err := fetchFake(t, fake)

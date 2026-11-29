@@ -59,7 +59,9 @@ var fetchers = []struct {
 	{ListCancellationReasons, generic("CancellationReasons")},
 	{ListCommissionCodes, hotelLOV("getCommissionCodeLOV")},
 	{ListCommunicationTypeEmail, generic("CommunicationTypeEmail")},
-	{ListDepartments, generic("Departments")},
+	// Departments without a parameter are another property's (ORS on UAT, x-hotelid is not
+	// used); HotelCode gives the hotel's own (probe on UAT HRSSG 2026-11-29).
+	{ListDepartments, genericOfHotel("Departments", "HotelCode")},
 	{ListDepositPolicies, (*ohip.Client).GetDepositPolicies},
 	{ListDiscountReasons, generic("DiscountReasons")}, // phase 43b
 	{ListGuaranteeCodes, generic("GuaranteeCodes")},
@@ -103,6 +105,14 @@ var fetchers = []struct {
 func generic(name string) func(*ohip.Client, context.Context) ([]ohip.ListItem, error) {
 	return func(c *ohip.Client, ctx context.Context) ([]ohip.ListItem, error) {
 		return c.GetListOfValues(ctx, name)
+	}
+}
+
+// genericOfHotel reads a generic list filtered to the run's hotel (parameterName = param,
+// parameterValue = the hotel ID), for the lists OPERA Cloud keeps per property.
+func genericOfHotel(name, param string) func(*ohip.Client, context.Context) ([]ohip.ListItem, error) {
+	return func(c *ohip.Client, ctx context.Context) ([]ohip.ListItem, error) {
+		return c.GetListOfValuesFor(ctx, name, param, c.HotelID())
 	}
 }
 

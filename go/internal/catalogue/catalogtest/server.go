@@ -39,6 +39,11 @@ var Generic = map[string][]string{
 // with parameterName=MembershipType).
 var LevelsOf = map[string][]string{"ONYXRWD": {"GOLD"}}
 
+// OtherPropertyDepartments is what getListOfValues Departments returns without
+// parameterName=HotelCode: another property's departments, as UAT answers (ORS). The hotel's
+// own are Generic["Departments"].
+var OtherPropertyDepartments = []string{"EXEC", "SALE"}
+
 // Hotel are the hotel-level LOVs by path segment.
 var Hotel = map[string][]string{
 	"commissionCode":           {"10%"},
@@ -127,6 +132,9 @@ func (s *Server) Handler() http.Handler {
 		body := lovBody(Generic[name])
 		if name == "MembershipLevels" && r.URL.Query().Get("parameterName") == "MembershipType" {
 			body = lovBody(LevelsOf[r.URL.Query().Get("parameterValue")])
+		}
+		if name == "Departments" && (r.URL.Query().Get("parameterName") != "HotelCode" || r.URL.Query().Get("parameterValue") != HotelID) {
+			body = lovBody(OtherPropertyDepartments)
 		}
 		if name == "MarketCodes" {
 			items := body["listOfValues"].(map[string]any)["items"].([]map[string]any)
