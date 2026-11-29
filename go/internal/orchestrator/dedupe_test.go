@@ -33,6 +33,9 @@ func guestDetails() *transform.ProfileDetails {
 		ProfileMemberships: &transform.ProfileMemberships{ProfileMembership: []transform.Membership{
 			{MembershipID: "M-9", MembershipType: "ONYXRWD"},
 		}},
+		UserDefinedFields: &transform.UserDefinedFields{CharacterUDFs: []transform.UDF{
+			{Name: "UDFC01", Value: "VIP Gold"}, {Name: "UDFC05", Value: "Corp A"},
+		}},
 	}
 }
 
@@ -97,6 +100,22 @@ func TestSameProfile(t *testing.T) {
 		{"other ID document", func(d *transform.ProfileDetails) {
 			d.Customer.Identifications.IdentificationInfo[0].Identification.IDNumber = "P124"
 		}, false},
+		// Phase 49: the character UDFs as a set, strict both ways.
+		{"UDF name case and spaces, other order", func(d *transform.ProfileDetails) {
+			d.UserDefinedFields.CharacterUDFs = []transform.UDF{{Name: "udfc05 ", Value: " Corp A"}, {Name: "UDFC01", Value: "VIP Gold "}}
+		}, true},
+		{"other UDF value", func(d *transform.ProfileDetails) { d.UserDefinedFields.CharacterUDFs[0].Value = "VIP Silver" }, false},
+		{"UDF value in other case", func(d *transform.ProfileDetails) { d.UserDefinedFields.CharacterUDFs[0].Value = "VIP GOLD" }, false},
+		{"UDF only in the cloud", func(d *transform.ProfileDetails) {
+			d.UserDefinedFields.CharacterUDFs = append(d.UserDefinedFields.CharacterUDFs, transform.UDF{Name: "UDFC09", Value: "x"})
+		}, false},
+		{"UDF only in V5", func(d *transform.ProfileDetails) {
+			d.UserDefinedFields.CharacterUDFs = d.UserDefinedFields.CharacterUDFs[:1]
+		}, false},
+		{"no UDFs in the cloud", func(d *transform.ProfileDetails) { d.UserDefinedFields = nil }, false},
+		{"empty cloud UDF", func(d *transform.ProfileDetails) {
+			d.UserDefinedFields.CharacterUDFs = append(d.UserDefinedFields.CharacterUDFs, transform.UDF{Name: "UDFC09", Value: " "})
+		}, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -190,6 +209,7 @@ func TestMatchFieldsSetting(t *testing.T) {
 	cloud := guestDetails()
 	cloud.Customer.BirthDate = "2000-01-01"
 	cloud.Emails = nil
+	cloud.UserDefinedFields = &transform.UserDefinedFields{CharacterUDFs: []transform.UDF{{Name: "UDFC02", Value: "other"}}}
 	if same, _ := sameProfile(id, cloudJSON(t, cloud)); !same {
 		t.Error("left-out fields were compared")
 	}
@@ -209,6 +229,19 @@ func TestMatchFieldsSetting(t *testing.T) {
 	moved.Addresses.AddressInfo[0].Address.CityName = "Nonthaburi"
 	if same, _ := sameProfile(all, cloudJSON(t, moved)); same {
 		t.Error("a cloud profile in another city matched: the city is no longer compared")
+	}
+	// udf dropped from profileMatchFields: UDFs are not compared (phase 49).
+	noUDF := identityOf(guestDetails(), config.AllMatchFields[:len(config.AllMatchFields)-1])
+	if noUDF.use[config.MatchUDF] {
+		t.Fatal("AllMatchFields no longer ends with udf")
+	}
+	if noUDF.query() != want {
+		t.Errorf("query changed with udf: %+v", noUDF.query())
+	}
+	otherUDF := guestDetails()
+	otherUDF.UserDefinedFields.CharacterUDFs[0].Value = "VIP Silver"
+	if same, _ := sameProfile(noUDF, cloudJSON(t, otherUDF)); !same {
+		t.Error("UDFs compared with udf left out of profileMatchFields")
 	}
 }
 

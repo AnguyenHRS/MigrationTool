@@ -15,7 +15,8 @@ import (
 // taken from the create body, so they are the cloud codes and the cleaned values we would
 // send. The comparison is strict in both directions: a field empty in V5 must be empty in the
 // cloud, and the lists (e-mails, phones, addresses, memberships, ID documents) must hold the
-// same values on both sides. A value only in the cloud means another person: a wrong link
+// same values on both sides; so must the character UDFs (phase 49: name and value, the set of
+// the create body against the cloud's). A value only in the cloud means another person: a wrong link
 // cannot be undone (profiles are permanent), a duplicate can be merged by the hotel.
 
 // identity is the comparable part of one profile. use says which fields take part (settings
@@ -27,6 +28,7 @@ type identity struct {
 	email, postalCode, country, idNumber string
 	// Every entry of the create body, normalized (see the key functions), for the comparison.
 	emails, phones, addresses, memberships, idNumbers []string
+	udfs                                              []string // udfKey of each character UDF
 	// Tie-break values (rank): not part of the match.
 	title, language, nationality string
 }
@@ -96,6 +98,11 @@ func identityOf(d *transform.ProfileDetails, fields []string) identity {
 	if d.ProfileMemberships != nil && id.use[config.MatchMembership] {
 		for _, m := range d.ProfileMemberships.ProfileMembership {
 			id.memberships = append(id.memberships, textKey(m.MembershipID))
+		}
+	}
+	if d.UserDefinedFields != nil && id.use[config.MatchUDF] {
+		for _, u := range d.UserDefinedFields.CharacterUDFs {
+			id.udfs = append(id.udfs, udfKey(u.Name, u.Value))
 		}
 	}
 	return id
@@ -185,6 +192,12 @@ type cloudProfile struct {
 			MembershipID string `json:"membershipId"`
 		} `json:"profileMembership"`
 	} `json:"profileMemberships"`
+	UserDefinedFields *struct {
+		CharacterUDFs []struct {
+			Name  string `json:"name"`
+			Value string `json:"value"`
+		} `json:"characterUDFs"`
+	} `json:"userDefinedFields"`
 }
 
 // sameProfile compares a V5 identity with a cloud profile (raw profileDetails), strictly: see
@@ -202,7 +215,7 @@ func sameProfile(id identity, raw json.RawMessage) (bool, error) {
 		names = append(names, [2]string{c.Company.CompanyName, ""})
 	}
 	var birth string
-	var idNumbers, emails, phones, addresses, members []string
+	var idNumbers, emails, phones, addresses, members, udfs []string
 	if c.Customer != nil {
 		// Alternate names are not identity: only the primary name is compared.
 		for _, n := range c.Customer.PersonName {
@@ -249,6 +262,11 @@ func sameProfile(id identity, raw json.RawMessage) (bool, error) {
 			addresses = append(addresses, addressKey(a.AddressLine, a.CityName, a.PostalCode, country))
 		}
 	}
+	if c.UserDefinedFields != nil {
+		for _, u := range c.UserDefinedFields.CharacterUDFs {
+			udfs = append(udfs, udfKey(u.Name, u.Value))
+		}
+	}
 	lists := []struct {
 		field     string
 		v5, cloud []string
@@ -258,6 +276,7 @@ func sameProfile(id identity, raw json.RawMessage) (bool, error) {
 		{config.MatchPhone, id.phones, phones},
 		{config.MatchMembership, id.memberships, members},
 		{config.MatchAddress, id.addresses, addresses},
+		{config.MatchUDF, id.udfs, udfs},
 	}
 	for _, l := range lists {
 		if id.use[l.field] && !sameSet(l.v5, l.cloud) {
@@ -297,6 +316,17 @@ func eq(v5, cloud string) bool {
 
 // textKey is the comparable form of an e-mail address, membership number or ID number.
 func textKey(s string) string { return strings.ToLower(norm(s)) }
+
+// udfKey is the comparable form of one character UDF: the name in capitals, the value trimmed
+// with its case kept (as transform.ParseCloudProfile reads it for the update read-back). A UDF
+// without a value gives "", which sameSet ignores.
+func udfKey(name, value string) string {
+	v := strings.TrimSpace(value)
+	if v == "" {
+		return ""
+	}
+	return strings.ToUpper(strings.TrimSpace(name)) + "=" + v
+}
 
 // addressKey is the comparable form of one address: the lines joined, city, postal code and
 // country. An address with no value at all gives "".

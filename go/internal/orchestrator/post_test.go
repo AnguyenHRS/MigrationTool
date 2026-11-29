@@ -1492,6 +1492,38 @@ func TestCreatedBesideSameName(t *testing.T) {
 	}
 }
 
+// TestMatchComparesUDFs (phase 49): a cloud profile equal in every identity field but one UDF
+// value is another profile: created beside it; beside an exact copy, the copy is used. 49463
+// sends UDFC10 = 49463.
+func TestMatchComparesUDFs(t *testing.T) {
+	ctx := context.Background()
+	otherUDF := func(m map[string]any) {
+		m["userDefinedFields"] = map[string]any{"characterUDFs": []any{map[string]any{"name": "UDFC10", "value": "49464"}}}
+	}
+	_, files := copySamples(t, "49463")
+	cloud := seedCopies(t, files, 1, func(_ int, m map[string]any) { otherUDF(m) })
+	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	res, _ := Post(ctx, files, postOptions(t, st, cloud))
+	if res.Profiles != (PostCounts{Created: 1}) || cloud.creates != 1 {
+		t.Fatalf("other UDF: profiles %+v, %d creates; %v", res.Profiles, cloud.creates, errorsOf(res.Problems))
+	}
+	if !hasProblem(res.Problems, "created beside 1 cloud profile(s) found by the same search that differ in an identity field: 100") {
+		t.Errorf("problems %v", res.Problems)
+	}
+
+	_, files = copySamples(t, "49463")
+	cloud = seedCopies(t, files, 2, func(i int, m map[string]any) {
+		if i == 0 {
+			otherUDF(m)
+		}
+	})
+	st = openStore(t, filepath.Join(t.TempDir(), "store.db"))
+	res, _ = Post(ctx, files, postOptions(t, st, cloud))
+	if id, _, _ := st.DstID(ctx, store.EntityProfile, "49463"); id != "101" || res.Profiles != (PostCounts{Matched: 1}) || cloud.creates != 0 {
+		t.Errorf("matched to %q (want 101), %+v, %d creates", id, res.Profiles, cloud.creates)
+	}
+}
+
 // TestPostSameIdentityTwice: two V5 profiles with one identity in one run give one cloud
 // profile, whatever the worker timing.
 func TestPostSameIdentityTwice(t *testing.T) {

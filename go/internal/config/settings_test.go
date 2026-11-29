@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -226,6 +227,13 @@ func TestARAndMatchSettings(t *testing.T) {
 	}
 	if s.ARAccountType != "CITY" || !reflect.DeepEqual(s.ProfileMatchFields, []string{"profileType", "name", "email"}) {
 		t.Errorf("loaded %q %v", s.ARAccountType, s.ProfileMatchFields)
+	}
+	// Phase 49: udf is a match field, on by default, and can be chosen or left out.
+	if !slices.Contains(d.ProfileMatchFields, MatchUDF) {
+		t.Errorf("udf not in the default match fields: %v", d.ProfileMatchFields)
+	}
+	if s, err := LoadSettings(writeSettings(t, `{"profileMatchFields": ["profileType", "name", "udf"]}`)); err != nil || !reflect.DeepEqual(s.ProfileMatchFields, []string{"profileType", "name", "udf"}) {
+		t.Errorf("udf chosen: %v err %v", s.ProfileMatchFields, err)
 	}
 	if _, err := LoadSettings(writeSettings(t, `{"arAccounts": false, "arAccountType": ""}`)); err != nil {
 		t.Errorf("empty type with AR accounts off: %v", err)

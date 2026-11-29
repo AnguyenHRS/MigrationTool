@@ -155,12 +155,14 @@ const (
 	MatchAddress     = "address" // street, city, postal code, country together
 	MatchMembership  = "membership"
 	MatchIDNumber    = "idNumber"
+	// Character UDFs (name and value) as a set, compared only, never searched (phase 49).
+	MatchUDF = "udf"
 )
 
 // AllMatchFields is the default of profileMatchFields: every identity field.
 var AllMatchFields = []string{
 	MatchProfileType, MatchName, MatchGivenName, MatchEmail, MatchPhone,
-	MatchBirthDate, MatchAddress, MatchMembership, MatchIDNumber,
+	MatchBirthDate, MatchAddress, MatchMembership, MatchIDNumber, MatchUDF,
 }
 
 // Worker limits: OHIP throttles busy clients (429) and the hotel's system is live during

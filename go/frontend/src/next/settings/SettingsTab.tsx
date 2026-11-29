@@ -27,7 +27,7 @@ interface Def {
 }
 
 const cardTypes = ['AB', 'AM', 'AX', 'CB', 'CP', 'CU', 'DC', 'DS', 'DT', 'EC', 'ER', 'JC', 'JL', 'MC', 'NB', 'SO', 'ST', 'SW', 'VA', 'XY', 'ZZ']
-const matchFields = ['profileType', 'name', 'givenName', 'email', 'phone', 'birthDate', 'address', 'membership', 'idNumber']
+const matchFields = ['profileType', 'name', 'givenName', 'email', 'phone', 'birthDate', 'address', 'membership', 'idNumber', 'udf']
 const matchLabels: Record<string, string> = {
   profileType: 'Profile type',
   name: 'Name (surname or company)',
@@ -38,6 +38,7 @@ const matchLabels: Record<string, string> = {
   address: 'Address',
   membership: 'Membership',
   idNumber: 'ID number',
+  udf: 'UDFs (character)',
 }
 
 const groups: { title: string; help: string; defs: Def[] }[] = [
@@ -91,7 +92,7 @@ const groups: { title: string; help: string; defs: Def[] }[] = [
     title: 'Profiles',
     help: 'How profiles are matched and written.',
     defs: [
-      { key: 'profileMatchFields', label: 'Duplicate search fields', kind: { type: 'matchFields' }, help: 'The identity fields that must all agree for a V5 profile to be matched to an OPERA Cloud profile instead of creating a new one. Profile type and name are always used, so a match never rests on a phone number alone.' },
+      { key: 'profileMatchFields', label: 'Duplicate search fields', kind: { type: 'matchFields' }, help: 'The identity fields that must all agree for a V5 profile to be matched to an OPERA Cloud profile instead of creating a new one. UDFs are compared by name and value, never searched. Profile type and name are always used, so a match never rests on a phone number alone.' },
       { key: 'lastNameAllCapitals', label: 'Surnames in capitals', kind: { type: 'bool' }, help: 'Surnames are sent upper-case.' },
       { key: 'skipSystemComments', label: 'Skip SYSTEM comments', kind: { type: 'bool' }, help: 'SYSTEM comments of V5 are not migrated.' },
       { key: 'udfStampPrefix', label: 'UDF stamp prefix', kind: { type: 'text', placeholder: 'the hotel ID' }, help: 'Prefix of the UDFC14/UDFC15 stamps, written as <prefix>-<id>. Not set: the hotel ID.' },
