@@ -175,7 +175,11 @@ func (s *Store) replay(ctx context.Context, l ResultLine) (bool, error) {
 		if strings.TrimSpace(l.DstID) == "" {
 			return false, nil
 		}
-		if _, err := s.moveOn(ctx, tx, j, []Status{Inflight}, Done, doneSet, l.DstID); err != nil {
+		set, args := doneSet, []any{l.DstID}
+		if l.Mark != "" {
+			set, args = doneSetMark, []any{l.DstID, l.Mark}
+		}
+		if _, err := s.moveOn(ctx, tx, j, []Status{Inflight}, Done, set, args...); err != nil {
 			return false, ignoreTransition(err)
 		}
 		if l.SeedFile != "" || l.SeedHash != "" {

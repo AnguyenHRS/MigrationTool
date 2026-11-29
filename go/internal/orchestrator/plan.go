@@ -159,7 +159,7 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 	sort.Strings(files)
 	p := &Plan{}
 	if !opt.UpdateChanged {
-		changed := ChangedFiles(ctx, opt.Store, files, opt.Reservation)
+		changed := ChangedFilesStamped(ctx, opt.Store, files, opt.Reservation, opt.Profile.V5IDKeywordType != "")
 		files = notIn(files, changed)
 		p.Changed = len(changed)
 		p.Problems = append(p.Problems, changedIssues(changed)...)
@@ -701,7 +701,8 @@ func planRelationships(profiles []profileSource, pres []result, available map[st
 func planProfile(ctx context.Context, src profileSource, opt Options) result {
 	if done, err := isDone(ctx, opt.Store, store.EntityProfile, src.v5); err != nil || done {
 		res := result{skipped: done, err: err}
-		if done && err == nil && opt.UpdateChanged && !src.embedded {
+		// With the V5 ID stamp a changed profile is updated also with the setting off (phase 48).
+		if done && err == nil && (opt.UpdateChanged || opt.Profile.V5IDKeywordType != "") && !src.embedded {
 			res.after, res.problems = planProfileUpdate(ctx, src, opt)
 			res.changedInvalid = len(res.after) == 0 && transform.HasErrors(res.problems)
 		}
@@ -813,14 +814,25 @@ func planProfileUpdate(ctx context.Context, src profileSource, opt Options) ([]R
 		return nil, append(ps, transform.Problem{Severity: transform.SeverityWarning,
 			Problem: "export changed since the profile was posted (cloud ID " + created.DstID + "); the new version is invalid, not updated"})
 	}
-	raw, err := json.Marshal(body)
-	if err != nil {
-		return nil, nil
-	}
-	if u, ok, err := opt.Store.Get(ctx, store.EntityProfile, src.v5, store.StepUpdate); err == nil && ok && u.Status == store.Done && u.FileHash == bodyHash(raw) {
+	if u, ok, err := opt.Store.Get(ctx, store.EntityProfile, src.v5, store.StepUpdate); err == nil && ok && u.Status == store.Done && u.FileHash == profileVersion(body) {
 		return nil, nil // this version is in OPERA Cloud already
 	}
-	_, update, _, _ := transform.ProfileUpdate(body, transform.CloudProfile{}, created.DstID)
+	if opt.Profile.V5IDKeywordType != "" {
+		// A profile this store did not create gets the add-only update (phase 48).
+		if here, err := createdHere(ctx, opt.Store, created); err == nil && !here {
+			add, _, aps := transform.ProfileAddOnly(body, transform.CloudProfile{}, created.DstID, opt.Profile.HotelID)
+			ps = append(ps, aps...)
+			if add == nil {
+				return nil, ps
+			}
+			return []Request{{
+				Entity: store.EntityProfile, SrcID: src.v5, File: src.file,
+				Operation: "putProfile", Method: "PUT", Path: "/crm/v1/profiles/" + created.DstID, Body: *add,
+			}}, append(ps, transform.Problem{Severity: transform.SeverityWarning, Problem: "export changed: profile " + created.DstID +
+				" was not created by this job store and is updated add-only; the post reads it with getProfile first and sends only what OPERA Cloud lacks"})
+		}
+	}
+	_, update, _, _ := transform.ProfileUpdate(body, transform.CloudProfile{}, created.DstID, opt.Profile.HotelID)
 	return []Request{{
 		Entity: store.EntityProfile, SrcID: src.v5, File: src.file,
 		Operation: "putProfile", Method: "PUT", Path: "/crm/v1/profiles/" + created.DstID, Body: update,

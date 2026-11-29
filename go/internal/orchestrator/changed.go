@@ -18,6 +18,17 @@ import (
 // and a reservation cancelled in V5 while cancellationSync is on (the cancel step takes it, as
 // before). A superseded version follows its newest. A nil store gives none.
 func ChangedFiles(ctx context.Context, st *store.Store, files []string, ropt transform.ReservationOptions) map[string]string {
+	return changedFiles(ctx, st, files, ropt, false)
+}
+
+// ChangedFilesStamped is ChangedFiles for a hotel whose profiles carry the V5 ID stamp
+// (setting v5IdKeywordType, phase 48): a changed profile is always updated, so profile files
+// are not set aside; reservations, rate plans, blocks and packages are as ChangedFiles.
+func ChangedFilesStamped(ctx context.Context, st *store.Store, files []string, ropt transform.ReservationOptions, stamped bool) map[string]string {
+	return changedFiles(ctx, st, files, ropt, stamped)
+}
+
+func changedFiles(ctx context.Context, st *store.Store, files []string, ropt transform.ReservationOptions, profilesUpdated bool) map[string]string {
 	out := map[string]string{}
 	if st == nil {
 		return out
@@ -40,7 +51,7 @@ func ChangedFiles(ctx context.Context, st *store.Store, files []string, ropt tra
 	}
 	profiles, reservations, blocks, _, rates, _ := collectSources(ctx, files, ropt)
 	for _, p := range profiles {
-		if !p.embedded {
+		if !p.embedded && !profilesUpdated {
 			check(store.EntityProfile, p.v5, p.file, "profile", nil)
 		}
 	}
@@ -74,7 +85,7 @@ func withoutChanged(ctx context.Context, opt PostOptions, files []string) ([]str
 	if opt.UpdateChanged {
 		return files, nil
 	}
-	changed := ChangedFiles(ctx, opt.Store, files, opt.Reservation)
+	changed := ChangedFilesStamped(ctx, opt.Store, files, opt.Reservation, opt.StampType != "")
 	if len(changed) == 0 {
 		return files, nil
 	}

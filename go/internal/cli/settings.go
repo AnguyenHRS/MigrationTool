@@ -2,12 +2,15 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"os"
 	"time"
 
 	"oxi2ohip/internal/config"
 	"oxi2ohip/internal/postcheck"
+	"oxi2ohip/internal/store"
 )
 
 // runSettings handles `settings check` (phase 23f): the Migration postings settings checked
@@ -64,6 +67,10 @@ func runSettings(ctx context.Context, args []string, g *globals, stdout, stderr 
 		fmt.Fprintf(stderr, "warning: %s not read: %s\n", postcheck.ListChildBuckets, readErr)
 	}
 	out := append(postcheck.Check(s, lists), postcheck.CheckChildBuckets(s, cloud, readErr))
+	if err := checkStampType(ctx, g.store, s, out); err != nil {
+		fmt.Fprintln(stderr, "settings check:", err)
+		return exitError
+	}
 	if err := writeJSON(stdout, out); err != nil {
 		fmt.Fprintln(stderr, "settings check:", err)
 		return exitError
@@ -72,4 +79,29 @@ func runSettings(ctx context.Context, args []string, g *globals, stdout, stderr 
 		return exitProblems
 	}
 	return exitOK
+}
+
+// checkStampType (phase 48): a v5IdKeywordType other than the one the job store's profiles
+// are stamped with turns its row into a problem (status differs, exit 1), since a post would
+// create those profiles again (the post refuses it too). No store = nothing to check.
+func checkStampType(ctx context.Context, storePath string, s config.Settings, out []postcheck.Field) error {
+	st, err := store.OpenReadOnly(storePath)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	why, err := st.StampTypeChange(ctx, "", stampType(s))
+	if err != nil || why == "" {
+		return err
+	}
+	for i := range out {
+		if out[i].Key == "v5IdKeywordType" {
+			out[i].Status, out[i].Message = postcheck.StatusDiffers, why
+			out[i].Fix = "Set the Keyword Type back, or remove the V5 ID keywords first (Post migration utilities, Remove keywords)."
+		}
+	}
+	return nil
 }

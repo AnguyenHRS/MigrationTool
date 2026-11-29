@@ -23,6 +23,11 @@ const MarkManual = "manual"
 // so it is not counted with MarkManual.
 const MarkARList = "arList"
 
+// MarkMatched marks a profile create job done by matching a profile already in OPERA Cloud (by
+// its V5 ID stamp or the identity match), not by creating it (phase 48): it gets add-only
+// updates, so the shared data the hotel that created it wrote is kept.
+const MarkMatched = "matched"
+
 // SetMark sets the mark of a job that exists (schema version 8).
 func (s *Store) SetMark(ctx context.Context, entity, srcID, step, mark string) error {
 	if s.readOnly {

@@ -34,7 +34,7 @@ const cloudGuest = `{
 // never sent id-only; keywords, preferences, commission and the create stamps are not sent.
 func TestProfileUpdateBody(t *testing.T) {
 	b := fullBody(false)
-	removals, u, want, ps := ProfileUpdate(b, cloudOf(t, cloudGuest), "900")
+	removals, u, want, ps := ProfileUpdate(b, cloudOf(t, cloudGuest), "900", "HRSSG")
 	if removals != nil {
 		t.Errorf("no note changed, removals %+v", removals)
 	}
@@ -70,7 +70,7 @@ func TestProfileUpdateBody(t *testing.T) {
 	}
 
 	company := fullBody(true)
-	_, cu, _, _ := ProfileUpdate(company, CloudProfile{}, "901")
+	_, cu, _, _ := ProfileUpdate(company, CloudProfile{}, "901", "HRSSG")
 	cg := compact(t, cu)
 	if !strings.HasPrefix(cg, `{"profileDetails":{`) || !strings.Contains(cg, `"companyName":"c"`) || strings.Contains(cg, "commissionInfoList") {
 		t.Errorf("company body %s", cg)
@@ -90,7 +90,7 @@ func TestProfileUpdateComments(t *testing.T) {
 	b := &ProfileBody{ProfileDetails: &ProfileDetails{ProfileType: "Guest", Comments: &ProfileComments{CommentInfo: []ProfileCommentInfo{
 		note("a", "same"), note("b", "new"), note("c", "added"),
 	}}}}
-	removals, u, want, ps := ProfileUpdate(b, cloud, "900")
+	removals, u, want, ps := ProfileUpdate(b, cloud, "900", "HRSSG")
 	if removals == nil || compact(t, removals) != `{"profileDetails":{"comments":{"commentInfo":[{"id":"N2","type":"Comment"}]}},"profileIdList":[{"id":"900","type":"Profile"}]}` {
 		t.Fatalf("removals %s", encode(t, removals))
 	}
@@ -116,6 +116,46 @@ func TestProfileUpdateComments(t *testing.T) {
 	}
 }
 
+// TestProfileUpdateNoteScope (phase 48): a local note pairs only with this hotel's notes and
+// counts as there when a global note (posted before 48) has its text; a global note pairs only
+// with global ones; another hotel's notes are never paired, removed or reported; the read-back
+// needs the hotelId the note was sent with.
+func TestProfileUpdateNoteScope(t *testing.T) {
+	cloud := cloudOf(t, `{"comments":{"commentInfo":[
+		{"comment":{"commentTitle":"a","text":{"value":"Quiet room"},"type":"GEN"},"id":"N1","type":"Comment"},
+		{"comment":{"commentTitle":"b","hotelId":"OTHER","text":{"value":"theirs"},"type":"GEN"},"id":"N2","type":"Comment"},
+		{"comment":{"commentTitle":"s","hotelId":"HRSSG","text":{"value":"stale"},"type":"GEN"},"id":"N3","type":"Comment"}]}}`)
+	local := NewProfileNote("GEN", "a", "Quiet room", "HRSSG") // the same text as global N1
+	global := NewProfileNote("GEN", "b", "ours", "")           // N2 is another hotel's: not paired
+	b := &ProfileBody{ProfileDetails: &ProfileDetails{ProfileType: "Guest", Comments: &ProfileComments{CommentInfo: []ProfileCommentInfo{
+		{Comment: local}, {Comment: global},
+	}}}}
+	removals, u, want, ps := ProfileUpdate(b, cloud, "900", "HRSSG")
+	if removals != nil {
+		t.Errorf("nothing to remove (N2 is another hotel's): %s", encode(t, removals))
+	}
+	got := compact(t, u.ProfileDetails.Comments)
+	if !strings.Contains(got, `"ours"`) || strings.Contains(got, "Quiet room") || strings.Contains(got, `"hotelId"`) {
+		t.Errorf("notes sent %s", got)
+	}
+	if len(ps) != 1 || !strings.Contains(ps[0].Problem, "cloud id N3") {
+		t.Errorf("only this hotel's stale note is reported: %+v", ps)
+	}
+	stored := func(hotel string) CloudProfile {
+		return cloudOf(t, `{"comments":{"commentInfo":[
+			{"comment":{"commentTitle":"a","text":{"value":"Quiet room"},"type":"GEN"},"id":"N1"},
+			{"comment":{"commentTitle":"b","hotelId":"OTHER","text":{"value":"theirs"},"type":"GEN"},"id":"N2"},
+			{"comment":{"commentTitle":"s","hotelId":"HRSSG","text":{"value":"stale"},"type":"GEN"},"id":"N3"},
+			{"comment":{"commentTitle":"b",`+hotel+`"text":{"value":"ours"},"type":"GEN"},"id":"N4"}]}}`)
+	}
+	if diff := CheckUpdate(want, stored("")); len(diff) != 0 {
+		t.Errorf("read-back %v", diff)
+	}
+	if diff := CheckUpdate(want, stored(`"hotelId":"HRSSG",`)); len(diff) != 1 || !strings.Contains(diff[0], "not stored as sent") {
+		t.Errorf("a global note stored as local must be reported: %v", diff)
+	}
+}
+
 // TestProfileUpdateMemberships: an existing membership is never sent again (a changed level
 // only warns), another number of the same type is not sent (CRM00052), a new type is added.
 func TestProfileUpdateMemberships(t *testing.T) {
@@ -127,7 +167,7 @@ func TestProfileUpdateMemberships(t *testing.T) {
 		{MembershipID: "8", MembershipType: "AIR"},
 		{MembershipID: "5", MembershipType: "NEW"},
 	}}}}
-	_, u, want, ps := ProfileUpdate(b, cloud, "900")
+	_, u, want, ps := ProfileUpdate(b, cloud, "900", "HRSSG")
 	got := compact(t, u.ProfileDetails.ProfileMemberships)
 	if got != `{"profileMembership":[{"centralSetup":false,"inactive":false,"membershipId":"5","membershipType":"NEW"}]}` {
 		t.Errorf("memberships sent %s", got)
@@ -143,7 +183,7 @@ func TestProfileUpdateReadBack(t *testing.T) {
 	b := &ProfileBody{ProfileDetails: &ProfileDetails{ProfileType: "Guest",
 		Telephones: &Telephones{TelephoneInfo: []TelephoneInfo{{Telephone{PhoneNumber: "2", PhoneTechType: "PHONE", PhoneUseType: "HOME"}}}}}}
 	cloud := cloudOf(t, `{"telephones":{"telephoneInfo":[{"id":"T1","telephone":{"phoneNumber":"1","phoneTechType":"PHONE","phoneUseType":"HOME"}}]}}`)
-	_, _, want, _ := ProfileUpdate(b, cloud, "900")
+	_, _, want, _ := ProfileUpdate(b, cloud, "900", "HRSSG")
 	dup := cloudOf(t, `{"telephones":{"telephoneInfo":[{"id":"T1","telephone":{"phoneNumber":"1","phoneTechType":"PHONE","phoneUseType":"HOME"}},
 		{"id":"T2","telephone":{"phoneNumber":"2","phoneTechType":"PHONE","phoneUseType":"HOME"}}]}}`)
 	if diff := CheckUpdate(want, dup); len(diff) != 1 || !strings.Contains(diff[0], "2 phone records in the cloud, 1 expected") {
@@ -166,7 +206,7 @@ func TestPutProfileBodyInSpec(t *testing.T) {
 			d = b.CompanyDetails
 		}
 		d.Comments = note
-		removals, u, _, _ := ProfileUpdate(b, cloudOf(t, cloudGuest), "900")
+		removals, u, _, _ := ProfileUpdate(b, cloudOf(t, cloudGuest), "900", "HRSSG")
 		bodies := []any{u}
 		if removals != nil {
 			bodies = append(bodies, removals)
@@ -205,7 +245,7 @@ func TestProfileUpdateIDType(t *testing.T) {
 	b := &ProfileBody{ProfileDetails: &ProfileDetails{ProfileType: "Guest",
 		Emails:     &Emails{EmailInfo: []EmailInfo{{Email{EmailAddress: "new@x.y", PrimaryInd: true, Type: "EMAIL"}}}},
 		Telephones: &Telephones{TelephoneInfo: []TelephoneInfo{{Telephone{PhoneNumber: "2", PhoneTechType: "PHONE", PhoneUseType: "MOBILE"}}}}}}
-	_, u, _, _ := ProfileUpdate(b, cloud, "7833322")
+	_, u, _, _ := ProfileUpdate(b, cloud, "7833322", "HRSSG")
 	got := compact(t, u)
 	for _, want := range []string{`"id":"12025173","type":"EMAIL"`, `"id":"12025171","telephone":{"phoneNumber":"2","phoneTechType":"PHONE","phoneUseType":"MOBILE","primaryInd":false},"type":"MOBILE"`} {
 		if !strings.Contains(got, want) {
@@ -232,7 +272,7 @@ func TestProfileUpdateIDDocuments(t *testing.T) {
 		{"id":"84957","identification":{"idNumber":"A32R81846","idType":"ID"},"type":"DocumentId"},
 		{"id":"86315","identification":{"idNumber":"U00750999","idType":"PASSPORT"},"type":"DocumentId"},
 		{"id":"85000","identification":{"idNumber":"J10754237","idType":"PASSPORT"},"type":"DocumentId"}]}}}`)
-	_, u, want, ps := ProfileUpdate(b, cloud, "7833322")
+	_, u, want, ps := ProfileUpdate(b, cloud, "7833322", "HRSSG")
 	var got []string
 	for _, e := range u.ProfileDetails.Customer.Identifications.IdentificationInfo {
 		got = append(got, e.ID+"="+e.Identification.IDNumber)
@@ -263,7 +303,7 @@ func TestProfileUpdateMaskedIDNumber(t *testing.T) {
 	cloud := cloudOf(t, `{"customer":{"personName":[{"nameType":"Primary","surname":"s"}],"identifications":{"identificationInfo":[
 		{"id":"7","identification":{"idNumber":"XXXXXX67","idNumberMasked":"XXXXXX67","idType":"PASSPORT"},"type":"DocumentId"},
 		{"id":"6","identification":{"idNumber":"XXXXXXX2M","idNumberMasked":"XXXXXXX2M","idType":"PASSPORT"},"type":"DocumentId"}]}}}`)
-	_, u, want, ps := ProfileUpdate(b, cloud, "72778423")
+	_, u, want, ps := ProfileUpdate(b, cloud, "72778423", "HRSSG")
 	var got []string
 	for _, e := range u.ProfileDetails.Customer.Identifications.IdentificationInfo {
 		got = append(got, e.ID+"="+e.Identification.IDNumber)
@@ -309,7 +349,7 @@ func TestProfileUpdateDuplicateAddress(t *testing.T) {
 	cloud := cloudOf(t, `{"addresses":{"addressInfo":[
 		{"address":{"country":{"code":"AD","value":"Andorra"},"primaryInd":true,"type":"BUSINESS"},"id":"59419233","type":"BUSINESS"},
 		{"address":{"country":{"code":"AD","value":"Andorra"},"type":"HOME"},"id":"59419235","type":"HOME"}]}}`)
-	_, u, want, ps := ProfileUpdate(b, cloud, "72778423")
+	_, u, want, ps := ProfileUpdate(b, cloud, "72778423", "HRSSG")
 	var got []string
 	for _, e := range u.ProfileDetails.Addresses.AddressInfo {
 		got = append(got, fmt.Sprintf("%s:%s:%v:%d", e.ID, e.Address.Type, e.Address.PrimaryInd, len(e.Address.AddressLine)))
@@ -322,7 +362,7 @@ func TestProfileUpdateDuplicateAddress(t *testing.T) {
 	}
 	// Without the street one, the read-back of the two cloud addresses passes.
 	b.ProfileDetails.Addresses.AddressInfo = b.ProfileDetails.Addresses.AddressInfo[:3]
-	_, _, want, _ = ProfileUpdate(b, cloud, "72778423")
+	_, _, want, _ = ProfileUpdate(b, cloud, "72778423", "HRSSG")
 	if diff := CheckUpdate(want, cloud); len(diff) != 0 {
 		t.Errorf("read-back: %v", diff)
 	}

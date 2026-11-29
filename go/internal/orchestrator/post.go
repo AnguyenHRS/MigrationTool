@@ -1007,10 +1007,18 @@ func postProfile(ctx context.Context, src profileSource, hash string, locks *key
 			p.out.profile = outFailed
 			return p.out
 		}
-		p.out.profile = updateChanged(ctx, opt, change{
+		c := change{
 			entity: store.EntityProfile, srcID: src.v5, file: src.file, fileHash: hash, label: "profile",
-			created: j, raw: raw, embedded: src.embedded, update: profileUpdater(opt, p.issue), issue: p.issue,
-		})
+			created: j, raw: raw, version: profileVersion(body), embedded: src.embedded, update: profileUpdater(opt, p.issue, false), issue: p.issue,
+		}
+		if opt.StampType != "" && !src.embedded {
+			if err := p.stampedChange(ctx, &c); err != nil {
+				p.issue(transform.SeverityError, "", "", err.Error())
+				p.out.profile = outFailed
+				return p.out
+			}
+		}
+		p.out.profile = updateChanged(ctx, opt, c)
 	default:
 		// Two V5 profiles with one identity must not search and create at the same time, or
 		// both would find nothing and create two cloud profiles. The second one then matches.
@@ -1020,6 +1028,14 @@ func postProfile(ctx context.Context, src profileSource, hash string, locks *key
 		unlock()
 		if id != "" {
 			j.DstID, j.Status = id, store.Done
+		}
+		if p.out.profile == outMatched && opt.StampType != "" && !src.embedded {
+			// Matched by its stamp or the identity match: a profile this store did not create
+			// gets its add-only update at once (phase 48), within the create's slot. A copy
+			// inside a reservation or block file is only matched (decisions.md 2026-10-10).
+			if o := p.matchUpdate(ctx, j, body, hash); o == outUpdateFailed || o == outUnfinished || o == outFailed {
+				p.out.profile = o
+			}
 		}
 	}
 	opt.Log("profile %s: %s %s", src.v5, outcomeName(p.out.profile), j.DstID)
@@ -1050,6 +1066,42 @@ func postProfile(ctx context.Context, src profileSource, hash string, locks *key
 		opt.Log("profile %s: routing %s %s", src.v5, strings.Join(body.Routing, ","), outcomeName(p.out.profileRouting))
 	}
 	return p.out
+}
+
+// stampedChange sets the phase 48 parts of a done profile's change (stamp on, not embedded):
+// updated also with updateChangedRecords off, an unfinished update sent again, the shared-profile
+// guard, and add-only when this store did not create the profile. That decision is kept as the
+// mark matched, since an add-only update leaves a StepUpdate job behind.
+func (p *poster) stampedChange(ctx context.Context, c *change) error {
+	here, err := createdHere(ctx, p.opt.Store, c.created)
+	if err != nil {
+		return err
+	}
+	if !here && c.created.Mark != store.MarkMatched {
+		if err := p.opt.Store.SetMark(ctx, store.EntityProfile, c.srcID, store.StepCreate, store.MarkMatched); err != nil {
+			return err
+		}
+	}
+	c.update = profileUpdater(p.opt, p.issue, !here)
+	c.stamped, c.guard = true, sharedProfileGuard(p.opt, c.srcID)
+	return nil
+}
+
+// matchUpdate is the add-only update of a profile just matched (phase 48): the guard, then the
+// update with read-back; its version is recorded, so an unchanged re-run sends nothing.
+func (p *poster) matchUpdate(ctx context.Context, j store.Job, body *transform.ProfileBody, hash string) outcome {
+	raw, err := json.Marshal(body)
+	if err != nil {
+		p.issue(transform.SeverityError, "", "", err.Error())
+		return outFailed
+	}
+	o := sendUpdate(ctx, p.opt, change{
+		entity: store.EntityProfile, srcID: p.src.v5, file: p.src.file, fileHash: hash, label: "profile",
+		created: j, raw: raw, version: profileVersion(body), issue: p.issue,
+		update: profileUpdater(p.opt, p.issue, true), stamped: true, guard: sharedProfileGuard(p.opt, p.src.v5),
+	}, false)
+	p.opt.Log("profile %s: add-only update of matched %s %s", p.src.v5, j.DstID, outcomeName(o))
+	return o
 }
 
 func profileDetails(b *transform.ProfileBody) *transform.ProfileDetails {
@@ -1085,6 +1137,7 @@ func (p *poster) createProfile(ctx context.Context, j store.Job, body *transform
 			return outFailed, ""
 		}
 		var matches, others []candidate
+		var stampedOthers []string // identity matches that carry another V5 ID's stamp (phase 48)
 		stamped, err := p.findStamped(ctx, d.ProfileType)
 		if err == nil && len(stamped) > 0 {
 			if len(stamped) > 1 {
@@ -1093,6 +1146,11 @@ func (p *poster) createProfile(ctx context.Context, j store.Job, body *transform
 			matches = stamped[:1]
 		} else if err == nil {
 			matches, others, err = p.findMatches(ctx, id)
+			if err == nil && p.opt.StampType != "" {
+				// Stamp first, then the strict identity match among unstamped profiles only (user,
+				// 2026-11-29): a profile stamped with another V5 ID is that V5 profile's.
+				matches, stampedOthers, err = p.unstamped(ctx, matches)
+			}
 		}
 		if err == nil && len(matches) > 1 {
 			matches, err = p.pickMatch(ctx, id, matches)
@@ -1105,11 +1163,13 @@ func (p *poster) createProfile(ctx context.Context, j store.Job, body *transform
 			chosen := matches[0].id
 			// Our own create whose answer was lost: its version is the body sent.
 			ours := try > 0 && len(matches) == 1
-			var seed *store.VersionSeed
+			// A match is marked as such (phase 48): this store did not create it, so it gets
+			// add-only updates.
+			done := func() (store.Job, error) { return st.DoneMatch(ctx, j, chosen) }
 			if ours {
-				seed = versionSeed(p.src.file, raw)
+				done = func() (store.Job, error) { return st.DoneSeed(ctx, j, chosen, profileSeed(p.src.file, body)) }
 			}
-			if _, err := st.DoneSeed(ctx, j, chosen, seed); err != nil {
+			if _, err := done(); err != nil {
 				p.issue(transform.SeverityError, "", "", err.Error())
 				return outFailed, ""
 			}
@@ -1128,11 +1188,14 @@ func (p *poster) createProfile(ctx context.Context, j store.Job, body *transform
 			if len(others) > 0 {
 				p.issue(transform.SeverityWarning, "", "", fmt.Sprintf("created beside %d cloud profile(s) found by the same search that differ in an identity field: %s", len(others), idList(others)))
 			}
+			if len(stampedOthers) > 0 {
+				p.issue(transform.SeverityWarning, "", "", fmt.Sprintf("created beside %d cloud profile(s) with the same details that carry the V5 ID stamp of another V5 profile: %s", len(stampedOthers), strings.Join(stampedOthers, ", ")))
+			}
 			cloudID, err := p.opt.Cloud.CreateProfile(ctx, body.Operation(), raw)
 			switch {
 			case err == nil:
 				// The cloud ID and the version in one transaction (phase 32c).
-				if _, err := st.DoneSeed(ctx, j, cloudID, versionSeed(p.src.file, raw)); err != nil {
+				if _, err := st.DoneSeed(ctx, j, cloudID, profileSeed(p.src.file, body)); err != nil {
 					p.issue(transform.SeverityError, "", "", err.Error())
 					return outFailed, ""
 				}
@@ -1185,6 +1248,27 @@ func (p *poster) findMatches(ctx context.Context, id identity) (matches, others 
 		}
 	}
 	return matches, others, nil
+}
+
+// unstamped keeps the identity matches without a stamp of the stamp type (phase 48); one that
+// carries another V5 ID's stamp goes to stamped, named with its stamp. One that carries this
+// V5 ID's stamp (the stamp search missed it) stays a match.
+func (p *poster) unstamped(ctx context.Context, matches []candidate) (keep []candidate, stamped []string, err error) {
+	for _, m := range matches {
+		ks, err := p.opt.Cloud.ProfileKeywords(ctx, m.id)
+		if err != nil {
+			return nil, nil, fmt.Errorf("keywords of profile %s: %w", m.id, err)
+		}
+		own := slices.ContainsFunc(ks, func(k ohip.KeywordKey) bool {
+			return strings.EqualFold(k.Type, p.opt.StampType) && strings.TrimSpace(k.Keyword) == p.src.v5
+		})
+		if v, ok := hasStampType(ks, p.opt.StampType); ok && !own {
+			stamped = append(stamped, m.id+" ("+p.opt.StampType+"="+v+")")
+			continue
+		}
+		keep = append(keep, m)
+	}
+	return keep, stamped, nil
 }
 
 // findStamped returns the cloud profiles that carry this profile's V5 ID stamp (phase 22b),

@@ -606,30 +606,60 @@ func TestProfileKeywords(t *testing.T) {
 	}
 }
 
-// TestProfileComments (phase 17f): the notes of Comments and ResortComments are sent once;
-// the type goes through CommentTypeProfileMapping (PROPERTY -> ALL); empty texts are dropped;
-// an unmapped type is an error.
+// TestProfileComments (phase 17f, scope phase 48): a Comment is a global note (no hotelId), a
+// ResortComment of the profile's own V5 resort a local one with the run's OPERA Cloud hotel
+// (never the V5 code); a note in both is sent once, local, at its Comment's place; a
+// ResortComment of another V5 resort is left out with a warning. Every note carries the flags
+// of the user's request. The type goes through CommentTypeProfileMapping (PROPERTY -> ALL);
+// empty texts are dropped; an unmapped type is an error.
 func TestProfileComments(t *testing.T) {
 	p := guest()
+	p.Resort = "AJM" // the V5 resort of the export
+	opt := goldenOptions(t)
+	opt.HotelID = "HRSSG" // the hotel folder's OPERA Cloud hotel
 	note := oxi.ProfileComment{OriginatorCode: "*ORS*", GuestViewable: "1", LastUpdated: "2023-05-25T21:02:13.000", Text: "Prefers quiet room", Type: "PROPERTY", Title: "Contact"}
 	gen := oxi.ProfileComment{Text: "IATA 123", Type: "GEN", Title: "IATA"}
 	p.Comments = []oxi.ProfileComment{note, gen, {Text: " ", Type: "GEN"}}
-	p.ResortComments = []oxi.ResortComment{{Comment: note}, {Comment: oxi.ProfileComment{Text: "Only per resort", Type: "RES"}}}
-	b, ps := Profile(p, goldenOptions(t))
-	if len(ps) > 0 {
-		t.Fatalf("problems: %+v", ps)
+	p.ResortComments = []oxi.ResortComment{
+		{Resort: "AJM", Comment: note},
+		{Resort: "AJM", Comment: oxi.ProfileComment{Text: "Only per resort", Type: "RES"}},
+		{Resort: "OGP", Comment: oxi.ProfileComment{Text: "Other hotel", Type: "RES"}},
+	}
+	b, ps := Profile(p, opt)
+	if len(ps) != 1 || ps[0].Severity != SeverityWarning || !strings.Contains(ps[0].Problem, "V5 resort OGP not sent") {
+		t.Fatalf("want one warning for the OGP note: %+v", ps)
 	}
 	got := b.ProfileDetails.Comments
 	if got == nil || len(got.CommentInfo) != 3 {
-		t.Fatalf("want 3 notes (the resort copy dropped, the resort-only one kept): %+v", got)
+		t.Fatalf("want 3 notes (the repeat sent once, the OGP one left out): %+v", got)
 	}
 	first := got.CommentInfo[0].Comment
 	if first.Type != "ALL" || first.Text.Value != "Prefers quiet room" || first.CommentTitle != "Contact" || first.CreatorID != "*ORS*" ||
-		!strings.HasPrefix(first.CreateDateTime, "2023-05-25T21:02:13") {
-		t.Errorf("first note %+v", first)
+		!strings.HasPrefix(first.CreateDateTime, "2023-05-25T21:02:13") || first.HotelID != "HRSSG" {
+		t.Errorf("first note (in both lists: local) %+v", first)
 	}
-	if got.CommentInfo[1].Comment.Type != "GEN" || got.CommentInfo[2].Comment.Type != "RES" || got.CommentInfo[2].Comment.Text.Value != "Only per resort" {
-		t.Errorf("notes %+v", got.CommentInfo)
+	if n := got.CommentInfo[1].Comment; n.Type != "GEN" || n.HotelID != "" {
+		t.Errorf("a Comment only = global, no hotelId: %+v", n)
+	}
+	if n := got.CommentInfo[2].Comment; n.Type != "RES" || n.Text.Value != "Only per resort" || n.HotelID != "HRSSG" {
+		t.Errorf("a resort note = local: %+v", n)
+	}
+	for _, ci := range got.CommentInfo {
+		n := ci.Comment
+		if n.Internal == nil || !*n.Internal || n.Confidential == nil || *n.Confidential || n.OverrideInternal == nil || *n.OverrideInternal || n.Text.Language != "en" {
+			t.Errorf("note not in the shape of the user's request: %+v", n)
+		}
+	}
+	raw := encode(t, b)
+	if strings.Contains(string(raw), `"AJM"`) {
+		t.Errorf("the V5 resort code went into the body:\n%s", raw)
+	}
+
+	// A profile without mfResort takes every ResortComment as its own.
+	p.Resort = ""
+	b, ps = Profile(p, opt)
+	if len(ps) != 0 || len(b.ProfileDetails.Comments.CommentInfo) != 4 {
+		t.Errorf("no mfResort: want 4 notes, no warning: %+v %+v", ps, b.ProfileDetails.Comments)
 	}
 
 	p.Comments = []oxi.ProfileComment{{Text: "x", Type: "NOSUCH"}}

@@ -61,7 +61,7 @@ type PutCustomer struct {
 	Identifications *PutIdentifications `json:"identifications,omitempty"`
 	Language        string              `json:"language,omitempty"`
 	Nationality     string              `json:"nationality,omitempty"`
-	PersonName      []PersonName        `json:"personName"`
+	PersonName      []PersonName        `json:"personName,omitempty"` // left out by an add-only update with no name part to fill
 	Profession      string              `json:"profession,omitempty"`
 	VipStatus       string              `json:"vipStatus,omitempty"`
 }
@@ -145,12 +145,19 @@ var subKinds = []string{KindAddress, KindTelephone, KindEmail, KindURL, KindIden
 type CloudRecord struct {
 	ID, Type, Key, Content string
 	Detail                 string // memberships: level and expiry, to report a change
+	Hotel                  string // notes: hotelId, "" = a global note (phase 48)
 }
 
 // CloudProfile is what a profile update needs from getProfile.
 type CloudProfile struct {
 	Records                         map[string][]CloudRecord // kind -> records, in cloud order
 	Surname, GivenName, CompanyName string
+	// Read for the add-only update (phase 48): the primary name as getProfile returns it, the
+	// customer's single values by field name (birthDate, gender, language, nationality,
+	// vipStatus) and the character UDFs by name; empty values are left out.
+	PrimaryName *PersonName
+	Fields      map[string]string
+	UDFs        map[string]string
 }
 
 // cloudDetails decodes the parts of getProfile's profileDetails the update reads.
@@ -178,8 +185,16 @@ type cloudDetails struct {
 				Type           string         `json:"type"`
 			} `json:"identificationInfo"`
 		} `json:"identifications"`
-		PersonName []PersonName `json:"personName"`
+		PersonName  []PersonName `json:"personName"`
+		BirthDate   string       `json:"birthDate"`
+		Gender      string       `json:"gender"`
+		Language    string       `json:"language"`
+		Nationality string       `json:"nationality"`
+		VipStatus   string       `json:"vipStatus"`
 	} `json:"customer"`
+	UserDefinedFields *struct {
+		CharacterUDFs []UDF `json:"characterUDFs"`
+	} `json:"userDefinedFields"`
 	Emails struct {
 		EmailInfo []struct {
 			Email Email  `json:"email"`
@@ -212,7 +227,7 @@ func ParseCloudProfile(raw json.RawMessage) (CloudProfile, error) {
 	if err := json.Unmarshal(raw, &d); err != nil {
 		return CloudProfile{}, fmt.Errorf("profileDetails: %w", err)
 	}
-	c := CloudProfile{Records: map[string][]CloudRecord{}}
+	c := CloudProfile{Records: map[string][]CloudRecord{}, Fields: map[string]string{}, UDFs: map[string]string{}}
 	add := func(kind string, r CloudRecord) { c.Records[kind] = append(c.Records[kind], r) }
 	for _, a := range d.Addresses.AddressInfo {
 		add(KindAddress, CloudRecord{ID: a.ID, Type: idType(a.Type, a.Address.Type), Key: addressKey(a.Address), Content: addressContent(a.Address)})
@@ -234,6 +249,20 @@ func ParseCloudProfile(raw json.RawMessage) (CloudProfile, error) {
 		}
 		if n, ok := primaryName(d.Customer.PersonName); ok {
 			c.Surname, c.GivenName = n.Surname, n.GivenName
+			c.PrimaryName = &n
+		}
+		cu := d.Customer
+		for k, v := range map[string]string{"birthDate": cu.BirthDate, "gender": cu.Gender, "language": cu.Language, "nationality": cu.Nationality, "vipStatus": cu.VipStatus} {
+			if v = strings.TrimSpace(v); v != "" {
+				c.Fields[k] = v
+			}
+		}
+	}
+	if d.UserDefinedFields != nil {
+		for _, u := range d.UserDefinedFields.CharacterUDFs {
+			if v := strings.TrimSpace(u.Value); v != "" {
+				c.UDFs[strings.ToUpper(strings.TrimSpace(u.Name))] = v
+			}
 		}
 	}
 	if d.Company != nil {
@@ -243,7 +272,7 @@ func ParseCloudProfile(raw json.RawMessage) (CloudProfile, error) {
 		add(KindMembership, CloudRecord{Key: norm(m.MembershipType), Content: norm(m.MembershipID), Detail: membershipDetail(m)})
 	}
 	for _, n := range d.Comments.CommentInfo {
-		add(KindComment, CloudRecord{ID: n.ID, Type: n.Type, Key: noteKey(n.Comment), Content: norm(n.Comment.Text.Value)})
+		add(KindComment, CloudRecord{ID: n.ID, Type: n.Type, Key: noteKey(n.Comment), Content: norm(n.Comment.Text.Value), Hotel: strings.TrimSpace(n.Comment.HotelID)})
 	}
 	return c, nil
 }
@@ -256,12 +285,16 @@ type UpdateExpect struct {
 	Surname    string
 	GivenName  string
 	Company    string
+	// Fields: single values the add-only update filled (phase 48): a customer field by its name,
+	// "udf:<NAME>" for a UDF, "name:<part>" for a name part.
+	Fields map[string]string
 }
 
 // ProfileUpdate builds the update of create body b (as posted) against cloud profile c.
 // removals is the putProfile that removes changed notes, sent and read back first (nil when no
-// note changed); update is the whole profile.
-func ProfileUpdate(b *ProfileBody, c CloudProfile, profileID string) (removals *PutProfileBody, update PutProfileBody, want UpdateExpect, ps []Problem) {
+// note changed); update is the whole profile. hotelID is the run's OPERA Cloud hotel: only its
+// local notes and the global ones are compared; another hotel's notes are never touched.
+func ProfileUpdate(b *ProfileBody, c CloudProfile, profileID, hotelID string) (removals *PutProfileBody, update PutProfileBody, want UpdateExpect, ps []Problem) {
 	var pr problems
 	d := b.ProfileDetails
 	if b.CompanyDetails != nil {
@@ -438,21 +471,24 @@ func ProfileUpdate(b *ProfileBody, c CloudProfile, profileID string) (removals *
 	}
 
 	// Notes: same type + title and same text = not sent; new text = removed, then added again;
-	// no cloud note of that type + title = added.
+	// no cloud note of that type + title = added. Scope (phase 48): a local note (hotelId) is
+	// paired with this hotel's local notes, a global one with the global notes; another hotel's
+	// notes are never paired, removed or reported. A local note whose text is already there as a
+	// global note (posted before 48) counts as there.
 	var remove []PutCommentInfo
 	var notes []PutCommentInfo
-	var keys, contents []string
+	var v5 []ProfileNote
 	if d.Comments != nil {
 		for _, n := range d.Comments.CommentInfo {
-			keys, contents = append(keys, noteKey(n.Comment)), append(contents, norm(n.Comment.Text.Value))
+			v5 = append(v5, n.Comment)
 		}
 	}
-	m, extra := pair(keys, contents, c.Records[KindComment])
+	m, extra := pairNotes(v5, c.Records[KindComment], hotelID)
 	for _, j := range extra {
 		pr.add(SeverityWarning, KindComment, "", fmt.Sprintf("the cloud profile has a note (%s) that the V5 export no longer has; it is left as it is", describe(c.Records[KindComment][j])))
 	}
 	for i, j := range m {
-		if j >= 0 && c.Records[KindComment][j].Content == contents[i] {
+		if j == noteThere {
 			continue // the same note is in the cloud
 		}
 		if j >= 0 {
@@ -461,10 +497,10 @@ func ProfileUpdate(b *ProfileBody, c CloudProfile, profileID string) (removals *
 			want.RemovedIDs = append(want.RemovedIDs, old.ID)
 			want.Counts[KindComment]--
 		}
-		note := d.Comments.CommentInfo[i].Comment
+		note := v5[i]
 		notes = append(notes, PutCommentInfo{Comment: &note})
 		want.Counts[KindComment]++
-		sent(KindComment, keys[i], contents[i])
+		sent(KindComment, noteValueKey(note), norm(note.Text.Value))
 	}
 	if len(notes) > 0 {
 		u.Comments = &PutComments{CommentInfo: notes}
@@ -483,9 +519,13 @@ func CheckUpdate(want UpdateExpect, got CloudProfile) []string {
 		if n := len(got.Records[k]); n != want.Counts[k] {
 			out = append(out, fmt.Sprintf("%d %s records in the cloud, %d expected", n, k, want.Counts[k]))
 		}
+		have := got.Records[k]
+		if k == KindComment {
+			have = notesByHotel(have) // a note is stored as sent only with its hotelId (phase 48)
+		}
 		for _, v := range want.Values[k] {
 			key, content, _ := strings.Cut(v, "\x00")
-			if !hasRecordBy(got.Records[k], key, content, sameContentFor(k)) {
+			if !hasRecordBy(have, key, content, sameContentFor(k)) {
 				out = append(out, fmt.Sprintf("%s %s not stored as sent", k, strings.TrimSpace(key)))
 			}
 		}
@@ -505,6 +545,103 @@ func CheckUpdate(want UpdateExpect, got CloudProfile) []string {
 	}
 	if want.Company != "" && !strings.EqualFold(want.Company, got.CompanyName) {
 		out = append(out, "company name not stored as sent")
+	}
+	for _, k := range sortedKeys(want.Fields) {
+		if !strings.EqualFold(strings.TrimSpace(want.Fields[k]), cloudField(got, k)) {
+			out = append(out, k+" not stored as sent")
+		}
+	}
+	return out
+}
+
+// cloudField reads a single value of UpdateExpect.Fields from a cloud profile.
+func cloudField(c CloudProfile, k string) string {
+	switch {
+	case strings.HasPrefix(k, "udf:"):
+		return c.UDFs[strings.TrimPrefix(k, "udf:")]
+	case strings.HasPrefix(k, "name:"):
+		if c.PrimaryName == nil {
+			return ""
+		}
+		return namePart(*c.PrimaryName, strings.TrimPrefix(k, "name:"))
+	}
+	return c.Fields[k]
+}
+
+// noteThere marks a V5 note that is in the cloud already (pairNotes).
+const noteThere = -2
+
+// noteScope names whose a note is: "own" (local to hotelID), "global" (no hotelId) or "other".
+func noteScope(hotel, hotelID string) string {
+	switch {
+	case strings.TrimSpace(hotel) == "":
+		return "global"
+	case hotelID != "" && strings.EqualFold(strings.TrimSpace(hotel), hotelID):
+		return "own"
+	}
+	return "other"
+}
+
+// pairNotes pairs the V5 notes with the cloud notes of the same scope (phase 48): a local V5
+// note with this hotel's local notes, a global one with the global notes. Per V5 note: noteThere
+// = the same note is in the cloud (for a local note also the same text as a global note, posted
+// before 48); a cloud index = a note of that type and title with other text, to replace; -1 =
+// to add. extra lists the cloud notes of this hotel and the global ones that no V5 note took;
+// another hotel's notes are never in it.
+func pairNotes(v5 []ProfileNote, cloud []CloudRecord, hotelID string) (m []int, extra []int) {
+	m = make([]int, len(v5))
+	taken := map[int]bool{}
+	scope := func(n ProfileNote) string {
+		if strings.TrimSpace(n.HotelID) == "" {
+			return "global"
+		}
+		return "own"
+	}
+	find := func(want string, key, content string, exact bool) int {
+		for j, r := range cloud {
+			if taken[j] || noteScope(r.Hotel, hotelID) != want || r.Key != key || (exact && r.Content != content) {
+				continue
+			}
+			return j
+		}
+		return -1
+	}
+	for i, n := range v5 {
+		key, content := noteKey(n), norm(n.Text.Value)
+		m[i] = -1
+		j := find(scope(n), key, content, true)
+		if j < 0 && scope(n) == "own" {
+			j = find("global", key, content, true)
+		}
+		if j >= 0 {
+			m[i], taken[j] = noteThere, true
+		}
+	}
+	for i, n := range v5 {
+		if m[i] != -1 {
+			continue
+		}
+		if j := find(scope(n), noteKey(n), "", false); j >= 0 {
+			m[i], taken[j] = j, true
+		}
+	}
+	for j, r := range cloud {
+		if !taken[j] && noteScope(r.Hotel, hotelID) != "other" {
+			extra = append(extra, j)
+		}
+	}
+	return m, extra
+}
+
+// noteValueKey is a sent note's read-back key: type, title and hotelId.
+func noteValueKey(n ProfileNote) string { return noteKey(n) + "@" + norm(n.HotelID) }
+
+// notesByHotel gives cloud notes the read-back key of noteValueKey.
+func notesByHotel(rs []CloudRecord) []CloudRecord {
+	out := make([]CloudRecord, len(rs))
+	for i, r := range rs {
+		r.Key += "@" + norm(r.Hotel)
+		out[i] = r
 	}
 	return out
 }

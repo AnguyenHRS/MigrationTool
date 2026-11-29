@@ -124,14 +124,23 @@ type ProfileCommentInfo struct {
 	Comment ProfileNote `json:"comment"`
 }
 
-// ProfileNote is crm.json commentType. internal is not sent: on UAT every profile note type
-// is internal and not overridable (InternalYn Y, OverrideInternal N), so the type decides.
+// ProfileNote is crm.json commentType. On UAT every profile note type is internal and not
+// overridable (InternalYn Y, OverrideInternal N), so internal true matches the type.
+// The flags and hotelId (phase 48) are sent as the user's working request "Add Internal Notes"
+// (docs/ohip-templates/putProfile.jsonc): internal true, confidential and overrideInternal
+// false, text language "en". hotelId set = a local note of that hotel (a V5 ResortComment);
+// left out = a global note (a V5 Comment). Pointers, so a note read from getProfile without
+// them is sent back as it came.
 type ProfileNote struct {
-	CommentTitle   string      `json:"commentTitle,omitempty"`
-	CreateDateTime string      `json:"createDateTime,omitempty"`
-	CreatorID      string      `json:"creatorId,omitempty"`
-	Text           CommentText `json:"text"`
-	Type           string      `json:"type"`
+	CommentTitle     string      `json:"commentTitle,omitempty"`
+	Confidential     *bool       `json:"confidential,omitempty"`
+	CreateDateTime   string      `json:"createDateTime,omitempty"`
+	CreatorID        string      `json:"creatorId,omitempty"`
+	HotelID          string      `json:"hotelId,omitempty"`
+	Internal         *bool       `json:"internal,omitempty"`
+	OverrideInternal *bool       `json:"overrideInternal,omitempty"`
+	Text             CommentText `json:"text"`
+	Type             string      `json:"type"`
 }
 
 // ProfileDetails serves both profileType (guest) and companyProfileType (company); the

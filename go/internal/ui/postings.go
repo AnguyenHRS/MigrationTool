@@ -11,6 +11,7 @@ import (
 
 	"oxi2ohip/internal/config"
 	"oxi2ohip/internal/fsutil"
+	"oxi2ohip/internal/store"
 )
 
 // PostingSettings are the settings every migration posting uses (Connection screen, phase 16c):
@@ -90,6 +91,9 @@ func (a *App) SetPostingSettings(p PostingSettings) (PostingSettings, error) {
 	p.TransactionCode = strings.TrimSpace(p.TransactionCode)
 	p.DueOutRate = strings.ToUpper(strings.TrimSpace(p.DueOutRate))
 	p.V5IDKeywordType = strings.ToUpper(strings.TrimSpace(p.V5IDKeywordType))
+	if err := a.stampTypeGuard(p.V5IDKeywordType); err != nil {
+		return PostingSettings{}, err
+	}
 	err := a.updateSettings(func(set func(key string, v any, empty bool)) {
 		set("cashierId", p.CashierID, p.CashierID == 0)
 		set("defaultLanguage", p.DefaultLanguage, p.DefaultLanguage == "")
@@ -104,6 +108,35 @@ func (a *App) SetPostingSettings(p PostingSettings) (PostingSettings, error) {
 		return PostingSettings{}, err
 	}
 	return a.PostingSettings()
+}
+
+// stampTypeGuard refuses another v5IdKeywordType while the job store holds profiles stamped
+// with the old one (phase 48): the stamp search would not find them and every one would be
+// created again. The old type is the store's record, else the saved setting; no store = allowed.
+func (a *App) stampTypeGuard(next string) error {
+	a.mu.Lock()
+	path := a.abs(a.paths.Store)
+	a.mu.Unlock()
+	st, err := store.OpenReadOnly(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	old := ""
+	if s, err := config.LoadSettings(a.abs(a.paths.Settings)); err == nil && s.V5IDKeywordType != nil {
+		old = *s.V5IDKeywordType
+	}
+	why, err := st.StampTypeChange(context.Background(), old, next)
+	if err != nil {
+		return err
+	}
+	if why != "" {
+		return errors.New("Keyword Type not saved: " + why)
+	}
+	return nil
 }
 
 // CheckPostingSettings checks the saved posting settings against OPERA Cloud's lists of values

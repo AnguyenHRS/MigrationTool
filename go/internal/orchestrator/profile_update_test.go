@@ -357,7 +357,7 @@ func updateNotes(t *testing.T, cloud *fakeCloud) (string, error) {
 	}
 	raw, _ := json.Marshal(transform.ProfileBody{ProfileDetails: d("hard")})
 	opt := PostOptions{Cloud: cloud}
-	return id, profileUpdater(opt, func(_, _, _, p string) { t.Log(p) })(ctx, id, raw)
+	return id, profileUpdater(opt, func(_, _, _, p string) { t.Log(p) }, false)(ctx, id, raw)
 }
 
 // TestPostProfileUpdateNotes: a note with the same type and title and new text is removed with

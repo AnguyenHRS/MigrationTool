@@ -139,7 +139,7 @@ func validate(ctx context.Context, folder string, offline, subfolders bool, g *g
 	checked := files
 	var aside []preflight.Issue
 	if !in.settings.UpdateChangedRecords && st != nil {
-		changed := orchestrator.ChangedFiles(ctx, st, files, ropt)
+		changed := orchestrator.ChangedFilesStamped(ctx, st, files, ropt, stampType(in.settings) != "")
 		facts.Changed = map[string]bool{}
 		checked = nil
 		for _, f := range files {

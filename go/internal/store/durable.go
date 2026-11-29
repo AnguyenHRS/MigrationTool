@@ -90,6 +90,8 @@ type ResultLine struct {
 	// SeedFile and SeedHash: the version seeded with a create (DoneSeed).
 	SeedFile string `json:"seedFile,omitempty"`
 	SeedHash string `json:"seedHash,omitempty"`
+	// Mark: the mark written with a done result (DoneMatch, MarkMatched).
+	Mark string `json:"mark,omitempty"`
 	// StoreError is why the store refused it.
 	StoreError string `json:"storeError"`
 }
@@ -181,13 +183,34 @@ type VersionSeed struct {
 // DoneSeed records the cloud ID (inflight -> done) and, with seed, the version just created,
 // in one transaction: a crash never leaves a created record without its version.
 func (s *Store) DoneSeed(ctx context.Context, j Job, dstID string, seed *VersionSeed) (Job, error) {
+	return s.doneWith(ctx, j, dstID, seed, "")
+}
+
+// DoneMatch records the cloud ID of a record matched to one already in OPERA Cloud (inflight ->
+// done) with the mark MarkMatched, in one statement (phase 48): the store did not create it,
+// so a profile gets only add-only updates. No version is seeded.
+func (s *Store) DoneMatch(ctx context.Context, j Job, dstID string) (Job, error) {
+	return s.doneWith(ctx, j, dstID, nil, MarkMatched)
+}
+
+// doneSetMark is doneSet that writes a mark.
+const doneSetMark = "dst_id = ?, last_error = '', mark = ?"
+
+func (s *Store) doneWith(ctx context.Context, j Job, dstID string, seed *VersionSeed, mark string) (Job, error) {
 	crashpoint.Hit("before-done")
 	if strings.TrimSpace(dstID) == "" {
 		return Job{}, errors.New("done needs the cloud ID")
 	}
-	line := ResultLine{Entity: j.Entity, SrcID: j.SrcID, Step: j.Step, Status: Done, DstID: dstID}
+	if mark != "" && s.version < 8 {
+		return Job{}, fmt.Errorf("job store schema version %d has no mark", s.version)
+	}
+	line := ResultLine{Entity: j.Entity, SrcID: j.SrcID, Step: j.Step, Status: Done, DstID: dstID, Mark: mark}
 	if seed != nil {
 		line.SeedFile, line.SeedHash = seed.File, seed.Hash
+	}
+	set, args := doneSet, []any{dstID}
+	if mark != "" {
+		set, args = doneSetMark, []any{dstID, mark}
 	}
 	return s.result(ctx, line, func(ctx context.Context) (Job, error) {
 		if s.readOnly {
@@ -201,7 +224,7 @@ func (s *Store) DoneSeed(ctx context.Context, j Job, dstID string, seed *Version
 			return Job{}, err
 		}
 		defer tx.Rollback()
-		done, err := s.moveOn(ctx, tx, j, []Status{Inflight}, Done, doneSet, dstID)
+		done, err := s.moveOn(ctx, tx, j, []Status{Inflight}, Done, set, args...)
 		if err != nil {
 			return Job{}, err
 		}

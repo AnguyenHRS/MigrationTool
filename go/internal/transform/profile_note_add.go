@@ -52,6 +52,42 @@ func NewNoteAddBody(hotelID, cloudType, title, text string) NoteAddBody {
 	return NoteAddBody{ProfileDetails: NoteAddDetails{Comments: NoteAddComments{CommentInfo: []NoteAddInfo{{Comment: n}}}}}
 }
 
+// NewProfileNote is a note of the create body or a profile update in the shape of the same
+// request (phase 48): internal true, confidential and overrideInternal false, language "en";
+// hotelID "" = a global note.
+func NewProfileNote(cloudType, title, text, hotelID string) ProfileNote {
+	return ProfileNote{
+		CommentTitle: title, Confidential: ptr(false), HotelID: hotelID, Internal: ptr(true),
+		OverrideInternal: ptr(false), Text: CommentText{Language: NoteLanguage, Value: text}, Type: cloudType,
+	}
+}
+
+// VersionBody is b as the version of a profile is computed from it (phase 48): the notes
+// without hotelId, the flags and the text language. A profile posted before 48 then has the
+// same version as its re-export, so the new note shape alone is no change. b is not changed.
+func VersionBody(b *ProfileBody) *ProfileBody {
+	if b == nil {
+		return nil
+	}
+	out := *b
+	strip := func(d *ProfileDetails) *ProfileDetails {
+		if d == nil || d.Comments == nil {
+			return d
+		}
+		c := *d
+		notes := &ProfileComments{CommentInfo: make([]ProfileCommentInfo, len(d.Comments.CommentInfo))}
+		for i, ci := range d.Comments.CommentInfo {
+			n := ci.Comment
+			n.HotelID, n.Confidential, n.Internal, n.OverrideInternal, n.Text.Language = "", nil, nil, nil, ""
+			notes.CommentInfo[i] = ProfileCommentInfo{Comment: n}
+		}
+		c.Comments = notes
+		return &c
+	}
+	out.ProfileDetails, out.CompanyDetails = strip(b.ProfileDetails), strip(b.CompanyDetails)
+	return &out
+}
+
 // NoteKey is the content key of a note: type, title and text normalised as the profile update
 // compares them (case and spaces do not count). The same key in the cloud = the same note.
 func NoteKey(cloudType, title, text string) string {

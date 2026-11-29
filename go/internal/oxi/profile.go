@@ -233,7 +233,7 @@ type ProfileComment struct {
 }
 
 type ResortComment struct {
-	Resort  string         `xml:"mfResort,omitempty"` // read only: the run posts to one hotel
+	Resort  string         `xml:"mfResort,omitempty"` // V5 resort: only the profile's own resort's notes are sent (phase 48)
 	Comment ProfileComment `xml:"Comment"`
 }
 

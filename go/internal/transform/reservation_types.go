@@ -77,7 +77,9 @@ type ResComment struct {
 }
 
 type CommentText struct {
-	Value string `json:"value"`
+	// Language: profile notes only (phase 48, the user's note request sends "en").
+	Language string `json:"language,omitempty"`
+	Value    string `json:"value"`
 }
 
 type ExternalReference struct {

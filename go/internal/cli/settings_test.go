@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"oxi2ohip/internal/store"
 )
 
 // fakeLists serves the token, the lists of `settings check` and the child buckets (OPERA
@@ -45,6 +47,49 @@ func fakeLists(t *testing.T) (*httptest.Server, func() []string) {
 	newHTTPClient = srv.Client
 	t.Cleanup(func() { newHTTPClient = old })
 	return srv, func() []string { mu.Lock(); defer mu.Unlock(); return append([]string(nil), calls...) }
+}
+
+// TestSettingsCheckStampType (phase 48): a Keyword Type other than the one the job store's
+// profiles are stamped with is a problem row (differs, exit 1), also when OPERA Cloud has it.
+func TestSettingsCheckStampType(t *testing.T) {
+	srv, _ := fakeLists(t)
+	env := writeEnv(t, srv.URL, "ALLOW_PRODUCTION=true\n")
+	dir := t.TempDir()
+	path := filepath.Join(dir, "store.db")
+	ctx := context.Background()
+	st, err := store.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	j, err := st.Enqueue(ctx, store.EntityProfile, "49463", store.StepCreate, "p.xml", "h")
+	if err == nil {
+		j, err = st.Begin(ctx, j)
+	}
+	if err == nil {
+		_, err = st.Done(ctx, j, "900")
+	}
+	if err == nil {
+		err = st.SetStampType(ctx, "OLD_V5")
+	}
+	st.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings := filepath.Join(dir, "settings.json")
+	os.WriteFile(settings, []byte(`{"v5IdKeywordType":"HRSHK_V5"}`), 0o600)
+	var stdout, stderr bytes.Buffer
+	code := run(ctx, []string{"--env", env, "--settings", settings, "--store", path, "settings", "check"}, &stdout, &stderr)
+	var out []map[string]any
+	json.Unmarshal(stdout.Bytes(), &out)
+	var row map[string]any
+	for _, f := range out {
+		if f["key"] == "v5IdKeywordType" {
+			row = f
+		}
+	}
+	if code != exitProblems || row == nil || row["status"] != "differs" || !strings.Contains(fmt.Sprint(row["message"]), "1 profiles are stamped with OLD_V5") {
+		t.Errorf("exit %d, row %v, stderr %s", code, row, stderr.String())
+	}
 }
 
 func TestSettingsCheckCLI(t *testing.T) {

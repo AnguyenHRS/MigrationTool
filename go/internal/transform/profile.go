@@ -150,7 +150,7 @@ func Profile(p *oxi.Profile, opt ProfileOptions) (*ProfileBody, []Problem) {
 	negotiated := b.negotiatedRates(p, opt.BusinessDate, nil)
 	links := b.relationships(p)
 	routing := b.profileRouting(p.ProfRouting, p.Resort)
-	d.Comments = b.profileComments(p)
+	d.Comments = b.profileComments(p, opt.HotelID)
 
 	if person {
 		return &ProfileBody{ProfileDetails: d, Keywords: keywords, NegotiatedRates: negotiated, Preferences: prefs, Relationships: links, Routing: routing}, b.ps
@@ -747,42 +747,77 @@ func (b *builder) restriction(v string) *ProfileRestrictions {
 	return &ProfileRestrictions{Reason: reason, Restricted: true}
 }
 
-// profileComments sends the V5 profile notes once (phase 17f): Comments and ResortComments
-// hold the same notes in every export, so both are read and repeats (same type, title and
-// text) dropped. The note type goes through CommentTypeProfileMapping; an unmapped type is
-// an error, as for reservation comments (hard rule 1).
-func (b *builder) profileComments(p *oxi.Profile) *ProfileComments {
+// profileComments sends the V5 profile notes (phase 17f; scope phase 48, user 2026-11-29): a
+// Comment (no resort) is a global note, sent without hotelId; a ResortComment of the profile's
+// own V5 resort (mfResort, the hotel the export was made for) is a local note with hotelId =
+// the run's OPERA Cloud hotel. The V5 resort code is only compared with the export's own one,
+// never with the cloud hotel ID (there is no V5 → OPERA Cloud hotel mapping). A ResortComment
+// of another resort is left out with a warning; a profile without mfResort takes every
+// ResortComment as its own, as profile routing does. A note in both lists (single-hotel
+// exports repeat every note) is sent once, local, at the place of its Comment. The note type
+// goes through CommentTypeProfileMapping; an unmapped type is an error, as for reservation
+// comments (hard rule 1).
+func (b *builder) profileComments(p *oxi.Profile, hotelID string) *ProfileComments {
 	type src struct {
 		field string
 		c     oxi.ProfileComment
+		local bool
 	}
-	var in []src
-	for i, c := range p.Comments {
-		in = append(in, src{fmt.Sprintf("Comments/Comment[%d]", i+1), c})
+	key := func(c oxi.ProfileComment) [3]string {
+		return [3]string{strings.ToUpper(trim(c.Type)), trim(c.Title), trim(c.Text)}
 	}
+	own := trim(p.Resort)
+	var resort []src
+	localKeys := map[[3]string]int{} // note -> index in resort
 	for i, r := range p.ResortComments {
-		in = append(in, src{fmt.Sprintf("ResortComments/ResortComment[%d]/Comment", i+1), r.Comment})
+		field := fmt.Sprintf("ResortComments/ResortComment[%d]/Comment", i+1)
+		if rr := trim(r.Resort); rr != "" && own != "" && !strings.EqualFold(rr, own) {
+			if trim(r.Comment.Text) != "" {
+				b.ps.add(SeverityWarning, field, trim(r.Comment.Type), "note of V5 resort "+rr+" not sent (the profile's resort is "+own+"); notes of another hotel go with that hotel's export")
+			}
+			continue
+		}
+		if _, ok := localKeys[key(r.Comment)]; !ok {
+			localKeys[key(r.Comment)] = len(resort)
+		}
+		resort = append(resort, src{field, r.Comment, true})
+	}
+	// The order: Comments as in V5, each one replaced by its local copy when the resort has it;
+	// then the resort notes no Comment has.
+	var in []src
+	used := map[int]bool{}
+	for i, c := range p.Comments {
+		if j, ok := localKeys[key(c)]; ok {
+			in, used[j] = append(in, resort[j]), true
+			continue
+		}
+		in = append(in, src{fmt.Sprintf("Comments/Comment[%d]", i+1), c, false})
+	}
+	for j, r := range resort {
+		if !used[j] {
+			in = append(in, r)
+		}
 	}
 	var out []ProfileCommentInfo
 	seen := map[[3]string]bool{}
 	for _, s := range in {
 		text, title, typ := trim(s.c.Text), trim(s.c.Title), trim(s.c.Type)
-		key := [3]string{strings.ToUpper(typ), title, text}
-		if text == "" || seen[key] {
+		k := key(s.c)
+		if text == "" || seen[k] {
 			continue
 		}
-		seen[key] = true
+		seen[k] = true
 		code := b.code(mapCommentProf, s.field+"/commentType", typ, SeverityError)
 		if code == "" {
 			continue
 		}
-		out = append(out, ProfileCommentInfo{Comment: ProfileNote{
-			CommentTitle:   title,
-			CreateDateTime: b.dateTime(s.field+"/lastUpdated", s.c.LastUpdated),
-			CreatorID:      trim(s.c.OriginatorCode),
-			Text:           CommentText{Value: text},
-			Type:           code,
-		}})
+		n := NewProfileNote(code, title, text, "")
+		if s.local {
+			n.HotelID = hotelID
+		}
+		n.CreateDateTime = b.dateTime(s.field+"/lastUpdated", s.c.LastUpdated)
+		n.CreatorID = trim(s.c.OriginatorCode)
+		out = append(out, ProfileCommentInfo{Comment: n})
 	}
 	if len(out) == 0 {
 		return nil

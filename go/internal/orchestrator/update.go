@@ -40,6 +40,8 @@ type change struct {
 	// raw is the transformed body of this export; nil when the entity's update is not built
 	// (19d/19e), which then only warns.
 	raw []byte
+	// version, when set, is the record's version instead of bodyHash(raw) (profiles, phase 48).
+	version string
 	// embedded: a profile inside a reservation file, never updated (decisions.md 2026-10-10).
 	embedded bool
 	update   updateFunc // nil: not built yet
@@ -52,18 +54,33 @@ type change struct {
 	// its packages). Without it a recorded version is trusted.
 	verify func(ctx context.Context, cloudID string) (diff string, err error)
 	issue  func(severity, field, code, problem string)
+	// stamped (profiles with the V5 ID stamp, phase 48): a changed export is updated also with
+	// updateChangedRecords off, and an update begun earlier that did not finish (the update sent
+	// right after a stamp or identity match) is sent again on an unchanged file.
+	stamped bool
+	// guard, when set, reads before anything is queued; a reason means the record is not updated
+	// (a cloud profile that holds more than one V5 profile, phase 48): a warning, nothing sent.
+	guard func(ctx context.Context, cloudID string) (reason string, err error)
 }
 
 // updateChanged: unchanged export or the same version already in the cloud = skipped; changed
 // = updated when allowed, else skipped with a warning that says why.
 func updateChanged(ctx context.Context, opt PostOptions, c change) outcome {
+	st := opt.Store
 	if c.created.FileHash == c.fileHash {
+		if c.stamped && c.update != nil && c.raw != nil {
+			if u, ok, err := st.Get(ctx, c.entity, c.srcID, store.StepUpdate); err == nil && ok && u.Status != store.Done {
+				return sendUpdate(ctx, opt, c, true) // begun and not finished: sent again
+			}
+		}
 		return outSkipped
 	}
-	st := opt.Store
 	var h string
 	if c.raw != nil {
-		h = bodyHash(c.raw)
+		h = c.version
+		if h == "" {
+			h = bodyHash(c.raw)
+		}
 		if u, ok, err := st.Get(ctx, c.entity, c.srcID, store.StepUpdate); err == nil && ok && u.Status == store.Done && u.FileHash == h {
 			if c.verify == nil || !opt.UpdateChanged {
 				return outSkipped // this version is in OPERA Cloud already
@@ -89,7 +106,7 @@ func updateChanged(ctx context.Context, opt PostOptions, c change) outcome {
 	case c.embedded:
 		c.issue(transform.SeverityWarning, "", "", what+"; a profile inside a reservation file is never updated (decisions.md 2026-10-10)")
 		return outSkipped
-	case !opt.UpdateChanged:
+	case !opt.UpdateChanged && !c.stamped:
 		c.issue(transform.SeverityWarning, "", "", what+"; it is not updated (setting updateChangedRecords is off): the file goes to UPDATE")
 		return outChanged
 	case c.update == nil || c.raw == nil:
@@ -107,7 +124,30 @@ func updateChanged(ctx context.Context, opt PostOptions, c change) outcome {
 			return outChanged
 		}
 	}
-	if !opt.take(ctx, c.file) {
+	return sendUpdate(ctx, opt, c, true)
+}
+
+// sendUpdate sends the update of c and records its version: the guard first, then (with slot)
+// a record-limit slot, the StepUpdate job, the update and its read-back. Without slot it is the
+// update right after a match, which used the create's slot (phase 48).
+func sendUpdate(ctx context.Context, opt PostOptions, c change, slot bool) outcome {
+	st := opt.Store
+	h := c.version
+	if h == "" {
+		h = bodyHash(c.raw)
+	}
+	if c.guard != nil {
+		reason, err := c.guard(ctx, c.created.DstID)
+		if err != nil {
+			c.issue(transform.SeverityError, "", "", c.label+" update: check of "+c.created.DstID+": "+store.Scrub(err.Error())+"; tried again on the next run")
+			return outUnfinished
+		}
+		if reason != "" {
+			c.issue(transform.SeverityWarning, "", "", c.label+" "+c.created.DstID+" not updated: "+reason)
+			return outSkipped
+		}
+	}
+	if slot && !opt.take(ctx, c.file) {
 		return outNotSent // an update uses a slot like a create (user, 2026-11-07)
 	}
 	ctx = store.WithJob(ctx, c.entity, c.srcID, store.StepUpdate)
@@ -150,6 +190,21 @@ func (e readBackErr) Error() string { return e.text }
 
 func readBackError(text string) error { return readBackErr{text} }
 
+// profileVersion is the version of a profile body (phase 48): its hash without the note fields
+// added in 48 (transform.VersionBody), so a profile posted before 48 is not changed by them.
+func profileVersion(b *transform.ProfileBody) string {
+	raw, err := json.Marshal(transform.VersionBody(b))
+	if err != nil {
+		return "" // a body that marshalled for posting marshals here too
+	}
+	return bodyHash(raw)
+}
+
+// profileSeed is versionSeed for a profile just created.
+func profileSeed(file string, b *transform.ProfileBody) *store.VersionSeed {
+	return &store.VersionSeed{File: file, Hash: profileVersion(b)}
+}
+
 // versionSeed is the version of a record just created (its body), recorded with its cloud ID
 // in one transaction (store.DoneSeed), so the next export of it sends an update only when its
 // content changed.
@@ -164,7 +219,10 @@ func versionSeed(file string, raw []byte) *store.VersionSeed {
 // PUT, read back), send the whole profile with the cloud ids of its sub-records, read back.
 // Every attempt starts from a fresh read, so a run after a failure or a lost answer carries the
 // ids of what the earlier one stored and never adds a sub-record twice.
-func profileUpdater(opt PostOptions, issue func(severity, field, code, problem string)) updateFunc {
+//
+// addOnly (phase 48): a cloud profile this store did not create gets transform.ProfileAddOnly
+// instead, one PUT of what OPERA Cloud lacks (none when it lacks nothing), read back.
+func profileUpdater(opt PostOptions, issue func(severity, field, code, problem string), addOnly bool) updateFunc {
 	return func(ctx context.Context, cloudID string, raw []byte) error {
 		var body transform.ProfileBody
 		if err := json.Unmarshal(raw, &body); err != nil {
@@ -181,7 +239,32 @@ func profileUpdater(opt PostOptions, issue func(severity, field, code, problem s
 		if err != nil {
 			return err
 		}
-		removals, update, want, ps := transform.ProfileUpdate(&body, cloud, cloudID)
+		if addOnly {
+			add, want, ps := transform.ProfileAddOnly(&body, cloud, cloudID, opt.Profile.HotelID)
+			for _, pr := range ps {
+				issue(pr.Severity, pr.Field, pr.Code, pr.Problem)
+			}
+			if add == nil {
+				return nil // OPERA Cloud has all of it
+			}
+			data, err := json.Marshal(add)
+			if err != nil {
+				return err
+			}
+			// Everything it holds is new (no ids): a repeat would add it twice.
+			if err := opt.Cloud.UpdateProfile(ohip.NoRepeat(ctx), cloudID, data); err != nil {
+				return err
+			}
+			after, err := read()
+			if err != nil {
+				return err
+			}
+			if diff := transform.CheckUpdate(want, after); len(diff) > 0 {
+				return readBackError("putProfile accepted the add-only update but the read-back differs: " + strings.Join(diff, "; "))
+			}
+			return nil
+		}
+		removals, update, want, ps := transform.ProfileUpdate(&body, cloud, cloudID, opt.Profile.HotelID)
 		for _, pr := range ps {
 			issue(pr.Severity, pr.Field, pr.Code, pr.Problem)
 		}

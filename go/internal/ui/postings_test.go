@@ -1,12 +1,14 @@
 package ui
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
 	"testing"
 	"time"
 
 	"oxi2ohip/internal/cli"
+	"oxi2ohip/internal/store"
 )
 
 // TestSetPostCardNumbers: switching card numbers on needs the day code (year + month×3 +
@@ -48,6 +50,46 @@ func TestPostingSettingsStamp(t *testing.T) {
 	}
 	if p, err := a.SetPostingSettings(PostingSettings{}); err != nil || p.V5IDKeywordType != "" || strings.Contains(readFile(t, root), "v5IdKeywordType") {
 		t.Errorf("clear: %+v %v", p, err)
+	}
+}
+
+// TestPostingSettingsStampGuard (phase 48): another Keyword Type is refused while the job store
+// holds profiles stamped with the one it recorded; the same type and switching off are saved.
+func TestPostingSettingsStampGuard(t *testing.T) {
+	a, _, root := testApp(t)
+	if _, err := a.SetPostingSettings(PostingSettings{V5IDKeywordType: "HRSHK_V5"}); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	st, err := store.Open(a.abs(a.paths.Store))
+	if err != nil {
+		t.Fatal(err)
+	}
+	j, err := st.Enqueue(ctx, store.EntityProfile, "49463", store.StepCreate, "p.xml", "h")
+	if err == nil {
+		j, err = st.Begin(ctx, j)
+	}
+	if err == nil {
+		_, err = st.Done(ctx, j, "900")
+	}
+	if err == nil {
+		err = st.SetStampType(ctx, "HRSHK_V5")
+	}
+	st.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.SetPostingSettings(PostingSettings{V5IDKeywordType: "other"}); err == nil || !strings.Contains(err.Error(), "1 profiles are stamped with HRSHK_V5") {
+		t.Fatalf("another type: %v", err)
+	}
+	if !strings.Contains(readFile(t, root), `"v5IdKeywordType": "HRSHK_V5"`) {
+		t.Error("the refused type was written")
+	}
+	if _, err := a.SetPostingSettings(PostingSettings{V5IDKeywordType: "hrshk_v5"}); err != nil {
+		t.Errorf("same type: %v", err)
+	}
+	if _, err := a.SetPostingSettings(PostingSettings{}); err != nil {
+		t.Errorf("off: %v", err)
 	}
 }
 

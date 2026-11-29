@@ -217,6 +217,14 @@ func runLivePost(ctx context.Context, files []string, limit int, sf storeFlags, 
 	if in.hotel != client.HotelID() {
 		return fail(fmt.Errorf("hotel %q from the export does not match the configured hotel %q", in.hotel, client.HotelID()))
 	}
+	// Another stamp type than the store's profiles carry would create them all again (phase 48).
+	if t := stampType(in.settings); t != "" {
+		if why, err := st.StampTypeChange(ctx, "", t); err != nil {
+			return fail(err)
+		} else if why != "" {
+			return fail(fmt.Errorf("setting v5IdKeywordType %s refused: %s", t, why))
+		}
+	}
 	ropt := baseReservationOptions(in)
 	// Only cards with a token are kept in the body; the token goes into the request alone.
 	ropt.HasToken = func(rid, last4 string) bool { _, ok := token(rid, last4); return ok }
@@ -249,6 +257,11 @@ func runLivePost(ctx context.Context, files []string, limit int, sf storeFlags, 
 	// The run's row, the store's ID and the hotel's record naming this store (phase 32m).
 	if err := st.StartPostRun(ctx, key, run, "post"); err != nil {
 		return fail(err)
+	}
+	if t := stampType(in.settings); t != "" {
+		if err := st.SetStampType(ctx, t); err != nil { // the type this store's profiles carry
+			return fail(err)
+		}
 	}
 	// Every accepted write's body kept in audit.db (phase 33b); drained when the run returns,
 	// Stop and errors included, before the store closes.
