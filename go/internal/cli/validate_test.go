@@ -56,7 +56,9 @@ func TestValidateOffline(t *testing.T) {
 		if i["severity"] != "warning" {
 			t.Errorf("samples have warnings only: %v", i)
 		}
-		if strings.HasPrefix(i["field"].(string), "ResCreditCard") {
+		// field is left out when empty (the folder-level resort warning of phase 50 has none:
+		// the samples hold exports of several V5 resorts).
+		if f, _ := i["field"].(string); strings.HasPrefix(f, "ResCreditCard") {
 			cards++
 		}
 		commission = commission || i["code"] == "18%"
@@ -64,7 +66,8 @@ func TestValidateOffline(t *testing.T) {
 	if cards != 40 || !commission {
 		t.Errorf("want 40 cards without a token and the 18%% commission warning; cards=%d commission=%v", cards, commission)
 	}
-	if !strings.HasPrefix(stdout.String(), "[\n  {\n    \"code\"") {
+	// Any issue with a code (the first one sorted is the folder-level resort warning, phase 50).
+	if !strings.HasPrefix(stdout.String(), "[\n  {\n    \"") || !strings.Contains(stdout.String(), "\n  {\n    \"code\"") {
 		t.Errorf("want sorted keys and 2-space indent:\n%.80s", stdout.String())
 	}
 

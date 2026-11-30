@@ -23,6 +23,7 @@ import (
 	"oxi2ohip/internal/ohip"
 	"oxi2ohip/internal/orchestrator"
 	"oxi2ohip/internal/oxi"
+	"oxi2ohip/internal/preflight"
 	"oxi2ohip/internal/store"
 	"oxi2ohip/internal/tokens"
 )
@@ -260,6 +261,15 @@ func runLivePost(ctx context.Context, files []string, limit int, sf storeFlags, 
 	}
 	if t := stampType(in.settings); t != "" {
 		if err := st.SetStampType(ctx, t); err != nil { // the type this store's profiles carry
+			return fail(err)
+		}
+	}
+	// The store's first post records the V5 resort of its export; validate warns when a later
+	// one has another (phase 50). The files are read for it only while none is recorded.
+	if r, err := st.V5Resort(ctx); err != nil {
+		return fail(err)
+	} else if r == "" {
+		if err := st.NoteV5Resort(ctx, preflight.MostCommonResort(ctx, files)); err != nil {
 			return fail(err)
 		}
 	}

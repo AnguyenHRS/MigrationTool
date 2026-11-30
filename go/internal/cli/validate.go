@@ -160,6 +160,17 @@ func validate(ctx context.Context, folder string, offline, subfolders bool, g *g
 	}
 	facts.Past, facts.Groups = more.Past, more.Groups
 	issues = append(aside, issues...)
+	// A file copied into the wrong hotel folder (phase 50): warnings only, on every file.
+	recorded := ""
+	if st != nil {
+		if recorded, err = st.V5Resort(ctx); err != nil {
+			return nil, nil, facts, err
+		}
+	}
+	issues = append(issues, preflight.ResortIssues(ctx, files, recorded)...)
+	if err := ctx.Err(); err != nil {
+		return nil, nil, facts, err
+	}
 	if offline {
 		preflight.Sort(issues)
 		return issues, files, facts, nil

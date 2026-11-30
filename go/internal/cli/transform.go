@@ -309,23 +309,7 @@ func profileOptions(in transformInput) transform.ProfileOptions {
 }
 
 // fileResort is the V5 resort code of a parsed file, the hotel ID fallback without .env.
-func fileResort(f *oxi.File) string {
-	switch {
-	case f.Profile != nil:
-		return f.Profile.Resort
-	case f.Reservation != nil:
-		return f.Reservation.HotelCode
-	case f.Block != nil:
-		return f.Block.HotelCode
-	case f.Rate != nil:
-		return f.Rate.HotelCode
-	case f.Restriction != nil:
-		return f.Restriction.HotelCode
-	case f.Package != nil:
-		return f.Package.HotelCode
-	}
-	return ""
-}
+func fileResort(f *oxi.File) string { return f.Resort() }
 
 // blockOptions are the block transformer options; profiles keep their placeholders.
 func blockOptions(in transformInput) transform.BlockOptions {
