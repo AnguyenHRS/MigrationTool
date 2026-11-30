@@ -478,7 +478,7 @@ func (b *builder) arAddress(in *Addresses, arType string, r Resolver) *Addresses
 		return in
 	}
 	if in == nil {
-		b.ps.add(SeverityWarning, field, "", "profile has an AR number but no address; its AR account cannot be created")
+		b.ps.add(SeverityWarning, field, "", "profile has an AR number but no address; the post adds a placeholder AR address for its AR account (setting missingARAddressText), to complete in OPERA Cloud")
 		return in
 	}
 	for _, ai := range in.AddressInfo {

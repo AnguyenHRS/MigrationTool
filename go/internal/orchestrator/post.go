@@ -131,6 +131,9 @@ type PostOptions struct {
 	// AddARAddress (setting addMissingARAddress, phase 53): a cloud profile without the AR
 	// address gets the V5 primary address added as one before its AR account is created.
 	AddARAddress bool
+	// ARPlaceholderText (setting missingARAddressText, phase 53b): with AddARAddress, a V5
+	// profile without any address gets an AR address with only this line; "" = none.
+	ARPlaceholderText string
 	// StampType is the keyword type of the V5 ID stamp (setting v5IdKeywordType, phase 22b);
 	// "" = no stamp search. The stamp itself is added by the transform (ProfileOptions).
 	StampType string
@@ -1519,8 +1522,9 @@ func (p *poster) resolvedAR(ctx context.Context, j store.Job, accountNo, cloudNo
 // that has none (a profile the tool matched rather than created, or one made before the AR
 // address was sent): the copy of the V5 primary address with the AR type that the transform
 // put in the create body, sent with one additive putProfile (Update missing data's "Add AR
-// Address" body), then read back for its cloud ID. A V5 profile without an address cannot get
-// one: failed. A put without an answer is not repeated (a second try would add the address
+// Address" body), then read back for its cloud ID. A V5 profile without an address gets a
+// one-line placeholder (setting missingARAddressText, phase 53b); with none set it fails. A
+// put without an answer is not repeated (a second try would add the address
 // twice); the read decides, and a later run reads before it adds again.
 func (p *poster) addARAddress(ctx context.Context, accountNo, profileID string, d *transform.ProfileDetails) (string, outcome) {
 	const field = "mfARNumber"
@@ -1534,16 +1538,24 @@ func (p *poster) addARAddress(ctx context.Context, accountNo, profileID string, 
 			}
 		}
 	}
-	if ar == nil {
+	placeholder := p.opt.ARPlaceholderText
+	if ar == nil && placeholder == "" {
 		p.issue(transform.SeverityError, field, accountNo, "cloud profile "+profileID+" has no "+arType+" address and the V5 profile has no address to add as one; AR account not created")
 		return "", outFailed
 	}
-	add := transform.AddressAdd{
-		AddressLine: ar.AddressLine, CityName: ar.CityName, Language: ar.Language,
-		PostalCode: ar.PostalCode, State: ar.State, Type: arType,
-	}
-	if ar.Country != nil && ar.Country.Code != "" {
-		add.Country = &transform.CountryAdd{Value: ar.Country.Code}
+	var add transform.AddressAdd
+	if ar != nil {
+		add = transform.AddressAdd{
+			AddressLine: ar.AddressLine, CityName: ar.CityName, Language: ar.Language,
+			PostalCode: ar.PostalCode, State: ar.State, Type: arType,
+		}
+		if ar.Country != nil && ar.Country.Code != "" {
+			add.Country = &transform.CountryAdd{Value: ar.Country.Code}
+		}
+	} else {
+		// Phase 53b: V5 has no address at all; a one-line placeholder lets the account be made,
+		// and the warning tells the hotel to complete it.
+		add = transform.AddressAdd{AddressLine: []string{placeholder}, Type: arType}
 	}
 	raw, err := json.Marshal(transform.NewAddressAddBody(profileID, p.opt.Profile.HotelID, add))
 	if err != nil {
@@ -1567,7 +1579,11 @@ func (p *poster) addARAddress(ctx context.Context, accountNo, profileID string, 
 		p.issue(transform.SeverityError, field, accountNo, "cloud profile "+profileID+": the "+arType+" address was accepted but is not on the profile; AR account not created")
 		return "", outFailed
 	}
-	p.issue(transform.SeverityWarning, field, accountNo, "cloud profile "+profileID+" had no "+arType+" address: added from the V5 primary address (setting addMissingARAddress)")
+	if ar == nil {
+		p.issue(transform.SeverityWarning, field, accountNo, "cloud profile "+profileID+" had no "+arType+" address and V5 has none: placeholder \""+placeholder+"\" added; complete it in OPERA Cloud (setting missingARAddressText)")
+	} else {
+		p.issue(transform.SeverityWarning, field, accountNo, "cloud profile "+profileID+" had no "+arType+" address: added from the V5 primary address (setting addMissingARAddress)")
+	}
 	p.opt.Log("profile %s: %s address added to cloud profile %s", p.src.v5, arType, profileID)
 	return addrID, outCreated
 }

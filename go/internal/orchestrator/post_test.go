@@ -1708,6 +1708,55 @@ func TestPostAddMissingARAddress(t *testing.T) {
 			t.Errorf("next run: %+v, %d puts; %v", res.ARAccounts, cloud.profilePuts, errorsOf(res.Problems))
 		}
 	})
+	// Phase 53b: a V5 profile without any address gets the one-line placeholder; "" = none.
+	noAddress := func(t *testing.T) []string {
+		_, files := copySamples(t, "11214")
+		b := regexp.MustCompile(`(?s)<PostalAddresses>.*</PostalAddresses>`).ReplaceAll(mustRead(t, files[0]), nil)
+		if bytes.Contains(b, []byte("PostalAddress")) {
+			t.Fatal("sample still has an address")
+		}
+		os.WriteFile(files[0], b, 0o644)
+		return files
+	}
+	t.Run("V5 without an address: placeholder added", func(t *testing.T) {
+		files := noAddress(t)
+		cloud := newFakeCloud()
+		st := openStore(t, filepath.Join(t.TempDir(), "s.db"))
+		opt := postOptions(t, st, cloud)
+		opt.AddARAddress, opt.ARPlaceholderText = true, "Update missing AR address"
+		res, _ := Post(ctx, files, opt)
+		if res.Profiles.Created != 1 || res.ARAccounts != (ARCounts{Created: 1}) || cloud.profilePuts != 1 {
+			t.Fatalf("%+v %+v, %d puts; %v", res.Profiles, res.ARAccounts, cloud.profilePuts, errorsOf(res.Problems))
+		}
+		put := cloud.profilePutBodies[0]
+		for _, want := range []string{`"addressLine":["Update missing AR address"]`, `"type":"AR ADDRESS"`, `"primaryInd":false`} {
+			if !strings.Contains(put, want) {
+				t.Errorf("putProfile lacks %s:\n%s", want, put)
+			}
+		}
+		if strings.Contains(put, "cityName") || strings.Contains(put, "country") || !cloud.profilePutOnce[0] {
+			t.Errorf("the placeholder holds the line only and is sent once: %v\n%s", cloud.profilePutOnce, put)
+		}
+		if !strings.Contains(cloud.arBodies[0], `"address":{"id":"ADDR`) {
+			t.Errorf("AR body must point at the placeholder:\n%s", cloud.arBodies[0])
+		}
+		if !hasProblem(res.Problems, `V5 has none: placeholder "Update missing AR address" added; complete it in OPERA Cloud`) {
+			t.Errorf("problems %v", res.Problems)
+		}
+		if Post(ctx, files, opt); cloud.profilePuts != 1 || cloud.arPosts != 1 {
+			t.Errorf("re-post sent %d puts, %d AR posts", cloud.profilePuts, cloud.arPosts)
+		}
+	})
+	t.Run("V5 without an address, no placeholder: failed", func(t *testing.T) {
+		files := noAddress(t)
+		cloud := newFakeCloud()
+		opt := postOptions(t, openStore(t, filepath.Join(t.TempDir(), "s.db")), cloud)
+		opt.AddARAddress, opt.ARPlaceholderText = true, ""
+		res, _ := Post(ctx, files, opt)
+		if res.ARAccounts != (ARCounts{Failed: 1}) || cloud.profilePuts != 0 || !hasProblem(res.Problems, "the V5 profile has no address to add as one") {
+			t.Errorf("%+v, %d puts; %v", res.ARAccounts, cloud.profilePuts, errorsOf(res.Problems))
+		}
+	})
 	t.Run("refused", func(t *testing.T) {
 		cloud, st, files := setup(t)
 		cloud.profilePutErr = func(int) (error, bool) {

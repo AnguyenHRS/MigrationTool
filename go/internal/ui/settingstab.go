@@ -17,7 +17,7 @@ import (
 // combineShares is shown but read-only: always on in the app (decisions.md 2026-11-18).
 var generalKeys = []string{
 	"checkIn", "checkInIgnoreWarnings", "forceAssignRoom", "combineShares", "cancellationSync", "sendDiscounts", "arAccounts",
-	"arAccountType", "arAddressType", "addMissingARAddress", "updateChangedRecords", "resendUnchangedRecords", "createProfileFromReservationXML",
+	"arAccountType", "arAddressType", "addMissingARAddress", "missingARAddressText", "updateChangedRecords", "resendUnchangedRecords", "createProfileFromReservationXML",
 	"shareOverrideInventory", "shareAutoBorrow", "shareWithoutBlock",
 	"cardBrands", "overwriteCardType",
 	"useDefaultMappingValue", "defaultRatePlanCode", "defaultCancellationReason", "pseudoRoomTypes", "commissionBankAccount",

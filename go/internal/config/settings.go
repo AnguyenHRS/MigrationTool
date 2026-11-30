@@ -10,7 +10,8 @@ import (
 	"slices"
 	"strings"
 	"time"
-	_ "time/tzdata" // zone names must load on Windows, which has no zoneinfo database
+	_ "time/tzdata"
+	"unicode/utf8" // zone names must load on Windows, which has no zoneinfo database
 
 	"oxi2ohip/internal/oxi"
 	"oxi2ohip/internal/v5key"
@@ -124,8 +125,12 @@ type Settings struct {
 	ARAddressType    string `json:"arAddressType"` // address type the accounts point at
 	// AddMissingARAddress (phase 53, default on): a cloud profile without an address of
 	// arAddressType gets the V5 primary address added as one before its AR account is created.
-	AddMissingARAddress bool     `json:"addMissingARAddress"`
-	ProfileMatchFields  []string `json:"profileMatchFields"`
+	AddMissingARAddress bool `json:"addMissingARAddress"`
+	// MissingARAddressText (phase 53b): with addMissingARAddress on, a V5 profile without any
+	// address gets an AR address with only this line, for the hotel to complete in OPERA Cloud.
+	// "" = no placeholder: such an AR account is not created.
+	MissingARAddressText string   `json:"missingARAddressText"`
+	ProfileMatchFields   []string `json:"profileMatchFields"`
 	// V5IDKeywordType is the OPERA Cloud keyword type that carries the V5 profile ID on every
 	// profile (phase 22b, decisions.md 2026-11-13): the exact key of the duplicate search.
 	// nil = no stamp and no stamp search.
@@ -181,6 +186,12 @@ const (
 	MaxPauseAfterErrors     = 100
 )
 
+// The placeholder AR address line (phase 53b) and the length OPERA allows for one address line.
+const (
+	DefaultMissingARAddressText = "Update missing AR address"
+	MaxMissingARAddressText     = 80
+)
+
 // DefaultSettings returns the defaults from docs/cli-contract.md.
 func DefaultSettings() Settings {
 	return Settings{
@@ -192,13 +203,14 @@ func DefaultSettings() Settings {
 		ARAccounts:         true,
 		// Review and Post run these by default and the screens have no switch for them; only
 		// settings.json turns them off, and Review warns when it does.
-		CheckIn:             true,
-		CombineShares:       true,
-		CancellationSync:    true,
-		ARAccountType:       "DFT",        // the original tool's ARDefaultType
-		ARAddressType:       "AR ADDRESS", // OPERA's AR address type on UAT
-		AddMissingARAddress: true,
-		ProfileMatchFields:  append([]string(nil), AllMatchFields...),
+		CheckIn:              true,
+		CombineShares:        true,
+		CancellationSync:     true,
+		ARAccountType:        "DFT",        // the original tool's ARDefaultType
+		ARAddressType:        "AR ADDRESS", // OPERA's AR address type on UAT
+		AddMissingARAddress:  true,
+		MissingARAddressText: DefaultMissingARAddressText,
+		ProfileMatchFields:   append([]string(nil), AllMatchFields...),
 	}
 }
 
@@ -322,6 +334,9 @@ func (s Settings) Validate() error {
 	}
 	if s.ARAccounts && s.ARAddressType == "" {
 		errs = append(errs, errors.New("arAddressType must not be empty while arAccounts is on"))
+	}
+	if n := utf8.RuneCountInString(s.MissingARAddressText); n > MaxMissingARAddressText {
+		errs = append(errs, fmt.Errorf("missingARAddressText has %d characters: an address line holds at most %d", n, MaxMissingARAddressText))
 	}
 	errs = append(errs, validateMatchFields(s.ProfileMatchFields)...)
 	errs = append(errs, validateCardBrands(s.CardBrands)...)
