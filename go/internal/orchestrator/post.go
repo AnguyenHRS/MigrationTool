@@ -128,6 +128,9 @@ type PostOptions struct {
 	MatchFields     []string // settings profileMatchFields
 	ARAccounts      bool     // settings arAccounts
 	ARType          string   // settings arAccountType
+	// AddARAddress (setting addMissingARAddress, phase 53): a cloud profile without the AR
+	// address gets the V5 primary address added as one before its AR account is created.
+	AddARAddress bool
 	// StampType is the keyword type of the V5 ID stamp (setting v5IdKeywordType, phase 22b);
 	// "" = no stamp search. The stamp itself is added by the transform (ProfileOptions).
 	StampType string
@@ -1404,6 +1407,12 @@ func (p *poster) arAccount(ctx context.Context, accountNo, profileID string, d *
 		p.issue(transform.SeverityError, field, accountNo, "AR account: read profile "+profileID+": "+store.Scrub(err.Error())+"; tried again next run")
 		return outUnfinished
 	}
+	if addrID == "" && p.opt.AddARAddress {
+		var o outcome
+		if addrID, o = p.addARAddress(ctx, accountNo, profileID, d); addrID == "" {
+			return o
+		}
+	}
 	if addrID == "" {
 		// OPERA refuses an account without one (FOF00291); nothing is sent.
 		p.issue(transform.SeverityError, field, accountNo, "cloud profile "+profileID+" has no "+p.opt.Profile.ARAddressType+" address; AR account not created")
@@ -1504,6 +1513,63 @@ func (p *poster) resolvedAR(ctx context.Context, j store.Job, accountNo, cloudNo
 		return outFailed
 	}
 	return outMatched
+}
+
+// addARAddress (setting addMissingARAddress, phase 53) adds the AR address to a cloud profile
+// that has none (a profile the tool matched rather than created, or one made before the AR
+// address was sent): the copy of the V5 primary address with the AR type that the transform
+// put in the create body, sent with one additive putProfile (Update missing data's "Add AR
+// Address" body), then read back for its cloud ID. A V5 profile without an address cannot get
+// one: failed. A put without an answer is not repeated (a second try would add the address
+// twice); the read decides, and a later run reads before it adds again.
+func (p *poster) addARAddress(ctx context.Context, accountNo, profileID string, d *transform.ProfileDetails) (string, outcome) {
+	const field = "mfARNumber"
+	arType := p.opt.Profile.ARAddressType
+	var ar *transform.Address
+	if d != nil && d.Addresses != nil {
+		for i := range d.Addresses.AddressInfo {
+			if a := &d.Addresses.AddressInfo[i].Address; a.Type == arType {
+				ar = a
+				break
+			}
+		}
+	}
+	if ar == nil {
+		p.issue(transform.SeverityError, field, accountNo, "cloud profile "+profileID+" has no "+arType+" address and the V5 profile has no address to add as one; AR account not created")
+		return "", outFailed
+	}
+	add := transform.AddressAdd{
+		AddressLine: ar.AddressLine, CityName: ar.CityName, Language: ar.Language,
+		PostalCode: ar.PostalCode, State: ar.State, Type: arType,
+	}
+	if ar.Country != nil && ar.Country.Code != "" {
+		add.Country = &transform.CountryAdd{Value: ar.Country.Code}
+	}
+	raw, err := json.Marshal(transform.NewAddressAddBody(profileID, p.opt.Profile.HotelID, add))
+	if err != nil {
+		p.issue(transform.SeverityError, field, accountNo, err.Error())
+		return "", outFailed
+	}
+	putErr := p.opt.Cloud.UpdateProfile(ohip.NoRepeat(ctx), profileID, raw)
+	if putErr != nil && ohip.Definite(putErr) {
+		p.issue(transform.SeverityError, field, accountNo, "adding the "+arType+" address to cloud profile "+profileID+": "+store.Scrub(putErr.Error())+"; AR account not created")
+		return "", outFailed
+	}
+	addrID, err := p.cloudAddressID(ctx, profileID)
+	switch {
+	case err != nil:
+		p.issue(transform.SeverityError, field, accountNo, "AR account: read profile "+profileID+" after adding the "+arType+" address: "+store.Scrub(err.Error())+"; tried again next run")
+		return "", outUnfinished
+	case addrID == "" && putErr != nil:
+		p.issue(transform.SeverityError, field, accountNo, "adding the "+arType+" address to cloud profile "+profileID+": no answer ("+store.Scrub(putErr.Error())+") and not there yet; tried again next run")
+		return "", outUnfinished
+	case addrID == "":
+		p.issue(transform.SeverityError, field, accountNo, "cloud profile "+profileID+": the "+arType+" address was accepted but is not on the profile; AR account not created")
+		return "", outFailed
+	}
+	p.issue(transform.SeverityWarning, field, accountNo, "cloud profile "+profileID+" had no "+arType+" address: added from the V5 primary address (setting addMissingARAddress)")
+	p.opt.Log("profile %s: %s address added to cloud profile %s", p.src.v5, arType, profileID)
+	return addrID, outCreated
 }
 
 // cloudAddressID reads the cloud ID of the profile's address of the AR address type

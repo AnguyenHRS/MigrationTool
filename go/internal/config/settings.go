@@ -118,11 +118,14 @@ type Settings struct {
 	Workers                     int     `json:"workers"`       // files processed at once
 	// PauseAfterErrors: calls in a row without an answer, or with a 5xx, 401 or 403, that pause a
 	// live post (the outage breaker, phase 32f); 0 = off.
-	PauseAfterErrors   int      `json:"pauseAfterErrors"`
-	ARAccounts         bool     `json:"arAccounts"`    // create AR accounts from mfARNumber
-	ARAccountType      string   `json:"arAccountType"` // type of those accounts
-	ARAddressType      string   `json:"arAddressType"` // address type the accounts point at
-	ProfileMatchFields []string `json:"profileMatchFields"`
+	PauseAfterErrors int    `json:"pauseAfterErrors"`
+	ARAccounts       bool   `json:"arAccounts"`    // create AR accounts from mfARNumber
+	ARAccountType    string `json:"arAccountType"` // type of those accounts
+	ARAddressType    string `json:"arAddressType"` // address type the accounts point at
+	// AddMissingARAddress (phase 53, default on): a cloud profile without an address of
+	// arAddressType gets the V5 primary address added as one before its AR account is created.
+	AddMissingARAddress bool     `json:"addMissingARAddress"`
+	ProfileMatchFields  []string `json:"profileMatchFields"`
 	// V5IDKeywordType is the OPERA Cloud keyword type that carries the V5 profile ID on every
 	// profile (phase 22b, decisions.md 2026-11-13): the exact key of the duplicate search.
 	// nil = no stamp and no stamp search.
@@ -189,12 +192,13 @@ func DefaultSettings() Settings {
 		ARAccounts:         true,
 		// Review and Post run these by default and the screens have no switch for them; only
 		// settings.json turns them off, and Review warns when it does.
-		CheckIn:            true,
-		CombineShares:      true,
-		CancellationSync:   true,
-		ARAccountType:      "DFT",        // the original tool's ARDefaultType
-		ARAddressType:      "AR ADDRESS", // OPERA's AR address type on UAT
-		ProfileMatchFields: append([]string(nil), AllMatchFields...),
+		CheckIn:             true,
+		CombineShares:       true,
+		CancellationSync:    true,
+		ARAccountType:       "DFT",        // the original tool's ARDefaultType
+		ARAddressType:       "AR ADDRESS", // OPERA's AR address type on UAT
+		AddMissingARAddress: true,
+		ProfileMatchFields:  append([]string(nil), AllMatchFields...),
 	}
 }
 

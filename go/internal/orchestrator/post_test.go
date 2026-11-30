@@ -1611,6 +1611,115 @@ func TestPostARAccountRules(t *testing.T) {
 	})
 }
 
+// TestPostAddMissingARAddress (phase 53): a profile already in the cloud without the AR address
+// (matched, or posted before it was sent) gets the V5 primary address added as one with an
+// additive putProfile sent once, then its AR account; a later post retries a failed AR step.
+func TestPostAddMissingARAddress(t *testing.T) {
+	ctx := context.Background()
+	// setup posts 11214 without AR accounts, then takes the AR address off the cloud profile.
+	setup := func(t *testing.T) (*fakeCloud, *store.Store, []string) {
+		_, files := copySamples(t, "11214") // CORPORATE, mfARNumber CC0001
+		cloud := newFakeCloud()
+		st := openStore(t, filepath.Join(t.TempDir(), "s.db"))
+		opt := postOptions(t, st, cloud)
+		opt.ARAccounts = false
+		if res, _ := Post(ctx, files, opt); res.Profiles.Created != 1 {
+			t.Fatalf("setup: %+v %v", res.Profiles, errorsOf(res.Problems))
+		}
+		for id, raw := range cloud.profiles {
+			var m map[string]any
+			json.Unmarshal(raw, &m)
+			a := m["addresses"].(map[string]any)
+			var keep []any
+			for _, ai := range a["addressInfo"].([]any) {
+				if ai.(map[string]any)["address"].(map[string]any)["type"] != "AR ADDRESS" {
+					keep = append(keep, ai)
+				}
+			}
+			a["addressInfo"] = keep
+			cloud.profiles[id], _ = json.Marshal(m)
+		}
+		return cloud, st, files
+	}
+	post := func(t *testing.T, cloud *fakeCloud, st *store.Store, files []string, add bool) *PostResult {
+		opt := postOptions(t, st, cloud)
+		opt.AddARAddress = add
+		res, _ := Post(ctx, files, opt)
+		return res
+	}
+
+	t.Run("added, then the account", func(t *testing.T) {
+		cloud, st, files := setup(t)
+		res := post(t, cloud, st, files, true)
+		if res.ARAccounts != (ARCounts{Created: 1}) || cloud.profilePuts != 1 || len(cloud.arBodies) != 1 {
+			t.Fatalf("%+v, %d puts; %v", res.ARAccounts, cloud.profilePuts, errorsOf(res.Problems))
+		}
+		put := cloud.profilePutBodies[0]
+		for _, want := range []string{`"type":"AR ADDRESS"`, `"primaryInd":false`, `"profileIdList":[{"id":"901"`} {
+			if !strings.Contains(put, want) {
+				t.Errorf("putProfile lacks %s:\n%s", want, put)
+			}
+		}
+		if strings.Contains(put, `"id":"ADDR`) || !cloud.profilePutOnce[0] {
+			t.Errorf("the add must carry no address id and be sent once: %v\n%s", cloud.profilePutOnce, put)
+		}
+		if !strings.Contains(cloud.arBodies[0], `"address":{"id":"ADDR`) {
+			t.Errorf("AR body must point at the added address:\n%s", cloud.arBodies[0])
+		}
+		if !hasProblem(res.Problems, "had no AR ADDRESS address: added from the V5 primary address") {
+			t.Errorf("problems %v", res.Problems)
+		}
+		// A re-post finds the account done: nothing sent.
+		if res = post(t, cloud, st, files, true); cloud.profilePuts != 1 || cloud.arPosts != 1 {
+			t.Errorf("re-post sent %d puts, %d AR posts", cloud.profilePuts, cloud.arPosts)
+		}
+	})
+	t.Run("setting off, then on: the failed step is retried", func(t *testing.T) {
+		cloud, st, files := setup(t)
+		res := post(t, cloud, st, files, false)
+		if res.ARAccounts != (ARCounts{Failed: 1}) || cloud.profilePuts != 0 || !hasProblem(res.Problems, "has no AR ADDRESS address; AR account not created") {
+			t.Fatalf("off: %+v, %d puts; %v", res.ARAccounts, cloud.profilePuts, errorsOf(res.Problems))
+		}
+		if res = post(t, cloud, st, files, true); res.ARAccounts != (ARCounts{Created: 1}) || cloud.profilePuts != 1 {
+			t.Errorf("retry: %+v, %d puts; %v", res.ARAccounts, cloud.profilePuts, errorsOf(res.Problems))
+		}
+	})
+	t.Run("lost answer, address stored", func(t *testing.T) {
+		cloud, st, files := setup(t)
+		cloud.profilePutErr = func(int) (error, bool) { return errors.New("timeout"), true }
+		res := post(t, cloud, st, files, true)
+		if res.ARAccounts != (ARCounts{Created: 1}) || cloud.profilePuts != 1 {
+			t.Errorf("%+v, %d puts; %v", res.ARAccounts, cloud.profilePuts, errorsOf(res.Problems))
+		}
+	})
+	t.Run("lost answer, not stored: unfinished, added next run", func(t *testing.T) {
+		cloud, st, files := setup(t)
+		cloud.profilePutErr = func(n int) (error, bool) {
+			if n == 1 {
+				return errors.New("timeout"), false
+			}
+			return nil, false
+		}
+		res := post(t, cloud, st, files, true)
+		if res.ARAccounts != (ARCounts{Unfinished: 1}) || cloud.profilePuts != 1 || cloud.arPosts != 0 {
+			t.Fatalf("%+v, %d puts, %d AR posts; %v", res.ARAccounts, cloud.profilePuts, cloud.arPosts, errorsOf(res.Problems))
+		}
+		if res = post(t, cloud, st, files, true); res.ARAccounts != (ARCounts{Created: 1}) || cloud.profilePuts != 2 {
+			t.Errorf("next run: %+v, %d puts; %v", res.ARAccounts, cloud.profilePuts, errorsOf(res.Problems))
+		}
+	})
+	t.Run("refused", func(t *testing.T) {
+		cloud, st, files := setup(t)
+		cloud.profilePutErr = func(int) (error, bool) {
+			return &ohip.HTTPError{Op: "putProfile", Status: 400, Detail: "Invalid address type"}, false
+		}
+		res := post(t, cloud, st, files, true)
+		if res.ARAccounts != (ARCounts{Failed: 1}) || cloud.arPosts != 0 || !hasProblem(res.Problems, "adding the AR ADDRESS address to cloud profile 901") {
+			t.Errorf("%+v, %d AR posts; %v", res.ARAccounts, cloud.arPosts, errorsOf(res.Problems))
+		}
+	})
+}
+
 // TestPostInvalidNotSent: a profile with error problems is not sent and leaves no job.
 func TestPostInvalidNotSent(t *testing.T) {
 	dir, files := copySamples(t, "42467")
