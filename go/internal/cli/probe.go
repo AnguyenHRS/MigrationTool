@@ -63,6 +63,8 @@ func runProbe(ctx context.Context, args []string, g *globals, stdout, stderr io.
 
 	// One try per search: no Retry transport, and the client's own timeout is the probe's.
 	hc := newHTTPClient()
+	// GETs only (and the token request): Claude Code may run this on production (rule 10).
+	hc.Transport = ohip.ReadOnly(hc.Transport)
 	hc.Timeout = *timeout
 	tokens := auth.New(cfg, hc)
 	client, err := ohip.New(cfg, tokens, hc)

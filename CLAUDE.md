@@ -47,18 +47,31 @@ OHIP REST APIs, keeping all state in a local SQLite job store.
    Exceptions, each only after the user reviews the result: `/curate-expected` writes
    `testdata/expected/`; phase 3b writes the catalogue snapshot in `testdata/catalogue/`.
 9. docs/decisions.md overrides docs/reverse-engineering-report.md where they differ.
-10. **Claude Code never sends a request to a Production environment** (user, 2026-11-19).
-    This holds even when `ALLOW_PRODUCTION=true` and even when asked in the session: rule 7's
-    switch is for the user running the tool, never for Claude. Claude never runs a command
-    that calls OHIP (post, ping, catalogue snapshot, settings check, utility/update post or
-    check, monitor, read-back tests, curl, Postman) with an `.env`, settings or hotel folder
-    that is production (`hotel.json` `"production": true`, a host not ending in `oc-test.com`,
-    or not known to be UAT), never sets or passes `ALLOW_PRODUCTION`, and never changes an
-    `.env` host. When unsure whether a target is UAT, stop and ask; production runs are done
-    by the user, outside Claude Code. Enforced by the PreToolUse hook
-    `.claude/hooks/no-production.py` (`.claude/settings.json`): a Bash command that mentions
-    `ALLOW_PRODUCTION` or names a production hotel folder is denied. Never disable or work
-    around the hook.
+10. **Claude Code never posts to or tests in a Production environment; it may read it with
+    GETs** (user, 2026-11-19; reads allowed 2026-11-30). This holds even when asked in the
+    session. Production = `hotel.json` `"production": true`, a host not ending in `oc-test.com`,
+    or not known to be UAT.
+    - **Allowed on a production hotel folder:** file work in `hotels/<PRD>` (list, copy, compare,
+      search; its `.env` only as `--env`, never read or changed), and the oxi2ohip commands that
+      never call OHIP or read it with GETs only through the read-only client (`ohip.ReadOnly`:
+      GET, HEAD and the token request; anything else is refused inside the client): `validate`
+      (online or offline), `mapping check`, `catalogue snapshot`, `settings check`, `ping`,
+      `post --dry-run`, `utility check|compare`, `utility post --dry-run`, `update
+      list|template|check`, `update post --dry-run`, `rate|package|restriction show`, `ar
+      accounts`, `monitor`, `probe`, `resolve check|template`, `report`, `audit`, `transform`,
+      `emails check`, `version`, `license status|machine`.
+    - **Never on production:** any write (`post` without `--dry-run`, `utility post`, `update
+      post`, `resolve apply`, check-in, a POST/PUT/PATCH/DELETE through curl, Invoke-WebRequest
+      or Postman), any test (`go test`, read-back tests, acceptance posts), `store`, `mcp`,
+      `license install`, and scripts (python, node, executables) the hook cannot see into.
+      Claude never sets or passes `ALLOW_PRODUCTION` (rule 7's switch is for the user; the app
+      writes it into a production `.env`) and never changes an `.env` host. When unsure whether a
+      target is UAT, stop and ask; production posts are done by the user, outside Claude Code.
+    - Enforced by the PreToolUse hook `.claude/hooks/no-production.py` (`.claude/settings.json`):
+      a Bash or PowerShell command that mentions `ALLOW_PRODUCTION` is denied; one that names a
+      production hotel folder is denied when it writes or is not on the list above; an HTTP write
+      to a host other than `*.oc-test.com` or localhost is denied. Never disable or work around
+      the hook.
 11. **Claude Code test-posts only to HRSSG-UAT** (user, 2026-11-19). Every command Claude runs
     that writes to OHIP (`post` without `--dry-run`, `utility post`, `update post`, `resolve apply`,
     check-in, any POST/PUT/PATCH/DELETE through curl or Postman) uses the hotel folder

@@ -35,6 +35,8 @@ func runPing(ctx context.Context, g globals, stdout, stderr io.Writer) int {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 	hc := newHTTPClient()
+	// GETs only (and the token request): Claude Code may run this on production (rule 10).
+	hc.Transport = ohip.ReadOnly(hc.Transport)
 	tokens := auth.New(cfg, hc)
 	if _, err := tokens.Token(ctx); err != nil {
 		fmt.Fprintln(stderr, "ping:", err)
