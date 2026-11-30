@@ -287,7 +287,7 @@ func TestBlockNoteBodyAndPost(t *testing.T) {
 }
 
 // TestFieldGroupsAndOrder: the fields are listed by group after the Update OPERA Cloud tabs (no group);
-// the AR fields (phase 44) after Block; the Reservation utilities (phase 41a, a screen of their
+// the AR fields (phase 44) after Block; the Reservation utilities (phases 41a, 52, a screen of their
 // own) come last.
 func TestFieldGroupsAndOrder(t *testing.T) {
 	var got []string
@@ -298,7 +298,7 @@ func TestFieldGroupsAndOrder(t *testing.T) {
 		}
 		got = append(got, a.Name()+":"+g)
 	}
-	if strings.Join(got, " ") != "remove-stamp: ar-accounts: profile-note:Profile profile-address:Profile profile-phone:Profile profile-preference:Profile profile-relationship:Profile profile-negotiated-rate:Profile reservation-comment:Reservation reservation-alert:Reservation reservation-external-reference:Reservation reservation-udf:Reservation reservation-fixed-charge:Reservation linked-reservation:Reservation block-note:Block ar-type:AR ar-note:AR reservation-checkin: reservation-cancel:" {
+	if strings.Join(got, " ") != "remove-stamp: ar-accounts: profile-note:Profile profile-address:Profile profile-phone:Profile profile-preference:Profile profile-relationship:Profile profile-negotiated-rate:Profile reservation-comment:Reservation reservation-alert:Reservation reservation-external-reference:Reservation reservation-udf:Reservation reservation-fixed-charge:Reservation linked-reservation:Reservation block-note:Block ar-type:AR ar-note:AR reservation-checkin: reservation-cancel: reservation-share:" {
 		t.Errorf("actions = %v", got)
 	}
 }

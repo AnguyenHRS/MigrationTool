@@ -75,7 +75,7 @@ type Action interface {
 
 // actions are the updates built so far, in tab order. A new update is one entry here plus its
 // tab in the app.
-var actions = []Action{RemoveStamp{}, ARAccounts{}, FieldAction{ProfileNote}, FieldAction{ProfileAddress}, FieldAction{ProfilePhone}, FieldAction{ProfilePreference}, FieldAction{ProfileRelationship}, FieldAction{ProfileNegotiatedRate}, FieldAction{ReservationComment}, FieldAction{ReservationAlert}, FieldAction{ReservationExternalReference}, FieldAction{ReservationUDF}, FieldAction{ReservationFixedCharge}, FieldAction{LinkedReservation}, FieldAction{BlockNote}, FieldAction{ARType}, FieldAction{ARNote}, ReservationCheckIn{}, ReservationCancel{}}
+var actions = []Action{RemoveStamp{}, ARAccounts{}, FieldAction{ProfileNote}, FieldAction{ProfileAddress}, FieldAction{ProfilePhone}, FieldAction{ProfilePreference}, FieldAction{ProfileRelationship}, FieldAction{ProfileNegotiatedRate}, FieldAction{ReservationComment}, FieldAction{ReservationAlert}, FieldAction{ReservationExternalReference}, FieldAction{ReservationUDF}, FieldAction{ReservationFixedCharge}, FieldAction{LinkedReservation}, FieldAction{BlockNote}, FieldAction{ARType}, FieldAction{ARNote}, ReservationCheckIn{}, ReservationCancel{}, ReservationShare{}}
 
 // Templated is an action that reads a CSV file of its own template (Update missing data,
 // phase 24a): the app groups them and offers the template.

@@ -1,4 +1,5 @@
-// Reservation utilities (phase 41a; Go actions reservation-checkin and reservation-cancel): one tab
+// Reservation utilities (phases 41a, 52; Go actions reservation-checkin, reservation-cancel and
+// reservation-share): one tab
 // per action, built like Create AR accounts. Save the template, choose the CSV list of V5
 // confirmation numbers: the check runs by itself (read-only). Post sends the number of lines typed
 // (1 by default) after the hotel code is typed and reads each reservation back. The post gate and

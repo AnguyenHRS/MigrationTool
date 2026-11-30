@@ -1,4 +1,4 @@
-// Reservation utilities (phase 41a): check in or cancel OPERA Cloud reservations from a CSV list of
+// Reservation utilities (phases 41a, 52): check in, cancel or share OPERA Cloud reservations from a CSV list of
 // V5 confirmation numbers, after the migration. The tabs are the Go actions whose screen is
 // "reservation" (App.UpdateActions, internal/update/reservation_actions.go); each tab stays mounted
 // while another is shown, so its check and post are still there.
@@ -10,7 +10,7 @@ import ReservationActionTab, { type ResActionText } from './ReservationActionTab
 
 export const reservationKind = 'reservation-utilities'
 export const reservationTitle = 'Reservation utilities'
-export const reservationShort = 'Check in or cancel OPERA Cloud reservations from a CSV list of V5 confirmation numbers.'
+export const reservationShort = 'Check in, cancel or share OPERA Cloud reservations from a CSV list of V5 confirmation numbers.'
 export const reservationScreen = 'reservation'
 
 const texts: Record<string, ResActionText> = {
@@ -37,6 +37,18 @@ const texts: Record<string, ResActionText> = {
     done: 'already cancelled',
     changed: 'cancelled and read back',
     ready: 'to cancel',
+  },
+  'reservation-share': {
+    action: 'reservation-share',
+    short: 'Shares reservations: each line joins a reservation to the main leg it names.',
+    intro:
+      'One line per leg that joins: CONFIRMATION_NO (its V5 confirmation number, the PMSID) and SHARE_WITH (the V5 confirmation number of the main leg, the one that keeps the whole rate). For a share of 3 or more, list each leg with the same SHARE_WITH; they join one after the other. Both reservations are found in the job store, else by their PMSID, and must be Reserved or Due in. The share room is the main leg\'s, else the joining leg\'s; two different rooms are an error, and a leg without the room gets it after the join. A reservation that already shares with another one is an error: break that share in OPERA Cloud first. A pair the V5 export does not share is a warning: a later migration update of either reservation breaks the share again. Check reads OPERA Cloud and sends nothing.',
+    verb: 'Combine shares',
+    busy: 'Combining',
+    noun: ['share', 'shares'],
+    done: 'already shared',
+    changed: 'shared and read back',
+    ready: 'to share',
   },
 }
 

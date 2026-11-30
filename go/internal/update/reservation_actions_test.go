@@ -364,7 +364,7 @@ func TestCancelCheckPlanPost(t *testing.T) {
 // TestReservationActionsListed: both are on the reservation screen, read a file and keep their
 // template's required columns.
 func TestReservationActionsListed(t *testing.T) {
-	for _, name := range []string{"reservation-checkin", "reservation-cancel"} {
+	for _, name := range []string{"reservation-checkin", "reservation-cancel", "reservation-share"} {
 		a, ok := Lookup(name)
 		if !ok {
 			t.Fatalf("%s not registered", name)
