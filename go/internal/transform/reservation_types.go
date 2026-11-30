@@ -145,8 +145,10 @@ type ProfileInfo struct {
 
 // TransportInfo is rsv.json transportInfoType (phase 17j).
 type TransportInfo struct {
+	CarrierCode        string `json:"carrierCode,omitempty"`
 	Comments           string `json:"comments,omitempty"`
 	DateTime           string `json:"dateTime,omitempty"`
+	StationCode        string `json:"stationCode,omitempty"`
 	TransportCode      string `json:"transportCode,omitempty"`
 	TransportationReqd *bool  `json:"transportationReqd,omitempty"`
 	Type               string `json:"type,omitempty"`

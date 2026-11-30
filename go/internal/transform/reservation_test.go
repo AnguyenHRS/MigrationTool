@@ -632,6 +632,24 @@ func TestTransport(t *testing.T) {
 	if d == nil || d.TransportationReqd == nil || *d.TransportationReqd || d.DateTime != "" {
 		t.Errorf("departure with only 'not required': %+v", d)
 	}
+	// The V5 location is the station: also sent as stationCode (2026-11-30). transportID goes
+	// as V5 has it, slash included, to the transport number and the carrier; a location over
+	// 20 characters stays in the comment only.
+	g, ps = run(&oxi.Transport{ID: "SQ121/", Location: " Changi "}, &oxi.Transport{ID: "TK23/", Location: strings.Repeat("x", 21)})
+	a, d = g.ArrivalTransport, g.DepartureTransport
+	if a == nil || a.TransportCode != "SQ121/" || a.CarrierCode != "SQ121/" || a.StationCode != "Changi" || a.Comments != "Changi" || findProblem(ps, "ResGuest/ArrivalTransport/locationCode") != nil {
+		t.Errorf("arrival station: %+v %+v", a, ps)
+	}
+	// A transportID over 20 characters: the transport number is left out, the carrier gets
+	// the first 20 (user, 2026-11-30).
+	long, _ := run(&oxi.Transport{ID: "SQ121/" + strings.Repeat("y", 20)}, nil)
+	if la := long.ArrivalTransport; la == nil || la.TransportCode != "" || la.CarrierCode != "SQ121/"+strings.Repeat("y", 14) {
+		t.Errorf("long transportID: %+v", la)
+	}
+	pr := findProblem(ps, "ResGuest/DepartureTransport/locationCode")
+	if d == nil || d.StationCode != "" || d.Comments != strings.Repeat("x", 21) || pr == nil || pr.Severity != SeverityWarning {
+		t.Errorf("a long location must stay in the comment only, with a warning: %+v %+v", d, ps)
+	}
 	_, ps = run(&oxi.Transport{Type: "NOSUCH", ID: "TG207"}, nil)
 	if pr := findProblem(ps, "ResGuest/ArrivalTransport/@transportType"); pr == nil || pr.Severity != SeverityError {
 		t.Errorf("an unmapped transport type must be an error: %+v", ps)

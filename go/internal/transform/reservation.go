@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"oxi2ohip/internal/catalogue"
 	"oxi2ohip/internal/mapping"
@@ -1313,7 +1314,12 @@ func (b *builder) checkMemberships(x *oxi.Reservation, rs *oxi.RoomStay) {
 // transport sends a V5 arrival or departure transport only when it holds more than the bare
 // stay date V5 writes into almost every reservation (transportTime at 00:00): a transport ID
 // (flight), a type (TransportTypesMapping; unmapped = error), the required flag, a real time,
-// or the pickup location, sent as the comment (phase 17j).
+// or the pickup location, sent as the comment (phase 17j). The location is the V5 station
+// (Changi), so it is also sent as stationCode, free text in OPERA Cloud (no list of values);
+// one over 20 characters stays in the comment only. transportID goes as V5 has it
+// ("SQ121/": transport number / carrier, carrier nearly always empty) to both transportCode
+// and carrierCode; the carrier keeps the first 20 characters of a longer one (user decisions
+// 2026-11-30).
 func (b *builder) transport(field string, t *oxi.Transport) *TransportInfo {
 	if t == nil {
 		return nil
@@ -1322,6 +1328,16 @@ func (b *builder) transport(field string, t *oxi.Transport) *TransportInfo {
 		Comments:      b.textField(field+"/locationCode", t.Location, 2000),
 		DateTime:      b.clockTime(field+"/transportTime", t.Time),
 		TransportCode: b.textField(field+"/transportID", t.ID, 20),
+	}
+	out.CarrierCode = trim(t.ID)
+	if r := []rune(out.CarrierCode); len(r) > 20 {
+		out.CarrierCode = string(r[:20])
+		b.ps.add(SeverityWarning, field+"/transportID", "", "over 20 characters: the carrier code gets the first 20")
+	}
+	if loc := trim(t.Location); utf8.RuneCountInString(loc) > 20 {
+		b.ps.add(SeverityWarning, field+"/locationCode", "", "over 20 characters, not sent as station code (kept in the comment)")
+	} else {
+		out.StationCode = loc
 	}
 	if trim(t.Type) != "" {
 		out.Type = b.code(mapTransportType, field+"/@transportType", t.Type, SeverityError)
