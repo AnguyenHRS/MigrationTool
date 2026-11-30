@@ -93,10 +93,27 @@ func TestBlockUpdateShift(t *testing.T) {
 	}
 
 	b = v5Block()
-	b.Blocks.BlockInfo[0].Block.BlockDetails.TimeSpan = DateSpan{StartDate: "2026-06-14", EndDate: "2026-06-16"}
+	b.Blocks.BlockInfo[0].Block.BlockDetails.TimeSpan = DateSpan{StartDate: "2026-06-15", EndDate: "2026-06-17"}
 	plan, ps = BlockUpdate(b, cloudDEF("2026-06-13", "2026-06-15"), "1", "H", "2026-06-14")
 	if plan.Shift != nil || !strings.Contains(problemText(ps), "not shifted") {
 		t.Errorf("started block: plan %+v problems %+v", plan.Shift, ps)
+	}
+}
+
+// TestBlockUpdateInHouse: an in-house block is sent from the business date (decisions.md
+// 2026-11-30); the cloud block that started earlier with the same end is neither shifted nor
+// reported as resized. A different end is still a length warning.
+func TestBlockUpdateInHouse(t *testing.T) {
+	b := v5Block()
+	b.Blocks.BlockInfo[0].Block.BlockDetails.TimeSpan = DateSpan{StartDate: "2026-06-14", EndDate: "2026-06-15"}
+	plan, ps := BlockUpdate(b, cloudDEF("2026-06-13", "2026-06-15"), "1", "H", "2026-06-14")
+	if txt := problemText(ps); plan.Shift != nil || plan.Start != "2026-06-13" || plan.End != "2026-06-15" ||
+		strings.Contains(txt, "shifted") || strings.Contains(txt, "length changed") {
+		t.Errorf("in-house block: plan %+v problems %s", plan, txt)
+	}
+	b.Blocks.BlockInfo[0].Block.BlockDetails.TimeSpan.EndDate = "2026-06-16"
+	if _, ps = BlockUpdate(b, cloudDEF("2026-06-13", "2026-06-15"), "1", "H", "2026-06-14"); !strings.Contains(problemText(ps), "1 nights in OPERA Cloud, 2 in V5") {
+		t.Errorf("in-house length change: %s", problemText(ps))
 	}
 }
 

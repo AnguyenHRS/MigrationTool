@@ -383,6 +383,15 @@ func Block(x *oxi.Block, opt BlockOptions) (*BlockBody, []Problem) {
 		b.ps.add(SeverityWarning, "mfBookingStatus", trim(x.BookingStatus), why)
 		return nil, b.ps
 	}
+	// An in-house block (started before the business date, still running on it) starts on the
+	// business date and keeps its V5 end, like an in-house reservation (decisions.md 2026-11-30).
+	end := start.AddDate(0, 0, nights)
+	if opt.BusinessDate != "" && start.Format(time.DateOnly) < opt.BusinessDate {
+		if bd, err := time.Parse(time.DateOnly, opt.BusinessDate); err == nil {
+			b.ps.add(SeverityWarning, "BlockTimeSpan", start.Format(time.DateOnly), "in-house block: starts on the business date "+opt.BusinessDate+" (V5 start "+start.Format(time.DateOnly)+"), end "+end.Format(time.DateOnly)+" kept")
+			start = bd
+		}
+	}
 	// The block type follows V5 (decisions.md 2026-10-22); no type means OPERA's default.
 	inventory := "NonElastic"
 	switch t := strings.ToUpper(trim(x.BlockType)); t {
@@ -406,7 +415,7 @@ func Block(x *oxi.Block, opt BlockOptions) (*BlockBody, []Problem) {
 		BlockName:    b.blockName(x.Name),
 		BlockOrigin:  "PMS",
 		CurrencyCode: trim(x.CurrencyCode),
-		TimeSpan:     DateSpan{StartDate: start.Format(time.DateOnly), EndDate: start.AddDate(0, 0, nights).Format(time.DateOnly)},
+		TimeSpan:     DateSpan{StartDate: start.Format(time.DateOnly), EndDate: end.Format(time.DateOnly)},
 	}
 	if trim(x.BookingStatus) == "" {
 		b.ps.add(SeverityError, "mfBookingStatus", "", "block has no status")

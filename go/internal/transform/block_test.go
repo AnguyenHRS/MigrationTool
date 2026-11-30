@@ -206,3 +206,25 @@ func TestBlockProblems(t *testing.T) {
 		t.Errorf("block over the business date: %v %+v", b != nil, ps)
 	}
 }
+
+// TestBlockInHouse: a block running on the business date starts on it and keeps its V5 end,
+// like an in-house reservation (decisions.md 2026-11-30); a block starting on or after the
+// business date keeps its V5 start.
+func TestBlockInHouse(t *testing.T) {
+	opt := blockOptions(t)
+	opt.BusinessDate = "2026-06-14"
+	b, ps := Block(minimalBlock(), opt) // V5 2026-06-13..15
+	if b == nil || HasErrors(ps) {
+		t.Fatalf("problems %+v", ps)
+	}
+	if s := b.Blocks.BlockInfo[0].Block.BlockDetails.TimeSpan; s != (DateSpan{StartDate: "2026-06-14", EndDate: "2026-06-15"}) {
+		t.Errorf("time span %+v", s)
+	}
+	if p := findProblem(ps, "BlockTimeSpan"); p == nil || p.Severity != SeverityWarning || !strings.Contains(p.Problem, "in-house block") {
+		t.Errorf("no in-house warning: %+v", ps)
+	}
+	opt.BusinessDate = "2026-06-13"
+	if b, ps = Block(minimalBlock(), opt); b.Blocks.BlockInfo[0].Block.BlockDetails.TimeSpan.StartDate != "2026-06-13" || findProblem(ps, "BlockTimeSpan") != nil {
+		t.Errorf("block starting on the business date: %+v %+v", b.Blocks.BlockInfo[0].Block.BlockDetails.TimeSpan, ps)
+	}
+}

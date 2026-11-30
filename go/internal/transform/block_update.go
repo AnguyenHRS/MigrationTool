@@ -135,7 +135,14 @@ func BlockUpdate(body *BlockBody, cloud CloudBlock, blockID, hotelID, businessDa
 
 	v5Start, v5End := d.TimeSpan.StartDate, d.TimeSpan.EndDate
 	cloudNights, v5Nights := nightsBetween(cloud.Start, cloud.End), nightsBetween(v5Start, v5End)
-	if v5Start != cloud.Start && v5Start != "" && cloud.Start != "" {
+	// An in-house block is sent from the business date (decisions.md 2026-11-30); the cloud block
+	// started earlier (created before the business date moved, or with its V5 start before that
+	// rule). Same start: only the nights from the business date are compared.
+	inHouse := businessDate != "" && cloud.Start != "" && cloud.Start < businessDate && v5Start == businessDate
+	if inHouse {
+		cloudNights = nightsBetween(businessDate, cloud.End)
+	}
+	if v5Start != cloud.Start && v5Start != "" && cloud.Start != "" && !inHouse {
 		switch {
 		case businessDate != "" && cloud.Start < businessDate:
 			ps.add(SeverityWarning, "BlockTimeSpan", v5Start, "block started on "+cloud.Start+", before the business date: not shifted to "+v5Start+"; change the dates in OPERA Cloud")
