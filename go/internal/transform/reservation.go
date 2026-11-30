@@ -288,7 +288,8 @@ func Reservation(x *oxi.Reservation, opt ReservationOptions) (*ReservationBody, 
 // Oracle's "with Accompanying Guest" sample; phase 18h), the others stay profiles. Sharers
 // were taken out before (EmbeddedSharers), so a further GUEST shares the room without a
 // reservation of its own. With no GUEST the guest is, in this order: the GROUP on a pseudo room
-// (27a), the first CONTACT (37k), the first CORPORATE on a pseudo room (51); else an error.
+// (27a), the first CONTACT (37k), the first CORPORATE on a pseudo room (51), the first TRAVEL on
+// a pseudo room (54); else an error. A non-guest profile attached twice is linked once.
 func (b *builder) resProfiles(in []oxi.ResProfile, opt ReservationOptions, pseudo bool) (*ResGuestInfo, string, []ResGuestInfo, []StayProfile) {
 	var guest *ResGuestInfo
 	guestID := ""
@@ -300,6 +301,9 @@ func (b *builder) resProfiles(in []oxi.ResProfile, opt ReservationOptions, pseud
 	contactV5 := ""
 	var companyRef []IDRef // the first CORPORATE profile, the guest of a pseudo room with nothing else (phase 51)
 	companyV5 := ""
+	var agentRef []IDRef // the first TRAVEL profile, the guest of a pseudo room with nothing else (phase 54)
+	agentV5 := ""
+	linked := map[string]bool{} // V5 ID + type of the stay profiles: one attached twice is linked once
 	for i, rp := range in {
 		f := fmt.Sprintf("ResProfiles/ResProfile[%d]/Profile", i+1)
 		if rp.Profile == nil {
@@ -330,6 +334,12 @@ func (b *builder) resProfiles(in []oxi.ResProfile, opt ReservationOptions, pseud
 			b.ps.add(SeverityError, f+"/@profileType", typ, "unknown profile type")
 			continue
 		}
+		// PDXSIN 6859289 attaches its travel agent twice; OPERA needs it once.
+		if key := v5 + "|" + st; linked[key] {
+			continue
+		} else {
+			linked[key] = true
+		}
 		stay = append(stay, StayProfile{ProfileIDList: ref, ReservationProfileType: st})
 		if typ == "GROUP" {
 			groupV5[ref[0].ID] = v5
@@ -339,6 +349,9 @@ func (b *builder) resProfiles(in []oxi.ResProfile, opt ReservationOptions, pseud
 		}
 		if typ == "CORPORATE" && companyRef == nil {
 			companyRef, companyV5 = ref, v5
+		}
+		if typ == "TRAVEL" && agentRef == nil {
+			agentRef, agentV5 = ref, v5
 		}
 	}
 	if guest == nil && pseudo {
@@ -365,6 +378,13 @@ func (b *builder) resProfiles(in []oxi.ResProfile, opt ReservationOptions, pseud
 		// 2026-11-29). On a real room a company alone stays an error.
 		guest, guestID = &ResGuestInfo{Primary: true, ProfileInfo: ProfileInfo{ProfileIDList: companyRef}}, companyV5
 		b.ps.add(SeverityWarning, "ResProfiles", guestID, "pseudo room without a guest profile: the company profile "+guestID+" is the guest")
+	}
+	if guest == nil && pseudo && agentRef != nil {
+		// Likewise a posting master with only its travel agent (PDXSIN 6859289, 6859298, 6859300):
+		// the agent is the primary guest and stays linked as TravelAgent (phase 54, user
+		// 2026-11-30). On a real room an agent alone stays an error.
+		guest, guestID = &ResGuestInfo{Primary: true, ProfileInfo: ProfileInfo{ProfileIDList: agentRef}}, agentV5
+		b.ps.add(SeverityWarning, "ResProfiles", guestID, "pseudo room without a guest profile: the travel agent profile "+guestID+" is the guest")
 	}
 	if guest == nil {
 		b.ps.add(SeverityError, "ResProfiles", "", "reservation has no guest profile")

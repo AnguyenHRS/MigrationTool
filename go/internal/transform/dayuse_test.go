@@ -158,6 +158,47 @@ func TestDayUsePM(t *testing.T) {
 		}
 	}
 
+	// phase 54: a posting master with only its travel agent (PDXSIN 6859289, the agent attached
+	// twice): the agent is the guest, linked once as TravelAgent; a group, contact or company
+	// attached too stays the guest
+	agent := oxi.ResProfile{Profile: &oxi.Profile{ProfileType: "TRAVEL", ResortProfileID: "700"}}
+	for _, tt := range []struct {
+		name     string
+		profiles []oxi.ResProfile
+		guest    string
+	}{
+		{"travel only", []oxi.ResProfile{agent}, "{{profile:700}}"},
+		{"travel twice", []oxi.ResProfile{agent, agent}, "{{profile:700}}"},
+		{"group + travel", append(slices.Clone(x.ResProfiles), agent), "{{profile:9480001}}"},
+		{"contact + travel", []oxi.ResProfile{contact, agent}, "{{profile:800}}"},
+		{"company + travel", []oxi.ResProfile{company, agent}, "{{profile:900}}"},
+	} {
+		y := *x
+		y.ResProfiles = tt.profiles
+		b5, ps5 := Reservation(&y, opt)
+		if HasErrors(ps5) {
+			t.Errorf("%s: problems %+v", tt.name, ps5)
+			continue
+		}
+		g := resItem(t, b5).ReservationGuests
+		if len(g) != 1 || !g[0].Primary || g[0].ProfileInfo.ProfileIDList[0].ID != tt.guest {
+			t.Errorf("%s: guest %+v, want %s", tt.name, g, tt.guest)
+		}
+		agents := 0
+		for _, s := range resItem(t, b5).RoomStay.RoomRates[0].StayProfiles {
+			if s.ProfileIDList[0].ID == "{{profile:700}}" && s.ReservationProfileType == "TravelAgent" {
+				agents++
+			}
+		}
+		if agents != 1 {
+			t.Errorf("%s: agent linked %d times as TravelAgent, want 1: %+v", tt.name, agents, resItem(t, b5).RoomStay.RoomRates[0].StayProfiles)
+		}
+		travelOnly := tt.name == "travel only" || tt.name == "travel twice"
+		if got := dayUseProblem(ps5, SeverityWarning, "the travel agent profile 700 is the guest"); got != travelOnly {
+			t.Errorf("%s: agent-as-guest warning %v: %+v", tt.name, got, ps5)
+		}
+	}
+
 	// no rate code and no defaultRatePlanCode: posted without one (phase 37k), the key left out,
 	// never "" (hard rule 1)
 	opt.DefaultRatePlanCode = ""
@@ -179,6 +220,11 @@ func TestDayUsePM(t *testing.T) {
 	y.ResProfiles = []oxi.ResProfile{company}
 	if _, ps := Reservation(&y, opt); !dayUseProblem(ps, SeverityError, "reservation has no guest profile") {
 		t.Errorf("company on a real room: %+v", ps)
+	}
+	// ... and so does the travel agent (phase 54)
+	y.ResProfiles = []oxi.ResProfile{agent}
+	if _, ps := Reservation(&y, opt); !dayUseProblem(ps, SeverityError, "reservation has no guest profile") {
+		t.Errorf("travel agent on a real room: %+v", ps)
 	}
 }
 
