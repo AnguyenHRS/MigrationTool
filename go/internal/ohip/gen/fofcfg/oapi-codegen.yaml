@@ -6,5 +6,6 @@ generate:
 output: fofcfg/fofcfg.gen.go
 output-options:
   include-operation-ids:
+    - getCashiers
     - getRevenueBucketCodes
     - getRevenueBucketTypes

@@ -53,6 +53,7 @@ func runSettings(ctx context.Context, args []string, g *globals, stdout, stderr 
 	lists := postcheck.Lists{}
 	if len(need) > 0 {
 		lists = postcheck.Load(ctx, client, need)
+		postcheck.AddCashier(ctx, client, s, &lists)
 		for _, name := range need {
 			if e := lists.Errors[name]; e != "" {
 				fmt.Fprintf(stderr, "warning: %s not read: %s\n", name, e)

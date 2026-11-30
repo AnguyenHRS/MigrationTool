@@ -766,13 +766,24 @@ func loadPostingSetup(ctx context.Context, client *ohip.Client, settingsPath str
 	if settings.MigrationTransactionCode != nil {
 		p.TransactionCode = *settings.MigrationTransactionCode
 	}
-	cashiers, err := client.GetListOfValues(ctx, "Cashiers")
+	cashiers, err := client.GetListOfValuesFor(ctx, "Cashiers", "HotelCode", client.HotelID())
 	if err != nil {
 		return p, err
 	}
 	for _, c := range cashiers {
 		if id, err := strconv.Atoi(c.Code); err == nil {
 			p.Cashiers[id] = c.Description
+		}
+	}
+	// An interface cashier is not attached to a user, so the list above lacks it: look the
+	// settings' cashier up by ID (decisions.md 2026-11-30).
+	if _, ok := p.Cashiers[p.CashierID]; !ok && p.CashierID != 0 {
+		it, found, err := client.GetCashier(ctx, p.CashierID)
+		if err != nil {
+			return p, err
+		}
+		if found {
+			p.Cashiers[p.CashierID] = it.Description
 		}
 	}
 	methods, err := client.GetHotelLOV(ctx, "getPaymentMethodsLOV")

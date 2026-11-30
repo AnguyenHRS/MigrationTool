@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"sort"
+	"strconv"
+	"strings"
 
 	"oxi2ohip/internal/ohip/gen/blkcfg"
 	"oxi2ohip/internal/ohip/gen/crmcfg"
@@ -374,6 +376,36 @@ func (c *Client) GetPackages(ctx context.Context) ([]ListItem, error) {
 		}
 	}
 	return out, nil
+}
+
+// GetCashier looks up one cashier by ID (getCashiers, active only). getListOfValues Cashiers
+// lists only cashiers attached to a user, so an interface cashier (PDXSIN-PRD 9997) is found
+// only here (decisions.md 2026-11-30). A cashier reserved for another hotel does not count.
+// Description is the cashier's name and, when OPERA Cloud gives it, its type.
+func (c *Client) GetCashier(ctx context.Context, id int) (ListItem, bool, error) {
+	inactive := false
+	params := &fofcfg.GetCashiersParams{CashierIDs: []float32{float32(id)}, IncludeInactive: &inactive}
+	var body fofcfg.CashiersDetails
+	if err := decode("getCashiers", &body)(c.fofcfg.GetCashiers(ctx, params)); err != nil {
+		return ListItem{}, false, err
+	}
+	if body.Cashiers == nil {
+		return ListItem{}, false, nil
+	}
+	for _, k := range *body.Cashiers {
+		if k.CashierId == nil || int(*k.CashierId) != id || (k.Inactive != nil && *k.Inactive) {
+			continue
+		}
+		if r := deref(k.ReservedResort); r != "" && !strings.EqualFold(r, c.cfg.HotelID) {
+			continue
+		}
+		desc := deref(k.Name)
+		if k.CashierType != nil && *k.CashierType != "" {
+			desc = strings.TrimSpace(desc + " (" + string(*k.CashierType) + ")")
+		}
+		return ListItem{Code: strconv.Itoa(id), Description: desc}, true, nil
+	}
+	return ListItem{}, false, nil
 }
 
 // GetRevenueBucketTypes returns the hotel's revenue bucket type codes.

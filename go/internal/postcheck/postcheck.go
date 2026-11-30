@@ -199,10 +199,11 @@ func HasNotInCloud(fs []Field) bool {
 }
 
 // readers are the read-only calls of each list. The cashiers come from getListOfValues
-// Cashiers, the list the ledger utilities check since phase 16c (decisions.md 2026-11-14).
+// Cashiers filtered on HotelCode (unfiltered, OHIP returns another hotel's cashiers;
+// decisions.md 2026-11-30), the list the ledger utilities check since phase 16c.
 var readers = map[string]func(context.Context, *ohip.Client) ([]ohip.ListItem, error){
 	ListCashiers: func(ctx context.Context, c *ohip.Client) ([]ohip.ListItem, error) {
-		return c.GetListOfValues(ctx, "Cashiers")
+		return c.GetListOfValuesFor(ctx, "Cashiers", "HotelCode", c.HotelID())
 	},
 	ListKeywordTypes: func(ctx context.Context, c *ohip.Client) ([]ohip.ListItem, error) {
 		return c.GetKeywordTypes(ctx)
@@ -249,6 +250,29 @@ func Load(ctx context.Context, c *ohip.Client, lists []string) Lists {
 	}
 	wg.Wait()
 	return l
+}
+
+// AddCashier looks up the settings' cashier by ID when the cashier list was read without it:
+// that list holds only cashiers attached to a user, so an interface cashier is found only by
+// getCashiers (decisions.md 2026-11-30). A failed lookup makes the cashier list unread, so the
+// field says "not checked" instead of a wrong "not in OPERA Cloud".
+func AddCashier(ctx context.Context, c *ohip.Client, s config.Settings, l *Lists) {
+	codes, read := l.Codes[ListCashiers]
+	if !read || s.CashierID == nil || *s.CashierID == 0 {
+		return
+	}
+	id := strconv.Itoa(*s.CashierID)
+	if _, ok := codes[id]; ok {
+		return
+	}
+	it, ok, err := c.GetCashier(ctx, *s.CashierID)
+	switch {
+	case err != nil:
+		delete(l.Codes, ListCashiers)
+		l.Errors[ListCashiers] = "cashier " + id + ": " + err.Error()
+	case ok:
+		codes[id] = it.Description
+	}
 }
 
 // codesOf indexes a list. Cashier IDs are numbers: "07" and "7" are the same cashier, and a

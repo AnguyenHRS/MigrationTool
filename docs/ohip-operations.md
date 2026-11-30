@@ -119,6 +119,7 @@ Not called (decided out of scope): `PUT /inv/v1/hotels/{hotelId}/sellLimits` and
 | rtp | GET /rtp/v1/hotels/{hotelId}/packageForecastGroups | getHotelPackageForecastGroups |
 | fofcfg | GET /fof/config/v1/revenueBucketTypes?hotelIds= | getRevenueBucketTypes |
 | fofcfg | GET /fof/config/v1/revenueBucketCodes?hotelIds= (bucket type PROFILE kept) | getRevenueBucketCodes |
+| fofcfg | GET /fof/config/v1/cashierDetails/cashiers?includeInactive=false (hotel from `x-hotelid`; every cashier, interface cashiers not attached to a user included, which `getListOfValues Cashiers` leaves out; the Migration postings cashier check, decisions.md 2026-11-30) | getCashiers |
 | blkcfg | GET /blk/config/v1/blockRateOverrideReasons, /blk/config/v1/blockStatusCodes/nextStatusCodes | getBlockRateOverrideReasons, getNextBlockStatusCodes |
 | lov | GET /lov/v1/listOfValues/hotels/{hotelId}/transactionCodes | getTransactionCodesLOV |
 | lov | GET /lov/v1/listOfValues/hotels/{hotelId}/resortRateClasses | getResortRateClassesLOV |

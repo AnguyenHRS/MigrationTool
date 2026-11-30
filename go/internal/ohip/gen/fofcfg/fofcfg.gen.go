@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/oapi-codegen/runtime"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
 // Defines values for BucketTypeType.
@@ -27,6 +28,27 @@ func (e BucketTypeType) Valid() bool {
 	case BucketTypeTypeDefault:
 		return true
 	case BucketTypeTypeFiscal:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CashierTypeType.
+const (
+	Cashier          CashierTypeType = "Cashier"
+	InterfaceCashier CashierTypeType = "InterfaceCashier"
+	LDAPTemplate     CashierTypeType = "LDAPTemplate"
+)
+
+// Valid indicates whether the value is a known member of the CashierTypeType enum.
+func (e CashierTypeType) Valid() bool {
+	switch e {
+	case Cashier:
+		return true
+	case InterfaceCashier:
+		return true
+	case LDAPTemplate:
 		return true
 	default:
 		return false
@@ -204,6 +226,15 @@ func (e GetRevenueBucketTypesParamsBucketType) Valid() bool {
 	}
 }
 
+// ApplicationUserType Information to uniquely identify an application user
+type ApplicationUserType struct {
+	// AppUser Name of the application user
+	AppUser *string `json:"appUser,omitempty"`
+
+	// AppUserId An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+	AppUserId *UniqueIDType `json:"appUserId,omitempty"`
+}
+
 // ArticleInfoType Information regarding an article.
 type ArticleInfoType struct {
 	// ArticleCode Unique code of the article.
@@ -248,6 +279,97 @@ type ArticlePostItType struct {
 
 // BucketTypeType Fiscal Bucket Type.
 type BucketTypeType string
+
+// CashierType Cashiers Information.
+type CashierType struct {
+	// AppUsers List of application users associated with the cashier
+	AppUsers *[]ApplicationUserType `json:"appUsers,omitempty"`
+
+	// AttachedUser User(s) assigned to the cashier.
+	AttachedUser *string `json:"attachedUser,omitempty"`
+
+	// CashierId Numeric code for cashier ID.
+	CashierId *float32 `json:"cashierId,omitempty"`
+
+	// CashierType The types of cashier.
+	CashierType *CashierTypeType `json:"cashierType,omitempty"`
+
+	// CurrencyCode The currency code used by the hotel that the cashier belongs to.
+	CurrencyCode *string `json:"currencyCode,omitempty"`
+
+	// FloatOverShort Selected if the cashier is allowed to drop below or above the required drop amount.
+	FloatOverShort *bool `json:"floatOverShort,omitempty"`
+
+	// Inactive Indicator that tells whether the cashier is active or not.
+	Inactive *bool `json:"inactive,omitempty"`
+
+	// Kiosk Indicator that this cashier is the one to be used by Kiosk Partner to carry out postings and payments for the guest.
+	Kiosk *bool `json:"kiosk,omitempty"`
+
+	// ManagedBy Describes of the Configuration is Managed by Enterprise or Property.
+	ManagedBy *ManagedByOptions `json:"managedBy,omitempty"`
+
+	// Name Name assigned to the cashier.
+	Name *string `json:"name,omitempty"`
+
+	// Open Indicator that tells whether the cashier is open or not.
+	Open *bool `json:"open,omitempty"`
+
+	// ReservedResort Resort where  cashier ID can be used to log in.
+	ReservedResort *string `json:"reservedResort,omitempty"`
+
+	// StartingAmount The Starting Amount in the Cashier drawer.
+	StartingAmount *float32 `json:"startingAmount,omitempty"`
+
+	// UsageInfo Information about how the cashier is used.
+	UsageInfo *struct {
+		// History Statistics about the use of the cashier.
+		History *struct {
+			// LastOpened The date that the cashier last opened.
+			LastOpened *openapi_types.Date `json:"lastOpened,omitempty"`
+
+			// TimesOpened The number of times the cashier has opened their account today.
+			TimesOpened *int `json:"timesOpened,omitempty"`
+		} `json:"history,omitempty"`
+
+		// MaximumDailyUses The Maximum Daily Uses for the cashier.
+		MaximumDailyUses *int `json:"maximumDailyUses,omitempty"`
+	} `json:"usageInfo,omitempty"`
+}
+
+// CashierTypeType The types of cashier.
+type CashierTypeType string
+
+// CashiersDetails defines model for cashiersDetails.
+type CashiersDetails struct {
+	// Cashiers Details about a cashier.
+	Cashiers *CashiersType `json:"cashiers,omitempty"`
+
+	// Count Total number of rows returned
+	Count *int `json:"count,omitempty"`
+
+	// HasMore Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.
+	HasMore *bool `json:"hasMore,omitempty"`
+
+	// Limit Indicates maximum number of records a Web Service should return.
+	Limit *int   `json:"limit,omitempty"`
+	Links *Links `json:"links,omitempty"`
+
+	// Offset Index or initial index of the set(page) being requested. If the index goes out of the bounds of the total set count then no data will be returned.
+	Offset *int `json:"offset,omitempty"`
+
+	// TotalPages Evaluated total page count based on the requested max fetch count.
+	TotalPages *int `json:"totalPages,omitempty"`
+
+	// TotalResults Total number of rows queried
+	TotalResults *int `json:"totalResults,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
+// CashiersType Details about a cashier.
+type CashiersType = []CashierType
 
 // ColorType Color configuration type. This color configuration provides a visual category of entities.
 type ColorType string
@@ -461,6 +583,15 @@ type TrxInfoType struct {
 	UniversalProductCode *string `json:"universalProductCode,omitempty"`
 }
 
+// UniqueIDType An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).
+type UniqueIDType struct {
+	// Id A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.
+	Id *string `json:"id,omitempty"`
+
+	// Type A reference to the type of object defined by the UniqueID element.
+	Type *string `json:"type,omitempty"`
+}
+
 // WarningType Used when a message has been successfully processed to report any warnings or business errors that occurred.
 type WarningType struct {
 	// Code If present, this refers to a table of coded values exchanged between applications to identify errors or warnings.
@@ -505,6 +636,27 @@ type N404 = ExceptionDetailType
 
 // N500 Complex type that contains error details for a REST call.
 type N500 = ExceptionDetailType
+
+// GetCashiersParams defines parameters for GetCashiers.
+type GetCashiersParams struct {
+	// CashierIDs Numberic code for cashier ID.
+	CashierIDs []float32 `form:"cashierIDs" json:"cashierIDs"`
+
+	// Limit Indicates maximum number of records a Web Service should return.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Offset Index or initial index of the set(page) being requested. If the index goes out of the bounds of the total set count then no data will be returned.
+	Offset *int `form:"offset,omitempty" json:"offset,omitempty"`
+
+	// Name Partial name of a cashier.
+	Name *string `form:"name,omitempty" json:"name,omitempty"`
+
+	// IncludeInactive Indicator that tells whether to include inactive cashiers in search results.
+	IncludeInactive *bool `form:"includeInactive,omitempty" json:"includeInactive,omitempty"`
+
+	// AppUser Name of the application user associated with the cashier id
+	AppUser *string `form:"appUser,omitempty" json:"appUser,omitempty"`
+}
 
 // GetRevenueBucketCodesParams defines parameters for GetRevenueBucketCodes.
 type GetRevenueBucketCodesParams struct {
@@ -620,6 +772,15 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 // The interface specification for the client above.
 type ClientInterface interface {
 
+	// GetCashiers Operation to fetch Cashiers.
+	//
+	// Use this API to return Chashier information based on search criteria such as cashierIDs, limit, name. <p><strong>OperationId:</strong>getCashiers</p> <p>The maximum allowable limit for this API is <strong>20</strong>.</p>
+	//
+	// Corresponds with GET /fof/config/v1/cashierDetails/cashiers (the `GetCashiers` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
+	GetCashiers(ctx context.Context, params *GetCashiersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetRevenueBucketCodes Operation to fetch RevenueBucketCodes.
 	//
 	// Operation to fetch Revenue Bucket Codes. <p><strong>OperationId:</strong>getRevenueBucketCodes</p>
@@ -633,6 +794,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /fof/config/v1/revenueBucketTypes (the `GetRevenueBucketTypes` operationId).
 	GetRevenueBucketTypes(ctx context.Context, params *GetRevenueBucketTypesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+// GetCashiers Operation to fetch Cashiers.
+//
+// Use this API to return Chashier information based on search criteria such as cashierIDs, limit, name. <p><strong>OperationId:</strong>getCashiers</p> <p>The maximum allowable limit for this API is <strong>20</strong>.</p>
+//
+// Corresponds with GET /fof/config/v1/cashierDetails/cashiers (the `GetCashiers` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
+func (c *Client) GetCashiers(ctx context.Context, params *GetCashiersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCashiersRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 // GetRevenueBucketCodes Operation to fetch RevenueBucketCodes.
@@ -667,6 +846,120 @@ func (c *Client) GetRevenueBucketTypes(ctx context.Context, params *GetRevenueBu
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// NewGetCashiersRequest constructs an http.Request for the GetCashiers method
+func NewGetCashiersRequest(server string, params *GetCashiersParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/fof/config/v1/cashierDetails/cashiers")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.CashierIDs != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cashierIDs", params.CashierIDs, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Offset != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Name != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "name", *params.Name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IncludeInactive != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "includeInactive", *params.IncludeInactive, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AppUser != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "appUser", *params.AppUser, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
 }
 
 // NewGetRevenueBucketCodesRequest constructs an http.Request for the GetRevenueBucketCodes method
@@ -917,6 +1210,17 @@ func WithBaseURL(baseURL string) ClientOption {
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
 
+	// GetCashiersWithResponse Operation to fetch Cashiers.
+	//
+	// Use this API to return Chashier information based on search criteria such as cashierIDs, limit, name. <p><strong>OperationId:</strong>getCashiers</p> <p>The maximum allowable limit for this API is <strong>20</strong>.</p>
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /fof/config/v1/cashierDetails/cashiers (the `GetCashiers` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
+	GetCashiersWithResponse(ctx context.Context, params *GetCashiersParams, reqEditors ...RequestEditorFn) (*GetCashiersResponse, error)
+
 	// GetRevenueBucketCodesWithResponse Operation to fetch RevenueBucketCodes.
 	//
 	// Operation to fetch Revenue Bucket Codes. <p><strong>OperationId:</strong>getRevenueBucketCodes</p>
@@ -934,6 +1238,75 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /fof/config/v1/revenueBucketTypes (the `GetRevenueBucketTypes` operationId).
 	GetRevenueBucketTypesWithResponse(ctx context.Context, params *GetRevenueBucketTypesParams, reqEditors ...RequestEditorFn) (*GetRevenueBucketTypesResponse, error)
+}
+
+// GetCashiersResponse200Headers the declared response headers of an HTTP 200 response for GetCashiers
+type GetCashiersResponse200Headers struct {
+	ContentLanguage *string
+}
+
+type GetCashiersResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *CashiersDetails
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetCashiersResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r GetCashiersResponse) GetApplicationjsonCharsetUTF8200() *CashiersDetails {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetCashiersResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetCashiersResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetCashiersResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetCashiersResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetCashiersResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetCashiersResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetCashiersResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 // GetRevenueBucketCodesResponse200Headers the declared response headers of an HTTP 200 response for GetRevenueBucketCodes
@@ -1074,6 +1447,23 @@ func (r GetRevenueBucketTypesResponse) ContentType() string {
 	return ""
 }
 
+// GetCashiersWithResponse Operation to fetch Cashiers.
+//
+// Use this API to return Chashier information based on search criteria such as cashierIDs, limit, name. <p><strong>OperationId:</strong>getCashiers</p> <p>The maximum allowable limit for this API is <strong>20</strong>.</p>
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /fof/config/v1/cashierDetails/cashiers (the `GetCashiers` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
+func (c *ClientWithResponses) GetCashiersWithResponse(ctx context.Context, params *GetCashiersParams, reqEditors ...RequestEditorFn) (*GetCashiersResponse, error) {
+	rsp, err := c.GetCashiers(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetCashiersResponse(rsp)
+}
+
 // GetRevenueBucketCodesWithResponse Operation to fetch RevenueBucketCodes.
 //
 // Operation to fetch Revenue Bucket Codes. <p><strong>OperationId:</strong>getRevenueBucketCodes</p>
@@ -1102,6 +1492,96 @@ func (c *ClientWithResponses) GetRevenueBucketTypesWithResponse(ctx context.Cont
 		return nil, err
 	}
 	return ParseGetRevenueBucketTypesResponse(rsp)
+}
+
+// ParseGetCashiersResponse parses an HTTP response from a GetCashiersWithResponse call
+func ParseGetCashiersResponse(rsp *http.Response) (*GetCashiersResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetCashiersResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CashiersDetails
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetCashiersResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
 }
 
 // ParseGetRevenueBucketCodesResponse parses an HTTP response from a GetRevenueBucketCodesWithResponse call

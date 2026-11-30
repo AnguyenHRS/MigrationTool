@@ -33,6 +33,7 @@ func fakeLists(t *testing.T) (*httptest.Server, func() []string) {
 	}
 	serve("/oauth/v1/tokens", `{"access_token":"tok","expires_in":3600}`)
 	serve("/lov/v1/listOfValues/Cashiers", `{"listOfValues":{"items":[{"code":"24","description":"MIGRATION"}]}}`)
+	serve("/fof/config/v1/cashierDetails/cashiers", `{"cashiers":[]}`) // a cashier not in the list is looked up by ID (decisions.md 2026-11-30)
 	serve("/lov/v1/listOfValues/hotels/AJM/paymentMethods", `{"listOfValues":{"items":[{"code":"CA"},{"code":"DF"}]}}`)
 	serve("/lov/v1/listOfValues/hotels/AJM/transactionCodes", `{"listOfValues":{"items":[{"code":"9000"}]}}`)
 	serve("/lov/v1/listOfValues/hotels/AJM/ratePlans", `{"listOfValues":{"items":[{"code":"CUTOFF"}]}}`)

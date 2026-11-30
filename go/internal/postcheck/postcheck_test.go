@@ -250,3 +250,69 @@ func TestCashierInCloud(t *testing.T) {
 		}
 	})
 }
+
+// An interface cashier is not attached to a user, so getListOfValues Cashiers lacks it; the
+// settings' cashier is then looked up by ID with getCashiers (decisions.md 2026-11-30,
+// PDXSIN-PRD 9997). The list itself is read for the hotel (parameterName=HotelCode).
+func TestInterfaceCashier(t *testing.T) {
+	var mu sync.Mutex
+	var calls []string
+	mux := http.NewServeMux()
+	mux.HandleFunc("/lov/v1/listOfValues/Cashiers", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		calls = append(calls, "lov "+r.URL.RawQuery)
+		mu.Unlock()
+		fmt.Fprint(w, `{"listOfValues":{"items":[{"code":"101","description":"HRS SUPPORT"}]}}`)
+	})
+	mux.HandleFunc("/fof/config/v1/cashierDetails/cashiers", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		calls = append(calls, "getCashiers "+r.URL.RawQuery)
+		mu.Unlock()
+		switch r.URL.Query().Get("cashierIDs") {
+		case "9997":
+			fmt.Fprint(w, `{"cashiers":[{"cashierId":9997,"name":"PDXSIN - OHIP Cashier","cashierType":"InterfaceCashier"}]}`)
+		case "9996": // reserved for another hotel
+			fmt.Fprint(w, `{"cashiers":[{"cashierId":9996,"name":"OTHER","reservedResort":"XYZ"}]}`)
+		case "9995":
+			fmt.Fprint(w, `{"cashiers":[{"cashierId":9995,"name":"OLD","inactive":true}]}`)
+		case "500":
+			w.WriteHeader(http.StatusInternalServerError)
+		default:
+			fmt.Fprint(w, `{"cashiers":[]}`)
+		}
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	c, err := ohip.New(config.Config{OHIPURL: srv.URL, AppKey: "k", HotelID: "AJM"}, stubTokens{}, &http.Client{Transport: ohip.ReadOnly(nil)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		id        int
+		want, msg string
+		lookup    bool
+	}{
+		{101, StatusOK, "HRS SUPPORT", false}, // in the list: no lookup
+		{9997, StatusOK, "PDXSIN - OHIP Cashier (InterfaceCashier)", true},
+		{9996, StatusNotInCloud, "not one of", true},
+		{9995, StatusNotInCloud, "not one of", true},
+		{42, StatusNotInCloud, "not one of", true},
+		{500, StatusUnread, "cashier 500", true},
+	}
+	for _, tc := range tests {
+		calls = nil
+		s := config.Settings{CashierID: ip(tc.id)}
+		l := Load(context.Background(), c, Needed(s))
+		AddCashier(context.Background(), c, s, &l)
+		f := byKey(Check(s, l))["cashierId"]
+		if f.Status != tc.want || !strings.Contains(f.Message, tc.msg) {
+			t.Errorf("cashier %d: %+v, want %s %q", tc.id, f, tc.want, tc.msg)
+		}
+		if len(calls) == 0 || calls[0] != "lov parameterName=HotelCode&parameterValue=AJM" {
+			t.Errorf("cashier %d: list call %v", tc.id, calls)
+		}
+		if got := len(calls) == 2; got != tc.lookup {
+			t.Errorf("cashier %d: calls %v, lookup want %v", tc.id, calls, tc.lookup)
+		}
+	}
+}

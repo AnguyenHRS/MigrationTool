@@ -148,6 +148,9 @@ User decisions 2026-10-26: charges use settings `migrationTransactionCode` (UAT:
 Forward), credits the Migration postings payment method `migrationPaymentMethod`, both under
 `cashierId` (Connection screen); checked against getTransactionCodesLOV, getPaymentMethodsLOV and
 Cashiers. Reference `MIG-GL <conf>/<window>`.
+The Cashiers list (filtered on HotelCode) holds only cashiers attached to a user; a settings
+cashier not in it is looked up by ID with getCashiers, so an interface cashier (PDXSIN 9997)
+is accepted (decisions.md 2026-11-30).
 Rules: balance 0 = `Ignore`; not in house = error; the window must exist or be creatable (1–8).
 
 ## 6. AR ledger (phase 16e)

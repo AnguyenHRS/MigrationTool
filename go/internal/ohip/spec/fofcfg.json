@@ -60,6 +60,20 @@
       }
     },
     "schemas": {
+      "applicationUserType": {
+        "description": "Information to uniquely identify an application user",
+        "properties": {
+          "appUser": {
+            "description": "Name of the application user",
+            "maxLength": 140,
+            "type": "string"
+          },
+          "appUserId": {
+            "$ref": "#/components/schemas/uniqueID_Type"
+          }
+        },
+        "type": "object"
+      },
       "articleInfoType": {
         "description": "Information regarding an article.",
         "properties": {
@@ -128,6 +142,151 @@
           "Fiscal"
         ],
         "type": "string"
+      },
+      "cashierType": {
+        "description": "Cashiers Information.",
+        "properties": {
+          "appUsers": {
+            "description": "List of application users associated with the cashier",
+            "items": {
+              "$ref": "#/components/schemas/applicationUserType"
+            },
+            "maxItems": 4000,
+            "type": "array"
+          },
+          "attachedUser": {
+            "description": "User(s) assigned to the cashier.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "cashierId": {
+            "description": "Numeric code for cashier ID.",
+            "type": "number"
+          },
+          "cashierType": {
+            "$ref": "#/components/schemas/cashierTypeType"
+          },
+          "currencyCode": {
+            "description": "The currency code used by the hotel that the cashier belongs to.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "floatOverShort": {
+            "description": "Selected if the cashier is allowed to drop below or above the required drop amount.",
+            "type": "boolean"
+          },
+          "inactive": {
+            "description": "Indicator that tells whether the cashier is active or not.",
+            "type": "boolean"
+          },
+          "kiosk": {
+            "description": "Indicator that this cashier is the one to be used by Kiosk Partner to carry out postings and payments for the guest.",
+            "type": "boolean"
+          },
+          "managedBy": {
+            "$ref": "#/components/schemas/managedByOptions"
+          },
+          "name": {
+            "description": "Name assigned to the cashier.",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "open": {
+            "description": "Indicator that tells whether the cashier is open or not.",
+            "type": "boolean"
+          },
+          "reservedResort": {
+            "description": "Resort where  cashier ID can be used to log in.",
+            "maxLength": 20,
+            "type": "string"
+          },
+          "startingAmount": {
+            "description": "The Starting Amount in the Cashier drawer.",
+            "type": "number"
+          },
+          "usageInfo": {
+            "description": "Information about how the cashier is used.",
+            "properties": {
+              "history": {
+                "description": "Statistics about the use of the cashier.",
+                "properties": {
+                  "lastOpened": {
+                    "description": "The date that the cashier last opened.",
+                    "format": "date",
+                    "maxLength": 8,
+                    "type": "string"
+                  },
+                  "timesOpened": {
+                    "description": "The number of times the cashier has opened their account today.",
+                    "type": "integer"
+                  }
+                },
+                "type": "object"
+              },
+              "maximumDailyUses": {
+                "description": "The Maximum Daily Uses for the cashier.",
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "cashierTypeType": {
+        "description": "The types of cashier.",
+        "enum": [
+          "Cashier",
+          "InterfaceCashier",
+          "LDAPTemplate"
+        ],
+        "type": "string"
+      },
+      "cashiersDetails": {
+        "properties": {
+          "cashiers": {
+            "$ref": "#/components/schemas/cashiersType"
+          },
+          "count": {
+            "description": "Total number of rows returned",
+            "type": "integer"
+          },
+          "hasMore": {
+            "description": "Indicates whether all the records are included in the response or not. Absence of the attribute values should be consider as all rows fetched in the response.",
+            "type": "boolean"
+          },
+          "limit": {
+            "description": "Indicates maximum number of records a Web Service should return.",
+            "type": "integer"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "offset": {
+            "description": "Index or initial index of the set(page) being requested. If the index goes out of the bounds of the total set count then no data will be returned.",
+            "type": "integer"
+          },
+          "totalPages": {
+            "description": "Evaluated total page count based on the requested max fetch count.",
+            "type": "integer"
+          },
+          "totalResults": {
+            "description": "Total number of rows queried",
+            "type": "integer"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "cashiersType": {
+        "description": "Details about a cashier.",
+        "items": {
+          "$ref": "#/components/schemas/cashierType"
+        },
+        "maxItems": 4000,
+        "type": "array"
       },
       "colorType": {
         "description": "Color configuration type. This color configuration provides a visual category of entities.",
@@ -505,6 +664,22 @@
         },
         "type": "object"
       },
+      "uniqueID_Type": {
+        "description": "An identifier used to uniquely reference an object in a system (e.g. an airline reservation reference, customer profile reference, booking confirmation number, or a reference to a previous availability quote).",
+        "properties": {
+          "id": {
+            "description": "A unique identifying value assigned by the creating system. The ID attribute may be used to reference a primary-key value within a database or in a particular implementation.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "type": {
+            "description": "A reference to the type of object defined by the UniqueID element.",
+            "maxLength": 40,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "warningType": {
         "description": "Used when a message has been successfully processed to report any warnings or business errors that occurred.",
         "properties": {
@@ -590,6 +765,139 @@
   },
   "openapi": "3.0.3",
   "paths": {
+    "/fof/config/v1/cashierDetails/cashiers": {
+      "get": {
+        "deprecated": true,
+        "description": "Use this API to return Chashier information based on search criteria such as cashierIDs, limit, name. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetCashiers\u003c/p\u003e \u003cp\u003eThe maximum allowable limit for this API is \u003cstrong\u003e20\u003c/strong\u003e.\u003c/p\u003e",
+        "operationId": "getCashiers",
+        "parameters": [
+          {
+            "description": "Numberic code for cashier ID.",
+            "in": "query",
+            "name": "cashierIDs",
+            "required": true,
+            "schema": {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            },
+            "x-example": [
+              "54"
+            ]
+          },
+          {
+            "description": "Indicates maximum number of records a Web Service should return.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Index or initial index of the set(page) being requested. If the index goes out of the bounds of the total set count then no data will be returned.",
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Partial name of a cashier.",
+            "in": "query",
+            "name": "name",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Indicator that tells whether to include inactive cashiers in search results.",
+            "in": "query",
+            "name": "includeInactive",
+            "schema": {
+              "type": "boolean"
+            },
+            "x-example": "false"
+          },
+          {
+            "description": "Name of the application user associated with the cashier id",
+            "in": "query",
+            "name": "appUser",
+            "schema": {
+              "maxLength": 250,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/cashiersDetails"
+                }
+              }
+            },
+            "description": "Response object for fetching information regarding Cashiers.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "Cashiers not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Operation to fetch Cashiers.",
+        "tags": [
+          "CashieringConfig"
+        ]
+      }
+    },
     "/fof/config/v1/revenueBucketCodes": {
       "get": {
         "description": "Operation to fetch Revenue Bucket Codes. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetRevenueBucketCodes\u003c/p\u003e",
