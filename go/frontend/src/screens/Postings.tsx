@@ -138,10 +138,10 @@ export function Postings(props: { check?: Result; checkErr?: string; checking?: 
         <input id="post-cashier" className="mono" style={boxStyle('cashierId')} inputMode="numeric" disabled={!draft} value={cashier} title="The OPERA Cloud cashier ID of every migration posting. Not set: deposit, guest and AR ledger lines are not posted." onChange={(e) => draft && setDraft({ ...draft, cashier: e.target.value })} />
         {checkLine('cashierId')}
         <label htmlFor="post-method">Deposit Payment Forward</label>
-        <input id="post-method" className="mono" style={boxStyle('migrationPaymentMethod')} disabled={!draft} value={method} title="The hotel's deposit forward payment method. Not set: deposits and guest-ledger credits are not posted." onChange={(e) => draft && setDraft({ ...draft, method: e.target.value })} />
+        <input id="post-method" className="mono" style={boxStyle('migrationPaymentMethod')} disabled={!draft} value={method} title="The hotel's deposit forward payment method. Not set: deposits are not posted." onChange={(e) => draft && setDraft({ ...draft, method: e.target.value })} />
         {checkLine('migrationPaymentMethod')}
-        <label htmlFor="post-code">Transaction code (charges)</label>
-        <input id="post-code" className="mono" style={boxStyle('migrationTransactionCode')} disabled={!draft} value={code} title="The transaction code of guest-ledger charges. Not set: guest-ledger charges are not posted." onChange={(e) => draft && setDraft({ ...draft, code: e.target.value })} />
+        <label htmlFor="post-code">Guest Balance Forward</label>
+        <input id="post-code" className="mono" style={boxStyle('migrationTransactionCode')} disabled={!draft} value={code} title="The hotel's guest balance forward transaction code. Every guest-ledger line is posted on it, a credit as a negative amount. Not set: guest-ledger lines are not posted." onChange={(e) => draft && setDraft({ ...draft, code: e.target.value })} />
         {checkLine('migrationTransactionCode')}
         <label
           htmlFor="post-dueout"

@@ -77,10 +77,10 @@ var fields = []field{
 			return strconv.Itoa(*s.CashierID)
 		}},
 	{"migrationPaymentMethod", "Deposit Payment Forward", ListPaymentMethods,
-		"no payment method: deposits and guest-ledger credits are not posted",
+		"no payment method: deposits are not posted",
 		func(s config.Settings) string { return str(s.MigrationPaymentMethod) }},
-	{"migrationTransactionCode", "Transaction code (charges)", ListTransactionCodes,
-		"no transaction code: guest-ledger charges are not posted",
+	{"migrationTransactionCode", "Guest Balance Forward", ListTransactionCodes,
+		"no transaction code: guest-ledger lines are not posted",
 		func(s config.Settings) string { return str(s.MigrationTransactionCode) }},
 	{"dueOutRatePlanCode", "Day-use rate (due-outs)", ListRatePlans,
 		"no day-use rate: in-house stays departing on the business date are skipped",

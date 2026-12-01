@@ -81,9 +81,6 @@ func (f *fakeGuest) post(kind, id string, body []byte) error {
 func (f *fakeGuest) PostCharge(_ context.Context, id string, body []byte) error {
 	return f.post("charge", id, body)
 }
-func (f *fakeGuest) PostPayment(_ context.Context, id string, body []byte) error {
-	return f.post("payment", id, body)
-}
 
 func guestInput(st *store.Store) GuestInput {
 	return GuestInput{
@@ -105,7 +102,7 @@ func guestRows(t *testing.T, header string, lines ...string) []csvin.Row {
 }
 
 // TestGuestSample: the V5 sample parses (29 lines, no RESORT, no RESV_NAME_ID: rooms matched);
-// with the rooms in house each line is Ready, a charge or a credit on its window.
+// with the rooms in house each line is Ready, a charge on its window (a credit a negative one).
 func TestGuestSample(t *testing.T) {
 	rs, err := csvin.Load(filepath.Join("..", "..", "..", "Newsamples", "Utilities", "Guest_Ledger.csv"), GuestColumns)
 	if err != nil {
@@ -139,7 +136,7 @@ func TestGuestSample(t *testing.T) {
 			credits++
 		}
 	}
-	if credits != 8 || got[0].Target != "credit 1024773.75 BTN on window 2" || got[0].Reference != "MIG-GL 293489/2" {
+	if credits != 8 || got[0].Target != "charge -1024773.75 BTN on window 2" || got[0].Reference != "MIG-GL 293489/2" {
 		t.Errorf("credits %d, first %+v", credits, got[0])
 	}
 }
@@ -193,21 +190,24 @@ func TestCheckGuestLedger(t *testing.T) {
 			t.Errorf("line %d: %+v, want %+v", r.Line, r, w)
 		}
 	}
-	if got[0].Target != "charge 100.50 BTN on window 1" || got[8].Target != "credit 30.00 BTN on window 1" {
+	if got[0].Target != "charge 100.50 BTN on window 1" || got[8].Target != "charge -30.00 BTN on window 1" {
 		t.Errorf("targets %q %q", got[0].Target, got[8].Target)
 	}
 
-	// Settings: a charge needs the transaction code, a credit the payment method, both the cashier.
+	// Settings (decisions.md 2026-12-01): a charge and a credit both need the transaction code and
+	// the cashier; the payment method plays no part.
 	in := guestInput(nil)
 	in.TransactionCode = ""
 	got, _ = CheckGuestLedger(context.Background(), guestRows(t, h, `C1,BTN,1,1,0101,`, `C1,BTN,-1,4,0101,`), in, cloud)
-	if got[0].Status != Error || !strings.Contains(got[0].Problem, "migrationTransactionCode is not set") || got[1].Status != Ready {
-		t.Errorf("no code: %+v / %+v", got[0], got[1])
+	for _, r := range got {
+		if r.Status != Error || !strings.Contains(r.Problem, "migrationTransactionCode is not set") {
+			t.Errorf("no code: %+v", r)
+		}
 	}
 	in = guestInput(nil)
-	in.PaymentMethod, in.CashierID = "ZZ", 24
+	in.PaymentMethod = "ZZ"
 	got, _ = CheckGuestLedger(context.Background(), guestRows(t, h, `C1,BTN,1,1,0101,`, `C1,BTN,-1,4,0101,`), in, cloud)
-	if got[0].Status != Ready || got[1].Status != Error || !strings.Contains(got[1].Problem, `migrationPaymentMethod "ZZ" is not a payment method`) {
+	if got[0].Status != Ready || got[1].Status != Ready {
 		t.Errorf("bad method: %+v / %+v", got[0], got[1])
 	}
 }
@@ -234,7 +234,7 @@ func TestPostGuestLedger(t *testing.T) {
 		return rows, sum
 	}
 	_, sum := run()
-	if fmt.Sprint(cloud.posts) != "[charge:905155 payment:905155]" || sum != (Summary{Changed: 2}) {
+	if fmt.Sprint(cloud.posts) != "[charge:905155 charge:905155]" || sum != (Summary{Changed: 2}) {
 		t.Fatalf("posts %v summary %+v", cloud.posts, sum)
 	}
 	if j, _, _ := st.Get(ctx, store.EntityGuestLedger, "UAT1/2", store.StepPosting); j.Status != store.Done || j.DstID != "905155" {
@@ -275,5 +275,42 @@ func TestPostGuestLedger(t *testing.T) {
 	}
 	if j, _, _ := st.Get(ctx, store.EntityGuestLedger, "UAT3/2", store.StepPosting); j.Status != store.Done {
 		t.Errorf("missed job not closed %+v", j)
+	}
+}
+
+// TestGuestBody: a credit is a postBillingCharges body on the balance-forward code with a negative
+// amount, the same shape as a charge; no payment method (decisions.md 2026-12-01).
+func TestGuestBody(t *testing.T) {
+	p := PostingSetup{CashierID: 24, PaymentMethod: "CA", TransactionCode: "9451"}
+	for _, tc := range []struct {
+		cents int64
+		want  float64
+	}{{1050, 10.5}, {-107445, -1074.45}, {-1, -0.01}} {
+		r := GuestRow{Reservation: "905155", Window: 2, Cents: tc.cents, Currency: "SGD", Reference: "MIG-GL C1/2"}
+		body, err := GuestBody(r, "H", p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var b struct {
+			Criteria struct {
+				Charges struct {
+					Price struct {
+						Amount       float64
+						CurrencyCode string
+					}
+					TransactionCode json.RawMessage
+					FolioWindowNo   int
+				}
+				CashierID int
+			}
+		}
+		if err := json.Unmarshal(body, &b); err != nil {
+			t.Fatal(err)
+		}
+		c := b.Criteria.Charges
+		if c.Price.Amount != tc.want || c.Price.CurrencyCode != "SGD" || string(c.TransactionCode) != "9451" || c.FolioWindowNo != 2 ||
+			b.Criteria.CashierID != 24 || strings.Contains(string(body), "paymentMethod") {
+			t.Errorf("%d cents: %s", tc.cents, body)
+		}
 	}
 }

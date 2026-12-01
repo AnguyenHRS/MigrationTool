@@ -109,8 +109,8 @@ func TestPostingSettingsCheck(t *testing.T) {
 		got := Check(config.Settings{CashierID: ip(0)}, Lists{})
 		want := map[string]string{
 			"cashierId":                "ledger lines are not posted",
-			"migrationPaymentMethod":   "deposits and guest-ledger credits are not posted",
-			"migrationTransactionCode": "guest-ledger charges are not posted",
+			"migrationPaymentMethod":   "deposits are not posted",
+			"migrationTransactionCode": "guest-ledger lines are not posted",
 			"dueOutRatePlanCode":       "are skipped",
 			"defaultPaymentMethod":     "is an error",
 			"defaultLanguage":          "address language is empty in V5 is an error",

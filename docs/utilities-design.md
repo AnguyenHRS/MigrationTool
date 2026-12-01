@@ -141,13 +141,12 @@ reservation. Card payments (a card method) need a token as for reservations; wit
 | Key | confirmation number + folio window |
 | Find reservation | by `RESV_NAME_ID` (job store, else PMSID) when the export has it, else the reservation in house in `ROOM` (via RoomsMapping; getHotelReservations roomId + searchType InHouse). Migrated reservations carry only PMSID/GUESTID (the V5 reservation ID), not the V5 confirmation number or the ORS reference. It must be `InHouse` (folios exist only after check-in) |
 | Read first | csh `getGuestsTransactions` `GET /csh/v1/hotels/{hotelId}/transactions` (`reservationList`, `windowNo`, `referenceNumberWildCard` = `MIG-GL*`) |
-| Balance > 0 | csh `postBillingCharges` `POST .../reservations/{reservationId}/charges`: `criteria{charges{transactionCode, price{amount, currencyCode}, postingQuantity: 1, folioWindowNo, postingReference, postingRemark, usePackageAllowance: false, applyRoutingInstructions: false}, reservationId{idContext OPERA, id, type}, cashierId, hotelId, postIt: false}`; `charges` is one object, as the hotel's template (the spec's array gets HTTP 500 on UAT) |
-| Balance < 0 | csh `postBillingPayment` `POST .../reservations/{reservationId}/payments`: `criteria{paymentMethod{paymentMethod}, postingAmount{amount (absolute), currencyCode}, folioWindowNo, postingReference, action: "Billing"}` |
+| Every balance (decisions.md 2026-12-01) | csh `postBillingCharges` `POST .../reservations/{reservationId}/charges`: `criteria{charges{transactionCode, price{amount, currencyCode}, postingQuantity: 1, folioWindowNo, postingReference, postingRemark, usePackageAllowance: false, applyRoutingInstructions: false}, reservationId{idContext OPERA, id, type}, cashierId, hotelId, postIt: false}`; `charges` is one object, as the hotel's template (the spec's array gets HTTP 500 on UAT); `price.amount` keeps the V5 sign, so a credit (balance < 0) is a negative charge on the same code, never a payment |
 
-User decisions 2026-10-26: charges use settings `migrationTransactionCode` (UAT: 9451 AR Balance
-Forward), credits the Migration postings payment method `migrationPaymentMethod`, both under
-`cashierId` (Connection screen); checked against getTransactionCodesLOV, getPaymentMethodsLOV and
-Cashiers. Reference `MIG-GL <conf>/<window>`.
+User decisions 2026-10-26, amended 2026-12-01: every line, charge or credit, uses settings
+`migrationTransactionCode` (Guest Balance Forward; UAT: 9451 AR Balance Forward) under `cashierId`
+(Connection screen); checked against getTransactionCodesLOV and Cashiers. The payment method
+`migrationPaymentMethod` is the deposit ledger's only. Reference `MIG-GL <conf>/<window>`.
 The Cashiers list (filtered on HotelCode) holds only cashiers attached to a user; a settings
 cashier not in it is looked up by ID with getCashiers, so an interface cashier (PDXSIN 9997)
 is accepted (decisions.md 2026-11-30).

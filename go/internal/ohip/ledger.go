@@ -136,7 +136,7 @@ type LedgerPosting struct {
 	HotelID, ReservationID string
 	CashierID              int
 	Window                 int
-	Amount                 float64 // positive
+	Amount                 float64 // with its sign: a guest-ledger credit is a negative charge
 	Currency               string
 	Reference, Remark      string
 }

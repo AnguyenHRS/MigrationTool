@@ -138,11 +138,11 @@ type Settings struct {
 	// CashierID is the OPERA Cloud cashier the utilities post payments under (deposit ledger;
 	// UAT refuses a deposit without one: FOF00094 Invalid Cashier). nil = not set.
 	CashierID *int `json:"cashierId"`
-	// MigrationPaymentMethod is the OPERA Cloud payment method of every migration posting (the
-	// hotel's "deposit forward" method, so migrated money can be traced); nil = not set.
+	// MigrationPaymentMethod is the OPERA Cloud payment method of the deposit ledger (the hotel's
+	// "deposit forward" method, so migrated money can be traced); nil = not set.
 	MigrationPaymentMethod *string `json:"migrationPaymentMethod"`
-	// MigrationTransactionCode is the OPERA Cloud transaction code of migration charges (guest
-	// ledger: a positive window balance); nil = not set.
+	// MigrationTransactionCode is the OPERA Cloud balance-forward transaction code of every
+	// guest-ledger line, a credit as a negative charge (decisions.md 2026-12-01); nil = not set.
 	MigrationTransactionCode *string `json:"migrationTransactionCode"`
 	// ExtractIDColumn is the column of V5 reports whose ID finds a reservation (phase 37h,
 	// Reservation tracking "Match by"): "" (Auto) = CONFIRMATION_NO, the PMSID; RESV_NAME_ID only

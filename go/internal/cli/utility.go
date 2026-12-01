@@ -853,17 +853,14 @@ func (k *guestKind) plan(dir string) (utility.Summary, error) {
 		if r.Status != utility.Ready {
 			continue
 		}
-		op, body, err := utility.GuestBody(r, k.client.HotelID(), k.setup)
+		body, err := utility.GuestBody(r, k.client.HotelID(), k.setup)
 		if err != nil {
 			return utility.Summary{}, err
 		}
 		path := "/csh/v1/hotels/{hotelId}/reservations/" + r.Reservation + "/charges"
-		if op == "postBillingPayment" {
-			path = "/csh/v1/hotels/{hotelId}/reservations/" + r.Reservation + "/payments"
-		}
 		seq++
 		name := strings.ReplaceAll(r.Key, "/", "-")
-		if err := writeRequest(dir, seq, store.EntityGuestLedger, name, "POST", op, path, body); err != nil {
+		if err := writeRequest(dir, seq, store.EntityGuestLedger, name, "POST", "postBillingCharges", path, body); err != nil {
 			return utility.Summary{}, err
 		}
 	}

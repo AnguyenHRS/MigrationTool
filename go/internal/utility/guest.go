@@ -37,7 +37,9 @@ type GuestRow struct {
 	CloudCents *int64
 }
 
-func (r GuestRow) amount() float64 { return math.Abs(float64(r.Cents)) / 100 }
+// amount is the posted amount with the V5 sign: every line is a charge on the balance-forward
+// code, a credit a negative one (decisions.md 2026-12-01), as AR old balances keep their sign.
+func (r GuestRow) amount() float64 { return float64(r.Cents) / 100 }
 
 // GuestCloud is what the guest ledger needs from OPERA Cloud (*ohip.Client).
 type GuestCloud interface {
@@ -47,12 +49,11 @@ type GuestCloud interface {
 	DepositState(ctx context.Context, reservationID string) (ohip.Deposit, error)
 	GuestPostings(ctx context.Context, reservationID, prefix string) ([]ohip.Posting, error)
 	PostCharge(ctx context.Context, reservationID string, body []byte) error
-	PostPayment(ctx context.Context, reservationID string, body []byte) error
 }
 
 // GuestInput is what the guest-ledger check needs besides the cloud calls.
 type GuestInput struct {
-	PostingSetup                 // cashier, payment method (credits), transaction code (charges)
+	PostingSetup                 // cashier and transaction code (balance forward, every line)
 	Rooms        *mapping.File   // RoomsMapping (nil: same room only), for the room match
 	CloudRooms   map[string]bool // the hotel's rooms
 	HotelID      string
@@ -82,7 +83,8 @@ type guestReservation struct {
 // else the one in house in ROOM (through RoomsMapping);
 // none = Waiting; it must be in house in OPERA Cloud and in the line's currency; a posting with
 // the line's MIG-GL reference already there = Done. A line that would be posted is an error while
-// the settings lack the cashier, or the transaction code (charge) or payment method (credit).
+// the settings lack the cashier or the transaction code: charges and credits alike are posted on
+// the balance-forward code (decisions.md 2026-12-01), never with a payment method.
 func CheckGuestLedger(ctx context.Context, rows []csvin.Row, in GuestInput, cloud GuestCloud) ([]GuestRow, error) {
 	if in.Rooms == nil {
 		in.Rooms = &mapping.File{Name: "RoomsMapping.json"}
@@ -151,11 +153,7 @@ func checkGuestLine(r *GuestRow, row csvin.Row, in GuestInput, seen map[string]i
 	}
 	seen[r.Key] = r.Line
 	r.Reference = guestRef + r.Key
-	kind := "charge"
-	if r.Cents < 0 {
-		kind = "credit"
-	}
-	r.Target = fmt.Sprintf("%s %s %s on window %d", kind, strconv.FormatFloat(r.amount(), 'f', 2, 64), r.Currency, win)
+	r.Target = fmt.Sprintf("charge %s %s on window %d", strconv.FormatFloat(r.amount(), 'f', 2, 64), r.Currency, win)
 	if r.Cents == 0 {
 		r.Status, r.Severity, r.Problem = Ignore, "warning", "balance 0: nothing to post"
 		return false
@@ -231,7 +229,8 @@ func lookupGuest(ctx context.Context, row csvin.Row, v5 string, in GuestInput, c
 	}
 	g.postings = map[string]int64{}
 	for _, p := range ps {
-		// Charges and payments come back with OPERA's own sign; the line's sign says which it is.
+		// Postings come back with OPERA's own sign (a credit an earlier version posted as a payment
+		// too); the line's sign says which way it goes.
 		g.postings[p.Reference] += int64(math.Round(math.Abs(p.Amount) * 100))
 	}
 	return g, nil
@@ -256,7 +255,7 @@ func applyGuest(r *GuestRow, g *guestReservation, in GuestInput) {
 			}
 			r.Status, r.Problem, r.CloudCents = Done, "OPERA Cloud already has "+r.Reference, &c
 		case !in.Verify:
-			in.check(&r.Result, r.Cents < 0, r.Cents > 0)
+			in.check(&r.Result, false, true)
 		}
 	}
 }
@@ -294,20 +293,16 @@ func GuestSummary(rows []GuestRow, planned bool) Summary {
 	return s
 }
 
-// GuestBody is the request of a Ready line: a charge (postBillingCharges) or a payment
-// (postBillingPayment); op names the operation.
-func GuestBody(r GuestRow, hotelID string, p PostingSetup) (op string, body []byte, err error) {
+// GuestBody is the postBillingCharges request of a Ready line: one charge on the balance-forward
+// code (settings migrationTransactionCode) with the V5 balance's sign, so a credit is a negative
+// charge and never a payment (decisions.md 2026-12-01).
+func GuestBody(r GuestRow, hotelID string, p PostingSetup) ([]byte, error) {
 	lp := ohip.LedgerPosting{HotelID: hotelID, ReservationID: r.Reservation, CashierID: p.CashierID, Window: r.Window,
 		Amount: r.amount(), Currency: r.Currency, Reference: r.Reference, Remark: "V5 guest balance"}
-	if r.Cents > 0 {
-		body, err = ohip.ChargeBody(lp, p.TransactionCode)
-		return "postBillingCharges", body, err
-	}
-	body, err = ohip.PaymentBody(lp, p.PaymentMethod)
-	return "postBillingPayment", body, err
+	return ohip.ChargeBody(lp, p.TransactionCode)
 }
 
-// PostGuestLedger posts the Ready lines, one charge or payment each, and reads each reservation's
+// PostGuestLedger posts the Ready lines, one charge each, and reads each reservation's
 // MIG-GL postings back. Each line has a job (store.EntityGuestLedger), committed inflight before
 // its call leaves; a refused call fails the line; a lost answer leaves the job inflight and the
 // next check reads OPERA Cloud first (the reference found there closes it), never a blind second
@@ -331,14 +326,9 @@ func PostGuestLedger(ctx context.Context, cloud GuestCloud, st *store.Store, hot
 		if err != nil {
 			return sum, err
 		}
-		op, body, err := GuestBody(*r, hotelID, p)
+		body, err := GuestBody(*r, hotelID, p)
 		if err == nil {
-			jctx := store.WithJob(ctx, store.EntityGuestLedger, r.Key, store.StepPosting)
-			if op == "postBillingCharges" {
-				err = cloud.PostCharge(jctx, r.Reservation, body)
-			} else {
-				err = cloud.PostPayment(jctx, r.Reservation, body)
-			}
+			err = cloud.PostCharge(store.WithJob(ctx, store.EntityGuestLedger, r.Key, store.StepPosting), r.Reservation, body)
 		}
 		if err != nil {
 			var serr error

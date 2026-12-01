@@ -363,11 +363,13 @@ func TestUtilityDeposit(t *testing.T) {
 }
 
 // TestUtilityGuestLedger: lines without RESV_NAME_ID find the reservation in house in their room;
-// the dry run plans a charge and a payment; the post sends both and finds them again by
-// reference; a re-post sends nothing.
+// the dry run plans two charges, the credit a negative one on the balance-forward code (no
+// payment, no payment method needed, decisions.md 2026-12-01); the post sends both and finds them
+// again by reference; a re-post sends nothing.
 func TestUtilityGuestLedger(t *testing.T) {
 	var mu sync.Mutex
 	var refs []string
+	var amounts []float64
 	posts := map[string]int{}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /oauth/v1/tokens", func(w http.ResponseWriter, r *http.Request) {
@@ -417,7 +419,10 @@ func TestUtilityGuestLedger(t *testing.T) {
 				Criteria struct {
 					CashierID        int
 					PostingReference string
-					Charges          *struct{ PostingReference string } // one object, as the hotel's template
+					Charges          *struct {
+						PostingReference string
+						Price            struct{ Amount float64 }
+					} // one object, as the hotel's template
 				}
 			}
 			json.NewDecoder(r.Body).Decode(&b)
@@ -427,6 +432,7 @@ func TestUtilityGuestLedger(t *testing.T) {
 			ref := b.Criteria.PostingReference
 			if b.Criteria.Charges != nil {
 				ref = b.Criteria.Charges.PostingReference
+				amounts = append(amounts, b.Criteria.Charges.Price.Amount)
 			}
 			if b.Criteria.CashierID != 24 {
 				w.WriteHeader(http.StatusBadRequest)
@@ -447,7 +453,7 @@ func TestUtilityGuestLedger(t *testing.T) {
 	env := writeEnv(t, srv.URL, "ALLOW_PRODUCTION=true\n")
 	dir := t.TempDir()
 	settings := filepath.Join(dir, "settings.json")
-	os.WriteFile(settings, []byte(`{"cashierId": 24, "migrationPaymentMethod": "CA", "migrationTransactionCode": "9451", "extractIdColumn": "RESV_NAME_ID"}`), 0o644)
+	os.WriteFile(settings, []byte(`{"cashierId": 24, "migrationTransactionCode": "9451", "extractIdColumn": "RESV_NAME_ID"}`), 0o644)
 	base := []string{"--env", env, "--settings", settings, "--mapping", t.TempDir(), "--store", filepath.Join(dir, "runs", "store.db"), "utility"}
 	csv := filepath.Join(dir, "Guest_Ledger.csv")
 	os.WriteFile(csv, []byte(`"CONFIRMATION_NO","EXTERNAL_REFERENCE","CURRENCY","GUEST_BALANCE","FOLIO_VIEW","GUEST_NAME","ROOM"`+"\n"+
@@ -467,12 +473,12 @@ func TestUtilityGuestLedger(t *testing.T) {
 	code, out, errOut = runU("post", "guest-ledger", csv)
 	var live utilityRun
 	json.Unmarshal([]byte(out), &live)
-	if code != exitOK || live.Summary.Changed != 2 || posts["charge"] != 1 || posts["payment"] != 1 {
-		t.Fatalf("post exit %d %+v posts %v: %s %s", code, live.Summary, posts, out, errOut)
+	if code != exitOK || live.Summary.Changed != 2 || posts["charge"] != 2 || posts["payment"] != 0 || fmt.Sprint(amounts) != "[10 -10]" {
+		t.Fatalf("post exit %d %+v posts %v amounts %v: %s %s", code, live.Summary, posts, amounts, out, errOut)
 	}
 	code, out, _ = runU("post", "guest-ledger", csv)
 	json.Unmarshal([]byte(out), &live)
-	if code != exitOK || live.Summary.Done != 2 || posts["charge"] != 1 || posts["payment"] != 1 {
+	if code != exitOK || live.Summary.Done != 2 || posts["charge"] != 2 || posts["payment"] != 0 {
 		t.Errorf("re-post exit %d %+v posts %v", code, live.Summary, posts)
 	}
 }
