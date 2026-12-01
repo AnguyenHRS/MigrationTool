@@ -28,7 +28,7 @@ import (
 	"oxi2ohip/internal/tokens"
 )
 
-const postUsage = "usage: oxi2ohip post [--dry-run | --limit <n>] [--accept-sync-folder] [--restore-store | --new-store <hotel code> | --adopt-store] <folder>"
+const postUsage = "usage: oxi2ohip post [--dry-run [--sample-requests <n>] | --limit <n>] [--accept-sync-folder] [--restore-store | --new-store <hotel code> | --adopt-store] <folder>"
 
 // runPost handles `post [--dry-run] <folder>`. With --dry-run it plans every request of the
 // folder into a run folder next to the job store and prints the summary; exit 1 when
@@ -37,6 +37,7 @@ func runPost(ctx context.Context, args []string, g *globals, stdout, stderr io.W
 	fset := newFlagSet("post", g, stderr)
 	dryRun := fset.Bool("dry-run", false, "write the planned requests instead of posting")
 	limit := fset.Int("limit", 0, "post at most n records (files), in plan order; the next run continues")
+	sample := fset.Int("sample-requests", 0, "with --dry-run: write at most n request files, taken in turn from each operation (0 = all)")
 	var sf storeFlags
 	addStoreFlags(fset, &sf)
 	if err := fset.Parse(args); err != nil {
@@ -65,6 +66,10 @@ func runPost(ctx context.Context, args []string, g *globals, stdout, stderr io.W
 	}
 	if *limit < 0 || (*limit > 0 && *dryRun) {
 		fmt.Fprintln(stderr, "post: --limit takes a number of at least 1, and only for a live post")
+		return exitError
+	}
+	if *sample < 0 || (*sample > 0 && !*dryRun) {
+		fmt.Fprintln(stderr, "post: --sample-requests takes a number of at least 1, and only with --dry-run")
 		return exitError
 	}
 	if *dryRun && (sf.acceptSync || sf.restore || sf.newStore != "" || sf.adopt) {
@@ -110,7 +115,7 @@ func runPost(ctx context.Context, args []string, g *globals, stdout, stderr io.W
 		fmt.Fprintln(stderr, "post:", err)
 		return exitError
 	}
-	summary, err := orchestrator.WriteDryRun(plan, g.runsDir(), time.Now())
+	summary, err := orchestrator.WriteDryRunSample(plan, g.runsDir(), time.Now(), *sample)
 	if err != nil {
 		fmt.Fprintln(stderr, "post:", err)
 		return exitError

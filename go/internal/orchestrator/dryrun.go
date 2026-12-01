@@ -31,6 +31,7 @@ type Summary struct {
 	Profiles     Counts             `json:"profiles"`
 	Rates        *RatePlanCounts    `json:"rates,omitempty"` // only when the run has rate files
 	Requests     int                `json:"requests"`
+	RequestFiles int                `json:"requestFiles,omitempty"` // only when sampled: the request files written (fewer than requests)
 	Reservations Counts             `json:"reservations"`
 	Restrictions *RestrictionCounts `json:"restrictions,omitempty"` // only when the run has restriction files
 	Run          string             `json:"run"`
@@ -57,6 +58,14 @@ type requestFile struct {
 // WriteDryRun writes the plan to a new folder <runsDir>/<yyyyMMdd-HHmmss> (with -2, -3, ...
 // when it exists): requests/, problems.json and summary.json.
 func WriteDryRun(p *Plan, runsDir string, now time.Time) (Summary, error) {
+	return WriteDryRunSample(p, runsDir, now, 0)
+}
+
+// WriteDryRunSample is WriteDryRun with at most sample request files (0 = every request; the
+// app's Review step asks for 100). Nothing reads the request files back (the live post plans
+// again), so a large folder needs only a few bodies to look at; the counts and problems stay
+// those of the whole plan.
+func WriteDryRunSample(p *Plan, runsDir string, now time.Time, sample int) (Summary, error) {
 	dir, run, err := newRunFolder(runsDir, now)
 	if err != nil {
 		return Summary{}, err
@@ -65,11 +74,19 @@ func WriteDryRun(p *Plan, runsDir string, now time.Time) (Summary, error) {
 	if err := os.MkdirAll(reqDir, 0o755); err != nil {
 		return Summary{}, err
 	}
+	reqs := sampleRequests(p.Requests, sample)
 	width := max(4, len(strconv.Itoa(len(p.Requests))))
-	for _, r := range p.Requests {
+	for _, r := range reqs {
 		name := fmt.Sprintf("%0*d-%s-%s.json", width, r.Seq, r.Entity, safeName(r.SrcID))
 		f := requestFile{Body: r.Body, Method: r.Method, Operation: r.Operation, Path: r.Path}
-		if err := writeJSONFile(filepath.Join(reqDir, name), f); err != nil {
+		// A plain write, not fsutil.WriteAtomic: its fsync per file made a 72,000-request dry run
+		// spend ~10 minutes writing on Windows. A cut-off run has no summary.json (written last,
+		// atomically) and is made again.
+		b, err := jsonout.Marshal(f)
+		if err != nil {
+			return Summary{}, err
+		}
+		if err := os.WriteFile(filepath.Join(reqDir, name), b, 0o644); err != nil {
 			return Summary{}, err
 		}
 	}
@@ -81,7 +98,7 @@ func WriteDryRun(p *Plan, runsDir string, now time.Time) (Summary, error) {
 		return Summary{}, err
 	}
 	s := Summary{
-		Mode: "dry-run", Out: dir, Run: run, Requests: len(p.Requests), Changed: p.Changed,
+		Mode: "dry-run", Out: dir, Run: run, Requests: len(p.Requests), Changed: p.Changed, RequestFiles: sampledCount(len(reqs), len(p.Requests)),
 		Profiles: p.Profiles, Reservations: p.Reservations, Waiting: p.Waiting, Blocks: p.Blocks,
 		Cancels: cancelRequests(p.Requests), Stays: p.Stays, Rates: p.Rates, Restrictions: p.Restrictions, Packages: p.Packages,
 		Operations: p.Operations,
@@ -104,6 +121,46 @@ func WriteDryRun(p *Plan, runsDir string, now time.Time) (Summary, error) {
 		return Summary{}, err
 	}
 	return s, nil
+}
+
+// sampleRequests keeps at most n requests (n <= 0 or enough room: all), taken in turn from
+// each operation so every operation has examples, in plan order.
+func sampleRequests(all []Request, n int) []Request {
+	if n <= 0 || len(all) <= n {
+		return all
+	}
+	var ops []string
+	byOp := map[string][]int{}
+	for i, r := range all {
+		if _, ok := byOp[r.Operation]; !ok {
+			ops = append(ops, r.Operation)
+		}
+		byOp[r.Operation] = append(byOp[r.Operation], i)
+	}
+	keep := make([]bool, len(all))
+	for k, left := 0, n; left > 0; k++ {
+		for _, op := range ops {
+			if left > 0 && k < len(byOp[op]) {
+				keep[byOp[op][k]] = true
+				left--
+			}
+		}
+	}
+	out := make([]Request, 0, n)
+	for i, r := range all {
+		if keep[i] {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// sampledCount is the summary's requestFiles: 0 (left out) when every request was written.
+func sampledCount(written, planned int) int {
+	if written == planned {
+		return 0
+	}
+	return written
 }
 
 // newRunFolder creates the run folder; os.Mkdir fails on an existing one, so two runs in

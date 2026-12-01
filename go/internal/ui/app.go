@@ -1106,7 +1106,9 @@ func (a *App) DryRun(folder string, choice PostChoice) (Result, error) {
 	}
 	defer cleanup()
 	gen := a.switchCount()
-	r, err := a.command(context.Background(), []string{"--settings", settings}, "post", "--dry-run", a.abs(folder))
+	// 100 request files to look at, not one per request: the Review step needs the counts and
+	// the problems, and a 72,000-request folder spent minutes writing files nobody opens.
+	r, err := a.command(context.Background(), []string{"--settings", settings}, "post", "--dry-run", "--sample-requests", "100", a.abs(folder))
 	if err != nil {
 		return r, err
 	}
