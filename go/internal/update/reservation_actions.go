@@ -440,7 +440,7 @@ func checkInPost(ctx context.Context, env Env, cloud CheckInCloud, r *utility.Re
 		if err != nil {
 			return o.fail(true, err.Error())
 		}
-		if ok, err := o.sent(cloud.AssignRoom(jctx, r.Reservation, body)); !ok {
+		if ok, err := o.sent(sendUnlocked(ctx, func() error { return cloud.AssignRoom(jctx, r.Reservation, body) })); !ok {
 			return err
 		}
 	}
@@ -448,7 +448,7 @@ func checkInPost(ctx context.Context, env Env, cloud CheckInCloud, r *utility.Re
 	if err != nil {
 		return o.fail(true, err.Error())
 	}
-	if ok, err := o.sent(cloud.CheckIn(jctx, r.Reservation, body)); !ok {
+	if ok, err := o.sent(sendUnlocked(ctx, func() error { return cloud.CheckIn(jctx, r.Reservation, body) })); !ok {
 		return err
 	}
 	// A 2xx is not proof (UAT answered success to routing it did not store): read it back.
@@ -612,7 +612,11 @@ func cancelPost(ctx context.Context, env Env, cloud CancelCloud, r *utility.Resu
 	if err != nil {
 		return o.fail(true, err.Error())
 	}
-	number, err := cloud.CancelReservation(ohip.NoRepeat(ctx), r.Reservation, body)
+	var number string
+	err = sendUnlocked(ctx, func() (err error) {
+		number, err = cloud.CancelReservation(ohip.NoRepeat(ctx), r.Reservation, body)
+		return err
+	})
 	if ok, err := o.sent(err); !ok {
 		return err
 	}

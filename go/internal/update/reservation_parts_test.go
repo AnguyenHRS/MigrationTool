@@ -15,14 +15,14 @@ import (
 
 // resCloud is a fake OPERA Cloud for the reservation parts of phase 24d: alerts (with ids),
 // external references and UDFs of each reservation, in the getReservation shape. An update
-// body adds its alert or reference, or sets its UDF (numeric values as JSON numbers);
-// dropOthers makes the PUT lose every earlier alert.
+// body adds its alert or reference, or sets its UDF (numeric values as JSON numbers). reads
+// counts the getReservation calls.
 type resCloud struct {
-	mu         sync.Mutex
-	res        map[string]*resParts
-	puts       []string
-	nextID     int
-	dropOthers bool
+	mu     sync.Mutex
+	res    map[string]*resParts
+	puts   []string
+	nextID int
+	reads  int
 }
 
 type resParts struct {
@@ -43,6 +43,7 @@ func (c *resCloud) get(id string) *resParts {
 func (c *resCloud) ReservationForUpdate(_ context.Context, id string) (json.RawMessage, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.reads++
 	p := c.get(id)
 	return json.Marshal(map[string]any{"alerts": p.alerts, "externalReferences": p.refs,
 		"userDefinedFields": map[string]any{"characterUDFs": p.char, "numericUDFs": p.num, "dateUDFs": p.date}})
@@ -77,9 +78,6 @@ func (c *resCloud) UpdateReservation(_ context.Context, id string, body []byte) 
 		return err
 	}
 	p, r := c.get(id), b.Reservations[0]
-	if c.dropOthers {
-		p.alerts = nil
-	}
 	for _, a := range r.Alerts {
 		c.nextID++
 		a["id"] = fmt.Sprint(500 + c.nextID)
@@ -112,8 +110,9 @@ func partsCloud() *resCloud {
 }
 
 // TestReservationAlertCheckAndBody: the code through AlertsMapping, the area through the
-// migration's area names (empty = Reservation, unknown = Error); the same alert = Done; the
-// body is the collection's without its reservation-level flags.
+// migration's area names (empty = Reservation, unknown = Error); the body is the collection's
+// without its reservation-level flags. Alerts are sent with PUT: never read (phase 55), so the
+// alert already there is Ready.
 func TestReservationAlertCheckAndBody(t *testing.T) {
 	cloud := partsCloud()
 	env := commentEnv(t, alertAction, store.EntityReservation, "CONFIRMATION_NO,ALERT_CODE,AREA,DESCRIPTION\n"+
@@ -124,14 +123,14 @@ func TestReservationAlertCheckAndBody(t *testing.T) {
 		"V1,VCH,reservation,  voucher RECEIVED\n"+ // 6: the cloud's alert
 		"V9,PARK,,x\n", cloud) // 7: not migrated
 	rows := runCheck(t, alertAction, env)
-	if got, want := lineStatuses(rows), "2:Ready 3:Ready 4:Error 5:Error 6:Done 7:Waiting"; got != want {
+	if got, want := lineStatuses(rows), "2:Ready 3:Ready 4:Error 5:Error 6:Ready 7:Waiting"; got != want {
 		t.Fatalf("statuses = %s, want %s", got, want)
 	}
 	if rows[0].Target != "PARK @ Reservation" || rows[1].Target != "PARK @ CheckIn" || rows[2].Code != "LOBBY" || rows[3].Code != "ZZZ" {
 		t.Errorf("rows = %+v", rows[:4])
 	}
 	reqs, err := alertAction.Plan(env, rows)
-	if err != nil || len(reqs) != 2 {
+	if err != nil || len(reqs) != 3 {
 		t.Fatalf("plan %v %d", err, len(reqs))
 	}
 	want := `{"reservations":[{"alerts":[{"area":"Reservation","code":"PARK","description":"Parking paid","printerNotification":false,"screenNotification":true}],"hotelId":"HRSSG","reservationIdList":[{"id":"C1","type":"Reservation"}]}]}`
@@ -148,9 +147,8 @@ func TestReservationAlertCheckAndBody(t *testing.T) {
 	}
 }
 
-// TestReservationAlertPostLostStops: post and read-back; an earlier alert lost fails the line and
-// stops the run; a re-run sends nothing.
-func TestReservationAlertPostLostStops(t *testing.T) {
+// TestReservationAlertPost: one PUT per line, no read; a re-run sends nothing (job store).
+func TestReservationAlertPost(t *testing.T) {
 	cloud := partsCloud()
 	env := commentEnv(t, alertAction, store.EntityReservation, "CONFIRMATION_NO,ALERT_CODE,AREA,DESCRIPTION\nV1,PARK,,One\nV1,PARK,,Two\n", cloud)
 	env.Settings.Workers = 1
@@ -165,21 +163,11 @@ func TestReservationAlertPostLostStops(t *testing.T) {
 	if lineStatuses(rows) != "2:Done 3:Done" || len(cloud.puts) != puts {
 		t.Errorf("re-run %s, %d sent", lineStatuses(rows), len(cloud.puts)-puts)
 	}
-
-	cloud = partsCloud()
-	cloud.dropOthers = true
-	env = commentEnv(t, alertAction, store.EntityReservation, "CONFIRMATION_NO,ALERT_CODE,AREA,DESCRIPTION\nV1,PARK,,One\nV1,PARK,,Two\n", cloud)
-	env.Settings.Workers = 1
-	rows = runCheck(t, alertAction, env)
-	alertAction.Post(context.Background(), env, rows)
-	if lineStatuses(rows) != "2:Failed 3:Ready" || !strings.Contains(rows[0].Problem, "id 401") || len(cloud.puts) != 1 {
-		t.Errorf("lost: %s %q, %d sent", lineStatuses(rows), rows[0].Problem, len(cloud.puts))
-	}
 }
 
-// TestReservationExternalReference: one reference per type: same type and value = Done, another
-// value = Differs (OPERA's beside the CSV's, never sent); PMSID and OPERA refused; a new type is
-// added with the collection's body; the earlier references stay; a re-run sends nothing.
+// TestReservationExternalReference: PMSID and OPERA refused; every other line is sent with the
+// collection's body (PUT: never read, phase 55, so the same or another value of a type is sent
+// too); a re-run sends nothing.
 func TestReservationExternalReference(t *testing.T) {
 	cloud := partsCloud()
 	env := commentEnv(t, extRefAction, store.EntityReservation, "V5_CONFIRMATION_NO,EXT_REF_TYPE,EXT_REF\n"+
@@ -190,35 +178,32 @@ func TestReservationExternalReference(t *testing.T) {
 		"V1,OPERA,C1\n"+ // 6: OPERA's
 		"V1,GUESTID,\n", cloud) // 7: empty
 	rows := runCheck(t, extRefAction, env)
-	if got, want := lineStatuses(rows), "2:Ready 3:Done 4:Differs 5:Error 6:Error 7:Error"; got != want {
+	if got, want := lineStatuses(rows), "2:Ready 3:Ready 4:Ready 5:Error 6:Error 7:Error"; got != want {
 		t.Fatalf("statuses = %s, want %s", got, want)
 	}
-	if rows[2].Cloud != "AB12" || rows[2].Code != "ZZ99" || rows[3].Code != "PMSID" {
-		t.Errorf("rows = %+v / %+v", rows[2], rows[3])
+	if rows[3].Code != "PMSID" {
+		t.Errorf("row = %+v", rows[3])
 	}
 	reqs, _ := extRefAction.Plan(env, rows)
 	want := `{"reservations":[{"externalReferences":[{"id":"76706SF","idContext":"GUESTID"}],"hotelId":"HRSSG","reservationIdList":[{"id":"C1","type":"Reservation"}]}]}`
-	if len(reqs) != 1 || string(reqs[0].Body) != want {
+	if len(reqs) != 3 || string(reqs[0].Body) != want {
 		t.Fatalf("plan %+v\nwant %s", reqs, want)
 	}
 	sum, err := extRefAction.Post(context.Background(), env, rows)
-	if err != nil || lineStatuses(rows) != "2:Changed 3:Done 4:Differs 5:Error 6:Error 7:Error" || len(cloud.puts) != 1 || sum.Differs != 1 {
+	if err != nil || lineStatuses(rows) != "2:Changed 3:Changed 4:Changed 5:Error 6:Error 7:Error" || len(cloud.puts) != 3 || sum.Differs != 0 {
 		t.Fatalf("post %v: %s, %d sent, %+v", err, lineStatuses(rows), len(cloud.puts), sum)
-	}
-	if len(cloud.res["C1"].refs) != 4 {
-		t.Errorf("refs = %v", cloud.res["C1"].refs)
 	}
 	rows = runCheck(t, extRefAction, env)
 	extRefAction.Post(context.Background(), env, rows)
-	if rows[0].Status != "Done" || len(cloud.puts) != 1 {
+	if rows[0].Status != "Done" || len(cloud.puts) != 3 {
 		t.Errorf("re-run %s, %d sent", lineStatuses(rows), len(cloud.puts))
 	}
 }
 
-// TestReservationUDF: character, numeric and date UDFs; the same value = Done (a number compared
-// as a number, a date as a date), another value = Differs and never sent, an empty UDF = Ready;
-// UDFC14/15, unknown names, an empty value, a number or date that is not one = Error; each kind
-// in its own list, a number as a JSON number.
+// TestReservationUDF: character, numeric and date UDFs; UDFC14/15, unknown names, an empty value,
+// a number or date that is not one = Error; each kind in its own list, a number as a JSON number.
+// UDFs are sent with PUT: never read (phase 55), so a UDF holding the same or another value is
+// sent (OPERA's value replaced); one PUT per line; a re-run sends nothing.
 func TestReservationUDF(t *testing.T) {
 	cloud := partsCloud()
 	env := commentEnv(t, udfAction, store.EntityReservation, "CONFIRMATION_NO,UDF_NAME,UDF_VALUE\n"+
@@ -236,16 +221,17 @@ func TestReservationUDF(t *testing.T) {
 		"V1,UDFD03,31/01/2027\n"+ // 13: not a date
 		"V1,UDFC31,\n", cloud) // 14: empty value
 	rows := runCheck(t, udfAction, env)
-	if got, want := lineStatuses(rows), "2:Ready 3:Done 4:Differs 5:Done 6:Ready 7:Done 8:Ready 9:Error 10:Error 11:Error 12:Error 13:Error 14:Error"; got != want {
+	if got, want := lineStatuses(rows), "2:Ready 3:Ready 4:Ready 5:Ready 6:Ready 7:Ready 8:Ready 9:Error 10:Error 11:Error 12:Error 13:Error 14:Error"; got != want {
 		t.Fatalf("statuses = %s, want %s", got, want)
 	}
-	if rows[2].Cloud != "5040121077" || rows[2].Code != "999" || !strings.Contains(rows[7].Problem, "stamp") {
-		t.Errorf("rows = %+v / %+v", rows[2], rows[7])
+	if !strings.Contains(rows[7].Problem, "stamp") {
+		t.Errorf("row = %+v", rows[7])
 	}
 	reqs, _ := udfAction.Plan(env, rows)
-	if len(reqs) != 3 {
+	if len(reqs) != 7 {
 		t.Fatalf("%d requests", len(reqs))
 	}
+	reqs = []Request{reqs[0], reqs[4], reqs[6]} // lines 2, 6 and 8: one of each kind
 	for i, want := range []string{
 		`{"reservations":[{"hotelId":"HRSSG","reservationIdList":[{"id":"C1","type":"Reservation"}],"userDefinedFields":{"characterUDFs":[{"name":"UDFC30","value":"Gold guest"}]}}]}`,
 		`{"reservations":[{"hotelId":"HRSSG","reservationIdList":[{"id":"C1","type":"Reservation"}],"userDefinedFields":{"numericUDFs":[{"name":"UDFN02","value":12.5}]}}]}`,
@@ -256,17 +242,12 @@ func TestReservationUDF(t *testing.T) {
 		}
 	}
 	sum, err := udfAction.Post(context.Background(), env, rows)
-	if err != nil || sum.Changed != 3 || sum.Differs != 1 || len(cloud.puts) != 3 {
-		t.Fatalf("post %v %+v, %d sent: %s", err, sum, len(cloud.puts), lineStatuses(rows))
-	}
-	for _, p := range cloud.puts {
-		if strings.Contains(p, "UDFC23") {
-			t.Error("the Differs UDF was sent")
-		}
+	if err != nil || sum.Changed != 7 || sum.Differs != 0 || len(cloud.puts) != 7 || cloud.reads != 0 {
+		t.Fatalf("post %v %+v, %d sent, %d read: %s", err, sum, len(cloud.puts), cloud.reads, lineStatuses(rows))
 	}
 	rows = runCheck(t, udfAction, env)
 	udfAction.Post(context.Background(), env, rows)
-	if len(cloud.puts) != 3 || rows[0].Status != "Done" || rows[4].Status != "Done" || rows[6].Status != "Done" {
+	if len(cloud.puts) != 7 || rows[0].Status != "Done" || rows[4].Status != "Done" || rows[6].Status != "Done" {
 		t.Errorf("re-run %s, %d sent", lineStatuses(rows), len(cloud.puts))
 	}
 }

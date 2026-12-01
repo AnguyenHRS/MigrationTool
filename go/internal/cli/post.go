@@ -414,15 +414,18 @@ func (l *callLog) keep(id, run string, c ohip.Recorded) {
 	if c.Status < 200 || c.Status > 299 {
 		return
 	}
+	// The OAuth token request changes nothing in OPERA (and holds the client secret). It is never
+	// kept, even when it carries a write's audit tag: a write that is the run's first call (an
+	// update post reads nothing first, phase 55) fetches the token inside its own context.
+	if strings.HasSuffix(c.Path, auth.TokenPath) {
+		return
+	}
 	l.auditMu.RLock()
 	defer l.auditMu.RUnlock()
 	if l.audit == nil {
 		return
 	}
 	if c.Audit == nil {
-		if strings.HasSuffix(c.Path, auth.TokenPath) {
-			return // the OAuth token request changes nothing in OPERA (and holds the client secret)
-		}
 		l.missing.Add(1)
 		l.missingOnce.Do(func() {
 			fmt.Fprintf(l.stderr, "warning: audit: a write without a kept body (%s %s)\n", c.Method, c.Path)

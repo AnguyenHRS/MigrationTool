@@ -20,13 +20,12 @@ import (
 
 // commentCloud is a fake OPERA Cloud for reservation comments and block notes: the comments of
 // each cloud record, in the getReservation / getBlock shapes. A comment-add body appends its
-// comment with a new id; dropOthers makes the PUT replace every comment.
+// comment with a new id.
 type commentCloud struct {
-	mu         sync.Mutex
-	items      map[string][]cloudComment
-	puts       []string
-	nextID     int
-	dropOthers bool
+	mu     sync.Mutex
+	items  map[string][]cloudComment
+	puts   []string
+	nextID int
 }
 
 type cloudComment struct{ ID, Type, Location, Title, Text string }
@@ -55,9 +54,6 @@ func (c *commentCloud) BlockComments(_ context.Context, id string) (json.RawMess
 
 func (c *commentCloud) add(id string, n cloudComment, body []byte) {
 	c.puts = append(c.puts, string(body))
-	if c.dropOthers {
-		c.items[id] = nil
-	}
 	c.nextID++
 	n.ID = fmt.Sprint(800 + c.nextID)
 	c.items[id] = append(c.items[id], n)
@@ -151,8 +147,9 @@ var resAction, blockAction = FieldAction{ReservationComment}, FieldAction{BlockN
 
 // TestReservationCommentCheck: the type through CommentTypesMapping, the location through
 // CommentLocationTypesMapping (or from the type when empty), INTERNAL_YN Y/N/empty; unmapped
-// type or location = Error; the same comment in OPERA Cloud = Done; not migrated = Waiting; a
-// repeated line = Ignore; the alias header is read.
+// type or location = Error; not migrated = Waiting; a repeated line = Ignore; the alias header
+// is read. Comments are sent with PUT: OPERA Cloud is not read, so the comment already there is
+// Ready (phase 55).
 func TestReservationCommentCheck(t *testing.T) {
 	cloud := &commentCloud{items: map[string][]cloudComment{"C1": {{"701", "GEN", "RESERVATION", "", "Already there"}}}}
 	env := commentEnv(t, resAction, store.EntityReservation, "V5_CONFIRMATION_NO,COMMENT_TYPE,NOTIFICATION_LOCATION,INTERNAL_YN,COMMENTS\n"+
@@ -166,7 +163,7 @@ func TestReservationCommentCheck(t *testing.T) {
 		"V2,FIN,CASHIER,n,Cashier note\n"+ // 9: FIN @ CASHIER, not internal
 		"V1,RESERVATION,,,New comment\n", cloud) // 10: repeats 2
 	rows := runCheck(t, resAction, env)
-	if got, want := lineStatuses(rows), "2:Ready 3:Error 4:Error 5:Error 6:Error 7:Done 8:Waiting 9:Ready 10:Ignore"; got != want {
+	if got, want := lineStatuses(rows), "2:Ready 3:Error 4:Error 5:Error 6:Error 7:Ready 8:Waiting 9:Ready 10:Ignore"; got != want {
 		t.Fatalf("statuses = %s, want %s", got, want)
 	}
 	if rows[0].Target != "GEN @ RESERVATION" || rows[0].Reservation != "C1" || rows[7].Target != "FIN @ CASHIER, not internal" {
@@ -177,8 +174,8 @@ func TestReservationCommentCheck(t *testing.T) {
 	}
 }
 
-// TestReservationCommentBodyAndPost: the collection's body; post and read-back; an earlier
-// comment lost stops the run; a re-run sends nothing.
+// TestReservationCommentBodyAndPost: the collection's body; the post sends without reading; a
+// re-run sends nothing (job store).
 func TestReservationCommentBodyAndPost(t *testing.T) {
 	csv := "CONFIRMATION_NO,COMMENT_TYPE,NOTIFICATION_LOCATION,INTERNAL_YN,COMMENTS\nV1,RESERVATION,,,First\nV2,FIN,CASHIER,N,Second\n"
 	cloud := &commentCloud{items: map[string][]cloudComment{"C1": {{"701", "GEN", "RESERVATION", "", "Earlier"}}}}
@@ -208,21 +205,12 @@ func TestReservationCommentBodyAndPost(t *testing.T) {
 		t.Errorf("re-run %s, %d sent", lineStatuses(rows), len(cloud.puts)-puts)
 	}
 
-	cloud = &commentCloud{items: map[string][]cloudComment{"C1": {{"701", "GEN", "RESERVATION", "", "Earlier"}}}, dropOthers: true}
-	env = commentEnv(t, resAction, store.EntityReservation, "CONFIRMATION_NO,COMMENT_TYPE,COMMENTS\nV1,GEN,One\nV1,GEN,Two\n", cloud)
-	env.Settings.Workers = 1
-	// GEN as a location is unmapped: give the location column.
-	env.Rows = csvRows(t, resAction.Input(), "CONFIRMATION_NO,COMMENT_TYPE,NOTIFICATION_LOCATION,COMMENTS\nV1,GEN,RESERVATION,One\nV1,GEN,RESERVATION,Two\n")
-	rows = runCheck(t, resAction, env)
-	resAction.Post(context.Background(), env, rows)
-	if lineStatuses(rows) != "2:Failed 3:Ready" || !strings.Contains(rows[0].Problem, "id 701") || len(cloud.puts) != 1 {
-		t.Errorf("lost: %s %q, %d sent", lineStatuses(rows), rows[0].Problem, len(cloud.puts))
-	}
 }
 
 // TestBlockNoteCheck: the note type is the same code when OPERA Cloud's block note types hold
 // it (no BlockNoteTypesMapping in the folder); another code, or a snapshot without the list, is
-// an Error; the same note = Done; not migrated = Waiting.
+// an Error; not migrated = Waiting. Block notes are sent with PUT: never read, the note already
+// there is Ready (phase 55).
 func TestBlockNoteCheck(t *testing.T) {
 	cloud := &commentCloud{items: map[string][]cloudComment{"C1": {{"901", "GEN", "", "Rooming", "List due"}}}}
 	env := commentEnv(t, blockAction, store.EntityBlock, "V5_BLOCK_CODE,NOTE_CODE,NOTE_TITLE,NOTES\n"+
@@ -239,7 +227,7 @@ func TestBlockNoteCheck(t *testing.T) {
 		t.Errorf("rows = %+v / %+v", rows[0], rows[1])
 	}
 	env.Rows = csvRows(t, blockAction.Input(), "BLOCK_CODE,NOTE_CODE,NOTE_TITLE,NOTES\nV1,GEN,Rooming,List  due\n")
-	if rows := runCheck(t, blockAction, env); lineStatuses(rows) != "2:Done" {
+	if rows := runCheck(t, blockAction, env); lineStatuses(rows) != "2:Ready" {
 		t.Errorf("same note: %s", lineStatuses(rows))
 	}
 	env.Resolver.Catalogue = nil // a snapshot without the block note types proves nothing

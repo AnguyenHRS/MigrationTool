@@ -91,7 +91,7 @@ func fixedChargeLabel(code, start, end, freq string, amount float64) string {
 // migration's own fixed-charge step refuses).
 var ReservationFixedCharge = Field{
 	Name: "reservation-fixed-charge", Title: "Reservation fixed charge", Group: "Reservation",
-	Entity: store.EntityReservation, Operation: "postFixedCharges",
+	Entity: store.EntityReservation, Operation: "postFixedCharges", Guard: true,
 	Columns: []Column{
 		resIDColumn,
 		{Name: "TRX_CODE", Required: true, Mapping: mapTrxCode + ".json", Example: "2005", Help: "V5 transaction code, mapped to the OPERA Cloud transaction code"},
@@ -206,7 +206,7 @@ func linkKey(id string) string { return "link|" + id }
 // operation postReservationLinks (Oracle's sample). Done when the other one is among its links.
 var LinkedReservation = Field{
 	Name: "linked-reservation", Title: "Linked reservation", Group: "Reservation",
-	Entity: store.EntityReservation, Operation: "postReservationLinks",
+	Entity: store.EntityReservation, Operation: "postReservationLinks", Guard: true,
 	Columns: []Column{
 		resIDColumn,
 		{Name: "LINK_TO_CONFIRMATION_NO", Required: true, Aliases: []string{"LINK_TO_V5_CONFIRMATION_NO"}, Example: "5288794",
@@ -278,7 +278,7 @@ func relKey(target, sourceRelation string) string {
 // relationship with the other one in the same role.
 var ProfileRelationship = Field{
 	Name: "profile-relationship", Title: "Profile relationship", Group: "Profile",
-	Entity: store.EntityProfile, Operation: "postProfileRelationship",
+	Entity: store.EntityProfile, Operation: "postProfileRelationship", Guard: true,
 	Columns: []Column{
 		nameIDColumn,
 		{Name: "TARGET_V5_PROFILE_ID", Required: true, Example: "29470", Help: "V5 profile ID of the other profile; it waits until the migration has posted it"},
@@ -387,7 +387,7 @@ func negKey(rate, start, end string) string { return strings.ToUpper(rate) + "|"
 // (17g, Oracle's sample shape). Done when the profile holds that rate plan with the same dates.
 var ProfileNegotiatedRate = Field{
 	Name: "profile-negotiated-rate", Title: "Profile negotiated rate", Group: "Profile",
-	Entity: store.EntityProfile, Operation: "postNegotiatedRates",
+	Entity: store.EntityProfile, Operation: "postNegotiatedRates", Guard: true,
 	Columns: []Column{
 		nameIDColumn,
 		{Name: "RATE_CODE", Required: true, Mapping: mapRatePlan + ".json", Example: "CORP1", Help: "V5 rate code, mapped to the OPERA Cloud rate plan"},

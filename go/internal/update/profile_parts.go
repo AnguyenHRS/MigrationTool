@@ -275,7 +275,7 @@ func prefKey(group, code string) string { return strings.ToUpper(group) + "|" + 
 // ProfilePreference adds one preference per CSV line with the migration's postPreference.
 var ProfilePreference = Field{
 	Name: "profile-preference", Title: "Profile preference", Group: "Profile",
-	Entity: store.EntityProfile, Operation: "postPreference",
+	Entity: store.EntityProfile, Operation: "postPreference", Guard: true,
 	Columns: []Column{
 		nameIDColumn,
 		{Name: "PREFERENCE_TYPE", Required: true, Mapping: "HotelPreferencesGroupMapping.json", Example: "SPE", Help: "V5 special request type: gives the OPERA Cloud preference group"},

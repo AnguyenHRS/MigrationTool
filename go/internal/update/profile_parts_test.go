@@ -18,15 +18,14 @@ import (
 
 // profCloud is a fake OPERA Cloud for the profile parts of phase 24e: addresses and phones with
 // ids (getProfile shape), and preferences. A putProfile adds its address or phone with a new id;
-// a postPreference adds its preferences. dropOthers makes a putProfile lose every earlier one.
+// a postPreference adds its preferences.
 type profCloud struct {
-	mu         sync.Mutex
-	addr       map[string][]map[string]any
-	tel        map[string][]map[string]any
-	prefs      map[string][]ohip.ProfilePreference
-	puts       []string
-	nextID     int
-	dropOthers bool
+	mu     sync.Mutex
+	addr   map[string][]map[string]any
+	tel    map[string][]map[string]any
+	prefs  map[string][]ohip.ProfilePreference
+	puts   []string
+	nextID int
 }
 
 func newProfCloud() *profCloud {
@@ -56,9 +55,6 @@ func (c *profCloud) UpdateProfile(_ context.Context, id string, body []byte) err
 	c.nextID++
 	nid := fmt.Sprint(900 + c.nextID)
 	if b.ProfileDetails.Addresses != nil {
-		if c.dropOthers {
-			c.addr[id] = nil
-		}
 		a := b.ProfileDetails.Addresses.AddressInfo[0].Address
 		c.addr[id] = append(c.addr[id], map[string]any{"id": nid, "type": "Address", "address": a})
 	}
@@ -133,9 +129,9 @@ func profEnv(t *testing.T, a FieldAction, csv string, cloud *profCloud, defaultL
 var addrAction, phoneAction, prefAction = FieldAction{ProfileAddress}, FieldAction{ProfilePhone}, FieldAction{ProfilePreference}
 
 // TestProfileAddressCheckAndBody: the type through AddressTypesMapping (same code), the language
-// through LanguageMappings or the setting defaultLanguage (unset = Error), the same address =
-// Done, PRIMARY_YN Y while the profile has a primary address = Differs; the body is the
-// collection's without empty lines or fields.
+// through LanguageMappings or the setting defaultLanguage (unset = Error); the body is the
+// collection's without empty lines or fields. Addresses are sent with PUT: OPERA Cloud is not
+// read (phase 55), so the address already there and a second primary are Ready.
 func TestProfileAddressCheckAndBody(t *testing.T) {
 	cloud := newProfCloud()
 	csv := "NAME_ID,ADDRESS_TYPE,ADDRESS1,ADDRESS2,ADDRESS3,CITY,ZIP_CODE,STATE,COUNTRY,LANGUAGE,PRIMARY_YN\n" +
@@ -148,15 +144,15 @@ func TestProfileAddressCheckAndBody(t *testing.T) {
 		"V1,BUSINESS,3 Road,,,Singapore,,,SG,,\n" // 8: no language, no default
 	env := profEnv(t, addrAction, csv, cloud, "")
 	rows := runCheck(t, addrAction, env)
-	if got, want := lineStatuses(rows), "2:Ready 3:Done 4:Differs 5:Error 6:Error 7:Error 8:Error"; got != want {
+	if got, want := lineStatuses(rows), "2:Ready 3:Ready 4:Ready 5:Error 6:Error 7:Error 8:Error"; got != want {
 		t.Fatalf("statuses = %s, want %s", got, want)
 	}
-	if rows[2].Cloud != "address id 301 (HOME)" || !strings.Contains(rows[6].Problem, "defaultLanguage") {
-		t.Errorf("rows = %+v / %+v", rows[2], rows[6])
+	if !strings.Contains(rows[6].Problem, "defaultLanguage") || len(cloud.puts) != 0 {
+		t.Errorf("rows = %+v, %d sent", rows[6], len(cloud.puts))
 	}
 	reqs, _ := addrAction.Plan(env, rows)
 	want := `{"profileDetails":{"addresses":{"addressInfo":[{"address":{"addressLine":["9 Raffles Place"],"cityName":"Singapore","country":{"value":"SG"},"language":"E","postalCode":"048619","primaryInd":false,"type":"BUSINESS"}}]},"registeredProperty":"HRSSG"},"profileIdList":[{"id":"C1","type":"Profile"}]}`
-	if len(reqs) != 1 || string(reqs[0].Body) != want || reqs[0].Path != "/crm/v1/profiles/C1" || reqs[0].Operation != "putProfile" {
+	if len(reqs) != 3 || string(reqs[0].Body) != want || reqs[0].Path != "/crm/v1/profiles/C1" || reqs[0].Operation != "putProfile" {
 		t.Fatalf("plan %+v\nwant %s", reqs, want)
 	}
 
@@ -167,9 +163,8 @@ func TestProfileAddressCheckAndBody(t *testing.T) {
 	}
 }
 
-// TestProfileAddressPostLostStops: post and read-back (the earlier address still there by id);
-// an earlier address lost fails the line and stops the run; a re-run sends nothing.
-func TestProfileAddressPostLostStops(t *testing.T) {
+// TestProfileAddressPost: one PUT per line, no read; a re-run sends nothing (job store).
+func TestProfileAddressPost(t *testing.T) {
 	csv := "NAME_ID,ADDRESS_TYPE,ADDRESS1,CITY,LANGUAGE\nV1,BUSINESS,9 Raffles Place,Singapore,E\nV1,BILLING,5 Bay Road,Singapore,E\n"
 	cloud := newProfCloud()
 	env := profEnv(t, addrAction, csv, cloud, "")
@@ -186,20 +181,12 @@ func TestProfileAddressPostLostStops(t *testing.T) {
 		t.Errorf("re-run %s, %d sent", lineStatuses(rows), len(cloud.puts)-puts)
 	}
 
-	cloud = newProfCloud()
-	cloud.dropOthers = true
-	env = profEnv(t, addrAction, csv, cloud, "")
-	env.Settings.Workers = 1
-	rows = runCheck(t, addrAction, env)
-	addrAction.Post(context.Background(), env, rows)
-	if lineStatuses(rows) != "2:Failed 3:Ready" || !strings.Contains(rows[0].Problem, "id 301") || len(cloud.puts) != 1 {
-		t.Errorf("lost: %s %q, %d sent", lineStatuses(rows), rows[0].Problem, len(cloud.puts))
-	}
 }
 
 // TestProfilePhone: the use type through PhoneMappings, the tech type given or derived (FAX for a
-// fax use type), WEB refused, the same phone (digits) = Done, primary asked while one exists =
-// Differs; putProfile telephones body; post, read-back and a re-run that sends nothing.
+// fax use type), WEB refused; putProfile telephones body; post and a re-run that sends nothing.
+// Phones are sent with PUT: never read (phase 55), so the phone already there and a second
+// primary are sent.
 func TestProfilePhone(t *testing.T) {
 	cloud := newProfCloud()
 	env := profEnv(t, phoneAction, "NAME_ID,PHONE_TECH_TYPE,PHONE_USE_TYPE,PHONE_NUMBER,PHONE_EXT,PRIMARY_YN\n"+
@@ -211,22 +198,22 @@ func TestProfilePhone(t *testing.T) {
 		"V1,PAGER,HOME,1,,\n"+ // 7: tech type
 		"V1,,NOPE,1,,\n", cloud, "") // 8: unmapped
 	rows := runCheck(t, phoneAction, env)
-	if got, want := lineStatuses(rows), "2:Ready 3:Ready 4:Done 5:Differs 6:Error 7:Error 8:Error"; got != want {
+	if got, want := lineStatuses(rows), "2:Ready 3:Ready 4:Ready 5:Ready 6:Error 7:Error 8:Error"; got != want {
 		t.Fatalf("statuses = %s, want %s", got, want)
 	}
-	if rows[1].Target != "FAX HOME FAX" || rows[3].Cloud != "phone id 601 (HOME)" {
-		t.Errorf("rows = %+v / %+v", rows[1], rows[3])
+	if rows[1].Target != "FAX HOME FAX" {
+		t.Errorf("row = %+v", rows[1])
 	}
 	reqs, _ := phoneAction.Plan(env, rows)
 	want := `{"profileDetails":{"telephones":{"telephoneInfo":[{"telephone":{"extension":"204","phoneNumber":"+65 6123 4567","phoneTechType":"PHONE","phoneUseType":"BUSINESS","primaryInd":false}}]}},"profileIdList":[{"id":"C1","type":"Profile"}]}`
-	if len(reqs) != 2 || string(reqs[0].Body) != want {
+	if len(reqs) != 4 || string(reqs[0].Body) != want {
 		t.Fatalf("plan %d\n got %s\nwant %s", len(reqs), reqs[0].Body, want)
 	}
 	if strings.Contains(string(reqs[1].Body), "extension") {
 		t.Errorf("empty extension sent: %s", reqs[1].Body)
 	}
 	sum, err := phoneAction.Post(context.Background(), env, rows)
-	if err != nil || sum.Changed != 2 || sum.Differs != 1 || len(cloud.tel["C1"]) != 3 {
+	if err != nil || sum.Changed != 4 || sum.Differs != 0 || len(cloud.puts) != 4 {
 		t.Fatalf("post %v %+v, %d phones", err, sum, len(cloud.tel["C1"]))
 	}
 	puts := len(cloud.puts)
@@ -238,8 +225,9 @@ func TestProfilePhone(t *testing.T) {
 }
 
 // TestProfilePreference: the group from the V5 type and the code as the migration resolves them
-// (a code not in the type's group = Error, known bug 5); the same group and code = Done; GLOBAL_YN;
-// the migration's postPreference body; post and a re-run that sends nothing.
+// (a code not in the type's group = Error, known bug 5); GLOBAL_YN; the migration's postPreference
+// body. Preferences are sent with POST, so the post reads the profile once: the same group and
+// code there = Done, not sent (phase 55); a re-run sends nothing.
 func TestProfilePreference(t *testing.T) {
 	cloud := newProfCloud()
 	env := profEnv(t, prefAction, "NAME_ID,PREFERENCE_TYPE,PREFERENCE,GLOBAL_YN\n"+
@@ -250,7 +238,7 @@ func TestProfilePreference(t *testing.T) {
 		"V1,,NS,\n"+ // 6: no type
 		"V1,PRS,NS,maybe\n", cloud, "") // 7: GLOBAL_YN
 	rows := runCheck(t, prefAction, env)
-	if got, want := lineStatuses(rows), "2:Ready 3:Done 4:Error 5:Ignore 6:Error 7:Error"; got != want {
+	if got, want := lineStatuses(rows), "2:Ready 3:Ready 4:Error 5:Ignore 6:Error 7:Error"; got != want {
 		t.Fatalf("statuses = %s, want %s", got, want)
 	}
 	if rows[0].Target != "SMOKING NS" || !strings.Contains(rows[2].Problem, "not in group SPECIALS") {
@@ -258,10 +246,10 @@ func TestProfilePreference(t *testing.T) {
 	}
 	reqs, _ := prefAction.Plan(env, rows)
 	want := `{"preferenceCollections":[{"preference":[{"global":false,"hotels":"HRSSG","preferenceValue":"NS"}],"preferenceType":"SMOKING"}],"profileIdList":{"id":"C1","type":"Profile"}}`
-	if len(reqs) != 1 || string(reqs[0].Body) != want || reqs[0].Method != "POST" || reqs[0].Path != "/crm/v1/profiles/C1/preferences" {
+	if len(reqs) != 2 || string(reqs[0].Body) != want || reqs[0].Method != "POST" || reqs[0].Path != "/crm/v1/profiles/C1/preferences" {
 		t.Fatalf("plan %+v\nwant %s", reqs, want)
 	}
-	if _, err := prefAction.Post(context.Background(), env, rows); err != nil || rows[0].Status != "Changed" || len(cloud.prefs["C1"]) != 2 {
+	if _, err := prefAction.Post(context.Background(), env, rows); err != nil || rows[0].Status != "Changed" || rows[1].Status != "Done" || len(cloud.prefs["C1"]) != 2 {
 		t.Fatalf("post %v: %s %v", err, lineStatuses(rows), cloud.prefs["C1"])
 	}
 	rows = runCheck(t, prefAction, env)

@@ -16,14 +16,12 @@ import (
 )
 
 // arFieldCloud is a fake OPERA Cloud for the AR fields: accounts by ID, found by number.
-// dropName makes a PUT clear the account name (a value the PUT does not send, lost); ignore
-// answers 2xx and changes nothing.
+// ignore answers 2xx and changes nothing.
 type arFieldCloud struct {
 	mu       sync.Mutex
 	accounts map[string]*arAcc
 	writes   []string
 	nextID   int
-	dropName bool
 	ignore   bool
 }
 
@@ -82,9 +80,6 @@ func (c *arFieldCloud) UpdateARAccount(_ context.Context, id string, body []byte
 		v := b.AccountDetails.CreditLimit.Amount
 		a.Credit = &v
 	}
-	if c.dropName {
-		a.Name = ""
-	}
 	return nil
 }
 
@@ -141,10 +136,10 @@ func arFieldFixture(t *testing.T, a FieldAction, csv string) (Env, *arFieldCloud
 	return env, cloud
 }
 
-// TestARTypeCheck: every line's outcome. Same type = Done; same type, another credit limit =
-// Ready; another type = Ready (overwritten, never Differs); not in OPERA Cloud = Waiting; a number
-// on two accounts, an empty type or a bad credit limit = Error; the store's account (renamed
-// number) is found by the V5 number.
+// TestARTypeCheck: every line's outcome. AR type is sent with PUT, so OPERA Cloud is not read
+// for it (phase 55): the type held, another credit limit or another type are all Ready (sent,
+// overwritten); not in OPERA Cloud = Waiting; a number on two accounts, an empty type or a bad
+// credit limit = Error; the store's account (renamed number) is found by the V5 number.
 func TestARTypeCheck(t *testing.T) {
 	env, _ := arFieldFixture(t, arTypeAction, "AR_NUMBER,AR_TYPE,CREDIT_LIMIT\n"+
 		"CO002,city,\n"+ // 2: the type held
@@ -160,7 +155,7 @@ func TestARTypeCheck(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := lineStatuses(rows), "2:Done 3:Done 4:Ready 5:Ready 6:Waiting 7:Error 8:Error 9:Error 10:Ready"; got != want {
+	if got, want := lineStatuses(rows), "2:Ready 3:Ready 4:Ready 5:Ready 6:Waiting 7:Error 8:Error 9:Error 10:Ready"; got != want {
 		t.Fatalf("statuses = %s, want %s", got, want)
 	}
 	if rows[8].Account != "4029" || rows[3].Account != "4021" {
@@ -168,8 +163,8 @@ func TestARTypeCheck(t *testing.T) {
 	}
 }
 
-// TestARTypePost: the PUT carries the new type, the account's flags and address; the read-back
-// shows the type; a rerun sends nothing.
+// TestARTypePost: the PUT carries the new type, the account's flags and address; a rerun finds
+// the line Done in the job store and sends nothing.
 func TestARTypePost(t *testing.T) {
 	env, cloud := arFieldFixture(t, arTypeAction, "AR_NUMBER,AR_TYPE,CREDIT_LIMIT\nCO001,CITY,1500\n")
 	ctx := context.Background()
@@ -195,28 +190,23 @@ func TestARTypePost(t *testing.T) {
 	}
 }
 
-// TestARTypeReadBack: a PUT that clears a value it does not send (the name) or is ignored fails
-// the line.
-func TestARTypeReadBack(t *testing.T) {
-	for name, set := range map[string]func(*arFieldCloud){
-		"name lost": func(c *arFieldCloud) { c.dropName = true },
-		"ignored":   func(c *arFieldCloud) { c.ignore = true },
-	} {
-		env, cloud := arFieldFixture(t, arTypeAction, "AR_NUMBER,AR_TYPE\nCO001,CITY\n")
-		set(cloud)
-		ctx := context.Background()
-		rows, _ := arTypeAction.Check(ctx, env)
-		if _, err := arTypeAction.Post(ctx, env, rows); err != nil {
-			t.Fatal(err)
-		}
-		if rows[0].Status != utility.Failed || !strings.Contains(rows[0].Problem, "read back") {
-			t.Errorf("%s: %+v", name, rows[0])
-		}
+// TestARTypeAnswerIsResult: OHIP's 2xx is the result: no read-back (phase 55).
+func TestARTypeAnswerIsResult(t *testing.T) {
+	env, cloud := arFieldFixture(t, arTypeAction, "AR_NUMBER,AR_TYPE\nCO001,CITY\n")
+	cloud.ignore = true
+	ctx := context.Background()
+	rows, _ := arTypeAction.Check(ctx, env)
+	if _, err := arTypeAction.Post(ctx, env, rows); err != nil {
+		t.Fatal(err)
+	}
+	if rows[0].Status != utility.Changed || len(cloud.writes) != 1 {
+		t.Errorf("%+v, writes %d", rows[0], len(cloud.writes))
 	}
 }
 
-// TestARNoteCheckAndPost: the same note (case and spaces aside) = Done, a new one = Ready and
-// added with the account's number and profile; the read-back keeps the earlier note.
+// TestARNoteCheckAndPost: AR notes are sent with POST, so the post reads the account first
+// (phase 55): the same note (case and spaces aside) = Done, not sent; a new one is added with
+// the account's number and profile. The check reads no notes.
 func TestARNoteCheckAndPost(t *testing.T) {
 	env, cloud := arFieldFixture(t, arNoteAction, "AR_NUMBER,NOTE_TITLE,NOTES\n"+
 		"CO001,terms,pay  BY 30\n"+ // 2: held
@@ -228,13 +218,13 @@ func TestARNoteCheckAndPost(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := lineStatuses(rows), "2:Done 3:Ready 4:Error 5:Waiting"; got != want {
+	if got, want := lineStatuses(rows), "2:Ready 3:Ready 4:Error 5:Waiting"; got != want {
 		t.Fatalf("statuses = %s, want %s", got, want)
 	}
 	if _, err := arNoteAction.Post(ctx, env, rows); err != nil {
 		t.Fatal(err)
 	}
-	if rows[1].Status != utility.Changed || len(cloud.writes) != 1 {
+	if rows[0].Status != utility.Done || rows[1].Status != utility.Changed || len(cloud.writes) != 1 {
 		t.Fatalf("post: %+v %v", rows[1], cloud.writes)
 	}
 	w := cloud.writes[0]

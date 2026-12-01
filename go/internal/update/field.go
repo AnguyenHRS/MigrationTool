@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
-	"sync/atomic"
+	"time"
 
 	"oxi2ohip/internal/csvin"
 	"oxi2ohip/internal/ohip"
@@ -23,10 +23,14 @@ import (
 //   - the CSV carries the V5 ID; the OPERA Cloud ID comes only from the job store (a V5 ID
 //     not there waits);
 //   - codes are V5 codes, resolved through the mapping files and catalogue (hard rules 1, 4);
-//   - OPERA Cloud is read before anything is sent: the same content there = Done; a
-//     single-value field holding another value is Differs and never overwritten;
-//   - a post reads the record back: the new item and every item read before must be there,
-//     else the line fails and the run stops.
+//   - the check never reads OPERA Cloud: a line the job store says was sent is Done, the rest
+//     Ready (phase 55, user 2026-12-01: only the duplicate guard reads);
+//   - a field sent with POST (Guard) adds a new item at each send, so the post reads its record
+//     once, just before the record's first line: the same content there = Done, another version
+//     = Differs, neither sent. A field sent with PUT is never read: its value replaces OPERA
+//     Cloud's, and a list item added there by hand may be added again;
+//   - no read-back: OHIP's answer is the line's result; a failed line never stops the run, and
+//     a locked record (ohip.Locked) is tried again after a pause.
 
 // Column is one CSV column of a field's template. Fields in sorted key order.
 type Column struct {
@@ -66,10 +70,15 @@ type Field struct {
 	Entity             string   // store entity of the record the V5 ID names (store.EntityProfile)
 	Columns            []Column // Columns[0] is the V5 ID
 	Operation          string   // the write operation, for the dry run's request files
+	// Guard: the field is sent with POST, which adds an item at each call, so the post reads the
+	// record (Read) once before sending and never sends what is there (phase 55). Set exactly on
+	// the fields whose request method is POST (TestGuardIsPOST).
+	Guard bool
 	// Parse turns a line into its item, codes resolved; an error is the line's problem and
 	// code the V5 value at fault ("" when none).
 	Parse func(env Env, row csvin.Row) (it Item, code string, err error)
-	// Read reads the items of one cloud record.
+	// Read reads the items of one cloud record. Only a Guard field's Read is called (phase 55);
+	// a PUT field's Read stays as the record of what its item looks like in OPERA Cloud.
 	Read func(ctx context.Context, cloud any, id string) ([]CloudItem, error)
 	// Body builds the request that adds it to cloud record id.
 	Body func(env Env, id string, it Item) (Request, error)
@@ -266,8 +275,11 @@ func decide(it Item, have []CloudItem, claimed map[string]bool) (status, cloud s
 	return utility.Ready, ""
 }
 
-// Check reads each cloud record once and decides its Ready lines: Done (OPERA Cloud holds
-// the same content), Differs (a single-value field holds another value) or Ready.
+// Check decides the lines without reading OPERA Cloud for duplicates (phase 55): a line whose
+// job is done was sent by an earlier run (Done); a list item of a PUT field whose answer was
+// lost is an error (a resend could add it twice: checked by hand); the rest is Ready. A Guard
+// field's Done and Differs are found by the post's read. A field's Resolve (the reservation's
+// currency, the profiles' types) still runs: it completes the body, it does not compare.
 func (a FieldAction) Check(ctx context.Context, env Env) ([]utility.Result, error) {
 	if err := a.Validate(env); err != nil {
 		return nil, err
@@ -290,35 +302,36 @@ func (a FieldAction) Check(ctx context.Context, env Env) ([]utility.Result, erro
 			ls[i].it, r.Target = it, it.Label
 		}
 	}
-	ids, groups := a.byCloud(rows)
-	read := make([]bool, len(rows))
-	forEach(ctx, env.Workers(), len(ids), func(n int) {
-		have, err := a.F.Read(ctx, env.Cloud, ids[n])
-		claimed := map[string]bool{}
-		for _, i := range groups[ids[n]] {
-			claimed[ls[i].it.Key] = true
-		}
-		for _, i := range groups[ids[n]] {
-			r := &rows[i]
-			read[i] = true
-			if err != nil {
-				r.Status, r.Severity, r.Problem = utility.Error, "error", fmt.Sprintf("read %s %s: %v", a.F.Entity, ids[n], err)
-				continue
-			}
-			r.Status, r.Cloud = decide(ls[i].it, have, claimed)
-			if r.Status == utility.Differs {
-				r.Severity, r.Code, r.Problem = "error", ls[i].it.Value, "OPERA Cloud holds another value: never overwritten, fix it by hand"
-			} else if r.Status == utility.Done {
-				r.Problem = "already in OPERA Cloud"
-			}
-		}
-	})
+	if env.Store == nil {
+		return rows, nil
+	}
 	for i := range rows {
-		if rows[i].Status == utility.Ready && !read[i] { // stopped before this record was read
-			rows[i].Status, rows[i].Severity, rows[i].Problem = utility.Error, "error", fmt.Sprintf("not read: %v", ctx.Err())
+		r := &rows[i]
+		if r.Status != utility.Ready {
+			continue
+		}
+		j, ok, err := env.Store.Get(ctx, store.EntityMissingData, jobKey(r.Key, ls[i].it), a.F.Name)
+		if err != nil {
+			return nil, err
+		}
+		switch {
+		case !ok:
+		case j.Status == store.Done:
+			r.Status, r.Problem = utility.Done, "sent by an earlier run"
+		case j.Status == store.Inflight && a.lostListItem(ls[i].it):
+			r.Status, r.Severity, r.Problem = utility.Error, "error", lostAnswer(j.LastError)
 		}
 	}
 	return rows, nil
+}
+
+// lostListItem: a PUT field's list item (a note, a comment) whose answer was lost is not sent
+// again, since OPERA Cloud may hold it already and nothing reads it. A single value (a UDF) is
+// sent again: the same value twice changes nothing. A Guard field's read settles it.
+func (a FieldAction) lostListItem(it Item) bool { return !a.F.Guard && it.Slot == "" }
+
+func lostAnswer(cause string) string {
+	return "answer lost on an earlier run (" + cause + "): not sent again, it may be in OPERA Cloud already; check it there, then remove the line"
 }
 
 // byCloud groups the Ready row indexes by cloud record, in line order.
@@ -395,10 +408,10 @@ func jobKey(v5 string, it Item) string {
 }
 
 // Post sends the Ready lines, one job each (entity missingData, step the field), the lines of
-// one cloud record one after another and the records with the migration's workers. A line
-// whose read-back fails stops the run: no further line is started; the ones not reached stay
-// Ready (counted as waiting). A Done line whose job is still open (an answer lost before) is
-// closed.
+// one cloud record one after another and the records with the migration's workers. A Guard
+// field's record is read once, before its first line (decide: Done and Differs are not sent).
+// OHIP's answer is the line's result: no read-back, and a failed line never stops the run (phase
+// 55). Only a job store error stops it. A Done line whose job is still open is closed.
 func (a FieldAction) Post(ctx context.Context, env Env, rows []utility.Result) (utility.Summary, error) {
 	if err := a.Validate(env); err != nil {
 		return utility.Summary{}, err
@@ -420,13 +433,13 @@ func (a FieldAction) Post(ctx context.Context, env Env, rows []utility.Result) (
 		}
 	}
 	ids, groups := a.byCloud(rows)
-	var stopped atomic.Bool
-	dispatch, stop := context.WithCancel(ctx) // stops handing out records; running calls finish
+	dispatch, stop := context.WithCancel(ctx) // a store error stops handing out records
 	defer stop()
-	// The lines of each record that the check matched or kept: see decide.
+	// The lines of each record in the file: a cloud item one of them matches is that line's,
+	// not another version of a Guard line (see decide).
 	claimed := map[string]map[string]bool{}
 	for _, r := range rows {
-		if it, ok := its[r.Line]; ok && (r.Status == utility.Ready || r.Status == utility.Done || r.Status == utility.Differs) {
+		if it, ok := its[r.Line]; ok && (r.Status == utility.Ready || r.Status == utility.Done) {
 			id := cloudOf(r, a.F.Entity)
 			if claimed[id] == nil {
 				claimed[id] = map[string]bool{}
@@ -436,124 +449,127 @@ func (a FieldAction) Post(ctx context.Context, env Env, rows []utility.Result) (
 	}
 	errs := make([]error, len(ids))
 	forEach(dispatch, env.Workers(), len(ids), func(n int) {
-		for _, i := range groups[ids[n]] {
-			if stopped.Load() {
+		id := ids[n]
+		var have []CloudItem
+		if a.F.Guard {
+			var err error
+			if have, err = a.F.Read(ctx, env.Cloud, id); err != nil {
+				for _, i := range groups[id] {
+					rows[i].Status, rows[i].Severity, rows[i].Problem = utility.Failed, "error",
+						fmt.Sprintf("read %s %s before sending: %v", a.F.Entity, id, err)
+				}
 				return
 			}
-			failed, err := a.postLine(ctx, env, &rows[i], its[rows[i].Line], ids[n], claimed[ids[n]])
-			if err != nil || failed {
-				stopped.Store(true)
-				stop()
-			}
-			if err != nil {
+		}
+		for _, i := range groups[id] {
+			if err := a.postLine(ctx, env, &rows[i], its[rows[i].Line], id, have, claimed[id]); err != nil {
 				errs[n] = err
+				stop()
 				return
 			}
 		}
 	})
-	if stopped.Load() {
-		for i := range rows {
-			if rows[i].Status == utility.Ready {
-				rows[i].Problem = "not sent: the run stopped at a failed line"
-			}
+	err := errors.Join(errs...)
+	for i := range rows {
+		if rows[i].Status == utility.Ready && err != nil {
+			rows[i].Problem = "not sent: the run stopped at a job store error"
 		}
 	}
-	return summarize(rows), errors.Join(errs...)
+	return summarize(rows), err
 }
 
-// postLine reads the record, sends the line's request and reads it back. failed reports a
-// Failed line; err only a store error. claimed: the keys of the file's lines for this record.
-func (a FieldAction) postLine(ctx context.Context, env Env, r *utility.Result, it Item, id string, claimed map[string]bool) (failed bool, err error) {
+// postLine sends one line and keeps OHIP's answer as its result. have: the record's items read
+// before (Guard fields only); claimed: the keys of the file's lines for this record. err is only
+// a job store error.
+func (a FieldAction) postLine(ctx context.Context, env Env, r *utility.Result, it Item, id string, have []CloudItem, claimed map[string]bool) error {
 	st := env.Store
 	j, err := st.Enqueue(ctx, store.EntityMissingData, jobKey(r.Key, it), a.F.Name, filepath.Base(env.File), "")
-	if err == nil && j.Status == store.Done { // sent before, gone from OPERA Cloud since
-		j, err = st.Reopen(ctx, j, "not found again in OPERA Cloud")
-	}
 	if err != nil {
-		return false, err
+		return err
 	}
-	fail := func(definite bool, cause string) (bool, error) {
+	if j.Status == store.Done {
+		r.Status, r.Problem = utility.Done, "sent by an earlier run"
+		return nil
+	}
+	fail := func(definite bool, cause string) error {
 		r.Status, r.Severity, r.Problem = utility.Failed, "error", cause
 		if j.Status != store.Inflight {
-			return true, nil // nothing sent: the job stays pending
+			return nil // nothing sent: the job stays pending
 		}
 		if definite {
 			_, err = st.Fail(ctx, j, cause)
 		} else {
 			_, err = st.Unknown(ctx, j, cause)
 		}
-		return true, err
+		return err
 	}
-	// Read again just before: the check may be old, and the read-back compares with this.
-	before, err := a.F.Read(ctx, env.Cloud, id)
-	if err != nil {
-		return fail(true, fmt.Sprintf("read %s %s before sending: %v", a.F.Entity, id, err))
-	}
-	status, cloud := decide(it, before, claimed)
-	if status != utility.Ready {
-		r.Status, r.Cloud = status, cloud
-		if status == utility.Done {
+	if a.F.Guard {
+		switch status, cloud := decide(it, have, claimed); status {
+		case utility.Done:
+			r.Status, r.Problem = utility.Done, "already in OPERA Cloud"
 			if j, err = st.Begin(ctx, j); err == nil {
 				_, err = st.Done(ctx, j, id)
 			}
-			r.Problem = "already in OPERA Cloud"
+			return err
+		case utility.Differs:
+			r.Status, r.Cloud, r.Severity, r.Code, r.Problem = utility.Differs, cloud, "error", it.Value,
+				"OPERA Cloud holds another version: not sent (it would be added beside it), fix it by hand"
+			return nil
 		}
-		return false, err
 	}
 	req, err := a.F.Body(env, id, it)
 	if err != nil {
 		return fail(true, err.Error())
 	}
 	if j, err = st.Begin(ctx, j); err != nil {
-		return false, err
+		return err
 	}
-	// Every action here adds missing data: a lost answer is not repeated by Retry (phase 32l);
-	// the next check reads OPERA Cloud first.
+	// Every action here adds missing data: a lost answer is not repeated by Retry (phase 32l).
 	jctx := ohip.NoRepeat(store.WithJob(ctx, store.EntityMissingData, j.SrcID, a.F.Name))
-	var sendErr error
-	if a.F.SendTo != nil {
-		sendErr = a.F.SendTo(jctx, env.Cloud, id, req)
-	} else {
-		sendErr = a.F.Send(jctx, env.Cloud, id, req.Body)
-	}
-	if err := sendErr; err != nil {
-		if ohip.Definite(err) {
-			return fail(true, err.Error())
+	sendErr := sendUnlocked(ctx, func() error {
+		if a.F.SendTo != nil {
+			return a.F.SendTo(jctx, env.Cloud, id, req)
 		}
-		return fail(false, "answer lost ("+err.Error()+"); the next check reads OPERA Cloud first")
-	}
-	back, err := a.F.Read(ctx, env.Cloud, id)
-	if err != nil {
-		return fail(false, fmt.Sprintf("read back failed (%v); the next check reads OPERA Cloud first", err))
-	}
-	if s, _ := decide(it, back, nil); s != utility.Done {
-		return fail(true, "read back: the new item is not in OPERA Cloud")
-	}
-	if lost := missing(before, back); len(lost) > 0 {
-		return fail(true, fmt.Sprintf("read back: %d item(s) read before are gone (%s)", len(lost), strings.Join(lost, ", ")))
+		return a.F.Send(jctx, env.Cloud, id, req.Body)
+	})
+	if sendErr != nil {
+		if ohip.Definite(sendErr) {
+			return fail(true, sendErr.Error())
+		}
+		next := "the next post sends it again"
+		if a.lostListItem(it) {
+			next = "not sent again: check it in OPERA Cloud"
+		} else if a.F.Guard {
+			next = "the next post reads OPERA Cloud first"
+		}
+		return fail(false, "answer lost ("+sendErr.Error()+"); "+next)
 	}
 	if _, err = st.Done(ctx, j, id); err != nil {
-		return false, err
+		return err
 	}
 	r.Status, r.Severity, r.Problem = utility.Changed, "", ""
-	return false, nil
+	return nil
 }
 
-// missing lists the items of before that back no longer holds: by cloud id, else by content.
-// Content is never named (it may be personal data): an item is named by its id or its slot.
-func missing(before, back []CloudItem) []string {
-	ids, keys := map[string]bool{}, map[string]bool{}
-	for _, b := range back {
-		ids[b.ID], keys[b.Key] = true, true
-	}
-	var out []string
-	for _, b := range before {
-		switch {
-		case b.ID != "" && !ids[b.ID]:
-			out = append(out, "id "+b.ID)
-		case b.ID == "" && !keys[b.Key]:
-			out = append(out, "an item without id")
+// lockDelays are the pauses before a locked write is tried again: the orchestrator's verify
+// delays (5 s, 20 s). Tests set them to zero.
+var lockDelays = []time.Duration{5 * time.Second, 20 * time.Second}
+
+// sendUnlocked sends, and sends again after a pause while OPERA answers that the record is
+// locked (ohip.Locked: another call is changing it; nothing was changed). The last answer is
+// returned.
+func sendUnlocked(ctx context.Context, send func() error) error {
+	for try := 0; ; try++ {
+		err := send()
+		if !ohip.Locked(err) || try >= len(lockDelays) {
+			return err
+		}
+		t := time.NewTimer(lockDelays[try])
+		select {
+		case <-ctx.Done():
+			t.Stop()
+			return err
+		case <-t.C:
 		}
 	}
-	return out
 }

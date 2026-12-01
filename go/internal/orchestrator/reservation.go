@@ -612,25 +612,9 @@ func guestV5(r *oxi.Reservation) string {
 	return ""
 }
 
-// lockedCodes are OPERA's answers for a record another request is changing: nothing was
-// changed and the same request works a moment later. GEN00041 is "This Reservation or the guest
-// profile is being changed by another user"; GEN09996 "Record is locked" came from UAT on
-// 2026-11-06 when four reservations were linked to the same block at once.
-var lockedCodes = []string{"OPERAWS-GEN00041", "GEN09996", "Record is locked"}
-
-// isLocked reports a definite answer that only means "locked, try again".
-func isLocked(err error) bool {
-	if err == nil {
-		return false
-	}
-	msg := err.Error()
-	for _, c := range lockedCodes {
-		if strings.Contains(msg, c) {
-			return true
-		}
-	}
-	return false
-}
+// isLocked reports a definite answer that only means "locked, try again" (ohip.Locked, shared
+// with the update and utility posts since phase 55).
+func isLocked(err error) bool { return ohip.Locked(err) }
 
 var (
 	leftProfile     = regexp.MustCompile(`\{\{(profile|block):[^}]*\}\}`)

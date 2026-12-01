@@ -143,8 +143,9 @@ func linkEnv(t *testing.T, a FieldAction, entity, csv string, cloud *linkCloud) 
 var fcAction, linkAction, relAction, negAction = FieldAction{ReservationFixedCharge}, FieldAction{LinkedReservation}, FieldAction{ProfileRelationship}, FieldAction{ProfileNegotiatedRate}
 
 // TestReservationFixedCharge: the code through TransactionCodesMapping, O and D only, no
-// percentage, CURRENCY the reservation's own (read from OPERA Cloud) or empty; the same charge =
-// Done; the 17c body (one object, no currency); post, read-back and a re-run that sends nothing.
+// percentage, CURRENCY the reservation's own (read from OPERA Cloud) or empty; the 17c body (one
+// object, no currency). Fixed charges are sent with POST, so the post reads the reservation's
+// charges first (phase 55): the same charge there = Done, not sent; a re-run sends nothing.
 func TestReservationFixedCharge(t *testing.T) {
 	cloud := newLinkCloud()
 	env := linkEnv(t, fcAction, store.EntityReservation, "CONFIRMATION_NO,TRX_CODE,BEGIN_DATE,END_DATE,FREQUENCY,QUANTITY,PRICE,CURRENCY,PERCENTAGE,SUPPLEMENT\n"+
@@ -156,7 +157,7 @@ func TestReservationFixedCharge(t *testing.T) {
 		"V1,9999,2026-12-01,2026-12-03,O,,1,,,\n"+ // 7: unmapped
 		"V1,1001,2026-12-05,2026-12-03,O,,1,,,\n", cloud) // 8: end before begin
 	rows := runCheck(t, fcAction, env)
-	if got, want := lineStatuses(rows), "2:Ready 3:Done 4:Error 5:Error 6:Error 7:Error 8:Error"; got != want {
+	if got, want := lineStatuses(rows), "2:Ready 3:Ready 4:Error 5:Error 6:Error 7:Error 8:Error"; got != want {
 		t.Fatalf("statuses = %s, want %s", got, want)
 	}
 	if !strings.Contains(rows[4].Problem, "the reservation is in SGD") || rows[4].Code != "USD" {
@@ -164,23 +165,24 @@ func TestReservationFixedCharge(t *testing.T) {
 	}
 	reqs, err := fcAction.Plan(env, rows)
 	want := `{"fixedCharges":{"charge":{"chargeAmount":{"amount":25.5},"quantity":2,"supplement":"Late checkout","transaction":{"code":"1001"}},"schedule":{"end":"2026-12-03","frequency":"D","start":"2026-12-01"}}}`
-	if err != nil || len(reqs) != 1 || string(reqs[0].Body) != want || reqs[0].Path != "/csh/v1/hotels/HRSSG/reservations/C1/fixedCharges" {
+	if err != nil || len(reqs) != 2 || string(reqs[0].Body) != want || reqs[0].Path != "/csh/v1/hotels/HRSSG/reservations/C1/fixedCharges" {
 		t.Fatalf("plan %v %+v\nwant %s", err, reqs, want)
 	}
 	fcAction.Post(context.Background(), env, rows)
-	if rows[0].Status != "Changed" || len(cloud.calls) != 1 {
+	if rows[0].Status != "Changed" || rows[1].Status != "Done" || len(cloud.calls) != 1 {
 		t.Fatalf("post %s %v", lineStatuses(rows), cloud.calls)
 	}
 	rows = runCheck(t, fcAction, env)
 	fcAction.Post(context.Background(), env, rows)
-	if rows[0].Status != "Done" || len(cloud.calls) != 1 {
+	if rows[0].Status != "Done" || rows[1].Status != "Done" || len(cloud.calls) != 1 {
 		t.Errorf("re-run %s %v", lineStatuses(rows), cloud.calls)
 	}
 }
 
 // TestReservationFixedChargeChanged: a line whose transaction code the reservation already holds
-// with other values is Differs and never added beside it (it would bill twice); a file that adds
-// one code for two periods posts both (the first one posted is its own line's, not a conflict).
+// with other values is Differs at the post's read and never added beside it (it would bill twice);
+// a file that adds one code for two periods posts both (the first one posted is its own line's,
+// not a conflict). The check reads nothing.
 func TestReservationFixedChargeChanged(t *testing.T) {
 	cloud := newLinkCloud()
 	env := linkEnv(t, fcAction, store.EntityReservation, "CONFIRMATION_NO,TRX_CODE,BEGIN_DATE,END_DATE,FREQUENCY,QUANTITY,PRICE,CURRENCY,PERCENTAGE,SUPPLEMENT\n"+
@@ -188,26 +190,27 @@ func TestReservationFixedChargeChanged(t *testing.T) {
 		"V1,1001,2026-12-01,2026-12-01,O,,5,,,\n"+ // 3: new code, first period
 		"V1,1001,2026-12-03,2026-12-03,O,,5,,,\n", cloud) // 4: same code, second period
 	rows := runCheck(t, fcAction, env)
-	if got, want := lineStatuses(rows), "2:Differs 3:Ready 4:Ready"; got != want {
+	if got, want := lineStatuses(rows), "2:Ready 3:Ready 4:Ready"; got != want {
 		t.Fatalf("statuses = %s, want %s", got, want)
-	}
-	if rows[0].Cloud != "1000 D 2026-12-01..2026-12-03 10" || rows[0].Severity != "error" {
-		t.Errorf("differs row = %+v", rows[0])
 	}
 	fcAction.Post(context.Background(), env, rows)
 	if got := lineStatuses(rows); got != "2:Differs 3:Changed 4:Changed" || len(cloud.calls) != 2 {
 		t.Fatalf("post %s %v", got, cloud.calls)
 	}
+	if rows[0].Cloud != "1000 D 2026-12-01..2026-12-03 10" || rows[0].Severity != "error" {
+		t.Errorf("differs row = %+v", rows[0])
+	}
 	rows = runCheck(t, fcAction, env)
 	fcAction.Post(context.Background(), env, rows)
-	if got := lineStatuses(rows); got != "2:Differs 3:Done 4:Done" || len(cloud.calls) != 2 {
+	if got := lineStatuses(rows); got != "2:Differs 3:Done 4:Done" || len(cloud.calls) != 2 || rows[1].Problem != "sent by an earlier run" {
 		t.Errorf("re-run %s %v", got, cloud.calls)
 	}
 }
 
 // TestLinkedReservation: the other reservation's cloud ID from the job store (not there =
-// Waiting, a second V5 ID); itself = Error; already linked = Done; Oracle's sample body sent to
-// the other reservation's path; post, read-back and a re-run that sends nothing.
+// Waiting, a second V5 ID); itself = Error; Oracle's sample body sent to the other reservation's
+// path. Links are sent with POST, so the post reads the reservation first (phase 55): already
+// linked = Done, not sent; a re-run sends nothing.
 func TestLinkedReservation(t *testing.T) {
 	cloud := newLinkCloud()
 	env := linkEnv(t, linkAction, store.EntityReservation, "CONFIRMATION_NO,LINK_TO_CONFIRMATION_NO\n"+
@@ -219,7 +222,7 @@ func TestLinkedReservation(t *testing.T) {
 	env.Rows = append(env.Rows, csvRows(t, linkAction.Input(), "CONFIRMATION_NO,LINK_TO_CONFIRMATION_NO\nV1,V3\n")[0])
 	env.Rows[len(env.Rows)-1].Line = 6 // 6: already linked to C3
 	rows := runCheck(t, linkAction, env)
-	if got, want := lineStatuses(rows), "2:Ready 3:Waiting 4:Error 5:Waiting 6:Done"; got != want {
+	if got, want := lineStatuses(rows), "2:Ready 3:Waiting 4:Error 5:Waiting 6:Ready"; got != want {
 		t.Fatalf("statuses = %s, want %s", got, want)
 	}
 	if !strings.Contains(rows[1].Problem, "V9 (LINK_TO_CONFIRMATION_NO)") || rows[1].Severity != transform.SeverityPending {
@@ -227,11 +230,11 @@ func TestLinkedReservation(t *testing.T) {
 	}
 	reqs, _ := linkAction.Plan(env, rows)
 	want := `{"linkToReservationId":{"id":"C2","type":"Reservation"},"reservationIdList":[{"id":"C1","type":"Reservation"}],"responseInstruction":{"fetchLinkedReservations":true}}`
-	if len(reqs) != 1 || string(reqs[0].Body) != want || reqs[0].Path != "/rsv/v1/hotels/HRSSG/reservations/linkedReservations/C2" || reqs[0].Operation != "postReservationLinks" {
+	if len(reqs) != 2 || string(reqs[0].Body) != want || reqs[0].Path != "/rsv/v1/hotels/HRSSG/reservations/linkedReservations/C2" || reqs[0].Operation != "postReservationLinks" {
 		t.Fatalf("plan %+v\nwant %s", reqs, want)
 	}
 	linkAction.Post(context.Background(), env, rows)
-	if rows[0].Status != "Changed" || strings.Join(cloud.calls, ",") != "postReservationLinks C2" {
+	if rows[0].Status != "Changed" || rows[4].Status != "Done" || strings.Join(cloud.calls, ",") != "postReservationLinks C2" {
 		t.Fatalf("post %s %v", lineStatuses(rows), cloud.calls)
 	}
 	rows = runCheck(t, linkAction, env)
@@ -283,8 +286,8 @@ func TestProfileRelationship(t *testing.T) {
 }
 
 // TestProfileNegotiatedRate: the rate plan through RatePlanMapping, dates, an open end, ORDER_BY
-// sent as negotiatedRateOrder only when given; the same link = Done; the 17g body; a re-run
-// sends nothing.
+// sent as negotiatedRateOrder only when given; the 17g body. Sent with POST, so the post reads
+// the profile first (phase 55): the same link = Done, not sent; a re-run sends nothing.
 func TestProfileNegotiatedRate(t *testing.T) {
 	cloud := newLinkCloud()
 	env := linkEnv(t, negAction, store.EntityProfile, "NAME_ID,RATE_CODE,BEGIN_DATE,END_DATE,ORDER_BY\n"+
@@ -295,16 +298,16 @@ func TestProfileNegotiatedRate(t *testing.T) {
 		"V1,AAC,01/01/2026,,\n"+ // 6: date
 		"V1,AAC,2026-01-01,,x\n", cloud) // 7: order
 	rows := runCheck(t, negAction, env)
-	if got, want := lineStatuses(rows), "2:Ready 3:Done 4:Ready 5:Error 6:Error 7:Error"; got != want {
+	if got, want := lineStatuses(rows), "2:Ready 3:Ready 4:Ready 5:Error 6:Error 7:Error"; got != want {
 		t.Fatalf("statuses = %s, want %s", got, want)
 	}
 	reqs, _ := negAction.Plan(env, rows)
 	want := `{"negotiatedRates":[{"negotiatedProfile":[{"profileIdList":[{"id":"C1","type":"Profile"}],"rateInfoList":[{"newTimeSpan":{"endDate":"2026-12-31","startDate":"2026-01-01"}}]}],"ratePlanCode":"AAC"}]}`
-	if len(reqs) != 2 || string(reqs[0].Body) != want || reqs[0].Path != "/rtp/v1/hotels/HRSSG/negotiatedRates" {
+	if len(reqs) != 3 || string(reqs[0].Body) != want || reqs[0].Path != "/rtp/v1/hotels/HRSSG/negotiatedRates" {
 		t.Fatalf("plan %+v\nwant %s", reqs, want)
 	}
-	if !strings.Contains(string(reqs[1].Body), `"negotiatedRateOrder":2`) || strings.Contains(string(reqs[1].Body), "endDate") {
-		t.Errorf("second body %s", reqs[1].Body)
+	if !strings.Contains(string(reqs[2].Body), `"negotiatedRateOrder":2`) || strings.Contains(string(reqs[2].Body), "endDate") {
+		t.Errorf("third body %s", reqs[2].Body)
 	}
 	negAction.Post(context.Background(), env, rows)
 	if lineStatuses(rows) != "2:Changed 3:Done 4:Changed 5:Error 6:Error 7:Error" || len(cloud.calls) != 2 {

@@ -228,7 +228,7 @@ type arNoteData struct {
 // account holds an AR_NOTES note with the same title and text; any other note is added.
 var ARNote = Field{
 	Name: "ar-note", Title: "AR note", Group: "AR",
-	Entity: store.EntityARAccount, Operation: "postAccountComment",
+	Entity: store.EntityARAccount, Operation: "postAccountComment", Guard: true,
 	Columns: []Column{
 		arNumberCol,
 		{Name: "NOTE_TITLE", Example: "Terms", Help: "note title; may be empty"},

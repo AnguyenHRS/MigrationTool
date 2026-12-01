@@ -20,8 +20,8 @@ import (
 )
 
 // noteCloud is a fake OPERA Cloud for profile notes: the notes of each cloud profile, in the
-// getProfile shape. A note-add body appends its note with a new id; dropOthers makes the PUT
-// replace every note (an earlier note lost), ignore answers 2xx and adds nothing.
+// getProfile shape. A note-add body appends its note with a new id; ignore answers 2xx and adds
+// nothing.
 type noteCloud struct {
 	mu         sync.Mutex
 	notes      map[string][]cloudNote
@@ -29,7 +29,7 @@ type noteCloud struct {
 	reads      int
 	nextID     int
 	refuse     error
-	dropOthers bool
+	refuseOnce error // answered to the first call only
 	ignore     bool
 }
 
@@ -58,6 +58,10 @@ func (c *noteCloud) AddProfileNote(_ context.Context, id string, body []byte) er
 		c.puts = map[string][]string{}
 	}
 	c.puts[id] = append(c.puts[id], string(body))
+	if err := c.refuseOnce; err != nil {
+		c.refuseOnce = nil
+		return err
+	}
 	if c.refuse != nil {
 		return c.refuse
 	}
@@ -67,9 +71,6 @@ func (c *noteCloud) AddProfileNote(_ context.Context, id string, body []byte) er
 	var b transform.NoteAddBody
 	if err := json.Unmarshal(body, &b); err != nil {
 		return err
-	}
-	if c.dropOthers {
-		c.notes[id] = nil
 	}
 	for _, i := range b.ProfileDetails.Comments.CommentInfo {
 		c.nextID++
@@ -178,10 +179,9 @@ func TestProfileNoteAliasIDColumn(t *testing.T) {
 	}
 }
 
-// TestProfileNoteCheck: every line's outcome. Unmapped code = Error (never sent as ""), not in
-// the job store = Waiting, the same note in OPERA Cloud (case and spaces aside) = Done, a
-// repeated line = Ignore, a new note = Ready; a note of the same type and title with another
-// text is added too (notes are a list), never Differs. One read per cloud profile.
+// TestProfileNoteCheck: every line's outcome, without reading OPERA Cloud (phase 55). Unmapped
+// code = Error (never sent as ""), not in the job store = Waiting, a repeated line = Ignore, the
+// rest Ready, the note already in OPERA Cloud too (profile notes are sent with PUT: never read).
 func TestProfileNoteCheck(t *testing.T) {
 	env, cloud := noteFixture(t, "Name_ID,NOTE_CODE,NOTE_TITLE,NOTES\n"+
 		"29464,CCOMMENT,Allergy,Feathers\n"+ // 2: CCOMMENT maps to GEN: new
@@ -194,7 +194,7 @@ func TestProfileNoteCheck(t *testing.T) {
 		",GEN,,x\n"+ // 9: no ID
 		"30001,GEN,,\n") // 10: no text
 	rows := checkNotes(t, env)
-	if got, want := lineStatuses(rows), "2:Ready 3:Error 4:Waiting 5:Done 6:Ignore 7:Ready 8:Ready 9:Error 10:Error"; got != want {
+	if got, want := lineStatuses(rows), "2:Ready 3:Error 4:Waiting 5:Ready 6:Ignore 7:Ready 8:Ready 9:Error 10:Error"; got != want {
 		t.Fatalf("statuses = %s, want %s", got, want)
 	}
 	if rows[1].Code != "XYZ" || !strings.Contains(rows[1].Problem, "NOTE_CODE") {
@@ -206,7 +206,7 @@ func TestProfileNoteCheck(t *testing.T) {
 	if rows[0].Profile != "7970519" || rows[0].Target != "GEN / Allergy" || rows[4].Target != "GEN / Allergy" {
 		t.Errorf("ready = %+v / %+v", rows[0], rows[4])
 	}
-	if cloud.reads != 2 || cloud.putCount() != 0 {
+	if cloud.reads != 0 || cloud.putCount() != 0 {
 		t.Errorf("reads %d, puts %d", cloud.reads, cloud.putCount())
 	}
 }
@@ -238,8 +238,8 @@ func TestProfileNoteDryRunSendsNothing(t *testing.T) {
 	}
 }
 
-// TestProfileNotePostAndReRun: the post adds each note, reads it back with the earlier note
-// still there and records the job; a re-run finds every line Done and sends nothing.
+// TestProfileNotePostAndReRun: the post adds each note with one call and no read, and records
+// the job; a re-run finds every line Done in the job store and sends nothing.
 func TestProfileNotePostAndReRun(t *testing.T) {
 	csv := "NAME_ID,NOTE_CODE,NOTE_TITLE,NOTES\n29464,CCOMMENT,Allergy,Feathers\n29464,GEN,,Second\n30001,GEN,,Third\n55555,GEN,,Waits\n"
 	env, cloud := noteFixture(t, csv)
@@ -257,6 +257,9 @@ func TestProfileNotePostAndReRun(t *testing.T) {
 	if n := len(cloud.notes["7970519"]); n != 3 || cloud.notes["7970519"][0].ID != "501" {
 		t.Errorf("cloud notes = %+v", cloud.notes["7970519"])
 	}
+	if cloud.reads != 0 || cloud.putCount() != 3 {
+		t.Errorf("reads %d, puts %d: want 0 and one per line", cloud.reads, cloud.putCount())
+	}
 	jobs, _ := env.Store.Jobs(context.Background(), time.Time{}, time.Time{})
 	done := 0
 	for _, j := range jobs {
@@ -272,56 +275,92 @@ func TestProfileNotePostAndReRun(t *testing.T) {
 	}
 	puts := cloud.putCount()
 	rows = checkNotes(t, env)
-	if got := lineStatuses(rows); got != "2:Done 3:Done 4:Done 5:Waiting" {
-		t.Errorf("re-run statuses = %s", got)
+	if got := lineStatuses(rows); got != "2:Done 3:Done 4:Done 5:Waiting" || rows[0].Problem != "sent by an earlier run" {
+		t.Errorf("re-run statuses = %s %+v", got, rows[0])
 	}
 	if _, err := noteAction.Post(context.Background(), env, rows); err != nil || cloud.putCount() != puts {
 		t.Errorf("re-run sent %d request(s), err %v", cloud.putCount()-puts, err)
 	}
 }
 
-// TestProfileNoteEarlierNoteLostStops: a read-back without a note read before fails the line
-// and the run stops: the next line is not sent.
-func TestProfileNoteEarlierNoteLostStops(t *testing.T) {
-	env, cloud := noteFixture(t, "NAME_ID,NOTE_CODE,NOTE_TITLE,NOTES\n29464,GEN,,First\n29464,GEN,,Second\n")
+// TestProfileNoteFailedLineDoesNotStop: a refused line is Failed with OHIP's answer and the next
+// line is still sent (phase 55); nothing is read, before or after.
+func TestProfileNoteFailedLineDoesNotStop(t *testing.T) {
+	env, cloud := noteFixture(t, "NAME_ID,NOTE_CODE,NOTE_TITLE,NOTES\n29464,GEN,,First\n29464,GEN,,Second\n30001,GEN,,Third\n")
 	env.Settings.Workers = 1
-	cloud.dropOthers = true
+	cloud.refuseOnce = &ohip.HTTPError{Op: "putProfile", Status: 400, Detail: "bad note"}
 	rows := checkNotes(t, env)
 	sum, err := noteAction.Post(context.Background(), env, rows)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := lineStatuses(rows); got != "2:Failed 3:Ready" {
+	if got := lineStatuses(rows); got != "2:Failed 3:Changed 4:Changed" {
 		t.Fatalf("statuses = %s", got)
 	}
-	if !strings.Contains(rows[0].Problem, "id 501") || !strings.Contains(rows[1].Problem, "stopped") {
-		t.Errorf("problems = %q / %q", rows[0].Problem, rows[1].Problem)
+	if !strings.Contains(rows[0].Problem, "bad note") || sum.Failed != 1 || sum.Changed != 2 {
+		t.Errorf("problem %q, summary %+v", rows[0].Problem, sum)
 	}
-	if cloud.putCount() != 1 || sum.Failed != 1 || sum.Waiting != 1 {
-		t.Errorf("puts %d, summary %+v", cloud.putCount(), sum)
+	if cloud.reads != 0 || cloud.putCount() != 3 {
+		t.Errorf("reads %d, puts %d", cloud.reads, cloud.putCount())
 	}
 	j, _, _ := env.Store.Get(context.Background(), store.EntityMissingData, jobKey("29464", Item{Key: transform.NoteKey("GEN", "", "First")}), "profile-note")
 	if j.Status != store.Failed {
 		t.Errorf("job = %+v", j)
 	}
+	// The failed line is sent again by the next post.
+	rows = checkNotes(t, env)
+	if got := lineStatuses(rows); got != "2:Ready 3:Done 4:Done" {
+		t.Errorf("re-run statuses = %s", got)
+	}
 }
 
-// TestProfileNoteNotStoredFails: a 2xx that stores nothing is Failed (the read-back decides),
-// and a refused call fails the line with nothing else sent.
-func TestProfileNoteNotStoredFails(t *testing.T) {
+// TestProfileNoteAnswerIsResult: a 2xx is Changed without a read-back (the answer decides);
+// a lost answer on a list item (a note) is not sent again: the next check reports it.
+func TestProfileNoteAnswerIsResult(t *testing.T) {
 	env, cloud := noteFixture(t, "NAME_ID,NOTE_CODE,NOTE_TITLE,NOTES\n30001,GEN,,First\n")
 	cloud.ignore = true
 	rows := checkNotes(t, env)
 	noteAction.Post(context.Background(), env, rows)
-	if rows[0].Status != utility.Failed || !strings.Contains(rows[0].Problem, "not in OPERA Cloud") {
-		t.Errorf("row = %+v", rows[0])
+	if rows[0].Status != utility.Changed || cloud.reads != 0 {
+		t.Errorf("row = %+v, reads %d", rows[0], cloud.reads)
 	}
 	env, cloud = noteFixture(t, "NAME_ID,NOTE_CODE,NOTE_TITLE,NOTES\n30001,GEN,,First\n")
-	cloud.refuse = &ohip.HTTPError{Op: "putProfile", Status: 400, Detail: "bad"}
+	cloud.refuse = errors.New("connection reset")
 	rows = checkNotes(t, env)
 	noteAction.Post(context.Background(), env, rows)
-	if rows[0].Status != utility.Failed {
-		t.Errorf("row = %+v", rows[0])
+	if rows[0].Status != utility.Failed || !strings.Contains(rows[0].Problem, "answer lost") || !strings.Contains(rows[0].Problem, "not sent again") {
+		t.Errorf("lost = %+v", rows[0])
+	}
+	cloud.refuse = nil
+	rows = checkNotes(t, env)
+	if rows[0].Status != utility.Error || !strings.Contains(rows[0].Problem, "check it there") {
+		t.Errorf("re-check = %+v", rows[0])
+	}
+	if _, err := noteAction.Post(context.Background(), env, rows); err != nil || cloud.putCount() != 1 {
+		t.Errorf("resent: puts %d, err %v", cloud.putCount(), err)
+	}
+}
+
+// TestFieldLockedRetried: OPERA's "being changed by user" (GEN01292) is tried again after the
+// pause and the line goes through; locked every time = Failed, and the next line still goes.
+func TestFieldLockedRetried(t *testing.T) {
+	defer func(d []time.Duration) { lockDelays = d }(lockDelays)
+	lockDelays = []time.Duration{0, 0}
+	locked := &ohip.HTTPError{Op: "putProfile", Status: 400, Detail: "This reservation is being changed by user PDXSIN.; OPERAWS-GEN01292"}
+	env, cloud := noteFixture(t, "NAME_ID,NOTE_CODE,NOTE_TITLE,NOTES\n30001,GEN,,First\n")
+	cloud.refuseOnce = locked
+	rows := checkNotes(t, env)
+	noteAction.Post(context.Background(), env, rows)
+	if rows[0].Status != utility.Changed || cloud.putCount() != 2 {
+		t.Errorf("row = %+v, puts %d", rows[0], cloud.putCount())
+	}
+	env, cloud = noteFixture(t, "NAME_ID,NOTE_CODE,NOTE_TITLE,NOTES\n30001,GEN,,First\n29464,GEN,,Second\n")
+	env.Settings.Workers = 1
+	cloud.refuse = locked
+	rows = checkNotes(t, env)
+	noteAction.Post(context.Background(), env, rows)
+	if got := lineStatuses(rows); got != "2:Failed 3:Failed" || cloud.putCount() != 6 || !strings.Contains(rows[0].Problem, "GEN01292") {
+		t.Errorf("statuses %s, puts %d, %q", got, cloud.putCount(), rows[0].Problem)
 	}
 }
 
@@ -357,46 +396,94 @@ func TestFieldNeedsMappingAndHotel(t *testing.T) {
 // slotCloud is a fake single-value field: one value per profile.
 type slotCloud struct{ value map[string]string }
 
-// TestFieldDiffers: a single-value field holding another value in OPERA Cloud is Differs, with
-// the cloud's value beside the CSV's, and never sent; the same value is Done; empty = Ready.
-func TestFieldDiffers(t *testing.T) {
-	sent := 0
-	f := Field{
-		Name: "test-slot", Entity: store.EntityProfile,
+// slotField is a single-value field; guard makes it a POST field.
+func slotField(guard bool, sent, reads *int) FieldAction {
+	return FieldAction{Field{
+		Name: "test-slot", Entity: store.EntityProfile, Guard: guard,
 		Columns: []Column{{Name: "NAME_ID", Required: true}, {Name: "VALUE", Required: true}},
 		Parse: func(_ Env, row csvin.Row) (Item, string, error) {
 			v := row.Get("VALUE")
 			return Item{Key: "v|" + v, Slot: "v", Value: v, Label: "value"}, "", nil
 		},
 		Read: func(_ context.Context, cloud any, id string) ([]CloudItem, error) {
+			*reads++
 			if v := cloud.(*slotCloud).value[id]; v != "" {
 				return []CloudItem{{Key: "v|" + v, Slot: "v", Value: v}}, nil
 			}
 			return nil, nil
 		},
 		Body: func(Env, string, Item) (Request, error) { return Request{Body: []byte("{}")}, nil },
-		Send: func(context.Context, any, string, []byte) error { sent++; return errors.New("never") },
-	}
-	a := FieldAction{f}
+		Send: func(context.Context, any, string, []byte) error { *sent++; return nil },
+	}}
+}
+
+func slotEnv(t *testing.T, a FieldAction) Env {
 	st := openStore(t)
 	migrated(t, st, map[string]string{"1": "C1", "2": "C2", "3": "C3"})
-	env := Env{
+	return Env{
 		Cloud: &slotCloud{value: map[string]string{"C1": "OLD", "C2": "NEW"}}, Store: st, HotelID: "H",
 		Rows:     csvRows(t, a.Input(), "NAME_ID,VALUE\n1,NEW\n2,NEW\n3,NEW\n"),
 		Resolver: transform.Resolver{Mapping: &mapping.Set{}},
 	}
+}
+
+// TestFieldGuard: a POST field's check reads nothing; its post reads each record once, before
+// sending: another value there = Differs (the cloud's value beside the CSV's), the same = Done,
+// neither sent; empty = sent.
+func TestFieldGuard(t *testing.T) {
+	sent, reads := 0, 0
+	a := slotField(true, &sent, &reads)
+	env := slotEnv(t, a)
 	rows, err := a.Check(context.Background(), env)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := lineStatuses(rows); got != "2:Differs 3:Done 4:Ready" {
-		t.Fatalf("statuses = %s", got)
+	if got := lineStatuses(rows); got != "2:Ready 3:Ready 4:Ready" || reads != 0 {
+		t.Fatalf("check: %s, reads %d", got, reads)
 	}
-	if rows[0].Cloud != "OLD" || rows[0].Code != "NEW" {
-		t.Errorf("differs = %+v", rows[0])
+	s, err := a.Post(context.Background(), env, rows)
+	if err != nil {
+		t.Fatal(err)
 	}
-	rows[2].Status = utility.Done // keep the post to the Differs line
-	if s, _ := a.Post(context.Background(), env, rows); sent != 0 || s.Differs != 1 {
-		t.Errorf("sent %d, summary %+v", sent, s)
+	if got := lineStatuses(rows); got != "2:Differs 3:Done 4:Changed" {
+		t.Fatalf("post: %s", got)
+	}
+	if rows[0].Cloud != "OLD" || rows[0].Code != "NEW" || rows[1].Problem != "already in OPERA Cloud" {
+		t.Errorf("differs %+v, done %+v", rows[0], rows[1])
+	}
+	if sent != 1 || reads != 3 || s.Differs != 1 || s.Changed != 1 {
+		t.Errorf("sent %d, reads %d, summary %+v", sent, reads, s)
+	}
+}
+
+// TestFieldPUTNeverReads: a PUT field is never read: every line is sent, a value in OPERA Cloud
+// replaced (phase 55, user 2026-12-01).
+func TestFieldPUTNeverReads(t *testing.T) {
+	sent, reads := 0, 0
+	a := slotField(false, &sent, &reads)
+	env := slotEnv(t, a)
+	rows, _ := a.Check(context.Background(), env)
+	if _, err := a.Post(context.Background(), env, rows); err != nil {
+		t.Fatal(err)
+	}
+	if got := lineStatuses(rows); got != "2:Changed 3:Changed 4:Changed" || sent != 3 || reads != 0 {
+		t.Errorf("%s, sent %d, reads %d", got, sent, reads)
+	}
+}
+
+// TestGuardIsPOST: exactly the fields sent with POST read for duplicates.
+func TestGuardIsPOST(t *testing.T) {
+	for _, act := range List() {
+		f, ok := act.(FieldAction)
+		if !ok {
+			continue
+		}
+		post := strings.HasPrefix(f.F.Operation, "post")
+		if !post && !strings.HasPrefix(f.F.Operation, "put") {
+			t.Errorf("%s: operation %q is neither post nor put", f.F.Name, f.F.Operation)
+		}
+		if f.F.Guard != post || (post && f.F.Read == nil) {
+			t.Errorf("%s (%s): Guard %v, Read set %v", f.F.Name, f.F.Operation, f.F.Guard, f.F.Read != nil)
+		}
 	}
 }
