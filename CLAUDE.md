@@ -85,6 +85,11 @@ OHIP REST APIs, keeping all state in a local SQLite job store.
     disable or work around it.
 
 ## Working style
+- **OPERA behaviour that is not clear is the user's decision** (user, 2026-12-04). When how OPERA
+  V5 or OPERA Cloud behaves is not proven (by a spec, a working request, a UAT test or a record
+  checked in the job store or the cloud), do not assume or guess and do not build, export or post
+  on a guess. Stop, say what is known and what is not, give your suggestion with its reason, and
+  ask the user for the final decision. Record the decision in docs/decisions.md.
 - Never assume what a job store column or OPERA Cloud object means: check it on a known record
   before using it. A reservation's cloud ID is its own `create` job's `dst_id`; a `combineShare`
   job's `dst_id` is the partner it joined, never the leg (decisions.md 2026-12-04).
