@@ -107,8 +107,8 @@ func TestRealDoc(t *testing.T) {
 	// getBankAccountsLOV; 100 since 24f added rsv postReservationLinks; 101 in 17 specs since 26a
 	// added entcfg getOperaSettings; 102 since 31a added crm getCashieringDetails; 103 since 35a
 	// added crmcfg getTemplatePreferences; 106 since 44 added ars getAccount, putAccount and
-	// postAccountComment.
-	if len(ops) != 106 || len(specs) != 17 {
-		t.Errorf("got %d operations in %d specs, want 106 in 17", len(ops), len(specs))
+	// postAccountComment; 107 since the cashier check (2026-11-30) added the fofcfg cashier list.
+	if len(ops) != 107 || len(specs) != 17 {
+		t.Errorf("got %d operations in %d specs, want 107 in 17", len(ops), len(specs))
 	}
 }
