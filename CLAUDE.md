@@ -85,6 +85,12 @@ OHIP REST APIs, keeping all state in a local SQLite job store.
     disable or work around it.
 
 ## Working style
+- Never assume what a job store column or OPERA Cloud object means: check it on a known record
+  before using it. A reservation's cloud ID is its own `create` job's `dst_id`; a `combineShare`
+  job's `dst_id` is the partner it joined, never the leg (decisions.md 2026-12-04).
+- Before handing over any V5 → OPERA Cloud ID mapping (CSV, report, export), check that no cloud
+  ID is shared by two V5 records and report any that is. A duplicate is an error until proven
+  otherwise, never explained away.
 - Plan first for anything larger than one file; wait for approval before coding.
 - Work one phase of docs/build-plan.md at a time. A phase is done only when its
   acceptance checks pass. Then summarise what changed and suggest the commit message.
