@@ -296,6 +296,73 @@ func TestPostLive(t *testing.T) {
 	}
 }
 
+// TestPostLiveCallRows (phase 55c): read rows are logged in batches, yet after a post every GET
+// OPERA Cloud answered has its HttpRequest row; each write has its row with its answer, none
+// left at -1 (sent, no answer); a re-run that only reads logs its reads too.
+func TestPostLiveCallRows(t *testing.T) {
+	mux, _ := liveFakeHandler()
+	var mu sync.Mutex
+	seen := map[string]int{} // "GET" or "write" -> requests the fake answered (token aside)
+	env := breakerHost(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasSuffix(r.URL.Path, "/oauth/v1/tokens") {
+			kind := "write"
+			if r.Method == http.MethodGet {
+				kind = "GET"
+			}
+			mu.Lock()
+			seen[kind]++
+			mu.Unlock()
+		}
+		mux.ServeHTTP(w, r)
+	}))
+	dir := t.TempDir()
+	in := filepath.Join(dir, "in")
+	os.MkdirAll(in, 0o755)
+	for _, id := range []string{"49463", "11214"} {
+		os.WriteFile(filepath.Join(in, id+".xml"), mustReadFile(t, "../../../testdata/samples/profile/"+id+".xml"), 0o644)
+	}
+	storePath := filepath.Join(dir, "runs", "store.db")
+	settings := filepath.Join(dir, "settings.json")
+	os.WriteFile(settings, []byte(`{"hotelTimeZone": "Asia/Bangkok", "workers": 4}`), 0o644)
+	args := []string{"--env", env, "--settings", settings, "--store", storePath,
+		"--mapping", "../../../mapping", "--catalogue", "../../../testdata/catalogue", "post", in}
+
+	rows := func() (reads, writes, pending int) {
+		db, err := sql.Open("sqlite", "file:"+filepath.ToSlash(storePath)+"?mode=ro")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer db.Close()
+		db.QueryRow(`SELECT COUNT(*) FROM HttpRequest WHERE RequestMethod = 'GET'`).Scan(&reads)
+		db.QueryRow(`SELECT COUNT(*) FROM HttpRequest WHERE RequestMethod <> 'GET' AND EndPoint NOT LIKE '%/oauth/v1/tokens'`).Scan(&writes)
+		db.QueryRow(`SELECT COUNT(*) FROM HttpRequest WHERE HttpResponseCode = -1`).Scan(&pending)
+		return
+	}
+	firstWrites := 0
+	for try := range 2 {
+		var stdout, stderr bytes.Buffer
+		if code := run(context.Background(), args, &stdout, &stderr); code != exitOK {
+			t.Fatalf("run %d: exit %d; stderr %s", try+1, code, stderr.String())
+		}
+		mu.Lock()
+		gets, sent := seen["GET"], seen["write"]
+		mu.Unlock()
+		reads, writes, pending := rows()
+		if reads != gets || writes != sent || pending != 0 || gets == 0 {
+			t.Errorf("run %d: HttpRequest %d reads, %d writes, %d pending; OPERA answered %d GETs, %d writes",
+				try+1, reads, writes, pending, gets, sent)
+		}
+		if try == 0 {
+			firstWrites = sent
+			if sent == 0 {
+				t.Error("the first run sent no write")
+			}
+		} else if sent != firstWrites {
+			t.Errorf("the re-run sent %d writes", sent-firstWrites)
+		}
+	}
+}
+
 // sortedFirstTwo sorts the two profile creates (worker order varies) and keeps the rest.
 func sortedFirstTwo(posts []string) []string {
 	out := append([]string(nil), posts...)

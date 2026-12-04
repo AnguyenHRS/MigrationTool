@@ -196,6 +196,8 @@ type Store struct {
 	secrets []string // card tokens of the run, removed from every stored text (SetSecrets)
 
 	dur durable // write-error hook and result journal of the run (phase 32c, durable.go)
+
+	calls callQueue // read calls logged in batches (phase 55c, calls.go)
 }
 
 // schemaVersion 2 adds the original tool's structure (schema.go); 3 the Stay view (phase 12);
@@ -313,6 +315,7 @@ func OpenReadOnly(path string) (*Store, error) {
 // database, then frees the run lock. A checkpoint that cannot finish is no error: the log
 // keeps the writes and the next open applies them.
 func (s *Store) Close() error {
+	s.stopCalls() // the read rows still queued are committed first (phase 55c)
 	s.closeJournal()
 	var err error
 	if !s.readOnly {

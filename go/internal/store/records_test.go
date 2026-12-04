@@ -180,6 +180,7 @@ func TestRecordCall(t *testing.T) {
 		t.Fatal(err)
 	}
 	st.RecordCall(ctx, Call{RunID: "r1", Time: time.Now(), Method: "POST", Path: "/oauth/v1/tokens", Status: 200})
+	st.FlushCalls() // recorded calls are committed in batches (phase 55c)
 	var resv sql.NullString
 	var prof sql.NullString
 	var ep, desc string

@@ -237,12 +237,6 @@ type Call struct {
 	Problem  string // problem text of a non-2xx answer or the transport error; masked here
 }
 
-// RecordCall adds a call to HttpRequest (a read, recorded once answered).
-func (s *Store) RecordCall(ctx context.Context, c Call) error {
-	_, err := s.insertCall(ctx, c)
-	return err
-}
-
 // StartCall adds a write call to HttpRequest before it is sent, with HttpResponseCode -1 (sent,
 // no answer recorded yet), so every write that may have reached OPERA Cloud has its row even
 // when the process dies before the answer (phase 32c). FinishCall completes it.
@@ -268,9 +262,25 @@ func (s *Store) insertCall(ctx context.Context, c Call) (string, error) {
 	if err := s.writable(); err != nil {
 		return "", err
 	}
+	key, args, err := s.callRow(c)
+	if err != nil {
+		return "", err
+	}
+	_, err = s.exec(ctx, s.db, insertCallSQL, args...)
+	return key, err
+}
+
+const insertCallSQL = `
+	INSERT INTO HttpRequest (Id, RunId, ProfileSrcId, ReservationSrcId, BlockSrcId, Step, CreateDateTime,
+		RequestMethod, EndPoint, HttpResponseCode, DurationMs, StateDescription)
+	VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+
+// callRow is the row ID and the insertCallSQL arguments of c, masked: built on the caller's
+// goroutine, so a batched read costs the writer only its insert.
+func (s *Store) callRow(c Call) (string, []any, error) {
 	var id [16]byte
 	if _, err := rand.Read(id[:]); err != nil {
-		return "", err
+		return "", nil, err
 	}
 	var prof, resv, blk any
 	switch c.Job.Entity {
@@ -286,13 +296,8 @@ func (s *Store) insertCall(ctx context.Context, c Call) (string, error) {
 		path = path[:i] // query strings can hold guest names
 	}
 	key := hex.EncodeToString(id[:])
-	_, err := s.exec(ctx, s.db, `
-		INSERT INTO HttpRequest (Id, RunId, ProfileSrcId, ReservationSrcId, BlockSrcId, Step, CreateDateTime,
-			RequestMethod, EndPoint, HttpResponseCode, DurationMs, StateDescription)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		key, c.RunID, prof, resv, blk, c.Job.Step, c.Time.UTC().Format(time.RFC3339Nano),
-		c.Method, s.Mask(path), c.Status, c.Duration.Milliseconds(), s.Mask(c.Problem))
-	return key, err
+	return key, []any{key, c.RunID, prof, resv, blk, c.Job.Step, c.Time.UTC().Format(time.RFC3339Nano),
+		c.Method, s.Mask(path), c.Status, c.Duration.Milliseconds(), s.Mask(c.Problem)}, nil
 }
 
 // CallCount is the number of calls per HTTP answer code of a run ("" = every run).
@@ -301,6 +306,7 @@ func (s *Store) CallCount(ctx context.Context, runID string) (map[int]int, error
 	if s.version < 2 {
 		return out, nil
 	}
+	s.FlushCalls() // the reads still queued count too
 	q, args := `SELECT HttpResponseCode, COUNT(*) FROM HttpRequest GROUP BY 1`, []any{}
 	if runID != "" {
 		q, args = `SELECT HttpResponseCode, COUNT(*) FROM HttpRequest WHERE RunId = ? GROUP BY 1`, []any{runID}

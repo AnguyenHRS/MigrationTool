@@ -398,7 +398,9 @@ func liveTokens(g *globals, stderr io.Writer) (orchestrator.TokenFunc, []string,
 
 // callLog writes each OHIP call of a post to the store's HttpRequest table (metadata only,
 // masked) once start has named the store and run. A write gets its row before it is sent
-// (HttpResponseCode -1) and is refused when that row cannot be written (phase 32c). A failed
+// (HttpResponseCode -1) and is refused when that row cannot be written (phase 32c); a read's
+// row is committed in a batch by the store's writer, at the latest when the store closes
+// (phase 55c). A failed
 // write reaches the store's OnWriteError, which stops a post; here it is reported once.
 type callLog struct {
 	mu     sync.Mutex
