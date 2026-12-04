@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	stdlog "log"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -12,6 +13,7 @@ import (
 
 	"oxi2ohip/internal/cli"
 	"oxi2ohip/internal/orchestrator"
+	"oxi2ohip/internal/progress"
 )
 
 // Step 5 Post of the new layout (phase 20d): "Post X records" (no hotel code typed since 2026-11-28),
@@ -52,8 +54,10 @@ func (a *App) PostRecords(folder string, choice PostChoice, limit int) (Result, 
 	ctrl.Manual = true
 	a.mu.Lock()
 	if a.post != nil || a.busy {
+		running := a.runningTask()
 		a.mu.Unlock()
-		return Result{}, errors.New("another task is running")
+		stdlog.Printf("refused a post: %s is running", running)
+		return Result{}, taskRunning(running)
 	}
 	a.post = &postCtl{ctrl: ctrl}
 	a.mu.Unlock()
@@ -69,7 +73,7 @@ func (a *App) PostRecords(folder string, choice PostChoice, limit int) (Result, 
 		a.mu.Unlock()
 		round.end()
 	}()
-	ctx := context.WithValue(orchestrator.WithControl(context.Background(), ctrl), logSinkKey{}, batch.line)
+	ctx := context.WithValue(progress.With(orchestrator.WithControl(context.Background(), ctrl), batch.prepare), logSinkKey{}, batch.line)
 	batch.start(batchEvery)
 	r, err := a.livePost(ctx, folder, choice, []string{"--limit", strconv.Itoa(limit)})
 	batch.close()

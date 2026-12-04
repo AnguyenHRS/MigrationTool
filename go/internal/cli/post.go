@@ -90,7 +90,10 @@ func runPost(ctx context.Context, args []string, g *globals, stdout, stderr io.W
 		return exitError
 	}
 	// Card numbers are only looked up: the request files keep the {{card:...}} placeholder.
-	withCardNumbers(&ropt, files, in.settings, stderr)
+	if _, _, err := withCardNumbers(ctx, &ropt, files, in.settings, stderr); err != nil {
+		fmt.Fprintln(stderr, "post:", err)
+		return exitError
+	}
 
 	// The plan reads the files in several stages: each is parsed once, on every core (phase 29c).
 	ctx = oxi.WithParsed(ctx, files, runtime.NumCPU())
@@ -234,7 +237,14 @@ func runLivePost(ctx context.Context, files []string, limit int, sf storeFlags, 
 	ropt := baseReservationOptions(in)
 	// Only cards with a token are kept in the body; the token goes into the request alone.
 	ropt.HasToken = func(rid, last4 string) bool { _, ok := token(rid, last4); return ok }
-	cards := withCardNumbers(&ropt, files, in.settings, stderr)
+	cardsFrom := time.Now()
+	cards, err := postCardNumbers(ctx, &ropt, files, in.settings, stderr)
+	if err != nil {
+		return fail(err)
+	}
+	if cards != nil {
+		trail.Line("card numbers of %d files read in %s", len(files), time.Since(cardsFrom).Round(time.Millisecond))
+	}
 	st.SetSecrets(append(secrets, cards.Secrets()...)) // card numbers are masked like tokens
 	cardNumber := liveCardNumbers(cards, client.UAT(), in.settings.CardBrands)
 	if cards != nil {
@@ -380,7 +390,7 @@ func liveTokens(g *globals, stderr io.Writer) (orchestrator.TokenFunc, []string,
 			return e.Token.Reveal(), ok
 		}, tf.Secrets(), nil
 	case errors.Is(err, os.ErrNotExist) && g.tokens == defaultTokens:
-		fmt.Fprintf(stderr, "warning: no %s: reservations are posted without cards\n", g.tokens)
+		noTokenFile(g, stderr)
 		return func(string, string) (string, bool) { return "", false }, nil, nil
 	}
 	return nil, nil, err

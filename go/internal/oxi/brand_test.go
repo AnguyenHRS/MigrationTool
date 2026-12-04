@@ -1,6 +1,7 @@
 package oxi
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -46,7 +47,7 @@ func TestVaultBrand(t *testing.T) {
 	os.WriteFile(p, []byte(`<Reservation xmlns="reservation.fidelio.5.0"><reservationID>7</reservationID>`+
 		`<CreditCard><creditCardCode>VAW</creditCardCode><creditCardNumber>4111111111111111</creditCardNumber></CreditCard>`+
 		`<CreditCard><creditCardCode>MCW</creditCardCode><creditCardNumber>XXXXXXXXXXXX0408</creditCardNumber></CreditCard></Reservation>`), 0o644)
-	v, _ := ReadCardNumbers([]string{p})
+	v, _, _, _ := ReadCardNumbers(context.Background(), []string{p})
 	if got := v.Brand("7", "1111"); got != "VA" {
 		t.Errorf("full number brand %q", got)
 	}

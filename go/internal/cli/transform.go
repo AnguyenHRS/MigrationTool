@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -99,7 +100,10 @@ func runTransform(args []string, g *globals, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stderr, "transform:", err)
 			return exitError
 		}
-		withCardNumbers(&opt, []string{file}, in.settings, stderr)
+		if _, _, err := withCardNumbers(context.Background(), &opt, []string{file}, in.settings, stderr); err != nil {
+			fmt.Fprintln(stderr, "transform:", err)
+			return exitError
+		}
 		var b *transform.ReservationBody
 		b, problems = transform.Reservation(f.Reservation, opt)
 		switch {
@@ -318,7 +322,7 @@ func blockOptions(in transformInput) transform.BlockOptions {
 
 func reservationOptions(in transformInput, g *globals, stderr io.Writer) (transform.ReservationOptions, error) {
 	opt := baseReservationOptions(in)
-	tf, err := loadTokens(g.tokens, stderr)
+	tf, err := loadTokens(g, stderr)
 	if err != nil {
 		return opt, err
 	}
@@ -376,16 +380,25 @@ func baseReservationOptions(in transformInput) transform.ReservationOptions {
 
 // loadTokens reads the token file. The default file may be absent (cards then keep their
 // placeholder); a file named explicitly with --tokens must exist.
-func loadTokens(path string, stderr io.Writer) (*tokens.File, error) {
-	tf, err := tokens.Load(path)
+func loadTokens(g *globals, stderr io.Writer) (*tokens.File, error) {
+	tf, err := tokens.Load(g.tokens)
 	if err == nil {
 		return tf, nil
 	}
-	if errors.Is(err, os.ErrNotExist) && path == defaultTokens {
-		fmt.Fprintf(stderr, "warning: no %s: cards keep the {{token:...}} placeholder\n", path)
+	if errors.Is(err, os.ErrNotExist) && g.tokens == defaultTokens {
+		noTokenFile(g, stderr)
 		return nil, nil
 	}
 	return nil, err
+}
+
+// noTokenFile says that the default token file is absent. Nothing is said with postCardNumbers
+// on: the cards are then sent by their number. Settings that do not load are reported elsewhere.
+func noTokenFile(g *globals, stderr io.Writer) {
+	if s, err := config.LoadSettings(g.settings); err == nil && s.PostCardNumbers {
+		return
+	}
+	fmt.Fprintf(stderr, "warning: no token file (%s): cards cannot be sent as tokens\n", g.tokens)
 }
 
 // hotelID is the target hotel from .env. Without a .env file (transform is an offline

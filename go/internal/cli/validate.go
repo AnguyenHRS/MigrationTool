@@ -112,7 +112,9 @@ func validate(ctx context.Context, folder string, offline, subfolders bool, g *g
 		// No token file: no card can be posted, so each one is reported (cli-contract.md).
 		ropt.HasToken = func(string, string) bool { return false }
 	}
-	withCardNumbers(&ropt, files, in.settings, stderr)
+	if _, _, err := withCardNumbers(ctx, &ropt, files, in.settings, stderr); err != nil {
+		return nil, nil, facts, err
+	}
 	opt := preflight.Options{Profile: profileOptions(in), Reservation: ropt, Block: blockOptions(in), Package: packageOptions(in), Rate: rateOptions(in), Restriction: restrictionOptions(in), Workers: in.settings.Workers}
 
 	// Every stage below reads the files: each is parsed once, on every core (phase 29c).

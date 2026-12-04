@@ -34,7 +34,7 @@ func cardSample(t *testing.T, dir string) string {
 // number; a production host gets the export's number; a type without a test number has none.
 func TestLiveCardNumbers(t *testing.T) {
 	dir := t.TempDir()
-	v, skipped := oxi.ReadCardNumbers([]string{filepath.Join(cardSample(t, dir), "29525401.xml")})
+	v, skipped, _, _ := oxi.ReadCardNumbers(context.Background(), []string{filepath.Join(cardSample(t, dir), "29525401.xml")})
 	if len(skipped) != 0 || !v.Has("29525401", "4444") {
 		t.Fatalf("vault: skipped %v", skipped)
 	}
@@ -52,7 +52,7 @@ func TestLiveCardNumbers(t *testing.T) {
 	os.WriteFile(masked, []byte(`<Reservation xmlns="reservation.fidelio.5.0"><reservationID>7</reservationID>`+
 		`<CreditCard><creditCardCode>MCW</creditCardCode><creditCardNumber>XXXXXXXXXXXX0408</creditCardNumber></CreditCard>`+
 		`<CreditCard><creditCardCode>ZZ</creditCardCode><creditCardNumber>`+cliTestMC[:12]+`9999</creditCardNumber></CreditCard></Reservation>`), 0o644)
-	mv, _ := oxi.ReadCardNumbers([]string{masked})
+	mv, _, _, _ := oxi.ReadCardNumbers(context.Background(), []string{masked})
 	for _, uat := range []bool{true, false} {
 		if n, ok := liveCardNumbers(mv, uat, nil)("7", "0408"); !ok || n != "XXXXXXXXXXXX0408" {
 			t.Errorf("masked value on uat=%v: %v %q", uat, ok, n)
@@ -64,7 +64,7 @@ func TestLiveCardNumbers(t *testing.T) {
 	os.WriteFile(own, []byte(`<Reservation xmlns="reservation.fidelio.5.0"><reservationID>8</reservationID>`+
 		`<CreditCard><creditCardCode>VAW</creditCardCode><creditCardNumber>4012888888881881</creditCardNumber></CreditCard>`+
 		`<CreditCard><creditCardCode>VA</creditCardCode><creditCardNumber>`+cliTestMC[:12]+`4444</creditCardNumber></CreditCard></Reservation>`), 0o644)
-	ov, _ := oxi.ReadCardNumbers([]string{own})
+	ov, _, _, _ := oxi.ReadCardNumbers(context.Background(), []string{own})
 	if n, ok := liveCardNumbers(ov, true, nil)("8", "1881"); !ok || n != "4111111111111111" {
 		t.Errorf("VAW on UAT: %v %q", ok, n)
 	}
@@ -76,7 +76,7 @@ func TestLiveCardNumbers(t *testing.T) {
 	odd := filepath.Join(dir, "odd.xml")
 	os.WriteFile(odd, []byte(`<Reservation xmlns="reservation.fidelio.5.0"><reservationID>9</reservationID>`+
 		`<CreditCard><creditCardCode>VAW</creditCardCode><creditCardNumber>7000000000011234</creditCardNumber></CreditCard></Reservation>`), 0o644)
-	dv, _ := oxi.ReadCardNumbers([]string{odd})
+	dv, _, _, _ := oxi.ReadCardNumbers(context.Background(), []string{odd})
 	if _, ok := liveCardNumbers(dv, true, nil)("9", "1234"); ok {
 		t.Error("VAW with no brand in its number got a UAT test number without cardBrands")
 	}
@@ -97,7 +97,7 @@ func TestLiveCardNumbers(t *testing.T) {
 func TestWithCardNumbersOff(t *testing.T) {
 	var opt transform.ReservationOptions
 	var stderr bytes.Buffer
-	v := withCardNumbers(&opt, []string{"no-such-file.xml"}, config.Settings{}, &stderr)
+	v, _, _ := withCardNumbers(context.Background(), &opt, []string{"no-such-file.xml"}, config.Settings{}, &stderr)
 	if v != nil || stderr.Len() != 0 || opt.HasCardNumber != nil || opt.HasToken != nil {
 		t.Errorf("setting off: %v %s", v, stderr.String())
 	}

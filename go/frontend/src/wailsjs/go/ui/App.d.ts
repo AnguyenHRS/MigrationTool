@@ -193,6 +193,8 @@ export function ResumePost():Promise<void>;
 
 export function RunProblems(arg1:string):Promise<string>;
 
+export function RunningTask():Promise<string>;
+
 export function SaveCSV(arg1:string,arg2:string,arg3:string):Promise<string>;
 
 export function SaveEnv(arg1:Record<string, string>):Promise<config.EnvStatus>;

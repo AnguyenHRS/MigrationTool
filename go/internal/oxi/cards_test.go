@@ -1,6 +1,7 @@
 package oxi
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -44,7 +45,7 @@ const cardXML = `<?xml version="1.0"?>
 // is (decisions.md 2026-11-21), and a full number wins over a masked one with the same last 4.
 // A value without 4 trailing digits is left out; only full numbers are secrets.
 func TestReadCardNumbers(t *testing.T) {
-	v, skipped := ReadCardNumbers([]string{writeCardFile(t, cardXML)})
+	v, skipped, _, _ := ReadCardNumbers(context.Background(), []string{writeCardFile(t, cardXML)})
 	if len(skipped) != 0 {
 		t.Fatal(skipped)
 	}
@@ -82,7 +83,7 @@ func TestReadCardNumbersWindows1252(t *testing.T) {
 		"<address2>«11 2 Müller</address2><ResGuests>", 1)
 	broken := writeCardFile(t, "<Reservation><reservationID>200</reservationID><CreditCard><creditCardNumber>"+testMC)
 	good := writeCardFile(t, body)
-	v, skipped := ReadCardNumbers([]string{broken, good})
+	v, skipped, _, _ := ReadCardNumbers(context.Background(), []string{broken, good})
 	if n, _, _, ok := v.Number("100", "1111"); !ok || n != testVisa {
 		t.Error("card of a Windows-1252 file not read")
 	}
@@ -93,7 +94,7 @@ func TestReadCardNumbersWindows1252(t *testing.T) {
 
 // TestCardVaultRedacted: the vault never shows a number when printed or marshalled.
 func TestCardVaultRedacted(t *testing.T) {
-	v, _ := ReadCardNumbers([]string{writeCardFile(t, cardXML)})
+	v, _, _, _ := ReadCardNumbers(context.Background(), []string{writeCardFile(t, cardXML)})
 	j, _ := json.Marshal(struct{ V *CardVault }{v})
 	for _, out := range []string{fmt.Sprint(v), fmt.Sprintf("%v %+v %s %#v", v, v, v, v), string(j)} {
 		if strings.Contains(out, "1111") || !strings.Contains(out, "[redacted]") {
@@ -113,7 +114,7 @@ func TestParseStillMasks(t *testing.T) {
 	if strings.Contains(string(b), testMC) {
 		t.Error("parsed reservation holds the full number")
 	}
-	v, _ := ReadCardNumbers([]string{p})
+	v, _, _, _ := ReadCardNumbers(context.Background(), []string{p})
 	if !v.Has("29525401", "4444") {
 		t.Error("vault misses the card of the sample")
 	}

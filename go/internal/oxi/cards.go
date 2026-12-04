@@ -2,12 +2,17 @@ package oxi
 
 import (
 	"bytes"
+	"context"
 	"encoding/xml"
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"strings"
+	"time"
+
+	"oxi2ohip/internal/progress"
 )
 
 // CardVault holds the card values of an export, read only when the setting postCardNumbers
@@ -47,26 +52,73 @@ func (*CardVault) Format(f fmt.State, _ rune)   { io.WriteString(f, vaultRedacte
 // the run: this reader is looser than the full parse (non-strict, same DecodeExport), so that
 // file fails the parse too and is reported there as a file error (Failed), and nothing of it is
 // posted. The decoder's message is dropped: it could quote the number.
-func ReadCardNumbers(paths []string) (v *CardVault, skipped []string) {
+//
+// A file that exists but cannot be opened (another program holds it) is tried again and, when
+// still held, returned in locked: it may open a moment later for the full parse, so its booking
+// would be posted without its card.
+//
+// The steps are reported as progress.Cards. A cancelled ctx gives an error and no vault, so a
+// caller never goes on with part of the cards.
+func ReadCardNumbers(ctx context.Context, paths []string) (v *CardVault, skipped, locked []string, err error) {
 	v = &CardVault{cards: map[cardKey]vaultCard{}}
-	for _, p := range paths {
-		if err := v.readFile(p); err != nil {
+	for i, p := range paths {
+		data, err := readCardFile(ctx, p)
+		if ctx.Err() != nil {
+			return nil, nil, nil, ctx.Err()
+		}
+		if err == nil {
+			err = v.add(data)
+		} else if held(err) {
+			locked = append(locked, p)
+			err = nil
+		}
+		if err != nil {
 			skipped = append(skipped, p)
 		}
+		progress.Report(ctx, progress.Cards, i+1, len(paths))
 	}
-	return v, skipped
+	return v, skipped, locked, nil
 }
 
-func (v *CardVault) readFile(path string) error {
-	f, err := os.Open(path)
-	if err != nil {
-		return err
+// cardRetries are the waits before a held file is opened again.
+var cardRetries = []time.Duration{200 * time.Millisecond, 500 * time.Millisecond, time.Second}
+
+// openCardFile opens an export file (replaced in tests).
+var openCardFile = func(path string) (io.ReadCloser, error) { return os.Open(path) }
+
+// held: the file system refused a file that is there, so a later try may work. A file that is
+// gone, or too large, stays as it is.
+func held(err error) bool {
+	var pe *fs.PathError
+	return errors.As(err, &pe) && !errors.Is(err, fs.ErrNotExist)
+}
+
+func readCardFile(ctx context.Context, path string) ([]byte, error) {
+	for try := 0; ; try++ {
+		data, err := readOnce(path)
+		if !held(err) || try == len(cardRetries) {
+			return data, err
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(cardRetries[try]):
+		}
 	}
-	data, err := readAll(f)
-	f.Close()
+}
+
+func readOnce(path string) ([]byte, error) {
+	f, err := openCardFile(path)
 	if err != nil {
-		return err
+		return nil, err
 	}
+	defer f.Close()
+	return readAll(f)
+}
+
+// add puts the card values of one file's bytes in the vault.
+func (v *CardVault) add(data []byte) error {
+	var err error
 	// The same decode as the parser: a Windows-1252 name (ü, 0xA0) must not stop the vault.
 	if data, _, err = DecodeExport(data); err != nil {
 		return err

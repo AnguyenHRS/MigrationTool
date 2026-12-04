@@ -95,6 +95,8 @@ export function fileBar(batch: PostBatch | undefined): { done: number; total: nu
 }
 
 const stageNames: Record<string, string> = {
+  cards: 'Reading the card numbers, nothing sent yet',
+  files: 'Reading the files, nothing sent yet',
   profiles: 'Profiles, with the guests inside reservation and block files',
   packages: 'Packages',
   rates: 'Rates',

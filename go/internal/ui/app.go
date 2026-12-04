@@ -1561,10 +1561,10 @@ func (a *App) command(ctx context.Context, extra []string, args ...string) (Resu
 	}
 	a.mu.Lock()
 	if a.busy {
-		running := a.busyWhat
+		what, running := a.busyWhat, a.runningTask()
 		a.mu.Unlock()
-		stdlog.Printf("refused %q: %q is running", args, running)
-		return Result{}, errors.New("another task is running")
+		stdlog.Printf("refused %q: %q is running", args, what)
+		return Result{}, taskRunning(running)
 	}
 	a.busy, a.busyWhat = true, strings.Join(args, " ")
 	ctx, cancel := context.WithCancel(ctx)

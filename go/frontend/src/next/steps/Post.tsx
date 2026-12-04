@@ -243,6 +243,27 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
   }, [props.active, busy, props.hotel.key])
   const listening = useRef(false)
 
+  // The report reads the whole job store (minutes on a large hotel) and no other task can run
+  // meanwhile, so an old post's report is read only when asked for.
+  const [reporting, setReporting] = useState(false)
+  useEffect(() => props.m.setRunning('the report of the last post', reporting), [reporting])
+  // The task Go runs now, also one no step started (the start-up check): Post waits for it.
+  const [task, setTask] = useState('')
+  useEffect(() => {
+    if (!props.active || busy) return setTask('')
+    let off = false
+    const read = () =>
+      App.RunningTask()
+        .then((t) => !off && setTask(t))
+        .catch(() => undefined)
+    read()
+    const timer = setInterval(read, 1000)
+    return () => {
+      off = true
+      clearInterval(timer)
+    }
+  }, [props.active, busy])
+
   // Go runs one command at a time: the step tells the shell while its post runs (20y).
   useEffect(() => props.m.setRunning('the post', busy), [busy])
   useEffect(() => EventsOn('post-batch', (b: PostBatch) => listening.current && setBatch(b)), [])
@@ -267,7 +288,7 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
   const n = Number(count)
   const countOK = Number.isInteger(n) && n >= 1
   const ready = !!gate && !gate.reason && !planChange
-  const canPost = ready && countOK && !busy
+  const canPost = ready && countOK && !busy && !task && !reporting
   const dry = post?.dryRun as Record<string, unknown> | undefined
   const total = kinds.reduce((t, k) => t + planned(dry, k.section), 0)
   // Shown from the run just made, else from the folder's last post (also after a restart).
@@ -290,12 +311,11 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
   }, [ready, remaining, files])
   const all = countOK && n >= Math.max(files, remaining)
 
-  // The errors and the records not sent of the folder's last post, also after a restart (the
-  // run just made loads its own in start).
+  // The records not sent of the folder's last post, also after a restart (the run just made
+  // loads its own in start). Its report waits for Show report.
   useEffect(() => {
     if (!props.active || busy || live) return
-    if (last?.run) loadReport(last.run)
-    else setReport(undefined)
+    setReport(undefined)
     if (last?.out) loadProblems(last.out)
     else setProblems(undefined)
   }, [props.active, last?.run, folder])
@@ -369,13 +389,18 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
       setReport(undefined)
     }
   }
+  const showReport = async (run: string) => {
+    setReporting(true)
+    await loadReport(run)
+    setReporting(false)
+  }
   // After a Manual resolved Apply: the Pending list, the open steps, the gates and the report again.
   const resolved = () => {
     readByHand()
     readSteps()
     refreshGate()
     refreshPost()
-    if (last?.run) loadReport(last.run)
+    if (report && last?.run) void showReport(last.run)
   }
   const manual = <ManualResolve hotelId={hotelId} active={props.active} onApplied={resolved} onRunning={setResolving} />
   const pending = useMemo(() => hideResolved(problems ?? [], byHand), [problems, byHand])
@@ -528,8 +553,9 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
               <span>Number of records</span>
               <input className="mono" type="number" min={1} step={1} value={count} onChange={(e) => setCount(e.target.value)} style={{ maxWidth: 140 }} />
             </label>
+            {task && <div className="n-dim">Please wait: {task} is running.</div>}
             <div className="n-row">
-              <button type="button" className="n-btn primary" onClick={start} disabled={!canPost} title={!countOK ? 'A whole number of at least 1' : 'Sends the records to OPERA Cloud. This cannot be undone.'}>
+              <button type="button" className="n-btn primary" onClick={start} disabled={!canPost} title={task ? `Wait: ${task} is running` : !countOK ? 'A whole number of at least 1' : 'Sends the records to OPERA Cloud. This cannot be undone.'}>
                 {all ? `Post all (${n})` : `Post ${countOK ? n : 'X'} record${n === 1 ? '' : 's'}`}
               </button>
             </div>
@@ -613,6 +639,17 @@ export default function Post(props: { m: Migration; hotel: ui.HotelCard; active:
       )}
 
       {!busy && sum && <CompletionBanner hotel={props.hotel} onVerify={props.onVerify} />}
+
+      {!busy && !report && !!sum?.run && (
+        <section className="n-card">
+          <div className="n-row">
+            <button type="button" className="n-btn" onClick={() => showReport(sum.run ?? '')} disabled={reporting || !!task} title="What failed in the last post and how to fix it. On a large hotel this takes minutes, and nothing else can run meanwhile.">
+              {reporting ? 'Reading the report…' : 'Show report of the last post'}
+            </button>
+            <span className="n-dim">On a large hotel this can take minutes.</span>
+          </div>
+        </section>
+      )}
 
       {!busy && classes.length > 0 && (
         <section className="n-card">

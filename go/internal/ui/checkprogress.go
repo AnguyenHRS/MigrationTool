@@ -1,7 +1,9 @@
 package ui
 
 import (
+	stdlog "log"
 	"sync"
+	"time"
 
 	"oxi2ohip/internal/progress"
 )
@@ -9,7 +11,7 @@ import (
 // CheckEvent is one step of Step 2's progress bar (phase 20w), sent as the "check" event.
 type CheckEvent struct {
 	Percent int    `json:"percent"`
-	Part    string `json:"part"` // progress.Lists, Files, Cloud, Shifts; "" at the start and the end
+	Part    string `json:"part"` // progress.Lists, Cards, Files, Cloud, Shifts; "" at the start and the end
 	Done    int    `json:"done"`
 	Total   int    `json:"total"`
 }
@@ -37,11 +39,14 @@ type checkProgress struct {
 	mu    sync.Mutex
 	bands map[string]band
 	last  int
-	emit  func(CheckEvent)
+	// The time of each part, for the app log.
+	part string
+	from time.Time
+	emit func(CheckEvent)
 }
 
 func newCheckProgress(offline, snapshot bool, emit func(CheckEvent)) *checkProgress {
-	p := &checkProgress{bands: checkBands(offline, snapshot), emit: emit}
+	p := &checkProgress{bands: checkBands(offline, snapshot), emit: emit, part: "start", from: time.Now()}
 	emit(CheckEvent{})
 	return p
 }
@@ -49,13 +54,21 @@ func newCheckProgress(offline, snapshot bool, emit func(CheckEvent)) *checkProgr
 // report is the progress.Func given to the validate run. A part the bands do not know (none
 // today) is ignored rather than moving the bar to a wrong place.
 func (p *checkProgress) report(part string, done, total int) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if _, split := p.bands[progress.Cards]; part == progress.Cards && !split {
+		// The cards are read before the files, and only with postCardNumbers on: they then take
+		// the first half of the files' share.
+		f := p.bands[progress.Files]
+		mid := (f.from + f.to) / 2
+		p.bands[progress.Cards], p.bands[progress.Files] = band{f.from, mid}, band{mid, f.to}
+	}
 	b, ok := p.bands[part]
 	if !ok || total <= 0 {
 		return
 	}
+	p.timePart(part)
 	pct := min(b.from+(b.to-b.from)*min(done, total)/total, 99)
-	p.mu.Lock()
-	defer p.mu.Unlock()
 	if pct <= p.last {
 		return
 	}
@@ -63,10 +76,20 @@ func (p *checkProgress) report(part string, done, total int) {
 	p.emit(CheckEvent{Percent: pct, Part: part, Done: done, Total: total})
 }
 
+// timePart logs how long the part before next took. The caller holds p.mu.
+func (p *checkProgress) timePart(next string) {
+	if next == p.part {
+		return
+	}
+	stdlog.Printf("check: %s took %s", p.part, time.Since(p.from).Round(time.Millisecond))
+	p.part, p.from = next, time.Now()
+}
+
 // finish sends 100: the result is back.
 func (p *checkProgress) finish() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	p.timePart("")
 	p.last = 100
 	p.emit(CheckEvent{Percent: 100})
 }

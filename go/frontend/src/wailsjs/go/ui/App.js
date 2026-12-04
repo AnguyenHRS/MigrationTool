@@ -378,6 +378,10 @@ export function RunProblems(arg1) {
   return window['go']['ui']['App']['RunProblems'](arg1);
 }
 
+export function RunningTask() {
+  return window['go']['ui']['App']['RunningTask']();
+}
+
 export function SaveCSV(arg1, arg2, arg3) {
   return window['go']['ui']['App']['SaveCSV'](arg1, arg2, arg3);
 }

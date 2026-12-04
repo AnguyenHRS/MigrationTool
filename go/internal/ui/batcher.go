@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"oxi2ohip/internal/orchestrator"
+	"oxi2ohip/internal/progress"
 )
 
 // The progress of a live post goes to the page as one "post-batch" event at most every
@@ -34,7 +35,7 @@ type PostBatch struct {
 	// the numbers the sort moves into each folder.
 	Folders FolderCounts `json:"folders"`
 	Final   bool         `json:"final"`
-	// Stage: the stage running (profiles, packages, rates, blocks, reservations, steps, cancels,
+	// Stage: the stage running (cards and files while the export is read, then profiles, packages, rates, blocks, reservations, steps, cancels,
 	// stays; "" before the first); its items finished and the items it takes (0: not known).
 	Stage      string `json:"stage"`
 	StageDone  int    `json:"stageDone"`
@@ -143,6 +144,18 @@ func (b *eventBatcher) stageStart(name string, total int) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.stage, b.sDone, b.sTotal = name, 0, total
+	b.dirty = true
+}
+
+// prepare reports the reading before the first record (progress.Cards, progress.Files) as a
+// stage; once a stage of the post itself runs it changes nothing.
+func (b *eventBatcher) prepare(part string, done, total int) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if part != progress.Cards && part != progress.Files || b.stage != "" && b.stage != progress.Cards && b.stage != progress.Files {
+		return
+	}
+	b.stage, b.sDone, b.sTotal = part, done, total
 	b.dirty = true
 }
 

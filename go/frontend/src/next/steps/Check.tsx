@@ -27,6 +27,7 @@ type CheckEvent = { percent: number; part: string; done: number; total: number }
 
 const partText: Record<string, string> = {
   lists: 'Reading the OPERA Cloud lists',
+  cards: 'Reading the card numbers',
   files: 'Reading the files',
   cloud: 'Checking blocks and availability in OPERA Cloud',
   shifts: 'Checking the blocks that move',
@@ -482,7 +483,7 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
 function progressText(e: CheckEvent | undefined, phase: 'offline' | 'online' | undefined): string {
   const part = e?.part ? (partText[e.part] ?? '') : ''
   if (!part) return phase === 'online' ? 'Checking with OPERA Cloud' : 'Starting'
-  const count = e?.part === 'files' ? ` (${e.done} of ${e.total})` : ''
+  const count = e?.part === 'files' || e?.part === 'cards' ? ` (${e.done} of ${e.total})` : ''
   return part + count + (phase === 'online' && e?.part === 'files' ? ' with the mapping' : '')
 }
 

@@ -8,6 +8,7 @@ import "context"
 // The parts of a validate, in the order they run.
 const (
 	Lists  = "lists"  // the OPERA Cloud lists (live catalogue only)
+	Cards  = "cards"  // the card numbers read from the export files (postCardNumbers on)
 	Files  = "files"  // the export files read and checked
 	Cloud  = "cloud"  // block codes, availability and item reads
 	Shifts = "shifts" // the blocks the post will move (update changed records on)

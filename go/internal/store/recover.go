@@ -97,6 +97,15 @@ func (s *Store) Recover(ctx context.Context, runsDir string) (RecoverReport, err
 	}
 	c, _ := res.RowsAffected()
 	rep.CallsClosed = int(c)
+	// Only a recovery reads the file statuses (runDetails), and refreshing them all takes about a
+	// minute on a large store: a start with nothing to recover leaves them alone.
+	var unfinished int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM runs WHERE mode = 'post' AND finished = ''`).Scan(&unfinished); err != nil {
+		return rep, fmt.Errorf("recover runs: %w", err)
+	}
+	if rep.Replayed == 0 && rep.CallsClosed == 0 && unfinished == 0 {
+		return rep, nil
+	}
 	if err := s.UpdateFileStatuses(ctx); err != nil {
 		return rep, fmt.Errorf("recover file statuses: %w", err)
 	}
