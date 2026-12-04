@@ -90,7 +90,7 @@ func runPost(ctx context.Context, args []string, g *globals, stdout, stderr io.W
 		return exitError
 	}
 	// Card numbers are only looked up: the request files keep the {{card:...}} placeholder.
-	if _, _, err := withCardNumbers(ctx, &ropt, files, in.settings, stderr); err != nil {
+	if _, _, err := withCardNumbers(ctx, &ropt, files, in.settings, nil, stderr); err != nil {
 		fmt.Fprintln(stderr, "post:", err)
 		return exitError
 	}

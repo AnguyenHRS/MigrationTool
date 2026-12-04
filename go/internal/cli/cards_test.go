@@ -97,7 +97,7 @@ func TestLiveCardNumbers(t *testing.T) {
 func TestWithCardNumbersOff(t *testing.T) {
 	var opt transform.ReservationOptions
 	var stderr bytes.Buffer
-	v, _, _ := withCardNumbers(context.Background(), &opt, []string{"no-such-file.xml"}, config.Settings{}, &stderr)
+	v, _, _ := withCardNumbers(context.Background(), &opt, []string{"no-such-file.xml"}, config.Settings{}, nil, &stderr)
 	if v != nil || stderr.Len() != 0 || opt.HasCardNumber != nil || opt.HasToken != nil {
 		t.Errorf("setting off: %v %s", v, stderr.String())
 	}

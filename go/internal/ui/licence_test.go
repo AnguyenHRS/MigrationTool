@@ -212,7 +212,7 @@ var licenceFree = map[string]bool{
 // added here on purpose (or return an error and check the licence).
 var noErrorGetters = map[string]bool{
 	"AINew": true, "AIStop": true, "AIStartOpen": true, "ExportFolder": true, "Subfolders": true, "Paths": true,
-	"ForgetExportCodes": true, "MappingShared": true, "PostGate": true, "Cancel": true, "AvailabilityInputs": true,
+	"ForgetExportCodes": true, "MappingShared": true, "PostGate": true, "Cancel": true, "EndCheck": true, "AvailabilityInputs": true,
 	"ListsAge": true, "MapCheckState": true, "PausePost": true, "ResumePost": true, "StopPost": true, "CloseAfterPost": true, "PostFinished": true, "PostState": true,
 	"TrackingFiles": true, "InHouseFile": true, "FileTimes": true, "UpdateActions": true, "UtilityPostReady": true, "UtilityReport": true,
 	"UtilityFile": true, "UtilityWaiting": true, "UtilityOverview": true, "StoreProblem": true, "RunningTask": true,

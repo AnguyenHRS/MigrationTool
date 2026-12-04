@@ -142,6 +142,10 @@ export function DryRun(arg1, arg2) {
   return window['go']['ui']['App']['DryRun'](arg1, arg2);
 }
 
+export function EndCheck() {
+  return window['go']['ui']['App']['EndCheck']();
+}
+
 export function EnvStatus() {
   return window['go']['ui']['App']['EnvStatus']();
 }

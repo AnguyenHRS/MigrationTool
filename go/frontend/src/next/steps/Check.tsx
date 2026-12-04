@@ -122,6 +122,8 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
       if (stopRef.current) setStopped(true)
       else setErr(errorText(e))
     }
+    // The cards the offline part read are only for this Check's online part (phase 56b).
+    await App.EndCheck().catch(() => undefined)
     phase.current = undefined
     running.current = false
     setStopping(false)

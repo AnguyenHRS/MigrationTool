@@ -20,12 +20,13 @@ import (
 // A file whose numbers cannot be read does not stop the run: the full parse reports it as a
 // file error, so it goes to Failed with nothing posted, and the other files go on. A file held
 // by another program is different, as it may open later without its card: locked names those, and a
-// live post stops on them. A cancelled ctx is an error.
-func withCardNumbers(ctx context.Context, opt *transform.ReservationOptions, files []string, s config.Settings, stderr io.Writer) (*oxi.CardVault, []string, error) {
+// live post stops on them. A cancelled ctx is an error. cache (phase 56b) is only for the
+// app's Check (validate): every other caller passes nil and reads every file.
+func withCardNumbers(ctx context.Context, opt *transform.ReservationOptions, files []string, s config.Settings, cache *oxi.CardCache, stderr io.Writer) (*oxi.CardVault, []string, error) {
 	if !s.PostCardNumbers {
 		return nil, nil, nil
 	}
-	v, skipped, locked, err := oxi.ReadCardNumbers(ctx, files)
+	v, skipped, locked, err := oxi.ReadCardNumbersCached(ctx, files, cache)
 	if err != nil {
 		return nil, nil, fmt.Errorf("reading the card numbers: %w", err)
 	}
@@ -66,7 +67,7 @@ func postCardNumbers(ctx context.Context, opt *transform.ReservationOptions, fil
 			}
 		}
 	}()
-	v, locked, err := withCardNumbers(ctx, opt, files, s, stderr)
+	v, locked, err := withCardNumbers(ctx, opt, files, s, nil, stderr)
 	switch {
 	case errors.Is(err, context.Canceled):
 		return nil, errors.New("stopped while the card numbers were read; nothing was sent")

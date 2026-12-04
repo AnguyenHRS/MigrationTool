@@ -100,7 +100,7 @@ func runTransform(args []string, g *globals, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stderr, "transform:", err)
 			return exitError
 		}
-		if _, _, err := withCardNumbers(context.Background(), &opt, []string{file}, in.settings, stderr); err != nil {
+		if _, _, err := withCardNumbers(context.Background(), &opt, []string{file}, in.settings, nil, stderr); err != nil {
 			fmt.Fprintln(stderr, "transform:", err)
 			return exitError
 		}

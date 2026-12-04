@@ -187,6 +187,7 @@ func (a *App) loadAppState() {
 // caller holds a.mu or owns a.
 func (a *App) useHotel(h Hotel) {
 	a.switches++
+	a.dropCheckCards() // phase 56b: no cards of the old hotel are kept
 	a.exportFolder, a.subfolders = "", nil
 	a.utilityFiles, a.reportFiles, a.utilityChecked = nil, nil, nil
 	a.utilityWaiting, a.recheck = nil, nil

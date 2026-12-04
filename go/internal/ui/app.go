@@ -30,6 +30,7 @@ import (
 	"oxi2ohip/internal/config"
 	"oxi2ohip/internal/fsutil"
 	"oxi2ohip/internal/mapping"
+	"oxi2ohip/internal/oxi"
 	"oxi2ohip/internal/preflight"
 	"oxi2ohip/internal/progress"
 	"oxi2ohip/internal/store"
@@ -112,7 +113,9 @@ type App struct {
 	quitting bool
 	// checkCancel stops a whole Validate, which may run two commands (lists, then the check):
 	// between them cancel is nil, so a Stop pressed then would be lost without it.
-	checkCancel  context.CancelFunc
+	checkCancel context.CancelFunc
+	// cards: the card cache between the two parts of one Check (phase 56b, checkcards.go).
+	cards        *checkCards
 	exportFolder string          // the export folder last chosen (saved, see uiState)
 	subfolders   map[string]bool // screen -> "Include subfolders" (saved)
 	// codes keeps the last read of an export's V5 codes for the Mapping screen, so its calls
@@ -284,6 +287,9 @@ func (a *App) SetExportFolder(folder string) error {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if a.exportFolder != strings.TrimSpace(folder) {
+		a.dropCheckCards() // another folder: no cards of the old one are kept
+	}
 	a.exportFolder = strings.TrimSpace(folder)
 	return a.saveState()
 }
@@ -418,7 +424,7 @@ func (a *App) TestConnection() (Result, error) {
 // online validate opens the Post gate when every file of the folder is Ready, or with force
 // when every error names its file (the user keeps the Failed and Ignore files in the post).
 // A validate with subfolders never opens it: the post reads the folder itself only.
-func (a *App) Validate(folder string, offline, subfolders, force bool) (Result, error) {
+func (a *App) Validate(folder string, offline, subfolders, force bool) (r Result, err error) {
 	if err := a.licensed(); err != nil {
 		return Result{}, err
 	}
@@ -462,6 +468,20 @@ func (a *App) Validate(folder string, offline, subfolders, force bool) (Result, 
 	a.mu.Lock()
 	a.checkCancel = stop
 	a.mu.Unlock()
+	// One card reading per Check (phase 56b): the offline part reads the cards into a new cache,
+	// the online part reads only the files that changed since. Any older cards go here.
+	var cards *oxi.CardCache
+	if offline {
+		cards = oxi.NewCardCache()
+		a.mu.Lock()
+		a.dropCheckCards()
+		a.mu.Unlock()
+	} else {
+		cards = a.takeCheckCards(a.abs(folder), gen)
+	}
+	if cards != nil {
+		ctx = oxi.WithCardCache(ctx, cards)
+	}
 	defer func() {
 		stop()
 		a.mu.Lock()
@@ -476,9 +496,14 @@ func (a *App) Validate(folder string, offline, subfolders, force bool) (Result, 
 	if err := ctx.Err(); err != nil {
 		return Result{ExitCode: cli.ExitError, Log: []string{"validate: stopped"}}, nil
 	}
-	r, err := a.command(ctx, []string{"--settings", settings}, args...)
+	r, err = a.command(ctx, []string{"--settings", settings}, args...)
 	if err == nil && r.ExitCode != cli.ExitError {
 		defer bar.finish() // 100 once the result is complete; a check that failed has none
+	}
+	// Only a whole offline part leaves its cards for the online part: a stopped or failed one
+	// keeps nothing.
+	if offline && err == nil && r.ExitCode != cli.ExitError && ctx.Err() == nil {
+		a.keepCheckCards(cards, a.abs(folder), gen)
 	}
 	if err != nil || offline {
 		return r, err

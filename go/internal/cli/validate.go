@@ -112,7 +112,9 @@ func validate(ctx context.Context, folder string, offline, subfolders bool, g *g
 		// No token file: no card can be posted, so each one is reported (cli-contract.md).
 		ropt.HasToken = func(string, string) bool { return false }
 	}
-	if _, _, err := withCardNumbers(ctx, &ropt, files, in.settings, stderr); err != nil {
+	// The app's Check passes one card cache to both its parts (phase 56b): the online part
+	// opens only the files that changed since the offline part. Review and Post never use it.
+	if _, _, err := withCardNumbers(ctx, &ropt, files, in.settings, oxi.CardCacheFrom(ctx), stderr); err != nil {
 		return nil, nil, facts, err
 	}
 	opt := preflight.Options{Profile: profileOptions(in), Reservation: ropt, Block: blockOptions(in), Package: packageOptions(in), Rate: rateOptions(in), Restriction: restrictionOptions(in), Workers: in.settings.Workers}

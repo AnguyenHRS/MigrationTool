@@ -75,6 +75,8 @@ export function CreateMappingTemplate(arg1:string,arg2:Array<string>,arg3:string
 
 export function DryRun(arg1:string,arg2:ui.PostChoice):Promise<ui.Result>;
 
+export function EndCheck():Promise<void>;
+
 export function EnvStatus():Promise<config.EnvStatus>;
 
 export function ExportCodes(arg1:string,arg2:boolean):Promise<ui.Result>;

@@ -60,19 +60,28 @@ func (*CardVault) Format(f fmt.State, _ rune)   { io.WriteString(f, vaultRedacte
 // The steps are reported as progress.Cards. A cancelled ctx gives an error and no vault, so a
 // caller never goes on with part of the cards.
 func ReadCardNumbers(ctx context.Context, paths []string) (v *CardVault, skipped, locked []string, err error) {
+	return ReadCardNumbersCached(ctx, paths, nil)
+}
+
+// ReadCardNumbersCached is ReadCardNumbers with a cache of each file's cards (phase 56b): a file
+// whose path, size and time are those of the cached copy is not opened again; any other file is
+// read and its cards replace the cached ones. The cards are merged in the order of paths, as a
+// fresh reading does, so the vault is the same. Held and unreadable files are never cached: they
+// are read (and reported) again. A nil cache reads every file. A cancelled ctx gives an error
+// and no vault; the cache then keeps only whole files.
+func ReadCardNumbersCached(ctx context.Context, paths []string, cache *CardCache) (v *CardVault, skipped, locked []string, err error) {
 	v = &CardVault{cards: map[cardKey]vaultCard{}}
 	for i, p := range paths {
-		data, err := readCardFile(ctx, p)
+		fc, err := cache.read(ctx, p)
 		if ctx.Err() != nil {
 			return nil, nil, nil, ctx.Err()
 		}
-		if err == nil {
-			err = v.add(data)
-		} else if held(err) {
+		switch {
+		case err == nil:
+			v.merge(fc)
+		case held(err):
 			locked = append(locked, p)
-			err = nil
-		}
-		if err != nil {
+		default:
 			skipped = append(skipped, p)
 		}
 		progress.Report(ctx, progress.Cards, i+1, len(paths))
@@ -116,12 +125,18 @@ func readOnce(path string) ([]byte, error) {
 	return readAll(f)
 }
 
-// add puts the card values of one file's bytes in the vault.
-func (v *CardVault) add(data []byte) error {
+// fileCards are the card values of one file and the reservation IDs they are filed under.
+type fileCards struct {
+	ids   []string
+	cards []vaultCard
+}
+
+// parseCards reads the card values of one file's bytes.
+func parseCards(data []byte) (fileCards, error) {
 	var err error
 	// The same decode as the parser: a Windows-1252 name (ü, 0xA0) must not stop the vault.
 	if data, _, err = DecodeExport(data); err != nil {
-		return err
+		return fileCards{}, err
 	}
 	d := xml.NewDecoder(bytes.NewReader(data))
 	d.Strict = false
@@ -135,7 +150,7 @@ func (v *CardVault) add(data []byte) error {
 			break
 		}
 		if err != nil {
-			return err
+			return fileCards{}, err
 		}
 		switch t := tok.(type) {
 		case xml.StartElement:
@@ -169,8 +184,14 @@ func (v *CardVault) add(data []byte) error {
 			}
 		}
 	}
-	for _, c := range cards {
-		for _, id := range ids {
+	return fileCards{ids: ids, cards: cards}, nil
+}
+
+// merge files one file's cards under each of its reservation IDs; a later file wins, except
+// that a full number is never replaced by a masked or partial value.
+func (v *CardVault) merge(fc fileCards) {
+	for _, c := range fc.cards {
+		for _, id := range fc.ids {
 			k := cardKey{id, c.number[len(c.number)-4:]}
 			if old, ok := v.cards[k]; ok && !old.asIs && c.asIs {
 				continue // the full number stays
@@ -178,7 +199,6 @@ func (v *CardVault) add(data []byte) error {
 			v.cards[k] = c
 		}
 	}
-	return nil
 }
 
 // fullCardNumber: 13 to 19 digits only, Luhn-valid.
