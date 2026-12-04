@@ -265,3 +265,51 @@ var ReservationUDF = Field{
 	},
 	Send: sendResPart,
 }
+
+// --- Reservation TA record locator ---
+
+// taLocatorMax is the spec's limit of a reservationIdList id (rsv.json uniqueID_Type).
+const taLocatorMax = 80
+
+// ReservationTARecordLocator sets the TA record locator of a reservation already in OPERA Cloud
+// (phase 57b, decisions.md 2026-12-04) with the user's minimal putReservation. It is a PUT, but
+// the record is read first (Guard): the same locator there = Done, another one = Differs, never
+// overwritten.
+var ReservationTARecordLocator = Field{
+	Name: "reservation-ta-record-locator", Title: "TA record locator", Group: "Reservation",
+	Entity: store.EntityReservation, Operation: "putReservation", Guard: true,
+	Columns: []Column{
+		resIDColumn,
+		{Name: "TA_RECORD_LOCATOR", Required: true, Example: "YAC/24907493", Help: "the travel agent's record locator (V5 ReservationReference TA_RECORD_LOCATOR); a different one already in OPERA Cloud is reported, never overwritten"},
+	},
+	Parse: func(_ Env, row csvin.Row) (Item, string, error) {
+		v := strings.TrimSpace(row.Get("TA_RECORD_LOCATOR"))
+		switch {
+		case v == "":
+			return Item{}, "", errors.New("TA_RECORD_LOCATOR is empty")
+		case utf8.RuneCountInString(v) > taLocatorMax:
+			return Item{}, "", fmt.Errorf("TA_RECORD_LOCATOR holds at most %d characters", taLocatorMax)
+		}
+		return Item{Key: taLocatorKey(v), Slot: "ta-record-locator", Value: v, Label: "TA record locator", Data: v}, "", nil
+	},
+	Read: func(ctx context.Context, cloud any, id string) ([]CloudItem, error) {
+		p, err := readResParts(ctx, cloud, id)
+		var out []CloudItem
+		for _, v := range p.TALocators {
+			out = append(out, CloudItem{Key: taLocatorKey(v), Slot: "ta-record-locator", Value: v})
+		}
+		return out, err
+	},
+	Body: func(env Env, id string, it Item) (Request, error) {
+		v, ok := it.Data.(string)
+		if !ok || v == "" {
+			return Request{}, errors.New("reservation-ta-record-locator: no locator on this line")
+		}
+		return resPartRequest(env, id, transform.NewResTALocatorAddBody(env.HotelID, id, v))
+	},
+	Send: sendResPart,
+}
+
+// taLocatorKey compares locators as in the export, case included (user, 2026-12-04): a locator
+// that differs only in case is Differs, reported and never sent.
+func taLocatorKey(v string) string { return "ta:" + strings.TrimSpace(v) }

@@ -286,7 +286,7 @@ func TestFieldGroupsAndOrder(t *testing.T) {
 		}
 		got = append(got, a.Name()+":"+g)
 	}
-	if strings.Join(got, " ") != "remove-stamp: ar-accounts: profile-note:Profile profile-address:Profile profile-phone:Profile profile-preference:Profile profile-relationship:Profile profile-negotiated-rate:Profile reservation-comment:Reservation reservation-alert:Reservation reservation-external-reference:Reservation reservation-udf:Reservation reservation-fixed-charge:Reservation linked-reservation:Reservation block-note:Block ar-type:AR ar-note:AR reservation-checkin: reservation-cancel: reservation-share:" {
+	if strings.Join(got, " ") != "remove-stamp: ar-accounts: profile-note:Profile profile-address:Profile profile-phone:Profile profile-preference:Profile profile-relationship:Profile profile-negotiated-rate:Profile reservation-comment:Reservation reservation-alert:Reservation reservation-external-reference:Reservation reservation-ta-record-locator:Reservation reservation-udf:Reservation reservation-fixed-charge:Reservation linked-reservation:Reservation block-note:Block ar-type:AR ar-note:AR reservation-checkin: reservation-cancel: reservation-share:" {
 		t.Errorf("actions = %v", got)
 	}
 }

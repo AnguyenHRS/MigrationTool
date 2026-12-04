@@ -40,6 +40,14 @@
 // numericUDFs ({"name": "UDFN01", "value": 12.5}, a JSON number) and dateUDFs ({"name":
 // "UDFD01", "value": "2027-01-31"}) follow the spec (rsv.json numericUDFType, dateUDFType):
 // verified by those UAT posts (the numeric value as a JSON number).
+// Set the TA record locator (phase 57b, Update missing data, decisions.md 2026-12-04). Verified on
+// UAT HRSSG 2026-12-04, reservation 1053099 (created with package BFADV): PUT 200; getReservation
+// then held TaRecordLocator TEST57B/8480058 in reservationIdList, and only that and
+// lastModifyDateTime changed (package, comments, routing, fixed charges kept). Saved with the
+// user's OK 2026-12-04. The reservation's own ID first, then the locator:
+//   {"reservations": [{"hotelId": "{{RESORT}}", "reservationIdList": [
+//     {"id": "{{ReservationId}}", "type": "Reservation"},
+//     {"id": "{{TA_RECORD_LOCATOR}}", "type": "TaRecordLocator"}]}]}
 {
     "reservations": [
         {

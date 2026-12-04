@@ -471,7 +471,11 @@ func TestFieldPUTNeverReads(t *testing.T) {
 	}
 }
 
-// TestGuardIsPOST: exactly the fields sent with POST read for duplicates.
+// putGuards are the PUT fields that read before sending: a cloud value never overwritten.
+var putGuards = map[string]bool{"reservation-ta-record-locator": true}
+
+// TestGuardIsPOST: the fields sent with POST read for duplicates, and of the PUT fields only
+// those in putGuards.
 func TestGuardIsPOST(t *testing.T) {
 	for _, act := range List() {
 		f, ok := act.(FieldAction)
@@ -482,7 +486,7 @@ func TestGuardIsPOST(t *testing.T) {
 		if !post && !strings.HasPrefix(f.F.Operation, "put") {
 			t.Errorf("%s: operation %q is neither post nor put", f.F.Name, f.F.Operation)
 		}
-		if f.F.Guard != post || (post && f.F.Read == nil) {
+		if f.F.Guard != (post || putGuards[f.F.Name]) || (f.F.Guard && f.F.Read == nil) {
 			t.Errorf("%s (%s): Guard %v, Read set %v", f.F.Name, f.F.Operation, f.F.Guard, f.F.Read != nil)
 		}
 	}

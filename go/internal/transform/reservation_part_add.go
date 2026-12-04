@@ -95,6 +95,18 @@ func NewResUDFAddBody(hotelID, reservationID, kind, name, value string) ResPartA
 	return ResPartAddBody{Reservations: []ResPartAddReservation{r}}
 }
 
+// NewResTALocatorAddBody sets the reservation's TA record locator (phase 57b): the user's body
+// (UAT HRSSG 1039180, 916349, 934856, 2026-12-04), only hotelId and reservationIdList with the
+// reservation's own ID first and the locator as TaRecordLocator; nothing else changed in OPERA.
+func NewResTALocatorAddBody(hotelID, reservationID, locator string) ResPartAddBody {
+	r := resPart(hotelID, reservationID)
+	r.ReservationIDList = append(r.ReservationIDList, TypedID{ID: locator, Type: TALocatorType})
+	return ResPartAddBody{Reservations: []ResPartAddReservation{r}}
+}
+
+// TALocatorType is the reservationIdList type of the TA record locator (phase 57a).
+const TALocatorType = "TaRecordLocator"
+
 // ResAlertKey is the content key of an alert: code, area and description, case and spaces aside.
 func ResAlertKey(code, area, description string) string {
 	return norm(code) + "|" + norm(area) + "|" + norm(description)
@@ -111,12 +123,14 @@ type CloudResParts struct {
 	Alerts  []CloudComment // ID + ResAlertKey
 	ExtRefs []CloudExtRef
 	UDFs    []CloudUDF
+	// TALocators are the reservationIdList IDs of type TaRecordLocator (phase 57b).
+	TALocators []string
 }
 
 // CloudExtRef is one external reference of a cloud reservation.
 type CloudExtRef struct{ Context, ID string }
 
-// ParseCloudResParts reads the alerts, external references and UDFs of a getReservation
+// ParseCloudResParts reads the alerts, external references, UDFs and TA record locators of a getReservation
 // reservation (ohip.ReservationForUpdate).
 func ParseCloudResParts(raw json.RawMessage) (CloudResParts, error) {
 	var r struct {
@@ -126,6 +140,10 @@ func ParseCloudResParts(raw json.RawMessage) (CloudResParts, error) {
 			Description string `json:"description"`
 			ID          string `json:"id"`
 		} `json:"alerts"`
+		ReservationIDList []struct {
+			ID   string `json:"id"`
+			Type string `json:"type"`
+		} `json:"reservationIdList"`
 		ExternalReferences []struct {
 			ID        string `json:"id"`
 			IDContext string `json:"idContext"`
@@ -145,6 +163,11 @@ func ParseCloudResParts(raw json.RawMessage) (CloudResParts, error) {
 	}
 	for _, e := range r.ExternalReferences {
 		out.ExtRefs = append(out.ExtRefs, CloudExtRef{Context: e.IDContext, ID: e.ID})
+	}
+	for _, id := range r.ReservationIDList {
+		if strings.EqualFold(strings.TrimSpace(id.Type), TALocatorType) && strings.TrimSpace(id.ID) != "" {
+			out.TALocators = append(out.TALocators, strings.TrimSpace(id.ID))
+		}
 	}
 	for _, list := range [][]udfJSON{r.UserDefinedFields.CharacterUDFs, r.UserDefinedFields.NumericUDFs, r.UserDefinedFields.DateUDFs} {
 		for _, u := range list {

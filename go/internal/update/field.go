@@ -71,8 +71,11 @@ type Field struct {
 	Columns            []Column // Columns[0] is the V5 ID
 	Operation          string   // the write operation, for the dry run's request files
 	// Guard: the field is sent with POST, which adds an item at each call, so the post reads the
-	// record (Read) once before sending and never sends what is there (phase 55). Set exactly on
-	// the fields whose request method is POST (TestGuardIsPOST).
+	// record (Read) once before sending and never sends what is there (phase 55). Set on every
+	// field whose request method is POST, and on a PUT field whose cloud value must never be
+	// overwritten (the TA record locator, phase 57b); TestGuardIsPOST holds the list. A Guard
+	// field with a Slot takes one value per record and file: a later line with another value is
+	// an error, since the record is read only once before its first line.
 	Guard bool
 	// Parse turns a line into its item, codes resolved; an error is the line's problem and
 	// code the V5 value at fault ("" when none).
@@ -170,6 +173,8 @@ func (a FieldAction) lines(ctx context.Context, env Env) ([]line, []utility.Resu
 	ls := make([]line, len(env.Rows))
 	rows := make([]utility.Result, len(env.Rows))
 	seen := map[string]int{}
+	slots := map[string]line{} // V5 ID + Slot of a Guard field → first line's value (see Guard)
+	slotLine := map[string]int{}
 	for i, row := range env.Rows {
 		r := &rows[i]
 		r.Line, r.Key = row.Line, row.Get(a.idColumn())
@@ -195,6 +200,17 @@ func (a FieldAction) lines(ctx context.Context, env Env) ([]line, []utility.Resu
 			continue
 		}
 		seen[k] = row.Line
+		if a.F.Guard && it.Slot != "" {
+			sk := r.Key + "\x00" + it.Slot
+			if first, dup := slots[sk]; dup && first.it.Key != it.Key {
+				r.Status, r.Severity, r.Code, r.Problem = utility.Error, "error", it.Value,
+					fmt.Sprintf("line %d gives another %s (%s) for the same record: one value only", slotLine[sk], it.Label, first.it.Value)
+				ls[i].ok = false
+				continue
+			} else if !dup {
+				slots[sk], slotLine[sk] = ls[i], row.Line
+			}
+		}
 		id, ok := "", false
 		if a.F.Locate != nil {
 			id, err = a.F.Locate(ctx, env, r.Key)
