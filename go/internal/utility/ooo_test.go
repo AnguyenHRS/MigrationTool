@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"oxi2ohip/internal/csvin"
@@ -151,13 +152,13 @@ func TestCheckOutOfOrder(t *testing.T) {
 }
 
 // fakeOOO is an OPERA Cloud that stores the posted ranges; refuse fails the POST, lose makes the
-// POST succeed while its answer is lost, drop accepts the POST and stores nothing.
+// POST succeed while its answer is lost.
 type fakeOOO struct {
+	mu     sync.Mutex
 	ranges []ohip.OutOfOrderRange
 	posts  []string
 	refuse error
 	lose   bool
-	drop   bool
 }
 
 func (f *fakeOOO) OutOfOrderRanges(_ context.Context, kind, start, end string) ([]ohip.OutOfOrderRange, error) {
@@ -174,9 +175,6 @@ func (f *fakeOOO) SetOutOfOrder(_ context.Context, kind string, body []byte) err
 	f.posts = append(f.posts, kind)
 	if f.refuse != nil {
 		return f.refuse
-	}
-	if f.drop {
-		return nil
 	}
 	var b struct {
 		Criteria struct {
@@ -199,8 +197,8 @@ func (f *fakeOOO) SetOutOfOrder(_ context.Context, kind string, body []byte) err
 	return nil
 }
 
-// TestPostOutOfOrder: a call per group, read back and done; a re-run sends nothing; a range
-// missing when read back fails; a refused call fails its lines and a later run tries again; a
+// TestPostOutOfOrder: a call per group, done on its 2xx (no read-back, phase 55b); a re-run
+// sends nothing; a refused call fails its lines and a later run tries again; a
 // lost answer leaves the jobs inflight and the next run finds the range (no second POST).
 func TestPostOutOfOrder(t *testing.T) {
 	ctx := context.Background()
@@ -220,7 +218,7 @@ func TestPostOutOfOrder(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		sum, err := PostOutOfOrder(ctx, cloud, st, "OO_OS.csv", "h1", rows)
+		sum, err := PostOutOfOrder(ctx, cloud, st, 1, "OO_OS.csv", "h1", rows)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -238,16 +236,11 @@ func TestPostOutOfOrder(t *testing.T) {
 		t.Errorf("re-run posts %v summary %+v", cloud.posts, sum)
 	}
 
-	// Accepted but not stored: failed when read back.
-	lines = []string{`H,0104,RR,2025-12-10,2025-12-11,OO,DI,,`}
-	cloud.drop, cloud.posts = true, nil
-	rows, sum := run()
-	if sum != (Summary{Failed: 1}) || !strings.Contains(rows[0].Problem, "read back: no OO RN 2025-12-10..2025-12-11 on room 0104") {
-		t.Errorf("dropped: %+v %+v", sum, rows[0])
-	}
 	// Refused: failed with the reason; the next run tries again and succeeds.
-	cloud.drop, cloud.refuse = false, &ohip.HTTPError{Op: "postOutOfOrderRooms", Status: 400, Detail: "room busy"}
-	if rows, sum = run(); sum != (Summary{Failed: 1}) || !strings.Contains(rows[0].Problem, "room busy") {
+	lines = []string{`H,0104,RR,2025-12-10,2025-12-11,OO,DI,,`}
+	cloud.refuse, cloud.posts = &ohip.HTTPError{Op: "postOutOfOrderRooms", Status: 400, Detail: "room busy"}, nil
+	rows, sum := run()
+	if sum != (Summary{Failed: 1}) || !strings.Contains(rows[0].Problem, "room busy") {
 		t.Errorf("refused: %+v %+v", sum, rows[0])
 	}
 	cloud.refuse, cloud.posts = nil, nil

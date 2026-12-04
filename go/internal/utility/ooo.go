@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -265,62 +266,101 @@ func Results(rows []OOORow) []Result {
 	return out
 }
 
-// OOOCloud is what posting needs from OPERA Cloud (*ohip.Client).
+// OOOCloud is what posting needs from OPERA Cloud (*ohip.Client): the write only, nothing is
+// read back (phase 55b).
 type OOOCloud interface {
-	OutOfOrderRanges(ctx context.Context, kind, start, end string) ([]ohip.OutOfOrderRange, error)
 	SetOutOfOrder(ctx context.Context, kind string, body []byte) error
 }
 
-// PostOutOfOrder sends the planned calls and reads the ranges back. Each line has a job
-// (store.EntityOutOfOrder, step = OO or OS), committed inflight before its call leaves. A POST is
-// never sent blindly twice: when its answer is lost (not a definite refusal) the jobs stay
-// inflight, and the next run's check reads OPERA Cloud first. A refused call fails its lines; a
-// line whose range is not there when read back fails.
-func PostOutOfOrder(ctx context.Context, cloud OOOCloud, st *store.Store, file, hash string, rows []OOORow) (Summary, error) {
+// PostOutOfOrder sends the planned calls without reading the ranges back (phase 55b: the check's
+// read of the ranges is the duplicate guard). Calls that share a room go one after another
+// (OPERA locks the room), the others with workers at once. Each line has a job
+// (store.EntityOutOfOrder, step = OO or OS), committed inflight before its call leaves; OHIP's
+// 2xx = Changed for every line of the call; a refused call fails its lines and the next call goes
+// on. A POST is never sent blindly twice: when its answer is lost (not a definite refusal) the
+// jobs stay inflight, and the next run's check reads OPERA Cloud first. A locked answer is sent
+// again after 5 s and 20 s.
+func PostOutOfOrder(ctx context.Context, cloud OOOCloud, st *store.Store, workers int, file, hash string, rows []OOORow) (Summary, error) {
 	var sum Summary
 	sum.count(Results(rows))
 	if err := closeFound(ctx, st, rows); err != nil {
 		return sum, err
 	}
-	jobs := map[string]store.Job{} // by job key
-	var sent []OOOCall
-	for _, c := range PlanOutOfOrder(rows) {
-		lines := linesOf(rows, c)
-		for _, i := range lines {
-			j, err := st.Enqueue(ctx, store.EntityOutOfOrder, rows[i].jobKey(), c.Kind, file, hash)
-			if err == nil {
-				j, err = st.Begin(ctx, j)
-			}
-			if err != nil {
-				return sum, err
-			}
-			jobs[rows[i].jobKey()] = j
-		}
-		body, err := ohip.OutOfOrderBody(c.Rooms, c.Reason, c.ReturnStatus, c.Start, c.End, c.Remarks)
-		if err == nil {
-			err = cloud.SetOutOfOrder(ctx, c.Kind, body)
-		}
+	calls := PlanOutOfOrder(rows)
+	lines := make([][]int, len(calls)) // decided before any worker changes a row's status
+	for n, c := range calls {
+		lines[n] = linesOf(rows, c)
+	}
+	err := runGroups(ctx, workers, callsByRoom(calls), func(n int) error {
+		return postOOOCall(ctx, cloud, st, file, hash, calls[n], lines[n], rows)
+	})
+	countPosted(&sum, Results(rows))
+	return sum, err
+}
+
+// postOOOCall sends one call and gives its lines their outcome; the error is the job store's.
+func postOOOCall(ctx context.Context, cloud OOOCloud, st *store.Store, file, hash string, c OOOCall, lines []int, rows []OOORow) error {
+	jobs := make([]store.Job, len(lines))
+	for n, i := range lines {
+		j, err := startJob(ctx, st, store.EntityOutOfOrder, rows[i].jobKey(), c.Kind, file, hash)
 		if err != nil {
-			for _, i := range lines {
-				var serr error
-				if ohip.Definite(err) {
-					_, serr = st.Fail(ctx, jobs[rows[i].jobKey()], err.Error())
-					rows[i].Problem = err.Error()
-				} else {
-					_, serr = st.Unknown(ctx, jobs[rows[i].jobKey()], err.Error())
-					rows[i].Problem = "answer lost (" + err.Error() + "); the next run reads OPERA Cloud first"
-				}
-				if serr != nil {
-					return sum, serr
-				}
-				rows[i].Status, rows[i].Severity = Failed, "error"
-				sum.Failed++
+			return err
+		}
+		jobs[n] = j
+	}
+	body, err := ohip.OutOfOrderBody(c.Rooms, c.Reason, c.ReturnStatus, c.Start, c.End, c.Remarks)
+	if err == nil {
+		err = send(ctx, func() error { return cloud.SetOutOfOrder(ctx, c.Kind, body) })
+	}
+	for n, i := range lines {
+		r := &rows[i]
+		if err != nil {
+			if serr := failLine(ctx, st, jobs[n], &r.Result, err); serr != nil {
+				return serr
 			}
 			continue
 		}
-		sent = append(sent, c)
+		if _, serr := st.Done(ctx, jobs[n], r.span()); serr != nil {
+			return serr
+		}
+		r.Status = Changed
 	}
-	return sum, readBackOOO(ctx, cloud, st, rows, sent, jobs, &sum)
+	return nil
+}
+
+// callsByRoom groups the calls that share a room (directly or through another call), each group
+// in plan order: a room's calls never run at the same time.
+func callsByRoom(calls []OOOCall) [][]int {
+	group := make([]int, len(calls)) // a call's group: the first call of it
+	for n := range group {
+		group[n] = n
+	}
+	root := func(n int) int {
+		for group[n] != n {
+			n = group[n]
+		}
+		return n
+	}
+	first := map[string]int{} // room -> first call with it
+	for n, c := range calls {
+		for _, room := range c.Rooms {
+			m, ok := first[room]
+			if !ok {
+				first[room] = n
+				continue
+			}
+			a, b := root(m), root(n)
+			if a > b {
+				a, b = b, a
+			}
+			group[b] = a
+		}
+	}
+	idx := make([]int, len(calls))
+	for n := range idx {
+		idx[n] = n
+	}
+	return groupBy(idx, func(n int) string { return strconv.Itoa(root(n)) })
 }
 
 // closeFound marks done the inflight jobs (an earlier answer was lost) whose range the check
@@ -343,42 +383,6 @@ func closeFound(ctx context.Context, st *store.Store, rows []OOORow) error {
 	return nil
 }
 
-func readBackOOO(ctx context.Context, cloud OOOCloud, st *store.Store, rows []OOORow, sent []OOOCall, jobs map[string]store.Job, sum *Summary) error {
-	back := map[string][]ohip.OutOfOrderRange{} // by kind
-	for _, c := range sent {
-		if _, ok := back[c.Kind]; ok {
-			continue
-		}
-		start, end, _ := spanOfCalls(sent, c.Kind)
-		ranges, err := cloud.OutOfOrderRanges(ctx, c.Kind, start, end)
-		if err != nil {
-			return fmt.Errorf("read back: %w", err) // jobs stay inflight: the next run reads first
-		}
-		back[c.Kind] = ranges
-	}
-	for _, c := range sent {
-		for _, i := range linesOf(rows, c) {
-			r := &rows[i]
-			j := jobs[r.jobKey()]
-			if !covered(back[c.Kind], *r) {
-				cause := "read back: no " + r.Kind + " " + r.span() + " on room " + r.Room
-				if _, err := st.Fail(ctx, j, cause); err != nil {
-					return err
-				}
-				r.Status, r.Severity, r.Problem = Failed, "error", cause
-				sum.Failed++
-				continue
-			}
-			if _, err := st.Done(ctx, j, r.span()); err != nil {
-				return err
-			}
-			r.Status = Changed
-			sum.Changed++
-		}
-	}
-	return nil
-}
-
 // linesOf are the indexes of the Ready lines a call carries.
 func linesOf(rows []OOORow, c OOOCall) []int {
 	var out []int
@@ -389,29 +393,4 @@ func linesOf(rows []OOORow, c OOOCall) []int {
 		}
 	}
 	return out
-}
-
-func spanOfCalls(calls []OOOCall, kind string) (start, end string, ok bool) {
-	for _, c := range calls {
-		if c.Kind != kind {
-			continue
-		}
-		if !ok || c.Start < start {
-			start = c.Start
-		}
-		if !ok || c.End > end {
-			end = c.End
-		}
-		ok = true
-	}
-	return start, end, ok
-}
-
-func covered(ranges []ohip.OutOfOrderRange, r OOORow) bool {
-	for _, c := range ranges {
-		if c.Room == r.Room && c.Kind == r.Kind && c.Reason == r.Reason && c.Start <= r.Start && c.End >= r.End {
-			return true
-		}
-	}
-	return false
 }

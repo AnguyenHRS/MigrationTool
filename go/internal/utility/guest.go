@@ -65,6 +65,7 @@ type GuestInput struct {
 	// KeyColumn is the setting extractIdColumn (phase 37h): "" = Auto = CONFIRMATION_NO (the
 	// PMSID), RESV_NAME_ID only when set.
 	KeyColumn string
+	Workers   int // reservations read at once (settings workers; < 1 = one)
 }
 
 // guestReservation is one looked-up reservation, shared by the lines of one confirmation.
@@ -101,28 +102,39 @@ func CheckGuestLedger(ctx context.Context, rows []csvin.Row, in GuestInput, clou
 		in.Log("guest ledger: %s", key.Warning)
 	}
 	seen := map[string]int{}
-	cache := map[string]*guestReservation{} // by the key column's ID, or room
-	out := make([]GuestRow, 0, len(rows))
-	for _, row := range rows {
-		r := GuestRow{Result: Result{Line: row.Line, Status: Ready}}
-		if checkGuestLine(&r, row, in, seen) {
-			v5 := key.Of(row.Get("RESV_NAME_ID"), row.Get("CONFIRMATION_NO"))
-			ck := "id:" + v5
-			if v5 == "" {
-				ck = "room:" + row.Get("ROOM")
-			}
-			g, ok := cache[ck]
-			if !ok {
-				var err error
-				if g, err = lookupGuest(ctx, row, v5, in, cloud); err != nil {
-					return nil, err
-				}
-				cache[ck] = g
-				in.Log("guest ledger: %d reservations read", len(cache))
-			}
-			applyGuest(&r, g, in)
+	out := make([]GuestRow, len(rows))
+	var need []int
+	for i, row := range rows {
+		out[i] = GuestRow{Result: Result{Line: row.Line, Status: Ready}}
+		if checkGuestLine(&out[i], row, in, seen) {
+			need = append(need, i)
 		}
-		out = append(out, r)
+	}
+	v5Of := func(i int) string { return key.Of(rows[i].Get("RESV_NAME_ID"), rows[i].Get("CONFIRMATION_NO")) }
+	// The lines of one reservation (by the key column's ID, or room) share one read: its
+	// MIG-GL postings are the duplicate guard. The reservations are read in.Workers at once; one
+	// that cannot be read makes its lines errors and the others go on (phase 55b).
+	groups := groupBy(need, func(i int) string {
+		if v5 := v5Of(i); v5 != "" {
+			return "id:" + v5
+		}
+		return "room:" + rows[i].Get("ROOM")
+	})
+	var read counter
+	forEach(ctx, in.Workers, len(groups), func(n int) {
+		lines := groups[n]
+		g, err := lookupGuest(ctx, rows[lines[0]], v5Of(lines[0]), in, cloud)
+		for _, i := range lines {
+			if err != nil {
+				readError(&out[i].Result, err)
+				continue
+			}
+			applyGuest(&out[i], g, in)
+		}
+		read.add(func(n int) { in.Log("guest ledger: %d reservations read", n) })
+	})
+	if err := ctx.Err(); err != nil {
+		return nil, err // lines left unread must not be posted
 	}
 	return out, nil
 }
@@ -302,72 +314,48 @@ func GuestBody(r GuestRow, hotelID string, p PostingSetup) ([]byte, error) {
 	return ohip.ChargeBody(lp, p.TransactionCode)
 }
 
-// PostGuestLedger posts the Ready lines, one charge each, and reads each reservation's
-// MIG-GL postings back. Each line has a job (store.EntityGuestLedger), committed inflight before
-// its call leaves; a refused call fails the line; a lost answer leaves the job inflight and the
-// next check reads OPERA Cloud first (the reference found there closes it), never a blind second
-// POST.
-func PostGuestLedger(ctx context.Context, cloud GuestCloud, st *store.Store, hotelID string, p PostingSetup, file, hash string, rows []GuestRow) (Summary, error) {
-	sum := GuestSummary(rows, false)
+// PostGuestLedger posts the Ready lines, one charge each, without reading them back (phase 55b:
+// the check's read of the reservation's MIG-GL postings is the duplicate guard); the windows of
+// one reservation go one after another, the reservations with workers at once. Each line has a
+// job (store.EntityGuestLedger), committed inflight before its call leaves; OHIP's 2xx =
+// Changed; a refused call fails the line and the next goes on; a lost answer leaves the job
+// inflight and the next check reads OPERA Cloud first (the reference found there closes it),
+// never a blind second POST. A locked answer is sent again after 5 s and 20 s.
+func PostGuestLedger(ctx context.Context, cloud GuestCloud, st *store.Store, hotelID string, p PostingSetup, workers int, file, hash string, rows []GuestRow) (Summary, error) {
+	var ready []int
 	for i := range rows {
 		r := &rows[i]
 		if r.Status == Done && r.Reservation != "" {
 			if err := closeJob(ctx, st, store.EntityGuestLedger, r.Key, store.StepPosting, r.Reservation); err != nil {
-				return sum, err
+				return GuestSummary(rows, false), err
 			}
 		}
-		if r.Status != Ready {
-			continue
+		if r.Status == Ready {
+			ready = append(ready, i)
 		}
-		j, err := st.Enqueue(ctx, store.EntityGuestLedger, r.Key, store.StepPosting, file, hash)
-		if err == nil {
-			j, err = st.Begin(ctx, j)
-		}
+	}
+	groups := groupBy(ready, func(i int) string { return rows[i].Reservation })
+	err := runGroups(ctx, workers, groups, func(i int) error {
+		r := &rows[i]
+		j, err := startJob(ctx, st, store.EntityGuestLedger, r.Key, store.StepPosting, file, hash)
 		if err != nil {
-			return sum, err
+			return err
 		}
 		body, err := GuestBody(*r, hotelID, p)
 		if err == nil {
-			err = cloud.PostCharge(store.WithJob(ctx, store.EntityGuestLedger, r.Key, store.StepPosting), r.Reservation, body)
+			jctx := store.WithJob(ctx, store.EntityGuestLedger, r.Key, store.StepPosting)
+			err = send(ctx, func() error { return cloud.PostCharge(jctx, r.Reservation, body) })
 		}
 		if err != nil {
-			var serr error
-			if ohip.Definite(err) {
-				_, serr = st.Fail(ctx, j, err.Error())
-				r.Problem = err.Error()
-			} else {
-				_, serr = st.Unknown(ctx, j, err.Error())
-				r.Problem = "answer lost (" + err.Error() + "); the next run reads OPERA Cloud first"
-			}
-			if serr != nil {
-				return sum, serr
-			}
-			r.Status, r.Severity = Failed, "error"
-			sum.Failed++
-			continue
-		}
-		back, err := cloud.GuestPostings(ctx, r.Reservation, guestRef)
-		if err != nil {
-			return sum, fmt.Errorf("read back %s: %w", r.Reservation, err) // job stays inflight
-		}
-		found := false
-		for _, ps := range back {
-			found = found || ps.Reference == r.Reference
-		}
-		if !found {
-			cause := "read back: no posting " + r.Reference + " on reservation " + r.Reservation
-			if _, err := st.Fail(ctx, j, cause); err != nil {
-				return sum, err
-			}
-			r.Status, r.Severity, r.Problem = Failed, "error", cause
-			sum.Failed++
-			continue
+			return failLine(ctx, st, j, &r.Result, err)
 		}
 		if _, err := st.Done(ctx, j, r.Reservation); err != nil {
-			return sum, err
+			return err
 		}
 		r.Status = Changed
-		sum.Changed++
-	}
-	return sum, nil
+		return nil
+	})
+	sum := GuestSummary(rows, false)
+	countPosted(&sum, GuestResults(rows))
+	return sum, err
 }

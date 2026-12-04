@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"oxi2ohip/internal/csvin"
@@ -18,6 +19,7 @@ import (
 // fakeGuest is an OPERA Cloud with in-house reservations by room and by PMSID, their status and
 // currency, and their MIG-GL postings; refuse fails a POST, lose loses its answer after storing it.
 type fakeGuest struct {
+	mu       sync.Mutex
 	byRoom   map[string][]string
 	byPMS    map[string][]string
 	status   map[string]string
@@ -26,25 +28,31 @@ type fakeGuest struct {
 	posts    []string
 	refuse   error
 	lose     bool
-	miss     bool
 }
 
 func (f *fakeGuest) FindReservations(_ context.Context, _, id string) ([]string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	return f.byPMS[id], nil
 }
 func (f *fakeGuest) InHouseInRoom(_ context.Context, room string) ([]string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	return f.byRoom[room], nil
 }
 func (f *fakeGuest) GetReservationStay(_ context.Context, id string) (ohip.ReservationStay, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	return ohip.ReservationStay{Status: f.status[id]}, nil
 }
 func (f *fakeGuest) DepositState(_ context.Context, id string) (ohip.Deposit, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	return ohip.Deposit{Currency: f.currency[id]}, nil
 }
 func (f *fakeGuest) GuestPostings(_ context.Context, id, _ string) ([]ohip.Posting, error) {
-	if f.miss {
-		return nil, nil
-	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	return f.postings[id], nil
 }
 func (f *fakeGuest) post(kind, id string, body []byte) error {
@@ -70,15 +78,14 @@ func (f *fakeGuest) post(kind, id string, body []byte) error {
 		ref, win = b.Criteria.Charges.PostingReference, b.Criteria.Charges.FolioWindowNo
 	}
 	f.postings[id] = append(f.postings[id], ohip.Posting{Window: win, Reference: ref})
-	if f.miss {
-		return nil // stored, but the read-back of this run misses it (the trailing-space case)
-	}
 	if f.lose {
 		return errors.New("timeout")
 	}
 	return nil
 }
 func (f *fakeGuest) PostCharge(_ context.Context, id string, body []byte) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	return f.post("charge", id, body)
 }
 
@@ -212,8 +219,8 @@ func TestCheckGuestLedger(t *testing.T) {
 	}
 }
 
-// TestPostGuestLedger: a charge and a credit on one reservation, read back by reference and
-// done; a re-run sends nothing; a refused call fails and a later run tries again; a lost answer
+// TestPostGuestLedger: a charge and a credit on one reservation, done on its 2xx (no read-back,
+// phase 55b); a re-run sends nothing; a refused call fails and a later run tries again; a lost answer
 // leaves the job inflight and the next run finds the reference (no second POST) and closes it.
 func TestPostGuestLedger(t *testing.T) {
 	ctx := context.Background()
@@ -227,7 +234,7 @@ func TestPostGuestLedger(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		sum, err := PostGuestLedger(ctx, cloud, st, "H", in.PostingSetup, "Guest_Ledger.csv", "h1", rows)
+		sum, err := PostGuestLedger(ctx, cloud, st, "H", in.PostingSetup, 1, "Guest_Ledger.csv", "h1", rows)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -260,21 +267,6 @@ func TestPostGuestLedger(t *testing.T) {
 	}
 	if j, _, _ := st.Get(ctx, store.EntityGuestLedger, "UAT2/3", store.StepPosting); j.Status != store.Done {
 		t.Errorf("lost job not closed %+v", j)
-	}
-
-	// Posted, but the read-back missed it: failed; the next check finds it, posts nothing and
-	// closes the failed job.
-	lines = []string{`UAT3,SGD,-4,2,0101`}
-	cloud.miss, cloud.posts = true, nil
-	if rows, sum := run(); sum != (Summary{Failed: 1}) || !strings.Contains(rows[0].Problem, "read back: no posting") {
-		t.Errorf("missed %+v %+v", sum, rows[0])
-	}
-	cloud.miss, cloud.posts = false, nil
-	if _, sum = run(); len(cloud.posts) != 0 || sum != (Summary{Done: 1}) {
-		t.Errorf("after missed read-back posts %v summary %+v", cloud.posts, sum)
-	}
-	if j, _, _ := st.Get(ctx, store.EntityGuestLedger, "UAT3/2", store.StepPosting); j.Status != store.Done {
-		t.Errorf("missed job not closed %+v", j)
 	}
 }
 

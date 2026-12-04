@@ -60,6 +60,7 @@ type ARInput struct {
 	// list creates the ones it migrates (Update OPERA Cloud, Create AR accounts, phase 22d). An
 	// account neither in OPERA Cloud nor created from the list is then not migrated: Ignore.
 	ListedOnly bool
+	Workers    int // accounts read at once (settings workers; < 1 = one)
 }
 
 // arAccount is one looked-up account, shared by the lines of one account number.
@@ -71,23 +72,15 @@ type arAccount struct {
 	refs    map[string]int64 // references of the account's invoices and their amounts in cents, read once (nil = not read yet)
 }
 
-// hasARPosting tells whether an AR account has an invoice with this reference (as sent).
-func hasARPosting(ps []ohip.ARPosting, ref string) bool {
-	for _, p := range ps {
-		if p.Reference == ref {
-			return true
-		}
-	}
-	return false
-}
-
 // CheckARLedger decides each line (docs/utilities-design.md §6, decisions.md 2026-10-26): bad
 // date, folio number or open balance, empty currency or account/invoice number and an invoice
 // twice are errors; an open balance of 0 is Ignore; a line posted by an earlier run is Done. The
 // account is looked up by number (getAccounts): none = Waiting (AR accounts come with the profile
 // migration), several or one without a profile = error; an old balance with the line's MIG-AR
 // reference already on it = Done. A line that would be posted is an error while the settings
-// lack the cashier.
+// lack the cashier. Each account is read once (its old balances: the duplicate guard), the
+// accounts with in.Workers at once; an account that cannot be read makes its lines errors and
+// the others go on (phase 55b).
 func CheckARLedger(ctx context.Context, rows []csvin.Row, in ARInput, cloud ARCloud) ([]ARRow, error) {
 	if err := oneResort(rows); err != nil {
 		return nil, err
@@ -96,26 +89,33 @@ func CheckARLedger(ctx context.Context, rows []csvin.Row, in ARInput, cloud ARCl
 		in.Log = func(string, ...any) {}
 	}
 	seen := map[string]int{}
-	accounts := map[string]*arAccount{}
-	out := make([]ARRow, 0, len(rows))
-	for _, row := range rows {
-		r := ARRow{Result: Result{Line: row.Line, Status: Ready}}
-		if checkARLine(&r, row, in, seen) {
-			no := row.Get("ACCOUNT_NO")
-			a, ok := accounts[no]
-			if !ok {
-				var err error
-				if a, err = lookupAR(ctx, no, cloud, in.Store, in.ListedOnly); err != nil {
-					return nil, err
-				}
-				accounts[no] = a
-				in.Log("AR ledger: %d accounts read", len(accounts))
-			}
-			if err := applyAR(ctx, &r, a, in, cloud); err != nil {
-				return nil, err
-			}
+	out := make([]ARRow, len(rows))
+	var need []int
+	for i, row := range rows {
+		out[i] = ARRow{Result: Result{Line: row.Line, Status: Ready}}
+		if checkARLine(&out[i], row, in, seen) {
+			need = append(need, i)
 		}
-		out = append(out, r)
+	}
+	groups := groupBy(need, func(i int) string { return rows[i].Get("ACCOUNT_NO") })
+	var read counter
+	forEach(ctx, in.Workers, len(groups), func(g int) {
+		lines := groups[g]
+		a, err := lookupAR(ctx, rows[lines[0]].Get("ACCOUNT_NO"), cloud, in.Store, in.ListedOnly)
+		if err == nil {
+			err = readARPostings(ctx, a, cloud)
+		}
+		for _, i := range lines {
+			if err != nil {
+				readError(&out[i].Result, err)
+				continue
+			}
+			applyAR(&out[i], a, in)
+		}
+		read.add(func(n int) { in.Log("AR ledger: %d accounts read", n) })
+	})
+	if err := ctx.Err(); err != nil {
+		return nil, err // lines left unread must not be posted
 	}
 	return out, nil
 }
@@ -224,40 +224,47 @@ func lookupAR(ctx context.Context, no string, cloud ARCloud, st *store.Store, li
 	return a, nil
 }
 
-func applyAR(ctx context.Context, r *ARRow, a *arAccount, in ARInput, cloud ARCloud) error {
+// readARPostings reads the old balances of a usable account once: the references of its
+// invoices and their amounts.
+func readARPostings(ctx context.Context, a *arAccount, cloud ARCloud) error {
+	if a.problem != "" || a.waiting != "" || a.ignored != "" {
+		return nil
+	}
+	ps, err := cloud.ARPostings(ctx, a.account.ID)
+	if err != nil {
+		return err
+	}
+	a.refs = map[string]int64{}
+	for _, p := range ps {
+		a.refs[p.Reference] += int64(math.Round(p.Amount * 100))
+	}
+	return nil
+}
+
+// applyAR gives a line the outcome of its account.
+func applyAR(r *ARRow, a *arAccount, in ARInput) {
 	r.Account = a.account
 	switch {
 	case a.problem != "":
 		errorf(&r.Result, "", "%s", a.problem)
-		return nil
+		return
 	case a.waiting != "":
 		r.Status, r.Severity, r.Problem = Waiting, transform.SeverityPending, a.waiting
-		return nil
+		return
 	case a.ignored != "":
 		r.Status, r.Severity, r.Problem = Ignore, "warning", a.ignored
-		return nil
-	}
-	if a.refs == nil {
-		ps, err := cloud.ARPostings(ctx, a.account.ID)
-		if err != nil {
-			return err
-		}
-		a.refs = map[string]int64{}
-		for _, p := range ps {
-			a.refs[p.Reference] += int64(math.Round(p.Amount * 100))
-		}
+		return
 	}
 	if c, ok := a.refs[r.Reference]; ok {
 		r.Status, r.Problem = Done, "OPERA Cloud already has "+r.Reference
 		r.CloudCents = &c
-		return nil
+		return
 	}
 	if in.Verify {
 		r.Status, r.Problem = Ready, "" // a job may say posted, but OPERA Cloud does not have it
-		return nil
+		return
 	}
 	in.check(&r.Result, false, false)
-	return nil
 }
 
 // ARResults are the plain results of the lines, for printing; the cloud AR account goes in the
@@ -290,69 +297,50 @@ func ARBody(r ARRow, hotelID string, cashierID int) ([]byte, error) {
 		FolioNo: r.FolioNo, Amount: math.Round(r.amount()*100) / 100, Currency: r.Currency, CashierID: cashierID})
 }
 
-// PostARLedger posts the Ready lines, one old balance each, and reads each one back by reference.
-// Each line has a job (store.EntityARLedger), committed inflight before its call leaves; a refused
-// call fails the line; a lost answer leaves the job inflight and the next check reads OPERA Cloud
-// first (the reference found there closes it), never a blind second POST.
-func PostARLedger(ctx context.Context, cloud ARCloud, st *store.Store, hotelID string, cashierID int, file, hash string, rows []ARRow) (Summary, error) {
-	sum := ARSummary(rows, false)
+// PostARLedger posts the Ready lines, one old balance each, without reading them back (phase
+// 55b: the check's read of the account is the duplicate guard). The lines of one account go one
+// after another, the accounts with workers at once. Each line has a job (store.EntityARLedger),
+// committed inflight before its call leaves; OHIP's 2xx = Changed; a refused call fails the line
+// and the next line goes on; a lost answer leaves the job inflight and the next check reads
+// OPERA Cloud first (the reference found there closes it), never a blind second POST. A locked
+// answer is sent again after 5 s and 20 s.
+func PostARLedger(ctx context.Context, cloud ARCloud, st *store.Store, hotelID string, cashierID, workers int, file, hash string, rows []ARRow) (Summary, error) {
+	var ready []int
 	for i := range rows {
 		r := &rows[i]
 		if r.Status == Done && r.Account.ID != "" {
 			if err := closeJob(ctx, st, store.EntityARLedger, r.Key, store.StepPosting, r.Account.ID); err != nil {
-				return sum, err
+				return ARSummary(rows, false), err
 			}
 		}
-		if r.Status != Ready {
-			continue
+		if r.Status == Ready {
+			ready = append(ready, i)
 		}
-		j, err := st.Enqueue(ctx, store.EntityARLedger, r.Key, store.StepPosting, file, hash)
-		if err == nil {
-			j, err = st.Begin(ctx, j)
-		}
+	}
+	groups := groupBy(ready, func(i int) string { return rows[i].Account.ID })
+	err := runGroups(ctx, workers, groups, func(i int) error {
+		r := &rows[i]
+		j, err := startJob(ctx, st, store.EntityARLedger, r.Key, store.StepPosting, file, hash)
 		if err != nil {
-			return sum, err
+			return err
 		}
 		body, err := ARBody(*r, hotelID, cashierID)
 		if err == nil {
-			err = cloud.PostOldBalance(store.WithJob(ctx, store.EntityARLedger, r.Key, store.StepPosting), body)
+			jctx := store.WithJob(ctx, store.EntityARLedger, r.Key, store.StepPosting)
+			err = send(ctx, func() error { return cloud.PostOldBalance(jctx, body) })
 		}
 		if err != nil {
-			var serr error
-			if ohip.Definite(err) {
-				_, serr = st.Fail(ctx, j, err.Error())
-				r.Problem = err.Error()
-			} else {
-				_, serr = st.Unknown(ctx, j, err.Error())
-				r.Problem = "answer lost (" + err.Error() + "); the next run reads OPERA Cloud first"
-			}
-			if serr != nil {
-				return sum, serr
-			}
-			r.Status, r.Severity = Failed, "error"
-			sum.Failed++
-			continue
-		}
-		back, err := cloud.ARPostings(ctx, r.Account.ID)
-		if err != nil {
-			return sum, fmt.Errorf("read back %s: %w", r.Key, err) // job stays inflight
-		}
-		if !hasARPosting(back, r.Reference) {
-			cause := "read back: no old balance " + r.Reference + " on AR account " + r.Account.ID
-			if _, err := st.Fail(ctx, j, cause); err != nil {
-				return sum, err
-			}
-			r.Status, r.Severity, r.Problem = Failed, "error", cause
-			sum.Failed++
-			continue
+			return failLine(ctx, st, j, &r.Result, err)
 		}
 		if _, err := st.Done(ctx, j, r.Account.ID); err != nil {
-			return sum, err
+			return err
 		}
 		r.Status = Changed
-		sum.Changed++
-	}
-	return sum, nil
+		return nil
+	})
+	sum := ARSummary(rows, false)
+	countPosted(&sum, ARResults(rows))
+	return sum, err
 }
 
 // parseARDate reads TRX_DATE as parseDate does, and also as M/D/YYYY (7/22/2026): the AR export

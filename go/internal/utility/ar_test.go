@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"oxi2ohip/internal/csvin"
@@ -15,8 +16,9 @@ import (
 )
 
 // fakeAR is an OPERA Cloud with AR accounts by number and their old balances by reference;
-// refuse fails a POST, lose loses its answer after storing it, miss hides postings from reads.
+// refuse fails a POST, lose loses its answer after storing it.
 type fakeAR struct {
+	mu           sync.Mutex
 	accounts     map[string][]ohip.ARAccount
 	postings     map[string][]ohip.ARPosting // account ID -> postings
 	posts        []string
@@ -24,23 +26,25 @@ type fakeAR struct {
 	invoiceReads int
 	refuse       error
 	lose         bool
-	miss         bool
 }
 
 func (f *fakeAR) FindARAccounts(_ context.Context, no string) ([]ohip.ARAccount, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.reads++
 	return f.accounts[no], nil
 }
 
 func (f *fakeAR) ARPostings(_ context.Context, id string) ([]ohip.ARPosting, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.invoiceReads++
-	if f.miss {
-		return nil, nil
-	}
 	return f.postings[id], nil
 }
 
 func (f *fakeAR) PostOldBalance(_ context.Context, body []byte) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	var b struct {
 		OldBalances []struct {
 			AccountID struct {
@@ -205,9 +209,9 @@ func TestCheckARLedger(t *testing.T) {
 	}
 }
 
-// TestPostARLedger: one old balance per line with the open amount, read back by reference; a
-// re-run sends nothing; a refused call fails the line; a lost answer is not re-sent (the next
-// check finds the posting and closes the job); a missed read-back is closed the same way.
+// TestPostARLedger: one old balance per line with the open amount, never read back (phase 55b);
+// a re-run sends nothing; a refused call fails the line; a lost answer is not re-sent (the next
+// check finds the posting and closes the job).
 func TestPostARLedger(t *testing.T) {
 	ctx := context.Background()
 	st := openStore(t)
@@ -218,7 +222,7 @@ func TestPostARLedger(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		sum, err := PostARLedger(ctx, cloud, st, "H", 24, "AR_Ledger.csv", "h1", rows)
+		sum, err := PostARLedger(ctx, cloud, st, "H", 24, 1, "AR_Ledger.csv", "h1", rows)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -251,19 +255,6 @@ func TestPostARLedger(t *testing.T) {
 	}
 	if j, _, _ := st.Get(ctx, store.EntityARLedger, "CO1/102", store.StepPosting); j.Status != store.Done {
 		t.Errorf("lost job not closed %+v", j)
-	}
-
-	lines = []string{`X,CO1,N,2026-08-12,103,503,4,SGD,4`}
-	cloud.miss, cloud.posts = true, nil
-	if rows, sum := run(); sum != (Summary{Failed: 1}) || !strings.Contains(rows[0].Problem, "read back: no old balance") {
-		t.Errorf("missed %+v %+v", sum, rows[0])
-	}
-	cloud.miss, cloud.posts = false, nil
-	if _, sum = run(); len(cloud.posts) != 0 || sum != (Summary{Done: 1}) {
-		t.Errorf("after missed read-back posts %v summary %+v", cloud.posts, sum)
-	}
-	if j, _, _ := st.Get(ctx, store.EntityARLedger, "CO1/103", store.StepPosting); j.Status != store.Done {
-		t.Errorf("missed job not closed %+v", j)
 	}
 }
 

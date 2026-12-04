@@ -67,6 +67,7 @@ type DepositInput struct {
 	// KeyColumn is the setting extractIdColumn (phase 37h): the column whose ID finds the
 	// reservation; "" = Auto = CONFIRMATION_NO (the PMSID), RESV_NAME_ID only when set.
 	KeyColumn string
+	Workers   int // reservations read at once (settings workers; < 1 = one)
 }
 
 // CheckDeposits decides each line (docs/utilities-design.md §4, decisions.md 2026-10-26).
@@ -92,30 +93,38 @@ func CheckDeposits(ctx context.Context, rows []csvin.Row, in DepositInput, cloud
 		in.Log("deposit ledger: %s", key.Warning)
 	}
 	seen := map[string]int{}
-	out := make([]DepositRow, 0, len(rows))
-	looked := 0
-	for _, row := range rows {
-		r := DepositRow{Result: Result{Key: row.Get("RESV_NAME_ID"), Line: row.Line, Status: Ready}}
-		if !checkDepositLine(&r, row, in, seen) {
-			out = append(out, r)
+	out := make([]DepositRow, len(rows))
+	var need []int
+	for i, row := range rows {
+		r := &out[i]
+		*r = DepositRow{Result: Result{Key: row.Get("RESV_NAME_ID"), Line: row.Line, Status: Ready}}
+		if !checkDepositLine(r, row, in, seen) {
 			continue
 		}
-		v5 := key.Of(r.Key, r.Confirmation)
-		if v5 == "" {
+		if key.Of(r.Key, r.Confirmation) == "" {
 			errorf(&r.Result, "", "%s is empty: the reservations are linked by it at this hotel", key.Column)
-			out = append(out, r)
 			continue
 		}
-		if err := checkDepositCloud(ctx, &r, v5, in, cloud); err != nil {
-			return nil, err
-		}
-		if r.Status == Ready && !in.Verify {
+		need = append(need, i)
+	}
+	// Each reservation is read once (its deposit: the duplicate guard), in.Workers at once; one
+	// that cannot be read makes its line an error and the others go on (phase 55b).
+	var looked counter
+	forEach(ctx, in.Workers, len(need), func(n int) {
+		r := &out[need[n]]
+		if err := checkDepositCloud(ctx, r, key.Of(r.Key, r.Confirmation), in, cloud); err != nil {
+			readError(&r.Result, err)
+		} else if r.Status == Ready && !in.Verify {
 			in.check(&r.Result, true, false)
 		}
-		if looked++; looked%50 == 0 {
-			in.Log("deposit ledger: %d reservations read", looked)
-		}
-		out = append(out, r)
+		looked.add(func(n int) {
+			if n%50 == 0 {
+				in.Log("deposit ledger: %d reservations read", n)
+			}
+		})
+	})
+	if err := ctx.Err(); err != nil {
+		return nil, err // lines left unread must not be posted
 	}
 	return out, nil
 }
@@ -299,70 +308,50 @@ func countWaiting(rs []Result) Summary {
 	return s
 }
 
-// PostDeposits posts the Ready lines, one postDepositPayment each, and reads each reservation
-// back. Each line has a job (store.EntityDeposit, step deposit), committed inflight before its
-// call leaves; a refused call fails the line; a lost answer leaves the job inflight and the next
-// check reads OPERA Cloud first (a deposit found there closes it), never a blind second POST.
-func PostDeposits(ctx context.Context, cloud DepositCloud, st *store.Store, hotelID string, cashierID int, file, hash string, rows []DepositRow) (Summary, error) {
-	sum := DepositSummary(rows, false)
+// PostDeposits posts the Ready lines, one postDepositPayment each, without reading them back
+// (phase 55b: the check's read of the deposit is the duplicate guard); the lines of one
+// reservation go one after another, the reservations with workers at once. Each line has a job
+// (store.EntityDeposit, step deposit), committed inflight before its call leaves; OHIP's 2xx =
+// Changed; a refused call fails the line and the next goes on; a lost answer leaves the job
+// inflight and the next check reads OPERA Cloud first (a deposit found there closes it), never a
+// blind second POST. A locked answer is sent again after 5 s and 20 s.
+func PostDeposits(ctx context.Context, cloud DepositCloud, st *store.Store, hotelID string, cashierID, workers int, file, hash string, rows []DepositRow) (Summary, error) {
+	var ready []int
 	for i := range rows {
 		r := &rows[i]
 		if r.Status == Done && r.Reservation != "" {
 			if err := closeJob(ctx, st, store.EntityDeposit, r.Key, store.StepDeposit, r.Reservation); err != nil {
-				return sum, err
+				return DepositSummary(rows, false), err
 			}
 		}
-		if r.Status != Ready {
-			continue
+		if r.Status == Ready {
+			ready = append(ready, i)
 		}
-		j, err := st.Enqueue(ctx, store.EntityDeposit, r.Key, store.StepDeposit, file, hash)
-		if err == nil {
-			j, err = st.Begin(ctx, j)
-		}
+	}
+	groups := groupBy(ready, func(i int) string { return rows[i].Reservation })
+	err := runGroups(ctx, workers, groups, func(i int) error {
+		r := &rows[i]
+		j, err := startJob(ctx, st, store.EntityDeposit, r.Key, store.StepDeposit, file, hash)
 		if err != nil {
-			return sum, err
+			return err
 		}
 		body, err := ohip.DepositBody(hotelID, r.Reservation, cashierID, r.Method, r.amount(), r.Currency, r.Reference, r.Remark)
 		if err == nil {
-			err = cloud.PostDeposit(store.WithJob(ctx, store.EntityDeposit, r.Key, store.StepDeposit), r.Reservation, body)
+			jctx := store.WithJob(ctx, store.EntityDeposit, r.Key, store.StepDeposit)
+			err = send(ctx, func() error { return cloud.PostDeposit(jctx, r.Reservation, body) })
 		}
 		if err != nil {
-			if ohip.Definite(err) {
-				_, err2 := st.Fail(ctx, j, err.Error())
-				r.Problem = err.Error()
-				err = err2
-			} else {
-				_, err2 := st.Unknown(ctx, j, err.Error())
-				r.Problem = "answer lost (" + err.Error() + "); the next run reads OPERA Cloud first"
-				err = err2
-			}
-			if err != nil {
-				return sum, err
-			}
-			r.Status, r.Severity = Failed, "error"
-			sum.Failed++
-			continue
-		}
-		d, err := cloud.DepositState(ctx, r.Reservation)
-		if err != nil {
-			return sum, fmt.Errorf("read back %s: %w", r.Reservation, err) // job stays inflight
-		}
-		if int64(math.Round(d.Paid*100)) < r.Cents {
-			cause := fmt.Sprintf("read back: deposit paid %.2f, want %.2f", d.Paid, r.amount())
-			if _, err := st.Fail(ctx, j, cause); err != nil {
-				return sum, err
-			}
-			r.Status, r.Severity, r.Problem = Failed, "error", cause
-			sum.Failed++
-			continue
+			return failLine(ctx, st, j, &r.Result, err)
 		}
 		if _, err := st.Done(ctx, j, r.Reservation); err != nil {
-			return sum, err
+			return err
 		}
 		r.Status = Changed
-		sum.Changed++
-	}
-	return sum, nil
+		return nil
+	})
+	sum := DepositSummary(rows, false)
+	countPosted(&sum, DepositResults(rows))
+	return sum, err
 }
 
 // chooseKey picks the column whose ID finds a line's reservation (phase 37h, package v5key):

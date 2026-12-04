@@ -110,7 +110,7 @@ func TestCheckRoomStatus(t *testing.T) {
 }
 
 // fakeHK is an OPERA Cloud with rooms; refuse makes SetRoomStatus fail, stuck rooms keep
-// their status (read-back mismatch).
+// their status (OPERA answers 2xx: no read-back catches it, phase 55b).
 type fakeHK struct {
 	rooms  map[string]ohip.RoomHK
 	puts   []string
@@ -157,9 +157,9 @@ func earlierFrom(st *store.Store) func(room, status string) bool {
 	}
 }
 
-// TestPostRoomStatus: one call per status, rooms read back and done; a re-run sends nothing;
-// a room that keeps its status when read back fails; a refused call fails its rooms and a
-// later run tries them again.
+// TestPostRoomStatus: one call per status, rooms done on the 2xx (no read-back, phase 55b: a
+// room OPERA kept in its status is Changed, the trade-off the user chose); a re-run sends
+// nothing; a refused call fails its rooms and a later run tries them again.
 func TestPostRoomStatus(t *testing.T) {
 	ctx := context.Background()
 	st := openStore(t)
@@ -172,7 +172,7 @@ func TestPostRoomStatus(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		sum, err := PostRoomStatus(ctx, cloud, st, "rs.csv", "h1", rs)
+		sum, err := PostRoomStatus(ctx, cloud, st, 1, "rs.csv", "h1", rs)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -182,32 +182,17 @@ func TestPostRoomStatus(t *testing.T) {
 	if fmt.Sprint(cloud.puts) != "[Clean:0103 Dirty:0101,0102,0104]" {
 		t.Errorf("puts %v", cloud.puts)
 	}
-	if sum != (Summary{Changed: 3, Failed: 1}) {
-		t.Errorf("summary %+v", sum)
-	}
-	if rs[3].Status != Failed || !strings.Contains(rs[3].Problem, `room 0104 is "Clean", not Dirty`) {
-		t.Errorf("stuck room %+v", rs[3])
+	if sum != (Summary{Changed: 4}) || rs[3].Status != Changed {
+		t.Errorf("summary %+v, stuck room %+v", sum, rs[3])
 	}
 	if j, _, _ := st.Get(ctx, store.EntityRoomStatus, "0101", "Dirty"); j.Status != store.Done || j.DstID != "Dirty" {
 		t.Errorf("job %+v", j)
 	}
 
-	// Re-run: only the failed room is tried again.
-	cloud.puts = nil
-	_, sum = post()
-	if fmt.Sprint(cloud.puts) != "[Dirty:0104]" || sum != (Summary{Done: 3, Failed: 1}) {
-		t.Errorf("re-run puts %v summary %+v", cloud.puts, sum)
-	}
-
-	// Once the room can change, the next run sets it; after that nothing is sent.
-	delete(cloud.stuck, "0104")
-	cloud.puts = nil
-	if _, sum = post(); sum != (Summary{Changed: 1, Done: 3}) {
-		t.Errorf("third run %+v", sum)
-	}
+	// Re-run: nothing is sent (the stuck room's job is done: the hotel fixes it by hand).
 	cloud.puts = nil
 	if _, sum = post(); len(cloud.puts) != 0 || sum != (Summary{Done: 4}) {
-		t.Errorf("fourth run puts %v summary %+v", cloud.puts, sum)
+		t.Errorf("re-run puts %v summary %+v", cloud.puts, sum)
 	}
 
 	// A refused call fails its rooms (housekeeping changed 0101 back meanwhile, but the done

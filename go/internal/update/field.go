@@ -559,17 +559,5 @@ var lockDelays = []time.Duration{5 * time.Second, 20 * time.Second}
 // locked (ohip.Locked: another call is changing it; nothing was changed). The last answer is
 // returned.
 func sendUnlocked(ctx context.Context, send func() error) error {
-	for try := 0; ; try++ {
-		err := send()
-		if !ohip.Locked(err) || try >= len(lockDelays) {
-			return err
-		}
-		t := time.NewTimer(lockDelays[try])
-		select {
-		case <-ctx.Done():
-			t.Stop()
-			return err
-		case <-t.C:
-		}
-	}
+	return ohip.RetryLocked(ctx, lockDelays, send)
 }

@@ -1,6 +1,10 @@
 package ohip
 
-import "strings"
+import (
+	"context"
+	"strings"
+	"time"
+)
 
 // lockedCodes are OPERA's answers for a record another call is changing: nothing was changed and
 // the same request works a moment later.
@@ -23,4 +27,23 @@ func Locked(err error) bool {
 		}
 	}
 	return false
+}
+
+// RetryLocked calls send, and calls it again after each pause in delays while OPERA answers
+// that the record is locked (Locked: another call is changing it; nothing was changed). The last
+// answer is returned; a cancelled context ends the wait with the answer in hand.
+func RetryLocked(ctx context.Context, delays []time.Duration, send func() error) error {
+	for try := 0; ; try++ {
+		err := send()
+		if !Locked(err) || try >= len(delays) {
+			return err
+		}
+		t := time.NewTimer(delays[try])
+		select {
+		case <-ctx.Done():
+			t.Stop()
+			return err
+		case <-t.C:
+		}
+	}
 }

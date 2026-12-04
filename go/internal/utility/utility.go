@@ -50,7 +50,7 @@ type Result struct {
 
 // Summary counts the outcomes of a dry run or a post. Fields are in sorted key order.
 type Summary struct {
-	Changed int `json:"changed"`           // sent and read back (post) or planned (dry run)
+	Changed int `json:"changed"`           // sent, OHIP answered 2xx (post, no read-back) or planned (dry run)
 	Differs int `json:"differs,omitempty"` // OPERA Cloud holds another value, never sent (phase 24a)
 	Done    int `json:"done"`              // already right, nothing sent
 	Failed  int `json:"failed"`

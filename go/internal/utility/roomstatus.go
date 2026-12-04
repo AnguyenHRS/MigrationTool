@@ -21,13 +21,13 @@ var roomStatuses = map[string]string{"CL": "Clean", "DI": "Dirty", "IP": "Inspec
 
 // Results of a post besides the check outcomes.
 const (
-	Changed = "Changed" // sent and read back
-	Failed  = "Failed"  // refused, or not in the new status when read back
+	Changed = "Changed" // sent, OHIP answered 2xx (no read-back, phase 55b)
+	Failed  = "Failed"  // refused, or the answer was lost
 )
 
-// Cloud is what the room-status utility needs from OPERA Cloud (*ohip.Client).
+// Cloud is what the room-status post needs from OPERA Cloud (*ohip.Client): the write only,
+// nothing is read back (phase 55b).
 type Cloud interface {
-	HousekeepingRooms(ctx context.Context) (map[string]ohip.RoomHK, error)
 	SetRoomStatus(ctx context.Context, rooms []string, status string) error
 }
 
@@ -130,82 +130,54 @@ func PlanRoomStatus(rs []Result) []Call {
 	return calls
 }
 
-// PostRoomStatus sends the planned calls and reads every room back. Each room has a job
-// (store.EntityRoomStatus, step = the status), committed inflight before its call leaves; a
-// room in the new status when read back is done, any other is failed with the reason, and a
-// refused call fails all its rooms. Rows that are not Ready are never sent. rs gets the outcome
-// of each row.
-func PostRoomStatus(ctx context.Context, cloud Cloud, st *store.Store, file, hash string, rs []Result) (Summary, error) {
+// PostRoomStatus sends the planned calls, one per status, with workers at once (a room is in one
+// call only: the check makes a room twice an error), without reading the rooms back (phase 55b:
+// the check's read of the rooms is the duplicate guard). Each room has a job
+// (store.EntityRoomStatus, step = the status), committed inflight before its call leaves; OHIP's
+// 2xx = Changed for every room of the call; a refused call fails its rooms and the next call goes
+// on. The call is a PUT: a lost answer fails its rooms too, and the next run sends them again. A
+// locked answer is sent again after 5 s and 20 s. Rows that are not Ready are never sent; rs gets
+// the outcome of each row.
+func PostRoomStatus(ctx context.Context, cloud Cloud, st *store.Store, workers int, file, hash string, rs []Result) (Summary, error) {
 	var sum Summary
 	sum.count(rs)
-	jobs := map[string]store.Job{} // by room
-	var sent []Call
-	for _, c := range PlanRoomStatus(rs) {
-		for _, room := range c.Rooms {
-			j, err := st.Enqueue(ctx, store.EntityRoomStatus, room, c.Status, file, hash)
-			if err == nil {
-				j, err = st.Begin(ctx, j)
+	calls := PlanRoomStatus(rs)
+	lines := make([][]int, len(calls)) // decided before any worker changes a row's status
+	groups := make([][]int, len(calls))
+	for n, c := range calls {
+		groups[n] = []int{n}
+		for i, r := range rs {
+			if r.Status == Ready && r.Target == c.Status {
+				lines[n] = append(lines[n], i)
 			}
+		}
+	}
+	err := runGroups(ctx, workers, groups, func(n int) error {
+		c := calls[n]
+		jobs := make([]store.Job, len(lines[n]))
+		for k, i := range lines[n] {
+			j, err := startJob(ctx, st, store.EntityRoomStatus, rs[i].Room, c.Status, file, hash)
 			if err != nil {
-				return sum, err
+				return err
 			}
-			jobs[room] = j
+			jobs[k] = j
 		}
-		if err := cloud.SetRoomStatus(ctx, c.Rooms, c.Status); err != nil {
-			if err := failRooms(ctx, st, jobs, c.Rooms, err.Error(), rs); err != nil {
-				return sum, err
-			}
-			sum.Failed += len(c.Rooms)
-			continue
-		}
-		sent = append(sent, c)
-	}
-	if len(sent) == 0 {
-		return sum, nil
-	}
-	back, err := cloud.HousekeepingRooms(ctx)
-	if err != nil {
-		// The calls were answered with success; without the read-back the jobs stay inflight
-		// and the next run reads the cloud first.
-		return sum, fmt.Errorf("read back: %w", err)
-	}
-	for _, c := range sent {
-		for _, room := range c.Rooms {
-			if got := back[room].Status; got != c.Status {
-				cause := fmt.Sprintf("read back: room %s is %q, not %s", room, got, c.Status)
-				if err := failRooms(ctx, st, jobs, []string{room}, cause, rs); err != nil {
-					return sum, err
+		err := send(ctx, func() error { return cloud.SetRoomStatus(ctx, c.Rooms, c.Status) })
+		for k, i := range lines[n] {
+			if err != nil {
+				if _, serr := st.Fail(ctx, jobs[k], err.Error()); serr != nil {
+					return serr
 				}
-				sum.Failed++
+				rs[i].Status, rs[i].Severity, rs[i].Problem = Failed, "error", err.Error()
 				continue
 			}
-			if _, err := st.Done(ctx, jobs[room], c.Status); err != nil {
-				return sum, err
+			if _, serr := st.Done(ctx, jobs[k], c.Status); serr != nil {
+				return serr
 			}
-			setOutcome(rs, room, Changed, "")
-			sum.Changed++
+			rs[i].Status = Changed
 		}
-	}
-	return sum, nil
-}
-
-func failRooms(ctx context.Context, st *store.Store, jobs map[string]store.Job, rooms []string, cause string, rs []Result) error {
-	for _, room := range rooms {
-		if _, err := st.Fail(ctx, jobs[room], cause); err != nil {
-			return err
-		}
-		setOutcome(rs, room, Failed, cause)
-	}
-	return nil
-}
-
-func setOutcome(rs []Result, room, status, problem string) {
-	for i := range rs {
-		if rs[i].Room == room && rs[i].Status == Ready {
-			rs[i].Status, rs[i].Problem = status, problem
-			if status == Failed {
-				rs[i].Severity = "error"
-			}
-		}
-	}
+		return nil
+	})
+	countPosted(&sum, rs)
+	return sum, err
 }

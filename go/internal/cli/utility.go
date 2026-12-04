@@ -108,8 +108,8 @@ func runUtility(ctx context.Context, args []string, g *globals, stdout, stderr i
 	live := sub == "post" && !*dryRun
 
 	calls := &callLog{stderr: stderr}
-	// The same connection pool as post and update (phase 32j); the ledgers send one call at a
-	// time today, so it keeps a single connection open.
+	// The same connection pool as post and update (phase 32j); the utilities read and post settings
+	// workers records at once (phase 55b), one connection each.
 	client, closeIdle, err := connectBreaker(g, !live, calls, nil, settingsWorkers(g), stderr)
 	if err != nil {
 		return fail(err)
@@ -151,7 +151,7 @@ func runUtility(ctx context.Context, args []string, g *globals, stdout, stderr i
 		// Every accepted write's body kept in audit.db (phase 33b), drained when the run ends.
 		defer openAudit(ctx, st, g.store, calls, run, g.mapping, stderr)()
 	}
-	u := newUtilityKind(kind, rows, set, client, st, stderr, g.settings, false)
+	u := newUtilityKind(kind, rows, set, client, st, stderr, g.settings, false, settingsWorkers(g))
 	rs, err := u.check(ctx)
 	if err != nil {
 		return fail(err)
@@ -215,18 +215,18 @@ func runUtility(ctx context.Context, args []string, g *globals, stdout, stderr i
 // newUtilityKind is the utility of a kind; verify is the comparison with a V5 report (ledgers:
 // OPERA Cloud is read for every line and the posting settings are not checked; OO/OS: the cloud
 // ranges of the business date are read too).
-func newUtilityKind(kind string, rows []csvin.Row, set *mapping.Set, client *ohip.Client, st *store.Store, stderr io.Writer, settings string, verify bool) utilityKind {
+func newUtilityKind(kind string, rows []csvin.Row, set *mapping.Set, client *ohip.Client, st *store.Store, stderr io.Writer, settings string, verify bool, workers int) utilityKind {
 	switch kind {
 	case utility.KindOutOfOrder:
-		return &oooKind{rows: rows, set: set, client: client, st: st, verify: verify}
+		return &oooKind{rows: rows, set: set, client: client, st: st, verify: verify, workers: workers}
 	case utility.KindDeposit:
-		return &depositKind{rows: rows, set: set, client: client, st: st, stderr: stderr, settings: settings, verify: verify}
+		return &depositKind{rows: rows, set: set, client: client, st: st, stderr: stderr, settings: settings, verify: verify, workers: workers}
 	case utility.KindGuest:
-		return &guestKind{rows: rows, set: set, client: client, st: st, stderr: stderr, settings: settings, verify: verify}
+		return &guestKind{rows: rows, set: set, client: client, st: st, stderr: stderr, settings: settings, verify: verify, workers: workers}
 	case utility.KindAR:
-		return &arKind{rows: rows, client: client, st: st, stderr: stderr, settings: settings, verify: verify}
+		return &arKind{rows: rows, client: client, st: st, stderr: stderr, settings: settings, verify: verify, workers: workers}
 	}
-	return &roomStatusKind{rows: rows, set: set, client: client, st: st}
+	return &roomStatusKind{rows: rows, set: set, client: client, st: st, workers: workers}
 }
 
 // utilityComparison is what `utility compare` prints. Fields are in sorted key order.
@@ -312,7 +312,7 @@ func runUtilityCompare(ctx context.Context, args []string, g *globals, stdout, s
 	}
 	ctx, cancel := context.WithTimeout(ctx, 60*time.Minute)
 	defer cancel()
-	u := newUtilityKind(kind, rows, set, client, st, stderr, g.settings, true)
+	u := newUtilityKind(kind, rows, set, client, st, stderr, g.settings, true, settingsWorkers(g))
 	if _, err := u.check(ctx); err != nil {
 		return fail(err)
 	}
@@ -529,12 +529,13 @@ func writeRequest(dir string, seq int, entity, name, method, operation, path str
 
 // roomStatusKind is the room-status utility (phase 16a).
 type roomStatusKind struct {
-	rows   []csvin.Row
-	set    *mapping.Set
-	client *ohip.Client
-	st     *store.Store
-	rs     []utility.Result
-	cloud  map[string]ohip.RoomHK // the rooms as read by the check (utility compare)
+	workers int // settings workers: records read and posted at once (phase 55b)
+	rows    []csvin.Row
+	set     *mapping.Set
+	client  *ohip.Client
+	st      *store.Store
+	rs      []utility.Result
+	cloud   map[string]ohip.RoomHK // the rooms as read by the check (utility compare)
 }
 
 func (k *roomStatusKind) check(ctx context.Context) ([]utility.Result, error) {
@@ -571,19 +572,20 @@ func (k *roomStatusKind) plan(dir string) (utility.Summary, error) {
 }
 
 func (k *roomStatusKind) post(ctx context.Context, file, hash string) (utility.Summary, []utility.Result, error) {
-	sum, err := utility.PostRoomStatus(ctx, k.client, k.st, file, hash, k.rs)
+	sum, err := utility.PostRoomStatus(ctx, k.client, k.st, k.workers, file, hash, k.rs)
 	return sum, k.rs, err
 }
 
 // oooKind is the out-of-order / out-of-service utility (phase 16b).
 type oooKind struct {
-	rows   []csvin.Row
-	set    *mapping.Set
-	client *ohip.Client
-	st     *store.Store
-	lines  []utility.OOORow
-	in     utility.OOOInput // as read by the check (utility compare)
-	verify bool             // a comparison with the V5 report: the business date's ranges are read too
+	workers int // settings workers: records read and posted at once (phase 55b)
+	rows    []csvin.Row
+	set     *mapping.Set
+	client  *ohip.Client
+	st      *store.Store
+	lines   []utility.OOORow
+	in      utility.OOOInput // as read by the check (utility compare)
+	verify  bool             // a comparison with the V5 report: the business date's ranges are read too
 }
 
 // check reads the business date, the OOO/OOS reasons and the rooms, then the cloud ranges of
@@ -665,7 +667,7 @@ func (k *oooKind) plan(dir string) (utility.Summary, error) {
 }
 
 func (k *oooKind) post(ctx context.Context, file, hash string) (utility.Summary, []utility.Result, error) {
-	sum, err := utility.PostOutOfOrder(ctx, k.client, k.st, file, hash, k.lines)
+	sum, err := utility.PostOutOfOrder(ctx, k.client, k.st, k.workers, file, hash, k.lines)
 	return sum, utility.Results(k.lines), err
 }
 
@@ -679,6 +681,7 @@ func writeFileJSON(path string, v any) error {
 
 // depositKind is the deposit-ledger utility (phase 16c).
 type depositKind struct {
+	workers  int // settings workers: records read and posted at once (phase 55b)
 	rows     []csvin.Row
 	set      *mapping.Set
 	client   *ohip.Client
@@ -701,7 +704,7 @@ func (k *depositKind) check(ctx context.Context) ([]utility.Result, error) {
 		}
 	}
 	k.cashier = setup.CashierID
-	in := utility.DepositInput{PostingSetup: setup, HotelID: k.client.HotelID(), Store: k.st, Verify: k.verify,
+	in := utility.DepositInput{PostingSetup: setup, HotelID: k.client.HotelID(), Store: k.st, Verify: k.verify, Workers: k.workers,
 		Log: func(format string, a ...any) { fmt.Fprintf(k.stderr, format+"\n", a...) }}
 	if in.KeyColumn, err = keyColumn(k.settings); err != nil {
 		return nil, err
@@ -735,7 +738,7 @@ func (k *depositKind) plan(dir string) (utility.Summary, error) {
 }
 
 func (k *depositKind) post(ctx context.Context, file, hash string) (utility.Summary, []utility.Result, error) {
-	sum, err := utility.PostDeposits(ctx, k.client, k.st, k.client.HotelID(), k.cashier, file, hash, k.lines)
+	sum, err := utility.PostDeposits(ctx, k.client, k.st, k.client.HotelID(), k.cashier, k.workers, file, hash, k.lines)
 	return sum, utility.DepositResults(k.lines), err
 }
 
@@ -807,6 +810,7 @@ func loadPostingSetup(ctx context.Context, client *ohip.Client, settingsPath str
 
 // guestKind is the guest-ledger utility (phase 16d).
 type guestKind struct {
+	workers  int // settings workers: records read and posted at once (phase 55b)
 	rows     []csvin.Row
 	set      *mapping.Set
 	client   *ohip.Client
@@ -828,7 +832,7 @@ func (k *guestKind) check(ctx context.Context) ([]utility.Result, error) {
 		}
 	}
 	in := utility.GuestInput{PostingSetup: k.setup, Rooms: k.set.File("RoomsMapping"), CloudRooms: map[string]bool{},
-		HotelID: k.client.HotelID(), Store: k.st, Verify: k.verify,
+		HotelID: k.client.HotelID(), Store: k.st, Verify: k.verify, Workers: k.workers,
 		Log: func(format string, a ...any) { fmt.Fprintf(k.stderr, format+"\n", a...) }}
 	if in.KeyColumn, err = keyColumn(k.settings); err != nil {
 		return nil, err
@@ -868,12 +872,13 @@ func (k *guestKind) plan(dir string) (utility.Summary, error) {
 }
 
 func (k *guestKind) post(ctx context.Context, file, hash string) (utility.Summary, []utility.Result, error) {
-	sum, err := utility.PostGuestLedger(ctx, k.client, k.st, k.client.HotelID(), k.setup, file, hash, k.lines)
+	sum, err := utility.PostGuestLedger(ctx, k.client, k.st, k.client.HotelID(), k.setup, k.workers, file, hash, k.lines)
 	return sum, utility.GuestResults(k.lines), err
 }
 
 // arKind is the AR-ledger utility (phase 16e).
 type arKind struct {
+	workers  int // settings workers: records read and posted at once (phase 55b)
 	rows     []csvin.Row
 	client   *ohip.Client
 	st       *store.Store
@@ -897,7 +902,7 @@ func (k *arKind) check(ctx context.Context) ([]utility.Result, error) {
 		return nil, err
 	}
 	// arAccounts off: the accounts come from the hotel's list (phase 22d); the others are not migrated.
-	in := utility.ARInput{PostingSetup: k.setup, HotelID: k.client.HotelID(), Store: k.st, Verify: k.verify, ListedOnly: !settings.ARAccounts,
+	in := utility.ARInput{PostingSetup: k.setup, HotelID: k.client.HotelID(), Store: k.st, Verify: k.verify, ListedOnly: !settings.ARAccounts, Workers: k.workers,
 		Log: func(format string, a ...any) { fmt.Fprintf(k.stderr, format+"\n", a...) }}
 	if k.lines, err = utility.CheckARLedger(ctx, k.rows, in, k.client); err != nil {
 		return nil, err
@@ -926,7 +931,7 @@ func (k *arKind) plan(dir string) (utility.Summary, error) {
 }
 
 func (k *arKind) post(ctx context.Context, file, hash string) (utility.Summary, []utility.Result, error) {
-	sum, err := utility.PostARLedger(ctx, k.client, k.st, k.client.HotelID(), k.setup.CashierID, file, hash, k.lines)
+	sum, err := utility.PostARLedger(ctx, k.client, k.st, k.client.HotelID(), k.setup.CashierID, k.workers, file, hash, k.lines)
 	return sum, utility.ARResults(k.lines), err
 }
 

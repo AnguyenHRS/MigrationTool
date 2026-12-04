@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"oxi2ohip/internal/csvin"
@@ -16,8 +17,9 @@ import (
 )
 
 // fakeDeposits is an OPERA Cloud with reservations by PMSID and their deposits; refuse fails a
-// POST, lose loses its answer after storing it, drop accepts it and stores nothing.
+// POST, lose loses its answer after storing it.
 type fakeDeposits struct {
+	mu       sync.Mutex
 	byPMS    map[string][]string
 	paid     map[string]float64
 	currency map[string]string
@@ -25,10 +27,11 @@ type fakeDeposits struct {
 	reads    int
 	refuse   error
 	lose     bool
-	drop     bool
 }
 
 func (f *fakeDeposits) FindReservations(_ context.Context, sys, id string) ([]string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	if sys != "PMSID" {
 		return nil, errors.New("unexpected system " + sys)
 	}
@@ -36,11 +39,15 @@ func (f *fakeDeposits) FindReservations(_ context.Context, sys, id string) ([]st
 }
 
 func (f *fakeDeposits) DepositState(_ context.Context, id string) (ohip.Deposit, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.reads++
 	return ohip.Deposit{Paid: f.paid[id], Currency: f.currency[id]}, nil
 }
 
 func (f *fakeDeposits) PostDeposit(_ context.Context, id string, body []byte) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.posts = append(f.posts, id)
 	if f.refuse != nil {
 		return f.refuse
@@ -53,9 +60,7 @@ func (f *fakeDeposits) PostDeposit(_ context.Context, id string, body []byte) er
 	if err := json.Unmarshal(body, &b); err != nil {
 		return err
 	}
-	if !f.drop {
-		f.paid[id] += b.Criteria.PostingAmount.Amount
-	}
+	f.paid[id] += b.Criteria.PostingAmount.Amount
 	if f.lose {
 		return errors.New("postDepositPayment: timeout")
 	}
@@ -188,8 +193,8 @@ func TestCheckDeposits(t *testing.T) {
 	}
 }
 
-// TestPostDeposits: one POST per line, read back and done; a re-run sends nothing; a deposit
-// missing when read back fails; a refused POST fails and a later run tries again; a lost answer
+// TestPostDeposits: one POST per line, done on its 2xx (no read-back, phase 55b); a re-run sends
+// nothing; a refused POST fails and a later run tries again; a lost answer
 // leaves the job inflight and the next run finds the deposit (no second POST) and closes it.
 func TestPostDeposits(t *testing.T) {
 	ctx := context.Background()
@@ -201,7 +206,7 @@ func TestPostDeposits(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		sum, err := PostDeposits(ctx, cloud, st, "H", 7, "Deposit_Ledger.csv", "h1", rows)
+		sum, err := PostDeposits(ctx, cloud, st, "H", 7, 1, "Deposit_Ledger.csv", "h1", rows)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -220,11 +225,7 @@ func TestPostDeposits(t *testing.T) {
 	}
 
 	lines = []string{`H,3,01-DEC-25,C3,BTN,30,,CS`}
-	cloud.drop, cloud.posts = true, nil
-	if rows, sum := run(); sum != (Summary{Failed: 1}) || !strings.Contains(rows[0].Problem, "read back: deposit paid 0.00, want 30.00") {
-		t.Errorf("dropped %+v %+v", sum, rows[0])
-	}
-	cloud.drop, cloud.refuse = false, &ohip.HTTPError{Op: "postDepositPayment", Status: 400, Detail: "method not allowed"}
+	cloud.posts, cloud.refuse = nil, &ohip.HTTPError{Op: "postDepositPayment", Status: 400, Detail: "method not allowed"}
 	if rows, sum := run(); sum != (Summary{Failed: 1}) || !strings.Contains(rows[0].Problem, "method not allowed") {
 		t.Errorf("refused %+v %+v", sum, rows[0])
 	}
