@@ -157,6 +157,10 @@ type reservationSource struct {
 	// sharers: on the main leg of an in-house share message, the V5 IDs of the sharers built
 	// from it; its mfshareCode is a share number, not a partner (phase 19c share check).
 	sharers []string
+	// coSharers: on an embedded sharer, the other sharers of the same message. OPERA shows a
+	// leg every member of its share, so the update's share check counts them as V5 partners
+	// (phase 58a; PDXSIN-PRD 2026-11-30: a share of 3 was broken on every update).
+	coSharers []string
 }
 
 // result of one transform, written by exactly one worker into its own slot.

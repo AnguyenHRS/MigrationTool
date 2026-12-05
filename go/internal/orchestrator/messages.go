@@ -138,8 +138,9 @@ func prepareReservations(srcs []reservationSource, ownPMSID bool) ([]reservation
 		all = append(all, hs)
 		for _, sh := range sharers {
 			id := strings.TrimSpace(sh.ReservationID)
+			others := slices.DeleteFunc(slices.Clone(hs.sharers), func(o string) bool { return o == id })
 			all = append(all, reservationSource{file: s.file, res: sh, embeddedIn: strings.TrimSpace(s.res.ReservationID),
-				pmsidFixed: slices.Contains(fixed, id)})
+				pmsidFixed: slices.Contains(fixed, id), coSharers: others})
 		}
 	}
 	kept, older := latestReservations(all)

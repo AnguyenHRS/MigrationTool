@@ -3,9 +3,11 @@ package orchestrator
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -492,8 +494,53 @@ func TestPostReservationUpdateShareBreakLost(t *testing.T) {
 
 // TestPostReservationUpdateEmbeddedSharersKept: the main leg of an in-house share message names a
 // share number, not a partner, in mfshareCode; its partners are its sharers, so an update of the
-// message breaks nothing.
+// message breaks nothing. Phase 58a: in OPERA a sharer sees the main leg and the other sharers
+// (PDXSIN-PRD 2026-11-30, a share of 3 broken on every update), so with 2 or more sharers each
+// sharer's update must take the other sharers as V5 partners too. The change (the guests'
+// arrival time) reaches every leg, so the sharers are updated, not only the main leg.
 func TestPostReservationUpdateEmbeddedSharersKept(t *testing.T) {
+	for _, sharers := range [][]string{
+		{"30081698"},                         // share of 2
+		{"30081698", "30081699"},             // share of 3 (PDXSIN 28934291)
+		{"30081698", "30081699", "30081700"}, // share of 4
+	} {
+		t.Run(strconv.Itoa(len(sharers)+1)+" guests", func(t *testing.T) {
+			ctx := context.Background()
+			cloud := newFakeCloud()
+			files := []string{hostFile(t, sharers...)}
+			st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
+			o := shareOptions(t, st, cloud)
+			withShareRate(t, &o)
+			if res, _ := Post(ctx, files, o); *res.Shares != (ShareCounts{Created: len(sharers)}) {
+				t.Fatalf("export 1: %+v %v", res.Shares, errorsOf(res.Problems))
+			}
+			shares := fmt.Sprint(cloud.shares)
+			legacy := legacyShareFlags(t, st)
+			assigns := len(cloud.assignBodies)
+			changeAll(t, files[0], "<arrivalTime>2026-06-13T00:00:00.000</arrivalTime>", "<arrivalTime>2026-06-13T15:00:00.000</arrivalTime>")
+			o.UpdateChanged = true
+			res, _ := Post(ctx, files, o)
+			if res.Reservations.Updated != len(sharers)+1 || res.Reservations.UpdateFailed != 0 {
+				t.Errorf("every leg updated: %+v %v", res.Reservations, errorsOf(res.Problems))
+			}
+			if cloud.shareBreaks != 0 || *res.Shares != (ShareCounts{Existing: len(sharers)}) || fmt.Sprint(cloud.shares) != shares {
+				t.Errorf("share kept: %d breaks, %+v, cloud %v (was %s); %v", cloud.shareBreaks, res.Shares, cloud.shares, shares, shareWarnings(res.Problems))
+			}
+			if n := len(cloud.assignBodies) - assigns; n != 0 {
+				t.Errorf("no room sent again: %d room assignments %v", n, cloud.assignBodies[assigns:])
+			}
+			// The stored share legs (old-tool columns, share monitor) are not changed by 58a.
+			if got := legacyShareFlags(t, st); fmt.Sprint(got) != fmt.Sprint(legacy) {
+				t.Errorf("share legs changed by the update:\n got %v\nwant %v", got, legacy)
+			}
+		})
+	}
+}
+
+// TestPostReservationUpdateEmbeddedSharerForeignPartner (phase 58a): a share of 3 that OPERA Cloud
+// also shares with a reservation V5 does not name is still broken by the update (decision
+// 2026-11-02): the other sharers are partners, a stranger is not.
+func TestPostReservationUpdateEmbeddedSharerForeignPartner(t *testing.T) {
 	ctx := context.Background()
 	cloud := newFakeCloud()
 	files := []string{hostFile(t, "30081698", "30081699")}
@@ -503,12 +550,45 @@ func TestPostReservationUpdateEmbeddedSharersKept(t *testing.T) {
 	if res, _ := Post(ctx, files, o); *res.Shares != (ShareCounts{Created: 2}) {
 		t.Fatalf("export 1: %+v %v", res.Shares, errorsOf(res.Problems))
 	}
-	changeFile(t, files[0], "</ResComments>", "<ResComment><comment>Late arrival</comment><mfcommentType>RESERVATION</mfcommentType></ResComment></ResComments>")
+	main := ""
+	for m := range cloud.shares {
+		main = m
+	}
+	cloud.shares[main] = append(cloud.shares[main], "777") // joined in OPERA Cloud by hand
+	changeAll(t, files[0], "<arrivalTime>2026-06-13T00:00:00.000</arrivalTime>", "<arrivalTime>2026-06-13T15:00:00.000</arrivalTime>")
 	o.UpdateChanged = true
 	res, _ := Post(ctx, files, o)
-	if res.Reservations.Updated < 1 || cloud.shareBreaks != 0 || *res.Shares != (ShareCounts{Existing: 2}) {
-		t.Errorf("%+v %+v, %d breaks, %v", res.Reservations, res.Shares, cloud.shareBreaks, errorsOf(res.Problems))
+	if cloud.shareBreaks == 0 {
+		t.Fatalf("a partner V5 does not name is not broken: %+v %v", res.Reservations, shareWarnings(res.Problems))
 	}
+	for _, w := range shareWarnings(res.Problems) {
+		if !strings.Contains(w, "777") {
+			t.Errorf("a break names only the stranger 777: %s", w)
+		}
+	}
+}
+
+// changeAll replaces every occurrence of old in the file (changeFile replaces the first).
+func changeAll(t *testing.T, path, old, new string) {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil || !strings.Contains(string(b), old) {
+		t.Fatalf("%s holds no %q (%v)", path, old, err)
+	}
+	if err := os.WriteFile(path, []byte(strings.ReplaceAll(string(b), old, new)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// shareWarnings are the "share with ... broken" problems of a run.
+func shareWarnings(ps []Issue) []string {
+	var out []string
+	for _, p := range ps {
+		if strings.Contains(p.Problem, "broken") {
+			out = append(out, p.SrcID+": "+p.Problem)
+		}
+	}
+	return out
 }
 
 // TestPostReservationUpdateFailedRoutingWaits: a reservation whose update was refused keeps its

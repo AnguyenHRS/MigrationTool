@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	"oxi2ohip/internal/ohip"
@@ -185,7 +186,10 @@ func (p *resPoster) breakChangedShare(ctx context.Context, cloudID string, befor
 	st := p.opt.Store
 	partners := p.v5Partners()
 	want := map[string]bool{} // their cloud IDs (a partner not posted yet has none)
-	for _, v5 := range partners {
+	// An embedded sharer also shares with the other sharers of its message: OPERA lists them,
+	// and V5 names them only on the main leg (phase 58a). The stored share legs keep
+	// v5Partners() alone, as the old tool's columns do.
+	for _, v5 := range append(slices.Clone(partners), p.src.coSharers...) {
 		if id, ok, err := st.DstID(ctx, store.EntityReservation, v5); err == nil && ok {
 			want[id] = true
 		}

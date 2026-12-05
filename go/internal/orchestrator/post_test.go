@@ -549,11 +549,17 @@ func (f *fakeCloud) ReservationShares(_ context.Context, id string) ([]string, e
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.shareReads++
-	// Like OPERA, either leg sees the other: the joins of a main leg, the main of a join leg.
+	// Like OPERA, every leg sees all the others: the joins of a main leg; the main and the other
+	// joins of a join leg (PDXSIN-PRD 2026-11-30: a sharer of a share of 3 listed both others).
 	out := append([]string(nil), f.shares[id]...)
 	for main, joins := range f.shares {
 		if main != id && slices.Contains(joins, id) {
 			out = append(out, main)
+			for _, j := range joins {
+				if j != id {
+					out = append(out, j)
+				}
+			}
 		}
 	}
 	return out, nil
