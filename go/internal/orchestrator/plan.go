@@ -1027,6 +1027,9 @@ func planReservationUpdate(ctx context.Context, src reservationSource, rid strin
 			ps = append(ps, pr)
 		}
 	}
+	if note := unblockNote(ctx, st, src, rid, created.DstID, opt); note != "" {
+		ps = append(ps, transform.Problem{Severity: transform.SeverityWarning, Field: shareField, Problem: note})
+	}
 	return []Request{{
 		Entity: store.EntityReservation, SrcID: rid, File: src.file,
 		Operation: "putReservation", Method: "PUT", Path: "/rsv/v1/hotels/" + opt.HotelID + "/reservations/" + created.DstID, Body: put,

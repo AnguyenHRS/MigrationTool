@@ -104,10 +104,12 @@ func (p *resPoster) reservationUpdate() (updateFunc, func(context.Context, strin
 			return nil
 		}
 		// A leg leaving a share gets its new rate first, still in the shared room: OPERA prices
-		// the leg on its own when it leaves (a NORATE leg was refused, RSV01491).
+		// the leg on its own when it leaves (a NORATE leg was refused, RSV01491). Only the rate:
+		// a block or room type sent to a sharing guest moves the whole share (phase 58c).
 		v5Room := transform.PutRoom(put)
-		broken, err := p.breakChangedShare(ctx, cloudID, func() error {
+		broken, err := p.breakChangedShare(ctx, cloudID, func(outOfBlock bool) error {
 			transform.SetPutRoom(put, cloud.Room)
+			transform.KeepCloudStay(put, cloud, outOfBlock)
 			return send(put)
 		})
 		if err != nil {
@@ -122,6 +124,11 @@ func (p *resPoster) reservationUpdate() (updateFunc, func(context.Context, strin
 			if broken {
 				if cloud, err = read(ctx, cloudID); err != nil {
 					return err
+				}
+				// A share taken out of its block (phase 58c): the guest is updated without its
+				// block, and its block link job links it after.
+				if p.unblock != nil {
+					body.DropBlock()
 				}
 				var ps []transform.Problem
 				if put, want, ps = transform.ReservationUpdate(&body, cloud, cloudID); transform.HasErrors(ps) {
@@ -154,6 +161,12 @@ func (p *resPoster) reservationUpdate() (updateFunc, func(context.Context, strin
 		if diff := transform.CheckReservationUpdate(want, after); len(diff) > 0 {
 			return readBackError("putReservation accepted the update but the read-back differs: " + strings.Join(diff, "; "))
 		}
+		// Phase 58c: every guest of the share taken out of its block is linked now, before
+		// another booking of the run takes the rooms; a refused link waits with its job.
+		if p.unblock != nil {
+			p.relinkShare(ctx)
+			p.unblock = nil
+		}
 		return nil
 	}
 	return update, gate
@@ -179,7 +192,7 @@ func (p *resPoster) resync(ctx context.Context, hash string) {
 // the combine post-phase then joins the new pair. The shares are read first, so a re-run or a
 // run after a lost answer never breaks twice; the two legs of a share may update at the same
 // moment, hence one lock for every break of the run.
-func (p *resPoster) breakChangedShare(ctx context.Context, cloudID string, before func() error) (bool, error) {
+func (p *resPoster) breakChangedShare(ctx context.Context, cloudID string, before func(outOfBlock bool) error) (bool, error) {
 	if !p.opt.CombineShares {
 		return false, nil
 	}
@@ -211,17 +224,56 @@ func (p *resPoster) breakChangedShare(ctx context.Context, cloudID string, befor
 	if len(other) == 0 {
 		return false, nil
 	}
-	if err := before(); err != nil {
+	// Phase 58c: a share with a guest in a block is taken out of the block first; checked
+	// before any call, and the link jobs are recorded before the first one.
+	legs, inBlock, err := p.shareLegs(ctx, cloudID, have)
+	if err != nil {
+		return false, err
+	}
+	if inBlock {
+		why, err := p.unblockRefusal(ctx, legs)
+		if err != nil {
+			return false, err
+		}
+		if why != "" {
+			return false, readBackError("share break not sent: the share is in a block and is taken out of it for the break, but " + why +
+				"; nothing was sent, the next post tries again")
+		}
+		if err := p.recordUnblock(ctx, cloudID, legs); err != nil {
+			return false, err
+		}
+		if err := p.unlinkShare(ctx); err != nil {
+			return false, p.rollbackUnblock(ctx, err)
+		}
+	}
+	if err := before(inBlock); err != nil {
+		if inBlock {
+			return false, p.rollbackUnblock(ctx, err)
+		}
 		return false, err
 	}
 	if err := p.opt.Cloud.BreakShare(ctx, cloudID); err != nil {
-		return false, scrubbedErr{err, "share break: " + p.scrub(err.Error())}
+		err = scrubbedErr{err, "share break: " + p.scrub(err.Error())}
+		if inBlock {
+			return false, p.rollbackUnblock(ctx, err)
+		}
+		return false, err
 	}
 	if have, err = p.opt.Cloud.ReservationShares(ctx, cloudID); err != nil {
 		return false, fmt.Errorf("shares: read reservation %s: %w", cloudID, err)
 	}
 	if len(have) > 0 {
-		return false, readBackError("deleteShareReservation accepted but reservation " + cloudID + " still shares with " + strings.Join(have, ", "))
+		err := readBackError("deleteShareReservation accepted but reservation " + cloudID + " still shares with " + strings.Join(have, ", "))
+		if inBlock {
+			return false, p.rollbackUnblock(ctx, err)
+		}
+		return false, err
+	}
+	if inBlock {
+		if err := p.retargetLeaving(ctx, cloudID); err != nil {
+			p.issue(transform.SeverityError, blockLinkField, "", err.Error())
+		}
+		p.issue(transform.SeverityWarning, shareField, "", "share taken out of its block for the break (phase 58c): its guests are linked back to their blocks after the update")
 	}
 	what := "V5 has no share any more"
 	if partner != "" {

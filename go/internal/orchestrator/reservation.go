@@ -85,6 +85,9 @@ type resPoster struct {
 	// waitOn: a joining share leg posted with its main leg as one unit (phase 38b) whose main
 	// leg is not done: it waits on that V5 ID instead of being created.
 	waitOn string
+	// unblock: the share this update took out of its block for a break (phase 58c); its guests
+	// are linked back once the update is done.
+	unblock *unblocked
 }
 
 func (p *resPoster) issue(severity, field, code, problem string) {

@@ -56,6 +56,8 @@ type CloudReservation struct {
 	Room        string                // currentRoomInfo.roomId
 	Nights      map[string]CloudNight // by date
 	Guests      []string              // profile ids, the primary first
+	// Blocks: the cloud block ID of each night in a block, by date (phase 58c).
+	Blocks map[string]string
 }
 
 // CloudPackage is one reservation package as getReservation returns it.
@@ -166,10 +168,13 @@ type cloudRoomStay struct {
 				Start string `json:"start"`
 			} `json:"rate"`
 		} `json:"rates"`
-		RoomID          string `json:"roomId"`
-		RoomType        string `json:"roomType"`
-		RoomTypeCharged string `json:"roomTypeCharged"`
-		Start           string `json:"start"`
+		RoomID           string `json:"roomId"`
+		RoomType         string `json:"roomType"`
+		RoomTypeCharged  string `json:"roomTypeCharged"`
+		Start            string `json:"start"`
+		ReservationBlock *struct {
+			BlockIDList []IDRef `json:"blockIdList"`
+		} `json:"reservationBlock"`
 	} `json:"roomRates"`
 }
 
@@ -228,9 +233,23 @@ func ParseCloudReservation(raw json.RawMessage) (CloudReservation, error) {
 					amounts[d] = rt.Base.AmountBeforeTax
 				}
 			}
+			block := ""
+			if rr.ReservationBlock != nil {
+				for _, id := range rr.ReservationBlock.BlockIDList {
+					if strings.EqualFold(id.Type, "Block") {
+						block = id.ID
+					}
+				}
+			}
 			for _, d := range days(rr.Start, rr.End) {
 				c.Nights[d] = CloudNight{RatePlan: rr.RatePlanCode, RoomType: rr.RoomType, RoomTypeCharged: rr.RoomTypeCharged, Room: rr.RoomID, Amount: amounts[d],
 					Adults: rr.GuestCounts.Adults, Children: rr.GuestCounts.Children, Market: rr.MarketCode, Source: rr.SourceCode}
+				if block != "" {
+					if c.Blocks == nil {
+						c.Blocks = map[string]string{}
+					}
+					c.Blocks[d] = block
+				}
 			}
 		}
 	}
@@ -775,6 +794,52 @@ func days(start, end string) []string {
 // then the rest without a room, and the V5 room is assigned last.
 func SetPutRoom(put PutReservationBody, room string) string {
 	return setPutRoom(put, room, true)
+}
+
+// KeepCloudStay gives every night of an update body the room type and block the cloud
+// reservation has (phase 58c): the first step of a leg leaving a share sends its new rate only,
+// because OPERA applies a block or room type sent to one sharing guest to the whole share (UAT
+// HRSSG 2026-12-05: a block PUT on 1054731 moved its partner 1054729, a room type PUT on 1055109
+// moved 1055107). A night the cloud does not have takes the cloud's first night. dropBlock
+// leaves the block out (the share was taken out of its block first).
+func KeepCloudStay(put PutReservationBody, cloud CloudReservation, dropBlock bool) {
+	first := ""
+	for d := range cloud.Nights {
+		if first == "" || d < first {
+			first = d
+		}
+	}
+	if first == "" {
+		return
+	}
+	for _, r := range put.Reservations {
+		stay, _ := r["roomStay"].(map[string]any)
+		rates, _ := stay["roomRates"].([]any)
+		for _, x := range rates {
+			rr, ok := x.(map[string]any)
+			if !ok {
+				continue
+			}
+			d, _ := rr["start"].(string)
+			if _, ok := cloud.Nights[d]; !ok {
+				d = first
+			}
+			n := cloud.Nights[d]
+			if n.RoomType != "" {
+				rr["roomType"] = n.RoomType
+			}
+			if n.RoomTypeCharged != "" {
+				rr["roomTypeCharged"] = n.RoomTypeCharged
+			} else {
+				delete(rr, "roomTypeCharged")
+			}
+			if b := cloud.Blocks[d]; b != "" && !dropBlock {
+				rr["reservationBlock"] = map[string]any{"blockIdList": []any{map[string]any{"id": b, "type": "Block"}}}
+			} else {
+				delete(rr, "reservationBlock")
+			}
+		}
+	}
 }
 
 // PutRoom is the room of an update body (the first night's).

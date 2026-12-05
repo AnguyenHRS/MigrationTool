@@ -555,6 +555,8 @@ func TestPostReservationUpdateEmbeddedSharerForeignPartner(t *testing.T) {
 		main = m
 	}
 	cloud.shares[main] = append(cloud.shares[main], "777") // joined in OPERA Cloud by hand
+	// A reservation of OPERA Cloud, with its room stay (phase 58c reads every partner's).
+	cloud.roomStays["777"] = []byte(`{"roomRates":[{"start":"2026-06-13","end":"2026-06-14","roomType":"DXAK"}]}`)
 	changeAll(t, files[0], "<arrivalTime>2026-06-13T00:00:00.000</arrivalTime>", "<arrivalTime>2026-06-13T15:00:00.000</arrivalTime>")
 	o.UpdateChanged = true
 	res, _ := Post(ctx, files, o)

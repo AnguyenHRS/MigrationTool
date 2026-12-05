@@ -115,6 +115,26 @@ func RoomStayHasBlock(roomStay json.RawMessage, blockID string) bool {
 	return false
 }
 
+// RoomStayBlock is the block ID of the first night of a getReservation room stay that is in a
+// block ("" when no night is; phase 58c).
+func RoomStayBlock(roomStay json.RawMessage) string {
+	var stay stayRates
+	if json.Unmarshal(roomStay, &stay) != nil {
+		return ""
+	}
+	for _, rr := range stay.RoomRates {
+		if rr.ReservationBlock == nil {
+			continue
+		}
+		for _, id := range rr.ReservationBlock.BlockIDList {
+			if strings.EqualFold(id.Type, "Block") && id.ID != "" {
+				return id.ID
+			}
+		}
+	}
+	return ""
+}
+
 // RoomStayNights gives the room type of each night of a getReservation room stay (roomRates
 // start to end, both included).
 func RoomStayNights(roomStay json.RawMessage) map[string]string {
