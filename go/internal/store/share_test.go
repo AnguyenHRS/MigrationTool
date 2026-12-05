@@ -237,3 +237,45 @@ func TestShareLegRows(t *testing.T) {
 		t.Errorf("share leg rows %v", got)
 	}
 }
+
+// TestJoinedTo (phase 58b): the legs joined to a main leg's cloud reservation are its done
+// combine jobs with that dst_id; another main leg's, an open one and a broken one are not.
+func TestJoinedTo(t *testing.T) {
+	ctx := context.Background()
+	st, err := Open(filepath.Join(t.TempDir(), "store.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	combine := func(src, dst string, done bool) {
+		j, err := st.Enqueue(ctx, EntityReservation, src, StepCombineShare, src+".xml", "h"+src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if done {
+			j, _ = st.Begin(ctx, j)
+			if _, err := st.Done(ctx, j, dst); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	combine("12", "900", true)
+	combine("11", "900", true)
+	combine("13", "900", true)
+	combine("14", "900", false)
+	combine("21", "910", true)
+	if ok, err := st.MarkCombineBroken(ctx, "13", "900"); !ok || err != nil {
+		t.Fatal(ok, err)
+	}
+	jobs, err := st.JoinedTo(ctx, "900")
+	var got []string
+	for _, j := range jobs {
+		got = append(got, j.SrcID)
+	}
+	if err != nil || strings.Join(got, ",") != "11,12" {
+		t.Errorf("joined to 900: %v %v", got, err)
+	}
+	if jobs, err := st.JoinedTo(ctx, ""); len(jobs) != 0 || err != nil {
+		t.Errorf("no cloud ID: %v %v", jobs, err)
+	}
+}

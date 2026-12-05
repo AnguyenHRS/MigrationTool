@@ -58,8 +58,9 @@ type cancelResult struct {
 // cancels cancels in the cloud the run's reservations cancelled in V5 (decisions.md
 // 2026-10-24): the cloud reservation is the one the store has for the V5 reservation ID, else
 // the one with that PMSID in the cloud. It runs after the creates, so a cancelled reservation
-// the cloud lacked was created first.
-func cancels(ctx context.Context, srcs []reservationSource, hashes *fileHashes, opt PostOptions) (CancelCounts, []cancelResult) {
+// the cloud lacked was created first. Then the embedded sharers of each main guest cancelled
+// are cancelled too (phase 58b, cancelSharers), except those sc says V5 still holds.
+func cancels(ctx context.Context, srcs []reservationSource, sc sharerScope, hashes *fileHashes, opt PostOptions) (CancelCounts, []cancelResult) {
 	var counts CancelCounts
 	var out []cancelResult
 	type job struct {
@@ -96,12 +97,74 @@ func cancels(ctx context.Context, srcs []reservationSource, hashes *fileHashes, 
 		}
 		opt.event("cancel", jobs[i].rid, jobs[i].src.file, results[i])
 	})
+	type mainCancel struct {
+		src reservationSource
+		rid string
+		c   transform.Cancellation
+	}
+	var mains []mainCancel
 	for i, r := range results {
 		counts.add(r.profile)
 		r.problems = append(jobs[i].warnings, r.problems...)
 		out = append(out, cancelResult{file: jobs[i].src.file, jobResult: r})
+		if cancelDone(r.profile) {
+			mains = append(mains, mainCancel{jobs[i].src, jobs[i].rid, jobs[i].c})
+		}
+	}
+	if ctx.Err() != nil {
+		return counts, out
+	}
+
+	// Phase 58b: the embedded sharers of the main guests cancelled, this run or before (a re-run
+	// finds their cancel jobs done and sends nothing).
+	type sharerJob struct {
+		src reservationSource
+		s   sharerCancel
+		c   transform.Cancellation
+	}
+	var sjobs []sharerJob
+	seen := map[string]bool{}
+	for _, m := range mains {
+		sharers, err := embeddedSharers(ctx, opt.Store, m.rid, sc)
+		if err != nil {
+			out = append(out, cancelResult{file: m.src.file, jobResult: jobResult{profile: outFailed, problems: []Issue{{
+				Entity: store.EntityReservation, Field: cancelStatusField, File: m.src.file, SrcID: m.rid, Severity: transform.SeverityError,
+				Problem: "sharers of the cancelled main guest not read from the job store: " + err.Error()}}}})
+			counts.add(outFailed)
+			continue
+		}
+		for _, s := range sharers {
+			if !seen[s.rid] {
+				seen[s.rid] = true
+				sjobs = append(sjobs, sharerJob{sharerSource(m.src, s), s, sharerCancellation(m.c)})
+			}
+		}
+	}
+	sresults := make([]jobResult, len(sjobs))
+	runJobPool(ctx, opt.Workers, sresults, func(ctx context.Context, i int) {
+		j := sjobs[i]
+		if opt.closed(j.src.file) {
+			sresults[i] = notSentResult()
+		} else {
+			sresults[i] = cancel(ctx, j.src, j.s.rid, j.c, hashes.of(j.src.file), opt)
+		}
+		opt.event("cancel", j.s.rid, j.src.file, sresults[i])
+	})
+	for i, r := range sresults {
+		j := sjobs[i]
+		counts.add(r.profile)
+		if r.profile == outCreated {
+			r.problems = append(r.problems, Issue{Entity: store.EntityReservation, Field: cancelStatusField, File: j.src.file, SrcID: j.s.rid,
+				Severity: transform.SeverityWarning, Problem: "sharer " + j.s.rid + " of cancelled main guest " + j.s.main + " cancelled (cloud " + j.s.cloudID + ")"})
+		}
+		out = append(out, cancelResult{file: j.src.file, jobResult: r})
 	}
 	return counts, out
+}
+
+// cancelDone: the reservation is cancelled in the cloud (this run, or found so).
+func cancelDone(o outcome) bool {
+	return o == outCreated || o == outMatched || o == outSkipped
 }
 
 // cancel reads the cloud reservation first (a lost answer or a re-run never cancels twice),

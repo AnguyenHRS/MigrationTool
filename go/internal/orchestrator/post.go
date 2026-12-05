@@ -574,7 +574,13 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	seen := map[string]string{}    // V5 reservation ID -> first file
 	dupOf := map[string][]string{} // first file -> the files of the same V5 reservation ID after it
 	var cancelled []reservationSource
+	var sc sharerScope
 	if opt.CancellationSync {
+		// What V5 still holds, read before the split: a sharer it holds is not cancelled with its
+		// main guest (phase 58b).
+		if hasCancelled(reservations) {
+			sc = newSharerScope(reservations, asideSources(ctx, changed, opt.Reservation))
+		}
 		var issues []Issue
 		var ignored map[string]outcome
 		reservations, cancelled, issues, ignored = splitCancelled(reservations, opt.Reservation)
@@ -722,7 +728,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	}
 	if opt.CancellationSync {
 		opt.stage("cancels", len(cancelled))
-		counts, results := cancels(ctx, cancelled, &hashes, opt)
+		counts, results := cancels(ctx, cancelled, sc, &hashes, opt)
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}

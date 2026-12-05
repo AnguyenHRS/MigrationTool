@@ -36,9 +36,14 @@ type CheckInPlan struct {
 
 // countCancels counts the reservations cancelled in V5 that a run with cancellationSync on
 // would cancel: one per reservation (splitCancelled), without those whose cancellation has
-// errors or is done already.
-func (o *Operations) countCancels(ctx context.Context, all []reservationSource, opt Options) {
+// errors or is done already, and the embedded sharers cancelled with a main guest (phase 58b).
+func (o *Operations) countCancels(ctx context.Context, all []reservationSource, sc sharerScope, opt Options) {
 	_, cancel, _, _ := splitCancelled(all, opt.Reservation)
+	ropt := opt.Reservation
+	ropt.CancellationSync = true // counted with the switch off too
+	if sharers, err := sharerCancelPlan(ctx, cancel, sc, ropt, opt.Store); err == nil {
+		o.Cancels += len(sharers)
+	}
 	for _, r := range cancel {
 		rid := strings.TrimSpace(r.res.ReservationID)
 		if _, ps, _ := transform.Cancel(r.res, opt.Reservation); transform.HasErrors(ps) {

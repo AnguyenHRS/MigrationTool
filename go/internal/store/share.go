@@ -60,6 +60,33 @@ func (s *Store) MarkCombineBroken(ctx context.Context, srcID, mainCloud string) 
 	return n > 0, err
 }
 
+// JoinedTo returns the done combineShare jobs whose join is mainCloud (a combine's DstID is the
+// partner joined, decisions.md 2026-12-04), by V5 ID; a join broken since (MarkShareBroken) is
+// left out (phase 58b).
+func (s *Store) JoinedTo(ctx context.Context, mainCloud string) ([]Job, error) {
+	if mainCloud == "" {
+		return nil, nil
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT `+s.jobColumns()+`
+		FROM jobs WHERE entity = ? AND step = ? AND status = ? AND dst_id = ? ORDER BY src_id`,
+		EntityReservation, StepCombineShare, Done, mainCloud)
+	if err != nil {
+		return nil, fmt.Errorf("joined to %s: %w", mainCloud, err)
+	}
+	defer rows.Close()
+	var out []Job
+	for rows.Next() {
+		j, err := scanJob(rows)
+		if err != nil {
+			return nil, fmt.Errorf("joined to %s: %w", mainCloud, err)
+		}
+		if !j.ShareBroken() {
+			out = append(out, j)
+		}
+	}
+	return out, rows.Err()
+}
+
 // ShareBroken: a combineShare job done once, whose share was broken since (MarkShareBroken).
 func (j Job) ShareBroken() bool { return j.Status == Done && j.Mark == MarkShareBroken }
 

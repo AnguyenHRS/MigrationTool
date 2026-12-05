@@ -194,8 +194,9 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 			p.Problems = append(p.Problems, Issue{Entity: "run", Severity: transform.SeverityWarning, Problem: w})
 		}
 	}()
+	var changed map[string]string
 	if !opt.UpdateChanged {
-		changed := ChangedFilesStamped(ctx, opt.Store, files, opt.Reservation, opt.Profile.V5IDKeywordType != "")
+		changed = ChangedFilesStamped(ctx, opt.Store, files, opt.Reservation, opt.Profile.V5IDKeywordType != "")
 		files = notIn(files, changed)
 		p.Changed = len(changed)
 		p.Problems = append(p.Problems, changedIssues(changed)...)
@@ -213,10 +214,16 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 	}
 	// Cancelled reservations as the live post takes them: one file per cancellation, created
 	// only when the run has no other file for it; the rest are cancelled after the creates.
-	var cancelOnly []reservationSource
-	p.Operations.countCancels(ctx, reservations, opt) // counted with the switch off too
+	var cancelOnly, cancels []reservationSource
+	// What V5 still holds: a sharer it holds is not cancelled with its main guest (phase 58b).
+	var sc sharerScope
+	if hasCancelled(reservations) {
+		sc = newSharerScope(reservations, asideSources(ctx, changed, opt.Reservation))
+	}
+	p.Operations.countCancels(ctx, reservations, sc, opt) // counted with the switch off too
 	if opt.Reservation.CancellationSync {
 		create, cancel, issues, ignored := splitCancelled(reservations, opt.Reservation)
+		cancels = cancel
 		p.Problems = append(p.Problems, issues...)
 		for _, o := range ignored {
 			if o == outInvalid {
@@ -506,6 +513,16 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 			return nil, err
 		}
 		p.Requests = append(p.Requests, reqs...)
+	}
+	// The embedded sharers cancelled with their main guest (phase 58b), after every cancel.
+	sharers, err := sharerCancelPlan(ctx, cancels, sc, opt.Reservation, opt.Store)
+	if err != nil {
+		return nil, err
+	}
+	for _, s := range sharers {
+		p.Requests = append(p.Requests, s.req)
+		p.addProblems(store.EntityReservation, s.rid, s.file, []transform.Problem{{Severity: transform.SeverityWarning, Field: cancelStatusField,
+			Problem: "sharer " + s.rid + " of cancelled main guest " + s.main + " is cancelled with it (cloud " + s.cloudID + ")"}})
 	}
 
 	for i := range p.Requests {

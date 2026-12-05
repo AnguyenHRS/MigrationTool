@@ -176,3 +176,23 @@ func TestShareGroupsLeaveTrackingAlone(t *testing.T) {
 		t.Errorf("shares %d → %d", len(before.Shares), len(after.Shares))
 	}
 }
+
+// TestShareGroupsCancelledLegs (phase 58b): a share of 3 whose main guest V5 cancelled, the
+// sharers cancelled with it by the cancel post-phase (cancel jobs done, combine jobs kept), is
+// not reported as missing legs; the extract holds only the cancelled main guest.
+func TestShareGroupsCancelledLegs(t *testing.T) {
+	cancel := func(src, number string) store.Job {
+		return store.Job{Entity: store.EntityReservation, SrcID: src, Step: store.StepCancel, Status: store.Done, DstID: number}
+	}
+	main := line("30", "2026-12-20")
+	main.Status = "CANCELLED"
+	in := Input{KeyColumn: KeyConfirmation, Extract: []v5extract.Reservation{main},
+		ShareLegs: []store.ShareLegRow{leg("30", true, "31", "32"), leg("31", false, "30", "32"), leg("32", false, "30", "31")},
+		Jobs: []store.Job{done("30", "930"), done("31", "931"), done("32", "932"), combine("31", store.Done, "930"), combine("32", store.Done, "930"),
+			cancel("30", "7480584"), cancel("31", "26968389"), cancel("32", "26968390")},
+	}
+	tr := Track(in)
+	if s := tr.Summary.Shares; s != (ShareSummary{Groups: 1, Complete: 1}) || len(tr.Shares) != 1 || tr.Shares[0].MainV5 != "30" {
+		t.Errorf("summary %+v, shares %+v", s, tr.Shares)
+	}
+}
