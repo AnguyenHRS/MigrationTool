@@ -44,6 +44,7 @@ type ReservationItem struct {
 	PreRegistered             bool                 `json:"preRegistered"`
 	PreferenceCollection      []ResPreferenceGroup `json:"preferenceCollection,omitempty"`
 	ReservationGuests         []ResGuestInfo       `json:"reservationGuests,omitempty"`
+	ReservationIDList         []ResID              `json:"reservationIdList,omitempty"`
 	ReservationPackages       []ResPackage         `json:"reservationPackages,omitempty"`
 	ReservationPaymentMethods []ResPaymentMethod   `json:"reservationPaymentMethods,omitempty"`
 	ReservationStatus         string               `json:"reservationStatus,omitempty"`
@@ -80,6 +81,13 @@ type CommentText struct {
 	// Language: profile notes only (phase 48, the user's note request sends "en").
 	Language string `json:"language,omitempty"`
 	Value    string `json:"value"`
+}
+
+// ResID is one entry of reservationIdList. The create sends only the TA record locator
+// (phase 57a); OPERA Cloud gives the Reservation and Confirmation entries itself.
+type ResID struct {
+	ID   string `json:"id"`
+	Type string `json:"type"`
 }
 
 type ExternalReference struct {

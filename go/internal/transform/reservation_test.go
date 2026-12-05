@@ -7,6 +7,7 @@ import (
 	"maps"
 	"reflect"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -1587,6 +1588,74 @@ func TestReservationPMSIDOwn(t *testing.T) {
 				if !strings.HasPrefix(got[i], w) {
 					t.Errorf("warning %q, want %q…", got[i], w)
 				}
+			}
+		})
+	}
+}
+
+// Phase 57a: a V5 TA_RECORD_LOCATOR is sent as reservationIdList TaRecordLocator only, not in
+// externalReferences (the other references stay); only the first is sent, a different second
+// one is a warning.
+func TestReservationTARecordLocator(t *testing.T) {
+	ta := func(n string) oxi.Reference { return oxi.Reference{Type: "TA_RECORD_LOCATOR", ReferenceNumber: n} }
+	pms := oxi.Reference{Type: "PMSID", ReferenceNumber: "100", LegNumber: "1"}
+	cases := []struct {
+		name  string
+		in    []oxi.Reference
+		want  string // the TaRecordLocator sent, "" for none
+		warns int
+	}{
+		{"none", []oxi.Reference{pms}, "", 0},
+		{"one", []oxi.Reference{pms, ta("2363379250")}, "2363379250", 0},
+		{"lower-case type, spaces", []oxi.Reference{{Type: "ta_record_locator", ReferenceNumber: " YAC/24907493 "}}, "YAC/24907493", 0},
+		{"empty number", []oxi.Reference{ta("")}, "", 0},
+		{"same twice", []oxi.Reference{ta("A1"), ta("A1")}, "A1", 0},
+		{"two different", []oxi.Reference{ta("A1"), ta("B2")}, "A1", 1},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			x := minimalReservation()
+			x.ReservationID = "100"
+			x.ResGuests[0].References = c.in
+			b, ps := Reservation(x, goldenReservationOptions(t))
+			item := resItem(t, b)
+			got := ""
+			if len(item.ReservationIDList) > 1 {
+				t.Fatalf("reservationIdList %+v, want at most one entry", item.ReservationIDList)
+			}
+			if len(item.ReservationIDList) == 1 {
+				if item.ReservationIDList[0].Type != "TaRecordLocator" {
+					t.Fatalf("type %q, want TaRecordLocator", item.ReservationIDList[0].Type)
+				}
+				got = item.ReservationIDList[0].ID
+			}
+			if got != c.want {
+				t.Fatalf("TaRecordLocator %q, want %q", got, c.want)
+			}
+			// Not in externalReferences; every other reference is (decisions.md 2026-12-04).
+			for _, r := range c.in {
+				if strings.TrimSpace(r.ReferenceNumber) == "" {
+					continue
+				}
+				isTA := strings.EqualFold(strings.TrimSpace(r.Type), "TA_RECORD_LOCATOR")
+				has := slices.ContainsFunc(item.ExternalReferences, func(e ExternalReference) bool {
+					return strings.EqualFold(e.IDContext, strings.TrimSpace(r.Type)) && e.ID == strings.TrimSpace(r.ReferenceNumber)
+				})
+				if has == isTA {
+					t.Errorf("reference %+v: in externalReferences = %v, want %v (%+v)", r, has, !isTA, item.ExternalReferences)
+				}
+			}
+			n := 0
+			for _, p := range ps {
+				if strings.Contains(p.Field, "TA_RECORD_LOCATOR") {
+					if p.Severity != SeverityWarning {
+						t.Errorf("problem %+v, want a warning", p)
+					}
+					n++
+				}
+			}
+			if n != c.warns {
+				t.Fatalf("%d TA record locator warnings, want %d", n, c.warns)
 			}
 		})
 	}

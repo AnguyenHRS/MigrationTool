@@ -227,6 +227,7 @@ func Reservation(x *oxi.Reservation, opt ReservationOptions) (*ReservationBody, 
 			r.ReservationGuests[0].DepartureTransport = b.transport("ResGuest/DepartureTransport", resGuest.DepartureTransport)
 		}
 		r.ExternalReferences = b.ownPMSID(b.externalRefs(resGuest.References), rid, opt.SharerOwnPMSID)
+		r.ReservationIDList = b.taRecordLocator(resGuest.References)
 		r.PreRegistered = yes(resGuest.PreRegistered)
 	}
 	r.RoomStay = b.roomStay(x, rs, resGuest, stay, opt)
@@ -467,11 +468,34 @@ func PMSIDNotOwnProblem(pmsid, rid string) string {
 		": not posted (the duplicate check needs its own ID); " + SharerOwnPMSIDHint + " " + rid
 }
 
+// taRecordLocator sends a V5 TA_RECORD_LOCATOR reference also as the reservation's
+// TaRecordLocator, the field OPERA Cloud shows as "TA Record Locator" (phase 57a, decisions.md
+// 2026-12-04); externalRefs leaves it out of externalReferences. The cloud holds one: the first
+// is sent, and a different value after it is a warning.
+func (b *builder) taRecordLocator(in []oxi.Reference) []ResID {
+	const field = "ReservationReferences/ReservationReference[@type='TA_RECORD_LOCATOR']/@referenceNumber"
+	var out []ResID
+	for _, ref := range in {
+		id := trim(ref.ReferenceNumber)
+		if id == "" || !strings.EqualFold(trim(ref.Type), "TA_RECORD_LOCATOR") {
+			continue
+		}
+		if len(out) == 0 {
+			out = []ResID{{ID: id, Type: "TaRecordLocator"}}
+		} else if id != out[0].ID {
+			b.ps.add(SeverityWarning, field, id, "a second TA record locator; only "+out[0].ID+" is sent as TaRecordLocator")
+		}
+	}
+	return out
+}
+
 func (b *builder) externalRefs(in []oxi.Reference) []ExternalReference {
 	var out []ExternalReference
 	for i, ref := range in {
 		id, ctx := trim(ref.ReferenceNumber), trim(ref.Type)
-		if id == "" || ctx == "" {
+		// A TA record locator goes only to reservationIdList (taRecordLocator): UAT HRSSG
+		// dropped it from externalReferences (1052728, 2026-12-04; decisions.md 2026-12-04).
+		if id == "" || ctx == "" || strings.EqualFold(ctx, "TA_RECORD_LOCATOR") {
 			continue
 		}
 		e := ExternalReference{ID: id, IDContext: ctx}
