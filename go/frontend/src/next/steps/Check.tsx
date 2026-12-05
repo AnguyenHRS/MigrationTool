@@ -18,6 +18,7 @@ import type { Migration } from './migration'
 import { bucketField } from './ChildBuckets'
 import { checkPercent, explainGroup, groupErrors, outcomeLine, plural, unreadableFiles } from './checkModel'
 import { countIssues } from '../../issueModel'
+import { shouldAutoCheck } from './gateModel'
 
 // The check reads the export folder's top level only, as the post does (decisions.md
 // 2026-11-24): Include subfolders is only in More tools' Load codes dialog.
@@ -180,9 +181,10 @@ export default function Check(props: { m: Migration; active: boolean; onBack: ()
   const autoKey = folder + '|' + m.round
   // Go runs one command at a time: the step tells the shell while its check runs (20y).
   useEffect(() => m.setRunning('the check of the files', busy), [busy])
+  // Only on this folder's gate (phase 56c): after a change of folder or hotel the step waits for
+  // the new one, so the card reading never runs beside the new folder's PostGate.
   useEffect(() => {
-    if (!props.active || !folder || !gate || busy || running.current || m.running) return
-    if (gate.validated || gate.files === 0 || autoFor === autoKey) return
+    if (!shouldAutoCheck({ active: props.active, folder, gate, busy: busy || running.current, otherTask: !!m.running, autoFor, autoKey })) return
     setAutoFor(autoKey)
     run()
   }, [props.active, folder, gate, busy, autoKey, autoFor, m.running])

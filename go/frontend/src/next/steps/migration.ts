@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { App, errorText, Result } from '../../api'
 import { ui } from '../../wailsjs/go/models'
+import { gateFor, gateKey, takeAnswer, type Tagged } from './gateModel'
 
 export interface Migration {
   // folder is the export folder Go accepted (phase 20v: inside the hotel folder); every step
@@ -79,7 +80,14 @@ export function useMigration(hotelKey: string | undefined): Migration {
   const [folderText, setFolder] = useState('')
   const [folderError, setFolderError] = useState('')
   const [loaded, setLoaded] = useState(false)
-  const [gate, setGate] = useState<ui.Gate>()
+  // The gate is kept with the hotel and folder it was asked for (phase 56c); the steps see it only
+  // while both are still open (gateFor), so after a change they wait for the new one.
+  const [tagged, setTagged] = useState<Tagged<ui.Gate>>()
+  const nowKey = gateKey(hotelKey, folder)
+  // gateNow is the hotel and folder open now, readable when a late answer comes back.
+  const gateNow = useRef(nowKey)
+  gateNow.current = nowKey
+  const gate = gateFor(tagged, nowKey)
   const [test, setTest] = useState<Result>()
   const [testing, setTesting] = useState(false)
   const [testErr, setTestErr] = useState('')
@@ -123,7 +131,7 @@ export function useMigration(hotelKey: string | undefined): Migration {
     setMapCheck(undefined)
     setMapHeld(undefined)
     setDryCancel(undefined)
-    setGate(undefined)
+    setTagged(undefined)
     setPost(undefined)
     setAccepted('')
     setFolderError('')
@@ -163,15 +171,22 @@ export function useMigration(hotelKey: string | undefined): Migration {
     }
   }, [folderText, loaded])
 
-  const readGate = async (): Promise<ui.Gate | undefined> => {
-    if (!folder) return undefined
+  // readGate asks Go for the gate of the folder open now and tags it with the hotel and folder
+  // (phase 56c). Go's own live post still asks PostGate itself, never this answer.
+  const readGate = async (): Promise<Tagged<ui.Gate>> => {
+    const key = nowKey
+    if (!folder) return { key }
     try {
-      return await App.PostGate(folder)
+      return { key, gate: await App.PostGate(folder) }
     } catch {
-      return undefined
+      return { key }
     }
   }
-  const refreshGate = async () => setGate(await readGate())
+  // An answer for a hotel or folder that is no longer open is dropped (phase 56c).
+  const refreshGate = async () => {
+    const t = await readGate()
+    if (takeAnswer(t.key, gateNow.current)) setTagged(t)
+  }
   const readPost = async (): Promise<ui.PostState | undefined> => {
     if (!folder) return undefined
     try {
@@ -189,11 +204,16 @@ export function useMigration(hotelKey: string | undefined): Migration {
   }
   // A gate that holds no dry run any more (the round ended in Go, or another folder) leaves no
   // Cancel reservations choice behind to block Review's Next.
+  // Phase 56c: the gate, the post state and the new round are set together, after both answers
+  // came, so a step that starts by itself starts once, in the new round, on the new gate (before,
+  // a Check started between the gate and the round was followed by a second one). A round ended
+  // for a hotel or folder that is no longer open sets nothing: the change's own round follows.
   const endRound = async () => {
-    const g = await readGate()
-    setGate(g)
-    if (!g?.dryRun) setDryCancel(undefined)
+    const t = await readGate()
     const p = await readPost()
+    if (!takeAnswer(t.key, gateNow.current)) return
+    setTagged(t)
+    if (!t.gate?.dryRun) setDryCancel(undefined)
     setPost(p)
     const key = hotelKey + '|' + folder
     if (folder && restored.current !== key) {

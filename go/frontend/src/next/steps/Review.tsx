@@ -10,6 +10,7 @@ import { IssueTable, ResultFrom, ResultMeta, resultMeta, staleReason } from '../
 import { Summary, SummaryPanel, troubleshootPrompt } from '../../screens/Post'
 import { Attention, AttentionItem, Disclose, Hint, Pill, StepHead } from '../parts'
 import { explainGroup, groupErrors, plural } from './checkModel'
+import { shouldAutoDryRun } from './gateModel'
 import type { Migration } from './migration'
 import { operationsOf, OptionsWarning, PostOptions } from './PostOptions'
 import { kindCounts, planOutcome, skippedSplit, Skipped } from './reviewModel'
@@ -122,9 +123,9 @@ export default function Review(props: { m: Migration; active: boolean; onBack: (
   // Go runs one command at a time: the step tells the shell while its dry run runs (20y), and
   // its own dry run never starts while another task runs.
   useEffect(() => m.setRunning('the dry run', busy), [busy])
+  // Only on this folder's gate (phase 56c), as Check.
   useEffect(() => {
-    if (!props.active || !folder || !gate || busy || running.current || m.running) return
-    if (!gate.validated || gate.dryRun || gate.files === 0 || planChange || autoFor === autoKey) return
+    if (!shouldAutoDryRun({ active: props.active, folder, gate, busy: busy || running.current, otherTask: !!m.running, autoFor, autoKey, planChange })) return
     setAutoFor(autoKey)
     dryRun()
   }, [props.active, folder, gate, busy, planChange, autoKey, autoFor, m.running])
