@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"errors"
 	"io"
 	"slices"
 	"testing"
@@ -150,5 +151,27 @@ func TestValidateStopBetweenCommands(t *testing.T) {
 	}
 	if r.ExitCode != cli.ExitError {
 		t.Errorf("a stopped check is not a result: exit %d", r.ExitCode)
+	}
+}
+
+// TestCheckEnd: the app log tells a done, stopped or failed Check part apart, with its time.
+func TestCheckEnd(t *testing.T) {
+	took := 6*time.Minute + 16504*time.Millisecond
+	cases := []struct {
+		offline, stopped bool
+		r                Result
+		err              error
+		want             string
+	}{
+		{true, false, Result{ExitCode: cli.ExitOK}, nil, "check: offline ended, done, after 6m16.504s"},
+		{false, false, Result{ExitCode: 1}, nil, "check: online ended, done, problems found, after 6m16.504s"},
+		{true, true, Result{ExitCode: cli.ExitError}, nil, "check: offline ended, stopped, after 6m16.504s"},
+		{true, false, Result{ExitCode: cli.ExitError}, nil, "check: offline ended, failed (exit 2, see the Check screen), after 6m16.504s"},
+		{false, false, Result{}, errors.New("another task is running"), "check: online ended, failed: another task is running, after 6m16.504s"},
+	}
+	for _, c := range cases {
+		if got := checkEnd(c.offline, c.r, c.err, c.stopped, took); got != c.want {
+			t.Errorf("got %q, want %q", got, c.want)
+		}
 	}
 }

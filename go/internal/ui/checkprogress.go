@@ -1,10 +1,12 @@
 package ui
 
 import (
+	"fmt"
 	stdlog "log"
 	"sync"
 	"time"
 
+	"oxi2ohip/internal/cli"
 	"oxi2ohip/internal/progress"
 )
 
@@ -92,4 +94,26 @@ func (p *checkProgress) finish() {
 	p.timePart("")
 	p.last = 100
 	p.emit(CheckEvent{Percent: 100})
+}
+
+// checkEnd is the app log line that ends one part of a Check (offline or online): done, done with
+// problems, stopped or failed, and how long it took. It names no file and quotes no command
+// output, which can hold guest data.
+func checkEnd(offline bool, r Result, err error, stopped bool, took time.Duration) string {
+	part := "online"
+	if offline {
+		part = "offline"
+	}
+	how := "done"
+	switch {
+	case stopped:
+		how = "stopped"
+	case err != nil:
+		how = "failed: " + err.Error()
+	case r.ExitCode == cli.ExitError:
+		how = "failed (exit 2, see the Check screen)"
+	case r.ExitCode != cli.ExitOK:
+		how = "done, problems found"
+	}
+	return fmt.Sprintf("check: %s ended, %s, after %s", part, how, took.Round(time.Millisecond))
 }

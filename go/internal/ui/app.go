@@ -482,6 +482,10 @@ func (a *App) Validate(folder string, offline, subfolders, force bool) (r Result
 	if cards != nil {
 		ctx = oxi.WithCardCache(ctx, cards)
 	}
+	// The app log says how each part of a Check ended: without it a stopped or failed Check looked
+	// the same as one cut off by closing the app (phase 56d). Before stop(), which cancels ctx.
+	started := time.Now()
+	defer func() { stdlog.Print(checkEnd(offline, r, err, ctx.Err() != nil, time.Since(started))) }()
 	defer func() {
 		stop()
 		a.mu.Lock()
