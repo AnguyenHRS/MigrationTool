@@ -102,9 +102,10 @@ func TestFetch(t *testing.T) {
 			t.Errorf("%s called %d times, want %d", path, n, want)
 		}
 	}
-	// One call per fetcher, plus the levels of each membership type and the template
-	// preferences (their Global flags, read with the preferences).
-	if got, want := len(fake.Hits()), len(fetchers)+len(catalogtest.Generic["MembershipTypes"])+1; got != want {
+	// One call per fetcher, plus the levels of each membership type, the template preferences
+	// (their Global flags, read with the preferences) and the profile note types' second
+	// department (CONTACT).
+	if got, want := len(fake.Hits()), len(fetchers)+len(catalogtest.Generic["MembershipTypes"])+2; got != want {
 		t.Errorf("%d paths called, want %d: %v", got, want, fake.Paths())
 	}
 }

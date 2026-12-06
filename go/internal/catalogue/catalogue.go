@@ -73,7 +73,9 @@ var fetchers = []struct {
 	{ListMarketCodes, generic("MarketCodes")},
 	{ListMembershipLevels, generic("MembershipLevels")}, // and per type, see levelsPerType
 	{ListMembershipTypes, generic("MembershipTypes")},
-	{ListNoteTypesProfile, noteTypes("ACCOUNT")}, // profile note types (phase 17f)
+	// Profile note types (phase 17f): department ACCOUNT, plus CONTACT where PDXSIN-PRD keeps
+	// its guest note types such as BKG (user, 2026-12-01).
+	{ListNoteTypesProfile, noteTypes("ACCOUNT", "CONTACT")},
 	{ListNoteTypesReservation, noteTypes("RESERVATION")},
 	// Reservation comment locations (notificationLocation: CASHIER, GENERAL, IN HOUSE,
 	// RESERVATION; phase 24c). The list named NotificationAreas holds other values.
@@ -162,8 +164,32 @@ func hotelLOV(op string) func(*ohip.Client, context.Context) ([]ohip.ListItem, e
 	return func(c *ohip.Client, ctx context.Context) ([]ohip.ListItem, error) { return c.GetHotelLOV(ctx, op) }
 }
 
-func noteTypes(dept string) func(*ohip.Client, context.Context) ([]ohip.ListItem, error) {
-	return func(c *ohip.Client, ctx context.Context) ([]ohip.ListItem, error) { return c.GetNoteTypes(ctx, dept) }
+// noteTypes reads the note types of one or more note departments, a code listed in several
+// departments once (the first department's description kept).
+func noteTypes(depts ...string) func(*ohip.Client, context.Context) ([]ohip.ListItem, error) {
+	return func(c *ohip.Client, ctx context.Context) ([]ohip.ListItem, error) {
+		var out []ohip.ListItem
+		seen := map[string]bool{}
+		for _, d := range depts {
+			items, err := c.GetNoteTypes(ctx, d)
+			if err != nil {
+				return nil, err
+			}
+			out = mergeNoteTypes(out, seen, items)
+		}
+		return out, nil
+	}
+}
+
+// mergeNoteTypes appends the items whose code is not seen yet.
+func mergeNoteTypes(out []ohip.ListItem, seen map[string]bool, items []ohip.ListItem) []ohip.ListItem {
+	for _, it := range items {
+		if !seen[it.Code] {
+			seen[it.Code] = true
+			out = append(out, it)
+		}
+	}
+	return out
 }
 
 // ListNames returns the names of all stored lists (one snapshot file each), sorted.
