@@ -188,11 +188,14 @@ func (s *Store) replay(ctx context.Context, l ResultLine) (bool, error) {
 		if l.Mark != "" {
 			set, args = doneSetMark, []any{l.DstID, l.Mark}
 		}
+		if l.SeedLabel != 0 {
+			set, args = set+labelSet, append(args, l.SeedLabel)
+		}
 		if _, err := s.moveOn(ctx, tx, j, []Status{Inflight}, Done, set, args...); err != nil {
 			return false, ignoreTransition(err)
 		}
 		if l.SeedFile != "" || l.SeedHash != "" {
-			if _, err := tx.ExecContext(ctx, seedSQL, j.Entity, j.SrcID, StepUpdate, l.DstID, l.SeedFile, l.SeedHash, now(), now()); err != nil {
+			if _, err := tx.ExecContext(ctx, seedSQL, j.Entity, j.SrcID, StepUpdate, l.DstID, l.SeedFile, l.SeedHash, now(), now(), l.SeedLabel); err != nil {
 				return false, fmt.Errorf("seed %s %s: %w", j.Entity, j.SrcID, err)
 			}
 		}

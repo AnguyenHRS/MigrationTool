@@ -600,7 +600,7 @@ func TestPostReservationUpdateFailedRoutingWaits(t *testing.T) {
 	cloud := newFakeCloud()
 	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
 	files, id := changedReservation(t, st, cloud)
-	if _, err := st.Requeue(ctx, store.EntityReservation, "29525401", store.StepRouting, files[0], "new"); err != nil {
+	if _, err := st.Requeue(ctx, store.EntityReservation, "29525401", store.StepRouting, files[0], "new", 0); err != nil {
 		t.Fatal(err)
 	}
 	cloud.routing[id] = nil

@@ -59,7 +59,7 @@ func TestSortFolder(t *testing.T) {
 	job("6", store.StepCreate, in("still.xml"), true)
 	job("7", store.StepCreate, in("legacy.xml"), true)
 	update := func(src, file string, done bool) {
-		j, _ := st.Requeue(ctx, store.EntityProfile, src, store.StepUpdate, file, "bodyhash")
+		j, _ := st.Requeue(ctx, store.EntityProfile, src, store.StepUpdate, file, "bodyhash", 0)
 		j, _ = st.Begin(ctx, j)
 		if done {
 			st.Done(ctx, j, "1"+src)

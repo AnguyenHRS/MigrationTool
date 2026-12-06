@@ -21,21 +21,21 @@ func TestRequeueAndSeed(t *testing.T) {
 	if j.Status != Done || j.FileHash != "h1" || j.DstID != "900" {
 		t.Fatalf("seed: %+v", j)
 	}
-	if j, _ = s.Requeue(ctx, EntityProfile, "p1", StepUpdate, "b.xml", "h1"); j.Status != Done || j.FileHash != "h1" {
+	if j, _ = s.Requeue(ctx, EntityProfile, "p1", StepUpdate, "b.xml", "h1", 0); j.Status != Done || j.FileHash != "h1" {
 		t.Errorf("same version: %+v", j)
 	}
-	if j, _ = s.Requeue(ctx, EntityProfile, "p1", StepUpdate, "b.xml", "h2"); j.Status != Pending || j.FileHash != "h2" || j.File != "b.xml" {
+	if j, _ = s.Requeue(ctx, EntityProfile, "p1", StepUpdate, "b.xml", "h2", 0); j.Status != Pending || j.FileHash != "h2" || j.File != "b.xml" {
 		t.Errorf("new version: %+v", j)
 	}
 	j, _ = s.Begin(ctx, j)
-	if j, _ = s.Requeue(ctx, EntityProfile, "p1", StepUpdate, "c.xml", "h3"); j.Status != Inflight || j.FileHash != "h2" {
+	if j, _ = s.Requeue(ctx, EntityProfile, "p1", StepUpdate, "c.xml", "h3", 0); j.Status != Inflight || j.FileHash != "h2" {
 		t.Errorf("inflight: %+v", j)
 	}
 	j, _ = s.Fail(ctx, j, "refused")
-	if j, _ = s.Requeue(ctx, EntityProfile, "p1", StepUpdate, "c.xml", "h3"); j.Status != Pending || j.FileHash != "h3" || j.LastError != "" {
+	if j, _ = s.Requeue(ctx, EntityProfile, "p1", StepUpdate, "c.xml", "h3", 0); j.Status != Pending || j.FileHash != "h3" || j.LastError != "" {
 		t.Errorf("failed then new version: %+v", j)
 	}
-	if j, _ = s.Requeue(ctx, EntityProfile, "p2", StepUpdate, "d.xml", "h1"); j.Status != Pending {
+	if j, _ = s.Requeue(ctx, EntityProfile, "p2", StepUpdate, "d.xml", "h1", 0); j.Status != Pending {
 		t.Errorf("new job: %+v", j)
 	}
 }

@@ -108,3 +108,61 @@ func TestValidateOlderProfileSetAside(t *testing.T) {
 		t.Errorf("outcomes %v", outcomes)
 	}
 }
+
+// TestValidateOlderThanCloud: phase 59b, both settings. A profile export older than the version
+// in OPERA Cloud (label 300 in the store) is not checked (its unmapped VIP code gives no error):
+// a warning and the outcome Ignore (user, Q1). A newer export is checked as before.
+func TestValidateOlderThanCloud(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "in")
+	os.MkdirAll(in, 0o755)
+	file := filepath.Join(in, "ajm.profile.250.xml")
+	write := func(label string) {
+		os.WriteFile(file, []byte(`<?xml version="1.0" encoding="UTF-8"?><?Label AJM|PROFILE|`+label+`|SUCCESS?>`+
+			`<Profile xmlns="profile.fidelio.5.0" profileType="GUEST"><IndividualName><nameSur>Phua</nameSur></IndividualName>`+
+			`<mfResort>AJM</mfResort><mfResortProfileID>1</mfResortProfileID><mfVipStatus>ZZZ</mfVipStatus></Profile>`), 0o644)
+	}
+	storePath := filepath.Join(dir, "runs", "store.db")
+	os.MkdirAll(filepath.Dir(storePath), 0o755)
+	st, err := store.Open(storePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	j, _ := st.Enqueue(ctx, store.EntityProfile, "1", store.StepCreate, "old.xml", "older-export")
+	j, _ = st.Begin(ctx, j)
+	if _, err := st.DoneSeed(ctx, j, "900", &store.VersionSeed{File: "old.xml", Hash: "v", Label: 300}); err != nil {
+		t.Fatal(err)
+	}
+	st.Close()
+
+	validate := func(yes bool) (int, string, map[string]string) {
+		settings := filepath.Join(dir, "settings.json")
+		body := `{"hotelTimeZone": "Asia/Bangkok"}`
+		if yes {
+			body = `{"hotelTimeZone": "Asia/Bangkok", "updateChangedRecords": true}`
+		}
+		os.WriteFile(settings, []byte(body), 0o644)
+		filesOut := filepath.Join(dir, "files.json")
+		var stdout, stderr bytes.Buffer
+		code := run(ctx, []string{"--env", filepath.Join(dir, "missing.env"), "--settings", settings, "--store", storePath,
+			"--mapping", "../../../mapping", "--catalogue", "../../../testdata/catalogue", "validate", in, "--offline", "--files", filesOut}, &stdout, &stderr)
+		var outcomes map[string]string
+		raw, _ := os.ReadFile(filesOut)
+		json.Unmarshal(raw, &outcomes)
+		return code, stdout.String() + stderr.String(), outcomes
+	}
+	write("250")
+	for _, yes := range []bool{false, true} {
+		code, out, outcomes := validate(yes)
+		if code != exitOK || strings.Contains(out, "ZZZ") || strings.Contains(out, "moved to UPDATE") ||
+			!strings.Contains(out, "export of the profile (OXI label 250) is older than the version in OPERA Cloud (OXI label 300, cloud ID 900): not sent (Ignore)") ||
+			outcomes[filepath.ToSlash(file)] != "Ignore" {
+			t.Errorf("older, updates %v: exit %d, %v, %s", yes, code, outcomes, out)
+		}
+	}
+	write("400")
+	if code, out, _ := validate(true); code != exitProblems || !strings.Contains(out, "ZZZ") || strings.Contains(out, "older than the version") {
+		t.Errorf("newer: exit %d, %s", code, out)
+	}
+}

@@ -165,6 +165,9 @@ type Job struct {
 	File      string // source file, for reports
 	FileHash  string // SHA-256 of the source file, to notice a changed export
 	Mark      string // MarkManual: written done by `resolve apply`, nothing sent (schema 8)
+	// Label: the OXI label of the export a create or an update sent (schema 16, phase 59b); an
+	// update job keeps the highest one sent. 0 = unknown.
+	Label     int64
 	UpdatedAt time.Time
 }
 
@@ -208,8 +211,9 @@ type Store struct {
 // combine job of a broken share no longer counts as done (phase 18k, share.go); 12 the index
 // jobs_file (UpdateFileStatuses); 13 the run that last moved a job, jobs.run_id (phase 32d,
 // recover.go); 14 the store's own ID, table meta (phase 32m, hotel.go); 15 the in-house
-// read-back (phase 37j, inhouse.go).
-const schemaVersion = 15
+// read-back (phase 37j, inhouse.go); 16 the OXI label of the version sent, jobs.label (phase
+// 59b, label.go).
+const schemaVersion = 16
 
 const schema = `
 CREATE TABLE jobs (
@@ -360,10 +364,14 @@ func (s *Store) migrate() error {
 		return fmt.Errorf("job store: %w", err)
 	}
 	defer tx.Rollback()
-	steps := []string{schema, migrationV2, migrationV3, migrationV4, migrationV5, migrationV6, migrationV7, migrationV8, migrationV9, migrationV10, migrationV11, migrationV12, migrationV13, migrationV14, migrationV15} // to version 1 … 15
+	steps := []string{schema, migrationV2, migrationV3, migrationV4, migrationV5, migrationV6, migrationV7, migrationV8, migrationV9, migrationV10, migrationV11, migrationV12, migrationV13, migrationV14, migrationV15, migrationV16} // to version 1 … 16
 	for _, ddl := range steps[v:] {
+		// A store set back to an older version keeps its columns.
 		if ddl == migrationV13 && hasColumn(tx, "jobs", "run_id") {
-			ddl = migrationV13Index // a store set back to an older version keeps its column
+			ddl = migrationV13Index
+		}
+		if ddl == migrationV16 && hasColumn(tx, "jobs", "label") {
+			continue
 		}
 		if _, err := tx.Exec(ddl); err != nil {
 			return fmt.Errorf("job store schema (version %d to %d): %w", v, schemaVersion, err)
@@ -422,14 +430,18 @@ func (s *Store) Enqueue(ctx context.Context, entity, srcID, step, file, fileHash
 // existing done, failed or pending job with another hash becomes pending with that hash; the
 // same hash done stays done (that version is in the cloud). An inflight job is left inflight:
 // its answer was lost, so the caller reads the cloud before it sends anything again.
-func (s *Store) Requeue(ctx context.Context, entity, srcID, step, file, hash string) (Job, error) {
+//
+// label is the OXI label of the export (phase 59b, 0 = unknown); the job keeps the highest label
+// it was given, so an export without one never lowers it.
+func (s *Store) Requeue(ctx context.Context, entity, srcID, step, file, hash string, label int64) (Job, error) {
 	if s.readOnly {
 		return Job{}, errors.New("job store is read-only")
 	}
 	_, err := s.exec(ctx, s.db, `
-		INSERT INTO jobs (entity, src_id, step, status, file, file_hash, updated_at, created_at)
-		VALUES (?, ?, ?, 'pending', ?, ?, ?, ?)
+		INSERT INTO jobs (entity, src_id, step, status, file, file_hash, updated_at, created_at, label)
+		VALUES (?, ?, ?, 'pending', ?, ?, ?, ?, ?)
 		ON CONFLICT (entity, src_id, step) DO UPDATE SET
+			label = MAX(jobs.label, excluded.label),
 			file = excluded.file,
 			status = CASE WHEN jobs.status = 'inflight' THEN jobs.status
 				WHEN jobs.status = 'done' AND jobs.file_hash = excluded.file_hash THEN jobs.status
@@ -440,7 +452,7 @@ func (s *Store) Requeue(ctx context.Context, entity, srcID, step, file, hash str
 			attempt = CASE WHEN jobs.file_hash = excluded.file_hash THEN jobs.attempt ELSE 0 END,
 			file_hash = CASE WHEN jobs.status = 'inflight' THEN jobs.file_hash ELSE excluded.file_hash END,
 			updated_at = excluded.updated_at`,
-		entity, srcID, step, file, hash, now(), now())
+		entity, srcID, step, file, hash, now(), now(), label)
 	if err != nil {
 		return Job{}, fmt.Errorf("requeue %s %s: %w", entity, srcID, err)
 	}
@@ -454,15 +466,16 @@ func (s *Store) Seed(ctx context.Context, entity, srcID, step, file, hash, dstID
 	if s.readOnly {
 		return errors.New("job store is read-only")
 	}
-	if _, err := s.exec(ctx, s.db, seedSQL, entity, srcID, step, dstID, file, hash, now(), now()); err != nil {
+	if _, err := s.exec(ctx, s.db, seedSQL, entity, srcID, step, dstID, file, hash, now(), now(), 0); err != nil {
 		return fmt.Errorf("seed %s %s: %w", entity, srcID, err)
 	}
 	return nil
 }
 
+// seedSQL's last parameter is the OXI label of the version (phase 59b, 0 = unknown).
 const seedSQL = `
-	INSERT INTO jobs (entity, src_id, step, status, dst_id, file, file_hash, updated_at, created_at)
-	VALUES (?, ?, ?, 'done', ?, ?, ?, ?, ?)
+	INSERT INTO jobs (entity, src_id, step, status, dst_id, file, file_hash, updated_at, created_at, label)
+	VALUES (?, ?, ?, 'done', ?, ?, ?, ?, ?, ?)
 	ON CONFLICT (entity, src_id, step) DO NOTHING`
 
 // Get returns a job; ok is false when it does not exist.
@@ -472,7 +485,7 @@ func (s *Store) Get(ctx context.Context, entity, srcID, step string) (Job, bool,
 
 // jobColumns are the columns scanJob reads.
 func (s *Store) jobColumns() string {
-	return `entity, src_id, step, status, dst_id, attempt, last_error, waiting_on, file, file_hash, ` + s.markColumn() + `, updated_at`
+	return `entity, src_id, step, status, dst_id, attempt, last_error, waiting_on, file, file_hash, ` + s.markColumn() + `, ` + s.labelColumn() + `, updated_at`
 }
 
 func (s *Store) getOn(ctx context.Context, q querier, entity, srcID, step string) (Job, bool, error) {
@@ -693,7 +706,7 @@ func (s *Store) Jobs(ctx context.Context, from, to time.Time) ([]Job, error) {
 	// Filtered here, not in SQL: RFC 3339 times with a varying number of decimals do not
 	// sort as text.
 	all := from.IsZero() && to.IsZero()
-	rows, err := s.db.QueryContext(ctx, `SELECT entity, src_id, step, status, dst_id, attempt, last_error, waiting_on, file, file_hash, `+s.markColumn()+`, updated_at
+	rows, err := s.db.QueryContext(ctx, `SELECT `+s.jobColumns()+`
 		FROM jobs ORDER BY entity, src_id, step`)
 	if err != nil {
 		return nil, fmt.Errorf("jobs: %w", err)
@@ -739,7 +752,7 @@ type scanner interface{ Scan(...any) error }
 func scanJob(r scanner) (Job, error) {
 	var j Job
 	var updated string
-	err := r.Scan(&j.Entity, &j.SrcID, &j.Step, &j.Status, &j.DstID, &j.Attempt, &j.LastError, &j.WaitingOn, &j.File, &j.FileHash, &j.Mark, &updated)
+	err := r.Scan(&j.Entity, &j.SrcID, &j.Step, &j.Status, &j.DstID, &j.Attempt, &j.LastError, &j.WaitingOn, &j.File, &j.FileHash, &j.Mark, &j.Label, &updated)
 	if err != nil {
 		return Job{}, err
 	}

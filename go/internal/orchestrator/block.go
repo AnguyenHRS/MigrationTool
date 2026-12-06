@@ -34,9 +34,10 @@ type BlockCounts struct {
 	Failed       int `json:"failed"`
 	Ignored      int `json:"ignored,omitempty"` // status Cancel, Lost or Refused in OPERA Cloud: not migrated (phase 28b)
 	Invalid      int `json:"invalid"`
-	Matched      int `json:"matched"` // a cloud block with this code exists; its ID is used
-	Past         int `json:"past"`    // ended before the business date: not migrated
-	Skipped      int `json:"skipped"` // done in an earlier run
+	Matched      int `json:"matched"`              // a cloud block with this code exists; its ID is used
+	Past         int `json:"past"`                 // ended before the business date: not migrated
+	Skipped      int `json:"skipped"`              // done in an earlier run
+	Superseded   int `json:"superseded,omitempty"` // older messages, not posted (phase 59a; older than OPERA Cloud, 59b)
 	Unfinished   int `json:"unfinished"`
 	UpdateFailed int `json:"updateFailed,omitempty"` // of Failed: in OPERA Cloud already, the update refused (phase 41b)
 	Updated      int `json:"updated,omitempty"`      // in the cloud already, updated from a newer export (phase 19)
@@ -191,7 +192,7 @@ func postBlock(ctx context.Context, src blockSource, hash string, opt PostOption
 				return adoptVersion(ctx, st, j, hash, p.issue)
 			}
 			// Phase 19e: a changed export updates the block (shift, header, grid, status).
-			c := change{entity: store.EntityBlock, srcID: src.code, file: src.file, fileHash: hash, label: "block", created: j, issue: p.issue}
+			c := change{entity: store.EntityBlock, srcID: src.code, file: src.file, fileHash: hash, label: "block", created: j, issue: p.issue, oxiLabel: src.block.Label}
 			// With resendUnchangedRecords (phase 47) an unchanged export is built too, to be sent
 			// again; one invalid or ended now is not re-sent (no raw) and stays skipped.
 			changed := j.FileHash != hash
@@ -279,7 +280,7 @@ func postBlock(ctx context.Context, src blockSource, hash string, opt PostOption
 		case store.Done:
 			return outSkipped
 		}
-		o := p.create(ctx, j, raw, body.Next, versionSeed(src.file, p.blockVersion()))
+		o := p.create(ctx, j, raw, body.Next, versionSeed(src.file, p.blockVersion(), src.block.Label))
 		if o == outCreated || o == outMatched {
 			id, _, _ := st.DstID(ctx, store.EntityBlock, src.code)
 			if so := p.steps(ctx, id, body); so != outSkipped && so != outNone && so != outCreated {

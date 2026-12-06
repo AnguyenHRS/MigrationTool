@@ -68,6 +68,9 @@ type change struct {
 	// resend: set when the record is sent again with resendUnchangedRecords (phase 47): its
 	// export is unchanged, or its version is in OPERA Cloud already.
 	resend bool
+	// oxiLabel: the OXI label of the export (phase 59b, 0 = unknown), recorded with the version
+	// sent; an export older than the version in OPERA Cloud is never sent.
+	oxiLabel int64
 }
 
 // resends counts the records a run sends again with resendUnchangedRecords (phase 47), for the
@@ -143,6 +146,9 @@ func updateChanged(ctx context.Context, opt PostOptions, c change) outcome {
 			}
 		}
 	}
+	if !opt.UpdateChanged && sentByUpdate(ctx, st, c.entity, c.srcID, c.oxiLabel, c.created) {
+		return outSkipped // this export was sent by an update already (phase 59b, L1): no change
+	}
 	what := "export changed since the " + c.label + " was posted (cloud ID " + c.created.DstID + ")"
 	switch {
 	case c.embedded:
@@ -208,6 +214,15 @@ func sendUpdate(ctx context.Context, opt PostOptions, c change, slot bool) outco
 			return outSkipped
 		}
 	}
+	// The run leaves an older export out before this (dropOlder); checked again here, where every
+	// update is sent from, so no path can send one (phase 59b).
+	if stored, older, err := olderThanCloud(ctx, st, c.entity, c.srcID, c.oxiLabel); err != nil {
+		c.issue(transform.SeverityError, "", "", err.Error())
+		return outFailed
+	} else if older {
+		c.issue(transform.SeverityWarning, "", "", olderProblem(c.label, c.oxiLabel, stored, c.created.DstID))
+		return outSkipped
+	}
 	if slot && !opt.take(ctx, c.file) {
 		return outNotSent // an update uses a slot like a create (user, 2026-11-07)
 	}
@@ -226,7 +241,7 @@ func sendUpdate(ctx context.Context, opt PostOptions, c change, slot bool) outco
 			}
 		}
 	}
-	j, err := st.Requeue(ctx, c.entity, c.srcID, store.StepUpdate, c.file, h)
+	j, err := st.Requeue(ctx, c.entity, c.srcID, store.StepUpdate, c.file, h, c.oxiLabel)
 	if err != nil {
 		c.issue(transform.SeverityError, "", "", err.Error())
 		return outFailed
@@ -279,18 +294,18 @@ func profileVersion(b *transform.ProfileBody) string {
 }
 
 // profileSeed is versionSeed for a profile just created.
-func profileSeed(file string, b *transform.ProfileBody) *store.VersionSeed {
-	return &store.VersionSeed{File: file, Hash: profileVersion(b)}
+func profileSeed(file string, b *transform.ProfileBody, label int64) *store.VersionSeed {
+	return &store.VersionSeed{File: file, Hash: profileVersion(b), Label: label}
 }
 
-// versionSeed is the version of a record just created (its body), recorded with its cloud ID
-// in one transaction (store.DoneSeed), so the next export of it sends an update only when its
-// content changed.
-func versionSeed(file string, raw []byte) *store.VersionSeed {
+// versionSeed is the version of a record just created (its body) and the OXI label of its export
+// (phase 59b), recorded with its cloud ID in one transaction (store.DoneSeed), so the next export
+// of it sends an update only when its content changed, and never when it is older.
+func versionSeed(file string, raw []byte, label int64) *store.VersionSeed {
 	if raw == nil {
 		return nil
 	}
-	return &store.VersionSeed{File: file, Hash: bodyHash(raw)}
+	return &store.VersionSeed{File: file, Hash: bodyHash(raw), Label: label}
 }
 
 // profileUpdater (phase 19b): read the cloud profile, remove the notes whose text changed (own

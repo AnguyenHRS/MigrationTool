@@ -129,7 +129,7 @@ func TestRecoverInterruptedRun(t *testing.T) {
 	if err := st.StartRun(ctx, run, "post"); err != nil {
 		t.Fatal(err)
 	}
-	u, err := st.Requeue(ctx, store.EntityProfile, "p4", store.StepUpdate, file("p4.xml"), "body")
+	u, err := st.Requeue(ctx, store.EntityProfile, "p4", store.StepUpdate, file("p4.xml"), "body", 0)
 	if err != nil {
 		t.Fatal(err)
 	}

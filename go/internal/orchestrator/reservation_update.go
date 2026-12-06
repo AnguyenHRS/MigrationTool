@@ -179,7 +179,7 @@ func (p *resPoster) resync(ctx context.Context, hash string) {
 	st := p.opt.Store
 	for _, step := range []string{store.StepRouting, store.StepFixedCharges} {
 		if _, ok, err := st.Get(ctx, store.EntityReservation, p.rid, step); err == nil && ok {
-			if _, err := st.Requeue(ctx, store.EntityReservation, p.rid, step, p.src.file, hash); err != nil {
+			if _, err := st.Requeue(ctx, store.EntityReservation, p.rid, step, p.src.file, hash, 0); err != nil {
 				p.issue(transform.SeverityError, "", "", step+": "+err.Error())
 			}
 		}
@@ -287,7 +287,7 @@ func (p *resPoster) breakChangedShare(ctx context.Context, cloudID string, befor
 		return true, nil
 	}
 	if _, ok, err := st.Get(ctx, store.EntityReservation, p.rid, store.StepCombineShare); err == nil && ok {
-		if _, err := st.Requeue(ctx, store.EntityReservation, p.rid, store.StepCombineShare, p.src.file, "break|"+cloudID); err != nil {
+		if _, err := st.Requeue(ctx, store.EntityReservation, p.rid, store.StepCombineShare, p.src.file, "break|"+cloudID, 0); err != nil {
 			p.issue(transform.SeverityError, shareField, "", err.Error())
 		}
 	}

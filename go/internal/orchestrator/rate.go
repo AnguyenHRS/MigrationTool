@@ -351,7 +351,7 @@ func postRate(ctx context.Context, src rateSource, pkgs *packageRun, hash string
 		}
 		if ok && j.Status == store.Done {
 			// Phase 19d: a changed export updates the rate plan (header and schedules).
-			c := change{entity: store.EntityRate, srcID: src.code, file: src.file, fileHash: hash, label: "rate plan", created: j, issue: p.issue}
+			c := change{entity: store.EntityRate, srcID: src.code, file: src.file, fileHash: hash, label: "rate plan", created: j, issue: p.issue, oxiLabel: src.rate.Label}
 			// With resendUnchangedRecords (phase 47) an unchanged export is built too, to be sent
 			// again; one invalid now is not re-sent (no raw) and stays skipped.
 			changed := j.FileHash != hash
@@ -435,7 +435,7 @@ func postRate(ctx context.Context, src rateSource, pkgs *packageRun, hash string
 			return outSkipped
 		}
 		target := plan.RatePlan.RatePlanCode
-		o := p.create(ctx, j, target, raw, sched != nil, versionSeed(src.file, p.rateVersion()))
+		o := p.create(ctx, j, target, raw, sched != nil, versionSeed(src.file, p.rateVersion(), src.rate.Label))
 		if o == outCreated {
 			if so := p.schedules(ctx, target); so == outFailed || so == outUnfinished {
 				return so

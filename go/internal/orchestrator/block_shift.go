@@ -55,7 +55,7 @@ func (p *blockPoster) shiftWithReservations(ctx context.Context, blockID string,
 	for _, r := range todo {
 		// The link job first: whatever happens next, the link step links the reservation back.
 		hash := p.src.code + "|" + (&fileHashes{}).of(r.file) + "|shift " + plan.Start
-		j, err := st.Requeue(ctx, store.EntityReservation, r.rid, store.StepBlockLink, r.file, hash)
+		j, err := st.Requeue(ctx, store.EntityReservation, r.rid, store.StepBlockLink, r.file, hash, 0)
 		if err == nil && j.Status == store.Done {
 			// Closed by an earlier attempt's rollback with the same export and shift.
 			j, err = st.Reopen(ctx, j, "taken out of block "+p.src.code+" for its shift to "+plan.Start)

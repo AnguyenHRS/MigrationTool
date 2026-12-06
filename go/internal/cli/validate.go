@@ -166,6 +166,28 @@ func validate(ctx context.Context, folder string, offline, subfolders bool, g *g
 			facts.Older[filepath.ToSlash(f)] = true
 		}
 	}
+	// An export older than the version in OPERA Cloud is not sent (phase 59b): Ignore, not checked,
+	// with its own older messages, whichever Update changed records is.
+	olderIssues, olderFiles, err := orchestrator.OlderThanCloud(ctx, st, checked, ropt)
+	if err != nil {
+		return nil, nil, facts, err
+	}
+	if len(olderFiles) > 0 {
+		aside = append(aside, olderIssues...)
+		rest := checked[:0:0]
+		for _, f := range checked {
+			if !olderFiles[f] {
+				rest = append(rest, f)
+			}
+		}
+		checked = rest
+		if facts.Older == nil {
+			facts.Older = map[string]bool{}
+		}
+		for f := range olderFiles {
+			facts.Older[filepath.ToSlash(f)] = true
+		}
+	}
 	if err := ctx.Err(); err != nil {
 		return nil, nil, facts, err
 	}

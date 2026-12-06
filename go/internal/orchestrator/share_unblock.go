@@ -198,7 +198,7 @@ func (p *resPoster) recordUnblock(ctx context.Context, cloudID string, legs []un
 		if l.block == "" {
 			continue
 		}
-		if _, err := p.opt.Store.Requeue(ctx, store.EntityReservation, l.rid, store.StepBlockLink, l.file, l.blockCode+"|"+u.hash); err != nil {
+		if _, err := p.opt.Store.Requeue(ctx, store.EntityReservation, l.rid, store.StepBlockLink, l.file, l.blockCode+"|"+u.hash, 0); err != nil {
 			return err
 		}
 	}
@@ -293,7 +293,7 @@ func (p *resPoster) retargetLeaving(ctx context.Context, cloudID string) error {
 	st := p.opt.Store
 	code := transform.BlockCodeOf(p.src.res)
 	if code != "" {
-		_, err := st.Requeue(ctx, store.EntityReservation, p.rid, store.StepBlockLink, p.src.file, code+"|"+p.unblock.hash+" leave")
+		_, err := st.Requeue(ctx, store.EntityReservation, p.rid, store.StepBlockLink, p.src.file, code+"|"+p.unblock.hash+" leave", 0)
 		return err
 	}
 	j, ok, err := st.Get(ctx, store.EntityReservation, p.rid, store.StepBlockLink)

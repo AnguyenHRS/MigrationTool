@@ -97,7 +97,7 @@ func TestShareFlagsBothLegs(t *testing.T) {
 	check("group combined", map[string]string{"20": "111 21,22", "21": "11- 20,22", "22": "11- 20,21"})
 
 	// A share break puts the combine back to pending; its old dst_id no longer counts.
-	if _, err := st.Requeue(ctx, EntityReservation, "11", StepCombineShare, "11.xml", "break|900"); err != nil {
+	if _, err := st.Requeue(ctx, EntityReservation, "11", StepCombineShare, "11.xml", "break|900", 0); err != nil {
 		t.Fatal(err)
 	}
 	check("requeued", map[string]string{"10": "1-1 11", "11": "1-- 10"})

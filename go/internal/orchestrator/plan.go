@@ -212,8 +212,22 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 	}
 
 	profiles, reservations, blocks, stays, rates, problems := collectSourcesSkipping(ctx, files, opt.Reservation, blockSkip(opt.Block))
+	pkgs, pkgIssues := collectPackages(ctx, files)
+	// Phase 59b: an export older than the version in OPERA Cloud leaves the run, for Ignore, as
+	// in the post.
+	older, err := dropOlder(ctx, opt.Store, &profiles, &reservations, &blocks, &stays, &rates, &pkgs)
+	if err != nil {
+		return nil, err
+	}
 	opt.Reservation.SkippedBlocks = skippedBlocks(ctx, blocks, opt.Block, opt.Store)
 	p.Problems = append(p.Problems, problems...)
+	p.Problems = append(p.Problems, older.issues...)
+	for _, i := range older.issues {
+		it := SkippedItem{Entity: i.Entity, SrcID: i.SrcID, File: i.File, Reason: i.Problem}
+		it.DstID, _, _ = opt.Store.DstID(ctx, i.Entity, i.SrcID)
+		p.Skipped = append(p.Skipped, it)
+	}
+	defer older.countPlan(p, profiles, blocks)
 	for _, r := range reservations {
 		p.Reservations.Superseded += len(r.superseded)
 	}
@@ -223,7 +237,8 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 	// What V5 still holds: a sharer it holds is not cancelled with its main guest (phase 58b).
 	var sc sharerScope
 	if hasCancelled(reservations) {
-		sc = newSharerScope(reservations, asideSources(ctx, changed, opt.Reservation))
+		// An older export left out (59b) is still held: V5 has it, in a newer version.
+		sc = newSharerScope(reservations, asideSources(ctx, changed, opt.Reservation), older.reservations)
 	}
 	p.Operations.countCancels(ctx, reservations, sc, opt) // counted with the switch off too
 	if opt.Reservation.CancellationSync {
@@ -294,7 +309,6 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 	}
 
 	// Packages, after the profiles, before the rates that reference them.
-	pkgs, pkgIssues := collectPackages(ctx, files)
 	p.Problems = append(p.Problems, pkgIssues...)
 	pkgRun, err := planPackages(ctx, p, pkgs, opt)
 	if err != nil {

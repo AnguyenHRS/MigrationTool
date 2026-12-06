@@ -184,6 +184,7 @@ type PostCounts struct {
 	Invalid          int `json:"invalid"`                // not posted: error problems
 	Matched          int `json:"matched"`                // an identical cloud profile exists; its ID is used
 	Skipped          int `json:"skipped"`                // done in an earlier run
+	Superseded       int `json:"superseded,omitempty"`   // older messages, not posted (phase 59a; older than OPERA Cloud, 59b)
 	Unfinished       int `json:"unfinished"`             // outcome unknown; verified on the next run
 	UpdateFailed     int `json:"updateFailed,omitempty"` // of Failed: in OPERA Cloud already, the update refused (phase 41b)
 	Updated          int `json:"updated,omitempty"`      // in the cloud already, updated from a newer export (phase 19)
@@ -317,8 +318,17 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	// The older messages of a profile or block set aside leave the run with it, for Ignore (59a).
 	files, changed, olderAside := withoutChanged(ctx, opt, files)
 	profiles, reservations, blocks, stays, rates, problems := collectSourcesSkipping(ctx, files, opt.Reservation, blockSkip(opt.Block))
+	pkgs, pkgIssues := collectPackages(ctx, files)
+	// Phase 39c: each file's kind and own records, and which were in OPERA Cloud before the post;
+	// an export older than OPERA Cloud's version counts as processed (Ignore).
+	recs := mainRecords(profiles, reservations, blocks, stays, rates, pkgs)
+	// Phase 59b: an export older than the version in OPERA Cloud leaves the run, for Ignore.
+	older, err := dropOlder(ctx, opt.Store, &profiles, &reservations, &blocks, &stays, &rates, &pkgs)
+	if err != nil {
+		return nil, err
+	}
 	opt.Reservation.SkippedBlocks = skippedBlocks(ctx, blocks, opt.Block, opt.Store)
-	res := &PostResult{Problems: opt.Trail.add(nil, append(append(changedIssues(changed), olderAside...), problems...)...), Changed: len(changed), Limit: opt.Limit}
+	res := &PostResult{Problems: opt.Trail.add(nil, append(append(append(changedIssues(changed), olderAside...), problems...), older.issues...)...), Changed: len(changed), Limit: opt.Limit}
 	defer func() {
 		res.Stopped = opt.gate.stopped()
 		if w := resendWarning(opt.resent.count(), "sent"); w != "" {
@@ -349,14 +359,19 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 			outcomes.set(p.File, FileFailed) // not readable or not usable: not posted, fixed in the file or the mapping
 		}
 	}
+	for _, i := range older.issues {
+		opt.Log("%s %s: %s", i.Entity, i.SrcID, i.Problem)
+	}
+	for f := range older.ignore {
+		outcomes[f] = FileIgnore // never posted: not in Failed or Pending, where it could be posted later
+	}
 
 	hashes := fileHashes{}
-	pkgs, pkgIssues := collectPackages(ctx, files)
 	res.Problems = opt.Trail.add(res.Problems, pkgIssues...)
-	// Phase 39c: each file's kind and own records, and which were in OPERA Cloud before the post.
-	recs := mainRecords(profiles, reservations, blocks, stays, rates, pkgs)
-	opt.filesTotal(filesToTake(files, len(changed), opt.Limit))
+	opt.filesTotal(filesToTake(files, len(changed)+len(older.ignore), opt.Limit))
 	runFiles := recordFiles(ctx, opt, profiles, reservations, blocks, stays, rates, pkgs, &hashes)
+	// The older exports are recorded too: the RawFile view shows each file the run read.
+	runFiles = append(runFiles, recordFiles(ctx, opt, older.profiles, older.reservations, older.blocks, older.stays, older.rates, older.pkgs, &hashes)...)
 	if len(changed) > 0 {
 		// Files set aside are recorded too, so the old tool's RawFile view shows each such
 		// version as NotUpdated (parsed only, never transformed).
@@ -587,7 +602,8 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		// What V5 still holds, read before the split: a sharer it holds is not cancelled with its
 		// main guest (phase 58b).
 		if hasCancelled(reservations) {
-			sc = newSharerScope(reservations, asideSources(ctx, changed, opt.Reservation))
+			// An older export left out (59b) is still held: V5 has it, in a newer version.
+			sc = newSharerScope(reservations, asideSources(ctx, changed, opt.Reservation), older.reservations)
 		}
 		var issues []Issue
 		var ignored map[string]outcome
@@ -788,6 +804,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	for first, dups := range dupOf {
 		outcomes.follow(first, dups)
 	}
+	older.count(res, profiles, blocks)
 	res.Files = outcomes.result()
 	res.FileKinds, res.FilesProcessed = fileKindCounts(res.Files, recs)
 	opt.folders(res.Files)
@@ -1053,6 +1070,7 @@ func postProfile(ctx context.Context, src profileSource, hash string, locks *key
 		c := change{
 			entity: store.EntityProfile, srcID: src.v5, file: src.file, fileHash: hash, label: "profile",
 			created: j, raw: raw, version: profileVersion(body), embedded: src.embedded, update: profileUpdater(opt, p.issue, false), issue: p.issue,
+			oxiLabel: src.profile.Label,
 		}
 		if !src.embedded {
 			if err := p.profileChange(ctx, &c); err != nil {
@@ -1146,7 +1164,7 @@ func (p *poster) matchUpdate(ctx context.Context, j store.Job, body *transform.P
 	o := sendUpdate(ctx, p.opt, change{
 		entity: store.EntityProfile, srcID: p.src.v5, file: p.src.file, fileHash: hash, label: "profile",
 		created: j, raw: raw, version: profileVersion(body), issue: p.issue,
-		update: profileUpdater(p.opt, p.issue, true), stamped: true,
+		update: profileUpdater(p.opt, p.issue, true), stamped: true, oxiLabel: p.src.profile.Label,
 	}, false) // not guarded: only a re-send is (phase 47)
 	p.opt.Log("profile %s: add-only update of matched %s %s", p.src.v5, j.DstID, outcomeName(o))
 	return o
@@ -1215,7 +1233,9 @@ func (p *poster) createProfile(ctx context.Context, j store.Job, body *transform
 			// add-only updates.
 			done := func() (store.Job, error) { return st.DoneMatch(ctx, j, chosen) }
 			if ours {
-				done = func() (store.Job, error) { return st.DoneSeed(ctx, j, chosen, profileSeed(p.src.file, body)) }
+				done = func() (store.Job, error) {
+					return st.DoneSeed(ctx, j, chosen, profileSeed(p.src.file, body, p.src.profile.Label))
+				}
 			}
 			if _, err := done(); err != nil {
 				p.issue(transform.SeverityError, "", "", err.Error())
@@ -1243,7 +1263,7 @@ func (p *poster) createProfile(ctx context.Context, j store.Job, body *transform
 			switch {
 			case err == nil:
 				// The cloud ID and the version in one transaction (phase 32c).
-				if _, err := st.DoneSeed(ctx, j, cloudID, profileSeed(p.src.file, body)); err != nil {
+				if _, err := st.DoneSeed(ctx, j, cloudID, profileSeed(p.src.file, body, p.src.profile.Label)); err != nil {
 					p.issue(transform.SeverityError, "", "", err.Error())
 					return outFailed, ""
 				}

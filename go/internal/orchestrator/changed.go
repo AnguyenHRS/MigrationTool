@@ -12,7 +12,11 @@ import (
 // ChangedFiles (phase 19, Update changed records = No): the files that hold a record already
 // in OPERA Cloud whose export changed since its create (another file hash), each with the
 // record it names. They are set aside into UPDATE without a transform or a validation, for a
-// later batch with the setting on; the whole file goes, new records in it too.
+// later batch with the setting on; the whole file goes, new records in it too. When the export's
+// OXI label and the store's are both known and differ (phase 59b, L1), the label decides instead:
+// only an export newer than the version in OPERA Cloud is set aside; an older one stays in the
+// run, which sends it to Ignore (dropOlder). With the same label as an update already sent it is
+// that version, not a change; with the create's label (a file edited in place) the hash decides.
 //
 // Not counted: a profile inside a reservation file (never updated, decisions.md 2026-10-10),
 // and a reservation cancelled in V5 while cancellationSync is on (the cancel step takes it, as
@@ -37,9 +41,16 @@ func changedFiles(ctx context.Context, st *store.Store, files []string, ropt tra
 		return out, nil
 	}
 	hashes := &fileHashes{}
-	check := func(entity, id, file, label string, superseded []string) bool {
+	check := func(entity, id, file, label string, oxiLabel int64, superseded []string) bool {
 		j, ok, err := st.Get(ctx, entity, id, store.StepCreate)
-		if err != nil || !ok || j.Status != store.Done || j.AwaitsVersion() || j.FileHash == hashes.of(file) {
+		if err != nil || !ok || j.Status != store.Done || j.AwaitsVersion() {
+			return false
+		}
+		if stored, err := st.Label(ctx, entity, id); err == nil && stored > 0 && oxiLabel > 0 && oxiLabel != stored {
+			if oxiLabel < stored {
+				return false
+			}
+		} else if j.FileHash == hashes.of(file) || sentByUpdate(ctx, st, entity, id, oxiLabel, j) {
 			return false
 		}
 		why := label + " " + id + " (cloud ID " + j.DstID + ")"
@@ -56,7 +67,7 @@ func changedFiles(ctx context.Context, st *store.Store, files []string, ropt tra
 	profiles, reservations, blocks, _, rates, problems := collectSources(ctx, files, ropt)
 	ignored := map[string]bool{} // older messages of a profile or block set aside: to Ignore
 	for _, p := range profiles {
-		if !p.embedded && !profilesUpdated && check(store.EntityProfile, p.v5, p.file, "profile", nil) {
+		if !p.embedded && !profilesUpdated && check(store.EntityProfile, p.v5, p.file, "profile", p.profile.Label, nil) {
 			for _, f := range p.superseded {
 				ignored[f] = true
 			}
@@ -66,13 +77,13 @@ func changedFiles(ctx context.Context, st *store.Store, files []string, ropt tra
 		if ropt.CancellationSync && transform.Cancelled(r.res) {
 			continue
 		}
-		check(store.EntityReservation, strings.TrimSpace(r.res.ReservationID), r.file, "reservation", r.superseded)
+		check(store.EntityReservation, strings.TrimSpace(r.res.ReservationID), r.file, "reservation", r.res.Label, r.superseded)
 	}
 	for _, r := range rates {
-		check(store.EntityRate, r.code, r.file, "rate plan", r.superseded)
+		check(store.EntityRate, r.code, r.file, "rate plan", r.rate.Label, r.superseded)
 	}
 	for _, b := range blocks {
-		if check(store.EntityBlock, b.code, b.file, "block", nil) {
+		if check(store.EntityBlock, b.code, b.file, "block", b.block.Label, nil) {
 			for _, f := range b.superseded {
 				ignored[f] = true
 			}
@@ -80,7 +91,7 @@ func changedFiles(ctx context.Context, st *store.Store, files []string, ropt tra
 	}
 	pkgs, _ := collectPackages(ctx, files)
 	for _, p := range pkgs {
-		check(store.EntityPackage, p.code, p.file, "package", p.superseded)
+		check(store.EntityPackage, p.code, p.file, "package", p.pkg.Label, p.superseded)
 	}
 	// Their superseded warning is the only problem collectSources gives such a file.
 	var older []Issue
@@ -90,6 +101,17 @@ func changedFiles(ctx context.Context, st *store.Store, files []string, ropt tra
 		}
 	}
 	return out, older
+}
+
+// sentByUpdate: the export with this OXI label was sent by an update (done), after the create
+// (phase 59b, L1); its file is no change any more. The update seeded with the create carries the
+// create's label, so a file edited in place without a new label is still compared by its hash.
+func sentByUpdate(ctx context.Context, st *store.Store, entity, id string, label int64, created store.Job) bool {
+	if label <= 0 || label <= created.Label {
+		return false
+	}
+	u, ok, err := st.Get(ctx, entity, id, store.StepUpdate)
+	return err == nil && ok && u.Status == store.Done && u.Label == label
 }
 
 // ChangedProblem is the warning of a file set aside by ChangedFiles.

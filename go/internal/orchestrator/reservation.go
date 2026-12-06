@@ -481,7 +481,7 @@ func (p *resPoster) run(ctx context.Context, st *store.Store, hash string) outco
 		}
 	}
 	// The version is the body with its placeholders, never the request with tokens or card numbers.
-	return p.create(ctx, j, raw, send, versionSeed(p.src.file, raw))
+	return p.create(ctx, j, raw, send, versionSeed(p.src.file, raw, p.src.res.Label))
 }
 
 // waitOnMain leaves the create job of a joining share leg waiting on its main leg: no request
@@ -551,7 +551,7 @@ func (p *resPoster) recordShareLeg(ctx context.Context) {
 func (p *resPoster) changed(ctx context.Context, st *store.Store, created store.Job, hash string) outcome {
 	c := change{
 		entity: store.EntityReservation, srcID: p.rid, file: p.src.file, fileHash: hash,
-		label: "reservation", created: created, issue: p.issue,
+		label: "reservation", created: created, issue: p.issue, oxiLabel: p.src.res.Label,
 	}
 	c.update, c.gate = p.reservationUpdate()
 	if p.opt.UpdateChanged && created.FileHash == hash {

@@ -87,9 +87,11 @@ type ResultLine struct {
 	Status    Status `json:"status"`
 	DstID     string `json:"dstId,omitempty"`
 	LastError string `json:"lastError,omitempty"`
-	// SeedFile and SeedHash: the version seeded with a create (DoneSeed).
-	SeedFile string `json:"seedFile,omitempty"`
-	SeedHash string `json:"seedHash,omitempty"`
+	// SeedFile and SeedHash: the version seeded with a create (DoneSeed); SeedLabel its OXI
+	// label (phase 59b), written on the create job too.
+	SeedFile  string `json:"seedFile,omitempty"`
+	SeedHash  string `json:"seedHash,omitempty"`
+	SeedLabel int64  `json:"seedLabel,omitempty"`
 	// Mark: the mark written with a done result (DoneMatch, MarkMatched).
 	Mark string `json:"mark,omitempty"`
 	// StoreError is why the store refused it.
@@ -175,9 +177,12 @@ func (s *Store) exec(ctx context.Context, q querier, query string, args ...any) 
 
 // VersionSeed is the version recorded with a create (StepUpdate job, done, the body hash), so
 // the next export of the record sends an update only when its content changed (phase 19).
+// Label is the export's OXI label (phase 59b, 0 = unknown), recorded on the create job and the
+// seeded update job, so an older export is never sent over this version.
 type VersionSeed struct {
-	File string
-	Hash string
+	File  string
+	Hash  string
+	Label int64
 }
 
 // DoneSeed records the cloud ID (inflight -> done) and, with seed, the version just created,
@@ -206,11 +211,14 @@ func (s *Store) doneWith(ctx context.Context, j Job, dstID string, seed *Version
 	}
 	line := ResultLine{Entity: j.Entity, SrcID: j.SrcID, Step: j.Step, Status: Done, DstID: dstID, Mark: mark}
 	if seed != nil {
-		line.SeedFile, line.SeedHash = seed.File, seed.Hash
+		line.SeedFile, line.SeedHash, line.SeedLabel = seed.File, seed.Hash, seed.Label
 	}
 	set, args := doneSet, []any{dstID}
 	if mark != "" {
 		set, args = doneSetMark, []any{dstID, mark}
+	}
+	if seed != nil && seed.Label != 0 {
+		set, args = set+labelSet, append(args, seed.Label)
 	}
 	return s.result(ctx, line, func(ctx context.Context) (Job, error) {
 		if s.readOnly {
@@ -229,7 +237,7 @@ func (s *Store) doneWith(ctx context.Context, j Job, dstID string, seed *Version
 			return Job{}, err
 		}
 		if seed != nil {
-			if _, err := tx.ExecContext(ctx, seedSQL, j.Entity, j.SrcID, StepUpdate, dstID, seed.File, seed.Hash, now(), now()); err != nil {
+			if _, err := tx.ExecContext(ctx, seedSQL, j.Entity, j.SrcID, StepUpdate, dstID, seed.File, seed.Hash, now(), now(), seed.Label); err != nil {
 				return Job{}, fmt.Errorf("seed %s %s: %w", j.Entity, j.SrcID, err)
 			}
 		}

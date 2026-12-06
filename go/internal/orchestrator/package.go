@@ -312,7 +312,7 @@ func postPackage(ctx context.Context, src packageSource, hash string, opt PostOp
 		}
 		if ok && j.Status == store.Done {
 			// Phase 19e: a changed export updates the package (putPackage).
-			c := change{entity: store.EntityPackage, srcID: src.code, file: src.file, fileHash: hash, label: "package", created: j, issue: p.issue}
+			c := change{entity: store.EntityPackage, srcID: src.code, file: src.file, fileHash: hash, label: "package", created: j, issue: p.issue, oxiLabel: src.pkg.Label}
 			// With resendUnchangedRecords (phase 47) an unchanged export is built too, to be sent
 			// again; one invalid or ended now is not re-sent (no raw) and stays skipped.
 			changed := j.FileHash != hash
@@ -348,7 +348,7 @@ func postPackage(ctx context.Context, src packageSource, hash string, opt PostOp
 		if j.Status == store.Done {
 			return outSkipped
 		}
-		return p.create(ctx, j, body.PackageCode.Code, raw, versionSeed(src.file, p.packageVersion()))
+		return p.create(ctx, j, body.PackageCode.Code, raw, versionSeed(src.file, p.packageVersion(), src.pkg.Label))
 	}()
 	opt.Log("package %s: %s", src.code, outcomeName(p.out.profile))
 	return p.out
