@@ -60,3 +60,51 @@ func TestValidateSetsChangedAside(t *testing.T) {
 		t.Errorf("Yes: exit %d, %s", code, out)
 	}
 }
+
+// TestValidateOlderProfileSetAside: phase 59a with UpdateYN = No. Two messages of a profile that
+// is in OPERA Cloud already: the newest goes to UPDATE; the older leaves the check with it and is
+// Ignore (user, 2026-12-06), never checked alone as if it were the one to post.
+func TestValidateOlderProfileSetAside(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "in")
+	os.MkdirAll(in, 0o755)
+	profile := func(label, vip string) []byte {
+		return []byte(`<?xml version="1.0" encoding="UTF-8"?><?Label AJM|PROFILE|` + label + `|SUCCESS?>` +
+			`<Profile xmlns="profile.fidelio.5.0" profileType="GUEST"><IndividualName><nameSur>Phua</nameSur></IndividualName>` +
+			`<mfResort>AJM</mfResort><mfResortProfileID>1</mfResortProfileID><mfVipStatus>` + vip + `</mfVipStatus></Profile>`)
+	}
+	older, newer := filepath.Join(in, "ajm.profile.100.xml"), filepath.Join(in, "ajm.profile.200.xml")
+	os.WriteFile(older, profile("100", "ZZZ"), 0o644) // an error that must not be reported
+	os.WriteFile(newer, profile("200", "ZZZ"), 0o644)
+	storePath := filepath.Join(dir, "runs", "store.db")
+	os.MkdirAll(filepath.Dir(storePath), 0o755)
+	st, err := store.Open(storePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	j, _ := st.Enqueue(ctx, store.EntityProfile, "1", store.StepCreate, "old.xml", "older-export")
+	j, _ = st.Begin(ctx, j)
+	if _, err := st.Done(ctx, j, "900"); err != nil {
+		t.Fatal(err)
+	}
+	st.Close()
+
+	settings := filepath.Join(dir, "settings.json")
+	os.WriteFile(settings, []byte(`{"hotelTimeZone": "Asia/Bangkok"}`), 0o644)
+	filesOut := filepath.Join(dir, "files.json")
+	var stdout, stderr bytes.Buffer
+	code := run(ctx, []string{"--env", filepath.Join(dir, "missing.env"), "--settings", settings, "--store", storePath,
+		"--mapping", "../../../mapping", "--catalogue", "../../../testdata/catalogue", "validate", in, "--offline", "--files", filesOut}, &stdout, &stderr)
+	out := stdout.String() + stderr.String()
+	if code != exitOK || strings.Contains(out, "ZZZ") || !strings.Contains(out, "moved to UPDATE") ||
+		!strings.Contains(out, "older message (OXI label 100) of the profile: not posted (Ignore)") {
+		t.Errorf("exit %d, %s", code, out)
+	}
+	var outcomes map[string]string
+	raw, _ := os.ReadFile(filesOut)
+	json.Unmarshal(raw, &outcomes)
+	if outcomes[filepath.ToSlash(newer)] != "Update" || outcomes[filepath.ToSlash(older)] != "Ignore" {
+		t.Errorf("outcomes %v", outcomes)
+	}
+}

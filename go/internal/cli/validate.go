@@ -143,16 +143,27 @@ func validate(ctx context.Context, folder string, offline, subfolders bool, g *g
 	checked := files
 	var aside []preflight.Issue
 	if !in.settings.UpdateChangedRecords && st != nil {
-		changed := orchestrator.ChangedFilesStamped(ctx, st, files, ropt, stampType(in.settings) != "")
+		changed, older := orchestrator.ChangedFilesStamped(ctx, st, files, ropt, stampType(in.settings) != "")
 		facts.Changed = map[string]bool{}
+		// The older messages of a profile or block set aside leave the check with it, for
+		// Ignore (phase 59a): checked alone, an older file would look like the one to post.
+		olderFile := map[string]bool{}
+		for _, i := range older {
+			olderFile[i.File] = true
+		}
+		aside = append(aside, older...)
 		checked = nil
 		for _, f := range files {
 			if why, ok := changed[f]; ok {
 				facts.Changed[filepath.ToSlash(f)] = true
 				aside = append(aside, preflight.Issue{File: f, Severity: transform.SeverityWarning, Problem: orchestrator.ChangedProblem(why)})
-			} else {
+			} else if !olderFile[f] {
 				checked = append(checked, f)
 			}
+		}
+		facts.Older = map[string]bool{}
+		for f := range olderFile {
+			facts.Older[filepath.ToSlash(f)] = true
 		}
 	}
 	if err := ctx.Err(); err != nil {
@@ -163,6 +174,12 @@ func validate(ctx context.Context, folder string, offline, subfolders bool, g *g
 		return nil, nil, facts, err
 	}
 	facts.Past, facts.Groups = more.Past, more.Groups
+	if len(more.Older) > 0 && facts.Older == nil {
+		facts.Older = map[string]bool{}
+	}
+	for f := range more.Older {
+		facts.Older[f] = true
+	}
 	issues = append(aside, issues...)
 	// A file copied into the wrong hotel folder (phase 50): warnings only, on every file.
 	recorded := ""

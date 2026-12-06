@@ -138,6 +138,16 @@ func (f fileOutcomes) noteEmbedded(file string, o outcome) {
 	f.note(file, o)
 }
 
+// ignore sorts files to Ignore: the older messages of a profile or block (phase 59a, user
+// 2026-12-06), which are never posted, whatever the newest message's outcome.
+func (f fileOutcomes) ignore(files []string) {
+	for _, s := range files {
+		if _, ok := f[s]; ok {
+			f[s] = FileIgnore
+		}
+	}
+}
+
 // follow gives files superseded by file its outcome, so the versions of a record are sorted
 // together and "Post failed files again" brings them back together (decisions.md 2026-10-25 for
 // rates; phase 18e for reservations).

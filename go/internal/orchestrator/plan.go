@@ -142,6 +142,9 @@ type profileSource struct {
 	file     string
 	profile  *oxi.Profile
 	embedded bool
+	// superseded: files of older messages of the same V5 profile, newest first (phase 59a);
+	// never posted, they go to Ignore. Never set on an embedded copy.
+	superseded []string
 }
 
 type reservationSource struct {
@@ -196,10 +199,12 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 	}()
 	var changed map[string]string
 	if !opt.UpdateChanged {
-		changed = ChangedFilesStamped(ctx, opt.Store, files, opt.Reservation, opt.Profile.V5IDKeywordType != "")
-		files = notIn(files, changed)
+		var older []Issue // older messages of a profile or block set aside: Ignore (phase 59a)
+		changed, older = ChangedFilesStamped(ctx, opt.Store, files, opt.Reservation, opt.Profile.V5IDKeywordType != "")
+		files = notIn(notIn(files, changed), issueFiles(older))
 		p.Changed = len(changed)
 		p.Problems = append(p.Problems, changedIssues(changed)...)
+		p.Problems = append(p.Problems, older...)
 		for _, i := range changedIssues(changed) {
 			p.Skipped = append(p.Skipped, SkippedItem{Entity: "file", File: i.File,
 				Reason: changed[i.File] + " is in OPERA Cloud and its export changed: set aside to UPDATE (Update changed records is off)"})
@@ -550,8 +555,6 @@ func collectSourcesSkipping(ctx context.Context, files []string, ropt transform.
 	var stays []staySource
 	var problems []Issue
 	stayIDs := map[string]string{} // stay ID -> file
-	codes := map[string]string{}   // V5 block code -> file
-	known := map[string]int{}      // V5 profile ID -> index in profiles
 	for _, f := range files {
 		parsed, err := oxi.ParseFileCtx(ctx, f)
 		if err != nil {
@@ -565,22 +568,11 @@ func collectSourcesSkipping(ctx context.Context, files []string, ropt transform.
 				problems = append(problems, Issue{Entity: store.EntityProfile, File: f, Field: "mfResortProfileID", Problem: "profile has no V5 ID", Severity: transform.SeverityError})
 				continue
 			}
-			if at, dup := known[v5]; dup {
-				problems = append(problems, Issue{Entity: store.EntityProfile, File: f, SrcID: v5, Problem: "same V5 profile ID as " + profiles[at].file + "; this file is ignored", Severity: transform.SeverityError})
-				continue
-			}
-			known[v5] = len(profiles)
 			profiles = append(profiles, profileSource{v5: v5, file: f, profile: parsed.Profile})
 		case oxi.KindReservation:
 			reservations = append(reservations, reservationSource{file: f, res: parsed.Reservation})
 		case oxi.KindBlock:
-			code := transform.BlockCode(parsed.Block)
-			if first, dup := codes[code]; dup && code != "" {
-				problems = append(problems, Issue{Entity: store.EntityBlock, File: f, SrcID: code, Problem: "same V5 block code as " + first + "; this file is ignored", Severity: transform.SeverityError})
-				continue
-			}
-			codes[code] = f
-			blocks = append(blocks, blockSource{code: code, file: f, block: parsed.Block})
+			blocks = append(blocks, blockSource{code: transform.BlockCode(parsed.Block), file: f, block: parsed.Block})
 		case oxi.KindStay:
 			id := transform.StayID(parsed.Stay)
 			if first, dup := stayIDs[id]; dup {
@@ -596,6 +588,17 @@ func collectSourcesSkipping(ctx context.Context, files []string, ropt transform.
 			}
 			rateFiles = append(rateFiles, oxi.RateFile{Path: f, Rate: parsed.Rate})
 		}
+	}
+	// Several files of one profile or block: the newest message is posted, the others are
+	// superseded (phase 59a, decisions.md 2026-12-06). The profiles and blocks embedded below
+	// come from the kept files only.
+	profiles, older := latestProfiles(profiles)
+	problems = append(problems, older...)
+	blocks, older = latestBlocks(blocks)
+	problems = append(problems, older...)
+	known := map[string]int{} // V5 profile ID -> index in profiles
+	for i, p := range profiles {
+		known[p.v5] = i
 	}
 	// A block's associated profiles (the types a block holds) are created like the profiles
 	// a reservation embeds.
@@ -616,7 +619,7 @@ func collectSourcesSkipping(ctx context.Context, files []string, ropt transform.
 			profiles = append(profiles, profileSource{v5: v5, file: b.file, profile: bp, embedded: true})
 		}
 	}
-	reservations, older := prepareReservations(reservations, ropt.SharerOwnPMSID)
+	reservations, older = prepareReservations(reservations, ropt.SharerOwnPMSID)
 	problems = append(problems, older...)
 	for _, r := range reservations {
 		if _, past := transform.ReservationPast(r.res, ropt); past {

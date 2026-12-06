@@ -42,7 +42,9 @@ func mainRecords(profiles []profileSource, reservations []reservationSource, blo
 	}
 	for _, p := range profiles {
 		if !p.embedded {
-			add(p.file, store.EntityProfile, ownKey{store.EntityProfile, p.v5})
+			for _, f := range append([]string{p.file}, p.superseded...) {
+				add(f, store.EntityProfile, ownKey{store.EntityProfile, p.v5})
+			}
 		}
 	}
 	for _, r := range reservations {
@@ -52,7 +54,9 @@ func mainRecords(profiles []profileSource, reservations []reservationSource, blo
 		}
 	}
 	for _, b := range blocks {
-		add(b.file, store.EntityBlock, ownKey{store.EntityBlock, b.code})
+		for _, f := range append([]string{b.file}, b.superseded...) {
+			add(f, store.EntityBlock, ownKey{store.EntityBlock, b.code})
+		}
 	}
 	for _, s := range stays {
 		add(s.file, store.EntityStay, ownKey{store.EntityStay, s.id})

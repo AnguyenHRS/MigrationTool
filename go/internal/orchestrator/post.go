@@ -314,10 +314,11 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	}
 	// Update changed records = No: files whose records are in the cloud already and changed
 	// are set aside (UPDATE) before anything is read or sent, for a later batch (phase 19).
-	files, changed := withoutChanged(ctx, opt, files)
+	// The older messages of a profile or block set aside leave the run with it, for Ignore (59a).
+	files, changed, olderAside := withoutChanged(ctx, opt, files)
 	profiles, reservations, blocks, stays, rates, problems := collectSourcesSkipping(ctx, files, opt.Reservation, blockSkip(opt.Block))
 	opt.Reservation.SkippedBlocks = skippedBlocks(ctx, blocks, opt.Block, opt.Store)
-	res := &PostResult{Problems: opt.Trail.add(nil, append(changedIssues(changed), problems...)...), Changed: len(changed), Limit: opt.Limit}
+	res := &PostResult{Problems: opt.Trail.add(nil, append(append(changedIssues(changed), olderAside...), problems...)...), Changed: len(changed), Limit: opt.Limit}
 	defer func() {
 		res.Stopped = opt.gate.stopped()
 		if w := resendWarning(opt.resent.count(), "sent"); w != "" {
@@ -334,6 +335,10 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	for f := range changed {
 		outcomes[f] = FileUpdate
 		opt.Log("file %s: %s", f, ChangedProblem(changed[f]))
+	}
+	for _, i := range olderAside {
+		outcomes[i.File] = FileIgnore
+		opt.Log("file %s: %s", i.File, i.Problem)
 	}
 	opt.runReservations = runReservationsOf(reservations)
 	for _, r := range reservations {
@@ -355,9 +360,12 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	if len(changed) > 0 {
 		// Files set aside are recorded too, so the old tool's RawFile view shows each such
 		// version as NotUpdated (parsed only, never transformed).
-		aside := make([]string, 0, len(changed))
+		aside := make([]string, 0, len(changed)+len(olderAside))
 		for f := range changed {
 			aside = append(aside, f)
+		}
+		for _, i := range olderAside {
+			aside = append(aside, i.File)
 		}
 		sort.Strings(aside)
 		ap, ar, ab, as, art, _ := collectSources(ctx, aside, opt.Reservation)
@@ -764,6 +772,14 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	outcomes.notePostPhases(ctx, opt.Store, needed)
 	outcomes.settleInCloud(ctx, opt.Store, own)
 	outcomes.limitFailed(ctx, opt.Store, own, limitSkipped)
+	// Older messages of a profile or block go to Ignore (phase 59a, user 2026-12-06): never
+	// posted, so never in Failed or Pending where they could be posted alone later.
+	for _, p := range profiles {
+		outcomes.ignore(p.superseded)
+	}
+	for _, b := range blocks {
+		outcomes.ignore(b.superseded)
+	}
 	// Older messages of a reservation follow the one posted (phase 18e), as for rates, and so
 	// does a file of the same V5 reservation ID (phase 39b).
 	for _, r := range append(reservations, cancelled...) {
@@ -853,6 +869,9 @@ func recordFiles(ctx context.Context, opt PostOptions, profiles []profileSource,
 	}
 	for _, p := range profiles {
 		add(p.file, "Profile")
+		for _, f := range p.superseded {
+			add(f, "Profile")
+		}
 	}
 	for _, r := range reservations {
 		add(r.file, "Reservation")
@@ -862,6 +881,9 @@ func recordFiles(ctx context.Context, opt PostOptions, profiles []profileSource,
 	}
 	for _, b := range blocks {
 		add(b.file, "Allotment")
+		for _, f := range b.superseded {
+			add(f, "Allotment")
+		}
 	}
 	for _, s := range stays {
 		add(s.file, "Stay")

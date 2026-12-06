@@ -16,28 +16,31 @@ import (
 //
 // Not counted: a profile inside a reservation file (never updated, decisions.md 2026-10-10),
 // and a reservation cancelled in V5 while cancellationSync is on (the cancel step takes it, as
-// before). A superseded version follows its newest. A nil store gives none.
-func ChangedFiles(ctx context.Context, st *store.Store, files []string, ropt transform.ReservationOptions) map[string]string {
+// before). An older version of a reservation, rate or package follows its newest to UPDATE. An
+// older message of a profile or block set aside is not in the map: it is in older, with its
+// superseded warning, and leaves the run too, to Ignore (phase 59a, user 2026-12-06); left in the
+// run, it would be the only version and be posted. A nil store gives none.
+func ChangedFiles(ctx context.Context, st *store.Store, files []string, ropt transform.ReservationOptions) (changed map[string]string, older []Issue) {
 	return changedFiles(ctx, st, files, ropt, false)
 }
 
 // ChangedFilesStamped is ChangedFiles for a hotel whose profiles carry the V5 ID stamp
 // (setting v5IdKeywordType, phase 48): a changed profile is always updated, so profile files
 // are not set aside; reservations, rate plans, blocks and packages are as ChangedFiles.
-func ChangedFilesStamped(ctx context.Context, st *store.Store, files []string, ropt transform.ReservationOptions, stamped bool) map[string]string {
+func ChangedFilesStamped(ctx context.Context, st *store.Store, files []string, ropt transform.ReservationOptions, stamped bool) (changed map[string]string, older []Issue) {
 	return changedFiles(ctx, st, files, ropt, stamped)
 }
 
-func changedFiles(ctx context.Context, st *store.Store, files []string, ropt transform.ReservationOptions, profilesUpdated bool) map[string]string {
+func changedFiles(ctx context.Context, st *store.Store, files []string, ropt transform.ReservationOptions, profilesUpdated bool) (map[string]string, []Issue) {
 	out := map[string]string{}
 	if st == nil {
-		return out
+		return out, nil
 	}
 	hashes := &fileHashes{}
-	check := func(entity, id, file, label string, superseded []string) {
+	check := func(entity, id, file, label string, superseded []string) bool {
 		j, ok, err := st.Get(ctx, entity, id, store.StepCreate)
 		if err != nil || !ok || j.Status != store.Done || j.AwaitsVersion() || j.FileHash == hashes.of(file) {
-			return
+			return false
 		}
 		why := label + " " + id + " (cloud ID " + j.DstID + ")"
 		if _, seen := out[file]; !seen {
@@ -48,11 +51,15 @@ func changedFiles(ctx context.Context, st *store.Store, files []string, ropt tra
 				out[s] = why
 			}
 		}
+		return true
 	}
-	profiles, reservations, blocks, _, rates, _ := collectSources(ctx, files, ropt)
+	profiles, reservations, blocks, _, rates, problems := collectSources(ctx, files, ropt)
+	ignored := map[string]bool{} // older messages of a profile or block set aside: to Ignore
 	for _, p := range profiles {
-		if !p.embedded && !profilesUpdated {
-			check(store.EntityProfile, p.v5, p.file, "profile", nil)
+		if !p.embedded && !profilesUpdated && check(store.EntityProfile, p.v5, p.file, "profile", nil) {
+			for _, f := range p.superseded {
+				ignored[f] = true
+			}
 		}
 	}
 	for _, r := range reservations {
@@ -65,13 +72,24 @@ func changedFiles(ctx context.Context, st *store.Store, files []string, ropt tra
 		check(store.EntityRate, r.code, r.file, "rate plan", r.superseded)
 	}
 	for _, b := range blocks {
-		check(store.EntityBlock, b.code, b.file, "block", nil)
+		if check(store.EntityBlock, b.code, b.file, "block", nil) {
+			for _, f := range b.superseded {
+				ignored[f] = true
+			}
+		}
 	}
 	pkgs, _ := collectPackages(ctx, files)
 	for _, p := range pkgs {
 		check(store.EntityPackage, p.code, p.file, "package", p.superseded)
 	}
-	return out
+	// Their superseded warning is the only problem collectSources gives such a file.
+	var older []Issue
+	for _, i := range problems {
+		if ignored[i.File] {
+			older = append(older, i)
+		}
+	}
+	return out, older
 }
 
 // ChangedProblem is the warning of a file set aside by ChangedFiles.
@@ -80,16 +98,26 @@ func ChangedProblem(why string) string {
 }
 
 // withoutChanged splits the files of a post (Update changed records = No): the changed ones are
-// set aside as Update with a warning, the rest is posted.
-func withoutChanged(ctx context.Context, opt PostOptions, files []string) ([]string, map[string]string) {
+// set aside as Update with a warning, the older messages of a profile or block set aside leave
+// the run for Ignore (older, their warnings), the rest is posted.
+func withoutChanged(ctx context.Context, opt PostOptions, files []string) ([]string, map[string]string, []Issue) {
 	if opt.UpdateChanged {
-		return files, nil
+		return files, nil, nil
 	}
-	changed := ChangedFilesStamped(ctx, opt.Store, files, opt.Reservation, opt.StampType != "")
+	changed, older := ChangedFilesStamped(ctx, opt.Store, files, opt.Reservation, opt.StampType != "")
 	if len(changed) == 0 {
-		return files, nil
+		return files, nil, nil
 	}
-	return notIn(files, changed), changed
+	return notIn(notIn(files, changed), issueFiles(older)), changed, older
+}
+
+// issueFiles is the set of the files of is, for notIn.
+func issueFiles(is []Issue) map[string]string {
+	out := make(map[string]string, len(is))
+	for _, i := range is {
+		out[i.File] = ""
+	}
+	return out
 }
 
 // notIn is files without those set aside.

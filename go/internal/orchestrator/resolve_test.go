@@ -88,7 +88,7 @@ func TestResolveApplyReleasesWaiting(t *testing.T) {
 func TestResolveAdoptsExportVersion(t *testing.T) {
 	ctx := context.Background()
 	cloud, st, files := resolvedBlockSetup(t)
-	if got := ChangedFiles(ctx, st, files, postOptions(t, st, cloud).Reservation); len(got) != 0 {
+	if got, _ := ChangedFiles(ctx, st, files, postOptions(t, st, cloud).Reservation); len(got) != 0 {
 		t.Errorf("a record resolved by hand counts as changed before its first post: %v", got)
 	}
 	o := postOptions(t, st, cloud)
@@ -106,7 +106,7 @@ func TestResolveAdoptsExportVersion(t *testing.T) {
 	edited := blockEdit(t, func(s string) string {
 		return strings.Replace(s, "Test Group</inventoryBlockName>", "Test Group B</inventoryBlockName>", 1)
 	})
-	if got := ChangedFiles(ctx, st, []string{edited}, o.Reservation); len(got) != 1 {
+	if got, _ := ChangedFiles(ctx, st, []string{edited}, o.Reservation); len(got) != 1 {
 		t.Errorf("an export changed after the adoption is not a change: %v", got)
 	}
 }

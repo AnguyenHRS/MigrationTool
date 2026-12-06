@@ -23,6 +23,9 @@ type blockSource struct {
 	code  string
 	file  string
 	block *oxi.Block
+	// superseded: files of older messages of the same block code, newest first (phase 59a);
+	// never posted, they go to Ignore.
+	superseded []string
 }
 
 // BlockCounts are the block outcomes of a run. Fields are in sorted key order.

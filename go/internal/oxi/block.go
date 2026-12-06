@@ -16,6 +16,9 @@ type Block struct {
 	MessageType      string   `xml:"mfBlockMessageType,attr,omitempty"`
 	BookingType      string   `xml:"mfBookingType,attr,omitempty"`
 	SubAllotment     string   `xml:"subAllotment,attr,omitempty"`
+	// Label is the OXI message number from <?Label hotel|ALLOTMENT|<n>|...?>; 0 when absent. A
+	// run can hold several files of one block code; the newest is posted (phase 59a).
+	Label int64 `xml:"-"`
 
 	HotelCode          string             `xml:"HotelReference>hotelCode,omitempty"`
 	Name               string             `xml:"inventoryBlockName,omitempty"`

@@ -151,6 +151,7 @@ func parseBytes(data []byte) (*File, error) {
 			return nil, err
 		}
 		maskStruct(&p)
+		p.Label = oxiLabel(data)
 		out = &File{Kind: KindProfile, Profile: &p}
 	case root.Local == "Reservation" && root.Space == ReservationNS:
 		var r Reservation
@@ -166,6 +167,7 @@ func parseBytes(data []byte) (*File, error) {
 			return nil, err
 		}
 		maskStruct(&b)
+		b.Label = oxiLabel(data)
 		out = &File{Kind: KindBlock, Block: &b}
 	case root.Local == "Stay" && root.Space == StayNS:
 		var st Stay

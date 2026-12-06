@@ -86,17 +86,14 @@ func Online(ctx context.Context, files []string, opt Options, st *store.Store, c
 	inRun := map[string]bool{}        // block codes created by this run (block files)
 	var restrictions []oxi.RavrFile
 	var resFiles []orchestrator.ReservationFile
+	var blockFiles []orchestrator.BlockFile
 	d := demand{house: map[string]int{}, roomTypes: map[string]map[string]int{}, who: map[string]map[string][]string{},
 		items: map[string]map[string]int{}, itemWho: map[string]map[string][]string{}, joining: map[string]map[string]int{}, alone: &[]blockGrid{}}
 	for _, f := range files {
 		f = filepath.ToSlash(f)
 		parsed, err := oxi.ParseFileCtx(ctx, f)
 		if err == nil && parsed.Kind == oxi.KindBlock {
-			code := transform.BlockCode(parsed.Block)
-			inRun[code] = true
-			if err := d.addBlock(ctx, code, parsed.Block, bopt, st); err != nil {
-				return nil, err
-			}
+			blockFiles = append(blockFiles, orchestrator.BlockFile{Path: f, Block: parsed.Block})
 			continue
 		}
 		if err == nil && parsed.Kind == oxi.KindRestriction {
@@ -107,6 +104,16 @@ func Online(ctx context.Context, files []string, opt Options, st *store.Store, c
 			continue // parse errors are reported offline
 		}
 		resFiles = append(resFiles, orchestrator.ReservationFile{Path: f, Reservation: parsed.Reservation})
+	}
+	// One message per block code, the newest, as the post takes it (phase 59a): an older file's
+	// grid is not counted on top of it. Its warnings are offline's.
+	keptBlocks, _ := orchestrator.SelectBlocks(blockFiles)
+	for _, b := range keptBlocks {
+		code := transform.BlockCode(b.Block)
+		inRun[code] = true
+		if err := d.addBlock(ctx, code, b.Block, bopt, st); err != nil {
+			return nil, err
+		}
 	}
 	// One message per reservation, as the post takes it (phase 18e); its warnings are offline's.
 	kept, _ := orchestrator.SelectReservations(resFiles, ropt.SharerOwnPMSID)

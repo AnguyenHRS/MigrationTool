@@ -36,14 +36,14 @@ func TestChangedFiles(t *testing.T) {
 	dir := t.TempDir()
 	cancelledFile := cancelled(t, dir, "c.xml", "")
 
-	if got := ChangedFiles(ctx, nil, profiles, options(t, 1, nil).Reservation); len(got) != 0 {
+	if got, _ := ChangedFiles(ctx, nil, profiles, options(t, 1, nil).Reservation); len(got) != 0 {
 		t.Errorf("nil store: %v", got)
 	}
 	doneOlder(t, st, store.EntityProfile, "42467", profiles[0])
 	doneOlder(t, st, store.EntityReservation, cancelledRID, cancelledFile)
 	ropt := options(t, 1, nil).Reservation
 	ropt.CancellationSync = true
-	got := ChangedFiles(ctx, st, append(append(profiles, res...), cancelledFile), ropt)
+	got, _ := ChangedFiles(ctx, st, append(append(profiles, res...), cancelledFile), ropt)
 	if len(got) != 1 || !strings.Contains(got[profiles[0]], "profile 42467 (cloud ID 900)") {
 		t.Fatalf("changed %v", got)
 	}
@@ -59,12 +59,12 @@ func TestChangedFiles(t *testing.T) {
 		t.Fatal("no embedded profile in the sample")
 	}
 	doneOlder(t, st, store.EntityProfile, guest, res[0])
-	if got := ChangedFiles(ctx, st, res, ropt); len(got) != 0 {
+	if got, _ := ChangedFiles(ctx, st, res, ropt); len(got) != 0 {
 		t.Errorf("embedded profile set its file aside: %v", got)
 	}
 	// The same reservation done from an older export: set aside.
 	doneOlder(t, st, store.EntityReservation, "29525401", res[0])
-	if got := ChangedFiles(ctx, st, res, ropt); len(got) != 1 || !strings.Contains(got[res[0]], "reservation 29525401") {
+	if got, _ := ChangedFiles(ctx, st, res, ropt); len(got) != 1 || !strings.Contains(got[res[0]], "reservation 29525401") {
 		t.Errorf("changed reservation: %v", got)
 	}
 }

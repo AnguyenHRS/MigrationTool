@@ -142,9 +142,10 @@ func find(is []Issue, srcID, field string) []Issue {
 func TestOffline(t *testing.T) {
 	dir := t.TempDir()
 	name30 := strings.Repeat("a", 30)
-	writeFile(t, filepath.Join(dir, "profile", "1.xml"), guestXML("1",
-		`<IndividualName><nameSur>`+name30+`</nameSur><nameFirst>.</nameFirst><nameNick>x</nameNick></IndividualName>`))
-	writeFile(t, filepath.Join(dir, "profile", "1b.xml"), guestXML("1", `<IndividualName><nameSur>B</nameSur></IndividualName>`))
+	// Two messages of profile 1: the newest (label 2) is validated, 1b is superseded (phase 59a).
+	writeFile(t, filepath.Join(dir, "profile", "1.xml"), withLabel(guestXML("1",
+		`<IndividualName><nameSur>`+name30+`</nameSur><nameFirst>.</nameFirst><nameNick>x</nameNick></IndividualName>`), "PROFILE", "2"))
+	writeFile(t, filepath.Join(dir, "profile", "1b.xml"), withLabel(guestXML("1", `<IndividualName><nameSur>B</nameSur></IndividualName>`), "PROFILE", "1"))
 	writeFile(t, filepath.Join(dir, "profile", "2.xml"), guestXML("2", `<IndividualName><nameSur>`+strings.Repeat("b", 41)+`</nameSur></IndividualName>
 		<ElectronicAddresses><ElectronicAddress electronicAddressType="EMAIL"><eAddress>no-at-sign</eAddress></ElectronicAddress></ElectronicAddresses>`))
 	writeFile(t, filepath.Join(dir, "profile", "broken.xml"), `<Profile xmlns="profile.fidelio.5.0"><oops>`)
@@ -186,7 +187,8 @@ func TestOffline(t *testing.T) {
 	}
 	var dup, broken bool
 	for _, i := range is {
-		dup = dup || (i.SrcID == "1" && strings.HasSuffix(i.File, "profile/1b.xml") && strings.Contains(i.Problem, "same V5 profile ID"))
+		dup = dup || (i.SrcID == "1" && strings.HasSuffix(i.File, "profile/1b.xml") && i.Severity == transform.SeverityWarning &&
+			strings.HasPrefix(i.Problem, "older message (OXI label 1) of the profile: not posted (Ignore); the newest message is ") && strings.HasSuffix(i.Problem, "profile/1.xml (label 2)"))
 		broken = broken || (i.Entity == "file" && strings.HasSuffix(i.File, "broken.xml") && i.Severity == transform.SeverityError)
 		if strings.Contains(i.File, `\`) {
 			t.Errorf("file paths use forward slashes: %s", i.File)
@@ -196,7 +198,7 @@ func TestOffline(t *testing.T) {
 		}
 	}
 	if !dup || !broken {
-		t.Errorf("duplicate ID reported: %v, broken file reported: %v\n%+v", dup, broken, is)
+		t.Errorf("older message of profile 1 reported: %v, broken file reported: %v\n%+v", dup, broken, is)
 	}
 	if !HasErrors(is) {
 		t.Error("HasErrors = false")

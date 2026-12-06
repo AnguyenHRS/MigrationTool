@@ -63,6 +63,8 @@ func OfflineFiles(ctx context.Context, files []string, opt Options) ([]Issue, Fa
 		p        *oxi.Profile
 	}
 	var profiles []profileSource
+	var profileFiles []orchestrator.ProfileFile
+	var blockFiles []orchestrator.BlockFile
 	var reservations []struct {
 		file string
 		r    *oxi.Reservation
@@ -98,14 +100,10 @@ func OfflineFiles(ctx context.Context, files []string, opt Options) ([]Issue, Fa
 		switch parsed.Kind {
 		case oxi.KindProfile:
 			id = strings.TrimSpace(parsed.Profile.ResortProfileID)
-			switch first, dup := known[id]; {
-			case id == "":
+			if id == "" {
 				add(Issue{Entity: entity, File: f, Field: "mfResortProfileID", Problem: "profile has no V5 ID", Severity: transform.SeverityError})
-			case dup:
-				add(Issue{Entity: entity, File: f, SrcID: id, Problem: "same V5 profile ID as " + first + "; this file is ignored", Severity: transform.SeverityError})
-			default:
-				known[id] = f
-				profiles = append(profiles, profileSource{id, f, parsed.Profile})
+			} else {
+				profileFiles = append(profileFiles, orchestrator.ProfileFile{Path: f, Profile: parsed.Profile})
 			}
 		case oxi.KindReservation:
 			entity, id = store.EntityReservation, strings.TrimSpace(parsed.Reservation.ReservationID)
@@ -131,10 +129,7 @@ func OfflineFiles(ctx context.Context, files []string, opt Options) ([]Issue, Fa
 			}
 		case oxi.KindBlock:
 			entity, id = store.EntityBlock, transform.BlockCode(parsed.Block)
-			blocks = append(blocks, struct {
-				file string
-				b    *oxi.Block
-			}{f, parsed.Block})
+			blockFiles = append(blockFiles, orchestrator.BlockFile{Path: f, Block: parsed.Block})
 		case oxi.KindRestriction:
 			entity, id = store.EntityRestriction, strconv.FormatInt(parsed.Restriction.Label, 10)
 			restrictions = append(restrictions, oxi.RavrFile{Path: f, Ravr: parsed.Restriction, Unknown: parsed.Unknown})
@@ -146,6 +141,26 @@ func OfflineFiles(ctx context.Context, files []string, opt Options) ([]Issue, Fa
 		for _, path := range parsed.Unknown {
 			add(Issue{Entity: entity, File: f, SrcID: id, Field: path, Severity: transform.SeverityWarning,
 				Problem: "not read by the tool: this data is not migrated"})
+		}
+	}
+	// One file per profile and per block, the newest message, as the post takes it (phase 59a);
+	// the older ones are only warned about and go to Ignore (user, 2026-12-06).
+	{
+		kept, issues := orchestrator.SelectProfiles(profileFiles)
+		out = append(out, issues...)
+		for _, k := range kept {
+			known[strings.TrimSpace(k.Profile.ResortProfileID)] = k.Path
+			profiles = append(profiles, profileSource{strings.TrimSpace(k.Profile.ResortProfileID), k.Path, k.Profile})
+			facts.addOlder(k.Superseded)
+		}
+		keptBlocks, blockIssues := orchestrator.SelectBlocks(blockFiles)
+		out = append(out, blockIssues...)
+		for _, k := range keptBlocks {
+			blocks = append(blocks, struct {
+				file string
+				b    *oxi.Block
+			}{k.Path, k.Block})
+			facts.addOlder(k.Superseded)
 		}
 	}
 	// One message per reservation, as the post takes it (phase 18e).

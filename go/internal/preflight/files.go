@@ -25,6 +25,19 @@ type Facts struct {
 	Past    map[string]bool
 	Groups  [][]string      // versions of one package or rate, the newest (posted) first
 	Changed map[string]bool // set aside, not validated (Update changed records = No)
+	// Older: older messages of a profile or block (phase 59a), never validated or posted: Ignore
+	// whatever the newest file's outcome (user, 2026-12-06).
+	Older map[string]bool
+}
+
+// addOlder notes the older messages of a profile or block.
+func (f *Facts) addOlder(files []string) {
+	for _, o := range files {
+		if f.Older == nil {
+			f.Older = map[string]bool{}
+		}
+		f.Older[filepath.ToSlash(o)] = true
+	}
 }
 
 // addPackages notes the package versions and the packages with no detail left after the
@@ -75,8 +88,10 @@ func groups(nl int, latest func(int) (string, string), no int, older func(int) (
 // FileOutcomes sorts the validated files: Failed when a file has an error, Ignore when it has
 // nothing left to migrate and no error, Ready otherwise. All versions of one record get the
 // outcome of the group (Failed if any is, else the newest's), so moving the newest never leaves
-// an older version behind to be posted instead. An error that names no file (availability,
-// catalogue) cannot be pinned on a file: then nothing is sorted and the result is nil.
+// an older version behind to be posted instead. An older message of a profile or block is Ignore
+// whatever the newest's outcome (phase 59a): it is never posted. An error that names no file
+// (availability, catalogue) cannot be pinned on a file: then nothing is sorted and the result is
+// nil.
 func FileOutcomes(files []string, issues []Issue, facts Facts) map[string]string {
 	norm := filepath.ToSlash
 	out := map[string]string{}
@@ -95,6 +110,8 @@ func FileOutcomes(files []string, issues []Issue, facts Facts) map[string]string
 	}
 	for f := range out {
 		switch {
+		case facts.Older[f]:
+			out[f] = FileIgnore
 		case facts.Changed[f]:
 			out[f] = FileUpdate
 		case failed[f]:

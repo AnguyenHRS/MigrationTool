@@ -28,6 +28,10 @@ type Profile struct {
 	AnonymizationStatus string   `xml:"anonymizationStatus,attr,omitempty"`
 	ReplaceAddress      string   `xml:"replaceAddress,attr,omitempty"`
 	ProtectedBy         string   `xml:"protectedBy,attr,omitempty"` // CENTRAL in one export: read, not sent
+	// Label is the OXI message number from <?Label hotel|PROFILE|<n>|...?> of a profile file; 0
+	// when absent and for a copy inside a reservation or block. A run can hold several files of
+	// one profile; the newest is posted (phase 59a).
+	Label int64 `xml:"-"`
 
 	CreatorCode            string           `xml:"creatorCode,omitempty"`
 	CreatedDate            string           `xml:"createdDate,omitempty"`

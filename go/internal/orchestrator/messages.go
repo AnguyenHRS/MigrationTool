@@ -36,10 +36,7 @@ func latestReservations(srcs []reservationSource) ([]reservationSource, []Issue)
 		byID[rid] = append(byID[rid], i)
 	}
 	newer := func(a, b reservationSource) bool { // a is newer than b
-		if a.res.Label != b.res.Label {
-			return a.res.Label > b.res.Label
-		}
-		return a.file > b.file
+		return newerVersion(a.res.Label, a.file, b.res.Label, b.file)
 	}
 	var out []reservationSource
 	var issues []Issue
