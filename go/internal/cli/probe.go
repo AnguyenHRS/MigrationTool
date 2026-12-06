@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -22,6 +23,12 @@ const probeUsage = "usage: oxi2ohip probe search --file <profile.xml> | --type <
 // this probe: it sends the post's own search and lighter versions of it, one try each and no
 // retries, and times them, to find which filter makes OPERA Cloud slow. Read-only (getProfiles).
 func runProbe(ctx context.Context, args []string, g *globals, stdout, stderr io.Writer) int {
+	if len(args) > 0 && args[0] == "profile" {
+		return runProbeProfile(ctx, args[1:], g, stdout, stderr)
+	}
+	if len(args) > 0 && args[0] == "reservation" {
+		return runProbeReservation(ctx, args[1:], g, stdout, stderr)
+	}
 	if len(args) == 0 || args[0] != "search" {
 		fmt.Fprintln(stderr, probeUsage)
 		return exitError
@@ -200,4 +207,177 @@ func errSuffix(e string) string {
 		return ""
 	}
 	return " (" + e + ")"
+}
+
+const probeProfileUsage = "usage: oxi2ohip probe profile <cloud profile ID>"
+
+// runProbeProfile reads one cloud profile (getProfile, the update's fetch: Profile and Comment
+// among others) and prints what OPERA Cloud stored of its UDFs and notes. A create is never read
+// back (phase 32o), so this is how a test checks that the create body's userDefinedFields and
+// comments were kept. Read-only.
+func runProbeProfile(ctx context.Context, args []string, g *globals, stdout, stderr io.Writer) int {
+	fs := newFlagSet("probe profile", g, stderr)
+	if err := fs.Parse(args); err != nil {
+		return exitError
+	}
+	if fs.NArg() != 1 || strings.TrimSpace(fs.Arg(0)) == "" {
+		fmt.Fprintln(stderr, probeProfileUsage)
+		return exitError
+	}
+	cfg, warnings, err := config.Load(g.env)
+	for _, w := range warnings {
+		fmt.Fprintln(stderr, "warning:", w)
+	}
+	if err != nil {
+		fmt.Fprintln(stderr, "probe:", err)
+		return exitError
+	}
+	hc := newHTTPClient()
+	// GETs only (and the token request): Claude Code may run this on production (rule 10).
+	hc.Transport = ohip.ReadOnly(hc.Transport)
+	client, err := ohip.New(cfg, auth.New(cfg, hc), hc)
+	if err != nil {
+		fmt.Fprintln(stderr, "probe:", err)
+		return exitError
+	}
+	raw, err := client.ProfileForUpdate(ctx, strings.TrimSpace(fs.Arg(0)))
+	if err != nil {
+		fmt.Fprintln(stderr, "probe:", err)
+		return exitError
+	}
+	return printUDFsAndComments(raw, stdout, stderr)
+}
+
+const probeReservationUsage = "usage: oxi2ohip probe reservation [--confirmation] [--find <text> | --all] <cloud reservation ID | confirmation number>"
+
+// runProbeReservation reads one cloud reservation (getReservation, the update's fetch) and prints
+// what OPERA Cloud stored of its UDFs (V5 UDFs and the UDFC14/UDFC15 stamps) and comments, as
+// runProbeProfile does for a profile. Read-only.
+func runProbeReservation(ctx context.Context, args []string, g *globals, stdout, stderr io.Writer) int {
+	fs := newFlagSet("probe reservation", g, stderr)
+	// --confirmation: the argument is an OPERA Cloud confirmation number, looked up first.
+	// --find: print the path of every field whose value holds this text, instead of the UDFs.
+	byConf := fs.Bool("confirmation", false, "the argument is an OPERA Cloud confirmation number")
+	find := fs.String("find", "", "print every field of the reservation whose value holds this text")
+	all := fs.Bool("all", false, "print the whole reservation as getReservation sends it")
+	if err := fs.Parse(args); err != nil {
+		return exitError
+	}
+	if fs.NArg() != 1 || strings.TrimSpace(fs.Arg(0)) == "" {
+		fmt.Fprintln(stderr, probeReservationUsage)
+		return exitError
+	}
+	cfg, warnings, err := config.Load(g.env)
+	for _, w := range warnings {
+		fmt.Fprintln(stderr, "warning:", w)
+	}
+	if err != nil {
+		fmt.Fprintln(stderr, "probe:", err)
+		return exitError
+	}
+	hc := newHTTPClient()
+	// GETs only (and the token request): Claude Code may run this on production (rule 10).
+	hc.Transport = ohip.ReadOnly(hc.Transport)
+	client, err := ohip.New(cfg, auth.New(cfg, hc), hc)
+	if err != nil {
+		fmt.Fprintln(stderr, "probe:", err)
+		return exitError
+	}
+	id := strings.TrimSpace(fs.Arg(0))
+	if *byConf {
+		found, err := client.ReservationsByConfirmation(ctx, id)
+		if err != nil {
+			fmt.Fprintln(stderr, "probe:", err)
+			return exitError
+		}
+		if len(found) != 1 {
+			fmt.Fprintf(stderr, "probe: confirmation %s matches %d reservations\n", id, len(found))
+			return exitError
+		}
+		fmt.Fprintf(stderr, "confirmation %s = reservation ID %s\n", id, found[0].ID)
+		id = found[0].ID
+	}
+	raw, err := client.ReservationForUpdate(ctx, id)
+	if err != nil {
+		fmt.Fprintln(stderr, "probe:", err)
+		return exitError
+	}
+	if *all {
+		var v map[string]any
+		if err := json.Unmarshal(raw, &v); err != nil {
+			fmt.Fprintln(stderr, "probe:", err)
+			return exitError
+		}
+		// Routing and fixed charges are not in the update's fetch; read them too so a
+		// before/after comparison covers them (both GETs).
+		routing, err := client.ReservationRouting(ctx, id)
+		if err != nil {
+			fmt.Fprintln(stderr, "probe:", err)
+			return exitError
+		}
+		fixed, err := client.ReservationFixedCharges(ctx, id)
+		if err != nil {
+			fmt.Fprintln(stderr, "probe:", err)
+			return exitError
+		}
+		v["_routing"], v["_fixedCharges"] = routing, fixed
+		if err := writeJSON(stdout, v); err != nil {
+			fmt.Fprintln(stderr, "probe:", err)
+			return exitError
+		}
+		return exitOK
+	}
+	if *find != "" {
+		var v any
+		if err := json.Unmarshal(raw, &v); err != nil {
+			fmt.Fprintln(stderr, "probe:", err)
+			return exitError
+		}
+		hits := findValue(v, "reservation", *find)
+		for _, h := range hits {
+			fmt.Fprintln(stdout, h)
+		}
+		fmt.Fprintf(stderr, "%d field(s) hold %q\n", len(hits), *find)
+		return exitOK
+	}
+	return printUDFsAndComments(raw, stdout, stderr)
+}
+
+// findValue returns "path = value" for every scalar under v whose text holds want.
+// Card numbers in the answer are already masked by OPERA Cloud.
+func findValue(v any, path, want string) []string {
+	var out []string
+	switch t := v.(type) {
+	case map[string]any:
+		for k, c := range t {
+			out = append(out, findValue(c, path+"."+k, want)...)
+		}
+	case []any:
+		for i, c := range t {
+			out = append(out, findValue(c, fmt.Sprintf("%s[%d]", path, i), want)...)
+		}
+	default:
+		if s := fmt.Sprint(t); strings.Contains(s, want) {
+			out = append(out, path+" = "+s)
+		}
+	}
+	return out
+}
+
+// printUDFsAndComments prints the userDefinedFields and comments of a getProfile or getReservation
+// record, the parts a create is not read back for.
+func printUDFsAndComments(raw json.RawMessage, stdout, stderr io.Writer) int {
+	var d struct {
+		UserDefinedFields json.RawMessage `json:"userDefinedFields"`
+		Comments          json.RawMessage `json:"comments"`
+	}
+	if err := json.Unmarshal(raw, &d); err != nil {
+		fmt.Fprintln(stderr, "probe:", err)
+		return exitError
+	}
+	if err := writeJSON(stdout, d); err != nil {
+		fmt.Fprintln(stderr, "probe:", err)
+		return exitError
+	}
+	return exitOK
 }
