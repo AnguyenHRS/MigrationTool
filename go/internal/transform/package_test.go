@@ -74,6 +74,45 @@ func TestPackageUnmappedCode(t *testing.T) {
 	assertNoEmptyValues(t, encode(t, b))
 }
 
+// TestPackageAddToRateMode: the V5 flags are sent as they are, which is the encoding OPERA
+// Cloud stores for each mode (decisions.md 2026-11-30); addToRateMode itself is never sent and
+// only warns when it disagrees with the flags.
+func TestPackageAddToRateMode(t *testing.T) {
+	opt := packageGoldenOptions(t)
+	for _, tc := range []struct {
+		mode, add, sep   string
+		wantAdd, wantSep bool
+		warn             bool
+	}{
+		{"INCLUDE", "0", "0", false, false, false},
+		{"COMBINED", "1", "0", true, false, false},
+		{"SEPARATE", "0", "1", false, true, false},
+		{"separate", "0", "1", false, true, false},
+		// The flags win over a mode that disagrees, or one no sample has shown.
+		{"SEPARATE", "1", "1", true, true, true},
+		{"INCLUDE", "1", "0", true, false, true},
+		{"OTHER", "0", "1", false, true, true},
+		{"", "1", "0", true, false, false},
+	} {
+		x := testPackage()
+		x.AddToRateMode, x.AddToRate, x.PrintSeparately = tc.mode, tc.add, tc.sep
+		b, ps := Package(x, opt)
+		if HasErrors(ps) || b == nil {
+			t.Fatalf("%s %s/%s: %+v", tc.mode, tc.add, tc.sep, ps)
+		}
+		a := b.PackageCode.Header.PostingAttributes
+		if a.AddToRate == nil || *a.AddToRate != tc.wantAdd || a.PrintSeparateLine == nil || *a.PrintSeparateLine != tc.wantSep {
+			t.Errorf("%s %s/%s: addToRate %v, printSeparateLine %v", tc.mode, tc.add, tc.sep, a.AddToRate, a.PrintSeparateLine)
+		}
+		if got := hasProblem(ps, SeverityWarning, "@addToRateMode"); got != tc.warn {
+			t.Errorf("%s %s/%s: warning %v, want %v (%+v)", tc.mode, tc.add, tc.sep, got, tc.warn, ps)
+		}
+		if body := string(encode(t, b)); strings.Contains(body, "addToRateMode") {
+			t.Errorf("%s: addToRateMode sent: %s", tc.mode, body)
+		}
+	}
+}
+
 func TestPackageTaxType(t *testing.T) {
 	x := testPackage()
 	x.TaxIncluded, x.OverageCode, x.OverageTaxIncluded, x.ProfitCode = "1", "9029", "0", "7701"
