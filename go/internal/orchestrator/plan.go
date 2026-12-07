@@ -181,6 +181,9 @@ type result struct {
 	// changedInvalid: in the cloud, export changed, the new version has errors: counted as
 	// invalid, as the live post does (phase 21a); the record itself stays available.
 	changedInvalid bool
+	// wait: a reservation in the cloud whose update waits for these profiles, not in OPERA Cloud
+	// nor in this run (phase 59e): nothing is planned for it, as the post sends nothing.
+	wait []string
 	// notCreated: a reservation cancelled in V5 that arrives before the business date; skipped
 	// because it is never created, not because it is in the cloud.
 	notCreated bool
@@ -430,13 +433,19 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 		// 38b): the plan lists them in that order too.
 		reservations = unitOrder(reservations, set.pairs)
 	}
+	inCloud := reservationInCloud(ctx, opt.Store)
 	for _, r := range reservations {
 		rid := strings.TrimSpace(r.res.ReservationID)
 		if _, past := transform.ReservationPast(r.res, ropt); past {
 			todo = append(todo, pending{src: r, rid: rid}) // never waits: planReservation reports it
 			continue
 		}
-		wait := missingProfiles(ctx, r.res, available, opt.Store)
+		var wait []string
+		if !inCloud(rid) {
+			// A reservation in OPERA Cloud waits for its profiles only when the post would update
+			// it (planReservationUpdate, phase 59e); an unchanged or cancelled one does not.
+			wait = missingProfiles(ctx, r.res, available, opt.Store)
+		}
 		if main, ok := waitMain[rid]; ok {
 			wait = append(wait, waitsFor(main))
 		}
@@ -455,7 +464,8 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 		}
 		rres[i] = planReservation(ctx, todo[i].src, todo[i].rid, o, opt.Store)
 		if rres[i].skipped && rres[i].err == nil && opt.UpdateChanged {
-			reqs, ps, link := planReservationUpdate(ctx, todo[i].src, todo[i].rid, o, opt.Store, opt.again(), todo[i].later)
+			reqs, ps, link, wait := planReservationUpdate(ctx, todo[i].src, todo[i].rid, o, opt.Store, opt.again(), todo[i].later, available)
+			rres[i].wait = wait
 			rres[i].after = append(reqs, rres[i].after...)
 			rres[i].problems = append(rres[i].problems, ps...)
 			rres[i].update = len(reqs) > 0
@@ -471,6 +481,14 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 		if len(t.wait) > 0 {
 			p.Reservations.Waiting++
 			p.Waiting = append(p.Waiting, WaitingItem{File: t.src.file, Missing: t.wait, SrcID: t.rid})
+			continue
+		}
+		if len(r.wait) > 0 {
+			// In OPERA Cloud, its update waits for profiles (phase 59e): its block link still
+			// follows the export, as the post makes it.
+			p.addProblems(store.EntityReservation, t.rid, t.src.file, r.problems)
+			p.Reservations.Waiting++
+			p.Waiting = append(p.Waiting, WaitingItem{File: t.src.file, Missing: r.wait, SrcID: t.rid})
 			continue
 		}
 		p.addProblems(store.EntityReservation, t.rid, t.src.file, r.problems)
@@ -1061,43 +1079,51 @@ func followNote(ctx context.Context, st *store.Store, src reservationSource, rid
 	return l.problems, linkNote{followed: true, later: l.target != "" || l.has && l.job.Status != store.Done && !l.close}
 }
 
-func planReservationUpdate(ctx context.Context, src reservationSource, rid string, opt transform.ReservationOptions, st *store.Store, ag again, later []string) ([]Request, []transform.Problem, linkNote) {
+// planReservationUpdate plans the update of a reservation in OPERA Cloud (phase 19c, above);
+// wait (phase 59e) is the profiles that update waits for, neither in OPERA Cloud nor in this run
+// (available): nothing is planned then, and only the block link notes are returned.
+func planReservationUpdate(ctx context.Context, src reservationSource, rid string, opt transform.ReservationOptions, st *store.Store, ag again, later []string, available map[string]bool) ([]Request, []transform.Problem, linkNote, []string) {
 	created, ok, err := st.Get(ctx, store.EntityReservation, rid, store.StepCreate)
 	if err != nil || !ok || created.Status != store.Done || created.AwaitsVersion() {
-		return nil, nil, linkNote{}
+		return nil, nil, linkNote{}, nil
 	}
 	unchanged := created.FileHash == (&fileHashes{}).of(src.file)
 	if ag.skip(unchanged, false) {
-		return nil, nil, linkNote{}
+		return nil, nil, linkNote{}, nil
 	}
 	if _, _, cancelling := transform.Cancel(src.res, opt); cancelling {
-		return nil, nil, linkNote{}
+		return nil, nil, linkNote{}, nil
 	}
 	what := "export changed since the reservation was posted (cloud ID " + created.DstID + ")"
 	if departure, past := transform.ReservationPast(src.res, opt); past {
 		if unchanged {
-			return nil, nil, linkNote{} // a stay that is over is not sent again (phase 47)
+			return nil, nil, linkNote{}, nil // a stay that is over is not sent again (phase 47)
 		}
 		return nil, []transform.Problem{{Severity: transform.SeverityWarning, Field: "RoomStay/TimeSpan/startTime",
-			Problem: what + "; it is not updated (the V5 stay departs " + departure + ", on or before the business date)"}}, linkNote{}
+			Problem: what + "; it is not updated (the V5 stay departs " + departure + ", on or before the business date)"}}, linkNote{}, nil
+	}
+	if wait := missingProfiles(ctx, src.res, available, st); len(wait) > 0 {
+		// The post waits before it builds the update (waitForProfiles); the link follows the export.
+		ps, _ := followNote(ctx, st, src, rid, opt, later)
+		return nil, ps, linkNote{}, wait
 	}
 	body, ps := transform.Reservation(src.res, opt)
 	if body == nil || transform.HasErrors(ps) {
 		if unchanged {
-			return nil, nil, linkNote{}
+			return nil, nil, linkNote{}, nil
 		}
-		return nil, append(ps, transform.Problem{Severity: transform.SeverityWarning, Problem: what + "; the new version is invalid, not updated"}), linkNote{}
+		return nil, append(ps, transform.Problem{Severity: transform.SeverityWarning, Problem: what + "; the new version is invalid, not updated"}), linkNote{}, nil
 	}
 	raw, err := json.Marshal(body)
 	if err != nil {
-		return nil, nil, linkNote{}
+		return nil, nil, linkNote{}, nil
 	}
 	sent := versionSent(ctx, st, store.EntityReservation, rid, bodyHash(raw))
 	if ag.skip(unchanged, sent) {
 		// This version is in OPERA Cloud already: nothing is sent, yet the block link follows
 		// the export, as the post does.
 		ps, note := followNote(ctx, st, src, rid, opt, later)
-		return nil, ps, note
+		return nil, ps, note, nil
 	}
 	if resent := ag.note(unchanged, sent, "reservation "+created.DstID); resent != "" {
 		what = resent
@@ -1118,7 +1144,7 @@ func planReservationUpdate(ctx context.Context, src reservationSource, rid strin
 		Entity: store.EntityReservation, SrcID: rid, File: src.file,
 		Operation: "putReservation", Method: "PUT", Path: "/rsv/v1/hotels/" + opt.HotelID + "/reservations/" + created.DstID, Body: put,
 	}}, append(ps, transform.Problem{Severity: transform.SeverityWarning, Problem: what + ": reservation " + created.DstID +
-		" is updated if it is still before arrival; its status, the cloud ids of its notes, traces, alerts and packages and the room stay fields kept from the cloud are read with getReservation at post time; routing and fixed charges are compared again after it"}), note
+		" is updated if it is still before arrival; its status, the cloud ids of its notes, traces, alerts and packages and the room stay fields kept from the cloud are read with getReservation at post time; routing and fixed charges are compared again after it"}), note, nil
 }
 
 // planCancel plans the postCancelReservation of a reservation cancelled in V5 (nothing for any

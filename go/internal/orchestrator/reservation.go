@@ -586,6 +586,9 @@ func (p *resPoster) changed(ctx context.Context, st *store.Store, created store.
 		if _, past := transform.ReservationPast(p.src.res, p.opt.Reservation); past {
 			return outSkipped
 		}
+		if o, wait := p.waitForProfiles(ctx, st, hash); wait {
+			return o
+		}
 		body, ps, later := p.build(ctx, st)
 		raw, err := json.Marshal(body)
 		if body == nil || transform.HasErrors(ps) || err != nil {
@@ -600,6 +603,9 @@ func (p *resPoster) changed(ctx context.Context, st *store.Store, created store.
 			p.issue(transform.SeverityWarning, "RoomStay/TimeSpan/startTime", "", "export changed since the reservation was posted (cloud ID "+created.DstID+
 				"); it is not updated (the V5 stay departs "+departure+", on or before the business date): the file goes to UPDATE")
 			return outChanged
+		}
+		if o, wait := p.waitForProfiles(ctx, st, hash); wait {
+			return o
 		}
 		body, ps, later := p.build(ctx, st)
 		p.later, p.linkHash = later, hash
@@ -630,6 +636,47 @@ func (p *resPoster) changed(ctx context.Context, st *store.Store, created store.
 		}
 	}
 	return updateChanged(ctx, p.opt, c)
+}
+
+// waitForProfiles (phase 59e, docs/update-consistency-review.md U7): the update of a reservation
+// in OPERA Cloud whose export names a profile without a cloud ID (a new guest, company, agent,
+// contact or routing payee) is not built or sent: its update job waits on those profiles, as the
+// create does, and the next run sends it once they are in OPERA Cloud. Nothing is read from OPERA
+// Cloud. wait is false when every profile is there; an update job left waiting by an earlier run
+// is then made pending again, so it no longer names profiles that are done.
+func (p *resPoster) waitForProfiles(ctx context.Context, st *store.Store, hash string) (outcome, bool) {
+	missing := missingProfiles(ctx, p.src.res, nil, st)
+	if len(missing) == 0 {
+		if u, ok, err := st.Get(ctx, store.EntityReservation, p.rid, store.StepUpdate); err == nil && ok && u.Status == store.Waiting {
+			if _, err := st.Release(ctx, u); err != nil {
+				p.issue(transform.SeverityError, "", "", err.Error())
+				return outFailed, true
+			}
+		}
+		return outNone, false
+	}
+	// The block link follows this export as the update would make it follow (phase 59c): before
+	// 59e the update did so, then failed on the profile placeholder.
+	p.later = withShareBlock(missingBlocks(ctx, p.src.res, nil, p.opt.Reservation.SkippedBlocks, st), p.src.res, p.opt.Reservation)
+	p.linkHash = hash
+	if err := p.followExportBlock(ctx); err != nil {
+		p.issue(transform.SeverityError, blockLinkField, "", "block link: "+err.Error())
+		return outFailed, true
+	}
+	// The body version is known only once the profiles have cloud IDs, so the job holds the
+	// export's file hash until then (never equal to a body hash, so never taken as a version
+	// sent). The label is recorded: this newer export waits, an older one must not be sent
+	// meanwhile (store.Label). An inflight job (an earlier version's lost answer) stays inflight.
+	j, err := st.Requeue(ctx, store.EntityReservation, p.rid, store.StepUpdate, p.src.file, hash, p.src.res.Label)
+	if err == nil && (j.Status == store.Pending || j.Status == store.Waiting) {
+		_, err = st.Wait(ctx, j, missing)
+	}
+	if err != nil {
+		p.issue(transform.SeverityError, "", "", err.Error())
+		return outFailed, true
+	}
+	p.issue(transform.SeverityPending, "", "", "update waits for profile(s) without a cloud ID: "+strings.Join(missing, ", ")+"; sent once they are in OPERA Cloud")
+	return outWaiting, true
 }
 
 // versionSent reports whether version h of a record is recorded as sent (its StepUpdate done).
