@@ -782,6 +782,10 @@ func planProfile(ctx context.Context, src profileSource, opt Options) result {
 		if done && err == nil && (opt.UpdateChanged || opt.Profile.V5IDKeywordType != "") && !src.embedded {
 			res.after, res.problems = planProfileUpdate(ctx, src, opt)
 			res.changedInvalid = len(res.after) == 0 && transform.HasErrors(res.problems)
+			if !res.changedInvalid {
+				reqs, ps := planProfileResync(ctx, src, opt)
+				res.after, res.problems = append(res.after, reqs...), append(res.problems, ps...)
+			}
 		}
 		return res
 	}
@@ -878,6 +882,42 @@ func planProfileRetries(ctx context.Context, src profileSource, retry []store.Jo
 	return out
 }
 
+// planProfileResync (phase 59d): a profile in the cloud whose export changed opens its own steps
+// done with another file again, as the post does (resyncSteps). The dry run reads nothing, so it
+// plans each step's add with every V5 value (the most it may send) and says in a warning that
+// the post reads OPERA Cloud and deletes what the export no longer has.
+func planProfileResync(ctx context.Context, src profileSource, opt Options) ([]Request, []transform.Problem) {
+	created, ok, err := opt.Store.Get(ctx, store.EntityProfile, src.v5, store.StepCreate)
+	hash := (&fileHashes{}).of(src.file)
+	if err != nil || !ok || created.Status != store.Done || created.FileHash == hash {
+		return nil, nil
+	}
+	var steps []store.Job
+	var names []string
+	for _, step := range profileSteps {
+		j, ok, err := opt.Store.Get(ctx, store.EntityProfile, src.v5, step)
+		if err != nil || !ok || j.Status != store.Done || j.FileHash == hash {
+			continue // a failed or unfinished step is planned as a retry (planProfileRetries)
+		}
+		steps = append(steps, j)
+		names = append(names, retryName[step])
+	}
+	if len(steps) == 0 {
+		return nil, nil
+	}
+	what := "export changed: its own steps (" + strings.Join(names, ", ") + ") are read again at post time; "
+	if here, err := createdHere(ctx, opt.Store, created); err == nil && here {
+		what += "the values the V5 export no longer has are deleted (never the V5 ID stamp), the missing ones added"
+		if slices.Contains(names, retryName[store.StepARAccount]) {
+			// The store keeps the account's cloud ID, not its number: only the post can tell.
+			what += "; an AR number not found in OPERA Cloud deletes the old AR account and creates the new one (not counted in arAccounts)"
+		}
+	} else {
+		what += "the missing values are added; nothing is deleted (profile not created by this job store)"
+	}
+	return planProfileRetries(ctx, src, steps, opt), []transform.Problem{{Severity: transform.SeverityWarning, Problem: what}}
+}
+
 // planProfileUpdate (phase 19b): a profile in the cloud whose export and body changed plans
 // its putProfile. The cloud ids are read only at post time, so the body is built against an
 // empty cloud profile (every sub-record shown without its id) and a warning says so.
@@ -937,7 +977,7 @@ func planProfileUpdate(ctx context.Context, src profileSource, opt Options) ([]R
 		Entity: store.EntityProfile, SrcID: src.v5, File: src.file,
 		Operation: "putProfile", Method: "PUT", Path: "/crm/v1/profiles/" + created.DstID, Body: update,
 	}}, append(ps, transform.Problem{Severity: transform.SeverityWarning, Problem: what +
-		"; the cloud ids of its sub-records (and any note removal) are read with getProfile at post time"})
+		"; the cloud ids of its sub-records (and any removal of a changed note or of a duplicate address, phone or e-mail) are read with getProfile at post time"})
 }
 
 func planReservation(ctx context.Context, src reservationSource, rid string, opt transform.ReservationOptions, st *store.Store) result {

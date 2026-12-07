@@ -187,3 +187,16 @@ func (s *Store) ResolvedAR(ctx context.Context, v5No string) (cloudNo, accountID
 	}
 	return cloudNo, accountID, true, nil
 }
+
+// ARAccountResolved tells whether a cloud AR account is one told to the job store per V5 AR
+// number (resolved by hand, 23c, or made from the hotel's list, 22d): such an account is never
+// deleted when a profile's AR number changes (phase 59d).
+func (s *Store) ARAccountResolved(ctx context.Context, accountID string) (bool, error) {
+	if s == nil || s.version < 8 || accountID == "" {
+		return false, nil
+	}
+	var n int
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM jobs WHERE entity = ? AND step = ? AND status = 'done' AND dst_id = ?`,
+		EntityARAccount, StepCreate, accountID).Scan(&n)
+	return n > 0, err
+}

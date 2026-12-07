@@ -16,7 +16,9 @@ import (
 //   - id + type only: removed.
 // Hence every V5 address, phone, e-mail, URL and ID document carries the id of the cloud
 // record it replaces; one with no cloud counterpart is added; a cloud record V5 no longer has
-// is left (warning) and never sent id-only. Memberships are only added (putProfile refuses to
+// is left (warning) and never sent id-only, unless it is a duplicate (phase 59d, decisions.md
+// 2026-12-07 (4)): an address, phone, e-mail or note with the same type and value as another
+// record of the profile is removed id-only with the changed notes, before the update. Memberships are only added (putProfile refuses to
 // change a membership number, CRM00052, and re-posting one fails, known bug 4). A note with the
 // same type and title but new text is removed (id-only, its own PUT first) and added again.
 
@@ -146,6 +148,7 @@ type CloudRecord struct {
 	ID, Type, Key, Content string
 	Detail                 string // memberships: level and expiry, to report a change
 	Hotel                  string // notes: hotelId, "" = a global note (phase 48)
+	Primary                bool   // addresses, phones, e-mails: primaryInd (phase 59d: the copy kept)
 }
 
 // CloudProfile is what a profile update needs from getProfile.
@@ -230,13 +233,13 @@ func ParseCloudProfile(raw json.RawMessage) (CloudProfile, error) {
 	c := CloudProfile{Records: map[string][]CloudRecord{}, Fields: map[string]string{}, UDFs: map[string]string{}}
 	add := func(kind string, r CloudRecord) { c.Records[kind] = append(c.Records[kind], r) }
 	for _, a := range d.Addresses.AddressInfo {
-		add(KindAddress, CloudRecord{ID: a.ID, Type: idType(a.Type, a.Address.Type), Key: addressKey(a.Address), Content: addressContent(a.Address)})
+		add(KindAddress, CloudRecord{ID: a.ID, Type: idType(a.Type, a.Address.Type), Key: addressKey(a.Address), Content: addressContent(a.Address), Primary: a.Address.PrimaryInd})
 	}
 	for _, t := range d.Telephones.TelephoneInfo {
-		add(KindTelephone, CloudRecord{ID: t.ID, Type: idType(t.Type, t.Telephone.PhoneUseType, t.Telephone.PhoneTechType), Key: phoneKey(t.Telephone), Content: phoneContent(t.Telephone)})
+		add(KindTelephone, CloudRecord{ID: t.ID, Type: idType(t.Type, t.Telephone.PhoneUseType, t.Telephone.PhoneTechType), Key: phoneKey(t.Telephone), Content: phoneContent(t.Telephone), Primary: t.Telephone.PrimaryInd})
 	}
 	for _, e := range d.Emails.EmailInfo {
-		add(KindEmail, CloudRecord{ID: e.ID, Type: idType(e.Type, e.Email.Type), Key: norm(e.Email.Type), Content: norm(e.Email.EmailAddress)})
+		add(KindEmail, CloudRecord{ID: e.ID, Type: idType(e.Type, e.Email.Type), Key: norm(e.Email.Type), Content: norm(e.Email.EmailAddress), Primary: e.Email.PrimaryInd})
 	}
 	for _, u := range d.URLs.URLInfo {
 		add(KindURL, CloudRecord{ID: u.ID, Type: idType(u.Type, u.URL.Type), Key: norm(u.URL.Type), Content: norm(u.URL.Value)})
@@ -279,12 +282,13 @@ func ParseCloudProfile(raw json.RawMessage) (CloudProfile, error) {
 
 // UpdateExpect is what the read-back after the update must find.
 type UpdateExpect struct {
-	Counts     map[string]int      // kind -> records after the update
-	Values     map[string][]string // kind -> key + content of every record sent
-	RemovedIDs []string            // notes that must be gone
-	Surname    string
-	GivenName  string
-	Company    string
+	Counts map[string]int      // kind -> records after the update
+	Values map[string][]string // kind -> key + content of every record sent
+	// Removed: kind -> cloud ids that must be gone (changed notes; duplicates, phase 59d).
+	Removed   map[string][]string
+	Surname   string
+	GivenName string
+	Company   string
 	// Fields: single values the add-only update filled (phase 48): a customer field by its name,
 	// "udf:<NAME>" for a UDF, "name:<part>" for a name part.
 	Fields map[string]string
@@ -301,7 +305,7 @@ func ProfileUpdate(b *ProfileBody, c CloudProfile, profileID, hotelID string) (r
 		d = b.CompanyDetails
 	}
 	ids := []IDRef{{ID: profileID, Type: "Profile"}}
-	want = UpdateExpect{Counts: map[string]int{}, Values: map[string][]string{}}
+	want = UpdateExpect{Counts: map[string]int{}, Values: map[string][]string{}, Removed: map[string][]string{}}
 	for _, k := range subKinds {
 		want.Counts[k] = len(c.Records[k])
 	}
@@ -309,10 +313,39 @@ func ProfileUpdate(b *ProfileBody, c CloudProfile, profileID, hotelID string) (r
 		return nil, PutProfileBody{ProfileIDList: ids}, want, pr
 	}
 	sent := func(kind, key, content string) { want.Values[kind] = append(want.Values[kind], key+"\x00"+content) }
-	// match pairs V5 records to cloud ones; unpaired cloud records are reported and left.
+	// dupes: duplicate cloud records removed id-only before the update (phase 59d).
+	var dupes PutProfileDetails
+	drop := func(kind string, r CloudRecord) {
+		switch kind {
+		case KindAddress:
+			if dupes.Addresses == nil {
+				dupes.Addresses = &PutAddresses{}
+			}
+			dupes.Addresses.AddressInfo = append(dupes.Addresses.AddressInfo, PutAddressInfo{ID: r.ID, Type: r.Type})
+		case KindTelephone:
+			if dupes.Telephones == nil {
+				dupes.Telephones = &PutTelephones{}
+			}
+			dupes.Telephones.TelephoneInfo = append(dupes.Telephones.TelephoneInfo, PutTelephoneInfo{ID: r.ID, Type: r.Type})
+		case KindEmail:
+			if dupes.Emails == nil {
+				dupes.Emails = &PutEmails{}
+			}
+			dupes.Emails.EmailInfo = append(dupes.Emails.EmailInfo, PutEmailInfo{ID: r.ID, Type: r.Type})
+		}
+		want.Removed[kind] = append(want.Removed[kind], r.ID)
+		want.Counts[kind]--
+		pr.add(SeverityWarning, kind, "", fmt.Sprintf("the cloud profile has the same %s (type %s) twice; the copy with cloud id %s is removed", kind, r.Type, r.ID))
+	}
+	// match pairs V5 records to cloud ones; unpaired cloud records are reported and left, or
+	// removed when they are duplicates (addresses, phones, e-mails).
 	match := func(kind string, keys, contents []string) []int {
 		m, extra := pairBy(keys, contents, c.Records[kind], sameContentFor(kind))
 		for _, i := range extra {
+			if (kind == KindAddress || kind == KindTelephone || kind == KindEmail) && duplicateRecord(kind, c.Records[kind], i, m, extra, keys, contents) {
+				drop(kind, c.Records[kind][i])
+				continue
+			}
 			pr.add(SeverityWarning, kind, "", fmt.Sprintf("the cloud profile has a %s (%s) that the V5 export no longer has; it is left as it is", kind, describe(c.Records[kind][i])))
 		}
 		for _, j := range m {
@@ -497,7 +530,15 @@ func ProfileUpdate(b *ProfileBody, c CloudProfile, profileID, hotelID string) (r
 	}
 	m, extra := pairNotes(v5, c.Records[KindComment], hotelID)
 	for _, j := range extra {
-		pr.add(SeverityWarning, KindComment, "", fmt.Sprintf("the cloud profile has a note (%s) that the V5 export no longer has; it is left as it is", describe(c.Records[KindComment][j])))
+		old := c.Records[KindComment][j]
+		if duplicateNote(v5, c.Records[KindComment], extra, j, hotelID) {
+			remove = append(remove, PutCommentInfo{ID: old.ID, Type: old.Type})
+			want.Removed[KindComment] = append(want.Removed[KindComment], old.ID)
+			want.Counts[KindComment]--
+			pr.add(SeverityWarning, KindComment, "", fmt.Sprintf("the cloud profile has the same note (type %s) twice; the copy with cloud id %s is removed", old.Type, old.ID))
+			continue
+		}
+		pr.add(SeverityWarning, KindComment, "", fmt.Sprintf("the cloud profile has a note (%s) that the V5 export no longer has; it is left as it is", describe(old)))
 	}
 	for i, j := range m {
 		if j == noteThere {
@@ -506,7 +547,7 @@ func ProfileUpdate(b *ProfileBody, c CloudProfile, profileID, hotelID string) (r
 		if j >= 0 {
 			old := c.Records[KindComment][j]
 			remove = append(remove, PutCommentInfo{ID: old.ID, Type: old.Type})
-			want.RemovedIDs = append(want.RemovedIDs, old.ID)
+			want.Removed[KindComment] = append(want.Removed[KindComment], old.ID)
 			want.Counts[KindComment]--
 		}
 		note := v5[i]
@@ -518,7 +559,10 @@ func ProfileUpdate(b *ProfileBody, c CloudProfile, profileID, hotelID string) (r
 		u.Comments = &PutComments{CommentInfo: notes}
 	}
 	if len(remove) > 0 {
-		removals = &PutProfileBody{ProfileDetails: PutProfileDetails{Comments: &PutComments{CommentInfo: remove}}, ProfileIDList: ids}
+		dupes.Comments = &PutComments{CommentInfo: remove}
+	}
+	if dupes.Comments != nil || dupes.Addresses != nil || dupes.Telephones != nil || dupes.Emails != nil {
+		removals = &PutProfileBody{ProfileDetails: dupes, ProfileIDList: ids}
 	}
 	return removals, PutProfileBody{ProfileDetails: u, ProfileIDList: ids}, want, pr
 }
@@ -542,13 +586,7 @@ func CheckUpdate(want UpdateExpect, got CloudProfile) []string {
 			}
 		}
 	}
-	for _, id := range want.RemovedIDs {
-		for _, r := range got.Records[KindComment] {
-			if r.ID == id {
-				out = append(out, "note "+id+" not removed")
-			}
-		}
-	}
+	out = append(out, removedLeft(want.Removed, got)...)
 	if want.Surname != "" && !strings.EqualFold(want.Surname, got.Surname) {
 		out = append(out, "surname not stored as sent")
 	}
@@ -658,17 +696,82 @@ func notesByHotel(rs []CloudRecord) []CloudRecord {
 	return out
 }
 
-// RemovedNotesGone checks the read-back after the removal PUT.
-func RemovedNotesGone(removals *PutProfileBody, got CloudProfile) []string {
+// RemovedGone checks the read-back after the removal PUT: every changed note and duplicate it
+// removed (phase 59d: addresses, phones and e-mails too) is gone.
+func RemovedGone(want UpdateExpect, got CloudProfile) []string {
+	return removedLeft(want.Removed, got)
+}
+
+// removedLeft lists the removed records still in the cloud profile.
+func removedLeft(removed map[string][]string, got CloudProfile) []string {
 	var out []string
-	for _, n := range removals.ProfileDetails.Comments.CommentInfo {
-		for _, r := range got.Records[KindComment] {
-			if r.ID == n.ID {
-				out = append(out, "note "+n.ID+" not removed")
+	for _, k := range subKinds {
+		for _, id := range removed[k] {
+			for _, r := range got.Records[k] {
+				if r.ID == id {
+					out = append(out, k+" "+id+" not removed")
+				}
 			}
 		}
 	}
 	return out
+}
+
+// duplicateRecord tells whether unpaired cloud record i of a kind duplicates another record of the
+// profile (phase 59d): the same key and content as a record paired with V5 (its content after
+// the update, the V5 one), or as another unpaired record that is kept. Among unpaired copies the
+// primary is kept, else the first.
+func duplicateRecord(kind string, cloud []CloudRecord, i int, m, extra []int, keys, contents []string) bool {
+	same := sameContentFor(kind)
+	r := cloud[i]
+	for v, j := range m {
+		if j >= 0 && keys[v] == r.Key && same(r.Content, contents[v]) {
+			return true
+		}
+	}
+	var group []int
+	for _, k := range extra {
+		if cloud[k].Key == r.Key && same(r.Content, cloud[k].Content) {
+			group = append(group, k)
+		}
+	}
+	if len(group) < 2 {
+		return false
+	}
+	keep := group[0]
+	for _, k := range group {
+		if cloud[k].Primary {
+			keep = k
+			break
+		}
+	}
+	return i != keep
+}
+
+// duplicateNote tells whether unpaired cloud note j (of this hotel or global) duplicates a note
+// that stays: a V5 note of the same scope, type, title and text (sent or already there), or an
+// earlier unpaired note of the same scope with the same type, title and text (phase 59d).
+func duplicateNote(v5 []ProfileNote, cloud []CloudRecord, extra []int, j int, hotelID string) bool {
+	r := cloud[j]
+	scope := noteScope(r.Hotel, hotelID)
+	for _, n := range v5 {
+		ns := "own"
+		if strings.TrimSpace(n.HotelID) == "" {
+			ns = "global"
+		}
+		if ns == scope && noteKey(n) == r.Key && norm(n.Text.Value) == r.Content {
+			return true
+		}
+	}
+	for _, k := range extra {
+		if k == j {
+			return false
+		}
+		if c := cloud[k]; noteScope(c.Hotel, hotelID) == scope && c.Key == r.Key && c.Content == r.Content {
+			return true
+		}
+	}
+	return false
 }
 
 // pair matches each V5 record to a cloud record with the same key: an identical one first,

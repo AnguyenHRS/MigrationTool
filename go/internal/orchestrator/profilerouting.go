@@ -15,6 +15,7 @@ import (
 // cashiering details are read first: codes already there are matched and not sent again. The
 // PUT carries the entries the profile has (the PUT may replace the list) and one entry per
 // missing code, as the original tool sent it. Read back after (a 2xx alone is not proof on UAT).
+// Phase 59d: on a profile it may prune, the codes the export no longer has are left out of it.
 func (p *poster) profileRouting(ctx context.Context, profileID string, want []string, hash string) outcome {
 	ctx = store.WithJob(ctx, store.EntityProfile, p.src.v5, store.StepProfileRouting)
 	st := p.opt.Store
@@ -57,6 +58,25 @@ func (p *poster) profileRouting(ctx context.Context, profileID string, want []st
 		}
 		return out
 	}
+	// extra: the codes at this hotel the export no longer has (phase 59d).
+	hotel := p.opt.Profile.HotelID
+	extra := func(have []ohip.CashieringDetail) []string {
+		if !p.prune {
+			return nil
+		}
+		var out []string
+		for _, d := range have {
+			if d.HotelID != "" && d.HotelID != hotel {
+				continue
+			}
+			for _, c := range d.Codes {
+				if !slices.Contains(want, c) && !slices.Contains(out, c) {
+					out = append(out, c)
+				}
+			}
+		}
+		return out
+	}
 	read := func() ([]ohip.CashieringDetail, error) {
 		return p.opt.Cloud.ProfileCashiering(ctx, profileID)
 	}
@@ -69,8 +89,15 @@ func (p *poster) profileRouting(ctx context.Context, profileID string, want []st
 		skippedRead(p.opt, "profile", p.src.v5, "routing")
 	}
 	send := missing(have)
-	if len(send) > 0 {
-		raw, err := json.Marshal(transform.NewProfileRoutingBody(p.opt.Profile.HotelID, cashieringOf(have), send))
+	drop := extra(have)
+	if len(send) > 0 || len(drop) > 0 {
+		// The PUT replaces the hotel's entry (31b): the codes to delete are left out of it; an
+		// entry with no code left is sent empty (verified on UAT HRSSG 2026-12-07).
+		existing := cashieringOf(have)
+		for i := range existing {
+			existing[i].Codes = slices.DeleteFunc(existing[i].Codes, func(c string) bool { return slices.Contains(drop, c) })
+		}
+		raw, err := json.Marshal(transform.NewProfileRoutingBody(hotel, existing, send))
 		if err != nil {
 			return fail(err.Error())
 		}
@@ -87,12 +114,21 @@ func (p *poster) profileRouting(ctx context.Context, profileID string, want []st
 		if left := missing(have); len(left) > 0 {
 			return fail("profile routing code " + strings.Join(left, ",") + " was accepted by OHIP but is not on profile " + profileID)
 		}
+		if left := extra(have); len(drop) > 0 && len(left) > 0 {
+			return fail("profile routing code " + strings.Join(left, ",") + ": the delete was accepted by OHIP but it is still on profile " + profileID)
+		}
+		for _, c := range drop {
+			p.deleted(field, "routing code "+c, profileID)
+		}
 	}
 	if _, err := st.Done(ctx, j, profileID); err != nil {
 		p.issue(transform.SeverityError, field, codes, err.Error())
 		return outFailed
 	}
-	if len(send) == 0 {
+	switch {
+	case len(drop) > 0:
+		return outUpdated // a value the V5 export no longer has was deleted (phase 59d)
+	case len(send) == 0:
 		return outMatched
 	}
 	return outCreated

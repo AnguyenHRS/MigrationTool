@@ -56,6 +56,43 @@ func (c *Client) ProfileNegotiatedRates(ctx context.Context, profileID string) (
 	return out, nil
 }
 
+// NegotiatedRatesRaw returns getNegotiatedRatesForGivenProfile's answer at this hotel as OPERA
+// sent it (probe negotiated, phase 59d: which IDs the answer carries for deleteNegotiatedRates).
+// HTTP 204 gives nil. Read-only.
+func (c *Client) NegotiatedRatesRaw(ctx context.Context, profileID string) ([]byte, error) {
+	const op = "getNegotiatedRatesForGivenProfile"
+	hotel := c.cfg.HotelID
+	resp, err := c.rtp.GetNegotiatedRatesForGivenProfile(ctx, profileID, &rtp.GetNegotiatedRatesForGivenProfileParams{HotelCode: &hotel})
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", op, err)
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		return nil, &HTTPError{Op: op, Status: resp.StatusCode, Detail: problemText(b)}
+	}
+	return b, nil
+}
+
+// DeleteNegotiatedRate removes one negotiated rate of a profile at this hotel
+// (deleteNegotiatedRates, phase 59d): the link of rate plan k.RatePlan that starts on k.Start.
+// The path's ratePlanId is the rate plan code: getNegotiatedRatesForGivenProfile gives no other
+// ID (UAT HRSSG 2026-12-07).
+func (c *Client) DeleteNegotiatedRate(ctx context.Context, profileID string, k NegotiatedKey) error {
+	ctx = tagged(ctx, "deleteNegotiatedRates", nil, profileID)
+	const op = "deleteNegotiatedRates"
+	resp, err := c.rtp.DeleteNegotiatedRates(ctx, c.cfg.HotelID, profileID, k.Start, k.RatePlan)
+	if err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		return &HTTPError{Op: op, Status: resp.StatusCode, Detail: problemText(b)}
+	}
+	return nil
+}
+
 // CreateNegotiatedRates sends one postNegotiatedRates body (transform.NegotiatedRatesBody).
 func (c *Client) CreateNegotiatedRates(ctx context.Context, body []byte) error {
 	ctx = tagged(ctx, "postNegotiatedRates", body, "")

@@ -6,6 +6,7 @@ generate:
 output: rtp/rtp.gen.go
 output-options:
   include-operation-ids:
+    - deleteNegotiatedRates
     - getHotelPackageForecastGroups
     - getNegotiatedRatesForGivenProfile
     - getPackage

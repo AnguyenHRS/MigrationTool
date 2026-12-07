@@ -29,6 +29,9 @@ func runProbe(ctx context.Context, args []string, g *globals, stdout, stderr io.
 	if len(args) > 0 && args[0] == "reservation" {
 		return runProbeReservation(ctx, args[1:], g, stdout, stderr)
 	}
+	if len(args) > 0 && (args[0] == "negotiated" || args[0] == "preferences") {
+		return runProbeNegotiated(ctx, args[0], args[1:], g, stdout, stderr)
+	}
 	if len(args) == 0 || args[0] != "search" {
 		fmt.Fprintln(stderr, probeUsage)
 		return exitError
@@ -209,7 +212,7 @@ func errSuffix(e string) string {
 	return " (" + e + ")"
 }
 
-const probeProfileUsage = "usage: oxi2ohip probe profile <cloud profile ID>"
+const probeProfileUsage = "usage: oxi2ohip probe profile [--records] <cloud profile ID>"
 
 // runProbeProfile reads one cloud profile (getProfile, the update's fetch: Profile and Comment
 // among others) and prints what OPERA Cloud stored of its UDFs and notes. A create is never read
@@ -217,6 +220,9 @@ const probeProfileUsage = "usage: oxi2ohip probe profile <cloud profile ID>"
 // comments were kept. Read-only.
 func runProbeProfile(ctx context.Context, args []string, g *globals, stdout, stderr io.Writer) int {
 	fs := newFlagSet("probe profile", g, stderr)
+	// --records: print the sub-records as the profile update pairs them (cloud id, type, key,
+	// content), instead of the UDFs and notes (phase 59d: duplicates).
+	records := fs.Bool("records", false, "print addresses, phones, e-mails, URLs, ID documents and notes with their cloud ids")
 	if err := fs.Parse(args); err != nil {
 		return exitError
 	}
@@ -245,7 +251,74 @@ func runProbeProfile(ctx context.Context, args []string, g *globals, stdout, std
 		fmt.Fprintln(stderr, "probe:", err)
 		return exitError
 	}
+	if *records {
+		c, err := transform.ParseCloudProfile(raw)
+		if err != nil {
+			fmt.Fprintln(stderr, "probe:", err)
+			return exitError
+		}
+		for _, kind := range []string{transform.KindAddress, transform.KindTelephone, transform.KindEmail, transform.KindURL, transform.KindIdentification, transform.KindComment} {
+			for _, r := range c.Records[kind] {
+				fmt.Fprintf(stdout, "%s\tid %s\ttype %s\tkey %q\tcontent %q\n", kind, r.ID, r.Type, r.Key, r.Content)
+			}
+		}
+		return exitOK
+	}
 	return printUDFsAndComments(raw, stdout, stderr)
+}
+
+const probeNegotiatedUsage = "usage: oxi2ohip probe negotiated|preferences <cloud profile ID>"
+
+// runProbeNegotiated prints a cloud profile's negotiated rates (getNegotiatedRatesForGivenProfile)
+// or preferences (getProfile preferenceCollection) at the hotel as OPERA Cloud sends them, to see
+// what the 59d deletes can take (phase 59d). Read-only.
+func runProbeNegotiated(ctx context.Context, what string, args []string, g *globals, stdout, stderr io.Writer) int {
+	fs := newFlagSet("probe "+what, g, stderr)
+	if err := fs.Parse(args); err != nil {
+		return exitError
+	}
+	if fs.NArg() != 1 || strings.TrimSpace(fs.Arg(0)) == "" {
+		fmt.Fprintln(stderr, probeNegotiatedUsage)
+		return exitError
+	}
+	cfg, warnings, err := config.Load(g.env)
+	for _, w := range warnings {
+		fmt.Fprintln(stderr, "warning:", w)
+	}
+	if err != nil {
+		fmt.Fprintln(stderr, "probe:", err)
+		return exitError
+	}
+	hc := newHTTPClient()
+	// GETs only (and the token request): Claude Code may run this on production (rule 10).
+	hc.Transport = ohip.ReadOnly(hc.Transport)
+	client, err := ohip.New(cfg, auth.New(cfg, hc), hc)
+	if err != nil {
+		fmt.Fprintln(stderr, "probe:", err)
+		return exitError
+	}
+	var raw []byte
+	if what == "preferences" {
+		raw, err = client.ProfilePreferencesRaw(ctx, strings.TrimSpace(fs.Arg(0)))
+	} else {
+		raw, err = client.NegotiatedRatesRaw(ctx, strings.TrimSpace(fs.Arg(0)))
+	}
+	if err != nil {
+		fmt.Fprintln(stderr, "probe:", err)
+		return exitError
+	}
+	if len(raw) == 0 {
+		fmt.Fprintln(stdout, "no "+what+" (HTTP 204)")
+		return exitOK
+	}
+	var v any
+	if err := json.Unmarshal(raw, &v); err != nil {
+		fmt.Fprintln(stderr, "probe: answer is not JSON:", err)
+		return exitError
+	}
+	out, _ := json.MarshalIndent(v, "", "  ")
+	fmt.Fprintln(stdout, string(out))
+	return exitOK
 }
 
 const probeReservationUsage = "usage: oxi2ohip probe reservation [--confirmation] [--find <text> | --all] <cloud reservation ID | confirmation number>"

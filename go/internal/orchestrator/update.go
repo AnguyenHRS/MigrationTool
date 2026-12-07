@@ -308,8 +308,8 @@ func versionSeed(file string, raw []byte, label int64) *store.VersionSeed {
 	return &store.VersionSeed{File: file, Hash: bodyHash(raw), Label: label}
 }
 
-// profileUpdater (phase 19b): read the cloud profile, remove the notes whose text changed (own
-// PUT, read back), send the whole profile with the cloud ids of its sub-records, read back.
+// profileUpdater (phase 19b): read the cloud profile, remove the notes whose text changed and the
+// duplicate addresses, phones, e-mails and notes (phase 59d) (own PUT, read back), send the whole profile with the cloud ids of its sub-records, read back.
 // Every attempt starts from a fresh read, so a run after a failure or a lost answer carries the
 // ids of what the earlier one stored and never adds a sub-record twice.
 //
@@ -370,14 +370,14 @@ func profileUpdater(opt PostOptions, issue func(severity, field, code, problem s
 		}
 		if removals != nil {
 			if err := put(*removals); err != nil {
-				return fmt.Errorf("note removal: %w", err)
+				return fmt.Errorf("note or duplicate removal: %w", err)
 			}
 			after, err := read()
 			if err != nil {
 				return err
 			}
-			if diff := transform.RemovedNotesGone(removals, after); len(diff) > 0 {
-				return readBackError("putProfile accepted the note removal but " + strings.Join(diff, "; "))
+			if diff := transform.RemovedGone(want, after); len(diff) > 0 {
+				return readBackError("putProfile accepted the removal but " + strings.Join(diff, "; "))
 			}
 		}
 		uctx := ctx
@@ -407,10 +407,7 @@ func profileUpdater(opt PostOptions, issue func(severity, field, code, problem s
 // Such a PUT is sent under ohip.NoRepeat (phase 32l, review H2); the next run reads first.
 func profileAdds(want transform.UpdateExpect, cloud transform.CloudProfile) bool {
 	for k, n := range want.Counts {
-		have := len(cloud.Records[k])
-		if k == transform.KindComment {
-			have -= len(want.RemovedIDs)
-		}
+		have := len(cloud.Records[k]) - len(want.Removed[k]) // changed notes and duplicates go first
 		if n > have {
 			return true
 		}

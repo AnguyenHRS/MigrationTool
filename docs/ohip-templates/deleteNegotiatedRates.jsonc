@@ -1,0 +1,12 @@
+// deleteNegotiatedRates: removes one negotiated rate of a profile at a hotel (path only, no body).
+// VERIFIED on UAT HRSSG 2026-12-07 (phase 59d): agent 7832567, the 24f test link B-BAR
+// 2026-12-01..2027-12-31; answered 2xx, read back with getNegotiatedRatesForGivenProfile: B-BAR
+// gone, the profile's RACK link (2012-01-24, open) kept.
+// {ratePlanId} is the rate plan CODE: getNegotiatedRatesForGivenProfile answers ratePlanCode
+// only, and no rtp schema has a ratePlanId field. {startDate} is the link's start (YYYY-MM-DD),
+// as the read gives it in rateInfoList[].start.
+// One try, no retry: a lost answer is settled by reading the profile's links again.
+//
+// DELETE {gateway}/rtp/v1/hotels/HRSSG/profiles/7832567/startDate/2026-12-01/negotiatedRates/B-BAR
+// headers: x-app-key, x-hotelid HRSSG, Authorization Bearer
+{}

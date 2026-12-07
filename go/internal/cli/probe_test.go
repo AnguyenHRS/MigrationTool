@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -85,5 +86,68 @@ func TestProbeUsage(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := run(context.Background(), []string{"probe", "search"}, &stdout, &stderr); code != exitError {
 		t.Errorf("exit %d without --file or --name", code)
+	}
+}
+
+// TestProbeNegotiatedPreferences (phase 59d): probe negotiated and probe preferences print the
+// cloud answer as it is, with GETs only; an empty answer (204) says so. The env names a UAT host;
+// the HTTP client dials the local test server for it.
+func TestProbeNegotiatedPreferences(t *testing.T) {
+	var others atomic.Int32
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /oauth/v1/tokens", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"access_token":"tok","expires_in":3600}`)
+	})
+	mux.HandleFunc("GET /rtp/v1/profiles/{id}/negotiatedRates", func(w http.ResponseWriter, r *http.Request) {
+		if r.PathValue("id") == "empty" {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		fmt.Fprint(w, `{"negotiatedRates":[{"ratePlanCode":"BBAR","start":"2026-01-01"}]}`)
+	})
+	mux.HandleFunc("GET /crm/v1/profiles/{id}", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"profileDetails":{"preferenceCollection":[{"preferenceType":"SPECIALS","preferences":[{"preferenceValue":"NS"}]}],`+
+			`"telephones":{"telephoneInfo":[{"id":"T9","type":"Telephone","telephone":{"phoneNumber":"1","phoneTechType":"PHONE","phoneUseType":"BUSINESS"}}]}}}`)
+	})
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		others.Add(1)
+		w.WriteHeader(http.StatusNotFound)
+	})
+	srv := httptest.NewTLSServer(mux)
+	t.Cleanup(srv.Close)
+	old := newHTTPClient
+	tr := srv.Client().Transport.(*http.Transport).Clone()
+	tr.TLSClientConfig.ServerName = "example.com" // the httptest certificate's name
+	tr.DialContext = func(ctx context.Context, network, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, network, srv.Listener.Addr().String())
+	}
+	newHTTPClient = func() *http.Client { return &http.Client{Transport: tr} }
+	t.Cleanup(func() { newHTTPClient = old })
+	env := writeEnv(t, "https://probe.oc-test.com", "")
+	settings := filepath.Join(t.TempDir(), "absent.json")
+
+	for _, tc := range []struct{ what, id, want string }{
+		{"negotiated", "7832567", `"ratePlanCode": "BBAR"`},
+		{"negotiated", "empty", "no negotiated (HTTP 204)"},
+		{"preferences", "7970519", `"preferenceValue": "NS"`},
+	} {
+		var stdout, stderr bytes.Buffer
+		code := run(context.Background(), []string{"probe", tc.what, "--env", env, "--settings", settings, tc.id}, &stdout, &stderr)
+		if code != exitOK || !strings.Contains(stdout.String(), tc.want) {
+			t.Errorf("%s %s: exit %d, stdout %s, stderr %s", tc.what, tc.id, code, stdout.String(), stderr.String())
+		}
+	}
+	// probe profile --records: the sub-records as the profile update pairs them (duplicates).
+	var stdout, stderr bytes.Buffer
+	code := run(context.Background(), []string{"probe", "profile", "--env", env, "--settings", settings, "--records", "7970519"}, &stdout, &stderr)
+	if code != exitOK || !strings.Contains(stdout.String(), "phone\tid T9\ttype Telephone") {
+		t.Errorf("records: exit %d, stdout %q, stderr %s", code, stdout.String(), stderr.String())
+	}
+	if others.Load() != 0 {
+		t.Errorf("%d other requests", others.Load())
+	}
+	stdout.Reset()
+	if code := run(context.Background(), []string{"probe", "negotiated", "--env", env}, &stdout, &stderr); code != exitError {
+		t.Errorf("no profile ID: exit %d", code)
 	}
 }

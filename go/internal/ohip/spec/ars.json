@@ -5061,6 +5061,102 @@
       }
     },
     "/ars/v1/hotels/{hotelId}/accounts/{accountId}": {
+      "delete": {
+        "description": "Use this API to delete account detail for given unique account id. Use get accounts to find account id. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003edeleteAccount\u003c/p\u003e",
+        "operationId": "deleteAccount",
+        "parameters": [
+          {
+            "description": "Unique ID of the account",
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Unique ID of the hotel",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/status"
+                }
+              }
+            },
+            "description": "HATEOAS links which help the consumer to navigate to resources",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              },
+              "Location": {
+                "description": "Location of newly created resource",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Delete Account ",
+        "tags": [
+          "AccountsReceivables"
+        ]
+      },
       "get": {
         "description": "Use this API to search for account receivable type account's  detail for given account id. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetAccount\u003c/p\u003e",
         "operationId": "getAccount",

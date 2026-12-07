@@ -80,9 +80,15 @@ type fakeCloud struct {
 	commDels    []ohip.CommissionAccountKey            // deleteProfileCommissionAccount calls
 	commErr     func(n int) (error, bool)              // error for the nth setProfileCommissionAccount; true: applied anyway
 	commDrop    bool                                   // accept setProfileCommissionAccount but store nothing
-	relations   map[string][]ohip.RelationshipKey      // cloud profile ID -> its relationships (both sides, as OPERA)
-	relPosts    int
-	relErr      func(n int) (error, bool) // error for the nth postProfileRelationship; true: applied anyway (lost answer)
+	// Phase 59d deletes: what each delete call removed, and the refusal of deleteAccount.
+	kwDels    []string                          // "type=value" per keyword-removal putProfile
+	prefDels  []string                          // "type/value global|hotel" per deletePreference / deleteGlobalPreference
+	negDels   []string                          // "plan start" per deleteNegotiatedRates
+	arDels    []string                          // account IDs per deleteAccount
+	arDelErr  error                             // deleteAccount answer (nil: deleted)
+	relations map[string][]ohip.RelationshipKey // cloud profile ID -> its relationships (both sides, as OPERA)
+	relPosts  int
+	relErr    func(n int) (error, bool) // error for the nth postProfileRelationship; true: applied anyway (lost answer)
 	// cashiering: cloud profile ID -> its cashiering details (phase 31a); the PUT replaces them.
 	cashiering map[string][]ohip.CashieringDetail
 	cashPuts   int

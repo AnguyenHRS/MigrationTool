@@ -1,0 +1,13 @@
+// deletePreference / deleteGlobalPreference: remove one preference of a profile (path only, no
+// body), as Oracle's samples "delete Preference" and "delete Global Preference".
+// VERIFIED on UAT HRSSG 2026-12-07 (phase 59d), profile 7970519, each answered 2xx and read back
+// with getProfile (fetchInstructions Preference, hotelId HRSSG):
+//   - hotel preference SMOKING/NS (global false, hotels [HRSSG], the 24e test item): gone.
+//   - global preference ROOMFEATURES/AWAYL, first added for the test with postPreference
+//     (global true, read back global true), then deleted with deleteGlobalPreference: gone.
+// Which one to call follows the preference's "global" flag as getProfile returns it.
+//
+// DELETE {gateway}/crm/v1/profiles/7970519/hotels/HRSSG/preferenceType/SMOKING/preferences/NS
+// DELETE {gateway}/crm/v1/profiles/7970519/preferenceType/ROOMFEATURES/preferences/AWAYL
+// headers: x-app-key, x-hotelid HRSSG, Authorization Bearer
+{}

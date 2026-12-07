@@ -21,6 +21,20 @@
 // plus "statusCode": "ACTIVE" and profileIdList. HRSHK_V5=29464 was removed and no other
 // profile data changed. getProfile gives a keyword no id: type + current value identify it.
 // A body with "keywordDetail": {"newKeyword": ""} answers 2xx and removes nothing.
+// Remove an address or a phone (phase 59d: a duplicate sub-record), VERIFIED on UAT HRSSG
+// 2026-12-07, profile 7970519: the record's cloud id and its type as getProfile answers them,
+// nothing else of the profile, each answered 2xx and read back gone, every other address,
+// phone, e-mail and note of the profile unchanged:
+//   {"profileDetails": {"telephones": {"telephoneInfo": [{"id": "12170710", "type": "BUSINESS"}]}},
+//    "profileIdList": [{"id": "7970519", "type": "Profile"}]}
+//   {"profileDetails": {"addresses": {"addressInfo": [{"id": "10269370", "type": "BUSINESS"}]}},
+//    "profileIdList": [{"id": "7970519", "type": "Profile"}]}
+// An e-mail is removed the same way, VERIFIED on UAT HRSSG 2026-12-07, profile 8209230 (two
+// identical phones and two identical e-mails): one PUT removed phone 12383366 and e-mail
+// 12383372, read back gone, the kept copies 12383368 and 12383370 unchanged:
+//   {"profileDetails": {"telephones": {"telephoneInfo": [{"id": "12383366", "type": "BUSINESS"}]},
+//                       "emails": {"emailInfo": [{"id": "12383372", "type": "EMAIL"}]}},
+//    "profileIdList": [{"id": "8209230", "type": "Profile"}]}
 // Add a profile note (phase 24a, Update missing data): the collection's request "Profile |
 // Add Internal Notes by Profile ID" (Newsamples/PatchingOHIP/Patching_ORS_Migration_NEW.
 // postman_collection.json), copied with the user's OK 2026-11-14. Verified on UAT HRSSG

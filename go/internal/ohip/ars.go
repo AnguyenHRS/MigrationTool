@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
+	"io"
 
 	"oxi2ohip/internal/ohip/gen/ars"
 )
@@ -96,6 +98,23 @@ func (c *Client) arAccountsPage(ctx context.Context, p *ars.GetAccountsParams, o
 func (c *Client) CreateARAccount(ctx context.Context, body []byte) (string, error) {
 	ctx = tagged(ctx, "postAccount", body, "")
 	return created("postAccount")(c.ars.PostAccountWithBody(ctx, c.cfg.HotelID, "application/json", bytes.NewReader(body)))
+}
+
+// DeleteARAccount removes an AR account of this hotel by its cloud ID (deleteAccount, phase 59d:
+// an AR number changed in V5, decision Q4). Path only, no body.
+func (c *Client) DeleteARAccount(ctx context.Context, accountID string) error {
+	ctx = tagged(ctx, "deleteAccount", nil, accountID)
+	const op = "deleteAccount"
+	resp, err := c.ars.DeleteAccount(ctx, c.cfg.HotelID, accountID)
+	if err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		return &HTTPError{Op: op, Status: resp.StatusCode, Detail: problemText(b)}
+	}
+	return nil
 }
 
 // GetARAccount reads one AR account with its comments (getAccount, fetchInstructions Account and

@@ -3347,6 +3347,13 @@ type ClientInterface interface {
 	// Corresponds with PUT /rtp/v1/hotels/{hotelId}/packages/{packageCode} (the `PutPackage` operationId).
 	PutPackageWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, packageCode string, body PutPackageApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// DeleteNegotiatedRates Delete negotiated rates
+	//
+	// This API allows you to delete negotiated rate. <p><strong>OperationId:</strong>deleteNegotiatedRates</p>
+	//
+	// Corresponds with DELETE /rtp/v1/hotels/{hotelId}/profiles/{profileId}/startDate/{startDate}/negotiatedRates/{ratePlanId} (the `DeleteNegotiatedRates` operationId).
+	DeleteNegotiatedRates(ctx context.Context, hotelId string, profileId string, startDate string, ratePlanId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// PostRatePlanWithBody Create rate plans
 	//
 	// This API allows you to create Rate Plans for a given hotel ID. <p><strong>OperationId:</strong>postRatePlan</p>
@@ -3586,6 +3593,23 @@ func (c *Client) PutPackageWithBody(ctx context.Context, hotelId string, package
 // Corresponds with PUT /rtp/v1/hotels/{hotelId}/packages/{packageCode} (the `PutPackage` operationId).
 func (c *Client) PutPackageWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, packageCode string, body PutPackageApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPutPackageRequestWithApplicationJSONCharsetUTF8Body(c.Server, hotelId, packageCode, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteNegotiatedRates Delete negotiated rates
+//
+// This API allows you to delete negotiated rate. <p><strong>OperationId:</strong>deleteNegotiatedRates</p>
+//
+// Corresponds with DELETE /rtp/v1/hotels/{hotelId}/profiles/{profileId}/startDate/{startDate}/negotiatedRates/{ratePlanId} (the `DeleteNegotiatedRates` operationId).
+func (c *Client) DeleteNegotiatedRates(ctx context.Context, hotelId string, profileId string, startDate string, ratePlanId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteNegotiatedRatesRequest(c.Server, hotelId, profileId, startDate, ratePlanId)
 	if err != nil {
 		return nil, err
 	}
@@ -4156,6 +4180,61 @@ func NewPutPackageRequestWithBody(server string, hotelId string, packageCode str
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteNegotiatedRatesRequest constructs an http.Request for the DeleteNegotiatedRates method
+func NewDeleteNegotiatedRatesRequest(server string, hotelId string, profileId string, startDate string, ratePlanId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "hotelId", hotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "profileId", profileId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "startDate", startDate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam3 string
+
+	pathParam3, err = runtime.StyleParamWithOptions("simple", false, "ratePlanId", ratePlanId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/rtp/v1/hotels/%s/profiles/%s/startDate/%s/negotiatedRates/%s", pathParam0, pathParam1, pathParam2, pathParam3)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -5204,6 +5283,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /rtp/v1/hotels/{hotelId}/packages/{packageCode} (the `PutPackage` operationId).
 	PutPackageWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, packageCode string, body PutPackageApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PutPackageResponse, error)
 
+	// DeleteNegotiatedRatesWithResponse Delete negotiated rates
+	//
+	// This API allows you to delete negotiated rate. <p><strong>OperationId:</strong>deleteNegotiatedRates</p>
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /rtp/v1/hotels/{hotelId}/profiles/{profileId}/startDate/{startDate}/negotiatedRates/{ratePlanId} (the `DeleteNegotiatedRates` operationId).
+	DeleteNegotiatedRatesWithResponse(ctx context.Context, hotelId string, profileId string, startDate string, ratePlanId string, reqEditors ...RequestEditorFn) (*DeleteNegotiatedRatesResponse, error)
+
 	// PostRatePlanWithBodyWithResponse Create rate plans
 	//
 	// This API allows you to create Rate Plans for a given hotel ID. <p><strong>OperationId:</strong>postRatePlan</p>
@@ -5655,6 +5743,76 @@ func (r PutPackageResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PutPackageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// DeleteNegotiatedRatesResponse200Headers the declared response headers of an HTTP 200 response for DeleteNegotiatedRates
+type DeleteNegotiatedRatesResponse200Headers struct {
+	ContentLanguage *string
+	Location        *string
+}
+
+type DeleteNegotiatedRatesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *Status
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *DeleteNegotiatedRatesResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r DeleteNegotiatedRatesResponse) GetApplicationjsonCharsetUTF8200() *Status {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DeleteNegotiatedRatesResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeleteNegotiatedRatesResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r DeleteNegotiatedRatesResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteNegotiatedRatesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteNegotiatedRatesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteNegotiatedRatesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteNegotiatedRatesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -6337,6 +6495,21 @@ func (c *ClientWithResponses) PutPackageWithApplicationJSONCharsetUTF8BodyWithRe
 	return ParsePutPackageResponse(rsp)
 }
 
+// DeleteNegotiatedRatesWithResponse Delete negotiated rates
+//
+// This API allows you to delete negotiated rate. <p><strong>OperationId:</strong>deleteNegotiatedRates</p>
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /rtp/v1/hotels/{hotelId}/profiles/{profileId}/startDate/{startDate}/negotiatedRates/{ratePlanId} (the `DeleteNegotiatedRates` operationId).
+func (c *ClientWithResponses) DeleteNegotiatedRatesWithResponse(ctx context.Context, hotelId string, profileId string, startDate string, ratePlanId string, reqEditors ...RequestEditorFn) (*DeleteNegotiatedRatesResponse, error) {
+	rsp, err := c.DeleteNegotiatedRates(ctx, hotelId, profileId, startDate, ratePlanId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteNegotiatedRatesResponse(rsp)
+}
+
 // PostRatePlanWithBodyWithResponse Create rate plans
 //
 // This API allows you to create Rate Plans for a given hotel ID. <p><strong>OperationId:</strong>postRatePlan</p>
@@ -6959,6 +7132,100 @@ func ParsePutPackageResponse(rsp *http.Response) (*PutPackageResponse, error) {
 	switch {
 	case rsp.StatusCode == 200:
 		var headers PutPackageResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseDeleteNegotiatedRatesResponse parses an HTTP response from a DeleteNegotiatedRatesWithResponse call
+func ParseDeleteNegotiatedRatesResponse(rsp *http.Response) (*DeleteNegotiatedRatesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteNegotiatedRatesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers DeleteNegotiatedRatesResponse200Headers
 		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {

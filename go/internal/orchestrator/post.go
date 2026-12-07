@@ -50,6 +50,11 @@ type Cloud interface {
 	AddProfileCommissionAccount(ctx context.Context, profileID string, body []byte) error
 	SetProfileCommissionAccount(ctx context.Context, profileID string, body []byte) error
 	DeleteProfileCommissionAccount(ctx context.Context, profileID string, k ohip.CommissionAccountKey) error
+	// Phase 59d: the deletes of a profile's own steps re-synced on a changed export.
+	RemoveProfileKeywords(ctx context.Context, profileID string, body []byte) error
+	DeletePreference(ctx context.Context, profileID string, k ohip.PreferenceKey, global bool) error
+	DeleteNegotiatedRate(ctx context.Context, profileID string, k ohip.NegotiatedKey) error
+	DeleteARAccount(ctx context.Context, accountID string) error
 	ProfileCashiering(ctx context.Context, profileID string) ([]ohip.CashieringDetail, error)
 	ChangeProfileCashiering(ctx context.Context, profileID string, body []byte) error
 	ReservationShares(ctx context.Context, reservationID string) ([]string, error)
@@ -196,6 +201,7 @@ type ARCounts struct {
 	Existing   int `json:"existing"` // already on the profile (this or an earlier run)
 	Failed     int `json:"failed"`
 	Unfinished int `json:"unfinished"`
+	Updated    int `json:"updated,omitempty"` // a changed export deleted values V5 no longer has (phase 59d)
 	Waiting    int `json:"waiting,omitempty"` // relationships: the other profile has no cloud ID yet
 }
 
@@ -975,6 +981,8 @@ func (c *ARCounts) add(o outcome) {
 	switch o {
 	case outCreated:
 		c.Created++
+	case outUpdated:
+		c.Updated++
 	case outMatched, outSkipped:
 		c.Existing++
 	case outFailed, outInvalid:
@@ -993,6 +1001,8 @@ type poster struct {
 	out jobResult
 	// clean: the profile was created clean in this run (phase 32o), see readFirst.
 	clean bool
+	// prune: the steps delete what the export no longer has (phase 59d, mayPrune).
+	prune bool
 }
 
 // readFirst tells an extra step whether to read the record before its write. A record created
@@ -1080,6 +1090,9 @@ func postProfile(ctx context.Context, src profileSource, hash string, locks *key
 			}
 		}
 		p.out.profile = updateChanged(ctx, opt, c)
+		if p.resyncs(p.out.profile) {
+			p.resyncSteps(ctx, hash) // phase 59d: its own steps follow the export
+		}
 	default:
 		// Two V5 profiles with one identity must not search and create at the same time, or
 		// both would find nothing and create two cloud profiles. The second one then matches.
@@ -1104,25 +1117,30 @@ func postProfile(ctx context.Context, src profileSource, hash string, locks *key
 	if p.out.profile == outChanged {
 		return p.out // the file goes to UPDATE: its other steps wait for that batch
 	}
+	p.prune = mayPrune(ctx, opt, src)
 	if opt.ARAccounts && j.Status == store.Done {
 		if no := transform.ARNumber(src.profile); no != "" {
 			p.out.ar = p.arAccount(ctx, no, j.DstID, details, hash)
 			opt.Log("profile %s: AR account %s %s", src.v5, no, outcomeName(p.out.ar))
+		} else if p.open(ctx, store.StepARAccount) {
+			p.out.ar = p.noARNumber(ctx)
 		}
 	}
-	if j.Status == store.Done && len(body.Keywords) > 0 {
+	// A step runs when the export has values for it, or when its job is open (phase 59d: a
+	// changed export without any value left deletes what OPERA Cloud still holds).
+	if j.Status == store.Done && (len(body.Keywords) > 0 || p.open(ctx, store.StepKeywords)) {
 		p.out.keywords = p.keywords(ctx, j.DstID, body.Keywords, hash)
 		opt.Log("profile %s: keywords %s", src.v5, outcomeName(p.out.keywords))
 	}
-	if j.Status == store.Done && len(body.Preferences) > 0 {
+	if j.Status == store.Done && (len(body.Preferences) > 0 || p.open(ctx, store.StepPreferences)) {
 		p.out.preferences = p.preferences(ctx, j.DstID, body.Preferences, hash)
 		opt.Log("profile %s: preferences %s", src.v5, outcomeName(p.out.preferences))
 	}
-	if j.Status == store.Done && body.CommissionAccount != nil {
-		p.out.commission = p.commissionAccount(ctx, j.DstID, *body.CommissionAccount, hash)
-		opt.Log("profile %s: commission account %s %s", src.v5, body.CommissionAccount.Code, outcomeName(p.out.commission))
+	if j.Status == store.Done && (body.CommissionAccount != nil || p.open(ctx, store.StepCommissionAccount)) {
+		p.out.commission = p.commissionAccount(ctx, j.DstID, body.CommissionAccount, hash)
+		opt.Log("profile %s: commission account %s", src.v5, outcomeName(p.out.commission))
 	}
-	if j.Status == store.Done && len(body.Routing) > 0 {
+	if j.Status == store.Done && (len(body.Routing) > 0 || p.open(ctx, store.StepProfileRouting)) {
 		p.out.profileRouting = p.profileRouting(ctx, j.DstID, body.Routing, hash)
 		opt.Log("profile %s: routing %s %s", src.v5, strings.Join(body.Routing, ","), outcomeName(p.out.profileRouting))
 	}
@@ -1514,6 +1532,12 @@ func (p *poster) arAccount(ctx context.Context, accountNo, profileID string, d *
 			}
 			return outMatched
 		}
+		if try == 0 && !unsure {
+			// Phase 59d (decision Q4): the account this job made before holds another number.
+			if o, stop := p.dropOldAR(ctx, j, accountNo); stop {
+				return o
+			}
+		}
 		if !unsure {
 			accID, err := p.opt.Cloud.CreateARAccount(ctx, raw)
 			switch {
@@ -1537,6 +1561,36 @@ func (p *poster) arAccount(ctx context.Context, accountNo, profileID string, d *
 			return outUnfinished
 		}
 	}
+}
+
+// dropOldAR (phase 59d, decision Q4, decisions.md 2026-12-07 (5)): the AR job made an account
+// before (its cloud ID is still the job's DstID) and the export's AR number is not found in
+// OPERA Cloud, so V5 changed the number: the old account is deleted (deleteAccount, verified on
+// UAT HRSSG 2026-12-07), then the new one is created. A refused delete (an open balance: FOF00316)
+// keeps the old account and still creates the new one, with a warning naming it. Never on a
+// profile the store matched, nor for an account resolved by hand (23c). stop: return o now.
+func (p *poster) dropOldAR(ctx context.Context, j store.Job, accountNo string) (o outcome, stop bool) {
+	const field = "mfARNumber"
+	old := j.DstID
+	if !p.prune || old == "" {
+		return outNone, false
+	}
+	if known, err := p.opt.Store.ARAccountResolved(ctx, old); err != nil {
+		p.issue(transform.SeverityError, field, accountNo, err.Error())
+		return outFailed, true
+	} else if known {
+		p.issue(transform.SeverityWarning, field, accountNo, "AR number changed in V5 to "+accountNo+": the old AR account "+old+" was resolved by hand and is kept")
+		return outNone, false
+	}
+	switch err := p.opt.Cloud.DeleteARAccount(ctx, old); {
+	case err == nil:
+		p.issue(transform.SeverityWarning, field, accountNo, "AR number changed in V5 to "+accountNo+": the old AR account "+old+" is deleted, the new one created")
+	case ohip.Definite(err) && !isLocked(err):
+		p.issue(transform.SeverityWarning, field, accountNo, "AR number changed in V5 to "+accountNo+": the old AR account "+old+" could not be deleted ("+store.Scrub(err.Error())+"); it stays in OPERA Cloud, the new account is created")
+	default:
+		return p.unknownAR(ctx, j, accountNo, "AR number changed in V5: delete of the old AR account "+old+": "+err.Error()), true
+	}
+	return outNone, false
 }
 
 // resolvedAR: the profile's AR account was made by hand in OPERA Cloud and told to the job store

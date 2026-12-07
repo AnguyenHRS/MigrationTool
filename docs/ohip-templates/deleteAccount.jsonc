@@ -1,0 +1,13 @@
+// deleteAccount: removes an AR account of a hotel by its cloud account ID (path only, no body).
+// No Oracle sample exists; the spec's path was tried on UAT (phase 59d, user's "post").
+// VERIFIED on UAT HRSSG 2026-12-07:
+//   - account 132662 (HRS53A, invented company 8170577 of the phase 53 test, no balance):
+//     answered 2xx; getAccounts (`ar accounts`) read back 19 accounts, 132662 gone.
+//   - account 118918 (HRSAR001, profile 7696104, the 16e old balance of 10.00 SGD): refused,
+//     HTTP 400 "Account 118918 at property HRSSG has an open balance and cannot be deleted."
+//     (FOF00316); the account is unchanged. Decision Q4: the new account is still created, with
+//     a warning naming the old account.
+//
+// DELETE {gateway}/ars/v1/hotels/HRSSG/accounts/132662
+// headers: x-app-key, x-hotelid HRSSG, Authorization Bearer
+{}

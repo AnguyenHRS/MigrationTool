@@ -17,11 +17,17 @@ import (
 // answers "Profile commission account not found." on UAT); one with the same bank account gets
 // its code changed (setProfileCommissionAccount); one with another bank account is deleted
 // (deleteProfileCommissionAccount), then the new one is added. Read back after (a 2xx alone is
-// not proof on UAT).
-func (p *poster) commissionAccount(ctx context.Context, profileID string, want transform.CommissionAccount, hash string) outcome {
+// not proof on UAT). Phase 59d: wantPtr nil = the export has no commission account any more (its
+// job was opened by a changed export): on a profile it may prune, the account at this hotel is
+// deleted; otherwise nothing is sent.
+func (p *poster) commissionAccount(ctx context.Context, profileID string, wantPtr *transform.CommissionAccount, hash string) outcome {
 	ctx = store.WithJob(ctx, store.EntityProfile, p.src.v5, store.StepCommissionAccount)
 	st := p.opt.Store
 	const field = "ResortCommissions/ResortCommission"
+	var want transform.CommissionAccount
+	if wantPtr != nil {
+		want = *wantPtr
+	}
 	j, err := st.Enqueue(ctx, store.EntityProfile, p.src.v5, store.StepCommissionAccount, p.src.file, hash)
 	if err != nil {
 		p.issue(transform.SeverityError, field, want.Code, err.Error())
@@ -74,6 +80,9 @@ func (p *poster) commissionAccount(ctx context.Context, profileID string, want t
 	} else {
 		skippedRead(p.opt, "profile", p.src.v5, "commission account")
 	}
+	if wantPtr == nil {
+		return p.dropCommission(ctx, profileID, have, first, read, fail, unknown, done)
+	}
 	if there(have) {
 		return done(outMatched)
 	}
@@ -120,4 +129,40 @@ func (p *poster) commissionAccount(ctx context.Context, profileID string, want t
 		return fail("commission account " + want.Code + " (bank account " + want.BankAccount + ") was accepted by OHIP but is not on profile " + profileID)
 	}
 	return done(outCreated)
+}
+
+// dropCommission deletes the commission account at this hotel of a profile whose export has none
+// any more (phase 59d), with the delete already verified on UAT (17m), then reads back.
+func (p *poster) dropCommission(ctx context.Context, profileID string, have []ohip.CommissionAccountKey, first bool,
+	read func() ([]ohip.CommissionAccountKey, error), fail, unknown func(string) outcome, done func(outcome) outcome) outcome {
+	const field = "ResortCommissions/ResortCommission"
+	hotel := p.opt.Profile.HotelID
+	at := func(k ohip.CommissionAccountKey) bool { return k.HotelID == "" || k.HotelID == hotel }
+	if !p.prune || !first || !slices.ContainsFunc(have, at) {
+		return done(outMatched)
+	}
+	for _, k := range have {
+		if !at(k) {
+			continue
+		}
+		if k.HotelID == "" {
+			k.HotelID = hotel
+		}
+		switch err := p.opt.Cloud.DeleteProfileCommissionAccount(ctx, profileID, k); {
+		case err == nil:
+		case ohip.Definite(err) && !isLocked(err):
+			return fail("commission account " + k.Code + " (bank account " + k.BankAccount + "): delete: " + store.Scrub(err.Error()))
+		default:
+			return unknown("commission account " + k.Code + " (bank account " + k.BankAccount + "): delete: " + err.Error())
+		}
+		p.deleted(field, "commission account "+k.Code+" (bank account "+k.BankAccount+")", profileID)
+	}
+	have, err := read()
+	if err != nil {
+		return unknown("commission account: read profile " + profileID + ": " + err.Error())
+	}
+	if i := slices.IndexFunc(have, at); i >= 0 {
+		return fail("commission account " + have[i].Code + ": the delete was accepted by OHIP but it is still on profile " + profileID)
+	}
+	return done(outUpdated) // deleted, nothing created: counted and logged as updated
 }

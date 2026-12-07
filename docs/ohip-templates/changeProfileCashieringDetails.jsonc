@@ -1,0 +1,22 @@
+// changeProfileCashieringDetails: a profile's billing (routing) codes at a hotel.
+// Phase 31a/31b (UAT HRSSG 2026-11-21, profile 8067550): OPERA keeps ONE cashiering entry per
+// hotel and the PUT replaces it, so the body carries every code the profile keeps at the hotel,
+// with the entry's payment method, tax type and autoPopulateRouting as read before.
+// Removing codes (phase 59d), VERIFIED on UAT HRSSG 2026-12-07, profile 8067550 (ALL and RM at
+// HRSSG): the entry sent with only ALL answered 2xx and getCashieringDetails read back [ALL];
+// the entry sent with an EMPTY billingInstructions list answered 2xx and read back no code
+// (the entry stays, with no billing code). Both read with getCashieringDetails after.
+//
+// PUT {gateway}/crm/v1/profiles/8067550/cashieringDetails
+// headers: Content-Type application/json, x-app-key, x-hotelid HRSSG, Authorization Bearer
+{
+    "profileCashieringDetailList": [
+        {
+            "routingInstructions": {
+                "billingInstructions": [{"billingCode": "ALL"}], // [] removes every code
+                "autoPopulateRouting": false
+            },
+            "hotelId": "HRSSG"
+        }
+    ]
+}

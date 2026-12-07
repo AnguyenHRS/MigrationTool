@@ -8,6 +8,8 @@ output-options:
   include-operation-ids:
     - changeMembership
     - changeProfileCashieringDetails
+    - deleteGlobalPreference
+    - deletePreference
     - deleteProfileCommissionAccount
     - getCashieringDetails
     - getProfile

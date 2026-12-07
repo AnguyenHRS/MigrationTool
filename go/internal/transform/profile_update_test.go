@@ -98,7 +98,7 @@ func TestProfileUpdateComments(t *testing.T) {
 	if strings.Contains(got, `"same"`) || !strings.Contains(got, `"new"`) || !strings.Contains(got, `"added"`) || strings.Contains(got, `"id"`) {
 		t.Errorf("notes sent %s", got)
 	}
-	if want.Counts[KindComment] != 4 || len(want.RemovedIDs) != 1 || len(ps) != 1 || !strings.Contains(ps[0].Problem, "cloud id N3") {
+	if want.Counts[KindComment] != 4 || len(want.Removed[KindComment]) != 1 || len(ps) != 1 || !strings.Contains(ps[0].Problem, "cloud id N3") {
 		t.Errorf("want %+v, problems %+v", want, ps)
 	}
 
@@ -111,7 +111,7 @@ func TestProfileUpdateComments(t *testing.T) {
 	if diff := CheckUpdate(want, after); len(diff) != 0 {
 		t.Errorf("read-back %v", diff)
 	}
-	if diff := RemovedNotesGone(removals, cloud); len(diff) != 1 {
+	if diff := RemovedGone(want, cloud); len(diff) != 1 {
 		t.Errorf("N2 still there must be reported: %v", diff)
 	}
 }
@@ -366,4 +366,57 @@ func TestProfileUpdateDuplicateAddress(t *testing.T) {
 	if diff := CheckUpdate(want, cloud); len(diff) != 0 {
 		t.Errorf("read-back: %v", diff)
 	}
+}
+
+// TestProfileUpdateDuplicates (phase 59d, decisions.md 2026-12-07 (4)): a cloud phone, e-mail or
+// note with the same type and value as the record paired with V5 is removed id-only, case and
+// spacing ignored; of two unpaired copies the primary is kept; a record V5 no longer has that is
+// not a duplicate stays with a warning; another hotel's note is never touched.
+func TestProfileUpdateDuplicates(t *testing.T) {
+	cloud := cloudOf(t, `{
+ "telephones":{"telephoneInfo":[
+   {"id":"T1","telephone":{"phoneNumber":"1","phoneTechType":"PHONE","phoneUseType":"HOME"},"type":"Telephone"},
+   {"id":"T2","telephone":{"phoneNumber":" 1 ","phoneTechType":"PHONE","phoneUseType":"HOME"},"type":"Telephone"},
+   {"id":"T3","telephone":{"phoneNumber":"9","phoneTechType":"PHONE","phoneUseType":"BUSINESS"},"type":"Telephone"},
+   {"id":"T4","telephone":{"phoneNumber":"9","phoneTechType":"PHONE","phoneUseType":"BUSINESS","primaryInd":true},"type":"Telephone"}]},
+ "emails":{"emailInfo":[
+   {"id":"E1","email":{"emailAddress":"a@b.c","type":"EMAIL"},"type":"Email"},
+   {"id":"E2","email":{"emailAddress":"A@B.C","type":"EMAIL"},"type":"Email"}]},
+ "addresses":{"addressInfo":[{"address":{"addressLine":["x"],"type":"BUSINESS"},"id":"A9","type":"Address"}]},
+ "comments":{"commentInfo":[
+   {"comment":{"commentTitle":"t","text":{"value":"v"},"type":"GEN"},"id":"N1","type":"Comment"},
+   {"comment":{"commentTitle":"t","text":{"value":"V"},"type":"GEN"},"id":"N2","type":"Comment"},
+   {"comment":{"commentTitle":"t","hotelId":"OTHER","text":{"value":"v"},"type":"GEN"},"id":"N3","type":"Comment"}]}
+}`)
+	removals, _, want, ps := ProfileUpdate(fullBody(false), cloud, "900", "HRSSG")
+	if removals == nil {
+		t.Fatal("no removals")
+	}
+	got := compact(t, removals)
+	for _, s := range []string{`{"id":"T2","type":"Telephone"}`, `{"id":"T3","type":"Telephone"}`, `{"id":"E2","type":"Email"}`, `{"id":"N2","type":"Comment"}`} {
+		if !strings.Contains(got, s) {
+			t.Errorf("removals lack %s\n%s", s, got)
+		}
+	}
+	for _, s := range []string{`"T1"`, `"T4"`, `"E1"`, `"A9"`, `"N1"`, `"N3"`} {
+		if strings.Contains(got, s) {
+			t.Errorf("removals hold %s\n%s", s, got)
+		}
+	}
+	if want.Counts[KindTelephone] != 2 || want.Counts[KindEmail] != 1 || len(want.Removed[KindTelephone]) != 2 {
+		t.Errorf("want %+v", want)
+	}
+	var kept bool
+	for _, p := range ps {
+		kept = kept || strings.Contains(p.Problem, "cloud id A9") && strings.Contains(p.Problem, "left as it is")
+	}
+	if !kept || HasErrors(ps) {
+		t.Errorf("problems %+v", ps)
+	}
+	// The read-back after the removal PUT: T3 still there is reported.
+	after := cloudOf(t, `{"telephones":{"telephoneInfo":[{"id":"T3","telephone":{"phoneNumber":"9","phoneTechType":"PHONE","phoneUseType":"BUSINESS"}}]}}`)
+	if diff := RemovedGone(want, after); len(diff) != 1 || !strings.Contains(diff[0], "T3") {
+		t.Errorf("read-back %v", diff)
+	}
+
 }

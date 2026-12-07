@@ -35,18 +35,24 @@ func postNegotiatedRates(ctx context.Context, profiles []profileSource, created 
 	runJobPool(ctx, opt.Workers, results, func(ctx context.Context, i int) {
 		results[i] = jobResult{ar: outNone, keywords: outNone, negotiated: outNone, preferences: outNone, commission: outNone, profileRouting: outNone}
 		src := profiles[i]
-		if len(src.profile.NegotiatedRates)+len(src.profile.MfNegotiatedRates) == 0 {
+		// Phase 59d: a profile whose negotiated-rates job is open (its changed export opened it)
+		// runs even without a link left, so the links OPERA Cloud still holds are deleted.
+		p := &poster{opt: opt, src: src, out: results[i], clean: i < len(created) && created[i].clean}
+		open := p.open(ctx, store.StepNegotiatedRates)
+		if len(src.profile.NegotiatedRates)+len(src.profile.MfNegotiatedRates) == 0 && !open {
 			return
 		}
 		id, done, err := opt.Store.DstID(ctx, store.EntityProfile, src.v5)
 		if err != nil || !done {
 			return // the profile's own failure is reported by its create
 		}
-		links, _ := transform.NegotiatedRates(src.profile, opt.Profile, ratePlanCode(opt.Store))
-		if len(links) == 0 {
+		links, ps := transform.NegotiatedRates(src.profile, opt.Profile, ratePlanCode(opt.Store))
+		if len(links) == 0 && !open {
 			return
 		}
-		p := &poster{opt: opt, src: src, out: results[i], clean: i < len(created) && created[i].clean}
+		// A link the export has but that could not be built (unmapped rate code) would look
+		// removed: nothing is deleted then (its problem was reported with the profile).
+		p.prune = !transform.HasErrors(ps) && mayPrune(ctx, opt, src)
 		p.out.negotiated = p.negotiatedRates(ctx, id, links, hashes.of(src.file))
 		opt.Log("profile %s: negotiated rates %s", src.v5, outcomeName(p.out.negotiated))
 		results[i] = p.out
@@ -65,7 +71,8 @@ func postNegotiatedRates(ctx context.Context, profiles []profileSource, created 
 
 // negotiatedRates makes sure the profile has its negotiated rates. The profile's links are
 // read first and only missing ones (rate plan and dates) are sent, in one postNegotiatedRates
-// as Oracle's sample; they are read back after (a 2xx alone is not proof on UAT).
+// as Oracle's sample; they are read back after (a 2xx alone is not proof on UAT). Phase 59d: on a
+// profile it may prune, the links the export no longer has are deleted first.
 func (p *poster) negotiatedRates(ctx context.Context, profileID string, want []transform.NegotiatedLink, hash string) outcome {
 	ctx = store.WithJob(ctx, store.EntityProfile, p.src.v5, store.StepNegotiatedRates)
 	st := p.opt.Store
@@ -107,6 +114,22 @@ func (p *poster) negotiatedRates(ctx context.Context, profileID string, want []t
 		}
 		return out
 	}
+	// extra: the links at this hotel the export no longer has (phase 59d); a link whose dates
+	// changed is one of them, deleted before the new one is added.
+	extra := func(have []ohip.NegotiatedKey) []ohip.NegotiatedKey {
+		if !p.prune {
+			return nil
+		}
+		var out []ohip.NegotiatedKey
+		for _, h := range have {
+			if !slices.ContainsFunc(want, func(l transform.NegotiatedLink) bool {
+				return l.RatePlan == h.RatePlan && l.Start == h.Start && l.End == h.End
+			}) {
+				out = append(out, h)
+			}
+		}
+		return out
+	}
 	var have []ohip.NegotiatedKey
 	if first {
 		if have, err = p.opt.Cloud.ProfileNegotiatedRates(ctx, profileID); err != nil {
@@ -115,7 +138,26 @@ func (p *poster) negotiatedRates(ctx context.Context, profileID string, want []t
 	} else {
 		skippedRead(p.opt, "profile", p.src.v5, "negotiated rates")
 	}
+	// deleteNegotiatedRates by rate plan code and start date (verified on UAT HRSSG 2026-12-07,
+	// docs/ohip-templates/deleteNegotiatedRates.jsonc).
+	drop := extra(have)
+	for _, h := range drop {
+		k := fmt.Sprintf("%s %s..%s", h.RatePlan, h.Start, h.End)
+		switch err := p.opt.Cloud.DeleteNegotiatedRate(ctx, profileID, h); {
+		case err == nil:
+		case ohip.Definite(err) && !isLocked(err):
+			return fail("negotiated rate " + k + ": delete: " + store.Scrub(err.Error()))
+		default:
+			return unknown("negotiated rate " + k + ": delete: " + err.Error())
+		}
+		p.deleted(field, "negotiated rate "+k, profileID)
+	}
 	send := missing(have)
+	if len(drop) > 0 && len(send) == 0 {
+		if have, err = p.opt.Cloud.ProfileNegotiatedRates(ctx, profileID); err != nil {
+			return unknown("negotiated rates: read profile " + profileID + ": " + err.Error())
+		}
+	}
 	if len(send) > 0 {
 		raw, err := json.Marshal(transform.NewNegotiatedRatesBody(profileID, send))
 		if err != nil {
@@ -136,11 +178,20 @@ func (p *poster) negotiatedRates(ctx context.Context, profileID string, want []t
 			return fail(fmt.Sprintf("negotiated rate %s %s..%s was accepted by OHIP but is not on profile %s", l.RatePlan, l.Start, l.End, profileID))
 		}
 	}
+	if len(drop) > 0 {
+		if left := extra(have); len(left) > 0 {
+			l := left[0]
+			return fail(fmt.Sprintf("negotiated rate %s %s..%s: the delete was accepted by OHIP but it is still on profile %s", l.RatePlan, l.Start, l.End, profileID))
+		}
+	}
 	if _, err := st.Done(ctx, j, profileID); err != nil {
 		p.issue(transform.SeverityError, field, "", err.Error())
 		return outFailed
 	}
-	if len(send) == 0 {
+	switch {
+	case len(drop) > 0:
+		return outUpdated // a value the V5 export no longer has was deleted (phase 59d)
+	case len(send) == 0:
 		return outMatched
 	}
 	return outCreated

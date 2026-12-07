@@ -8415,8 +8415,20 @@ type PostProfileCommissionAccountApplicationJSONCharsetUTF8Body = ProfileCommiss
 // SetProfileCommissionAccountApplicationJSONCharsetUTF8Body defines parameters for SetProfileCommissionAccount.
 type SetProfileCommissionAccountApplicationJSONCharsetUTF8Body = ProfileCommissionAccount
 
+// DeletePreferenceParams defines parameters for DeletePreference.
+type DeletePreferenceParams struct {
+	// RegisteredProperty Profiles Registered Property
+	RegisteredProperty *string `form:"registeredProperty,omitempty" json:"registeredProperty,omitempty"`
+}
+
 // ChangeMembershipApplicationJSONCharsetUTF8Body defines parameters for ChangeMembership.
 type ChangeMembershipApplicationJSONCharsetUTF8Body = Membership
+
+// DeleteGlobalPreferenceParams defines parameters for DeleteGlobalPreference.
+type DeleteGlobalPreferenceParams struct {
+	// RegisteredProperty Profiles Registered Property
+	RegisteredProperty *string `form:"registeredProperty,omitempty" json:"registeredProperty,omitempty"`
+}
 
 // PostPreferenceApplicationJSONCharsetUTF8Body defines parameters for PostPreference.
 type PostPreferenceApplicationJSONCharsetUTF8Body = Preference
@@ -8705,6 +8717,13 @@ type ClientInterface interface {
 	// Corresponds with PUT /crm/v1/profiles/{profileId}/commissionAccount (the `SetProfileCommissionAccount` operationId).
 	SetProfileCommissionAccountWithApplicationJSONCharsetUTF8Body(ctx context.Context, profileId string, body SetProfileCommissionAccountApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// DeletePreference Delete a preference from a profile
+	//
+	// This will allow you to delete a preference code from a profile.  For example the guest no longer has a preference for High Floor Room, so you would go ahead and delete this preference from their profile. <p><strong>OperationId:</strong>deletePreference</p>
+	//
+	// Corresponds with DELETE /crm/v1/profiles/{profileId}/hotels/{hotelId}/preferenceType/{preferenceType}/preferences/{preferenceCode} (the `DeletePreference` operationId).
+	DeletePreference(ctx context.Context, profileId string, hotelId string, preferenceType string, preferenceCode string, params *DeletePreferenceParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ChangeMembershipWithBody Change membership information on a profile
 	//
 	// Use this API to update membership details on a profile. <p><strong>OperationId:</strong>changeMembership</p>
@@ -8722,6 +8741,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /crm/v1/profiles/{profileId}/membershipType/{membershipType}/membershipId/{membershipId} (the `ChangeMembership` operationId).
 	ChangeMembershipWithApplicationJSONCharsetUTF8Body(ctx context.Context, profileId string, membershipType string, membershipId string, body ChangeMembershipApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteGlobalPreference Delete a global preference from a profile
+	//
+	// This will allow you to delete a global preference code from a profile.  For example the guest no longer has a preference for High Floor Room, so you would go ahead and delete this preference from their profile. <p><strong>OperationId:</strong>deleteGlobalPreference</p>
+	//
+	// Corresponds with DELETE /crm/v1/profiles/{profileId}/preferenceType/{preferenceType}/preferences/{preferenceCode} (the `DeleteGlobalPreference` operationId).
+	DeleteGlobalPreference(ctx context.Context, profileId string, preferenceType string, preferenceCode string, params *DeleteGlobalPreferenceParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PostPreferenceWithBody Add preferences to a profile
 	//
@@ -9123,6 +9149,23 @@ func (c *Client) SetProfileCommissionAccountWithApplicationJSONCharsetUTF8Body(c
 	return c.Client.Do(req)
 }
 
+// DeletePreference Delete a preference from a profile
+//
+// This will allow you to delete a preference code from a profile.  For example the guest no longer has a preference for High Floor Room, so you would go ahead and delete this preference from their profile. <p><strong>OperationId:</strong>deletePreference</p>
+//
+// Corresponds with DELETE /crm/v1/profiles/{profileId}/hotels/{hotelId}/preferenceType/{preferenceType}/preferences/{preferenceCode} (the `DeletePreference` operationId).
+func (c *Client) DeletePreference(ctx context.Context, profileId string, hotelId string, preferenceType string, preferenceCode string, params *DeletePreferenceParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeletePreferenceRequest(c.Server, profileId, hotelId, preferenceType, preferenceCode, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ChangeMembershipWithBody Change membership information on a profile
 //
 // Use this API to update membership details on a profile. <p><strong>OperationId:</strong>changeMembership</p>
@@ -9151,6 +9194,23 @@ func (c *Client) ChangeMembershipWithBody(ctx context.Context, profileId string,
 // Corresponds with PUT /crm/v1/profiles/{profileId}/membershipType/{membershipType}/membershipId/{membershipId} (the `ChangeMembership` operationId).
 func (c *Client) ChangeMembershipWithApplicationJSONCharsetUTF8Body(ctx context.Context, profileId string, membershipType string, membershipId string, body ChangeMembershipApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewChangeMembershipRequestWithApplicationJSONCharsetUTF8Body(c.Server, profileId, membershipType, membershipId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteGlobalPreference Delete a global preference from a profile
+//
+// This will allow you to delete a global preference code from a profile.  For example the guest no longer has a preference for High Floor Room, so you would go ahead and delete this preference from their profile. <p><strong>OperationId:</strong>deleteGlobalPreference</p>
+//
+// Corresponds with DELETE /crm/v1/profiles/{profileId}/preferenceType/{preferenceType}/preferences/{preferenceCode} (the `DeleteGlobalPreference` operationId).
+func (c *Client) DeleteGlobalPreference(ctx context.Context, profileId string, preferenceType string, preferenceCode string, params *DeleteGlobalPreferenceParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteGlobalPreferenceRequest(c.Server, profileId, preferenceType, preferenceCode, params)
 	if err != nil {
 		return nil, err
 	}
@@ -11053,6 +11113,88 @@ func NewSetProfileCommissionAccountRequestWithBody(server string, profileId stri
 	return req, nil
 }
 
+// NewDeletePreferenceRequest constructs an http.Request for the DeletePreference method
+func NewDeletePreferenceRequest(server string, profileId string, hotelId string, preferenceType string, preferenceCode string, params *DeletePreferenceParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "profileId", profileId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "hotelId", hotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "preferenceType", preferenceType, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam3 string
+
+	pathParam3, err = runtime.StyleParamWithOptions("simple", false, "preferenceCode", preferenceCode, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/crm/v1/profiles/%s/hotels/%s/preferenceType/%s/preferences/%s", pathParam0, pathParam1, pathParam2, pathParam3)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.RegisteredProperty != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "registeredProperty", *params.RegisteredProperty, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewChangeMembershipRequestWithApplicationJSONCharsetUTF8Body calls the generic ChangeMembership builder with application/json;charset=UTF-8 body
 func NewChangeMembershipRequestWithApplicationJSONCharsetUTF8Body(server string, profileId string, membershipType string, membershipId string, body ChangeMembershipApplicationJSONCharsetUTF8RequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -11110,6 +11252,81 @@ func NewChangeMembershipRequestWithBody(server string, profileId string, members
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteGlobalPreferenceRequest constructs an http.Request for the DeleteGlobalPreference method
+func NewDeleteGlobalPreferenceRequest(server string, profileId string, preferenceType string, preferenceCode string, params *DeleteGlobalPreferenceParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "profileId", profileId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "preferenceType", preferenceType, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "preferenceCode", preferenceCode, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/crm/v1/profiles/%s/preferenceType/%s/preferences/%s", pathParam0, pathParam1, pathParam2)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.RegisteredProperty != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "registeredProperty", *params.RegisteredProperty, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -11585,6 +11802,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /crm/v1/profiles/{profileId}/commissionAccount (the `SetProfileCommissionAccount` operationId).
 	SetProfileCommissionAccountWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, profileId string, body SetProfileCommissionAccountApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*SetProfileCommissionAccountResponse, error)
 
+	// DeletePreferenceWithResponse Delete a preference from a profile
+	//
+	// This will allow you to delete a preference code from a profile.  For example the guest no longer has a preference for High Floor Room, so you would go ahead and delete this preference from their profile. <p><strong>OperationId:</strong>deletePreference</p>
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /crm/v1/profiles/{profileId}/hotels/{hotelId}/preferenceType/{preferenceType}/preferences/{preferenceCode} (the `DeletePreference` operationId).
+	DeletePreferenceWithResponse(ctx context.Context, profileId string, hotelId string, preferenceType string, preferenceCode string, params *DeletePreferenceParams, reqEditors ...RequestEditorFn) (*DeletePreferenceResponse, error)
+
 	// ChangeMembershipWithBodyWithResponse Change membership information on a profile
 	//
 	// Use this API to update membership details on a profile. <p><strong>OperationId:</strong>changeMembership</p>
@@ -11602,6 +11828,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /crm/v1/profiles/{profileId}/membershipType/{membershipType}/membershipId/{membershipId} (the `ChangeMembership` operationId).
 	ChangeMembershipWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, profileId string, membershipType string, membershipId string, body ChangeMembershipApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*ChangeMembershipResponse, error)
+
+	// DeleteGlobalPreferenceWithResponse Delete a global preference from a profile
+	//
+	// This will allow you to delete a global preference code from a profile.  For example the guest no longer has a preference for High Floor Room, so you would go ahead and delete this preference from their profile. <p><strong>OperationId:</strong>deleteGlobalPreference</p>
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /crm/v1/profiles/{profileId}/preferenceType/{preferenceType}/preferences/{preferenceCode} (the `DeleteGlobalPreference` operationId).
+	DeleteGlobalPreferenceWithResponse(ctx context.Context, profileId string, preferenceType string, preferenceCode string, params *DeleteGlobalPreferenceParams, reqEditors ...RequestEditorFn) (*DeleteGlobalPreferenceResponse, error)
 
 	// PostPreferenceWithBodyWithResponse Add preferences to a profile
 	//
@@ -12511,6 +12746,76 @@ func (r SetProfileCommissionAccountResponse) ContentType() string {
 	return ""
 }
 
+// DeletePreferenceResponse200Headers the declared response headers of an HTTP 200 response for DeletePreference
+type DeletePreferenceResponse200Headers struct {
+	ContentLanguage *string
+	Location        *string
+}
+
+type DeletePreferenceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *Status
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *DeletePreferenceResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r DeletePreferenceResponse) GetApplicationjsonCharsetUTF8200() *Status {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DeletePreferenceResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeletePreferenceResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r DeletePreferenceResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r DeletePreferenceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeletePreferenceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeletePreferenceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeletePreferenceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // ChangeMembershipResponse200Headers the declared response headers of an HTTP 200 response for ChangeMembership
 type ChangeMembershipResponse200Headers struct {
 	ContentLanguage *string
@@ -12575,6 +12880,76 @@ func (r ChangeMembershipResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ChangeMembershipResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// DeleteGlobalPreferenceResponse200Headers the declared response headers of an HTTP 200 response for DeleteGlobalPreference
+type DeleteGlobalPreferenceResponse200Headers struct {
+	ContentLanguage *string
+	Location        *string
+}
+
+type DeleteGlobalPreferenceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *Status
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *DeleteGlobalPreferenceResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r DeleteGlobalPreferenceResponse) GetApplicationjsonCharsetUTF8200() *Status {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DeleteGlobalPreferenceResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeleteGlobalPreferenceResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r DeleteGlobalPreferenceResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteGlobalPreferenceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteGlobalPreferenceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteGlobalPreferenceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteGlobalPreferenceResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -13201,6 +13576,21 @@ func (c *ClientWithResponses) SetProfileCommissionAccountWithApplicationJSONChar
 	return ParseSetProfileCommissionAccountResponse(rsp)
 }
 
+// DeletePreferenceWithResponse Delete a preference from a profile
+//
+// This will allow you to delete a preference code from a profile.  For example the guest no longer has a preference for High Floor Room, so you would go ahead and delete this preference from their profile. <p><strong>OperationId:</strong>deletePreference</p>
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /crm/v1/profiles/{profileId}/hotels/{hotelId}/preferenceType/{preferenceType}/preferences/{preferenceCode} (the `DeletePreference` operationId).
+func (c *ClientWithResponses) DeletePreferenceWithResponse(ctx context.Context, profileId string, hotelId string, preferenceType string, preferenceCode string, params *DeletePreferenceParams, reqEditors ...RequestEditorFn) (*DeletePreferenceResponse, error) {
+	rsp, err := c.DeletePreference(ctx, profileId, hotelId, preferenceType, preferenceCode, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeletePreferenceResponse(rsp)
+}
+
 // ChangeMembershipWithBodyWithResponse Change membership information on a profile
 //
 // Use this API to update membership details on a profile. <p><strong>OperationId:</strong>changeMembership</p>
@@ -13229,6 +13619,21 @@ func (c *ClientWithResponses) ChangeMembershipWithApplicationJSONCharsetUTF8Body
 		return nil, err
 	}
 	return ParseChangeMembershipResponse(rsp)
+}
+
+// DeleteGlobalPreferenceWithResponse Delete a global preference from a profile
+//
+// This will allow you to delete a global preference code from a profile.  For example the guest no longer has a preference for High Floor Room, so you would go ahead and delete this preference from their profile. <p><strong>OperationId:</strong>deleteGlobalPreference</p>
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /crm/v1/profiles/{profileId}/preferenceType/{preferenceType}/preferences/{preferenceCode} (the `DeleteGlobalPreference` operationId).
+func (c *ClientWithResponses) DeleteGlobalPreferenceWithResponse(ctx context.Context, profileId string, preferenceType string, preferenceCode string, params *DeleteGlobalPreferenceParams, reqEditors ...RequestEditorFn) (*DeleteGlobalPreferenceResponse, error) {
+	rsp, err := c.DeleteGlobalPreference(ctx, profileId, preferenceType, preferenceCode, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteGlobalPreferenceResponse(rsp)
 }
 
 // PostPreferenceWithBodyWithResponse Add preferences to a profile
@@ -14459,6 +14864,100 @@ func ParseSetProfileCommissionAccountResponse(rsp *http.Response) (*SetProfileCo
 	return response, nil
 }
 
+// ParseDeletePreferenceResponse parses an HTTP response from a DeletePreferenceWithResponse call
+func ParseDeletePreferenceResponse(rsp *http.Response) (*DeletePreferenceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeletePreferenceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers DeletePreferenceResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
 // ParseChangeMembershipResponse parses an HTTP response from a ChangeMembershipWithResponse call
 func ParseChangeMembershipResponse(rsp *http.Response) (*ChangeMembershipResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -14533,6 +15032,100 @@ func ParseChangeMembershipResponse(rsp *http.Response) (*ChangeMembershipRespons
 	switch {
 	case rsp.StatusCode == 200:
 		var headers ChangeMembershipResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseDeleteGlobalPreferenceResponse parses an HTTP response from a DeleteGlobalPreferenceWithResponse call
+func ParseDeleteGlobalPreferenceResponse(rsp *http.Response) (*DeleteGlobalPreferenceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteGlobalPreferenceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Status
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers DeleteGlobalPreferenceResponse200Headers
 		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
