@@ -56,6 +56,10 @@ func (p *resPoster) reservationUpdate() (updateFunc, func(context.Context, strin
 		if err := json.Unmarshal(raw, &body); err != nil {
 			return fmt.Errorf("reservation body: %w", err)
 		}
+		// The block link job follows this export before anything is sent (phase 59c).
+		if err := p.followExportBlock(ctx); err != nil {
+			return fmt.Errorf("block link: %w", err)
+		}
 		// A block link still to make (the reservation was taken out of its block for a block
 		// shift, phase 19f, or its block came later): the update moves the reservation without
 		// the block, and the block link step adds it after.

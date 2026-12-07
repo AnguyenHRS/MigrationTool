@@ -450,6 +450,8 @@ func (s *Store) Requeue(ctx context.Context, entity, srcID, step, file, hash str
 				WHEN jobs.status = 'done' AND jobs.file_hash = excluded.file_hash THEN jobs.last_error
 				ELSE '' END,
 			attempt = CASE WHEN jobs.file_hash = excluded.file_hash THEN jobs.attempt ELSE 0 END,
+			mark = CASE WHEN jobs.mark = '`+MarkNotNeeded+`' AND jobs.status <> 'inflight'
+				AND NOT (jobs.status = 'done' AND jobs.file_hash = excluded.file_hash) THEN '' ELSE jobs.mark END,
 			file_hash = CASE WHEN jobs.status = 'inflight' THEN jobs.file_hash ELSE excluded.file_hash END,
 			updated_at = excluded.updated_at`,
 		entity, srcID, step, file, hash, now(), now(), label)
@@ -546,8 +548,12 @@ func (s *Store) Done(ctx context.Context, j Job, dstID string) (Job, error) {
 }
 
 // doneSet is the SET part of a done move. A combine job of a broken share joined again is no
-// longer marked (MarkShareBroken).
-const doneSet = "dst_id = ?, last_error = '', mark = CASE WHEN mark = '" + MarkShareBroken + "' THEN '' ELSE mark END"
+// longer marked (MarkShareBroken), nor a block link closed as not needed and made after all
+// (MarkNotNeeded, phase 59c).
+const doneSet = "dst_id = ?, last_error = '', mark = CASE WHEN mark IN ('" + MarkShareBroken + "', '" + MarkNotNeeded + "') THEN '' ELSE mark END"
+
+// clearNotNeeded is the SET part that drops MarkNotNeeded from a job moved back to pending.
+const clearNotNeeded = "mark = CASE WHEN mark = '" + MarkNotNeeded + "' THEN '' ELSE mark END"
 
 // Fail records a definite failure, e.g. a validation error from OHIP (inflight -> failed).
 func (s *Store) Fail(ctx context.Context, j Job, cause string) (Job, error) {
@@ -592,7 +598,7 @@ func (s *Store) Retry(ctx context.Context, j Job) (Job, error) {
 // Reopen makes a done job pending again, keeping its version, when the record in OPERA Cloud
 // no longer matches what that version sent (phase 19d: a rate schedule that lost its packages).
 func (s *Store) Reopen(ctx context.Context, j Job, cause string) (Job, error) {
-	return s.move(ctx, j, []Status{Done}, Pending, "last_error = ?", Scrub(cause))
+	return s.move(ctx, j, []Status{Done}, Pending, "last_error = ?, "+clearNotNeeded, Scrub(cause))
 }
 
 // move changes the status only if the current one is in from, in one statement, so two

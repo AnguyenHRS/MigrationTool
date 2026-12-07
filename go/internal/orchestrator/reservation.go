@@ -88,6 +88,12 @@ type resPoster struct {
 	// unblock: the share this update took out of its block for a break (phase 58c); its guests
 	// are linked back once the update is done.
 	unblock *unblocked
+	// later and linkHash: the blocks not ready of the version being updated and its file hash;
+	// the update sets the block link job by them (phase 59c, followExportBlock), once
+	// (linkFollowed).
+	later        []string
+	linkHash     string
+	linkFollowed bool
 }
 
 func (p *resPoster) issue(severity, field, code, problem string) {
@@ -368,11 +374,7 @@ func (p *resPoster) run(ctx context.Context, st *store.Store, hash string) outco
 			return outSkipped
 		}
 		if j.FileHash != hash {
-			// A failed block link is tried again when the export changed.
-			if l, ok, err := st.Get(ctx, store.EntityReservation, p.rid, store.StepBlockLink); err == nil && ok && l.Status == store.Failed {
-				code, _, _ := strings.Cut(l.FileHash, "|")
-				st.Enqueue(ctx, store.EntityReservation, p.rid, store.StepBlockLink, p.src.file, code+"|"+hash)
-			}
+			p.retryFailedLink(ctx, hash)
 		}
 		return p.changed(ctx, st, j, hash)
 	}
@@ -484,6 +486,30 @@ func (p *resPoster) run(ctx context.Context, st *store.Store, hash string) outco
 	return p.create(ctx, j, raw, send, versionSeed(p.src.file, raw, p.src.res.Label))
 }
 
+// retryFailedLink tries a failed block link again when the export changed, to the block of this
+// export (phase 59c: never the block of the export the job was made from); an export without a
+// block, or whose block is not migrated, closes the job as not needed.
+func (p *resPoster) retryFailedLink(ctx context.Context, hash string) {
+	st := p.opt.Store
+	l, ok, err := st.Get(ctx, store.EntityReservation, p.rid, store.StepBlockLink)
+	if err != nil || !ok || l.Status != store.Failed {
+		return
+	}
+	old, _, _ := strings.Cut(l.FileHash, "|")
+	code := transform.BlockCodeOf(p.src.res)
+	if _, skipped := p.opt.Reservation.SkippedBlocks[code]; code != "" && !skipped {
+		if _, err := st.Enqueue(ctx, store.EntityReservation, p.rid, store.StepBlockLink, p.src.file, code+"|"+hash); err != nil {
+			p.issue(transform.SeverityError, blockLinkField, code, err.Error())
+		}
+		return
+	}
+	if _, err := closeLink(ctx, st, l, p.dstID); err != nil {
+		p.issue(transform.SeverityError, blockLinkField, old, err.Error())
+		return
+	}
+	p.issue(transform.SeverityWarning, blockLinkField, old, "failed block link to "+old+" closed, not needed: the new export has no migrated block")
+}
+
 // waitOnMain leaves the create job of a joining share leg waiting on its main leg: no request
 // is sent, the file stays Pending, and the next run creates it once the main leg is done.
 func (p *resPoster) waitOnMain(ctx context.Context, main, hash, problem string) outcome {
@@ -560,11 +586,12 @@ func (p *resPoster) changed(ctx context.Context, st *store.Store, created store.
 		if _, past := transform.ReservationPast(p.src.res, p.opt.Reservation); past {
 			return outSkipped
 		}
-		body, ps, _ := p.build(ctx, st)
+		body, ps, later := p.build(ctx, st)
 		raw, err := json.Marshal(body)
 		if body == nil || transform.HasErrors(ps) || err != nil {
 			return outSkipped
 		}
+		p.later, p.linkHash = later, hash
 		c.raw, p.resend = raw, true
 		return updateChanged(ctx, p.opt, c)
 	}
@@ -574,7 +601,8 @@ func (p *resPoster) changed(ctx context.Context, st *store.Store, created store.
 				"); it is not updated (the V5 stay departs "+departure+", on or before the business date): the file goes to UPDATE")
 			return outChanged
 		}
-		body, ps, _ := p.build(ctx, st)
+		body, ps, later := p.build(ctx, st)
+		p.later, p.linkHash = later, hash
 		if body == nil || transform.HasErrors(ps) {
 			for _, pr := range ps {
 				p.issue(pr.Severity, pr.Field, pr.Code, pr.Problem)
@@ -589,7 +617,17 @@ func (p *resPoster) changed(ctx context.Context, st *store.Store, created store.
 		}
 		c.raw = raw
 		// The same version already in OPERA Cloud is a re-send too (phase 47).
-		p.resend = p.opt.ResendUnchanged && versionSent(ctx, st, store.EntityReservation, p.rid, bodyHash(raw))
+		sent := versionSent(ctx, st, store.EntityReservation, p.rid, bodyHash(raw))
+		p.resend = p.opt.ResendUnchanged && sent
+		if sent && !p.resend {
+			// Nothing is sent (this version is in OPERA Cloud), yet the block link still follows
+			// the export (phase 59c): a reservation posted without block A whose export now has
+			// no block, or a block not ready, has the same body, and its old link must not fire.
+			if err := p.followExportBlock(ctx); err != nil {
+				p.issue(transform.SeverityError, blockLinkField, "", "block link: "+err.Error())
+				return outFailed
+			}
+		}
 	}
 	return updateChanged(ctx, p.opt, c)
 }

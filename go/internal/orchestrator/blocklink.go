@@ -16,6 +16,8 @@ import (
 // BlockLinkCounts are the outcomes of the block links of a run (reservations posted before
 // their block existed). Fields are in sorted key order.
 type BlockLinkCounts struct {
+	// Closed: closed without a call, the reservation is Cancelled in OPERA Cloud (phase 59c).
+	Closed     int `json:"closed,omitempty"`
 	Created    int `json:"created"`
 	Existing   int `json:"existing"` // already in the block (this or an earlier run)
 	Failed     int `json:"failed"`
@@ -37,6 +39,8 @@ func (c *BlockLinkCounts) add(o outcome) {
 		c.Unfinished++
 	case outWaiting:
 		c.Waiting++
+	case outIgnored:
+		c.Closed++
 	}
 }
 
@@ -91,6 +95,125 @@ func (p *resPoster) enqueueBlockLink(ctx context.Context, later []string, hash s
 		}
 	}
 	return nil
+}
+
+// exportLink is what the newest export of a reservation already in OPERA Cloud means for its
+// block link job when the reservation is updated (phase 59c, docs/update-consistency-review.md
+// U3). The update's room stay replaces the cloud's, so the block the export names is the block
+// the reservation ends in: the job follows that export, never an older one.
+type exportLink struct {
+	job store.Job // the reservation's block link job, when has
+	has bool
+	// close: the job is closed as not needed (store.MarkNotNeeded), nothing sent.
+	close bool
+	// target: the job is set to this V5 block, not ready yet, and waits on it.
+	target   string
+	problems []transform.Problem
+}
+
+// followExport decides exportLink from the store; later names the blocks not ready
+// ("block:<code>", missingBlocks). The post applies it inside the update before its first PUT
+// (followExportBlock), the dry run reports it (planReservationUpdate).
+func followExport(ctx context.Context, st *store.Store, rid string, r *oxi.Reservation, ropt transform.ReservationOptions, later []string) (exportLink, error) {
+	var l exportLink
+	if transform.ShareLeavesBlock(r, ropt) != "" {
+		// A joining share leg posted without its block (shareWithoutBlock) keeps its link as
+		// before: a block sent to a joined leg moves the whole share (phase 58c).
+		return l, nil
+	}
+	j, ok, err := st.Get(ctx, store.EntityReservation, rid, store.StepBlockLink)
+	if err != nil {
+		return l, err
+	}
+	l.job, l.has = j, ok
+	old, _, _ := strings.Cut(j.FileHash, "|")
+	open := ok && j.Status != store.Done
+	code := transform.BlockCodeOf(r)
+	why, skipped := ropt.SkippedBlocks[code]
+	add := func(severity, code, problem string) {
+		l.problems = append(l.problems, transform.Problem{Severity: severity, Field: blockLinkField, Code: code, Problem: problem})
+	}
+	switch {
+	case code == "" || skipped:
+		if !open {
+			return l, nil
+		}
+		reason := "V5 has no block any more"
+		if skipped {
+			reason = "V5 block " + code + " is not migrated (" + why + ")"
+		}
+		l.close = true
+		add(transform.SeverityWarning, old, "block link to "+old+" closed, not needed: "+reason)
+	case slices.Contains(later, "block:"+code):
+		l.target = code
+		problem := "updated without block " + code + " (not in OPERA Cloud yet, or its grid or status is not done): linked once the block is ready"
+		if open && old != code {
+			problem += "; the block link to " + old + " is replaced"
+		}
+		// A link sent to the old block with no answer is closed first: the link step would
+		// otherwise read the cloud for the old block, not the new one.
+		l.close = ok && j.Status == store.Inflight && old != code
+		add(transform.SeverityWarning, code, problem)
+	case open && old != code:
+		l.close = true
+		add(transform.SeverityWarning, old, "block link to "+old+" closed, not needed: V5 now has block "+code+", sent with the update")
+	}
+	return l, nil
+}
+
+// followExportBlock applies followExport for the update about to be sent, once per job (the
+// update may be tried more than once): the job is right before the PUT, so a crash after it
+// never leaves the reservation out of its block with nothing to link it.
+func (p *resPoster) followExportBlock(ctx context.Context) error {
+	if p.linkFollowed {
+		return nil
+	}
+	p.linkFollowed = true
+	st := p.opt.Store
+	l, err := followExport(ctx, st, p.rid, p.src.res, p.opt.Reservation, p.later)
+	if err != nil {
+		return err
+	}
+	if l.close {
+		if _, err := closeLink(ctx, st, l.job, p.dstID); err != nil {
+			return err
+		}
+	}
+	if l.target != "" {
+		j, err := st.Requeue(ctx, store.EntityReservation, p.rid, store.StepBlockLink, p.src.file, l.target+"|"+p.linkHash, 0)
+		if err != nil {
+			return err
+		}
+		if j.Status == store.Pending {
+			if _, err := st.Wait(ctx, j, []string{"block:" + l.target}); err != nil {
+				return err
+			}
+		}
+	}
+	for _, pr := range l.problems {
+		p.issue(pr.Severity, pr.Field, pr.Code, pr.Problem)
+	}
+	return nil
+}
+
+// closeLink closes a block link job as not needed (phase 59c): it goes through the moves every
+// job takes (failed -> pending, waiting -> pending, pending -> inflight), then done with
+// store.MarkNotNeeded, so the result journal keeps it like any done result.
+func closeLink(ctx context.Context, st *store.Store, j store.Job, cloudID string) (store.Job, error) {
+	var err error
+	if j.Status == store.Failed {
+		j, err = st.Retry(ctx, j)
+	}
+	if err == nil && j.Status == store.Waiting {
+		j, err = st.Release(ctx, j)
+	}
+	if err == nil && j.Status == store.Pending {
+		j, err = st.Begin(ctx, j)
+	}
+	if err != nil {
+		return j, err
+	}
+	return st.DoneNotNeeded(ctx, j, cloudID)
 }
 
 // linkBlocks links every reservation of the store whose block link is not done and whose
@@ -189,6 +312,21 @@ func linkBlock(ctx context.Context, j store.Job, opt PostOptions) jobResult {
 		if err != nil {
 			issue(transform.SeverityError, err.Error())
 			return outFailed
+		}
+		// A reservation Cancelled in OPERA Cloud is never put into a block (phase 59c): the job
+		// is closed, nothing is sent. Read only when the link is about to be sent.
+		have, err := opt.Cloud.GetReservationStay(ctx, cloudID)
+		if err != nil {
+			issue(transform.SeverityError, "block link: read reservation "+cloudID+": "+p.scrub(err.Error())+"; tried again on the next run")
+			return outUnfinished
+		}
+		if strings.EqualFold(have.Status, statusCancelled) {
+			if _, err := closeLink(ctx, st, j, cloudID); err != nil {
+				issue(transform.SeverityError, err.Error())
+				return outFailed
+			}
+			issue(transform.SeverityWarning, "reservation "+cloudID+" is Cancelled in OPERA Cloud: block link to "+code+" closed, not sent")
+			return outIgnored
 		}
 		if j.Status == store.Waiting {
 			if j, err = st.Release(ctx, j); err != nil {

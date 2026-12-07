@@ -70,8 +70,10 @@ func (o *Operations) countARAccount(ctx context.Context, src profileSource, st *
 }
 
 // countReservation counts the check-in and the block link of a reservation the run creates
-// (created) or that is in OPERA Cloud already. later: its block is left out of the create.
-func (o *Operations) countReservation(ctx context.Context, src reservationSource, rid string, created, later bool, opt Options) {
+// (created) or that is in OPERA Cloud already. later: its block is left out of the create, or,
+// for a reservation the run updates (updated), a block link is still to make after the update
+// (phase 59c: the link follows the export, not the job an older export left).
+func (o *Operations) countReservation(ctx context.Context, src reservationSource, rid string, created, later, updated bool, opt Options) {
 	// The rule of checkIns (checkin.go): the arrival day only; an invalid check-in is reported
 	// by the live post and not counted here.
 	if stay, ps, ok := transform.CheckIn(src.res, opt.Reservation); ok && !transform.HasErrors(ps) {
@@ -88,6 +90,10 @@ func (o *Operations) countReservation(ctx context.Context, src reservationSource
 		o.BlockLinks.Later++
 	case created && hasBlock(src):
 		o.BlockLinks.AtCreate++
+	case updated:
+		if later {
+			o.BlockLinks.Later++
+		}
 	case !created && opt.Store != nil:
 		// Posted by an earlier run without its block: the link still waits in the store.
 		if j, ok, err := opt.Store.Get(ctx, store.EntityReservation, rid, store.StepBlockLink); err == nil && ok && j.Status != store.Done {
