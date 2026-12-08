@@ -129,7 +129,7 @@ export interface RecordRow {
   waiting: number // waits (a profile, a block, the business date) or its answer was lost
   ignored: number // nothing to migrate: the stay is over, cancelled or lost in OPERA Cloud
   notSent: number // kept back by the limit or a stop
-  note?: string // profiles: how many came from inside reservation and block files
+  note?: string // profiles: how many came from inside reservation and block files; reservations: how many were reinstated
 }
 
 // recordRows gives the summary's rows, one per kind the post had; [] without a summary.
@@ -153,6 +153,9 @@ export function recordRows(sum: Record<string, unknown> | undefined): RecordRow[
       notSent: notSent[k.section] ?? 0,
     }
     if (k.section === 'profiles' && n(c, 'fromReservations') > 0) row.note = `${n(c, 'fromReservations')} from inside reservation or block files`
+    // Phase 59f: reinstated in OPERA Cloud (the tool had cancelled them, V5 has them active again);
+    // each is also counted in Updated or Already.
+    if (k.section === 'reservations' && n(c, 'reinstated') > 0) row.note = `${n(c, 'reinstated')} reinstated (cancelled in OPERA Cloud, active again in V5)`
     const all = row.created + row.already + row.updated + row.updateFailed + row.failed + row.waiting + row.ignored + row.notSent
     if (all > 0) rows.push(row)
   }

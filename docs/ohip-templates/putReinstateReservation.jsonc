@@ -1,0 +1,32 @@
+// putReinstateReservation: reinstates a reservation that is Cancelled in OPERA Cloud (phase 59f).
+// Sent by the reinstate step only for a reservation the tool's own cancel step cancelled, when a
+// newer V5 message (higher OXI label) has it active again (decisions.md 2026-12-08).
+// Based on the Oracle Postman sample (no template before); two fields added, each proven on UAT.
+// VERIFIED on UAT HRSSG 2026-12-08 (one call per "post" of the user):
+//   - Oracle sample body only (no override), reservation 1061664 (V5 8480620, RACK DXKB,
+//     fixedRate): refused, HTTP 400 "No pricing schedule found for room type {0} on rate code {1}
+//     ..." (RACK has no pricing schedule on HRSSG-UAT); the reservation stays Cancelled.
+//   - + "overrideRates": true (one change): 2xx, two RSV01491 warnings (the same text) in the
+//     answer. Read back: Reserved, "reinstateDate" added; dates, rate code, amount, room type and
+//     confirmation number unchanged; the "cancellation" section (number, reason, date) kept as
+//     history.
+//   - + "overrideInventory": true as well (user, 2026-12-08; the body the tool sends), acceptance
+//     B, reservation 1061692 (V5 8480621): HTTP 200; read back Reserved, reinstateDate 2026-12-08;
+//     the putReservation update then sent the new rate (150 -> 160), read back 160.
+// The answer carries links (and warnings), not the reservation: the tool reads it back with
+// getReservation and requires a status other than Cancelled.
+//
+// PUT {gateway}/rsv/v1/hotels/HRSSG/reservations/1061692/cancellations
+// headers: x-app-key, x-hotelid HRSSG, Authorization Bearer, Content-Type application/json
+{
+  "additionalReservationIdList": [],
+  "hotelId": "HRSSG",
+  "overrideInventory": true,
+  "overrideRates": true,
+  "reservationIdList": [
+    {
+      "id": "1061692",
+      "type": "Reservation"
+    }
+  ]
+}

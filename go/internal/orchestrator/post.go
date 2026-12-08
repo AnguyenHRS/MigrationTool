@@ -75,6 +75,7 @@ type Cloud interface {
 	AssignRoom(ctx context.Context, reservationID string, body []byte) error
 	CheckIn(ctx context.Context, reservationID string, body []byte) error
 	CancelReservation(ctx context.Context, reservationID string, body []byte) (string, error)
+	ReinstateReservation(ctx context.Context, reservationID string, body []byte) (json.RawMessage, error)
 	FindStayRecords(ctx context.Context, profileID, arrival string) ([]ohip.StayHit, error)
 	CreateStayRecord(ctx context.Context, body []byte) (string, error)
 	GetStayRecord(ctx context.Context, id string) (ohip.StayHit, error)
@@ -286,6 +287,8 @@ type jobResult struct {
 	// limitSkipped: profile jobs only: a profile inside a reservation or block file not created
 	// because the post has a record limit (user 2026-11-07); its file is sorted by limitFailed.
 	limitSkipped bool
+	// reinstated: reservation jobs only: reinstated in OPERA Cloud this run (phase 59f).
+	reinstated bool
 }
 
 // Post creates the profiles of files in OPERA Cloud, each with its AR account when the
@@ -617,6 +620,9 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		res.Problems = opt.Trail.add(res.Problems, issues...)
 		for f, o := range ignored {
 			outcomes.note(f, o)
+			if o == outIgnored {
+				res.Reservations.Superseded++ // a cancellation V5 reinstated after (phase 59f)
+			}
 		}
 	}
 	for _, r := range reservations {
@@ -689,6 +695,9 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	for i, r := range rresults {
 		res.Problems = append(res.Problems, r.problems...)
 		res.Reservations.add(r.profile)
+		if r.reinstated {
+			res.Reservations.Reinstated++
+		}
 		res.notSent("reservations", r.profile)
 		res.Routing.add(r.routing)
 		if r.fixed != outNone {
@@ -833,6 +842,15 @@ func splitCancelled(all []reservationSource, opt transform.ReservationOptions) (
 		_, p := transform.ReservationPast(r.res, opt)
 		return p
 	}
+	// Phase 59f: a cancellation older than an active message of the run is not sent (V5
+	// reinstated the reservation); its file goes to Ignore.
+	reinstated := reinstatedCancels(all, opt)
+	for _, r := range all {
+		if i, ok := reinstated[r.file]; ok {
+			issues = append(issues, i)
+			ignored[r.file] = outIgnored
+		}
+	}
 	for _, r := range all {
 		rid := strings.TrimSpace(r.res.ReservationID)
 		if past(r) {
@@ -840,6 +858,9 @@ func splitCancelled(all []reservationSource, opt transform.ReservationOptions) (
 		}
 		if !transform.Cancelled(r.res) {
 			others[rid] = true
+			continue
+		}
+		if _, ok := reinstated[r.file]; ok {
 			continue
 		}
 		if f, dup := first[rid]; dup && rid != "" {
@@ -860,6 +881,8 @@ func splitCancelled(all []reservationSource, opt transform.ReservationOptions) (
 		switch {
 		case past(r):
 			create = append(create, r) // reported and counted as past by the create
+		case reinstated[r.file].File != "":
+			// active again in V5: the newer message is created or updated, nothing is cancelled
 		case cancelled && (first[rid] != r.file || others[rid]):
 			// a later copy, or the run has the reservation's own file to create it from
 		case blocked[rid]:
@@ -873,6 +896,61 @@ func splitCancelled(all []reservationSource, opt transform.ReservationOptions) (
 		}
 	}
 	return create, cancel, issues, ignored
+}
+
+// reinstatedCancels are the cancelled messages of a run older than an active message of the same
+// reservation, by file, with their warning (phase 59f, decisions.md 2026-12-08, Q2): V5 sends a
+// reinstatement as an active message with a higher OXI label than the cancellation, nothing else
+// tells them apart, so the cancel is sent only when it is the newer. A label 0 on either side
+// keeps the rule before 59f (the pair is created, then cancelled). Stays that are over are left
+// out, as splitCancelled leaves them.
+func reinstatedCancels(all []reservationSource, opt transform.ReservationOptions) map[string]Issue {
+	active := map[string]int64{} // V5 reservation ID -> the highest label of its active messages
+	past := func(r reservationSource) bool {
+		_, p := transform.ReservationPast(r.res, opt)
+		return p
+	}
+	for _, r := range all {
+		if !past(r) && !transform.Cancelled(r.res) {
+			rid := strings.TrimSpace(r.res.ReservationID)
+			active[rid] = max(active[rid], r.res.Label)
+		}
+	}
+	out := map[string]Issue{}
+	for _, r := range all {
+		rid := strings.TrimSpace(r.res.ReservationID)
+		if past(r) || !transform.Cancelled(r.res) || r.res.Label <= 0 || active[rid] <= r.res.Label {
+			continue
+		}
+		out[r.file] = Issue{Entity: store.EntityReservation, File: r.file, SrcID: rid, Field: cancelStatusField, Severity: transform.SeverityWarning,
+			Problem: reinstatedProblem(r.res.Label, active[rid])}
+	}
+	return out
+}
+
+// ReinstatedCancels is reinstatedCancels for validate (Step 2 Check, phase 59f): the warnings of
+// the cancelled messages the post leaves out because the reservation is active again in a newer
+// message, one per file, in file order.
+func ReinstatedCancels(in []ReservationFile, opt transform.ReservationOptions) []Issue {
+	srcs := make([]reservationSource, len(in))
+	for i, f := range in {
+		srcs[i] = reservationSource{file: f.Path, res: f.Reservation}
+	}
+	m := reinstatedCancels(srcs, opt)
+	out := make([]Issue, 0, len(m))
+	for _, f := range in {
+		if i, ok := m[f.Path]; ok {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+// reinstatedProblem is the warning on a cancelled message older than an active message of the
+// same reservation (phase 59f): V5 cancelled it, then reinstated it.
+func reinstatedProblem(cancelLabel, activeLabel int64) string {
+	return "cancelled in V5 (OXI label " + strconv.FormatInt(cancelLabel, 10) + ") and active again (OXI label " +
+		strconv.FormatInt(activeLabel, 10) + "): not cancelled (Ignore)"
 }
 
 // recordFiles adds every file of the run to the store's RawFile table (name, size, time and

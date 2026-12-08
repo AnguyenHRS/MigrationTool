@@ -109,8 +109,8 @@ func TestRealDoc(t *testing.T) {
 	// added crmcfg getTemplatePreferences; 106 since 44 added ars getAccount, putAccount and
 	// postAccountComment; 107 since the cashier check (2026-11-30) added the fofcfg cashier list;
 	// 111 since phase 59d added deleteAccount, deleteNegotiatedRates, deletePreference and
-	// deleteGlobalPreference.
-	if len(ops) != 111 || len(specs) != 17 {
-		t.Errorf("got %d operations in %d specs, want 111 in 17", len(ops), len(specs))
+	// deleteGlobalPreference; 112 since phase 59f added putReinstateReservation.
+	if len(ops) != 112 || len(specs) != 17 {
+		t.Errorf("got %d operations in %d specs, want 112 in 17", len(ops), len(specs))
 	}
 }

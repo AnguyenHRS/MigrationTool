@@ -359,8 +359,9 @@ func resMsg(id, file string, label int64, embeddedIn string) reservationSource {
 // TestDropOlder: which records leave a run and which files go to Ignore. A main reservation
 // older than OPERA Cloud takes its whole file out, the profile copy and the sharer inside it too,
 // and their own older messages go to Ignore; a sharer from a newer share message that is older than its own
-// version is left out alone (its main guest's file stays); a cancelled message is not compared
-// (59f); a label 0 or an equal label stays; a profile, block, rate and package file older than
+// version is left out alone (its main guest's file stays); a cancelled message older than the
+// version in OPERA Cloud leaves too (59f: V5 reinstated the reservation after it); a label 0 or an
+// equal label stays; a profile, block, rate and package file older than
 // the cloud leave too.
 func TestDropOlder(t *testing.T) {
 	ctx := context.Background()
@@ -379,7 +380,7 @@ func TestDropOlder(t *testing.T) {
 	r1.superseded = []string{"r1.100.xml"}
 	r2 := resMsg("R2", "r2.400.xml", 400, "") // newer: stays
 	s1 := resMsg("S1", "r2.400.xml", 400, "R2")
-	s1.superseded = []string{"s1.200.xml"} // the sharer's own older file: no record of the run lives in it
+	s1.superseded = []string{"s1.200.xml"}      // the sharer's own older file: no record of the run lives in it
 	s2 := resMsg("S2", "r1.250.xml", 250, "R1") // inside R1's file: leaves with it
 	s2.superseded = []string{"s2.100.xml"}
 	cancelled := resMsg("R3", "r3.100.xml", 100, "")
@@ -404,7 +405,7 @@ func TestDropOlder(t *testing.T) {
 	for _, r := range reservations {
 		kept = append(kept, strings.TrimSpace(r.res.ReservationID))
 	}
-	if strings.Join(kept, ",") != "R2,R3,R4,R5" {
+	if strings.Join(kept, ",") != "R2,R4,R5" {
 		t.Errorf("reservations kept %v", kept)
 	}
 	if len(profiles) != 1 || profiles[0].v5 != "G2" || len(blocks) != 0 || len(rates) != 1 || len(pkgs) != 0 {
@@ -414,7 +415,7 @@ func TestDropOlder(t *testing.T) {
 	for f := range o.ignore {
 		ignore = append(ignore, f)
 	}
-	want := map[string]bool{"r1.250.xml": true, "r1.100.xml": true, "s1.200.xml": true, "s2.100.xml": true, "p1.200.xml": true, "b1.299.xml": true, "pk1.1.xml": true}
+	want := map[string]bool{"r1.250.xml": true, "r1.100.xml": true, "s1.200.xml": true, "s2.100.xml": true, "p1.200.xml": true, "b1.299.xml": true, "pk1.1.xml": true, "r3.100.xml": true}
 	if len(o.ignore) != len(want) {
 		t.Errorf("ignore %v", ignore)
 	}
@@ -423,8 +424,9 @@ func TestDropOlder(t *testing.T) {
 			t.Errorf("%s not to Ignore: %v", f, ignore)
 		}
 	}
-	if len(o.issues) != 5 || !hasIssue(o.issues, "r2.400.xml", "S1", olderProblem("reservation", 400, 500, "CS1")) ||
-		!hasIssue(o.issues, "r1.250.xml", "R1", olderProblem("reservation", 250, 300, "CR1")) {
+	if len(o.issues) != 6 || !hasIssue(o.issues, "r2.400.xml", "S1", olderProblem("reservation", 400, 500, "CS1")) ||
+		!hasIssue(o.issues, "r1.250.xml", "R1", olderProblem("reservation", 250, 300, "CR1")) ||
+		!hasIssue(o.issues, "r3.100.xml", "R3", olderCancelProblem(100, 300, "CR3")) {
 		t.Errorf("issues %+v", o.issues)
 	}
 	for _, i := range o.issues {
@@ -432,10 +434,10 @@ func TestDropOlder(t *testing.T) {
 			t.Errorf("issue %+v", i)
 		}
 	}
-	if o.superseded[store.EntityReservation] != 4 || o.superseded[store.EntityProfile] != 1 || o.superseded[store.EntityBlock] != 1 || o.superseded[store.EntityPackage] != 1 {
+	if o.superseded[store.EntityReservation] != 5 || o.superseded[store.EntityProfile] != 1 || o.superseded[store.EntityBlock] != 1 || o.superseded[store.EntityPackage] != 1 {
 		t.Errorf("superseded %v", o.superseded)
 	}
-	if len(o.reservations) != 3 || len(o.profiles) != 2 {
+	if len(o.reservations) != 4 || len(o.profiles) != 2 {
 		t.Errorf("left out: %d reservations, %d profiles", len(o.reservations), len(o.profiles))
 	}
 }

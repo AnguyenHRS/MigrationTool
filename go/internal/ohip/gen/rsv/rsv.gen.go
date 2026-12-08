@@ -4585,6 +4585,9 @@ type CodeInfoType struct {
 // CodeListType defines model for codeListType.
 type CodeListType = []string
 
+// CodeType Used for codes in the OPERA Code tables. Possible values of this pattern are 1, 101, 101.EQP, or 101.EQP.X.
+type CodeType = string
+
 // ColorDefinitionType Color definition type. This color definition type is used to determine the defintion of color
 type ColorDefinitionType string
 
@@ -8690,6 +8693,49 @@ type RatesType struct {
 	Rate *[]AmountType `json:"rate,omitempty"`
 }
 
+// ReinstateReservation Overriding the validation check will log the supposed errors in the warnings log if they would fail.
+type ReinstateReservation struct {
+	// AdditionalReservationIdList Unique Id that references an object uniquely in the system.
+	AdditionalReservationIdList *UniqueIDListType `json:"additionalReservationIdList,omitempty"`
+
+	// EffectiveRates Collection of effective rate amount per guest on specific dates.
+	EffectiveRates *EffectiveRatesType `json:"effectiveRates,omitempty"`
+
+	// HotelId Used for codes in the OPERA Code tables. Possible values of this pattern are 1, 101, 101.EQP, or 101.EQP.X.
+	HotelId *CodeType `json:"hotelId,omitempty"`
+	Links   *Links    `json:"links,omitempty"`
+
+	// OverrideInventory Flag that indicates if room inventory check should be skipped when the reservation is being reinstated.
+	OverrideInventory *bool `json:"overrideInventory,omitempty"`
+
+	// OverrideRates Flag that indicates if rate code inventory check should be skipped when the reservation is being reinstated.
+	OverrideRates *bool `json:"overrideRates,omitempty"`
+
+	// OverrideRoomAllocation Flag that indicates if the check on room allocation should be skipped.
+	OverrideRoomAllocation *bool `json:"overrideRoomAllocation,omitempty"`
+
+	// OverrideRoomOutOfService Flag that indicates if the check on the housekeeping status for out of service should be skipped.
+	OverrideRoomOutOfService *bool `json:"overrideRoomOutOfService,omitempty"`
+
+	// Reservation The Reservation class contains the current reservation being created or altered.
+	Reservation *HotelReservationType `json:"reservation,omitempty"`
+
+	// ReservationIdList Unique Id that references an object uniquely in the system.
+	ReservationIdList     *ReservationIdList `json:"reservationIdList,omitempty"`
+	ReservationLockHandle *float32           `json:"reservationLockHandle,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
+// ReinstateReservationDetails Response Body.
+type ReinstateReservationDetails struct {
+	Links *Links `json:"links,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
 // RelationshipAddressType Provides address information for a Relationship.
 type RelationshipAddressType struct {
 	// AddressLine When the address is unformatted (FormattedInd="false") these lines will contain free form address details. When the address is formatted and street number and street name must be sent independently, the street number will be sent using StreetNmbr, and the street name will be sent in the first AddressLine occurrence.
@@ -12500,6 +12546,9 @@ type PostCancelReservationApplicationJSONCharsetUTF8Body struct {
 	Warnings *WarningsType `json:"warnings,omitempty"`
 }
 
+// PutReinstateReservationApplicationJSONCharsetUTF8Body defines parameters for PutReinstateReservation.
+type PutReinstateReservationApplicationJSONCharsetUTF8Body = ReinstateReservation
+
 // DeleteShareReservationParams defines parameters for DeleteShareReservation.
 type DeleteShareReservationParams struct {
 	// OverrideInventoryCheck Indicate to Override the Room Inventory Check if applicable.
@@ -12529,6 +12578,9 @@ type PutReservationApplicationJSONCharsetUTF8RequestBody PutReservationApplicati
 
 // PostCancelReservationApplicationJSONCharsetUTF8RequestBody defines body for PostCancelReservation for application/json;charset=UTF-8 ContentType.
 type PostCancelReservationApplicationJSONCharsetUTF8RequestBody PostCancelReservationApplicationJSONCharsetUTF8Body
+
+// PutReinstateReservationApplicationJSONCharsetUTF8RequestBody defines body for PutReinstateReservation for application/json;charset=UTF-8 ContentType.
+type PutReinstateReservationApplicationJSONCharsetUTF8RequestBody = PutReinstateReservationApplicationJSONCharsetUTF8Body
 
 // PostCombineShareReservationsApplicationJSONCharsetUTF8RequestBody defines body for PostCombineShareReservations for application/json;charset=UTF-8 ContentType.
 type PostCombineShareReservationsApplicationJSONCharsetUTF8RequestBody = PostCombineShareReservationsApplicationJSONCharsetUTF8Body
@@ -12694,6 +12746,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /rsv/v1/hotels/{hotelId}/reservations/{reservationId}/cancellations (the `PostCancelReservation` operationId).
 	PostCancelReservationWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, reservationId string, body PostCancelReservationApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutReinstateReservationWithBody Reinstate a Reservation
+	//
+	// Use this API to reinstate a cancelled reservation. <p><strong>OperationId:</strong>putReinstateReservation</p>
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /rsv/v1/hotels/{hotelId}/reservations/{reservationId}/cancellations (the `PutReinstateReservation` operationId).
+	PutReinstateReservationWithBody(ctx context.Context, hotelId string, reservationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutReinstateReservationWithApplicationJSONCharsetUTF8Body Reinstate a Reservation
+	//
+	// Use this API to reinstate a cancelled reservation. <p><strong>OperationId:</strong>putReinstateReservation</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type.
+	//
+	// Corresponds with PUT /rsv/v1/hotels/{hotelId}/reservations/{reservationId}/cancellations (the `PutReinstateReservation` operationId).
+	PutReinstateReservationWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, reservationId string, body PutReinstateReservationApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteShareReservation Separate share Reservations
 	//
@@ -12898,6 +12968,44 @@ func (c *Client) PostCancelReservationWithBody(ctx context.Context, hotelId stri
 // Corresponds with POST /rsv/v1/hotels/{hotelId}/reservations/{reservationId}/cancellations (the `PostCancelReservation` operationId).
 func (c *Client) PostCancelReservationWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, reservationId string, body PostCancelReservationApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPostCancelReservationRequestWithApplicationJSONCharsetUTF8Body(c.Server, hotelId, reservationId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutReinstateReservationWithBody Reinstate a Reservation
+//
+// Use this API to reinstate a cancelled reservation. <p><strong>OperationId:</strong>putReinstateReservation</p>
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /rsv/v1/hotels/{hotelId}/reservations/{reservationId}/cancellations (the `PutReinstateReservation` operationId).
+func (c *Client) PutReinstateReservationWithBody(ctx context.Context, hotelId string, reservationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutReinstateReservationRequestWithBody(c.Server, hotelId, reservationId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutReinstateReservationWithApplicationJSONCharsetUTF8Body Reinstate a Reservation
+//
+// Use this API to reinstate a cancelled reservation. <p><strong>OperationId:</strong>putReinstateReservation</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type.
+//
+// Corresponds with PUT /rsv/v1/hotels/{hotelId}/reservations/{reservationId}/cancellations (the `PutReinstateReservation` operationId).
+func (c *Client) PutReinstateReservationWithApplicationJSONCharsetUTF8Body(ctx context.Context, hotelId string, reservationId string, body PutReinstateReservationApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutReinstateReservationRequestWithApplicationJSONCharsetUTF8Body(c.Server, hotelId, reservationId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -15233,6 +15341,60 @@ func NewPostCancelReservationRequestWithBody(server string, hotelId string, rese
 	return req, nil
 }
 
+// NewPutReinstateReservationRequestWithApplicationJSONCharsetUTF8Body calls the generic PutReinstateReservation builder with application/json;charset=UTF-8 body
+func NewPutReinstateReservationRequestWithApplicationJSONCharsetUTF8Body(server string, hotelId string, reservationId string, body PutReinstateReservationApplicationJSONCharsetUTF8RequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutReinstateReservationRequestWithBody(server, hotelId, reservationId, "application/json;charset=UTF-8", bodyReader)
+}
+
+// NewPutReinstateReservationRequestWithBody constructs an http.Request for the PutReinstateReservation method, with any body, and a specified content type
+func NewPutReinstateReservationRequestWithBody(server string, hotelId string, reservationId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "hotelId", hotelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "reservationId", reservationId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/rsv/v1/hotels/%s/reservations/%s/cancellations", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewDeleteShareReservationRequest constructs an http.Request for the DeleteShareReservation method
 func NewDeleteShareReservationRequest(server string, hotelId string, reservationId string, params *DeleteShareReservationParams) (*http.Request, error) {
 	var err error
@@ -15526,6 +15688,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /rsv/v1/hotels/{hotelId}/reservations/{reservationId}/cancellations (the `PostCancelReservation` operationId).
 	PostCancelReservationWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, reservationId string, body PostCancelReservationApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PostCancelReservationResponse, error)
+
+	// PutReinstateReservationWithBodyWithResponse Reinstate a Reservation
+	//
+	// Use this API to reinstate a cancelled reservation. <p><strong>OperationId:</strong>putReinstateReservation</p>
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /rsv/v1/hotels/{hotelId}/reservations/{reservationId}/cancellations (the `PutReinstateReservation` operationId).
+	PutReinstateReservationWithBodyWithResponse(ctx context.Context, hotelId string, reservationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutReinstateReservationResponse, error)
+
+	// PutReinstateReservationWithApplicationJSONCharsetUTF8BodyWithResponse Reinstate a Reservation
+	//
+	// Use this API to reinstate a cancelled reservation. <p><strong>OperationId:</strong>putReinstateReservation</p>
+	//
+	// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /rsv/v1/hotels/{hotelId}/reservations/{reservationId}/cancellations (the `PutReinstateReservation` operationId).
+	PutReinstateReservationWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, reservationId string, body PutReinstateReservationApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PutReinstateReservationResponse, error)
 
 	// DeleteShareReservationWithResponse Separate share Reservations
 	//
@@ -15973,6 +16153,76 @@ func (r PostCancelReservationResponse) ContentType() string {
 	return ""
 }
 
+// PutReinstateReservationResponse200Headers the declared response headers of an HTTP 200 response for PutReinstateReservation
+type PutReinstateReservationResponse200Headers struct {
+	ContentLanguage *string
+	Location        *string
+}
+
+type PutReinstateReservationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *ReinstateReservationDetails
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *PutReinstateReservationResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r PutReinstateReservationResponse) GetApplicationjsonCharsetUTF8200() *ReinstateReservationDetails {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PutReinstateReservationResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PutReinstateReservationResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r PutReinstateReservationResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r PutReinstateReservationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutReinstateReservationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutReinstateReservationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutReinstateReservationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // DeleteShareReservationResponse200Headers the declared response headers of an HTTP 200 response for DeleteShareReservation
 type DeleteShareReservationResponse200Headers struct {
 	ContentLanguage *string
@@ -16263,6 +16513,36 @@ func (c *ClientWithResponses) PostCancelReservationWithApplicationJSONCharsetUTF
 		return nil, err
 	}
 	return ParsePostCancelReservationResponse(rsp)
+}
+
+// PutReinstateReservationWithBodyWithResponse Reinstate a Reservation
+//
+// Use this API to reinstate a cancelled reservation. <p><strong>OperationId:</strong>putReinstateReservation</p>
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /rsv/v1/hotels/{hotelId}/reservations/{reservationId}/cancellations (the `PutReinstateReservation` operationId).
+func (c *ClientWithResponses) PutReinstateReservationWithBodyWithResponse(ctx context.Context, hotelId string, reservationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutReinstateReservationResponse, error) {
+	rsp, err := c.PutReinstateReservationWithBody(ctx, hotelId, reservationId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutReinstateReservationResponse(rsp)
+}
+
+// PutReinstateReservationWithApplicationJSONCharsetUTF8BodyWithResponse Reinstate a Reservation
+//
+// Use this API to reinstate a cancelled reservation. <p><strong>OperationId:</strong>putReinstateReservation</p>
+//
+// Takes a body of the `application/json;charset=UTF-8` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /rsv/v1/hotels/{hotelId}/reservations/{reservationId}/cancellations (the `PutReinstateReservation` operationId).
+func (c *ClientWithResponses) PutReinstateReservationWithApplicationJSONCharsetUTF8BodyWithResponse(ctx context.Context, hotelId string, reservationId string, body PutReinstateReservationApplicationJSONCharsetUTF8RequestBody, reqEditors ...RequestEditorFn) (*PutReinstateReservationResponse, error) {
+	rsp, err := c.PutReinstateReservationWithApplicationJSONCharsetUTF8Body(ctx, hotelId, reservationId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutReinstateReservationResponse(rsp)
 }
 
 // DeleteShareReservationWithResponse Separate share Reservations
@@ -16861,6 +17141,100 @@ func ParsePostCancelReservationResponse(rsp *http.Response) (*PostCancelReservat
 			headers.Location = &value
 		}
 		response.Headers201 = &headers
+	}
+
+	return response, nil
+}
+
+// ParsePutReinstateReservationResponse parses an HTTP response from a PutReinstateReservationWithResponse call
+func ParsePutReinstateReservationResponse(rsp *http.Response) (*PutReinstateReservationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutReinstateReservationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ReinstateReservationDetails
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers PutReinstateReservationResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		response.Headers200 = &headers
 	}
 
 	return response, nil

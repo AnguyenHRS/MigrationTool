@@ -181,7 +181,10 @@ func cancel(ctx context.Context, src reservationSource, rid string, c transform.
 		if !ok {
 			return o
 		}
-		j, err := st.Enqueue(ctx, store.EntityReservation, rid, store.StepCancel, src.file, hash)
+		// The job keeps the cancellation's OXI label (phase 59f): an active export newer than it
+		// reinstates the reservation, an older one is not sent over it. A newer cancellation (V5
+		// cancelled it again after a reinstatement) re-opens a done job; the read below decides.
+		j, err := st.Requeue(ctx, store.EntityReservation, rid, store.StepCancel, src.file, hash, src.res.Label)
 		if err != nil {
 			issue(transform.SeverityError, err.Error())
 			return outFailed

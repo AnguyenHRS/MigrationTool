@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"oxi2ohip/internal/oxi"
@@ -187,7 +188,10 @@ type result struct {
 	// notCreated: a reservation cancelled in V5 that arrives before the business date; skipped
 	// because it is never created, not because it is in the cloud.
 	notCreated bool
-	err        error
+	// reinstate: the putReinstateReservation of a reservation the cancel step cancelled whose
+	// newest export is active again (phase 59f); sent before its update, even one that waits.
+	reinstate *Request
+	err       error
 }
 
 // BuildPlan parses files (sorted), then transforms profiles and, once all of them are done,
@@ -251,9 +255,17 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 		create, cancel, issues, ignored := splitCancelled(reservations, opt.Reservation)
 		cancels = cancel
 		p.Problems = append(p.Problems, issues...)
-		for _, o := range ignored {
-			if o == outInvalid {
+		for f, o := range ignored {
+			switch o {
+			case outInvalid:
 				p.Reservations.Invalid++
+			case outIgnored: // a cancellation V5 reinstated after (phase 59f), as the post counts it
+				p.Reservations.Superseded++
+				for _, i := range issues {
+					if i.File == f {
+						p.Skipped = append(p.Skipped, SkippedItem{Entity: store.EntityReservation, SrcID: i.SrcID, File: f, Reason: i.Problem})
+					}
+				}
 			}
 		}
 		creating := map[string]bool{}
@@ -472,6 +484,11 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 			rres[i].link = link
 			rres[i].changedInvalid = len(reqs) == 0 && transform.HasErrors(ps)
 		}
+		if rres[i].skipped && rres[i].err == nil {
+			req, ps, err := planReinstate(ctx, todo[i].src, todo[i].rid, o, opt.Store)
+			rres[i].reinstate, rres[i].err = req, err
+			rres[i].problems = append(rres[i].problems, ps...)
+		}
 	})
 	for i, t := range todo {
 		r := rres[i]
@@ -482,6 +499,10 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 			p.Reservations.Waiting++
 			p.Waiting = append(p.Waiting, WaitingItem{File: t.src.file, Missing: t.wait, SrcID: t.rid})
 			continue
+		}
+		p.Operations.countReinstate(ctx, t.src, t.rid, opt)
+		if r.reinstate != nil {
+			p.Requests = append(p.Requests, *r.reinstate) // before the update, as the post sends it
 		}
 		if len(r.wait) > 0 {
 			// In OPERA Cloud, its update waits for profiles (phase 59e): its block link still
@@ -1154,7 +1175,7 @@ func planCancel(ctx context.Context, src reservationSource, rid string, opt tran
 	if !ok || transform.HasErrors(ps) {
 		return nil, nil
 	}
-	if done, err := isStepDone(ctx, st, rid, store.StepCancel); err != nil || done {
+	if done, err := cancelDoneInStore(ctx, st, rid); err != nil || done {
 		return nil, err
 	}
 	id := transform.ReservationPlaceholder(rid)
@@ -1163,6 +1184,45 @@ func planCancel(ctx context.Context, src reservationSource, rid string, opt tran
 		Operation: "postCancelReservation", Method: "POST",
 		Path: "/rsv/v1/hotels/" + opt.HotelID + "/reservations/" + id + "/cancellations", Body: transform.CancelBody(opt.HotelID, id, c),
 	}}, nil
+}
+
+// planReinstate plans the putReinstateReservation of a reservation in OPERA Cloud that V5
+// reinstated after the cancel step cancelled it (phase 59f, reinstateDue); the post reads the
+// cloud status first and sends nothing when the reservation is no longer Cancelled.
+func planReinstate(ctx context.Context, src reservationSource, rid string, opt transform.ReservationOptions, st *store.Store) (*Request, []transform.Problem, error) {
+	cl, err := reinstateDue(ctx, st, rid, src, opt)
+	if err != nil || cl == 0 {
+		return nil, nil, err
+	}
+	dst, _, err := st.DstID(ctx, store.EntityReservation, rid)
+	if err != nil || dst == "" {
+		return nil, nil, err
+	}
+	return &Request{
+		Entity: store.EntityReservation, SrcID: rid, File: src.file,
+		Operation: "putReinstateReservation", Method: "PUT",
+		Path: "/rsv/v1/hotels/" + opt.HotelID + "/reservations/" + dst + "/cancellations", Body: transform.ReinstateBody(opt.HotelID, dst),
+	}, []transform.Problem{{Severity: transform.SeverityWarning, Field: reinstateField, Problem: "cancelled in OPERA Cloud (cancellation OXI label " +
+		strconv.FormatInt(cl, 10) + ") and active again in V5 (OXI label " + strconv.FormatInt(src.res.Label, 10) + "): reservation " + dst +
+		" is reinstated, then updated from this export (its status is read at post time)"}}, nil
+}
+
+// cancelDoneInStore reports whether the cancel of a reservation is done in the job store and
+// stays so: a cancel done before a reinstatement (phase 59f) is sent again by a newer cancel.
+func cancelDoneInStore(ctx context.Context, st *store.Store, rid string) (bool, error) {
+	done, err := isStepDone(ctx, st, rid, store.StepCancel)
+	if err != nil || !done {
+		return false, err
+	}
+	c, _, err := st.Get(ctx, store.EntityReservation, rid, store.StepCancel)
+	if err != nil {
+		return false, err
+	}
+	r, ok, err := st.Get(ctx, store.EntityReservation, rid, store.StepReinstate)
+	if err != nil {
+		return false, err
+	}
+	return !(ok && r.Status == store.Done && r.Label > c.Label), nil
 }
 
 // isStepDone reports whether a reservation's job for step is done in the store.

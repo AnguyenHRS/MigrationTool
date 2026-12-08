@@ -146,7 +146,11 @@ type fakeCloud struct {
 	stayErr       func(n int) (err error, lost bool)
 	stayNoID      bool // answer 201 without a usable record ID, as UAT did
 	cancelErr     func(n int) (err error, lost bool)
-	stayReads     int
+	// reinstateBodies: "<reservation ID> <body>" per putReinstateReservation (phase 59f);
+	// reinstateErr answers them (nil = success, the reservation becomes Reserved).
+	reinstateBodies []string
+	reinstateErr    func(n int) (err error, lost bool)
+	stayReads       int
 
 	roomStays  map[string]json.RawMessage // cloud reservation ID -> room stay as created or updated
 	linkBodies []string                   // "<reservation ID> <body>" per putReservation
@@ -336,6 +340,32 @@ func (f *fakeCloud) CancelReservation(_ context.Context, id string, body []byte)
 	s.Status = "Cancelled"
 	f.stays[id] = s
 	return fmt.Sprintf("CXL%d", len(f.cancelBodies)), err
+}
+
+// ReinstateReservation: a Cancelled reservation becomes Reserved, as on UAT (phase 59f); one
+// that is not Cancelled is refused.
+func (f *fakeCloud) ReinstateReservation(_ context.Context, id string, body []byte) (json.RawMessage, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.reinstateBodies = append(f.reinstateBodies, id+" "+string(body))
+	var err error
+	lost := false
+	if f.reinstateErr != nil {
+		err, lost = f.reinstateErr(len(f.reinstateBodies))
+	}
+	if err != nil && !lost {
+		return nil, err
+	}
+	s, ok := f.stays[id]
+	if !ok {
+		return nil, &ohip.HTTPError{Op: "putReinstateReservation", Status: 404, Detail: "reservation not found"}
+	}
+	if s.Status != "Cancelled" {
+		return nil, &ohip.HTTPError{Op: "putReinstateReservation", Status: 400, Detail: "reservation is not cancelled"}
+	}
+	s.Status = "Reserved"
+	f.stays[id] = s
+	return nil, err
 }
 
 // CheckIn: like OPERA, the room in the body must be the reservation's.

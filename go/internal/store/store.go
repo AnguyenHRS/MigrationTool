@@ -121,8 +121,13 @@ const (
 	StepBlockLink = "blockLink"
 	// StepCancel: a reservation cancelled in V5 cancelled in the cloud (post-phase
 	// cancellationSync); DstID = the cloud cancellation number (the cloud reservation ID when
-	// the answer has none).
+	// the answer has none); Label = the cancelled export's OXI label (phase 59f, 0 before it).
 	StepCancel = "cancel"
+	// StepReinstate: a reservation the cancel step cancelled, whose newest V5 message is active
+	// again (V5 reinstated it, phase 59f), reinstated with putReinstateReservation; DstID = cloud
+	// reservation ID, Label = the active export's OXI label. The cancel job keeps the label of the
+	// cancellation it sent, so a reinstate is due while the cancel's label is the higher one.
+	StepReinstate = "reinstate"
 	// StepRateSchedules: a new rate plan's schedules posted with postRatePlanSchedules (phase
 	// 13); DstID = cloud rate plan code. Made before the create, so a crash cannot leave a plan
 	// without its schedules.

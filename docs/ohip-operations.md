@@ -91,6 +91,7 @@ Not called (decided out of scope): `PUT /inv/v1/hotels/{hotelId}/sellLimits` and
 | rsv | POST | /rsv/v1/hotels/{hotelId}/reservations/{reservationId}/shares | postCombineShareReservations | `combineShares` |
 | rsv | DELETE | /rsv/v1/hotels/{hotelId}/reservations/{reservationId}/shares | deleteShareReservation | `combineShares` + `updateChangedRecords`: break the share of a reservation whose V5 share partner changed (phase 19c), before the new combine |
 | rsv | POST | /rsv/v1/hotels/{hotelId}/reservations/{reservationId}/cancellations | postCancelReservation | `cancellationSync` |
+| rsv | PUT | /rsv/v1/hotels/{hotelId}/reservations/{reservationId}/cancellations | putReinstateReservation | `cancellationSync`: reinstate a reservation the tool cancelled whose newest V5 message is active again (phase 59f) |
 
 ## Utilities (CSV exports, docs/utilities-design.md)
 | Spec | Method | Path | Operation ID | Used for |

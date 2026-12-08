@@ -131,3 +131,38 @@ func TestOnlineBlockCountedOnce(t *testing.T) {
 		t.Errorf("want 26 rooms needed: %v %+v", err, is)
 	}
 }
+
+// TestOfflineReinstatedCancel: phase 59f. A cancelled message older than an active message of the
+// same reservation is left out of the check as the post leaves it out: its warning, the file
+// Ignore; the active message is checked. With Cancel reservations off nothing changes.
+func TestOfflineReinstatedCancel(t *testing.T) {
+	dir := t.TempDir()
+	b := readFile(t, filepath.Join(testdataDir, "samples", "reservation", "30081651.xml"))
+	active := filepath.ToSlash(filepath.Join(dir, "ajm.reservation.30.xml"))
+	writeFile(t, active, withLabel(b, "RESERVATION", "30"))
+	cancelled := filepath.ToSlash(filepath.Join(dir, "ajm.reservation.20.xml"))
+	c := strings.Replace(b, `reservationStatusType="RESERVED"`, `reservationStatusType="CANCELED"`, 1)
+	c = strings.Replace(c, "</Reservation>", "<cancellationID>9001</cancellationID><mfCancellationCode>QQ</mfCancellationCode></Reservation>", 1)
+	writeFile(t, cancelled, withLabel(c, "RESERVATION", "20"))
+	files := []string{cancelled, active}
+
+	opt := testOptions(t)
+	opt.Reservation.CancellationSync = true
+	is, facts := OfflineFiles(context.Background(), files, opt)
+	got := issuesOf(is, cancelled)
+	if len(got) != 1 || !strings.Contains(got[0].Problem, "cancelled in V5 (OXI label 20) and active again (OXI label 30)") || got[0].Severity != transform.SeverityWarning {
+		t.Errorf("cancelled file issues %+v", got)
+	}
+	if !facts.Older[cancelled] {
+		t.Errorf("cancelled file not Ignore: %v", facts.Older)
+	}
+	if out := FileOutcomes(files, is, facts); out[cancelled] != "Ignore" {
+		t.Errorf("outcomes %v", out)
+	}
+
+	opt.Reservation.CancellationSync = false
+	is, facts = OfflineFiles(context.Background(), files, opt)
+	if facts.Older[cancelled] || len(issuesOf(is, cancelled)) == 0 {
+		t.Errorf("switch off: older %v, issues %+v", facts.Older, issuesOf(is, cancelled))
+	}
+}

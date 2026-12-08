@@ -100,3 +100,25 @@ func CancelBody(hotelID, cloudID string, c Cancellation) CancelRequest {
 		}},
 	}
 }
+
+// ReinstateRequest is the putReinstateReservation body (rsv.json, phase 59f): the Oracle Postman
+// sample's fields plus overrideRates and overrideInventory. UAT HRSSG 2026-12-08 (1061664, RACK
+// with no rate schedule, fixed rate 150): without overrideRates OPERA refused it, HTTP 400 "No
+// pricing schedule found ..."; with it the reservation was Reserved again with its rate, room
+// type, dates and confirmation number unchanged. overrideInventory: user decision 2026-12-08, so
+// a room type sold since the cancel does not refuse it.
+type ReinstateRequest struct {
+	AdditionalReservationIDList []IDRef `json:"additionalReservationIdList"`
+	HotelID                     string  `json:"hotelId"`
+	OverrideInventory           bool    `json:"overrideInventory"`
+	OverrideRates               bool    `json:"overrideRates"`
+	ReservationIDList           []IDRef `json:"reservationIdList"`
+}
+
+// ReinstateBody is the body that reinstates cloud reservation cloudID.
+func ReinstateBody(hotelID, cloudID string) ReinstateRequest {
+	return ReinstateRequest{
+		AdditionalReservationIDList: []IDRef{}, HotelID: hotelID, OverrideInventory: true, OverrideRates: true,
+		ReservationIDList: []IDRef{{ID: cloudID, Type: "Reservation"}},
+	}
+}

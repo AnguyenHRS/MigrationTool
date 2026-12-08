@@ -25,6 +25,7 @@ type ResCounts struct {
 	Invalid      int `json:"invalid"`              // not posted: error problems
 	Matched      int `json:"matched"`              // a cloud reservation with this PMSID exists; its ID is used
 	Past         int `json:"past,omitempty"`       // departs by the business date: not migrated
+	Reinstated   int `json:"reinstated,omitempty"` // of Skipped/Updated: cancelled in OPERA Cloud, active again in V5, reinstated (phase 59f)
 	Skipped      int `json:"skipped"`              // done in an earlier run
 	Superseded   int `json:"superseded,omitempty"` // older messages of a reservation, not posted (phase 18e)
 	Unfinished   int `json:"unfinished"`
@@ -369,6 +370,11 @@ func (p *resPoster) run(ctx context.Context, st *store.Store, hash string) outco
 		p.dstID = j.DstID
 		if j.AwaitsVersion() {
 			return adoptVersion(ctx, st, j, hash, p.issue)
+		}
+		// Reinstated first when V5 reinstated it after the cancel step cancelled it (phase 59f),
+		// before the hash decides: the update gate refuses a Cancelled reservation.
+		if o, stop := p.reinstate(ctx, st, hash); stop {
+			return o
 		}
 		if p.cancelling() || j.FileHash == hash && !p.opt.ResendUnchanged {
 			return outSkipped

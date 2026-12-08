@@ -21,6 +21,30 @@ func (c *Client) CreateReservation(ctx context.Context, body []byte) (string, er
 	return created("postReservation")(c.rsv.PostReservationWithBody(ctx, c.cfg.HotelID, "application/json", bytes.NewReader(body)))
 }
 
+// ReinstateReservation reinstates a cancelled cloud reservation (putReinstateReservation in
+// rsv.json, phase 59f) and returns the answer as OHIP sent it (nil when empty). The caller reads
+// the reservation first and back: a 2xx is not proof of the status.
+func (c *Client) ReinstateReservation(ctx context.Context, reservationID string, body []byte) (json.RawMessage, error) {
+	ctx = tagged(ctx, "putReinstateReservation", body, reservationID)
+	const op = "putReinstateReservation"
+	resp, err := c.rsv.PutReinstateReservationWithBody(ctx, c.cfg.HotelID, reservationID, "application/json", bytes.NewReader(body))
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", op, err)
+	}
+	defer resp.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
+	if err != nil {
+		return nil, fmt.Errorf("%s: read response: %w", op, err)
+	}
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		return nil, &HTTPError{Op: op, Status: resp.StatusCode, Detail: problemText(raw)}
+	}
+	if len(bytes.TrimSpace(raw)) == 0 {
+		return nil, nil
+	}
+	return raw, nil
+}
+
 // CancelReservation cancels a cloud reservation (postCancelReservation in rsv.json) and
 // returns the cancellation number of the answer ("" when it has none). A POST: never repeated
 // by the retry, so the caller reads the reservation first.

@@ -76,3 +76,10 @@ test('phase 39c: every folder is named with its count', () => {
   assert.equal(folderLine(moved, 0, 0), 'Files moved (25): Success 0 · Failed 16 · Pending 9 · UPDATE 0 · Ignore 0.')
   assert.equal(folderLine({ Success: ['a'] }, 2, 3), 'Files moved (1): Success 1 · Failed 0 · Pending 0 · UPDATE 0 · Ignore 0; 2 from Failed, UPDATE or Pending to Success (every record done now); 3 left in the folder (not sent: the post was stopped).')
 })
+
+test('phase 59f: the reinstated reservations are noted on the Reservations row', () => {
+  // HRSSG-UAT post 20261208-143903 (B v3): reinstated, then updated.
+  const rows = recordRows({ reservations: { created: 0, reinstated: 1, updated: 1 } })
+  assert.deepEqual([rows[0].label, rows[0].updated, rows[0].note], ['Reservations', 1, '1 reinstated (cancelled in OPERA Cloud, active again in V5)'])
+  assert.equal(recordRows({ reservations: { created: 1 } })[0].note, undefined)
+})

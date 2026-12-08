@@ -2169,6 +2169,11 @@
         "maxItems": 4000,
         "type": "array"
       },
+      "codeType": {
+        "description": "Used for codes in the OPERA Code tables. Possible values of this pattern are 1, 101, 101.EQP, or 101.EQP.X.",
+        "maxLength": 20,
+        "type": "string"
+      },
       "colorDefinitionType": {
         "description": "Color definition type. This color definition type is used to determine the defintion of color ",
         "enum": [
@@ -8917,6 +8922,64 @@
             },
             "maxItems": 4000,
             "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "reinstateReservation": {
+        "description": "Overriding the validation check will log the supposed errors in the warnings log if they would fail.",
+        "properties": {
+          "additionalReservationIdList": {
+            "$ref": "#/components/schemas/uniqueIDListType"
+          },
+          "effectiveRates": {
+            "$ref": "#/components/schemas/effectiveRatesType"
+          },
+          "hotelId": {
+            "$ref": "#/components/schemas/codeType"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "overrideInventory": {
+            "description": "Flag that indicates if room inventory check should be skipped when the reservation is being reinstated.",
+            "type": "boolean"
+          },
+          "overrideRates": {
+            "description": "Flag that indicates if rate code inventory check should be skipped when the reservation is being reinstated.",
+            "type": "boolean"
+          },
+          "overrideRoomAllocation": {
+            "description": "Flag that indicates if the check on room allocation should be skipped.",
+            "type": "boolean"
+          },
+          "overrideRoomOutOfService": {
+            "description": "Flag that indicates if the check on the housekeeping status for out of service should be skipped.",
+            "type": "boolean"
+          },
+          "reservation": {
+            "$ref": "#/components/schemas/hotelReservationType"
+          },
+          "reservationIdList": {
+            "$ref": "#/components/schemas/reservationIdList"
+          },
+          "reservationLockHandle": {
+            "type": "number"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "reinstateReservationDetails": {
+        "description": "Response Body.",
+        "properties": {
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
           }
         },
         "type": "object"
@@ -16890,6 +16953,118 @@
           }
         },
         "summary": "Cancel Reservation by ID",
+        "tags": [
+          "Reservation"
+        ]
+      },
+      "put": {
+        "description": "Use this API to reinstate a cancelled reservation. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003eputReinstateReservation\u003c/p\u003e",
+        "operationId": "putReinstateReservation",
+        "parameters": [
+          {
+            "description": "Unique OPERA reservation ID which is used to find reservation from OPERA. This ID is a primary identification of a reservation in OPERA.",
+            "in": "path",
+            "name": "reservationId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Unique ID of the hotel where reservation is searched based on reservation ID.",
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json;charset=UTF-8": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/reinstateReservation"
+                  }
+                ]
+              }
+            }
+          },
+          "description": "Overriding the validation check will log the supposed errors in the warnings log if they would fail.",
+          "required": true,
+          "x-originalParamName": "reinstateReservation"
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/reinstateReservationDetails"
+                }
+              }
+            },
+            "description": "Response Body.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              },
+              "Location": {
+                "description": "Location of newly created resource",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Reinstate a Reservation",
         "tags": [
           "Reservation"
         ]

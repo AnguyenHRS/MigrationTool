@@ -89,20 +89,25 @@ export function skippedGroups(skipped: Skipped[]): SkippedGroup[] {
 
 // planOutcome is the one line that says what the dry run plans: the records to create and to
 // update (user 2026-11-28: "0 to send" beside an update was wrong), the records whose failed
-// steps are sent again, the cancels, the records not sent (with their reasons), those with
-// errors and those waiting. An updated record is not counted as not sent.
+// steps are sent again, the cancels and reinstates, the records not sent (with their reasons),
+// those with errors and those waiting. An updated record is not counted as not sent. The cancels
+// and reinstates are in the summary's `operations` (a summary from before 20x had `cancels` at
+// the top).
 export function planOutcome(s: Counts): { line: string; tone: Tone; send: number; errors: number } {
   const kinds = kindCounts(s)
   const create = kinds.reduce((t, k) => t + k.create, 0)
   const update = kinds.reduce((t, k) => t + k.update, 0)
   const invalid = kinds.reduce((t, k) => t + k.invalid, 0)
   const waiting = kinds.reduce((t, k) => t + k.waiting, 0)
-  const cancels = typeof s.cancels === 'number' ? s.cancels : 0
+  const ops = (s.operations ?? {}) as { cancels?: number; reinstates?: number }
+  const cancels = typeof ops.cancels === 'number' ? ops.cancels : typeof s.cancels === 'number' ? s.cancels : 0
+  const reinstates = typeof ops.reinstates === 'number' ? ops.reinstates : 0
   const split = skippedSplit((s.skipped as Skipped[] | undefined) ?? [])
   const errors = ((s.problems as { errors?: number } | undefined)?.errors ?? 0) as number
   const parts = [`${create} to create`, `${update} to update`]
   if (split.retries.length) parts.push(`${plural(split.retries.length, 'record')} with failed steps sent again`)
   if (cancels) parts.push(`${plural(cancels, 'reservation')} to cancel`)
+  if (reinstates) parts.push(`${plural(reinstates, 'reservation')} to reinstate`)
   if (split.notSent.length) {
     const why = skippedGroups(split.notSent)
       .map((g) => `${g.count} ${g.reason}`)

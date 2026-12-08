@@ -171,6 +171,17 @@ func OfflineFiles(ctx context.Context, files []string, opt Options) ([]Issue, Fa
 		}
 		kept, issues := orchestrator.SelectReservations(in, opt.Reservation.SharerOwnPMSID)
 		out = append(out, issues...)
+		if opt.Reservation.CancellationSync {
+			// A cancellation older than an active message of the reservation is not sent (V5
+			// reinstated it, phase 59f): not checked, Ignore, as the post leaves it.
+			reinstated := map[string]bool{}
+			for _, i := range orchestrator.ReinstatedCancels(in, opt.Reservation) {
+				out = append(out, i)
+				reinstated[i.File] = true
+				facts.addOlder([]string{i.File})
+			}
+			kept = slices.DeleteFunc(kept, func(k orchestrator.ReservationFile) bool { return reinstated[k.Path] })
+		}
 		// Joining share legs that wait for their main leg (phase 21b).
 		out = append(out, orchestrator.ShareWaits(ctx, in, opt.Reservation, opt.Store)...)
 		reservations = reservations[:0]

@@ -44,6 +44,40 @@ func olderThanCloud(ctx context.Context, st *store.Store, entity, srcID string, 
 	return stored, label < stored, nil
 }
 
+// olderThanCancel is the label of the cancellation the cancel step sent for a reservation when an
+// active export with this label is older than it (phase 59f), else 0. Unknown labels compare as
+// before 59f: not older.
+func olderThanCancel(ctx context.Context, st *store.Store, rid string, label int64) (int64, error) {
+	if st == nil || label <= 0 || rid == "" {
+		return 0, nil
+	}
+	cl, err := st.CancelLabel(ctx, store.EntityReservation, rid)
+	if err != nil || cl <= label {
+		return 0, err
+	}
+	return cl, nil
+}
+
+// olderThanCancelProblem is the warning on an active reservation export older than the
+// cancellation in OPERA Cloud (phase 59f); it holds olderMark, as every export left out as older.
+func olderThanCancelProblem(label, cancelLabel int64, dstID string) string {
+	cloud := "its cancellation, OXI label " + strconv.FormatInt(cancelLabel, 10)
+	if dstID != "" {
+		cloud += ", cloud ID " + dstID
+	}
+	return "export of the reservation (OXI label " + strconv.FormatInt(label, 10) + ")" + olderMark + cloud + "): not sent (Ignore)"
+}
+
+// olderCancelProblem is the warning on a cancelled message older than the active version in OPERA
+// Cloud (phase 59f): V5 reinstated the reservation after this cancellation.
+func olderCancelProblem(label, stored int64, dstID string) string {
+	cloud := "OXI label " + strconv.FormatInt(stored, 10)
+	if dstID != "" {
+		cloud += ", cloud ID " + dstID
+	}
+	return "cancellation (OXI label " + strconv.FormatInt(label, 10) + ")" + olderMark + cloud + ", active again in V5): not cancelled (Ignore)"
+}
+
 // olderRun is what dropOlder took out of a run: the files that go to Ignore, the warnings, and
 // the sources (the RawFile rows record them; the sharer scope of 58b still counts the
 // reservations, which V5 holds in a newer version).
@@ -69,8 +103,10 @@ type olderRun struct {
 // it too), with its own older messages of the run; none is transformed, validated or sent, and no
 // later step runs for it (routing, fixed charges, block link, grid, schedules, profile steps).
 // A sharer built from a newer share message whose own version in OPERA Cloud is newer still is
-// left out alone: its main guest's file stays. A cancelled message is not compared: the order of
-// a cancel and a reinstatement is phase 59f.
+// left out alone: its main guest's file stays. Phase 59f (decisions.md 2026-12-08): an active
+// reservation export older than the cancellation the cancel step sent is older too, and a
+// cancelled message older than the active version in OPERA Cloud (V5 reinstated the reservation
+// after it) is not cancelled; both go to Ignore.
 func dropOlder(ctx context.Context, st *store.Store, profiles *[]profileSource, reservations *[]reservationSource, blocks *[]blockSource, stays *[]staySource, rates *[]rateSource, pkgs *[]packageSource) (olderRun, error) {
 	o := olderRun{ignore: map[string]bool{}, superseded: map[string]int{}}
 	if st == nil {
@@ -81,15 +117,26 @@ func dropOlder(ctx context.Context, st *store.Store, profiles *[]profileSource, 
 	// check reports the record when its export is older.
 	check := func(entity, what, id, file string, label int64, superseded []string) (bool, error) {
 		stored, older, err := olderThanCloud(ctx, st, entity, id, label)
-		if err != nil || !older {
+		if err != nil {
 			return false, err
+		}
+		problem := func(dst string) string { return olderProblem(what, label, stored, dst) }
+		if !older && entity == store.EntityReservation {
+			// An active export older than the cancellation in OPERA Cloud (phase 59f).
+			cl, err := olderThanCancel(ctx, st, id, label)
+			if err != nil || cl == 0 {
+				return false, err
+			}
+			problem = func(dst string) string { return olderThanCancelProblem(label, cl, dst) }
+		} else if !older {
+			return false, nil
 		}
 		dst, _, err := st.DstID(ctx, entity, id)
 		if err != nil {
 			return false, err
 		}
 		o.issues = append(o.issues, Issue{Entity: entity, SrcID: id, File: file, Severity: transform.SeverityWarning,
-			Problem: olderProblem(what, label, stored, dst)})
+			Problem: problem(dst)})
 		o.superseded[entity] += 1 + len(superseded)
 		for _, f := range superseded {
 			others[f] = true
@@ -114,6 +161,22 @@ func dropOlder(ctx context.Context, st *store.Store, profiles *[]profileSource, 
 	for _, r := range *reservations {
 		rid := strings.TrimSpace(r.res.ReservationID)
 		if transform.Cancelled(r.res) {
+			// A cancellation older than the active version in OPERA Cloud: V5 reinstated the
+			// reservation after it (phase 59f). Its file holds only this cancellation.
+			stored, older, err := olderThanCloud(ctx, st, store.EntityReservation, rid, r.res.Label)
+			if err != nil {
+				return o, err
+			}
+			if older {
+				dst, _, err := st.DstID(ctx, store.EntityReservation, rid)
+				if err != nil {
+					return o, err
+				}
+				o.issues = append(o.issues, Issue{Entity: store.EntityReservation, SrcID: rid, File: r.file, Severity: transform.SeverityWarning,
+					Field: cancelStatusField, Problem: olderCancelProblem(r.res.Label, stored, dst)})
+				o.superseded[store.EntityReservation]++
+				files[r.file] = true
+			}
 			continue
 		}
 		if r.embeddedIn == "" {

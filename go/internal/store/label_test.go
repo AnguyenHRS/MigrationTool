@@ -77,6 +77,56 @@ func TestLabelRecorded(t *testing.T) {
 	}
 }
 
+// TestCancelLabel (phase 59f): the cancel job keeps the label of the cancellation it sent, read
+// by CancelLabel only once it is done; Label leaves the cancel out (it is no active version) and
+// counts a reinstate; a newer cancellation re-opens the done cancel job.
+func TestCancelLabel(t *testing.T) {
+	ctx := context.Background()
+	s, _ := openTemp(t)
+	doneWithSeed(t, s, "r1", &VersionSeed{File: "r1.xml", Hash: "b200", Label: 200})
+	cancel := func(hash string, label int64) Job {
+		j, err := s.Requeue(ctx, EntityReservation, "r1", StepCancel, "c.xml", hash, label)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return j
+	}
+	j := cancel("c250", 250)
+	if n, _ := s.CancelLabel(ctx, EntityReservation, "r1"); n != 0 {
+		t.Errorf("pending cancel: label %d", n)
+	}
+	j, _ = s.Begin(ctx, j)
+	if _, err := s.Done(ctx, j, "CXL1"); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := s.CancelLabel(ctx, EntityReservation, "r1"); err != nil || n != 250 {
+		t.Errorf("done cancel: label %d %v", n, err)
+	}
+	if n, _ := s.Label(ctx, EntityReservation, "r1"); n != 200 {
+		t.Errorf("Label counted the cancel: %d", n)
+	}
+	if j = cancel("c250", 250); j.Status != Done {
+		t.Errorf("the same cancellation again re-opened the job: %+v", j)
+	}
+	r, _ := s.Requeue(ctx, EntityReservation, "r1", StepReinstate, "r.xml", "r300", 300)
+	r, _ = s.Begin(ctx, r)
+	if _, err := s.Done(ctx, r, "1001"); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := s.Label(ctx, EntityReservation, "r1"); n != 300 {
+		t.Errorf("Label left out the reinstate: %d", n)
+	}
+	if j = cancel("c400", 400); j.Status != Pending || j.Label != 400 {
+		t.Errorf("a newer cancellation did not re-open the done cancel: %+v", j)
+	}
+	if n, _ := s.CancelLabel(ctx, EntityReservation, "r1"); n != 0 {
+		t.Errorf("re-opened cancel: label %d", n)
+	}
+	if n, err := s.CancelLabel(ctx, EntityReservation, "none"); err != nil || n != 0 {
+		t.Errorf("no job: label %d %v", n, err)
+	}
+}
+
 // TestLabelReplayed: a create result the store refused during a killed run (results.jsonl)
 // keeps its label when it is replayed at the next start.
 func TestLabelReplayed(t *testing.T) {

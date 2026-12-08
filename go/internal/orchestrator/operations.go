@@ -17,6 +17,7 @@ type Operations struct {
 	BlockLinks BlockLinkPlan `json:"blockLinks"` // no switch: always done
 	Cancels    int           `json:"cancels"`    // reservations cancelled in V5 (setting cancellationSync)
 	CheckIns   CheckInPlan   `json:"checkIns"`   // in-house reservations (setting checkIn)
+	Reinstates int           `json:"reinstates"` // cancelled by the cancel step, active again in V5 (setting cancellationSync, phase 59f)
 	Shares     int           `json:"shares"`     // share pairs (setting combineShares)
 }
 
@@ -49,9 +50,19 @@ func (o *Operations) countCancels(ctx context.Context, all []reservationSource, 
 		if _, ps, _ := transform.Cancel(r.res, opt.Reservation); transform.HasErrors(ps) {
 			continue
 		}
-		if done, _ := isStepDone(ctx, opt.Store, rid, store.StepCancel); !done {
+		if done, _ := cancelDoneInStore(ctx, opt.Store, rid); !done {
 			o.Cancels++
 		}
+	}
+}
+
+// countReinstate counts a reservation in OPERA Cloud that a run with cancellationSync on would
+// reinstate (phase 59f, reinstateDue), counted with the switch off too.
+func (o *Operations) countReinstate(ctx context.Context, src reservationSource, rid string, opt Options) {
+	ropt := opt.Reservation
+	ropt.CancellationSync = true
+	if cl, err := reinstateDue(ctx, opt.Store, rid, src, ropt); err == nil && cl > 0 {
+		o.Reinstates++
 	}
 }
 

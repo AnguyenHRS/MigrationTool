@@ -26,19 +26,31 @@ func (s *Store) labelColumn() string {
 	return "0"
 }
 
-// Label is the newest OXI label sent for a record: the highest of its create and update jobs,
-// whatever their status. A refused or unanswered update of a newer export counts too: its file
-// waits with the newer V5 data, and an older export sent meanwhile would stay in OPERA Cloud
-// for as long as that update fails. 0 when no label is known.
+// Label is the newest OXI label sent for a record: the highest of its create, update and
+// reinstate (phase 59f) jobs, whatever their status. A refused or unanswered update of a newer
+// export counts too: its file waits with the newer V5 data, and an older export sent meanwhile
+// would stay in OPERA Cloud for as long as that update fails. 0 when no label is known.
 func (s *Store) Label(ctx context.Context, entity, srcID string) (int64, error) {
 	if s.version < 16 {
 		return 0, nil
 	}
 	var n sql.NullInt64
-	err := s.db.QueryRowContext(ctx, `SELECT MAX(label) FROM jobs WHERE entity = ? AND src_id = ? AND step IN (?, ?)`,
-		entity, srcID, StepCreate, StepUpdate).Scan(&n)
+	err := s.db.QueryRowContext(ctx, `SELECT MAX(label) FROM jobs WHERE entity = ? AND src_id = ? AND step IN (?, ?, ?)`,
+		entity, srcID, StepCreate, StepUpdate, StepReinstate).Scan(&n)
 	if err != nil {
 		return 0, fmt.Errorf("label of %s %s: %w", entity, srcID, err)
 	}
 	return n.Int64, nil
+}
+
+// CancelLabel is the OXI label of the cancellation a record's done cancel job sent (phase 59f):
+// 0 when the record has no done cancel job, or its cancel was sent before the label was kept.
+// A cancel is a version of its own: an active export older than it is not sent over it, and
+// one newer reinstates the reservation.
+func (s *Store) CancelLabel(ctx context.Context, entity, srcID string) (int64, error) {
+	j, ok, err := s.Get(ctx, entity, srcID, StepCancel)
+	if err != nil || !ok || j.Status != Done {
+		return 0, err
+	}
+	return j.Label, nil
 }

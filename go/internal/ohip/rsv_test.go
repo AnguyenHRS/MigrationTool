@@ -169,3 +169,36 @@ func TestShares(t *testing.T) {
 		t.Errorf("400: %v", err)
 	}
 }
+
+// TestReinstateReservation (phase 59f): putReinstateReservation is a PUT on the reservation's
+// cancellations path with the body as given; a 2xx answer comes back as sent, a 4xx is definite.
+func TestReinstateReservation(t *testing.T) {
+	var got *http.Request
+	var body string
+	status := 200
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r
+		b, _ := io.ReadAll(r.Body)
+		body = string(b)
+		w.WriteHeader(status)
+		if status == 200 {
+			io.WriteString(w, `{"warnings":[{"code":"RSV01491"}]}`)
+		} else {
+			io.WriteString(w, `{"title":"No pricing schedule found"}`)
+		}
+	}))
+	defer srv.Close()
+	c := newTestClient(t, srv.URL, stubTokens{})
+	sent := `{"hotelId":"AJM","overrideInventory":true,"overrideRates":true,"reservationIdList":[{"id":"501","type":"Reservation"}]}`
+	raw, err := c.ReinstateReservation(context.Background(), "501", []byte(sent))
+	if err != nil || !strings.Contains(string(raw), "RSV01491") {
+		t.Fatalf("answer %s err %v", raw, err)
+	}
+	if got.Method != http.MethodPut || got.URL.Path != "/rsv/v1/hotels/AJM/reservations/501/cancellations" || body != sent {
+		t.Errorf("%s %s %s", got.Method, got.URL.Path, body)
+	}
+	status = 400
+	if _, err := c.ReinstateReservation(context.Background(), "501", []byte(sent)); err == nil || !Definite(err) {
+		t.Errorf("400: err %v, want a definite error", err)
+	}
+}

@@ -12,6 +12,7 @@ export interface Operations {
   arAccounts: number
   blockLinks: { atCreate: number; later: number }
   cancels: number
+  reinstates?: number // phase 59f: cancelled in OPERA Cloud by the tool, active again in V5
   checkIns: { otherDate: number; planned: number }
   shares: number
 }
@@ -41,8 +42,8 @@ const rows: { key: Key; label: string; title: string; count: (o: Operations) => 
   {
     key: 'cancellationSync',
     label: 'Cancel reservations',
-    title: 'Reservations cancelled in V5 are cancelled in OPERA Cloud (created first when it lacks them). Set in settings.json (cancellationSync); a change needs a new dry run.',
-    count: (o) => `${plural(o.cancels, 'reservation')} to cancel`,
+    title: 'Reservations cancelled in V5 are cancelled in OPERA Cloud (created first when it lacks them); a reservation the tool cancelled that V5 has active again is reinstated, then updated. Set in settings.json (cancellationSync); a change needs a new dry run.',
+    count: (o) => `${plural(o.cancels, 'reservation')} to cancel` + (o.reinstates ? ` · ${plural(o.reinstates, 'reservation')} to reinstate` : ''),
   },
   {
     key: 'arAccounts',

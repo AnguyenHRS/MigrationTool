@@ -77,7 +77,11 @@ func changedFiles(ctx context.Context, st *store.Store, files []string, ropt tra
 		if ropt.CancellationSync && transform.Cancelled(r.res) {
 			continue
 		}
-		check(store.EntityReservation, strings.TrimSpace(r.res.ReservationID), r.file, "reservation", r.res.Label, r.superseded)
+		rid := strings.TrimSpace(r.res.ReservationID)
+		if cl, err := olderThanCancel(ctx, st, rid, r.res.Label); err == nil && cl > 0 {
+			continue // older than its cancellation in OPERA Cloud: stays in the run, for Ignore (59f)
+		}
+		check(store.EntityReservation, rid, r.file, "reservation", r.res.Label, r.superseded)
 	}
 	for _, r := range rates {
 		check(store.EntityRate, r.code, r.file, "rate plan", r.rate.Label, r.superseded)

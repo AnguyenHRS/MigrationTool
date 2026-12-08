@@ -147,3 +147,15 @@ func TestCancelledArrivedEarlier(t *testing.T) {
 		t.Error("NotCreated")
 	}
 }
+
+// TestReinstateBody (phase 59f): the body UAT accepted, with overrideInventory (user, 2026-12-08).
+func TestReinstateBody(t *testing.T) {
+	raw, err := json.Marshal(ReinstateBody("HRSSG", "1061664"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"additionalReservationIdList":[],"hotelId":"HRSSG","overrideInventory":true,"overrideRates":true,"reservationIdList":[{"id":"1061664","type":"Reservation"}]}`
+	if string(raw) != want {
+		t.Errorf("body\n got %s\nwant %s", raw, want)
+	}
+}
