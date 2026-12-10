@@ -1,0 +1,46 @@
+// Open new nights of a block past its start status for pickup (phase 59j): Oracle's sample
+// "put Block Allocation - Open for Pickup" (oracle-hospitality-property.postman_collection.json),
+// allocation ACTUAL, sent after the tool's INITIAL grid for the same nights. Verified on UAT HRSSG
+// 2026-12-10, DEF block 168573 (decisions.md 2026-12-10, runs/uat-59j): after putBlock timeSpan and
+// the INITIAL grid alone, reservations on the new night were refused (BLK01054 "There are no more
+// rooms available ... for Block"), also 3 minutes later (8480766); after this body they were
+// picked up (8480764 = 1070091 on 2027-08-18, 8480766 = 1070403 on 2027-08-19). The grid reads
+// (Initial, Actual, Available) look the same before and after it. INITIAL-less (ACTUAL alone) is
+// not tested. One RATES and one ACTUAL entry per room type and night (start = end).
+// PUT {{HostName}}/blk/v1/hotels/{{RESORT}}/blocks/{{BlockId}}/allocation
+{
+  "criteria": {
+    "allocationRoomTypes": [
+      {
+        "allocationGridDates": [
+          {
+            "allocation": "RATES",
+            "roomAllocationInfo": [
+              {
+                "end": "{{NIGHT}}",
+                "inventory": { "forceOverbook": false },
+                "rate": { "onePerson": {{RATE1}}, "twoPerson": {{RATE2}} },
+                "start": "{{NIGHT}}"
+              }
+            ]
+          },
+          {
+            "allocation": "ACTUAL",
+            "roomAllocationInfo": [
+              {
+                "end": "{{NIGHT}}",
+                "inventory": { "forceOverbook": false, "onePerson": {{ROOMS}} },
+                "rate": {},
+                "start": "{{NIGHT}}"
+              }
+            ]
+          }
+        ],
+        "roomType": "{{ROOM_TYPE}}"
+      }
+    ],
+    "blockId": { "id": "{{BlockId}}", "idContext": "OPERA", "type": "Block" },
+    "genericRoomType": false,
+    "hotelId": "{{RESORT}}"
+  }
+}

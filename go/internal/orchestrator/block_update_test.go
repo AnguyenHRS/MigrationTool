@@ -27,6 +27,14 @@ type blockUpdateFake struct {
 	refuseLinked bool
 	extraRes     []ohip.BlockReservation // listed in the block, not held by the fake
 	searches     int                     // getHotelReservations by block
+	// Phase 59j: lengths holds every putBlock timeSpan body; pickup the rooms reservations
+	// picked up (cloud ID -> room type -> night); actual the "<night> <room type>" sent as
+	// ACTUAL; refuseLength refuses every date change (HTTP 400); gridReads counts BlockGrid.
+	lengths      []string
+	pickup       map[string]map[string]map[string]int
+	actual       []string
+	refuseLength bool
+	gridReads    int
 }
 
 func (b *blockUpdateFake) setBlock(id string, item transform.BlockItem) {
@@ -65,6 +73,10 @@ func (f *fakeCloud) ReadBlock(_ context.Context, id string) (*ohip.BlockRead, er
 func (f *fakeCloud) UpdateBlock(_ context.Context, id string, body []byte) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	var ts transform.BlockLengthBody
+	if err := json.Unmarshal(body, &ts); err == nil && len(ts.Blocks) == 1 && ts.Blocks[0].BlockDetails.TimeSpan.EndDate != "" {
+		return f.changeLength(id, string(body), ts.Blocks[0])
+	}
 	f.blkUpd.puts = append(f.blkUpd.puts, string(body))
 	var b transform.BlockChangeBody
 	if err := json.Unmarshal(body, &b); err != nil {
@@ -81,6 +93,39 @@ func (f *fakeCloud) UpdateBlock(_ context.Context, id string, body []byte) error
 	it.BlockDetails.MarketCode, it.BlockDetails.SourceOfSale = c.BlockDetails.MarketCode, c.BlockDetails.SourceOfSale
 	it.ReservationDetails = c.ReservationDetails
 	f.blkUpd.items[id] = it
+	return nil
+}
+
+// changeLength is putBlock with timeSpan, like OPERA on UAT (decisions.md 2026-12-10): a night
+// the block loses that holds rooms or a pickup is refused with BLK01215; a longer block gets
+// its new nights empty.
+func (f *fakeCloud) changeLength(id, body string, it transform.BlockLengthItem) error {
+	f.blkUpd.lengths = append(f.blkUpd.lengths, body)
+	if len(it.BlockIDList) != 1 || it.BlockIDList[0].ID != id {
+		return &ohip.HTTPError{Op: "putBlock", Status: 400, Detail: "block id"}
+	}
+	blk01215 := &ohip.HTTPError{Op: "putBlock", Status: 400, Detail: "This date change will require moving room inventory. Please use Shift Block Dates to change the block dates.; BLK01215"}
+	if f.blkUpd.refuseLength {
+		return blk01215
+	}
+	end := it.BlockDetails.TimeSpan.EndDate
+	for _, g := range []map[string]map[string]int{f.grids[id], f.blkUpd.pickup[id]} {
+		for _, nights := range g {
+			for n, rooms := range nights {
+				if n >= end && n < f.blkUpd.end[id] && rooms > 0 {
+					return blk01215
+				}
+			}
+		}
+	}
+	for _, nights := range f.grids[id] {
+		for n := range nights {
+			if n >= end {
+				delete(nights, n)
+			}
+		}
+	}
+	f.blkUpd.start[id], f.blkUpd.end[id] = it.BlockDetails.TimeSpan.StartDate, end
 	return nil
 }
 
@@ -190,7 +235,7 @@ func TestPostBlockUpdated(t *testing.T) {
 			t.Errorf("putBlock sends %s: %s", not, put)
 		}
 	}
-	if len(cloud.gridBodies) != grids || len(cloud.statusBodies) != statuses || len(cloud.blkUpd.shifts) != 0 {
+	if len(cloud.gridBodies) != grids || len(cloud.statusBodies) != statuses || len(cloud.blkUpd.shifts) != 0 || len(cloud.blkUpd.lengths) != 0 {
 		t.Errorf("grid %d status %d shifts %d sent", len(cloud.gridBodies)-grids, len(cloud.statusBodies)-statuses, len(cloud.blkUpd.shifts))
 	}
 	if res, _ = Post(ctx, []string{v2}, opt); res.Blocks.Skipped != 1 || len(cloud.blkUpd.puts) != 1 {
@@ -240,18 +285,172 @@ func TestPostBlockGridPastStartStatus(t *testing.T) {
 	}
 }
 
-// TestPostBlockLengthChanged: a longer block in V5 is a warning; the length is not changed.
-func TestPostBlockLengthChanged(t *testing.T) {
+// night14 is the test block's grid row of 2026-06-14 (SUAK, 3 rooms, 253/278).
+const night14 = `<InventoryBlock actionType="SYNC"><inventoryCode>SUAK</inventoryCode><numberToBlock>3</numberToBlock><mfInventoryDate>2026-06-14</mfInventoryDate><mfNumberSold>3</mfNumberSold><mfRate1>253</mfRate1><mfRate2>278</mfRate2></InventoryBlock>`
+
+// longer makes the test block 3 nights (2026-06-13..16) with the same grid on its new night.
+func longer(s string) string {
+	s = strings.Replace(s, "<numberOfTimeUnits>2</numberOfTimeUnits>", "<numberOfTimeUnits>3</numberOfTimeUnits>", 1)
+	return strings.Replace(s, night14, night14+strings.Replace(night14, "2026-06-14", "2026-06-15", 1), 1)
+}
+
+// shorter makes the test block 1 night (2026-06-13..14) without its 2026-06-14 grid row.
+func shorter(s string) string {
+	s = strings.Replace(s, "<numberOfTimeUnits>2</numberOfTimeUnits>", "<numberOfTimeUnits>1</numberOfTimeUnits>", 1)
+	return strings.Replace(s, night14, "", 1)
+}
+
+// newBodies returns the grid bodies sent since n.
+func newBodies(cloud *fakeCloud, n int) []string { return cloud.gridBodies[n:] }
+
+// TestPostBlockLonger: acceptance check of phase 59j (decisions.md 2026-12-10), a DEF block
+// past its start status one night longer in V5: putBlock with timeSpan only, then the new
+// night's grid as INITIAL and again as ACTUAL (pickup needs it); the old nights are not sent;
+// the read-back matches and a re-post sends nothing.
+func TestPostBlockLonger(t *testing.T) {
+	ctx, _, cloud, opt, id := blockUpdateRun(t)
+	grids := len(cloud.gridBodies)
+	v2 := blockEdit(t, longer)
+	res, err := Post(ctx, []string{v2}, opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Blocks.Updated != 1 || cloud.blkUpd.end[id] != "2026-06-16" || hasProblem(res.Problems, "set the grid in OPERA Cloud") {
+		t.Fatalf("counts %+v end %s problems %+v", res.Blocks, cloud.blkUpd.end[id], res.Problems)
+	}
+	want := `{"blocks":[{"blockDetails":{"blockCode":"TST130626X","timeSpan":{"endDate":"2026-06-16","startDate":"2026-06-13"}},"blockIdList":[{"id":"` + id +
+		`","idContext":"OPERA","type":"Block"}],"hotelId":"AJM","markAsRecentlyAccessed":false}]}`
+	if len(cloud.blkUpd.lengths) != 1 || cloud.blkUpd.lengths[0] != want {
+		t.Errorf("length bodies %v\nwant %s", cloud.blkUpd.lengths, want)
+	}
+	sent := newBodies(cloud, grids)
+	if len(sent) != 2 || !strings.Contains(sent[0], `"allocation":"INITIAL"`) || strings.Contains(sent[0], "2026-06-14") ||
+		!strings.Contains(sent[1], `"allocation":"ACTUAL"`) || !strings.Contains(sent[1], `"inventory":{"forceOverbook":false,"onePerson":3}`) {
+		t.Errorf("grid bodies %v", sent)
+	}
+	if strings.Join(cloud.blkUpd.actual, ",") != "2026-06-15 SUAK" || cloud.grids[id]["SUAK"]["2026-06-15"] != 3 || cloud.grids[id]["SUAK"]["2026-06-13"] != 3 {
+		t.Errorf("actual %v grid %v", cloud.blkUpd.actual, cloud.grids[id])
+	}
+	if res, _ = Post(ctx, []string{v2}, opt); res.Blocks.Skipped != 1 || len(cloud.blkUpd.lengths) != 1 || len(cloud.gridBodies) != grids+2 {
+		t.Errorf("re-post %+v lengths %d grids %d", res.Blocks, len(cloud.blkUpd.lengths), len(cloud.gridBodies)-grids)
+	}
+}
+
+// TestPostBlockLongerStartStatus: in its start status the block gets the whole V5 grid as
+// before (19e), its new night included, and no ACTUAL call.
+func TestPostBlockLongerStartStatus(t *testing.T) {
+	ctx, _, cloud, opt, id := blockUpdateRun(t)
+	cloud.blockStatus[id] = "INQ"
+	grids := len(cloud.gridBodies)
+	res, err := Post(ctx, []string{blockEdit(t, longer)}, opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sent := newBodies(cloud, grids)
+	if res.Blocks.Updated != 1 || len(cloud.blkUpd.lengths) != 1 || cloud.blkUpd.end[id] != "2026-06-16" || cloud.blockStatus[id] != "DEF" {
+		t.Fatalf("counts %+v lengths %v end %s status %s %v", res.Blocks, cloud.blkUpd.lengths, cloud.blkUpd.end[id], cloud.blockStatus[id], errorsOf(res.Problems))
+	}
+	if len(sent) != 1 || !strings.Contains(sent[0], "2026-06-15") || strings.Contains(sent[0], "ACTUAL") || len(cloud.blkUpd.actual) != 0 {
+		t.Errorf("grid bodies %v", sent)
+	}
+}
+
+// TestPostBlockShorter: one night shorter in V5: the Initial and Pickup grids of the night the
+// block loses are read, its rooms set to 0 (OPERA refuses the dates otherwise), then the dates.
+func TestPostBlockShorter(t *testing.T) {
+	ctx, _, cloud, opt, id := blockUpdateRun(t)
+	grids := len(cloud.gridBodies)
+	res, err := Post(ctx, []string{blockEdit(t, shorter)}, opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Blocks.Updated != 1 || cloud.blkUpd.end[id] != "2026-06-14" || cloud.blkUpd.gridReads != 1 {
+		t.Fatalf("counts %+v end %s reads %d %v", res.Blocks, cloud.blkUpd.end[id], cloud.blkUpd.gridReads, errorsOf(res.Problems))
+	}
+	sent := newBodies(cloud, grids)
+	if len(sent) != 1 || !strings.Contains(sent[0], `"start":"2026-06-14"`) || !strings.Contains(sent[0], `"onePerson":0`) || strings.Contains(sent[0], "2026-06-13") {
+		t.Errorf("grid bodies %v", sent)
+	}
+	if len(cloud.blkUpd.lengths) != 1 || !strings.Contains(cloud.blkUpd.lengths[0], `"endDate":"2026-06-14"`) {
+		t.Errorf("length bodies %v", cloud.blkUpd.lengths)
+	}
+}
+
+// TestPostBlockShorterPickedUp: a reservation is picked up on the night the block loses: no
+// 0-room grid and no date change (OPERA refuses it, BLK01215, and guests are not moved), a
+// warning names the night; the rest of the update is sent. Once the reservation is gone, the
+// next post shortens the block.
+func TestPostBlockShorterPickedUp(t *testing.T) {
+	ctx, _, cloud, opt, id := blockUpdateRun(t)
+	cloud.blkUpd.pickup = map[string]map[string]map[string]int{id: {"SUAK": {"2026-06-14": 1}}}
+	grids := len(cloud.gridBodies)
+	v2 := blockEdit(t, func(s string) string { return renamed(shorter(s)) })
+	res, err := Post(ctx, []string{v2}, opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Blocks.Updated != 1 || cloud.blkUpd.end[id] != "2026-06-15" || len(cloud.blkUpd.lengths) != 0 || len(cloud.gridBodies) != grids ||
+		!hasProblem(res.Problems, "end 2026-06-15 to 2026-06-14 (V5 length) not sent: reservations are picked up on the nights the block loses (2026-06-14 SUAK: 1)") {
+		t.Fatalf("counts %+v end %s lengths %v grids %d problems %+v", res.Blocks, cloud.blkUpd.end[id], cloud.blkUpd.lengths, len(cloud.gridBodies)-grids, res.Problems)
+	}
+	if len(cloud.blkUpd.puts) != 1 || !strings.Contains(cloud.blkUpd.puts[0], `"blockName":"Test Group B"`) {
+		t.Errorf("header puts %v", cloud.blkUpd.puts)
+	}
+	cloud.blkUpd.pickup = nil
+	if res, _ = Post(ctx, []string{v2}, opt); res.Blocks.Updated != 1 || cloud.blkUpd.end[id] != "2026-06-14" {
+		t.Errorf("second post %+v end %s %v", res.Blocks, cloud.blkUpd.end[id], errorsOf(res.Problems))
+	}
+}
+
+// TestPostBlockLengthRefused: OPERA refuses the date change: a warning names the block and
+// OPERA's message, the block keeps its end and its new night gets no grid, the header is still
+// sent; the next post tries again.
+func TestPostBlockLengthRefused(t *testing.T) {
+	ctx, _, cloud, opt, id := blockUpdateRun(t)
+	cloud.blkUpd.refuseLength = true
+	grids := len(cloud.gridBodies)
+	v2 := blockEdit(t, func(s string) string { return renamed(longer(s)) })
+	res, err := Post(ctx, []string{v2}, opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Blocks.Updated != 1 || cloud.blkUpd.end[id] != "2026-06-15" || len(cloud.gridBodies) != grids ||
+		!hasProblem(res.Problems, "block TST130626X ("+id+"): end 2026-06-15 to 2026-06-16 (V5 length) refused, the block keeps its end: putBlock: HTTP 400") ||
+		!hasProblem(res.Problems, "BLK01215") {
+		t.Fatalf("counts %+v end %s grids %d problems %+v", res.Blocks, cloud.blkUpd.end[id], len(cloud.gridBodies)-grids, res.Problems)
+	}
+	if len(cloud.blkUpd.puts) != 1 || !strings.Contains(cloud.blkUpd.puts[0], `"blockName":"Test Group B"`) {
+		t.Errorf("header puts %v", cloud.blkUpd.puts)
+	}
+	cloud.blkUpd.refuseLength = false
+	if res, _ = Post(ctx, []string{v2}, opt); res.Blocks.Updated != 1 || cloud.blkUpd.end[id] != "2026-06-16" || len(cloud.blkUpd.actual) != 1 {
+		t.Errorf("second post %+v end %s actual %v %v", res.Blocks, cloud.blkUpd.end[id], cloud.blkUpd.actual, errorsOf(res.Problems))
+	}
+}
+
+// TestPostBlockShiftAndLonger: start and end both moved: putBlockShift first (same length),
+// then the end from the new start; the night gained after the shift gets INITIAL and ACTUAL.
+func TestPostBlockShiftAndLonger(t *testing.T) {
 	ctx, _, cloud, opt, id := blockUpdateRun(t)
 	v2 := blockEdit(t, func(s string) string {
-		return strings.Replace(renamed(s), "<numberOfTimeUnits>2</numberOfTimeUnits>", "<numberOfTimeUnits>3</numberOfTimeUnits>", 1)
+		s = strings.Replace(s, "<startTime>2026-06-13</startTime>", "<startTime>2026-06-15</startTime>", 1)
+		s = strings.Replace(s, "<numberOfTimeUnits>2</numberOfTimeUnits>", "<numberOfTimeUnits>3</numberOfTimeUnits>", 1)
+		row := func(d string) string { return strings.Replace(night14, "2026-06-14", d, 1) }
+		s = strings.Replace(s, night14, row("2026-06-16")+row("2026-06-17"), 1)
+		return strings.Replace(s, "<mfInventoryDate>2026-06-13</mfInventoryDate>", "<mfInventoryDate>2026-06-15</mfInventoryDate>", 1)
 	})
 	res, err := Post(ctx, []string{v2}, opt)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Blocks.Updated != 1 || !hasProblem(res.Problems, "does not change the length") || cloud.blkUpd.end[id] != "2026-06-15" {
-		t.Errorf("counts %+v end %s problems %+v", res.Blocks, cloud.blkUpd.end[id], res.Problems)
+	if res.Blocks.Updated != 1 || len(cloud.blkUpd.shifts) != 1 || cloud.blkUpd.start[id] != "2026-06-15" || cloud.blkUpd.end[id] != "2026-06-18" {
+		t.Fatalf("counts %+v shifts %d dates %s..%s %v", res.Blocks, len(cloud.blkUpd.shifts), cloud.blkUpd.start[id], cloud.blkUpd.end[id], errorsOf(res.Problems))
+	}
+	if len(cloud.blkUpd.lengths) != 1 || !strings.Contains(cloud.blkUpd.lengths[0], `"timeSpan":{"endDate":"2026-06-18","startDate":"2026-06-15"}`) {
+		t.Errorf("length bodies %v", cloud.blkUpd.lengths)
+	}
+	if strings.Join(cloud.blkUpd.actual, ",") != "2026-06-17 SUAK" {
+		t.Errorf("actual %v", cloud.blkUpd.actual)
 	}
 }
 
@@ -294,6 +493,10 @@ func TestPlanBlockUpdate(t *testing.T) {
 	}
 	if !found {
 		t.Errorf("no block shift warning: %+v", p.Problems)
+	}
+	// Phase 59j: and what it does with the length.
+	if !hasPlanProblem(p, "the length (putBlock timeSpan; a shorter block first gets 0 rooms on the nights it loses") {
+		t.Errorf("no block length warning: %+v", p.Problems)
 	}
 }
 

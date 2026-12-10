@@ -1,0 +1,33 @@
+// Change a block's length (phase 59j): putBlock with only the block's id, hotel and
+// blockDetails.timeSpan, the same partial "put Block (v1)" shape as the 19e header update
+// (putBlock.jsonc) with timeSpan added; no Oracle sample changes dates. Verified on UAT HRSSG
+// 2026-12-10 (decisions.md 2026-12-10, runs/uat-59j): block 168320 (INQ) 2 -> 3 nights and back,
+// block 168573 (DEF) 3 -> 4 -> 3 -> 4 -> 5 nights; header, status, profile and rate plan kept.
+// A longer block gets its new nights empty (send their grid: putBlockAllocation INITIAL, past the
+// start status then ACTUAL, putBlockAllocation-actual.jsonc). A shorter block is refused with
+// BLK01215 ("This date change will require moving room inventory. Please use Shift Block Dates")
+// while a removed night holds rooms: set them to 0 (INITIAL) first; with a reservation picked up
+// on a removed night it is refused whatever the grid.
+// PUT {{HostName}}/blk/v1/hotels/{{RESORT}}/blocks/{{BlockId}}
+{
+  "blocks": [
+    {
+      "blockDetails": {
+        "blockCode": "{{BLOCK_CODE}}",
+        "timeSpan": {
+          "startDate": "{{START_DATE}}",
+          "endDate": "{{END_DATE}}"
+        }
+      },
+      "blockIdList": [
+        {
+          "id": "{{BlockId}}",
+          "idContext": "OPERA",
+          "type": "Block"
+        }
+      ],
+      "hotelId": "{{RESORT}}",
+      "markAsRecentlyAccessed": false
+    }
+  ]
+}

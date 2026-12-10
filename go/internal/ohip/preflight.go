@@ -310,6 +310,87 @@ func (c *Client) BlockInventory(ctx context.Context, blockID string, arrival tim
 	return out, nil
 }
 
+// BlockGrid reads the rooms of a block's grids for the given allocation criteria (getBlock
+// roomAllocationCriteria, e.g. "Initial", "Pickup"): criteria -> room type -> night
+// (YYYY-MM-DD) -> rooms, all occupancies summed; a night without a figure is absent. Phase 59j:
+// a shorter block checks the nights it loses for rooms and picked-up reservations (the read of
+// the UAT probes, decisions.md 2026-12-10). 14 nights per call, as the other block reads.
+func (c *Client) BlockGrid(ctx context.Context, blockID string, arrival time.Time, nights int, criteria ...string) (map[string]map[string]map[string]int, error) {
+	out := map[string]map[string]map[string]int{}
+	for _, k := range criteria {
+		out[k] = map[string]map[string]int{}
+	}
+	if len(criteria) == 0 {
+		return out, nil
+	}
+	crit := make([]blk.GetBlockParamsRoomAllocationCriteria, len(criteria))
+	for i, k := range criteria {
+		crit[i] = blk.GetBlockParamsRoomAllocationCriteria(k)
+	}
+	for done := 0; done < nights; done += blockAvailabilityMaxNights {
+		n := float32(min(blockAvailabilityMaxNights, nights-done))
+		start := openapi_types.Date{Time: arrival.AddDate(0, 0, done)}
+		var resp struct {
+			Blocks struct {
+				BlockInfo []struct {
+					Block struct {
+						RoomAllocations struct {
+							RoomAllocationType []struct {
+								Allocation         string `json:"allocation"`
+								RoomAllocationInfo []struct {
+									StayDate        string `json:"stayDate"`
+									RoomGridDetails []struct {
+										RoomType  string `json:"roomType"`
+										Inventory *struct {
+											OnePerson   int `json:"onePerson"`
+											TwoPerson   int `json:"twoPerson"`
+											ThreePerson int `json:"threePerson"`
+											FourPerson  int `json:"fourPerson"`
+										} `json:"inventory"`
+									} `json:"roomGridDetails"`
+								} `json:"roomAllocationInfo"`
+							} `json:"roomAllocationType"`
+						} `json:"roomAllocations"`
+					} `json:"block"`
+				} `json:"blockInfo"`
+			} `json:"blocks"`
+		}
+		fetch := []blk.GetBlockParamsFetchInstructions{blk.GetBlockParamsFetchInstructionsBlock, blk.GetBlockParamsFetchInstructionsRateGrid}
+		yes, no := true, false
+		params := &blk.GetBlockParams{FetchInstructions: &fetch, FetchAllocatedRoomTypes: &yes, RoomAllocationCriteria: &crit,
+			StartDate: &start, NumberOfDays: &n, MarkAsRecentlyAccessed: &no}
+		if err := decode("getBlock", &resp)(c.blk.GetBlock(ctx, c.cfg.HotelID, blockID, params)); err != nil {
+			return nil, err
+		}
+		for _, bi := range resp.Blocks.BlockInfo {
+			for _, t := range bi.Block.RoomAllocations.RoomAllocationType {
+				var key string
+				for _, k := range criteria {
+					if strings.EqualFold(k, t.Allocation) {
+						key = k
+					}
+				}
+				if key == "" {
+					continue
+				}
+				for _, d := range t.RoomAllocationInfo {
+					for _, g := range d.RoomGridDetails {
+						if g.Inventory == nil {
+							continue
+						}
+						if out[key][g.RoomType] == nil {
+							out[key][g.RoomType] = map[string]int{}
+						}
+						inv := g.Inventory
+						out[key][g.RoomType][d.StayDate[:min(len(d.StayDate), 10)]] = inv.OnePerson + inv.TwoPerson + inv.ThreePerson + inv.FourPerson
+					}
+				}
+			}
+		}
+	}
+	return out, nil
+}
+
 // BlockRate is the 1-4 person rate of one night of a block's Rates grid.
 type BlockRate [4]float64
 

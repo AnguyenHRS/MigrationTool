@@ -70,9 +70,8 @@ func TestBlockUpdateHeader(t *testing.T) {
 	}
 }
 
-// TestBlockUpdateShift: a moved start shifts the block (same length); a changed length is a
-// warning and the grid keeps the cloud nights; a block that started before the business date
-// is not shifted.
+// TestBlockUpdateShift: a moved start shifts the block (same length); a block that started
+// before the business date is not shifted.
 func TestBlockUpdateShift(t *testing.T) {
 	b := v5Block()
 	b.Blocks.BlockInfo[0].Block.BlockDetails.TimeSpan = DateSpan{StartDate: "2026-06-14", EndDate: "2026-06-16"}
@@ -86,23 +85,142 @@ func TestBlockUpdateShift(t *testing.T) {
 	}
 
 	b = v5Block()
-	b.Blocks.BlockInfo[0].Block.BlockDetails.TimeSpan.EndDate = "2026-06-16"
-	plan, ps := BlockUpdate(b, cloudDEF("2026-06-13", "2026-06-15"), "1", "H", "")
-	if plan.Shift != nil || plan.End != "2026-06-15" || !strings.Contains(problemText(ps), "2 nights in OPERA Cloud, 3 in V5") {
-		t.Errorf("length change: plan %+v problems %+v", plan, ps)
+	b.Blocks.BlockInfo[0].Block.BlockDetails.TimeSpan = DateSpan{StartDate: "2026-06-15", EndDate: "2026-06-17"}
+	plan, ps := BlockUpdate(b, cloudDEF("2026-06-13", "2026-06-15"), "1", "H", "2026-06-14")
+	if plan.Shift != nil || plan.Length != nil || !strings.Contains(problemText(ps), "not shifted") {
+		t.Errorf("started block: plan %+v problems %+v", plan.Shift, ps)
+	}
+}
+
+// TestBlockUpdateLength: acceptance check of phase 59j (decisions.md 2026-12-10). A changed V5
+// end is planned as its own putBlock with timeSpan only, from the start the block has after the
+// shift; longer and shorter give the nights gained or lost; an unchanged length or a start that
+// is not shifted plans no length change (the latter with a warning).
+func TestBlockUpdateLength(t *testing.T) {
+	span := func(start, end string) *BlockBody {
+		b := v5Block()
+		b.Blocks.BlockInfo[0].Block.BlockDetails.TimeSpan = DateSpan{StartDate: start, EndDate: end}
+		return b
+	}
+	cases := []struct {
+		name, start, end, business string
+		from, to, planStart        string
+		added, removed             string
+		addedNights, removedNights int
+	}{
+		{name: "longer", start: "2026-06-13", end: "2026-06-17", from: "2026-06-15", to: "2026-06-17", planStart: "2026-06-13", added: "2026-06-15", addedNights: 2},
+		{name: "shorter", start: "2026-06-13", end: "2026-06-14", from: "2026-06-15", to: "2026-06-14", planStart: "2026-06-13", removed: "2026-06-14", removedNights: 1},
+		// Shifted by one day and one night longer: the shift keeps 2 nights (14..16), then 16 -> 17.
+		{name: "shift and longer", start: "2026-06-14", end: "2026-06-17", business: "2026-06-01", from: "2026-06-16", to: "2026-06-17", planStart: "2026-06-14", added: "2026-06-16", addedNights: 1},
+		// In house: the cloud start stays, only the end follows V5.
+		{name: "in house", start: "2026-06-14", end: "2026-06-16", business: "2026-06-14", from: "2026-06-15", to: "2026-06-16", planStart: "2026-06-13", added: "2026-06-15", addedNights: 1},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			plan, ps := BlockUpdate(span(c.start, c.end), cloudDEF("2026-06-13", "2026-06-15"), "159564", "H", c.business)
+			l := plan.Length
+			if l == nil {
+				t.Fatalf("no length change: %s", problemText(ps))
+			}
+			if strings.Contains(problemText(ps), "length") {
+				t.Errorf("length warning: %s", problemText(ps))
+			}
+			if l.From != c.from || l.To != c.to || plan.Start != c.planStart || plan.End != c.to {
+				t.Errorf("length %s -> %s, plan %s..%s", l.From, l.To, plan.Start, plan.End)
+			}
+			if a, n := l.Added(); a != c.added || n != c.addedNights {
+				t.Errorf("added %s %d", a, n)
+			}
+			if r, n := l.Removed(); r != c.removed || n != c.removedNights {
+				t.Errorf("removed %s %d", r, n)
+			}
+			raw, _ := json.Marshal(l.Body)
+			got := string(raw)
+			want := `{"blocks":[{"blockDetails":{"blockCode":"TST","timeSpan":{"endDate":"` + c.to + `","startDate":"` + c.planStart +
+				`"}},"blockIdList":[{"id":"159564","idContext":"OPERA","type":"Block"}],"hotelId":"H","markAsRecentlyAccessed":false}]}`
+			if got != want {
+				t.Errorf("body\n got %s\nwant %s", got, want)
+			}
+		})
 	}
 
-	b = v5Block()
-	b.Blocks.BlockInfo[0].Block.BlockDetails.TimeSpan = DateSpan{StartDate: "2026-06-15", EndDate: "2026-06-17"}
-	plan, ps = BlockUpdate(b, cloudDEF("2026-06-13", "2026-06-15"), "1", "H", "2026-06-14")
-	if plan.Shift != nil || !strings.Contains(problemText(ps), "not shifted") {
-		t.Errorf("started block: plan %+v problems %+v", plan.Shift, ps)
+	if plan, _ := BlockUpdate(v5Block(), cloudDEF("2026-06-13", "2026-06-15"), "1", "H", ""); plan.Length != nil {
+		t.Errorf("unchanged length planned: %+v", plan.Length)
+	}
+	// The start moved but is not shifted (the block started before the business date): the
+	// length is not changed either.
+	plan, ps := BlockUpdate(span("2026-06-15", "2026-06-18"), cloudDEF("2026-06-13", "2026-06-15"), "1", "H", "2026-06-14")
+	if plan.Length != nil || plan.End != "2026-06-15" || !strings.Contains(problemText(ps), "2 nights in OPERA Cloud, 3 in V5) but its start is not shifted") {
+		t.Errorf("not shifted: length %+v end %s problems %s", plan.Length, plan.End, problemText(ps))
+	}
+}
+
+// TestBlockUpdateLengthGrids: the grid covers the V5 nights; AddedGrid is the nights a longer
+// block gains, KeptGrid the others; KeepEnd (length refused) cuts the grid back to the old end.
+func TestBlockUpdateLengthGrids(t *testing.T) {
+	b := v5Block()
+	b.Blocks.BlockInfo[0].Block.BlockDetails.TimeSpan.EndDate = "2026-06-16"
+	g := &b.Grid[0].AllocationGridDates[0]
+	g.RoomAllocationInfo = append(g.RoomAllocationInfo, BlockGridNight{Start: "2026-06-15", End: "2026-06-15", Inventory: BlockGridInventory{OnePerson: 3}})
+	plan, _ := BlockUpdate(b, cloudDEF("2026-06-13", "2026-06-15"), "1", "H", "")
+	nights := func(grid []BlockGridRoomType) []string {
+		var out []string
+		for _, rt := range grid {
+			for _, n := range rt.AllocationGridDates[0].RoomAllocationInfo {
+				out = append(out, n.Start)
+			}
+		}
+		return out
+	}
+	if got := strings.Join(nights(plan.Grid), ","); got != "2026-06-13,2026-06-14,2026-06-15" {
+		t.Errorf("grid %s", got)
+	}
+	if got := strings.Join(nights(plan.AddedGrid()), ","); got != "2026-06-15" {
+		t.Errorf("added grid %s", got)
+	}
+	if got := strings.Join(nights(plan.KeptGrid()), ","); got != "2026-06-13,2026-06-14" {
+		t.Errorf("kept grid %s", got)
+	}
+	plan.KeepEnd(b)
+	if plan.Length != nil || plan.End != "2026-06-15" || strings.Join(nights(plan.Grid), ",") != "2026-06-13,2026-06-14" || plan.AddedGrid() != nil {
+		t.Errorf("KeepEnd: length %+v end %s grid %v", plan.Length, plan.End, nights(plan.Grid))
+	}
+}
+
+// TestBlockLengthGridBodies: the ACTUAL grid keeps the RATES group and sends forceOverbook and
+// onePerson only, as Oracle's "Open for Pickup" (template putBlockAllocation-actual.jsonc); the
+// 0-room grid is INITIAL with every key of the working INITIAL night (UAT P2b, P3c).
+func TestBlockLengthGridBodies(t *testing.T) {
+	rate := Money(150)
+	grid := []BlockGridRoomType{{RoomType: "DXKB", AllocationGridDates: []BlockGridDates{
+		{Allocation: "RATES", RoomAllocationInfo: []BlockGridNight{{Start: "2027-08-18", End: "2027-08-18", Inventory: BlockGridInventory{ratesOnly: true}, Rate: BlockGridRate{OnePerson: &rate, TwoPerson: &rate}}}},
+		{Allocation: "INITIAL", RoomAllocationInfo: []BlockGridNight{{Start: "2027-08-18", End: "2027-08-18", Inventory: BlockGridInventory{OnePerson: 2}}}},
+	}}}
+	raw, _ := json.Marshal((&BlockBody{Grid: ActualGrid(grid)}).GridRequest("HRSSG", "168573"))
+	got := string(raw)
+	want := `{"criteria":{"allocationRoomTypes":[{"allocationGridDates":[{"allocation":"RATES","roomAllocationInfo":[{"end":"2027-08-18","inventory":{"forceOverbook":false},` +
+		`"rate":{"onePerson":150.0,"twoPerson":150.0},"start":"2027-08-18"}]},{"allocation":"ACTUAL","roomAllocationInfo":[{"end":"2027-08-18","inventory":{"forceOverbook":false,"onePerson":2},` +
+		`"rate":{},"start":"2027-08-18"}]}],"roomType":"DXKB"}],"blockId":{"id":"168573","idContext":"OPERA","type":"Block"},"genericRoomType":false,"hotelId":"HRSSG"}}`
+	if got != want {
+		t.Errorf("ACTUAL grid\n got %s\nwant %s", got, want)
+	}
+	if grid[0].AllocationGridDates[1].Allocation != "INITIAL" {
+		t.Error("ActualGrid changed its input")
+	}
+	raw, _ = json.Marshal((&BlockBody{Grid: ZeroGrid(map[string][]string{"DXKB": {"2027-08-18", "2027-08-17"}})}).GridRequest("HRSSG", "168573"))
+	got = string(raw)
+	want = `{"criteria":{"allocationRoomTypes":[{"allocationGridDates":[{"allocation":"INITIAL","roomAllocationInfo":[` +
+		`{"end":"2027-08-17","inventory":{"cutoffDate":null,"forceOverbook":false,"fourPerson":0,"onePerson":0,"threePerson":0,"twoPerson":0},"rate":{},"start":"2027-08-17"},` +
+		`{"end":"2027-08-18","inventory":{"cutoffDate":null,"forceOverbook":false,"fourPerson":0,"onePerson":0,"threePerson":0,"twoPerson":0},"rate":{},"start":"2027-08-18"}]}],` +
+		`"roomType":"DXKB"}],"blockId":{"id":"168573","idContext":"OPERA","type":"Block"},"genericRoomType":false,"hotelId":"HRSSG"}}`
+	if got != want {
+		t.Errorf("0-room grid\n got %s\nwant %s", got, want)
 	}
 }
 
 // TestBlockUpdateInHouse: an in-house block is sent from the business date (decisions.md
 // 2026-11-30); the cloud block that started earlier with the same end is neither shifted nor
-// reported as resized. A different end is still a length warning.
+// resized. A different end is sent from the cloud start (phase 59j, TestBlockUpdateLength).
 func TestBlockUpdateInHouse(t *testing.T) {
 	b := v5Block()
 	b.Blocks.BlockInfo[0].Block.BlockDetails.TimeSpan = DateSpan{StartDate: "2026-06-14", EndDate: "2026-06-15"}
@@ -111,9 +229,8 @@ func TestBlockUpdateInHouse(t *testing.T) {
 		strings.Contains(txt, "shifted") || strings.Contains(txt, "length changed") {
 		t.Errorf("in-house block: plan %+v problems %s", plan, txt)
 	}
-	b.Blocks.BlockInfo[0].Block.BlockDetails.TimeSpan.EndDate = "2026-06-16"
-	if _, ps = BlockUpdate(b, cloudDEF("2026-06-13", "2026-06-15"), "1", "H", "2026-06-14"); !strings.Contains(problemText(ps), "1 nights in OPERA Cloud, 2 in V5") {
-		t.Errorf("in-house length change: %s", problemText(ps))
+	if plan.Length != nil {
+		t.Errorf("in-house block resized: %+v", plan.Length)
 	}
 }
 
@@ -134,7 +251,14 @@ func TestBlockUpdateBodyInSpec(t *testing.T) {
 	b.Blocks.BlockInfo[0].Block.BlockDetails.TimeSpan = DateSpan{StartDate: "2026-06-14", EndDate: "2026-06-16"}
 	b.Blocks.BlockInfo[0].Block.BlockDetails.SourceOfSale = &BlockSourceOfSale{SourceCode: BlockSourceCode{SourceCode: "OTA"}}
 	plan, _ := BlockUpdate(b, cloudDEF("2026-06-13", "2026-06-15"), "1", "H", "")
-	for name, body := range map[string]any{"blockToBeChanged": plan.Header, "blockToShift": plan.Shift} {
+	long := v5Block()
+	long.Blocks.BlockInfo[0].Block.BlockDetails.TimeSpan.EndDate = "2026-06-16"
+	lplan, _ := BlockUpdate(long, cloudDEF("2026-06-13", "2026-06-15"), "1", "H", "")
+	if lplan.Length == nil {
+		t.Fatal("no length change")
+	}
+	for name, body := range map[string]any{"blockToBeChanged": plan.Header, "blockToShift": plan.Shift, "blockToBeChanged ": lplan.Length.Body} {
+		name = strings.TrimSpace(name)
 		got := encode(t, body)
 		var v any
 		if err := json.Unmarshal(got, &v); err != nil {

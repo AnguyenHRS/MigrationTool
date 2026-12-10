@@ -4,7 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"sort"
+	"strconv"
 	"strings"
+	"time"
 
 	"oxi2ohip/internal/ohip"
 	"oxi2ohip/internal/store"
@@ -12,8 +15,9 @@ import (
 )
 
 // Block update (phase 19e): a block in the cloud whose export changed is shifted when its V5
-// start moved (putBlockShift), gets its header fields (putBlock), its grid while it is in its
-// start status (putBlockAllocation) and its V5 status (putBlockStatus); then it is read back.
+// start moved (putBlockShift), gets its V5 end (putBlock timeSpan, phase 59j), its header fields
+// (putBlock), its grid while it is in its start status and the nights it gains past it
+// (putBlockAllocation) and its V5 status (putBlockStatus); then it is read back.
 // Every attempt starts from a fresh getBlock, so a call whose answer was lost is not repeated
 // when the cloud already holds its result (a shift to the date the block has, a status it has).
 
@@ -122,6 +126,11 @@ func (p *blockPoster) blockUpdater() updateFunc {
 				return err
 			}
 		}
+		if plan.Length != nil {
+			if err := p.updateLength(ctx, blockID, body, &plan); err != nil {
+				return err
+			}
+		}
 		if err := send("putBlock", plan.Header, p.opt.Cloud.UpdateBlock); err != nil {
 			return err
 		}
@@ -171,34 +180,123 @@ func activeReservations(err error) bool {
 	return errors.As(err, &he) && strings.Contains(he.Detail, "BLK11043")
 }
 
-// updateGrid sends the V5 grid when it differs from what the block holds and the block is
-// still in its start status; past it, a different grid is a warning (the hotel sets it). The
-// rates are compared too (phase 36c). It returns the grid sent (nil: nothing sent).
-func (p *blockPoster) updateGrid(ctx context.Context, blockID string, body *transform.BlockBody, plan transform.BlockUpdatePlan, status string) (*transform.BlockBody, error) {
-	grid := &transform.BlockBody{Grid: plan.Grid}
+// updateLength sends the block's V5 end (phase 59j, decisions.md 2026-12-10). A shorter block
+// first reads the Initial and Pickup grids of the nights it loses: a picked-up reservation on
+// one of them keeps the end (OPERA refuses it, BLK01215, and the tool does not move guests);
+// otherwise their rooms are set to 0 (OPERA refuses the dates while they hold rooms), then the
+// dates are sent. A definite refusal is a warning and keeps the end; the rest of the update goes
+// on and the next post tries again. Other errors end the update (retried).
+func (p *blockPoster) updateLength(ctx context.Context, blockID string, body *transform.BlockBody, plan *transform.BlockUpdatePlan) error {
+	l := plan.Length
+	what := "block " + p.src.code + " (" + blockID + "): end " + l.From + " to " + l.To + " (V5 length)"
+	refused := func(err error) error {
+		if !ohip.Definite(err) {
+			return err
+		}
+		p.issue(transform.SeverityWarning, "BlockTimeSpan", l.To, what+" refused, the block keeps its end: "+err.Error())
+		plan.KeepEnd(body)
+		return nil
+	}
+	if from, n := l.Removed(); n > 0 {
+		at, _ := time.Parse(time.DateOnly, from)
+		g, err := p.opt.Cloud.BlockGrid(ctx, blockID, at, n, "Initial", "Pickup")
+		if err != nil {
+			return err
+		}
+		if picked := roomNights(g["Pickup"]); len(picked) > 0 {
+			p.issue(transform.SeverityWarning, "BlockTimeSpan", l.To, what+" not sent: reservations are picked up on the nights the block loses ("+
+				strings.Join(picked, "; ")+"); move or cancel them in OPERA Cloud, then post again")
+			plan.KeepEnd(body)
+			return nil
+		}
+		zero := map[string][]string{}
+		for rt, nights := range g["Initial"] {
+			for d, rooms := range nights {
+				if rooms > 0 {
+					zero[rt] = append(zero[rt], d)
+				}
+			}
+		}
+		if len(zero) > 0 {
+			raw, err := json.Marshal((&transform.BlockBody{Grid: transform.ZeroGrid(zero)}).GridRequest(p.opt.Block.HotelID, blockID))
+			if err != nil {
+				return err
+			}
+			if err := p.opt.Cloud.SetBlockAllocation(ctx, blockID, raw); err != nil {
+				return refused(schedulesErr("putBlockAllocation", err))
+			}
+		}
+	}
+	raw, err := json.Marshal(l.Body)
+	if err != nil {
+		return err
+	}
+	if err := p.opt.Cloud.UpdateBlock(ctx, blockID, raw); err != nil {
+		return refused(schedulesErr("putBlock", err))
+	}
+	return nil
+}
+
+// roomNights lists the nights holding rooms: "<night> <room type>: <rooms>", sorted.
+func roomNights(g map[string]map[string]int) []string {
+	var out []string
+	for rt, nights := range g {
+		for d, rooms := range nights {
+			if rooms > 0 {
+				out = append(out, d+" "+rt+": "+strconv.Itoa(rooms))
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// gridChanges lists the nights of grid whose rooms or rates the block does not hold, with the
+// rooms it holds on them.
+func (p *blockPoster) gridChanges(ctx context.Context, blockID string, grid *transform.BlockBody) ([]string, map[string]map[string]int, error) {
 	want := grid.GridRooms()
 	if len(want) == 0 {
-		return nil, nil
+		return nil, nil, nil
 	}
 	from, nights := gridSpan(want)
 	held, err := p.opt.Cloud.BlockInventory(ctx, blockID, from, nights)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	diff := gridDiff(want, held)
 	rates, err := p.rateCheck(ctx, blockID, grid.GridRates())
 	if err != nil {
+		return nil, nil, err
+	}
+	return append(diff, rates...), held, nil
+}
+
+// updateGrid sends the V5 grid when it differs from what the block holds and the block is
+// still in its start status. Past it, a different grid is a warning (the hotel sets it), except
+// on the nights a longer block gains (phase 59j): they are empty in OPERA Cloud and get the V5
+// grid as INITIAL, then the same nights as ACTUAL, without which OPERA refuses reservations on
+// them (decisions.md 2026-12-10). The rates are compared too (phase 36c). It returns the grid
+// sent (nil: nothing sent).
+func (p *blockPoster) updateGrid(ctx context.Context, blockID string, body *transform.BlockBody, plan transform.BlockUpdatePlan, status string) (*transform.BlockBody, error) {
+	pastStart := !strings.EqualFold(status, body.StartStatus())
+	grid := &transform.BlockBody{Grid: plan.Grid}
+	if pastStart {
+		diff, _, err := p.gridChanges(ctx, blockID, &transform.BlockBody{Grid: plan.KeptGrid()})
+		if err != nil {
+			return nil, err
+		}
+		if len(diff) > 0 {
+			p.issue(transform.SeverityWarning, "InventoryBlocks", "", "room grid changed in V5 but the block is "+status+", past its start status "+
+				body.StartStatus()+", where OPERA Cloud stores the rooms but refuses reservations on them: set the grid in OPERA Cloud ("+strings.Join(diff, "; ")+")")
+		}
+		grid = &transform.BlockBody{Grid: plan.AddedGrid()}
+	}
+	diff, held, err := p.gridChanges(ctx, blockID, grid)
+	if err != nil || len(diff) == 0 {
 		return nil, err
 	}
-	diff = append(diff, rates...)
-	if len(diff) == 0 {
-		return nil, nil
-	}
-	if !strings.EqualFold(status, body.StartStatus()) {
-		p.issue(transform.SeverityWarning, "InventoryBlocks", "", "room grid changed in V5 but the block is "+status+", past its start status "+
-			body.StartStatus()+", where OPERA Cloud stores the rooms but refuses reservations on them: set the grid in OPERA Cloud ("+strings.Join(diff, "; ")+")")
-		return nil, nil
-	}
+	want := grid.GridRooms()
+	from, nights := gridSpan(want)
 	avail, err := p.opt.Cloud.GetAvailability(ctx, from, from.AddDate(0, 0, nights-1))
 	if err != nil {
 		return nil, err
@@ -212,6 +310,15 @@ func (p *blockPoster) updateGrid(ctx context.Context, blockID string, body *tran
 	}
 	if err := p.opt.Cloud.SetBlockAllocation(ctx, blockID, raw); err != nil {
 		return nil, schedulesErr("putBlockAllocation", err)
+	}
+	if pastStart {
+		actual := &transform.BlockBody{Grid: transform.ActualGrid(grid.Grid)}
+		if raw, err = json.Marshal(actual.GridRequest(p.opt.Block.HotelID, blockID)); err != nil {
+			return nil, err
+		}
+		if err := p.opt.Cloud.SetBlockAllocation(ctx, blockID, raw); err != nil {
+			return nil, schedulesErr("putBlockAllocation (ACTUAL)", err)
+		}
 	}
 	return grid, nil
 }
@@ -268,7 +375,7 @@ func planBlockUpdate(ctx context.Context, src blockSource, opt transform.BlockOp
 	unchanged := created.FileHash == (&fileHashes{}).of(src.file)
 	if unchanged && matchOpen(ctx, st, created) {
 		return nil, []transform.Problem{{Severity: transform.SeverityWarning, Problem: matchOpenProblem("block", "its code", created.DstID, "getBlock",
-			"putBlockShift, putBlock, putBlockAllocation, putBlockStatus as needed")}}
+			"putBlockShift, putBlock (dates, header), putBlockAllocation, putBlockStatus as needed")}}
 	}
 	if ag.skip(unchanged, false) {
 		return nil, nil
@@ -300,7 +407,9 @@ func planBlockUpdate(ctx context.Context, src blockSource, opt transform.BlockOp
 		Entity: store.EntityBlock, SrcID: src.code, File: src.file,
 		Operation: "putBlock", Method: "PUT", Path: "/blk/v1/hotels/" + opt.HotelID + "/blocks/" + created.DstID, Body: plan.Header,
 	}}, append(ps, transform.Problem{Severity: transform.SeverityWarning, Problem: what +
-		"; getBlock at post time decides the shift (putBlockShift), the grid (putBlockAllocation, only in the start status) and the status (putBlockStatus)"},
+		"; getBlock at post time decides the shift (putBlockShift), the length (putBlock timeSpan; a shorter block first gets 0 rooms on the nights it loses, " +
+		"and keeps its end when reservations are picked up on them), the grid (putBlockAllocation: in the start status, and past it the nights a longer block gains, INITIAL then ACTUAL) " +
+		"and the status (putBlockStatus)"},
 		transform.Problem{Severity: transform.SeverityWarning, Problem: "if OPERA Cloud refuses the shift of block " + created.DstID +
 			" because it holds reservations (BLK11043), the post takes them out of the block (putReservation), shifts it, updates each from its export and links it back; " +
 			"only when every active reservation of the block was posted by this tool and its export in the same run is in the block and inside the new dates"})

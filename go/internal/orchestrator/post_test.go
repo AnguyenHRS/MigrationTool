@@ -451,17 +451,44 @@ func (f *fakeCloud) SetBlockAllocation(_ context.Context, id string, body []byte
 		return err
 	}
 	b := transform.BlockBody{Grid: req.Criteria.AllocationRoomTypes}
+	// Like OPERA, a grid call sets the nights it names and keeps the others (phase 59j sends
+	// the nights a block gains or loses only). ACTUAL nights are recorded apart: OPERA's reads
+	// look the same, only pickup tells them apart (decisions.md 2026-12-10).
 	if f.grids == nil {
 		f.grids = map[string]map[string]map[string]int{}
 	}
-	f.grids[id] = b.GridRooms()
+	if f.grids[id] == nil {
+		f.grids[id] = map[string]map[string]int{}
+	}
+	for rt, ns := range b.GridRooms() {
+		if f.grids[id][rt] == nil {
+			f.grids[id][rt] = map[string]int{}
+		}
+		for n, rooms := range ns {
+			f.grids[id][rt][n] = rooms
+		}
+	}
+	for _, rt := range req.Criteria.AllocationRoomTypes {
+		for _, g := range rt.AllocationGridDates {
+			if g.Allocation != "ACTUAL" {
+				continue
+			}
+			for _, n := range g.RoomAllocationInfo {
+				f.blkUpd.actual = append(f.blkUpd.actual, n.Start+" "+rt.RoomType)
+			}
+		}
+	}
 	if f.rates == nil {
 		f.rates = map[string]map[string]map[string]ohip.BlockRate{}
 	}
 	if !f.rateDrop {
-		held := map[string]map[string]ohip.BlockRate{}
+		if f.rates[id] == nil {
+			f.rates[id] = map[string]map[string]ohip.BlockRate{}
+		}
 		for rt, ns := range b.GridRates() {
-			held[rt] = map[string]ohip.BlockRate{}
+			if f.rates[id][rt] == nil {
+				f.rates[id][rt] = map[string]ohip.BlockRate{}
+			}
 			for n, r := range ns {
 				var v ohip.BlockRate
 				for i, x := range r {
@@ -469,10 +496,9 @@ func (f *fakeCloud) SetBlockAllocation(_ context.Context, id string, body []byte
 						v[i] = *x
 					}
 				}
-				held[rt][n] = v
+				f.rates[id][rt][n] = v
 			}
 		}
-		f.rates[id] = held
 	}
 	return err
 }
@@ -488,6 +514,32 @@ func (f *fakeCloud) BlockRates(_ context.Context, id string, arrival time.Time, 
 					out[rt] = map[string]ohip.BlockRate{}
 				}
 				out[rt][n] = r
+			}
+		}
+	}
+	return out, nil
+}
+
+// BlockGrid: Initial is the fake's grid, Pickup the reservations picked up (blkUpd.pickup).
+func (f *fakeCloud) BlockGrid(_ context.Context, id string, arrival time.Time, nights int, criteria ...string) (map[string]map[string]map[string]int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.blkUpd.gridReads++
+	out := map[string]map[string]map[string]int{}
+	for _, k := range criteria {
+		src := f.grids[id]
+		if k == "Pickup" {
+			src = f.blkUpd.pickup[id]
+		}
+		out[k] = map[string]map[string]int{}
+		for rt, g := range src {
+			for n, rooms := range g {
+				if t, _ := time.Parse(time.DateOnly, n); !t.Before(arrival) && t.Before(arrival.AddDate(0, 0, nights)) {
+					if out[k][rt] == nil {
+						out[k][rt] = map[string]int{}
+					}
+					out[k][rt][n] = rooms
+				}
 			}
 		}
 	}

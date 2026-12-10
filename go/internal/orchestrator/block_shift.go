@@ -183,10 +183,37 @@ func runReservationsOf(reservations []reservationSource) map[string]reservationS
 	return out
 }
 
+// lengthCheck says what the post does with the block's V5 length (phase 59j): the nights a
+// shorter block loses are read where they are now (before a shift, at the block's cloud start).
+func lengthCheck(ctx context.Context, cloud BlockShiftCloud, blockID string, read *ohip.BlockRead, plan transform.BlockUpdatePlan) (string, string, error) {
+	l := plan.Length
+	what := "block " + blockID + ": end " + l.From + " to " + l.To + " (V5 length)"
+	from, n := l.Removed()
+	if n == 0 {
+		return transform.SeverityWarning, what + ": sent (putBlock timeSpan); the nights it gains get the V5 grid (INITIAL, then ACTUAL past the start status)", nil
+	}
+	at, _ := time.Parse(time.DateOnly, from)
+	if plan.Shift != nil {
+		s, _ := time.Parse(time.DateOnly, read.Start)
+		e, _ := time.Parse(time.DateOnly, plan.Start)
+		at = at.Add(s.Sub(e))
+	}
+	g, err := cloud.BlockGrid(ctx, blockID, at, n, "Pickup")
+	if err != nil {
+		return "", "", err
+	}
+	if picked := roomNights(g["Pickup"]); len(picked) > 0 {
+		return transform.SeverityWarning, what + ": not sent, reservations are picked up on the nights the block loses (" + strings.Join(picked, "; ") +
+			"); move or cancel them in OPERA Cloud", nil
+	}
+	return transform.SeverityWarning, what + ": sent (putBlock timeSpan) after the nights it loses are set to 0 rooms", nil
+}
+
 // BlockShiftCloud is what CheckBlockShifts reads (GETs only).
 type BlockShiftCloud interface {
 	ReadBlock(ctx context.Context, blockID string) (*ohip.BlockRead, error)
 	BlockReservations(ctx context.Context, blockID string) ([]ohip.BlockReservation, error)
+	BlockGrid(ctx context.Context, blockID string, arrival time.Time, nights int, criteria ...string) (map[string]map[string]map[string]int, error)
 }
 
 // CheckBlockShifts is online validate's side of phase 19f (setting updateChangedRecords on):
@@ -195,6 +222,8 @@ type BlockShiftCloud interface {
 // that keeps it from moving them: an error when the run lacks or has a wrong export of it
 // (add or fix the file), a warning when only OPERA Cloud can change it (made by the hotel, in
 // house). bopt.BusinessDate must be the cloud's. Nil store: nothing was posted, nothing to say.
+// It also says what the post does with a changed length (phase 59j): sent, or not sent because
+// reservations are picked up on the nights the block loses.
 func CheckBlockShifts(ctx context.Context, cloud BlockShiftCloud, st *store.Store, files []string, ropt transform.ReservationOptions, bopt transform.BlockOptions) ([]Issue, error) {
 	if st == nil {
 		return nil, nil
@@ -225,6 +254,13 @@ func CheckBlockShifts(ctx context.Context, cloud BlockShiftCloud, st *store.Stor
 			continue
 		}
 		plan, _ := transform.BlockUpdate(body, cloudBlockOf(read), created.DstID, bopt.HotelID, bopt.BusinessDate)
+		if plan.Length != nil {
+			severity, problem, err := lengthCheck(ctx, cloud, created.DstID, read, plan)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, Issue{Code: plan.End, Entity: store.EntityBlock, Field: "BlockTimeSpan", File: b.file, Problem: problem, Severity: severity, SrcID: b.code})
+		}
 		if plan.Shift == nil {
 			continue
 		}

@@ -35,6 +35,12 @@ const gridAllocation = "INITIAL"
 // rate {} (decisions.md 2026-11-24).
 const gridRatesAllocation = "RATES"
 
+// gridActualAllocation opens rooms for pickup on a block past its start status (phase 59j,
+// decisions.md 2026-12-10, Oracle's "put Block Allocation - Open for Pickup"): after an INITIAL
+// grid alone OPERA showed the rooms but refused reservations on them (BLK01054), also minutes
+// later; after the same nights as ACTUAL they were picked up (UAT HRSSG 168573).
+const gridActualAllocation = "ACTUAL"
+
 // DefaultStartStatus: OPERA Cloud creates a block only in a starting status (UAT refused DEF
 // with BLK01122, accepted INQ); the block is then moved to its V5 status with putBlockStatus
 // (decisions.md 2026-10-20).
@@ -116,6 +122,8 @@ type BlockGridInventory struct {
 	TwoPerson     int    `json:"twoPerson"`
 	// ratesOnly: a RATES group night carries no rooms, only forceOverbook (Oracle's B2.2).
 	ratesOnly bool
+	// actual: an ACTUAL night sends forceOverbook and onePerson, as Oracle's "Open for Pickup".
+	actual bool
 }
 
 // MarshalJSON keeps the cutoffDate key of an INITIAL night: the V5 date, or null when there is
@@ -126,6 +134,12 @@ func (i BlockGridInventory) MarshalJSON() ([]byte, error) {
 		return json.Marshal(struct {
 			ForceOverbook bool `json:"forceOverbook"`
 		}{i.ForceOverbook})
+	}
+	if i.actual {
+		return json.Marshal(struct {
+			ForceOverbook bool `json:"forceOverbook"`
+			OnePerson     int  `json:"onePerson"`
+		}{i.ForceOverbook, i.OnePerson})
 	}
 	var cutoff *string
 	if i.CutoffDate != "" {
@@ -148,6 +162,49 @@ func (b *BlockBody) GridRequest(hotelID, blockID string) BlockGridRequest {
 		AllocationRoomTypes: b.Grid, BlockID: BlockIDRef{ID: blockID, IDContext: "OPERA", Type: "Block"},
 		HotelID: hotelID,
 	}}
+}
+
+// ActualGrid is grid with its INITIAL groups sent as ACTUAL and the RATES groups kept (phase
+// 59j: the second call for the nights a block past its start status gains).
+func ActualGrid(grid []BlockGridRoomType) []BlockGridRoomType {
+	var out []BlockGridRoomType
+	for _, rt := range grid {
+		k := BlockGridRoomType{RoomType: rt.RoomType}
+		for _, gd := range rt.AllocationGridDates {
+			g := BlockGridDates{Allocation: gd.Allocation, RoomAllocationInfo: append([]BlockGridNight(nil), gd.RoomAllocationInfo...)}
+			if g.Allocation == gridAllocation {
+				g.Allocation = gridActualAllocation
+				for i := range g.RoomAllocationInfo {
+					n := &g.RoomAllocationInfo[i]
+					n.Inventory = BlockGridInventory{ForceOverbook: n.Inventory.ForceOverbook, OnePerson: n.Inventory.OnePerson, actual: true}
+				}
+			}
+			k.AllocationGridDates = append(k.AllocationGridDates, g)
+		}
+		out = append(out, k)
+	}
+	return out
+}
+
+// ZeroGrid is an INITIAL grid of 0 rooms on the given nights of each room type: room type ->
+// nights (phase 59j: a shorter block first gives up the rooms of the nights it loses).
+func ZeroGrid(nights map[string][]string) []BlockGridRoomType {
+	var out []BlockGridRoomType
+	types := make([]string, 0, len(nights))
+	for rt := range nights {
+		types = append(types, rt)
+	}
+	sort.Strings(types)
+	for _, rt := range types {
+		ds := append([]string(nil), nights[rt]...)
+		sort.Strings(ds)
+		g := BlockGridDates{Allocation: gridAllocation}
+		for _, d := range ds {
+			g.RoomAllocationInfo = append(g.RoomAllocationInfo, BlockGridNight{Start: d, End: d})
+		}
+		out = append(out, BlockGridRoomType{RoomType: rt, AllocationGridDates: []BlockGridDates{g}})
+	}
+	return out
 }
 
 // GridRooms returns the rooms the grid allots: room type -> night -> rooms.

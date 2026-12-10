@@ -173,3 +173,34 @@ func TestBlockRates(t *testing.T) {
 		t.Errorf("rates %v", got)
 	}
 }
+
+// TestBlockGrid (phase 59j): getBlock with the asked allocation criteria, 14 nights per call;
+// occupancies are summed, other groups and room types without inventory are left out. The
+// answer's shape is the one read on UAT 168573 (2026-12-10).
+func TestBlockGrid(t *testing.T) {
+	var reqs []*http.Request
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		reqs = append(reqs, r)
+		d := r.URL.Query().Get("startDate")
+		fmt.Fprintf(w, `{"blocks":{"blockInfo":[{"block":{"roomAllocations":{"roomAllocationType":[`+
+			`{"allocation":"Initial","roomAllocationInfo":[{"stayDate":"%sT00:00:00","roomGridDetails":[{"roomType":"DXKB","inventory":{"onePerson":2}}]}]},`+
+			`{"allocation":"Pickup","roomAllocationInfo":[{"stayDate":%q,"roomGridDetails":[{"roomType":"DXKB","inventory":{"onePerson":1,"twoPerson":1,"threePerson":0,"fourPerson":0}},{"roomType":"DXTB"}]}]},`+
+			`{"allocation":"Available","roomAllocationInfo":[{"stayDate":%q,"roomGridDetails":[{"roomType":"DXKB","inventory":{"onePerson":9}}]}]}]}}}]}}`, d, d, d)
+	}))
+	defer srv.Close()
+	from := time.Date(2027, 8, 17, 0, 0, 0, 0, time.UTC)
+	got, err := newTestClient(t, srv.URL, stubTokens{}).BlockGrid(context.Background(), "168573", from, 15, "Initial", "Pickup")
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := reqs[0].URL.Query()
+	if len(reqs) != 2 || reqs[0].Method != http.MethodGet || !strings.HasSuffix(reqs[0].URL.Path, "/blocks/168573") ||
+		q.Get("numberOfDays") != "14" || strings.Join(q["roomAllocationCriteria"], ",") != "Initial,Pickup" || q.Get("startDate") != "2027-08-17" ||
+		reqs[1].URL.Query().Get("startDate") != "2027-08-31" || reqs[1].URL.Query().Get("numberOfDays") != "1" {
+		t.Errorf("requests %v", reqs)
+	}
+	if got["Initial"]["DXKB"]["2027-08-17"] != 2 || got["Pickup"]["DXKB"]["2027-08-17"] != 2 || got["Pickup"]["DXKB"]["2027-08-31"] != 2 ||
+		len(got["Pickup"]["DXTB"]) != 0 || len(got) != 2 {
+		t.Errorf("grid %v", got)
+	}
+}

@@ -10,14 +10,17 @@ import (
 
 // Block update (phase 19e, decisions.md 2026-10-31 and user decisions 2026-11-03): a block in
 // the cloud whose export changed is updated in this order:
-//  1. putBlockShift when the V5 start date moved (the length stays; a changed length is a
-//     warning, the hotel changes it in OPERA Cloud);
-//  2. putBlock with header fields only (blockDetails, reservationDetails), as Oracle's partial
+//  1. putBlockShift when the V5 start date moved (the length stays);
+//  2. the length (phase 59j, decisions.md 2026-12-10): putBlock with timeSpan only; a shorter
+//     block first gets 0 rooms on the nights it loses (OPERA refuses the dates otherwise,
+//     BLK01215), and nothing when one of them holds a reservation;
+//  3. putBlock with header fields only (blockDetails, reservationDetails), as Oracle's partial
 //     "put Block (v1)" samples: profiles, owners, status and dates are not sent;
-//  3. putBlockAllocation with the V5 grid, only while the block is in its start status: past
-//     it OPERA Cloud stores the rooms but refuses reservations on them (UAT, EAS211125X), so a
-//     changed grid is then a warning;
-//  4. putBlockStatus when the cloud status is not the V5 one.
+//  4. putBlockAllocation with the V5 grid, while the block is in its start status: past it
+//     OPERA Cloud stores INITIAL rooms but refuses reservations on them (UAT, EAS211125X), so a
+//     changed grid is then a warning; only the nights a longer block gains are sent, INITIAL
+//     then ACTUAL (59j: ACTUAL opens them for pickup);
+//  5. putBlockStatus when the cloud status is not the V5 one.
 
 // CloudBlock is the block as getBlock returns it.
 type CloudBlock struct {
@@ -68,6 +71,48 @@ type BlockShiftCriteria struct {
 	OverrideEventsProcessingWarnings bool       `json:"overrideEventsProcessingWarnings"`
 }
 
+// BlockLengthBody is the putBlock body that changes a block's dates (phase 59j, template
+// docs/ohip-templates/putBlock-timeSpan.jsonc): the block's id and timeSpan, nothing else, so a
+// refusal does not hold back the header update.
+type BlockLengthBody struct {
+	Blocks []BlockLengthItem `json:"blocks"`
+}
+
+type BlockLengthItem struct {
+	BlockDetails           BlockLengthDetails `json:"blockDetails"`
+	BlockIDList            []BlockIDRef       `json:"blockIdList"`
+	HotelID                string             `json:"hotelId"`
+	MarkAsRecentlyAccessed bool               `json:"markAsRecentlyAccessed"`
+}
+
+type BlockLengthDetails struct {
+	BlockCode string   `json:"blockCode"`
+	TimeSpan  DateSpan `json:"timeSpan"`
+}
+
+// BlockLengthChange is the new end of a block: From is the end the block has when the length
+// is sent (after the shift), To the V5 end; the start does not move.
+type BlockLengthChange struct {
+	Body     BlockLengthBody
+	From, To string
+}
+
+// Removed returns the first night a shorter block loses and how many it loses (0: not shorter).
+func (l *BlockLengthChange) Removed() (string, int) {
+	if n := nightsBetween(l.To, l.From); n > 0 {
+		return l.To, n
+	}
+	return "", 0
+}
+
+// Added returns the first night a longer block gains and how many (0: not longer).
+func (l *BlockLengthChange) Added() (string, int) {
+	if n := nightsBetween(l.From, l.To); n > 0 {
+		return l.From, n
+	}
+	return "", 0
+}
+
 // BlockVersion is the version of a block kept in job step update: header, grid and V5 status,
 // built without the business date.
 type BlockVersion struct {
@@ -113,14 +158,16 @@ func (b *BlockBody) StartStatus() string {
 
 // BlockUpdatePlan is what one block update sends.
 type BlockUpdatePlan struct {
-	Shift  *BlockShiftBody // nil: the start date did not move
+	Shift *BlockShiftBody // nil: the start date did not move
+	// Length is the end date change (phase 59j); nil: the length is unchanged or cannot be sent.
+	Length *BlockLengthChange
 	Header BlockChangeBody
 	// Grid is the V5 grid on the nights the block covers after the shift; it is sent only
 	// while the block is in its start status (the caller checks the cloud status).
 	Grid []BlockGridRoomType
 	// Status is the status change; nil when the cloud has the V5 status.
 	Status *BlockStatusChange
-	// Start, End are the block's dates after the update (the cloud length kept).
+	// Start, End are the block's dates after the update.
 	Start, End string
 }
 
@@ -154,9 +201,19 @@ func BlockUpdate(body *BlockBody, cloud CloudBlock, blockID, hotelID, businessDa
 			plan.End = addDays(v5Start, cloudNights)
 		}
 	}
-	if v5Nights != cloudNights && cloudNights >= 0 {
-		ps.add(SeverityWarning, "BlockTimeSpan", v5Start+".."+v5End, "block length changed in V5 ("+strconv.Itoa(cloudNights)+
-			" nights in OPERA Cloud, "+strconv.Itoa(v5Nights)+" in V5): a block update does not change the length; change it in OPERA Cloud (the grid is sent for the cloud nights only)")
+	if v5Nights != cloudNights && cloudNights >= 0 && v5End != "" {
+		// The end follows V5 once the start does: the same start, an in-house block (it keeps
+		// its cloud start) or a shift. A start that is not shifted keeps the length too.
+		if v5Start == cloud.Start || inHouse || plan.Shift != nil {
+			plan.Length = &BlockLengthChange{From: plan.End, To: v5End, Body: BlockLengthBody{Blocks: []BlockLengthItem{{
+				BlockDetails: BlockLengthDetails{BlockCode: d.BlockCode, TimeSpan: DateSpan{StartDate: plan.Start, EndDate: v5End}},
+				BlockIDList:  []BlockIDRef{id}, HotelID: hotelID,
+			}}}}
+			plan.End = v5End
+		} else {
+			ps.add(SeverityWarning, "BlockTimeSpan", v5Start+".."+v5End, "block length changed in V5 ("+strconv.Itoa(cloudNights)+
+				" nights in OPERA Cloud, "+strconv.Itoa(v5Nights)+" in V5) but its start is not shifted: the length is not changed either; change the dates in OPERA Cloud")
+		}
 	}
 
 	plan.Header = BlockChangeBody{Blocks: []BlockChange{{
@@ -189,11 +246,44 @@ func BlockUpdate(body *BlockBody, cloud CloudBlock, blockID, hotelID, businessDa
 }
 
 // KeepDates turns the plan into one without the shift (OPERA Cloud refused it): the block
-// keeps its cloud dates and the grid is cut to them.
+// keeps its cloud dates, so its length too, and the grid is cut to them.
 func (p *BlockUpdatePlan) KeepDates(body *BlockBody, cloud CloudBlock) {
-	p.Shift = nil
+	p.Shift, p.Length = nil, nil
 	p.Start, p.End = cloud.Start, cloud.End
 	p.Grid = gridWithin(body.Grid, cloud.Start, cloud.End)
+}
+
+// KeepEnd turns the plan into one without the length change (not sendable or refused): the
+// block keeps the end it has after the shift and the grid is cut to it.
+func (p *BlockUpdatePlan) KeepEnd(body *BlockBody) {
+	if p.Length == nil {
+		return
+	}
+	p.End = p.Length.From
+	p.Length = nil
+	p.Grid = gridWithin(body.Grid, p.Start, p.End)
+}
+
+// KeptGrid is the part of the plan's grid on the nights the block had before the update.
+func (p *BlockUpdatePlan) KeptGrid() []BlockGridRoomType {
+	if p.Length != nil {
+		if from, n := p.Length.Added(); n > 0 {
+			return gridWithin(p.Grid, p.Start, from)
+		}
+	}
+	return p.Grid
+}
+
+// AddedGrid is the part of the plan's grid on the nights a longer block gains (nil: none).
+func (p *BlockUpdatePlan) AddedGrid() []BlockGridRoomType {
+	if p.Length == nil {
+		return nil
+	}
+	from, n := p.Length.Added()
+	if n == 0 {
+		return nil
+	}
+	return gridWithin(p.Grid, from, addDays(from, n))
 }
 
 // gridWithin keeps the grid nights from start (inclusive) to end (exclusive).

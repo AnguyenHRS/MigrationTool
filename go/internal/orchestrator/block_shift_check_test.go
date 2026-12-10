@@ -94,3 +94,38 @@ func TestCheckBlockShiftsAgreesWithPost(t *testing.T) {
 		t.Errorf("validate %q; post %v", got[0].Problem, res.Problems)
 	}
 }
+
+// TestCheckBlockLength: online validate says what the post does with a changed V5 length
+// (phase 59j): sent, sent after the lost nights are set to 0 rooms, or not sent because a
+// reservation is picked up on a night the block loses. Validate sends nothing.
+func TestCheckBlockLength(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		edit   func(string) string
+		pickup bool
+		want   string
+	}{
+		{"longer", longer, false, "end 2026-06-15 to 2026-06-16 (V5 length): sent (putBlock timeSpan); the nights it gains get the V5 grid"},
+		{"shorter", shorter, false, "end 2026-06-15 to 2026-06-14 (V5 length): sent (putBlock timeSpan) after the nights it loses are set to 0 rooms"},
+		{"shorter, picked up", shorter, true, "end 2026-06-15 to 2026-06-14 (V5 length): not sent, reservations are picked up on the nights the block loses (2026-06-14 SUAK: 1)"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			ctx, st, cloud, opt, id := blockUpdateRun(t)
+			if c.pickup {
+				cloud.blkUpd.pickup = map[string]map[string]map[string]int{id: {"SUAK": {"2026-06-14": 1}}}
+			}
+			grids := len(cloud.gridBodies)
+			got, err := CheckBlockShifts(ctx, cloud, st, []string{blockEdit(t, c.edit)}, opt.Reservation, opt.Block)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(got) != 1 || !strings.HasPrefix(got[0].Problem, "block "+id+": "+c.want) ||
+				got[0].Severity != transform.SeverityWarning || got[0].SrcID != "TST130626X" || got[0].Field != "BlockTimeSpan" {
+				t.Errorf("got %+v", got)
+			}
+			if len(cloud.blkUpd.lengths) != 0 || len(cloud.gridBodies) != grids || len(cloud.blkUpd.puts) != 0 {
+				t.Errorf("validate sent: %d lengths, %d grids, %d putBlock", len(cloud.blkUpd.lengths), len(cloud.gridBodies)-grids, len(cloud.blkUpd.puts))
+			}
+		})
+	}
+}
