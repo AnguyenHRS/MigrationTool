@@ -32,6 +32,15 @@ func (e scrubbedErr) Unwrap() error { return e.err }
 // is reused by the first attempt of the update, so a run reads the reservation once before it
 // sends.
 func (p *resPoster) reservationUpdate() (updateFunc, func(context.Context, string) (string, error)) {
+	update, gate, _ := p.reservationUpdateCompare(nil)
+	return update, gate
+}
+
+// reservationUpdateCompare is reservationUpdate with the compare of a reservation found by its
+// PMSID (phase 59h): this export's update built on the gate's read and checked against that read
+// with the read-back's checks (transform.CheckReservationUpdate); the read stays for the update.
+// raw is the transformed body of this export.
+func (p *resPoster) reservationUpdateCompare(raw []byte) (updateFunc, func(context.Context, string) (string, error), compareFunc) {
 	var first *transform.CloudReservation
 	read := func(ctx context.Context, cloudID string) (transform.CloudReservation, error) {
 		raw, err := p.opt.Cloud.ReservationForUpdate(ctx, cloudID)
@@ -173,7 +182,26 @@ func (p *resPoster) reservationUpdate() (updateFunc, func(context.Context, strin
 		}
 		return nil
 	}
-	return update, gate
+	compare := func(ctx context.Context, cloudID string) (string, error) {
+		var body transform.ReservationBody
+		if err := json.Unmarshal(raw, &body); err != nil {
+			return "", fmt.Errorf("reservation body: %w", err)
+		}
+		cloud := first
+		if cloud == nil {
+			c, err := read(ctx, cloudID)
+			if err != nil {
+				return "", err
+			}
+			first, cloud = &c, &c
+		}
+		_, want, ps := transform.ReservationUpdate(&body, *cloud, cloudID)
+		if transform.HasErrors(ps) {
+			return "the update has errors", nil // the update reports them and is not sent
+		}
+		return strings.Join(transform.CheckReservationUpdate(want, *cloud), "; "), nil
+	}
+	return update, gate, compare
 }
 
 // resync makes the routing and fixed-charge steps of a reservation just updated run again in

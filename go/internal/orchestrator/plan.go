@@ -206,6 +206,9 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 		if w := resendWarning(opt.resent.count(), "planned to be sent"); w != "" {
 			p.Problems = append(p.Problems, Issue{Entity: "run", Severity: transform.SeverityWarning, Problem: w})
 		}
+		if w := matchWarning(opt.UpdateChanged, p); w != "" {
+			p.Problems = append(p.Problems, Issue{Entity: "run", Severity: transform.SeverityWarning, Problem: w})
+		}
 	}()
 	var changed map[string]string
 	if !opt.UpdateChanged {
@@ -1109,10 +1112,13 @@ func planReservationUpdate(ctx context.Context, src reservationSource, rid strin
 		return nil, nil, linkNote{}, nil
 	}
 	unchanged := created.FileHash == (&fileHashes{}).of(src.file)
-	if ag.skip(unchanged, false) {
+	if _, _, cancelling := transform.Cancel(src.res, opt); cancelling {
 		return nil, nil, linkNote{}, nil
 	}
-	if _, _, cancelling := transform.Cancel(src.res, opt); cancelling {
+	if _, past := transform.ReservationPast(src.res, opt); unchanged && !past && matchOpen(ctx, st, created) {
+		return nil, []transform.Problem{{Severity: transform.SeverityWarning, Problem: matchOpenProblem("reservation", PMSID, created.DstID, "getReservation", "putReservation")}}, linkNote{}, nil
+	}
+	if ag.skip(unchanged, false) {
 		return nil, nil, linkNote{}, nil
 	}
 	what := "export changed since the reservation was posted (cloud ID " + created.DstID + ")"

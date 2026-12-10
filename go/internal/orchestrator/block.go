@@ -202,7 +202,9 @@ func postBlock(ctx context.Context, src blockSource, hash string, opt PostOption
 			// again; one invalid or ended now is not re-sent (no raw) and stays skipped.
 			changed := j.FileHash != hash
 			updating := opt.UpdateChanged && (changed || opt.ResendUnchanged)
-			if updating {
+			// A block found by its code whose compare did not finish (phase 59h).
+			compare := opt.UpdateChanged && !changed && matchOpen(ctx, st, j)
+			if updating || compare {
 				if c.raw = p.blockVersion(); c.raw == nil && changed {
 					p.transform() // reports the problems
 					p.issue(transform.SeverityWarning, "", "", "export changed since the block was posted (cloud ID "+j.DstID+"); the new version is invalid or ended, not updated")
@@ -212,7 +214,12 @@ func postBlock(ctx context.Context, src blockSource, hash string, opt PostOption
 					c.update, c.gate, c.verify = p.blockUpdater(), p.blockGate(), p.blockVerify()
 				}
 			}
-			o := updateChanged(ctx, opt, c)
+			var o outcome
+			if compare && c.raw != nil {
+				o = p.matchUpdate(ctx, j, hash)
+			} else {
+				o = updateChanged(ctx, opt, c)
+			}
 			if o == outChanged || o == outFailed || o == outUpdateFailed || o == outUnfinished {
 				return o
 			}
@@ -286,6 +293,17 @@ func postBlock(ctx context.Context, src blockSource, hash string, opt PostOption
 			return outSkipped
 		}
 		o := p.create(ctx, j, raw, body.Next, versionSeed(src.file, p.blockVersion(), src.block.Label))
+		if o == outMatched && opt.UpdateChanged {
+			// Compared before the grid and status steps: a shift goes before the grid.
+			created, _, err := st.Get(ctx, store.EntityBlock, src.code, store.StepCreate)
+			if err != nil {
+				p.issue(transform.SeverityError, "", "", err.Error())
+				return outFailed
+			}
+			if o = keepMatched(p.matchUpdate(ctx, created, hash)); o != outMatched {
+				return o
+			}
+		}
 		if o == outCreated || o == outMatched {
 			id, _, _ := st.DstID(ctx, store.EntityBlock, src.code)
 			if so := p.steps(ctx, id, body); so != outSkipped && so != outNone && so != outCreated {
@@ -356,16 +374,19 @@ func (p *blockPoster) create(ctx context.Context, j store.Job, body []byte, next
 				p.issue(transform.SeverityError, "", "", err.Error())
 				return outFailed
 			}
-			var ours *store.VersionSeed
 			if try > 0 {
-				ours = seed // our own create, whose answer was lost
+				// Our own create, whose answer was lost: its version is the body sent.
+				if _, err := st.DoneSeed(ctx, j, found[0].ID, seed); err != nil {
+					p.issue(transform.SeverityError, "", "", err.Error())
+					return outFailed
+				}
+				return outCreated
 			}
-			if _, err := st.DoneSeed(ctx, j, found[0].ID, ours); err != nil {
+			// Found before any create of this run: marked matched, so its compare (phase 59h)
+			// is tried again until its version is recorded.
+			if _, err := st.DoneMatch(ctx, j, found[0].ID); err != nil {
 				p.issue(transform.SeverityError, "", "", err.Error())
 				return outFailed
-			}
-			if try > 0 {
-				return outCreated // our own create, whose answer was lost
 			}
 			return outMatched
 		case len(found) == 1:

@@ -513,6 +513,8 @@ Verify.
    still creates the new one, with a warning; docs/decisions.md 2026-12-06.**
 5. **Q5 (59h):** on a PMSID or block code match, compare and update when different under
    `updateChangedRecords` (suggested), or keep "match = up to date"?
+   **Answered 2026-12-10 (user): compare with the read-back checks and update when different,
+   version recorded, only with `updateChangedRecords` on; docs/decisions.md 2026-12-10.**
 6. **Q6 (59a):** two files of one profile or block in one run: the newest wins with a warning
    (suggested, as for reservations since 18e), instead of today's error on the second file?
    **Answered 2026-12-06 (user): the newest wins with a warning, blocks too (no header-only

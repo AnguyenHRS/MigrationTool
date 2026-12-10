@@ -275,6 +275,89 @@ func sendUpdate(ctx context.Context, opt PostOptions, c change, slot bool) outco
 	return outUpdated
 }
 
+// compareFunc reads the cloud record and lists how it differs from this export ("" = as V5 has
+// it), with the checks the update's read-back uses.
+type compareFunc func(ctx context.Context, cloudID string) (diff string, err error)
+
+// updateMatched (phase 59h, docs/update-consistency-review.md L2, decision Q5): a reservation
+// found by its PMSID or a block found by its code is not taken as up to date. With
+// updateChangedRecords on it is read and compared with this export: the update is sent only when
+// it differs, and this export's version is recorded either way, so an unchanged re-run sends
+// nothing. It uses the create's slot (as the profile match update, phase 48). A record whose
+// status takes no update (gate) keeps no version: it is compared again on the next run.
+// Outcomes: updated (it differed), skipped (as V5 has it, or not compared), or a failure.
+func updateMatched(ctx context.Context, opt PostOptions, c change, compare compareFunc) outcome {
+	if c.gate != nil {
+		reason, err := c.gate(ctx, c.created.DstID)
+		if err != nil {
+			c.issue(transform.SeverityError, "", "", c.label+" found in OPERA Cloud ("+c.created.DstID+"): read: "+store.Scrub(err.Error())+"; compared on the next run")
+			return outUnfinished
+		}
+		if reason != "" {
+			c.issue(transform.SeverityWarning, "", "", c.label+" found in OPERA Cloud ("+c.created.DstID+") is not compared with this export ("+reason+")")
+			return outSkipped
+		}
+	}
+	diff, err := compare(ctx, c.created.DstID)
+	if err != nil {
+		c.issue(transform.SeverityError, "", "", c.label+" found in OPERA Cloud ("+c.created.DstID+"): compare: "+store.Scrub(err.Error())+"; compared on the next run")
+		return outUnfinished
+	}
+	if diff != "" {
+		c.issue(transform.SeverityWarning, "", "", c.label+" found in OPERA Cloud ("+c.created.DstID+") differs from this export ("+diff+"): updated")
+		return sendUpdate(ctx, opt, c, false)
+	}
+	c.update = func(context.Context, string, []byte) error { return nil } // as V5 has it: only the version is recorded
+	if o := sendUpdate(ctx, opt, c, false); o != outUpdated {
+		return o
+	}
+	return outSkipped
+}
+
+// matchOpen reports whether a done create job matched in OPERA Cloud (phase 59h) still waits for
+// its compare: no version recorded (its update failed or is unfinished, or it was matched while
+// updateChangedRecords was off). A match made before 59h carries no mark and is not compared.
+func matchOpen(ctx context.Context, st *store.Store, created store.Job) bool {
+	if created.Mark != store.MarkMatched || created.Status != store.Done {
+		return false
+	}
+	u, ok, err := st.Get(ctx, created.Entity, created.SrcID, store.StepUpdate)
+	return err == nil && (!ok || u.Status != store.Done)
+}
+
+// matchOpenProblem is the dry run's warning on a record matched in OPERA Cloud whose compare did
+// not finish (matchOpen): the post compares it although its export is unchanged (phase 59h).
+func matchOpenProblem(what, key, dstID, read, write string) string {
+	return what + " found in OPERA Cloud by " + key + " (cloud ID " + dstID + ") is not compared with its export yet: the post reads it (" +
+		read + ") and updates it only when it differs (" + write + ")"
+}
+
+// matchWarning is the dry run's run warning of phase 59h: with updateChangedRecords on, a
+// reservation or block planned as a create may be found in OPERA Cloud at post time (the dry run
+// reads no cloud); it is then compared with its export and updated when different. "" when the
+// setting is off or no reservation or block create is planned.
+func matchWarning(updateChanged bool, p *Plan) string {
+	blocks := 0
+	if p.Blocks != nil {
+		blocks = p.Blocks.Planned
+	}
+	if !updateChanged || p.Reservations.Planned+blocks == 0 {
+		return ""
+	}
+	return fmt.Sprintf("%d reservation and %d block creates planned: the post first searches OPERA Cloud by PMSID / block code; "+
+		"one found there is compared with its export and updated when different (Update changed records is on)", p.Reservations.Planned, blocks)
+}
+
+// keepMatched is the outcome of a record matched in this run after updateMatched: matched, unless
+// the update failed or its outcome is unknown.
+func keepMatched(o outcome) outcome {
+	switch o {
+	case outUpdateFailed, outUnfinished, outFailed:
+		return o
+	}
+	return outMatched
+}
+
 // readBackErr: OHIP accepted the update but the read-back differs. That is a definite
 // failure (the job fails; the next post reads the cloud again), not a lost answer.
 type readBackErr struct{ text string }

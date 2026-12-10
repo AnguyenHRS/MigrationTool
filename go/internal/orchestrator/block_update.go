@@ -216,6 +216,24 @@ func (p *blockPoster) updateGrid(ctx context.Context, blockID string, body *tran
 	return grid, nil
 }
 
+// matchUpdate (phase 59h): a block found in OPERA Cloud by its code is compared with this export
+// (blockVerify: dates, status, header; the grid stays with the grid step) and updated when it
+// differs; see updateMatched.
+func (p *blockPoster) matchUpdate(ctx context.Context, created store.Job, hash string) outcome {
+	raw := p.blockVersion()
+	if raw == nil {
+		return outSkipped // invalid or ended now: not compared, as a re-send (phase 47)
+	}
+	c := change{
+		entity: store.EntityBlock, srcID: p.src.code, file: p.src.file, fileHash: hash, label: "block",
+		created: created, issue: p.issue, oxiLabel: p.src.block.Label, raw: raw,
+		update: p.blockUpdater(), gate: p.blockGate(),
+	}
+	o := updateMatched(ctx, p.opt, c, p.blockVerify())
+	p.opt.Log("block %s: found by its code as %s, compared: %s", p.src.code, created.DstID, outcomeName(o))
+	return o
+}
+
 // blockVerify checks a block version recorded as sent against the cloud: dates, status and
 // header fields (not the grid, which past the start status is the hotel's).
 func (p *blockPoster) blockVerify() func(context.Context, string) (string, error) {
@@ -248,6 +266,10 @@ func planBlockUpdate(ctx context.Context, src blockSource, opt transform.BlockOp
 		return planBlockCancel(ctx, src, opt, st, created)
 	}
 	unchanged := created.FileHash == (&fileHashes{}).of(src.file)
+	if unchanged && matchOpen(ctx, st, created) {
+		return nil, []transform.Problem{{Severity: transform.SeverityWarning, Problem: matchOpenProblem("block", "its code", created.DstID, "getBlock",
+			"putBlockShift, putBlock, putBlockAllocation, putBlockStatus as needed")}}
+	}
 	if ag.skip(unchanged, false) {
 		return nil, nil
 	}

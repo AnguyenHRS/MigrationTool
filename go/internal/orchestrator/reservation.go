@@ -376,6 +376,10 @@ func (p *resPoster) run(ctx context.Context, st *store.Store, hash string) outco
 		if o, stop := p.reinstate(ctx, st, hash); stop {
 			return o
 		}
+		// A reservation found by its PMSID whose compare did not finish (phase 59h).
+		if p.opt.UpdateChanged && !p.cancelling() && j.FileHash == hash && matchOpen(ctx, st, j) {
+			return p.compareMatched(ctx, st, j, hash)
+		}
 		if p.cancelling() || j.FileHash == hash && !p.opt.ResendUnchanged {
 			return outSkipped
 		}
@@ -489,7 +493,49 @@ func (p *resPoster) run(ctx context.Context, st *store.Store, hash string) outco
 		}
 	}
 	// The version is the body with its placeholders, never the request with tokens or card numbers.
-	return p.create(ctx, j, raw, send, versionSeed(p.src.file, raw, p.src.res.Label))
+	o := p.create(ctx, j, raw, send, versionSeed(p.src.file, raw, p.src.res.Label))
+	if o == outMatched && p.opt.UpdateChanged && !p.cancelling() {
+		created, _, err := st.Get(ctx, store.EntityReservation, p.rid, store.StepCreate)
+		if err != nil {
+			p.issue(transform.SeverityError, "", "", err.Error())
+			return outFailed
+		}
+		p.later, p.linkHash = later, hash
+		o = keepMatched(p.matchUpdate(ctx, created, raw, hash))
+	}
+	return o
+}
+
+// matchUpdate (phase 59h): a reservation found in OPERA Cloud by its PMSID is compared with this
+// export (raw, its transformed body) and updated when it differs; see updateMatched.
+func (p *resPoster) matchUpdate(ctx context.Context, created store.Job, raw []byte, hash string) outcome {
+	c := change{
+		entity: store.EntityReservation, srcID: p.rid, file: p.src.file, fileHash: hash,
+		label: "reservation", created: created, issue: p.issue, oxiLabel: p.src.res.Label, raw: raw,
+	}
+	var compare compareFunc
+	c.update, c.gate, compare = p.reservationUpdateCompare(raw)
+	o := updateMatched(ctx, p.opt, c, compare)
+	p.opt.Log("reservation %s: found by %s as %s, compared: %s", p.rid, PMSID, created.DstID, outcomeName(o))
+	return o
+}
+
+// compareMatched compares a reservation matched in an earlier run whose version is not recorded
+// yet (matchOpen) with its unchanged export, as the match does (phase 59h).
+func (p *resPoster) compareMatched(ctx context.Context, st *store.Store, created store.Job, hash string) outcome {
+	if _, past := transform.ReservationPast(p.src.res, p.opt.Reservation); past {
+		return outSkipped
+	}
+	if o, wait := p.waitForProfiles(ctx, st, hash); wait {
+		return o
+	}
+	body, ps, later := p.build(ctx, st)
+	raw, err := json.Marshal(body)
+	if body == nil || transform.HasErrors(ps) || err != nil {
+		return outSkipped // invalid now: not compared, as a re-send (phase 47)
+	}
+	p.later, p.linkHash = later, hash
+	return p.matchUpdate(ctx, created, raw, hash)
 }
 
 // retryFailedLink tries a failed block link again when the export changed, to the block of this
@@ -803,18 +849,22 @@ func (p *resPoster) create(ctx context.Context, j store.Job, raw, body []byte, s
 		switch len(found) {
 		case 0:
 		case 1:
-			var ours *store.VersionSeed
 			if try > 0 {
-				ours = seed // our own create, whose answer was lost
+				// Our own create, whose answer was lost: its version is the body sent.
+				if _, err := st.DoneSeed(ctx, j, found[0], seed); err != nil {
+					p.issue(transform.SeverityError, "", "", err.Error())
+					return outFailed
+				}
+				p.dstID = found[0]
+				return outCreated
 			}
-			if _, err := st.DoneSeed(ctx, j, found[0], ours); err != nil {
+			// Found before any create of this run: marked matched, so its compare (phase 59h)
+			// is tried again until its version is recorded.
+			if _, err := st.DoneMatch(ctx, j, found[0]); err != nil {
 				p.issue(transform.SeverityError, "", "", err.Error())
 				return outFailed
 			}
 			p.dstID = found[0]
-			if try > 0 {
-				return outCreated // our own create, whose answer was lost
-			}
 			return outMatched
 		default:
 			return p.fail(ctx, j, fmt.Sprintf("%d cloud reservations carry %s %s (%s); not posted", len(found), PMSID, p.rid, strings.Join(found, ", ")))
