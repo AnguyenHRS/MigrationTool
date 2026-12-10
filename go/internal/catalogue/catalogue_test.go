@@ -58,6 +58,7 @@ func TestFetch(t *testing.T) {
 		{ListBlockStatuses, "DEF", true},
 		{ListProfileRestrictionReasons, "FRAUD", true},
 		{ListBlockRateOverrideReasons, "NEG", true},
+		{ListBlockCancellationReasons, "CLI", true}, // phase 59g
 		{ListRevenueBucketTypes, "ROOM", true},
 		{ListAlertCodes, "VIP", true},
 		{ListVIPStatuses, "VIP1", true},

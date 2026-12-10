@@ -38,7 +38,7 @@ const (
 
 // kindOrder is the order of the open steps list (docs/build-plan.md 21c), then the steps of
 // the other entities.
-var kindOrder = []string{"Block link", "Share join", "Room routing", "Check-in", "Cancel", "Reinstate", "Routing",
+var kindOrder = []string{"Block link", "Share join", "Room routing", "Check-in", "Cancel", "Reinstate", "Block cancel", "Routing",
 	"Fixed charges", "AR account", "Keywords", "Preferences", "Negotiated rates", "Commission",
 	"Relationship", "Block grid", "Block status", "Update", "Create",
 	"Rate schedules", "Deposit", "Ledger posting", "Remove keyword", "Room status", "Out of order"}
@@ -61,6 +61,7 @@ var stepKind = map[string]string{
 	store.StepRelationships:     "Relationship",
 	store.StepBlockGrid:         "Block grid",
 	store.StepBlockStatus:       "Block status",
+	store.StepBlockCancel:       "Block cancel",
 	store.StepUpdate:            "Update",
 	store.StepCreate:            "Create",
 	store.StepRateSchedules:     "Rate schedules",

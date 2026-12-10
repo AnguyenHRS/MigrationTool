@@ -71,7 +71,7 @@ file's records wins (Failed > NotSent > Pending > Update > Success, Ignore). **`
 in OPERA Cloud** (phase 39b): its create refused, the record invalid, the file not readable. A file whose own records (its
 reservations, its profile, its block; not a profile inside a reservation or block file) all have their create done in the job store
 goes to `Pending` when a later step was refused: routing, fixed charges, keywords, preferences, AR account, commission, negotiated
-rates, relationships, a block's grid or status, block link, share join, room routing, check-in, cancel, an update refused or read
+rates, relationships, a block's grid or status, block link, share join, room routing, check-in, cancel, block cancel (phase 59g), an update refused or read
 back different (`updateChangedRecords` on), or an invalid newer export; the error stays in the problems and the next post sends the
 step again. A record or step that waits or is unfinished → `Pending`; not sent (a stop, `--limit`, a step a stop left) → `NotSent`. A file the post took whose own records are not all in OPERA Cloud because a profile inside it was not created (setting `createProfileFromReservationXML` off: reservations use profiles posted from profile files) → `Failed` (user 2026-11-26; it was `NotSent` and stayed in the folder).
 A reservation's file is `Success` only when every step its record needs is done in the job store (room routing, share join,

@@ -112,6 +112,10 @@ const (
 	// StepBlockGrid: a block's room grid set with putBlockAllocation and read back; DstID =
 	// cloud block ID. Waiting (on "availability") while the house lacks the rooms.
 	StepBlockGrid = "grid"
+	// StepBlockCancel: a block in OPERA Cloud cancelled, lost or refused in V5 after the load,
+	// moved to that status with putBlockStatus (phase 59g); DstID = cloud block ID, Label = the
+	// cancelled export's OXI label, so an older active export is not sent over it.
+	StepBlockCancel = "blockCancel"
 	// StepCheckIn: an in-house reservation checked in (post-phase checkIn), its room assigned
 	// first when it had none; DstID = cloud reservation ID.
 	StepCheckIn = "checkIn"

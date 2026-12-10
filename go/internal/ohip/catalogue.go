@@ -443,6 +443,26 @@ func (c *Client) GetBlockRateOverrideReasons(ctx context.Context) ([]ListItem, e
 	return out, nil
 }
 
+// GetBlockCancellationReasons returns the block cancellation reason codes (phase 59g): the
+// reason sent with a block cancelled, lost or refused in V5 after the load.
+func (c *Client) GetBlockCancellationReasons(ctx context.Context) ([]ListItem, error) {
+	var body blkcfg.BlockCancellationReasonsDetails
+	if err := decode("getBlockCancellationReasons", &body)(c.blkcfg.GetBlockCancellationReasons(ctx, nil)); err != nil {
+		return nil, err
+	}
+	var out []ListItem
+	if body.BlockCancellationReasons != nil {
+		for _, r := range *body.BlockCancellationReasons {
+			var desc *string
+			if r.Description != nil {
+				desc = r.Description.DefaultText
+			}
+			out = appendItem(out, r.Code, desc, "")
+		}
+	}
+	return out, nil
+}
+
 // GetBlockStatusCodes returns the block status codes (master list of getNextBlockStatusCodes).
 // Group holds the status's room status type as configured for the chain (DeductInv, Actual,
 // NonDeductInv, Inquiry, ...): the availability balance (phase 20g2) reads from it which blocks

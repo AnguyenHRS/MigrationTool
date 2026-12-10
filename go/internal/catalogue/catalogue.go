@@ -53,6 +53,7 @@ var fetchers = []struct {
 	{ListBankAccounts, hotelLOV("getBankAccountsLOV")}, // commission bank accounts (phase 17m)
 	{ListAlertCodes, (*ohip.Client).GetAlertCodes},
 	{ListBlockOwners, generic("BlockOwners")},
+	{ListBlockCancellationReasons, (*ohip.Client).GetBlockCancellationReasons}, // phase 59g
 	{ListBlockRateOverrideReasons, (*ohip.Client).GetBlockRateOverrideReasons},
 	{ListBlockStatuses, (*ohip.Client).GetBlockStatusCodes},
 	{ListCancellationPolicies, (*ohip.Client).GetCancellationPolicies},

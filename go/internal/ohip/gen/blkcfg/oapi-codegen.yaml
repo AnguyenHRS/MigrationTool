@@ -6,5 +6,6 @@ generate:
 output: blkcfg/blkcfg.gen.go
 output-options:
   include-operation-ids:
+    - getBlockCancellationReasons
     - getBlockRateOverrideReasons
     - getNextBlockStatusCodes

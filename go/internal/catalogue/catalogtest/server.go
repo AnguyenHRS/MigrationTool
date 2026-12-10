@@ -241,6 +241,9 @@ func (s *Server) Handler() http.Handler {
 	route("GET /blk/config/v1/blockRateOverrideReasons", func(*http.Request) any {
 		return map[string]any{"blockRateOverrideReasons": []map[string]any{{"code": "NEG", "description": map[string]any{"defaultText": "Negotiated"}}}}
 	})
+	route("GET /blk/config/v1/blockCancellationReasons", func(*http.Request) any {
+		return map[string]any{"blockCancellationReasons": []map[string]any{{"code": "CLI", "description": map[string]any{"defaultText": "Client unresponsive"}}}}
+	})
 	route("GET /blk/config/v1/blockStatusCodes/nextStatusCodes", func(*http.Request) any {
 		return map[string]any{"blockStatusCodeMasterList": []map[string]any{
 			{"status": map[string]any{"code": "DEF", "description": "Definite"}},

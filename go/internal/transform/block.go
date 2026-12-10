@@ -383,6 +383,15 @@ func Block(x *oxi.Block, opt BlockOptions) (*BlockBody, []Problem) {
 		b.ps.add(SeverityWarning, "mfBookingStatus", trim(x.BookingStatus), why)
 		return nil, b.ps
 	}
+	// V5 marks a block cancelled, lost or refused with inventoryBlockStatusType CANCEL (phase
+	// 59g sample): a mapping that sends its status to an active cloud status would post or
+	// update it as active.
+	if strings.EqualFold(trim(x.StatusType), "CANCEL") {
+		if status, typ := blockStatusType(x, opt); typ != "" {
+			b.ps.add(SeverityError, "mfBookingStatus", trim(x.BookingStatus), "V5 sends the block cancelled (inventoryBlockStatusType CANCEL) but its status maps to "+
+				status+", a "+typ+" status in OPERA Cloud; map it in BlockStatusMapping to a Cancel, Lost or Refused status")
+		}
+	}
 	// An in-house block (started before the business date, still running on it) starts on the
 	// business date and keeps its V5 end, like an in-house reservation (decisions.md 2026-11-30).
 	end := start.AddDate(0, 0, nights)

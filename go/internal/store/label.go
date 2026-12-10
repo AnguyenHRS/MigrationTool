@@ -26,8 +26,8 @@ func (s *Store) labelColumn() string {
 	return "0"
 }
 
-// Label is the newest OXI label sent for a record: the highest of its create, update and
-// reinstate (phase 59f) jobs, whatever their status. A refused or unanswered update of a newer
+// Label is the newest OXI label sent for a record: the highest of its create, update,
+// reinstate (phase 59f) and block cancel (phase 59g) jobs, whatever their status. A refused or unanswered update of a newer
 // export counts too: its file waits with the newer V5 data, and an older export sent meanwhile
 // would stay in OPERA Cloud for as long as that update fails. 0 when no label is known.
 func (s *Store) Label(ctx context.Context, entity, srcID string) (int64, error) {
@@ -35,8 +35,8 @@ func (s *Store) Label(ctx context.Context, entity, srcID string) (int64, error) 
 		return 0, nil
 	}
 	var n sql.NullInt64
-	err := s.db.QueryRowContext(ctx, `SELECT MAX(label) FROM jobs WHERE entity = ? AND src_id = ? AND step IN (?, ?, ?)`,
-		entity, srcID, StepCreate, StepUpdate, StepReinstate).Scan(&n)
+	err := s.db.QueryRowContext(ctx, `SELECT MAX(label) FROM jobs WHERE entity = ? AND src_id = ? AND step IN (?, ?, ?, ?)`,
+		entity, srcID, StepCreate, StepUpdate, StepReinstate, StepBlockCancel).Scan(&n)
 	if err != nil {
 		return 0, fmt.Errorf("label of %s %s: %w", entity, srcID, err)
 	}

@@ -244,6 +244,9 @@ func planBlockUpdate(ctx context.Context, src blockSource, opt transform.BlockOp
 	if err != nil || !ok || created.AwaitsVersion() {
 		return nil, nil
 	}
+	if transform.BlockCancelled(src.block, opt) {
+		return planBlockCancel(ctx, src, opt, st, created)
+	}
 	unchanged := created.FileHash == (&fileHashes{}).of(src.file)
 	if ag.skip(unchanged, false) {
 		return nil, nil

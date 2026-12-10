@@ -191,6 +191,11 @@ func postBlock(ctx context.Context, src blockSource, hash string, opt PostOption
 			if j.AwaitsVersion() {
 				return adoptVersion(ctx, st, j, hash, p.issue)
 			}
+			// Phase 59g: a newest export cancelled, lost or refused in V5 sets the block to that
+			// status in OPERA Cloud; nothing else of it is sent.
+			if opt.UpdateChanged && transform.BlockCancelled(src.block, opt.Block) {
+				return p.cancelBlock(ctx, j)
+			}
 			// Phase 19e: a changed export updates the block (shift, header, grid, status).
 			c := change{entity: store.EntityBlock, srcID: src.code, file: src.file, fileHash: hash, label: "block", created: j, issue: p.issue, oxiLabel: src.block.Label}
 			// With resendUnchangedRecords (phase 47) an unchanged export is built too, to be sent

@@ -56,6 +56,13 @@ type Block struct {
 	RateProtection     string             `xml:"rateProtection,omitempty"`
 	RemoteOwners       []BlockRemoteOwner `xml:"RemoteOwners>RemoteOwner"`
 	Entity             *BlockEntity       `xml:"AllotmentEntity"`
+
+	// A block cancelled, lost or refused in V5 comes with inventoryBlockStatusType="CANCEL",
+	// its V5 reason and the day it was cancelled (user's sample Newsamples/Block_Cancelled, EH
+	// 2276 LOS "CLI Client Unresponsive", 2301 CLX "07 Other (Hotel)"; phase 59g).
+	CancelCode        string `xml:"cancelCode,omitempty"`
+	CancelDescription string `xml:"cancelDescription,omitempty"`
+	CancelDate        string `xml:"cancelDate,omitempty"`
 }
 
 // BlockGridRow is one room type on one night of the block grid.

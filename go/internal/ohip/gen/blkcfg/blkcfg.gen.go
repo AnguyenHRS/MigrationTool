@@ -153,6 +153,37 @@ func (e StatusColorType) Valid() bool {
 	}
 }
 
+// BlockCancellationReasonType Contains Common Master configuration detail.
+type BlockCancellationReasonType struct {
+	// Code Common Master unique code.
+	Code *string `json:"code,omitempty"`
+
+	// Description Contains Multiple translated texts and language codes.
+	Description *TranslationTextType2000 `json:"description,omitempty"`
+
+	// DisplayOrder Common Master record sequence number.
+	DisplayOrder *float32 `json:"displayOrder,omitempty"`
+
+	// Inactive Indicates whether the Block Cancellation Reason is inactive or not, returns TRUE when inactive
+	Inactive *bool `json:"inactive,omitempty"`
+
+	// ManagedBy Describes of the Configuration is Managed by Enterprise or Property.
+	ManagedBy *ManagedByOptions `json:"managedBy,omitempty"`
+}
+
+// BlockCancellationReasonsDetails Response object for fetching Block Cancellation Reasons.
+type BlockCancellationReasonsDetails struct {
+	// BlockCancellationReasons List of Block Cancellation Reasons.
+	BlockCancellationReasons *BlockCancellationReasonsType `json:"blockCancellationReasons,omitempty"`
+	Links                    *Links                        `json:"links,omitempty"`
+
+	// Warnings Used in conjunction with the Success element to define a business error.
+	Warnings *WarningsType `json:"warnings,omitempty"`
+}
+
+// BlockCancellationReasonsType List of Block Cancellation Reasons.
+type BlockCancellationReasonsType = []BlockCancellationReasonType
+
 // BlockRateOverrideReasonType Contains Common Master configuration detail.
 type BlockRateOverrideReasonType struct {
 	// Code Common Master unique code.
@@ -444,6 +475,21 @@ type N404 = ExceptionDetailType
 // N500 Complex type that contains error details for a REST call.
 type N500 = ExceptionDetailType
 
+// GetBlockCancellationReasonsParams defines parameters for GetBlockCancellationReasons.
+type GetBlockCancellationReasonsParams struct {
+	// FetchInactive Determines wether to fetch inactive records or not.
+	FetchInactive *bool `form:"fetchInactive,omitempty" json:"fetchInactive,omitempty"`
+
+	// Codes Codes to be searched.
+	Codes *[]string `form:"codes,omitempty" json:"codes,omitempty"`
+
+	// WildCard Wildcard search on the code.
+	WildCard *string `form:"wildCard,omitempty" json:"wildCard,omitempty"`
+
+	// Description Description of the code.
+	Description *string `form:"description,omitempty" json:"description,omitempty"`
+}
+
 // GetBlockRateOverrideReasonsParams defines parameters for GetBlockRateOverrideReasons.
 type GetBlockRateOverrideReasonsParams struct {
 	// FetchInactive Determines wether to fetch inactive records or not.
@@ -540,6 +586,13 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 // The interface specification for the client above.
 type ClientInterface interface {
 
+	// GetBlockCancellationReasons Get Block Cancellation Reasons
+	//
+	// Use this API to get Block Cancellation Reasons. <p><strong>OperationId:</strong>getBlockCancellationReasons</p>
+	//
+	// Corresponds with GET /blk/config/v1/blockCancellationReasons (the `GetBlockCancellationReasons` operationId).
+	GetBlockCancellationReasons(ctx context.Context, params *GetBlockCancellationReasonsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetBlockRateOverrideReasons Get Block Rate Override Reasons
 	//
 	// Use this API to get Block Rate Override Reasons. <p><strong>OperationId:</strong>getBlockRateOverrideReasons</p>
@@ -553,6 +606,23 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /blk/config/v1/blockStatusCodes/nextStatusCodes (the `GetNextBlockStatusCodes` operationId).
 	GetNextBlockStatusCodes(ctx context.Context, params *GetNextBlockStatusCodesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+// GetBlockCancellationReasons Get Block Cancellation Reasons
+//
+// Use this API to get Block Cancellation Reasons. <p><strong>OperationId:</strong>getBlockCancellationReasons</p>
+//
+// Corresponds with GET /blk/config/v1/blockCancellationReasons (the `GetBlockCancellationReasons` operationId).
+func (c *Client) GetBlockCancellationReasons(ctx context.Context, params *GetBlockCancellationReasonsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetBlockCancellationReasonsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 // GetBlockRateOverrideReasons Get Block Rate Override Reasons
@@ -587,6 +657,96 @@ func (c *Client) GetNextBlockStatusCodes(ctx context.Context, params *GetNextBlo
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// NewGetBlockCancellationReasonsRequest constructs an http.Request for the GetBlockCancellationReasons method
+func NewGetBlockCancellationReasonsRequest(server string, params *GetBlockCancellationReasonsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/blk/config/v1/blockCancellationReasons")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.FetchInactive != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fetchInactive", *params.FetchInactive, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Codes != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "codes", *params.Codes, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.WildCard != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "wildCard", *params.WildCard, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Description != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "description", *params.Description, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
 }
 
 // NewGetBlockRateOverrideReasonsRequest constructs an http.Request for the GetBlockRateOverrideReasons method
@@ -789,6 +949,15 @@ func WithBaseURL(baseURL string) ClientOption {
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
 
+	// GetBlockCancellationReasonsWithResponse Get Block Cancellation Reasons
+	//
+	// Use this API to get Block Cancellation Reasons. <p><strong>OperationId:</strong>getBlockCancellationReasons</p>
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /blk/config/v1/blockCancellationReasons (the `GetBlockCancellationReasons` operationId).
+	GetBlockCancellationReasonsWithResponse(ctx context.Context, params *GetBlockCancellationReasonsParams, reqEditors ...RequestEditorFn) (*GetBlockCancellationReasonsResponse, error)
+
 	// GetBlockRateOverrideReasonsWithResponse Get Block Rate Override Reasons
 	//
 	// Use this API to get Block Rate Override Reasons. <p><strong>OperationId:</strong>getBlockRateOverrideReasons</p>
@@ -806,6 +975,75 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /blk/config/v1/blockStatusCodes/nextStatusCodes (the `GetNextBlockStatusCodes` operationId).
 	GetNextBlockStatusCodesWithResponse(ctx context.Context, params *GetNextBlockStatusCodesParams, reqEditors ...RequestEditorFn) (*GetNextBlockStatusCodesResponse, error)
+}
+
+// GetBlockCancellationReasonsResponse200Headers the declared response headers of an HTTP 200 response for GetBlockCancellationReasons
+type GetBlockCancellationReasonsResponse200Headers struct {
+	ContentLanguage *string
+}
+
+type GetBlockCancellationReasonsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationjsonCharsetUTF8200 the response for an HTTP 200 `application/json;charset=UTF-8` response
+	ApplicationjsonCharsetUTF8200 *BlockCancellationReasonsDetails
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *N400
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *N404
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *N500
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetBlockCancellationReasonsResponse200Headers
+}
+
+// GetApplicationjsonCharsetUTF8200 returns the response for an HTTP 200 `application/json;charset=UTF-8` response
+func (r GetBlockCancellationReasonsResponse) GetApplicationjsonCharsetUTF8200() *BlockCancellationReasonsDetails {
+	return r.ApplicationjsonCharsetUTF8200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetBlockCancellationReasonsResponse) GetJSON400() *N400 {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetBlockCancellationReasonsResponse) GetJSON404() *N404 {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetBlockCancellationReasonsResponse) GetJSON500() *N500 {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetBlockCancellationReasonsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetBlockCancellationReasonsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetBlockCancellationReasonsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetBlockCancellationReasonsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 // GetBlockRateOverrideReasonsResponse200Headers the declared response headers of an HTTP 200 response for GetBlockRateOverrideReasons
@@ -946,6 +1184,21 @@ func (r GetNextBlockStatusCodesResponse) ContentType() string {
 	return ""
 }
 
+// GetBlockCancellationReasonsWithResponse Get Block Cancellation Reasons
+//
+// Use this API to get Block Cancellation Reasons. <p><strong>OperationId:</strong>getBlockCancellationReasons</p>
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /blk/config/v1/blockCancellationReasons (the `GetBlockCancellationReasons` operationId).
+func (c *ClientWithResponses) GetBlockCancellationReasonsWithResponse(ctx context.Context, params *GetBlockCancellationReasonsParams, reqEditors ...RequestEditorFn) (*GetBlockCancellationReasonsResponse, error) {
+	rsp, err := c.GetBlockCancellationReasons(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetBlockCancellationReasonsResponse(rsp)
+}
+
 // GetBlockRateOverrideReasonsWithResponse Get Block Rate Override Reasons
 //
 // Use this API to get Block Rate Override Reasons. <p><strong>OperationId:</strong>getBlockRateOverrideReasons</p>
@@ -974,6 +1227,96 @@ func (c *ClientWithResponses) GetNextBlockStatusCodesWithResponse(ctx context.Co
 		return nil, err
 	}
 	return ParseGetNextBlockStatusCodesResponse(rsp)
+}
+
+// ParseGetBlockCancellationReasonsResponse parses an HTTP response from a GetBlockCancellationReasonsWithResponse call
+func ParseGetBlockCancellationReasonsResponse(rsp *http.Response) (*GetBlockCancellationReasonsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetBlockCancellationReasonsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BlockCancellationReasonsDetails
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationjsonCharsetUTF8200 = &dest
+
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 401:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case rsp.StatusCode == 405:
+		break // No content-type
+
+	case rsp.StatusCode == 406:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	case rsp.StatusCode == 414:
+		break // No content-type
+
+	case rsp.StatusCode == 415:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest N500
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	case rsp.StatusCode == 503:
+		break // No content-type
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetBlockCancellationReasonsResponse200Headers
+		if values := rsp.Header.Values("Content-Language"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Language", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentLanguage = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
 }
 
 // ParseGetBlockRateOverrideReasonsResponse parses an HTTP response from a GetBlockRateOverrideReasonsWithResponse call

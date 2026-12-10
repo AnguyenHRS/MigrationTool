@@ -102,6 +102,12 @@ const BlockNoteTypeFile = "BlockNoteTypesMapping"
 // resolves like an empty file (same code, checked against the cloud's discount reasons).
 const DiscountReasonFile = "DiscountReasonCodesMapping"
 
+// BlockCancellationReasonFile maps the V5 cancellation code of a block cancelled, lost or
+// refused in V5 (cancelCode) to an OPERA Cloud block cancellation reason (phase 59g). Not one of
+// the original 44 files, so a folder may lack it: it then resolves like an empty file (same code,
+// checked against the cloud's block cancellation reasons).
+const BlockCancellationReasonFile = "BlockCancellationReasonCodesMapping"
+
 // PreferenceGlobalFile overrides OPERA Cloud's Global flag of a preference (user decision
 // 2026-11-23): keys Y or N, values "GROUP|CODE" (cloud group and code). A preference it does
 // not list takes the flag of its template preference from the catalogue. Not one of the
@@ -114,7 +120,7 @@ var Exceptions = map[string]bool{PreferencePairFile: true, PreferenceToGroupFile
 
 // Optional are the mapping files a folder may lack (name without .json): a missing one has no
 // entries. The 44 original files are all required.
-var Optional = map[string]bool{PreferencePairFile: true, CancellationReasonFile: true, OutOfOrderReasonFile: true, KeywordTypeFile: true, RelationshipFile: true, BlockNoteTypeFile: true, PreferenceGlobalFile: true, DiscountReasonFile: true}
+var Optional = map[string]bool{PreferencePairFile: true, CancellationReasonFile: true, OutOfOrderReasonFile: true, KeywordTypeFile: true, RelationshipFile: true, BlockNoteTypeFile: true, PreferenceGlobalFile: true, DiscountReasonFile: true, BlockCancellationReasonFile: true}
 
 // File returns the mapping file with this name ("LanguageMappings"), or nil.
 func (s *Set) File(name string) *File { return s.Files[strings.TrimSuffix(name, ".json")] }

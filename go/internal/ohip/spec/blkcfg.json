@@ -60,6 +60,54 @@
       }
     },
     "schemas": {
+      "blockCancellationReasonType": {
+        "description": "Contains Common Master configuration detail.",
+        "properties": {
+          "code": {
+            "description": "Common Master unique code.",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "description": {
+            "$ref": "#/components/schemas/translationTextType2000"
+          },
+          "displayOrder": {
+            "description": "Common Master record sequence number.",
+            "type": "number"
+          },
+          "inactive": {
+            "description": "Indicates whether the Block Cancellation Reason is inactive or not, returns TRUE when inactive",
+            "type": "boolean"
+          },
+          "managedBy": {
+            "$ref": "#/components/schemas/managedByOptions"
+          }
+        },
+        "type": "object"
+      },
+      "blockCancellationReasonsDetails": {
+        "description": "Response object for fetching Block Cancellation Reasons.",
+        "properties": {
+          "blockCancellationReasons": {
+            "$ref": "#/components/schemas/blockCancellationReasonsType"
+          },
+          "links": {
+            "$ref": "#/components/schemas/links"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/warningsType"
+          }
+        },
+        "type": "object"
+      },
+      "blockCancellationReasonsType": {
+        "description": "List of Block Cancellation Reasons.",
+        "items": {
+          "$ref": "#/components/schemas/blockCancellationReasonType"
+        },
+        "maxItems": 4000,
+        "type": "array"
+      },
       "blockRateOverrideReasonType": {
         "description": "Contains Common Master configuration detail.",
         "properties": {
@@ -564,6 +612,115 @@
   },
   "openapi": "3.0.3",
   "paths": {
+    "/blk/config/v1/blockCancellationReasons": {
+      "get": {
+        "description": "Use this API to get Block Cancellation Reasons. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetBlockCancellationReasons\u003c/p\u003e",
+        "operationId": "getBlockCancellationReasons",
+        "parameters": [
+          {
+            "description": "Determines wether to fetch inactive records or not.",
+            "in": "query",
+            "name": "fetchInactive",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Codes to be searched.",
+            "in": "query",
+            "name": "codes",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4000,
+              "type": "array"
+            }
+          },
+          {
+            "description": "Wildcard search on the code.",
+            "in": "query",
+            "name": "wildCard",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Description of the code.",
+            "in": "query",
+            "name": "description",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json;charset=UTF-8": {
+                "schema": {
+                  "$ref": "#/components/schemas/blockCancellationReasonsDetails"
+                }
+              }
+            },
+            "description": "Response object for fetching Block Cancellation Reasons.",
+            "headers": {
+              "Content-Language": {
+                "description": "Audience language",
+                "schema": {
+                  "pattern": "[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*",
+                  "type": "string"
+                },
+                "x-example": "en-GB"
+              }
+            }
+          },
+          "204": {
+            "description": "BlockCancellationReasons not found."
+          },
+          "400": {
+            "$ref": "#/components/responses/400"
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "406": {
+            "$ref": "#/components/responses/406"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "414": {
+            "$ref": "#/components/responses/414"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
+          },
+          "502": {
+            "$ref": "#/components/responses/502"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        },
+        "summary": "Get Block Cancellation Reasons",
+        "tags": [
+          "ChainConfig"
+        ]
+      }
+    },
     "/blk/config/v1/blockRateOverrideReasons": {
       "get": {
         "description": "Use this API to get Block Rate Override Reasons. \u003cp\u003e\u003cstrong\u003eOperationId:\u003c/strong\u003egetBlockRateOverrideReasons\u003c/p\u003e",

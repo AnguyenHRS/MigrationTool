@@ -62,6 +62,8 @@ var Bindings = map[string]string{
 	"TransactionCodesMapping":          ListTransactionCodes,
 	"TransportTypesMapping":            ListTransportTypes,
 	"VipStatusesMapping":               ListVIPStatuses,
+
+	"BlockCancellationReasonCodesMapping": ListBlockCancellationReasons, // optional (phase 59g)
 }
 
 // PreferencePair is a preference as its group and code, "GROUP|CODE": the cloud key of
@@ -73,6 +75,7 @@ const (
 	ListAddressTypes              = "addressTypes"
 	ListBankAccounts              = "bankAccounts" // code = bank account ID; no mapping file (setting commissionBankAccount)
 	ListAlertCodes                = "alertCodes"
+	ListBlockCancellationReasons  = "blockCancellationReasons" // phase 59g
 	ListBlockOwners               = "blockOwners"
 	ListBlockRateOverrideReasons  = "blockRateOverrideReasons"
 	ListBlockStatuses             = "blockStatuses"

@@ -262,8 +262,13 @@ func OfflineFiles(ctx context.Context, files []string, opt Options) ([]Issue, Fa
 		out = appendProblems(out, store.EntityReservation, strings.TrimSpace(r.r.ReservationID), r.file, ps)
 	}
 	for _, b := range blocks {
+		code := transform.BlockCode(b.b)
+		if ps, ok := cloudBlockCancel(ctx, opt, code, b.b); ok {
+			out = appendProblems(out, store.EntityBlock, code, b.file, ps)
+			continue
+		}
 		_, ps := transform.Block(b.b, opt.Block)
-		out = appendProblems(out, store.EntityBlock, transform.BlockCode(b.b), b.file, ps)
+		out = appendProblems(out, store.EntityBlock, code, b.file, ps)
 	}
 	sopt := transform.StayOptions{Resolver: ropt.Resolver, HotelID: ropt.HotelID} // profiles as placeholders
 	for _, s := range stays {
@@ -290,6 +295,26 @@ func OfflineFiles(ctx context.Context, files []string, opt Options) ([]Issue, Fa
 	out = append(out, orchestrator.CheckRestrictions(restrictions, opt.Restriction, inRun)...)
 	Sort(out)
 	return out, facts
+}
+
+// cloudBlockCancel gives the problems of a block cancelled, lost or refused in V5 that is in
+// OPERA Cloud already (phase 59g): the update sets it to that status, so its reason must resolve;
+// it is not "not migrated". ok is false for any other block (checked as a create), and without a
+// store.
+func cloudBlockCancel(ctx context.Context, opt Options, code string, b *oxi.Block) ([]transform.Problem, bool) {
+	if opt.Store == nil || code == "" || !transform.BlockCancelled(b, opt.Block) {
+		return nil, false
+	}
+	j, ok, err := opt.Store.Get(ctx, store.EntityBlock, code, store.StepCreate)
+	if err != nil || !ok || j.Status != store.Done {
+		return nil, false
+	}
+	c, ps := transform.BlockCancelOf(b, opt.Block)
+	if c != nil && !transform.HasErrors(ps) {
+		ps = append(ps, transform.Problem{Severity: transform.SeverityWarning, Field: "mfBookingStatus", Code: strings.TrimSpace(b.BookingStatus),
+			Problem: "block " + j.DstID + " is in OPERA Cloud: with Update changed records = Yes the post sets it to " + c.Status + " (" + c.Type + "), unless it is " + c.Type + " there already"})
+	}
+	return ps, true
 }
 
 // nameProblems are the name checks that do not block posting: a name of exactly the

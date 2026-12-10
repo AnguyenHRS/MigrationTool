@@ -53,6 +53,9 @@ func (f *fakeCloud) ReadBlock(_ context.Context, id string) (*ohip.BlockRead, er
 	if d.SourceOfSale != nil {
 		out.Source = d.SourceOfSale.SourceCode.SourceCode
 	}
+	if d.ReservationType != nil {
+		out.ReservationType = d.ReservationType.ReservationType
+	}
 	for _, rp := range r.RatePlanCode {
 		out.RatePlans = append(out.RatePlans, rp.RatePlanCode)
 	}
