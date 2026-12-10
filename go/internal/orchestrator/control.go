@@ -47,7 +47,8 @@ type Control struct {
 // Item is one finished item of a post stage, for the progress screen (phase 41b). Never a body.
 type Item struct {
 	Kind string // profile, package, rate, block, reservation, cancel, stay
-	// File and Also (its older versions) are set for a file's own record; Folder is where that
+	// File is set for a file's own record (Also, its older versions, is no longer set: they go to
+	// Ignore at the end, phases 59a, 59i); Folder is where that
 	// record alone sends the file so far (Success, Failed or Pending, see FolderGroup). The steps
 	// after the reservations can still move it: OnFolders has the last word.
 	File   string
@@ -273,17 +274,19 @@ func (o PostOptions) closed(file string) bool { return o.gate.closed(file) }
 //
 // The record also goes to the run's trail (phase 32d), with its problems, before the screen
 // hears of it.
-func (o PostOptions) event(kind, srcID, file string, r jobResult, also ...string) {
+func (o PostOptions) event(kind, srcID, file string, r jobResult) {
 	if r.profile == outNotSent {
 		o.item(Item{Kind: kind}) // counted in its stage, no file: it stays in the folder
 		return
 	}
-	o.item(Item{Kind: kind, File: file, Also: also, Folder: recordFolder(r)})
+	// Older messages are not sent along (Also): they go to Ignore whatever this record's outcome
+	// (phases 59a, 59i), and OnFolders sorts them at the end.
+	o.item(Item{Kind: kind, File: file, Folder: recordFolder(r)})
 	o.Trail.Record(kind, srcID, file, outcomeName(r.profile), r.problems)
 	if o.gate == nil || o.gate.ctrl == nil || o.gate.ctrl.Event == nil {
 		return
 	}
-	o.gate.ctrl.Event(Event{Kind: kind, SrcID: srcID, File: file, Outcome: outcomeName(r.profile), Also: also})
+	o.gate.ctrl.Event(Event{Kind: kind, SrcID: srcID, File: file, Outcome: outcomeName(r.profile)})
 }
 
 // embeddedEvent counts a profile inside a reservation or block file in its stage (phase 41b): the

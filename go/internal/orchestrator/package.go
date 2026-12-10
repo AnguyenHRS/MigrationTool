@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"sort"
-	"strconv"
 	"strings"
 
 	"oxi2ohip/internal/ohip"
@@ -177,11 +176,7 @@ func latestPackageSources(files []oxi.PackageFile) ([]packageSource, []Issue) {
 	for _, f := range older {
 		n := &out[idx[f.Package.Code]]
 		n.superseded = append(n.superseded, f.Path)
-		issues = append(issues, Issue{
-			Entity: store.EntityPackage, File: f.Path, SrcID: n.code, Severity: transform.SeverityWarning,
-			Problem: "older version of the package (OXI label " + strconv.FormatInt(f.Package.Label, 10) + ") than " + n.file +
-				" (" + strconv.FormatInt(n.pkg.Label, 10) + "); not posted, the newest version is",
-		})
+		issues = append(issues, supersededIssue(store.EntityPackage, "package", n.code, f.Path, f.Package.Label, n.file, n.pkg.Label))
 	}
 	return out, issues
 }
@@ -275,7 +270,7 @@ func postPackages(ctx context.Context, pkgs []packageSource, hashes *fileHashes,
 		} else {
 			results[i] = postPackage(ctx, s, hashes.of(s.file), opt)
 		}
-		opt.event("package", s.code, s.file, results[i], s.superseded...)
+		opt.event("package", s.code, s.file, results[i])
 		counts.add(results[i].profile)
 		counts.Superseded += len(s.superseded)
 	}

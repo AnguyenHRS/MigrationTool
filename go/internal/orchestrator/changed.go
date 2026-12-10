@@ -20,10 +20,12 @@ import (
 //
 // Not counted: a profile inside a reservation file (never updated, decisions.md 2026-10-10),
 // and a reservation cancelled in V5 while cancellationSync is on (the cancel step takes it, as
-// before). An older version of a reservation, rate or package follows its newest to UPDATE. An
-// older message of a profile or block set aside is not in the map: it is in older, with its
-// superseded warning, and leaves the run too, to Ignore (phase 59a, user 2026-12-06); left in the
-// run, it would be the only version and be posted. A nil store gives none.
+// before). An older message of a record set aside is not in the map: it is in older, with its
+// superseded warning, and leaves the run too, to Ignore (profiles and blocks phase 59a,
+// reservations, rates and packages 59i; user 2026-12-06); left in the run, it would be the only
+// version and be posted. A file that also holds a record kept in the run (a share message whose
+// sharer is posted from it) is no older message: it goes to UPDATE with the newest, as before.
+// A nil store gives none.
 func ChangedFiles(ctx context.Context, st *store.Store, files []string, ropt transform.ReservationOptions) (changed map[string]string, older []Issue) {
 	return changedFiles(ctx, st, files, ropt, false)
 }
@@ -41,7 +43,7 @@ func changedFiles(ctx context.Context, st *store.Store, files []string, ropt tra
 		return out, nil
 	}
 	hashes := &fileHashes{}
-	check := func(entity, id, file, label string, oxiLabel int64, superseded []string) bool {
+	check := func(entity, id, file, label string, oxiLabel int64) bool {
 		j, ok, err := st.Get(ctx, entity, id, store.StepCreate)
 		if err != nil || !ok || j.Status != store.Done || j.AwaitsVersion() {
 			return false
@@ -57,20 +59,27 @@ func changedFiles(ctx context.Context, st *store.Store, files []string, ropt tra
 		if _, seen := out[file]; !seen {
 			out[file] = why
 		}
-		for _, s := range superseded {
-			if _, seen := out[s]; !seen {
-				out[s] = why
-			}
-		}
 		return true
 	}
-	profiles, reservations, blocks, _, rates, problems := collectSources(ctx, files, ropt)
-	ignored := map[string]bool{} // older messages of a profile or block set aside: to Ignore
-	for _, p := range profiles {
-		if !p.embedded && !profilesUpdated && check(store.EntityProfile, p.v5, p.file, "profile", p.profile.Label, nil) {
-			for _, f := range p.superseded {
+	profiles, reservations, blocks, stays, rates, problems := collectSources(ctx, files, ropt)
+	pkgs, pkgProblems := collectPackages(ctx, files)
+	problems = append(problems, pkgProblems...)
+	kept := keptFiles(profiles, reservations, blocks, stays, rates, pkgs)
+	ignored := map[string]bool{} // older messages of a record set aside: to Ignore
+	// older sends the older messages of a record set aside to Ignore; a file that holds a record
+	// kept in the run goes to UPDATE with the newest instead (it leaves the run whole).
+	older := func(superseded []string, why string) {
+		for _, f := range superseded {
+			if !kept[f] {
 				ignored[f] = true
+			} else if _, seen := out[f]; !seen {
+				out[f] = why
 			}
+		}
+	}
+	for _, p := range profiles {
+		if !p.embedded && !profilesUpdated && check(store.EntityProfile, p.v5, p.file, "profile", p.profile.Label) {
+			older(p.superseded, out[p.file])
 		}
 	}
 	for _, r := range reservations {
@@ -81,30 +90,33 @@ func changedFiles(ctx context.Context, st *store.Store, files []string, ropt tra
 		if cl, err := olderThanCancel(ctx, st, rid, r.res.Label); err == nil && cl > 0 {
 			continue // older than its cancellation in OPERA Cloud: stays in the run, for Ignore (59f)
 		}
-		check(store.EntityReservation, rid, r.file, "reservation", r.res.Label, r.superseded)
+		if check(store.EntityReservation, rid, r.file, "reservation", r.res.Label) {
+			older(r.superseded, out[r.file])
+		}
 	}
 	for _, r := range rates {
-		check(store.EntityRate, r.code, r.file, "rate plan", r.rate.Label, r.superseded)
+		if check(store.EntityRate, r.code, r.file, "rate plan", r.rate.Label) {
+			older(r.superseded, out[r.file])
+		}
 	}
 	for _, b := range blocks {
-		if check(store.EntityBlock, b.code, b.file, "block", b.block.Label, nil) {
-			for _, f := range b.superseded {
-				ignored[f] = true
-			}
+		if check(store.EntityBlock, b.code, b.file, "block", b.block.Label) {
+			older(b.superseded, out[b.file])
 		}
 	}
-	pkgs, _ := collectPackages(ctx, files)
 	for _, p := range pkgs {
-		check(store.EntityPackage, p.code, p.file, "package", p.pkg.Label, p.superseded)
-	}
-	// Their superseded warning is the only problem collectSources gives such a file.
-	var older []Issue
-	for _, i := range problems {
-		if ignored[i.File] {
-			older = append(older, i)
+		if check(store.EntityPackage, p.code, p.file, "package", p.pkg.Label) {
+			older(p.superseded, out[p.file])
 		}
 	}
-	return out, older
+	// Only their superseded warnings: a share message's own problems are not the reason.
+	var olderIssues []Issue
+	for _, i := range problems {
+		if ignored[i.File] && isOlderMessage(i) {
+			olderIssues = append(olderIssues, i)
+		}
+	}
+	return out, olderIssues
 }
 
 // sentByUpdate: the export with this OXI label was sent by an update (done), after the create

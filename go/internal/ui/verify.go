@@ -280,10 +280,19 @@ func leftOutOfRun(dir string) []monitor.LeftOut {
 		names = append(names, f)
 	}
 	sort.Strings(names)
+	superseded := map[string]bool{} // files listed below from their superseded warning
+	for _, i := range issues {
+		if orchestrator.IsSuperseded(i) {
+			superseded[i.File] = true
+		}
+	}
 	for _, f := range names {
 		var kind, reason string
 		switch files[f] {
 		case orchestrator.FileIgnore:
+			if superseded[f] {
+				continue // an older message of a reservation (phase 59i): listed once, as superseded
+			}
 			kind, reason = monitor.LeftIgnore, "nothing in the file can be migrated (Ignore)"
 		case orchestrator.FileUpdate:
 			kind, reason = monitor.LeftByChoice, "changed in V5, not updated: Update changed records is No"

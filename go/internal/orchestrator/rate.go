@@ -3,7 +3,6 @@ package orchestrator
 import (
 	"context"
 	"encoding/json"
-	"strconv"
 	"strings"
 
 	"oxi2ohip/internal/ohip"
@@ -97,11 +96,7 @@ func latestRateSources(files []oxi.RateFile) ([]rateSource, []Issue) {
 	for _, f := range older {
 		n := &out[idx[f.Rate.Code]]
 		n.superseded = append(n.superseded, f.Path)
-		issues = append(issues, Issue{
-			Entity: store.EntityRate, File: f.Path, SrcID: n.code, Severity: transform.SeverityWarning,
-			Problem: "older version of the rate (OXI label " + strconv.FormatInt(f.Rate.Label, 10) + ") than " + n.file +
-				" (" + strconv.FormatInt(n.rate.Label, 10) + "); not posted, the newest version is",
-		})
+		issues = append(issues, supersededIssue(store.EntityRate, "rate plan", n.code, f.Path, f.Rate.Label, n.file, n.rate.Label))
 	}
 	return rateOrder(out), issues
 }
@@ -309,7 +304,7 @@ func postRates(ctx context.Context, rates []rateSource, pkgs *packageRun, hashes
 		} else {
 			results[i] = postRate(ctx, r, pkgs, hashes.of(r.file), opt)
 		}
-		opt.event("rate", r.code, r.file, results[i], r.superseded...)
+		opt.event("rate", r.code, r.file, results[i])
 		counts.add(results[i].profile)
 		counts.Superseded += len(r.superseded)
 	}

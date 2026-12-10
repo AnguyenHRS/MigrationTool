@@ -163,14 +163,16 @@ func OfflineFiles(ctx context.Context, files []string, opt Options) ([]Issue, Fa
 			facts.addOlder(k.Superseded)
 		}
 	}
-	// One message per reservation, as the post takes it (phase 18e).
+	// One message per reservation, as the post takes it (phase 18e); the older ones go to Ignore
+	// whatever the newest's outcome (phase 59i).
 	{
 		in := make([]orchestrator.ReservationFile, len(reservations))
 		for i, r := range reservations {
 			in[i] = orchestrator.ReservationFile{Path: r.file, Reservation: r.r}
 		}
-		kept, issues := orchestrator.SelectReservations(in, opt.Reservation.SharerOwnPMSID)
+		kept, issues, older := orchestrator.SelectReservations(in, opt.Reservation.SharerOwnPMSID)
 		out = append(out, issues...)
+		facts.addOlder(older)
 		if opt.Reservation.CancellationSync {
 			// A cancellation older than an active message of the reservation is not sent (V5
 			// reinstated it, phase 59f): not checked, Ignore, as the post leaves it.

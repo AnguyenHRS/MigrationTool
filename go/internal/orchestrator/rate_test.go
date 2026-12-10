@@ -145,6 +145,15 @@ func rateSamples(t *testing.T) []string {
 	return files
 }
 
+// rateFileWant is the outcome a rate sample's file must have: the newest version (label
+// 197384125) its own, the two older ones Ignore whatever the newest's outcome (phase 59i).
+func rateFileWant(f, newest string) string {
+	if strings.Contains(filepath.Base(f), "197384125") {
+		return newest
+	}
+	return FileIgnore
+}
+
 // rateFile writes a variant of the newest BNB sample into dir: edit changes its text.
 func rateFile(t *testing.T, dir, name string, edit func(string) string) string {
 	t.Helper()
@@ -212,7 +221,7 @@ func TestPlanRates(t *testing.T) {
 	}
 	superseded := 0
 	for _, i := range p.Problems {
-		if i.Entity == store.EntityRate && strings.Contains(i.Problem, "older version") {
+		if i.Entity == store.EntityRate && strings.Contains(i.Problem, "older message") {
 			superseded++
 		}
 		if i.Severity == transform.SeverityError {
@@ -277,8 +286,8 @@ func TestRateOrder(t *testing.T) {
 	}
 }
 
-// TestPostRates: created (plan, then schedules), superseded files share the outcome, and a
-// re-run sends nothing.
+// TestPostRates: created (plan, then schedules), superseded files go to Ignore (phase 59i), and
+// a re-run sends nothing.
 func TestPostRates(t *testing.T) {
 	ctx := context.Background()
 	st := openStore(t, filepath.Join(t.TempDir(), "store.db"))
@@ -295,8 +304,8 @@ func TestPostRates(t *testing.T) {
 		t.Errorf("plans %d schedules %v cloud %v", len(cloud.rateBodies), len(cloud.schedBodies), cloud.ratePlans)
 	}
 	for f, o := range res.Files {
-		if o != FileSuccess {
-			t.Errorf("%s: %s", f, o)
+		if want := rateFileWant(f, FileSuccess); o != want {
+			t.Errorf("%s: %s, want %s", f, o, want)
 		}
 	}
 	for _, step := range []string{store.StepCreate, store.StepRateSchedules} {
@@ -350,8 +359,8 @@ func TestPostRateLostAnswers(t *testing.T) {
 		t.Fatalf("counts %+v plans %d schedules %d", res.Rates, len(cloud.rateBodies), len(cloud.schedBodies))
 	}
 	for f, o := range res.Files {
-		if o != FilePending {
-			t.Errorf("%s: %s, want Pending while the schedules are unfinished", f, o)
+		if want := rateFileWant(f, FilePending); o != want {
+			t.Errorf("%s: %s, want %s (newest Pending while the schedules are unfinished)", f, o, want)
 		}
 	}
 	res, err = Post(ctx, rateSamples(t), opt)
@@ -413,9 +422,10 @@ func TestPostRateFailures(t *testing.T) {
 	if res.Rates.Failed != 1 || len(cloud.schedBodies) != 0 {
 		t.Errorf("refused: counts %+v schedules %d", res.Rates, len(cloud.schedBodies))
 	}
+	// The newest refused: Failed; its older versions still Ignore (phase 59i).
 	for f, o := range res.Files {
-		if o != FileFailed && o != FilePending {
-			t.Errorf("refused: %s %s", f, o)
+		if want := rateFileWant(f, FileFailed); o != want {
+			t.Errorf("refused: %s %s, want %s", f, o, want)
 		}
 	}
 
@@ -462,7 +472,7 @@ func TestCheckRates(t *testing.T) {
 	var older, base, errs int
 	for _, i := range is {
 		switch {
-		case strings.Contains(i.Problem, "older version"):
+		case strings.Contains(i.Problem, "older message"):
 			older++
 		case i.Field == "advBaseRateCode" && i.Severity == transform.SeverityPending:
 			base++

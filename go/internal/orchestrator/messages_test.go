@@ -49,7 +49,8 @@ func TestLatestReservations(t *testing.T) {
 }
 
 // TestPostNewestMessage: three messages of one reservation give one create, from the newest;
-// the older files follow its outcome and are counted superseded.
+// the older files and the share action message go to Ignore (phase 59i; they followed its
+// outcome before) and are counted superseded.
 func TestPostNewestMessage(t *testing.T) {
 	files := copyReservations(t, "30081651")
 	src := string(mustRead(t, files[0]))
@@ -79,9 +80,9 @@ func TestPostNewestMessage(t *testing.T) {
 	if !strings.Contains(cloud.resBodies[0], `"roomId":"1209"`) {
 		t.Errorf("not posted from the newest full message: %s", cloud.resBodies[0])
 	}
-	for _, f := range []string{oldest, newest, share} {
-		if res.Files[f] != FileSuccess {
-			t.Errorf("%s: %s, want Success", filepath.Base(f), res.Files[f])
+	for f, want := range map[string]string{oldest: FileIgnore, newest: FileSuccess, share: FileIgnore} {
+		if res.Files[f] != want {
+			t.Errorf("%s: %s, want %s", filepath.Base(f), res.Files[f], want)
 		}
 	}
 	if !hasProblem(res.Problems, "share action message") || hasProblem(res.Problems, "same V5 reservation ID") {

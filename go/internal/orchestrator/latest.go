@@ -51,15 +51,31 @@ func newestOf(n int, key func(int) string, label func(int) int64, file func(int)
 	return kept, older
 }
 
-// supersededIssue is the warning on an older message of a profile or block (phase 59a). The file
-// goes to Ignore (user, 2026-12-06), so the text holds "(Ignore)", which the app's Check takes as
-// the file's reason; it names the newest file, which is posted or set aside to UPDATE.
+// newestMark is in the warning of every older message of a record (isOlderMessage).
+const newestMark = ": not posted (Ignore); the newest message is "
+
+// supersededIssue is the warning on an older message of a profile, block, rate plan or package
+// (phases 59a, 59i). The file goes to Ignore (user, 2026-12-06), so the text holds "(Ignore)",
+// which the app's Check takes as the file's reason; it names the newest file, which is posted or
+// set aside to UPDATE.
 func supersededIssue(entity, what, id, file string, label int64, keptFile string, keptLabel int64) Issue {
 	return Issue{
 		Entity: entity, File: file, SrcID: id, Severity: transform.SeverityWarning,
-		Problem: "older message (OXI label " + strconv.FormatInt(label, 10) + ") of the " + what + ": not posted (Ignore); the newest message is " +
-			keptFile + " (label " + strconv.FormatInt(keptLabel, 10) + ")",
+		Problem: olderMessageProblem("older message", what, label, keptFile, keptLabel),
 	}
+}
+
+// olderMessageProblem is the text of every older message's warning; kind says which message
+// ("older message", or a reservation's "share action message (share link only)").
+func olderMessageProblem(kind, what string, label int64, keptFile string, keptLabel int64) string {
+	return kind + " (OXI label " + strconv.FormatInt(label, 10) + ") of the " + what + newestMark +
+		keptFile + " (label " + strconv.FormatInt(keptLabel, 10) + ")"
+}
+
+// isOlderMessage tells whether an issue is the warning on an older message of a record (any
+// kind), whose file goes to Ignore.
+func isOlderMessage(i Issue) bool {
+	return i.Severity == transform.SeverityWarning && strings.Contains(i.Problem, newestMark)
 }
 
 // latestProfiles keeps one file per V5 profile ID: the newest message (phase 59a, decisions.md

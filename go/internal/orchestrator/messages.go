@@ -16,8 +16,8 @@ import (
 // whole history of a reservation (RESERVED on day N, an edit later, INHOUSE at check-in), so the
 // newest full message is posted: highest OXI label, then file name. A share action message
 // (mfReservationAction SHARE) holds only the share link, without rate plans, and is never
-// posted while a full message exists. The others are reported and listed as superseded; they
-// share the outcome of the message that is posted, as for rates. A cancelled message is not
+// posted while a full message exists. The others are reported and listed as superseded; their
+// files go to Ignore (phase 59i, as profiles and blocks in 59a). A cancelled message is not
 // part of the choice: with its reserved message it stays a pair (the reserved one creates, the
 // cancelled one cancels; decisions.md 2026-10-24).
 func latestReservations(srcs []reservationSource) ([]reservationSource, []Issue) {
@@ -75,8 +75,7 @@ func latestReservations(srcs []reservationSource) ([]reservationSource, []Issue)
 			kept.superseded = append(kept.superseded, s.file)
 			issues = append(issues, Issue{
 				Entity: store.EntityReservation, File: s.file, SrcID: strings.TrimSpace(s.res.ReservationID), Severity: transform.SeverityWarning,
-				Problem: what + " (OXI label " + strconv.FormatInt(s.res.Label, 10) + ")" + supersededMark +
-					kept.file + " (label " + strconv.FormatInt(kept.res.Label, 10) + ") is",
+				Problem: olderMessageProblem(what, "reservation", s.res.Label, kept.file, kept.res.Label),
 			})
 		}
 		out = append(out, kept)
@@ -84,35 +83,55 @@ func latestReservations(srcs []reservationSource) ([]reservationSource, []Issue)
 	return out, issues
 }
 
-// supersededMark is in the problem of every superseded message (IsSuperseded).
-const supersededMark = " of the reservation; not posted, "
+// supersededMark is in the problem of every superseded message of a reservation (IsSuperseded);
+// legacyMark in the text before phase 59i, still in the problems.json of earlier runs.
+const (
+	supersededMark = " of the reservation" + newestMark
+	legacyMark     = " of the reservation; not posted, "
+)
 
 // IsSuperseded tells whether an issue reports an older message of a reservation whose newest
 // message is posted instead (phase 18e); Step 6 Verify lists those apart (phase 20h).
 func IsSuperseded(i Issue) bool {
-	return i.Entity == store.EntityReservation && i.Severity == transform.SeverityWarning && strings.Contains(i.Problem, supersededMark)
+	return i.Entity == store.EntityReservation && i.Severity == transform.SeverityWarning &&
+		(strings.Contains(i.Problem, supersededMark) || strings.Contains(i.Problem, legacyMark))
 }
 
-// ReservationFile is one parsed reservation message of an export.
+// ReservationFile is one parsed reservation message of an export. Superseded
+// (SelectReservations) lists the files of older messages of the same reservation.
 type ReservationFile struct {
 	Path        string
 	Reservation *oxi.Reservation
+	Superseded  []string
 }
 
 // SelectReservations picks the reservations of an export the way post and dry run do, for
 // validate: the newest full message per V5 reservation (phase 18e). ownPMSID is the setting
-// sharerOwnPMSID (phase 35e).
-func SelectReservations(in []ReservationFile, ownPMSID bool) ([]ReservationFile, []Issue) {
+// sharerOwnPMSID (phase 35e). Older lists the files of the older messages that go to Ignore
+// (phase 59i): every superseded file in which no kept reservation lives (a share message whose
+// sharer is posted from it keeps that sharer's outcome).
+func SelectReservations(in []ReservationFile, ownPMSID bool) (kept []ReservationFile, issues []Issue, older []string) {
 	srcs := make([]reservationSource, len(in))
 	for i, f := range in {
 		srcs[i] = reservationSource{file: f.Path, res: f.Reservation}
 	}
-	kept, issues := prepareReservations(srcs, ownPMSID)
-	out := make([]ReservationFile, len(kept))
-	for i, s := range kept {
-		out[i] = ReservationFile{Path: s.file, Reservation: s.res}
+	ks, issues := prepareReservations(srcs, ownPMSID)
+	kept = make([]ReservationFile, len(ks))
+	files := map[string]bool{}
+	for i, s := range ks {
+		kept[i] = ReservationFile{Path: s.file, Reservation: s.res, Superseded: s.superseded}
+		files[s.file] = true
 	}
-	return out, issues
+	seen := map[string]bool{}
+	for _, s := range ks {
+		for _, f := range s.superseded {
+			if !files[f] && !seen[f] {
+				seen[f] = true
+				older = append(older, f)
+			}
+		}
+	}
+	return kept, issues, older
 }
 
 // prepareReservations splits in-house share messages into their legs (phase 18f), then keeps

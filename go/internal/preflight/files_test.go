@@ -25,11 +25,12 @@ func TestFileOutcomes(t *testing.T) {
 		{"error, warning", []Issue{errorOn(`d:\x\a.xml`), warnOn("d:/x/b.xml")}, Facts{}, map[string]string{"d:/x/a.xml": FileFailed}},
 		{"past", []Issue{warnOn("d:/x/c.xml")}, Facts{Past: map[string]bool{"d:/x/c.xml": true}}, map[string]string{"d:/x/c.xml": FileIgnore}},
 		{"past with an error", []Issue{errorOn("d:/x/c.xml")}, Facts{Past: map[string]bool{"d:/x/c.xml": true}}, map[string]string{"d:/x/c.xml": FileFailed}},
-		{"newest version failed", []Issue{errorOn("d:/x/new.xml")}, Facts{Groups: [][]string{{"d:/x/new.xml", "d:/x/old.xml"}}},
-			map[string]string{"d:/x/new.xml": FileFailed, "d:/x/old.xml": FileFailed}},
-		{"older version failed", []Issue{errorOn("d:/x/old.xml")}, Facts{Groups: [][]string{{"d:/x/new.xml", "d:/x/old.xml"}}},
-			map[string]string{"d:/x/new.xml": FileFailed, "d:/x/old.xml": FileFailed}},
-		{"newest version past", nil, Facts{Past: map[string]bool{"d:/x/new.xml": true}, Groups: [][]string{{"d:/x/new.xml", "d:/x/old.xml"}}},
+		// Phase 59i: an older message is Ignore whatever the newest's outcome, and never drags it.
+		{"newest version failed", []Issue{errorOn("d:/x/new.xml")}, Facts{Older: map[string]bool{"d:/x/old.xml": true}},
+			map[string]string{"d:/x/new.xml": FileFailed, "d:/x/old.xml": FileIgnore}},
+		{"older version with an error", []Issue{errorOn("d:/x/old.xml")}, Facts{Older: map[string]bool{"d:/x/old.xml": true}},
+			map[string]string{"d:/x/old.xml": FileIgnore}},
+		{"newest version past", nil, Facts{Past: map[string]bool{"d:/x/new.xml": true}, Older: map[string]bool{"d:/x/old.xml": true}},
 			map[string]string{"d:/x/new.xml": FileIgnore, "d:/x/old.xml": FileIgnore}},
 	}
 	for _, tc := range tests {
@@ -76,9 +77,10 @@ func TestOfflineFilesPastStay(t *testing.T) {
 	}
 }
 
-// TestOfflineFilesPackageVersions: the versions of one package are one group, newest first.
-// Every detail of the sample ends before the business date, but its transaction code is not
-// mapped: an error is never Ignore, so both versions are Failed together.
+// TestOfflineFilesPackageVersions: of two versions of one package the older is Ignore (phase
+// 59i). Every detail of the sample ends before the business date, but its transaction code is
+// not mapped: an error is never Ignore, so the newest is Failed; the older is Ignore all the same
+// (it no longer follows the newest).
 func TestOfflineFilesPackageVersions(t *testing.T) {
 	dir := t.TempDir()
 	src, err := os.ReadFile(filepath.Join(testdataDir, "samples", "package", "eh.packages.1521.xml"))
@@ -92,11 +94,11 @@ func TestOfflineFilesPackageVersions(t *testing.T) {
 	opt := testOptions(t)
 	opt.Package = transform.PackageOptions{Resolver: opt.Reservation.Resolver, HotelID: "AJM", BusinessDate: "2099-01-01"}
 	issues, facts := OfflineFiles(context.Background(), []string{older, newer}, opt)
-	if len(facts.Groups) != 1 || len(facts.Groups[0]) != 2 {
-		t.Fatalf("groups %v; issues %+v", facts.Groups, issues)
+	if !facts.Older[older] || facts.Older[newer] {
+		t.Fatalf("older %v; issues %+v", facts.Older, issues)
 	}
 	got := FileOutcomes([]string{older, newer}, issues, facts)
-	if facts.Groups[0][0] != newer || facts.Past[newer] || got[older] != FileFailed || got[newer] != FileFailed {
-		t.Errorf("outcomes %v, groups %v, past %v; issues %+v", got, facts.Groups, facts.Past, issues)
+	if facts.Past[newer] || got[older] != FileIgnore || got[newer] != FileFailed {
+		t.Errorf("outcomes %v, past %v; issues %+v", got, facts.Past, issues)
 	}
 }

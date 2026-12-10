@@ -480,7 +480,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	}
 
 	// Packages, after the profiles, before the rates that reference them. A superseded version
-	// shares the outcome of the newest one, as for rates.
+	// goes to Ignore at the end (phase 59i).
 	var pkgRun *packageRun
 	if len(pkgs) > 0 {
 		opt.stage("packages", len(pkgs))
@@ -492,23 +492,21 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		for i, r := range presults {
 			res.Problems = append(res.Problems, r.problems...)
 			res.notSent("packages", r.profile)
-			files := append([]string{pkgs[i].file}, pkgs[i].superseded...)
-			for _, f := range files {
-				switch r.profile {
-				case outNone: // every detail ended before the business date: set aside
-					outcomes.set(f, FileIgnore)
-				case outCreated, outMatched, outSkipped, outUpdated:
-					outcomes.set(f, FileSuccess)
-				default: // the versions of a package are sorted together (decisions.md 2026-11-24)
-					outcomes.note(f, r.profile)
-				}
+			f := pkgs[i].file
+			switch r.profile {
+			case outNone: // every detail ended before the business date: set aside
+				outcomes.set(f, FileIgnore)
+			case outCreated, outMatched, outSkipped, outUpdated:
+				outcomes.set(f, FileSuccess)
+			default:
+				outcomes.note(f, r.profile)
 			}
 		}
 	}
 
 	// Rates, after the profiles, before the blocks and reservations that use rate codes. A
-	// superseded version shares the outcome of the newest one: Success once it is in the
-	// cloud, else Pending (user, 2026-10-25).
+	// superseded version goes to Ignore at the end (phase 59i; was: shares the newest one's
+	// outcome, 2026-10-25).
 	if len(rates) > 0 {
 		opt.stage("rates", len(rates))
 		counts, rresults := postRates(ctx, rates, pkgRun, &hashes, opt)
@@ -519,11 +517,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		for i, r := range rresults {
 			res.Problems = append(res.Problems, r.problems...)
 			res.notSent("rates", r.profile)
-			// A superseded version shares the newest one's outcome, failed included, so the
-			// versions are sorted and brought back together (decisions.md 2026-11-24).
-			for _, f := range append([]string{rates[i].file}, rates[i].superseded...) {
-				outcomes.note(f, r.profile)
-			}
+			outcomes.note(rates[i].file, r.profile)
 		}
 	}
 
@@ -607,6 +601,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	dupOf := map[string][]string{} // first file -> the files of the same V5 reservation ID after it
 	var cancelled []reservationSource
 	var sc sharerScope
+	runRes := reservations // before the cancel split: their older messages go to Ignore (59i)
 	if opt.CancellationSync {
 		// What V5 still holds, read before the split: a sharer it holds is not cancelled with its
 		// main guest (phase 58b).
@@ -667,7 +662,7 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 		for _, i := range units[u] {
 			if !filled[i] {
 				rresults[i] = panicResult(store.EntityReservation, jobs[i].src.file, jobs[i].rid, p)
-				opt.event("reservation", jobs[i].rid, jobs[i].src.file, rresults[i], jobs[i].src.superseded...)
+				opt.event("reservation", jobs[i].rid, jobs[i].src.file, rresults[i])
 			}
 		}
 	}
@@ -803,19 +798,28 @@ func Post(ctx context.Context, files []string, opt PostOptions) (*PostResult, er
 	outcomes.notePostPhases(ctx, opt.Store, needed)
 	outcomes.settleInCloud(ctx, opt.Store, own)
 	outcomes.limitFailed(ctx, opt.Store, own, limitSkipped)
-	// Older messages of a profile or block go to Ignore (phase 59a, user 2026-12-06): never
-	// posted, so never in Failed or Pending where they could be posted alone later.
+	// Older messages of a profile, block, reservation, rate or package go to Ignore (phases 59a,
+	// 59i; user 2026-12-06): never posted, so never in Failed, Pending or UPDATE where they could
+	// be posted alone later. The reservations are the run's before the cancel split, so the older
+	// messages of one not created (its cancellation cannot be posted) go too.
+	kept := keptFiles(profiles, runRes, blocks, stays, rates, pkgs)
 	for _, p := range profiles {
-		outcomes.ignore(p.superseded)
+		outcomes.ignoreOlder(kept, p.superseded)
 	}
 	for _, b := range blocks {
-		outcomes.ignore(b.superseded)
+		outcomes.ignoreOlder(kept, b.superseded)
 	}
-	// Older messages of a reservation follow the one posted (phase 18e), as for rates, and so
-	// does a file of the same V5 reservation ID (phase 39b).
-	for _, r := range append(reservations, cancelled...) {
-		outcomes.follow(r.file, r.superseded)
+	for _, r := range runRes {
+		outcomes.ignoreOlder(kept, r.superseded)
 	}
+	for _, r := range rates {
+		outcomes.ignoreOlder(kept, r.superseded)
+	}
+	for _, p := range pkgs {
+		outcomes.ignoreOlder(kept, p.superseded)
+	}
+	// A file of the same V5 reservation ID that is not one of its versions follows the one posted
+	// (phase 39b).
 	for first, dups := range dupOf {
 		outcomes.follow(first, dups)
 	}

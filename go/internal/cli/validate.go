@@ -195,7 +195,7 @@ func validate(ctx context.Context, folder string, offline, subfolders bool, g *g
 	if err := ctx.Err(); err != nil {
 		return nil, nil, facts, err
 	}
-	facts.Past, facts.Groups = more.Past, more.Groups
+	facts.Past = more.Past
 	if len(more.Older) > 0 && facts.Older == nil {
 		facts.Older = map[string]bool{}
 	}

@@ -23,3 +23,11 @@ test('Ignore reason: an older message of a profile or block (phase 59a)', () => 
   ]
   assert.equal(problems.find((p) => ignoreReason.test(p)), problems[1])
 })
+
+test('Ignore reason: an older message of a reservation, rate plan or package (phase 59i)', () => {
+  for (const what of ['reservation', 'rate plan', 'package']) {
+    const p = `older message (OXI label 4) of the ${what}: not posted (Ignore); the newest message is C:/x/new.xml (label 7)`
+    assert.ok(ignoreReason.test(p), p)
+  }
+  assert.ok(ignoreReason.test('share action message (share link only) (OXI label 9) of the reservation: not posted (Ignore); the newest message is C:/x/new.xml (label 7)'))
+})

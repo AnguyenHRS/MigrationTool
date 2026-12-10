@@ -105,6 +105,56 @@ func TestOfflineNewestProfileAndBlock(t *testing.T) {
 	}
 }
 
+// TestOfflineOlderReservationAndRate: phase 59i. Of two messages of one reservation the newest is
+// checked; the older has only its superseded warning and is Ignore, also when the newest has an
+// error (it no longer follows the newest). The two older versions of rate BNB are Ignore too.
+func TestOfflineOlderReservationAndRate(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, label, roomType string) string {
+		p := filepath.ToSlash(filepath.Join(dir, name))
+		writeFile(t, p, withLabel(reservationXML("", roomType), "RESERVATION", label))
+		return p
+	}
+	rates, err := filepath.Glob(filepath.Join(testdataDir, "samples", "rate", "*.xml"))
+	if err != nil || len(rates) != 3 {
+		t.Fatalf("rate samples %v %v", rates, err)
+	}
+	for _, bad := range []bool{false, true} {
+		newType := "SUAT"
+		if bad {
+			newType = "QQQQ"
+		}
+		older, newest := write("ajm.reservation.10.xml", "10", "SUAT"), write("ajm.reservation.20.xml", "20", newType)
+		files := append([]string{older, newest}, rates...)
+		opt := testOptions(t)
+		opt.Rate = transform.RateOptions{Resolver: opt.Reservation.Resolver, HotelID: "KIBKK1"}
+		is, facts := OfflineFiles(context.Background(), files, opt)
+		want := "older message (OXI label 10) of the reservation: not posted (Ignore); the newest message is " + newest + " (label 20)"
+		if got := issuesOf(is, older); len(got) != 1 || got[0].Problem != want || got[0].Severity != transform.SeverityWarning {
+			t.Errorf("bad %v: older issues %+v", bad, got)
+		}
+		// The fixture's guest has an unmapped language, so the newest is Failed either way; the room
+		// type QQQQ is reported on the newest only.
+		out := FileOutcomes(files, is, facts)
+		if out[older] != FileIgnore || out[newest] != FileFailed {
+			t.Errorf("bad %v: older %s, newest %s", bad, out[older], out[newest])
+		}
+		qqqq := false
+		for _, i := range issuesOf(is, newest) {
+			qqqq = qqqq || i.Code == "QQQQ"
+		}
+		if qqqq != bad {
+			t.Errorf("bad %v: room type QQQQ reported %v on the newest: %+v", bad, qqqq, issuesOf(is, newest))
+		}
+		for _, r := range rates {
+			r = filepath.ToSlash(r)
+			if older := !strings.Contains(r, "197384125"); older != (out[r] == FileIgnore) {
+				t.Errorf("rate %s: %s", filepath.Base(r), out[r])
+			}
+		}
+	}
+}
+
 // TestOnlineBlockCountedOnce: two messages of one block need its grid once (26 DXAK rooms on
 // 2025-07-09, 30 available); before phase 59a both grids were added up (52).
 func TestOnlineBlockCountedOnce(t *testing.T) {

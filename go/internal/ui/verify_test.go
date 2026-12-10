@@ -54,6 +54,35 @@ func TestLeftOutOfRun(t *testing.T) {
 	}
 }
 
+// TestLeftOutOfRunOlderOnce: phase 59i. An older message of a reservation is Ignore in
+// files.json and has its superseded warning: it is listed once, as superseded, not also as an
+// Ignore file. The warning text before 59i is still read from older run folders.
+func TestLeftOutOfRunOlderOnce(t *testing.T) {
+	dir := t.TempDir()
+	files := map[string]string{"in/old.xml": "Ignore", "in/legacy.xml": "Ignore", "in/new.xml": "Success"}
+	issues := []map[string]string{
+		{"entity": "reservation", "file": "in/old.xml", "srcId": "200", "severity": "warning",
+			"problem": "older message (OXI label 4) of the reservation: not posted (Ignore); the newest message is in/new.xml (label 7)"},
+		{"entity": "reservation", "file": "in/legacy.xml", "srcId": "201", "severity": "warning",
+			"problem": "older message (OXI label 3) of the reservation; not posted, in/new.xml (label 7) is"},
+	}
+	for name, v := range map[string]any{"files.json": files, "problems.json": issues} {
+		b, _ := json.Marshal(v)
+		if err := os.WriteFile(filepath.Join(dir, name), b, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := leftOutOfRun(dir)
+	if len(got) != 2 {
+		t.Fatalf("want each older file once: %+v", got)
+	}
+	for _, l := range got {
+		if l.Kind != monitor.LeftSuperseded {
+			t.Errorf("%s: kind %s, want %s", l.File, l.Kind, monitor.LeftSuperseded)
+		}
+	}
+}
+
 func verifyFixtures(readAt time.Time, missing bool) (tracking, avail string) {
 	rows := `[]`
 	if missing {
