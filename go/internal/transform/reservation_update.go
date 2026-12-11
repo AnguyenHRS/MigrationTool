@@ -578,6 +578,20 @@ func mergeRoomStay(v5 any, cloud map[string]any, nights map[string]CloudNight) a
 	return stay
 }
 
+// NightAmounts gives the amount a create body sends for each night, by date (phase 18d: a
+// share's legs are read back against it after the combine). Nil without a room stay.
+func NightAmounts(b *ReservationBody) map[string]float64 {
+	if b == nil || len(b.Reservations.Reservation) != 1 || b.Reservations.Reservation[0].RoomStay == nil {
+		return nil
+	}
+	nights, _ := v5Nights(b.Reservations.Reservation[0].RoomStay)
+	out := make(map[string]float64, len(nights))
+	for d, n := range nights {
+		out[d] = n.Amount
+	}
+	return out
+}
+
 // v5Nights expands the V5 room rates to one entry per night.
 func v5Nights(rs *ResRoomStay) (map[string]CloudNight, bool) {
 	out := map[string]CloudNight{}

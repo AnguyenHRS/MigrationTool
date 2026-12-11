@@ -261,7 +261,8 @@ func shareLeg(id, partner, amount string) reservationSource {
 	}}}}
 }
 
-// TestPairShares: only two legs that name each other, with exactly one rated leg, form a pair.
+// TestPairShares: only two legs that name each other, with one rated leg or both (phase 18d),
+// form a pair.
 func TestPairShares(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -278,7 +279,9 @@ func TestPairShares(t *testing.T) {
 		{"partner not in the run, joins", []reservationSource{rateCode(shareLeg("2", "9.1", "0"), "SHARE")}, 0, ShareCounts{Waiting: 1}, ""},
 		{"self", []reservationSource{shareLeg("1", "1.1", "10")}, 0, ShareCounts{Invalid: 1}, "itself"},
 		{"chain", []reservationSource{shareLeg("1", "2.1", "10"), shareLeg("2", "3.1", "0"), shareLeg("3", "2.1", "0")}, 0, ShareCounts{Invalid: 2}, "not this reservation"},
-		{"both rated", []reservationSource{shareLeg("1", "2.1", "10"), shareLeg("2", "1.1", "10")}, 0, ShareCounts{Invalid: 1}, "both share legs"},
+		// Phase 18d: a V5 Split or Full share; the lower V5 ID is the main leg, in any order.
+		{"both rated", []reservationSource{shareLeg("1", "2.1", "10"), shareLeg("2", "1.1", "10")}, 1, ShareCounts{}, "both share legs carry a rate"},
+		{"both rated, higher first", []reservationSource{shareLeg("2", "1.1", "20"), shareLeg("1", "2.1", "10")}, 1, ShareCounts{}, "both share legs carry a rate"},
 		{"none rated", []reservationSource{shareLeg("1", "2.1", "0"), shareLeg("2", "1.1", "0")}, 0, ShareCounts{Invalid: 1}, "neither share leg"},
 		{"not shared", []reservationSource{shareLeg("1", "", "10")}, 0, ShareCounts{}, ""},
 		{"house main", []reservationSource{rateCode(shareLeg("1", "2.1", "0"), "HOUSE"), rateCode(shareLeg("2", "1.1", "0"), "SHARE")}, 1, ShareCounts{}, ""},
@@ -298,8 +301,11 @@ func TestPairShares(t *testing.T) {
 			if len(set.pairs) != tc.pairs || set.counts != tc.want || (tc.issue != "" && !hasProblem(set.issues, tc.issue)) {
 				t.Errorf("%d pairs %+v %v", len(set.pairs), set.counts, set.issues)
 			}
-			if (tc.name == "pair" || tc.name == "house main" || tc.name == "embedded, host unrated") && (set.pairs[0].mainID != "1" || set.pairs[0].joinID != "2" || !set.keepRoom["1"] || set.keepRoom["2"]) {
+			if (tc.name == "pair" || tc.name == "house main" || tc.name == "embedded, host unrated" || strings.HasPrefix(tc.name, "both rated")) && (set.pairs[0].mainID != "1" || set.pairs[0].joinID != "2" || !set.keepRoom["1"] || set.keepRoom["2"]) {
 				t.Errorf("main %s join %s", set.pairs[0].mainID, set.pairs[0].joinID)
+			}
+			if bothRated := strings.HasPrefix(tc.name, "both rated"); len(set.pairs) == 1 && set.pairs[0].bothRated != bothRated {
+				t.Errorf("bothRated %v", set.pairs[0].bothRated)
 			}
 			if tc.name == "one room" && set.pairs[0].room != "101" {
 				t.Errorf("share room %q", set.pairs[0].room)

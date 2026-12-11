@@ -441,6 +441,9 @@ func BuildPlan(ctx context.Context, files []string, opt Options) (*Plan, error) 
 	if ropt.ShareRoomless {
 		set := pairShares(reservations, ropt, reservationInCloud(ctx, opt.Store))
 		waitMain = set.waitMain
+		// The share problems the post's share step reports (phase 18d: a share whose legs both
+		// carry a rate is combined with a warning), so the dry run says them before the post.
+		p.Problems = append(p.Problems, set.issues...)
 		// As the post does (post.go): a leg that will not be combined keeps its room and gets no
 		// share override, so the dry-run body is the body that is sent (phase 25a).
 		ropt.ShareKeepsRoom = func(rid string) bool { return set.keepRoom[rid] }

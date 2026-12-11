@@ -42,7 +42,7 @@ func storeLookups(opt PostOptions) transform.ReservationOptions {
 // neededSteps lists the room routing, share join and check-in steps the run's reservations
 // need, by the rules the post-phases select their work with. srcs are the reservations whose
 // stay is not over; all includes those (a share pair is found among all). Steps left out on
-// purpose (partner's stay over, a share of 3+ legs, both legs rated, different rooms) form no
+// purpose (partner's stay over, a share of 3+ legs with several rated legs, neither leg rated, different rooms) form no
 // pair and are not needed; block link and cancel are read from their jobs (notePostPhases).
 func neededSteps(srcs, all []reservationSource, opt PostOptions) []neededStep {
 	var out []neededStep

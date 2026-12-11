@@ -3,6 +3,9 @@ package orchestrator
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"maps"
+	"math"
 	"slices"
 	"sort"
 	"strings"
@@ -18,7 +21,7 @@ type ShareCounts struct {
 	Created  int `json:"created"`
 	Existing int `json:"existing"` // already combined (this or an earlier run)
 	Failed   int `json:"failed"`
-	Invalid  int `json:"invalid"` // the share codes do not form a pair with one rated leg
+	Invalid  int `json:"invalid"` // the share codes do not form a pair with a known main leg
 	// PartnerOver: the other leg's stay is over (not migrated), so this leg is posted alone
 	// with its V5 amounts and not combined (phase 18c).
 	PartnerOver int `json:"partnerOver"`
@@ -37,6 +40,9 @@ type sharePair struct {
 	mainID     string // V5 reservation IDs
 	joinID     string
 	room       string // V5 room of the share ("" when no leg of the run has one)
+	// bothRated: both legs carry a V5 amount (a Split or Full share, phase 18d); after the
+	// combine each leg's amounts are read back and compared with what its create sent.
+	bothRated bool
 }
 
 // here gives the leg of the pair that is in the run (the joining leg when both are), its V5
@@ -313,12 +319,17 @@ func pairShares(srcs []reservationSource, ropt transform.ReservationOptions, inC
 			} else {
 				out.pairs = append(out.pairs, sharePair{main: p.src, join: a.src, mainID: a.sh.Partner, joinID: rid, room: firstRoom(p.sh, a.sh)})
 			}
+		case a.sh.Rated && p.sh.Rated:
+			// Phase 18d: a V5 Split or Full share. The export does not say which (only the
+			// amounts differ), and it need not: each leg is created with its own V5 amounts as a
+			// fixed rate, and the combine keeps them (UAT HRSSG 2026-11-30: Entire on two fixed-
+			// rate legs is stored as Full, each leg's amounts unchanged). The lower V5 ID is the
+			// main leg (rid, as the higher one is skipped above).
+			report(a, rid, transform.SeverityWarning, "both share legs carry a rate (with "+a.sh.Partner+
+				", V5 Split or Full): combined, each leg keeps its own V5 amounts; OPERA Cloud shows the share as Full")
+			out.pairs = append(out.pairs, sharePair{main: a.src, join: p.src, mainID: rid, joinID: a.sh.Partner, room: firstRoom(a.sh, p.sh), bothRated: true})
 		case a.sh.Rated == p.sh.Rated:
-			msg := "both share legs carry a rate"
-			if !a.sh.Rated {
-				msg = "neither share leg carries a rate"
-			}
-			report(a, rid, transform.SeverityError, msg+" (with "+a.sh.Partner+"): the main leg is unknown; not combined")
+			report(a, rid, transform.SeverityError, "neither share leg carries a rate (with "+a.sh.Partner+"): the main leg is unknown; not combined")
 			c.Invalid++
 		case a.sh.Rated:
 			out.pairs = append(out.pairs, sharePair{main: a.src, join: p.src, mainID: rid, joinID: a.sh.Partner, room: firstRoom(a.sh, p.sh)})
@@ -614,7 +625,11 @@ func combinePair(ctx context.Context, pr sharePair, hash string, opt PostOptions
 		if !slices.Contains(have, joinCloud) {
 			return fail("share accepted by OHIP but reservation " + joinCloud + " is not a sharer of " + mainCloud)
 		}
-		return rooms(outCreated)
+		o := rooms(outCreated)
+		if pr.bothRated && o == outCreated {
+			sharedAmounts(ctx, pr, mainCloud, joinCloud, opt, issue)
+		}
+		return o
 	}()
 	// The legs of a share combined in this run follow the export in the share columns (phase
 	// 18k, user 2026-11-17): a leg whose update was not sent (in house) is shared again too.
@@ -633,6 +648,50 @@ func combinePair(ctx context.Context, pr sharePair, hash string, opt PostOptions
 	opt.Log("reservation %s: share with %s %s", pr.joinID, pr.mainID, outcomeName(o))
 	p.out.profile = o
 	return p.out
+}
+
+// sharedAmounts reads back, after the combine of a share whose legs both carry a rate (phase
+// 18d), each leg's nightly amounts and compares them with what its create sent. OPERA keeps them
+// (UAT HRSSG 2026-11-30); a leg that now holds others is a warning naming it and the nights,
+// never a failure: the share itself is done. Legs not in the run are not compared.
+func sharedAmounts(ctx context.Context, pr sharePair, mainCloud, joinCloud string, opt PostOptions, issue func(severity, problem string)) {
+	st := opt.Store
+	ropt := opt.Reservation
+	ropt.ProfileID, ropt.BlockID = profileID(st), blockID(st)
+	ropt.Package = packageLookup(st)
+	for _, leg := range []struct {
+		src          reservationSource
+		rid, cloudID string
+	}{{pr.main, pr.mainID, mainCloud}, {pr.join, pr.joinID, joinCloud}} {
+		if leg.src.res == nil {
+			continue
+		}
+		body, ps := transform.Reservation(leg.src.res, ropt) // its problems are reported by the create
+		if body == nil || transform.HasErrors(ps) {
+			continue
+		}
+		want := transform.NightAmounts(body)
+		raw, err := opt.Cloud.ReservationForUpdate(ctx, leg.cloudID)
+		if err != nil {
+			issue(transform.SeverityWarning, "share amounts not read back: reservation "+leg.cloudID+" of "+leg.rid+": "+err.Error())
+			continue
+		}
+		cloud, err := transform.ParseCloudReservation(raw)
+		if err != nil {
+			issue(transform.SeverityWarning, "share amounts not read back: reservation "+leg.cloudID+" of "+leg.rid+": "+err.Error())
+			continue
+		}
+		var diff []string
+		for _, d := range slices.Sorted(maps.Keys(want)) {
+			if got := cloud.Nights[d].Amount; math.Abs(got-want[d]) > 0.005 {
+				diff = append(diff, fmt.Sprintf("%s %v (sent %v)", d, got, want[d]))
+			}
+		}
+		if len(diff) > 0 {
+			issue(transform.SeverityWarning, "after the share, reservation "+leg.cloudID+" of "+leg.rid+
+				" holds other amounts than V5: "+strings.Join(diff, ", "))
+		}
+	}
 }
 
 // shareChainMark ends the problem of a share whose partner names a third reservation (a share

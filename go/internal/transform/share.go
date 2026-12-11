@@ -15,7 +15,8 @@ type ShareLeg struct {
 	// N-1 others on each leg ("956653.1,958655.1,958659.1", phase 18j); a pair has one.
 	Partners []string
 	// Rated: the leg carries a rate amount. The rated leg is the main sharer; the other one
-	// (V5 rate code SHARE, amount 0) joins it.
+	// (V5 rate code SHARE, amount 0) joins it. When both legs of a pair are rated (V5 Split or
+	// Full, phase 18d), the lower V5 ID is the main leg and each keeps its own amounts.
 	Rated bool
 	Room  string // V5 room number (RoomStay/roomID), "" when none
 	// ShareRate: the leg's V5 rate code is a share rate (IsShareRate). When no leg carries an
@@ -24,7 +25,9 @@ type ShareLeg struct {
 }
 
 // ShareDistributionEntire keeps the V5 amounts: the main leg carries the whole rate and the
-// joining leg none (decisions.md 2026-10-16; checked on UAT before 8c closes).
+// joining leg none (decisions.md 2026-10-16; checked on UAT before 8c closes). Two fixed-rate
+// legs that both carry a rate keep their own amounts (UAT HRSSG 2026-11-30, stored as Full;
+// phase 18d).
 const ShareDistributionEntire = "Entire"
 
 // CombineShareRequest is the postCombineShareReservations body (rsv.json
