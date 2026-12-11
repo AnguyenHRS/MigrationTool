@@ -361,7 +361,7 @@ func TestPostBlockShiftRatesRefused(t *testing.T) {
 	}
 	sent := newBodies(cloud, grids+1)
 	if res.Blocks.Updated != 1 || len(cloud.blkUpd.shifts) != 1 || len(sent) != 1 || sent[0] != ratesOnlyBody(id) ||
-		!hasProblem(res.Problems, "the V5 rates were not sent again after the shift") {
+		!hasProblem(res.Problems, "the V5 rates were not sent (refused on an earlier post)") {
 		t.Fatalf("second post %+v shifts %d grid bodies %v problems %+v", res.Blocks, len(cloud.blkUpd.shifts), sent, res.Problems)
 	}
 	if j, _, _ := st.Get(ctx, store.EntityBlock, "TST130626X", store.StepBlockRates); j.Status != store.Done || j.DstID != id {
@@ -405,6 +405,129 @@ func TestPostBlockGridPastStartStatus(t *testing.T) {
 	}
 	if res.Blocks.Updated != 1 || len(cloud.gridBodies) != grids || !hasProblem(res.Problems, "set the grid in OPERA Cloud") {
 		t.Errorf("counts %+v grids %d problems %+v", res.Blocks, len(cloud.gridBodies)-grids, res.Problems)
+	}
+}
+
+// rate14 changes the V5 rates of the test block's night 2026-06-14 to 300/320 (rooms unchanged).
+func rate14(s string) string {
+	return strings.Replace(s, "<mfInventoryDate>2026-06-14</mfInventoryDate><mfNumberSold>3</mfNumberSold><mfRate1>253</mfRate1><mfRate2>278</mfRate2>",
+		"<mfInventoryDate>2026-06-14</mfInventoryDate><mfNumberSold>3</mfNumberSold><mfRate1>300</mfRate1><mfRate2>320</mfRate2>", 1)
+}
+
+// rate14Body is the RATES-only putBlockAllocation of rate14 (phase 59m).
+const rate14Body = `{"criteria":{"allocationRoomTypes":[{"allocationGridDates":[{"allocation":"RATES","roomAllocationInfo":[` +
+	`{"end":"2026-06-14","inventory":{"forceOverbook":false},"rate":{"onePerson":300.0,"twoPerson":320.0},"start":"2026-06-14"}]}],"roomType":"SUAK"}],` +
+	`"blockId":{"id":"ID","idContext":"OPERA","type":"Block"},"genericRoomType":false,"hotelId":"AJM"}}`
+
+// TestPostBlockRatesPastStartStatus: acceptance check of phase 59m (user, 2026-12-11; UAT 168573).
+// A V5 rate change on a DEF block that does not move: the night whose rates differ is sent once
+// with the RATES group only (no rooms, no ACTUAL), read back, no "set the grid" warning and no
+// pickup warning (nothing picked up); a re-post sends nothing.
+func TestPostBlockRatesPastStartStatus(t *testing.T) {
+	ctx, st, cloud, opt, id := blockUpdateRun(t)
+	grids := len(cloud.gridBodies)
+	v2 := blockEdit(t, rate14)
+	res, err := Post(ctx, []string{v2}, opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sent := newBodies(cloud, grids)
+	if res.Blocks.Updated != 1 || len(sent) != 1 || sent[0] != strings.Replace(rate14Body, `"ID"`, `"`+id+`"`, 1) || len(cloud.blkUpd.shifts) != 0 {
+		t.Fatalf("counts %+v grid bodies %v shifts %v %v", res.Blocks, sent, cloud.blkUpd.shifts, errorsOf(res.Problems))
+	}
+	if r := cloud.rates[id]["SUAK"]; r["2026-06-14"] != (ohip.BlockRate{300, 320}) || r["2026-06-13"] != (ohip.BlockRate{253, 278}) || cloud.grids[id]["SUAK"]["2026-06-14"] != 3 {
+		t.Errorf("rates %v grid %v", cloud.rates[id], cloud.grids[id])
+	}
+	if len(cloud.blkUpd.actual) != 0 || hasProblem(res.Problems, "set the grid in OPERA Cloud") || hasProblem(res.Problems, "picked up") {
+		t.Errorf("actual %v problems %+v", cloud.blkUpd.actual, res.Problems)
+	}
+	if j, ok, _ := st.Get(ctx, store.EntityBlock, "TST130626X", store.StepBlockRates); !ok || j.Status != store.Done || j.DstID != id {
+		t.Errorf("rates job %+v", j)
+	}
+	if res, _ = Post(ctx, []string{v2}, opt); res.Blocks.Skipped != 1 || len(cloud.gridBodies) != grids+1 {
+		t.Errorf("re-post %+v grids %d", res.Blocks, len(cloud.gridBodies)-grids)
+	}
+}
+
+// TestPostBlockRatesUnchangedPastStartStatus: a header change on a DEF block whose V5 rates the
+// block holds sends no rates call and records no rates job.
+func TestPostBlockRatesUnchangedPastStartStatus(t *testing.T) {
+	ctx, st, cloud, opt, _ := blockUpdateRun(t)
+	grids := len(cloud.gridBodies)
+	res, err := Post(ctx, []string{blockEdit(t, renamed)}, opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Blocks.Updated != 1 || len(cloud.gridBodies) != grids {
+		t.Errorf("counts %+v grid bodies %v", res.Blocks, newBodies(cloud, grids))
+	}
+	if j, ok, _ := st.Get(ctx, store.EntityBlock, "TST130626X", store.StepBlockRates); ok {
+		t.Errorf("rates job %+v", j)
+	}
+}
+
+// TestPostBlockRatesPickedUp: the night whose V5 rates changed holds a picked-up reservation:
+// the rates are still sent (user, 2026-12-11) and a warning names the night, since OPERA keeps
+// the reservation's own rate (UAT 1070003).
+func TestPostBlockRatesPickedUp(t *testing.T) {
+	ctx, _, cloud, opt, id := blockUpdateRun(t)
+	cloud.blkUpd.pickup = map[string]map[string]map[string]int{id: {"SUAK": {"2026-06-13": 2, "2026-06-14": 1}}}
+	grids := len(cloud.gridBodies)
+	res, err := Post(ctx, []string{blockEdit(t, rate14)}, opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Blocks.Updated != 1 || len(newBodies(cloud, grids)) != 1 || cloud.rates[id]["SUAK"]["2026-06-14"] != (ohip.BlockRate{300, 320}) {
+		t.Fatalf("counts %+v grid bodies %v %v", res.Blocks, newBodies(cloud, grids), errorsOf(res.Problems))
+	}
+	if !hasProblem(res.Problems, "block TST130626X ("+id+"): V5 rates sent on nights with reservations picked up (2026-06-14 SUAK: 1); OPERA Cloud keeps the rate of those reservations") ||
+		hasProblem(res.Problems, "2026-06-13 SUAK: 2") {
+		t.Errorf("problems %+v", res.Problems)
+	}
+}
+
+// TestPostBlockRatesRefusedPastStartStatus: OPERA refuses the V5 rate change: a warning names the
+// block and OPERA's message (no shift mentioned), the grid step's warning lists the rate, the rates
+// job stays failed. The next post of the same file reopens the update and sends the rates once;
+// the one after sends nothing.
+func TestPostBlockRatesRefusedPastStartStatus(t *testing.T) {
+	ctx, st, cloud, opt, id := blockUpdateRun(t)
+	grids := len(cloud.gridBodies)
+	cloud.gridErr = func(n int) (error, bool) {
+		if n == grids+1 {
+			return &ohip.HTTPError{Op: "putBlockAllocation", Status: 400, Detail: "rates refused"}, false
+		}
+		return nil, false
+	}
+	v2 := blockEdit(t, rate14)
+	res, err := Post(ctx, []string{v2}, opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Blocks.Updated != 1 || len(cloud.gridBodies) != grids+1 ||
+		!hasProblem(res.Problems, "block TST130626X ("+id+"): OPERA Cloud refused the V5 rates: putBlockAllocation: HTTP 400") ||
+		hasProblem(res.Problems, "when it shifted the block") ||
+		!hasProblem(res.Problems, "set the grid in OPERA Cloud (2026-06-14 SUAK 1-person rate: 253, grid 300") {
+		t.Fatalf("counts %+v grids %d problems %+v", res.Blocks, len(cloud.gridBodies)-grids, res.Problems)
+	}
+	if j, ok, _ := st.Get(ctx, store.EntityBlock, "TST130626X", store.StepBlockRates); !ok || j.Status != store.Failed || !strings.Contains(j.LastError, "rates refused") {
+		t.Fatalf("rates job %+v", j)
+	}
+	cloud.gridErr = nil
+	res, err = Post(ctx, []string{v2}, opt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sent := newBodies(cloud, grids+1)
+	if res.Blocks.Updated != 1 || len(sent) != 1 || sent[0] != strings.Replace(rate14Body, `"ID"`, `"`+id+`"`, 1) ||
+		!hasProblem(res.Problems, "the V5 rates were not sent (refused on an earlier post)") {
+		t.Fatalf("second post %+v grid bodies %v problems %+v", res.Blocks, sent, res.Problems)
+	}
+	if j, _, _ := st.Get(ctx, store.EntityBlock, "TST130626X", store.StepBlockRates); j.Status != store.Done || j.DstID != id {
+		t.Errorf("rates job after the retry %+v", j)
+	}
+	if res, _ = Post(ctx, []string{v2}, opt); res.Blocks.Skipped != 1 || len(cloud.gridBodies) != grids+2 {
+		t.Errorf("third post %+v grids %d", res.Blocks, len(cloud.gridBodies)-grids)
 	}
 }
 
@@ -621,8 +744,9 @@ func TestPlanBlockUpdate(t *testing.T) {
 	if !hasPlanProblem(p, "the length (putBlock timeSpan; a shorter block first gets 0 rooms on the nights it loses") {
 		t.Errorf("no block length warning: %+v", p.Problems)
 	}
-	// Phase 59l: and that a shift is followed by the rates past the start status.
-	if !hasPlanProblem(p, "the shift (putBlockShift; OPERA sets the block's rates to 0, so past the start status the V5 rates of its nights are sent again, putBlockAllocation RATES only)") {
+	// Phases 59l and 59m: and that past the start status the rates follow a shift or a V5 rate change.
+	if !hasPlanProblem(p, "the shift (putBlockShift; OPERA sets the block's rates to 0), the rates (past the start status the V5 rates of the nights whose rates differ, "+
+		"after a shift or a V5 rate change, putBlockAllocation RATES only; reservations picked up keep their rate)") {
 		t.Errorf("no block rates warning: %+v", p.Problems)
 	}
 }

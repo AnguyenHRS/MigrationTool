@@ -15,10 +15,11 @@ import (
 )
 
 // Block update (phase 19e): a block in the cloud whose export changed is shifted when its V5
-// start moved (putBlockShift; past the start status its rates are then sent again, phase 59l),
-// gets its V5 end (putBlock timeSpan, phase 59j), its header fields
-// (putBlock), its grid while it is in its start status and the nights it gains past it
-// (putBlockAllocation) and its V5 status (putBlockStatus); then it is read back.
+// start moved (putBlockShift), gets its V5 end (putBlock timeSpan, phase 59j), its header fields
+// (putBlock), past its start status the V5 rates of the nights whose rates differ (RATES only:
+// after a shift, phase 59l, or a V5 rate change, phase 59m), its grid while it is in its start
+// status and the nights it gains past it (putBlockAllocation) and its V5 status
+// (putBlockStatus); then it is read back.
 // Every attempt starts from a fresh getBlock, so a call whose answer was lost is not repeated
 // when the cloud already holds its result (a shift to the date the block has, a status it has).
 
@@ -139,16 +140,15 @@ func (p *blockPoster) blockUpdater() updateFunc {
 		var ratesSent *transform.BlockBody
 		if !strings.EqualFold(cloud.Status, body.StartStatus()) {
 			// In the start status the grid step below sends the whole V5 grid, rates included.
-			// Past it the rates are due after this shift, or after an earlier one whose rates
-			// OPERA refused (their job is still open).
+			// Past it the V5 rates of the nights that differ are sent here: after this shift
+			// (OPERA set them to 0), after a V5 rate change (59m), or still owed from an
+			// earlier post whose rates OPERA refused (their job is still open).
 			owed, err := p.ratesOwed(ctx)
 			if err != nil {
 				return err
 			}
-			if shifted || owed {
-				if ratesSent, err = p.restoreRates(ctx, blockID, plan); err != nil {
-					return err
-				}
+			if ratesSent, err = p.sendRates(ctx, blockID, plan, shifted, owed); err != nil {
+				return err
 			}
 		}
 		gridSent, err := p.updateGrid(ctx, blockID, body, plan, cloud.Status)
@@ -261,17 +261,21 @@ func (p *blockPoster) updateLength(ctx context.Context, blockID string, body *tr
 	return nil
 }
 
-// restoreRates gives a shifted block past its start status its V5 rates back (phase 59l,
-// decisions.md 2026-12-11). OPERA's putBlockShift moves the rooms but sets every rate of the
-// block to 0 (UAT 168370 DEF, 168372 INQ), and past the start status the grid step sends only
-// the nights a longer block gains. So the nights the block keeps whose rates differ get one
-// putBlockAllocation with the RATES group only: no rooms are sent (accepted on UAT, rooms
-// unchanged). A definite refusal is a warning naming the block and the update goes on (the grid
+// sendRates gives a block past its start status the V5 rates of the nights it keeps. Past the
+// start status the grid step sends only the nights a longer block gains, so the nights the block
+// keeps whose rates differ get one putBlockAllocation with the RATES group only: no rooms are
+// sent (UAT: accepted, rooms unchanged). They differ after a shift, because OPERA's putBlockShift
+// sets every rate of the block to 0 (phase 59l, decisions.md 2026-12-11: 168370 DEF, 168372 INQ),
+// or because the V5 rates changed (phase 59m, user 2026-12-11: UAT 168573 DEF took the new rates
+// on nights with and without pickup). A reservation already picked up keeps its own rate (fixed:
+// OPERA did not change 1070003), so without a shift a warning names the picked-up nights whose
+// rate changed; after a shift those reservations were moved and updated from their own exports
+// (phase 19f). A definite refusal is a warning naming the block and the update goes on (the grid
 // step's warning then lists the rates); its job (StepBlockRates) stays failed, so the next post's
 // version check reopens the update and the rates are sent again without a new shift (user,
-// 2026-12-11, as a refused length change). Other errors end the update (retried). It returns
-// the rates sent (nil: none).
-func (p *blockPoster) restoreRates(ctx context.Context, blockID string, plan transform.BlockUpdatePlan) (*transform.BlockBody, error) {
+// 2026-12-11, as a refused length change). Other errors end the update (retried). It returns the
+// rates sent (nil: none).
+func (p *blockPoster) sendRates(ctx context.Context, blockID string, plan transform.BlockUpdatePlan, shifted, owed bool) (*transform.BlockBody, error) {
 	st := p.opt.Store
 	kept := &transform.BlockBody{Grid: plan.KeptGrid()}
 	want := kept.GridRates()
@@ -280,6 +284,15 @@ func (p *blockPoster) restoreRates(ctx context.Context, blockID string, plan tra
 		return nil, err
 	}
 	differ := rateNightsDiffering(want, held)
+	if len(differ) == 0 && !shifted && !owed {
+		return nil, nil // nothing to send and nothing to record
+	}
+	var picked []string
+	if len(differ) > 0 && !shifted {
+		if picked, err = p.pickedUp(ctx, blockID, differ); err != nil {
+			return nil, err
+		}
+	}
 	ctx = store.WithJob(ctx, store.EntityBlock, p.src.code, store.StepBlockRates)
 	// The hash names the export and the start the rates are for: a later shift is a new job.
 	j, err := st.Requeue(ctx, store.EntityBlock, p.src.code, store.StepBlockRates, p.src.file, p.hash+"|"+plan.Start, 0)
@@ -310,18 +323,54 @@ func (p *blockPoster) restoreRates(ctx context.Context, blockID string, plan tra
 			}
 			return nil, err
 		}
-		p.issue(transform.SeverityWarning, "InventoryBlocks", "", "block "+p.src.code+" ("+blockID+
-			"): OPERA Cloud set the rates to 0 when it shifted the block and refused the V5 rates sent again: "+err.Error()+"; tried again on the next post")
+		what := "OPERA Cloud refused the V5 rates: "
+		if shifted {
+			what = "OPERA Cloud set the rates to 0 when it shifted the block and refused the V5 rates sent again: "
+		}
+		p.issue(transform.SeverityWarning, "InventoryBlocks", "", "block "+p.src.code+" ("+blockID+"): "+what+err.Error()+"; tried again on the next post")
 		_, err = st.Fail(ctx, j, cause)
 		return nil, err
 	}
 	if _, err := st.Done(ctx, j, blockID); err != nil {
 		return nil, err
 	}
+	if len(picked) > 0 {
+		p.issue(transform.SeverityWarning, "InventoryBlocks", "", "block "+p.src.code+" ("+blockID+"): V5 rates sent on nights with reservations picked up ("+
+			strings.Join(picked, "; ")+"); OPERA Cloud keeps the rate of those reservations: change them in OPERA Cloud if they should take the new block rate")
+	}
 	return rates, nil
 }
 
-// ratesOwed: the rates of an earlier shift were not sent (refused or answer lost), so the next
+// pickedUp lists the nights of differ that hold picked-up reservations: "<night> <room type>:
+// <rooms>", sorted.
+func (p *blockPoster) pickedUp(ctx context.Context, blockID string, differ map[string]map[string]bool) ([]string, error) {
+	nights := map[string]map[string]int{}
+	for rt, ns := range differ {
+		nights[rt] = map[string]int{}
+		for n := range ns {
+			nights[rt][n] = 1
+		}
+	}
+	from, n := gridSpan(nights)
+	g, err := p.opt.Cloud.BlockGrid(ctx, blockID, from, n, "Pickup")
+	if err != nil {
+		return nil, err
+	}
+	in := map[string]map[string]int{}
+	for rt, ns := range g["Pickup"] {
+		for d, rooms := range ns {
+			if differ[rt][d] {
+				if in[rt] == nil {
+					in[rt] = map[string]int{}
+				}
+				in[rt][d] = rooms
+			}
+		}
+	}
+	return roomNights(in), nil
+}
+
+// ratesOwed: the rates of an earlier post were not sent (refused or answer lost), so the next
 // update sends them although the block does not move now.
 func (p *blockPoster) ratesOwed(ctx context.Context) (bool, error) {
 	j, ok, err := p.opt.Store.Get(ctx, store.EntityBlock, p.src.code, store.StepBlockRates)
@@ -434,7 +483,7 @@ func (p *blockPoster) matchUpdate(ctx context.Context, created store.Job, hash s
 
 // blockVerify checks a block version recorded as sent against the cloud: dates, status and
 // header fields (not the grid, which past the start status is the hotel's), and whether the
-// rates of an earlier shift are still owed (phase 59l: refused, so sent again).
+// rates of an earlier post are still owed (phases 59l and 59m: refused, so sent again).
 func (p *blockPoster) blockVerify() func(context.Context, string) (string, error) {
 	return func(ctx context.Context, blockID string) (string, error) {
 		cloud, err := p.readBlock(ctx, blockID)
@@ -451,7 +500,7 @@ func (p *blockPoster) blockVerify() func(context.Context, string) (string, error
 			return "", err
 		}
 		if owed {
-			diff = append(diff, "the V5 rates were not sent again after the shift")
+			diff = append(diff, "the V5 rates were not sent (refused on an earlier post)")
 		}
 		if plan.Shift != nil {
 			diff = append(diff, "start "+cloud.Start+", V5 "+plan.Shift.Criteria.NewStartDate)
@@ -506,8 +555,8 @@ func planBlockUpdate(ctx context.Context, src blockSource, opt transform.BlockOp
 		Entity: store.EntityBlock, SrcID: src.code, File: src.file,
 		Operation: "putBlock", Method: "PUT", Path: "/blk/v1/hotels/" + opt.HotelID + "/blocks/" + created.DstID, Body: plan.Header,
 	}}, append(ps, transform.Problem{Severity: transform.SeverityWarning, Problem: what +
-		"; getBlock at post time decides the shift (putBlockShift; OPERA sets the block's rates to 0, so past the start status " +
-		"the V5 rates of its nights are sent again, putBlockAllocation RATES only), the length (putBlock timeSpan; a shorter block first gets 0 rooms on the nights it loses, " +
+		"; getBlock at post time decides the shift (putBlockShift; OPERA sets the block's rates to 0), the rates (past the start status " +
+		"the V5 rates of the nights whose rates differ, after a shift or a V5 rate change, putBlockAllocation RATES only; reservations picked up keep their rate), the length (putBlock timeSpan; a shorter block first gets 0 rooms on the nights it loses, " +
 		"and keeps its end when reservations are picked up on them), the grid (putBlockAllocation: in the start status, and past it the nights a longer block gains, INITIAL then ACTUAL) " +
 		"and the status (putBlockStatus)"},
 		transform.Problem{Severity: transform.SeverityWarning, Problem: "if OPERA Cloud refuses the shift of block " + created.DstID +
